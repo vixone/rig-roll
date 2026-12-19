@@ -1,0 +1,306 @@
+// Package ofs loads OFS 0.1 factories and plans work for Workmill's command runtime.
+package ofs
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// Problem describes one error in a factory tree.
+type Problem struct {
+	File    string // Relative to the factory root; empty for a tree-wide error.
+	Message string
+}
+
+// InvalidError lists the problems that prevented loading a factory.
+type InvalidError struct{ Problems []Problem }
+
+func (e *InvalidError) Error() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "invalid OFS factory (%d problems)", len(e.Problems))
+	for _, p := range e.Problems {
+		b.WriteString("\n")
+		if p.File != "" {
+			b.WriteString(p.File + ": ")
+		}
+		b.WriteString(p.Message)
+	}
+	return b.String()
+}
+
+// Factory is a validated OFS 0.1 tree.
+type Factory struct {
+	Root          string
+	Name          string
+	SchemaVersion string
+	Revision      string // SHA-256 of sorted file paths, whether each may be executed, and bytes; paths and bytes are prefixed by a big-endian uint64 length.
+	Workers       map[string]*Worker
+	Foreman       string
+	Blueprint     *Blueprint
+	Raw           map[string]any
+
+	Runners, Automations, Scorers, Webhooks, Benchmarks []string
+
+	advisories []Unsupported
+}
+
+// Worker is a path-named worker and its Markdown instructions.
+type Worker struct {
+	Name   string
+	Role   string
+	Prompt string
+	Front  map[string]any
+	Ext    Ext
+}
+
+// Ext contains the worker's optional x-workmill settings.
+type Ext struct {
+	Command    []string
+	RPCCommand []string
+	PriceItem  string
+	Actions    []string
+	CapCents   int64
+	CapSet     bool // capCents was written, so a cap of zero means no spending at all
+}
+
+// Blueprint is a workflow driven by the foreman.
+type Blueprint struct {
+	Worker string
+	Root   *Scope
+}
+
+// Scope contains entry edges and stages in declaration order.
+type Scope struct {
+	Start  []Edge
+	Stages []*Stage
+}
+
+// Stage is either a leaf with a resolved prompt or a nested scope.
+type Stage struct {
+	Name, Worker, Prompt string
+	To                   []Edge
+	Gates                []Gate
+	Nested               *Scope
+}
+
+// Edge targets a sibling or the end of the scope.
+type Edge struct {
+	Stage string
+	When  string // Empty for an unconditional edge.
+}
+
+// Gate describes a pause for human input and the expected response.
+type Gate struct{ Name, When, Prompt, Outputs string }
+
+type loader struct {
+	f        *Factory
+	tree     *os.Root
+	files    map[string]fs.FileInfo
+	digests  map[string][sha256.Size]byte
+	docs     map[string]document
+	problems []Problem
+	stages   map[string]bool
+}
+
+// Load reads and validates the factory rooted at root. Invalid trees return an
+// InvalidError with all problems found; no partial factory is returned.
+func Load(root string) (*Factory, error) {
+	schemas, err := compiledSchemas()
+	if err != nil {
+		return nil, err
+	}
+	l := loader{
+		f:     &Factory{Root: root, Workers: make(map[string]*Worker)},
+		files: make(map[string]fs.FileInfo), docs: make(map[string]document),
+		stages: make(map[string]bool), digests: make(map[string][sha256.Size]byte),
+	}
+	// Use a directory handle so reads cannot escape the root, even if a path changes.
+	if root == "" {
+		return nil, &InvalidError{[]Problem{{Message: "Provide a factory root directory."}}}
+	}
+	root = filepath.Clean(root)
+	if info, err := os.Lstat(root); err != nil || !info.IsDir() {
+		l.problem("", "The factory root must be a readable directory, not a symlink.")
+		return nil, &InvalidError{l.problems}
+	}
+	l.tree, err = os.OpenRoot(root)
+	if err != nil {
+		l.problem("", "Cannot open the factory root: %v.", err)
+		return nil, &InvalidError{l.problems}
+	}
+	defer l.tree.Close()
+	l.scan(schemas)
+	if _, ok := l.files["factory.yaml"]; !ok {
+		l.problem("factory.yaml", "Add a regular factory.yaml file at the factory root.")
+	}
+	l.loadCore()
+	l.validateResources()
+	l.collectAdvisories()
+	if len(l.problems) != 0 {
+		sort.Slice(l.problems, func(i, j int) bool {
+			a, b := l.problems[i], l.problems[j]
+			if a.File != b.File {
+				return a.File < b.File
+			}
+			return a.Message < b.Message
+		})
+		return nil, &InvalidError{l.problems}
+	}
+	return l.f, nil
+}
+
+func (l *loader) problem(file, format string, args ...any) {
+	l.problems = append(l.problems, Problem{file, fmt.Sprintf(format, args...)})
+}
+
+func (l *loader) scan(schemas schemaSet) {
+	var names []string
+	fs.WalkDir(l.tree.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil {
+			l.problem(name, "Cannot read this path: %v.", err)
+			return nil
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			l.problem(name, "Symlinks are not allowed in a factory tree.")
+			return nil
+		}
+		if d.IsDir() {
+			if name == "skills" || (strings.HasPrefix(name, "workers/") && strings.Count(name, "/") == 2 && path.Base(name) == "skills") {
+				l.advise(name, "Skills directory")
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			l.problem(name, "Use a regular file at this path.")
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			l.problem(name, "Cannot inspect this file: %v.", err)
+			return nil
+		}
+		l.files[name] = info
+		names = append(names, name)
+		return nil
+	})
+	// A lexical sort of full paths is different from walking directories in order.
+	sort.Strings(names)
+	h := sha256.New()
+	for _, name := range names {
+		info := l.files[name]
+		kind := resourceKind(name)
+		writeLength := func(n uint64) { h.Write(binary.BigEndian.AppendUint64(nil, n)) }
+		writeLength(uint64(len(name)))
+		io.WriteString(h, name)
+		// A file that can be run is a different file from one that cannot.
+		if info.Mode().Perm()&0o111 != 0 {
+			h.Write([]byte{1})
+		} else {
+			h.Write([]byte{0})
+		}
+		writeLength(uint64(info.Size()))
+		file, err := l.open(name)
+		if err != nil {
+			l.problem(name, "Cannot open this file: %v.", err)
+			continue
+		}
+		digest := sha256.New()
+		r := io.TeeReader(io.LimitReader(file, info.Size()+1), io.MultiWriter(h, digest))
+		var data []byte
+		var n int64
+		if kind != "" {
+			data, err = io.ReadAll(r)
+			n = int64(len(data))
+		} else {
+			n, err = io.Copy(io.Discard, r)
+		}
+		file.Close()
+		if err != nil || n != info.Size() {
+			l.problem(name, "Cannot read the complete file; check whether it changed during loading.")
+			continue
+		}
+		l.digests[name] = [sha256.Size]byte(digest.Sum(nil))
+		if kind != "" {
+			l.docs[name] = l.decode(name, data, schemas[kind])
+		}
+	}
+	l.f.Revision = fmt.Sprintf("%x", h.Sum(nil))
+}
+
+func (l *loader) open(name string) (*os.File, error) {
+	for part := name; part != "."; part = path.Dir(part) {
+		info, err := l.tree.Lstat(part)
+		if err != nil {
+			return nil, err
+		}
+		if info.Mode()&fs.ModeSymlink != 0 || (part == name && !info.Mode().IsRegular()) {
+			return nil, fmt.Errorf("%q is a symlink or is not a regular file", part)
+		}
+	}
+	file, err := l.tree.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	info, err := file.Stat()
+	if err != nil || !os.SameFile(info, l.files[name]) || !info.Mode().IsRegular() {
+		file.Close()
+		return nil, fmt.Errorf("the file changed during loading")
+	}
+	return file, nil
+}
+
+func resourceKind(name string) string {
+	if name == "factory.yaml" {
+		return "factory"
+	}
+	p := strings.Split(name, "/")
+	switch len(p) {
+	case 2:
+		if strings.HasSuffix(p[1], ".yaml") && len(p[1]) > len(".yaml") {
+			switch p[0] {
+			case "runners":
+				return "runner"
+			case "webhooks":
+				return "webhook"
+			}
+		}
+	case 3:
+		switch p[0] + "/" + p[2] {
+		case "workers/worker.md":
+			return "worker"
+		case "automations/automation.md":
+			return "automation"
+		case "scorers/scorer.md":
+			return "scorer"
+		case "benchmarks/suite.yaml":
+			return "benchmark-suite"
+		}
+	case 4:
+		if p[0] == "benchmarks" && p[2] == "tasks" && strings.HasSuffix(p[3], ".yaml") && len(p[3]) > len(".yaml") {
+			return "benchmark-task"
+		}
+	}
+	return ""
+}
+
+func object(v any) map[string]any { m, _ := v.(map[string]any); return m }
+func array(v any) []any           { a, _ := v.([]any); return a }
+func text(v any) string           { s, _ := v.(string); return s }
+
+func stringsIn(v any) []string {
+	var out []string
+	for _, item := range array(v) {
+		if s, ok := item.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}

@@ -1,0 +1,1 @@
+These schemas and `LICENSE` are from [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) at commit `a2e08ab586c0c962b19a74cec89781c8bd6f88fa`. They are distributed under the MIT license.

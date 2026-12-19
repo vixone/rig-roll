@@ -1,0 +1,24 @@
+schemaVersion: "0.1"
+name: Starter team
+repositories:
+  - owner: any
+    name: any
+workerDefaults:
+  model: included
+blueprint:
+  worker: lead
+  start:
+    to: understand
+  stages:
+    understand:
+      worker: analyst
+      prompt: Read the project and the task, decide the smallest design, and write the plan for the builder. Change no product code.
+      to: build
+    build:
+      worker: builder
+      prompt: Build what the plan and the task ask for, tests first.
+      to: review
+    review:
+      worker: reviewer
+      prompt: Review the whole change as someone who did not write it, fix what is wrong, and say plainly what was done and what was not.
+      to: end
