@@ -36,7 +36,7 @@ The team is an Open Factory Spec folder: `factory.yaml` and `workers/<name>/work
 ## What it does not do yet
 
 - One conversation runs at a time per factory.
-- Links between factories, schedules, Linux, Windows and Docker, and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
+- Links between factories: the list in the hub and the marks on factory cards exist, but nothing is handed over yet and there is no link builder. Schedules, Linux, Windows and Docker, and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
 - A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox.
 
 ## Build

@@ -615,6 +615,7 @@ function viewHome() {
           S.hub && shown.length === 0 && (S.homeFilter !== 'all' || S.homeQuery.trim()) ? h('p', { style: 'margin: 16px 0 0; color: #9AA6BA' }, 'No factory matches. ',
             h('button', { onclick: () => { S.homeFilter = 'all'; S.homeQuery = ''; render(); }, style: 'background: none; border: none; padding: 0; color: #7DB7FF; text-decoration: underline' }, 'Show all')) : null)),
       h('aside', { class: 'pane', style: 'flex: 0 0 372px; max-width: 372px; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid #232C3D; background: #0E131D' },
+        linksPane(),
         h('section', { style: 'display: flex; flex-direction: column; flex: 1 1 45%; min-height: 0' },
           h('div', { style: 'display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px' },
             h('h2', { style: 'margin: 0; font-size: 15px; font-weight: 600' }, 'Templates'),
@@ -626,6 +627,46 @@ function viewHome() {
                 t.blurb ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, t.blurb) : null,
                 h('div', { style: 'display: flex; flex-wrap: wrap; gap: 5px' }, t.roles.map((r, i) => { const l = look(r, '', i); return h('span', { class: 'mono', style: 'font-size: 11px; padding: 2px 7px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, r); }))),
               h('button', { class: 'hv', onclick: () => openNewFactory(t.id), 'aria-label': 'Use ' + t.name, style: 'flex: 0 0 auto; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500' }, 'Use'))))))));
+}
+// Links whose two factories are both on the page.
+function liveLinks() {
+  const ids = new Set(homeAll().map((f) => f.id));
+  return ((S.hub && S.hub.links) || []).filter((l) => ids.has(l.from) && ids.has(l.to));
+}
+function factoryName(id) { const f = homeAll().find((x) => x.id === id); return f ? f.name : id; }
+function linkMarks(f) {
+  const ls = liveLinks();
+  const marks = ls.filter((l) => l.from === f.id).map((l) => ({ text: factoryName(l.to), title: 'Sends work to ' + factoryName(l.to), path: 'M4 12h15M13 6l6 6-6 6' }))
+    .concat(ls.filter((l) => l.to === f.id).map((l) => ({ text: factoryName(l.from), title: 'Receives work from ' + factoryName(l.from), path: 'M20 12H5M11 6l-6 6 6 6' })));
+  if (!marks.length) return [h('span', null, 'Works on its own')];
+  return marks.map((m) => h('span', { title: m.title, style: 'display: inline-flex; align-items: center; gap: 5px; color: #7DB7FF' }, icon(m.path, 13, { sw: '2.2' }), m.text));
+}
+async function changeLink(method, path, body) {
+  try { await api(method, path, body); await loadHub(); } catch (e) { toast(e.message); }
+}
+function linksPane() {
+  const ls = liveLinks();
+  const seg = (on) => 'height: 28px; padding: 0 10px; border: none; font-size: 12px; background: ' + (on ? '#E6EBF4' : '#161D2B') + '; color: ' + (on ? '#0B0F17' : '#C3CCDA');
+  return h('section', { style: 'display: flex; flex-direction: column; flex: 1 1 55%; min-height: 0; border-bottom: 1px solid #232C3D' },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px' },
+      h('h2', { style: 'margin: 0; font-size: 15px; font-weight: 600' }, 'Links'),
+      h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, String(ls.length))),
+    h('div', { style: 'flex: 1; min-height: 0; overflow: auto; padding: 0 18px 14px; display: flex; flex-direction: column; gap: 10px' },
+      ls.map((l) => {
+        const note = [l.when ? 'When ' + l.when + '.' : '', l.why].filter(Boolean).join(' ');
+        const url = '/api/links/' + encodeURIComponent(l.id);
+        return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
+          h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; font-size: 13px' },
+            h('span', null, factoryName(l.from)), icon('M4 12h15M13 6l6 6-6 6', 16, { stroke: '#7DB7FF' }), h('span', null, factoryName(l.to))),
+          note ? h('span', { title: note, style: 'font-size: 12px; color: #9AA6BA; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden' }, note) : null,
+          h('div', { style: 'display: flex; align-items: center; gap: 8px' },
+            h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden' },
+              h('button', { onclick: () => changeLink('PATCH', url, { ask: true }), 'aria-pressed': String(l.ask), style: seg(l.ask) }, 'Ask me first'),
+              h('button', { onclick: () => changeLink('PATCH', url, { ask: false }), 'aria-pressed': String(!l.ask), style: seg(!l.ask) }, 'Automatic')),
+            h('span', { style: 'flex: 1' }),
+            h('button', { class: 'hv', onclick: () => changeLink('DELETE', url), 'aria-label': 'Remove link', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 13))));
+      }),
+      ls.length ? null : h('p', { style: 'margin: 0; font-size: 13px; color: #9AA6BA' }, 'No links yet. A link passes finished work from one factory to the Lead of another.')));
 }
 function hubLead(fid) { const f = hubFactory(fid); const l = f && (f.members || []).find((m) => m.lead); return l ? l.name : ''; }
 function factoryCard(f, i) {
@@ -641,7 +682,7 @@ function factoryCard(f, i) {
     h('span', { style: 'font-size: 13px; color: #C3CCDA; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 38px' }, f.activity),
     h('div', { style: 'display: flex; flex-wrap: wrap; gap: 5px' }, (f.members || []).map((m) => { const l = memberLook(m); return h('span', { style: 'display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 7px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, h('span', { style: 'width: 6px; height: 6px; border-radius: 2px; background: ' + l.color }), m.displayName); })),
     h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; margin-top: auto; padding-top: 10px; border-top: 1px solid #232C3D; font-size: 12px; color: #9AA6BA' },
-      h('span', null, 'Works on its own'), h('span', { style: 'flex: 1' }), h('span', null, counts),
+      linkMarks(f), h('span', { style: 'flex: 1' }), h('span', null, counts),
       i < 9 ? h('span', { 'aria-hidden': 'true', class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056' }, String(i + 1)) : null));
 }
 
