@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -349,5 +350,39 @@ func yamlChild(n *yaml.Node, key string) *yaml.Node {
 			return n.Content[i+1]
 		}
 	}
+	return nil
+}
+
+// SetOrder puts the members in the order the owner dragged them into. The
+// list must name every member once, with the Lead first.
+func (f *Factory) SetOrder(names []string) error {
+	f.mu.Lock()
+	var have []string
+	for _, m := range f.members {
+		have = append(have, m.Name)
+	}
+	lead := f.def.Foreman
+	f.mu.Unlock()
+	want := append([]string{}, have...)
+	got := append([]string{}, names...)
+	sort.Strings(want)
+	sort.Strings(got)
+	if strings.Join(want, "\x00") != strings.Join(got, "\x00") {
+		return fmt.Errorf("The order must name every member once: %s.", strings.Join(have, ", "))
+	}
+	if len(names) == 0 || names[0] != lead {
+		return fmt.Errorf("The Lead (%s) stays first.", lead)
+	}
+	f.mu.Lock()
+	f.st.Order = append([]string{}, names...)
+	f.buildMembers()
+	for _, o := range f.members {
+		o.mu.Lock()
+		o.needRestart = true // every member's prompt lists the others
+		o.mu.Unlock()
+	}
+	f.saveState()
+	f.mu.Unlock()
+	f.changed()
 	return nil
 }

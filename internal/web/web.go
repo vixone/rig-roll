@@ -73,6 +73,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/items/{item}/state", s.itemState)
 	m.HandleFunc("GET /api/f/{id}/members/{m}", s.member)
 	m.HandleFunc("PATCH /api/f/{id}/members/{m}", s.patchMember)
+	m.HandleFunc("PUT /api/f/{id}/members-order", s.putOrder)
 	m.HandleFunc("PATCH /api/f/{id}/config", s.patchConfig)
 	m.HandleFunc("POST /api/f/{id}/stages", s.addStage)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/compact", s.compact)
@@ -369,6 +370,24 @@ func (s *Server) patchMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := f.PatchMember(r.PathValue("m"), in); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) putOrder(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct {
+		Order []string `json:"order"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	if err := f.SetOrder(in.Order); err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
 	}
