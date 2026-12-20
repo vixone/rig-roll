@@ -1,0 +1,187 @@
+package factory
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"rigroll/internal/pirun/pitest"
+)
+
+// conversation starts C-1 and waits until its run has paused or ended.
+func conversation(t *testing.T, f *Factory) *Item {
+	t.Helper()
+	f.Say("lead", "First", "")
+	waitFor(t, "C-1", func() bool { s := item(t, f, "C-1").State; return s == "waiting" || s == "done" })
+	return item(t, f, "C-1")
+}
+
+func TestMemberMessageIsDeliveredAndRecorded(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	log := pitest.Use(t)
+	f := open(t, dir)
+	conversation(t, f)
+	if _, err := f.MessageMember("analyst", "builder", "Use the existing helper.", "C-1"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "delivery", func() bool {
+		b, _ := os.ReadFile(log)
+		return strings.Contains(string(b), "From Analyst (analyst) about C-1") && strings.Contains(string(b), "Use the existing helper.")
+	})
+	found := false
+	for _, b := range item(t, f, "C-1").Blocks {
+		if b.Who == "analyst" && b.To == "builder" && b.Text == "Use the existing helper." {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("the message is not recorded in the conversation")
+	}
+	if _, err := f.MessageMember("analyst", "nobody", "hi", "C-1"); err == nil || !strings.Contains(err.Error(), "builder") {
+		t.Fatalf("an unknown member should be refused with the list of members: %v", err)
+	}
+}
+
+func TestTalkPausesAfterTheLimit(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	pitest.Use(t)
+	f := open(t, dir)
+	conversation(t, f)
+	for i := 0; i < TalkLimit; i++ {
+		if _, err := f.MessageMember("analyst", "builder", "ping", "C-1"); err != nil {
+			t.Fatalf("message %d: %v", i+1, err)
+		}
+	}
+	if _, err := f.MessageMember("analyst", "builder", "one too many", "C-1"); err == nil {
+		t.Fatal("message 21 was delivered")
+	}
+	d := pending(item(t, f, "C-1"))
+	if d == nil || d.Kind != "talk" {
+		t.Fatalf("no talk card: %+v", d)
+	}
+	if _, err := f.MessageMember("analyst", "builder", "still?", "C-1"); err == nil {
+		t.Fatal("delivered while the card waits")
+	}
+	if err := f.Answer(d.ID, "yes", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.MessageMember("analyst", "builder", "again", "C-1"); err != nil {
+		t.Fatalf("after Yes: %v", err)
+	}
+}
+
+func TestAskOwnerSendsTheAnswerBack(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	log := pitest.Use(t)
+	f := open(t, dir)
+	conversation(t, f)
+	if _, err := f.AskOwner("builder", "Keep the old name?", []string{"Two callers use it."}, "C-1"); err != nil {
+		t.Fatal(err)
+	}
+	var d *Decision
+	for _, x := range item(t, f, "C-1").Decisions {
+		if x.Kind == "ask" && x.Answer == "" {
+			d = x
+		}
+	}
+	if d == nil || d.From != "builder" {
+		t.Fatalf("no question card from the builder: %+v", item(t, f, "C-1").Decisions)
+	}
+	waiting := false
+	for _, w := range f.waiting() {
+		if w.Decision == d.ID && strings.Contains(w.Kind, "Question from") {
+			waiting = true
+		}
+	}
+	if !waiting {
+		t.Fatal("the question is not in the waiting list")
+	}
+	if err := f.Answer(d.ID, "other", "Rename it, update both callers."); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "answer", func() bool {
+		b, _ := os.ReadFile(log)
+		return strings.Contains(string(b), "The owner answered your question "+d.ID) && strings.Contains(string(b), "update both callers")
+	})
+}
+
+func TestNotesAreInTheComposedPrompt(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	pitest.Use(t)
+	f, err := Open(Options{ID: "test", Name: "Test", Project: dir, TeamTools: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(f.Close)
+	if _, err := f.AddNote("builder", "Run the tests with go test ./..."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.AddNote("builder", "  "); err == nil {
+		t.Fatal("an empty note was kept")
+	}
+	f.Say("builder", "hello", "")
+	prompt := filepath.Join(f.dir, "run", "builder.prompt.md")
+	waitFor(t, "prompt", func() bool { b, _ := os.ReadFile(prompt); return strings.Contains(string(b), "## Your notes") })
+	b, _ := os.ReadFile(prompt)
+	if !strings.Contains(string(b), "(N-1) Run the tests with go test ./...") || !strings.Contains(string(b), "## Working with the team") {
+		t.Fatalf("prompt:\n%s", b)
+	}
+	if _, err := os.Stat(filepath.Join(f.dir, "run", "rigroll-tools.ts")); err != nil {
+		t.Fatal("the tools extension was not written")
+	}
+	if err := f.RemoveNote("builder", "N-1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Notes("builder")) != 0 {
+		t.Fatal("the note is still there")
+	}
+}
+
+func TestFilesOutsideTheProjectAreRefused(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	pitest.Use(t)
+	f := open(t, dir)
+	outside := filepath.Join(t.TempDir(), "secret.txt")
+	os.WriteFile(outside, []byte("x"), 0o644)
+	if _, err := f.SendFile("builder", outside, ""); err == nil {
+		t.Fatal("a file outside the project was shown")
+	}
+	link := filepath.Join(dir, "link.txt")
+	if os.Symlink(outside, link) == nil {
+		if _, err := f.Inside(link); err == nil {
+			t.Fatal("a link out of the project was allowed")
+		}
+	}
+	if _, err := f.SendFile("builder", "README.md", "the readme"); err != nil {
+		t.Fatalf("a project file was refused: %v", err)
+	}
+	if _, err := f.SayWith("builder", "Look", "", []string{outside}); err == nil {
+		t.Fatal("an attachment outside the project was sent")
+	}
+	up, err := f.Upload("../../shot one.png", []byte("png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(up, filepath.Join(f.dir, "uploads")+string(filepath.Separator)) || strings.Contains(filepath.Base(up), " ") {
+		t.Fatalf("upload path %s", up)
+	}
+}
+
+func TestAttachedPicturesGoAsImages(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	log := pitest.Use(t)
+	f := open(t, dir)
+	up, err := f.Upload("shot.png", []byte("not really a png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The member's Pi is not running yet: the attachment starts it first.
+	if _, err := f.SayWith("analyst", "What is this?", "", []string{up}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "prompt with an image", func() bool {
+		b, _ := os.ReadFile(log)
+		return strings.Contains(string(b), `"images":[{"type":"image"`) && strings.Contains(string(b), "The owner attached:")
+	})
+}

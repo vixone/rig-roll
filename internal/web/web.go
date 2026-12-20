@@ -71,6 +71,12 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/export", s.export)
 	m.HandleFunc("DELETE /api/f/{id}", s.remove)
 	m.HandleFunc("POST /api/shutdown", s.shutdown)
+	m.HandleFunc("POST /api/agent/{tool}", s.agent)
+	m.HandleFunc("POST /api/f/{id}/uploads", s.upload)
+	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.uploaded)
+	m.HandleFunc("POST /api/f/{id}/reveal", s.reveal)
+	m.HandleFunc("GET /api/f/{id}/members/{m}/notes", s.notes)
+	m.HandleFunc("DELETE /api/f/{id}/members/{m}/notes/{n}", s.removeNote)
 	s.mux = m
 	return http.HandlerFunc(s.guard)
 }
@@ -84,7 +90,10 @@ func (s *Server) guard(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.URL.Path != "/api/shutdown" {
+	// The command line's stop and members' tools carry their own tokens
+	// instead of the page's Origin.
+	tokened := r.URL.Path == "/api/shutdown" || strings.HasPrefix(r.URL.Path, "/api/agent/")
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && !tokened {
 		if r.Header.Get("Origin") != "http://"+s.Host {
 			reply(w, http.StatusForbidden, map[string]string{"error": "Only rig-roll's own page can change things here."})
 			return
@@ -247,11 +256,14 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request) {
 	if f == nil {
 		return
 	}
-	var in struct{ Member, Text, About string }
+	var in struct {
+		Member, Text, About string
+		Files               []string
+	}
 	if !read(w, r, &in) {
 		return
 	}
-	id, err := f.Say(in.Member, in.Text, in.About)
+	id, err := f.SayWith(in.Member, in.Text, in.About, in.Files)
 	if err != nil {
 		fail(w, http.StatusConflict, err)
 		return

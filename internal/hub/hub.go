@@ -4,6 +4,9 @@ package hub
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -48,6 +51,22 @@ type Options struct {
 	Env          func(factoryID, member string) []string
 	ExtraArgs    func(factoryID, member string) []string
 	Mission      func() bool
+	// URL is the running server's address (http://127.0.0.1:4600). When it
+	// is set, members get rig-roll's team tools, which call back to it with a
+	// token made from AgentKey.
+	URL      string
+	AgentKey []byte
+}
+
+// AgentToken is the token a member's tools present to the server. Each
+// member has its own, so a member cannot act as another.
+func (h *Hub) AgentToken(factoryID, member string) string {
+	if len(h.opt.AgentKey) == 0 {
+		return ""
+	}
+	mac := hmac.New(sha256.New, h.opt.AgentKey)
+	mac.Write([]byte(factoryID + "\x00" + member))
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // Hub holds every factory.
@@ -187,12 +206,17 @@ func (h *Hub) Start() {
 
 func (h *Hub) open(e Entry) (*factory.Factory, error) {
 	f, err := factory.Open(factory.Options{ID: e.ID, Name: e.Name, Project: e.Project, DefaultModel: h.opt.DefaultModel, AgentDir: h.AgentDir(),
-		OnChange: func(*factory.Factory) { h.notify() },
+		OnChange:  func(*factory.Factory) { h.notify() },
+		TeamTools: h.opt.URL != "" && len(h.opt.AgentKey) > 0,
 		Env: func(m string) []string {
-			if h.opt.Env == nil {
-				return nil
+			var env []string
+			if h.opt.URL != "" && len(h.opt.AgentKey) > 0 {
+				env = append(env, "RIGROLL_URL="+h.opt.URL, "RIGROLL_TOKEN="+h.AgentToken(e.ID, m), "RIGROLL_FACTORY="+e.ID, "RIGROLL_MEMBER="+m)
 			}
-			return h.opt.Env(e.ID, m)
+			if h.opt.Env != nil {
+				env = append(env, h.opt.Env(e.ID, m)...)
+			}
+			return env
 		},
 		ExtraArgs: func(m string) []string {
 			if h.opt.ExtraArgs == nil {
@@ -488,7 +512,7 @@ func (h *Hub) Close() {
 	var wg sync.WaitGroup
 	for _, f := range fs {
 		wg.Add(1)
-		go func() { defer wg.Done(); f.Close() }()
+		go func() { defer wg.Done(); f.SnapshotOnStop(2 * time.Minute); f.Close() }()
 	}
 	wg.Wait()
 }

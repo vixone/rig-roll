@@ -346,6 +346,7 @@ func (f *Factory) step(id string) (bool, error) {
 		f.saveState()
 		m.mu.Lock()
 		m.activity = "Working on " + wi.ID
+		m.current = it.ID
 		m.mu.Unlock()
 		f.mu.Unlock()
 		if stage.Worker != lead {

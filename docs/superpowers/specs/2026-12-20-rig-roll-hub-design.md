@@ -505,10 +505,12 @@ from the mockup's text.
 ### 6.5 Tools and skills page
 
 The switches map to Pi's `--exclude-tools` for that member. Slice 1 lists
-Pi's built-in tools and the skills Pi reports through `get_commands`. How to
-list every tool of a session over RPC was not found in the documentation:
-check `rpc-commands.md` and `extensions.md` first, and if there is no way,
-show only what can be listed truthfully.
+Pi's built-in tools and the skills Pi reports through `get_commands`. There
+is no RPC command that lists a session's tools, but an extension can (finding
+.46): from slice 2, rig-roll's own extension reports `pi.getAllTools()` and
+`pi.getActiveTools()` when a session starts, and the page lists the active
+ones (plus those the owner switched off) in three groups: Coding, Team and
+From Pi extensions. `--exclude-tools` switches extension tools off too.
 
 ## 7. The repository's own factory (slice 1)
 
@@ -536,13 +538,17 @@ on the mission.
 - **Tools for members that call back into rig-roll.** One extension file,
   embedded in the binary and written to `.rig-roll/run/`, loaded with `-e`.
   It registers tools that call `POST /api/agent/<tool>` with a bearer token
-  made at server start and passed in the member's environment
-  (`RIGROLL_URL`, `RIGROLL_TOKEN`, `RIGROLL_FACTORY`, `RIGROLL_MEMBER`). These
-  routes skip the Origin check, require the token and still require the Host.
-  Fall back to an MCP server only if the extension route does not work.
+  passed in the member's environment (`RIGROLL_URL`, `RIGROLL_TOKEN`,
+  `RIGROLL_FACTORY`, `RIGROLL_MEMBER`). Each member has its own token, an
+  HMAC of factory and member under a key made at server start, so one member
+  cannot act as another. These routes skip the Origin check, require the
+  token and still require the Host. The extension route works (finding .47),
+  so there is no MCP fallback.
 - Tools: `message_member(to, text, about)`, `ask_owner(question, evidence,
-  about)` which makes a decision card, `note_add`, `note_list`,
-  `note_remove`, `send_file(path, caption)`, `item_update(id, state, summary)`.
+  about)` which makes a decision card ("Question from <member>") whose
+  answer goes back to that member as a message and does not touch the run,
+  `note_add`, `note_list`, `note_remove`, `send_file(path, caption)`,
+  `item_update(id, state, summary)`.
 - Messages between members arrive as `prompt` or `steer` with "From
   <member>:" in front and are recorded in the conversation. After 20 such
   messages in one conversation without a word from the owner, delivery pauses
@@ -554,12 +560,15 @@ on the mission.
   save lasting facts with `note_add` first.
 - Attachments: paste, drop and Attach upload to
   `POST /api/f/{id}/uploads` (20 MB each, stored under `.rig-roll/uploads/`).
-  Images go in the `images` field when the member's model accepts images;
-  otherwise, and for other files, the saved path is named in the message.
+  Every file is named in the message by its saved path; pictures also go in
+  the `images` field when the member's model accepts images (the model's
+  `input` from `get_state`, so the member's Pi is started first). The
+  content policy forbids `blob:` pictures, so previews are served back from
+  `GET /api/f/{id}/uploads/{name}`.
 - File references from agents show as rows with "Show in Finder":
-  `POST /api/reveal {path}`, allowed only for paths inside the project or its
-  `.rig-roll/`, checked after resolving links. The label follows the
-  operating system.
+  `POST /api/f/{id}/reveal {path}`, allowed only for paths inside the
+  project or its `.rig-roll/`, checked after resolving links. The label
+  follows the operating system.
 - `@mentions` are out (decision `.27`).
 
 ### 8.2 Slice 3: the builder agent
@@ -627,7 +636,8 @@ on the mission.
 - Slice 2 adds: the owner's answer on a decision card is recorded by rig-roll
   itself as a closed `[decision]` under that mission (through the `mx`
   command, when it is installed), and the Lead writes a Context Snapshot when
-  the factory is stopped.
+  the server is stopped, if it worked since it started (at most two minutes;
+  `rig-roll stop` waits up to three).
 - Without `mx` on the machine, the field is hidden and nothing else changes.
 
 ## 10. Testing

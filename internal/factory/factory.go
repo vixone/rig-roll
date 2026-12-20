@@ -24,6 +24,7 @@ type Options struct {
 	ID, Name, Project string
 	DefaultModel      string                       // "provider/id" for members with none stored; empty means Pi's own default
 	AgentDir          string                       // Pi's --agent-dir for members; empty means Pi's own
+	TeamTools         bool                         // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
 	OnChange          func(f *Factory)             // called when the factory's state, cards or items change
 	Env               func(member string) []string // extra environment for a member's Pi
 	ExtraArgs         func(member string) []string // extra flags for a member's Pi
@@ -54,9 +55,12 @@ type MemberState struct {
 	SessionCost map[string]float64 `json:"sessionCost,omitempty"`
 	// Handover is the note the member wrote for its next fresh session; it
 	// goes into the composed prompt until the next fresh start.
-	Handover string            `json:"handover,omitempty"`
-	Fresh    int               `json:"fresh,omitempty"`  // fresh starts within the current session line
-	Skills   map[string]string `json:"skills,omitempty"` // skill name to path, as Pi reported them
+	Handover string `json:"handover,omitempty"`
+	Fresh    int    `json:"fresh,omitempty"` // fresh starts within the current session line
+	// Tools is every tool the member's Pi has, as rig-roll's extension
+	// reported it from pi.getAllTools().
+	Tools  []ToolInfo        `json:"tools,omitempty"`
+	Skills map[string]string `json:"skills,omitempty"` // skill name to path, as Pi reported them
 }
 
 // ModelRef names one model.
@@ -100,6 +104,7 @@ type Factory struct {
 	git               bool
 
 	mu      sync.Mutex
+	notesMu sync.Mutex
 	def     *ofs.Factory
 	st      State
 	members []*Member
@@ -350,7 +355,8 @@ func (f *Factory) Def() *ofs.Factory {
 // Event is one thing the page shows, in order.
 type Event struct {
 	Seq    int64        `json:"seq"`
-	Kind   string       `json:"kind"` // delta text tool tool_end you error note item member
+	Kind   string       `json:"kind"`           // delta text tool tool_end you error note item member msg file
+	From   string       `json:"from,omitempty"` // msg: the member who sent it
 	Member string       `json:"member,omitempty"`
 	Text   string       `json:"text,omitempty"`
 	Tool   string       `json:"tool,omitempty"`
@@ -365,7 +371,7 @@ type Event struct {
 // kept reports whether an event is written to the member's events file.
 func (e Event) kept() bool {
 	switch e.Kind {
-	case "text", "tool", "tool_end", "you", "error", "note":
+	case "text", "tool", "tool_end", "you", "error", "note", "msg", "file":
 		return e.Member != ""
 	}
 	return false

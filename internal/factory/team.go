@@ -1,0 +1,495 @@
+package factory
+
+import (
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"rigroll/internal/store"
+)
+
+// TalkLimit is how many messages members may send each other in one
+// conversation without a word from the owner before delivery pauses.
+const TalkLimit = 20
+
+// Note is one thing a member keeps across sessions.
+type Note struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+	At   string `json:"at"`
+}
+
+// ToolInfo is one tool a member's Pi has, as the member's Pi reported it.
+type ToolInfo struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Parameters  string `json:"parameters,omitempty"`
+	Source      string `json:"source,omitempty"`
+	Active      bool   `json:"active"` // Pi declares it to the model
+}
+
+func (f *Factory) notesPath(member string) string {
+	return filepath.Join(f.dir, "notes", member+".json")
+}
+
+// Notes lists a member's notes.
+func (f *Factory) Notes(member string) []Note {
+	var ns []Note
+	store.ReadJSON(f.notesPath(member), &ns)
+	if ns == nil {
+		ns = []Note{}
+	}
+	return ns
+}
+
+// AddNote keeps a note for a member.
+func (f *Factory) AddNote(member, text string) (Note, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return Note{}, errors.New("The note is empty.")
+	}
+	if len(text) > 4000 {
+		return Note{}, errors.New("A note is at most 4,000 characters. Keep notes short; name files instead of pasting them.")
+	}
+	f.notesMu.Lock()
+	defer f.notesMu.Unlock()
+	ns := f.Notes(member)
+	if len(ns) >= 100 {
+		return Note{}, errors.New("This member already has 100 notes. Remove some with note_remove first.")
+	}
+	n := 1
+	for _, x := range ns {
+		if k := idNum(x.ID); k >= n {
+			n = k + 1
+		}
+	}
+	note := Note{ID: fmt.Sprintf("N-%d", n), Text: text, At: now()}
+	ns = append(ns, note)
+	if err := store.WriteJSON(f.notesPath(member), ns); err != nil {
+		return Note{}, err
+	}
+	f.emit(Event{Kind: "note", Member: member, Text: "Kept a note (" + note.ID + "): " + clip(text, 300)})
+	f.restartWhenIdle(member)
+	return note, nil
+}
+
+// RemoveNote drops one of a member's notes.
+func (f *Factory) RemoveNote(member, id string) error {
+	f.notesMu.Lock()
+	defer f.notesMu.Unlock()
+	ns := f.Notes(member)
+	out := ns[:0]
+	found := false
+	for _, x := range ns {
+		if x.ID == id {
+			found = true
+			continue
+		}
+		out = append(out, x)
+	}
+	if !found {
+		return fmt.Errorf("There is no note %s.", id)
+	}
+	if err := store.WriteJSON(f.notesPath(member), out); err != nil {
+		return err
+	}
+	f.restartWhenIdle(member)
+	f.changed()
+	return nil
+}
+
+// restartWhenIdle has a member's Pi start again with a fresh composed prompt
+// before its next request; its session continues.
+func (f *Factory) restartWhenIdle(member string) {
+	if m := f.Member(member); m != nil {
+		m.mu.Lock()
+		m.needRestart = true
+		m.mu.Unlock()
+	}
+}
+
+// conversationOf finds the conversation an item belongs to.
+func (f *Factory) conversationOf(id string) *Item {
+	it := f.items[id]
+	if it == nil {
+		return nil
+	}
+	if it.Kind != "conversation" && it.Parent != "" {
+		return f.items[it.Parent]
+	}
+	if it.Kind == "conversation" {
+		return it
+	}
+	return nil
+}
+
+// currentConversation is the conversation a member is working for: the
+// one named, or the one its current stage belongs to.
+func (f *Factory) currentConversation(m *Member, about string) *Item {
+	if about != "" {
+		if c := f.conversationOf(about); c != nil {
+			return c
+		}
+	}
+	m.mu.Lock()
+	cur := m.current
+	m.mu.Unlock()
+	if cur != "" {
+		return f.conversationOf(cur)
+	}
+	return nil
+}
+
+// MessageMember delivers one member's message to another.
+func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "", errors.New("The message is empty.")
+	}
+	src, dst := f.Member(from), f.Member(to)
+	if src == nil {
+		return "", fmt.Errorf("There is no member %q.", from)
+	}
+	if dst == nil {
+		return "", fmt.Errorf("There is no member %q. The members are: %s.", to, strings.Join(f.MemberNames(), ", "))
+	}
+	if dst == src {
+		return "", errors.New("That is you.")
+	}
+	f.mu.Lock()
+	conv := f.currentConversation(src, about)
+	prefix := ""
+	if conv != nil {
+		if d := conv.pending(); d != nil && d.Kind == "talk" {
+			f.mu.Unlock()
+			return "", fmt.Errorf("Delivery is paused: the members sent %d messages in %s without a word from the owner, and the owner has been asked whether you may go on.", TalkLimit, conv.ID)
+		}
+		conv.Talk++
+		if conv.Talk > TalkLimit {
+			d := &Decision{Kind: "talk", Question: fmt.Sprintf("The team has sent %d messages to each other in %s without a word from you. Let them go on?", TalkLimit, conv.ID),
+				Evidence: []string{"Yes lets them send another " + fmt.Sprint(TalkLimit) + ".", "No keeps delivery paused until you write in this conversation."}}
+			f.raiseCard(conv, d)
+			f.mu.Unlock()
+			f.changed()
+			return "", fmt.Errorf("Delivery is paused: the owner has been asked (%s) whether the team may go on talking.", d.ID)
+		}
+		conv.Blocks = append(conv.Blocks, Block{Who: from, To: to, Text: text, At: now()})
+		f.saveItem(conv)
+		prefix = " about " + conv.ID + " " + conv.Title
+	}
+	srcName := src.displayName()
+	f.mu.Unlock()
+	f.emit(Event{Kind: "msg", Member: to, Text: text, From: from, About: idOf(conv)})
+	f.emit(Event{Kind: "note", Member: from, Text: "Sent to " + dst.DisplayName() + ": " + clip(text, 300)})
+	msg := fmt.Sprintf("From %s (%s)%s:\n\n%s\n\nIf %s needs an answer, reply with the message_member tool.", srcName, from, prefix, text, srcName)
+	if err := dst.say(msg, ""); err != nil {
+		return "", err
+	}
+	if conv != nil {
+		dst.mu.Lock()
+		if dst.current == "" {
+			dst.current = conv.ID
+		}
+		dst.mu.Unlock()
+	}
+	f.changed()
+	return "Delivered to " + dst.DisplayName() + ".", nil
+}
+
+func idOf(it *Item) string {
+	if it == nil {
+		return ""
+	}
+	return it.ID
+}
+
+// raiseCard puts a card that is not part of the blueprint run on an item.
+// Call with f.mu held.
+func (f *Factory) raiseCard(it *Item, d *Decision) {
+	d.ID = f.nextID("D")
+	it.Decisions = append(it.Decisions, d)
+	it.State = "waiting"
+	it.Summary = d.Question
+	f.saveItem(it)
+	f.saveState()
+}
+
+// AskOwner puts a member's question to the owner as a decision card. The
+// answer is sent back to the member.
+func (f *Factory) AskOwner(member, question string, evidence []string, about string) (string, error) {
+	question = strings.TrimSpace(question)
+	if question == "" {
+		return "", errors.New("The question is empty.")
+	}
+	m := f.Member(member)
+	if m == nil {
+		return "", fmt.Errorf("There is no member %q.", member)
+	}
+	f.mu.Lock()
+	conv := f.currentConversation(m, about)
+	target := conv
+	if target == nil && about != "" {
+		target = f.items[about]
+	}
+	if target == nil {
+		f.mu.Unlock()
+		return "", errors.New("Name the conversation or item this is about (about: \"C-1\"); you are not working on one now.")
+	}
+	var ev []string
+	for _, e := range evidence {
+		if e = strings.TrimSpace(e); e != "" {
+			ev = append(ev, e)
+		}
+	}
+	d := &Decision{Kind: "ask", From: member, Question: question, Evidence: ev}
+	f.raiseCard(target, d)
+	target.Blocks = append(target.Blocks, Block{Who: member, To: "you", Text: "Question for you (" + d.ID + "): " + question, At: now()})
+	f.saveItem(target)
+	f.mu.Unlock()
+	f.changed()
+	return fmt.Sprintf("The owner has been asked (%s on %s). Their answer comes to you as a message. If your next step depends on it (and anything you were told to do only after asking does), end your turn now and wait; do only work that is independent of the answer.", d.ID, target.ID), nil
+}
+
+// FileRef is a file a member points the owner to.
+type FileRef struct {
+	Path    string `json:"path"`
+	Caption string `json:"caption"`
+}
+
+// SendFile shows the owner a file a member made or found. The path must be
+// inside the project or the factory's own folder.
+func (f *Factory) SendFile(member, path, caption string) (string, error) {
+	m := f.Member(member)
+	if m == nil {
+		return "", fmt.Errorf("There is no member %q.", member)
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(f.work, path)
+	}
+	abs, err := f.Inside(path)
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Stat(abs); err != nil {
+		return "", fmt.Errorf("There is no file %s.", abs)
+	}
+	f.mu.Lock()
+	if conv := f.currentConversation(m, ""); conv != nil {
+		conv.Blocks = append(conv.Blocks, Block{Who: member, To: "you", Text: strings.TrimSpace(caption), Files: []string{abs}, At: now()})
+		f.saveItem(conv)
+	}
+	f.mu.Unlock()
+	f.emit(Event{Kind: "file", Member: member, Text: strings.TrimSpace(caption), Raw: abs})
+	f.changed()
+	return "The owner can see " + abs + " now.", nil
+}
+
+// Inside makes a path absolute, resolves its links, and checks that it is
+// inside the project or the factory's own folder.
+func (f *Factory) Inside(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	real, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return "", fmt.Errorf("There is no file %s.", abs)
+	}
+	for _, root := range []string{f.Project, f.dir} {
+		r, err := filepath.EvalSymlinks(root)
+		if err != nil {
+			continue
+		}
+		if rel, err := filepath.Rel(r, real); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return real, nil
+		}
+	}
+	return "", fmt.Errorf("%s is outside the project, so it cannot be shown.", abs)
+}
+
+// UpdateItem lets a member change the state or summary of its own item.
+func (f *Factory) UpdateItem(member, id, state, summary string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	it := f.items[id]
+	if it == nil {
+		return "", fmt.Errorf("There is no item %s.", id)
+	}
+	if it.Member != member && member != f.def.Foreman {
+		return "", fmt.Errorf("%s belongs to %s; only it or the Lead can change it.", id, it.Member)
+	}
+	switch state {
+	case "":
+	case "open", "done":
+		if it.Kind == "conversation" {
+			return "", errors.New("Conversations are opened and closed by the owner and by rig-roll's run, not by tools.")
+		}
+		it.State = state
+	default:
+		return "", errors.New("The state is open or done.")
+	}
+	if s := strings.TrimSpace(summary); s != "" {
+		it.Summary = clip(s, 300)
+	}
+	it.Updated = now()
+	f.saveItem(it)
+	f.emit(Event{Kind: "item", Item: it.summary()})
+	return "Updated " + id + ".", nil
+}
+
+// SetTools records the tools a member's Pi reported.
+func (f *Factory) SetTools(member string, tools []ToolInfo) {
+	sort.Slice(tools, func(i, j int) bool { return tools[i].Name < tools[j].Name })
+	f.mu.Lock()
+	if ms := f.st.Members[member]; ms != nil {
+		ms.Tools = tools
+		f.saveState()
+	}
+	f.mu.Unlock()
+	f.changed()
+}
+
+// recordDecision writes the owner's answer to the factory's mission as a
+// closed [decision], when the factory names a mission and mx is installed.
+func (f *Factory) recordDecision(it *Item, d *Decision, said string) {
+	f.mu.Lock()
+	mission := f.st.Config.Mission
+	f.mu.Unlock()
+	if mission == "" || (f.opt.Mission != nil && !f.opt.Mission()) {
+		return
+	}
+	title := fmt.Sprintf("[decision] %s %s: %s -> %s", f.Name, it.ID, clip(d.Question, 120), clip(said, 80))
+	desc := fmt.Sprintf("Answered by the owner on the rig-roll page (factory %s, %s %q, card %s, %s).", f.Name, it.ID, it.Title, d.ID, d.Kind)
+	if len(d.Evidence) > 0 {
+		desc += "\nShown with the question:\n- " + strings.Join(d.Evidence, "\n- ")
+	}
+	go func() {
+		out, err := exec.Command("mx", "create", title, "--type", "decision", "--parent", mission, "--labels", "rig-roll,decision", "-d", desc, "--silent").Output()
+		if err != nil {
+			f.emit(Event{Kind: "error", Text: "The decision could not be recorded in the mission " + mission + ": " + err.Error()})
+			return
+		}
+		id := strings.TrimSpace(string(out))
+		exec.Command("mx", "close", id).Run()
+		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "Recorded in the mission as " + id + "."})
+	}()
+}
+
+// notesLocked reads a member's notes while the caller holds f.mu.
+func (f *Factory) notesLocked(member string) []Note { return f.Notes(member) }
+
+// MaxUpload is the largest file the owner can attach.
+const MaxUpload = 20 << 20
+
+// Upload keeps a file the owner attached in the factory's folder and
+// returns its path.
+func (f *Factory) Upload(name string, data []byte) (string, error) {
+	if len(data) > MaxUpload {
+		return "", errors.New("The file is larger than 20 MB.")
+	}
+	base := filepath.Base(strings.ReplaceAll(name, "\\", "/"))
+	var clean strings.Builder
+	for _, r := range base {
+		if r == '.' || r == '-' || r == '_' || (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
+			clean.WriteRune(r)
+		} else {
+			clean.WriteRune('-')
+		}
+	}
+	n := strings.TrimLeft(clean.String(), ".")
+	if n == "" {
+		n = "file"
+	}
+	path := filepath.Join(f.dir, "uploads", time.Now().UTC().Format("20060102-150405")+"-"+n)
+	if err := store.WriteFile(path, data); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+// attach checks the owner's attachments, names them in the message, and
+// reads the pictures for a model that takes images.
+func (f *Factory) attach(m *Member, text string, files []string) (string, []Image, error) {
+	var images []Image
+	var b strings.Builder
+	b.WriteString(text)
+	b.WriteString("\n\nThe owner attached:")
+	// Whether the model takes images is known once its Pi has started.
+	if err := m.ensure(); err != nil {
+		return "", nil, err
+	}
+	m.mu.Lock()
+	takesImages := m.images
+	m.mu.Unlock()
+	for _, p := range files {
+		abs, err := f.Inside(p)
+		if err != nil {
+			return "", nil, err
+		}
+		fmt.Fprintf(&b, "\n- %s", abs)
+		mime := map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}[strings.ToLower(filepath.Ext(abs))]
+		if mime != "" && takesImages {
+			data, err := os.ReadFile(abs)
+			if err != nil {
+				return "", nil, err
+			}
+			images = append(images, Image{Type: "image", Data: base64.StdEncoding.EncodeToString(data), MimeType: mime})
+			b.WriteString(" (shown to you as an image)")
+		}
+	}
+	return strings.TrimSpace(b.String()), images, nil
+}
+
+// UploadPath is the path of an uploaded file by its name, or "" when there
+// is no such upload.
+func (f *Factory) UploadPath(name string) string {
+	if name == "" || name != filepath.Base(name) || strings.HasPrefix(name, ".") {
+		return ""
+	}
+	p := filepath.Join(f.dir, "uploads", name)
+	if st, err := os.Stat(p); err != nil || !st.Mode().IsRegular() {
+		return ""
+	}
+	return p
+}
+
+// SnapshotOnStop has the Lead write a Context Snapshot into the factory's
+// mission before the server stops, when the factory names a mission, mx is
+// installed and the Lead worked since the server started. It waits at most
+// for limit.
+func (f *Factory) SnapshotOnStop(limit time.Duration) {
+	f.mu.Lock()
+	mission := f.st.Config.Mission
+	f.mu.Unlock()
+	if mission == "" || (f.opt.Mission != nil && !f.opt.Mission()) {
+		return
+	}
+	lead := f.member(f.def.Foreman)
+	if lead == nil {
+		return
+	}
+	lead.mu.Lock()
+	worked := lead.proc != nil && lead.worked
+	lead.mu.Unlock()
+	if !worked {
+		return
+	}
+	text := fmt.Sprintf("rig-roll is stopping. Add one Context Snapshot to the mission with `mx note %s`, in the format the mission rules give: "+
+		"the current state of this factory's conversations and the exact next action first, then what is still open. Keep it short. Do nothing else.", mission)
+	done := make(chan struct{})
+	go func() {
+		lead.ask(text)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(limit):
+		f.emit(Event{Kind: "error", Member: f.def.Foreman, Text: "The Lead did not finish its Context Snapshot before rig-roll stopped."})
+	}
+}

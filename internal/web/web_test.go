@@ -48,7 +48,8 @@ func start(t *testing.T) *env {
 	}
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	pitest.Use(t)
-	h, err := hub.New(hub.Options{Home: t.TempDir(), Templates: map[string]fs.FS{"starter": os.DirFS("../../templates/starter")}, Order: []string{"starter"}})
+	h, err := hub.New(hub.Options{Home: t.TempDir(), Templates: map[string]fs.FS{"starter": os.DirFS("../../templates/starter")}, Order: []string{"starter"},
+		URL: "http://127.0.0.1:1", AgentKey: []byte("test key")})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,152 @@
+// rig-roll's tools for the members of a factory. rig-roll writes this file
+// to <project>/.rig-roll/run/ and starts every member with `-e` on it. Each
+// tool calls back into the rig-roll server on 127.0.0.1 with the member's
+// own token; nothing else is reached.
+
+const URL = process.env.RIGROLL_URL ?? "";
+const TOKEN = process.env.RIGROLL_TOKEN ?? "";
+const FACTORY = process.env.RIGROLL_FACTORY ?? "";
+const MEMBER = process.env.RIGROLL_MEMBER ?? "";
+
+async function call(tool: string, body: unknown): Promise<string> {
+	if (!URL || !TOKEN) throw new Error("rig-roll's address is not set; this Pi was not started by rig-roll.");
+	const res = await fetch(`${URL}/api/agent/${tool}`, {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			Authorization: `Bearer ${TOKEN}`,
+			"X-Rigroll-Factory": FACTORY,
+			"X-Rigroll-Member": MEMBER,
+		},
+		body: JSON.stringify(body ?? {}),
+	});
+	const data: any = await res.json().catch(() => ({}));
+	if (!res.ok) throw new Error(data.error || `rig-roll answered ${res.status}`);
+	return typeof data.result === "string" ? data.result : JSON.stringify(data.result ?? data, null, 2);
+}
+
+const text = (s: string) => ({ content: [{ type: "text" as const, text: s }], details: {} });
+
+const str = (description: string) => ({ type: "string", description });
+const opt = (description: string) => ({ type: "string", description });
+
+export default function (pi: any) {
+	pi.registerTool({
+		name: "message_member",
+		label: "Message a team member",
+		description:
+			"Send a message to another member of your rig-roll team. It reaches them at once: as a steer while they work, as a new request when they are idle. Use it to ask a member something or hand them information; they answer with message_member too.",
+		promptSnippet: "Send a message to another member of the team",
+		parameters: {
+			type: "object",
+			properties: {
+				to: str("The member's worker name, e.g. builder"),
+				text: str("The message"),
+				about: opt("The conversation or item it is about, e.g. C-3 (optional; defaults to the one you work on)"),
+			},
+			required: ["to", "text"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("message_member", p));
+		},
+	});
+
+	pi.registerTool({
+		name: "ask_owner",
+		label: "Ask the owner",
+		description:
+			"Ask the person who owns the project a question that only they can decide. It becomes a decision card with Yes, No and a free answer; the answer is sent back to you as a message. Do not poll for it. If what you do next depends on the answer, end your turn and the answer will start your next one.",
+		promptSnippet: "Ask the owner to decide something",
+		parameters: {
+			type: "object",
+			properties: {
+				question: str("One question, answerable with yes or no or a short answer"),
+				evidence: { type: "array", items: { type: "string" }, description: "Up to five short facts the owner needs to decide" },
+				about: opt("The conversation or item it is about, e.g. C-3 (optional)"),
+			},
+			required: ["question"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("ask_owner", p));
+		},
+	});
+
+	pi.registerTool({
+		name: "note_add",
+		label: "Keep a note",
+		description:
+			"Keep a short note that you will have in every later session: facts about the project, how to run things, decisions to remember. Each new conversation starts a fresh session, so notes are your memory across conversations. Name files instead of pasting them.",
+		promptSnippet: "Keep a note for later sessions",
+		parameters: { type: "object", properties: { text: str("The note, at most a few lines") }, required: ["text"] },
+		async execute(_id: string, p: any) {
+			return text(await call("note_add", p));
+		},
+	});
+
+	pi.registerTool({
+		name: "note_list",
+		label: "List my notes",
+		description: "List the notes you keep, with their ids.",
+		parameters: { type: "object", properties: {} },
+		async execute() {
+			return text(await call("note_list", {}));
+		},
+	});
+
+	pi.registerTool({
+		name: "note_remove",
+		label: "Remove a note",
+		description: "Remove one of your notes that is wrong or no longer needed.",
+		parameters: { type: "object", properties: { id: str("The note's id, e.g. N-3") }, required: ["id"] },
+		async execute(_id: string, p: any) {
+			return text(await call("note_remove", p));
+		},
+	});
+
+	pi.registerTool({
+		name: "send_file",
+		label: "Show the owner a file",
+		description:
+			"Show the owner a file in the project: a screenshot, a report, a changed file. It appears on their page with a button to open its folder. The path must be inside the project.",
+		promptSnippet: "Show the owner a file",
+		parameters: {
+			type: "object",
+			properties: { path: str("Path of the file, absolute or relative to your working folder"), caption: opt("One line about it") },
+			required: ["path"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("send_file", p));
+		},
+	});
+
+	pi.registerTool({
+		name: "item_update",
+		label: "Update an item",
+		description: "Change the summary line of one of your items (e.g. T-2), or mark one of your work items open or done.",
+		parameters: {
+			type: "object",
+			properties: { id: str("The item, e.g. T-2"), state: opt("open or done (optional)"), summary: opt("A new one-line summary (optional)") },
+			required: ["id"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("item_update", p));
+		},
+	});
+
+	// Tell rig-roll every tool this Pi has, so its Tools page lists them truthfully.
+	pi.on("session_start", async () => {
+		try {
+			const active = new Set<string>(pi.getActiveTools?.() ?? []);
+			const all = (pi.getAllTools?.() ?? []).map((t: any) => ({
+				active: active.has(String(t.name ?? "")),
+				name: String(t.name ?? ""),
+				description: String(t.description ?? ""),
+				parameters: t.parameters ? JSON.stringify(t.parameters) : "",
+				source: String(t.sourceInfo?.source ?? t.source ?? ""),
+			}));
+			await call("tools", { tools: all });
+		} catch {
+			// The page falls back to the tools Pi has built in.
+		}
+	});
+}

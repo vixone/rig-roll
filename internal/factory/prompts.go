@@ -40,6 +40,20 @@ func (f *Factory) composePrompt(m *Member) string {
 		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a conversation. Answer those in exactly the form asked.\n\n")
 	}
 	b.WriteString("The owner may write to you directly. What the owner says outranks this prompt.\n")
+	if f.opt.TeamTools {
+		b.WriteString("\n## Working with the team\n\nrig-roll gives you tools for teamwork:\n")
+		b.WriteString("- message_member: send another member a message (they answer the same way). Use it when you need something from them; the stage hand-over still goes in your last message.\n")
+		b.WriteString("- ask_owner: put a question only the owner can decide on a decision card. The answer comes back to you as a message.\n")
+		b.WriteString("- note_add, note_list, note_remove: your notes. Every conversation starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project, the owner's preferences. Keep each note short.\n")
+		b.WriteString("- send_file: show the owner a file in the project, such as a screenshot or a report.\n")
+		b.WriteString("- item_update: change the summary of one of your items.\n")
+	}
+	if notes := f.notesLocked(m.Name); len(notes) > 0 {
+		b.WriteString("\n## Your notes\n\n")
+		for _, n := range notes {
+			fmt.Fprintf(&b, "- (%s) %s\n", n.ID, strings.ReplaceAll(strings.TrimSpace(n.Text), "\n", "\n  "))
+		}
+	}
 	if note := f.st.Members[m.Name].Handover; note != "" {
 		fmt.Fprintf(&b, "\n## Your handover note from your previous session\n\n%s\n", strings.TrimSpace(note))
 	}

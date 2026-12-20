@@ -106,7 +106,9 @@ const I = {
   list: ['rect:3,4,18,16,2', 'M9 4v16'], chat: ['rect:3,4,18,16,2', 'M15 4v16'], full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   sliders: ['M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0', 'circle:15,6,2.5', 'circle:9,12,2.5', 'circle:17,18,2.5'],
   chip: ['rect:5,5,14,14,2', 'M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3'],
-  send: 'M12 19V5M5 12l7-7 7 7', stop: 'fillrect:5,5,14,14,2', file: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5']
+  send: 'M12 19V5M5 12l7-7 7 7', stop: 'fillrect:5,5,14,14,2', file: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5'],
+  clip: 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.5 3.5 0 0 1 5 5L10 17.5a2 2 0 0 1-3-3l7.5-7.5',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'
 };
 
 const handlers = {};
@@ -149,7 +151,8 @@ const S = {
   modal: null, settings: null, switcher: false, swFid: '', drafts: {}, aboutOff: {}, composing: false,
   otherOpen: false, otherText: '', toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '' },
-  exportDir: '', cfgName: null, cfgMission: null, cfgHandover: null, saved: ''
+  exportDir: '', cfgName: null, cfgMission: null, cfgHandover: null, saved: '',
+  atts: {}, notes: {}, revealed: {}
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Conversations'],
@@ -279,6 +282,8 @@ function onFactoryEvent(e) {
     }
     case 'you': feed(e.member).push({ k: 'you', text: e.text, about: e.about }); break;
     case 'note': feed(e.member).push({ k: 'note', text: e.text }); break;
+    case 'msg': feed(e.member).push({ k: 'msg', from: e.from, text: e.text, about: e.about }); break;
+    case 'file': feed(e.member).push({ k: 'said', text: e.text || 'A file for you.', files: [e.raw] }); break;
     case 'error': if (e.member) feed(e.member).push({ k: 'error', text: e.text }); else toast(e.text); break;
     case 'member': soon('fac', loadFactory, 250); break;
     case 'item':
@@ -343,13 +348,16 @@ function statusOf(f) { return STATUS[f.status] || STATUS.idle; }
 // ---------- actions ----------
 async function send() {
   const mem = cur(); if (!mem || S.sending) return;
-  const text = (S.drafts[S.m] || '').trim(); if (!text) return;
+  const text = (S.drafts[S.m] || '').trim();
+  const atts = S.atts[S.m] || [];
+  if (!text && !atts.length) return;
+  if (atts.some((a) => !a.path)) { toast('The attachments are still uploading.'); return; }
   const openId = curOpenId();
   const about = openId && !S.aboutOff[S.m + ':' + openId] ? openId : '';
   S.sending = true; render();
   try {
-    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about });
-    S.drafts[S.m] = '';
+    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, files: atts.map((a) => a.path) });
+    S.drafts[S.m] = ''; S.atts[S.m] = [];
     const el = document.getElementById('say'); if (el) { el.value = ''; }
     if (r && r.item) { S.composing = false; S.open[S.m] = r.item; S.filter = 'all'; loadItem(r.item); syncAddress(); }
     loadFactory();
@@ -386,7 +394,46 @@ async function launch() {
     openFactory(r.id, '', '');
   } catch (e) { nf.busy = false; nf.error = e.message; render(); }
 }
-function openSettings(page) { S.settings = page || 'agent'; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); render(); }
+function openSettings(page) { S.settings = page || 'agent'; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); render(); }
+async function loadNotes() {
+  const m = S.m;
+  try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
+}
+function uploadURL(path) { return '/api/f/' + encodeURIComponent(S.fid) + '/uploads/' + encodeURIComponent(path.split(/[\\/]/).pop()); }
+function addFiles(list) {
+  const files = Array.prototype.slice.call(list || []);
+  const m = S.m, fid = S.fid;
+  const box = S.atts[m] || (S.atts[m] = []);
+  files.forEach((file) => {
+    if (file.size > 20 * 1024 * 1024) { toast(file.name + ' is larger than 20 MB.'); return; }
+    const a = { name: file.name || 'Pasted image', isImage: (file.type || '').indexOf('image/') === 0, path: '' };
+    box.push(a);
+    fetch('/api/f/' + encodeURIComponent(fid) + '/uploads?name=' + encodeURIComponent(file.name || 'pasted.png'), { method: 'POST', body: file })
+      .then((r) => r.json().then((d) => { if (!r.ok) throw new Error(d.error || 'The upload failed.'); a.path = d.path; render(); }))
+      .catch((e) => { const i = box.indexOf(a); if (i >= 0) box.splice(i, 1); toast(e.message); render(); });
+  });
+  render();
+}
+function fileRow(path) {
+  const shown = S.revealed[path];
+  return h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 6px 6px 10px; border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17' },
+    icon(I.file, 14, { stroke: '#9AA6BA' }),
+    h('span', { class: 'mono', title: path, style: 'font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap' }, path),
+    h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/reveal', { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px' },
+      (shown ? 'Shown in ' : 'Show in ') + (((S.fac && S.fac.revealLabel) || 'Show in Finder').replace(/^Show in /, ''))));
+}
+function setNotes(mem) {
+  const list = S.notes[mem.name];
+  if (!list) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…');
+  if (!list.length) return h('p', { style: 'margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA' }, 'No notes yet. ' + mem.displayName + ' writes one when it learns something worth keeping.');
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
+    list.map((nt) => card(
+      h('div', { style: 'display: flex; align-items: flex-start; gap: 10px' },
+        h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, nt.id),
+        h('p', { style: 'margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #D5DCE8' }, nt.text),
+        h('button', { class: 'hv', 'aria-label': 'Delete note ' + nt.id, onclick: async () => { try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/notes/' + encodeURIComponent(nt.id)); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 15))),
+      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Kept ' + new Date(nt.at).toLocaleString()))));
+}
 function focusSay() { setTimeout(() => { const el = document.getElementById('say'); if (el) el.focus(); }, 0); }
 function newConversation() {
   const lead = members().find((x) => x.lead); if (!lead) return;
@@ -635,11 +682,12 @@ function centrePane(mem, lk) {
               h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: ' + c },
                 h('span', { style: 'width: 8px; height: 8px; border-radius: 2px; background: ' + c }), nameOf(b.who),
                 h('span', { style: 'font-weight: 400; color: #9AA6BA' }, blockTo(b))),
-              h('p', { class: 'prose', style: b.who === 'rig-roll' ? 'font-size: 14px; color: #9AA6BA' : '' }, b.text));
+              b.text ? h('p', { class: 'prose', style: b.who === 'rig-roll' ? 'font-size: 14px; color: #9AA6BA' : '' }, b.text) : null,
+              (b.files || []).map(fileRow));
           }),
           dec ? h('div', { id: pendingDec ? 'decision-card' : null, style: 'display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 12px; border: 1px solid ' + (pendingDec ? 'rgba(251,191,36,.45)' : '#232C3D') + '; background: #131A27' },
             h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-              h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, 'Decision for you'),
+              h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, dec.kind === 'ask' ? 'Question from ' + nameOf(dec.from) : dec.kind === 'talk' ? 'Team talk paused' : 'Decision for you'),
               h('h2', { style: 'margin: 0; font-size: 18px; font-weight: 600' }, dec.question)),
             (dec.evidence || []).length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px' },
               dec.evidence.map((t) => h('li', { style: 'display: flex; gap: 10px; align-items: flex-start; color: #C3CCDA' }, icon(I.check, 16, { stroke: '#9AA6BA', style: 'flex: 0 0 auto; margin-top: 3px' }), h('span', { style: 'overflow-wrap: anywhere' }, t)))) : null,
@@ -656,7 +704,13 @@ function centrePane(mem, lk) {
                 h('span', { style: 'font-weight: 500; color: #C3CCDA' }, 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')))) : null))));
 }
 function feedEntry(e, lk) {
-  if (e.k === 'said') return h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said' }, e.text));
+  if (e.k === 'said') return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, h('p', { class: 'said' }, e.text), (e.files || []).map(fileRow));
+  if (e.k === 'msg') {
+    const c = blockColor(e.from);
+    return h('div', { style: 'display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-left: 2px solid ' + c + '; background: #0B0F17; border-radius: 0 8px 8px 0' },
+      h('span', { style: 'font-size: 12px; font-weight: 600; color: ' + c }, 'From ' + nameOf(e.from), e.about ? h('span', { class: 'mono', style: 'font-weight: 400; color: #9AA6BA; margin-left: 6px' }, e.about) : null),
+      h('p', { class: 'said' }, e.text));
+  }
   if (e.k === 'note') return h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said', style: 'font-size: 12px; color: #9AA6BA' }, e.text));
   if (e.k === 'error') return h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said', style: 'font-size: 13px; color: #FCA5A5; padding: 8px 10px; border: 1px solid rgba(248,113,113,.35); border-radius: 8px' }, e.text));
   if (e.k === 'tool') return h('div', { style: 'display: flex; flex-direction: column' },
@@ -683,7 +737,7 @@ function contextMeter(mem) {
   const p = Math.min(100, c.percent || 0), col = ctxColor(mem);
   const at = (S.fac && S.fac.handoverTokens) || 0;
   const label = 'Context ' + Math.round((c.tokens || 0) / 1000) + 'k of ' + Math.round(c.window / 1000) + 'k tokens' + (at ? '; fresh start at ' + Math.round(at / 1000) + 'k' : '');
-  return h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; margin-left: auto' },
+  return h('span', { style: 'order: 3; flex: 1 0 100%; display: inline-flex; align-items: center; gap: 6px' },
     h('span', { role: 'img', 'aria-label': label, title: label, style: 'width: 44px; height: 6px; border-radius: 999px; background: #0B0F17; border: 1px solid #2B3548; overflow: hidden' },
       h('span', { style: 'display: block; height: 100%; width: ' + p + '%; background: ' + col })),
     h('span', { class: 'mono', style: 'font-size: 11px; color: ' + (col === '#4ADE80' ? '#9AA6BA' : col) }, Math.round((c.tokens || 0) / 1000) + 'k'),
@@ -708,8 +762,8 @@ function chatPane(mem, lk, full) {
   const partial = S.partial[S.m];
   const tail = f.length > 400 ? f.slice(-400) : f;
   return h('aside', { class: 'pane', style: 'flex: ' + (full ? '1 1 auto' : '0 0 400px') + '; max-width: ' + (full ? 'none' : '400px') + '; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: #0E131D' },
-    h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px ' + pad + '; border-bottom: 1px solid #232C3D' },
-      h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; white-space: nowrap' },
+    h('div', { style: 'display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; row-gap: 8px; column-gap: 10px; padding: 12px ' + pad + '; border-bottom: 1px solid #232C3D' },
+      h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-weight: 600; flex: 0 0 auto; white-space: nowrap' },
         h('span', { style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + lk.color }), mem.displayName,
         (mem.context && mem.context.window) && !full ? null : h('span', { style: 'font-weight: 400; font-size: 12px; color: #9AA6BA' }, 'live session')),
       contextMeter(mem),
@@ -721,7 +775,12 @@ function chatPane(mem, lk, full) {
       tail.map((e) => feedEntry(e, lk)),
       partial ? h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said' }, partial)) : null,
       working ? h('span', { class: 'live mono', style: 'font-size: 12px; color: #4ADE80' }, mem.displayName + ' is working') : null),
-    h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px ' + pad + '; border-top: 1px solid #232C3D' },
+    h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files); }, style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px ' + pad + '; border-top: 1px solid #232C3D' },
+      (S.atts[S.m] || []).length ? h('div', { style: 'display: flex; flex-wrap: wrap; gap: 8px' },
+        (S.atts[S.m] || []).map((a, i) => h('div', { style: 'display: flex; align-items: flex-start; gap: 4px' },
+          a.isImage && a.path ? h('img', { src: uploadURL(a.path), alt: a.name, style: 'display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056' })
+            : h('span', { class: 'mono', style: 'display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' }, icon(I.file, 14, { stroke: '#9AA6BA' }), a.name, a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
+          h('button', { class: 'hv', onclick: () => { S.atts[S.m].splice(i, 1); render(); }, 'aria-label': 'Remove attachment', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA' }, icon(I.x, 12, { sw: '2.4' }))))) : null,
       newChip ? h('div', { style: 'display: flex; min-width: 0' },
         h('span', { style: 'display: inline-flex; align-items: center; gap: 7px; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 6px; border: 1px solid rgba(255,138,122,.45); background: rgba(255,138,122,.10); font-size: 12px; color: #FFB4A8; white-space: nowrap' },
           icon(I.plus, 12, { sw: '2.4' }), 'Starts a new conversation')) : null,
@@ -734,10 +793,14 @@ function chatPane(mem, lk, full) {
       h('label', { for: 'say', class: 'sr' }, 'Message'),
       h('textarea', { id: 'say', rows: '2', value: S.drafts[S.m] || '', oninput: (ev) => { S.drafts[S.m] = ev.target.value; },
         onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(); } },
+        onpaste: (ev) => { const fl = ev.clipboardData && ev.clipboardData.files; if (fl && fl.length) { ev.preventDefault(); addFiles(fl); } },
         placeholder: working ? 'Steer the current run' : newChip ? 'Say what you want done. The Lead opens a conversation for it.' : 'Message ' + mem.displayName + '.',
         style: 'width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (working ? lk.color : '#334056') + '; background: #0B0F17; line-height: 1.45' }),
       h('div', { style: 'display: flex; align-items: center; gap: 8px' },
         h('button', { class: 'hv', onclick: () => openSettings('agent'), style: 'display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0E131D; font-size: 13px; color: #9AA6BA' }, icon(I.sliders, 14), 'Settings'),
+        h('label', { class: 'hv', style: 'position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0E131D; font-size: 13px; color: #9AA6BA; cursor: pointer' },
+          icon(I.clip, 14), 'Attach',
+          h('input', { type: 'file', multiple: true, onchange: (ev) => { addFiles(ev.target.files); ev.target.value = ''; }, class: 'sr' })),
         h('div', { style: 'flex: 1' }),
         working ? h('button', { class: 'no', onclick: stopMember, style: 'display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600' }, icon(I.stop, 12), 'Stop') : null,
         h('button', { class: 'pri', onclick: send, disabled: S.sending, style: 'display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, icon(I.send, 14, { sw: '2.4' }), working ? 'Steer' : 'Send'))));
@@ -834,11 +897,12 @@ function viewSettings() {
     agent: [mem.displayName + ' settings', 'What this member runs on. Model and thinking apply at once; a new name applies from its next message.'],
     prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
+    notes: [mem.displayName + ' notes', 'Short notes this member keeps for itself. They are in every session it starts, so they carry over between conversations.'],
     factory: ['Factory config', 'Set when the factory was launched.'],
     models: ['Team models', 'Which model each member of ' + (f.name || '') + ' runs on.'],
     keys: ['Hotkeys', 'They work when you are not typing in a box.']
   }[page] || ['', ''];
-  const nav = [['h', 'Member: ' + mem.displayName], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['h', 'Factory'], ['models', 'Team models'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']];
+  const nav = [['h', 'Member: ' + mem.displayName], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']];
   return h('div', { style: 'position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 20px; background: rgba(4, 7, 12, 0.84); overflow: auto' },
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'set-title', style: 'width: 100%; max-width: 920px; box-sizing: border-box; display: flex; flex-wrap: wrap; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
       h('div', { style: 'flex: 1 1 200px; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: #101622; border-right: 1px solid #232C3D' },
@@ -852,7 +916,7 @@ function viewSettings() {
           h('div', { style: 'display: flex; align-items: center; gap: 10px' },
             S.saved ? h('span', { style: 'font-size: 13px; color: #4ADE80' }, S.saved) : null,
             h('button', { class: 'hv', onclick: () => { S.settings = null; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' })))),
-        page === 'agent' ? setAgent(mem) : page === 'prompt' ? setPrompt(mem) : page === 'tools' ? setTools(mem) : page === 'models' ? setModels() : page === 'factory' ? setFactory(f) : setKeys())));
+        page === 'agent' ? setAgent(mem) : page === 'prompt' ? setPrompt(mem) : page === 'tools' ? setTools(mem) : page === 'notes' ? setNotes(mem) : page === 'models' ? setModels() : page === 'factory' ? setFactory(f) : setKeys())));
 }
 function card(...kids) { return h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' }, kids); }
 function setAgent(mem) {
@@ -912,7 +976,11 @@ function setPrompt(mem) {
 function setTools(mem) {
   const off = mem.toolsOff || [];
   const lk = memberLook(mem);
-  const groups = [['Coding', TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }))], ['Skills', (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, what: 'A skill Pi loads for this member.', params: 'skill, no parameters' }))]];
+  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_remove', 'send_file', 'item_update'];
+  const rep = (mem.tools || []).filter((t) => t.active || off.indexOf(t.name) >= 0);
+  const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
+  const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && TEAM.indexOf(t.name) < 0).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));
+  const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && TEAM.indexOf(t.name) < 0).map(asRow)], ['Skills', (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, what: 'A skill Pi loads for this member.', params: 'skill, no parameters' }))]];
   const all = groups.reduce((a, g) => a.concat(g[1]), []);
   const toggle = (key) => { const now = off.indexOf(key) >= 0 ? off.filter((x) => x !== key) : off.concat([key]); patchMember(mem.name, { toolsOff: now }, 'Applies from the next message.'); };
   const sw = (t) => { const on = off.indexOf(t.key) < 0; return h('button', { role: 'switch', 'aria-checked': String(on), 'aria-label': t.name, onclick: () => toggle(t.key), style: 'flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: ' + (on ? '#4ADE80' : '#0B0F17') + '; display: flex; justify-content: ' + (on ? 'flex-end' : 'flex-start') }, h('span', { style: 'width: 20px; height: 20px; border-radius: 50%; background: ' + (on ? '#06240F' : '#9AA6BA') })); };
@@ -933,7 +1001,7 @@ function setTools(mem) {
               h('span', { style: 'font-size: 13px; color: #C3CCDA' }, t.what)), sw(t)),
           S.toolView === 'params' ? h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border: 1px solid #232C3D; border-radius: 6px; background: #0B0F17; font-size: 12px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word' }, t.params) : null)))),
     (mem.skills || []).length ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Skills are listed once the member has started; Pi reports them then.'),
-    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Tools added by Pi extensions are not listed here: Pi does not report them to rig-roll. They stay on.'));
+    rep.length ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'The full list, with rig-roll\'s team tools and any from Pi extensions, appears once ' + mem.displayName + '\'s Pi has started.'));
 }
 function setModels() {
   const ms = members();

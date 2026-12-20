@@ -264,9 +264,13 @@ func templates() (map[string]fs.FS, []string) {
 	return m, []string{"starter", "debug", "rig-roll"}
 }
 
-func newHub(model string) (*hub.Hub, error) {
+func newHub(model string) (*hub.Hub, error) { return newHubAt(model, "", nil) }
+
+// newHubAt makes the hub for a server at url; members then get the team
+// tools, which call back with tokens made from key.
+func newHubAt(model, url string, key []byte) (*hub.Hub, error) {
 	tpl, order := templates()
-	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, Mission: web.HasMX})
+	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, Mission: web.HasMX, URL: url, AgentKey: key})
 }
 
 func serve(args []string) error {
@@ -282,7 +286,9 @@ func serve(args []string) error {
 	if err != nil {
 		return fmt.Errorf("The port %d on 127.0.0.1 is taken by another program. Stop it, or choose another port with --port.", sf.port)
 	}
-	h, err := newHub(sf.model)
+	key := make([]byte, 32)
+	rand.Read(key)
+	h, err := newHubAt(sf.model, "http://"+addr, key)
 	if err != nil {
 		ln.Close()
 		return err
@@ -341,15 +347,22 @@ func stop() error {
 		return err
 	}
 	resp.Body.Close()
-	deadline := time.Now().Add(60 * time.Second)
+	// Leads of factories with a mission write a Context Snapshot first,
+	// which can take up to two minutes.
+	deadline := time.Now().Add(3 * time.Minute)
+	said := false
 	for time.Now().Before(deadline) {
 		if !platform.Alive(si.PID) {
 			fmt.Println("rig-roll stopped.")
 			return nil
 		}
+		if !said && time.Until(deadline) < 170*time.Second {
+			fmt.Println("Stopping. Leads with a mission are writing their Context Snapshot…")
+			said = true
+		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	return fmt.Errorf("The server (process %d) is still stopping its members after a minute.", si.PID)
+	return fmt.Errorf("The server (process %d) is still stopping its members after three minutes.", si.PID)
 }
 
 func openCmd(args []string) error {

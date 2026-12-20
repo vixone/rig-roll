@@ -1,0 +1,162 @@
+package web
+
+import (
+	"crypto/subtle"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"path/filepath"
+	"strings"
+
+	"rigroll/internal/factory"
+	"rigroll/internal/platform"
+)
+
+// agent answers a tool call from a member's Pi. It is reached without the
+// page's Origin, so it needs the member's own token.
+func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
+	fid, member := r.Header.Get("X-Rigroll-Factory"), r.Header.Get("X-Rigroll-Member")
+	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	want := s.Hub.AgentToken(fid, member)
+	if want == "" || subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
+		fail(w, http.StatusUnauthorized, errors.New("This call needs a member's token."))
+		return
+	}
+	f := s.Hub.Factory(fid)
+	if f == nil || f.Member(member) == nil {
+		fail(w, http.StatusNotFound, errors.New("There is no such factory or member."))
+		return
+	}
+	var in struct {
+		To, Text, About, Question, ID, Path, Caption, State, Summary string
+		Evidence                                                     []string
+		Tools                                                        []factory.ToolInfo
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	var out any
+	var err error
+	switch r.PathValue("tool") {
+	case "message_member":
+		out, err = f.MessageMember(member, in.To, in.Text, in.About)
+	case "ask_owner":
+		out, err = f.AskOwner(member, in.Question, in.Evidence, in.About)
+	case "note_add":
+		var n factory.Note
+		if n, err = f.AddNote(member, in.Text); err == nil {
+			out = "Kept as " + n.ID + ". You will have it in every later session."
+		}
+	case "note_list":
+		ns := f.Notes(member)
+		if len(ns) == 0 {
+			out = "You keep no notes yet."
+		} else {
+			var b strings.Builder
+			for _, n := range ns {
+				fmt.Fprintf(&b, "%s: %s\n", n.ID, n.Text)
+			}
+			out = b.String()
+		}
+	case "note_remove":
+		if err = f.RemoveNote(member, in.ID); err == nil {
+			out = "Removed " + in.ID + "."
+		}
+	case "send_file":
+		out, err = f.SendFile(member, in.Path, in.Caption)
+	case "item_update":
+		out, err = f.UpdateItem(member, in.ID, in.State, in.Summary)
+	case "tools":
+		f.SetTools(member, in.Tools)
+		out = "ok"
+	default:
+		fail(w, http.StatusNotFound, errors.New("There is no such tool."))
+		return
+	}
+	if err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]any{"result": out})
+}
+
+// upload keeps a file the owner attached.
+func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, factory.MaxUpload+1))
+	if err != nil || len(data) > factory.MaxUpload {
+		fail(w, http.StatusRequestEntityTooLarge, errors.New("The file is larger than 20 MB."))
+		return
+	}
+	path, err := f.Upload(r.URL.Query().Get("name"), data)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	reply(w, 200, map[string]string{"path": path})
+}
+
+// reveal shows a file in the system's file manager, when it is inside the
+// project or the factory's own folder.
+func (s *Server) reveal(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ Path string }
+	if !read(w, r, &in) {
+		return
+	}
+	abs, err := f.Inside(in.Path)
+	if err != nil {
+		fail(w, http.StatusForbidden, err)
+		return
+	}
+	if err := platform.Reveal(abs); err != nil {
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	reply(w, 200, f.Notes(r.PathValue("m")))
+}
+
+func (s *Server) removeNote(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	if err := f.RemoveNote(r.PathValue("m"), r.PathValue("n")); err != nil {
+		fail(w, http.StatusNotFound, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+// uploaded serves an attached picture back to the page for its preview.
+func (s *Server) uploaded(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	p := f.UploadPath(r.PathValue("name"))
+	types := map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+	ct := types[strings.ToLower(filepath.Ext(p))]
+	if p == "" || ct == "" {
+		fail(w, http.StatusNotFound, errors.New("There is no such picture."))
+		return
+	}
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	http.ServeFile(w, r, p)
+}

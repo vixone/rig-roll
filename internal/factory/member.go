@@ -2,6 +2,7 @@ package factory
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +16,9 @@ import (
 	"rigroll/internal/pirun"
 	"rigroll/internal/store"
 )
+
+//go:embed rigroll-tools.ts
+var toolsExtension []byte
 
 // Member is one standing agent of the team: a worker of the factory's
 // definition and the Pi process that plays it.
@@ -38,9 +42,12 @@ type Member struct {
 	aborted     bool
 	activity    string // what the engine has it on, e.g. "Working on T-4"
 	replyTo     string // a conversation the member's next answer belongs to
+	current     string // the conversation or item the member last worked for
+	worked      bool   // it has been asked something since rig-roll started it
 	needRestart bool
 	ctx         ContextUsage
 	liveModel   *ModelRef
+	images      bool     // the model takes images
 	tail        []string // the last lines Pi wrote on stderr
 }
 
@@ -192,6 +199,13 @@ func (m *Member) start() error {
 			}
 		}
 	}
+	if f.opt.TeamTools {
+		ext := filepath.Join(run, "rigroll-tools.ts")
+		if err := store.WriteFile(ext, toolsExtension); err != nil {
+			return err
+		}
+		args = append(args, "-e", ext)
+	}
 	if f.opt.ExtraArgs != nil {
 		args = append(args, f.opt.ExtraArgs(m.Name)...)
 	}
@@ -235,8 +249,9 @@ func (m *Member) start() error {
 	if resp, err := p.Call(ctx, map[string]any{"type": "get_state"}); err == nil {
 		var st struct {
 			Model *struct {
-				ID       string `json:"id"`
-				Provider string `json:"provider"`
+				ID       string   `json:"id"`
+				Provider string   `json:"provider"`
+				Input    []string `json:"input"`
 			} `json:"model"`
 			ThinkingLevel string `json:"thinkingLevel"`
 		}
@@ -244,6 +259,7 @@ func (m *Member) start() error {
 		f.mu.Lock()
 		if st.Model != nil {
 			m.liveModel = &ModelRef{st.Model.Provider, st.Model.ID}
+			m.images = contains(st.Model.Input, "image")
 			if m.state().Model == nil {
 				m.state().Model = &ModelRef{st.Model.Provider, st.Model.ID}
 			}
@@ -578,7 +594,7 @@ func (m *Member) askLocked(text string) (reply string, aborted bool, err error) 
 			m.mu.Unlock()
 			continue
 		}
-		m.busy, m.idle, m.status, m.runText, m.aborted = true, make(chan struct{}), "working", "", false
+		m.busy, m.idle, m.status, m.runText, m.aborted, m.worked = true, make(chan struct{}), "working", "", false, true
 		done := m.idle
 		m.mu.Unlock()
 		m.f.emitMember(m)
@@ -615,7 +631,16 @@ func (m *Member) askLocked(text string) (reply string, aborted bool, err error) 
 // say gives the owner's words to the member: as a steer while it works, as
 // a new request when it is idle. replyTo names a conversation its answer
 // belongs to.
-func (m *Member) say(text, replyTo string) error {
+func (m *Member) say(text, replyTo string) error { return m.sayWith(text, replyTo, nil) }
+
+// Image is a picture sent to a member whose model takes images.
+type Image struct {
+	Type     string `json:"type"`
+	Data     string `json:"data"`
+	MimeType string `json:"mimeType"`
+}
+
+func (m *Member) sayWith(text, replyTo string, images []Image) error {
 	if err := m.ensure(); err != nil {
 		return err
 	}
@@ -628,21 +653,28 @@ func (m *Member) say(text, replyTo string) error {
 	m.mu.Lock()
 	working := m.busy
 	if !working {
-		m.busy, m.idle, m.status, m.runText, m.aborted = true, make(chan struct{}), "working", "", false
+		m.busy, m.idle, m.status, m.runText, m.aborted, m.worked = true, make(chan struct{}), "working", "", false, true
 	}
 	if replyTo != "" {
 		m.replyTo = replyTo
 	}
 	m.mu.Unlock()
 	m.f.emitMember(m)
+	cmd := func(typ string) map[string]any {
+		c := map[string]any{"type": typ, "message": text}
+		if len(images) > 0 {
+			c["images"] = images
+		}
+		return c
+	}
 	if working {
-		_, err := p.Call(ctx, map[string]any{"type": "steer", "message": text})
+		_, err := p.Call(ctx, cmd("steer"))
 		return err
 	}
-	resp, err := p.Call(ctx, map[string]any{"type": "prompt", "message": text})
+	resp, err := p.Call(ctx, cmd("prompt"))
 	if err != nil && strings.Contains(err.Error(), "already") {
 		// It started working in the meantime: steer instead.
-		_, err = p.Call(ctx, map[string]any{"type": "steer", "message": text})
+		_, err = p.Call(ctx, cmd("steer"))
 		return err
 	}
 	if err != nil {
@@ -705,7 +737,8 @@ func (m *Member) useSession(id, why string) {
 // HandoverPrompt asks a member for the note it starts its next session with.
 const HandoverPrompt = "You are about to continue in a fresh session, which will not have this conversation. " +
 	"Write a handover note for yourself: what you are working on, what was decided and why, the files involved " +
-	"(name them, do not paste them), and what comes next. Keep it under 400 words. Reply with the note only."
+	"(name them, do not paste them), and what comes next. Keep it under 400 words. First save anything that should " +
+	"outlive this conversation with note_add, if you have that tool. Then reply with the handover note only."
 
 // Fresh has the member write a handover note, then starts it on a new
 // session that begins with that note.

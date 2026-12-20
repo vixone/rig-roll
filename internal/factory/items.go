@@ -28,20 +28,23 @@ type Item struct {
 	Blocks    []Block     `json:"blocks"`
 	Decisions []*Decision `json:"decisions,omitempty"`
 	Run       *Run        `json:"run,omitempty"`
+	Talk      int         `json:"talk,omitempty"` // member messages since the owner last wrote here
 }
 
 // Block is one message in an item's read view.
 type Block struct {
-	Who  string `json:"who"` // "you", "rig-roll" or a member name
-	To   string `json:"to"`  // "you", a member name, or ""
-	Text string `json:"text"`
-	At   string `json:"at"`
+	Who   string   `json:"who"` // "you", "rig-roll" or a member name
+	To    string   `json:"to"`  // "you", a member name, or ""
+	Text  string   `json:"text"`
+	Files []string `json:"files,omitempty"` // files shown with the block
+	At    string   `json:"at"`
 }
 
 // Decision is a card waiting for the owner's Yes, No or Other.
 type Decision struct {
 	ID         string   `json:"id"`
-	Kind       string   `json:"kind"` // gate | merge | limit | route
+	Kind       string   `json:"kind"`           // gate | merge | limit | route | ask | talk
+	From       string   `json:"from,omitempty"` // ask: the member who asked
 	Gate       string   `json:"gate,omitempty"`
 	Question   string   `json:"question"`
 	Evidence   []string `json:"evidence"`
@@ -181,13 +184,27 @@ func prefix(worker, role string) string {
 // Say handles a message the owner typed in a member's chat box. about names
 // the open item when the About chip is on.
 func (f *Factory) Say(member, text, about string) (string, error) {
+	return f.SayWith(member, text, about, nil)
+}
+
+// SayWith is Say with files the owner attached (uploads in the factory's
+// folder). Each file is named in the message by its path; pictures also go
+// to the member as images when its model takes them.
+func (f *Factory) SayWith(member, text, about string, files []string) (string, error) {
 	text = strings.TrimSpace(text)
-	if text == "" {
+	if text == "" && len(files) == 0 {
 		return "", errors.New("There is nothing to send.")
 	}
 	m := f.Member(member)
 	if m == nil {
 		return "", fmt.Errorf("This factory has no member called %q.", member)
+	}
+	var images []Image
+	if len(files) > 0 {
+		var err error
+		if text, images, err = f.attach(m, text, files); err != nil {
+			return "", err
+		}
 	}
 	lead := f.Lead()
 	if about == "" && member == lead {
@@ -197,7 +214,7 @@ func (f *Factory) Say(member, text, about string) (string, error) {
 	}
 	if about == "" {
 		f.emit(Event{Kind: "you", Member: member, Text: text})
-		return "", m.say(text, "")
+		return "", m.sayWith(text, "", images)
 	}
 	f.mu.Lock()
 	it := f.items[about]
@@ -207,6 +224,10 @@ func (f *Factory) Say(member, text, about string) (string, error) {
 	}
 	title, isConv := it.Title, it.Kind == "conversation"
 	replyTo := ""
+	if c := f.conversationOf(it.ID); c != nil && c.Talk > 0 {
+		c.Talk = 0 // the owner has written in this conversation
+		f.saveItem(c)
+	}
 	if isConv {
 		it.Blocks = append(it.Blocks, Block{Who: "you", To: member, Text: text, At: now()})
 		replyTo = it.ID
@@ -239,8 +260,11 @@ func (f *Factory) Say(member, text, about string) (string, error) {
 		// A message about a conversation's work goes to that conversation's session.
 		m.useSession(f.ConversationSession(member, conv), fmt.Sprintf("Back in the session for %s.", conv))
 	}
+	m.mu.Lock()
+	m.current = conv
+	m.mu.Unlock()
 	f.emit(Event{Kind: "you", Member: member, Text: text, About: about})
-	return "", m.say("["+about+" "+title+"] "+text, replyTo)
+	return "", m.sayWith("["+about+" "+title+"] "+text, replyTo, images)
 }
 
 func lastFrom(it *Item, who string) string {
@@ -334,19 +358,48 @@ func (f *Factory) Answer(decision, answer, text string) error {
 	}
 	d.Answer, d.Text, d.AnsweredAt = answer, text, now()
 	said := map[string]string{"yes": "Yes", "no": "No", "other": text}[answer]
-	it.Blocks = append(it.Blocks, Block{Who: "you", To: f.def.Foreman, Text: "Decision: " + said, At: now()})
+	to := f.def.Foreman
+	if d.Kind == "ask" && d.From != "" {
+		to = d.From
+	}
+	it.Blocks = append(it.Blocks, Block{Who: "you", To: to, Text: "Decision: " + said, At: now()})
 	it.State = "open"
 	if it.pending() != nil {
 		it.State = "waiting"
 	}
 	it.Summary = "You answered: " + said
-	if it.Run != nil && it.Run.Paused == "decision" {
-		it.Run.Paused = ""
-		f.enqueue(it.ID)
+	var deliver func()
+	switch d.Kind {
+	case "ask":
+		// A member asked; the answer goes back to it, and the run is not touched.
+		if m := f.member(d.From); m != nil {
+			msg := fmt.Sprintf("The owner answered your question %s (%q): %s", d.ID, d.Question, said)
+			about := it.ID
+			deliver = func() { m.say("["+about+"] "+msg, "") }
+		}
+	case "talk":
+		if answer != "no" {
+			it.Talk = 0
+		}
+		if answer == "other" {
+			if lead := f.member(f.def.Foreman); lead != nil {
+				about, msg := it.ID, text
+				deliver = func() { lead.say("["+about+"] The owner says: "+msg, about) }
+			}
+		}
+	default:
+		if it.Run != nil && it.Run.Paused == "decision" {
+			it.Run.Paused = ""
+			f.enqueue(it.ID)
+		}
 	}
 	f.saveItem(it)
 	f.saveState()
 	f.mu.Unlock()
+	f.recordDecision(it, d, said)
+	if deliver != nil {
+		go deliver()
+	}
 	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "You answered " + d.ID + " on " + it.ID + ": " + said})
 	f.wakeEngine()
 	return nil
@@ -365,8 +418,13 @@ func (f *Factory) waiting() []Waiting {
 	for _, it := range f.items {
 		if d := it.pending(); d != nil && it.State != "done" {
 			kind := "Decision from " + Title(f.def.Foreman)
-			if d.Kind == "merge" {
+			switch d.Kind {
+			case "merge":
 				kind = "Merge"
+			case "ask":
+				kind = "Question from " + f.memberName(d.From)
+			case "talk":
+				kind = "Team talk paused"
 			}
 			out = append(out, Waiting{it.ID, d.ID, kind, d.Question})
 		}
@@ -389,6 +447,7 @@ type MemberInfo struct {
 	Cost        float64      `json:"cost"`
 	ToolsOff    []string     `json:"toolsOff"`
 	Skills      []string     `json:"skills"`
+	Tools       []ToolInfo   `json:"tools"` // as the member's Pi reported them; empty until it has started
 	Running     bool         `json:"running"`
 	Lead        bool         `json:"lead"`
 	Session     string       `json:"session"`
@@ -399,7 +458,7 @@ func (f *Factory) memberInfo(m *Member) MemberInfo {
 	m.mu.Lock()
 	info := MemberInfo{Name: m.Name, Role: m.Role, DisplayName: m.displayName(), Key: m.Index + 1, Status: m.status,
 		Context: m.ctx, Cost: ms.Cost, ToolsOff: append([]string{}, ms.ToolsOff...), Running: m.proc != nil,
-		Thinking: ms.Thinking, Lead: m.Name == f.def.Foreman, Session: ms.SessionID}
+		Thinking: ms.Thinking, Lead: m.Name == f.def.Foreman, Session: ms.SessionID, Tools: ms.Tools}
 	activity := m.activity
 	m.mu.Unlock()
 	if ms.Model != nil {
