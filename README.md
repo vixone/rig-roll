@@ -44,4 +44,6 @@ The team is an Open Factory Spec folder: `factory.yaml` and `workers/<name>/work
     go test ./... && go vet ./...
     go build -o ~/.local/bin/rig-roll .
 
+To see new work, build again, then run `rig-roll stop` and `rig-roll up`. The running server keeps using the old program until you restart it. Work done on a branch shows only after it is merged into the branch you build from.
+
 The design is in `docs/superpowers/specs/`; the agreed look is `docs/mockup/hub-and-factory.dc.html`.
