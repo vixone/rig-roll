@@ -37,12 +37,16 @@ type Member struct {
 	status      string // idle | working | ended
 	busy        bool
 	idle        chan struct{} // closed while the member is not working
-	runText     string        // the last thing said in the current run
+	runText     string        // the last thing said in the current run, not counting replies to side messages
+	userMsgs    int           // the messages given to the current run so far
+	side        bool          // the run is answering a message that came in during it (a steer)
+	sideText    string        // the last thing said in reply to such a message
+	sideLast    bool          // the last thing said in the run was sideText
 	lastText    string        // the last thing said in the last finished run
 	runErr      string        // the model error the current run's last message ended on
 	lastErr     string        // the same for the last finished run
 	aborted     bool
-	activity    string // what the engine has it on, e.g. "Working on S-4"
+	activity    string // what the engine has it on, e.g. "Working on S-4 for T-2"
 	replyTo     string // a conversation the member's next answer belongs to
 	current     string // the conversation or item the member last worked for
 	needRestart bool
@@ -72,6 +76,26 @@ func (m *Member) DisplayName() string {
 	m.f.mu.Lock()
 	defer m.f.mu.Unlock()
 	return m.displayName()
+}
+
+// rebuilds says whether the member gets hub_rebuild: the Lead of a team on
+// rig-roll's own checkout.
+func (f *Factory) rebuilds(m *Member) bool {
+	return f.opt.TeamTools && f.opt.CanRebuild && m.Name == f.def.Foreman
+}
+
+// memberEnv is the environment a member's Pi gets on top of rig-roll's own.
+func (f *Factory) memberEnv(m *Member) []string {
+	// rig-roll keeps members' sessions by id and does its own handover, so
+	// an extension that replaces the session behind its back is turned off.
+	env := []string{"PI_AUTO_HANDOVER_ENABLED=0"}
+	if f.opt.Env != nil {
+		env = append(env, f.opt.Env(m.Name)...)
+	}
+	if f.rebuilds(m) {
+		env = append(env, "RIGROLL_CAN_REBUILD=1")
+	}
+	return env
 }
 
 func (m *Member) displayName() string {
@@ -193,6 +217,9 @@ func (m *Member) start() error {
 		// The worker's own allowlist, with rig-roll's team tools.
 		if f.opt.TeamTools {
 			allow = append(append([]string(nil), allow...), TeamToolNames...)
+			if f.rebuilds(m) {
+				allow = append(allow, "hub_rebuild")
+			}
 		}
 		args = append(args, "--tools", strings.Join(allow, ","))
 	}
@@ -223,12 +250,7 @@ func (m *Member) start() error {
 	if f.opt.ExtraArgs != nil {
 		args = append(args, f.opt.ExtraArgs(m.Name)...)
 	}
-	// rig-roll keeps members' sessions by id and does its own handover, so
-	// an extension that replaces the session behind its back is turned off.
-	env := []string{"PI_AUTO_HANDOVER_ENABLED=0"}
-	if f.opt.Env != nil {
-		env = append(env, f.opt.Env(m.Name)...)
-	}
+	env := f.memberEnv(m)
 	raw, err := os.OpenFile(filepath.Join(agents, m.Name+".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
@@ -394,6 +416,9 @@ func (m *Member) onEvent(e pirun.Event) {
 	f := m.f
 	switch e.Type {
 	case "agent_start":
+		m.mu.Lock()
+		m.userMsgs, m.side, m.sideText, m.sideLast = 0, false, "", false
+		m.mu.Unlock()
 		m.setBusy(true)
 	case "message_update":
 		var u struct {
@@ -413,6 +438,17 @@ func (m *Member) onEvent(e pirun.Event) {
 			}
 		}
 		e.Decode(&msg)
+		if msg.Message.Role == "user" {
+			// The run's first message is what it was asked to do. A message
+			// that comes in later (another member's message_member, the
+			// owner's words) is a side message: the reply to it is not the
+			// run's answer, so it never becomes a stage's hand-over.
+			m.mu.Lock()
+			m.side = m.userMsgs > 0
+			m.userMsgs++
+			m.mu.Unlock()
+			return
+		}
 		if msg.Message.Role != "assistant" {
 			return
 		}
@@ -426,7 +462,12 @@ func (m *Member) onEvent(e pirun.Event) {
 		}
 		if text := strings.Join(said, "\n\n"); text != "" {
 			m.mu.Lock()
-			m.runText = text
+			m.sideLast = m.side
+			if m.side {
+				m.sideText = text
+			} else {
+				m.runText = text
+			}
 			m.mu.Unlock()
 			f.emit(Event{Kind: "text", Member: m.Name, Text: text})
 		}
@@ -449,6 +490,13 @@ func (m *Member) onEvent(e pirun.Event) {
 			Args map[string]any `json:"args"`
 		}
 		e.Decode(&t)
+		if t.Name != "message_member" {
+			// Back at its own work after answering a side message: what it
+			// says from now on is the run's again.
+			m.mu.Lock()
+			m.side = false
+			m.mu.Unlock()
+		}
 		raw, _ := json.MarshalIndent(t.Args, "", "  ")
 		if code, ok := t.Args["code"].(string); ok {
 			raw = []byte(code)
@@ -476,6 +524,11 @@ func (m *Member) onEvent(e pirun.Event) {
 		m.mu.Lock()
 		m.lastText, m.lastErr, m.aborted = m.runText, m.runErr, s.Aborted
 		replyTo, text := m.replyTo, m.runText
+		if m.sideLast {
+			// The owner's words came in during the run: the answer to them
+			// is what was said after them.
+			text = m.sideText
+		}
 		m.replyTo = ""
 		m.mu.Unlock()
 		if replyTo != "" && text != "" {
@@ -568,7 +621,15 @@ func (m *Member) refreshStats() {
 	if d := s.Cost - ms.SessionCost[ms.SessionID]; d > 0 {
 		f.st.Spend[today()] += d
 		ms.Cost += d
-		if it := f.items[f.st.Running]; it != nil {
+		// The cost goes to the task the member works for: the one task
+		// running, or with several side by side, the member's own.
+		var it *Item
+		if len(f.st.Active) == 1 {
+			it = f.items[f.st.Active[0]]
+		} else if len(f.st.Active) > 1 {
+			it = f.currentConversation(m, "")
+		}
+		if it != nil {
 			it.Cost += d
 			f.saveItem(it)
 		}
@@ -658,6 +719,8 @@ func (m *Member) askLocked(text string, images []Image) (reply string, aborted b
 		select {
 		case <-done:
 		case <-p.Done():
+			// Mark it ended now, so the next ask starts a new Pi.
+			m.exited(p)
 			return "", false, ErrEnded
 		case <-m.f.closed:
 			return "", false, errClosed
@@ -672,7 +735,7 @@ func (m *Member) askLocked(text string, images []Image) (reply string, aborted b
 		if failed != "" && !aborted {
 			// A turn that ended on a failed model call is no answer, even
 			// when something was said before it failed.
-			return text, false, fmt.Errorf("%s's model call%s failed: %s. Change its model in Team models if it cannot work, then send a message about this to continue.", Title(m.Name), model, strings.TrimRight(failed, "."))
+			return text, false, fmt.Errorf("%s's model call%s failed: %s.", Title(m.Name), model, strings.TrimRight(failed, "."))
 		}
 		return text, aborted, nil
 	}

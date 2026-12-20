@@ -1,6 +1,6 @@
 // Package builder is rig-roll's builder agent: one Pi agent for the hub
-// that talks with the owner in the new factory and add member dialogs and
-// proposes teams. It cannot write files; rig-roll writes what the owner
+// that talks with the owner in the New factory dialog and proposes
+// teams. It cannot write files; rig-roll writes what the owner
 // confirms, after checking it.
 package builder
 
@@ -32,7 +32,7 @@ var systemPrompt string
 var skillsFS embed.FS
 
 // Tools are the builder's own tools, from its extension.
-var Tools = []string{"list_templates", "inspect_project", "propose_factory", "propose_member"}
+var Tools = []string{"list_templates", "inspect_project", "propose_factory"}
 
 // Options say how the builder starts.
 type Options struct {
@@ -50,13 +50,12 @@ type Message struct {
 // Chat is one dialog with the builder.
 type Chat struct {
 	ID       string    `json:"id"`
-	Kind     string    `json:"kind"`              // factory | member
-	Factory  string    `json:"factory,omitempty"` // member: the factory it is for
+	Kind     string    `json:"kind"` // factory
 	Messages []Message `json:"messages"`
 	Partial  string    `json:"partial,omitempty"`
 	Thinking bool      `json:"thinking"`
 	Proposal *Proposal `json:"proposal,omitempty"`
-	Result   string    `json:"result,omitempty"` // the factory or member made from it
+	Result   string    `json:"result,omitempty"` // the factory made from it
 	proposed int
 }
 
@@ -82,20 +81,14 @@ func New(opt Options) (*Builder, error) {
 }
 
 // Open starts a dialog.
-func (b *Builder) Open(kind, factoryID string) (*Chat, error) {
-	switch kind {
-	case "factory":
-	case "member":
-		if b.opt.Hub.Factory(factoryID) == nil {
-			return nil, fmt.Errorf("There is no factory %q.", factoryID)
-		}
-	default:
-		return nil, errors.New("The dialog is for a new factory or a new member.")
+func (b *Builder) Open(kind string) (*Chat, error) {
+	if kind != "factory" {
+		return nil, errors.New("The dialog is for a new factory.")
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.n++
-	c := &Chat{ID: fmt.Sprintf("%s-%d", time.Now().UTC().Format("20060102-150405"), b.n), Kind: kind, Factory: factoryID, Messages: []Message{}}
+	c := &Chat{ID: fmt.Sprintf("%s-%d", time.Now().UTC().Format("20060102-150405"), b.n), Kind: kind, Messages: []Message{}}
 	b.chat[c.ID] = c
 	return c, nil
 }
@@ -167,28 +160,7 @@ func (b *Builder) busyLocked() bool {
 
 // context is what the builder is told at the start of a dialog.
 func (b *Builder) context(c *Chat) string {
-	if c.Kind == "factory" {
-		return "This is the New factory dialog. Use the new-factory skill. The owner wants a factory: a standing team that works on one project folder."
-	}
-	f := b.opt.Hub.Factory(c.Factory)
-	var s strings.Builder
-	fmt.Fprintf(&s, "This is the Add member dialog for the factory %q (id %s), working in %s. Use the new-member skill.\n\nIts members now:\n", f.Name, f.ID, f.Project)
-	def := f.Def()
-	for _, m := range f.MemberNames() {
-		w := def.Workers[m]
-		job := ""
-		if w != nil {
-			job = firstLine(w.Prompt)
-		}
-		fmt.Fprintf(&s, "- %s (%s): %s\n", m, roleOf(def, m), job)
-	}
-	if def.Blueprint != nil && def.Blueprint.Root != nil {
-		s.WriteString("\nIts blueprint, in order:\n")
-		for _, st := range def.Blueprint.Root.Stages {
-			fmt.Fprintf(&s, "- stage %s, worked by %s\n", st.Name, st.Worker)
-		}
-	}
-	return s.String()
+	return "This is the New factory dialog. Use the new-factory skill. The owner wants a factory: a standing team that works on one project folder."
 }
 
 // ask runs one turn of the builder for a dialog and waits for it to end.

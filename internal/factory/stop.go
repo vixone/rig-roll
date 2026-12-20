@@ -38,7 +38,7 @@ func (f *Factory) activeOf(it *Item) string {
 	if it.Kind != "conversation" {
 		return ""
 	}
-	if f.st.Running == it.ID {
+	if f.isActive(it.ID) {
 		return "running"
 	}
 	if it.Run == nil || it.Run.Paused != "" || it.State == "done" {
@@ -84,27 +84,28 @@ func (f *Factory) stopTask(id, who, reason string) error {
 		kept += " The work so far stays on the branch " + it.Branch + "."
 	}
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept + " Reopen it, or send a message about " + id + ", to go on from " + where(r) + ".", At: now()})
+	// The member working a stage for this task now ends its turn. The Lead
+	// is shared by every task, so its turn is not cut: the run stops once
+	// its answer is in.
 	var m *Member
-	if f.st.Running == id {
-		switch r.Step {
-		case "work":
-			if st := f.stageOf(r.Stage); st != nil {
-				m = f.member(st.Worker)
+	if f.isActive(id) {
+		for name, t := range f.busy {
+			if t == id && name != f.def.Foreman {
+				m = f.member(name)
 			}
-			if wi := f.items[r.WorkItem]; wi != nil && wi.State != "done" {
-				wi.Summary = "Stopped."
-				f.saveItem(wi)
-			}
-		case "report":
-			m = f.member(f.def.Foreman)
 		}
-	}
-	if f.st.Running != id {
+		if wi := f.items[r.WorkItem]; r.Step == "work" && wi != nil && wi.State != "done" {
+			wi.Summary = "Stopped."
+			f.saveItem(wi)
+		}
+	} else {
 		// No one works there: the task's own folder goes, as on a close.
 		// Uncommitted changes are saved on the branch, and Reopen makes
 		// the folder again from it.
 		f.dropWork(it)
 	}
+	// A task waiting in line for a member stops waiting.
+	f.free.Broadcast()
 	f.saveItem(it)
 	f.saveState()
 	lead := f.def.Foreman

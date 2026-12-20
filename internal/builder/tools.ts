@@ -89,14 +89,4 @@ export default function (pi: any) {
 			return text(await call("propose_factory", p));
 		},
 	});
-
-	pi.registerTool({
-		name: "propose_member",
-		label: "Propose a member",
-		description: "Propose one new member for the factory of this dialog. rig-roll checks it; problems come back as an error to fix.",
-		parameters: member,
-		async execute(_id: string, p: any) {
-			return text(await call("propose_member", p));
-		},
-	});
 }

@@ -99,10 +99,12 @@ type ItemSummary struct {
 	Updated string `json:"updated"`
 	// Wait is "lead" when the item's open card waits on the Lead.
 	Wait string `json:"wait,omitempty"`
+	// Queue is the task's place in line, from 1; 0 when it is not waiting.
+	Queue int `json:"queue,omitempty"`
 }
 
 func (it *Item) summary() *ItemSummary {
-	s := &ItemSummary{it.ID, it.Kind, it.Member, it.Title, it.State, it.Summary, it.Parent, it.Updated, ""}
+	s := &ItemSummary{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent, Updated: it.Updated}
 	if d := it.pending(); d != nil && d.To == "lead" {
 		s.Wait = "lead"
 	}
@@ -169,7 +171,7 @@ func (f *Factory) saveItem(it *Item) {
 	if err := store.WriteJSON(f.itemPath(it.ID), it); err != nil {
 		f.log.add(Event{Kind: "error", Text: "Item " + it.ID + " could not be saved: " + err.Error()})
 	}
-	f.log.add(Event{Kind: "item", Item: it.summary()})
+	f.log.add(Event{Kind: "item", Item: f.summaryOf(it)})
 	f.changed()
 }
 
@@ -221,7 +223,7 @@ func (f *Factory) Items() []*ItemSummary {
 	defer f.mu.Unlock()
 	var out []*ItemSummary
 	for _, it := range f.items {
-		out = append(out, it.summary())
+		out = append(out, f.summaryOf(it))
 	}
 	// Newest first: lists are per member, and ids count up within a prefix.
 	sort.Slice(out, func(i, j int) bool { return idNum(out[i].ID) > idNum(out[j].ID) })
@@ -341,11 +343,7 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 				f.enqueue(it.ID)
 			case r.Paused == "stopped" || r.Paused == "declined":
 				r.Notes = append(r.Notes, "The owner says:\n"+text)
-				r.Paused = ""
-				// The owner asks to go on: at the spend limit that asks again.
-				f.st.Config.StoppedOn = ""
-				it.Summary = "Continuing at " + r.Stage + "."
-				f.enqueue(it.ID)
+				f.carryOn(it)
 			}
 		}
 		f.saveItem(it)
@@ -370,6 +368,43 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 	m.mu.Unlock()
 	f.emit(Event{Kind: "you", Member: member, Text: text, About: about})
 	return "", m.sayWith("["+about+" "+title+"] "+text, replyTo, images)
+}
+
+// carryOn puts a stopped or declined task back in line, at the step it
+// stopped on. Call with f.mu held.
+func (f *Factory) carryOn(it *Item) {
+	r := it.Run
+	r.Paused = ""
+	// The owner asks to go on: at the spend limit that asks again.
+	f.st.Config.StoppedOn = ""
+	if r.Stage != "" {
+		it.Summary = "Continuing at " + r.Stage + "."
+	} else {
+		it.Summary = "Continuing."
+	}
+	f.enqueue(it.ID)
+}
+
+// Continue is the owner's Continue on a task that stopped: the run goes on
+// where it stopped, and a stage that failed gets its tries again.
+func (f *Factory) Continue(id string) error {
+	f.mu.Lock()
+	it := f.items[id]
+	if it == nil {
+		f.mu.Unlock()
+		return fmt.Errorf("There is no item %s.", id)
+	}
+	if it.Run == nil || (it.Run.Paused != "stopped" && it.Run.Paused != "declined") || it.State == "done" {
+		f.mu.Unlock()
+		return fmt.Errorf("%s has not stopped, so there is nothing to continue.", id)
+	}
+	f.carryOn(it)
+	f.saveItem(it)
+	f.saveState()
+	f.mu.Unlock()
+	f.wakeEngine()
+	f.changed()
+	return nil
 }
 
 func lastFrom(it *Item, who string) string {
@@ -429,9 +464,7 @@ func (f *Factory) newConversationFrom(text, titleText, who string, pictures []st
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, State: "open", Created: now(),
 		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
 		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin}
-	if f.st.Running != "" || len(f.st.Queue) > 0 {
-		it.Summary = "Queued. Another task is running."
-	} else {
+	if it.Summary = f.queuedText(); it.Summary == "" {
 		it.Summary = "Starting."
 	}
 	f.items[id] = it
@@ -474,11 +507,14 @@ func (f *Factory) SetItemState(id, state string) error {
 	}
 	if state == "done" {
 		it.State, it.Summary = "done", "Closed by you."
-		if it.Run != nil && f.st.Running != id {
+		if it.Run != nil && !f.isActive(id) {
 			f.dequeue(id)
 			it.Run.Paused = "closed"
 			f.dropWork(it)
 		}
+		// A task waiting for a member or a merge stops waiting.
+		f.free.Broadcast()
+		defer f.wakeEngine()
 	} else {
 		it.State, it.Summary = "open", "Reopened by you."
 		if it.pending() != nil {
@@ -679,8 +715,8 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 			d.Used = true
 			it.Run.Paused = "stopped"
 			it.State = "open"
-			it.Summary = "Stopped at today's spend limit. Send a message about it to continue."
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Stopped at today's spend limit. Raise the limit in Factory config, or send a message about " + it.ID + " to be asked again.", At: now()})
+			it.Summary = "Stopped at today's spend limit. Press Continue to be asked again."
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Stopped at today's spend limit. Raise the limit in Factory config, or press Continue to be asked again.", At: now()})
 			break
 		}
 		if d.Kind == "spend" && answer == "yes" {
@@ -724,20 +760,29 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 // aheadOf names the task that runs just before id: the last task that can run
 // in line before it, or else the one running now. It is empty when id is next.
 func (f *Factory) aheadOf(id string) string {
-	if f.st.Running == id {
+	if f.isActive(id) {
 		// Still winding down; it keeps its place at the front.
 		return ""
 	}
-	ahead := f.st.Running
+	last := ""
+	if n := len(f.st.Active); n > 0 {
+		last = f.st.Active[n-1]
+	}
+	free := f.slots() - len(f.st.Active)
+	ahead, n := last, 0
 	for _, q := range f.st.Queue {
 		if q == id {
+			if n < free {
+				return "" // a place is free for it
+			}
 			return ahead
 		}
 		if qi := f.items[q]; qi != nil && qi.Run != nil && qi.Run.Paused == "" && qi.State != "done" {
 			ahead = q
+			n++
 		}
 	}
-	return f.st.Running
+	return last
 }
 
 // Waiting lists the decisions that wait for the owner. A member's question
@@ -904,9 +949,16 @@ func (f *Factory) Summary() Summary {
 			s.Open++
 		}
 	}
-	run := f.items[f.st.Running]
-	if run != nil && run.Run != nil && run.Run.Paused == "" {
+	var runs []*Item
+	for _, id := range f.st.Active {
+		if it := f.items[id]; it != nil && it.Run != nil && it.Run.Paused == "" {
+			runs = append(runs, it)
+		}
+	}
+	var run *Item
+	if len(runs) > 0 {
 		working = true
+		run = runs[0]
 	}
 	switch {
 	case len(s.Waiting) > 0:
@@ -923,7 +975,16 @@ func (f *Factory) Summary() Summary {
 		s.Status = "working"
 		s.Pill = "Working"
 		s.Activity = "Working."
-		if run != nil {
+		if len(runs) > 1 {
+			// Several tasks side by side: the pill counts them, the
+			// activity names each.
+			s.Pill = fmt.Sprintf("Working · %d tasks", len(runs))
+			var parts []string
+			for _, r := range runs {
+				parts = append(parts, r.ID+": "+r.Summary)
+			}
+			s.Activity = strings.Join(parts, " ")
+		} else if run != nil {
 			if wi := f.items[run.Run.WorkItem]; wi != nil && run.Run.Step == "work" {
 				s.Pill = "Working · " + wi.ID + " " + wi.Title
 				s.PillMember, s.PillItem = wi.Member, wi.ID

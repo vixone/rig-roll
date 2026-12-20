@@ -1,0 +1,106 @@
+package hub
+
+import (
+	"os"
+	"path/filepath"
+	"time"
+
+	"rigroll/internal/store"
+)
+
+// A Lead's rebuild leaves a note in the hub's folder just before the build
+// starts; the new server reads it once after the restart and tells that
+// Lead, and the page, that it is running on the new build.
+
+// rebuildNote is rebuild-note.json.
+type rebuildNote struct {
+	Factory string `json:"factory"`
+	By      string `json:"by"`
+	At      string `json:"at"`
+}
+
+// noteFresh is how old a note may be and still be told: a build is
+// bounded by ten minutes.
+const noteFresh = 20 * time.Minute
+
+func (h *Hub) notePath() string { return filepath.Join(h.opt.Home, "rebuild-note.json") }
+
+// SaveRebuildNote says the Lead of factory asked for the rebuild about to
+// start.
+func (h *Hub) SaveRebuildNote(factory string) error {
+	by := "lead"
+	if f := h.Factory(factory); f != nil {
+		by = f.Lead()
+	}
+	return store.WriteJSON(h.notePath(), rebuildNote{Factory: factory, By: by, At: time.Now().UTC().Format(time.RFC3339)})
+}
+
+// DropRebuildNote forgets the note, when the build did not start or failed.
+func (h *Hub) DropRebuildNote() { os.Remove(h.notePath()) }
+
+// AfterRestart tells the Lead who asked for a rebuild, once, that rig-roll
+// runs on the new build at commit, and keeps the line for the page.
+func (h *Hub) AfterRestart(commit string) {
+	var n rebuildNote
+	ok, err := store.ReadJSON(h.notePath(), &n)
+	if !ok || err != nil {
+		return
+	}
+	h.DropRebuildNote()
+	if at, err := time.Parse(time.RFC3339, n.At); err != nil || time.Since(at) > noteFresh {
+		return
+	}
+	if len(commit) > 7 {
+		commit = commit[:7]
+	}
+	if commit == "" {
+		commit = "an unknown commit"
+	}
+	line := "rig-roll was rebuilt and restarted at " + time.Now().Format("2006-01-02 15:04") + ", now at " + commit + "."
+	f := h.Factory(n.Factory)
+	name := n.Factory
+	if f != nil {
+		name = f.Name
+	}
+	h.mu.Lock()
+	h.rebuilt = line + " The Lead of " + name + " asked for it."
+	h.mu.Unlock()
+	if f != nil {
+		f.TellLead(line)
+	}
+	h.notify()
+}
+
+// RebuildNote is the line about the last rebuild a Lead asked for, or "".
+func (h *Hub) RebuildNote() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.rebuilt
+}
+
+// Busy lists who is working in every factory, as "<factory>: <who> is
+// working".
+func (h *Hub) Busy() []string {
+	h.mu.Lock()
+	var names []string
+	fs := map[string]string{}
+	for _, e := range h.reg {
+		names = append(names, e.ID)
+		fs[e.ID] = e.Name
+	}
+	h.mu.Unlock()
+	var out []string
+	for _, id := range names {
+		f := h.Factory(id)
+		if f == nil {
+			continue
+		}
+		for _, b := range f.Busy() {
+			out = append(out, fs[id]+": "+b)
+		}
+	}
+	return out
+}
+
+// Notify tells the page's hub stream that something changed.
+func (h *Hub) Notify() { h.notify() }

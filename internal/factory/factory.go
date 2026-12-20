@@ -22,13 +22,16 @@ import (
 // Options are what a factory is opened with.
 type Options struct {
 	ID, Name, Project string
-	DefaultModel      string                       // "provider/id" for members with none stored; empty means Pi's own default
-	AgentDir          string                       // Pi's --agent-dir for members; empty means Pi's own
-	TierModels        map[string]string            // model per x-rig-roll tier, for new members
-	TeamTools         bool                         // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
-	OnChange          func(f *Factory)             // called when the factory's state, cards or items change
-	Env               func(member string) []string // extra environment for a member's Pi
-	ExtraArgs         func(member string) []string // extra flags for a member's Pi
+	DefaultModel      string            // "provider/id" for members with none stored; empty means Pi's own default
+	AgentDir          string            // Pi's --agent-dir for members; empty means Pi's own
+	TierModels        map[string]string // model per x-rig-roll tier, for new members
+	TeamTools         bool              // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
+	// CanRebuild gives the Lead hub_rebuild: the factory works on
+	// rig-roll's own checkout, and the server can build it.
+	CanRebuild bool
+	OnChange   func(f *Factory)             // called when the factory's state, cards or items change
+	Env        func(member string) []string // extra environment for a member's Pi
+	ExtraArgs  func(member string) []string // extra flags for a member's Pi
 	// OnDone is called, outside the factory's lock, when a task's run ends
 	// as done with work to pass on (not when the owner said No to its merge).
 	OnDone func(f *Factory, d Done)
@@ -72,8 +75,12 @@ type State struct {
 	Config   Config                  `json:"config"`
 	Counters map[string]int          `json:"counters"`
 	Queue    []string                `json:"queue"`
-	Running  string                  `json:"running"`
-	Spend    map[string]float64      `json:"spend"`
+	// Active are the tasks being driven now, side by side: at most one
+	// per member with the implement role.
+	Active []string `json:"active,omitempty"`
+	// Running is the one task of an older state.json; it is read only.
+	Running string             `json:"running,omitempty"`
+	Spend   map[string]float64 `json:"spend"`
 	// Order is the owner's own order of the members, set by drag and drop.
 	Order []string `json:"order,omitempty"`
 }
@@ -175,6 +182,15 @@ type Factory struct {
 	log     eventLog
 	wake    chan struct{}
 	closed  chan struct{}
+	// free is signalled, on mu, when a member is let go or a task stops
+	// waiting: the tasks waiting for a member look again.
+	free *sync.Cond
+	// busy is the task each member works a stage for now; lines are the
+	// tasks waiting for a member of a role, first come first served.
+	busy  map[string]string
+	lines map[string][]string
+	// merges are the tasks in line for their merge card: one at a time.
+	merges []string
 	// shut is set, with mu held, once Close has written the state for the
 	// last time: a member's goroutine that finishes late writes nothing.
 	shut   bool
@@ -199,7 +215,9 @@ func DefDir(project string) string { return filepath.Join(project, ".rig-roll", 
 func Open(opt Options) (*Factory, error) {
 	f := &Factory{ID: opt.ID, Name: opt.Name, Project: opt.Project, opt: opt,
 		dir: filepath.Join(opt.Project, ".rig-roll"), items: map[string]*Item{},
-		wake: make(chan struct{}, 1), closed: make(chan struct{})}
+		wake: make(chan struct{}, 1), closed: make(chan struct{}),
+		busy: map[string]string{}, lines: map[string][]string{}}
+	f.free = sync.NewCond(&f.mu)
 	f.log.init()
 	def, err := ofs.Load(DefDir(opt.Project))
 	if err != nil {
@@ -384,6 +402,7 @@ func (f *Factory) Close() {
 	}
 	close(f.closed)
 	f.mu.Lock()
+	f.free.Broadcast()
 	ms := append([]*Member(nil), f.members...)
 	f.mu.Unlock()
 	var wg sync.WaitGroup

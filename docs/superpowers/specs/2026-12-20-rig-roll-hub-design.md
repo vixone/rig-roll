@@ -160,6 +160,8 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `factory/`: the factory's definition, an Open Factory Spec folder
   (`factory.yaml`, `workers/<name>/worker.md`). Copied from the template at
   creation. Settings edits change these files. `export` copies them out.
+  A new role gets into a team only through a template, or by adding a
+  `workers/<name>/` folder here; the team reads it when it starts.
 - `state.json`: per member `{worker, displayName, model:{provider,id},
   thinking, toolsOff, sessionId}`; factory config; counters for item ids.
 - `items/<id>.json`: one task or work item (see 5.2).
@@ -533,12 +535,24 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 - Factory page: top bar, member tabs, the three panes and their toggles, chat
   full screen, the factory and member switcher, the "About" chip, Send, Steer
   and Stop, decision cards, all factory hotkeys.
-- Settings: Agent, Prompt, Tools and skills, Team models, Factory config,
-  Hotkeys.
+- Settings: Agent, Prompt, Tools and skills, Notes, Team models, Results,
+  Factory config, Hotkeys and app.
+- The settings window has a fixed size: at most 920 px wide and 760 px or 90%
+  of the screen high (94% and stacked, the page list on top, under 700 px
+  wide). The page list on the left and the title with the close button stay
+  put; only the content area scrolls, and the page behind does not. Picking
+  another page starts it at the top. A page with one Save for the whole page
+  (Prompt) keeps it in a footer that is always in view; pages with a Save per
+  field keep it next to the field. Escape and the close button close the
+  window. New pages (the Team size list and role bounds of the scaling design,
+  section 12) only add an entry to the list and a case in `pageBody`.
+- Long pages stay short: Notes shows one line per note, newest first, and
+  opens a note on click. Tools and skills keeps its group names at the top
+  while scrolling.
 
 Left out of slice 1 and added by later slices, with no placeholder buttons:
 the Links column and `L` hotkey (4), Attach, paste and drop, file references
-(2), the Notes page (2), "Add member" and the builder chat (3).
+(2), the Notes page (2), the builder chat (3).
 
 ### 6.4 The prompt editor and `worker.md`
 
@@ -650,10 +664,11 @@ on the mission.
   needs it, with rig-roll's agent directory and a session per dialog in
   `~/.rig-roll/builder/sessions/`. Its tools: `read`, `grep`, `find`, `ls`
   and its own extension's `list_templates`, `inspect_project(dir)`,
-  `propose_factory`, `propose_member`. Pi's `--tools` is an allowlist that
-  covers extension tools too, so all eight are named in it (finding .52).
-  Two skills ship in the binary and load with `--skill`: new factory and new
-  member; the link skill and `propose_link` come with links in slice 4.
+  `propose_factory`. Pi's `--tools` is an allowlist that covers extension
+  tools too, so all seven are named in it (finding .52). The new factory
+  skill ships in the binary and loads with `--skill`; the link skill and
+  `propose_link` come with links in slice 4. (An Add member dialog with
+  `propose_member` was here until T-34 removed it.)
 - It cannot write files. Its tools call `POST /api/builder/tool/<tool>`
   with a token of its own (no Origin, still the Host check). A proposal is
   written to `~/.rig-roll/builder/proposals/` and checked with `ofs.Load`
@@ -666,11 +681,10 @@ on the mission.
 - New factory dialog: the chat from the mockup, with "Pick a template
   myself" keeping the plain form; the template cards on the hub open the
   form directly. The card's name and folder can be edited before Launch.
-- Add member: the dashed button after the member tabs opens the same chat
-  for one factory. On "Add to the team" the worker is written into the
-  factory's definition, the definition is reloaded, and the member can be
-  messaged at once. Putting it into the blueprint is "Add a stage" in
-  Factory config: a new stage after a chosen one, worked by any member
+- A new role gets into a team only through a template, or by adding a
+  folder under `.rig-roll/factory/workers/` to the team's spec file; the
+  team reads it when it starts. Putting a member into the blueprint is
+  "Add a stage" in Factory config: a new stage after a chosen one, worked by any member
   (only after a stage with a plain `to`; a conditional one is edited in
   `factory.yaml`). A failed check puts the old file back.
 - The pages behind an open dialog are inert, and the dialog's text box gets
@@ -804,7 +818,14 @@ decision.
   - the check result, and whether it was merged;
   - whether the Lead sent it the small route.
 - A *Results* settings page per factory lists these records with totals and
-  averages, so a team and Solo can be compared on real work.
+  averages, so a team and Solo can be compared on real work. The six tiles
+  count every task. The table shows one line per task, newest first (task,
+  route, time, cost, check, merged), 20 at a time with a "Show 20 more"
+  button, and its header row stays in view while scrolling. A click on a task
+  opens its stages (stage, member, model, time) under it. The page asks
+  `GET /api/f/{id}/results?limit=N`, which answers
+  `{rows, total, totals{tasks, merged, checked, passed, seconds, cost}}`;
+  without a limit it gives every row.
 
 **Team quality (`.56`, action `.57`).**
 1. *Independent review.*

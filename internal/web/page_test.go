@@ -311,3 +311,114 @@ console.log(JSON.stringify([originText({ factory: 'notes', factoryName: 'notes-r
 		t.Fatal("the task header does not show its origin, or the link card has no label")
 	}
 }
+
+func TestTasksInLineComeFirstWithTheirMoves(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "lineOrder") + fn(t, src, "lineMoves") + fn(t, src, "lineTag") + `
+const items = [{ id: 'T-6' }, { id: 'T-5', queue: 2 }, { id: 'T-4' }, { id: 'T-3', queue: 1 }, { id: 'T-2', queue: 3 }, { id: 'T-1' }];
+const order = lineOrder(items).map((it) => it.id).join(' ');
+const m = (id) => JSON.stringify(lineMoves(items, id));
+console.log(order + ' | ' + m('T-3') + ' ' + m('T-5') + ' ' + m('T-2') + ' ' + m('T-6') + ' | ' + lineTag({ queue: 1 }) + ', ' + lineTag({ queue: 3 }) + ', ' + lineTag({}));
+`
+	want := `T-3 T-5 T-2 T-6 T-4 T-1 | {"down":"T-5"} {"first":true,"down":"T-2"} {"first":true,"up":"T-5"} {} | Next in line, In line 3,`
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	for _, s := range []string{"'Run next'", "'Move up'", "'Move down'", "/move'"} {
+		if !strings.Contains(src, s) {
+			t.Errorf("the page has no %s", s)
+		}
+	}
+}
+
+// tagJS is an h() that prints tags and leaves out styles and handlers.
+const tagJS = `
+function h(tag, props, ...kids) {
+  const a = props ? Object.keys(props).filter((k) => props[k] != null && props[k] !== false && k !== 'style' && k !== 'class' && typeof props[k] !== 'function').map((k) => ' ' + k + '="' + props[k] + '"').join('') : '';
+  const flat = (x) => Array.isArray(x) ? x.map(flat).join('') : x == null || x === false ? '' : String(x);
+  return '<' + tag + a + '>' + flat(kids) + '</' + tag + '>';
+}
+`
+
+func TestResultsShowOneLinePerTaskAndOpenOnClick(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
+const calls = [];
+function api(m, p) { calls.push(p); return new Promise(() => {}); }
+function render() {} function toast() {} function icon() { return ""; } const I = {};
+const S = { fid: 'f', results: null, resOpen: {} };
+setResults();
+const st = [{ stage: 'build', member: 'builder', model: 'anthropic/opus', seconds: 60 }];
+S.results = { fid: 'f', limit: 20, total: 25, totals: { tasks: 25, merged: 10, checked: 4, passed: 3, seconds: 2500, cost: 5 }, rows: [
+  { id: 'T-9', title: 'A very long title', result: { route: 'full', seconds: 60, cost: 1, check: 'passed', merged: true, stages: st } },
+  { id: 'T-8', title: 'Second', result: { seconds: 5, cost: 0, check: 'none', merged: false, stages: [{ stage: 'review', member: 'reviewer', model: '', seconds: 3 }] } },
+  { id: 'T-7', title: 'No stages', result: { seconds: 5, cost: 0, check: 'none', merged: false } }] };
+S.resOpen = { 'T-9': true, 'T-7': true }; S.resultsLoading = false;
+const out = setResults();
+console.log(calls.join(',') + '\n' + out + '\n' + moreLabel(3));
+`
+	got := node(t, js)
+	lines := strings.SplitN(got, "\n", 3)
+	if lines[0] != "/api/f/f/results?limit=20" {
+		t.Fatalf("asked for %q", lines[0])
+	}
+	out := lines[1]
+	for _, want := range []string{
+		"<th>Task</th>", "10 of 25", "3 of 4", "$0.20", // tiles over every task
+		`aria-expanded="true"`, `aria-expanded="false"`, "build · builder · opus · 1m 0s",
+		"No stages were recorded.", "Show 20 more (22 left)",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("results lack %q:\n%s", want, out)
+		}
+	}
+	for _, not := range []string{"Stages, member and model", "review · reviewer"} {
+		if strings.Contains(out, not) {
+			t.Errorf("results show %q", not)
+		}
+	}
+	if lines[2] != "Show the last 3" {
+		t.Errorf("more label: %q", lines[2])
+	}
+}
+
+func TestNotesAreNewestFirst(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "notesNewestFirst") + `
+const list = [{ id: 'N-1', at: '2026-01-01T00:00:00Z' }, { id: 'N-2', at: '2026-01-02T00:00:00Z' }, { id: 'N-3', at: '2026-01-02T00:00:00Z' }];
+console.log(notesNewestFirst(list).map((n) => n.id).join(' ') + ' | ' + list.map((n) => n.id).join(' '));
+`
+	if got := node(t, js); got != "N-3 N-2 N-1 | N-1 N-2 N-3" {
+		t.Fatalf("notes: %s", got)
+	}
+}
+
+func TestSettingsWindowScrollsInside(t *testing.T) {
+	src := pageScript(t)
+	for _, want := range []string{"id: 'set-body'", "height: min(760px, 90vh)", "S.settingsTop = true", "document.documentElement.style.overflow"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	if strings.Contains(src, "min-height: 520px") {
+		t.Error("the settings window still grows with its content")
+	}
+}
+
+func TestFailedResultsAreNotAskedForAgainOnEachDraw(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
+const calls = [], toasts = [];
+let draws = 0;
+function api(m, p) { calls.push(p); return Promise.reject(new Error('The hub is not answering.')); }
+function render() { if (++draws < 5) setResults(); }
+function toast(m) { toasts.push(m); } function icon() { return ''; } const I = {};
+const S = { fid: 'f', results: null, resOpen: {} };
+setResults();
+setTimeout(() => console.log(calls.length + ' ' + toasts.length + ' ' + setResults()), 50);
+`
+	got := node(t, js)
+	if !strings.HasPrefix(got, "1 1 ") || !strings.Contains(got, "Could not load results.") {
+		t.Fatalf("got %s", got)
+	}
+}

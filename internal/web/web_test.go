@@ -38,6 +38,7 @@ type env struct {
 	host string
 	hub  *hub.Hub
 	srv  *Server
+	log  string // the fake Pi's log of what members were sent
 }
 
 // start runs a server with the starter template and one factory on a
@@ -309,5 +310,18 @@ func TestRebuildIsOriginCheckedAndSaysWhenItCannotBuild(t *testing.T) {
 	}
 	if resp, _ := e.do("POST", "/api/app/rebuild", e.origin(), nil, nil); resp.StatusCode != http.StatusNotImplemented {
 		t.Fatalf("rebuild without an updater: %d", resp.StatusCode)
+	}
+}
+
+func TestContinueIsOriginCheckedAndSaysWhatIsWrong(t *testing.T) {
+	e := start(t)
+	id := e.create("Cont")
+	path := "/api/f/" + id + "/items/T-9/continue"
+	if resp, _ := e.do("POST", path, "http://evil.example", nil, nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("foreign Origin: %d", resp.StatusCode)
+	}
+	resp, b := e.do("POST", path, e.origin(), nil, nil)
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(b), "There is no item T-9.") {
+		t.Fatalf("unknown task: %d %s", resp.StatusCode, b)
 	}
 }

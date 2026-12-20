@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"rigroll/internal/builder"
@@ -42,9 +43,22 @@ type Server struct {
 	BuilderToken string
 	// Update builds rig-roll from its checkout and restarts; nil when the
 	// server cannot do that.
-	Update *update.Updater
-	epoch  string
-	mux    *http.ServeMux
+	Update Updater
+	// RebuildSettle is how long every team must be idle before a rebuild a
+	// Lead asked for starts; RebuildPoll is how often that is looked at.
+	// Zero means 5 seconds and 1 second.
+	RebuildSettle, RebuildPoll time.Duration
+	epoch                      string
+	mux                        *http.ServeMux
+
+	rmu     sync.Mutex
+	pending *pendingRebuild
+}
+
+// Updater is what the server needs of update.Updater.
+type Updater interface {
+	Rebuild() error
+	Status() update.Status
 }
 
 // Handler returns the server's handler with the security checks in front.
@@ -71,6 +85,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/stop", s.stop)
 	m.HandleFunc("POST /api/f/{id}/decisions/{d}", s.answer)
 	m.HandleFunc("POST /api/f/{id}/items/{item}/state", s.itemState)
+	m.HandleFunc("POST /api/f/{id}/items/{item}/continue", s.itemContinue)
+	m.HandleFunc("POST /api/f/{id}/items/{item}/move", s.itemMove)
 	m.HandleFunc("GET /api/f/{id}/members/{m}", s.member)
 	m.HandleFunc("PATCH /api/f/{id}/members/{m}", s.patchMember)
 	m.HandleFunc("PUT /api/f/{id}/members-order", s.putOrder)
@@ -86,6 +102,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/shutdown", s.shutdown)
 	m.HandleFunc("GET /api/app", s.appStatus)
 	m.HandleFunc("POST /api/app/rebuild", s.appRebuild)
+	m.HandleFunc("POST /api/app/rebuild/cancel", s.appRebuildCancel)
 	m.HandleFunc("POST /api/agent/{tool}", s.agent)
 	m.HandleFunc("POST /api/builder/chats", s.builderOpen)
 	m.HandleFunc("GET /api/builder/chats/{chat}", s.builderGet)
@@ -336,6 +353,38 @@ func (s *Server) itemState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, 200, map[string]string{})
+}
+
+// itemContinue is the owner's Continue on a task that stopped.
+func (s *Server) itemContinue(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	if err := f.Continue(r.PathValue("item")); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+// itemMove is the owner's Run next, Move up and Move down on a task that
+// waits in line.
+func (s *Server) itemMove(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ Where, Ref string }
+	if !read(w, r, &in) {
+		return
+	}
+	out, err := f.MoveTaskByOwner(r.PathValue("item"), in.Where, in.Ref)
+	if err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{"result": out})
 }
 
 func (s *Server) member(w http.ResponseWriter, r *http.Request) {
@@ -624,25 +673,71 @@ func (s *Server) removeLink(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]string{})
 }
 
+// AppStatus is GET /api/app: the build, and a rebuild a Lead asked for.
+type AppStatus struct {
+	update.Status
+	// Note is the line about the last rebuild a Lead asked for.
+	Note string `json:"note,omitempty"`
+	// Pending is set while a Lead's rebuild waits for every team to be
+	// idle; PendingBy says whose, and WaitingOn who is still working.
+	Pending   bool     `json:"pending,omitempty"`
+	PendingBy string   `json:"pendingBy,omitempty"`
+	WaitingOn []string `json:"waitingOn,omitempty"`
+}
+
+func (s *Server) app() AppStatus {
+	var a AppStatus
+	if s.Update == nil {
+		a.Status = update.Status{State: "idle", Newer: -1, Error: "This server cannot build itself."}
+	} else {
+		a.Status = s.Update.Status()
+	}
+	a.Note = s.Hub.RebuildNote()
+	if p := s.pendingRebuild(); p != nil {
+		a.Pending, a.PendingBy, a.WaitingOn = true, p.by, s.Hub.Busy()
+	}
+	return a
+}
+
 // appStatus says which build is running and whether the checkout is newer.
 func (s *Server) appStatus(w http.ResponseWriter, r *http.Request) {
-	if s.Update == nil {
-		reply(w, 200, update.Status{State: "idle", Newer: -1, Error: "This server cannot build itself."})
-		return
-	}
-	reply(w, 200, s.Update.Status())
+	reply(w, 200, s.app())
 }
 
 // appRebuild builds rig-roll from its checkout and, when that works,
-// restarts on the new binary.
+// restarts on the new build. A rebuild a Lead set for later is done by
+// this one, and that Lead is told after the restart.
 func (s *Server) appRebuild(w http.ResponseWriter, r *http.Request) {
 	if s.Update == nil {
 		fail(w, http.StatusNotImplemented, errors.New("This server cannot build itself."))
 		return
 	}
+	p := s.takePending()
+	if p != nil {
+		s.Hub.SaveRebuildNote(p.factory)
+	}
 	if err := s.Update.Rebuild(); err != nil {
+		if p != nil {
+			s.Hub.DropRebuildNote()
+		}
 		fail(w, http.StatusConflict, err)
 		return
 	}
-	reply(w, 200, s.Update.Status())
+	if p != nil {
+		go s.follow(p.factory)
+	}
+	reply(w, 200, s.app())
+}
+
+// appRebuildCancel is the page's Cancel on a rebuild a Lead set for later.
+func (s *Server) appRebuildCancel(w http.ResponseWriter, r *http.Request) {
+	p := s.takePending()
+	if p == nil {
+		fail(w, http.StatusConflict, errors.New("No rebuild is set for later."))
+		return
+	}
+	if f := s.Hub.Factory(p.factory); f != nil {
+		f.TellLead("The owner cancelled the rebuild of rig-roll you set for later.")
+	}
+	reply(w, 200, s.app())
 }

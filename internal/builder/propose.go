@@ -40,7 +40,7 @@ type StageSpec struct {
 
 // Proposal is what the builder proposes, as the owner's card shows it.
 type Proposal struct {
-	Kind        string       `json:"kind"` // factory | member
+	Kind        string       `json:"kind"` // factory
 	Name        string       `json:"name,omitempty"`
 	Folder      string       `json:"folder,omitempty"`
 	NewFolder   bool         `json:"newFolder,omitempty"` // the folder does not exist yet; it is made on launch
@@ -120,52 +120,8 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	return "The owner now sees your proposal as a card with Launch. Say in one or two sentences why this team fits; do not repeat the card.", nil
 }
 
-// ProposeMember checks a proposed member and puts it on the dialog's card.
-func (b *Builder) ProposeMember(chat string, m MemberSpec) (string, error) {
-	c := b.chatFor(chat, "member")
-	if c == nil {
-		return "", errors.New("This dialog is not for adding a member.")
-	}
-	f := b.opt.Hub.Factory(c.Factory)
-	if f == nil {
-		return "", errors.New("The factory is gone.")
-	}
-	if err := checkMember(m); err != nil {
-		return "", err
-	}
-	if f.Def().Workers[m.Name] != nil {
-		return "", fmt.Errorf("The factory already has a member called %q. Choose another name.", m.Name)
-	}
-	if m.Role == "foreman" {
-		return "", errors.New("The factory already has its Lead (foreman). Choose another role.")
-	}
-	b.mu.Lock()
-	c.proposed++
-	dir := filepath.Join(b.dir, "proposals", fmt.Sprintf("%s-%d", chat, c.proposed))
-	b.mu.Unlock()
-	os.RemoveAll(dir)
-	if err := os.CopyFS(dir, os.DirFS(factory.DefDir(f.Project))); err != nil {
-		return "", err
-	}
-	if err := writeWorker(dir, m); err != nil {
-		return "", err
-	}
-	def, err := ofs.Load(dir)
-	if err == nil {
-		err = factory.CheckRunnable(def)
-	}
-	if err != nil {
-		return "", fmt.Errorf("The member does not fit the factory yet. Fix this and propose again:\n%v", err)
-	}
-	p := &Proposal{Kind: "member", Members: []MemberSpec{m}, spec: dir}
-	b.mu.Lock()
-	c.Proposal = p
-	b.mu.Unlock()
-	return "The owner now sees the member as a card with Add to the team. Say in one sentence why this member fits; do not repeat the card.", nil
-}
-
-// Confirm makes what the dialog's card proposes. For a factory the owner
-// may have changed the name and folder on the card.
+// Confirm makes the factory the dialog's card proposes. The owner may have
+// changed the name and folder on the card.
 func (b *Builder) Confirm(chat, name, folder string) (string, error) {
 	b.mu.Lock()
 	c := b.chat[chat]
@@ -200,25 +156,6 @@ func (b *Builder) Confirm(chat, name, folder string) (string, error) {
 		}
 		b.finish(c, out.ID, "Launched "+name+".")
 		return out.ID, nil
-	case "member":
-		f := b.opt.Hub.Factory(c.Factory)
-		if f == nil {
-			return "", errors.New("The factory is gone.")
-		}
-		m := p.Members[0]
-		if f.Def().Workers[m.Name] != nil {
-			return "", fmt.Errorf("The factory already has a member called %q.", m.Name)
-		}
-		if err := writeWorker(factory.DefDir(f.Project), m); err != nil {
-			return "", err
-		}
-		if err := f.Reload(); err != nil {
-			os.RemoveAll(filepath.Join(factory.DefDir(f.Project), "workers", m.Name))
-			f.Reload()
-			return "", err
-		}
-		b.finish(c, m.Name, "Added "+m.Name+" to the team.")
-		return m.Name, nil
 	}
 	return "", errors.New("Unknown proposal.")
 }

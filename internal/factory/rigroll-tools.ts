@@ -162,6 +162,37 @@ export default function (pi: any) {
 	});
 
 	pi.registerTool({
+		name: "task_move",
+		label: "Move a task in line",
+		description:
+			"Lead only. Change the order of tasks that are still waiting in line: put one first, last, or before or after another waiting task. A running task is never moved. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order.",
+		promptSnippet: "Change the order of waiting tasks",
+		parameters: {
+			type: "object",
+			properties: {
+				id: str("The task to move, e.g. T-7"),
+				where: { type: "string", enum: ["first", "last", "before", "after"], description: "Where it goes" },
+				ref: opt("The other task, with before or after, e.g. T-5"),
+			},
+			required: ["id", "where"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("task_move", p));
+		},
+	});
+
+	pi.registerTool({
+		name: "task_list",
+		label: "See the line of tasks",
+		description: "Lead only. See the tasks running now and the tasks waiting in line, in the order they start, with each one's id, title and state.",
+		promptSnippet: "See the line of tasks",
+		parameters: { type: "object", properties: {} },
+		async execute(_id: string, _p: any) {
+			return text(await call("task_list", {}));
+		},
+	});
+
+	pi.registerTool({
 		name: "card_answer",
 		label: "Answer a member's question",
 		description:
@@ -180,6 +211,24 @@ export default function (pi: any) {
 			return text(await call("card_answer", p));
 		},
 	});
+
+	// Only the Lead of the team that works on rig-roll itself gets this one.
+	if (process.env.RIGROLL_CAN_REBUILD === "1") {
+		pi.registerTool({
+			name: "hub_rebuild",
+			label: "Rebuild rig-roll",
+			description:
+				"Lead only. Rebuild rig-roll from its checkout and restart it, as the owner's Rebuild button does. Use it only after merged work that changes rig-roll itself, never in the middle of a task. It does not build at once: it waits until no member of any team is working (your own turn counts, so finish your reply), then builds and restarts once. You get one line when rig-roll runs on the new build, or the build error if it fails. Call it with cancel true to stop a rebuild set for later.",
+			promptSnippet: "Rebuild and restart rig-roll when the team is idle",
+			parameters: {
+				type: "object",
+				properties: { cancel: { type: "boolean", description: "true to cancel a rebuild set for later (optional)" } },
+			},
+			async execute(_id: string, p: any) {
+				return text(await call("hub_rebuild", p));
+			},
+		});
+	}
 
 	// Tell rig-roll every tool this Pi has, so its Tools page lists them truthfully.
 	pi.on("session_start", async () => {

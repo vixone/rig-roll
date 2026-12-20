@@ -127,3 +127,16 @@ func TestFailedBuildReplacesNothing(t *testing.T) {
 	}
 	wait(t, u, "failed")
 }
+
+func TestSourceDirIsOnlyRigRollsCheckout(t *testing.T) {
+	dir, _ := source(t, "package main\n\nfunc main() {}\n")
+	if got := SourceDir(filepath.Join(dir, "main.go")); got != dir {
+		t.Fatalf("got %q", got)
+	}
+	if got := SourceDir(filepath.Join(t.TempDir(), "main.go")); got != "" {
+		t.Fatalf("another folder: %q", got)
+	}
+	if got := SourceDir(""); got != "" {
+		t.Fatalf("no file: %q", got)
+	}
+}

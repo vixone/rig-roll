@@ -260,10 +260,6 @@ New factory
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px">{{ mem.key }}</span>
 </button>
 </sc-for>
-<button class="hv" onClick="{{ openMemberBuilder }}" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px dashed #334056; background: #0E131D; color: #C3CCDA; font-weight: 500">
-<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
-Add member
-</button>
 <div style="flex: 1"></div>
 <button class="hv" onClick="{{ openModels }}" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; font-weight: 500">
 <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"></rect><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"></path></svg>
@@ -773,9 +769,10 @@ Stop
 </sc-if>
 
 <sc-if value="{{ settingsOpen }}" hint-placeholder-val="{{ false }}">
-<div style="position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 20px; background: rgba(4, 7, 12, 0.84); overflow: auto">
-<div role="dialog" aria-modal="true" aria-labelledby="set-title" style="width: 100%; max-width: 920px; box-sizing: border-box; display: flex; flex-wrap: wrap; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden">
-<div style="flex: 1 1 200px; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: #101622; border-right: 1px solid #232C3D">
+<!-- The settings window has a fixed size: the list on the left and the title stay put, only the content scrolls, and the page behind does not. -->
+<div style="position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: hidden">
+<div role="dialog" aria-modal="true" aria-labelledby="set-title" style="width: min(920px, 100%); height: min(760px, 90vh); box-sizing: border-box; display: flex; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden">
+<div style="flex: 0 0 200px; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: #101622; border-right: 1px solid #232C3D; overflow-y: auto">
 <sc-for list="{{ navItems }}" as="nv" hint-placeholder-count="6">
 <div style="display: flex; flex-direction: column">
 <sc-if value="{{ nv.isHead }}" hint-placeholder-val="{{ false }}">
@@ -787,8 +784,8 @@ Stop
 </div>
 </sc-for>
 </div>
-<div style="flex: 999 1 480px; min-width: 0; box-sizing: border-box; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 18px; min-height: 520px">
-<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<div style="flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column">
+<div style="flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 24px 16px; border-bottom: 1px solid #232C3D">
 <div style="display: flex; flex-direction: column; gap: 4px">
 <h2 id="set-title" style="margin: 0; font-size: 20px; font-weight: 600">{{ setTitle }}</h2>
 <span style="color: #9AA6BA; font-size: 13px">{{ setSub }}</span>
@@ -797,6 +794,8 @@ Stop
 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
 </button>
 </div>
+<div id="set-body" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 0 24px 24px">
+<div style="padding-top: 18px">
 
 <sc-if value="{{ setAgent }}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; gap: 14px">
@@ -850,7 +849,6 @@ Stop
 <textarea id="{{ ps.fid }}" rows="{{ ps.rows }}" value="{{ ps.value }}" onChange="{{ ps.change }}" placeholder="{{ ps.ghost }}" style="box-sizing: border-box; width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.55"></textarea>
 </div>
 </sc-for>
-<span style="font-size: 12px; color: #9AA6BA">Saved as one file, <span style="font-family: 'JetBrains Mono', monospace">{{ promptPath }}</span>, with a heading per section. Empty sections are left out.</span>
 </div>
 </sc-if>
 
@@ -941,26 +939,55 @@ Stop
 </sc-if>
 
 <sc-if value="{{ setNotes }}" hint-placeholder-val="{{ false }}">
-<div style="display: flex; flex-direction: column; gap: 12px">
+<!-- One line per note, newest first; a click opens the whole note. -->
+<div style="display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622">
 <sc-for list="{{ notes }}" as="nt" hint-placeholder-count="2">
-<div style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622">
-<div style="display: flex; align-items: center; gap: 10px">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px">{{ nt.id }}</span>
-<span style="font-weight: 600; flex: 1; min-width: 0">{{ nt.title }}</span>
-<button class="hv" onClick="{{ nt.remove }}" aria-label="Delete note" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA">
+<div style="display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px 4px 0; border-bottom: 1px solid #232C3D">
+<button class="hv" aria-expanded="false" style="flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: none; border-radius: 8px; background: #101622; text-align: left">
+<span style="flex: 0 0 auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px">{{ nt.id }}</span>
+<span style="flex: 1; min-width: 0; color: #D5DCE8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ nt.title }}</span>
+<span style="flex: 0 0 auto; font-size: 12px; color: #9AA6BA">3 Jan</span>
+</button>
+<button class="hv" onClick="{{ nt.remove }}" aria-label="Delete note" style="display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA">
 <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
 </button>
 </div>
-<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: #D5DCE8">
-<sc-for list="{{ nt.lines }}" as="nl" hint-placeholder-count="2">
-<li>{{ nl.text }}</li>
 </sc-for>
-</ul>
 </div>
-</sc-for>
 <sc-if value="{{ notesEmpty }}" hint-placeholder-val="{{ false }}">
 <p style="margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA">No notes yet. {{ memberName }} writes one when it learns something worth keeping.</p>
 </sc-if>
+</sc-if>
+
+<sc-if value="{{ setResults }}" hint-placeholder-val="{{ false }}">
+<!-- Six tiles over every task, then one line per task, newest first, 20 at a time. The header row stays while the content scrolls; a click opens a task's stages. -->
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Tasks</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">23</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Merged</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">19 of 23</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Check passed</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">20 of 22</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Average time</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">38m 12s</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Average cost</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">$1.84</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Total cost</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">$42.32</span></div>
+</div>
+<div style="border: 1px solid #232C3D; border-radius: 10px; background: #101622">
+<table style="width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px">
+<thead><tr>
+<th style="position: sticky; top: 0; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; border-top-left-radius: 9px">Task</th>
+<th style="position: sticky; top: 0; width: 64px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Route</th>
+<th style="position: sticky; top: 0; width: 76px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Time</th>
+<th style="position: sticky; top: 0; width: 70px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Cost</th>
+<th style="position: sticky; top: 0; width: 70px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Check</th>
+<th style="position: sticky; top: 0; width: 66px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; border-top-right-radius: 9px">Merged</th>
+</tr></thead>
+<tbody style="font-family: 'JetBrains Mono', monospace">
+<tr style="background: #161D2B"><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9AA6BA">T-23</span> <span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px">Settings window: fixed size, scroll inside</span></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">full</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">41m 3s</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">$2.10</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; color: #4ADE80">passed</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">yes</td></tr>
+<tr><td colspan="6" style="padding: 8px 10px 12px 30px; border-bottom: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; line-height: 1.6">understand · analyst · opus · 6m 2s<br>build · builder · opus · 28m 40s<br>review · reviewer · gpt-5 · 6m 21s</td></tr>
+<tr><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9AA6BA">T-22</span> <span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px">Let the Lead reorder the queue of tasks</span></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">full</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">55m 9s</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">$2.64</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; color: #4ADE80">passed</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">yes</td></tr>
+</tbody>
+</table>
+</div>
+<button class="hv" style="align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px">Show the last 3</button>
 </div>
 </sc-if>
 
@@ -972,6 +999,15 @@ Stop
 <span style="flex: 1; min-width: 0">{{ kr.does }}</span>
 </div>
 </sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+<sc-if value="{{ setPrompt }}" hint-placeholder-val="{{ false }}">
+<!-- A page with one Save for the whole page keeps it in a footer, always in view. -->
+<div style="flex: none; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 24px; border-top: 1px solid #232C3D; background: #131A27">
+<span style="font-size: 12px; color: #9AA6BA; flex: 1">Saved as one file, <span style="font-family: 'JetBrains Mono', monospace">{{ promptPath }}</span>, with a heading per section. Empty sections are left out.</span>
+<button class="pri" style="height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">Save prompt</button>
 </div>
 </sc-if>
 </div>
@@ -1204,13 +1240,6 @@ let why = mine[mine.length - 1].replace(wm ? wm[0] : '', '').replace(/^[\s,.;]+/
 prop.why = why ? why.charAt(0).toUpperCase() + why.slice(1) + (/[.!?]$/.test(why) ? '' : '.') : 'Pass finished work on so it gets acted on.';
 say = 'Here is the link as I understood it. Check the trigger and the purpose, then create it, or tell me what to change.';
 }
-} else {
-let role = 'researcher';
-if (/\b(test|qa|quality)/.test(low)) role = 'tester';
-else if (/\b(design|ui|ux|screen|layout)/.test(low)) role = 'designer';
-else if (/\b(doc|write|report|changelog|readme)/.test(low)) role = 'writer';
-prop = { role };
-say = 'That is a job for a ' + this.roles()[role].name.toLowerCase() + '. Here is the member I would add. Tell me if the job or the tools should be different.';
 }
 this.setState((s) => (s.bd ? { bd: Object.assign({}, s.bd, { chat: s.bd.chat.concat([{ k: 'agent', text: say }]), thinking: false, prop: prop || s.bd.prop, picks: prop && prop.from ? [prop.from, prop.to] : s.bd.picks }) } : null));
 }, 1000);
@@ -1345,6 +1374,7 @@ tools: [role.name + ' tools and skills', 'Everything this member can call in thi
 factory: ['Factory config', 'Set when the factory was launched.'],
 models: ['Team models', 'Which model each member of ' + fac.name + ' runs on.'],
 notes: [role.name + ' notes', 'Short notes this member keeps for itself. They survive restarts and new contexts.'],
+results: ['Results', 'Every task that ended, newest first. Click a task to see which stages ran on which model.'],
 keys: ['Hotkeys', 'They work when you are not typing in a box. In this mockup, click the page once first.']
 }[page] || ['', ''];
 const TOOLS = [
@@ -1501,16 +1531,13 @@ if (this.state.links.some((x) => x.from === a && x.to === b)) { this.setState({ 
 this.setState((s) => ({ links: s.links.concat([{ from: a, to: b, ask: true }]), linkForm: false, lfError: '' }));
 },
 openLinkBuilder: () => this.setState({ bd: { kind: 'link', picks: [], chat: [], draft: '', thinking: false, prop: null } }),
-openMemberBuilder: () => this.setState({ bd: { kind: 'member', fid: fac.id, chat: [], draft: '', thinking: false, prop: null } }),
 bdOpen: !!bd, bdClose: () => this.setState({ bd: null }),
-bdTitle: bd && bd.kind === 'link' ? 'Link two factories' : 'Add a member to ' + fac.name,
-bdAgent: bd && bd.kind === 'link' ? 'Link builder' : 'Team builder',
-bdIntro: bd && bd.kind === 'link'
-? 'Pick the factory that hands work over, then the one that receives it. Then tell me when work should pass across and what the other side should do with it.'
-: 'What should the new member do? Describe the job. I will propose a role, write its instructions and choose its tools.',
+bdTitle: 'Link two factories',
+bdAgent: 'Link builder',
+bdIntro: 'Pick the factory that hands work over, then the one that receives it. Then tell me when work should pass across and what the other side should do with it.',
 bdFeed: (bd ? bd.chat : []).map((x) => ({ isAgent: x.k === 'agent', isYou: x.k === 'you', text: x.text })),
 bdThinking: !!bd && bd.thinking, bdDraft: bd ? bd.draft : '',
-bdPlaceholder: bd && bd.kind === 'link' ? 'For example: when it finishes comparing apps, the other side should plan the features worth copying' : 'For example: someone who writes tests for every change and runs them',
+bdPlaceholder: 'For example: when it finishes comparing apps, the other side should plan the features worth copying',
 onBdDraft: (ev) => { const v = ev.target.value; this.setState((s) => (s.bd ? { bd: Object.assign({}, s.bd, { draft: v }) } : null)); },
 onBdKey: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); this.bdSend(); } },
 bdSend: () => this.bdSend(),
@@ -1530,15 +1557,12 @@ return { bd: Object.assign({}, s.bd, { picks, prop }) };
 }),
 bdPickLine: !bd || bd.kind !== 'link' ? '' : (bd.picks.length === 0 ? 'Click the factory that hands work over.' : (bd.picks.length === 1 ? 'Now click the factory that receives it.' : nameOf(bd.picks[0]) + ' hands over to ' + nameOf(bd.picks[1]) + '. Describe how below.')),
 bdHasProp: !!bdP,
-bdPropTitle: !bdP ? '' : (bd.kind === 'link' ? nameOf(bdP.from) + '  →  ' + nameOf(bdP.to) : 'New member: ' + R[bdP.role].name),
-bdRows: !bdP ? [] : (bd.kind === 'link'
-? [['When', bdP.when.charAt(0).toUpperCase() + bdP.when.slice(1)], ['Purpose', bdP.why], ['Sends', 'A handover written by the Lead of ' + nameOf(bdP.from) + ': what was found and what it recommends'], ['Approval', 'Asks you before each handover. You can switch it to automatic on the hub.']]
-: [['Job', WHAT[bdP.role]], ['Tools', bdP.role === 'tester' ? 'read, bash, grep, send_message' : 'read, grep, send_message'], ['Model', R[bdP.role].model], ['Prompt', 'Written in the six standard sections; you can edit it in Settings']]).map((r) => ({ k: r[0], v: r[1] })),
-bdConfirmLabel: bd && bd.kind === 'link' ? 'Create this link' : 'Add to the team',
+bdPropTitle: !bdP ? '' : nameOf(bdP.from) + '  →  ' + nameOf(bdP.to),
+bdRows: !bdP ? [] : [['When', bdP.when.charAt(0).toUpperCase() + bdP.when.slice(1)], ['Purpose', bdP.why], ['Sends', 'A handover written by the Lead of ' + nameOf(bdP.from) + ': what was found and what it recommends'], ['Approval', 'Asks you before each handover. You can switch it to automatic on the hub.']].map((r) => ({ k: r[0], v: r[1] })),
+bdConfirmLabel: 'Create this link',
 bdConfirm: () => {
 if (!bdP) return;
-if (bd.kind === 'link') this.setState((s) => ({ bd: null, links: s.links.filter((x) => !(x.from === bdP.from && x.to === bdP.to)).concat([{ from: bdP.from, to: bdP.to, ask: true, when: bdP.when, why: bdP.why }]) }));
-else this.setState((s) => ({ bd: null, m: bdP.role, filter: 'all', added: Object.assign({}, s.added, { [bd.fid]: (s.added[bd.fid] || []).concat([bdP.role]) }) }));
+this.setState((s) => ({ bd: null, links: s.links.filter((x) => !(x.from === bdP.from && x.to === bdP.to)).concat([{ from: bdP.from, to: bdP.to, ask: true, when: bdP.when, why: bdP.why }]) }));
 },
 openModal: () => this.setState({ modal: true, step: -1, nameError: false, nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, newName: '', newFolder: '~/code/' }),
 nfChatOpen: st.step < 0 && st.nfMode === 'chat',
@@ -1634,8 +1658,8 @@ notes: notes.map((n) => ({ id: n.id, title: n.title, lines: n.lines.map((t) => (
 remove: () => this.setState((s) => ({ notesGone: Object.assign({}, s.notesGone, { [mk + ':' + n.id]: true }) })) })),
 notesEmpty: notes.length === 0,
 closeSettings: () => this.setState({ settings: null }),
-setAgent: page === 'agent', setPrompt: page === 'prompt', setTools: page === 'tools', setFactory: page === 'factory', setKeys: page === 'keys',
-navItems: [['h', 'Member: ' + role.name], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']].map((n) => ({
+setAgent: page === 'agent', setPrompt: page === 'prompt', setTools: page === 'tools', setFactory: page === 'factory', setKeys: page === 'keys', setResults: page === 'results',
+navItems: [['h', 'Member: ' + role.name], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['results', 'Results'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']].map((n) => ({
 isHead: n[0] === 'h', isItem: n[0] !== 'h', label: n[1], active: n[0] === page,
 border: n[0] === page ? '#4A5870' : 'transparent', bg: n[0] === page ? '#1B2435' : '#101622', color: n[0] === page ? '#E6EBF4' : '#C3CCDA',
 pick: () => this.setState({ settings: n[0] })

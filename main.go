@@ -285,14 +285,15 @@ func templates() (map[string]fs.FS, []string) {
 
 func newHub(model string) (*hub.Hub, error) {
 	tiers, _ := hub.SaveTiers("", "")
-	return newHubAt(model, "", nil, tiers)
+	return newHubAt(model, "", nil, tiers, "")
 }
 
 // newHubAt makes the hub for a server at url; members then get the team
-// tools, which call back with tokens made from key.
-func newHubAt(model, url string, key []byte, tiers map[string]string) (*hub.Hub, error) {
+// tools, which call back with tokens made from key. self is rig-roll's own
+// checkout, whose factory's Lead may rebuild rig-roll; "" when unknown.
+func newHubAt(model, url string, key []byte, tiers map[string]string, self string) (*hub.Hub, error) {
 	tpl, order := templates()
-	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, URL: url, AgentKey: key})
+	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, URL: url, AgentKey: key, SelfSource: self})
 }
 
 func serve(args []string) error {
@@ -315,7 +316,8 @@ func serve(args []string) error {
 		ln.Close()
 		return err
 	}
-	h, err := newHubAt(sf.model, "http://"+addr, key, tiers)
+	_, mainFile, _, _ := runtime.Caller(0)
+	h, err := newHubAt(sf.model, "http://"+addr, key, tiers, update.SourceDir(mainFile))
 	if err != nil {
 		ln.Close()
 		return err
@@ -336,8 +338,11 @@ func serve(args []string) error {
 	// then the server stops as with rig-roll stop and starts it again.
 	var restart atomic.Bool
 	exe, _ := os.Executable()
-	_, mainFile, _, _ := runtime.Caller(0)
-	srv.Update = update.New(exe, mainFile, func() { restart.Store(true); stopNow() })
+	up := update.New(exe, mainFile, func() { restart.Store(true); stopNow() })
+	srv.Update = up
+	// A rebuild a Lead asked for: tell that Lead, and the page, that this
+	// is the new build.
+	h.AfterRestart(up.Running.Revision)
 	btok := make([]byte, 16)
 	rand.Read(btok)
 	srv.BuilderToken = hex.EncodeToString(btok)

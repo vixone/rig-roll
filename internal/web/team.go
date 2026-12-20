@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"rigroll/internal/factory"
@@ -29,9 +30,10 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		To, Text, About, Question, ID, Path, Caption, State, Summary, Title, Card, Answer, Reason string
-		Evidence                                                                                  []string
-		Tools                                                                                     []factory.ToolInfo
+		To, Text, About, Question, ID, Path, Caption, State, Summary, Title, Card, Answer, Where, Ref, Reason string
+		Evidence                                                                                              []string
+		Tools                                                                                                 []factory.ToolInfo
+		Cancel                                                                                                bool
 	}
 	if !read(w, r, &in) {
 		return
@@ -71,8 +73,18 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.CreateTask(member, in.Title, in.Text, in.About)
 	case "task_stop":
 		out, err = f.StopTask(member, in.ID, in.Reason)
+	case "task_move":
+		out, err = f.MoveTask(member, in.ID, in.Where, in.Ref)
+	case "task_list":
+		if member != f.Lead() {
+			err = errors.New("Only the Lead can see the line of tasks.")
+		} else {
+			out = f.QueueList()
+		}
 	case "card_answer":
 		out, err = f.CardAnswer(member, in.Card, in.Answer, in.Text)
+	case "hub_rebuild":
+		out, err = s.hubRebuild(f, member, in.Cancel)
 	case "tools":
 		f.SetTools(member, in.Tools)
 		out = "ok"
@@ -197,5 +209,7 @@ func (s *Server) results(w http.ResponseWriter, r *http.Request) {
 	if f == nil {
 		return
 	}
-	reply(w, 200, f.Results())
+	// ?limit=N gives the newest N rows; none, 0 or a bad value gives them all.
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	reply(w, 200, f.ResultsPage(limit))
 }
