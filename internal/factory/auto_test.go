@@ -33,10 +33,9 @@ func TestAutoModeSkipsGateAndMerges(t *testing.T) {
 	}
 	dir := project(t, gated, "analyst:spec", "builder:implement")
 	git(t, dir, "checkout", "-q", "-b", "work") // auto mode never merges into main
-	work := filepath.Join(dir, ".rig-roll", "work")
 	pitest.Use(t,
 		pitest.Rule{Match: "The blueprint has a gate here", Reply: "QUESTION: Start building?\nASK: yes"},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: filepath.Join(work, "new.txt"), Text: "new\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 	)
 	f := open(t, dir)
 	check := "test -f new.txt"
@@ -67,9 +66,8 @@ func TestAutoModeSkipsGateAndMerges(t *testing.T) {
 func TestAutoModeLeavesFailedOrMissingCheckForTheOwner(t *testing.T) {
 	for _, check := range []string{"", "false"} {
 		dir := project(t, linear, "analyst:spec", "builder:implement")
-		work := filepath.Join(dir, ".rig-roll", "work")
 		pitest.Use(t,
-			pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: filepath.Join(work, "new.txt"), Text: "new\n"}},
+			pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 		)
 		f := open(t, dir)
 		f.PatchConfig(ConfigPatch{Check: &check})
@@ -155,9 +153,8 @@ func TestAutoModeNeverMergesIntoMain(t *testing.T) {
 		t.Skip("the check command is for sh")
 	}
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	work := filepath.Join(dir, ".rig-roll", "work")
 	pitest.Use(t,
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: filepath.Join(work, "new.txt"), Text: "new\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 	)
 	f := open(t, dir)
 	check := "test -f new.txt"

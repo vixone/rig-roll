@@ -22,10 +22,10 @@ const (
 func conflictRun(t *testing.T, blueprint string, workers []string, extra func(work string) []pitest.Rule) (f *Factory, dir, log, ownerHead, oldTip string) {
 	t.Helper()
 	dir = project(t, blueprint, workers...)
-	work := filepath.Join(dir, ".rig-roll", "work")
+	work := filepath.Join(dir, ".rig-roll", "tasks", "T-1")
 	rules := append(extra(work),
 		pitest.Rule{Match: `Stage "understand"`, Reply: "PLAN: change the readme."},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Changed README.", Write: &pitest.Write{Path: filepath.Join(work, "README.md"), Text: "from the team\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Changed README.", Write: &pitest.Write{Path: "README.md", Text: "from the team\n"}},
 		pitest.Rule{Match: `Stage "review"`, Reply: "Fine.\nVERDICT: ready"},
 		pitest.Rule{Match: "Write a short report", Reply: "Changed the readme."},
 	)
@@ -44,7 +44,7 @@ func conflictRun(t *testing.T, blueprint string, workers []string, extra func(wo
 
 // fixes is a Builder that resolves the conflict by keeping both lines.
 func fixes(work string) pitest.Rule {
-	return pitest.Rule{Match: fixBrief, Reply: "README.md: kept the owner's line and the team's line, one after the other.", Write: &pitest.Write{Path: filepath.Join(work, "README.md"), Text: both}}
+	return pitest.Rule{Match: fixBrief, Reply: "README.md: kept the owner's line and the team's line, one after the other.", Write: &pitest.Write{Path: "README.md", Text: both}}
 }
 
 // secondCard answers Yes on the open merge card and waits for the next one.
@@ -221,7 +221,6 @@ func TestConflictWithoutAReviewStage(t *testing.T) {
 // with internal/factory/auto_test.go.
 func TestTwoTasksAddATestAtTheSamePlace(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	work := filepath.Join(dir, ".rig-roll", "work")
 	start := "package x\n\nfunc TestOne(t *testing.T) {}\n"
 	os.WriteFile(filepath.Join(dir, "auto_test.go"), []byte(start), 0o644)
 	git(t, dir, "add", ".")
@@ -230,9 +229,9 @@ func TestTwoTasksAddATestAtTheSamePlace(t *testing.T) {
 	b := start + "\nfunc TestB(t *testing.T) {}\n"
 	ab := start + "\nfunc TestA(t *testing.T) {}\n\nfunc TestB(t *testing.T) {}\n"
 	pitest.Use(t,
-		pitest.Rule{Match: fixBrief, Reply: "auto_test.go: kept TestA and TestB, one after the other.", Write: &pitest.Write{Path: filepath.Join(work, "auto_test.go"), Text: ab}},
-		pitest.Rule{Match: "Add test A", Reply: "Added TestA.", Write: &pitest.Write{Path: filepath.Join(work, "auto_test.go"), Text: a}},
-		pitest.Rule{Match: "Add test B", Reply: "Added TestB.", Write: &pitest.Write{Path: filepath.Join(work, "auto_test.go"), Text: b}},
+		pitest.Rule{Match: fixBrief, Reply: "auto_test.go: kept TestA and TestB, one after the other.", Write: &pitest.Write{Path: "auto_test.go", Text: ab}},
+		pitest.Rule{Match: "Add test A", Reply: "Added TestA.", Write: &pitest.Write{Path: "auto_test.go", Text: a}},
+		pitest.Rule{Match: "Add test B", Reply: "Added TestB.", Write: &pitest.Write{Path: "auto_test.go", Text: b}},
 	)
 	f := open(t, dir)
 	off := false
@@ -263,9 +262,8 @@ func TestTwoTasksAddATestAtTheSamePlace(t *testing.T) {
 // A merge refused for another reason than a conflict ends as before.
 func TestADirtyCheckoutStillRefuses(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	work := filepath.Join(dir, ".rig-roll", "work")
 	log := pitest.Use(t,
-		pitest.Rule{Match: `Stage "build"`, Reply: "Changed README.", Write: &pitest.Write{Path: filepath.Join(work, "README.md"), Text: "from the team\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Changed README.", Write: &pitest.Write{Path: "README.md", Text: "from the team\n"}},
 	)
 	f := open(t, dir)
 	f.Say("lead", "Change the readme", "")

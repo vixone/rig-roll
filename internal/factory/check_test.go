@@ -16,9 +16,8 @@ func checked(t *testing.T, command string) (*Factory, string) {
 		t.Skip("the check commands here are for sh")
 	}
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	work := filepath.Join(dir, ".rig-roll", "work")
 	pitest.Use(t,
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: filepath.Join(work, "new.txt"), Text: "new\nline\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\nline\n"}},
 	)
 	f := open(t, dir)
 	if err := f.PatchConfig(ConfigPatch{Check: &command}); err != nil {
@@ -125,9 +124,9 @@ func TestMergeCardWarnsWhenTheBranchWasRewritten(t *testing.T) {
 	}
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "second")
-	work := filepath.Join(dir, ".rig-roll", "work")
+	work := filepath.Join(dir, ".rig-roll", "tasks", "T-1")
 	pitest.Use(t,
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: filepath.Join(work, "new.txt"), Text: "new\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 	)
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")

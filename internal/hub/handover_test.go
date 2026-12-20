@@ -244,10 +244,9 @@ func TestOtherWhenDoesNothing(t *testing.T) {
 
 func TestMergedWorkCarriesItsCommitAndMergeNoSendsNothing(t *testing.T) {
 	h, a, b := twoFactories(t, true)
-	work := a.WorkDir()
 	pitest.Use(t,
 		pitest.Rule{Match: "Work came in from", Reply: "Took it on."},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: filepath.Join(work, "new.txt"), Text: "new\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 		pitest.Rule{Match: "Write a short report", Reply: "Report: the parser is done."},
 	)
 	link(t, h, "a", "b", false)

@@ -168,7 +168,10 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `agents/<member>.jsonl`, `<member>.stderr.log`: raw Pi output, as today.
 - `sessions/`: Pi's `--session-dir`. Session id is `<factory-id>-<member>`.
 - `run/<member>.prompt.md`: the composed text passed to Pi (see 4.5).
-- `work/`: the git worktree members work in (see 4.6).
+- `tasks/<item-id>/`: the git worktree of one task, removed when the task is
+  merged or closed (see 4.6).
+- `work/`: the one shared worktree used before T-18; only old tasks still
+  use it (see 4.6).
 - `uploads/`, `notes/` (slice 2).
 
 Every write of a state file goes to a temporary file and is renamed, so a
@@ -235,24 +238,65 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
 every command a unique `id` so responses can be matched (Pi answers out of
 order).
 
-### 4.6 Where members change files
+### 4.6 Where members change files (worktree per task, T-18)
 
-- Git project: rig-roll creates one worktree per factory at
-  `<project>/.rig-roll/work`. Members always run there, so they never touch
-  the owner's checkout. Each task gets a branch
-  `rig-roll/<item-id>-<slug>` cut from the branch the owner's checkout is on.
+- Git project: each task gets its own git worktree at
+  `<project>/.rig-roll/tasks/<item-id>` and its own branch
+  `rig-roll/<item-id>-<slug>`. Both are made when the task starts, from the
+  current tip of the branch the owner's checkout is on (`git worktree add -b
+  <branch> <folder> <base>`). The owner's checkout is never switched or
+  changed. This replaces the one shared `.rig-roll/work` that switched
+  branches from task to task.
+- The task records its folder in `items/<id>.json` (`work`). Members, the
+  composed prompt and stage brief, the check (it commits what the team left
+  uncommitted in that folder), `diff.patch`, the merge card and the conflict
+  fixer (T-17, 8.7) all use the task's own folder and branch. The check,
+  `diff.patch` and the merge card read git refs of the project, so they
+  depend on the branch, not the folder.
+- A member's Pi runs in the folder of the task it works on. Before a stage
+  starts, a member whose Pi runs in another folder is restarted, while idle,
+  in the task's folder. Pi finds a session by id only from the folder it
+  was made in, so a session stays with its folder: a working member's
+  session for a task (one per task) is made and resumed in the task's
+  folder, and the Lead's one long session stays in `.rig-roll/work`; the
+  stage brief names the task's folder. Talking to a member outside any
+  task uses the project's shared folder (`.rig-roll/work`).
+- When a task is merged, or closed (No on the merge card, or closed by
+  hand), rig-roll commits anything left in its worktree to the branch and
+  removes the worktree. The branch is kept, so nothing is lost. It is not
+  removed while a conflict fix is under way. A closed task that is reopened
+  or sent a message gets its worktree back from its branch. After a restart,
+  a running task whose folder is missing gets it back the same way.
+  Other on the merge card runs the blueprint again, so the worktree stays
+  until the task really ends. At start, rig-roll also removes the worktrees
+  of tasks that are already merged or closed (left behind by a crash).
+- If removing a worktree fails (a locked or busy folder), the task says so
+  in plain words, and the merge or close goes ahead; the folder is tried
+  again the next time rig-roll starts. A folder a member is still working
+  in is kept the same way until the next start.
+- If the owner's checkout is not on a branch (a detached HEAD), the task
+  starts from the commit the checkout is on, and the merge card says it
+  cannot merge into a checkout that is not on a branch, as today. A task's
+  branch is named after the task. If that branch is already checked out in
+  another folder, rig-roll makes no second worktree: the task stops and
+  says in plain words where the branch is checked out.
+- Restarting a member in another folder waits until it is idle, and keeps
+  the messages waiting for it.
+- Old tasks, which have no `work` of their own, still load and continue in
+  `.rig-roll/work` as before. That folder is never removed.
 - Not a git project: members work in the folder itself, and Factory config
   says so plainly.
 - **[default]** One task runs at a time per factory; others wait in
-  order and show as "Queued". (Members are single sessions; running two
-  tasks through one member would mix their context.)
+  order and show as "Queued". The worktree per task is the groundwork for
+  running several at once (mission-vuhq.58), which is a later change.
 - When a run ends with commits on its branch, rig-roll itself raises a
   decision card: "Merge `<branch>` into `<current branch>`?" with the commit
   count and changed files. Yes: rig-roll merges in the owner's checkout; if
   git refuses (conflict, dirty files in the way) nothing is changed and the
-  task says why. No: the branch is kept. Other: the text goes back to
-  the Lead and the blueprint runs again on the same branch. rig-roll never
-  pushes.
+  task says why (and a conflict goes back to the team, 8.7). No: the branch
+  is kept. Other: the text goes back to the Lead and the blueprint runs
+  again on the same branch. rig-roll never pushes, rebases or rewrites a
+  branch's history.
 
 ### 4.7 Keeping context small (decision `.38`)
 
@@ -795,6 +839,39 @@ decision.
    - A new member gets its tier's model when one is set, and otherwise the
      default `--model`.
    - Results shows the model of each stage, so the mix can be judged.
+
+### 8.7 Task worktrees and the conflict fixer (T-17, T-18)
+
+What changes, in code:
+
+- `internal/worktree`: `AddTask(project, dir, branch, base)` prunes stale
+  worktree records, then adds the worktree with a new branch from `base`,
+  or on the existing branch when it is already there (a reopened task).
+  `RemoveTask(project, dir)` commits leftovers and runs `git worktree remove
+  --force`; it never deletes the branch. A folder deleted by hand is
+  handled by the prune. `Ensure` and `Start` stay for old tasks.
+- `factory`: `Item.Work` (`json:"work,omitempty"`) and `workOf(item)`,
+  which gives the task's folder, the shared `.rig-roll/work` for old tasks,
+  or the project when it is not a git repository. Every use of the shared
+  folder in prompts, the check, the conflict fixer and the page's Work field
+  goes through it. A member remembers the folder its Pi runs in.
+- The conflict fixer merges the target into the task's branch in the
+  task's worktree, and the Builder resolves it there. The worktree is kept
+  until the fix ends and the task is merged or closed.
+
+Risk: Pi resumes a session by id only from the folder the session was
+made in (with another folder it starts an empty session under the same
+id). So rig-roll records the folder of each member's session
+(`MemberState.Work`) and always restarts the member's Pi there, making a
+removed task worktree again from its branch first. The fake Pi behaves
+the same way, and a test checks that a member keeps its session and its
+waiting messages across such a restart.
+
+Tests: add, remove and keep the branch; an existing branch; a folder
+deleted by hand; two tasks in turn get their own folders; the check and
+`diff.patch` work from the task's worktree; a conflict fix runs in the
+task's folder; a task without `work` loads and continues in `.rig-roll/work`;
+the worktree is gone after the merge and the branch remains.
 
 ## 9. The mission store: removed (decision `.49`)
 

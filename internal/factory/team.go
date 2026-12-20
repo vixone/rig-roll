@@ -314,7 +314,14 @@ func (f *Factory) SendFile(member, path, caption string) (string, error) {
 		return "", fmt.Errorf("There is no member %q.", member)
 	}
 	if !filepath.IsAbs(path) {
-		path = filepath.Join(f.work, path)
+		// Relative to the folder the member's Pi runs in.
+		m.mu.Lock()
+		dir := m.dir
+		m.mu.Unlock()
+		if dir == "" {
+			dir = f.work
+		}
+		path = filepath.Join(dir, path)
 	}
 	abs, err := f.Inside(path)
 	if err != nil {
