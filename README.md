@@ -1,31 +1,47 @@
 # rig-roll
 
-Run a team of agents on a project, watch each one work, and talk to any of them while it does.
+A local hub for software factories: standing teams of [Pi](https://pi.dev) agents, each working on one project folder, watched and steered from one browser page.
 
-    cd your-project
-    rig-roll up "what you want done"
+    rig-roll up --model anthropic/claude-haiku-4-5
 
-A page opens with one column per agent. Each column shows what that agent says and does as it happens, and a box under it sends your words to that agent: while it works they steer it, after it is done they ask it for more. The team keeps working in the background when you close the page or the terminal.
+The hub opens at http://127.0.0.1:4600. Each factory is a team on one folder: a Lead who talks to you, and members who plan, build and review. You tell the Lead what you want. Each request becomes a conversation that runs through the team's blueprint, and you watch any member's live session and can write to it while it works.
 
-The server listens only on 127.0.0.1 and never loads anything from another host.
+The server listens only on 127.0.0.1, checks the Host and Origin of every request, and never loads anything from another host.
 
-    rig-roll open    # the page again
-    rig-roll stop    # stop the team
+    rig-roll stop    # stop the server and every team
+    rig-roll list    # factories and what they are doing
 
-## The team is a folder
+## A factory
 
-The first `up` writes a starter team of three to `factory/`: an analyst, a builder and a reviewer, each handing its last message to the next. It follows the Open Factory Spec: `factory.yaml` names the stages, and `workers/<name>/worker.md` is what each agent is told. Change them, add a stage, remove one. `--team DIR` uses another folder.
+- **Making one.** Press *New factory* and describe the work: a builder agent proposes a team, or you pick a template yourself.
+  - *Starter team*: Lead, Analyst, Builder, Reviewer; you approve the plan before anything is built.
+  - *Debug and fix*: Lead, Investigator, Fixer.
+  - *Solo*: one agent with all the tools.
+  - *rig-roll's own team*: the team that develops rig-roll.
+- **Where it works.** In a git worktree of your project. Each conversation gets its own branch, and nothing reaches your checkout until you say Yes on the merge card. Nothing is pushed.
+- **The merge card** shows the files the branch changed, with their diffs, and the result of the factory's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout, not a member. A failed check needs a second Yes.
+- **Seats that only read.** In the templates only the Builder (or Fixer) can change files or run commands. The Reviewer judges rig-roll's check and the full diff, and sends the work back when changes are needed.
+- **Small work.** The Lead may send a small request straight to the Builder, then the check and the merge card.
+- **Spend.** Each factory has a daily spend limit (10 USD unless you change it). At the limit it pauses and asks you.
+- **Results** lists every finished conversation: time, cost, the stages with their member and model, the check, and whether it was merged. Use it to compare a team with Solo on your own work.
+- **Teamwork.** Members message each other, ask you questions on cards, keep notes between conversations, and show you files. You can attach screenshots and files to any message.
+- **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
 
-Agents run on [Pi](https://pi.dev), with your sign-in. `--provider` and `--model` choose what they run on.
+The team is an Open Factory Spec folder: `factory.yaml` and `workers/<name>/worker.md`. Edit members' prompts, tools and models on the page, or export the folder with `rig-roll export`.
+
+## Models
+
+`--model` is the default for members with no model of their own. `--strong-model` (for Leads) and `--review-model` (for Reviewers; best from another provider than the Builder) apply to the members of new factories, and are remembered. Every member's model can be changed on the page. rig-roll runs members with its own Pi folder (`~/.rig-roll/pi-agent`) that shares your Pi sign-in.
 
 ## What it does not do yet
 
-- The agents work in your project folder itself, with everything Pi can do. Nothing is sealed off and nothing checks their work except the reviewer.
-- One agent works at a time, in the order of the stages. Conditions, gates and nested stages in `factory.yaml` are not followed.
-- Seats cannot be added or removed while the team runs.
-- Everything each agent said is kept in `.rig-roll/agents/`, but a stopped team cannot be picked up again.
+- One conversation runs at a time per factory.
+- Links between factories, schedules, Linux, Windows and Docker, and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
+- A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox.
 
 ## Build
 
-    go build -o rig-roll . && cp rig-roll ~/.local/bin/
+    go test ./... && go vet ./...
+    go build -o ~/.local/bin/rig-roll .
 
+The design is in `docs/superpowers/specs/`; the agreed look is `docs/mockup/hub-and-factory.dc.html`.
