@@ -603,20 +603,23 @@ func (f *Factory) Members() []MemberInfo {
 
 // Summary is the factory as the hub shows it.
 type Summary struct {
-	ID       string       `json:"id"`
-	Name     string       `json:"name"`
-	Project  string       `json:"project"`
-	Status   string       `json:"status"` // waiting | working | idle
-	Activity string       `json:"activity"`
-	Pill     string       `json:"pill"`
-	Members  []MemberInfo `json:"members"`
-	Open     int          `json:"open"`
-	Done     int          `json:"done"`
-	Waiting  []Waiting    `json:"waiting"`
-	Spend    float64      `json:"spend"`
-	Git      bool         `json:"git"`
-	Work     string       `json:"work"`
-	Template string       `json:"template"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Project  string `json:"project"`
+	Status   string `json:"status"` // waiting | working | idle
+	Activity string `json:"activity"`
+	Pill     string `json:"pill"`
+	// PillMember and PillItem are what the pill is about: a click opens them.
+	PillMember string       `json:"pillMember,omitempty"`
+	PillItem   string       `json:"pillItem,omitempty"`
+	Members    []MemberInfo `json:"members"`
+	Open       int          `json:"open"`
+	Done       int          `json:"done"`
+	Waiting    []Waiting    `json:"waiting"`
+	Spend      float64      `json:"spend"`
+	Git        bool         `json:"git"`
+	Work       string       `json:"work"`
+	Template   string       `json:"template"`
 	// HandoverAt is the context size in tokens at which members start fresh; 0 is off.
 	HandoverAt int     `json:"handoverTokens"`
 	Error      string  `json:"error,omitempty"`
@@ -670,6 +673,7 @@ func (f *Factory) Summary() Summary {
 			s.Pill += "s"
 		}
 		w := f.items[s.Waiting[0].Item]
+		s.PillMember, s.PillItem = w.Member, w.ID
 		s.Activity = fmt.Sprintf("%s: %q needs your answer: %s", w.ID, w.Title, s.Waiting[0].Question)
 	case working:
 		s.Status = "working"
@@ -678,9 +682,11 @@ func (f *Factory) Summary() Summary {
 		if run != nil {
 			if wi := f.items[run.Run.WorkItem]; wi != nil && run.Run.Step == "work" {
 				s.Pill = "Working · " + wi.ID + " " + wi.Title
+				s.PillMember, s.PillItem = wi.Member, wi.ID
 				s.Activity = fmt.Sprintf("%s is on %s for %s %q.", f.memberName(wi.Member), wi.ID, run.ID, run.Title)
 			} else {
 				s.Pill = "Working · " + run.ID + " " + run.Title
+				s.PillMember, s.PillItem = run.Member, run.ID
 				s.Activity = run.ID + ": " + run.Summary
 			}
 		}

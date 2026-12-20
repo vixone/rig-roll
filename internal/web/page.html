@@ -556,7 +556,7 @@ function openFactory(id, m, open) {
   // Opening one item (a waiting card on home, a notification) shows all three
   // columns, so its card can be answered; a factory alone keeps the layout.
   S.reveal = open || '';
-  if (open) { S.chatFull = false; S.showList = true; S.showChat = true; if (!m) m = hubLead(id); }
+  if (open) { showColumns(); if (!m) m = hubLead(id); }
   if (open && m) { S.m = m; S.open[m] = open; }
   syncAddress(true); enter();
 }
@@ -709,6 +709,12 @@ function newConversation() {
   const lead = members().find((x) => x.lead); if (!lead) return;
   S.m = lead.name; S.open[lead.name] = ''; S.otherOpen = false; syncAddress(); render(); focusAfterDraw('reply');
 }
+// showColumns leaves full-screen chat and shows the list and the chat, so an
+// opened item and its card can be seen.
+function showColumns() { S.chatFull = false; S.showList = true; S.showChat = true; }
+// openItem picks a member and opens one of their items in the three columns,
+// as if the owner had clicked them by hand.
+function openItem(member, item) { showColumns(); S.reveal = item; S.open[member] = item; pickMember(member); }
 function pickMember(name) { S.toBottom = true; S.m = name; S.filter = 'all'; S.otherOpen = false; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(); render(); }
 function pickItem(id) { S.toBottom = true; S.open[S.m] = id; S.otherOpen = false; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
 
@@ -949,6 +955,9 @@ function viewFactory() {
   const pillColor = f.status === 'waiting' ? '#FBBF24' : f.status === 'working' ? '#4ADE80' : '#9AA6BA';
   const pillBg = f.status === 'waiting' ? 'rgba(251,191,36,.12)' : f.status === 'working' ? 'rgba(74,222,128,.12)' : 'rgba(154,166,186,.12)';
   const tb = (on) => on ? '#1F2A3D' : '#101622';
+  // A working or waiting pill opens what it is about; its title says where it goes.
+  const pillWho = (f.members || []).find((x) => x.name === f.pillMember);
+  const pillGo = !(f.pillMember && f.pillItem) || f.status === 'idle' ? '' : f.status === 'waiting' ? 'Open the decision' : 'Open ' + (pillWho && pillWho.displayName || f.pillMember) + "'s work";
   return h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
     h('header', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
       h('button', { class: 'hv', onclick: goHome, 'aria-label': 'Back to all factories', style: 'display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #101622' },
@@ -958,7 +967,8 @@ function viewFactory() {
         f.name, icon(I.down, 14, { stroke: '#9AA6BA', sw: '2.2' })),
       h('span', { class: 'addr mono', style: 'font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px' }, location.host + address()),
       h('div', { style: 'flex: 1' }),
-      h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: ' + pillColor + '; background: ' + pillBg + '; max-width: 420px' },
+      h(pillGo ? 'button' : 'span', Object.assign({ style: 'display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: ' + pillColor + '; background: ' + pillBg + '; max-width: 420px' + (pillGo ? '; border: 0; cursor: pointer; font-family: inherit' : '') },
+        pillGo ? { class: 'hv', id: 'status-pill', onclick: () => openItem(f.pillMember, f.pillItem), title: pillGo, 'aria-label': pillGo } : {}),
         h('span', { class: f.status === 'idle' ? '' : 'live', style: 'width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: ' + pillColor }), h('span', { class: 'ellip' }, f.pill)),
       h('button', { class: 'hv', id: 'auto-toggle', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked', style: 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (f.auto ? '#4ADE80' : '#334056') + '; color: ' + (f.auto ? '#4ADE80' : '#9AA6BA') + '; background: ' + (f.auto ? 'rgba(74,222,128,.12)' : '#101622') }, f.auto ? 'Auto: on' : 'Auto'),
       h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, money(f.spend) + ' today'),
