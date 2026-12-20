@@ -462,6 +462,16 @@ func (f *Factory) AnswerWith(decision, answer, text string, confirm bool) error 
 			it.Run.Paused = ""
 			f.enqueue(it.ID)
 		}
+		if answer == "other" && it.Run != nil && it.Run.Paused == "" {
+			// The owner's own words send the task back to the team: say so,
+			// and say what it waits for.
+			next := "Going back to the team now."
+			if ahead := f.aheadOf(it.ID); ahead != "" {
+				next = "Queued behind " + ahead + ". Going back to the team with your answer."
+			}
+			it.Summary = next
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: next, At: now()})
+		}
 	}
 	f.saveItem(it)
 	f.saveState()
@@ -472,6 +482,25 @@ func (f *Factory) AnswerWith(decision, answer, text string, confirm bool) error 
 	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "You answered " + d.ID + " on " + it.ID + ": " + said})
 	f.wakeEngine()
 	return nil
+}
+
+// aheadOf names the task that runs just before id: the last task that can run
+// in line before it, or else the one running now. It is empty when id is next.
+func (f *Factory) aheadOf(id string) string {
+	if f.st.Running == id {
+		// Still winding down; it keeps its place at the front.
+		return ""
+	}
+	ahead := f.st.Running
+	for _, q := range f.st.Queue {
+		if q == id {
+			return ahead
+		}
+		if qi := f.items[q]; qi != nil && qi.Run != nil && qi.Run.Paused == "" && qi.State != "done" {
+			ahead = q
+		}
+	}
+	return f.st.Running
 }
 
 // Waiting lists the decisions that wait for the owner.
