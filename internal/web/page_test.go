@@ -155,3 +155,10 @@ console.log(Date.now() - t0 < 500 ? 'fast' : 'slow ' + (Date.now() - t0));
 		t.Fatal(got)
 	}
 }
+
+func TestMiddlePaneForgottenWhenHiddenSoItReopensAtBottom(t *testing.T) {
+	src := pageScript(t)
+	if !strings.Contains(src, "if (!ce) S.centreShown = '';") {
+		t.Error("draw must forget the shown item when the middle pane is not on screen")
+	}
+}
