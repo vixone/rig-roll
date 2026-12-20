@@ -422,3 +422,83 @@ setTimeout(() => console.log(calls.length + ' ' + toasts.length + ' ' + setResul
 		t.Fatalf("got %s", got)
 	}
 }
+
+func TestFuzzyModelSearch(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "fuzzyStart") + fn(t, src, "fuzzyScore") + fn(t, src, "rankModels") + `
+const models = [
+  { provider: 'anthropic', id: 'claude-haiku-4-5', name: 'Claude Haiku 4.5' },
+  { provider: 'anthropic', id: 'claude-sonnet-4-5', name: 'Claude Sonnet 4.5' },
+  { provider: 'anthropic', id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
+  { provider: 'anthropic', id: 'claude-opus-4-5', name: 'Claude Opus 4.5' },
+  { provider: 'anthropic', id: 'claude-opus-5', name: 'Claude Opus 5' },
+  { provider: 'anthropic', id: 'claude-fable-5-2', name: 'Claude Fable 5.2' },
+  { provider: 'openai', id: 'gpt-5.6', name: 'GPT-5.6' },
+  { provider: 'zai', id: 'glm-5.2-fast', name: 'GLM 5.2 Fast' },
+];
+const first = (q) => { const r = rankModels(models, q); return r.length ? r[0].id : 'none'; };
+const out = [];
+out.push(first('fab52'), first('opus 5'), first('son55'), first('SON55'), first('fast'), first('xyzzy'));
+out.push(rankModels(models, '').map((r) => r.i).join(','));
+out.push(String(fuzzyScore('abc', 'acb')));
+out.push(JSON.stringify(fuzzyScore('cs', 'claude-sonnet').idx));
+out.push(String(fuzzyScore('son', 'claude-sonnet').score > fuzzyScore('son', 'xsxoxn').score));
+out.push(JSON.stringify(fuzzyScore('fab52', 'anthropic/claude-fable-5-2').idx));
+console.log(out.join(' | '));
+`
+	want := "anthropic/claude-fable-5-2 | anthropic/claude-opus-5 | anthropic/claude-sonnet-5-5 | anthropic/claude-sonnet-5-5 | zai/glm-5.2-fast | none | 0,1,2,3,4,5,6,7 | null | [0,7] | true | [17,18,19,23,25]"
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+func TestModelPickerKeepsTheChosenModelOnTop(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + fn(t, src, "fuzzyStart") + fn(t, src, "fuzzyScore") + fn(t, src, "rankModels") + fn(t, src, "markMatch") + fn(t, src, "modelPicker") + `
+const document = { getElementById: () => null };
+function icon() { return ''; } const I = {}; function render() {}
+const S = { models: [
+  { provider: 'anthropic', id: 'claude-haiku-4-5', name: 'Claude Haiku 4.5', contextWindow: 200000 },
+  { provider: 'anthropic', id: 'claude-opus-5', name: 'Claude Opus 5' },
+  { provider: 'anthropic', id: 'claude-fable-5-2', name: 'Claude Fable 5.2' }] };
+const o = { key: 'agent:a', current: 'anthropic/claude-haiku-4-5', color: 'c', tint: 't', label: 'Search models', onPick() {} };
+const a = modelPicker(o);
+S.modelQ = 'fab52';
+const b = modelPicker(o);
+S.modelQ = 'zz<b>';
+const c = modelPicker(o);
+console.log([S.focusNext, a, b, c].join('\n'));
+`
+	got := strings.Split(node(t, js), "\n")
+	if got[0] != "model-q" {
+		t.Fatalf("search not focused: %q", got[0])
+	}
+	if !strings.Contains(got[1], "Current · ") || !strings.Contains(got[1], "3 models") || strings.Index(got[1], "claude-haiku") > strings.Index(got[1], "claude-opus") {
+		t.Fatalf("no search: %s", got[1])
+	}
+	if !strings.Contains(got[2], "Current, not in this search") || !strings.Contains(got[2], "<b>fab</b>le-<b>5</b>-<b>2</b>") || !strings.Contains(got[2], "Claude <b>Fab</b>le <b>5</b>.<b>2</b>") || !strings.Contains(got[2], `data-mrow="sel"`) || !strings.Contains(got[2], "1 of 3") {
+		t.Fatalf("search fab52: %s", got[2])
+	}
+	if !strings.Contains(got[3], "No model matches <span>zz<b></span>") {
+		t.Fatalf("no match: %s", got[3])
+	}
+}
+
+func TestThinkingShowsTheModelsLevels(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + fn(t, src, "card") + fn(t, src, "shortModel") + fn(t, src, "setAgent") + `
+function memberLook() { return { color: 'c', tint: 't' }; }
+function modelPicker() { return ''; } function patchMember() {}
+const S = { models: [] };
+const base = { name: 'a', displayName: 'A', model: 'x/y', context: {} };
+const levels = (s) => (s.match(/aria-pressed="(true|false)">[a-z]+</g) || []).map((x) => x.replace(/.*>|</g, '')).join(',');
+const a = setAgent(Object.assign({ thinking: 'low', thinkingLevels: [] }, base));
+const b = setAgent(Object.assign({ thinking: 'xhigh', thinkingLevels: ['off', 'minimal', 'low', 'medium', 'high'] }, base));
+const c = setAgent(Object.assign({ thinking: 'high', thinkingLevels: ['off', 'low', 'high', 'xhigh', 'max'] }, base));
+console.log([levels(a), levels(b), levels(c), /Pi tells which/.test(a), /nearest lower level to xhigh/.test(b), /nearest lower/.test(c)].join('|'));
+`
+	want := "off,minimal,low,medium,high,xhigh,max|off,minimal,low,medium,high|off,low,high,xhigh,max|true|true|false"
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}

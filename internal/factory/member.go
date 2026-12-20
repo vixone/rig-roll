@@ -53,8 +53,11 @@ type Member struct {
 	dir         string // the folder its Pi runs in
 	ctx         ContextUsage
 	liveModel   *ModelRef
-	images      bool     // the model takes images
-	tail        []string // the last lines Pi wrote on stderr
+	images      bool // the model takes images
+	// levels are the thinking levels the model offers, as Pi reported them;
+	// empty until its Pi has started. Guarded by the factory's mu.
+	levels []string
+	tail   []string // the last lines Pi wrote on stderr
 }
 
 // ContextUsage is how full a member's context is.
@@ -305,6 +308,7 @@ func (m *Member) start() error {
 		}
 		f.saveState()
 		f.mu.Unlock()
+		f.readLevels(ctx, m, p)
 	} else {
 		select {
 		case <-p.Done():

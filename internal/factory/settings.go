@@ -2,6 +2,7 @@ package factory
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,6 +14,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"rigroll/internal/pirun"
 	"rigroll/internal/store"
 )
 
@@ -66,10 +68,17 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	ms := m.state()
 	if model != nil {
 		ms.Model = model
+		m.levels = nil // not known for the new model until Pi says
 	}
 	if p.Thinking != nil {
 		ms.Thinking = *p.Thinking
 	}
+	f.mu.Unlock()
+	if proc := m.running(); proc != nil && (model != nil || p.Thinking != nil) {
+		// Pi lowers the level to what the model can do; keep what it is on.
+		f.readLevels(ctx, m, proc)
+	}
+	f.mu.Lock()
 	if p.DisplayName != nil {
 		ms.DisplayName = strings.TrimSpace(*p.DisplayName)
 		restart = true
@@ -399,4 +408,29 @@ func (f *Factory) SetOrder(names []string) error {
 	f.mu.Unlock()
 	f.changed()
 	return nil
+}
+
+// readLevels asks the member's Pi which thinking levels its model offers.
+// It also takes the level Pi is on now as the member's saved one, since Pi
+// lowers a level the model cannot do.
+func (f *Factory) readLevels(ctx context.Context, m *Member, proc *pirun.Proc) {
+	var lv struct {
+		Levels []string `json:"levels"`
+	}
+	if resp, err := proc.Call(ctx, map[string]any{"type": "get_available_thinking_levels"}); err == nil {
+		json.Unmarshal(resp.Data, &lv)
+	}
+	var st struct {
+		ThinkingLevel string `json:"thinkingLevel"`
+	}
+	if resp, err := proc.Call(ctx, map[string]any{"type": "get_state"}); err == nil {
+		json.Unmarshal(resp.Data, &st)
+	}
+	f.mu.Lock()
+	m.levels = lv.Levels
+	if ms := m.state(); st.ThinkingLevel != "" && contains(thinkingLevels, st.ThinkingLevel) && ms.Thinking != st.ThinkingLevel {
+		ms.Thinking = st.ThinkingLevel
+		f.saveState()
+	}
+	f.mu.Unlock()
 }

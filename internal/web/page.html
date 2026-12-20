@@ -601,6 +601,61 @@ function cur() { return curMember(); }
 function itemsOf(m) { return ((S.fac && S.fac.items) || []).filter((it) => it.member === m); }
 function nameOf(member) { const x = members().find((y) => y.name === member); return x ? x.displayName : (member === 'you' ? 'You' : member === 'rig-roll' ? 'rig-roll' : member); }
 function shortModel(m) { return (m || 'Pi default').replace(/^[^/]+\//, ''); }
+// ---------- fuzzy search for the model lists: pure, no DOM ----------
+// fuzzyStart says whether text[j] starts a word: the first letter, one after
+// / - . _ : or a space, a digit after a letter, or a capital after a small one.
+function fuzzyStart(t, j) {
+  if (j === 0) return true;
+  const a = t[j - 1], b = t[j];
+  return /[\/\-._: ]/.test(a) || (/[0-9]/.test(b) && /[A-Za-z]/.test(a)) || (/[A-Z]/.test(b) && /[a-z]/.test(a));
+}
+// fuzzyScore finds the letters of q in text, in order, gaps allowed, not case
+// sensitive; spaces in q are ignored. It gives null when they are not all
+// there, else {score, idx}: higher is better (word starts and unbroken runs
+// count more, gaps a little less), idx the matched positions in text.
+function fuzzyScore(q, text) {
+  const p = String(q || '').toLowerCase().replace(/\s+/g, ''), t = String(text || ''), low = t.toLowerCase();
+  const m = p.length, n = t.length, NO = -Infinity, START = 8, RUN = 6, GAP = 0.3;
+  if (!m) return { score: 0, idx: [] };
+  if (m > n) return null;
+  const back = [];
+  let prev = null;
+  for (let i = 0; i < m; i++) {
+    const row = new Array(n).fill(NO), from = new Array(n).fill(-1);
+    let best = NO, bestAt = -1; // the best prev[k] + GAP*k over k < j-1
+    for (let j = 0; j < n; j++) {
+      if (i > 0 && j >= 2 && prev[j - 2] > NO && prev[j - 2] + GAP * (j - 2) > best) { best = prev[j - 2] + GAP * (j - 2); bestAt = j - 2; }
+      if (low[j] !== p[i]) continue;
+      const own = 1 + (fuzzyStart(t, j) ? START : 0);
+      if (i === 0) { row[j] = own - 0.01 * j; continue; }
+      let s = NO, f = -1;
+      if (j >= 1 && prev[j - 1] > NO) { s = prev[j - 1] + RUN; f = j - 1; }
+      if (bestAt >= 0 && best - GAP * (j - 1) > s) { s = best - GAP * (j - 1); f = bestAt; }
+      if (f >= 0) { row[j] = s + own; from[j] = f; }
+    }
+    back.push(from); prev = row;
+  }
+  let end = -1;
+  for (let j = 0; j < n; j++) if (prev[j] > NO && (end < 0 || prev[j] > prev[end])) end = j;
+  if (end < 0) return null;
+  const idx = [];
+  for (let i = m - 1, j = end; i >= 0; j = back[i][j], i--) idx.unshift(j);
+  return { score: prev[end], idx };
+}
+// rankModels filters and orders models for a search over provider/id and the
+// display name, best first; ties and an empty search keep the list's order.
+function rankModels(models, q) {
+  const out = [];
+  (models || []).forEach((mo, i) => {
+    const id = mo.provider + '/' + mo.id;
+    if (!String(q || '').trim()) { out.push({ mo, id, i, score: 0, idIdx: [], nameIdx: [] }); return; }
+    const a = fuzzyScore(q, id), b = fuzzyScore(q, mo.name || '');
+    if (!a && !b) return;
+    const sa = a ? a.score : -Infinity, sb = b ? b.score : -Infinity;
+    out.push({ mo, id, i, score: Math.max(sa, sb), idIdx: a ? a.idx : [], nameIdx: b ? b.idx : [] });
+  });
+  return out.sort((x, y) => y.score - x.score || x.i - y.i);
+}
 function money(v) { return '$' + (v || 0).toFixed(2); }
 function hubFactory(id) { return ((S.hub && S.hub.factories) || []).find((f) => f.id === id); }
 function statusOf(f) { return STATUS[f.status] || STATUS.idle; }
@@ -667,7 +722,7 @@ async function launch() {
     openFactory(r.id, '', '');
   } catch (e) { nf.busy = false; nf.error = e.message; render(); }
 }
-function openSettings(page) { S.settings = page || 'agent'; S.settingsTop = true; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.noteOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); render(); }
+function openSettings(page) { S.settings = page || 'agent'; S.settingsTop = true; S.pickFor = ''; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.noteOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); render(); }
 async function loadNotes() {
   const m = S.m;
   try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
@@ -1543,6 +1598,8 @@ function setAgent(mem) {
   const ctxText = ctx.window ? Math.round((ctx.tokens || 0) / 1000) + 'k of ' + Math.round(ctx.window / 1000) + 'k tokens' : 'Not known until the member has worked';
   const think = mem.thinking || 'medium';
   const models = S.models;
+  const known = (mem.thinkingLevels || []).length > 0;
+  const levels = known ? mem.thinkingLevels : ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
       h('label', { for: 'ag-name', style: 'font-weight: 600' }, 'Name'),
@@ -1556,17 +1613,58 @@ function setAgent(mem) {
     card(h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap' },
         h('span', { style: 'font-weight: 600' }, 'Model'),
         h('div', { style: 'display: flex; align-items: center; gap: 8px' }, h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Thinking'),
-          h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
-            ['off', 'low', 'medium', 'high'].map((t) => h('button', { onclick: () => patchMember(mem.name, { thinking: t }, 'Thinking set to ' + t + '.'), 'aria-pressed': String(think === t), style: 'height: 32px; padding: 0 12px; border: none; font-size: 13px; background: ' + (think === t ? '#E6EBF4' : '#0B0F17') + '; color: ' + (think === t ? '#0B0F17' : '#C3CCDA') }, t))))),
+          h('div', { style: 'display: flex; flex-wrap: wrap; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
+            levels.map((t) => h('button', { onclick: () => patchMember(mem.name, { thinking: t }, 'Thinking set to ' + t + '.'), 'aria-pressed': String(think === t), style: 'height: 32px; padding: 0 10px; border: none; font-size: 13px; background: ' + (think === t ? '#E6EBF4' : '#0B0F17') + '; color: ' + (think === t ? '#0B0F17' : '#C3CCDA') }, t))))),
+      known ? (levels.indexOf(think) < 0 ? h('span', { style: 'font-size: 12px; color: #FCD34D' }, 'This model offers ' + levels.join(', ') + '. Pi uses the nearest lower level to ' + think + '.') : null)
+        : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Pi tells which thinking levels a model offers once ' + mem.displayName + ' has started on it; until then all are shown, and Pi lowers one the model cannot do.'),
       models === null ? h('span', { style: 'color: #9AA6BA' }, 'Asking Pi which models it can reach…')
-        : h('div', { style: 'display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto' }, models.map((mo) => {
-          const id = mo.provider + '/' + mo.id, on = id === mem.model;
-          return h('button', { class: 'hv', onclick: () => patchMember(mem.name, { model: id }, 'Now on ' + mo.id + '.'), 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; text-align: left; min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid ' + (on ? lk.color : '#334056') + '; background: ' + (on ? lk.tint : '#0B0F17') },
-            h('span', { style: 'width: 14px; height: 14px; flex: 0 0 auto; border-radius: 50%; box-sizing: border-box; border: 4px solid ' + (on ? lk.color : '#334056') + '; background: #0B0F17' }),
-            h('span', { class: 'mono', style: 'font-size: 13px' }, id),
-            h('span', { style: 'margin-left: auto; font-size: 12px; color: #9AA6BA; text-align: right' }, (mo.name || '') + (mo.contextWindow ? ' · ' + Math.round(mo.contextWindow / 1000) + 'k' : '') + ((mo.input || []).indexOf('image') >= 0 ? ' · images' : '')));
-        })),
+        : modelPicker({ key: 'agent:' + mem.name, current: mem.model, color: lk.color, tint: lk.tint, label: 'Search models', onPick: (id, mo) => patchMember(mem.name, { model: id }, 'Now on ' + (mo ? mo.id : shortModel(id)) + '.') }),
       h('button', { class: 'hv', onclick: () => { S.models = null; render(); loadModels(true); }, style: 'align-self: flex-start; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, 'Ask Pi again')));
+}
+// markMatch shows text with the letters at idx stronger.
+function markMatch(text, idx) {
+  if (!idx || !idx.length) return text;
+  const on = new Set(idx), out = [];
+  let run = '', bold = false;
+  const flush = () => { if (run) out.push(bold ? h('b', { style: 'color: #FFFFFF; font-weight: 700; text-decoration: underline; text-underline-offset: 2px' }, run) : run); run = ''; };
+  for (let i = 0; i < text.length; i++) { const b = on.has(i); if (b !== bold) { flush(); bold = b; } run += text[i]; }
+  flush();
+  return out;
+}
+// modelPicker is the searchable list of the models Pi can reach, used in the
+// Agent settings and in Team models. The chosen model stays on top.
+function modelPicker(o) {
+  const qid = 'model-q';
+  if (S.modelFor !== o.key) { S.modelFor = o.key; S.modelQ = ''; S.modelSel = 0; S.modelArrow = false; }
+  if (!document.getElementById(qid)) S.focusNext = qid; // just opened
+  const q = S.modelQ || '', searching = !!q.trim();
+  const ranked = rankModels(S.models || [], q);
+  const curMo = (S.models || []).find((mo) => mo.provider + '/' + mo.id === o.current);
+  const curRow = o.current ? (ranked.find((r) => r.id === o.current) || { mo: curMo || { provider: '', id: o.current, name: '' }, id: o.current, idIdx: [], nameIdx: [], miss: searching }) : null;
+  const rows = ranked.filter((r) => r.id !== o.current);
+  const sel = Math.max(0, Math.min(S.modelSel || 0, rows.length - 1)), lit = searching || !!S.modelArrow;
+  const pick = (r) => { S.modelQ = ''; S.modelSel = 0; S.modelArrow = false; o.onPick(r.id, r.mo); };
+  const row = (r, isCur, isSel) => h('button', { class: 'hv', 'data-mrow': isSel ? 'sel' : null, onclick: () => pick(r), 'aria-pressed': String(isCur), style: 'display: flex; align-items: center; gap: 12px; flex: 0 0 auto; text-align: left; min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid ' + (isCur ? o.color : isSel ? '#9AA6BA' : '#334056') + '; background: ' + (isCur ? o.tint : isSel ? '#161D2B' : '#0B0F17') },
+    h('span', { style: 'width: 14px; height: 14px; flex: 0 0 auto; border-radius: 50%; box-sizing: border-box; border: 4px solid ' + (isCur ? o.color : '#334056') + '; background: #0B0F17' }),
+    h('span', { class: 'mono', style: 'font-size: 13px; overflow-wrap: anywhere; color: #C3CCDA' }, markMatch(r.id, r.idIdx)),
+    h('span', { style: 'margin-left: auto; font-size: 12px; color: #9AA6BA; text-align: right' },
+      isCur ? h('span', { style: 'color: #E6EBF4; font-weight: 600' }, r.miss ? 'Current, not in this search · ' : 'Current · ') : null,
+      markMatch(r.mo.name || '', r.nameIdx), (r.mo.contextWindow ? ' · ' + Math.round(r.mo.contextWindow / 1000) + 'k' : '') + ((r.mo.input || []).indexOf('image') >= 0 ? ' · images' : '')));
+  const onkey = (ev) => {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); S.modelSel = !lit ? 0 : Math.max(0, Math.min(rows.length - 1, sel + (ev.key === 'ArrowDown' ? 1 : -1))); S.modelArrow = true; S.modelScroll = true; render(); }
+    else if (ev.key === 'Enter') { ev.preventDefault(); if (lit && rows[sel]) pick(rows[sel]); }
+    else if (ev.key === 'Escape' && ev.target.value) { ev.preventDefault(); ev.stopImmediatePropagation(); ev.target.value = ''; S.modelQ = ''; S.modelSel = 0; S.modelArrow = false; render(); }
+    else if (ev.key === 'Escape' && o.onClose) { ev.preventDefault(); ev.stopImmediatePropagation(); o.onClose(); }
+  };
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
+    h('div', { style: 'display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' },
+      icon(I.find, 14),
+      h('input', { id: qid, type: 'search', value: q, 'aria-label': o.label, placeholder: 'Search models, for example opus 5', autocomplete: 'off', spellcheck: 'false', oninput: (ev) => { S.modelQ = ev.target.value; S.modelSel = 0; render(); }, onkeydown: onkey, style: 'flex: 1; min-width: 0; height: 36px; border: none; outline: none; background: transparent; font-size: 13px' }),
+      h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA; white-space: nowrap' }, searching ? ranked.length + ' of ' + (S.models || []).length : (S.models || []).length + ' models')),
+    h('div', { role: 'listbox', 'aria-label': 'Models', style: 'display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; overscroll-behavior: contain' },
+      curRow ? row(curRow, true, false) : null,
+      rows.map((r, i) => row(r, false, lit && i === sel)),
+      searching && !rows.length ? h('span', { style: 'padding: 8px 4px; font-size: 13px; color: #9AA6BA' }, 'No model matches ', h('span', { class: 'mono' }, q.trim())) : null));
 }
 const PROMPT_SECS = [
   ['role', 'Role', 2, 'One or two sentences: who this member is and what it is responsible for.'],
@@ -1643,8 +1741,8 @@ function setModels() {
         h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; flex: 0 0 120px; font-weight: 600' }, h('span', { style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + l.color }), m.displayName),
         h('div', { style: 'display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 320px' },
           chips.map((c) => { const on = c === m.model; return h('button', { class: 'hv', onclick: () => patchMember(m.name, { model: c }, m.displayName + ' is now on ' + shortModel(c) + '.'), 'aria-pressed': String(on), style: 'height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid ' + (on ? l.color : '#334056') + '; background: ' + (on ? l.tint : '#0B0F17') + '; color: ' + (on ? '#E6EBF4' : '#C3CCDA') + '; font-family: \'JetBrains Mono\', monospace; font-size: 12px' }, shortModel(c)); }),
-          models && models.length ? h('select', { 'aria-label': 'Another model for ' + m.displayName, onchange: (ev) => { if (ev.target.value) patchMember(m.name, { model: ev.target.value }, m.displayName + ' is now on ' + shortModel(ev.target.value) + '.'); }, style: 'font-family: \'JetBrains Mono\', monospace; font-size: 12px' },
-            h('option', { value: '' }, 'Other model…'), models.map((mo) => h('option', { value: mo.provider + '/' + mo.id }, mo.provider + '/' + mo.id))) : null)); })),
+          models && models.length ? h('button', { class: 'hv', onclick: () => { S.pickFor = S.pickFor === m.name ? '' : m.name; render(); }, 'aria-expanded': String(S.pickFor === m.name), 'aria-label': 'Another model for ' + m.displayName, style: 'display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, S.pickFor === m.name ? 'Close the list' : 'Other model…', icon(I.down, 12, { sw: '2.2' })) : null),
+        S.pickFor === m.name && models && models.length ? h('div', { style: 'flex: 1 1 100%' }, modelPicker({ key: 'team:' + m.name, current: m.model, color: l.color, tint: l.tint, label: 'Search models for ' + m.displayName, onClose: () => { S.pickFor = ''; render(); }, onPick: (id) => { S.pickFor = ''; patchMember(m.name, { model: id }, m.displayName + ' is now on ' + shortModel(id) + '.'); } })) : null); })),
     h('span', { style: 'font-size: 13px; color: #9AA6BA' }, models === null ? 'Asking Pi which models it can reach…' : 'The list is whatever models Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.'));
 }
 function setFactory(f) {
@@ -1887,6 +1985,8 @@ function draw() {
   const setOpen = !!(S.settings && S.view === 'factory');
   document.documentElement.style.overflow = setOpen ? 'hidden' : '';
   if (S.settingsTop) { const sb = document.getElementById('set-body'); if (sb) sb.scrollTop = 0; S.settingsTop = false; }
+  // The model the arrow keys reached is kept in view inside its list.
+  if (S.modelScroll) { const r = document.querySelector('[data-mrow="sel"]'); if (r) r.scrollIntoView({ block: 'nearest' }); S.modelScroll = false; }
 }
 // keepFocus runs a draw and, if it swapped the focused field for a new one
 // with the same id, puts the focus and the caret back.
