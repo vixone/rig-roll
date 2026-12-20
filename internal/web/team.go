@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"rigroll/internal/factory"
@@ -206,5 +207,7 @@ func (s *Server) results(w http.ResponseWriter, r *http.Request) {
 	if f == nil {
 		return
 	}
-	reply(w, 200, f.Results())
+	// ?limit=N gives the newest N rows; none, 0 or a bad value gives them all.
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	reply(w, 200, f.ResultsPage(limit))
 }

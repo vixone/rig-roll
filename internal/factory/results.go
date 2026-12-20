@@ -63,6 +63,51 @@ func (f *Factory) Results() []ResultRow {
 	return rows
 }
 
+// ResultTotals sums every finished conversation, for the tiles above the
+// Results table.
+type ResultTotals struct {
+	Tasks   int     `json:"tasks"`
+	Merged  int     `json:"merged"`
+	Checked int     `json:"checked"` // tasks whose check ran
+	Passed  int     `json:"passed"`
+	Seconds float64 `json:"seconds"`
+	Cost    float64 `json:"cost"`
+}
+
+// ResultsPage is the newest rows of Results with totals over all of them.
+type ResultsPage struct {
+	Rows   []ResultRow  `json:"rows"`
+	Total  int          `json:"total"`
+	Totals ResultTotals `json:"totals"`
+}
+
+// ResultsPage gives the newest limit rows (all when limit is 0 or less) and
+// totals over every finished conversation.
+func (f *Factory) ResultsPage(limit int) ResultsPage { return pageOf(f.Results(), limit) }
+
+func pageOf(rows []ResultRow, limit int) ResultsPage {
+	p := ResultsPage{Rows: rows, Total: len(rows)}
+	for _, r := range rows {
+		x := r.Result
+		p.Totals.Tasks++
+		p.Totals.Seconds += x.Seconds
+		p.Totals.Cost += x.Cost
+		if x.Merged {
+			p.Totals.Merged++
+		}
+		if x.Check != "none" && x.Check != "" {
+			p.Totals.Checked++
+			if x.Check == "passed" {
+				p.Totals.Passed++
+			}
+		}
+	}
+	if limit > 0 && limit < len(rows) {
+		p.Rows = rows[:limit]
+	}
+	return p
+}
+
 func since(start string) float64 {
 	t, err := time.Parse(time.RFC3339, start)
 	if err != nil {

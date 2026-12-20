@@ -223,3 +223,19 @@ func TestOwnersMoveIsOriginCheckedAndSaysWhatIsWrong(t *testing.T) {
 		t.Fatalf("unknown task: %d %s", resp.StatusCode, b)
 	}
 }
+
+func TestResultsComeWithTotalsAndALimit(t *testing.T) {
+	e := start(t)
+	id := e.create("Results")
+	for _, q := range []string{"?limit=2", "?limit=abc", "?limit=-3", ""} {
+		resp, b := e.do("GET", "/api/f/"+id+"/results"+q, "", nil, nil)
+		var p struct {
+			Rows   []any          `json:"rows"`
+			Total  *int           `json:"total"`
+			Totals map[string]any `json:"totals"`
+		}
+		if resp.StatusCode != 200 || json.Unmarshal(b, &p) != nil || p.Rows == nil || p.Total == nil || p.Totals == nil {
+			t.Fatalf("%q: %d %s", q, resp.StatusCode, b)
+		}
+	}
+}

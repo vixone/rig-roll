@@ -535,8 +535,20 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 - Factory page: top bar, member tabs, the three panes and their toggles, chat
   full screen, the factory and member switcher, the "About" chip, Send, Steer
   and Stop, decision cards, all factory hotkeys.
-- Settings: Agent, Prompt, Tools and skills, Team models, Factory config,
-  Hotkeys.
+- Settings: Agent, Prompt, Tools and skills, Notes, Team models, Results,
+  Factory config, Hotkeys and app.
+- The settings window has a fixed size: at most 920 px wide and 760 px or 90%
+  of the screen high (94% and stacked, the page list on top, under 700 px
+  wide). The page list on the left and the title with the close button stay
+  put; only the content area scrolls, and the page behind does not. Picking
+  another page starts it at the top. A page with one Save for the whole page
+  (Prompt) keeps it in a footer that is always in view; pages with a Save per
+  field keep it next to the field. Escape and the close button close the
+  window. New pages (the Team size list and role bounds of the scaling design,
+  section 12) only add an entry to the list and a case in `pageBody`.
+- Long pages stay short: Notes shows one line per note, newest first, and
+  opens a note on click. Tools and skills keeps its group names at the top
+  while scrolling.
 
 Left out of slice 1 and added by later slices, with no placeholder buttons:
 the Links column and `L` hotkey (4), Attach, paste and drop, file references
@@ -806,7 +818,14 @@ decision.
   - the check result, and whether it was merged;
   - whether the Lead sent it the small route.
 - A *Results* settings page per factory lists these records with totals and
-  averages, so a team and Solo can be compared on real work.
+  averages, so a team and Solo can be compared on real work. The six tiles
+  count every task. The table shows one line per task, newest first (task,
+  route, time, cost, check, merged), 20 at a time with a "Show 20 more"
+  button, and its header row stays in view while scrolling. A click on a task
+  opens its stages (stage, member, model, time) under it. The page asks
+  `GET /api/f/{id}/results?limit=N`, which answers
+  `{rows, total, totals{tasks, merged, checked, passed, seconds, cost}}`;
+  without a limit it gives every row.
 
 **Team quality (`.56`, action `.57`).**
 1. *Independent review.*
