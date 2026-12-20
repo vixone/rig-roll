@@ -93,3 +93,19 @@ func TestTeamModelsWarnsWhenReviewAndBuildShareAProvider(t *testing.T) {
 		t.Fatal("the warning is gone from Team models")
 	}
 }
+
+func TestAutoToggleIsInTheHeaderAndConfig(t *testing.T) {
+	src := pageScript(t)
+	for _, want := range []string{
+		"id: 'auto-toggle'",
+		"patchConfig({ auto: !f.auto })",
+		"'aria-pressed': String(!!f.auto)",
+		"Auto mode: the team goes on without asking, except when really blocked",
+		"id: 'cfg-auto'",
+		"patchConfig({ auto: ev.target.checked })",
+	} {
+		if !strings.Contains(src, want) {
+			t.Fatalf("the page lacks %q", want)
+		}
+	}
+}

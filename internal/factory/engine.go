@@ -488,6 +488,15 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		g := stage.Gates[r.Gate]
+		if f.st.Config.Auto {
+			// Auto mode: no question is written; the Lead decides.
+			r.Answers = append(r.Answers, fmt.Sprintf("%s: auto mode: the Lead decides this and states its assumption", g.Name))
+			r.Gate++
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Auto mode skipped the question at " + g.Name + ". The Lead decides it and states its assumption.", At: now()})
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
 		prompt := f.gatePrompt(it, stage, g)
 		f.mu.Unlock()
 		q, ev, ask, err := f.askLeadGate(prompt, g)
@@ -770,11 +779,68 @@ func (f *Factory) goTo(it *Item, next string) {
 func (f *Factory) raise(it *Item, d *Decision) {
 	d.ID = f.nextID("D")
 	it.Decisions = append(it.Decisions, d)
+	if f.autoAnswer(it, d) {
+		// The run is not paused; the engine goes on with it.
+		f.saveItem(it)
+		f.saveState()
+		return
+	}
 	it.State = "waiting"
 	it.Summary = d.Question
 	it.Run.Paused = "decision"
 	f.saveItem(it)
 	f.saveState()
+}
+
+// AutoLimit is how many "run again" or "keep talking" cards auto mode answers
+// in one conversation before the owner is asked.
+const AutoLimit = 2
+
+// autoAnswers counts the cards of a kind that auto mode answered.
+func autoAnswers(it *Item, kind string) int {
+	n := 0
+	for _, d := range it.Decisions {
+		if d.Kind == kind && d.Auto {
+			n++
+		}
+	}
+	return n
+}
+
+// autoAnswer answers a card in place when auto mode is on and the card is
+// one it may answer. Call with f.mu held, after d is on the item.
+func (f *Factory) autoAnswer(it *Item, d *Decision) bool {
+	if !f.st.Config.Auto {
+		return false
+	}
+	switch d.Kind {
+	case "limit", "talk":
+		if autoAnswers(it, d.Kind) >= AutoLimit {
+			return false
+		}
+	case "route":
+	case "merge":
+		if d.Check == nil || !d.Check.OK {
+			return false
+		}
+		for _, e := range d.Evidence {
+			if strings.HasPrefix(e, "Warning:") {
+				return false
+			}
+		}
+	default:
+		return false // gate is skipped before it is asked; spend and ask are the owner's
+	}
+	d.Answer, d.AnsweredAt, d.Auto = "yes", now(), true
+	if d.Kind == "talk" {
+		it.Talk = 0
+	}
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Auto mode answered for you: " + d.Question + " → Yes", At: now()})
+	if it.State == "waiting" && it.pending() == nil {
+		it.State = "open"
+	}
+	it.Summary = "Auto mode answered: " + d.Question
+	return true
 }
 
 func lastGate(it *Item, gate string) *Decision {

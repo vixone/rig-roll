@@ -93,6 +93,9 @@ type Config struct {
 	StoppedOn  string             `json:"stoppedOn,omitempty"` // the day the owner said No at the limit
 	// NoRoute turns off the Lead's small route (8.6, team quality 2).
 	NoRoute bool `json:"noRoute,omitempty"`
+	// Auto is auto mode: the run does not stop for the owner at its own
+	// cards, only at the ones that really need them.
+	Auto bool `json:"auto,omitempty"`
 }
 
 // DefaultSpendLimit is a factory's daily spend limit unless set.

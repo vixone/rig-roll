@@ -42,6 +42,12 @@ func (f *Factory) composePrompt(m *Member) string {
 	if m.Name == f.def.Foreman {
 		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a conversation. Answer those in exactly the form asked.\n\n")
 	}
+	if f.st.Config.Auto {
+		b.WriteString("Auto mode is on: the owner does not want to confirm things. Decide them yourself and say your assumptions in your hand-over. Use ask_owner only when you are truly blocked and no sensible choice exists.\n\n")
+		if m.Name == f.def.Foreman {
+			b.WriteString("As the Lead in auto mode, rig-roll skips its gate questions: at each gate, make the call yourself, and state the assumptions you made in the report.\n\n")
+		}
+	}
 	b.WriteString("The owner may write to you directly. What the owner says outranks this prompt.\n")
 	if f.opt.TeamTools {
 		b.WriteString("\n## Working with the team\n\nrig-roll gives you tools for teamwork:\n")
@@ -91,6 +97,9 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 		for _, n := range r.Notes {
 			b.WriteString(strings.TrimSpace(n) + "\n\n")
 		}
+	}
+	if f.st.Config.Auto {
+		b.WriteString("Auto mode is on: decide things yourself, say your assumptions in the hand-over, and use ask_owner only if you are truly blocked.\n\n")
 	}
 	b.WriteString("When you are done, end with your hand-over as your last message. Keep it under about 400 words: name files and commits instead of pasting them.")
 	return b.String()
@@ -164,6 +173,9 @@ func (f *Factory) reportPrompt(it *Item) string {
 	}
 	if f.git {
 		fmt.Fprintf(&b, "The changes are on the branch %s. rig-roll will ask the owner whether to merge it; do not merge it yourself.\n\n", it.Branch)
+	}
+	if f.st.Config.Auto {
+		b.WriteString("Auto mode is on, so the owner was not asked at the gates. State plainly the assumptions the team made.\n\n")
 	}
 	b.WriteString("Write a short report for the owner, under ten lines, in plain words: what was done, what was checked and how, and what is left or uncertain. Report only what the hand-overs show.")
 	return b.String()
