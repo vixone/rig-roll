@@ -30,7 +30,7 @@ func TestReadOnlySeatsGetAnAllowlist(t *testing.T) {
 		})
 		return string(b)
 	}
-	if a := args("analyst"); !strings.Contains(a, `"--tools","read,grep,find,ls,message_member,ask_owner,note_add,note_list,note_remove,send_file,item_update,task_create,task_move,task_list,card_answer"`) {
+	if a := args("analyst"); !strings.Contains(a, `"--tools","read,grep,find,ls,message_member,ask_owner,note_add,note_list,note_remove,send_file,item_update,task_create,task_move,task_list,card_answer,task_stop"`) {
 		t.Fatalf("analyst args: %s", a)
 	}
 	if a := args("builder"); strings.Contains(a, `"--tools"`) {

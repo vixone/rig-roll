@@ -162,7 +162,7 @@ func TestClosingAWaitingTaskLetsGoOfItsPlace(t *testing.T) {
 	for who, task := range f.BusyWith() {
 		t.Fatalf("%s is still held by %s", who, task)
 	}
-	if s := item(t, f, waiting).Summary; s != "Closed by you." {
+	if s := item(t, f, waiting).Summary; s != "Stopped by you." {
 		t.Fatalf("summary %q", s)
 	}
 }

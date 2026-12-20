@@ -331,7 +331,7 @@ func (f *Factory) drive(id string) {
 		}
 		if err != nil {
 			f.mu.Lock()
-			if it := f.items[id]; it != nil && it.Run != nil {
+			if it := f.items[id]; it != nil && it.Run != nil && !stoppedByHand(it) {
 				if err != errClosed {
 					it.Run.Paused = "stopped"
 					it.Summary = "Stopped: " + err.Error()
@@ -569,6 +569,10 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			f.checkBranch(id)
 			f.mu.Lock()
+			if stoppedByHand(it) {
+				f.mu.Unlock()
+				return false, nil
+			}
 		}
 		if !r.Fresh {
 			r.Visits[stage.Name]++
@@ -611,6 +615,16 @@ func (f *Factory) step(id string) (bool, error) {
 		f.releaseMember(who, it.ID)
 		if m == nil {
 			return false, nil // the task was closed or paused between tries
+		}
+		if stoppedByHand(it) && (aborted || failedTry(reply, err) != "") {
+			// Stopped by the owner or the Lead: the stop has said so.
+			r.Fresh = false
+			if r.Conflict != nil && f.git {
+				// Do not leave the worktree half merged; the conflict
+				// brief restarts the merge when the task goes on.
+				worktree.AbortMerge(f.workOf(it))
+			}
+			return false, nil
 		}
 		if aborted {
 			r.Fresh = false
@@ -707,11 +721,14 @@ func (f *Factory) step(id string) (bool, error) {
 		prompt := f.gatePrompt(it, stage, g)
 		f.mu.Unlock()
 		q, ev, ask, err := f.askLeadGate(prompt, g)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if stoppedByHand(it) {
+			return false, nil
+		}
 		if err != nil {
 			return false, err
 		}
-		f.mu.Lock()
-		defer f.mu.Unlock()
 		if !ask {
 			r.Answers = append(r.Answers, fmt.Sprintf("%s: did not apply here", g.Name))
 			r.Gate++
@@ -728,11 +745,14 @@ func (f *Factory) step(id string) (bool, error) {
 		prompt := f.sizePrompt(it)
 		f.mu.Unlock()
 		route, err := f.askLeadSize(prompt, f.leadImages(r.Images))
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if stoppedByHand(it) {
+			return false, nil
+		}
 		if err != nil {
 			return false, err
 		}
-		f.mu.Lock()
-		defer f.mu.Unlock()
 		r.Route = route
 		if route == "small" {
 			st := f.implementStage()
@@ -795,11 +815,14 @@ func (f *Factory) step(id string) (bool, error) {
 		prompt := f.routePrompt(it, from, edges)
 		f.mu.Unlock()
 		next, err := f.askLeadRoute(prompt, edges, f.routeImages(r, from))
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if stoppedByHand(it) {
+			return false, nil
+		}
 		if err != nil {
 			return false, err
 		}
-		f.mu.Lock()
-		defer f.mu.Unlock()
 		if next == "" {
 			f.raise(it, routeCard(from, edges, "The Lead did not name a next stage."))
 			return false, nil
@@ -824,11 +847,14 @@ func (f *Factory) step(id string) (bool, error) {
 		m.mu.Lock()
 		m.activity = ""
 		m.mu.Unlock()
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if stoppedByHand(it) {
+			return false, nil
+		}
 		if err != nil {
 			return false, err
 		}
-		f.mu.Lock()
-		defer f.mu.Unlock()
 		if aborted {
 			r.Paused = "stopped"
 			it.Summary = "Stopped while the Lead wrote the report. Press Continue to go on."
@@ -906,6 +932,9 @@ func (f *Factory) step(id string) (bool, error) {
 		changes, _ := worktree.Numstat(f.Project, base, branch)
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		if stoppedByHand(it) {
+			return false, nil
+		}
 		if err != nil {
 			return false, err
 		}

@@ -1,0 +1,159 @@
+package factory
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// A task is stopped by hand, by the owner or the Lead: its member's turn
+// ends, it leaves the line, its open cards are closed unanswered, and the
+// next task starts. Nothing is merged and the branch is kept, so Reopen (or
+// a message about it) goes on from the stage it stopped at.
+
+// stoppable says whether a task can be stopped: a task whose run is not
+// finished. The caller holds f.mu.
+func stoppable(it *Item) bool {
+	return it.Kind == "conversation" && it.Run != nil && it.Run.Step != "done" && it.State != "done"
+}
+
+// stoppedByHand says whether the owner or the Lead stopped this task. The
+// engine checks it after every wait, so it does not undo the stop. The
+// caller holds f.mu.
+func stoppedByHand(it *Item) bool {
+	return it.Run != nil && it.Run.Paused == "stopped" && it.State == "done" && it.Run.Step != "done"
+}
+
+// where names the point a run goes on from, in plain words.
+func where(r *Run) string {
+	if r.Stage != "" {
+		return r.Stage
+	}
+	return "the start"
+}
+
+// activeOf says whether a task is running or waits in line. The caller
+// holds f.mu.
+func (f *Factory) activeOf(it *Item) string {
+	if it.Kind != "conversation" {
+		return ""
+	}
+	if f.isActive(it.ID) {
+		return "running"
+	}
+	if it.Run == nil || it.Run.Paused != "" || it.State == "done" {
+		return ""
+	}
+	for _, q := range f.st.Queue {
+		if q == it.ID {
+			return "queued"
+		}
+	}
+	return ""
+}
+
+// stopTask stops a task. who is "you" or "the Lead".
+func (f *Factory) stopTask(id, who, reason string) error {
+	f.mu.Lock()
+	it := f.items[id]
+	if it == nil || it.Kind != "conversation" {
+		f.mu.Unlock()
+		return fmt.Errorf("There is no task %s.", id)
+	}
+	if !stoppable(it) {
+		f.mu.Unlock()
+		return fmt.Errorf("%s is already finished.", id)
+	}
+	r := it.Run
+	f.dequeue(id)
+	r.Paused = "stopped"
+	it.State = "done"
+	for _, d := range it.Decisions {
+		if d.Answer == "" && !d.Withdrawn {
+			d.Withdrawn = true
+		}
+	}
+	said := "Stopped by " + who
+	if reason = strings.TrimRight(strings.TrimSpace(reason), "."); reason != "" {
+		said += ": " + reason
+	}
+	said += "."
+	it.Summary = said
+	kept := "Nothing was merged."
+	if it.Branch != "" {
+		kept += " The work so far stays on the branch " + it.Branch + "."
+	}
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept + " Reopen it, or send a message about " + id + ", to go on from " + where(r) + ".", At: now()})
+	// The member working a stage for this task now ends its turn. The Lead
+	// is shared by every task, so its turn is not cut: the run stops once
+	// its answer is in.
+	var m *Member
+	if f.isActive(id) {
+		for name, t := range f.busy {
+			if t == id && name != f.def.Foreman {
+				m = f.member(name)
+			}
+		}
+		if wi := f.items[r.WorkItem]; r.Step == "work" && wi != nil && wi.State != "done" {
+			wi.Summary = "Stopped."
+			f.saveItem(wi)
+		}
+	} else {
+		// No one works there: the task's own folder goes, as on a close.
+		// Uncommitted changes are saved on the branch, and Reopen makes
+		// the folder again from it.
+		f.dropWork(it)
+	}
+	// A task waiting in line for a member stops waiting.
+	f.free.Broadcast()
+	f.saveItem(it)
+	f.saveState()
+	lead := f.def.Foreman
+	f.mu.Unlock()
+	f.emit(Event{Kind: "note", Member: lead, Text: said[:len(said)-1] + " (" + id + ")."})
+	if m != nil {
+		if who == "you" {
+			m.stop()
+		} else {
+			// The Lead may be stopping its own turn: let its tool call
+			// answer first.
+			go m.stop()
+		}
+	}
+	f.wakeEngine()
+	return nil
+}
+
+// reopen puts a stopped task back in line at the stage it stopped at. note
+// is passed on to the next prompt. The caller holds f.mu and saves.
+func (f *Factory) reopen(it *Item, note string) {
+	r := it.Run
+	if note != "" {
+		r.Notes = append(r.Notes, note)
+	}
+	r.Paused = ""
+	f.st.Config.StoppedOn = ""
+	it.State = "open"
+	f.enqueue(it.ID)
+}
+
+// StopTask lets the Lead stop a task.
+func (f *Factory) StopTask(member, id, reason string) (string, error) {
+	if member != f.def.Foreman {
+		return "", errors.New("Only the Lead can stop tasks.")
+	}
+	id = strings.TrimSpace(id)
+	f.mu.Lock()
+	it := f.items[id]
+	f.mu.Unlock()
+	if it == nil {
+		return "", fmt.Errorf("There is no task %s.", id)
+	}
+	if it.Kind != "conversation" {
+		return "", fmt.Errorf("%s is a piece of work, not a task. Stop the task it belongs to.", id)
+	}
+	if err := f.stopTask(id, "the Lead", reason); err != nil {
+		return "", err
+	}
+	return "Stopped " + id + ". Its branch is kept.", nil
+}

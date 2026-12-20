@@ -82,7 +82,7 @@ func item(t *testing.T, f *Factory, id string) *Item {
 
 func pending(it *Item) *Decision {
 	for _, d := range it.Decisions {
-		if d.Answer == "" {
+		if d.Answer == "" && !d.Withdrawn {
 			return d
 		}
 	}

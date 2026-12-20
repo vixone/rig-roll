@@ -41,6 +41,8 @@ type Item struct {
 	// Result is its record once it ended.
 	Cost   float64 `json:"cost,omitempty"`
 	Result *Result `json:"result,omitempty"`
+	// Active is set only on the copy Item returns: "running" or "queued".
+	Active string `json:"active,omitempty"`
 	// Origin is set on a task that came in from another factory's link.
 	Origin *Origin `json:"origin,omitempty"`
 	// MergeCommit is the owner's branch head right after rig-roll merged.
@@ -70,6 +72,8 @@ type Decision struct {
 	AnsweredAt string   `json:"answeredAt"`
 	Used       bool     `json:"used,omitempty"` // the run has acted on the answer
 	Auto       bool     `json:"auto,omitempty"` // auto mode answered it
+	// Withdrawn: the task was stopped and the card closed, not answered.
+	Withdrawn bool `json:"withdrawn,omitempty"`
 	// To is "lead" while the Lead holds a member's question in auto mode;
 	// empty when the card waits on the owner.
 	To string `json:"to,omitempty"`
@@ -109,7 +113,7 @@ func (it *Item) summary() *ItemSummary {
 
 func (it *Item) pending() *Decision {
 	for _, d := range it.Decisions {
-		if d.Answer == "" {
+		if d.Answer == "" && !d.Withdrawn {
 			return d
 		}
 	}
@@ -120,7 +124,7 @@ func (it *Item) pending() *Decision {
 // result on. It can wait on a task that is done.
 func (it *Item) pendingLink() *Decision {
 	for _, d := range it.Decisions {
-		if d.Answer == "" && d.To == "" && d.Kind == "link" {
+		if d.Answer == "" && !d.Withdrawn && d.To == "" && d.Kind == "link" {
 			return d
 		}
 	}
@@ -130,7 +134,7 @@ func (it *Item) pendingLink() *Decision {
 // ownerPending is the first open card that waits on the owner.
 func (it *Item) ownerPending() *Decision {
 	for _, d := range it.Decisions {
-		if d.Answer == "" && d.To == "" {
+		if d.Answer == "" && !d.Withdrawn && d.To == "" {
 			return d
 		}
 	}
@@ -180,6 +184,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		return nil, false
 	}
 	c := *it
+	c.Active = f.activeOf(it)
 	c.Blocks = append([]Block(nil), it.Blocks...)
 	c.Decisions = nil
 	for _, d := range it.Decisions {
@@ -323,6 +328,10 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 		replyTo = it.ID
 		if r := it.Run; r != nil {
 			switch {
+			case r.Paused == "stopped" && it.State == "done" && r.Step != "done":
+				// A task stopped by hand goes on from where it stopped.
+				f.reopen(it, "The owner says:\n"+text)
+				it.Summary = "Continuing at " + where(r) + "."
 			case it.State == "done":
 				// A finished conversation reopens and runs again.
 				report := lastFrom(it, lead)
@@ -478,6 +487,24 @@ func (f *Factory) SetItemState(id, state string) error {
 	if it == nil {
 		return fmt.Errorf("There is no item %s.", id)
 	}
+	if state == "done" && stoppable(it) {
+		f.mu.Unlock()
+		err := f.stopTask(id, "you", "")
+		f.mu.Lock()
+		return err
+	}
+	if state == "open" && it.Kind == "conversation" && it.Run != nil && it.Run.Step != "done" && it.State == "done" && (it.Run.Paused == "stopped" || it.Run.Paused == "closed") {
+		f.reopen(it, "The owner stopped this task earlier and has now reopened it. Go on from where the work stopped; what was done before is on the branch.")
+		it.Summary = "Reopened by you. Back in the queue."
+		if it.pending() != nil {
+			it.State = "waiting"
+		}
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Reopened by you. " + it.ID + " is back in the queue and goes on at " + where(it.Run) + ".", At: now()})
+		f.saveItem(it)
+		f.saveState()
+		defer f.wakeEngine()
+		return nil
+	}
 	if state == "done" {
 		it.State, it.Summary = "done", "Closed by you."
 		if it.Run != nil && !f.isActive(id) {
@@ -606,6 +633,10 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 	if d.Answer != "" {
 		f.mu.Unlock()
 		return answeredBy(d, by)
+	}
+	if d.Withdrawn {
+		f.mu.Unlock()
+		return errors.New("This card was closed when its task was stopped.")
 	}
 	if by == "lead" && (d.Kind != "ask" || d.To != "lead") {
 		f.mu.Unlock()
