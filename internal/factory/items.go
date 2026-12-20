@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"rigroll/internal/store"
+	"rigroll/internal/worktree"
 )
 
 // Item is one conversation (on the Lead's list) or one piece of work (on
@@ -29,6 +30,14 @@ type Item struct {
 	Decisions []*Decision `json:"decisions,omitempty"`
 	Run       *Run        `json:"run,omitempty"`
 	Talk      int         `json:"talk,omitempty"` // member messages since the owner last wrote here
+	// Check is the last run of the factory's check on this branch;
+	// Checking is set while one runs.
+	Check    *CheckResult `json:"check,omitempty"`
+	Checking bool         `json:"checking,omitempty"`
+	// Cost is the spend reported while this was the running conversation;
+	// Result is its record once it ended.
+	Cost   float64 `json:"cost,omitempty"`
+	Result *Result `json:"result,omitempty"`
 }
 
 // Block is one message in an item's read view.
@@ -53,6 +62,10 @@ type Decision struct {
 	Text       string   `json:"text,omitempty"`
 	AnsweredAt string   `json:"answeredAt"`
 	Used       bool     `json:"used,omitempty"` // the run has acted on the answer
+	// Check is rig-roll's own check of the branch, on a merge card.
+	Check *CheckResult `json:"check,omitempty"`
+	// Files are the files the branch changed, on a merge card.
+	Files []worktree.FileChange `json:"files,omitempty"`
 }
 
 // ItemSummary is an item as its list shows it.
@@ -238,12 +251,15 @@ func (f *Factory) SayWith(member, text, about string, files []string) (string, e
 				report := lastFrom(it, lead)
 				r.Notes = append(r.Notes, "This conversation was finished earlier. The Lead's report then:\n"+report, "The owner now says:\n"+text)
 				r.Step, r.Stage, r.Gate, r.WorkItem, r.Paused = "restart", "", 0, "", ""
+				it.Result = nil // a new record when it ends again
 				r.Visits = map[string]int{}
 				it.State, it.Summary = "open", "Reopened by you."
 				f.enqueue(it.ID)
 			case r.Paused == "stopped" || r.Paused == "declined":
 				r.Notes = append(r.Notes, "The owner says:\n"+text)
 				r.Paused = ""
+				// The owner asks to go on: at the spend limit that asks again.
+				f.st.Config.StoppedOn = ""
 				it.Summary = "Continuing at " + r.Stage + "."
 				f.enqueue(it.ID)
 			}
@@ -331,6 +347,12 @@ func (f *Factory) SetItemState(id, state string) error {
 
 // Answer records the owner's answer on a decision card and lets the run go on.
 func (f *Factory) Answer(decision, answer, text string) error {
+	return f.AnswerWith(decision, answer, text, false)
+}
+
+// AnswerWith answers a decision; confirm is the owner's second Yes to a
+// merge whose check failed.
+func (f *Factory) AnswerWith(decision, answer, text string, confirm bool) error {
 	if answer != "yes" && answer != "no" && answer != "other" {
 		return errors.New("The answer is yes, no or other.")
 	}
@@ -355,6 +377,16 @@ func (f *Factory) Answer(decision, answer, text string) error {
 	if d.Answer != "" {
 		f.mu.Unlock()
 		return errors.New("This decision is already answered.")
+	}
+	if d.Kind == "merge" && answer == "yes" && !confirm {
+		if it.Checking {
+			f.mu.Unlock()
+			return errors.New("The check is still running. Wait for its result, then answer.")
+		}
+		if d.Check != nil && !d.Check.OK {
+			f.mu.Unlock()
+			return ErrCheckFailed
+		}
 	}
 	d.Answer, d.Text, d.AnsweredAt = answer, text, now()
 	said := map[string]string{"yes": "Yes", "no": "No", "other": text}[answer]
@@ -388,6 +420,23 @@ func (f *Factory) Answer(decision, answer, text string) error {
 			}
 		}
 	default:
+		if d.Kind == "spend" && answer != "yes" && it.Run != nil {
+			f.st.Config.StoppedOn = today()
+			d.Used = true
+			it.Run.Paused = "stopped"
+			it.State = "open"
+			it.Summary = "Stopped at today's spend limit. Send a message about it to continue."
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Stopped at today's spend limit. Raise the limit in Factory config, or send a message about " + it.ID + " to be asked again.", At: now()})
+			break
+		}
+		if d.Kind == "spend" && answer == "yes" {
+			f.st.Config.StoppedOn = ""
+			if f.st.Config.Raised == nil {
+				f.st.Config.Raised = map[string]float64{}
+			}
+			// One more limit's worth from what was spent so far today.
+			f.st.Config.Raised[today()] = f.st.Spend[today()]
+		}
 		if it.Run != nil && it.Run.Paused == "decision" {
 			it.Run.Paused = ""
 			f.enqueue(it.ID)
@@ -424,6 +473,8 @@ func (f *Factory) waiting() []Waiting {
 				kind = "Question from " + f.memberName(d.From)
 			case "talk":
 				kind = "Team talk paused"
+			case "spend":
+				kind = "Spend limit"
 			}
 			out = append(out, Waiting{it.ID, d.ID, kind, d.Question})
 		}
@@ -517,8 +568,12 @@ type Summary struct {
 	Work     string       `json:"work"`
 	Template string       `json:"template"`
 	// HandoverAt is the context size in tokens at which members start fresh; 0 is off.
-	HandoverAt int    `json:"handoverTokens"`
-	Error      string `json:"error,omitempty"`
+	HandoverAt int     `json:"handoverTokens"`
+	Error      string  `json:"error,omitempty"`
+	Check      string  `json:"check"`
+	SpendLimit float64 `json:"spendLimit"` // today's, with what the owner raised
+	BaseLimit  float64 `json:"baseLimit"`  // as set in Factory config
+	Route      bool    `json:"route"`
 }
 
 // Summary describes the factory for the hub and the factory page's top bar.
@@ -526,7 +581,8 @@ func (f *Factory) Summary() Summary {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := Summary{ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
-		Git: f.git, Work: f.work, Template: f.def.Name, HandoverAt: f.st.Config.handoverAt()}
+		Git: f.git, Work: f.work, Template: f.def.Name, HandoverAt: f.st.Config.handoverAt(),
+		Check: f.st.Config.Check, SpendLimit: f.limitToday(), BaseLimit: f.st.Config.spendLimit(), Route: !f.st.Config.NoRoute}
 	if s.Waiting == nil {
 		s.Waiting = []Waiting{}
 	}

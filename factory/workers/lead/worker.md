@@ -1,5 +1,8 @@
 ---
 workerRole: foreman
+x-rig-roll:
+  tools: [read, grep, find, ls]
+  tier: strong
 ---
 ## Role
 

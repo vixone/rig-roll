@@ -1,0 +1,17 @@
+schemaVersion: "0.1"
+name: Solo
+description: One strong agent with all the tools. The same check and merge card as a team, to compare the two on real work.
+repositories:
+  - owner: any
+    name: any
+workerDefaults:
+  model: included
+blueprint:
+  worker: solo
+  start:
+    to: work
+  stages:
+    work:
+      worker: solo
+      prompt: Do what the owner asked, from reading the project to a tested change. Commit your work on the branch you are on, then report.
+      to: end

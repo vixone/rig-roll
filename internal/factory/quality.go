@@ -1,0 +1,124 @@
+package factory
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"rigroll/internal/ofs"
+	"rigroll/internal/store"
+)
+
+// implementStage is the first stage worked by a member with the role
+// implement, or nil. The caller holds f.mu.
+func (f *Factory) implementStage() *ofs.Stage {
+	for _, s := range f.def.Blueprint.Root.Stages {
+		if m := f.member(s.Worker); m != nil && m.Role == "implement" {
+			return s
+		}
+	}
+	return nil
+}
+
+// sizeAsked says whether the Lead is asked for a size when a conversation
+// starts. The caller holds f.mu.
+func (f *Factory) sizeAsked() bool {
+	return !f.st.Config.NoRoute && len(f.def.Blueprint.Root.Stages) > 1 && f.implementStage() != nil
+}
+
+func (f *Factory) sizePrompt(it *Item) string {
+	st := f.implementStage()
+	return fmt.Sprintf(`# %s: %s
+
+A new conversation starts. The owner asked:
+
+%s
+
+Is this small? Small means one clear change in a place that is easy to find, that %s can make and test alone in one go, with nothing to decide first: a typo, a renamed label, a missing check, a one-function fix. Anything that needs a plan, touches several parts, or leaves something to decide is normal.
+
+Small work goes straight to %s (stage %s), then rig-roll's check and the merge card, with no plan and no review. Normal work runs the whole blueprint.
+
+When in doubt, it is normal. Answer in one or two sentences, and end with exactly one line: SIZE: small or SIZE: normal`,
+		it.ID, it.Title, strings.TrimSpace(it.Run.Request), f.memberName(st.Worker), f.memberName(st.Worker), st.Name)
+}
+
+var sizeLine = regexp.MustCompile(`(?i)SIZE:\s*\**\s*(small|normal)`)
+
+// askLeadSize asks the Lead for the size of a new conversation. Anything
+// but a clear "small" is normal.
+func (f *Factory) askLeadSize(prompt string) (string, error) {
+	m := f.Member(f.Lead())
+	m.mu.Lock()
+	m.activity = "Judging the size of the work"
+	m.mu.Unlock()
+	defer func() { m.mu.Lock(); m.activity = ""; m.mu.Unlock() }()
+	text, _, err := m.ask(prompt)
+	if err != nil {
+		return "", err
+	}
+	all := sizeLine.FindAllStringSubmatch(text, -1)
+	if len(all) > 0 && strings.EqualFold(all[len(all)-1][1], "small") {
+		return "small", nil
+	}
+	return "normal", nil
+}
+
+// keepHandover writes a stage's hand-over to the conversation's folder, for
+// the members after it. The caller holds f.mu.
+func (f *Factory) keepHandover(it *Item, stage, member, text string) {
+	dir := f.convDir(it.ID)
+	os.MkdirAll(dir, 0o755)
+	name := fmt.Sprintf("%02d-%s.md", len(it.Run.Log), stage)
+	store.WriteFile(filepath.Join(dir, name), []byte(fmt.Sprintf("# %s, %s: hand-over from %s\n\n%s\n", it.ID, stage, f.memberName(member), strings.TrimSpace(text))))
+}
+
+// handoverFiles lists the hand-overs kept for a conversation, oldest first.
+func (f *Factory) handoverFiles(id string) []string {
+	m, _ := filepath.Glob(filepath.Join(f.convDir(id), "[0-9][0-9]-*.md"))
+	sort.Strings(m)
+	return m
+}
+
+// qualityBrief is what a stage brief adds from 8.6: the earlier hand-overs
+// as files, who to ask, and for a reviewer the check and the diff. The
+// caller holds f.mu.
+func (f *Factory) qualityBrief(it *Item, s *ofs.Stage) string {
+	var b strings.Builder
+	files := f.handoverFiles(it.ID)
+	if len(files) > 0 {
+		b.WriteString("## Every hand-over so far, as files\n\n")
+		for _, p := range files {
+			b.WriteString("- " + p + "\n")
+		}
+		b.WriteString("\nRead the first one, the plan, in full before you start, and any other you need. The one above is the last of them.")
+		if f.opt.TeamTools && it.Run.From != "" && it.Run.From != s.Worker {
+			fmt.Fprintf(&b, " If something in it is unclear, ask %s (worker %s) with message_member instead of guessing.", f.memberName(it.Run.From), it.Run.From)
+		}
+		b.WriteString("\n\n")
+	}
+	if m := f.member(s.Worker); m != nil && m.Role == "review" && f.git {
+		b.WriteString("## rig-roll's check and the full diff\n\n")
+		if c := it.Check; c != nil {
+			status := "PASSED"
+			if !c.OK {
+				status = fmt.Sprintf("FAILED with exit code %d", c.Code)
+			}
+			fmt.Fprintf(&b, "rig-roll ran the project's check itself on commit %s of this branch: `%s` %s. Its output is in %s.\n", short(c.Commit), c.Command, status, filepath.Join(f.convDir(it.ID), "check.txt"))
+		} else {
+			b.WriteString("This factory has no check command, so rig-roll ran nothing. Say so in your report if the change needs tests run.\n")
+		}
+		fmt.Fprintf(&b, "The branch's whole change against where it started is in %s. Read all of it.\n\n", filepath.Join(f.convDir(it.ID), "diff.patch"))
+		b.WriteString("Judge the diff and the check, not the builder's account of them. End your hand-over with one line: VERDICT: ready, or VERDICT: changes needed.\n\n")
+	}
+	return b.String()
+}
+
+func short(s string) string {
+	if len(s) > 10 {
+		return s[:10]
+	}
+	return s
+}

@@ -452,3 +452,67 @@ func Slug(title string) string {
 	}
 	return s
 }
+
+// Head returns the commit a branch points at.
+func Head(repo, branch string) (string, error) {
+	out, err := git(repo, "rev-parse", "--verify", branch+"^{commit}")
+	return trim(out), err
+}
+
+// Diff returns the change of branch since it left base, as a patch.
+func Diff(repo, base, branch string) (string, error) {
+	out, _, err := gitRaw(repo, "diff", "--no-color", "--no-ext-diff", base+"..."+branch)
+	return out, err
+}
+
+// FileChange is one file of a diff with its line counts.
+type FileChange struct {
+	Path    string `json:"path"`
+	Added   int    `json:"added"`
+	Removed int    `json:"removed"`
+	Binary  bool   `json:"binary,omitempty"`
+}
+
+// Numstat lists the files a branch changed since it left base.
+func Numstat(repo, base, branch string) ([]FileChange, error) {
+	out, err := git(repo, "diff", "--numstat", "--no-renames", base+"..."+branch)
+	if err != nil {
+		return nil, err
+	}
+	var fs []FileChange
+	for _, line := range strings.Split(out, "\n") {
+		parts := strings.SplitN(line, "\t", 3)
+		if len(parts) != 3 {
+			continue
+		}
+		c := FileChange{Path: parts[2]}
+		if parts[0] == "-" {
+			c.Binary = true
+		} else {
+			fmt.Sscan(parts[0], &c.Added)
+			fmt.Sscan(parts[1], &c.Removed)
+		}
+		fs = append(fs, c)
+	}
+	return fs, nil
+}
+
+// CheckOut makes dir a worktree of project, detached at commit, with the
+// files of that commit and nothing left from an earlier check except what
+// the project ignores (so build caches such as node_modules survive).
+func CheckOut(project, dir, commit string) error {
+	if err := Ensure(project, dir); err != nil {
+		return err
+	}
+	if _, err := git(dir, "checkout", "--detach", "--force", commit); err != nil {
+		return err
+	}
+	_, err := git(dir, "clean", "-fd")
+	return err
+}
+
+// Contains says whether commit is in the history of branch.
+func Contains(repo, branch, commit string) bool {
+	_, err := git(repo, "merge-base", "--is-ancestor", commit, branch)
+	return err == nil
+}

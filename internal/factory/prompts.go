@@ -32,9 +32,12 @@ func (f *Factory) composePrompt(m *Member) string {
 	}
 	b.WriteString("\nWork arrives from rig-roll as stage briefs. Each names a conversation (C-1, C-2, ...): one thing the owner asked the team to do. The factory's blueprint decides which stage comes next. Your last message of a turn is your hand-over: the next member, or the Lead, is given exactly that message, so make it complete and plain.\n\n")
 	if f.git {
-		fmt.Fprintf(&b, "Work only in %s. It is a git worktree; each conversation has its own branch there. Commit your changes on that branch with a clear message. Never merge, never push, never switch branches, and never touch the owner's checkout at %s.\n\n", f.work, f.Project)
+		fmt.Fprintf(&b, "Work only in %s. It is a git worktree; each conversation has its own branch there. Commit your changes on that branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in the worktree, not there.\n\n", f.work, f.Project)
 	} else {
 		fmt.Fprintf(&b, "Work in %s. It is not a git repository, so change only what your stage needs.\n\n", f.Project)
+	}
+	if !writes(extOf(w).Tools) {
+		b.WriteString("Your tools only read (" + strings.Join(extOf(w).Tools, ", ") + "): you cannot change files or run commands. Read, judge and report; another member of the team makes the changes. Do not ask for more tools.\n\n")
 	}
 	if m.Name == f.def.Foreman {
 		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a conversation. Answer those in exactly the form asked.\n\n")
@@ -75,6 +78,7 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	if r.Handover != "" {
 		fmt.Fprintf(&b, "## Handed to you by %s\n\n%s\n\n", f.memberName(r.From), strings.TrimSpace(r.Handover))
 	}
+	b.WriteString(f.qualityBrief(it, s))
 	if len(r.Answers) > 0 {
 		b.WriteString("## The owner's answers so far\n\n")
 		for _, a := range r.Answers {

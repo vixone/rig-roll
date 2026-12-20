@@ -550,8 +550,9 @@ func TestFreshStartAtTheLimit(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: "NOTE: I was reporting on C-1."})
 	f := open(t, dir)
-	one := 1500 // the fake reports 1,000 more tokens per turn
-	if err := f.PatchConfig(ConfigPatch{HandoverAt: &one}); err != nil {
+	one := 1500  // the fake reports 1,000 more tokens per turn
+	off := false // the Lead's turns here are counted; no size question
+	if err := f.PatchConfig(ConfigPatch{HandoverAt: &one, Route: &off}); err != nil {
 		t.Fatal(err)
 	}
 	for i, id := range []string{"C-1", "C-2", "C-3"} {

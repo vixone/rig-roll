@@ -162,6 +162,11 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 		return "", errors.New("That is you.")
 	}
 	f.mu.Lock()
+	if f.overLimit() {
+		err := f.errSpendLimit()
+		f.mu.Unlock()
+		return "", err
+	}
 	conv := f.currentConversation(src, about)
 	prefix := ""
 	if conv != nil {

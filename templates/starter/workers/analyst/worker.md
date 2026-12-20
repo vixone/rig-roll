@@ -1,5 +1,7 @@
 ---
 workerRole: spec
+x-rig-roll:
+  tools: [read, grep, find, ls]
 ---
 ## Role
 

@@ -25,5 +25,9 @@ blueprint:
       to: review
     review:
       worker: reviewer
-      prompt: Review the change against the request, the design and AGENTS.md. Run go test ./... and go vet ./... yourself, fix what is wrong, commit, and report plainly.
-      to: end
+      prompt: Review the change against the request, the design and AGENTS.md, from the diff and rig-roll's check. Say what is wrong or missing, and end with VERDICT ready or changes needed.
+      to:
+        - stage: build
+          when: The reviewer's verdict is changes needed.
+        - stage: end
+          when: The reviewer's verdict is ready, or the owner should decide what is left.

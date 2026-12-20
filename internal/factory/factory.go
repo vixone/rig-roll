@@ -24,6 +24,7 @@ type Options struct {
 	ID, Name, Project string
 	DefaultModel      string                       // "provider/id" for members with none stored; empty means Pi's own default
 	AgentDir          string                       // Pi's --agent-dir for members; empty means Pi's own
+	TierModels        map[string]string            // model per x-rig-roll tier, for new members
 	TeamTools         bool                         // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
 	OnChange          func(f *Factory)             // called when the factory's state, cards or items change
 	Env               func(member string) []string // extra environment for a member's Pi
@@ -81,6 +82,27 @@ type Config struct {
 	// rig-roll has it write a handover note and start a fresh session.
 	// Nil means the default; 0 turns it off.
 	HandoverAt *int `json:"handoverTokens,omitempty"`
+	// Check is a command rig-roll runs itself on a conversation's branch
+	// before review and before the merge card; empty means none.
+	Check string `json:"check,omitempty"`
+	// SpendLimit is the most the factory may spend in a day, in USD. Nil
+	// means DefaultSpendLimit; 0 means no limit. Raised holds what the owner
+	// added for a day at the limit's card.
+	SpendLimit *float64           `json:"spendLimit,omitempty"`
+	Raised     map[string]float64 `json:"raised,omitempty"`
+	StoppedOn  string             `json:"stoppedOn,omitempty"` // the day the owner said No at the limit
+	// NoRoute turns off the Lead's small route (8.6, team quality 2).
+	NoRoute bool `json:"noRoute,omitempty"`
+}
+
+// DefaultSpendLimit is a factory's daily spend limit unless set.
+const DefaultSpendLimit = 10.0
+
+func (c Config) spendLimit() float64 {
+	if c.SpendLimit == nil {
+		return DefaultSpendLimit
+	}
+	return *c.SpendLimit
 }
 
 // DefaultHandoverAt is the default for Config.HandoverAt: the same limit as
@@ -231,8 +253,12 @@ func (f *Factory) buildMembers() {
 		if ms.SessionID == "" {
 			ms.SessionID = f.ID + "-" + n
 		}
-		if ms.Model == nil && f.opt.DefaultModel != "" {
-			if p, id, ok := strings.Cut(f.opt.DefaultModel, "/"); ok {
+		if ms.Model == nil {
+			model := f.opt.DefaultModel
+			if t := f.opt.TierModels[extOf(f.def.Workers[n]).Tier]; t != "" {
+				model = t
+			}
+			if p, id, ok := strings.Cut(model, "/"); ok {
 				ms.Model = &ModelRef{p, id}
 			}
 		}

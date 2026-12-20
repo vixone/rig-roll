@@ -1,0 +1,266 @@
+package factory
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"time"
+
+	"rigroll/internal/store"
+	"rigroll/internal/worktree"
+)
+
+// CheckTimeout is how long the factory's check command may run.
+var CheckTimeout = 15 * time.Minute
+
+// checkKeep is how much of the check's output is kept.
+const checkKeep = 64 << 10
+
+// CheckResult is one run of the factory's check command on a branch.
+type CheckResult struct {
+	Command string  `json:"command"`
+	Commit  string  `json:"commit"`
+	OK      bool    `json:"ok"`
+	Code    int     `json:"code"`
+	Seconds float64 `json:"seconds"`
+	Output  string  `json:"output"` // the end of it
+	At      string  `json:"at"`
+	Error   string  `json:"error,omitempty"` // it could not be run at all
+}
+
+// convDir is the folder of a conversation's files: hand-overs, the diff and
+// the check's output.
+func (f *Factory) convDir(id string) string { return filepath.Join(f.dir, "conversations", id) }
+
+// shell runs a command line through the system's shell.
+func shell(line string) (string, []string) {
+	if runtime.GOOS == "windows" {
+		return "cmd", []string{"/C", line}
+	}
+	return "sh", []string{"-c", line}
+}
+
+// runCheck runs the check command on a commit, in rig-roll's own check
+// worktree, and writes its output to the conversation's folder. It is
+// called without f.mu held.
+func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
+	r := &CheckResult{Command: command, Commit: commit, At: now()}
+	dir := filepath.Join(f.dir, "check")
+	start := time.Now()
+	if err := worktree.CheckOut(f.Project, dir, commit); err != nil {
+		r.Error = "rig-roll could not check out the branch for the check: " + err.Error()
+		r.Code = -1
+		return r
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), CheckTimeout)
+	defer cancel()
+	name, args := shell(command)
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = dir
+	var out tailBuffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	r.Seconds = time.Since(start).Round(100 * time.Millisecond).Seconds()
+	r.Output = out.String()
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		r.OK = true
+	case ctx.Err() != nil:
+		r.Code = -1
+		r.Error = fmt.Sprintf("The check took longer than %s and was stopped.", CheckTimeout)
+	case errors.As(err, &exit):
+		r.Code = exit.ExitCode()
+	default:
+		r.Code = -1
+		r.Error = "The check could not be started: " + err.Error()
+	}
+	os.MkdirAll(f.convDir(conv), 0o755)
+	status := "passed"
+	if !r.OK {
+		status = fmt.Sprintf("FAILED (exit %d)", r.Code)
+	}
+	store.WriteFile(filepath.Join(f.convDir(conv), "check.txt"), []byte(fmt.Sprintf("$ %s\n# on %s, %s, %.1fs\n%s\n%s", command, commit, status, r.Seconds, r.Error, r.Output)))
+	if len(r.Output) > 4000 {
+		r.Output = "…" + r.Output[len(r.Output)-4000:]
+	}
+	return r
+}
+
+// tailBuffer keeps the end of what is written to it.
+type tailBuffer struct{ b bytes.Buffer }
+
+func (t *tailBuffer) Write(p []byte) (int, error) {
+	t.b.Write(p)
+	if t.b.Len() > 2*checkKeep {
+		rest := t.b.Bytes()[t.b.Len()-checkKeep:]
+		t.b = *bytes.NewBuffer(append([]byte(nil), rest...))
+	}
+	return len(p), nil
+}
+
+func (t *tailBuffer) String() string {
+	s := t.b.String()
+	if len(s) > checkKeep {
+		s = s[len(s)-checkKeep:]
+	}
+	return s
+}
+
+// writeDiff keeps the branch's full diff in the conversation's folder and
+// returns its path.
+func (f *Factory) writeDiff(conv, base, branch string) string {
+	d, err := worktree.Diff(f.Project, base, branch)
+	if err != nil {
+		return ""
+	}
+	p := filepath.Join(f.convDir(conv), "diff.patch")
+	os.MkdirAll(f.convDir(conv), 0o755)
+	if store.WriteFile(p, []byte(d)) != nil {
+		return ""
+	}
+	return p
+}
+
+// checkBranch brings a conversation's check up to date with its branch: it
+// commits what the team left, writes the diff, and runs the check when one
+// is set and the branch moved since the last run. Called without f.mu.
+func (f *Factory) checkBranch(id string) *CheckResult {
+	f.mu.Lock()
+	it := f.items[id]
+	if it == nil || it.Run == nil || !f.git || it.Branch == "" {
+		f.mu.Unlock()
+		return nil
+	}
+	branch, base, title, command := it.Branch, it.Run.Base, it.Title, f.st.Config.Check
+	last := it.Check
+	f.mu.Unlock()
+	worktree.CommitAll(f.work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", id, title))
+	f.writeDiff(id, base, branch)
+	if command == "" {
+		return nil
+	}
+	head, err := worktree.Head(f.Project, branch)
+	if err != nil {
+		return nil
+	}
+	if last != nil && last.Commit == head && last.Command == command {
+		return last
+	}
+	r := f.runCheck(id, command, head)
+	f.mu.Lock()
+	if it := f.items[id]; it != nil {
+		it.Check = r
+		f.saveItem(it)
+	}
+	f.mu.Unlock()
+	return r
+}
+
+// Recheck runs the check again on a conversation's branch and puts the
+// result on its open merge card.
+func (f *Factory) Recheck(id string) error {
+	f.mu.Lock()
+	it := f.items[id]
+	if it == nil || it.Run == nil || it.Branch == "" {
+		f.mu.Unlock()
+		return fmt.Errorf("%s has no branch to check.", id)
+	}
+	if f.st.Config.Check == "" {
+		f.mu.Unlock()
+		return errors.New("This factory has no check command. Set one in Factory config.")
+	}
+	if it.Checking {
+		f.mu.Unlock()
+		return errors.New("The check is already running.")
+	}
+	it.Checking, it.Check = true, nil
+	f.saveItem(it)
+	f.mu.Unlock()
+	f.changed()
+	go func() {
+		r := f.checkBranch(id)
+		f.mu.Lock()
+		if it := f.items[id]; it != nil {
+			it.Checking = false
+			if d := it.pending(); d != nil && d.Kind == "merge" {
+				d.Check = r
+			}
+			f.saveItem(it)
+		}
+		f.mu.Unlock()
+		f.changed()
+	}()
+	return nil
+}
+
+// ItemDiff lists a conversation's changed files with their diffs.
+func (f *Factory) ItemDiff(id string) ([]FileDiff, error) {
+	f.mu.Lock()
+	it := f.items[id]
+	var branch, base string
+	if it != nil && it.Run != nil {
+		branch, base = it.Branch, it.Run.Base
+	}
+	f.mu.Unlock()
+	if branch == "" || !f.git {
+		return nil, fmt.Errorf("%s has no branch.", id)
+	}
+	files, err := worktree.Numstat(f.Project, base, branch)
+	if err != nil {
+		return nil, err
+	}
+	patch, _ := worktree.Diff(f.Project, base, branch)
+	parts := splitPatch(patch)
+	out := make([]FileDiff, 0, len(files))
+	total := 0
+	for _, c := range files {
+		p := parts[c.Path]
+		if total+len(p) > 400<<10 {
+			p = "(Not shown: the diff is too large to show here. It is in " + filepath.Join(f.convDir(id), "diff.patch") + ".)"
+		}
+		total += len(p)
+		out = append(out, FileDiff{FileChange: c, Patch: p})
+	}
+	return out, nil
+}
+
+// FileDiff is one changed file and its part of the patch.
+type FileDiff struct {
+	worktree.FileChange
+	Patch string `json:"patch"`
+}
+
+// splitPatch cuts a git patch into its files, by the b/ path of each.
+func splitPatch(patch string) map[string]string {
+	out := map[string]string{}
+	var name string
+	var cur bytes.Buffer
+	flush := func() {
+		if name != "" {
+			out[name] = cur.String()
+		}
+		cur.Reset()
+	}
+	for _, line := range bytes.SplitAfter([]byte(patch), []byte("\n")) {
+		if bytes.HasPrefix(line, []byte("diff --git ")) {
+			flush()
+			s := string(bytes.TrimSpace(line))
+			if i := bytes.LastIndex([]byte(s), []byte(" b/")); i >= 0 {
+				name = s[i+3:]
+			}
+		}
+		cur.Write(line)
+	}
+	flush()
+	return out
+}
+
+// ErrCheckFailed refuses a merge whose check failed until the owner
+// confirms it a second time.
+var ErrCheckFailed = errors.New("The check failed. Confirm to merge anyway.")

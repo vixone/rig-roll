@@ -48,8 +48,11 @@ type Options struct {
 	Templates    map[string]fs.FS // id to spec folder; the order is Order
 	Order        []string
 	DefaultModel string
-	Env          func(factoryID, member string) []string
-	ExtraArgs    func(factoryID, member string) []string
+	// TierModels are the models for template workers marked strong or
+	// review (x-rig-roll tier), for members that have no model yet.
+	TierModels map[string]string
+	Env        func(factoryID, member string) []string
+	ExtraArgs  func(factoryID, member string) []string
 	// URL is the running server's address (http://127.0.0.1:4600). When it
 	// is set, members get rig-roll's team tools, which call back to it with a
 	// token made from AgentKey.
@@ -204,7 +207,7 @@ func (h *Hub) Start() {
 }
 
 func (h *Hub) open(e Entry) (*factory.Factory, error) {
-	f, err := factory.Open(factory.Options{ID: e.ID, Name: e.Name, Project: e.Project, DefaultModel: h.opt.DefaultModel, AgentDir: h.AgentDir(),
+	f, err := factory.Open(factory.Options{ID: e.ID, Name: e.Name, Project: e.Project, DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, AgentDir: h.AgentDir(),
 		OnChange:  func(*factory.Factory) { h.notify() },
 		TeamTools: h.opt.URL != "" && len(h.opt.AgentKey) > 0,
 		Env: func(m string) []string {
@@ -589,3 +592,33 @@ func (h *Hub) DefaultModel() string { return h.opt.DefaultModel }
 
 // Home is rig-roll's own folder, ~/.rig-roll.
 func (h *Hub) Home() string { return h.opt.Home }
+
+// Settings are the hub's own choices kept between starts.
+type Settings struct {
+	StrongModel string `json:"strongModel,omitempty"`
+	ReviewModel string `json:"reviewModel,omitempty"`
+}
+
+// SaveTiers keeps the strong and review models given on the command line in
+// settings.json, and returns the ones in force (given now or kept from
+// before) as tier models.
+func SaveTiers(strong, review string) (map[string]string, error) {
+	p := filepath.Join(Home(), "settings.json")
+	var s Settings
+	store.ReadJSON(p, &s)
+	if strong != "" || review != "" {
+		if strong != "" {
+			s.StrongModel = strong
+		}
+		if review != "" {
+			s.ReviewModel = review
+		}
+		if err := os.MkdirAll(Home(), 0o755); err != nil {
+			return nil, err
+		}
+		if err := store.WriteJSON(p, s); err != nil {
+			return nil, err
+		}
+	}
+	return map[string]string{"strong": s.StrongModel, "review": s.ReviewModel}, nil
+}

@@ -13,7 +13,7 @@ blueprint:
   stages:
     investigate:
       worker: investigator
-      prompt: Reproduce the problem the owner describes, find its cause, and say how to fix it. Change no product code.
+      prompt: Find the cause of the problem the owner describes by reading the code, and say how to fix it and what test would show it. You only read.
       to: fix
     fix:
       worker: fixer

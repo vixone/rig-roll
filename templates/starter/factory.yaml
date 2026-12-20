@@ -25,5 +25,9 @@ blueprint:
       to: review
     review:
       worker: reviewer
-      prompt: Review the whole change as someone who did not write it, fix what is wrong, commit the fixes, and say plainly what was done and what was not.
-      to: end
+      prompt: Review the whole change as someone who did not write it, from the diff and rig-roll's check. Say what is wrong or missing, and end with VERDICT ready or changes needed.
+      to:
+        - stage: build
+          when: The reviewer's verdict is changes needed.
+        - stage: end
+          when: The reviewer's verdict is ready, or the owner should decide what is left.

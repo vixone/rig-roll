@@ -181,6 +181,13 @@ func (m *Member) start() error {
 			tools = append(tools, t)
 		}
 	}
+	if allow := extOf(f.def.Workers[m.Name]).Tools; allow != nil {
+		// The worker's own allowlist, with rig-roll's team tools.
+		if f.opt.TeamTools {
+			allow = append(append([]string(nil), allow...), TeamToolNames...)
+		}
+		args = append(args, "--tools", strings.Join(allow, ","))
+	}
 	if len(tools) > 0 {
 		args = append(args, "--exclude-tools", strings.Join(tools, ","))
 	}
@@ -540,6 +547,10 @@ func (m *Member) refreshStats() {
 	if d := s.Cost - ms.SessionCost[ms.SessionID]; d > 0 {
 		f.st.Spend[today()] += d
 		ms.Cost += d
+		if it := f.items[f.st.Running]; it != nil {
+			it.Cost += d
+			f.saveItem(it)
+		}
 	}
 	ms.SessionCost[ms.SessionID] = s.Cost
 	f.saveState()
@@ -668,7 +679,10 @@ func (m *Member) sayWith(text, replyTo string, images []Image) error {
 	}
 	if working {
 		_, err := p.Call(ctx, cmd("steer"))
-		return err
+		if err == nil || !strings.Contains(err.Error(), "not running") {
+			return err
+		}
+		// Its turn ended just before the steer arrived: a new prompt then.
 	}
 	resp, err := p.Call(ctx, cmd("prompt"))
 	if err != nil && strings.Contains(err.Error(), "already") {
@@ -805,4 +819,18 @@ func (m *Member) Compact(instructions string) error {
 	}
 	go m.refreshStats()
 	return nil
+}
+
+// modelName is the member's model as provider/id, as far as rig-roll knows.
+func (m *Member) modelName() string {
+	m.mu.Lock()
+	live := m.liveModel
+	m.mu.Unlock()
+	if live != nil {
+		return live.String()
+	}
+	if ms := m.f.st.Members[m.Name]; ms != nil && ms.Model != nil {
+		return ms.Model.String()
+	}
+	return ""
 }

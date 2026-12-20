@@ -32,23 +32,26 @@ mission wins.
 
 ## 2. Build order
 
-Six slices, built in this order in one go. Each slice ends with: tests and
-`go vet` passing, a run against real Pi following that slice's acceptance
-list, a commit on the work branch, and a Context Snapshot on the mission.
+| # | Slice | Mission action | Built by |
+|---|---|---|---|
+| 1 | Hub and standing teams | `mission-vuhq.14` | goal session, done |
+| 2 | Teamwork | `mission-vuhq.15` | goal session, done |
+| 3 | Builder agent | `mission-vuhq.16` | goal session, done |
+| T | Trust and team quality (8.6) | `mission-vuhq.54`, `.57` | goal session |
+| 4 | Links between factories | `mission-vuhq.17` | rig-roll's own factory |
+| 5 | Schedules | `mission-vuhq.18` | rig-roll's own factory |
+| P | Several conversations at once | `mission-vuhq.58` | rig-roll's own factory |
+| 6 | Linux, Windows, Docker; members in a container | `mission-vuhq.26` | rig-roll's own factory |
 
-| # | Slice | Mission action |
-|---|---|---|
-| 1 | Hub and standing teams | `mission-vuhq.14` |
-| 2 | Teamwork | `mission-vuhq.15` |
-| 3 | Builder agent | `mission-vuhq.16` |
-| 4 | Links between factories | `mission-vuhq.17` |
-| 5 | Schedules | `mission-vuhq.18` |
-| 6 | Linux, Windows, Docker | `mission-vuhq.26` |
-
-The owner asked on 2026-12-20 for one end-to-end goal, which replaces the
-earlier rule "the owner uses every slice before the next is built" for this
-build. The slices still land as separate commits so each can be tried and
-reverted on its own.
+The owner asked on 2026-12-20 for one end-to-end goal, which set aside the
+rule "the owner uses every slice before the next is built". Decision `.60`
+then moved the line: the goal session builds slices 1 to 3 and the
+additions of 8.6, which make the factory trustworthy enough to work
+unattended; from there rig-roll's own factory builds the rest, one
+conversation per feature (`docs/handover-to-factory.md`). Each slice lands
+as its own commits so it can be tried and reverted on its own. Slice 4 was
+half built when `.60` arrived; that code is parked on the branch
+`slice-4-links-wip` (finding `.61`).
 
 ## 3. Facts checked on 2026-12-20
 
@@ -641,6 +644,124 @@ on the mission.
   then compare against the allowed host. The documented way to run it
   publishes the port on the host's `127.0.0.1` only.
 - Read Pi's `containerization.md` and `windows.md` first.
+
+### 8.6 Trust and team quality (decisions `.53`, `.56`, `.60`)
+
+Built after slice 3, before the factory takes over. Each point names its
+decision.
+
+**Check and diff on the merge card (`.53` point 1).**
+- Factory config has a *check command* (empty means none). rig-roll's own
+  factory uses `go test ./... && go vet ./...`.
+- rig-roll runs it itself, never a member, in a second worktree of its own
+  (`.rig-roll/check`), checked out detached at the conversation's branch.
+  The members' worktree may be on another conversation's branch by then.
+- It runs through the system shell: `sh -c` on Linux and macOS,
+  `cmd /C` on Windows. It has a 15-minute limit and keeps the last 64 KB of
+  output.
+- When it runs:
+  - before a stage whose worker has the role `review`, so the reviewer
+    judges it;
+  - when the run reaches its end, unless the branch has not moved since the
+    last check;
+  - when the owner presses "Run the check again" on the card.
+- The result goes on the merge card: passed or failed, the exit code, the
+  time taken and the end of the output.
+- The card lists the changed files, with added and removed line counts. Each
+  file opens to its diff (`GET /api/f/{id}/items/{item}/diff`).
+- With a failed check, Yes asks a second time ("The check failed. Merge
+  anyway?"). The server refuses a Yes without that confirmation.
+- *Added in the real run (finding `.62`):* rig-roll keeps the commit each
+  branch started from. The merge card warns when the branch no longer
+  contains it, which means a member rewrote its history. The members' prompt
+  forbids reset, rebase and history rewrites.
+
+**Daily spend limit (`.53` point 2).**
+- Factory config has a limit in USD per day: 10 by default, 0 for none.
+- Spend is what Pi reports per session, counted on the day it was reported.
+  It is already kept for the meter.
+- Before the engine sends a stage, or a member messages another member, it
+  compares today's spend with the limit. At or over the limit:
+  - the running conversation gets a card "Today's spend reached the limit".
+    Yes lets the factory spend one more limit's worth above what it has
+    spent today. No stops that conversation, and nothing else starts that
+    day;
+  - members finish the turn they are in; nothing new starts. Queued
+    conversations say they are held, and only one card asks at a time;
+  - raising the limit in Factory config answers the open spend cards, and
+    the runs go on.
+- The owner's own messages to a member are not blocked: the owner is the
+  one deciding to spend.
+- The hub header shows today's spend over all factories.
+
+**Tool limits per role (`.53` point 3a).**
+- A worker can carry `x-rig-roll: {tools: [...]}` in its `worker.md`. It
+  becomes Pi's `--tools` allowlist, with rig-roll's team tools added.
+- In the templates, every seat but the one that builds is limited to
+  `read, grep, find, ls` (no `bash`, `edit` or `write`): the Lead, Analyst,
+  Reviewer, Investigator and rig-roll's own Lead, Analyst and Reviewer. Only
+  the Builder (or Fixer) writes.
+- Every prompt states the worktree boundary: work only inside the worktree,
+  read the project elsewhere if needed, and change nothing outside it.
+  Members without write tools are told they read and report, and that
+  another member makes the changes.
+- This is a limit, not a sandbox. Running members in a container is the
+  last slice.
+
+**Notifications (`.53` point 4).**
+- When any factory waits on the owner, the tab title starts with the count:
+  `(2) rig-roll`.
+- The browser's desktop notification is asked for once, on the owner's
+  first click in the page. A new waiting card then gives a notification
+  naming the factory and the card. Clicking it opens that factory.
+- Both can be turned off in Hotkeys and app settings. The choice is kept in
+  the browser.
+
+**Solo template and Results (`.53` point 5).**
+- Template *Solo*: one member, Solo, a foreman with all tools, and one
+  stage. It goes through the same check and merge card.
+- When a conversation ends, rig-roll keeps a record of it:
+  - wall time from start to end;
+  - cost (spend reported while it was the running conversation);
+  - visits per stage, and the member and model of each stage;
+  - the check result, and whether it was merged;
+  - whether the Lead sent it the small route.
+- A *Results* settings page per factory lists these records with totals and
+  averages, so a team and Solo can be compared on real work.
+
+**Team quality (`.56`, action `.57`).**
+1. *Independent review.*
+   - The reviewer is read-only, and its stage prompt gives it rig-roll's
+     check result and the path of the branch's full diff. It is told to
+     judge those, not the builder's report.
+   - In the Starter template it no longer fixes. It sends the work back to
+     build (a conditional edge; the five-visit limit still holds) or lets it
+     end.
+   - The Team models page warns when the reviewer is on the same provider
+     as the member who builds.
+2. *Routing by size.*
+   - When a conversation starts, and the factory has more than one stage
+     and a member with the role `implement`, the Lead is asked whether the
+     request is small. Its answer ends with `SIZE: small` or
+     `SIZE: normal`.
+   - Small work goes straight to the implement stage, then the check and
+     the merge card. The conversation says so in a rig-roll line.
+   - A switch in Factory config turns this off.
+3. *Hand-overs as files.*
+   - Each stage's hand-over is written to
+     `.rig-roll/conversations/<item>/<n>-<stage>.md`, alongside `diff.patch`
+     and `check.txt`.
+   - The next stage's prompt keeps the last hand-over inline and lists every
+     earlier file by path, to read in full.
+   - It also says to ask the member before it (`message_member`) rather
+     than guess.
+4. *Model mix.*
+   - Template workers carry `x-rig-roll: {tier: strong | review}`.
+     `rig-roll up` takes `--strong-model` and `--review-model`, kept in
+     `~/.rig-roll/settings.json`.
+   - A new member gets its tier's model when one is set, and otherwise the
+     default `--model`.
+   - Results shows the model of each stage, so the mix can be judged.
 
 ## 9. The mission store: removed (decision `.49`)
 

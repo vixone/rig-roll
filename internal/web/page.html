@@ -193,7 +193,29 @@ async function api(method, path, body) {
 function toast(msg, ok) { S.toast = msg; S.toastOk = !!ok; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 7000); }
 function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn, ms || 200); }
 
-async function loadHub() { try { S.hub = await api('GET', '/api/hub'); render(); } catch (e) { toast(e.message); } loadSetup(); }
+async function loadHub() { try { S.hub = await api('GET', '/api/hub'); notifyWaiting(); render(); } catch (e) { toast(e.message); } loadSetup(); }
+// ---------- notifications (8.6) ----------
+function pref(k, def) { try { const v = localStorage.getItem('rigroll.' + k); return v === null ? def : v === '1'; } catch (e) { return def; } }
+function setPref(k, on) { try { localStorage.setItem('rigroll.' + k, on ? '1' : '0'); } catch (e) { /* private mode */ } render(); }
+const seenCards = new Set(); let cardsKnown = false;
+function notifyWaiting() {
+  const ws = (S.hub && S.hub.waiting) || [];
+  const fresh = ws.filter((w) => !seenCards.has(w.factory + '/' + w.decision));
+  ws.forEach((w) => seenCards.add(w.factory + '/' + w.decision));
+  if (!cardsKnown) { cardsKnown = true; return; }
+  if (!fresh.length || !pref('notify', true) || !('Notification' in window) || Notification.permission !== 'granted') return;
+  fresh.forEach((w) => {
+    try {
+      const n = new Notification(w.factoryName + ' is waiting on you', { body: w.item + ': ' + (w.question || w.kind), tag: w.factory + '/' + w.decision });
+      n.onclick = () => { window.focus(); openFactory(w.factory, '', w.item); n.close(); };
+    } catch (e) { /* some browsers allow notifications only from a service worker */ }
+  });
+}
+document.addEventListener('click', () => {
+  if (!('Notification' in window) || Notification.permission !== 'default' || !pref('notify', true) || pref('asked', false)) return;
+  setPref('asked', true);
+  Notification.requestPermission().then(() => render());
+}, true);
 async function loadSetup() { try { S.setup = await api('GET', '/api/setup'); render(); } catch (e) { /* shown by the next try */ } }
 async function setupAction(what) {
   try { S.setup = await api('POST', '/api/setup/' + what, {}); render(); if (what === 'install') setTimeout(function poll() { loadSetup().then(() => { if (S.setup && S.setup.installBusy) setTimeout(poll, 3000); }); }, 3000); }
@@ -368,8 +390,8 @@ async function send() {
 async function stopMember() {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/stop', { member: S.m }); } catch (e) { toast(e.message); }
 }
-async function answer(d, ans, text) {
-  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/decisions/' + encodeURIComponent(d), { answer: ans, text: text || '' }); S.otherOpen = false; S.otherText = ''; const o = curOpenId(); if (o) loadItem(o); loadFactory(); }
+async function answer(d, ans, text, confirm) {
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/decisions/' + encodeURIComponent(d), { answer: ans, text: text || '', confirm: !!confirm }); S.otherOpen = false; S.otherText = ''; const o = curOpenId(); if (o) loadItem(o); loadFactory(); }
   catch (e) { toast(e.message); }
 }
 async function setItemState(id, state) {
@@ -395,7 +417,7 @@ async function launch() {
     openFactory(r.id, '', '');
   } catch (e) { nf.busy = false; nf.error = e.message; render(); }
 }
-function openSettings(page) { S.settings = page || 'agent'; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); render(); }
+function openSettings(page) { S.settings = page || 'agent'; S.results = null; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); render(); }
 async function loadNotes() {
   const m = S.m;
   try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
@@ -555,7 +577,8 @@ function viewHome() {
       h('div', { style: 'flex: 1' }),
       h('div', { style: 'display: flex; align-items: center; gap: 14px; font-size: 13px; color: #9AA6BA' },
         [[count('waiting') + ' waiting on you', '#FBBF24'], [count('working') + ' working', '#4ADE80'], [count('idle') + ' idle', '#9AA6BA']].map(([t, c]) =>
-          h('span', { style: 'display: inline-flex; align-items: center; gap: 7px' }, h('span', { style: 'width: 8px; height: 8px; border-radius: 50%; background: ' + c }), t))),
+          h('span', { style: 'display: inline-flex; align-items: center; gap: 7px' }, h('span', { style: 'width: 8px; height: 8px; border-radius: 50%; background: ' + c }), t)),
+        h('span', { class: 'mono', title: 'Spent today by all factories', style: 'padding-left: 14px; border-left: 1px solid #232C3D' }, money(homeAll().reduce((a, f) => a + (f.spend || 0), 0)) + ' today')),
       h('button', { class: 'pri', onclick: () => openNewFactory(), style: 'display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' },
         icon(I.plus, 16, { sw: '2.4' }), 'New factory', h('span', { class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(11,15,23,.3)' }, 'N'))),
     h('div', { class: 'panes', style: 'display: flex; flex: 1; min-height: 0' },
@@ -746,9 +769,15 @@ function centrePane(mem, lk) {
               h('h2', { style: 'margin: 0; font-size: 18px; font-weight: 600' }, dec.question)),
             (dec.evidence || []).length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px' },
               dec.evidence.map((t) => h('li', { style: 'display: flex; gap: 10px; align-items: flex-start; color: #C3CCDA' }, icon(I.check, 16, { stroke: '#9AA6BA', style: 'flex: 0 0 auto; margin-top: 3px' }), h('span', { style: 'overflow-wrap: anywhere' }, t)))) : null,
+            dec.kind === 'merge' ? checkBox(dec, it, pendingDec) : null,
+            dec.kind === 'merge' && (dec.files || []).length ? filesBox(dec, it) : null,
+            pendingDec && S.confirmMerge === dec.id ? h('div', { role: 'alert', style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border-radius: 8px; border: 1px solid #F87171; background: #2A1518' },
+              h('span', { style: 'flex: 1 1 240px; color: #FCA5A5; font-weight: 500' }, 'The check failed. Merge anyway?'),
+              h('button', { class: 'no', onclick: () => { S.confirmMerge = ''; answer(dec.id, 'yes', '', true); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #F87171; background: #F87171; color: #2A1518; font-weight: 600' }, 'Merge anyway'),
+              h('button', { class: 'hv', onclick: () => { S.confirmMerge = ''; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600' }, 'Cancel')) : null,
             pendingDec ? h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
               h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
-                h('button', { class: 'yes', onclick: () => answer(dec.id, 'yes'), style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: none; background: #4ADE80; color: #06240F; font-weight: 600' }, 'Yes'),
+                h('button', { class: 'yes', onclick: () => { if (dec.kind === 'merge' && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes'); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: none; background: #4ADE80; color: #06240F; font-weight: 600' }, 'Yes'),
                 h('button', { class: 'no', onclick: () => answer(dec.id, 'no'), style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600' }, 'No'),
                 h('button', { class: 'hv', onclick: () => { S.otherOpen = !S.otherOpen; render(); setTimeout(() => { const el = document.getElementById('other-answer'); if (el) el.focus(); }, 0); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600' }, 'Other')),
               S.otherOpen ? h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
@@ -757,6 +786,35 @@ function centrePane(mem, lk) {
                 h('button', { class: 'pri', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Send answer')) : null)
               : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
                 h('span', { style: 'font-weight: 500; color: #C3CCDA' }, 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')))) : null))));
+}
+function checkBox(dec, it, pending) {
+  const c = dec.check, running = it.checking;
+  const again = pending && S.fac && S.fac.check ? h('button', { class: 'hv', disabled: running, onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(it.id) + '/check'); loadItem(it.id); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, running ? 'Checking…' : 'Run the check again') : null;
+  if (!c) return running || again ? h('div', { style: 'display: flex; align-items: center; gap: 10px' }, h('span', { style: 'flex: 1; font-size: 13px; color: #9AA6BA' }, running ? 'rig-roll is running the check…' : ''), again) : null;
+  const ok = c.ok, col = ok ? '#4ADE80' : '#F87171';
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid ' + (ok ? 'rgba(74,222,128,.4)' : '#F87171') + '; background: ' + (ok ? '#10251A' : '#2A1518') },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
+      h('span', { style: 'font-weight: 600; color: ' + col }, ok ? 'Check passed' : 'Check failed'),
+      h('span', { class: 'mono', style: 'flex: 1 1 200px; min-width: 0; font-size: 12px; color: #C3CCDA; overflow-wrap: anywhere' }, c.command + (ok ? '' : ' · exit ' + c.code) + ' · ' + c.seconds + 's · ' + (c.commit || '').slice(0, 8)),
+      again),
+    c.error ? h('span', { style: 'font-size: 13px; color: #FCA5A5' }, c.error) : null,
+    h('details', { open: !ok },
+      h('summary', { style: 'font-size: 12px; color: #9AA6BA' }, 'Output, last lines'),
+      h('pre', { class: 'mono', style: 'margin: 6px 0 0; max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; color: #C3CCDA' }, (c.output || '(no output)').split('\n').slice(-40).join('\n'))));
+}
+function filesBox(dec, it) {
+  const d = (S.diffs || (S.diffs = {}))[it.id];
+  const load = () => { if (d) return; S.diffs[it.id] = { loading: true }; api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(it.id) + '/diff').then((r) => { S.diffs[it.id] = r; render(); }, (e) => { S.diffs[it.id] = { error: e.message }; render(); }); };
+  const patchOf = (p) => { if (!d || d.loading) return 'Loading…'; if (d.error) return d.error; const f = (d.files || []).find((x) => x.path === p); return f ? f.patch : ''; };
+  const line = (l) => h('span', { style: 'display: block; color: ' + (l.startsWith('+') && !l.startsWith('+++') ? '#86EFAC' : l.startsWith('-') && !l.startsWith('---') ? '#FCA5A5' : l.startsWith('@@') ? '#7DB7FF' : '#9AA6BA') }, l || ' ');
+  const open = S.openFiles || (S.openFiles = {});
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+    h('span', { style: 'font-size: 12px; font-weight: 600; color: #9AA6BA' }, 'Changed files'),
+    dec.files.map((f) => { const key = it.id + ':' + f.path; return h('details', { open: !!open[key], ontoggle: (ev) => { open[key] = ev.target.open; if (ev.target.open) load(); }, style: 'border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17' },
+      h('summary', { class: 'mono', style: 'display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px' },
+        icon(I.chev, 12, { sw: '2.4' }), h('span', { style: 'flex: 1; min-width: 0; overflow-wrap: anywhere; color: #D5DCE8' }, f.path),
+        f.binary ? h('span', { style: 'color: #9AA6BA' }, 'binary') : [h('span', { style: 'color: #86EFAC' }, '+' + f.added), h('span', { style: 'color: #FCA5A5' }, '−' + f.removed)]),
+      open[key] ? h('pre', { class: 'mono', style: 'margin: 0; padding: 8px 10px; max-height: 420px; overflow: auto; font-size: 12px; border-top: 1px solid #232C3D' }, patchOf(f.path).split('\n').map(line)) : null); }));
 }
 function feedEntry(e, lk) {
   if (e.k === 'said') return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, h('p', { class: 'said' }, e.text), (e.files || []).map(fileRow));
@@ -1027,9 +1085,10 @@ function viewSettings() {
     notes: [mem.displayName + ' notes', 'Short notes this member keeps for itself. They are in every session it starts, so they carry over between conversations.'],
     factory: ['Factory config', 'Set when the factory was launched.'],
     models: ['Team models', 'Which model each member of ' + (f.name || '') + ' runs on.'],
-    keys: ['Hotkeys', 'They work when you are not typing in a box.']
+    results: ['Results', 'Every conversation that ended: how long it took, what it cost, which stages ran on which model, the check and the merge. Compare a team with Solo on real work.'],
+    keys: ['Hotkeys and app', 'Notifications, and keys that work when you are not typing in a box.']
   }[page] || ['', ''];
-  const nav = [['h', 'Member: ' + mem.displayName], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']];
+  const nav = [['h', 'Member: ' + mem.displayName], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['results', 'Results'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys and app']];
   return h('div', { style: 'position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 20px; background: rgba(4, 7, 12, 0.84); overflow: auto' },
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'set-title', style: 'width: 100%; max-width: 920px; box-sizing: border-box; display: flex; flex-wrap: wrap; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
       h('div', { style: 'flex: 1 1 200px; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: #101622; border-right: 1px solid #232C3D' },
@@ -1043,7 +1102,7 @@ function viewSettings() {
           h('div', { style: 'display: flex; align-items: center; gap: 10px' },
             S.saved ? h('span', { style: 'font-size: 13px; color: #4ADE80' }, S.saved) : null,
             h('button', { class: 'hv', onclick: () => { S.settings = null; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' })))),
-        page === 'agent' ? setAgent(mem) : page === 'prompt' ? setPrompt(mem) : page === 'tools' ? setTools(mem) : page === 'notes' ? setNotes(mem) : page === 'models' ? setModels() : page === 'factory' ? setFactory(f) : setKeys())));
+        page === 'agent' ? setAgent(mem) : page === 'prompt' ? setPrompt(mem) : page === 'tools' ? setTools(mem) : page === 'notes' ? setNotes(mem) : page === 'models' ? setModels() : page === 'factory' ? setFactory(f) : page === 'results' ? setResults() : setKeys())));
 }
 function card(...kids) { return h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' }, kids); }
 function setAgent(mem) {
@@ -1136,7 +1195,11 @@ function setModels() {
   const used = []; ms.forEach((m) => { if (m.model && used.indexOf(m.model) < 0) used.push(m.model); });
   const extra = (models || []).filter((mo) => mo.provider === 'anthropic').map((mo) => mo.provider + '/' + mo.id).slice(0, 6);
   const chips = used.concat(extra.filter((x) => used.indexOf(x) < 0)).slice(0, 8);
+  const prov = (m) => (m.model || '').split('/')[0];
+  const builders = ms.filter((m) => m.role === 'implement'), same = ms.filter((m) => m.role === 'review' && builders.some((b) => prov(b) && prov(b) === prov(m)));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
+    same.length ? h('div', { role: 'status', style: 'padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(251,191,36,.5); background: #2A2210; color: #FCD34D; font-size: 13px' },
+      same.map((m) => m.displayName).join(', ') + ' reviews on the same provider (' + prov(same[0]) + ') as ' + builders.map((b) => b.displayName).join(', ') + ', who builds. A review is more independent on another model family: pick one below, or start rig-roll with --review-model for new factories.') : null,
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
       ms.map((m) => { const l = memberLook(m); return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
         h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; flex: 0 0 120px; font-weight: 600' }, h('span', { style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + l.color }), m.displayName),
@@ -1150,8 +1213,8 @@ function setFactory(f) {
   const row = (k, v) => h('div', { style: 'display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
     h('span', { style: 'flex: 0 0 140px; color: #9AA6BA; font-size: 13px' }, k), v instanceof Node ? v : h('span', { class: 'mono', style: 'flex: 1 1 240px; min-width: 0; font-size: 13px; word-break: break-word' }, v));
   const input = (id, val, key, ph) => h('div', { style: 'flex: 1 1 240px; display: flex; gap: 8px' },
-    h('input', { id, value: S[key] !== null ? S[key] : val, oninput: (ev) => { S[key] = ev.target.value; }, placeholder: ph || '', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }),
-    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null ? S[key] : val; patchConfig(key === 'cfgName' ? { name: v } : { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
+    h('input', { id, value: S[key] !== null && S[key] !== undefined ? S[key] : val, oninput: (ev) => { S[key] = ev.target.value; }, placeholder: ph || '', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }),
+    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null && S[key] !== undefined ? S[key] : val; patchConfig(({ cfgName: { name: v }, cfgCheck: { check: v }, cfgLimit: { spendLimit: parseFloat(v) || 0 } })[key] || { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
       row('Name', input('cfg-name', f.name || '', 'cfgName')),
@@ -1162,6 +1225,11 @@ function setFactory(f) {
       row('Template', f.template || ''),
       row('Blueprint', (f.stages || []).join(' → ')),
       row('Members', members().map((m) => m.name).join(', ')),
+      row('Check command', input('cfg-check', f.check || '', 'cfgCheck', 'go test ./... && go vet ./...')),
+      row('', 'rig-roll runs this itself on each conversation\'s branch, before review and before the merge card, in its own checkout. Empty means no check.'),
+      row('Spend limit', input('cfg-limit', String(f.baseLimit === undefined ? 10 : f.baseLimit), 'cfgLimit', '10')),
+      row('', 'USD per day; 0 for none. Today: ' + money(f.spend || 0) + ' of ' + (f.spendLimit ? money(f.spendLimit) : 'no limit') + '. At the limit the factory pauses and asks you.'),
+      row('Small route', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-route', checked: !!f.route, onchange: (ev) => patchConfig({ route: ev.target.checked }) }), 'The Lead may send small work straight to the builder and the check')),
       row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000')),
       row('Sessions', 'Working members start a new Pi session for each conversation; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. Below that, Pi summarises older messages on its own when the context is nearly full.'),
       row('Agent runner', 'pi --mode rpc')),
@@ -1195,7 +1263,48 @@ function stageForm(f) {
       catch (e) { toast(e.message); }
     }, style: 'align-self: flex-start; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add stage'));
 }
+function dur(s) { s = Math.round(s || 0); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm'; }
+function setResults() {
+  const R = S.results;
+  if (!R || R.fid !== S.fid) {
+    if (!S.resultsLoading) { S.resultsLoading = true; api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/results').then((rows) => { S.results = { fid: S.fid, rows }; S.resultsLoading = false; render(); }, (e) => { S.resultsLoading = false; toast(e.message); }); }
+    return h('p', { style: 'color: #9AA6BA' }, 'Loading…');
+  }
+  const rows = R.rows || [];
+  if (!rows.length) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'No conversation has ended yet. Each one that ends leaves a line here.');
+  const n = rows.length, sum = (k) => rows.reduce((a, r) => a + (r.result[k] || 0), 0);
+  const checked = rows.filter((r) => r.result.check !== 'none'), passed = checked.filter((r) => r.result.check === 'passed').length;
+  const stat = (k, v) => h('div', { style: 'display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px' },
+    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, k), h('span', { class: 'mono', style: 'font-size: 16px; font-weight: 600' }, v));
+  const th = (t) => h('th', { style: 'text-align: left; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #9AA6BA; border-bottom: 1px solid #232C3D; white-space: nowrap' }, t);
+  const td = (v, mono) => h('td', { class: mono ? 'mono' : null, style: 'padding: 8px 10px; font-size: ' + (mono ? '12px' : '13px') + '; border-bottom: 1px solid #232C3D; vertical-align: top' }, v);
+  const chk = (c) => h('span', { style: 'color: ' + (c === 'passed' ? '#4ADE80' : c === 'failed' ? '#F87171' : '#9AA6BA') }, c);
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
+      stat('Conversations', String(n)), stat('Merged', rows.filter((r) => r.result.merged).length + ' of ' + n),
+      stat('Check passed', checked.length ? passed + ' of ' + checked.length : 'no check'),
+      stat('Average time', dur(sum('seconds') / n)), stat('Average cost', money(sum('cost') / n)), stat('Total cost', money(sum('cost')))),
+    h('div', { style: 'overflow-x: auto; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
+      h('table', { style: 'width: 100%; border-collapse: collapse' },
+        h('thead', null, h('tr', null, th('Conversation'), th('Route'), th('Time'), th('Cost'), th('Stages, member and model'), th('Check'), th('Merged'))),
+        h('tbody', null, rows.map((r) => { const x = r.result; return h('tr', null,
+          td(h('span', { style: 'display: flex; flex-direction: column; gap: 2px' }, h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, r.id), h('span', null, r.title))),
+          td(x.route || 'full', true), td(dur(x.seconds), true), td(money(x.cost), true),
+          td(h('span', { style: 'display: flex; flex-direction: column; gap: 2px' }, (x.stages || []).map((s) => h('span', null, s.stage + ' · ' + s.member + ' · ' + shortModel(s.model) + ' · ' + dur(s.seconds)))), true),
+          td(chk(x.check), true), td(x.merged ? 'yes' : 'no', true)); })))));
+}
 function setKeys() {
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const sw = (id, k, label, note) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
+    h('input', { type: 'checkbox', id, checked: pref(k, true), onchange: (ev) => { setPref(k, ev.target.checked); if (k === 'notify' && ev.target.checked && perm === 'default') Notification.requestPermission().then(() => render()); } }),
+    h('label', { for: id, style: 'display: flex; flex-direction: column; gap: 2px; flex: 1' }, h('span', null, label), h('span', { style: 'font-size: 12px; color: #9AA6BA' }, note)));
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
+      sw('pref-title', 'title', 'Count in the tab title', 'The tab reads (2) rig-roll while two cards wait on you.'),
+      sw('pref-notify', 'notify', 'Desktop notification', perm === 'granted' ? 'A notification for each new card that waits on you. Clicking it opens the factory.' : perm === 'denied' ? 'The browser blocks notifications for this page; allow them in its site settings.' : perm === 'unsupported' ? 'This browser has no desktop notifications.' : 'The browser asks once whether this page may notify you.')),
+    keyRows());
+}
+function keyRows() {
   const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['C', 'Start a new conversation with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
   return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
     rows.map((r) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #232C3D' },
@@ -1232,7 +1341,8 @@ function draw() {
     S.toBottom = false;
   }
   S.centreShown = ce && S.items[shownId] ? shownId : S.centreShown;
-  document.title = S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll';
+  const nWait = ((S.hub && S.hub.waiting) || []).length;
+  document.title = (nWait && pref('title', true) ? '(' + nWait + ') ' : '') + (S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll');
   if (S.focusNext) { const el = document.getElementById(S.focusNext); if (el) { el.focus(); S.focusNext = ''; } }
 }
 // behind makes the page under an open dialog inert, so keys and focus

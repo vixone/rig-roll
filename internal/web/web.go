@@ -82,6 +82,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/builder/chats/{chat}/say", s.builderSay)
 	m.HandleFunc("POST /api/builder/chats/{chat}/confirm", s.builderConfirm)
 	m.HandleFunc("POST /api/builder/tool/{tool}", s.builderTool)
+	m.HandleFunc("GET /api/f/{id}/items/{item}/diff", s.itemDiff)
+	m.HandleFunc("GET /api/f/{id}/results", s.results)
+	m.HandleFunc("POST /api/f/{id}/items/{item}/check", s.recheck)
 	m.HandleFunc("POST /api/f/{id}/uploads", s.upload)
 	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.uploaded)
 	m.HandleFunc("POST /api/f/{id}/reveal", s.reveal)
@@ -294,11 +297,14 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	if f == nil {
 		return
 	}
-	var in struct{ Answer, Text string }
+	var in struct {
+		Answer, Text string
+		Confirm      bool
+	}
 	if !read(w, r, &in) {
 		return
 	}
-	if err := f.Answer(r.PathValue("d"), in.Answer, in.Text); err != nil {
+	if err := f.AnswerWith(r.PathValue("d"), in.Answer, in.Text, in.Confirm); err != nil {
 		fail(w, http.StatusConflict, err)
 		return
 	}

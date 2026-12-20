@@ -58,9 +58,13 @@ Options for up and serve:
   --port N        the port on 127.0.0.1 (default 4600)
   --model P/ID    the model for members that have none set, e.g. anthropic/claude-haiku-4-5
                   (default: Pi's own default)
+  --strong-model P/ID
+                  for new members a template marks strong (Leads); kept for later starts
+  --review-model P/ID
+                  for new reviewers; best on another provider than the builder
   --no-open       up only: do not open the browser
 
-Templates: starter (Starter team), debug (Debug and fix), rig-roll (rig-roll's own team).
+Templates: starter (Starter team), debug (Debug and fix), solo (Solo), rig-roll (rig-roll's own team).
 `
 
 func main() {
@@ -164,9 +168,10 @@ func call(si *serverInfo, method, path string, body, out any) error {
 }
 
 type serveFlags struct {
-	port   int
-	model  string
-	noOpen bool
+	port           int
+	model          string
+	strong, review string
+	noOpen         bool
 }
 
 func parseServe(name string, args []string) (*serveFlags, error) {
@@ -174,6 +179,8 @@ func parseServe(name string, args []string) (*serveFlags, error) {
 	sf := &serveFlags{}
 	fl.IntVar(&sf.port, "port", 4600, "")
 	fl.StringVar(&sf.model, "model", "", "")
+	fl.StringVar(&sf.strong, "strong-model", "", "")
+	fl.StringVar(&sf.review, "review-model", "", "")
 	if name == "up" {
 		fl.BoolVar(&sf.noOpen, "no-open", false, "")
 	}
@@ -184,8 +191,10 @@ func parseServe(name string, args []string) (*serveFlags, error) {
 	if fl.NArg() > 0 {
 		return nil, fmt.Errorf("rig-roll %s takes no task any more. Start the server, open a factory and tell its Lead what you want.", name)
 	}
-	if sf.model != "" && !strings.Contains(sf.model, "/") {
-		return nil, fmt.Errorf("Give the model as provider/id, for example anthropic/claude-haiku-4-5.")
+	for _, m := range []string{sf.model, sf.strong, sf.review} {
+		if m != "" && !strings.Contains(m, "/") {
+			return nil, fmt.Errorf("Give each model as provider/id, for example anthropic/claude-haiku-4-5.")
+		}
 	}
 	return sf, nil
 }
@@ -217,6 +226,12 @@ func up(args []string) error {
 	sargs := []string{"serve", "--port", strconv.Itoa(sf.port)}
 	if sf.model != "" {
 		sargs = append(sargs, "--model", sf.model)
+	}
+	if sf.strong != "" {
+		sargs = append(sargs, "--strong-model", sf.strong)
+	}
+	if sf.review != "" {
+		sargs = append(sargs, "--review-model", sf.review)
 	}
 	os.Remove(infoPath())
 	cmd := exec.Command(exe, sargs...)
@@ -256,22 +271,25 @@ func logTail(n int) string {
 
 func templates() (map[string]fs.FS, []string) {
 	m := map[string]fs.FS{}
-	for _, id := range []string{"starter", "debug"} {
+	for _, id := range []string{"starter", "debug", "solo"} {
 		sub, _ := fs.Sub(templatesFS, "templates/"+id)
 		m[id] = sub
 	}
 	own, _ := fs.Sub(ownFS, "factory")
 	m["rig-roll"] = own
-	return m, []string{"starter", "debug", "rig-roll"}
+	return m, []string{"starter", "debug", "solo", "rig-roll"}
 }
 
-func newHub(model string) (*hub.Hub, error) { return newHubAt(model, "", nil) }
+func newHub(model string) (*hub.Hub, error) {
+	tiers, _ := hub.SaveTiers("", "")
+	return newHubAt(model, "", nil, tiers)
+}
 
 // newHubAt makes the hub for a server at url; members then get the team
 // tools, which call back with tokens made from key.
-func newHubAt(model, url string, key []byte) (*hub.Hub, error) {
+func newHubAt(model, url string, key []byte, tiers map[string]string) (*hub.Hub, error) {
 	tpl, order := templates()
-	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, URL: url, AgentKey: key})
+	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, URL: url, AgentKey: key})
 }
 
 func serve(args []string) error {
@@ -289,7 +307,12 @@ func serve(args []string) error {
 	}
 	key := make([]byte, 32)
 	rand.Read(key)
-	h, err := newHubAt(sf.model, "http://"+addr, key)
+	tiers, err := hub.SaveTiers(sf.strong, sf.review)
+	if err != nil {
+		ln.Close()
+		return err
+	}
+	h, err := newHubAt(sf.model, "http://"+addr, key, tiers)
 	if err != nil {
 		ln.Close()
 		return err

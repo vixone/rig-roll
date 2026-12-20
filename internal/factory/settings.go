@@ -128,8 +128,11 @@ func (f *Factory) LiveModel(name string) (string, error) {
 
 // ConfigPatch changes the factory's own settings.
 type ConfigPatch struct {
-	Name       *string `json:"name"`
-	HandoverAt *int    `json:"handoverTokens"`
+	Name       *string  `json:"name"`
+	HandoverAt *int     `json:"handoverTokens"`
+	Check      *string  `json:"check"`
+	SpendLimit *float64 `json:"spendLimit"`
+	Route      *bool    `json:"route"`
 }
 
 // PatchConfig changes the factory's name or its handover limit.
@@ -143,6 +146,21 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		}
 		f.Name = n
 	}
+	if p.Check != nil {
+		f.st.Config.Check = strings.TrimSpace(*p.Check)
+	}
+	if p.SpendLimit != nil {
+		if *p.SpendLimit < 0 {
+			f.mu.Unlock()
+			return errors.New("The spend limit is an amount in USD, or 0 for none.")
+		}
+		v := *p.SpendLimit
+		f.st.Config.SpendLimit = &v
+		f.st.Config.StoppedOn = ""
+	}
+	if p.Route != nil {
+		f.st.Config.NoRoute = !*p.Route
+	}
 	if p.HandoverAt != nil {
 		if *p.HandoverAt < 0 {
 			f.mu.Unlock()
@@ -151,9 +169,29 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		v := *p.HandoverAt
 		f.st.Config.HandoverAt = &v
 	}
+	if p.SpendLimit != nil && !f.overLimit() {
+		// Under the new limit: the cards that asked about the old one are
+		// answered by it.
+		for _, it := range f.items {
+			for _, d := range it.Decisions {
+				if d.Answer != "" || d.Kind != "spend" || it.Run == nil {
+					continue
+				}
+				d.Answer, d.Text, d.AnsweredAt, d.Used = "other", "The limit was changed in Factory config.", now(), true
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The spend limit was changed in Factory config, so the run goes on.", At: now()})
+				it.Run.Paused, it.State, it.Summary = "", "open", "Going on under the new spend limit."
+				if it.pending() != nil {
+					it.State = "waiting"
+				}
+				f.enqueue(it.ID)
+				f.saveItem(it)
+			}
+		}
+	}
 	f.saveState()
 	f.mu.Unlock()
 	f.changed()
+	f.wakeEngine()
 	return nil
 }
 

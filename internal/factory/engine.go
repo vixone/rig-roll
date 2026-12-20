@@ -27,6 +27,22 @@ type Run struct {
 	Base     string         `json:"base,omitempty"`
 	Declined bool           `json:"declined,omitempty"`
 	Fresh    bool           `json:"fresh,omitempty"` // the stage was sent and not yet answered
+	// Log is one line per stage worked, for Results; Route is the Lead's
+	// size call (small or normal), empty when it was not asked.
+	Log   []StageRun `json:"log,omitempty"`
+	Route string     `json:"route,omitempty"`
+	// Started is when the stage in flight was sent.
+	Started string `json:"started,omitempty"`
+	// BaseCommit is the commit the branch started from.
+	BaseCommit string `json:"baseCommit,omitempty"`
+}
+
+// StageRun is one stage worked in a conversation.
+type StageRun struct {
+	Stage   string  `json:"stage"`
+	Member  string  `json:"member"`
+	Model   string  `json:"model"`
+	Seconds float64 `json:"seconds"`
 }
 
 // VisitLimit is how often one stage may run in one conversation before the
@@ -129,6 +145,16 @@ func (f *Factory) nextRunnable() string {
 	if f.st.Running != "" {
 		return ""
 	}
+	if f.overLimit() && (f.spendCardOpen() || f.st.Config.StoppedOn == today()) {
+		// One card at the limit is enough; the rest wait for its answer.
+		for _, id := range f.st.Queue {
+			if it := f.items[id]; it != nil && it.Run != nil && it.Run.Paused == "" && (strings.HasPrefix(it.Summary, "Queued") || it.Summary == "Starting.") {
+				it.Summary = "Held: today's spend limit is reached. Raise it in Factory config, or answer the card."
+				f.saveItem(it)
+			}
+		}
+		return ""
+	}
 	for _, id := range f.st.Queue {
 		it := f.items[id]
 		if it == nil || it.Run == nil || it.State == "done" && it.Run.Step != "restart" {
@@ -171,6 +197,16 @@ func (f *Factory) drive(id string) {
 			if it.Run.Paused == "decision" {
 				f.enqueue(id)
 			}
+		} else if it != nil && it.Run != nil && it.Run.Paused == "" && it.Run.Step != "done" && it.State != "done" && !f.isClosed() {
+			// The owner answered while the run was still stopping: its
+			// answer's enqueue was skipped because the run counted as running.
+			f.enqueue(id)
+			defer f.wakeEngine()
+		}
+		// A conversation that ran to its end leaves a record for Results.
+		if it := f.items[id]; it != nil && it.State == "done" && it.Run != nil && it.Run.Step == "done" && it.Result == nil {
+			it.Result = f.resultOf(it)
+			f.saveItem(it)
 		}
 		for _, q := range f.st.Queue {
 			if qi := f.items[q]; qi != nil && qi.Run != nil && qi.Run.Paused == "" && strings.HasPrefix(qi.Summary, "Queued") {
@@ -265,6 +301,13 @@ func (f *Factory) step(id string) (bool, error) {
 		return false, nil
 	}
 	lead := f.def.Foreman
+	// The daily spend limit: nothing new is sent to a member past it.
+	if r.Step != "merge" && f.overLimit() {
+		f.raise(it, &Decision{Kind: "spend", Question: fmt.Sprintf("%s spent %s today, its limit. Raise the limit for today?", f.Name, usd(f.st.Spend[today()])),
+			Evidence: []string{fmt.Sprintf("Yes lets it spend %s more today, and the run goes on.", usd(f.st.Config.spendLimit())), "No leaves the factory stopped. Members finish the turn they are in; nothing new starts.", "The limit itself is in Factory config."}})
+		f.mu.Unlock()
+		return false, nil
+	}
 	switch r.Step {
 	case "start", "restart":
 		first := f.def.Blueprint.Root.Start
@@ -275,6 +318,7 @@ func (f *Factory) step(id string) (bool, error) {
 				return false, err
 			}
 			r.Base = base
+			r.BaseCommit, _ = worktree.Head(f.Project, base)
 			it.Branch = "rig-roll/" + it.ID + "-" + worktree.Slug(it.Title)
 		}
 		if f.git {
@@ -286,6 +330,12 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Visits = map[string]int{}
 		r.Answers = nil
 		r.Declined = false
+		if r.Step == "start" && f.sizeAsked() {
+			r.Step = "size"
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
 		if len(first) == 1 && first[0].When == "" {
 			r.Stage, r.Step = first[0].Stage, "work"
 			first := f.memberName(f.stageOf(r.Stage).Worker)
@@ -319,6 +369,12 @@ func (f *Factory) step(id string) (bool, error) {
 				r.Notes = append(r.Notes, "The owner said: "+d.Text)
 			}
 		}
+		if wm := f.member(stage.Worker); wm != nil && wm.Role == "review" && f.git && !r.Fresh {
+			// The reviewer judges rig-roll's own check and the full diff.
+			f.mu.Unlock()
+			f.checkBranch(id)
+			f.mu.Lock()
+		}
 		if !r.Fresh {
 			r.Visits[stage.Name]++
 			if r.Visits[stage.Name] > VisitLimit {
@@ -341,6 +397,7 @@ func (f *Factory) step(id string) (bool, error) {
 		prompt := f.stagePrompt(it, stage, wi)
 		r.Notes = nil
 		r.Fresh = true
+		r.Started = now()
 		it.Summary = fmt.Sprintf("%s is on %s (%s).", f.memberName(stage.Worker), wi.ID, stage.Name)
 		f.saveItem(it)
 		f.saveState()
@@ -380,6 +437,8 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		r.Fresh = false
 		r.Handover, r.From = reply, stage.Worker
+		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: stage.Worker, Model: m.modelName(), Seconds: since(r.Started)})
+		f.keepHandover(it, stage.Name, stage.Worker, reply)
 		wi.State, wi.Summary = "done", firstLine(reply)
 		to := lead
 		if stage.Worker == lead {
@@ -442,9 +501,37 @@ func (f *Factory) step(id string) (bool, error) {
 		f.raise(it, &Decision{Kind: "gate", Gate: g.Name, Question: q, Evidence: ev})
 		return false, nil
 
+	case "size":
+		prompt := f.sizePrompt(it)
+		f.mu.Unlock()
+		route, err := f.askLeadSize(prompt)
+		if err != nil {
+			return false, err
+		}
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		r.Route = route
+		if route == "small" {
+			st := f.implementStage()
+			r.Stage, r.Step, r.Gate = st.Name, "work", 0
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Started %s. The Lead judged it small, so it goes straight to %s (%s), then rig-roll's check and the merge card.%s", it.ID, f.memberName(st.Worker), st.Name, branchLine(it, f)), At: now()})
+		} else {
+			r.Step = "restart" // the normal start, without asking again
+			r.Visits = map[string]int{}
+		}
+		f.saveItem(it)
+		return true, nil
+
 	case "route":
 		var edges []ofs.Edge
 		from := "start"
+		if r.Route == "small" && r.Stage != "" {
+			// The small route ends after the implement stage.
+			f.goTo(it, "end")
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
 		if r.Stage == "" {
 			edges = f.def.Blueprint.Root.Start
 		} else {
@@ -572,10 +659,12 @@ func (f *Factory) step(id string) (bool, error) {
 				return true, nil
 			}
 		}
-		branch, base := it.Branch, r.Base
+		branch, base, conv, baseCommit := it.Branch, r.Base, it.ID, r.BaseCommit
 		f.mu.Unlock()
-		worktree.CommitAll(f.work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", it.ID, it.Title))
+		rewritten := baseCommit != "" && !worktree.Contains(f.Project, branch, baseCommit)
+		check := f.checkBranch(conv)
 		n, files, err := worktree.Ahead(f.Project, branch, base)
+		changes, _ := worktree.Numstat(f.Project, base, branch)
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if err != nil {
@@ -598,7 +687,15 @@ func (f *Factory) step(id string) (bool, error) {
 		if len(files) > len(shown) {
 			ev = append(ev, fmt.Sprintf("and %d more files", len(files)-len(shown)))
 		}
-		f.raise(it, &Decision{Kind: "merge", Question: fmt.Sprintf("Merge %s into %s?", branch, base), Evidence: ev})
+		if rewritten {
+			ev = append(ev, fmt.Sprintf("Warning: the branch no longer contains %s as it was when %s started (%s). A member rewrote the branch's history; read the diff before you merge.", base, conv, baseCommit[:min(10, len(baseCommit))]))
+		}
+		// The check's result is on the card itself (Decision.Check), where
+		// "Run the check again" keeps it current.
+		if check == nil && f.st.Config.Check == "" {
+			ev = append(ev, "No check command is set for this factory, so nothing was run.")
+		}
+		f.raise(it, &Decision{Kind: "merge", Question: fmt.Sprintf("Merge %s into %s?", branch, base), Evidence: ev, Check: check, Files: changes})
 		return false, nil
 	}
 	f.mu.Unlock()

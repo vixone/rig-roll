@@ -160,3 +160,36 @@ func (s *Server) uploaded(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	http.ServeFile(w, r, p)
 }
+
+func (s *Server) itemDiff(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	files, err := f.ItemDiff(r.PathValue("item"))
+	if err != nil {
+		fail(w, http.StatusNotFound, err)
+		return
+	}
+	reply(w, 200, map[string]any{"files": files})
+}
+
+func (s *Server) recheck(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	if err := f.Recheck(r.PathValue("item")); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) results(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	reply(w, 200, f.Results())
+}
