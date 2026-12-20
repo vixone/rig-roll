@@ -287,6 +287,11 @@ func (f *Factory) drive(id string) {
 			}
 		}
 		for _, q := range f.st.Queue {
+			// The task just driven keeps its own summary: the owner's
+			// answer may have set it while the run was stopping.
+			if q == id {
+				continue
+			}
 			if qi := f.items[q]; qi != nil && qi.Run != nil && qi.Run.Paused == "" && waitingToStart(qi.Summary) && qi.Summary != "Starting." {
 				qi.Summary = "Starting."
 				f.saveItem(qi)
