@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // A task's worktree: every task works in a folder of its own
@@ -49,6 +50,9 @@ func AddTask(project, dir, branch, base string) error {
 		return fmt.Errorf("could not create %s: %w", filepath.Dir(dir), err)
 	}
 	if branchExists(project, branch) {
+		if at := checkedOutAt(project, branch); at != "" {
+			return fmt.Errorf("the branch %s is already checked out in %s, and git allows a branch in only one folder at a time. Switch that folder to another branch, then try again", branch, at)
+		}
 		if _, err := git(project, "worktree", "add", dir, branch); err != nil {
 			return fmt.Errorf("could not make the task's worktree at %s on branch %s: %w", dir, branch, err)
 		}
@@ -61,6 +65,24 @@ func AddTask(project, dir, branch, base string) error {
 		return fmt.Errorf("could not make the task's worktree at %s with a new branch %s: %w", dir, branch, err)
 	}
 	return nil
+}
+
+// checkedOutAt is the folder where branch is checked out, or "" when it is
+// checked out nowhere.
+func checkedOutAt(project, branch string) string {
+	out, err := git(project, "worktree", "list", "--porcelain")
+	if err != nil {
+		return ""
+	}
+	var at string
+	for _, line := range strings.Split(out, "\n") {
+		if p, ok := strings.CutPrefix(line, "worktree "); ok {
+			at = p
+		} else if line == "branch refs/heads/"+branch {
+			return at
+		}
+	}
+	return ""
 }
 
 // RemoveTask removes the task's worktree at dir. Anything left uncommitted

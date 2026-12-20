@@ -28,10 +28,9 @@ const reviewed = `  start:
 
 func TestSmallWorkGoesStraightToTheBuilder(t *testing.T) {
 	dir := project(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
-	work := filepath.Join(dir, ".rig-roll", "work")
 	log := pitest.Use(t,
 		pitest.Rule{Match: "Is this small?", Reply: "One label.\nSIZE: small"},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Fixed the typo.", Write: &pitest.Write{Path: filepath.Join(work, "README.md"), Text: "hello world\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Fixed the typo.", Write: &pitest.Write{Path: "README.md", Text: "hello world\n"}},
 	)
 	f := open(t, dir)
 	f.Say("lead", "Fix the typo in the readme", "")
@@ -54,11 +53,10 @@ func TestSmallWorkGoesStraightToTheBuilder(t *testing.T) {
 
 func TestNormalWorkRunsTheBlueprintWithFilesAndTheCheck(t *testing.T) {
 	dir := project(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
-	work := filepath.Join(dir, ".rig-roll", "work")
 	log := pitest.Use(t,
 		pitest.Rule{Match: "Is this small?", Reply: "It needs a plan.\nSIZE: normal"},
 		pitest.Rule{Match: `Stage "understand"`, Reply: "PLAN: add a file."},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: filepath.Join(work, "new.txt"), Text: "new\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 		pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.\nVERDICT: ready"},
 	)
 	f := open(t, dir)
@@ -129,11 +127,10 @@ func TestTierModelsForNewMembers(t *testing.T) {
 // why, and no merge card is offered as if the work had been reviewed.
 func TestAFailedModelCallIsNoReview(t *testing.T) {
 	dir := project(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
-	work := filepath.Join(dir, ".rig-roll", "work")
 	pitest.Use(t,
 		pitest.Rule{Match: "Is this small?", Reply: "SIZE: normal"},
 		pitest.Rule{Match: `Stage "understand"`, Reply: "PLAN: add a file."},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: filepath.Join(work, "new.txt"), Text: "new\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 		pitest.Rule{Match: `Stage "review"`, Fail: "Your subscription has ended."},
 	)
 	f := open(t, dir)

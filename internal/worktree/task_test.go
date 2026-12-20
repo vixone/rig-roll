@@ -130,3 +130,33 @@ func TestAddTaskRefusesBadBranchAndForeignFolder(t *testing.T) {
 		t.Error("AddTask over a foreign folder succeeded")
 	}
 }
+
+func TestAddTaskRefusesABranchCheckedOutElsewhere(t *testing.T) {
+	project := newRepo(t)
+	other := filepath.Join(project, ".rig-roll", "work")
+	run(t, project, "worktree", "add", "-q", "-b", "rig-roll/T-4-x", other, "main")
+	dir := filepath.Join(project, ".rig-roll", "tasks", "T-4")
+	err := AddTask(project, dir, "rig-roll/T-4-x", "main")
+	if err == nil || !strings.Contains(err.Error(), "already checked out in") || !strings.Contains(err.Error(), "work") {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Error("a second worktree was made")
+	}
+}
+
+func TestRemoveTaskOfALockedFolderFailsPlainly(t *testing.T) {
+	project := newRepo(t)
+	dir := filepath.Join(project, ".rig-roll", "tasks", "T-5")
+	if err := AddTask(project, dir, "rig-roll/T-5-x", "main"); err != nil {
+		t.Fatal(err)
+	}
+	run(t, project, "worktree", "lock", dir)
+	err := RemoveTask(project, dir, "")
+	if err == nil || !strings.Contains(err.Error(), "could not remove the worktree at") {
+		t.Fatalf("err = %v", err)
+	}
+	if !branchExists(project, "rig-roll/T-5-x") {
+		t.Fatal("branch was deleted")
+	}
+}

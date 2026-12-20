@@ -221,7 +221,7 @@ func TestAutoPromptsSayQuestionsGoToTheLead(t *testing.T) {
 	f := open(t, dir)
 	autoOn(t, f)
 	f.mu.Lock()
-	builder, lead := f.composePrompt(f.member("builder")), f.composePrompt(f.member("lead"))
+	builder, lead := f.composePrompt(f.member("builder"), f.work), f.composePrompt(f.member("lead"), f.work)
 	f.mu.Unlock()
 	if !strings.Contains(builder, "Auto mode is on: questions go to the Lead, who decides for the owner.") {
 		t.Fatalf("builder prompt:\n%s", builder)

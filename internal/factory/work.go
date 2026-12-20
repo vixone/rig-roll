@@ -55,7 +55,23 @@ func (f *Factory) prepareWork(it *Item) error {
 	if base == "" {
 		base = it.Run.Base
 	}
-	return worktree.AddTask(f.Project, f.workOf(it), it.Branch, base)
+	dir := f.workOf(it)
+	_, missing := os.Stat(dir)
+	if err := worktree.AddTask(f.Project, dir, it.Branch, base); err != nil {
+		return err
+	}
+	if missing != nil {
+		// The folder was made again: a Pi still running in the old one
+		// starts again there, in the same session.
+		for _, m := range f.members {
+			m.mu.Lock()
+			if m.proc != nil && filepath.Clean(m.dir) == filepath.Clean(dir) {
+				m.needRestart = true
+			}
+			m.mu.Unlock()
+		}
+	}
+	return nil
 }
 
 // dropWork removes a task's own worktree once the task has ended. The branch
@@ -67,6 +83,20 @@ func (f *Factory) dropWork(it *Item) {
 		return
 	}
 	dir := f.workOf(it)
+	if _, err := os.Stat(dir); err != nil {
+		return
+	}
+	// A member still at work there keeps the folder until rig-roll next
+	// starts: its Pi would lose the folder under its feet.
+	for _, m := range f.members {
+		m.mu.Lock()
+		there := m.busy && m.proc != nil && filepath.Clean(m.dir) == filepath.Clean(dir)
+		m.mu.Unlock()
+		if there {
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll kept this task's worktree at " + dir + " for now, because " + m.displayName() + " is still working there. It is removed when rig-roll next starts; the branch " + it.Branch + " is kept.", At: now()})
+			return
+		}
+	}
 	for _, m := range f.members {
 		if ms := m.state(); ms != nil && ms.Work == it.Work {
 			ms.SessionID, ms.Work, ms.Fresh, ms.Handover = f.ID+"-"+m.Name, "", 0, ""
@@ -77,11 +107,8 @@ func (f *Factory) dropWork(it *Item) {
 		}
 	}
 	f.saveState()
-	if _, err := os.Stat(dir); err != nil {
-		return
-	}
 	if err := worktree.RemoveTask(f.Project, dir, fmt.Sprintf("%s: %s (changes the team left uncommitted)", it.ID, it.Title)); err != nil {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll could not remove this task's worktree at " + dir + ". The branch " + it.Branch + " is kept, and rig-roll tries again when it next starts. " + err.Error(), At: now()})
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll could not remove this task's folder " + dir + ": " + err.Error() + ". The branch " + it.Branch + " is kept, and the merge or close went ahead. rig-roll tries again when it next starts, or you can remove the folder yourself with: git worktree remove --force " + dir, At: now()})
 	}
 }
 

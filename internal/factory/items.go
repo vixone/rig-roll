@@ -16,14 +16,14 @@ import (
 // Item is one conversation (on the Lead's list) or one piece of work (on
 // another member's list).
 type Item struct {
-	ID        string      `json:"id"`
-	Kind      string      `json:"kind"` // conversation | work
-	Member    string      `json:"member"`
-	Title     string      `json:"title"`
-	State     string      `json:"state"` // open | waiting | done
-	Summary   string      `json:"summary"`
-	Parent    string      `json:"parent"`
-	Branch    string      `json:"branch,omitempty"`
+	ID      string `json:"id"`
+	Kind    string `json:"kind"` // conversation | work
+	Member  string `json:"member"`
+	Title   string `json:"title"`
+	State   string `json:"state"` // open | waiting | done
+	Summary string `json:"summary"`
+	Parent  string `json:"parent"`
+	Branch  string `json:"branch,omitempty"`
 	// Work is the task's own worktree, relative to .rig-roll (tasks/<id>).
 	// Tasks from before it have none and use the shared worktree.
 	Work      string      `json:"work,omitempty"`

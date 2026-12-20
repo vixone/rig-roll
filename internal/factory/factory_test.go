@@ -104,10 +104,9 @@ const linear = `  start:
 
 func TestLinearRunMergesOnYes(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	work := filepath.Join(dir, ".rig-roll", "work")
 	pitest.Use(t,
 		pitest.Rule{Match: `Stage "understand"`, Reply: "Plan: add a file."},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: filepath.Join(work, "new.txt"), Text: "new\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 		pitest.Rule{Match: "Write a short report", Reply: "Added new.txt."},
 	)
 	f := open(t, dir)
@@ -149,9 +148,8 @@ func TestLinearRunMergesOnYes(t *testing.T) {
 // refused as it was.
 func TestRefusedMergeChangesNothing(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:spec")
-	work := filepath.Join(dir, ".rig-roll", "work")
 	pitest.Use(t,
-		pitest.Rule{Match: `Stage "build"`, Reply: "Changed README.", Write: &pitest.Write{Path: filepath.Join(work, "README.md"), Text: "from the team\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Changed README.", Write: &pitest.Write{Path: "README.md", Text: "from the team\n"}},
 	)
 	f := open(t, dir)
 	f.Say("lead", "Change the readme", "")

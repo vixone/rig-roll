@@ -255,9 +255,12 @@ order).
   depend on the branch, not the folder.
 - A member's Pi runs in the folder of the task it works on. Before a stage
   starts, a member whose Pi runs in another folder is restarted, while idle,
-  in the task's folder; it keeps its session (by id). Talking to a member
-  outside any task uses the project's shared folder (`.rig-roll/work`, made
-  when first needed).
+  in the task's folder. Pi finds a session by id only from the folder it
+  was made in, so a session stays with its folder: a working member's
+  session for a task (one per task) is made and resumed in the task's
+  folder, and the Lead's one long session stays in `.rig-roll/work`; the
+  stage brief names the task's folder. Talking to a member outside any
+  task uses the project's shared folder (`.rig-roll/work`).
 - When a task is merged, or closed (No on the merge card, or closed by
   hand), rig-roll commits anything left in its worktree to the branch and
   removes the worktree. The branch is kept, so nothing is lost. It is not
@@ -269,12 +272,14 @@ order).
   of tasks that are already merged or closed (left behind by a crash).
 - If removing a worktree fails (a locked or busy folder), the task says so
   in plain words, and the merge or close goes ahead; the folder is tried
-  again the next time rig-roll starts.
+  again the next time rig-roll starts. A folder a member is still working
+  in is kept the same way until the next start.
 - If the owner's checkout is not on a branch (a detached HEAD), the task
   starts from the commit the checkout is on, and the merge card says it
   cannot merge into a checkout that is not on a branch, as today. A task's
-  branch is always new and named after the task, so it is never checked out
-  in another worktree; if git still refuses, the task stops and says why.
+  branch is named after the task. If that branch is already checked out in
+  another folder, rig-roll makes no second worktree: the task stops and
+  says in plain words where the branch is checked out.
 - Restarting a member in another folder waits until it is idle, and keeps
   the messages waiting for it.
 - Old tasks, which have no `work` of their own, still load and continue in
@@ -854,9 +859,13 @@ What changes, in code:
   task's worktree, and the Builder resolves it there. The worktree is kept
   until the fix ends and the task is merged or closed.
 
-Risk: Pi resumes a session by id; that a session continues properly in a
-different working folder is checked by a test with the fake Pi and once by
-hand with the real Pi.
+Risk: Pi resumes a session by id only from the folder the session was
+made in (with another folder it starts an empty session under the same
+id). So rig-roll records the folder of each member's session
+(`MemberState.Work`) and always restarts the member's Pi there, making a
+removed task worktree again from its branch first. The fake Pi behaves
+the same way, and a test checks that a member keeps its session and its
+waiting messages across such a restart.
 
 Tests: add, remove and keep the branch; an existing branch; a folder
 deleted by hand; two tasks in turn get their own folders; the check and

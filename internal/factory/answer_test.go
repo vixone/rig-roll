@@ -1,7 +1,6 @@
 package factory
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -20,7 +19,7 @@ func TestOwnWordsOnAMergeCardGoBackToTheTeamNow(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	// The second pass through build is slow, so the summary can be read.
 	pitest.Use(t,
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Once: true, Write: &pitest.Write{Path: filepath.Join(dir, ".rig-roll", "work", "new.txt"), Text: "new\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Once: true, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 		pitest.Rule{Match: `Stage "understand"`, Reply: "Planned again.", DelayMs: 400},
 	)
 	f := open(t, dir)
@@ -52,7 +51,7 @@ func TestOwnWordsOnAMergeCardSayWhatTheTaskIsQueuedBehind(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	pitest.Use(t,
 		pitest.Rule{Match: "# T-2", Reply: "slow", DelayMs: 1500},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: filepath.Join(dir, ".rig-roll", "work", "new.txt"), Text: "new\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 	)
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")
