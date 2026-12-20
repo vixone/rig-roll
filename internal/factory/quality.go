@@ -85,7 +85,7 @@ func (f *Factory) handoverFiles(id string) []string {
 // qualityBrief is what a stage brief adds from 8.6: the earlier hand-overs
 // as files, who to ask, and for a reviewer the check and the diff. The
 // caller holds f.mu.
-func (f *Factory) qualityBrief(it *Item, s *ofs.Stage) string {
+func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 	var b strings.Builder
 	files := f.handoverFiles(it.ID)
 	if len(files) > 0 {
@@ -94,7 +94,7 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage) string {
 			b.WriteString("- " + p + "\n")
 		}
 		b.WriteString("\nRead the first one, the plan, in full before you start, and any other you need. The one above is the last of them.")
-		if f.opt.TeamTools && it.Run.From != "" && it.Run.From != s.Worker {
+		if f.opt.TeamTools && it.Run.From != "" && it.Run.From != who {
 			fmt.Fprintf(&b, " If something in it is unclear, ask %s (worker %s) with message_member instead of guessing.", f.memberName(it.Run.From), it.Run.From)
 		}
 		b.WriteString("\n\n")

@@ -239,10 +239,12 @@ func TestTwoTasksAddATestAtTheSamePlace(t *testing.T) {
 	f.Say("lead", "Add test A", "")
 	waitFor(t, "card A", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	f.Say("lead", "Add test B", "")
-	waitFor(t, "card B", func() bool { d := pending(item(t, f, "T-2")); return d != nil && d.Kind == "merge" })
+	// One merge card at a time: B waits for A's.
+	waitFor(t, "B waits for A", func() bool { return item(t, f, "T-2").Summary == "Waiting for the merge of T-1 first." })
 	f.Answer(pending(item(t, f, "T-1")).ID, "yes", "")
 	waitFor(t, "A merged", func() bool { return item(t, f, "T-1").State == "done" })
 	head := git(t, dir, "rev-parse", "HEAD")
+	waitFor(t, "card B", func() bool { d := pending(item(t, f, "T-2")); return d != nil && d.Kind == "merge" })
 
 	first := pending(item(t, f, "T-2"))
 	f.Answer(first.ID, "yes", "")

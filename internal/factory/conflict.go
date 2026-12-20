@@ -43,7 +43,7 @@ func (f *Factory) sendBack(it *Item, ce *worktree.ConflictError) bool {
 		c.Files = files
 	}
 	r.Conflict = c
-	who := f.memberName(impl.Worker)
+	who := f.heldName(it, impl)
 	where := strings.Join(c.Files, ", ")
 	if where == "" {
 		where = "some files"
@@ -109,7 +109,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		f.mu.Unlock()
 		return true, nil
 	}
-	who := f.memberName(impl.Worker)
+	who := f.heldName(it, impl)
 	again := func(problem string) {
 		c.Round++
 		c.Phase, c.Problem = "build", problem
@@ -221,7 +221,7 @@ func (f *Factory) conflictPrompt(it *Item, s *ofs.Stage, wi *Item) string {
 		fmt.Fprintf(&b, "rig-roll has already started merging %s into %s in the worktree (`git merge --no-ff %s`). The conflicts are in the files above, marked with <<<<<<<, ======= and >>>>>>>.\n\n", c.Target, it.Branch, c.Target)
 	} else {
 		fmt.Fprintf(&b, "Your last resolution was not accepted: %s\n\n", strings.TrimSpace(c.Problem))
-		if r.From != "" && r.From != s.Worker && r.Handover != "" {
+		if r.From != "" && r.From != wi.Member && r.Handover != "" {
 			fmt.Fprintf(&b, "What %s said:\n\n%s\n\n", f.memberName(r.From), strings.TrimSpace(r.Handover))
 		}
 		fmt.Fprintf(&b, "If the merge is no longer in progress and %s is not yet merged into the branch, start it again with `git merge --no-ff %s`.\n\n", c.Target, c.Target)

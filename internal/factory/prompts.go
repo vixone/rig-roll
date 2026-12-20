@@ -97,7 +97,7 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	if r.Handover != "" {
 		fmt.Fprintf(&b, "## Handed to you by %s\n\n%s\n\n", f.memberName(r.From), strings.TrimSpace(r.Handover))
 	}
-	b.WriteString(f.qualityBrief(it, s))
+	b.WriteString(f.qualityBrief(it, s, wi.Member))
 	if len(r.Answers) > 0 {
 		b.WriteString("## The owner's answers so far\n\n")
 		for _, a := range r.Answers {
