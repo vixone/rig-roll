@@ -14,10 +14,10 @@ func TestItemCopySharesNoRunState(t *testing.T) {
 	pitest.Use(t)
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "C-1", func() bool { _, ok := f.Item("C-1"); return ok })
-	c, _ := f.Item("C-1")
+	waitFor(t, "T-1", func() bool { _, ok := f.Item("T-1"); return ok })
+	c, _ := f.Item("T-1")
 	f.mu.Lock()
-	live := f.items["C-1"].Run
+	live := f.items["T-1"].Run
 	live.Visits["probe"] = 99
 	live.Log = append(live.Log, StageRun{Stage: "probe"})
 	f.mu.Unlock()

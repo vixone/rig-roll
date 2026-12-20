@@ -112,19 +112,19 @@ func TestLinearRunMergesOnYes(t *testing.T) {
 	)
 	f := open(t, dir)
 	id, err := f.Say("lead", "Add a file\nwith more detail", "")
-	if err != nil || id != "C-1" {
+	if err != nil || id != "T-1" {
 		t.Fatalf("id %q err %v", id, err)
 	}
-	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "merge" })
-	c := item(t, f, "C-1")
-	if c.Title != "Add a file" || c.State != "waiting" || !strings.HasPrefix(c.Branch, "rig-roll/C-1-add-a-file") {
+	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
+	c := item(t, f, "T-1")
+	if c.Title != "Add a file" || c.State != "waiting" || !strings.HasPrefix(c.Branch, "rig-roll/T-1-add-a-file") {
 		t.Fatalf("conversation %+v", c)
 	}
-	if fi := item(t, f, "F-1"); fi.State != "done" || fi.Parent != "C-1" || fi.Summary != "Plan: add a file." {
+	if fi := item(t, f, "F-1"); fi.State != "done" || fi.Parent != "T-1" || fi.Summary != "Plan: add a file." {
 		t.Fatalf("F-1 %+v", fi)
 	}
-	if ti := item(t, f, "T-1"); ti.State != "done" || ti.Member != "builder" {
-		t.Fatalf("T-1 %+v", ti)
+	if ti := item(t, f, "S-1"); ti.State != "done" || ti.Member != "builder" {
+		t.Fatalf("S-1 %+v", ti)
 	}
 	// The change is on the branch in the worktree, not in the owner's checkout.
 	if _, err := os.Stat(filepath.Join(dir, "new.txt")); err == nil {
@@ -136,7 +136,7 @@ func TestLinearRunMergesOnYes(t *testing.T) {
 	if err := f.Answer(pending(c).ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
+	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
 	if _, err := os.Stat(filepath.Join(dir, "new.txt")); err != nil {
 		t.Fatal("not merged into the checkout")
 	}
@@ -153,14 +153,14 @@ func TestRefusedMergeChangesNothing(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Change the readme", "")
-	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "merge" })
+	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	// The owner changes the same line meanwhile.
 	os.WriteFile(filepath.Join(dir, "README.md"), []byte("from the owner\n"), 0o644)
 	git(t, dir, "commit", "-q", "-am", "owner")
 	head := git(t, dir, "rev-parse", "HEAD")
-	f.Answer(pending(item(t, f, "C-1")).ID, "yes", "")
-	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
-	c := item(t, f, "C-1")
+	f.Answer(pending(item(t, f, "T-1")).ID, "yes", "")
+	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+	c := item(t, f, "T-1")
 	if !strings.Contains(c.Summary, "Merge refused") || !strings.Contains(c.Blocks[len(c.Blocks)-1].Text, "nothing was changed") {
 		t.Fatalf("summary %q block %q", c.Summary, c.Blocks[len(c.Blocks)-1].Text)
 	}
@@ -196,8 +196,8 @@ func TestGatePausesAndResumesAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Say("lead", "Do the thing", "")
-	waitFor(t, "gate card", func() bool { return pending(item(t, f, "C-1")) != nil })
-	d := pending(item(t, f, "C-1"))
+	waitFor(t, "gate card", func() bool { return pending(item(t, f, "T-1")) != nil })
+	d := pending(item(t, f, "T-1"))
 	if d.Kind != "gate" || d.Question != "Start building?" || len(d.Evidence) != 2 {
 		t.Fatalf("decision %+v", d)
 	}
@@ -205,19 +205,19 @@ func TestGatePausesAndResumesAcrossRestart(t *testing.T) {
 		t.Fatalf("summary %+v", s)
 	}
 	f.Close()
-	if _, err := os.Stat(filepath.Join(dir, ".rig-roll", "items", "T-1.json")); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, ".rig-roll", "items", "S-1.json")); err == nil {
 		t.Fatal("build ran before the owner answered")
 	}
 
 	f = open(t, dir)
-	if pending(item(t, f, "C-1")) == nil {
+	if pending(item(t, f, "T-1")) == nil {
 		t.Fatal("the card did not survive the restart")
 	}
 	if err := f.Answer(d.ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
-	if item(t, f, "T-1").State != "done" {
+	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+	if item(t, f, "S-1").State != "done" {
 		t.Fatal("build did not run after Yes")
 	}
 	b, _ := os.ReadFile(log)
@@ -233,12 +233,12 @@ func TestGateOtherIsTheAnswer(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Write an update", "")
-	waitFor(t, "gate card", func() bool { return pending(item(t, f, "C-1")) != nil })
-	if err := f.Answer(pending(item(t, f, "C-1")).ID, "other", "Customers"); err != nil {
+	waitFor(t, "gate card", func() bool { return pending(item(t, f, "T-1")) != nil })
+	if err := f.Answer(pending(item(t, f, "T-1")).ID, "other", "Customers"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
-	c := item(t, f, "C-1")
+	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+	c := item(t, f, "T-1")
 	if c.Run.Visits["understand"] != 1 {
 		t.Fatalf("the stage ran again: visits %v", c.Run.Visits)
 	}
@@ -253,10 +253,10 @@ func TestGateNoEndsTheRun(t *testing.T) {
 	pitest.Use(t, pitest.Rule{Match: "The blueprint has a gate here", Reply: "QUESTION: Go?\nASK: yes"})
 	f := open(t, dir)
 	f.Say("lead", "Do the thing", "")
-	waitFor(t, "gate card", func() bool { return pending(item(t, f, "C-1")) != nil })
-	f.Answer(pending(item(t, f, "C-1")).ID, "no", "")
-	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
-	if _, ok := f.Item("T-1"); ok {
+	waitFor(t, "gate card", func() bool { return pending(item(t, f, "T-1")) != nil })
+	f.Answer(pending(item(t, f, "T-1")).ID, "no", "")
+	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+	if _, ok := f.Item("S-1"); ok {
 		t.Fatal("build ran after No")
 	}
 }
@@ -287,8 +287,8 @@ func TestConditionalEdgeFollowsTheLead(t *testing.T) {
 	pitest.Use(t, pitest.Rule{Match: "Choose where the run goes next", Reply: "It is large.\nNEXT: careful"})
 	f := open(t, dir)
 	f.Say("lead", "Big change", "")
-	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
-	if _, ok := f.Item("T-1"); ok {
+	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+	if _, ok := f.Item("S-1"); ok {
 		t.Fatal("took the quick path")
 	}
 	if r := item(t, f, "R-1"); r.Member != "reviewer" {
@@ -301,14 +301,14 @@ func TestUnusableRouteAsksTheOwner(t *testing.T) {
 	pitest.Use(t, pitest.Rule{Match: "Choose where the run goes next", Reply: "Not sure."}, pitest.Rule{Match: "did not end with a usable line", Reply: "Still not sure."})
 	f := open(t, dir)
 	f.Say("lead", "Change", "")
-	waitFor(t, "route card", func() bool { return pending(item(t, f, "C-1")) != nil })
-	d := pending(item(t, f, "C-1"))
+	waitFor(t, "route card", func() bool { return pending(item(t, f, "T-1")) != nil })
+	d := pending(item(t, f, "T-1"))
 	if d.Kind != "route" || len(d.Choices) != 2 {
 		t.Fatalf("decision %+v", d)
 	}
 	f.Answer(d.ID, "other", "quick")
-	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
-	if _, ok := f.Item("T-1"); !ok {
+	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+	if _, ok := f.Item("S-1"); !ok {
 		t.Fatal("the owner's choice was not followed")
 	}
 }
@@ -331,8 +331,8 @@ func TestVisitLimitAsksTheOwner(t *testing.T) {
 	pitest.Use(t, pitest.Rule{Match: "Choose where the run goes next", Reply: "Again.\nNEXT: revise"})
 	f := open(t, dir)
 	f.Say("lead", "Polish it", "")
-	waitFor(t, "limit card", func() bool { return pending(item(t, f, "C-1")) != nil })
-	d := pending(item(t, f, "C-1"))
+	waitFor(t, "limit card", func() bool { return pending(item(t, f, "T-1")) != nil })
+	d := pending(item(t, f, "T-1"))
 	if d.Kind != "limit" {
 		t.Fatalf("decision %+v", d)
 	}
@@ -346,7 +346,7 @@ func TestVisitLimitAsksTheOwner(t *testing.T) {
 		t.Fatalf("%d visits before the card, want %d", n, VisitLimit)
 	}
 	f.Answer(d.ID, "no", "")
-	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
+	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
 }
 
 func TestStopAndContinue(t *testing.T) {
@@ -358,29 +358,29 @@ func TestStopAndContinue(t *testing.T) {
 	if err := f.Stop("analyst"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "stopped", func() bool { return strings.HasPrefix(item(t, f, "C-1").Summary, "Stopped at understand") })
-	if _, err := f.Say("lead", "Carry on, but keep it short", "C-1"); err != nil {
+	waitFor(t, "stopped", func() bool { return strings.HasPrefix(item(t, f, "T-1").Summary, "Stopped at understand") })
+	if _, err := f.Say("lead", "Carry on, but keep it short", "T-1"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
-	if _, ok := f.Item("T-1"); !ok {
+	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+	if _, ok := f.Item("S-1"); !ok {
 		t.Fatal("the run did not continue to build")
 	}
 }
 
 func TestConversationsQueue(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	pitest.Use(t, pitest.Rule{Match: "# C-1", Reply: "slow", DelayMs: 400})
+	pitest.Use(t, pitest.Rule{Match: "# T-1", Reply: "slow", DelayMs: 400})
 	f := open(t, dir)
 	f.Say("lead", "First", "")
 	waitFor(t, "first running", func() bool { return f.Member("analyst").Busy() })
 	f.Say("lead", "Second", "")
-	if s := item(t, f, "C-2").Summary; !strings.HasPrefix(s, "Queued") {
-		t.Fatalf("C-2 summary %q", s)
+	if s := item(t, f, "T-2").Summary; !strings.HasPrefix(s, "Queued") {
+		t.Fatalf("T-2 summary %q", s)
 	}
-	waitFor(t, "both done", func() bool { return item(t, f, "C-1").State == "done" && item(t, f, "C-2").State == "done" })
+	waitFor(t, "both done", func() bool { return item(t, f, "T-1").State == "done" && item(t, f, "T-2").State == "done" })
 	f1, f2 := item(t, f, "F-1"), item(t, f, "F-2")
-	if f1.Parent != "C-1" || f2.Parent != "C-2" {
+	if f1.Parent != "T-1" || f2.Parent != "T-2" {
 		t.Fatalf("order: F-1 for %s, F-2 for %s", f1.Parent, f2.Parent)
 	}
 }
@@ -396,12 +396,12 @@ func TestInterruptedStageIsSentAgain(t *testing.T) {
 	waitFor(t, "analyst working", func() bool { return f.Member("analyst").Busy() })
 	f.Close()
 	f = open(t, dir)
-	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
+	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
 	b, _ := os.ReadFile(log)
 	if !strings.Contains(string(b), "You were interrupted, continue.") {
 		t.Fatal("the interrupted stage was not sent again")
 	}
-	if it := item(t, f, "C-1"); it.Run.Visits["understand"] != 1 {
+	if it := item(t, f, "T-1"); it.Run.Visits["understand"] != 1 {
 		t.Fatalf("the resent stage counted as %d visits", it.Run.Visits["understand"])
 	}
 }
@@ -504,7 +504,7 @@ func TestNotGitWorksInTheFolder(t *testing.T) {
 		t.Fatal("expected to work in the folder itself")
 	}
 	f.Say("lead", "Look around", "")
-	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
+	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
 }
 
 // sessionsOf lists the session ids a fake Pi was prompted in, per member
@@ -529,11 +529,11 @@ func TestWorkersGetASessionPerConversation(t *testing.T) {
 	log := pitest.Use(t)
 	f := open(t, dir)
 	f.Say("lead", "First", "")
-	waitFor(t, "C-1", func() bool { return item(t, f, "C-1").State == "waiting" || item(t, f, "C-1").State == "done" })
+	waitFor(t, "T-1", func() bool { return item(t, f, "T-1").State == "waiting" || item(t, f, "T-1").State == "done" })
 	f.Say("lead", "Second", "")
-	waitFor(t, "C-2", func() bool { return item(t, f, "C-2").State == "waiting" || item(t, f, "C-2").State == "done" })
+	waitFor(t, "T-2", func() bool { return item(t, f, "T-2").State == "waiting" || item(t, f, "T-2").State == "done" })
 	got := strings.Join(promptedSessions(t, log), " ")
-	for _, want := range []string{"test-analyst-C-1", "test-builder-C-1", "test-analyst-C-2", "test-builder-C-2", "test-lead"} {
+	for _, want := range []string{"test-analyst-T-1", "test-builder-T-1", "test-analyst-T-2", "test-builder-T-2", "test-lead"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("no prompt in session %s: %s", want, got)
 		}
@@ -541,21 +541,21 @@ func TestWorkersGetASessionPerConversation(t *testing.T) {
 	if strings.Contains(got, "test-lead-C-") {
 		t.Fatalf("the Lead changed session: %s", got)
 	}
-	// A message about T-1 goes back to the builder's session for C-1.
-	f.Say("builder", "One more thing", "T-1")
-	waitFor(t, "reply", func() bool { return strings.HasSuffix(strings.Join(promptedSessions(t, log), " "), "test-builder-C-1") })
+	// A message about S-1 goes back to the builder's session for T-1.
+	f.Say("builder", "One more thing", "S-1")
+	waitFor(t, "reply", func() bool { return strings.HasSuffix(strings.Join(promptedSessions(t, log), " "), "test-builder-T-1") })
 }
 
 func TestFreshStartAtTheLimit(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: "NOTE: I was reporting on C-1."})
+	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: "NOTE: I was reporting on T-1."})
 	f := open(t, dir)
 	one := 1500  // the fake reports 1,000 more tokens per turn
 	off := false // the Lead's turns here are counted; no size question
 	if err := f.PatchConfig(ConfigPatch{HandoverAt: &one, Route: &off}); err != nil {
 		t.Fatal(err)
 	}
-	for i, id := range []string{"C-1", "C-2", "C-3"} {
+	for i, id := range []string{"T-1", "T-2", "T-3"} {
 		f.Say("lead", "Request "+strconv.Itoa(i), "")
 		waitFor(t, id, func() bool { s := item(t, f, id).State; return s == "waiting" || s == "done" })
 	}
@@ -564,7 +564,7 @@ func TestFreshStartAtTheLimit(t *testing.T) {
 		t.Fatalf("the Lead never started fresh: %s", got)
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, ".rig-roll", "run", "lead.prompt.md"))
-	if !strings.Contains(string(b), "NOTE: I was reporting on C-1.") {
+	if !strings.Contains(string(b), "NOTE: I was reporting on T-1.") {
 		t.Fatalf("the handover note is not in the new session's prompt:\n%s", b)
 	}
 	if lead := f.Members()[0]; lead.Session != "test-lead.1" && lead.Session != "test-lead.2" {

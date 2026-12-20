@@ -42,7 +42,7 @@ type Member struct {
 	runErr      string        // the model error the current run's last message ended on
 	lastErr     string        // the same for the last finished run
 	aborted     bool
-	activity    string // what the engine has it on, e.g. "Working on T-4"
+	activity    string // what the engine has it on, e.g. "Working on S-4"
 	replyTo     string // a conversation the member's next answer belongs to
 	current     string // the conversation or item the member last worked for
 	needRestart bool

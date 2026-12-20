@@ -253,7 +253,7 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 	}
 	if target == nil {
 		f.mu.Unlock()
-		return "", errors.New("Name the task or item this is about (about: \"C-1\"); you are not working on one now.")
+		return "", errors.New("Name the task or item this is about (about: \"T-1\"); you are not working on one now.")
 	}
 	var ev []string
 	for _, e := range evidence {

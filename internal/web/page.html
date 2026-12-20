@@ -692,7 +692,7 @@ document.addEventListener('keydown', (ev) => {
     pickItem(next.id);
   }
   else if (k === '/') { if (!S.showChat && !S.chatFull) S.showChat = true; render(); focusSay(); }
-  else if (k === 'c') newConversation();
+  else if (k === 't') newConversation();
   else if (k === 'f') { S.chatFull = !S.chatFull; render(); }
   else if (k === ',') openSettings('agent');
   else if (k === 'g') S.gAt = Date.now();
@@ -940,7 +940,7 @@ function listPane(mem, lk) {
         h('h2', { style: 'margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: ' + lk.color }, lk.list),
         h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, String(shown.length))),
       mem.lead ? h('button', { class: 'hv', onclick: newConversation, 'aria-pressed': String(!openId), style: 'display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (!openId ? lk.color : '#334056') + '; background: #161D2B; font-weight: 500; text-align: left' },
-        icon(I.plus, 15, { sw: '2.2' }), h('span', { style: 'flex: 1' }, 'New task'), h('span', { 'aria-hidden': 'true', class: 'kbd' }, 'C')) : null,
+        icon(I.plus, 15, { sw: '2.2' }), h('span', { style: 'flex: 1' }, 'New task'), h('span', { 'aria-hidden': 'true', class: 'kbd' }, 'T')) : null,
       h('div', { style: 'display: flex; gap: 4px; flex-wrap: wrap' },
         [['all', 'All'], ['open', 'Open'], ['waiting', 'Waiting'], ['done', 'Done']].map(([id, label]) => {
           const on = S.filter === id;
@@ -1623,7 +1623,7 @@ function setKeys() {
     keyRows());
 }
 function keyRows() {
-  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['C', 'Start a new task with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
+  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new task with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
   return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
     rows.map((r) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #232C3D' },
       h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 12px; border: 1px solid #334056; border-radius: 5px; padding: 2px 8px; background: #0B0F17' }, r[0])),

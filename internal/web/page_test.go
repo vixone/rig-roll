@@ -65,19 +65,19 @@ function openFactory() {}
 const window = { focus() {}, Notification: true };
 class Notification { constructor(title, o) { shown.push(title + ' | ' + o.body); } static get permission() { return 'granted'; } }
 window.Notification = Notification;
-const S = { hub: { waiting: [{ factory: 'a', factoryName: 'A', decision: 'D-1', item: 'C-1', question: 'Merge?' }] } };
+const S = { hub: { waiting: [{ factory: 'a', factoryName: 'A', decision: 'D-1', item: 'T-1', question: 'Merge?' }] } };
 ` + fn(t, src, "pref") + fn(t, src, "setPref") + `
 const seenCards = new Set(); let cardsKnown = false;
 ` + fn(t, src, "notifyWaiting") + `
 notifyWaiting();               // the cards already there when the page opens
-S.hub.waiting.push({ factory: 'b', factoryName: 'B', decision: 'D-4', item: 'C-2', question: 'Build it?' });
+S.hub.waiting.push({ factory: 'b', factoryName: 'B', decision: 'D-4', item: 'T-2', question: 'Build it?' });
 notifyWaiting(); notifyWaiting(); // a new card, seen twice
 setPref('notify', false);
-S.hub.waiting.push({ factory: 'b', factoryName: 'B', decision: 'D-5', item: 'C-3', question: 'Again?' });
+S.hub.waiting.push({ factory: 'b', factoryName: 'B', decision: 'D-5', item: 'T-3', question: 'Again?' });
 notifyWaiting();               // turned off
 console.log(JSON.stringify(shown));
 `
-	if got := node(t, js); got != `["B is waiting on you | C-2: Build it?"]` {
+	if got := node(t, js); got != `["B is waiting on you | T-2: Build it?"]` {
 		t.Fatalf("notifications: %s", got)
 	}
 }

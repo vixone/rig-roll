@@ -35,8 +35,8 @@ func TestSmallWorkGoesStraightToTheBuilder(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Fix the typo in the readme", "")
-	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "merge" })
-	c := item(t, f, "C-1")
+	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
+	c := item(t, f, "T-1")
 	if c.Run.Route != "small" || len(c.Run.Log) != 1 || c.Run.Log[0].Stage != "build" {
 		t.Fatalf("run: route %q log %+v", c.Run.Route, c.Run.Log)
 	}
@@ -65,12 +65,12 @@ func TestNormalWorkRunsTheBlueprintWithFilesAndTheCheck(t *testing.T) {
 	check := "test -f new.txt"
 	f.PatchConfig(ConfigPatch{Check: &check})
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "merge" })
-	c := item(t, f, "C-1")
+	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
+	c := item(t, f, "T-1")
 	if c.Run.Route != "normal" || len(c.Run.Log) != 3 {
 		t.Fatalf("run: route %q log %+v", c.Run.Route, c.Run.Log)
 	}
-	conv := f.convDir("C-1")
+	conv := f.convDir("T-1")
 	plan, err := os.ReadFile(filepath.Join(conv, "01-understand.md"))
 	if err != nil || !strings.Contains(string(plan), "PLAN: add a file.") {
 		t.Fatalf("plan file: %v %s", err, plan)
@@ -96,7 +96,7 @@ func TestRouteCanBeTurnedOff(t *testing.T) {
 	off := false
 	f.PatchConfig(ConfigPatch{Route: &off})
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "end", func() bool { s := item(t, f, "C-1").State; return s == "done" || s == "waiting" })
+	waitFor(t, "end", func() bool { s := item(t, f, "T-1").State; return s == "done" || s == "waiting" })
 	b, _ := os.ReadFile(log)
 	if strings.Contains(string(b), "Is this small?") {
 		t.Fatal("the Lead was asked for a size with the route off")
@@ -138,8 +138,8 @@ func TestAFailedModelCallIsNoReview(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "the run stops", func() bool { c := item(t, f, "C-1"); return c.Run.Paused == "stopped" })
-	c := item(t, f, "C-1")
+	waitFor(t, "the run stops", func() bool { c := item(t, f, "T-1"); return c.Run.Paused == "stopped" })
+	c := item(t, f, "T-1")
 	if d := pending(c); d != nil && d.Kind == "merge" {
 		t.Fatal("a merge card came after a failed review")
 	}
@@ -147,7 +147,7 @@ func TestAFailedModelCallIsNoReview(t *testing.T) {
 		t.Fatalf("summary does not say why: %q", c.Summary)
 	}
 	// The reviewer was given the whole change to read.
-	diff, err := os.ReadFile(filepath.Join(f.convDir("C-1"), "diff.patch"))
+	diff, err := os.ReadFile(filepath.Join(f.convDir("T-1"), "diff.patch"))
 	if err != nil || !strings.Contains(string(diff), "new.txt") {
 		t.Fatalf("diff.patch: %v %q", err, diff)
 	}

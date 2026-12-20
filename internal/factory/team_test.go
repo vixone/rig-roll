@@ -9,12 +9,12 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-// conversation starts C-1 and waits until its run has paused or ended.
+// conversation starts T-1 and waits until its run has paused or ended.
 func conversation(t *testing.T, f *Factory) *Item {
 	t.Helper()
 	f.Say("lead", "First", "")
-	waitFor(t, "C-1", func() bool { s := item(t, f, "C-1").State; return s == "waiting" || s == "done" })
-	return item(t, f, "C-1")
+	waitFor(t, "T-1", func() bool { s := item(t, f, "T-1").State; return s == "waiting" || s == "done" })
+	return item(t, f, "T-1")
 }
 
 func TestMemberMessageIsDeliveredAndRecorded(t *testing.T) {
@@ -22,15 +22,15 @@ func TestMemberMessageIsDeliveredAndRecorded(t *testing.T) {
 	log := pitest.Use(t)
 	f := open(t, dir)
 	conversation(t, f)
-	if _, err := f.MessageMember("analyst", "builder", "Use the existing helper.", "C-1"); err != nil {
+	if _, err := f.MessageMember("analyst", "builder", "Use the existing helper.", "T-1"); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "delivery", func() bool {
 		b, _ := os.ReadFile(log)
-		return strings.Contains(string(b), "From Analyst (analyst) about C-1") && strings.Contains(string(b), "Use the existing helper.")
+		return strings.Contains(string(b), "From Analyst (analyst) about T-1") && strings.Contains(string(b), "Use the existing helper.")
 	})
 	found := false
-	for _, b := range item(t, f, "C-1").Blocks {
+	for _, b := range item(t, f, "T-1").Blocks {
 		if b.Who == "analyst" && b.To == "builder" && b.Text == "Use the existing helper." {
 			found = true
 		}
@@ -38,7 +38,7 @@ func TestMemberMessageIsDeliveredAndRecorded(t *testing.T) {
 	if !found {
 		t.Fatal("the message is not recorded in the conversation")
 	}
-	if _, err := f.MessageMember("analyst", "nobody", "hi", "C-1"); err == nil || !strings.Contains(err.Error(), "builder") {
+	if _, err := f.MessageMember("analyst", "nobody", "hi", "T-1"); err == nil || !strings.Contains(err.Error(), "builder") {
 		t.Fatalf("an unknown member should be refused with the list of members: %v", err)
 	}
 }
@@ -49,24 +49,24 @@ func TestTalkPausesAfterTheLimit(t *testing.T) {
 	f := open(t, dir)
 	conversation(t, f)
 	for i := 0; i < TalkLimit; i++ {
-		if _, err := f.MessageMember("analyst", "builder", "ping", "C-1"); err != nil {
+		if _, err := f.MessageMember("analyst", "builder", "ping", "T-1"); err != nil {
 			t.Fatalf("message %d: %v", i+1, err)
 		}
 	}
-	if _, err := f.MessageMember("analyst", "builder", "one too many", "C-1"); err == nil {
+	if _, err := f.MessageMember("analyst", "builder", "one too many", "T-1"); err == nil {
 		t.Fatal("message 21 was delivered")
 	}
-	d := pending(item(t, f, "C-1"))
+	d := pending(item(t, f, "T-1"))
 	if d == nil || d.Kind != "talk" {
 		t.Fatalf("no talk card: %+v", d)
 	}
-	if _, err := f.MessageMember("analyst", "builder", "still?", "C-1"); err == nil {
+	if _, err := f.MessageMember("analyst", "builder", "still?", "T-1"); err == nil {
 		t.Fatal("delivered while the card waits")
 	}
 	if err := f.Answer(d.ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.MessageMember("analyst", "builder", "again", "C-1"); err != nil {
+	if _, err := f.MessageMember("analyst", "builder", "again", "T-1"); err != nil {
 		t.Fatalf("after Yes: %v", err)
 	}
 }
@@ -76,17 +76,17 @@ func TestAskOwnerSendsTheAnswerBack(t *testing.T) {
 	log := pitest.Use(t)
 	f := open(t, dir)
 	conversation(t, f)
-	if _, err := f.AskOwner("builder", "Keep the old name?", []string{"Two callers use it."}, "C-1"); err != nil {
+	if _, err := f.AskOwner("builder", "Keep the old name?", []string{"Two callers use it."}, "T-1"); err != nil {
 		t.Fatal(err)
 	}
 	var d *Decision
-	for _, x := range item(t, f, "C-1").Decisions {
+	for _, x := range item(t, f, "T-1").Decisions {
 		if x.Kind == "ask" && x.Answer == "" {
 			d = x
 		}
 	}
 	if d == nil || d.From != "builder" {
-		t.Fatalf("no question card from the builder: %+v", item(t, f, "C-1").Decisions)
+		t.Fatalf("no question card from the builder: %+v", item(t, f, "T-1").Decisions)
 	}
 	waiting := false
 	for _, w := range f.waiting() {
@@ -209,7 +209,7 @@ func TestAddStagePutsAMemberIntoTheBlueprint(t *testing.T) {
 	f.Say("lead", "Do it", "")
 	waitFor(t, "the tester's stage", func() bool {
 		b, _ := os.ReadFile(log)
-		return strings.Contains(string(b), "test-tester-C-1")
+		return strings.Contains(string(b), "test-tester-T-1")
 	})
 }
 
