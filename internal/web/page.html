@@ -561,7 +561,7 @@ async function send(mode) {
   const reply = mode === 'reply';
   const key = reply ? 'c:' + S.m : S.m;
   const text = (S.drafts[key] || '').trim();
-  const atts = S.atts[S.m] || [];
+  const atts = S.atts[key] || [];
   if (!text && !atts.length) return;
   if (atts.some((a) => !a.path)) { toast('The attachments are still uploading.'); return; }
   const openId = curOpenId();
@@ -571,7 +571,7 @@ async function send(mode) {
   S.sending = true; render();
   try {
     const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, files: atts.map((a) => a.path) });
-    S.drafts[key] = ''; S.atts[S.m] = [];
+    S.drafts[key] = ''; S.atts[key] = [];
     const el = document.getElementById(reply ? 'reply' : 'say'); if (el) { el.value = ''; }
     if (r && r.item) { S.open[S.m] = r.item; S.filter = 'all'; loadItem(r.item); syncAddress(); }
     loadFactory();
@@ -614,10 +614,11 @@ async function loadNotes() {
   try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
 }
 function uploadURL(path) { return '/api/f/' + encodeURIComponent(S.fid) + '/uploads/' + encodeURIComponent(path.split(/[\\/]/).pop()); }
-function addFiles(list) {
+function addFiles(list, key) {
   const files = Array.prototype.slice.call(list || []);
-  const m = S.m, fid = S.fid;
-  const box = S.atts[m] || (S.atts[m] = []);
+  const fid = S.fid;
+  key = key || S.m;
+  const box = S.atts[key] || (S.atts[key] = []);
   files.forEach((file) => {
     if (file.size > 20 * 1024 * 1024) { toast(file.name + ' is larger than 20 MB.'); return; }
     const a = { name: file.name || 'Pasted image', isImage: (file.type || '').indexOf('image/') === 0, path: '' };
@@ -1026,23 +1027,23 @@ function centrePane(mem, lk) {
 // with nothing open starts a new conversation from it.
 function replyBox(mem, lk, openId) {
   const key = 'c:' + S.m;
-  const atts = S.atts[S.m] || [];
-  return h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files); }, style: 'flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid #232C3D; background: #0B0F17' },
+  const atts = S.atts[key] || [];
+  return h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files, key); }, style: 'flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid #232C3D; background: #0B0F17' },
     h('div', { style: 'max-width: 720px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 8px' },
       atts.length ? h('div', { style: 'display: flex; flex-wrap: wrap; gap: 8px' },
         atts.map((a, i) => h('div', { style: 'display: flex; align-items: flex-start; gap: 4px' },
-          h('span', { class: 'mono', style: 'display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' }, icon(I.file, 14, { stroke: '#9AA6BA' }), a.name, a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
-          h('button', { class: 'hv', onclick: () => { S.atts[S.m].splice(i, 1); render(); }, 'aria-label': 'Remove attachment', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA' }, icon(I.x, 12, { sw: '2.4' }))))) : null,
+          a.isImage && a.path ? h('img', { src: uploadURL(a.path), alt: a.name, style: 'display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056' }) : h('span', { class: 'mono', style: 'display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' }, icon(I.file, 14, { stroke: '#9AA6BA' }), a.name, a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
+          h('button', { class: 'hv', onclick: () => { S.atts[key].splice(i, 1); render(); }, 'aria-label': 'Remove attachment', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA' }, icon(I.x, 12, { sw: '2.4' }))))) : null,
       h('label', { for: 'reply', class: 'sr' }, 'Reply'),
       h('textarea', { id: 'reply', rows: '2', value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; },
         onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send('reply'); } },
-        onpaste: (ev) => { const fl = ev.clipboardData && ev.clipboardData.files; if (fl && fl.length) { ev.preventDefault(); addFiles(fl); } },
+        onpaste: (ev) => { const fl = ev.clipboardData && ev.clipboardData.files; if (fl && fl.length) { ev.preventDefault(); addFiles(fl, key); } },
         placeholder: openId ? 'Reply in ' + openId : 'Say what you want done.',
         style: 'width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0E131D; line-height: 1.45' }),
       h('div', { style: 'display: flex; align-items: center; gap: 8px' },
         h('label', { class: 'hv', style: 'position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0B0F17; font-size: 13px; color: #9AA6BA; cursor: pointer' },
           icon(I.clip, 14), 'Attach',
-          h('input', { type: 'file', multiple: true, onchange: (ev) => { addFiles(ev.target.files); ev.target.value = ''; }, class: 'sr' })),
+          h('input', { type: 'file', multiple: true, onchange: (ev) => { addFiles(ev.target.files, key); ev.target.value = ''; }, class: 'sr' })),
         h('div', { style: 'flex: 1' }),
         h('button', { class: 'pri', onclick: () => send('reply'), disabled: S.sending, style: 'display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, icon(I.send, 14, { sw: '2.4' }), 'Send'))));
 }
