@@ -133,6 +133,20 @@ export default function (pi: any) {
 		},
 	});
 
+	pi.registerTool({
+		name: "task_create",
+		label: "Create a task",
+		description: "Lead only. Start a new task for the team. Use it when the owner asked for several separate things in one message: make one task per thing, each with a full, self-contained description.",
+		parameters: {
+			type: "object",
+			properties: { text: str("What the task is, with all the context it needs"), title: opt("A short title (optional)"), about: opt("The task this one is split from, e.g. T-14 (optional)") },
+			required: ["text"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("task_create", p));
+		},
+	});
+
 	// Tell rig-roll every tool this Pi has, so its Tools page lists them truthfully.
 	pi.on("session_start", async () => {
 		try {

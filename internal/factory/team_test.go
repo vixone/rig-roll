@@ -278,3 +278,24 @@ func TestLeadMessageWithoutAboutOrNewMakesNoItem(t *testing.T) {
 		t.Fatalf("new conversation: %q %v", id, err)
 	}
 }
+
+func TestOnlyTheLeadCreatesTasks(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	pitest.Use(t)
+	f := open(t, dir)
+	if _, err := f.CreateTask("builder", "", "Do it", ""); err == nil || err.Error() != "Only the Lead can create tasks." {
+		t.Fatalf("builder: %v", err)
+	}
+	if _, err := f.CreateTask("lead", "", "  ", ""); err == nil || err.Error() != "Say what the task is." {
+		t.Fatalf("empty: %v", err)
+	}
+	out, err := f.CreateTask("lead", "", "Fix the footer", "T-1")
+	if err != nil || !strings.HasPrefix(out, "Created T-1.") {
+		t.Fatalf("%q %v", out, err)
+	}
+	it, ok := f.Item("T-1")
+	if !ok || it.Member != "lead" || it.Kind != "conversation" || it.Title != "Fix the footer" ||
+		it.Blocks[0].Who != "lead" || !strings.Contains(it.Blocks[0].Text, "split from T-1") {
+		t.Fatalf("%+v", it)
+	}
+}

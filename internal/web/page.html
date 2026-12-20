@@ -1473,7 +1473,7 @@ function setPrompt(mem) {
 function setTools(mem) {
   const off = mem.toolsOff || [];
   const lk = memberLook(mem);
-  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_remove', 'send_file', 'item_update'];
+  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_remove', 'send_file', 'item_update', 'task_create'];
   const rep = (mem.tools || []).filter((t) => t.active || off.indexOf(t.name) >= 0);
   const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && TEAM.indexOf(t.name) < 0).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));

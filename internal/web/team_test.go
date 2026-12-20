@@ -156,3 +156,19 @@ func TestMembersCanBeReordered(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskCreateIsForTheLeadOnly(t *testing.T) {
+	e := start(t)
+	id := e.create("Tasks")
+	call := func(member string) int {
+		resp, _ := e.do("POST", "/api/agent/task_create", "", map[string]string{"text": "Fix the footer"},
+			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
+		return resp.StatusCode
+	}
+	if c := call("builder"); c != http.StatusConflict {
+		t.Fatalf("builder: %d", c)
+	}
+	if c := call("lead"); c != 200 {
+		t.Fatalf("lead: %d", c)
+	}
+}
