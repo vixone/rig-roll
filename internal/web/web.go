@@ -86,6 +86,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/decisions/{d}", s.answer)
 	m.HandleFunc("POST /api/f/{id}/items/{item}/state", s.itemState)
 	m.HandleFunc("POST /api/f/{id}/items/{item}/continue", s.itemContinue)
+	m.HandleFunc("POST /api/f/{id}/items/{item}/move", s.itemMove)
 	m.HandleFunc("GET /api/f/{id}/members/{m}", s.member)
 	m.HandleFunc("PATCH /api/f/{id}/members/{m}", s.patchMember)
 	m.HandleFunc("PUT /api/f/{id}/members-order", s.putOrder)
@@ -365,6 +366,25 @@ func (s *Server) itemContinue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, 200, map[string]string{})
+}
+
+// itemMove is the owner's Run next, Move up and Move down on a task that
+// waits in line.
+func (s *Server) itemMove(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ Where, Ref string }
+	if !read(w, r, &in) {
+		return
+	}
+	out, err := f.MoveTaskByOwner(r.PathValue("item"), in.Where, in.Ref)
+	if err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{"result": out})
 }
 
 func (s *Server) member(w http.ResponseWriter, r *http.Request) {

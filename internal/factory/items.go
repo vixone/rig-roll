@@ -95,10 +95,12 @@ type ItemSummary struct {
 	Updated string `json:"updated"`
 	// Wait is "lead" when the item's open card waits on the Lead.
 	Wait string `json:"wait,omitempty"`
+	// Queue is the task's place in line, from 1; 0 when it is not waiting.
+	Queue int `json:"queue,omitempty"`
 }
 
 func (it *Item) summary() *ItemSummary {
-	s := &ItemSummary{it.ID, it.Kind, it.Member, it.Title, it.State, it.Summary, it.Parent, it.Updated, ""}
+	s := &ItemSummary{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent, Updated: it.Updated}
 	if d := it.pending(); d != nil && d.To == "lead" {
 		s.Wait = "lead"
 	}
@@ -165,7 +167,7 @@ func (f *Factory) saveItem(it *Item) {
 	if err := store.WriteJSON(f.itemPath(it.ID), it); err != nil {
 		f.log.add(Event{Kind: "error", Text: "Item " + it.ID + " could not be saved: " + err.Error()})
 	}
-	f.log.add(Event{Kind: "item", Item: it.summary()})
+	f.log.add(Event{Kind: "item", Item: f.summaryOf(it)})
 	f.changed()
 }
 
@@ -216,7 +218,7 @@ func (f *Factory) Items() []*ItemSummary {
 	defer f.mu.Unlock()
 	var out []*ItemSummary
 	for _, it := range f.items {
-		out = append(out, it.summary())
+		out = append(out, f.summaryOf(it))
 	}
 	// Newest first: lists are per member, and ids count up within a prefix.
 	sort.Slice(out, func(i, j int) bool { return idNum(out[i].ID) > idNum(out[j].ID) })

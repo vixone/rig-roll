@@ -634,6 +634,9 @@ async function answer(d, ans, text, confirm) {
 async function continueItem(id) {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id) + '/continue'); loadItem(id); loadFactory(); } catch (e) { toast(e.message); }
 }
+async function moveItem(id, where, ref) {
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id) + '/move', { where, ref }); loadItem(id); loadFactory(); } catch (e) { toast(e.message); }
+}
 async function setItemState(id, state) {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id) + '/state', { state }); loadItem(id); loadFactory(); } catch (e) { toast(e.message); }
 }
@@ -1010,7 +1013,25 @@ function factoryCard(f, i) {
 }
 
 // ---------- views: a factory ----------
-function shownItems() { return itemsOf(S.m).filter((it) => S.filter === 'all' || it.state === S.filter); }
+function shownItems() { return lineOrder(itemsOf(S.m).filter((it) => S.filter === 'all' || it.state === S.filter)); }
+// lineOrder puts the tasks waiting in line first, in the order they start;
+// the rest keep their order, newest first.
+function lineOrder(items) {
+  const q = items.filter((it) => it.queue > 0).sort((a, b) => a.queue - b.queue);
+  return q.concat(items.filter((it) => !(it.queue > 0)));
+}
+// lineMoves says where a waiting task can go: first, up (before a task) and
+// down (after a task).
+function lineMoves(items, id) {
+  const q = items.filter((it) => it.queue > 0).sort((a, b) => a.queue - b.queue);
+  const i = q.findIndex((it) => it.id === id), out = {};
+  if (i < 0) return out;
+  if (i > 0) out.first = true;
+  if (i > 1) out.up = q[i - 1].id; // second in line: Run next is the same move
+  if (i < q.length - 1) out.down = q[i + 1].id;
+  return out;
+}
+function lineTag(it) { return !(it.queue > 0) ? '' : it.queue === 1 ? 'Next in line' : 'In line ' + it.queue; }
 function viewFactory() {
   const f = S.fac;
   if (!f) return h('div', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the factory…');
@@ -1087,7 +1108,9 @@ function listPane(mem, lk) {
         const on = it.id === openId, sl = slOf(it);
         return h('button', { class: 'hv', onclick: () => pickItem(it.id), 'aria-pressed': String(on), 'data-item': it.id, style: 'display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? lk.color : 'transparent') + '; background: ' + (on ? '#161D2B' : 'transparent') },
           h('span', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px' },
-            h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, it.id),
+            h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' },
+              h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, it.id),
+              it.queue > 0 ? h('span', { style: 'font-size: 11px; color: #C3CCDA; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056' }, lineTag(it)) : null),
             h('span', { style: 'font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0])),
           h('span', { style: 'font-weight: 500' }, it.title),
           h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, it.summary));
@@ -1115,6 +1138,8 @@ function centrePane(mem, lk) {
   const decs = it.decisions || [];
   const dec = decs.find((d) => !d.answer) || (decs.length ? decs[decs.length - 1] : null);
   const pendingDec = dec && !dec.answer;
+  const moves = isConv ? lineMoves((S.fac && S.fac.items) || [], it.id) : {};
+  const moveBtn = (label, title, where, ref) => h('button', { class: 'hv', title, onclick: () => moveItem(it.id, where, ref || ''), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, label);
   return h('section', { class: 'pane', style: 'flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D' },
     h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
       h('div', { id: 'centre-scroll', style: 'flex: 1; min-height: 0; overflow: auto' },
@@ -1126,6 +1151,9 @@ function centrePane(mem, lk) {
               people.map((p) => { const m = members().find((x) => x.name === p); const l = m ? memberLook(m) : { color: '#9AA6BA', tint: 'transparent' }; return h('span', { class: 'mono', style: 'font-size: 11px; padding: 2px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, nameOf(p)); }),
               it.parent ? h('button', { class: 'hv', onclick: () => { const lead = members().find((x) => x.lead); if (lead) { S.m = lead.name; pickItem(it.parent); } }, style: 'height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, 'Part of ' + it.parent) : null,
               h('div', { style: 'flex: 1' }),
+              moves.first ? moveBtn('Run next', 'Put this task first in line', 'first') : null,
+              moves.up ? moveBtn('Move up', 'Put this task before ' + moves.up, 'before', moves.up) : null,
+              moves.down ? moveBtn('Move down', 'Put this task after ' + moves.down, 'after', moves.down) : null,
               isConv && it.run && it.run.paused === 'stopped' && it.state !== 'done' ? h('button', { class: 'hv', title: 'Go on where the run stopped', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Continue') : null,
               isConv ? h('button', { class: 'hv', onclick: () => setItemState(it.id, it.state === 'done' ? 'open' : 'done'), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, it.state === 'done' ? 'Reopen' : 'Close') : null),
             h('h1', { style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em' }, it.title),
@@ -1532,7 +1560,7 @@ function setPrompt(mem) {
 function setTools(mem) {
   const off = mem.toolsOff || [];
   const lk = memberLook(mem);
-  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_remove', 'send_file', 'item_update', 'task_create', 'card_answer', 'hub_rebuild'];
+  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_remove', 'send_file', 'item_update', 'task_create', 'task_move', 'task_list', 'card_answer', 'hub_rebuild'];
   const rep = (mem.tools || []).filter((t) => t.active || off.indexOf(t.name) >= 0);
   const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && TEAM.indexOf(t.name) < 0).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));

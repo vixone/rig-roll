@@ -148,6 +148,37 @@ export default function (pi: any) {
 	});
 
 	pi.registerTool({
+		name: "task_move",
+		label: "Move a task in line",
+		description:
+			"Lead only. Change the order of tasks that are still waiting in line: put one first, last, or before or after another waiting task. A running task is never moved. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order.",
+		promptSnippet: "Change the order of waiting tasks",
+		parameters: {
+			type: "object",
+			properties: {
+				id: str("The task to move, e.g. T-7"),
+				where: { type: "string", enum: ["first", "last", "before", "after"], description: "Where it goes" },
+				ref: opt("The other task, with before or after, e.g. T-5"),
+			},
+			required: ["id", "where"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("task_move", p));
+		},
+	});
+
+	pi.registerTool({
+		name: "task_list",
+		label: "See the line of tasks",
+		description: "Lead only. See the tasks running now and the tasks waiting in line, in the order they start, with each one's id, title and state.",
+		promptSnippet: "See the line of tasks",
+		parameters: { type: "object", properties: {} },
+		async execute(_id: string, _p: any) {
+			return text(await call("task_list", {}));
+		},
+	});
+
+	pi.registerTool({
 		name: "card_answer",
 		label: "Answer a member's question",
 		description:

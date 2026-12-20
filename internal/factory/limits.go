@@ -7,7 +7,7 @@ import (
 )
 
 // TeamToolNames are the tools rig-roll's extension gives every member.
-var TeamToolNames = []string{"message_member", "ask_owner", "note_add", "note_list", "note_remove", "send_file", "item_update", "task_create", "card_answer"}
+var TeamToolNames = []string{"message_member", "ask_owner", "note_add", "note_list", "note_remove", "send_file", "item_update", "task_create", "task_move", "task_list", "card_answer"}
 
 // ReadOnlyTools is the allowlist of a member that reads and reports.
 var ReadOnlyTools = []string{"read", "grep", "find", "ls"}
