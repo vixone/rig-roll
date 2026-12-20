@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -355,32 +354,6 @@ func (f *Factory) SetTools(member string, tools []ToolInfo) {
 	f.changed()
 }
 
-// recordDecision writes the owner's answer to the factory's mission as a
-// closed [decision], when the factory names a mission and mx is installed.
-func (f *Factory) recordDecision(it *Item, d *Decision, said string) {
-	f.mu.Lock()
-	mission := f.st.Config.Mission
-	f.mu.Unlock()
-	if mission == "" || (f.opt.Mission != nil && !f.opt.Mission()) {
-		return
-	}
-	title := fmt.Sprintf("[decision] %s %s: %s -> %s", f.Name, it.ID, clip(d.Question, 120), clip(said, 80))
-	desc := fmt.Sprintf("Answered by the owner on the rig-roll page (factory %s, %s %q, card %s, %s).", f.Name, it.ID, it.Title, d.ID, d.Kind)
-	if len(d.Evidence) > 0 {
-		desc += "\nShown with the question:\n- " + strings.Join(d.Evidence, "\n- ")
-	}
-	go func() {
-		out, err := exec.Command("mx", "create", title, "--type", "decision", "--parent", mission, "--labels", "rig-roll,decision", "-d", desc, "--silent").Output()
-		if err != nil {
-			f.emit(Event{Kind: "error", Text: "The decision could not be recorded in the mission " + mission + ": " + err.Error()})
-			return
-		}
-		id := strings.TrimSpace(string(out))
-		exec.Command("mx", "close", id).Run()
-		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "Recorded in the mission as " + id + "."})
-	}()
-}
-
 // notesLocked reads a member's notes while the caller holds f.mu.
 func (f *Factory) notesLocked(member string) []Note { return f.Notes(member) }
 
@@ -457,39 +430,4 @@ func (f *Factory) UploadPath(name string) string {
 		return ""
 	}
 	return p
-}
-
-// SnapshotOnStop has the Lead write a Context Snapshot into the factory's
-// mission before the server stops, when the factory names a mission, mx is
-// installed and the Lead worked since the server started. It waits at most
-// for limit.
-func (f *Factory) SnapshotOnStop(limit time.Duration) {
-	f.mu.Lock()
-	mission := f.st.Config.Mission
-	f.mu.Unlock()
-	if mission == "" || (f.opt.Mission != nil && !f.opt.Mission()) {
-		return
-	}
-	lead := f.member(f.def.Foreman)
-	if lead == nil {
-		return
-	}
-	lead.mu.Lock()
-	worked := lead.proc != nil && lead.worked
-	lead.mu.Unlock()
-	if !worked {
-		return
-	}
-	text := fmt.Sprintf("rig-roll is stopping. Add one Context Snapshot to the mission with `mx note %s`, in the format the mission rules give: "+
-		"the current state of this factory's conversations and the exact next action first, then what is still open. Keep it short. Do nothing else.", mission)
-	done := make(chan struct{})
-	go func() {
-		lead.ask(text)
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(limit):
-		f.emit(Event{Kind: "error", Member: f.def.Foreman, Text: "The Lead did not finish its Context Snapshot before rig-roll stopped."})
-	}
 }

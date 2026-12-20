@@ -10,11 +10,11 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
 
+	"rigroll/internal/builder"
 	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/platform"
@@ -35,8 +35,12 @@ type Server struct {
 	Host  string // the address the page is reached at, e.g. 127.0.0.1:4600
 	Token string // for the command line's stop
 	Stop  func() // called by POST /api/shutdown
-	epoch string
-	mux   *http.ServeMux
+	// Builder is the hub's builder agent; its tools call back with
+	// BuilderToken.
+	Builder      *builder.Builder
+	BuilderToken string
+	epoch        string
+	mux          *http.ServeMux
 }
 
 // Handler returns the server's handler with the security checks in front.
@@ -72,6 +76,11 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("DELETE /api/f/{id}", s.remove)
 	m.HandleFunc("POST /api/shutdown", s.shutdown)
 	m.HandleFunc("POST /api/agent/{tool}", s.agent)
+	m.HandleFunc("POST /api/builder/chats", s.builderOpen)
+	m.HandleFunc("GET /api/builder/chats/{chat}", s.builderGet)
+	m.HandleFunc("POST /api/builder/chats/{chat}/say", s.builderSay)
+	m.HandleFunc("POST /api/builder/chats/{chat}/confirm", s.builderConfirm)
+	m.HandleFunc("POST /api/builder/tool/{tool}", s.builderTool)
 	m.HandleFunc("POST /api/f/{id}/uploads", s.upload)
 	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.uploaded)
 	m.HandleFunc("POST /api/f/{id}/reveal", s.reveal)
@@ -92,7 +101,7 @@ func (s *Server) guard(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	// The command line's stop and members' tools carry their own tokens
 	// instead of the page's Origin.
-	tokened := r.URL.Path == "/api/shutdown" || strings.HasPrefix(r.URL.Path, "/api/agent/")
+	tokened := r.URL.Path == "/api/shutdown" || strings.HasPrefix(r.URL.Path, "/api/agent/") || strings.HasPrefix(r.URL.Path, "/api/builder/tool/")
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && !tokened {
 		if r.Header.Get("Origin") != "http://"+s.Host {
 			reply(w, http.StatusForbidden, map[string]string{"error": "Only rig-roll's own page can change things here."})
@@ -198,18 +207,10 @@ func (s *Server) models(w http.ResponseWriter, r *http.Request) {
 type FactoryView struct {
 	factory.Summary
 	Items       []*factory.ItemSummary `json:"items"`
-	Mission     string                 `json:"mission"`
-	MX          bool                   `json:"mx"`
 	StateDir    string                 `json:"stateDir"`
 	Stages      []string               `json:"stages"`
 	RevealLabel string                 `json:"revealLabel"`
 	Address     string                 `json:"address"`
-}
-
-// HasMX reports whether the mission command is on this machine.
-func HasMX() bool {
-	_, err := exec.LookPath("mx")
-	return err == nil
 }
 
 func (s *Server) factory(w http.ResponseWriter, r *http.Request) {
@@ -217,7 +218,7 @@ func (s *Server) factory(w http.ResponseWriter, r *http.Request) {
 	if f == nil {
 		return
 	}
-	v := FactoryView{Summary: f.Summary(), Items: f.Items(), Mission: f.Config().Mission, MX: HasMX(), StateDir: f.Dir(),
+	v := FactoryView{Summary: f.Summary(), Items: f.Items(), StateDir: f.Dir(),
 		RevealLabel: platform.RevealLabel(), Address: s.Host + "/f/" + f.ID}
 	if v.Items == nil {
 		v.Items = []*factory.ItemSummary{}

@@ -122,11 +122,10 @@ func (f *Factory) LiveModel(name string) (string, error) {
 // ConfigPatch changes the factory's own settings.
 type ConfigPatch struct {
 	Name       *string `json:"name"`
-	Mission    *string `json:"mission"`
 	HandoverAt *int    `json:"handoverTokens"`
 }
 
-// PatchConfig changes the factory's name or mission. It returns the new name.
+// PatchConfig changes the factory's name or its handover limit.
 func (f *Factory) PatchConfig(p ConfigPatch) error {
 	f.mu.Lock()
 	if p.Name != nil {
@@ -144,14 +143,6 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		}
 		v := *p.HandoverAt
 		f.st.Config.HandoverAt = &v
-	}
-	if p.Mission != nil {
-		f.st.Config.Mission = strings.TrimSpace(*p.Mission)
-		for _, m := range f.members {
-			m.mu.Lock()
-			m.needRestart = true
-			m.mu.Unlock()
-		}
 	}
 	f.saveState()
 	f.mu.Unlock()

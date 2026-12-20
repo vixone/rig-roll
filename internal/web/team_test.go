@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"rigroll/internal/builder"
 )
 
 func TestAgentToolsNeedTheMembersOwnToken(t *testing.T) {
@@ -83,5 +85,39 @@ func TestUploadKeepsTheFileInTheFactory(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(out.Path); string(b) != "PNGDATA" {
 		t.Fatalf("stored %q", b)
+	}
+}
+
+func TestBuilderToolsNeedTheBuildersToken(t *testing.T) {
+	e := start(t)
+	srvB, err := builder.New(builder.Options{Hub: e.hub, URL: "http://" + e.host, Token: "builder-secret"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.srv.Builder, e.srv.BuilderToken = srvB, "builder-secret"
+	resp, b := e.do("POST", "/api/builder/chats", e.origin(), map[string]string{"kind": "factory"}, nil)
+	var c struct{ ID string }
+	json.Unmarshal(b, &c)
+	if resp.StatusCode != 200 || c.ID == "" {
+		t.Fatalf("open: %d %s", resp.StatusCode, b)
+	}
+	body := map[string]any{"name": "X", "folder": t.TempDir(), "template": "starter"}
+	if resp, _ := e.do("POST", "/api/builder/tool/propose_factory", "", body, map[string]string{"X-Rigroll-Chat": c.ID}); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("no token: %d", resp.StatusCode)
+	}
+	if resp, _ := e.do("POST", "/api/builder/tool/propose_factory", "", body, map[string]string{"Authorization": "Bearer " + e.hub.AgentToken("x", "lead"), "X-Rigroll-Chat": c.ID}); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("a member's token: %d", resp.StatusCode)
+	}
+	resp, b = e.do("POST", "/api/builder/tool/propose_factory", "", body, map[string]string{"Authorization": "Bearer builder-secret", "X-Rigroll-Chat": c.ID})
+	if resp.StatusCode != 200 {
+		t.Fatalf("builder's token: %d %s", resp.StatusCode, b)
+	}
+	// Confirming is the page's, not the builder's.
+	if resp, _ := e.do("POST", "/api/builder/chats/"+c.ID+"/confirm", "", map[string]string{}, map[string]string{"Authorization": "Bearer builder-secret"}); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("confirm without the page's Origin: %d", resp.StatusCode)
+	}
+	resp, b = e.do("POST", "/api/builder/chats/"+c.ID+"/confirm", e.origin(), map[string]string{}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("confirm: %d %s", resp.StatusCode, b)
 	}
 }

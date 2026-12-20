@@ -215,7 +215,7 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
   `worker.md`, then a fixed section "How this team works" (who the other
   members are, that work arrives as stage briefs, that the final message of a
   turn is the hand-over, where to work, never to merge or push), then the
-  mission section when the factory names a mission (see 9).
+  team tools and the member's notes (slice 2).
 - After start: `get_state` to confirm model and session, then
   `get_session_stats` after every `agent_settled` for the context meter and
   the factory's spend.
@@ -264,8 +264,8 @@ mission-vuhq.40.
    message about one of its items goes back to that conversation's session;
    a direct message with no item goes to the session it is on. The Lead keeps
    one session for the factory (`<factory>-lead`). What a member knows across
-   conversations comes from its notes (slice 2) and the mission, not from a
-   transcript.
+   conversations comes from its notes (slice 2) and the project's own files,
+   not from a transcript.
 2. **Handover at a token limit.** Each factory has a limit, default 175,000
    tokens (the owner's `auto-handover.json`), set in Factory config; 0 turns
    it off. Before rig-roll gives a member its next request, it checks the
@@ -464,7 +464,7 @@ There is one chat box, in the live session pane (decision `.27`).
 | `POST /api/f/{id}/items/{item}/state` | `{state: "done"|"open"}` |
 | `GET /api/models` | From `get_available_models`, cached for the life of the server; refreshed on request |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
-| `PATCH /api/f/{id}/config` | Name, mission id, work mode |
+| `PATCH /api/f/{id}/config` | Name, handover limit |
 | `POST /api/f/{id}/export` | `{dir}` |
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
@@ -627,18 +627,14 @@ on the mission.
   publishes the port on the host's `127.0.0.1` only.
 - Read Pi's `containerization.md` and `windows.md` first.
 
-## 9. The mission store **[default, question .20]**
+## 9. The mission store: removed (decision `.49`)
 
-- Factory config has an optional mission id. When set, the member's composed
-  prompt gets a short section: the id, the commands to record a finding, a
-  decision or remaining work under it, and "never write outside this mission".
-  The repository's own factory is set to `mission-vuhq`.
-- Slice 2 adds: the owner's answer on a decision card is recorded by rig-roll
-  itself as a closed `[decision]` under that mission (through the `mx`
-  command, when it is installed), and the Lead writes a Context Snapshot when
-  the server is stopped, if it worked since it started (at most two minutes;
-  `rig-roll stop` waits up to three).
-- Without `mx` on the machine, the field is hidden and nothing else changes.
+rig-roll has no link to missions or the `mx` command: no Mission field in
+Factory config, no mission section in the composed prompt, no decisions
+recorded from cards and no snapshot on stop. A field for a mission id was
+confusing in a tool not built around missions (`.48`). A project that wants
+its agents to use a mission says so in its own instructions, as this
+repository's `AGENTS.md` and its factory's project facts do.
 
 ## 10. Testing
 

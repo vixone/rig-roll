@@ -150,8 +150,8 @@ const S = {
   homeFilter: 'all', homeQuery: '', filter: 'all', showList: true, showChat: true, chatFull: false,
   modal: null, settings: null, switcher: false, swFid: '', drafts: {}, aboutOff: {}, composing: false,
   otherOpen: false, otherText: '', toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
-  nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '' },
-  exportDir: '', cfgName: null, cfgMission: null, cfgHandover: null, saved: '',
+  nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
+  exportDir: '', cfgName: null, cfgHandover: null, saved: '',
   atts: {}, notes: {}, revealed: {}
 };
 const ROLES = {
@@ -434,7 +434,7 @@ function setNotes(mem) {
         h('button', { class: 'hv', 'aria-label': 'Delete note ' + nt.id, onclick: async () => { try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/notes/' + encodeURIComponent(nt.id)); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 15))),
       h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Kept ' + new Date(nt.at).toLocaleString()))));
 }
-function focusSay() { setTimeout(() => { const el = document.getElementById('say'); if (el) el.focus(); }, 0); }
+function focusSay() { focusAfterDraw('say'); }
 function newConversation() {
   const lead = members().find((x) => x.lead); if (!lead) return;
   S.m = lead.name; S.composing = true; S.otherOpen = false; S.showChat = true; syncAddress(); render(); focusSay();
@@ -483,7 +483,60 @@ document.addEventListener('keydown', (ev) => {
   else hit = false;
   if (hit) ev.preventDefault();
 });
-function openNewFactory(tpl) { S.modal = 'new'; S.nf.nameError = false; S.nf.error = ''; if (tpl) S.nf.tpl = tpl; render(); setTimeout(() => { const el = document.getElementById('nf-name'); if (el) el.focus(); }, 0); }
+function openNewFactory(tpl) {
+  S.modal = 'new'; S.nf.nameError = false; S.nf.error = ''; S.nf.mode = tpl ? 'form' : 'chat';
+  if (tpl) S.nf.tpl = tpl;
+  S.bd = { kind: 'factory', fid: '', chat: null, draft: '', name: '', folder: '', error: '', busy: false };
+  render();
+  focusAfterDraw(tpl ? 'nf-name' : 'bd-say');
+}
+function openMemberBuilder() {
+  S.modal = 'member';
+  S.bd = { kind: 'member', fid: S.fid, chat: null, draft: '', name: '', folder: '', error: '', busy: false };
+  render();
+  focusAfterDraw('bd-say');
+}
+async function bdSend() {
+  const bd = S.bd; if (!bd) return;
+  const text = (bd.draft || '').trim();
+  if (!text || (bd.chat && bd.chat.thinking)) return;
+  bd.error = '';
+  try {
+    if (!bd.chat) bd.chat = await api('POST', '/api/builder/chats', { kind: bd.kind, factory: bd.fid });
+    bd.chat.messages.push({ who: 'you', text }); bd.chat.thinking = true;
+    bd.draft = ''; const el = document.getElementById('bd-say'); if (el) el.value = '';
+    render();
+    await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/say', { text });
+    bdPoll();
+  } catch (e) { bd.error = e.message; if (bd.chat) bd.chat.thinking = false; render(); }
+}
+async function bdPoll() {
+  const bd = S.bd; if (!bd || !bd.chat) return;
+  try {
+    const c = await api('GET', '/api/builder/chats/' + encodeURIComponent(bd.chat.id));
+    if (S.bd !== bd) return;
+    const before = bd.chat.proposal;
+    bd.chat = c;
+    if (c.proposal && c.proposal !== before && c.proposal.kind === 'factory') {
+      if (!bd.nameTouched) bd.name = c.proposal.name;
+      if (!bd.folderTouched) bd.folder = c.proposal.folder;
+    }
+    render();
+    const fe = document.getElementById('bd-feed'); if (fe) fe.scrollTop = fe.scrollHeight;
+    if (c.thinking) setTimeout(bdPoll, 600);
+  } catch (e) { bd.error = e.message; render(); }
+}
+async function bdConfirm() {
+  const bd = S.bd; if (!bd || !bd.chat || bd.busy) return;
+  if (bd.kind === 'factory' && !bd.name.trim()) { bd.error = 'Give the factory a name.'; render(); return; }
+  bd.busy = true; bd.error = ''; render();
+  try {
+    const r = await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', { name: bd.name.trim(), folder: bd.folder.trim() });
+    S.modal = null; S.bd = null;
+    if (bd.kind === 'factory') { await loadHub(); openFactory(r.result, '', ''); }
+    else { await loadFactory(); pickMember(r.result); toast('Added to the team. Put it on a stage in Factory config to give it part of every conversation.'); }
+  } catch (e) { bd.busy = false; bd.error = e.message; render(); }
+}
 
 // ---------- views: the hub ----------
 function homeAll() { return ((S.hub && S.hub.factories) || []); }
@@ -609,6 +662,7 @@ function viewFactory() {
             h('span', { style: 'font-size: 12px; color: ' + (m.status === 'ended' ? '#FCA5A5' : '#9AA6BA') }, m.statusText)),
           h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, String(m.key)));
       }),
+      h('button', { class: 'hv', onclick: openMemberBuilder, style: 'display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px dashed #334056; background: #0E131D; color: #C3CCDA; font-weight: 500' }, icon(I.plus, 14, { sw: '2.4' }), 'Add member'),
       h('div', { style: 'flex: 1' }),
       h('button', { class: 'hv', onclick: () => openSettings('models'), style: 'display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; font-weight: 500' }, icon(I.chip, 15), 'Models')),
     h('div', { class: 'panes', style: 'display: flex; flex: 1; min-height: 0' },
@@ -820,6 +874,10 @@ function viewNewFactory() {
         h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px' },
           ['Copy the template into the project folder', 'Set up a git worktree for the team, if the folder is a git repository', 'Register the factory; members start on Pi when first needed'].map((t, i) =>
             h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: #E6EBF4' }, h('span', { class: 'live', style: 'width: 10px; height: 10px; border-radius: 50%; background: #FBBF24' }), h('span', null, t)))))
+      : nf.mode === 'chat' ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+        builderChat('Factory builder', 'What should this factory do? Describe the work in a sentence or two, and name the folder it should work in if you know it.',
+          'For example: research note-taking apps and write up what we should copy, in ~/code/notes-research', 'Working out a team'),
+        h('button', { class: 'hv', onclick: () => { nf.mode = 'form'; render(); }, style: 'align-self: flex-start; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #131A27; color: #9AA6BA; font-size: 13px' }, 'Pick a template myself'))
       : h('div', { style: 'display: flex; flex-direction: column; gap: 18px' },
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
           h('label', { for: 'nf-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
@@ -840,6 +898,74 @@ function viewNewFactory() {
         h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' },
           h('button', { class: 'hv', onclick: () => { S.modal = null; render(); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
           h('button', { class: 'pri', onclick: launch, style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Launch factory')))));
+}
+
+// ---------- the builder's dialogs ----------
+function builderChat(agent, intro, placeholder, working) {
+  const bd = S.bd || {}, c = bd.chat || { messages: [] }, p = c.proposal;
+  const fbtn = 'height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600';
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    h('div', { id: 'bd-feed', style: 'display: flex; flex-direction: column; gap: 10px; max-height: 260px; overflow: auto' },
+      h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #4ADE80' }, agent),
+      h('p', { style: 'margin: 0; line-height: 1.55; color: #D5DCE8' }, intro),
+      c.messages.map((m) => m.who === 'you'
+        ? h('p', { style: 'margin: 0; align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5; white-space: pre-wrap' }, m.text)
+        : h('p', { style: 'margin: 0; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: ' + (m.who === 'error' ? '#FCA5A5' : m.who === 'note' ? '#9AA6BA' : '#D5DCE8') }, m.text)),
+      c.partial ? h('p', { style: 'margin: 0; line-height: 1.55; color: #D5DCE8; white-space: pre-wrap' }, c.partial) : null,
+      c.thinking ? h('span', { class: 'live mono', style: 'font-size: 12px; color: #4ADE80' }, working) : null),
+    p ? proposalCard(p) : null,
+    bd.error ? h('p', { style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap' }, bd.error) : null,
+    h('div', { style: 'display: flex; gap: 8px; align-items: flex-end' },
+      h('label', { for: 'bd-say', class: 'sr' }, 'Describe what you want'),
+      h('textarea', { id: 'bd-say', rows: '2', value: bd.draft || '', oninput: (ev) => { bd.draft = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); bdSend(); } },
+        placeholder: p ? (p.kind === 'factory' ? 'Say what to change, or launch it' : 'Say what to change, or add it') : placeholder,
+        style: 'flex: 1; min-width: 0; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; line-height: 1.45' }),
+      h('button', { class: 'hv', onclick: bdSend, disabled: !!c.thinking, style: fbtn }, 'Send')));
+}
+function proposalCard(p) {
+  const bd = S.bd;
+  const rows = p.members.map((m, i) => { const l = look(m.name, m.role, i + 1); return h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
+    h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 11px; padding: 3px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, titleCase(m.name))),
+    h('span', { style: 'flex: 1; min-width: 0; font-size: 13px; color: #C3CCDA' }, m.job || '')); });
+  const inp = 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; background: #0B0F17; border: 1px solid #334056';
+  if (p.kind === 'member') {
+    const m = p.members[0];
+    const kv = [['Job', m.job], ['Role', m.role], ['Does', m.does], ['Must not', m.never], ['Reports', m.report], ['Prompt', 'Written in the six standard sections; you can edit it in Settings']].filter((r) => r[1]);
+    return h('div', { style: 'display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid rgba(74,222,128,.4); border-radius: 12px; background: #101622' },
+      h('span', { style: 'font-size: 17px; font-weight: 600' }, 'New member: ' + titleCase(m.name)),
+      h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, kv.map((r) => h('div', { style: 'display: flex; gap: 12px; flex-wrap: wrap' },
+        h('span', { style: 'flex: 0 0 90px; font-size: 13px; color: #9AA6BA' }, r[0]),
+        h('span', { style: 'flex: 1 1 260px; min-width: 0; color: #D5DCE8; white-space: pre-wrap' }, r[1])))),
+      h('div', { style: 'display: flex; justify-content: flex-end' },
+        h('button', { class: 'pri', onclick: bdConfirm, disabled: bd.busy, style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, bd.busy ? 'Adding…' : 'Add to the team')));
+  }
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid rgba(74,222,128,.4); border-radius: 12px; background: #101622' },
+    h('div', { style: 'display: flex; flex-direction: column; gap: 4px' },
+      h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, p.custom ? 'Custom team, built for this' : 'Fits an existing template'),
+      h('span', { style: 'font-size: 17px; font-weight: 600' }, p.custom ? (p.description || p.name) : (((S.hub && S.hub.templates) || []).find((t) => t.id === p.template) || { name: p.template }).name)),
+    h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, rows),
+    p.custom && (p.stages || []).length ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '')).join(' → ')) : null,
+    h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
+      h('div', { style: 'display: flex; flex-direction: column; gap: 6px; flex: 1 1 200px' },
+        h('label', { for: 'np-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
+        h('input', { id: 'np-name', value: bd.name, oninput: (ev) => { bd.name = ev.target.value; bd.nameTouched = true; }, style: inp })),
+      h('div', { style: 'display: flex; flex-direction: column; gap: 6px; flex: 1 1 240px' },
+        h('label', { for: 'np-folder', style: 'font-size: 13px; font-weight: 500' }, 'Project folder'),
+        h('input', { id: 'np-folder', value: bd.folder, oninput: (ev) => { bd.folder = ev.target.value; bd.folderTouched = true; }, style: inp + '; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }))),
+    p.newFolder && !bd.folderTouched ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'This folder does not exist yet; it is made when you launch.') : null,
+    h('div', { style: 'display: flex; justify-content: flex-end' },
+      h('button', { class: 'pri', onclick: bdConfirm, disabled: bd.busy, style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, bd.busy ? 'Launching…' : 'Launch this factory')));
+}
+function titleCase(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function viewMemberBuilder() {
+  const name = (S.fac && S.fac.name) || '';
+  return h('div', { style: 'position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; background: rgba(4, 7, 12, 0.72); overflow: auto' },
+    h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'bd-title', style: 'width: 100%; max-width: 640px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
+      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
+        h('h2', { id: 'bd-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'Add a member to ' + name),
+        h('button', { class: 'hv', onclick: () => { S.modal = null; S.bd = null; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
+      builderChat('Team builder', 'What should the new member do? Describe the job. I will propose a role and write its instructions.',
+        'For example: someone who writes tests for every change and runs them', 'Working it out')));
 }
 
 // ---------- the switcher ----------
@@ -1024,7 +1150,7 @@ function setFactory(f) {
     h('span', { style: 'flex: 0 0 140px; color: #9AA6BA; font-size: 13px' }, k), v instanceof Node ? v : h('span', { class: 'mono', style: 'flex: 1 1 240px; min-width: 0; font-size: 13px; word-break: break-word' }, v));
   const input = (id, val, key, ph) => h('div', { style: 'flex: 1 1 240px; display: flex; gap: 8px' },
     h('input', { id, value: S[key] !== null ? S[key] : val, oninput: (ev) => { S[key] = ev.target.value; }, placeholder: ph || '', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }),
-    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null ? S[key] : val; patchConfig(key === 'cfgName' ? { name: v } : key === 'cfgHandover' ? { handoverTokens: parseInt(v, 10) || 0 } : { mission: v }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
+    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null ? S[key] : val; patchConfig(key === 'cfgName' ? { name: v } : { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
       row('Name', input('cfg-name', f.name || '', 'cfgName')),
@@ -1035,7 +1161,6 @@ function setFactory(f) {
       row('Template', f.template || ''),
       row('Blueprint', (f.stages || []).join(' → ')),
       row('Members', members().map((m) => m.name).join(', ')),
-      f.mx ? row('Mission', input('cfg-mission', f.mission || '', 'cfgMission', 'mission id, e.g. mission-vuhq')) : null,
       row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000')),
       row('Sessions', 'Working members start a new Pi session for each conversation; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. Below that, Pi summarises older messages on its own when the context is nearly full.'),
       row('Agent runner', 'pi --mode rpc')),
@@ -1063,8 +1188,9 @@ function draw() {
   const ceOld = document.getElementById('centre-scroll');
   const centreStick = !!ceOld && ceOld.scrollHeight - ceOld.scrollTop - ceOld.clientHeight < 80;
   const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: 100vh; min-height: 640px; display: flex; flex-direction: column; background: #0B0F17; color: #E6EBF4; font-family: \'IBM Plex Sans\', system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
-    S.view === 'home' ? viewHome() : viewFactory(),
+    behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
+    S.modal === 'member' ? viewMemberBuilder() : null,
     S.switcher ? viewSwitcher() : null,
     S.settings && S.view === 'factory' ? viewSettings() : null,
     S.toast ? h('div', { class: 'toast', role: 'alert' }, S.toast) : null);
@@ -1082,7 +1208,13 @@ function draw() {
   }
   S.centreShown = ce && S.items[shownId] ? shownId : S.centreShown;
   document.title = S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll';
+  if (S.focusNext) { const el = document.getElementById(S.focusNext); if (el) { el.focus(); S.focusNext = ''; } }
 }
+// behind makes the page under an open dialog inert, so keys and focus
+// cannot reach it.
+function behind(view) { if (S.modal || S.switcher || (S.settings && S.view === 'factory')) view.setAttribute('inert', ''); return view; }
+// focusAfterDraw focuses an element once the next draw has put it there.
+function focusAfterDraw(id) { S.focusNext = id; render(); }
 readAddress();
 enter();
 </script>

@@ -11,7 +11,7 @@ import (
 )
 
 // composePrompt is the text added to a member's system prompt: its worker
-// prompt, how this team works, and the mission section. Call with f.mu held.
+// prompt, and how this team works. Call with f.mu held.
 func (f *Factory) composePrompt(m *Member) string {
 	w := f.def.Workers[m.Name]
 	var b strings.Builder
@@ -56,14 +56,6 @@ func (f *Factory) composePrompt(m *Member) string {
 	}
 	if note := f.st.Members[m.Name].Handover; note != "" {
 		fmt.Fprintf(&b, "\n## Your handover note from your previous session\n\n%s\n", strings.TrimSpace(note))
-	}
-	if f.st.Config.Mission != "" && (f.opt.Mission == nil || f.opt.Mission()) {
-		id := f.st.Config.Mission
-		fmt.Fprintf(&b, "\n## Mission store\n\nThis factory's plans and history live in the mission %s, kept with the `mx` command. Read it with `mx show %s` and `mx children %s`.\n", id, id, id)
-		fmt.Fprintf(&b, "- Something you checked: `mx create \"[finding] <what>\" --parent %s --labels <domain>,finding -d \"<evidence>\"`, then `mx close <new id>`.\n", id)
-		fmt.Fprintf(&b, "- A choice the owner made: the same with `[decision]` and the label decision, closed at once.\n")
-		fmt.Fprintf(&b, "- Work still to do: `[action]` with the label action, left open.\n")
-		fmt.Fprintf(&b, "Never write outside the mission %s. Never put secrets in it.\n", id)
 	}
 	return b.String()
 }

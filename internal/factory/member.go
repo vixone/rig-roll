@@ -43,7 +43,6 @@ type Member struct {
 	activity    string // what the engine has it on, e.g. "Working on T-4"
 	replyTo     string // a conversation the member's next answer belongs to
 	current     string // the conversation or item the member last worked for
-	worked      bool   // it has been asked something since rig-roll started it
 	needRestart bool
 	ctx         ContextUsage
 	liveModel   *ModelRef
@@ -594,7 +593,7 @@ func (m *Member) askLocked(text string) (reply string, aborted bool, err error) 
 			m.mu.Unlock()
 			continue
 		}
-		m.busy, m.idle, m.status, m.runText, m.aborted, m.worked = true, make(chan struct{}), "working", "", false, true
+		m.busy, m.idle, m.status, m.runText, m.aborted = true, make(chan struct{}), "working", "", false
 		done := m.idle
 		m.mu.Unlock()
 		m.f.emitMember(m)
@@ -653,7 +652,7 @@ func (m *Member) sayWith(text, replyTo string, images []Image) error {
 	m.mu.Lock()
 	working := m.busy
 	if !working {
-		m.busy, m.idle, m.status, m.runText, m.aborted, m.worked = true, make(chan struct{}), "working", "", false, true
+		m.busy, m.idle, m.status, m.runText, m.aborted = true, make(chan struct{}), "working", "", false
 	}
 	if replyTo != "" {
 		m.replyTo = replyTo

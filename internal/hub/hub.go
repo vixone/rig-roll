@@ -50,7 +50,6 @@ type Options struct {
 	DefaultModel string
 	Env          func(factoryID, member string) []string
 	ExtraArgs    func(factoryID, member string) []string
-	Mission      func() bool
 	// URL is the running server's address (http://127.0.0.1:4600). When it
 	// is set, members get rig-roll's team tools, which call back to it with a
 	// token made from AgentKey.
@@ -223,8 +222,7 @@ func (h *Hub) open(e Entry) (*factory.Factory, error) {
 				return nil
 			}
 			return h.opt.ExtraArgs(e.ID, m)
-		},
-		Mission: h.opt.Mission})
+		}})
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if err != nil {
@@ -512,7 +510,7 @@ func (h *Hub) Close() {
 	var wg sync.WaitGroup
 	for _, f := range fs {
 		wg.Add(1)
-		go func() { defer wg.Done(); f.SnapshotOnStop(2 * time.Minute); f.Close() }()
+		go func() { defer wg.Done(); f.Close() }()
 	}
 	wg.Wait()
 }
@@ -575,3 +573,19 @@ func (h *Hub) Models(refresh bool) (json.RawMessage, error) {
 	h.models = d.Models
 	return d.Models, nil
 }
+
+// TemplateDir is the spec folder of a template, or "".
+func (h *Hub) TemplateDir(id string) string {
+	for _, t := range h.templates {
+		if t.ID == id {
+			return t.dir
+		}
+	}
+	return ""
+}
+
+// DefaultModel is the model members get when nothing else is set.
+func (h *Hub) DefaultModel() string { return h.opt.DefaultModel }
+
+// Home is rig-roll's own folder, ~/.rig-roll.
+func (h *Hub) Home() string { return h.opt.Home }

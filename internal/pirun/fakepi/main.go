@@ -117,7 +117,7 @@ func main() {
 			provider = val()
 		case "--thinking":
 			thinking = val()
-		case "--append-system-prompt", "--exclude-tools", "-e", "--skill", "--mode", "--agent-dir":
+		case "--append-system-prompt", "--exclude-tools", "-e", "--skill", "--mode", "--agent-dir", "--tools":
 			val()
 		}
 	}

@@ -37,6 +37,7 @@ type env struct {
 	ts   *httptest.Server
 	host string
 	hub  *hub.Hub
+	srv  *Server
 }
 
 // start runs a server with the starter template and one factory on a
@@ -58,7 +59,7 @@ func start(t *testing.T) *env {
 	s.Host = ts.Listener.Addr().String()
 	ts.Config.Handler = s.Handler()
 	ts.Start()
-	e := &env{t: t, ts: ts, host: s.Host, hub: h}
+	e := &env{t: t, ts: ts, host: s.Host, hub: h, srv: s}
 	t.Cleanup(func() { ts.Close(); h.Close() })
 	return e
 }

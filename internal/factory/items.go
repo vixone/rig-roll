@@ -396,7 +396,6 @@ func (f *Factory) Answer(decision, answer, text string) error {
 	f.saveItem(it)
 	f.saveState()
 	f.mu.Unlock()
-	f.recordDecision(it, d, said)
 	if deliver != nil {
 		go deliver()
 	}
@@ -514,7 +513,6 @@ type Summary struct {
 	Done     int          `json:"done"`
 	Waiting  []Waiting    `json:"waiting"`
 	Spend    float64      `json:"spend"`
-	Mission  string       `json:"mission"`
 	Git      bool         `json:"git"`
 	Work     string       `json:"work"`
 	Template string       `json:"template"`
@@ -528,7 +526,7 @@ func (f *Factory) Summary() Summary {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := Summary{ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
-		Mission: f.st.Config.Mission, Git: f.git, Work: f.work, Template: f.def.Name, HandoverAt: f.st.Config.handoverAt()}
+		Git: f.git, Work: f.work, Template: f.def.Name, HandoverAt: f.st.Config.handoverAt()}
 	if s.Waiting == nil {
 		s.Waiting = []Waiting{}
 	}

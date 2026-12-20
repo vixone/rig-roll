@@ -30,6 +30,10 @@ Screenshots are in `slice-2/`. The factory was the Notes Factory from slice
 
 ## What was done with real Pi, and what was seen
 
+> Later, by the owner's decision `.49`, rig-roll lost its link to missions.
+> Items 3 and 7 below describe features that are no longer in rig-roll; they
+> stay here as the record of what was run.
+
 1. **Notes and messages through the extension. Pass.** I asked the Builder
    to keep a note and tell the Reviewer:
    - `note_add` kept N-1;

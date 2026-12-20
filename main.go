@@ -27,6 +27,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"rigroll/internal/builder"
 	"rigroll/internal/hub"
 	"rigroll/internal/platform"
 	"rigroll/internal/store"
@@ -270,7 +271,7 @@ func newHub(model string) (*hub.Hub, error) { return newHubAt(model, "", nil) }
 // tools, which call back with tokens made from key.
 func newHubAt(model, url string, key []byte) (*hub.Hub, error) {
 	tpl, order := templates()
-	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, Mission: web.HasMX, URL: url, AgentKey: key})
+	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, URL: url, AgentKey: key})
 }
 
 func serve(args []string) error {
@@ -304,6 +305,15 @@ func serve(args []string) error {
 		default:
 		}
 	}}
+	btok := make([]byte, 16)
+	rand.Read(btok)
+	srv.BuilderToken = hex.EncodeToString(btok)
+	if srv.Builder, err = builder.New(builder.Options{Hub: h, URL: "http://" + addr, Token: srv.BuilderToken}); err != nil {
+		h.Close()
+		ln.Close()
+		return err
+	}
+	defer srv.Builder.Close()
 	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	if err := store.WriteJSON(infoPath(), si); err != nil {
 		return err
@@ -347,22 +357,15 @@ func stop() error {
 		return err
 	}
 	resp.Body.Close()
-	// Leads of factories with a mission write a Context Snapshot first,
-	// which can take up to two minutes.
-	deadline := time.Now().Add(3 * time.Minute)
-	said := false
+	deadline := time.Now().Add(60 * time.Second)
 	for time.Now().Before(deadline) {
 		if !platform.Alive(si.PID) {
 			fmt.Println("rig-roll stopped.")
 			return nil
 		}
-		if !said && time.Until(deadline) < 170*time.Second {
-			fmt.Println("Stopping. Leads with a mission are writing their Context Snapshot…")
-			said = true
-		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	return fmt.Errorf("The server (process %d) is still stopping its members after three minutes.", si.PID)
+	return fmt.Errorf("The server (process %d) is still stopping its members after a minute.", si.PID)
 }
 
 func openCmd(args []string) error {

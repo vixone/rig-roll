@@ -28,7 +28,6 @@ type Options struct {
 	OnChange          func(f *Factory)             // called when the factory's state, cards or items change
 	Env               func(member string) []string // extra environment for a member's Pi
 	ExtraArgs         func(member string) []string // extra flags for a member's Pi
-	Mission           func() bool                  // whether the mx command is available
 }
 
 // State is state.json.
@@ -78,7 +77,6 @@ func (m *ModelRef) String() string {
 
 // Config is the factory's own settings.
 type Config struct {
-	Mission string `json:"mission,omitempty"`
 	// HandoverAt is how many tokens a member's context may hold before
 	// rig-roll has it write a handover note and start a fresh session.
 	// Nil means the default; 0 turns it off.
@@ -478,3 +476,6 @@ func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
 func (f *Factory) ConversationSession(member, conv string) string {
 	return f.ID + "-" + member + "-" + conv
 }
+
+// CheckRunnable reports why rig-roll could not run a definition, or nil.
+func CheckRunnable(def *ofs.Factory) error { return checkRunnable(def) }
