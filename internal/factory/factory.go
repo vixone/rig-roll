@@ -29,6 +29,41 @@ type Options struct {
 	OnChange          func(f *Factory)             // called when the factory's state, cards or items change
 	Env               func(member string) []string // extra environment for a member's Pi
 	ExtraArgs         func(member string) []string // extra flags for a member's Pi
+	// OnDone is called, outside the factory's lock, when a task's run ends
+	// as done with work to pass on (not when the owner said No to its merge).
+	OnDone func(f *Factory, d Done)
+	// OnLinkAnswer is called, outside the lock, when the owner answers a
+	// card that asks whether to pass a task's result on (kind "link").
+	OnLinkAnswer func(f *Factory, item string, d Decision)
+}
+
+// Done is a task that ended as done, as a link passes it on.
+type Done struct {
+	ID, Title   string
+	Report      string // the Lead's last report, or the task's summary
+	Branch      string
+	MergeCommit string
+	// Chain is the factories the work came through before this one.
+	Chain []string
+}
+
+// Origin is where a task that came in through a link came from.
+type Origin struct {
+	Factory     string   `json:"factory"`
+	FactoryName string   `json:"factoryName"`
+	Task        string   `json:"task"`
+	Chain       []string `json:"chain,omitempty"` // every factory the work passed through, the sender last
+}
+
+// Handover is what a link card keeps so the work can be sent once the owner
+// says Yes, also after a restart.
+type Handover struct {
+	Link   string   `json:"link"`
+	To     string   `json:"to"`
+	ToName string   `json:"toName"`
+	Title  string   `json:"title"`
+	Text   string   `json:"text"`
+	Chain  []string `json:"chain,omitempty"`
 }
 
 // State is state.json.

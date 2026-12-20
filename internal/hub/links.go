@@ -11,8 +11,9 @@ import (
 	"rigroll/internal/store"
 )
 
-// Link passes finished work from one factory to the Lead of another.
-// This part only keeps the list; the handover comes later.
+// Link passes finished work from one factory to the Lead of another: when a
+// task in From ends as done, its result opens a task for To's Lead
+// (handover.go), after a card for the owner when Ask is set.
 type Link struct {
 	ID   string `json:"id"`
 	From string `json:"from"`

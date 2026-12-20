@@ -907,6 +907,8 @@ function linkProblem(lk) {
   return '';
 }
 function linkErrorText(e) { return e.status === 409 ? 'These two factories are already linked.' : e.message; }
+// originText says where a task that came in through a link came from.
+function originText(o) { return o && o.task ? 'From ' + (o.factoryName || o.factory) + ' ' + o.task : ''; }
 function linkWhenText(w) { return w === 'done' ? 'When a task is done.' : w ? 'When ' + w + '.' : ''; }
 function openLinkForm() {
   const all = homeAll();
@@ -1131,7 +1133,8 @@ function centrePane(mem, lk) {
               h('div', { style: 'flex: 1' }),
               isConv ? h('button', { class: 'hv', onclick: () => setItemState(it.id, it.state === 'done' ? 'open' : 'done'), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, it.state === 'done' ? 'Reopen' : 'Close') : null),
             h('h1', { style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em' }, it.title),
-            it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Branch ' + it.branch) : null),
+            it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Branch ' + it.branch) : null,
+            it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory(it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),
           (it.blocks || []).map((b) => {
             const c = blockColor(b.who);
             return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
@@ -1143,7 +1146,7 @@ function centrePane(mem, lk) {
           }),
           dec ? h('div', { id: pendingDec ? 'decision-card' : null, style: 'display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 12px; border: 1px solid ' + (pendingDec ? 'rgba(251,191,36,.45)' : '#232C3D') + '; background: #131A27' },
             h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-              h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, dec.kind === 'ask' ? 'Question from ' + nameOf(dec.from) + (pendingDec && dec.to === 'lead' ? ', waiting on the Lead' : '') : dec.kind === 'talk' ? 'Team talk paused' : 'Decision for you'),
+              h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, dec.kind === 'ask' ? 'Question from ' + nameOf(dec.from) + (pendingDec && dec.to === 'lead' ? ', waiting on the Lead' : '') : dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : 'Decision for you'),
               h('h2', { style: 'margin: 0; font-size: 18px; font-weight: 600' }, dec.question),
               pendingDec && dec.to === 'lead' ? h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Auto mode is on, so the Lead decides this for you. You can still answer it yourself.') : null),
             (dec.evidence || []).length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px' },
@@ -1161,7 +1164,7 @@ function centrePane(mem, lk) {
                 h('button', { class: 'hv', onclick: () => { S.otherOpen = !S.otherOpen; render(); setTimeout(() => { const el = document.getElementById('other-answer'); if (el) el.focus(); }, 0); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600' }, 'Other')),
               S.otherOpen ? h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
                 h('label', { for: 'other-answer', class: 'sr' }, 'Your answer'),
-                h('input', { id: 'other-answer', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: 'Say what you want instead', style: 'flex: 1 1 240px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
+                h('input', { id: 'other-answer', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: dec.kind === 'link' ? 'A note to send along with it' : 'Say what you want instead', style: 'flex: 1 1 240px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
                 h('button', { class: 'pri', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Send answer')) : null)
               : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
                 h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'lead' ? 'Answered by the Lead: ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')),
