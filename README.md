@@ -27,7 +27,7 @@ The server listens only on 127.0.0.1, checks the Host and Origin of every reques
 - **Teamwork.** Members message each other, ask you questions on cards, keep notes between tasks, and show you files. You can attach screenshots and files to any message.
 - **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
 
-The team is an Open Factory Spec folder: `factory.yaml` and `workers/<name>/worker.md`. Edit members' prompts, tools and models on the page, or export the folder with `rig-roll export`.
+The team is an Open Factory Spec folder: `factory.yaml` and `workers/<name>/worker.md`. Edit members' prompts, tools and models on the page, or export the folder with `rig-roll export`. A new role gets into a team only through a template, or by adding a folder `.rig-roll/factory/workers/<name>/` with its `worker.md` to the team's spec; restart the hub (`rig-roll stop`, then `rig-roll up`) and the team picks it up. Name it in a stage in Factory config to give it work.
 
 ## Models
 

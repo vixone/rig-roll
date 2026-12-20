@@ -767,15 +767,9 @@ document.addEventListener('keydown', (ev) => {
 function openNewFactory(tpl) {
   S.modal = 'new'; S.nf.nameError = false; S.nf.error = ''; S.nf.mode = tpl ? 'form' : 'chat';
   if (tpl) S.nf.tpl = tpl;
-  S.bd = { kind: 'factory', fid: '', chat: null, draft: '', name: '', folder: '', error: '', busy: false };
+  S.bd = { kind: 'factory', chat: null, draft: '', name: '', folder: '', error: '', busy: false };
   render();
   focusAfterDraw(tpl ? 'nf-name' : 'bd-say');
-}
-function openMemberBuilder() {
-  S.modal = 'member';
-  S.bd = { kind: 'member', fid: S.fid, chat: null, draft: '', name: '', folder: '', error: '', busy: false };
-  render();
-  focusAfterDraw('bd-say');
 }
 async function bdSend() {
   const bd = S.bd; if (!bd) return;
@@ -783,7 +777,7 @@ async function bdSend() {
   if (!text || (bd.chat && bd.chat.thinking)) return;
   bd.error = '';
   try {
-    if (!bd.chat) bd.chat = await api('POST', '/api/builder/chats', { kind: bd.kind, factory: bd.fid });
+    if (!bd.chat) bd.chat = await api('POST', '/api/builder/chats', { kind: bd.kind });
     bd.chat.messages.push({ who: 'you', text }); bd.chat.thinking = true;
     bd.draft = ''; const el = document.getElementById('bd-say'); if (el) el.value = '';
     render();
@@ -814,8 +808,7 @@ async function bdConfirm() {
   try {
     const r = await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', { name: bd.name.trim(), folder: bd.folder.trim() });
     S.modal = null; S.bd = null;
-    if (bd.kind === 'factory') { await loadHub(); openFactory(r.result, '', ''); }
-    else { await loadFactory(); pickMember(r.result); toast('Added to the team. Add a stage for it in Factory config to give it part of every task.', true); }
+    await loadHub(); openFactory(r.result, '', '');
   } catch (e) { bd.busy = false; bd.error = e.message; render(); }
 }
 
@@ -1068,7 +1061,6 @@ function viewFactory() {
             h('span', { style: 'font-size: 12px; color: ' + (m.status === 'ended' ? '#FCA5A5' : '#9AA6BA') }, m.statusText)),
           h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, String(m.key)));
       }),
-      h('button', { class: 'hv', onclick: openMemberBuilder, style: 'display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px dashed #334056; background: #0E131D; color: #C3CCDA; font-weight: 500' }, icon(I.plus, 14, { sw: '2.4' }), 'Add member'),
       h('div', { style: 'flex: 1' }),
       h('button', { class: 'hv', onclick: () => openSettings('models'), style: 'display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; font-weight: 500' }, icon(I.chip, 15), 'Models')),
     h('div', { class: 'panes', style: 'display: flex; flex: 1; min-height: 0' },
@@ -1377,7 +1369,7 @@ function builderChat(agent, intro, placeholder, working) {
     h('div', { style: 'display: flex; gap: 8px; align-items: flex-end' },
       h('label', { for: 'bd-say', class: 'sr' }, 'Describe what you want'),
       h('textarea', { id: 'bd-say', rows: '2', value: bd.draft || '', oninput: (ev) => { bd.draft = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); bdSend(); } },
-        placeholder: p ? (p.kind === 'factory' ? 'Say what to change, or launch it' : 'Say what to change, or add it') : placeholder,
+        placeholder: p ? 'Say what to change, or launch it' : placeholder,
         style: 'flex: 1; min-width: 0; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; line-height: 1.45' }),
       h('button', { class: 'hv', onclick: bdSend, disabled: !!c.thinking, style: fbtn }, 'Send')));
 }
@@ -1387,17 +1379,6 @@ function proposalCard(p) {
     h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 11px; padding: 3px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, titleCase(m.name))),
     h('span', { style: 'flex: 1; min-width: 0; font-size: 13px; color: #C3CCDA' }, m.job || '')); });
   const inp = 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; background: #0B0F17; border: 1px solid #334056';
-  if (p.kind === 'member') {
-    const m = p.members[0];
-    const kv = [['Job', m.job], ['Role', m.role], ['Does', m.does], ['Must not', m.never], ['Reports', m.report], ['Prompt', 'Written in the six standard sections; you can edit it in Settings']].filter((r) => r[1]);
-    return h('div', { style: 'display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid rgba(74,222,128,.4); border-radius: 12px; background: #101622' },
-      h('span', { style: 'font-size: 17px; font-weight: 600' }, 'New member: ' + titleCase(m.name)),
-      h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, kv.map((r) => h('div', { style: 'display: flex; gap: 12px; flex-wrap: wrap' },
-        h('span', { style: 'flex: 0 0 90px; font-size: 13px; color: #9AA6BA' }, r[0]),
-        h('span', { style: 'flex: 1 1 260px; min-width: 0; color: #D5DCE8; white-space: pre-wrap' }, r[1])))),
-      h('div', { style: 'display: flex; justify-content: flex-end' },
-        h('button', { class: 'pri', onclick: bdConfirm, disabled: bd.busy, style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, bd.busy ? 'Adding…' : 'Add to the team')));
-  }
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid rgba(74,222,128,.4); border-radius: 12px; background: #101622' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 4px' },
       h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, p.custom ? 'Custom team, built for this' : 'Fits an existing template'),
@@ -1416,17 +1397,6 @@ function proposalCard(p) {
       h('button', { class: 'pri', onclick: bdConfirm, disabled: bd.busy, style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, bd.busy ? 'Launching…' : 'Launch this factory')));
 }
 function titleCase(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
-function viewMemberBuilder() {
-  const name = (S.fac && S.fac.name) || '';
-  return h('div', { style: 'position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; background: rgba(4, 7, 12, 0.72); overflow: auto' },
-    h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'bd-title', style: 'width: 100%; max-width: 640px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
-      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
-        h('h2', { id: 'bd-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'Add a member to ' + name),
-        h('button', { class: 'hv', onclick: () => { S.modal = null; S.bd = null; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
-      builderChat('Team builder', 'What should the new member do? Describe the job. I will propose a role and write its instructions.',
-        'For example: someone who writes tests for every change and runs them', 'Working it out')));
-}
-
 // ---------- the switcher ----------
 function viewSwitcher() {
   const facs = homeAll();
@@ -1783,7 +1753,6 @@ function draw() {
   const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: 100vh; min-height: 640px; display: flex; flex-direction: column; background: #0B0F17; color: #E6EBF4; font-family: \'IBM Plex Sans\', system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
     behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
-    S.modal === 'member' ? viewMemberBuilder() : null,
     S.modal === 'link' ? viewLinkForm() : null,
     S.switcher ? viewSwitcher() : null,
     S.settings && S.view === 'factory' ? viewSettings() : null,

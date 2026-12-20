@@ -21,11 +21,11 @@ func (s *Server) builderOpen(w http.ResponseWriter, r *http.Request) {
 	if !s.builderReady(w) {
 		return
 	}
-	var in struct{ Kind, Factory string }
+	var in struct{ Kind string }
 	if !read(w, r, &in) {
 		return
 	}
-	c, err := s.Builder.Open(in.Kind, in.Factory)
+	c, err := s.Builder.Open(in.Kind)
 	if err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
@@ -90,11 +90,7 @@ func (s *Server) builderTool(w http.ResponseWriter, r *http.Request) {
 	chat := r.Header.Get("X-Rigroll-Chat")
 	var in struct {
 		builder.Proposal
-		Dir         string
-		Role, Job   string
-		Does, Never string
-		Report      string
-		Done        string
+		Dir string
 	}
 	if !read(w, r, &in) {
 		return
@@ -108,8 +104,6 @@ func (s *Server) builderTool(w http.ResponseWriter, r *http.Request) {
 		out, err = s.Builder.Inspect(in.Dir)
 	case "propose_factory":
 		out, err = s.Builder.ProposeFactory(chat, in.Proposal)
-	case "propose_member":
-		out, err = s.Builder.ProposeMember(chat, builder.MemberSpec{Name: in.Name, Role: in.Role, Job: in.Job, Does: in.Does, Never: in.Never, Report: in.Report, Done: in.Done})
 	default:
 		fail(w, http.StatusNotFound, errors.New("There is no such tool."))
 		return
