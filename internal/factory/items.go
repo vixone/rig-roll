@@ -824,22 +824,25 @@ func (f *Factory) waiting() []Waiting {
 
 // MemberInfo is a member as the page shows it.
 type MemberInfo struct {
-	Name        string       `json:"name"`
-	Role        string       `json:"role"`
-	DisplayName string       `json:"displayName"`
-	Key         int          `json:"key"`
-	Status      string       `json:"status"`
-	StatusText  string       `json:"statusText"`
-	Model       string       `json:"model"`
-	Thinking    string       `json:"thinking"`
-	Context     ContextUsage `json:"context"`
-	Cost        float64      `json:"cost"`
-	ToolsOff    []string     `json:"toolsOff"`
-	Skills      []string     `json:"skills"`
-	Tools       []ToolInfo   `json:"tools"` // as the member's Pi reported them; empty until it has started
-	Running     bool         `json:"running"`
-	Lead        bool         `json:"lead"`
-	Session     string       `json:"session"`
+	Name        string `json:"name"`
+	Role        string `json:"role"`
+	DisplayName string `json:"displayName"`
+	Key         int    `json:"key"`
+	Status      string `json:"status"`
+	StatusText  string `json:"statusText"`
+	Model       string `json:"model"`
+	Thinking    string `json:"thinking"`
+	// ThinkingLevels are the levels the member's model offers, as its Pi
+	// reported them; empty until the Pi has started.
+	ThinkingLevels []string     `json:"thinkingLevels"`
+	Context        ContextUsage `json:"context"`
+	Cost           float64      `json:"cost"`
+	ToolsOff       []string     `json:"toolsOff"`
+	Skills         []string     `json:"skills"`
+	Tools          []ToolInfo   `json:"tools"` // as the member's Pi reported them; empty until it has started
+	Running        bool         `json:"running"`
+	Lead           bool         `json:"lead"`
+	Session        string       `json:"session"`
 }
 
 func (f *Factory) memberInfo(m *Member) MemberInfo {
@@ -847,7 +850,8 @@ func (f *Factory) memberInfo(m *Member) MemberInfo {
 	m.mu.Lock()
 	info := MemberInfo{Name: m.Name, Role: m.Role, DisplayName: m.displayName(), Key: m.Index + 1, Status: m.status,
 		Context: m.ctx, Cost: ms.Cost, ToolsOff: append([]string{}, ms.ToolsOff...), Running: m.proc != nil,
-		Thinking: ms.Thinking, Lead: m.Name == f.def.Foreman, Session: ms.SessionID, Tools: ms.Tools}
+		Thinking: ms.Thinking, Lead: m.Name == f.def.Foreman, Session: ms.SessionID, Tools: ms.Tools,
+		ThinkingLevels: append([]string{}, m.levels...)}
 	activity := m.activity
 	m.mu.Unlock()
 	if ms.Model != nil {

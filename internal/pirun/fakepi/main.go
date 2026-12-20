@@ -89,6 +89,35 @@ func modelObj() map[string]any {
 	return map[string]any{"id": modelID, "name": modelID, "provider": provider, "input": []string{"text", "image"}, "contextWindow": 200000, "reasoning": true}
 }
 
+// levelsFor is the thinking levels a model offers: like Pi, xhigh only for
+// some models (here the ones called sonnet).
+func levelsFor(id string) []string {
+	if strings.Contains(id, "sonnet") {
+		return []string{"off", "minimal", "low", "medium", "high", "xhigh"}
+	}
+	return []string{"off", "minimal", "low", "medium", "high"}
+}
+
+// clampThinking lowers the level to the highest one the model offers, as Pi
+// does when the model changes.
+func clampThinking() {
+	all := []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
+	have := levelsFor(modelID)
+	for i := len(all) - 1; i >= 0; i-- {
+		if all[i] != thinking {
+			continue
+		}
+		for j := i; j >= 0; j-- {
+			for _, l := range have {
+				if l == all[j] {
+					thinking = l
+					return
+				}
+			}
+		}
+	}
+}
+
 func main() {
 	args := os.Args[1:]
 	if len(args) == 1 && args[0] == "--version" {
@@ -127,6 +156,7 @@ func main() {
 			val()
 		}
 	}
+	clampThinking()
 	if sessDir != "" {
 		os.MkdirAll(sessDir, 0o755)
 		cwd, _ := os.Getwd()
@@ -280,15 +310,20 @@ func command(line []byte) {
 		mu.Lock()
 		provider, _ = c["provider"].(string)
 		modelID, _ = c["modelId"].(string)
+		clampThinking()
 		mu.Unlock()
 		respond(id, typ, true, modelObj(), "")
 	case "set_thinking_level":
 		mu.Lock()
 		thinking, _ = c["level"].(string)
+		clampThinking()
 		mu.Unlock()
 		respond(id, typ, true, nil, "")
 	case "get_available_thinking_levels":
-		respond(id, typ, true, map[string]any{"levels": []string{"off", "minimal", "low", "medium", "high"}}, "")
+		mu.Lock()
+		lv := levelsFor(modelID)
+		mu.Unlock()
+		respond(id, typ, true, map[string]any{"levels": lv}, "")
 	case "get_commands":
 		respond(id, typ, true, map[string]any{"commands": []any{map[string]any{"name": "skill:fake-skill", "description": "A skill for tests.", "source": "skill", "sourceInfo": map[string]any{"path": "/fake/skills/fake-skill/SKILL.md"}}}}, "")
 	case "get_last_assistant_text":
