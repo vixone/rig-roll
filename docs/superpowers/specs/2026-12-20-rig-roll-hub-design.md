@@ -393,14 +393,13 @@ Rules:
 Every member has a list in the left pane. In slice 1:
 
 - Lead: tasks, ids `T-1`, `T-2`, ... A task is one thing the owner asks
-- Builder: work items, ids `S-1`, `S-2`, ... (S for slice of work).
   the team to do. Until 2026-12-20 the page called it a conversation; the
   code, the stored item kind (`"conversation"`), the folder
-  `.rig-roll/conversations/` and the `C-` ids keep that older name, so
+  `.rig-roll/conversations/` and old `C-` ids keep that older name, so
   state from before still loads. The Builder's list is called Builds and
   the Fixer's Fixes, so that only the Lead's list is called Tasks.
 - Other members: one item per stage they work, ids by worker role
-  (`F-` analyst, investigator and researcher, `T-` builder and fixer, `R-`
+  (`F-` analyst, investigator and researcher, `S-` builder and fixer, `R-`
   reviewer, `W-` anything else), linked to its task. The body is the
   member's hand-over text.
 
