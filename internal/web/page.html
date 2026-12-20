@@ -1674,7 +1674,8 @@ function draw() {
     ce.scrollTop = ce.scrollHeight;
     S.toBottom = false;
   }
-  S.centreShown = ce && S.items[shownId] ? shownId : S.centreShown;
+  // When the middle pane is not on screen (chat full screen), forget it, so it opens at the bottom again.
+  if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
   const nWait = ((S.hub && S.hub.waiting) || []).length;
   document.title = (nWait && pref('title', true) ? '(' + nWait + ') ' : '') + (S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll');
   if (S.focusNext) { const el = document.getElementById(S.focusNext); if (el) { el.focus(); S.focusNext = ''; } }
