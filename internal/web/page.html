@@ -553,7 +553,11 @@ function goHome() { S.view = 'home'; S.switcher = false; S.settings = null; sync
 function openFactory(id, m, open) {
   if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; }
   S.view = 'factory'; S.fid = id; S.toBottom = true; if (m) S.m = m; S.filter = 'all'; S.otherOpen = false;
-  if (open && m) S.open[m] = open;
+  // Opening one item (a waiting card on home, a notification) shows all three
+  // columns, so its card can be answered; a factory alone keeps the layout.
+  S.reveal = open || '';
+  if (open) { S.chatFull = false; S.showList = true; S.showChat = true; if (!m) m = hubLead(id); }
+  if (open && m) { S.m = m; S.open[m] = open; }
   syncAddress(true); enter();
 }
 
@@ -1008,7 +1012,7 @@ function listPane(mem, lk) {
     h('div', { style: 'flex: 1; overflow: auto; padding: 0 8px 12px; display: flex; flex-direction: column; gap: 4px' },
       shown.map((it) => {
         const on = it.id === openId, sl = SL[it.state] || SL.open;
-        return h('button', { class: 'hv', onclick: () => pickItem(it.id), 'aria-pressed': String(on), style: 'display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? lk.color : 'transparent') + '; background: ' + (on ? '#161D2B' : 'transparent') },
+        return h('button', { class: 'hv', onclick: () => pickItem(it.id), 'aria-pressed': String(on), 'data-item': it.id, style: 'display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? lk.color : 'transparent') + '; background: ' + (on ? '#161D2B' : 'transparent') },
           h('span', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px' },
             h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, it.id),
             h('span', { style: 'font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0])),
@@ -1713,6 +1717,8 @@ function draw() {
   }
   // When the middle pane is not on screen (chat full screen), forget it, so it opens at the bottom again.
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
+  // An item opened from home or a notification is scrolled into view in the list.
+  if (S.reveal) { const li = document.querySelector('[data-item="' + CSS.escape(S.reveal) + '"]'); if (li) { li.scrollIntoView({ block: 'nearest' }); S.reveal = ''; } }
   const nWait = ((S.hub && S.hub.waiting) || []).length;
   document.title = (nWait && pref('title', true) ? '(' + nWait + ') ' : '') + (S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll');
   if (S.focusNext) { const el = document.getElementById(S.focusNext); if (el) { el.focus(); S.focusNext = ''; } }
