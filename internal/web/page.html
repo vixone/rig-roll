@@ -1113,7 +1113,7 @@ function contextMeter(mem, pad) {
   if (!c.window) return null;
   const p = Math.min(100, c.percent || 0), col = ctxColor(mem);
   const at = (S.fac && S.fac.handoverTokens) || 0;
-  const k = (n) => Math.round((n || 0) / 1000) + 'k';
+  const k = (n) => (n || 0) >= 1e6 ? +((n / 1e6).toFixed(1)) + 'M' : Math.round((n || 0) / 1000) + 'k';
   const label = 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? '; fresh start at ' + k(at) : '');
   const off = mem.status === 'working';
   const act = (txt, title, fn) => h('button', { class: 'hv', disabled: off, onclick: fn, title, style: 'height: 22px; padding: 0 6px; border: none; border-radius: 5px; background: transparent; font-size: 11px; color: ' + (off ? '#5B6678' : '#9AA6BA') + '; white-space: nowrap' }, txt);
