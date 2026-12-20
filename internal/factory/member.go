@@ -364,6 +364,10 @@ func (m *Member) exited(p *pirun.Proc) {
 }
 
 func (m *Member) shutdown() {
+	// Wait for a start in progress, so its Pi is stopped too and does not
+	// write after the factory has closed. ensure starts nothing once closed.
+	m.startMu.Lock()
+	defer m.startMu.Unlock()
 	m.mu.Lock()
 	p := m.proc
 	m.closing = true

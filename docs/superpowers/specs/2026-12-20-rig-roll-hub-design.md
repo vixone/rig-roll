@@ -561,7 +561,19 @@ on the mission.
   answer goes back to that member as a message and does not touch the run,
   `note_add`, `note_list`, `note_remove`, `send_file(path, caption)`,
   `item_update(id, state, summary)`, and for the Lead only
-  `task_create(text, title, about)`, which starts a new task.
+  `task_create(text, title, about)`, which starts a new task, and
+  `card_answer(card, answer, text)`.
+- In auto mode, a member's `ask_owner` (any member but the Lead) goes to
+  the Lead first: the card shows "waiting on the Lead", is left out of the
+  owner's waiting list, and the Lead gets the question and its facts as a
+  message. The Lead answers with `card_answer` (yes, no, other with text),
+  and the member gets the answer as if the owner gave it; the card shows
+  "Answered by the Lead". `card_answer` with answer `owner` passes it on to
+  the owner. The owner can still answer such a card; the first answer
+  wins and the later one is refused ("This was already answered by …").
+  The Lead's own questions, spend-limit cards and every card with auto
+  mode off go to the owner. Switching auto mode off hands the Lead's open
+  cards to the owner.
 - Messages between members arrive as `prompt` or `steer` with "From
   <member>:" in front and are recorded in the task. After 20 such
   messages in one task without a word from the owner, delivery pauses

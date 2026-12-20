@@ -239,7 +239,9 @@ func (f *Factory) raiseCard(it *Item, d *Decision) {
 }
 
 // AskOwner puts a member's question to the owner as a decision card. The
-// answer is sent back to the member.
+// answer is sent back to the member. In auto mode a question from a member
+// other than the Lead goes to the Lead first, who answers it with
+// CardAnswer or passes it on; the owner can still answer it themselves.
 func (f *Factory) AskOwner(member, question string, evidence []string, about string) (string, error) {
 	question = strings.TrimSpace(question)
 	if question == "" {
@@ -266,7 +268,31 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 		}
 	}
 	d := &Decision{Kind: "ask", From: member, Question: question, Evidence: ev}
+	if f.st.Config.Auto && member != f.def.Foreman && f.member(f.def.Foreman) != nil {
+		d.To = "lead"
+	}
 	f.raiseCard(target, d)
+	if d.To == "lead" {
+		target.Blocks = append(target.Blocks, Block{Who: member, To: f.def.Foreman, Text: "Question for the Lead (" + d.ID + "): " + question, At: now()})
+		target.Summary = "Waiting on the Lead: " + question
+		f.saveItem(target)
+		lead := f.member(f.def.Foreman)
+		var b strings.Builder
+		fmt.Fprintf(&b, "[%s] %s asks (card %s): %s\n", target.ID, m.displayName(), d.ID, question)
+		if len(ev) > 0 {
+			b.WriteString("Facts:\n")
+			for _, e := range ev {
+				b.WriteString("- " + e + "\n")
+			}
+		}
+		fmt.Fprintf(&b, "\nAuto mode is on, so you decide this for the owner. Answer with card_answer (card %s, answer yes, no, or other with your own words in text). Only if it truly needs the owner, pass it on with answer \"owner\".", d.ID)
+		msg, about := b.String(), target.ID
+		f.mu.Unlock()
+		f.emit(Event{Kind: "msg", Member: f.def.Foreman, From: member, Text: "Question (" + d.ID + "): " + question, About: about})
+		go lead.say(msg, "")
+		f.changed()
+		return fmt.Sprintf("The Lead has been asked (%s on %s): auto mode is on, so it decides for the owner. The answer comes to you as a message and counts as the owner's. If your next step depends on it, end your turn now and wait; do only work that is independent of the answer.", d.ID, target.ID), nil
+	}
 	target.Blocks = append(target.Blocks, Block{Who: member, To: "you", Text: "Question for you (" + d.ID + "): " + question, At: now()})
 	f.saveItem(target)
 	f.mu.Unlock()

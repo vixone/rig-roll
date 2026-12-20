@@ -172,3 +172,19 @@ func TestTaskCreateIsForTheLeadOnly(t *testing.T) {
 		t.Fatalf("lead: %d", c)
 	}
 }
+
+func TestCardAnswerIsForTheLeadOnly(t *testing.T) {
+	e := start(t)
+	id := e.create("Cards")
+	call := func(member string) (int, string) {
+		resp, b := e.do("POST", "/api/agent/card_answer", "", map[string]string{"card": "D-1", "answer": "yes"},
+			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
+		return resp.StatusCode, string(b)
+	}
+	if c, b := call("builder"); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can answer cards.") {
+		t.Fatalf("builder: %d %s", c, b)
+	}
+	if c, b := call("lead"); c != http.StatusConflict || !strings.Contains(b, "There is no decision D-1") {
+		t.Fatalf("lead: %d %s", c, b)
+	}
+}

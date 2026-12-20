@@ -63,6 +63,11 @@ type Decision struct {
 	AnsweredAt string   `json:"answeredAt"`
 	Used       bool     `json:"used,omitempty"` // the run has acted on the answer
 	Auto       bool     `json:"auto,omitempty"` // auto mode answered it
+	// To is "lead" while the Lead holds a member's question in auto mode;
+	// empty when the card waits on the owner.
+	To string `json:"to,omitempty"`
+	// By is who answered: "you" (the owner), "lead" or "auto".
+	By string `json:"by,omitempty"`
 	// Check is rig-roll's own check of the branch, on a merge card.
 	Check *CheckResult `json:"check,omitempty"`
 	// Files are the files the branch changed, on a merge card.
@@ -79,15 +84,31 @@ type ItemSummary struct {
 	Summary string `json:"summary"`
 	Parent  string `json:"parent"`
 	Updated string `json:"updated"`
+	// Wait is "lead" when the item's open card waits on the Lead.
+	Wait string `json:"wait,omitempty"`
 }
 
 func (it *Item) summary() *ItemSummary {
-	return &ItemSummary{it.ID, it.Kind, it.Member, it.Title, it.State, it.Summary, it.Parent, it.Updated}
+	s := &ItemSummary{it.ID, it.Kind, it.Member, it.Title, it.State, it.Summary, it.Parent, it.Updated, ""}
+	if d := it.pending(); d != nil && d.To == "lead" {
+		s.Wait = "lead"
+	}
+	return s
 }
 
 func (it *Item) pending() *Decision {
 	for _, d := range it.Decisions {
 		if d.Answer == "" {
+			return d
+		}
+	}
+	return nil
+}
+
+// ownerPending is the first open card that waits on the owner.
+func (it *Item) ownerPending() *Decision {
+	for _, d := range it.Decisions {
+		if d.Answer == "" && d.To == "" {
 			return d
 		}
 	}
@@ -118,6 +139,9 @@ func (f *Factory) loadItems() error {
 // saveItem writes one item and tells the page. Call with f.mu held.
 func (f *Factory) saveItem(it *Item) {
 	it.Updated = now()
+	if f.shut {
+		return // closed: the factory's files are no longer written
+	}
 	if err := store.WriteJSON(f.itemPath(it.ID), it); err != nil {
 		f.log.add(Event{Kind: "error", Text: "Item " + it.ID + " could not be saved: " + err.Error()})
 	}
@@ -374,6 +398,89 @@ func (f *Factory) Answer(decision, answer, text string) error {
 // AnswerWith answers a decision; confirm is the owner's second Yes to a
 // merge whose check failed.
 func (f *Factory) AnswerWith(decision, answer, text string, confirm bool) error {
+	return f.answer("you", decision, answer, text, confirm)
+}
+
+// findDecision finds a card by its id. Call with f.mu held.
+func (f *Factory) findDecision(id string) (*Item, *Decision) {
+	for _, x := range f.items {
+		for _, y := range x.Decisions {
+			if y.ID == id {
+				return x, y
+			}
+		}
+	}
+	return nil, nil
+}
+
+// answeredBy is the refusal for a card that already has its answer, in the
+// words of who reads it: by is who tries to answer now.
+func answeredBy(d *Decision, by string) error {
+	who := "you"
+	switch d.By {
+	case "lead":
+		who = "the Lead"
+	case "auto":
+		who = "auto mode"
+	default:
+		if d.Auto {
+			who = "auto mode"
+		} else if by == "lead" {
+			who = "the owner"
+		}
+	}
+	return errors.New("This was already answered by " + who + ".")
+}
+
+// CardAnswer is the Lead's answer to a member's question that waits on it in
+// auto mode. answer "owner" passes the question on to the owner instead.
+func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) {
+	if member != f.def.Foreman {
+		return "", errors.New("Only the Lead can answer cards.")
+	}
+	card = strings.TrimSpace(card)
+	answer = strings.ToLower(strings.TrimSpace(answer))
+	if answer != "owner" {
+		if answer != "yes" && answer != "no" && answer != "other" {
+			return "", errors.New("The answer is yes, no, other (with your own words in text), or owner to pass the question on to the owner.")
+		}
+		if err := f.answer("lead", card, answer, text, false); err != nil {
+			return "", err
+		}
+		return "Answered " + card + ". The member who asked gets your answer as a message.", nil
+	}
+	f.mu.Lock()
+	it, d := f.findDecision(card)
+	if d == nil {
+		f.mu.Unlock()
+		return "", fmt.Errorf("There is no decision %s.", card)
+	}
+	if d.Answer != "" {
+		f.mu.Unlock()
+		return "", answeredBy(d, "lead")
+	}
+	if d.Kind != "ask" || d.To != "lead" {
+		f.mu.Unlock()
+		return "", errors.New("This card is not waiting on the Lead.")
+	}
+	d.To = ""
+	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: "The Lead passed this question on to you (" + d.ID + "): " + d.Question, At: now()})
+	it.Summary = d.Question
+	f.saveItem(it)
+	asker := f.member(d.From)
+	about, id := it.ID, d.ID
+	f.mu.Unlock()
+	if asker != nil {
+		go asker.say("["+about+"] The Lead passed your question "+id+" on to the owner. Their answer comes to you as a message.", "")
+	}
+	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "The Lead passed " + id + " on " + about + " to you."})
+	f.changed()
+	return "Passed " + id + " on to the owner.", nil
+}
+
+// answer records an answer on a card: by is "you" for the owner, "lead" for
+// the Lead answering a member's question in auto mode. The first answer wins.
+func (f *Factory) answer(by, decision, answer, text string, confirm bool) error {
 	if answer != "yes" && answer != "no" && answer != "other" {
 		return errors.New("The answer is yes, no or other.")
 	}
@@ -382,23 +489,20 @@ func (f *Factory) AnswerWith(decision, answer, text string, confirm bool) error 
 		return errors.New("Say what you want instead.")
 	}
 	f.mu.Lock()
-	var it *Item
-	var d *Decision
-	for _, x := range f.items {
-		for _, y := range x.Decisions {
-			if y.ID == decision {
-				it, d = x, y
-			}
-		}
-	}
+	it, d := f.findDecision(decision)
 	if d == nil {
 		f.mu.Unlock()
 		return fmt.Errorf("There is no decision %s.", decision)
 	}
 	if d.Answer != "" {
 		f.mu.Unlock()
-		return errors.New("This decision is already answered.")
+		return answeredBy(d, by)
 	}
+	if by == "lead" && (d.Kind != "ask" || d.To != "lead") {
+		f.mu.Unlock()
+		return errors.New("This card is not waiting on the Lead.")
+	}
+	heldByLead := d.To == "lead"
 	if d.Kind == "merge" && answer == "yes" && !confirm {
 		if it.Checking {
 			f.mu.Unlock()
@@ -409,26 +513,38 @@ func (f *Factory) AnswerWith(decision, answer, text string, confirm bool) error 
 			return ErrCheckFailed
 		}
 	}
-	d.Answer, d.Text, d.AnsweredAt = answer, text, now()
+	d.Answer, d.Text, d.AnsweredAt, d.By, d.To = answer, text, now(), by, ""
 	said := map[string]string{"yes": "Yes", "no": "No", "other": text}[answer]
 	to := f.def.Foreman
 	if d.Kind == "ask" && d.From != "" {
 		to = d.From
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "you", To: to, Text: "Decision: " + said, At: now()})
+	who, whoName, summary := "you", "The owner", "You answered: "
+	if by == "lead" {
+		who, whoName, summary = f.def.Foreman, "The Lead", "The Lead answered: "
+	}
+	it.Blocks = append(it.Blocks, Block{Who: who, To: to, Text: "Decision: " + said, At: now()})
 	it.State = "open"
 	if it.pending() != nil {
 		it.State = "waiting"
 	}
-	it.Summary = "You answered: " + said
+	it.Summary = summary + said
 	var deliver func()
 	switch d.Kind {
 	case "ask":
 		// A member asked; the answer goes back to it, and the run is not touched.
-		if m := f.member(d.From); m != nil {
-			msg := fmt.Sprintf("The owner answered your question %s (%q): %s", d.ID, d.Question, said)
-			about := it.ID
-			deliver = func() { m.say("["+about+"] "+msg, "") }
+		asker := f.member(d.From)
+		lead := f.member(f.def.Foreman)
+		msg := fmt.Sprintf("%s answered your question %s (%q): %s", whoName, d.ID, d.Question, said)
+		about, id := it.ID, d.ID
+		deliver = func() {
+			if asker != nil {
+				asker.say("["+about+"] "+msg, "")
+			}
+			if heldByLead && by != "lead" && lead != nil {
+				// The Lead was asked too: tell it the owner took the card.
+				lead.say("["+about+"] The owner answered "+id+" themselves: "+said+". You do not need to answer it.", "")
+			}
 		}
 	case "talk":
 		if answer != "no" {
@@ -479,7 +595,11 @@ func (f *Factory) AnswerWith(decision, answer, text string, confirm bool) error 
 	if deliver != nil {
 		go deliver()
 	}
-	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "You answered " + d.ID + " on " + it.ID + ": " + said})
+	note := "You answered "
+	if by == "lead" {
+		note = "The Lead answered "
+	}
+	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: note + d.ID + " on " + it.ID + ": " + said})
 	f.wakeEngine()
 	return nil
 }
@@ -503,7 +623,8 @@ func (f *Factory) aheadOf(id string) string {
 	return f.st.Running
 }
 
-// Waiting lists the decisions that wait for the owner.
+// Waiting lists the decisions that wait for the owner. A member's question
+// the Lead holds in auto mode is not among them.
 type Waiting struct {
 	Item     string `json:"item"`
 	Decision string `json:"decision"`
@@ -514,7 +635,7 @@ type Waiting struct {
 func (f *Factory) waiting() []Waiting {
 	var out []Waiting
 	for _, it := range f.items {
-		if d := it.pending(); d != nil && it.State != "done" {
+		if d := it.ownerPending(); d != nil && it.State != "done" {
 			kind := "Decision from " + Title(f.def.Foreman)
 			switch d.Kind {
 			case "merge":

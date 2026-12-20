@@ -379,6 +379,13 @@ function look(name, role, i) {
 }
 function memberLook(mem) { const l = look(mem.name, mem.role, mem.key); if (mem.lead) l.list = 'Tasks'; return l; }
 const SL = { open: ['Open', '#7DB7FF', 'rgba(125,183,255,.14)'], waiting: ['Waiting on you', '#FBBF24', 'rgba(251,191,36,.14)'], done: ['Done', '#9AA6BA', 'rgba(154,166,186,.14)'] };
+// slOf is an item's state label: a member's question the Lead holds in auto
+// mode waits on the Lead, not on you.
+function slOf(it) {
+  const d = (it.decisions || []).find((x) => !x.answer);
+  if (it.state === 'waiting' && (it.wait === 'lead' || (d && d.to === 'lead'))) return ['Waiting on the Lead', '#7DB7FF', 'rgba(125,183,255,.14)'];
+  return SL[it.state] || SL.open;
+}
 const STATUS = { waiting: ['Waiting on you', '#FBBF24', 'rgba(251,191,36,.12)'], working: ['Working', '#4ADE80', 'rgba(74,222,128,.12)'], idle: ['Idle', '#9AA6BA', 'rgba(154,166,186,.12)'] };
 
 // ---------- talking to the server ----------
@@ -1080,7 +1087,7 @@ function listPane(mem, lk) {
         }))),
     h('div', { style: 'flex: 1; overflow: auto; padding: 0 8px 12px; display: flex; flex-direction: column; gap: 4px' },
       shown.map((it) => {
-        const on = it.id === openId, sl = SL[it.state] || SL.open;
+        const on = it.id === openId, sl = slOf(it);
         return h('button', { class: 'hv', onclick: () => pickItem(it.id), 'aria-pressed': String(on), 'data-item': it.id, style: 'display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? lk.color : 'transparent') + '; background: ' + (on ? '#161D2B' : 'transparent') },
           h('span', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px' },
             h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, it.id),
@@ -1104,7 +1111,7 @@ function centrePane(mem, lk) {
         openId ? null : h('p', { style: 'margin: 0; color: #9AA6BA' }, lead ? 'A task is one thing you ask the team to do. Say what you want in the box below. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.')),
       !openId && lead ? replyBox(mem, lk, '') : null);
   }
-  const sl = SL[it.state] || SL.open;
+  const sl = slOf(it);
   const isConv = it.kind === 'conversation';
   const people = []; (it.blocks || []).forEach((b) => { if (b.who !== 'you' && b.who !== 'rig-roll' && people.indexOf(b.who) < 0) people.push(b.who); });
   if (isConv && people.indexOf(it.member) < 0) people.unshift(it.member);
@@ -1136,8 +1143,9 @@ function centrePane(mem, lk) {
           }),
           dec ? h('div', { id: pendingDec ? 'decision-card' : null, style: 'display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 12px; border: 1px solid ' + (pendingDec ? 'rgba(251,191,36,.45)' : '#232C3D') + '; background: #131A27' },
             h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-              h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, dec.kind === 'ask' ? 'Question from ' + nameOf(dec.from) : dec.kind === 'talk' ? 'Team talk paused' : 'Decision for you'),
-              h('h2', { style: 'margin: 0; font-size: 18px; font-weight: 600' }, dec.question)),
+              h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, dec.kind === 'ask' ? 'Question from ' + nameOf(dec.from) + (pendingDec && dec.to === 'lead' ? ', waiting on the Lead' : '') : dec.kind === 'talk' ? 'Team talk paused' : 'Decision for you'),
+              h('h2', { style: 'margin: 0; font-size: 18px; font-weight: 600' }, dec.question),
+              pendingDec && dec.to === 'lead' ? h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Auto mode is on, so the Lead decides this for you. You can still answer it yourself.') : null),
             (dec.evidence || []).length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px' },
               dec.evidence.map((t) => h('li', { style: 'display: flex; gap: 10px; align-items: flex-start; color: #C3CCDA' }, icon(I.check, 16, { stroke: '#9AA6BA', style: 'flex: 0 0 auto; margin-top: 3px' }), h('span', { style: 'overflow-wrap: anywhere' }, t)))) : null,
             dec.kind === 'merge' ? checkBox(dec, it, pendingDec) : null,
@@ -1156,7 +1164,7 @@ function centrePane(mem, lk) {
                 h('input', { id: 'other-answer', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: 'Say what you want instead', style: 'flex: 1 1 240px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
                 h('button', { class: 'pri', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Send answer')) : null)
               : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-                h('span', { style: 'font-weight: 500; color: #C3CCDA' }, 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')),
+                h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'lead' ? 'Answered by the Lead: ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')),
                 dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: #93C5FD; font-weight: 500' }, it.summary) : null)) : null))), replyBox(mem, lk, openId));
 }
 // replyBox is the box under the open item. What is typed here always goes to
@@ -1547,7 +1555,7 @@ function setPrompt(mem) {
 function setTools(mem) {
   const off = mem.toolsOff || [];
   const lk = memberLook(mem);
-  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_remove', 'send_file', 'item_update', 'task_create'];
+  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_remove', 'send_file', 'item_update', 'task_create', 'card_answer'];
   const rep = (mem.tools || []).filter((t) => t.active || off.indexOf(t.name) >= 0);
   const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && TEAM.indexOf(t.name) < 0).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));

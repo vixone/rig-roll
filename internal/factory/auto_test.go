@@ -90,6 +90,14 @@ func TestAutoModeNeverAnswersTheSpendCard(t *testing.T) {
 	autoOn(t, f)
 	f.Say("lead", "Add a file", "")
 	waitFor(t, "spend card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "spend" })
+	// It waits on the owner, not on the Lead, and the Lead cannot answer it.
+	d := pending(item(t, f, "T-1"))
+	if d.To != "" || !inWaiting(f, d.ID) {
+		t.Fatalf("spend card %+v", d)
+	}
+	if _, err := f.CardAnswer("lead", d.ID, "yes", ""); err == nil {
+		t.Fatal("the Lead answered the spend card")
+	}
 	f.Close()
 }
 
