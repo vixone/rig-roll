@@ -289,7 +289,7 @@ function md(text) {
       const r = mdList(lines, i, 0);
       out.push(r[0]); i = r[1]; continue;
     }
-    if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1])) {
+    if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[i + 1])) {
       endPara();
       const cells = (r) => {
         const t = r.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1');
