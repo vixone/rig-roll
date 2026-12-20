@@ -70,6 +70,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/f/{id}/members/{m}", s.member)
 	m.HandleFunc("PATCH /api/f/{id}/members/{m}", s.patchMember)
 	m.HandleFunc("PATCH /api/f/{id}/config", s.patchConfig)
+	m.HandleFunc("POST /api/f/{id}/stages", s.addStage)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/compact", s.compact)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/fresh", s.fresh)
 	m.HandleFunc("POST /api/f/{id}/export", s.export)

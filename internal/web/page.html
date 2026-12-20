@@ -44,6 +44,7 @@ summary::-webkit-details-marker{display:none}
 .ellip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .prose{margin:0;font-size:15px;line-height:1.6;color:#D5DCE8;white-space:pre-wrap;overflow-wrap:anywhere}
 .said{margin:0;line-height:1.55;color:#D5DCE8;white-space:pre-wrap;overflow-wrap:anywhere}
+.toast.ok{border-color:#4ADE80;background:#10251A;color:#86EFAC}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:640px;padding:10px 14px;border-radius:10px;border:1px solid #F87171;background:#2A1518;color:#FCA5A5;z-index:50;white-space:pre-wrap}
 select{background:#0B0F17;border:1px solid #334056;border-radius:8px;height:36px;padding:0 8px}
 @media (max-width: 900px){
@@ -189,7 +190,7 @@ async function api(method, path, body) {
   if (!r.ok) throw new Error((data && data.error) || ('The server answered ' + r.status + '.'));
   return data;
 }
-function toast(msg) { S.toast = msg; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 7000); }
+function toast(msg, ok) { S.toast = msg; S.toastOk = !!ok; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 7000); }
 function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn, ms || 200); }
 
 async function loadHub() { try { S.hub = await api('GET', '/api/hub'); render(); } catch (e) { toast(e.message); } loadSetup(); }
@@ -534,7 +535,7 @@ async function bdConfirm() {
     const r = await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', { name: bd.name.trim(), folder: bd.folder.trim() });
     S.modal = null; S.bd = null;
     if (bd.kind === 'factory') { await loadHub(); openFactory(r.result, '', ''); }
-    else { await loadFactory(); pickMember(r.result); toast('Added to the team. Put it on a stage in Factory config to give it part of every conversation.'); }
+    else { await loadFactory(); pickMember(r.result); toast('Added to the team. Add a stage for it in Factory config to give it part of every conversation.', true); }
   } catch (e) { bd.busy = false; bd.error = e.message; render(); }
 }
 
@@ -1164,11 +1165,35 @@ function setFactory(f) {
       row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000')),
       row('Sessions', 'Working members start a new Pi session for each conversation; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. Below that, Pi summarises older messages on its own when the context is nearly full.'),
       row('Agent runner', 'pi --mode rpc')),
+    stageForm(f),
     card(h('span', { style: 'font-weight: 600' }, 'Export'),
       h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Write this factory\'s definition to a new folder as an Open Factory Spec folder.'),
       h('div', { style: 'display: flex; gap: 8px' },
         h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, placeholder: '~/factories/' + (S.fid || 'factory'), style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
         h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/export', { dir: S.exportDir }); S.saved = 'Exported.'; S.exportDir = ''; soon('saved', () => { S.saved = ''; render(); }, 3000); render(); } catch (e) { toast(e.message); } }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Export'))));
+}
+function stageForm(f) {
+  const st = f.stages || [], ms = members();
+  if (!st.length) return null;
+  const sf = S.sf || (S.sf = { after: '', worker: '', name: '', prompt: '' });
+  const after = sf.after || st[st.length - 1];
+  const worker = sf.worker || (ms[ms.length - 1] || {}).name || '';
+  const sel = 'height: 36px; box-sizing: border-box; padding: 0 8px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17';
+  return card(h('span', { style: 'font-weight: 600' }, 'Add a stage'),
+    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Put a member into the order every conversation runs through. The new stage comes right after the one you pick.'),
+    h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap; align-items: center' },
+      h('label', { for: 'sf-after', style: 'font-size: 13px; color: #9AA6BA' }, 'After'),
+      h('select', { id: 'sf-after', value: after, onchange: (ev) => { sf.after = ev.target.value; }, style: sel }, st.map((x) => h('option', { value: x, selected: x === after }, x))),
+      h('label', { for: 'sf-worker', style: 'font-size: 13px; color: #9AA6BA' }, 'worked by'),
+      h('select', { id: 'sf-worker', value: worker, onchange: (ev) => { sf.worker = ev.target.value; }, style: sel }, ms.map((m) => h('option', { value: m.name, selected: m.name === worker }, m.displayName))),
+      h('label', { for: 'sf-name', style: 'font-size: 13px; color: #9AA6BA' }, 'named'),
+      h('input', { id: 'sf-name', value: sf.name, oninput: (ev) => { sf.name = ev.target.value; }, placeholder: 'test', style: sel + '; width: 120px; font-family: \'JetBrains Mono\', monospace; font-size: 13px' })),
+    h('label', { for: 'sf-prompt', class: 'sr' }, 'What the member does in this stage'),
+    h('textarea', { id: 'sf-prompt', rows: '2', value: sf.prompt, oninput: (ev) => { sf.prompt = ev.target.value; }, placeholder: 'What the member does in this stage, e.g. Write tests for the change and run them all; report what fails.', style: 'width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; line-height: 1.45' }),
+    h('button', { class: 'hv', onclick: async () => {
+      try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/stages', { after, worker, name: sf.name.trim(), prompt: sf.prompt.trim() }); S.sf = null; S.saved = 'Stage added.'; soon('saved', () => { S.saved = ''; render(); }, 2500); loadFactory(); }
+      catch (e) { toast(e.message); }
+    }, style: 'align-self: flex-start; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add stage'));
 }
 function setKeys() {
   const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['C', 'Start a new conversation with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
@@ -1193,7 +1218,7 @@ function draw() {
     S.modal === 'member' ? viewMemberBuilder() : null,
     S.switcher ? viewSwitcher() : null,
     S.settings && S.view === 'factory' ? viewSettings() : null,
-    S.toast ? h('div', { class: 'toast', role: 'alert' }, S.toast) : null);
+    S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');
   if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree);
   const fe = document.getElementById('feed');

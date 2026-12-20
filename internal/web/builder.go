@@ -120,3 +120,19 @@ func (s *Server) builderTool(w http.ResponseWriter, r *http.Request) {
 	}
 	reply(w, 200, map[string]string{"result": out})
 }
+
+func (s *Server) addStage(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ After, Name, Worker, Prompt string }
+	if !read(w, r, &in) {
+		return
+	}
+	if err := f.AddStage(in.After, in.Name, in.Worker, in.Prompt); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}

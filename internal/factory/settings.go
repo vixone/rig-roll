@@ -4,8 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
+
+	"go.yaml.in/yaml/v3"
+
+	"rigroll/internal/store"
 )
 
 // MemberPatch is a change to one member's settings. Nil fields are left as
@@ -208,4 +215,92 @@ func (f *Factory) Compact(name, instructions string) error {
 		return fmt.Errorf("This factory has no member called %q.", name)
 	}
 	return m.Compact(instructions)
+}
+
+// AddStage puts a new stage into the blueprint after another one: the new
+// stage takes over where the earlier one went, and the earlier one goes to
+// it. Only a stage with a single plain "to" can be followed this way.
+func (f *Factory) AddStage(after, name, worker, prompt string) error {
+	name, prompt = strings.TrimSpace(name), strings.TrimSpace(prompt)
+	if !stageName.MatchString(name) {
+		return errors.New("Name the stage with lower-case letters, digits and dashes, for example test.")
+	}
+	if prompt == "" {
+		return errors.New("Say what the member does in this stage.")
+	}
+	f.mu.Lock()
+	def := f.def
+	f.mu.Unlock()
+	if def.Workers[worker] == nil {
+		return fmt.Errorf("There is no member %q.", worker)
+	}
+	path := filepath.Join(DefDir(f.Project), "factory.yaml")
+	old, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(old, &doc); err != nil || len(doc.Content) == 0 {
+		return errors.New("factory.yaml could not be read.")
+	}
+	stages := yamlChild(yamlChild(doc.Content[0], "blueprint"), "stages")
+	if stages == nil || stages.Kind != yaml.MappingNode {
+		return errors.New("The blueprint has no stages to add to.")
+	}
+	var prev *yaml.Node
+	for i := 0; i+1 < len(stages.Content); i += 2 {
+		switch stages.Content[i].Value {
+		case name:
+			return fmt.Errorf("There is already a stage called %q.", name)
+		case after:
+			prev = stages.Content[i+1]
+		}
+	}
+	if prev == nil {
+		return fmt.Errorf("There is no stage %q.", after)
+	}
+	to := yamlChild(prev, "to")
+	if to == nil || to.Kind != yaml.ScalarNode {
+		return fmt.Errorf("The stage %q chooses where to go next by condition; change it in factory.yaml.", after)
+	}
+	next := to.Value
+	to.Value = name
+	var k, v yaml.Node
+	k.SetString(name)
+	v.Encode(map[string]string{"worker": worker, "prompt": prompt, "to": next})
+	// The new stage goes right after the one it follows.
+	for i := 0; i+1 < len(stages.Content); i += 2 {
+		if stages.Content[i].Value == after {
+			rest := append([]*yaml.Node{&k, &v}, stages.Content[i+2:]...)
+			stages.Content = append(stages.Content[:i+2], rest...)
+			break
+		}
+	}
+	data, err := yaml.Marshal(&doc)
+	if err != nil {
+		return err
+	}
+	if err := store.WriteFile(path, data); err != nil {
+		return err
+	}
+	if err := f.Reload(); err != nil {
+		store.WriteFile(path, old)
+		f.Reload()
+		return err
+	}
+	return nil
+}
+
+var stageName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
+
+func yamlChild(n *yaml.Node, key string) *yaml.Node {
+	if n == nil || n.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == key {
+			return n.Content[i+1]
+		}
+	}
+	return nil
 }

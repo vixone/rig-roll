@@ -185,3 +185,30 @@ func TestAttachedPicturesGoAsImages(t *testing.T) {
 		return strings.Contains(string(b), `"images":[{"type":"image"`) && strings.Contains(string(b), "The owner attached:")
 	})
 }
+
+func TestAddStagePutsAMemberIntoTheBlueprint(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement", "tester:verify")
+	log := pitest.Use(t)
+	f := open(t, dir)
+	if err := f.AddStage("build", "test", "tester", "Run the tests."); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, s := range f.Def().Blueprint.Root.Stages {
+		names = append(names, s.Name+">"+s.To[0].Stage)
+	}
+	if got := strings.Join(names, " "); got != "understand>build build>test test>end" {
+		t.Fatalf("stages: %s", got)
+	}
+	if err := f.AddStage("build", "test", "tester", "again"); err == nil {
+		t.Fatal("a second stage with the same name was added")
+	}
+	if err := f.AddStage("nope", "x", "tester", "y"); err == nil {
+		t.Fatal("a stage after a missing stage was added")
+	}
+	f.Say("lead", "Do it", "")
+	waitFor(t, "the tester's stage", func() bool {
+		b, _ := os.ReadFile(log)
+		return strings.Contains(string(b), "test-tester-C-1")
+	})
+}

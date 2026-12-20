@@ -573,20 +573,35 @@ on the mission.
 
 ### 8.2 Slice 3: the builder agent
 
-- One Pi agent for the hub, session in `~/.rig-roll/builder/`, read-only
-  tools, plus three skills shipped in the binary and loaded with `--skill`:
-  new factory, new member, new link.
-- It cannot write files. It has tools that only propose:
-  `list_templates`, `inspect_project(dir)`, `propose_factory`,
-  `propose_member`, `propose_link`. A proposal shows as a card in the dialog.
-  When the owner confirms, rig-roll writes the spec folder, checks it with
-  `ofs.Load`, and launches. A proposal that fails the check goes back to the
-  builder with the problems.
-- New factory dialog: the chat from the mockup, with "Pick a template myself"
-  keeping the plain form.
-- Add member: the dashed tab opens the same chat for one factory. The new
-  worker is written into the factory's definition and can be messaged at
-  once; putting it on a stage of the blueprint is a Factory config edit.
+- One Pi agent for the hub (`internal/builder`), started when a dialog first
+  needs it, with rig-roll's agent directory and a session per dialog in
+  `~/.rig-roll/builder/sessions/`. Its tools: `read`, `grep`, `find`, `ls`
+  and its own extension's `list_templates`, `inspect_project(dir)`,
+  `propose_factory`, `propose_member`. Pi's `--tools` is an allowlist that
+  covers extension tools too, so all eight are named in it (finding .52).
+  Two skills ship in the binary and load with `--skill`: new factory and new
+  member; the link skill and `propose_link` come with links in slice 4.
+- It cannot write files. Its tools call `POST /api/builder/tool/<tool>`
+  with a token of its own (no Origin, still the Host check). A proposal is
+  written to `~/.rig-roll/builder/proposals/` and checked with `ofs.Load`
+  and the run checks; one that fails goes back to the builder as the tool's
+  error, with every problem, and never reaches the card.
+- A proposed factory is a template by id, or a custom team: members (one
+  foreman) in the six prompt sections, and stages run in the order given,
+  each optionally with a yes-or-no question for the owner after it. The
+  folder may not exist yet when its parent does; it is made on Launch.
+- New factory dialog: the chat from the mockup, with "Pick a template
+  myself" keeping the plain form; the template cards on the hub open the
+  form directly. The card's name and folder can be edited before Launch.
+- Add member: the dashed button after the member tabs opens the same chat
+  for one factory. On "Add to the team" the worker is written into the
+  factory's definition, the definition is reloaded, and the member can be
+  messaged at once. Putting it into the blueprint is "Add a stage" in
+  Factory config: a new stage after a chosen one, worked by any member
+  (only after a stage with a plain `to`; a conditional one is edited in
+  `factory.yaml`). A failed check puts the old file back.
+- The pages behind an open dialog are inert, and the dialog's text box gets
+  the focus once it is drawn (finding .50).
 
 ### 8.3 Slice 4: links
 
