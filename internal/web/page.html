@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rig-roll</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/ibm-plex-sans-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;font-style:normal;font-display:swap;src:url(/fonts/ibm-plex-sans-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;font-style:normal;font-display:swap;src:url(/fonts/ibm-plex-sans-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'IBM Plex Sans';font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/ibm-plex-sans-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;font-style:normal;font-display:swap;src:url(/fonts/ibm-plex-sans-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;font-style:normal;font-display:swap;src:url(/fonts/ibm-plex-sans-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'JetBrains Mono';font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:500;font-style:normal;font-display:swap;src:url(/fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2')}
+html,body{margin:0;background:#0B0F17;height:100%}
+*{scrollbar-width:thin;scrollbar-color:#2B3548 transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2B3548;border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:#3C4960;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-corner{background:transparent}
+a{color:#7DB7FF}a:hover{color:#A9CFFF}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default;opacity:.55}
+.hv{transition:background-color .15s ease,border-color .15s ease}
+.hv:hover{background-color:#1B2435 !important}
+.pri{transition:background-color .15s ease}
+.pri:hover{background-color:#FFFFFF !important}
+.yes:hover{background-color:#6EE7A0 !important}
+.no:hover{background-color:rgba(248,113,113,.14) !important}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid #7DB7FF;outline-offset:2px}
+::placeholder{color:#7F8CA3;opacity:1}
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+.live{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{from{opacity:1}50%{opacity:.35}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){.live{animation:none}.hv,.pri{transition:none}}
+.mono{font-family:'JetBrains Mono',monospace}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.kbd{font-family:'JetBrains Mono',monospace;font-size:11px;color:#9AA6BA;padding:1px 6px;border-radius:4px;border:1px solid #334056}
+.ellip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prose{margin:0;font-size:15px;line-height:1.6;color:#D5DCE8;white-space:pre-wrap;overflow-wrap:anywhere}
+.said{margin:0;line-height:1.55;color:#D5DCE8;white-space:pre-wrap;overflow-wrap:anywhere}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:640px;padding:10px 14px;border-radius:10px;border:1px solid #F87171;background:#2A1518;color:#FCA5A5;z-index:50;white-space:pre-wrap}
+select{background:#0B0F17;border:1px solid #334056;border-radius:8px;height:36px;padding:0 8px}
+@media (max-width: 900px){
+.root{height:auto !important;overflow:visible !important}
+.panes{flex-wrap:wrap}
+.pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important;border-bottom:1px solid #232C3D}
+.addr{display:none !important}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+// ---------- a small DOM builder and morpher: text is always text, never HTML ----------
+function h(tag, props) {
+  const el = document.createElement(tag);
+  const kids = Array.prototype.slice.call(arguments, 2);
+  if (props) for (const k in props) {
+    const v = props[k];
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith('on')) { (el.__on || (el.__on = {}))[k.slice(2).toLowerCase()] = v; continue; }
+    if (k === 'value') { el.__value = String(v); continue; }
+    if (k === 'style' && typeof v === 'string') { el.setAttribute('style', v); continue; }
+    el.setAttribute(k, v === true ? '' : String(v));
+  }
+  add(el, kids);
+  return el;
+}
+function add(el, kids) {
+  for (const c of kids) {
+    if (c === null || c === undefined || c === false) continue;
+    if (Array.isArray(c)) add(el, c);
+    else if (c instanceof Node) el.appendChild(c);
+    else el.appendChild(document.createTextNode(String(c)));
+  }
+}
+const SVGNS = 'http://www.w3.org/2000/svg';
+function icon(d, size, extra) {
+  const s = document.createElementNS(SVGNS, 'svg');
+  s.setAttribute('aria-hidden', 'true'); s.setAttribute('width', size || 16); s.setAttribute('height', size || 16);
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('stroke-width', (extra && extra.sw) || '2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+  if (extra && extra.stroke) s.setAttribute('stroke', extra.stroke);
+  if (extra && extra.style) s.setAttribute('style', extra.style);
+  for (const part of [].concat(d)) {
+    let el;
+    if (part.startsWith('circle:')) { const [cx, cy, r] = part.slice(7).split(','); el = document.createElementNS(SVGNS, 'circle'); el.setAttribute('cx', cx); el.setAttribute('cy', cy); el.setAttribute('r', r); }
+    else if (part.startsWith('rect:')) { const [x, y, w, hh, rx] = part.slice(5).split(','); el = document.createElementNS(SVGNS, 'rect'); el.setAttribute('x', x); el.setAttribute('y', y); el.setAttribute('width', w); el.setAttribute('height', hh); if (rx) el.setAttribute('rx', rx); }
+    else if (part.startsWith('fillrect:')) { const [x, y, w, hh, rx] = part.slice(9).split(','); el = document.createElementNS(SVGNS, 'rect'); el.setAttribute('x', x); el.setAttribute('y', y); el.setAttribute('width', w); el.setAttribute('height', hh); el.setAttribute('rx', rx); el.setAttribute('fill', 'currentColor'); el.setAttribute('stroke', 'none'); }
+    else { el = document.createElementNS(SVGNS, 'path'); el.setAttribute('d', part); }
+    s.appendChild(el);
+  }
+  return s;
+}
+const I = {
+  logo: ['circle:12,12,9', 'circle:12,12,3', 'M12 3v6M12 15v6M3 12h6M15 12h6'],
+  plus: 'M12 5v14M5 12h14', chev: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', x: 'M6 6l12 12M18 6L6 18',
+  find: ['circle:11,11,7', 'M20 20l-3.5-3.5'], check: 'M5 12l4 4 10-10',
+  list: ['rect:3,4,18,16,2', 'M9 4v16'], chat: ['rect:3,4,18,16,2', 'M15 4v16'], full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  sliders: ['M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0', 'circle:15,6,2.5', 'circle:9,12,2.5', 'circle:17,18,2.5'],
+  chip: ['rect:5,5,14,14,2', 'M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3'],
+  send: 'M12 19V5M5 12l7-7 7 7', stop: 'fillrect:5,5,14,14,2', file: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5']
+};
+
+const handlers = {};
+function onEvent(type) {
+  return function (ev) {
+    let n = ev.target;
+    while (n && n !== document) {
+      if (n.__on && n.__on[type]) { n.__on[type](ev, n); return; }
+      n = n.parentNode;
+    }
+  };
+}
+['click', 'input', 'keydown', 'paste', 'dragover', 'drop', 'change', 'toggle'].forEach((t) => document.addEventListener(t, onEvent(t), t === 'toggle'));
+
+function morph(old, nu) {
+  if (old.nodeType !== nu.nodeType || old.nodeName !== nu.nodeName) { old.parentNode.replaceChild(nu, old); applyValue(nu); return; }
+  if (old.nodeType === 3) { if (old.data !== nu.data) old.data = nu.data; return; }
+  if (old.nodeType !== 1) return;
+  const na = nu.attributes, oa = old.attributes;
+  for (let i = 0; i < na.length; i++) { const a = na[i]; if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value); }
+  for (let i = oa.length - 1; i >= 0; i--) { const n = oa[i].name; if (!nu.hasAttribute(n) && !(n === 'open' && old.nodeName === 'DETAILS')) old.removeAttribute(n); }
+  old.__on = nu.__on;
+  if (nu.__value !== undefined) { old.__value = nu.__value; if (old.value !== nu.__value && document.activeElement !== old) old.value = nu.__value; if (old.value !== nu.__value && document.activeElement === old && old.__forced) { old.value = nu.__value; } }
+  old.__forced = false;
+  const oc = old.childNodes, nc = Array.prototype.slice.call(nu.childNodes);
+  for (let i = 0; i < nc.length; i++) { if (i < oc.length) morph(oc[i], nc[i]); else { old.appendChild(nc[i]); applyValue(nc[i]); } }
+  while (oc.length > nc.length) old.removeChild(old.lastChild);
+}
+function applyValue(n) {
+  if (n.nodeType !== 1) return;
+  if (n.__value !== undefined) n.value = n.__value;
+  for (const c of n.children) applyValue(c);
+}
+
+// ---------- state ----------
+const S = {
+  view: 'home', fid: '', m: '', open: {},
+  hub: null, fac: null, items: {}, feeds: {}, partial: {}, models: null,
+  homeFilter: 'all', homeQuery: '', filter: 'all', showList: true, showChat: true, chatFull: false,
+  modal: null, settings: null, switcher: false, swFid: '', drafts: {}, aboutOff: {}, composing: false,
+  otherOpen: false, otherText: '', toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
+  nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '' },
+  exportDir: '', cfgName: null, cfgMission: null, saved: ''
+};
+const ROLES = {
+  lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Conversations'],
+  analyst: ['Analyst', '#F5C451', 'rgba(245,196,81,.14)', 'Findings'],
+  builder: ['Builder', '#3DD6C3', 'rgba(61,214,195,.14)', 'Tasks'],
+  reviewer: ['Reviewer', '#B4A0FF', 'rgba(180,160,255,.16)', 'Reviews'],
+  investigator: ['Investigator', '#F5C451', 'rgba(245,196,81,.14)', 'Findings'],
+  researcher: ['Researcher', '#F5C451', 'rgba(245,196,81,.14)', 'Findings'],
+  tester: ['Tester', '#F9A8D4', 'rgba(249,168,212,.14)', 'Test runs'],
+  designer: ['Designer', '#7DB7FF', 'rgba(125,183,255,.14)', 'Designs'],
+  writer: ['Writer', '#7DB7FF', 'rgba(125,183,255,.14)', 'Drafts'],
+  fixer: ['Fixer', '#3DD6C3', 'rgba(61,214,195,.14)', 'Tasks']
+};
+const BY_ROLE = { foreman: 'lead', spec: 'analyst', triage: 'investigator', implement: 'builder', review: 'reviewer', verify: 'tester' };
+const EXTRA = [['#93C5FD', 'rgba(147,197,253,.14)'], ['#FDBA74', 'rgba(253,186,116,.14)'], ['#86EFAC', 'rgba(134,239,172,.14)'], ['#C4B5FD', 'rgba(196,181,253,.14)']];
+function look(name, role, i) {
+  const r = ROLES[name] || ROLES[BY_ROLE[role]];
+  if (name && ROLES[name]) return { color: r[1], tint: r[2], list: r[3] };
+  if (r) return { color: r[1], tint: r[2], list: name === 'lead' || role === 'foreman' ? 'Conversations' : r[3] };
+  const e = EXTRA[(i || 0) % EXTRA.length];
+  return { color: e[0], tint: e[1], list: 'Work' };
+}
+function memberLook(mem) { const l = look(mem.name, mem.role, mem.key); if (mem.lead) l.list = 'Conversations'; return l; }
+const SL = { open: ['Open', '#7DB7FF', 'rgba(125,183,255,.14)'], waiting: ['Waiting on you', '#FBBF24', 'rgba(251,191,36,.14)'], done: ['Done', '#9AA6BA', 'rgba(154,166,186,.14)'] };
+const STATUS = { waiting: ['Waiting on you', '#FBBF24', 'rgba(251,191,36,.12)'], working: ['Working', '#4ADE80', 'rgba(74,222,128,.12)'], idle: ['Idle', '#9AA6BA', 'rgba(154,166,186,.12)'] };
+
+// ---------- talking to the server ----------
+async function api(method, path, body) {
+  const opt = { method, headers: {} };
+  if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  let data = null;
+  try { data = await r.json(); } catch (e) { data = null; }
+  if (!r.ok) throw new Error((data && data.error) || ('The server answered ' + r.status + '.'));
+  return data;
+}
+function toast(msg) { S.toast = msg; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 7000); }
+function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn, ms || 200); }
+
+async function loadHub() { try { S.hub = await api('GET', '/api/hub'); render(); } catch (e) { toast(e.message); } }
+async function loadFactory() {
+  if (!S.fid) return;
+  try {
+    const f = await api('GET', '/api/f/' + encodeURIComponent(S.fid));
+    S.fac = f;
+    if (!S.m || !f.members.some((x) => x.name === S.m)) S.m = (f.members.find((x) => x.lead) || f.members[0] || {}).name || '';
+    if (S.open[S.m] === undefined && !S.composing) {
+      const first = f.items.find((it) => it.member === S.m);
+      if (first) S.open[S.m] = first.id;
+    }
+    const o = S.open[S.m];
+    if (o && !S.items[o]) loadItem(o);
+    render();
+  } catch (e) { S.fac = { error: e.message, members: [], items: [] }; render(); }
+}
+async function loadItem(id) {
+  try { S.items[id] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id)); render(); } catch (e) { /* a removed item is fine */ }
+}
+async function loadModels(refresh) {
+  try { const d = await api('GET', '/api/models' + (refresh ? '?refresh=1' : '')); S.models = d.models || []; render(); } catch (e) { S.models = []; toast(e.message); }
+}
+async function loadPrompt() {
+  const m = S.m;
+  try { const d = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m)); S.prompt = { sections: d.sections || {}, path: d.promptPath, dirty: false }; S.promptFor = m; render(); } catch (e) { toast(e.message); }
+}
+
+let hubES = null, facES = null;
+function connectHub() {
+  if (hubES) return;
+  hubES = new EventSource('/api/events');
+  hubES.onmessage = () => soon('hub', loadHub, 100);
+}
+function connectFactory() {
+  if (facES && facES.__fid === S.fid) return;
+  if (facES) facES.close();
+  S.feeds = {}; S.partial = {};
+  facES = new EventSource('/api/f/' + encodeURIComponent(S.fid) + '/events');
+  facES.__fid = S.fid;
+  facES.onmessage = (msg) => {
+    let e; try { e = JSON.parse(msg.data); } catch (x) { return; }
+    onFactoryEvent(e);
+  };
+}
+function feed(m) { return S.feeds[m] || (S.feeds[m] = []); }
+function onFactoryEvent(e) {
+  switch (e.kind) {
+    case 'reset': S.feeds = {}; S.partial = {}; break;
+    case 'delta': S.partial[e.member] = (S.partial[e.member] || '') + e.text; break;
+    case 'text': delete S.partial[e.member]; feed(e.member).push({ k: 'said', text: e.text }); break;
+    case 'tool': feed(e.member).push({ k: 'tool', tool: e.tool, text: e.text, raw: e.raw, id: e.id }); break;
+    case 'tool_end': {
+      const f = feed(e.member);
+      for (let i = f.length - 1; i >= 0; i--) if (f[i].k === 'tool' && f[i].id === e.id) { f[i].out = e.raw; f[i].bad = e.bad; f[i].done = true; break; }
+      break;
+    }
+    case 'you': feed(e.member).push({ k: 'you', text: e.text, about: e.about }); break;
+    case 'note': feed(e.member).push({ k: 'note', text: e.text }); break;
+    case 'error': if (e.member) feed(e.member).push({ k: 'error', text: e.text }); else toast(e.text); break;
+    case 'member': soon('fac', loadFactory, 250); break;
+    case 'item':
+      if (e.item && S.items[e.item.id]) loadItem(e.item.id);
+      soon('fac', loadFactory, 250);
+      break;
+  }
+  for (const k in S.feeds) if (S.feeds[k].length > 2500) S.feeds[k] = S.feeds[k].slice(-2000);
+  render();
+}
+
+// ---------- the address ----------
+function readAddress() {
+  const p = location.pathname, q = new URLSearchParams(location.search);
+  const mm = /^\/f\/([^/]+)$/.exec(p);
+  if (mm) {
+    S.view = 'factory'; const fid = decodeURIComponent(mm[1]);
+    if (fid !== S.fid) { S.fac = null; S.items = {}; S.open = {}; }
+    S.fid = fid; S.m = q.get('m') || S.m;
+    if (q.get('open')) { S.open[S.m] = q.get('open'); S.composing = false; }
+  } else { S.view = 'home'; }
+}
+function address() {
+  if (S.view !== 'factory') return '/';
+  const q = new URLSearchParams();
+  if (S.m) q.set('m', S.m);
+  const o = curOpenId();
+  if (o) q.set('open', o);
+  const s = q.toString();
+  return '/f/' + encodeURIComponent(S.fid) + (s ? '?' + s : '');
+}
+function syncAddress(push) {
+  const a = address();
+  if (a !== location.pathname + location.search) history[push ? 'pushState' : 'replaceState'](null, '', a);
+}
+window.addEventListener('popstate', () => { readAddress(); enter(); });
+function enter() {
+  if (S.view === 'home') { connectHub(); loadHub(); if (facES) { facES.close(); facES = null; } }
+  else { connectHub(); loadHub(); connectFactory(); loadFactory(); }
+  render();
+}
+function goHome() { S.view = 'home'; S.switcher = false; S.settings = null; syncAddress(true); enter(); }
+function openFactory(id, m, open) {
+  if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; }
+  S.view = 'factory'; S.fid = id; if (m) S.m = m; S.filter = 'all'; S.otherOpen = false; S.composing = false;
+  if (open && m) S.open[m] = open;
+  syncAddress(true); enter();
+}
+
+// ---------- derived values ----------
+function members() { return (S.fac && S.fac.members) || []; }
+function curMember() { return members().find((x) => x.name === S.m) || members()[0] || null; }
+function curOpenId() { return S.composing && cur() && cur().lead ? '' : (S.open[S.m] || ''); }
+function cur() { return curMember(); }
+function itemsOf(m) { return ((S.fac && S.fac.items) || []).filter((it) => it.member === m); }
+function nameOf(member) { const x = members().find((y) => y.name === member); return x ? x.displayName : (member === 'you' ? 'You' : member === 'rig-roll' ? 'rig-roll' : member); }
+function shortModel(m) { return (m || 'Pi default').replace(/^[^/]+\//, ''); }
+function money(v) { return '$' + (v || 0).toFixed(2); }
+function hubFactory(id) { return ((S.hub && S.hub.factories) || []).find((f) => f.id === id); }
+function statusOf(f) { return STATUS[f.status] || STATUS.idle; }
+
+// ---------- actions ----------
+async function send() {
+  const mem = cur(); if (!mem || S.sending) return;
+  const text = (S.drafts[S.m] || '').trim(); if (!text) return;
+  const openId = curOpenId();
+  const about = openId && !S.aboutOff[S.m + ':' + openId] ? openId : '';
+  S.sending = true; render();
+  try {
+    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about });
+    S.drafts[S.m] = '';
+    const el = document.getElementById('say'); if (el) { el.value = ''; }
+    if (r && r.item) { S.composing = false; S.open[S.m] = r.item; S.filter = 'all'; loadItem(r.item); syncAddress(); }
+    loadFactory();
+  } catch (e) { toast(e.message); }
+  S.sending = false; render();
+}
+async function stopMember() {
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/stop', { member: S.m }); } catch (e) { toast(e.message); }
+}
+async function answer(d, ans, text) {
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/decisions/' + encodeURIComponent(d), { answer: ans, text: text || '' }); S.otherOpen = false; S.otherText = ''; const o = curOpenId(); if (o) loadItem(o); loadFactory(); }
+  catch (e) { toast(e.message); }
+}
+async function setItemState(id, state) {
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id) + '/state', { state }); loadItem(id); loadFactory(); } catch (e) { toast(e.message); }
+}
+async function patchMember(name, patch, okText) {
+  try { await api('PATCH', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(name), patch); if (okText) { S.saved = okText; soon('saved', () => { S.saved = ''; render(); }, 3000); } loadFactory(); }
+  catch (e) { toast(e.message); }
+}
+async function patchConfig(patch) {
+  try { await api('PATCH', '/api/f/' + encodeURIComponent(S.fid) + '/config', patch); S.saved = 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 3000); loadFactory(); loadHub(); }
+  catch (e) { toast(e.message); }
+}
+async function launch() {
+  const nf = S.nf;
+  if (!nf.name.trim()) { nf.nameError = true; render(); return; }
+  nf.busy = true; nf.error = ''; render();
+  try {
+    const r = await api('POST', '/api/factories', { name: nf.name.trim(), project: nf.folder.trim(), template: nf.tpl });
+    S.modal = null; nf.busy = false; nf.name = ''; nf.folder = '~/code/';
+    if (r.dropped && r.dropped.length) toast('Left out of the definition:\n' + r.dropped.join('\n'));
+    await loadHub();
+    openFactory(r.id, '', '');
+  } catch (e) { nf.busy = false; nf.error = e.message; render(); }
+}
+function openSettings(page) { S.settings = page || 'agent'; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); render(); }
+function focusSay() { setTimeout(() => { const el = document.getElementById('say'); if (el) el.focus(); }, 0); }
+function newConversation() {
+  const lead = members().find((x) => x.lead); if (!lead) return;
+  S.m = lead.name; S.composing = true; S.otherOpen = false; S.showChat = true; syncAddress(); render(); focusSay();
+}
+function pickMember(name) { S.m = name; S.filter = 'all'; S.otherOpen = false; S.composing = false; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(); render(); }
+function pickItem(id) { S.open[S.m] = id; S.otherOpen = false; S.composing = false; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
+
+// ---------- hotkeys ----------
+document.addEventListener('keydown', (ev) => {
+  const tag = (ev.target && ev.target.tagName) || '';
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (ev.key === 'Escape') {
+    if (S.settings || S.switcher || (S.modal && !S.nf.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
+    else if (typing) ev.target.blur();
+    return;
+  }
+  if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (S.settings || S.switcher || S.modal) return;
+  const k = ev.key.toLowerCase();
+  let hit = true;
+  if (S.view === 'home') {
+    const cards = homeShown();
+    if (k === 'n') openNewFactory();
+    else if (k === '/') { const el = document.getElementById('home-find'); if (el) el.focus(); }
+    else if (k >= '1' && k <= '9' && cards[Number(k) - 1]) openFactory(cards[Number(k) - 1].id, '', '');
+    else hit = false;
+    if (hit) ev.preventDefault();
+    return;
+  }
+  const wasG = S.gAt && Date.now() - S.gAt < 1500; S.gAt = 0;
+  const ms = members();
+  const shown = shownItems();
+  if (k >= '1' && k <= '9' && ms[Number(k) - 1]) pickMember(ms[Number(k) - 1].name);
+  else if (k === '`' || k === '~') { S.switcher = true; S.swFid = S.fid; render(); }
+  else if ((k === 'j' || k === 'k') && shown.length) {
+    const at = shown.findIndex((it) => it.id === curOpenId());
+    const next = shown[Math.max(0, Math.min(shown.length - 1, at + (k === 'j' ? 1 : -1)))];
+    pickItem(next.id);
+  }
+  else if (k === '/') { if (!S.showChat && !S.chatFull) S.showChat = true; render(); focusSay(); }
+  else if (k === 'c') newConversation();
+  else if (k === 'f') { S.chatFull = !S.chatFull; render(); }
+  else if (k === ',') openSettings('agent');
+  else if (k === 'g') S.gAt = Date.now();
+  else if (k === 'h' && wasG) goHome();
+  else hit = false;
+  if (hit) ev.preventDefault();
+});
+function openNewFactory(tpl) { S.modal = 'new'; S.nf.nameError = false; S.nf.error = ''; if (tpl) S.nf.tpl = tpl; render(); setTimeout(() => { const el = document.getElementById('nf-name'); if (el) el.focus(); }, 0); }
+
+// ---------- views: the hub ----------
+function homeAll() { return ((S.hub && S.hub.factories) || []); }
+function homeShown() {
+  const q = S.homeQuery.trim().toLowerCase();
+  return homeAll().filter((f) => (S.homeFilter === 'all' || f.status === S.homeFilter) && (!q || (f.name + ' ' + f.project).toLowerCase().indexOf(q) >= 0));
+}
+function viewHome() {
+  const all = homeAll(), shown = homeShown(), waiting = (S.hub && S.hub.waiting) || [], tpls = (S.hub && S.hub.templates) || [];
+  const count = (k) => all.filter((f) => f.status === k).length;
+  return h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
+    h('header', { style: 'display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 20px; border-bottom: 1px solid #232C3D; background: #101622' },
+      h('div', { style: 'display: flex; align-items: center; gap: 10px' }, icon(I.logo, 22, { stroke: '#4ADE80' }), h('span', { style: 'font-weight: 600; font-size: 15px; letter-spacing: 0.01em' }, 'rig-roll')),
+      h('span', { class: 'addr mono', style: 'font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px' }, location.host),
+      h('div', { style: 'flex: 1' }),
+      h('div', { style: 'display: flex; align-items: center; gap: 14px; font-size: 13px; color: #9AA6BA' },
+        [[count('waiting') + ' waiting on you', '#FBBF24'], [count('working') + ' working', '#4ADE80'], [count('idle') + ' idle', '#9AA6BA']].map(([t, c]) =>
+          h('span', { style: 'display: inline-flex; align-items: center; gap: 7px' }, h('span', { style: 'width: 8px; height: 8px; border-radius: 50%; background: ' + c }), t))),
+      h('button', { class: 'pri', onclick: () => openNewFactory(), style: 'display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' },
+        icon(I.plus, 16, { sw: '2.4' }), 'New factory', h('span', { class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(11,15,23,.3)' }, 'N'))),
+    h('div', { class: 'panes', style: 'display: flex; flex: 1; min-height: 0' },
+      h('main', { class: 'pane', style: 'flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; min-height: 0' },
+        waiting.length ? h('section', { 'aria-label': 'Waiting for you', style: 'display: flex; align-items: stretch; gap: 12px; padding: 14px 24px; border-bottom: 1px solid #232C3D; background: rgba(251,191,36,.05); overflow-x: auto' },
+          h('div', { style: 'display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 0 0 auto; padding-right: 8px' },
+            h('span', { style: 'font-size: 22px; font-weight: 600; color: #FBBF24; line-height: 1.1' }, String(waiting.length)),
+            h('span', { style: 'font-size: 12px; color: #C3CCDA; white-space: nowrap' }, 'waiting for you')),
+          waiting.map((w) => h('button', { class: 'hv', onclick: () => openFactory(w.factory, (hubLead(w.factory) || ''), w.item), style: 'display: flex; align-items: center; gap: 14px; flex: 0 1 460px; min-width: 300px; text-align: left; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(251,191,36,.35); background: #131A27' },
+            h('div', { style: 'display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0' },
+              h('span', { class: 'ellip', style: 'font-size: 12px; color: #9AA6BA' }, w.factoryName + ' · ', h('span', { class: 'mono' }, w.item), ' · ' + w.kind),
+              h('span', { class: 'ellip', style: 'font-weight: 600' }, w.question)),
+            h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: 13px; font-weight: 500; color: #FBBF24' }, 'Answer', icon(I.chev, 14, { sw: '2.2' }))))) : null,
+        h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px 24px 12px' },
+          h('h1', { style: 'margin: 0 8px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em' }, 'Factories'),
+          h('div', { role: 'group', 'aria-label': 'Show', style: 'display: flex; gap: 6px; flex-wrap: wrap' },
+            [['all', 'All'], ['waiting', 'Waiting on you'], ['working', 'Working'], ['idle', 'Idle']].map(([id, label]) => {
+              const on = S.homeFilter === id;
+              return h('button', { class: 'hv', onclick: () => { S.homeFilter = id; render(); }, 'aria-pressed': String(on), style: 'display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid ' + (on ? '#E6EBF4' : '#334056') + '; background: ' + (on ? '#E6EBF4' : '#101622') + '; color: ' + (on ? '#0B0F17' : '#C3CCDA') },
+                label, h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, String(id === 'all' ? all.length : count(id))));
+            })),
+          h('div', { style: 'flex: 1' }),
+          h('label', { style: 'display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; flex: 0 1 260px; min-width: 180px' },
+            icon(I.find, 15, { stroke: '#9AA6BA' }),
+            h('input', { id: 'home-find', value: S.homeQuery, oninput: (ev) => { S.homeQuery = ev.target.value; render(); }, 'aria-label': 'Find a factory', placeholder: 'Find a factory or folder', style: 'flex: 1; min-width: 0; height: 32px; border: none; outline: none; background: transparent; font-size: 13px' }),
+            h('span', { 'aria-hidden': 'true', class: 'kbd' }, '/'))),
+        h('div', { style: 'flex: 1; min-height: 0; overflow: auto; padding: 4px 24px 24px' },
+          h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px' },
+            shown.map((f, i) => factoryCard(f, i)),
+            S.homeFilter === 'all' && !S.homeQuery.trim() ? h('button', { class: 'hv', onclick: () => openNewFactory(), style: 'display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; border-radius: 12px; border: 1px dashed #334056; background: transparent; color: #9AA6BA; min-height: 172px' },
+              icon(I.plus, 22), h('span', { style: 'font-weight: 500; color: #E6EBF4' }, 'New factory'),
+              h('span', { style: 'font-size: 12px; text-align: center; max-width: 220px' }, 'Pick a template and the folder it works in.')) : null),
+          S.hub && shown.length === 0 && (S.homeFilter !== 'all' || S.homeQuery.trim()) ? h('p', { style: 'margin: 16px 0 0; color: #9AA6BA' }, 'No factory matches. ',
+            h('button', { onclick: () => { S.homeFilter = 'all'; S.homeQuery = ''; render(); }, style: 'background: none; border: none; padding: 0; color: #7DB7FF; text-decoration: underline' }, 'Show all')) : null)),
+      h('aside', { class: 'pane', style: 'flex: 0 0 372px; max-width: 372px; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid #232C3D; background: #0E131D' },
+        h('section', { style: 'display: flex; flex-direction: column; flex: 1 1 45%; min-height: 0' },
+          h('div', { style: 'display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px' },
+            h('h2', { style: 'margin: 0; font-size: 15px; font-weight: 600' }, 'Templates'),
+            h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, String(tpls.length))),
+          h('div', { style: 'flex: 1; min-height: 0; overflow: auto; padding: 0 18px 16px; display: flex; flex-direction: column; gap: 10px' },
+            tpls.map((t) => h('div', { style: 'display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
+              h('div', { style: 'display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0' },
+                h('span', { title: t.blurb, style: 'font-weight: 600; font-size: 13px' }, t.name),
+                t.blurb ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, t.blurb) : null,
+                h('div', { style: 'display: flex; flex-wrap: wrap; gap: 5px' }, t.roles.map((r, i) => { const l = look(r, '', i); return h('span', { class: 'mono', style: 'font-size: 11px; padding: 2px 7px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, r); }))),
+              h('button', { class: 'hv', onclick: () => openNewFactory(t.id), 'aria-label': 'Use ' + t.name, style: 'flex: 0 0 auto; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500' }, 'Use'))))))));
+}
+function hubLead(fid) { const f = hubFactory(fid); const l = f && (f.members || []).find((m) => m.lead); return l ? l.name : ''; }
+function factoryCard(f, i) {
+  const st = statusOf(f);
+  const counts = f.open + f.done === 0 ? (f.members || []).length + ' members' : f.open + ' open · ' + f.done + ' done';
+  return h('button', { class: 'hv', onclick: () => openFactory(f.id, '', ''), style: 'display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 16px; border-radius: 12px; border: 1px solid ' + (f.status === 'waiting' ? 'rgba(251,191,36,.35)' : f.error ? 'rgba(248,113,113,.45)' : '#232C3D') + '; background: #101622; min-height: 172px' },
+    h('div', { style: 'display: flex; align-items: flex-start; gap: 10px; width: 100%' },
+      h('div', { style: 'display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0' },
+        h('span', { class: 'ellip', style: 'font-size: 16px; font-weight: 600' }, f.name),
+        h('span', { class: 'mono ellip', style: 'font-size: 12px; color: #9AA6BA' }, f.project)),
+      h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 500; color: ' + st[1] + '; background: ' + st[2] },
+        h('span', { class: f.status === 'working' ? 'live' : '', style: 'width: 7px; height: 7px; border-radius: 50%; background: ' + st[1] }), f.error ? 'Cannot start' : st[0])),
+    h('span', { style: 'font-size: 13px; color: #C3CCDA; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 38px' }, f.activity),
+    h('div', { style: 'display: flex; flex-wrap: wrap; gap: 5px' }, (f.members || []).map((m) => { const l = memberLook(m); return h('span', { style: 'display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 7px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, h('span', { style: 'width: 6px; height: 6px; border-radius: 2px; background: ' + l.color }), m.displayName); })),
+    h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; margin-top: auto; padding-top: 10px; border-top: 1px solid #232C3D; font-size: 12px; color: #9AA6BA' },
+      h('span', null, 'Works on its own'), h('span', { style: 'flex: 1' }), h('span', null, counts),
+      i < 9 ? h('span', { 'aria-hidden': 'true', class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056' }, String(i + 1)) : null));
+}
+
+// ---------- views: a factory ----------
+function shownItems() { return itemsOf(S.m).filter((it) => S.filter === 'all' || it.state === S.filter); }
+function viewFactory() {
+  const f = S.fac;
+  if (!f) return h('div', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the factory…');
+  if (f.error) return h('div', { style: 'margin: auto; max-width: 520px; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center' },
+    h('h1', { style: 'margin: 0; font-size: 20px' }, 'This factory cannot be shown'), h('p', { style: 'margin: 0; color: #9AA6BA; white-space: pre-wrap' }, f.error),
+    h('button', { class: 'hv', onclick: goHome, style: 'height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B' }, 'All factories'));
+  const mem = cur() || { name: '', displayName: '', role: '' };
+  const lk = memberLook(mem);
+  const full = S.chatFull, effList = S.showList && !full, showCentre = !full, effChat = S.showChat || full;
+  const pillColor = f.status === 'waiting' ? '#FBBF24' : f.status === 'working' ? '#4ADE80' : '#9AA6BA';
+  const pillBg = f.status === 'waiting' ? 'rgba(251,191,36,.12)' : f.status === 'working' ? 'rgba(74,222,128,.12)' : 'rgba(154,166,186,.12)';
+  const tb = (on) => on ? '#1F2A3D' : '#101622';
+  return h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
+    h('header', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
+      h('button', { class: 'hv', onclick: goHome, 'aria-label': 'Back to all factories', style: 'display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #101622' },
+        icon(I.logo, 20, { stroke: '#4ADE80' }), h('span', { style: 'font-weight: 600; color: #9AA6BA' }, 'rig-roll')),
+      h('span', { style: 'color: #5E6B82' }, '/'),
+      h('button', { class: 'hv', onclick: () => { S.switcher = true; S.swFid = S.fid; render(); }, 'aria-label': 'Switch factory or member', style: 'display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; font-weight: 600; font-size: 15px' },
+        f.name, icon(I.down, 14, { stroke: '#9AA6BA', sw: '2.2' })),
+      h('span', { class: 'addr mono', style: 'font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px' }, location.host + address()),
+      h('div', { style: 'flex: 1' }),
+      h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: ' + pillColor + '; background: ' + pillBg + '; max-width: 420px' },
+        h('span', { class: f.status === 'idle' ? '' : 'live', style: 'width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: ' + pillColor }), h('span', { class: 'ellip' }, f.pill)),
+      h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, money(f.spend) + ' today'),
+      h('div', { style: 'display: flex; gap: 4px' },
+        h('button', { class: 'hv', onclick: () => { S.showList = S.chatFull ? true : !S.showList; S.chatFull = false; render(); }, 'aria-label': 'Show or hide the list', 'aria-pressed': String(S.showList), style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: ' + tb(effList) }, icon(I.list, 16)),
+        h('button', { class: 'hv', onclick: () => { S.showChat = S.chatFull ? true : !S.showChat; S.chatFull = false; render(); }, 'aria-label': 'Show or hide the chat', 'aria-pressed': String(S.showChat), style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: ' + tb(S.showChat && !full) }, icon(I.chat, 16)),
+        h('button', { class: 'hv', onclick: () => { S.chatFull = !S.chatFull; render(); }, 'aria-label': 'Chat full screen', 'aria-pressed': String(full), style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: ' + tb(full) }, icon(I.full, 16)),
+        h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Settings', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: 8px; border-radius: 8px; border: 1px solid #232C3D; background: #101622' }, icon(I.sliders, 16)))),
+    h('nav', { 'aria-label': 'Team members', style: 'display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #0E131D' },
+      members().map((m) => {
+        const l = memberLook(m), on = m.name === S.m;
+        return h('button', { class: 'hv', onclick: () => pickMember(m.name), 'aria-pressed': String(on), style: 'display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (on ? l.color : '#232C3D') + '; background: ' + (on ? l.tint : '#0E131D') },
+          h('span', { class: m.status === 'working' ? 'live' : '', style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + l.color }),
+          h('span', { style: 'display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2' },
+            h('span', { style: 'font-weight: 600; color: ' + (on ? l.color : '#E6EBF4') }, m.displayName),
+            h('span', { style: 'font-size: 12px; color: ' + (m.status === 'ended' ? '#FCA5A5' : '#9AA6BA') }, m.statusText)),
+          h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, String(m.key)));
+      }),
+      h('div', { style: 'flex: 1' }),
+      h('button', { class: 'hv', onclick: () => openSettings('models'), style: 'display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; font-weight: 500' }, icon(I.chip, 15), 'Models')),
+    h('div', { class: 'panes', style: 'display: flex; flex: 1; min-height: 0' },
+      effList ? listPane(mem, lk) : null,
+      showCentre ? centrePane(mem, lk) : null,
+      effChat ? chatPane(mem, lk, full) : null));
+}
+function listPane(mem, lk) {
+  const shown = shownItems(), openId = curOpenId();
+  return h('aside', { class: 'pane', style: 'flex: 0 0 320px; max-width: 320px; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D; background: #0E131D' },
+    h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 10px' },
+      h('div', { style: 'display: flex; align-items: baseline; justify-content: space-between' },
+        h('h2', { style: 'margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: ' + lk.color }, lk.list),
+        h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, String(shown.length))),
+      mem.lead ? h('button', { class: 'hv', onclick: newConversation, 'aria-pressed': String(S.composing), style: 'display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (S.composing ? lk.color : '#334056') + '; background: #161D2B; font-weight: 500; text-align: left' },
+        icon(I.plus, 15, { sw: '2.2' }), h('span', { style: 'flex: 1' }, 'New conversation'), h('span', { 'aria-hidden': 'true', class: 'kbd' }, 'C')) : null,
+      h('div', { style: 'display: flex; gap: 4px; flex-wrap: wrap' },
+        [['all', 'All'], ['open', 'Open'], ['waiting', 'Waiting'], ['done', 'Done']].map(([id, label]) => {
+          const on = S.filter === id;
+          return h('button', { class: 'hv', onclick: () => { S.filter = id; render(); }, 'aria-pressed': String(on), style: 'height: 30px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid ' + (on ? '#4A5870' : '#232C3D') + '; background: ' + (on ? '#1F2A3D' : 'transparent') + '; color: ' + (on ? '#E6EBF4' : '#9AA6BA') }, label);
+        }))),
+    h('div', { style: 'flex: 1; overflow: auto; padding: 0 8px 12px; display: flex; flex-direction: column; gap: 4px' },
+      shown.map((it) => {
+        const on = it.id === openId, sl = SL[it.state] || SL.open;
+        return h('button', { class: 'hv', onclick: () => pickItem(it.id), 'aria-pressed': String(on), style: 'display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? lk.color : 'transparent') + '; background: ' + (on ? '#161D2B' : 'transparent') },
+          h('span', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px' },
+            h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, it.id),
+            h('span', { style: 'font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0])),
+          h('span', { style: 'font-weight: 500' }, it.title),
+          h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, it.summary));
+      }),
+      shown.length === 0 ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, 'Nothing here yet. Ask ' + mem.displayName + ' for something in the chat.') : null));
+}
+function blockTo(b) { if (!b.to) return ''; if (b.to === 'you') return 'to you'; return 'to ' + nameOf(b.to); }
+function blockColor(who) { if (who === 'you' || who === 'rig-roll') return who === 'rig-roll' ? '#9AA6BA' : '#E6EBF4'; const m = members().find((x) => x.name === who); return m ? memberLook(m).color : '#E6EBF4'; }
+function centrePane(mem, lk) {
+  const openId = curOpenId();
+  const it = openId ? S.items[openId] : null;
+  if (!it) {
+    const lead = mem.lead;
+    return h('section', { class: 'pane', style: 'flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D' },
+      h('div', { style: 'margin: auto; padding: 48px 32px; max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center' },
+        h('span', { style: 'width: 14px; height: 14px; border-radius: 4px; background: ' + lk.color }),
+        h('h1', { style: 'margin: 0; font-size: 20px; font-weight: 600' }, openId ? 'Loading ' + openId + '…' : lead ? 'New conversation' : mem.displayName + ' has nothing open'),
+        openId ? null : h('p', { style: 'margin: 0; color: #9AA6BA' }, lead ? 'A conversation is one thing you ask the team to do. Say what you want in the chat box. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a conversation. You can still message ' + mem.displayName + ' directly in the chat.')));
+  }
+  const sl = SL[it.state] || SL.open;
+  const isConv = it.kind === 'conversation';
+  const people = []; (it.blocks || []).forEach((b) => { if (b.who !== 'you' && b.who !== 'rig-roll' && people.indexOf(b.who) < 0) people.push(b.who); });
+  if (isConv && people.indexOf(it.member) < 0) people.unshift(it.member);
+  const decs = it.decisions || [];
+  const dec = decs.find((d) => !d.answer) || (decs.length ? decs[decs.length - 1] : null);
+  const pendingDec = dec && !dec.answer;
+  return h('section', { class: 'pane', style: 'flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D' },
+    h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
+      h('div', { id: 'centre-scroll', style: 'flex: 1; min-height: 0; overflow: auto' },
+        h('div', { style: 'max-width: 720px; width: 100%; box-sizing: border-box; margin: 0 auto; padding: 28px 32px 48px; display: flex; flex-direction: column; gap: 22px' },
+          h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
+            h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
+              h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, it.id),
+              h('span', { style: 'font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0]),
+              people.map((p) => { const m = members().find((x) => x.name === p); const l = m ? memberLook(m) : { color: '#9AA6BA', tint: 'transparent' }; return h('span', { class: 'mono', style: 'font-size: 11px; padding: 2px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, nameOf(p)); }),
+              it.parent ? h('button', { class: 'hv', onclick: () => { const lead = members().find((x) => x.lead); if (lead) { S.m = lead.name; pickItem(it.parent); } }, style: 'height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, 'Part of ' + it.parent) : null,
+              h('div', { style: 'flex: 1' }),
+              isConv ? h('button', { class: 'hv', onclick: () => setItemState(it.id, it.state === 'done' ? 'open' : 'done'), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, it.state === 'done' ? 'Reopen' : 'Close') : null),
+            h('h1', { style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em' }, it.title),
+            it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Branch ' + it.branch) : null),
+          (it.blocks || []).map((b) => {
+            const c = blockColor(b.who);
+            return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+              h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: ' + c },
+                h('span', { style: 'width: 8px; height: 8px; border-radius: 2px; background: ' + c }), nameOf(b.who),
+                h('span', { style: 'font-weight: 400; color: #9AA6BA' }, blockTo(b))),
+              h('p', { class: 'prose', style: b.who === 'rig-roll' ? 'font-size: 14px; color: #9AA6BA' : '' }, b.text));
+          }),
+          dec ? h('div', { style: 'display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 12px; border: 1px solid ' + (pendingDec ? 'rgba(251,191,36,.45)' : '#232C3D') + '; background: #131A27' },
+            h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+              h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, 'Decision for you'),
+              h('h2', { style: 'margin: 0; font-size: 18px; font-weight: 600' }, dec.question)),
+            (dec.evidence || []).length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px' },
+              dec.evidence.map((t) => h('li', { style: 'display: flex; gap: 10px; align-items: flex-start; color: #C3CCDA' }, icon(I.check, 16, { stroke: '#9AA6BA', style: 'flex: 0 0 auto; margin-top: 3px' }), h('span', { style: 'overflow-wrap: anywhere' }, t)))) : null,
+            pendingDec ? h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
+              h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+                h('button', { class: 'yes', onclick: () => answer(dec.id, 'yes'), style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: none; background: #4ADE80; color: #06240F; font-weight: 600' }, 'Yes'),
+                h('button', { class: 'no', onclick: () => answer(dec.id, 'no'), style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600' }, 'No'),
+                h('button', { class: 'hv', onclick: () => { S.otherOpen = !S.otherOpen; render(); setTimeout(() => { const el = document.getElementById('other-answer'); if (el) el.focus(); }, 0); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600' }, 'Other')),
+              S.otherOpen ? h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+                h('label', { for: 'other-answer', class: 'sr' }, 'Your answer'),
+                h('input', { id: 'other-answer', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: 'Say what you want instead', style: 'flex: 1 1 240px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
+                h('button', { class: 'pri', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Send answer')) : null)
+              : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
+                h('span', { style: 'font-weight: 500; color: #C3CCDA' }, 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')))) : null))));
+}
+function feedEntry(e, lk) {
+  if (e.k === 'said') return h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said' }, e.text));
+  if (e.k === 'note') return h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said', style: 'font-size: 12px; color: #9AA6BA' }, e.text));
+  if (e.k === 'error') return h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said', style: 'font-size: 13px; color: #FCA5A5; padding: 8px 10px; border: 1px solid rgba(248,113,113,.35); border-radius: 8px' }, e.text));
+  if (e.k === 'tool') return h('div', { style: 'display: flex; flex-direction: column' },
+    h('details', { style: 'border: 1px solid ' + (e.bad ? 'rgba(248,113,113,.45)' : '#232C3D') + '; border-radius: 8px; background: #0B0F17' },
+      h('summary', { class: 'mono', style: 'display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px; color: #9AA6BA' },
+        icon(I.chev, 12, { sw: '2.4' }), h('span', { style: 'color: ' + lk.color }, e.tool),
+        h('span', { style: 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1' }, e.text || ''),
+        e.done ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
+      h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border-top: 1px solid #232C3D; font-size: 11px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word' }, e.raw || '', e.out ? '\n\n→ ' + e.out : '')));
+  if (e.k === 'you') return h('div', { style: 'display: flex; flex-direction: column' },
+    h('div', { style: 'align-self: flex-end; max-width: 85%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px' },
+      h('p', { style: 'margin: 0; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere' }, (e.about ? '[' + e.about + '] ' : '') + e.text)));
+  return null;
+}
+function chatPane(mem, lk, full) {
+  const pad = full ? 'max(16px, calc(50% - 380px))' : '16px';
+  const working = mem.status === 'working';
+  const openId = curOpenId();
+  const it = openId ? S.items[openId] : null;
+  const aboutKey = S.m + ':' + openId;
+  const aboutOn = !!openId && !S.aboutOff[aboutKey];
+  const newChip = mem.lead && !aboutOn;
+  const f = S.feeds[S.m] || [];
+  const partial = S.partial[S.m];
+  const tail = f.length > 400 ? f.slice(-400) : f;
+  return h('aside', { class: 'pane', style: 'flex: ' + (full ? '1 1 auto' : '0 0 400px') + '; max-width: ' + (full ? 'none' : '400px') + '; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: #0E131D' },
+    h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px ' + pad + '; border-bottom: 1px solid #232C3D' },
+      h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-weight: 600' },
+        h('span', { style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + lk.color }), mem.displayName,
+        h('span', { style: 'font-weight: 400; font-size: 12px; color: #9AA6BA' }, 'live session')),
+      h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Change model', style: 'display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 11px; color: #C3CCDA' },
+        'pi · ' + shortModel(mem.model), icon(I.down, 12, { sw: '2.2' }))),
+    h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 16px ' + pad + '; display: flex; flex-direction: column; gap: 10px; min-height: 160px' },
+      f.length > tail.length ? h('p', { style: 'margin: 0; font-size: 12px; color: #9AA6BA' }, (f.length - tail.length) + ' earlier entries are not shown.') : null,
+      tail.length === 0 && !partial ? h('p', { style: 'margin: 0; color: #9AA6BA' }, mem.running ? 'Nothing said yet in this session.' : mem.displayName + "'s Pi starts when it is first needed. Say something to start it.") : null,
+      tail.map((e) => feedEntry(e, lk)),
+      partial ? h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said' }, partial)) : null,
+      working ? h('span', { class: 'live mono', style: 'font-size: 12px; color: #4ADE80' }, mem.displayName + ' is working') : null),
+    h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px ' + pad + '; border-top: 1px solid #232C3D' },
+      newChip ? h('div', { style: 'display: flex; min-width: 0' },
+        h('span', { style: 'display: inline-flex; align-items: center; gap: 7px; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 6px; border: 1px solid rgba(255,138,122,.45); background: rgba(255,138,122,.10); font-size: 12px; color: #FFB4A8; white-space: nowrap' },
+          icon(I.plus, 12, { sw: '2.4' }), 'Starts a new conversation')) : null,
+      aboutOn ? h('div', { style: 'display: flex; min-width: 0' },
+        h('span', { title: mem.lead && it && it.kind === 'conversation' ? 'Your message is added to this conversation. Remove to send something unrelated.' : 'Your message is about this item. Remove to send something unrelated.', style: 'display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; height: 28px; box-sizing: border-box; padding: 0 4px 0 10px; border-radius: 6px; border: 1px solid #334056; background: #131A27; font-size: 12px; color: #9AA6BA; white-space: nowrap' },
+          h('span', { style: 'flex: 0 0 auto' }, 'About'),
+          h('span', { class: 'mono', style: 'flex: 0 0 auto; color: #E6EBF4' }, openId),
+          h('span', { style: 'flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #C3CCDA' }, it ? it.title : ''),
+          h('button', { class: 'hv', onclick: () => { S.aboutOff[aboutKey] = true; render(); focusSay(); }, 'aria-label': 'Send without the open item', style: 'flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 4px; border: none; background: transparent; color: #9AA6BA' }, icon(I.x, 10, { sw: '2.6' })))) : null,
+      h('label', { for: 'say', class: 'sr' }, 'Message'),
+      h('textarea', { id: 'say', rows: '2', value: S.drafts[S.m] || '', oninput: (ev) => { S.drafts[S.m] = ev.target.value; },
+        onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(); } },
+        placeholder: working ? 'Steer the current run' : newChip ? 'Say what you want done. The Lead opens a conversation for it.' : 'Message ' + mem.displayName + '.',
+        style: 'width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (working ? lk.color : '#334056') + '; background: #0B0F17; line-height: 1.45' }),
+      h('div', { style: 'display: flex; align-items: center; gap: 8px' },
+        h('button', { class: 'hv', onclick: () => openSettings('agent'), style: 'display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0E131D; font-size: 13px; color: #9AA6BA' }, icon(I.sliders, 14), 'Settings'),
+        h('div', { style: 'flex: 1' }),
+        working ? h('button', { class: 'no', onclick: stopMember, style: 'display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600' }, icon(I.stop, 12), 'Stop') : null,
+        h('button', { class: 'pri', onclick: send, disabled: S.sending, style: 'display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, icon(I.send, 14, { sw: '2.4' }), working ? 'Steer' : 'Send'))));
+}
+
+// ---------- the new factory dialog ----------
+function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+function viewNewFactory() {
+  const nf = S.nf, tpls = (S.hub && S.hub.templates) || [];
+  return h('div', { style: 'position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; background: rgba(4, 7, 12, 0.72); overflow: auto' },
+    h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nf-title', style: 'width: 100%; max-width: 660px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
+      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
+        h('h2', { id: 'nf-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'New factory'),
+        h('button', { class: 'hv', onclick: () => { if (!nf.busy) { S.modal = null; render(); } }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
+      nf.busy ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+        h('p', { style: 'margin: 0; color: #C3CCDA' }, 'Starting ', h('span', { style: 'font-weight: 600; color: #E6EBF4' }, nf.name)),
+        h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px' },
+          ['Copy the template into the project folder', 'Set up a git worktree for the team, if the folder is a git repository', 'Register the factory; members start on Pi when first needed'].map((t, i) =>
+            h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: #E6EBF4' }, h('span', { class: 'live', style: 'width: 10px; height: 10px; border-radius: 50%; background: #FBBF24' }), h('span', null, t)))))
+      : h('div', { style: 'display: flex; flex-direction: column; gap: 18px' },
+        h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+          h('label', { for: 'nf-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
+          h('input', { id: 'nf-name', value: nf.name, oninput: (ev) => { nf.name = ev.target.value; nf.nameError = false; render(); }, placeholder: 'Notes Factory', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (nf.nameError ? '#F87171' : '#334056') + '; background: #0B0F17' }),
+          nf.nameError ? h('span', { style: 'font-size: 13px; color: #FCA5A5' }, 'Give the factory a name.') : null,
+          h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, location.host + '/f/' + (slug(nf.name) || 'your-factory'))),
+        h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+          h('label', { for: 'nf-folder', style: 'font-size: 13px; font-weight: 500' }, 'Project folder'),
+          h('input', { id: 'nf-folder', value: nf.folder, oninput: (ev) => { nf.folder = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
+          h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'The team reads and changes files in this folder. In a git repository it works on its own branches in a worktree.')),
+        h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
+          h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Template'),
+          tpls.map((t) => { const on = nf.tpl === t.id; return h('button', { class: 'hv', onclick: () => { nf.tpl = t.id; render(); }, 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid ' + (on ? '#7DB7FF' : '#334056') + '; background: ' + (on ? 'rgba(125,183,255,.08)' : '#0B0F17') },
+            h('span', { style: 'width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 4px solid ' + (on ? '#7DB7FF' : '#334056') + '; background: #0B0F17' }),
+            h('span', { style: 'font-weight: 600; flex: 0 0 auto' }, t.name),
+            h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, t.roles.join(' · '))); })),
+        nf.error ? h('p', { style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap' }, nf.error) : null,
+        h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' },
+          h('button', { class: 'hv', onclick: () => { S.modal = null; render(); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
+          h('button', { class: 'pri', onclick: launch, style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Launch factory')))));
+}
+
+// ---------- the switcher ----------
+function viewSwitcher() {
+  const facs = homeAll();
+  const swf = hubFactory(S.swFid) || hubFactory(S.fid) || { members: [], name: '', project: '' };
+  const items = swf.id === S.fid && S.fac ? S.fac.items : null;
+  return h('div', { style: 'position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 20px; background: rgba(4, 7, 12, 0.84); overflow: auto' },
+    h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sw-title', style: 'width: 100%; max-width: 1080px; box-sizing: border-box; display: flex; flex-wrap: wrap; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
+      h('div', { style: 'flex: 1 1 240px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 6px; background: #101622; border-right: 1px solid #232C3D' },
+        h('span', { style: 'font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA; padding: 4px 8px 8px' }, 'Factories'),
+        facs.map((f) => { const on = f.id === swf.id, st = statusOf(f); return h('button', { class: 'hv', onclick: () => { S.swFid = f.id; render(); }, 'aria-pressed': String(on), style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? '#4A5870' : 'transparent') + '; background: ' + (on ? '#1B2435' : '#101622') },
+          h('span', { style: 'font-weight: 600' }, f.name),
+          h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: ' + st[1] }, h('span', { style: 'width: 7px; height: 7px; border-radius: 50%; background: ' + st[1] }), st[0])); }),
+        h('div', { style: 'flex: 1; min-height: 12px' }),
+        h('button', { class: 'hv', onclick: goHome, style: 'height: 40px; padding: 0 12px; text-align: left; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, 'All factories')),
+      h('div', { style: 'flex: 999 1 520px; min-width: 0; box-sizing: border-box; padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 18px' },
+        h('div', { style: 'display: flex; align-items: flex-start; justify-content: space-between; gap: 12px' },
+          h('div', { style: 'display: flex; flex-direction: column; gap: 4px; min-width: 0' },
+            h('h2', { id: 'sw-title', style: 'margin: 0; font-size: 22px; font-weight: 600' }, swf.name),
+            h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, swf.project)),
+          h('button', { class: 'hv', onclick: () => { S.switcher = false; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
+        h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px' },
+          (swf.members || []).map((m) => {
+            const l = memberLook(m), list = items ? items.filter((it) => it.member === m.name) : null;
+            return h('button', { class: 'hv', onclick: () => { S.switcher = false; if (swf.id === S.fid) pickMember(m.name); else openFactory(swf.id, m.name, ''); }, style: 'display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 14px; min-height: 190px; border-radius: 10px; border: 1px solid ' + (swf.id === S.fid && m.name === S.m ? l.color : '#232C3D') + '; background: #101622' },
+              h('span', { style: 'display: flex; align-items: center; gap: 8px; width: 100%' },
+                h('span', { class: 'mono', style: 'font-size: 11px; padding: 3px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, m.displayName),
+                h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, String(m.key)),
+                h('span', { style: 'margin-left: auto; font-size: 12px; color: #9AA6BA' }, m.statusText)),
+              h('span', { style: 'display: flex; flex-direction: column; gap: 6px; flex: 1; width: 100%' },
+                h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, l.list + (list ? ' · ' + list.length : '')),
+                (list === null ? [{ t: 'Open the factory to see its lists' }] : list.length ? list.slice(0, 3).map((x) => ({ t: x.id + '  ' + x.title })) : [{ t: 'Nothing here yet' }]).map((x) =>
+                  h('span', { class: 'ellip', style: 'font-size: 13px; color: #D5DCE8; max-width: 100%' }, x.t))),
+              h('span', { class: 'mono', style: 'display: flex; justify-content: space-between; gap: 8px; width: 100%; font-size: 11px; color: #9AA6BA' },
+                h('span', null, shortModel(m.model)), h('span', null, money(m.cost) + ' in all')));
+          })))));
+}
+
+// ---------- settings ----------
+const TOOLS = [
+  ['read', 'Read a file in the working folder.', '{ path: string, offset?: number, limit?: number }'],
+  ['write', 'Create or overwrite a file.', '{ path: string, content: string }'],
+  ['edit', 'Replace part of a file.', '{ path: string, edits: [{ oldText, newText }] }'],
+  ['bash', 'Run a shell command in the working folder.', '{ command: string, timeout?: number }'],
+  ['grep', 'Search file contents.', '{ pattern: string, path?: string }'],
+  ['find', 'Find paths with glob patterns.', '{ pattern: string, path?: string }'],
+  ['ls', 'List a folder.', '{ path?: string }'],
+  ['codemode', 'Write a script that calls the other tools, when Pi is set up for it.', '{ code: string }']
+];
+function viewSettings() {
+  const mem = cur() || { name: '', displayName: '' }, f = S.fac || {};
+  const page = S.settings;
+  const meta = {
+    agent: [mem.displayName + ' settings', 'What this member runs on. Model and thinking apply at once; a new name applies from its next message.'],
+    prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with.'],
+    tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
+    factory: ['Factory config', 'Set when the factory was launched.'],
+    models: ['Team models', 'Which model each member of ' + (f.name || '') + ' runs on.'],
+    keys: ['Hotkeys', 'They work when you are not typing in a box.']
+  }[page] || ['', ''];
+  const nav = [['h', 'Member: ' + mem.displayName], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['h', 'Factory'], ['models', 'Team models'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']];
+  return h('div', { style: 'position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 20px; background: rgba(4, 7, 12, 0.84); overflow: auto' },
+    h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'set-title', style: 'width: 100%; max-width: 920px; box-sizing: border-box; display: flex; flex-wrap: wrap; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
+      h('div', { style: 'flex: 1 1 200px; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: #101622; border-right: 1px solid #232C3D' },
+        nav.map((n) => n[0] === 'h' ? h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA; padding: 12px 10px 4px' }, n[1])
+          : h('button', { class: 'hv', onclick: () => openSettings(n[0]), 'aria-pressed': String(n[0] === page), style: 'height: 40px; padding: 0 10px; text-align: left; border-radius: 8px; border: 1px solid ' + (n[0] === page ? '#4A5870' : 'transparent') + '; background: ' + (n[0] === page ? '#1B2435' : '#101622') + '; color: ' + (n[0] === page ? '#E6EBF4' : '#C3CCDA') + '; font-weight: 500' }, n[1]))),
+      h('div', { style: 'flex: 999 1 480px; min-width: 0; box-sizing: border-box; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 18px; min-height: 520px' },
+        h('div', { style: 'display: flex; align-items: flex-start; justify-content: space-between; gap: 12px' },
+          h('div', { style: 'display: flex; flex-direction: column; gap: 4px' },
+            h('h2', { id: 'set-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, meta[0]),
+            h('span', { style: 'color: #9AA6BA; font-size: 13px' }, meta[1])),
+          h('div', { style: 'display: flex; align-items: center; gap: 10px' },
+            S.saved ? h('span', { style: 'font-size: 13px; color: #4ADE80' }, S.saved) : null,
+            h('button', { class: 'hv', onclick: () => { S.settings = null; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' })))),
+        page === 'agent' ? setAgent(mem) : page === 'prompt' ? setPrompt(mem) : page === 'tools' ? setTools(mem) : page === 'models' ? setModels() : page === 'factory' ? setFactory(f) : setKeys())));
+}
+function card(...kids) { return h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' }, kids); }
+function setAgent(mem) {
+  const lk = memberLook(mem), ctx = mem.context || {};
+  const ctxText = ctx.window ? Math.round((ctx.tokens || 0) / 1000) + 'k of ' + Math.round(ctx.window / 1000) + 'k tokens' : 'Not known until the member has worked';
+  const think = mem.thinking || 'medium';
+  const models = S.models;
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    h('div', { style: 'display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
+      h('label', { for: 'ag-name', style: 'font-weight: 600' }, 'Name'),
+      h('div', { style: 'display: flex; gap: 8px' },
+        h('input', { id: 'ag-name', value: S.agName !== undefined && S.agNameFor === mem.name ? S.agName : mem.displayName, oninput: (ev) => { S.agName = ev.target.value; S.agNameFor = mem.name; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); patchMember(mem.name, { displayName: S.agName || '' }, 'Saved.'); } }, placeholder: 'No name yet', style: 'flex: 1; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
+        h('button', { class: 'hv', onclick: () => patchMember(mem.name, { displayName: S.agNameFor === mem.name ? (S.agName || '') : mem.displayName }, 'Saved.'), style: 'height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Save')),
+      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Worker ' + mem.name + ' in the factory definition.')),
+    card(h('div', { style: 'display: flex; justify-content: space-between; gap: 12px' }, h('span', { style: 'font-weight: 600' }, 'Context'), h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, ctxText)),
+      h('div', { role: 'img', 'aria-label': ctxText, style: 'height: 10px; border-radius: 999px; background: #0B0F17; border: 1px solid #232C3D; overflow: hidden' }, h('div', { style: 'height: 100%; width: ' + Math.min(100, ctx.percent || 0) + '%; background: ' + lk.color })),
+      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Pi summarises older messages when the context is nearly full.')),
+    card(h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap' },
+        h('span', { style: 'font-weight: 600' }, 'Model'),
+        h('div', { style: 'display: flex; align-items: center; gap: 8px' }, h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Thinking'),
+          h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
+            ['off', 'low', 'medium', 'high'].map((t) => h('button', { onclick: () => patchMember(mem.name, { thinking: t }, 'Thinking set to ' + t + '.'), 'aria-pressed': String(think === t), style: 'height: 32px; padding: 0 12px; border: none; font-size: 13px; background: ' + (think === t ? '#E6EBF4' : '#0B0F17') + '; color: ' + (think === t ? '#0B0F17' : '#C3CCDA') }, t))))),
+      models === null ? h('span', { style: 'color: #9AA6BA' }, 'Asking Pi which models it can reach…')
+        : h('div', { style: 'display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto' }, models.map((mo) => {
+          const id = mo.provider + '/' + mo.id, on = id === mem.model;
+          return h('button', { class: 'hv', onclick: () => patchMember(mem.name, { model: id }, 'Now on ' + mo.id + '.'), 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; text-align: left; min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid ' + (on ? lk.color : '#334056') + '; background: ' + (on ? lk.tint : '#0B0F17') },
+            h('span', { style: 'width: 14px; height: 14px; flex: 0 0 auto; border-radius: 50%; box-sizing: border-box; border: 4px solid ' + (on ? lk.color : '#334056') + '; background: #0B0F17' }),
+            h('span', { class: 'mono', style: 'font-size: 13px' }, id),
+            h('span', { style: 'margin-left: auto; font-size: 12px; color: #9AA6BA; text-align: right' }, (mo.name || '') + (mo.contextWindow ? ' · ' + Math.round(mo.contextWindow / 1000) + 'k' : '') + ((mo.input || []).indexOf('image') >= 0 ? ' · images' : '')));
+        })),
+      h('button', { class: 'hv', onclick: () => { S.models = null; render(); loadModels(true); }, style: 'align-self: flex-start; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, 'Ask Pi again')));
+}
+const PROMPT_SECS = [
+  ['role', 'Role', 2, 'One or two sentences: who this member is and what it is responsible for.'],
+  ['does', 'What it does', 4, '- Break the request into small tasks\n- Hand each task to the member best placed to do it\n- Report back when something is done or blocked'],
+  ['never', 'What it must not do', 3, '- Never start a build without a Yes from the person\n- Never change files outside the project folder'],
+  ['report', 'How it reports', 3, 'Say what changed, what is left and what you need from the person. Keep a report under ten lines.'],
+  ['done', 'When the work counts as done', 2, 'The tests pass, the reviewer has approved, and the person has been told.'],
+  ['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.']
+];
+function setPrompt(mem) {
+  if (!S.prompt || S.promptFor !== mem.name) return h('span', { style: 'color: #9AA6BA' }, 'Reading the prompt…');
+  const sec = S.prompt.sections;
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    PROMPT_SECS.map((d) => {
+      const val = sec[d[0]] || '';
+      return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+        h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px' },
+          h('label', { for: 'ps-' + d[0], style: 'font-weight: 600' }, d[1]),
+          !val ? h('button', { class: 'hv', onclick: () => { sec[d[0]] = d[3]; S.prompt.dirty = true; render(); }, style: 'height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, 'Start from the example') : null),
+        h('textarea', { id: 'ps-' + d[0], rows: String(Math.max(d[2], Math.min(14, val.split('\n').length + 1))), value: val, oninput: (ev) => { sec[d[0]] = ev.target.value; S.prompt.dirty = true; soon('pd', render, 300); }, placeholder: d[3], style: 'box-sizing: border-box; width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }));
+    }),
+    h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
+      h('span', { style: 'font-size: 12px; color: #9AA6BA; flex: 1' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
+      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { await patchMember(mem.name, { sections: sec }, 'Prompt saved. It applies from the next message.'); S.prompt.dirty = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt')));
+}
+function setTools(mem) {
+  const off = mem.toolsOff || [];
+  const lk = memberLook(mem);
+  const groups = [['Coding', TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }))], ['Skills', (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, what: 'A skill Pi loads for this member.', params: 'skill, no parameters' }))]];
+  const all = groups.reduce((a, g) => a.concat(g[1]), []);
+  const toggle = (key) => { const now = off.indexOf(key) >= 0 ? off.filter((x) => x !== key) : off.concat([key]); patchMember(mem.name, { toolsOff: now }, 'Applies from the next message.'); };
+  const sw = (t) => { const on = off.indexOf(t.key) < 0; return h('button', { role: 'switch', 'aria-checked': String(on), 'aria-label': t.name, onclick: () => toggle(t.key), style: 'flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: ' + (on ? '#4ADE80' : '#0B0F17') + '; display: flex; justify-content: ' + (on ? 'flex-end' : 'flex-start') }, h('span', { style: 'width: 20px; height: 20px; border-radius: 50%; background: ' + (on ? '#06240F' : '#9AA6BA') })); };
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 16px' },
+    h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap' },
+      h('span', { style: 'font-size: 13px; color: #9AA6BA' }, all.filter((t) => off.indexOf(t.key) < 0).length + ' of ' + all.length + ' on for ' + mem.displayName + ' in ' + ((S.fac && S.fac.name) || '')),
+      h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
+        [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => h('button', { onclick: () => { S.toolView = x[0]; render(); }, 'aria-pressed': String(S.toolView === x[0]), style: 'height: 32px; padding: 0 12px; border: none; font-size: 13px; background: ' + (S.toolView === x[0] ? '#E6EBF4' : '#0B0F17') + '; color: ' + (S.toolView === x[0] ? '#0B0F17' : '#C3CCDA') }, x[1])))),
+    groups.filter((g) => g[1].length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
+      h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, g[0]),
+      S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px' },
+        g[1].map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
+          h('span', { class: 'mono ellip', style: 'font-size: 13px; min-width: 0; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name), sw(t))))
+        : g[1].map((t) => h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
+          h('div', { style: 'display: flex; align-items: flex-start; gap: 14px' },
+            h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0' },
+              h('span', { class: 'mono', style: 'font-size: 13px; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name),
+              h('span', { style: 'font-size: 13px; color: #C3CCDA' }, t.what)), sw(t)),
+          S.toolView === 'params' ? h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border: 1px solid #232C3D; border-radius: 6px; background: #0B0F17; font-size: 12px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word' }, t.params) : null)))),
+    (mem.skills || []).length ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Skills are listed once the member has started; Pi reports them then.'),
+    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Tools added by Pi extensions are not listed here: Pi does not report them to rig-roll. They stay on.'));
+}
+function setModels() {
+  const ms = members();
+  const models = S.models;
+  const used = []; ms.forEach((m) => { if (m.model && used.indexOf(m.model) < 0) used.push(m.model); });
+  const extra = (models || []).filter((mo) => mo.provider === 'anthropic').map((mo) => mo.provider + '/' + mo.id).slice(0, 6);
+  const chips = used.concat(extra.filter((x) => used.indexOf(x) < 0)).slice(0, 8);
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
+    h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
+      ms.map((m) => { const l = memberLook(m); return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
+        h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; flex: 0 0 120px; font-weight: 600' }, h('span', { style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + l.color }), m.displayName),
+        h('div', { style: 'display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 320px' },
+          chips.map((c) => { const on = c === m.model; return h('button', { class: 'hv', onclick: () => patchMember(m.name, { model: c }, m.displayName + ' is now on ' + shortModel(c) + '.'), 'aria-pressed': String(on), style: 'height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid ' + (on ? l.color : '#334056') + '; background: ' + (on ? l.tint : '#0B0F17') + '; color: ' + (on ? '#E6EBF4' : '#C3CCDA') + '; font-family: \'JetBrains Mono\', monospace; font-size: 12px' }, shortModel(c)); }),
+          models && models.length ? h('select', { 'aria-label': 'Another model for ' + m.displayName, onchange: (ev) => { if (ev.target.value) patchMember(m.name, { model: ev.target.value }, m.displayName + ' is now on ' + shortModel(ev.target.value) + '.'); }, style: 'font-family: \'JetBrains Mono\', monospace; font-size: 12px' },
+            h('option', { value: '' }, 'Other model…'), models.map((mo) => h('option', { value: mo.provider + '/' + mo.id }, mo.provider + '/' + mo.id))) : null)); })),
+    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, models === null ? 'Asking Pi which models it can reach…' : 'The list is whatever models Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.'));
+}
+function setFactory(f) {
+  const row = (k, v) => h('div', { style: 'display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
+    h('span', { style: 'flex: 0 0 140px; color: #9AA6BA; font-size: 13px' }, k), v instanceof Node ? v : h('span', { class: 'mono', style: 'flex: 1 1 240px; min-width: 0; font-size: 13px; word-break: break-word' }, v));
+  const input = (id, val, key, ph) => h('div', { style: 'flex: 1 1 240px; display: flex; gap: 8px' },
+    h('input', { id, value: S[key] !== null ? S[key] : val, oninput: (ev) => { S[key] = ev.target.value; }, placeholder: ph || '', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }),
+    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null ? S[key] : val; patchConfig(key === 'cfgName' ? { name: v } : { mission: v }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
+      row('Name', input('cfg-name', f.name || '', 'cfgName')),
+      row('Address', f.address || ''),
+      row('Project folder', f.project || ''),
+      row('Works in', f.git ? (f.work + ' (a git worktree; each conversation gets its own branch)') : f.project + ' itself: it is not a git repository, so there is no branch to review and no merge card.'),
+      row('State folder', f.stateDir || ''),
+      row('Template', f.template || ''),
+      row('Blueprint', (f.stages || []).join(' → ')),
+      row('Members', members().map((m) => m.name).join(', ')),
+      f.mx ? row('Mission', input('cfg-mission', f.mission || '', 'cfgMission', 'mission id, e.g. mission-vuhq')) : null,
+      row('Agent runner', 'pi --mode rpc')),
+    card(h('span', { style: 'font-weight: 600' }, 'Export'),
+      h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Write this factory\'s definition to a new folder as an Open Factory Spec folder.'),
+      h('div', { style: 'display: flex; gap: 8px' },
+        h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, placeholder: '~/factories/' + (S.fid || 'factory'), style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
+        h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/export', { dir: S.exportDir }); S.saved = 'Exported.'; S.exportDir = ''; soon('saved', () => { S.saved = ''; render(); }, 3000); render(); } catch (e) { toast(e.message); } }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Export'))));
+}
+function setKeys() {
+  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['C', 'Start a new conversation with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
+  return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
+    rows.map((r) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #232C3D' },
+      h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 12px; border: 1px solid #334056; border-radius: 5px; padding: 2px 8px; background: #0B0F17' }, r[0])),
+      h('span', { style: 'flex: 1; min-width: 0' }, r[1]))));
+}
+
+// ---------- rendering ----------
+let queued = false;
+function render() { if (queued) return; queued = true; requestAnimationFrame(draw); }
+function draw() {
+  queued = false;
+  const feedEl = document.getElementById('feed');
+  const stick = !feedEl || feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 80;
+  const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: 100vh; min-height: 640px; display: flex; flex-direction: column; background: #0B0F17; color: #E6EBF4; font-family: \'IBM Plex Sans\', system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
+    S.view === 'home' ? viewHome() : viewFactory(),
+    S.modal === 'new' ? viewNewFactory() : null,
+    S.switcher ? viewSwitcher() : null,
+    S.settings && S.view === 'factory' ? viewSettings() : null,
+    S.toast ? h('div', { class: 'toast', role: 'alert' }, S.toast) : null);
+  const app = document.getElementById('app');
+  if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree);
+  const fe = document.getElementById('feed');
+  if (fe && stick) fe.scrollTop = fe.scrollHeight;
+  document.title = S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll';
+}
+readAddress();
+enter();
+</script>
+</body>
+</html>

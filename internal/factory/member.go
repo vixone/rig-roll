@@ -1,0 +1,654 @@
+package factory
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"rigroll/internal/pirun"
+	"rigroll/internal/store"
+)
+
+// Member is one standing agent of the team: a worker of the factory's
+// definition and the Pi process that plays it.
+type Member struct {
+	f     *Factory
+	Name  string // the worker's folder name
+	Role  string // the worker's role in the spec
+	Index int
+
+	askMu   sync.Mutex // the engine asks one thing at a time
+	startMu sync.Mutex
+
+	mu          sync.Mutex
+	proc        *pirun.Proc
+	closing     bool
+	status      string // idle | working | ended
+	busy        bool
+	idle        chan struct{} // closed while the member is not working
+	runText     string        // the last thing said in the current run
+	lastText    string        // the last thing said in the last finished run
+	aborted     bool
+	activity    string // what the engine has it on, e.g. "Working on T-4"
+	replyTo     string // a conversation the member's next answer belongs to
+	needRestart bool
+	ctx         ContextUsage
+	liveModel   *ModelRef
+	tail        []string // the last lines Pi wrote on stderr
+}
+
+// ContextUsage is how full a member's context is.
+type ContextUsage struct {
+	Tokens  int     `json:"tokens"`
+	Window  int     `json:"window"`
+	Percent float64 `json:"percent"`
+}
+
+// ErrEnded is returned when a member's Pi exits during a request.
+var ErrEnded = errors.New("this member's Pi ended")
+
+var errClosed = errors.New("the factory is stopping")
+
+func (m *Member) state() *MemberState { return m.f.st.Members[m.Name] }
+
+// DisplayName is the name the owner gave the member, or its worker name.
+func (m *Member) DisplayName() string {
+	m.f.mu.Lock()
+	defer m.f.mu.Unlock()
+	return m.displayName()
+}
+
+func (m *Member) displayName() string {
+	if ms := m.state(); ms != nil && ms.DisplayName != "" {
+		return ms.DisplayName
+	}
+	return Title(m.Name)
+}
+
+// Title capitalises a worker name for display: "code-review" is "Code review".
+func Title(s string) string {
+	s = strings.ReplaceAll(strings.ReplaceAll(s, "-", " "), "_", " ")
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+func (m *Member) idleChan() chan struct{} {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.idle
+}
+
+// Busy reports whether the member is working.
+func (m *Member) Busy() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.busy
+}
+
+func (m *Member) setBusy(b bool) {
+	m.mu.Lock()
+	if b == m.busy {
+		m.mu.Unlock()
+		return
+	}
+	m.busy = b
+	if b {
+		m.idle = make(chan struct{})
+		m.status = "working"
+	} else {
+		close(m.idle)
+		if m.proc != nil {
+			m.status = "idle"
+		}
+	}
+	m.mu.Unlock()
+	m.f.emitMember(m)
+}
+
+// ensure makes sure the member's Pi is running, starting it or restarting it
+// for a changed prompt or tool switch when it is idle.
+func (m *Member) ensure() error {
+	m.startMu.Lock()
+	defer m.startMu.Unlock()
+	select {
+	case <-m.f.closed:
+		return errClosed
+	default:
+	}
+	m.mu.Lock()
+	p, restart, busy := m.proc, m.needRestart, m.busy
+	m.mu.Unlock()
+	if p != nil && !(restart && !busy) {
+		return nil
+	}
+	if p != nil {
+		m.mu.Lock()
+		m.closing = true
+		m.mu.Unlock()
+		p.Stop(10 * time.Second)
+	}
+	return m.start()
+}
+
+func (m *Member) start() error {
+	f := m.f
+	f.mu.Lock()
+	prompt := f.composePrompt(m)
+	ms := *m.state()
+	ms.ToolsOff = append([]string(nil), ms.ToolsOff...)
+	f.mu.Unlock()
+	run := filepath.Join(f.dir, "run")
+	agents := filepath.Join(f.dir, "agents")
+	for _, d := range []string{run, agents, filepath.Join(f.dir, "sessions")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			return err
+		}
+	}
+	promptFile := filepath.Join(run, m.Name+".prompt.md")
+	if err := store.WriteFile(promptFile, []byte(prompt)); err != nil {
+		return err
+	}
+	args := []string{"--session-id", ms.SessionID, "--session-dir", filepath.Join(f.dir, "sessions"), "--append-system-prompt", promptFile}
+	if ms.Model != nil {
+		args = append(args, "--model", ms.Model.String())
+	}
+	if ms.Thinking != "" {
+		args = append(args, "--thinking", ms.Thinking)
+	}
+	var tools, skillsOff []string
+	for _, t := range ms.ToolsOff {
+		if name, ok := strings.CutPrefix(t, "skill:"); ok {
+			skillsOff = append(skillsOff, name)
+		} else {
+			tools = append(tools, t)
+		}
+	}
+	if len(tools) > 0 {
+		args = append(args, "--exclude-tools", strings.Join(tools, ","))
+	}
+	if len(skillsOff) > 0 && len(ms.Skills) > 0 {
+		// Pi has no switch for one skill, so the rest are loaded by hand.
+		args = append(args, "--no-skills")
+		var names []string
+		for n := range ms.Skills {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			if !contains(skillsOff, n) {
+				args = append(args, "--skill", ms.Skills[n])
+			}
+		}
+	}
+	if f.opt.ExtraArgs != nil {
+		args = append(args, f.opt.ExtraArgs(m.Name)...)
+	}
+	var env []string
+	if f.opt.Env != nil {
+		env = f.opt.Env(m.Name)
+	}
+	raw, err := os.OpenFile(filepath.Join(agents, m.Name+".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	errLog, err := os.OpenFile(filepath.Join(agents, m.Name+".stderr.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		raw.Close()
+		return err
+	}
+	tail := &tailWriter{w: errLog, m: m}
+	p, err := pirun.Start(pirun.Config{Args: args, Dir: f.work, Env: env, Stderr: tail, Raw: raw}, m.onEvent)
+	if err != nil {
+		raw.Close()
+		errLog.Close()
+		return err
+	}
+	m.mu.Lock()
+	m.proc, m.closing, m.needRestart, m.status, m.tail = p, false, false, "idle", nil
+	if m.busy {
+		m.busy = false
+		close(m.idle)
+	}
+	m.mu.Unlock()
+	go func() {
+		<-p.Done()
+		raw.Close()
+		errLog.Close()
+		m.exited(p)
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if resp, err := p.Call(ctx, map[string]any{"type": "get_state"}); err == nil {
+		var st struct {
+			Model *struct {
+				ID       string `json:"id"`
+				Provider string `json:"provider"`
+			} `json:"model"`
+			ThinkingLevel string `json:"thinkingLevel"`
+		}
+		json.Unmarshal(resp.Data, &st)
+		f.mu.Lock()
+		if st.Model != nil {
+			m.liveModel = &ModelRef{st.Model.Provider, st.Model.ID}
+			if m.state().Model == nil {
+				m.state().Model = &ModelRef{st.Model.Provider, st.Model.ID}
+			}
+		}
+		if m.state().Thinking == "" {
+			m.state().Thinking = st.ThinkingLevel
+		}
+		f.saveState()
+		f.mu.Unlock()
+	} else {
+		select {
+		case <-p.Done():
+			return fmt.Errorf("%s's Pi ended as it started. %s", m.Name, m.stderrTail())
+		default:
+		}
+	}
+	if resp, err := p.Call(ctx, map[string]any{"type": "get_commands"}); err == nil {
+		var c struct {
+			Commands []struct {
+				Name, Source string
+				SourceInfo   struct{ Path string } `json:"sourceInfo"`
+			}
+		}
+		json.Unmarshal(resp.Data, &c)
+		skills := map[string]string{}
+		for _, cmd := range c.Commands {
+			if cmd.Source == "skill" {
+				skills[strings.TrimPrefix(cmd.Name, "skill:")] = cmd.SourceInfo.Path
+			}
+		}
+		f.mu.Lock()
+		if len(skillsOff) == 0 || len(m.state().Skills) == 0 {
+			m.state().Skills = skills
+		}
+		f.saveState()
+		f.mu.Unlock()
+	}
+	go m.refreshStats()
+	f.emitMember(m)
+	return nil
+}
+
+type tailWriter struct {
+	w *os.File
+	m *Member
+}
+
+func (t *tailWriter) Write(b []byte) (int, error) {
+	t.m.mu.Lock()
+	for _, line := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
+		if strings.TrimSpace(line) != "" {
+			t.m.tail = append(t.m.tail, line)
+		}
+	}
+	if len(t.m.tail) > 8 {
+		t.m.tail = t.m.tail[len(t.m.tail)-8:]
+	}
+	t.m.mu.Unlock()
+	return t.w.Write(b)
+}
+
+func (m *Member) stderrTail() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.tail) == 0 {
+		return "It wrote nothing on stderr."
+	}
+	return "Its last lines on stderr:\n" + strings.Join(m.tail, "\n")
+}
+
+func (m *Member) exited(p *pirun.Proc) {
+	m.mu.Lock()
+	if m.proc != p {
+		m.mu.Unlock()
+		return
+	}
+	closing := m.closing
+	m.proc = nil
+	if m.busy {
+		m.busy = false
+		close(m.idle)
+	}
+	if closing {
+		m.status = "idle"
+	} else {
+		m.status = "ended"
+	}
+	m.mu.Unlock()
+	if !closing {
+		m.f.emit(Event{Kind: "error", Member: m.Name, Text: "This member's Pi ended unexpectedly. The next message starts it again with the same session. " + m.stderrTail()})
+	}
+	m.f.emitMember(m)
+	m.f.changed()
+}
+
+func (m *Member) shutdown() {
+	m.mu.Lock()
+	p := m.proc
+	m.closing = true
+	m.mu.Unlock()
+	if p != nil {
+		p.Stop(10 * time.Second)
+	}
+}
+
+func (m *Member) running() *pirun.Proc {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.proc
+}
+
+// onEvent turns what Pi says into page events.
+func (m *Member) onEvent(e pirun.Event) {
+	f := m.f
+	switch e.Type {
+	case "agent_start":
+		m.setBusy(true)
+	case "message_update":
+		var u struct {
+			E struct{ Type, Delta string } `json:"assistantMessageEvent"`
+		}
+		e.Decode(&u)
+		if u.E.Type == "text_delta" && u.E.Delta != "" {
+			f.emit(Event{Kind: "delta", Member: m.Name, Text: u.E.Delta})
+		}
+	case "message_end":
+		var msg struct {
+			Message struct {
+				Role         string
+				Content      json.RawMessage
+				StopReason   string `json:"stopReason"`
+				ErrorMessage string `json:"errorMessage"`
+			}
+		}
+		e.Decode(&msg)
+		if msg.Message.Role != "assistant" {
+			return
+		}
+		var parts []struct{ Type, Text string }
+		json.Unmarshal(msg.Message.Content, &parts)
+		var said []string
+		for _, p := range parts {
+			if p.Type == "text" && strings.TrimSpace(p.Text) != "" {
+				said = append(said, p.Text)
+			}
+		}
+		if text := strings.Join(said, "\n\n"); text != "" {
+			m.mu.Lock()
+			m.runText = text
+			m.mu.Unlock()
+			f.emit(Event{Kind: "text", Member: m.Name, Text: text})
+		}
+		if msg.Message.StopReason == "error" {
+			f.emit(Event{Kind: "error", Member: m.Name, Text: "The model call failed: " + msg.Message.ErrorMessage})
+		}
+	case "tool_execution_start":
+		var t struct {
+			ID   string         `json:"toolCallId"`
+			Name string         `json:"toolName"`
+			Args map[string]any `json:"args"`
+		}
+		e.Decode(&t)
+		raw, _ := json.MarshalIndent(t.Args, "", "  ")
+		if code, ok := t.Args["code"].(string); ok {
+			raw = []byte(code)
+		}
+		f.emit(Event{Kind: "tool", Member: m.Name, Tool: t.Name, ID: t.ID, Text: argsSaid(t.Args), Raw: clip(string(raw), 8000)})
+	case "tool_execution_end":
+		var t struct {
+			ID     string `json:"toolCallId"`
+			Result struct {
+				Content []struct{ Type, Text string }
+			} `json:"result"`
+			IsError bool `json:"isError"`
+		}
+		e.Decode(&t)
+		var out []string
+		for _, c := range t.Result.Content {
+			if c.Type == "text" {
+				out = append(out, c.Text)
+			}
+		}
+		f.emit(Event{Kind: "tool_end", Member: m.Name, ID: t.ID, Bad: t.IsError, Raw: clip(strings.Join(out, "\n"), 4000)})
+	case "agent_settled":
+		var s struct{ Aborted bool }
+		e.Decode(&s)
+		m.mu.Lock()
+		m.lastText, m.aborted = m.runText, s.Aborted
+		replyTo, text := m.replyTo, m.runText
+		m.replyTo = ""
+		m.mu.Unlock()
+		if replyTo != "" && text != "" {
+			f.addBlock(replyTo, Block{Who: m.Name, To: "you", Text: text})
+		}
+		m.setBusy(false)
+		go m.refreshStats()
+		f.changed()
+	case "extension_error":
+		var x struct{ Error string }
+		e.Decode(&x)
+		f.emit(Event{Kind: "error", Member: m.Name, Text: "An extension failed: " + x.Error})
+	case "auto_retry_start":
+		var x struct {
+			ErrorMessage string `json:"errorMessage"`
+		}
+		e.Decode(&x)
+		f.emit(Event{Kind: "note", Member: m.Name, Text: "The model call failed and is being tried again: " + x.ErrorMessage})
+	case "compaction_start":
+		f.emit(Event{Kind: "note", Member: m.Name, Text: "Summarising older messages to make room in the context."})
+	}
+}
+
+// argsSaid is the one argument of a tool call a person wants to see.
+func argsSaid(args map[string]any) string {
+	for _, k := range []string{"command", "path", "file_path", "pattern", "query", "url", "code"} {
+		if v, ok := args[k].(string); ok && v != "" {
+			v = strings.TrimSpace(v)
+			if k == "code" {
+				lines := strings.Split(v, "\n")
+				for _, l := range lines {
+					if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(t, "// @options") {
+						v = t
+						break
+					}
+				}
+			}
+			return clip(v, 300)
+		}
+	}
+	if len(args) == 0 {
+		return ""
+	}
+	b, _ := json.Marshal(args)
+	return clip(string(b), 300)
+}
+
+func clip(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + " ..."
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Member) refreshStats() {
+	p := m.running()
+	if p == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	resp, err := p.Call(ctx, map[string]any{"type": "get_session_stats"})
+	if err != nil {
+		return
+	}
+	var s struct {
+		Cost         float64 `json:"cost"`
+		ContextUsage *struct {
+			Tokens        *int     `json:"tokens"`
+			ContextWindow int      `json:"contextWindow"`
+			Percent       *float64 `json:"percent"`
+		} `json:"contextUsage"`
+	}
+	json.Unmarshal(resp.Data, &s)
+	f := m.f
+	f.mu.Lock()
+	ms := m.state()
+	if d := s.Cost - ms.Cost; d > 0 {
+		f.st.Spend[today()] += d
+	}
+	ms.Cost = s.Cost
+	f.saveState()
+	f.mu.Unlock()
+	m.mu.Lock()
+	if c := s.ContextUsage; c != nil {
+		m.ctx.Window = c.ContextWindow
+		if c.Tokens != nil {
+			m.ctx.Tokens = *c.Tokens
+		}
+		if c.Percent != nil {
+			m.ctx.Percent = *c.Percent
+		}
+	}
+	m.mu.Unlock()
+	f.emitMember(m)
+	f.changed()
+}
+
+// ask sends the member one request from the engine and waits until it has
+// finished. It returns the member's last message.
+func (m *Member) ask(text string) (reply string, aborted bool, err error) {
+	m.askMu.Lock()
+	defer m.askMu.Unlock()
+	for tries := 0; ; tries++ {
+		if err := m.ensure(); err != nil {
+			return "", false, err
+		}
+		p := m.running()
+		if p == nil {
+			return "", false, ErrEnded
+		}
+		select {
+		case <-m.idleChan():
+		case <-p.Done():
+			return "", false, ErrEnded
+		case <-m.f.closed:
+			return "", false, errClosed
+		}
+		m.mu.Lock()
+		if m.busy {
+			m.mu.Unlock()
+			continue
+		}
+		m.busy, m.idle, m.status, m.runText, m.aborted = true, make(chan struct{}), "working", "", false
+		done := m.idle
+		m.mu.Unlock()
+		m.f.emitMember(m)
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		resp, err := p.Call(ctx, map[string]any{"type": "prompt", "message": text})
+		cancel()
+		if err != nil {
+			m.setBusy(false)
+			if strings.Contains(err.Error(), "already") && tries < 3 {
+				time.Sleep(500 * time.Millisecond)
+				continue
+			}
+			return "", false, err
+		}
+		var d struct{ Disposition string }
+		json.Unmarshal(resp.Data, &d)
+		if d.Disposition == "handled" {
+			m.setBusy(false)
+			return "", false, nil
+		}
+		select {
+		case <-done:
+		case <-p.Done():
+			return "", false, ErrEnded
+		case <-m.f.closed:
+			return "", false, errClosed
+		}
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return m.lastText, m.aborted, nil
+	}
+}
+
+// say gives the owner's words to the member: as a steer while it works, as
+// a new request when it is idle. replyTo names a conversation its answer
+// belongs to.
+func (m *Member) say(text, replyTo string) error {
+	if err := m.ensure(); err != nil {
+		return err
+	}
+	p := m.running()
+	if p == nil {
+		return ErrEnded
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	m.mu.Lock()
+	working := m.busy
+	if !working {
+		m.busy, m.idle, m.status, m.runText, m.aborted = true, make(chan struct{}), "working", "", false
+	}
+	if replyTo != "" {
+		m.replyTo = replyTo
+	}
+	m.mu.Unlock()
+	m.f.emitMember(m)
+	if working {
+		_, err := p.Call(ctx, map[string]any{"type": "steer", "message": text})
+		return err
+	}
+	resp, err := p.Call(ctx, map[string]any{"type": "prompt", "message": text})
+	if err != nil && strings.Contains(err.Error(), "already") {
+		// It started working in the meantime: steer instead.
+		_, err = p.Call(ctx, map[string]any{"type": "steer", "message": text})
+		return err
+	}
+	if err != nil {
+		m.setBusy(false)
+		return err
+	}
+	var d struct{ Disposition string }
+	json.Unmarshal(resp.Data, &d)
+	if d.Disposition == "handled" {
+		m.setBusy(false)
+	}
+	return nil
+}
+
+// stop ends the member's current turn: queued messages are dropped, then
+// the run is aborted.
+func (m *Member) stop() error {
+	p := m.running()
+	if p == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	p.Call(ctx, map[string]any{"type": "clear_queue"})
+	_, err := p.Call(ctx, map[string]any{"type": "abort"})
+	return err
+}

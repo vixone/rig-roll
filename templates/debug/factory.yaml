@@ -1,0 +1,21 @@
+schemaVersion: "0.1"
+name: Debug and fix
+description: A Lead, an Investigator who finds the cause, and a Fixer who fixes it with a test.
+repositories:
+  - owner: any
+    name: any
+workerDefaults:
+  model: included
+blueprint:
+  worker: lead
+  start:
+    to: investigate
+  stages:
+    investigate:
+      worker: investigator
+      prompt: Reproduce the problem the owner describes, find its cause, and say how to fix it. Change no product code.
+      to: fix
+    fix:
+      worker: fixer
+      prompt: Write a test that fails because of the problem, fix the cause, run the tests, and commit on the branch you are on.
+      to: end

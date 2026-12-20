@@ -1,0 +1,548 @@
+package factory
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+
+	"rigroll/internal/store"
+)
+
+// Item is one conversation (on the Lead's list) or one piece of work (on
+// another member's list).
+type Item struct {
+	ID        string      `json:"id"`
+	Kind      string      `json:"kind"` // conversation | work
+	Member    string      `json:"member"`
+	Title     string      `json:"title"`
+	State     string      `json:"state"` // open | waiting | done
+	Summary   string      `json:"summary"`
+	Parent    string      `json:"parent"`
+	Branch    string      `json:"branch,omitempty"`
+	Created   string      `json:"created"`
+	Updated   string      `json:"updated"`
+	Blocks    []Block     `json:"blocks"`
+	Decisions []*Decision `json:"decisions,omitempty"`
+	Run       *Run        `json:"run,omitempty"`
+}
+
+// Block is one message in an item's read view.
+type Block struct {
+	Who  string `json:"who"` // "you", "rig-roll" or a member name
+	To   string `json:"to"`  // "you", a member name, or ""
+	Text string `json:"text"`
+	At   string `json:"at"`
+}
+
+// Decision is a card waiting for the owner's Yes, No or Other.
+type Decision struct {
+	ID         string   `json:"id"`
+	Kind       string   `json:"kind"` // gate | merge | limit | route
+	Gate       string   `json:"gate,omitempty"`
+	Question   string   `json:"question"`
+	Evidence   []string `json:"evidence"`
+	Choices    []string `json:"choices,omitempty"`
+	Answer     string   `json:"answer"` // yes | no | other
+	Text       string   `json:"text,omitempty"`
+	AnsweredAt string   `json:"answeredAt"`
+	Used       bool     `json:"used,omitempty"` // the run has acted on the answer
+}
+
+// ItemSummary is an item as its list shows it.
+type ItemSummary struct {
+	ID      string `json:"id"`
+	Kind    string `json:"kind"`
+	Member  string `json:"member"`
+	Title   string `json:"title"`
+	State   string `json:"state"`
+	Summary string `json:"summary"`
+	Parent  string `json:"parent"`
+	Updated string `json:"updated"`
+}
+
+func (it *Item) summary() *ItemSummary {
+	return &ItemSummary{it.ID, it.Kind, it.Member, it.Title, it.State, it.Summary, it.Parent, it.Updated}
+}
+
+func (it *Item) pending() *Decision {
+	for _, d := range it.Decisions {
+		if d.Answer == "" {
+			return d
+		}
+	}
+	return nil
+}
+
+func (f *Factory) itemPath(id string) string { return filepath.Join(f.dir, "items", id+".json") }
+
+func (f *Factory) loadItems() error {
+	entries, err := os.ReadDir(filepath.Join(f.dir, "items"))
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		var it Item
+		if _, err := store.ReadJSON(filepath.Join(f.dir, "items", e.Name()), &it); err != nil {
+			f.log.add(Event{Kind: "error", Text: "The item file " + e.Name() + " is damaged and was skipped: " + err.Error()})
+			continue
+		}
+		f.items[it.ID] = &it
+	}
+	return nil
+}
+
+// saveItem writes one item and tells the page. Call with f.mu held.
+func (f *Factory) saveItem(it *Item) {
+	it.Updated = now()
+	if err := store.WriteJSON(f.itemPath(it.ID), it); err != nil {
+		f.log.add(Event{Kind: "error", Text: "Item " + it.ID + " could not be saved: " + err.Error()})
+	}
+	f.log.add(Event{Kind: "item", Item: it.summary()})
+	f.changed()
+}
+
+// Item returns a copy of one item.
+func (f *Factory) Item(id string) (*Item, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	it := f.items[id]
+	if it == nil {
+		return nil, false
+	}
+	c := *it
+	c.Blocks = append([]Block(nil), it.Blocks...)
+	c.Decisions = nil
+	for _, d := range it.Decisions {
+		dc := *d
+		c.Decisions = append(c.Decisions, &dc)
+	}
+	return &c, true
+}
+
+// Items lists every item, newest first.
+func (f *Factory) Items() []*ItemSummary {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []*ItemSummary
+	for _, it := range f.items {
+		out = append(out, it.summary())
+	}
+	// Newest first: lists are per member, and ids count up within a prefix.
+	sort.Slice(out, func(i, j int) bool { return idNum(out[i].ID) > idNum(out[j].ID) })
+	return out
+}
+
+func idNum(id string) int {
+	_, n, _ := strings.Cut(id, "-")
+	v, _ := strconv.Atoi(n)
+	return v
+}
+
+func (f *Factory) addBlock(id string, b Block) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if it := f.items[id]; it != nil {
+		if b.At == "" {
+			b.At = now()
+		}
+		it.Blocks = append(it.Blocks, b)
+		f.saveItem(it)
+	}
+}
+
+// prefix is the letter of the ids of a worker's items.
+func prefix(worker, role string) string {
+	switch worker {
+	case "analyst", "investigator", "researcher":
+		return "F"
+	case "builder", "fixer":
+		return "T"
+	case "reviewer":
+		return "R"
+	}
+	switch role {
+	case "spec", "triage":
+		return "F"
+	case "implement":
+		return "T"
+	case "review", "verify":
+		return "R"
+	}
+	return "W"
+}
+
+// Say handles a message the owner typed in a member's chat box. about names
+// the open item when the About chip is on.
+func (f *Factory) Say(member, text, about string) (string, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "", errors.New("There is nothing to send.")
+	}
+	m := f.Member(member)
+	if m == nil {
+		return "", fmt.Errorf("This factory has no member called %q.", member)
+	}
+	lead := f.Lead()
+	if about == "" && member == lead {
+		id := f.newConversation(text)
+		f.emit(Event{Kind: "you", Member: member, Text: text, About: id})
+		return id, nil
+	}
+	if about == "" {
+		f.emit(Event{Kind: "you", Member: member, Text: text})
+		return "", m.say(text, "")
+	}
+	f.mu.Lock()
+	it := f.items[about]
+	if it == nil {
+		f.mu.Unlock()
+		return "", fmt.Errorf("There is no item %s.", about)
+	}
+	title, isConv := it.Title, it.Kind == "conversation"
+	replyTo := ""
+	if isConv {
+		it.Blocks = append(it.Blocks, Block{Who: "you", To: member, Text: text, At: now()})
+		replyTo = it.ID
+		if r := it.Run; r != nil {
+			switch {
+			case it.State == "done":
+				// A finished conversation reopens and runs again.
+				report := lastFrom(it, lead)
+				r.Notes = append(r.Notes, "This conversation was finished earlier. The Lead's report then:\n"+report, "The owner now says:\n"+text)
+				r.Step, r.Stage, r.Gate, r.WorkItem, r.Paused = "restart", "", 0, "", ""
+				r.Visits = map[string]int{}
+				it.State, it.Summary = "open", "Reopened by you."
+				f.enqueue(it.ID)
+			case r.Paused == "stopped" || r.Paused == "declined":
+				r.Notes = append(r.Notes, "The owner says:\n"+text)
+				r.Paused = ""
+				it.Summary = "Continuing at " + r.Stage + "."
+				f.enqueue(it.ID)
+			}
+		}
+		f.saveItem(it)
+	}
+	f.mu.Unlock()
+	f.wakeEngine()
+	f.emit(Event{Kind: "you", Member: member, Text: text, About: about})
+	return "", m.say("["+about+" "+title+"] "+text, replyTo)
+}
+
+func lastFrom(it *Item, who string) string {
+	for i := len(it.Blocks) - 1; i >= 0; i-- {
+		if it.Blocks[i].Who == who {
+			return it.Blocks[i].Text
+		}
+	}
+	return "(none)"
+}
+
+func (f *Factory) newConversation(text string) string {
+	title := strings.TrimSpace(strings.SplitN(text, "\n", 2)[0])
+	title = strings.TrimRight(title, ".!?")
+	if r := []rune(title); len(r) > 60 {
+		title = string(r[:57]) + "..."
+	}
+	f.mu.Lock()
+	id := f.nextID("C")
+	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, State: "open", Created: now(),
+		Blocks: []Block{{Who: "you", To: f.def.Foreman, Text: text, At: now()}},
+		Run:    &Run{Step: "start", Request: text, Visits: map[string]int{}}}
+	if f.st.Running != "" || len(f.st.Queue) > 0 {
+		it.Summary = "Queued. Another conversation is running."
+	} else {
+		it.Summary = "Starting."
+	}
+	f.items[id] = it
+	f.enqueue(id)
+	f.saveItem(it)
+	f.saveState()
+	f.mu.Unlock()
+	f.wakeEngine()
+	return id
+}
+
+// SetItemState closes or reopens an item by hand.
+func (f *Factory) SetItemState(id, state string) error {
+	if state != "done" && state != "open" {
+		return errors.New("An item can be set to done or open.")
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	it := f.items[id]
+	if it == nil {
+		return fmt.Errorf("There is no item %s.", id)
+	}
+	if state == "done" {
+		it.State, it.Summary = "done", "Closed by you."
+		if it.Run != nil && f.st.Running != id {
+			f.dequeue(id)
+			it.Run.Paused = "closed"
+		}
+	} else {
+		it.State, it.Summary = "open", "Reopened by you."
+		if it.pending() != nil {
+			it.State = "waiting"
+		}
+	}
+	f.saveItem(it)
+	f.saveState()
+	return nil
+}
+
+// Answer records the owner's answer on a decision card and lets the run go on.
+func (f *Factory) Answer(decision, answer, text string) error {
+	if answer != "yes" && answer != "no" && answer != "other" {
+		return errors.New("The answer is yes, no or other.")
+	}
+	text = strings.TrimSpace(text)
+	if answer == "other" && text == "" {
+		return errors.New("Say what you want instead.")
+	}
+	f.mu.Lock()
+	var it *Item
+	var d *Decision
+	for _, x := range f.items {
+		for _, y := range x.Decisions {
+			if y.ID == decision {
+				it, d = x, y
+			}
+		}
+	}
+	if d == nil {
+		f.mu.Unlock()
+		return fmt.Errorf("There is no decision %s.", decision)
+	}
+	if d.Answer != "" {
+		f.mu.Unlock()
+		return errors.New("This decision is already answered.")
+	}
+	d.Answer, d.Text, d.AnsweredAt = answer, text, now()
+	said := map[string]string{"yes": "Yes", "no": "No", "other": text}[answer]
+	it.Blocks = append(it.Blocks, Block{Who: "you", To: f.def.Foreman, Text: "Decision: " + said, At: now()})
+	it.State = "open"
+	if it.pending() != nil {
+		it.State = "waiting"
+	}
+	it.Summary = "You answered: " + said
+	if it.Run != nil && it.Run.Paused == "decision" {
+		it.Run.Paused = ""
+		f.enqueue(it.ID)
+	}
+	f.saveItem(it)
+	f.saveState()
+	f.mu.Unlock()
+	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "You answered " + d.ID + " on " + it.ID + ": " + said})
+	f.wakeEngine()
+	return nil
+}
+
+// Waiting lists the decisions that wait for the owner.
+type Waiting struct {
+	Item     string `json:"item"`
+	Decision string `json:"decision"`
+	Kind     string `json:"kind"`
+	Question string `json:"question"`
+}
+
+func (f *Factory) waiting() []Waiting {
+	var out []Waiting
+	for _, it := range f.items {
+		if d := it.pending(); d != nil && it.State != "done" {
+			kind := "Decision from " + Title(f.def.Foreman)
+			if d.Kind == "merge" {
+				kind = "Merge"
+			}
+			out = append(out, Waiting{it.ID, d.ID, kind, d.Question})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return idNum(out[i].Decision) < idNum(out[j].Decision) })
+	return out
+}
+
+// MemberInfo is a member as the page shows it.
+type MemberInfo struct {
+	Name        string       `json:"name"`
+	Role        string       `json:"role"`
+	DisplayName string       `json:"displayName"`
+	Key         int          `json:"key"`
+	Status      string       `json:"status"`
+	StatusText  string       `json:"statusText"`
+	Model       string       `json:"model"`
+	Thinking    string       `json:"thinking"`
+	Context     ContextUsage `json:"context"`
+	Cost        float64      `json:"cost"`
+	ToolsOff    []string     `json:"toolsOff"`
+	Skills      []string     `json:"skills"`
+	Running     bool         `json:"running"`
+	Lead        bool         `json:"lead"`
+}
+
+func (f *Factory) memberInfo(m *Member) MemberInfo {
+	ms := m.state()
+	m.mu.Lock()
+	info := MemberInfo{Name: m.Name, Role: m.Role, DisplayName: m.displayName(), Key: m.Index + 1, Status: m.status,
+		Context: m.ctx, Cost: ms.Cost, ToolsOff: append([]string{}, ms.ToolsOff...), Running: m.proc != nil,
+		Thinking: ms.Thinking, Lead: m.Name == f.def.Foreman}
+	activity := m.activity
+	m.mu.Unlock()
+	if ms.Model != nil {
+		info.Model = ms.Model.String()
+	}
+	for n := range ms.Skills {
+		info.Skills = append(info.Skills, n)
+	}
+	sort.Strings(info.Skills)
+	switch {
+	case info.Status == "ended":
+		info.StatusText = "Ended"
+	case info.Lead && len(f.waiting()) > 0 && info.Status != "working":
+		info.StatusText = "Waiting on you"
+	case info.Status == "working" && activity != "":
+		info.StatusText = activity
+	case info.Status == "working":
+		info.StatusText = "Working"
+	default:
+		info.StatusText = "Idle"
+	}
+	return info
+}
+
+func (f *Factory) emitMember(m *Member) {
+	f.mu.Lock()
+	info := f.memberInfo(m)
+	f.mu.Unlock()
+	f.emit(Event{Kind: "member", Member: m.Name, Text: info.StatusText, Raw: info.Status})
+}
+
+// Members describes every member.
+func (f *Factory) Members() []MemberInfo {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []MemberInfo
+	for _, m := range f.members {
+		out = append(out, f.memberInfo(m))
+	}
+	return out
+}
+
+// Summary is the factory as the hub shows it.
+type Summary struct {
+	ID       string       `json:"id"`
+	Name     string       `json:"name"`
+	Project  string       `json:"project"`
+	Status   string       `json:"status"` // waiting | working | idle
+	Activity string       `json:"activity"`
+	Pill     string       `json:"pill"`
+	Members  []MemberInfo `json:"members"`
+	Open     int          `json:"open"`
+	Done     int          `json:"done"`
+	Waiting  []Waiting    `json:"waiting"`
+	Spend    float64      `json:"spend"`
+	Mission  string       `json:"mission"`
+	Git      bool         `json:"git"`
+	Work     string       `json:"work"`
+	Template string       `json:"template"`
+	Error    string       `json:"error,omitempty"`
+}
+
+// Summary describes the factory for the hub and the factory page's top bar.
+func (f *Factory) Summary() Summary {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s := Summary{ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
+		Mission: f.st.Config.Mission, Git: f.git, Work: f.work, Template: f.def.Name}
+	if s.Waiting == nil {
+		s.Waiting = []Waiting{}
+	}
+	working := false
+	for _, m := range f.members {
+		info := f.memberInfo(m)
+		s.Members = append(s.Members, info)
+		if info.Status == "working" {
+			working = true
+		}
+	}
+	convs := 0
+	for _, it := range f.items {
+		if it.Kind != "conversation" {
+			continue
+		}
+		convs++
+		if it.State == "done" {
+			s.Done++
+		} else {
+			s.Open++
+		}
+	}
+	run := f.items[f.st.Running]
+	if run != nil && run.Run != nil && run.Run.Paused == "" {
+		working = true
+	}
+	switch {
+	case len(s.Waiting) > 0:
+		s.Status = "waiting"
+		n := len(s.Waiting)
+		s.Pill = fmt.Sprintf("Waiting on you · %d decision", n)
+		if n > 1 {
+			s.Pill += "s"
+		}
+		w := f.items[s.Waiting[0].Item]
+		s.Activity = fmt.Sprintf("%s: %q needs your answer: %s", w.ID, w.Title, s.Waiting[0].Question)
+	case working:
+		s.Status = "working"
+		s.Pill = "Working"
+		s.Activity = "Working."
+		if run != nil {
+			if wi := f.items[run.Run.WorkItem]; wi != nil && run.Run.Step == "work" {
+				s.Pill = "Working · " + wi.ID + " " + wi.Title
+				s.Activity = fmt.Sprintf("%s is on %s for %s %q.", f.memberName(wi.Member), wi.ID, run.ID, run.Title)
+			} else {
+				s.Pill = "Working · " + run.ID + " " + run.Title
+				s.Activity = run.ID + ": " + run.Summary
+			}
+		}
+	default:
+		s.Status = "idle"
+		s.Pill = "Idle"
+		if convs == 0 {
+			s.Activity = "No conversations yet. Open it and tell the Lead what you want."
+		} else {
+			s.Activity = "Nothing running."
+			var last *Item
+			for _, it := range f.items {
+				if it.Kind == "conversation" && (last == nil || it.Updated > last.Updated) {
+					last = it
+				}
+			}
+			if last != nil {
+				s.Activity = fmt.Sprintf("Last: %s %q, %s", last.ID, last.Title, strings.ToLower(stateWord(last.State)))
+			}
+		}
+	}
+	return s
+}
+
+func stateWord(s string) string {
+	switch s {
+	case "done":
+		return "Done."
+	case "waiting":
+		return "Waiting on you."
+	}
+	return "Open."
+}
+
+func (f *Factory) memberName(name string) string {
+	if m := f.member(name); m != nil {
+		return m.displayName()
+	}
+	return Title(name)
+}

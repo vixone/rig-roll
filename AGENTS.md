@@ -23,7 +23,10 @@ there, and add a Context Snapshot before you stop.
 - `docs/superpowers/specs/`: one design per slice. A slice is built only
   after the owner has approved its design.
 - `internal/ofs/`: reader and writer for the Open Factory Spec.
-- `starter/`: the starter team template.
+- `templates/`: the Starter team and Debug and fix templates; `factory/`: the
+  team that works on this repository, also offered as a template.
+- `internal/`: the packages of section 4.4 of the design; `main.go` is the
+  command line.
 
 ## Rules
 

@@ -1,0 +1,774 @@
+package factory
+
+import (
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+
+	"rigroll/internal/ofs"
+	"rigroll/internal/worktree"
+)
+
+// Run is where a conversation stands in the factory's blueprint. It is saved
+// after every step, so a restarted server continues from the same point.
+type Run struct {
+	Step     string         `json:"step"` // start restart work gates route report merge done
+	Stage    string         `json:"stage,omitempty"`
+	Gate     int            `json:"gate,omitempty"`
+	Request  string         `json:"request"`
+	Handover string         `json:"handover,omitempty"`
+	From     string         `json:"from,omitempty"`
+	Visits   map[string]int `json:"visits"`
+	Paused   string         `json:"paused,omitempty"` // decision stopped declined closed
+	WorkItem string         `json:"workItem,omitempty"`
+	Notes    []string       `json:"notes,omitempty"` // what the owner said since, for the next prompt
+	Answers  []string       `json:"answers,omitempty"`
+	Base     string         `json:"base,omitempty"`
+	Declined bool           `json:"declined,omitempty"`
+	Fresh    bool           `json:"fresh,omitempty"` // the stage was sent and not yet answered
+}
+
+// VisitLimit is how often one stage may run in one conversation before the
+// owner is asked.
+const VisitLimit = 5
+
+func (f *Factory) enqueue(id string) {
+	for _, q := range f.st.Queue {
+		if q == id {
+			return
+		}
+	}
+	if f.st.Running == id {
+		return
+	}
+	f.st.Queue = append(f.st.Queue, id)
+}
+
+func (f *Factory) dequeue(id string) {
+	q := f.st.Queue[:0]
+	for _, x := range f.st.Queue {
+		if x != id {
+			q = append(q, x)
+		}
+	}
+	f.st.Queue = q
+}
+
+func (f *Factory) wakeEngine() {
+	select {
+	case f.wake <- struct{}{}:
+	default:
+	}
+}
+
+// resumeRuns puts conversations that were mid-run when the server stopped
+// back in line. A stage that was sent and not answered is sent again.
+func (f *Factory) resumeRuns() {
+	if r := f.st.Running; r != "" {
+		f.st.Queue = append([]string{r}, f.st.Queue...)
+		f.st.Running = ""
+	}
+	// Any conversation that is not finished belongs in line, in id order
+	// after those already waiting, even if the queue was not saved in time.
+	var rest []string
+	for id, it := range f.items {
+		if it.Kind == "conversation" && it.Run != nil && it.Run.Step != "done" && it.State != "done" && it.Run.Paused != "closed" {
+			rest = append(rest, id)
+		}
+	}
+	sort.Slice(rest, func(i, j int) bool { return idNum(rest[i]) < idNum(rest[j]) })
+	seen := map[string]bool{}
+	q := []string{}
+	for _, id := range append(append([]string{}, f.st.Queue...), rest...) {
+		it := f.items[id]
+		if seen[id] || it == nil || it.Run == nil || it.Run.Step == "done" || it.State == "done" && it.Run.Step != "restart" {
+			continue
+		}
+		seen[id] = true
+		if it.Run.Fresh {
+			it.Run.Notes = append(it.Run.Notes, "You were interrupted, continue.")
+			f.saveItem(it)
+		}
+		q = append(q, id)
+	}
+	f.st.Queue = q
+	if len(q) > 0 {
+		f.wakeEngine()
+	}
+}
+
+func (f *Factory) loop() {
+	defer f.engine.Done()
+	for {
+		select {
+		case <-f.closed:
+			return
+		case <-f.wake:
+		}
+		for {
+			id := f.nextRunnable()
+			if id == "" {
+				break
+			}
+			f.drive(id)
+			select {
+			case <-f.closed:
+				return
+			default:
+			}
+		}
+	}
+}
+
+// nextRunnable picks the conversation to work on: the first in line that is
+// not paused.
+func (f *Factory) nextRunnable() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.st.Running != "" {
+		return ""
+	}
+	for _, id := range f.st.Queue {
+		it := f.items[id]
+		if it == nil || it.Run == nil || it.State == "done" && it.Run.Step != "restart" {
+			f.dequeue(id)
+			return f.unlockedNext()
+		}
+		if it.Run.Paused == "" {
+			f.dequeue(id)
+			f.st.Running = id
+			f.saveState()
+			return id
+		}
+	}
+	return ""
+}
+
+func (f *Factory) unlockedNext() string {
+	for _, id := range f.st.Queue {
+		it := f.items[id]
+		if it != nil && it.Run != nil && it.Run.Paused == "" {
+			f.dequeue(id)
+			f.st.Running = id
+			f.saveState()
+			return id
+		}
+	}
+	return ""
+}
+
+// drive takes one conversation as far as it goes: to its end, to a card for
+// the owner, or to a stop.
+func (f *Factory) drive(id string) {
+	defer func() {
+		f.mu.Lock()
+		if f.st.Running == id {
+			f.st.Running = ""
+		}
+		if it := f.items[id]; it != nil && it.Run != nil && it.Run.Paused != "" && it.Run.Paused != "closed" && it.Run.Step != "done" {
+			// Keep it in line for when the owner answers.
+			if it.Run.Paused == "decision" {
+				f.enqueue(id)
+			}
+		}
+		for _, q := range f.st.Queue {
+			if qi := f.items[q]; qi != nil && qi.Run != nil && qi.Run.Paused == "" && strings.HasPrefix(qi.Summary, "Queued") {
+				qi.Summary = "Starting."
+				f.saveItem(qi)
+				break
+			}
+		}
+		f.saveState()
+		f.mu.Unlock()
+		f.changed()
+	}()
+	// Another conversation may have used the worktree while this one waited:
+	// put it back on this conversation's branch first.
+	f.mu.Lock()
+	var branch, base string
+	if it := f.items[id]; it != nil && it.Run != nil && it.Run.Step != "start" {
+		branch, base = it.Branch, it.Run.Base
+	}
+	f.mu.Unlock()
+	if f.git && branch != "" {
+		if err := worktree.Start(f.work, branch, base); err != nil {
+			f.mu.Lock()
+			if it := f.items[id]; it != nil {
+				it.Run.Paused = "stopped"
+				it.Summary = "Stopped: " + err.Error()
+				f.saveItem(it)
+			}
+			f.mu.Unlock()
+			return
+		}
+	}
+	for i := 0; i < 200; i++ {
+		select {
+		case <-f.closed:
+			return
+		default:
+		}
+		more, err := f.step(id)
+		if err != nil && f.isClosed() {
+			return
+		}
+		if err != nil {
+			f.mu.Lock()
+			if it := f.items[id]; it != nil && it.Run != nil {
+				if err != errClosed {
+					it.Run.Paused = "stopped"
+					it.Summary = "Stopped: " + err.Error()
+					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run stopped: " + err.Error() + " Send a message about this conversation to continue.", At: now()})
+					f.saveItem(it)
+				}
+			}
+			f.mu.Unlock()
+			return
+		}
+		if !more {
+			return
+		}
+	}
+}
+
+func (f *Factory) isClosed() bool {
+	select {
+	case <-f.closed:
+		return true
+	default:
+		return false
+	}
+}
+
+func (f *Factory) stageOf(name string) *ofs.Stage {
+	for _, s := range f.def.Blueprint.Root.Stages {
+		if s.Name == name {
+			return s
+		}
+	}
+	return nil
+}
+
+// step does one step of a run and saves where it got to. It reports whether
+// the engine should go on with the same conversation.
+func (f *Factory) step(id string) (bool, error) {
+	f.mu.Lock()
+	it := f.items[id]
+	if it == nil || it.Run == nil {
+		f.mu.Unlock()
+		return false, nil
+	}
+	r := it.Run
+	if r.Paused != "" {
+		f.mu.Unlock()
+		return false, nil
+	}
+	lead := f.def.Foreman
+	switch r.Step {
+	case "start", "restart":
+		first := f.def.Blueprint.Root.Start
+		if r.Step == "start" && f.git {
+			base, err := worktree.Current(f.Project)
+			if err != nil {
+				f.mu.Unlock()
+				return false, err
+			}
+			r.Base = base
+			it.Branch = "rig-roll/" + it.ID + "-" + worktree.Slug(it.Title)
+		}
+		if f.git {
+			if err := worktree.Start(f.work, it.Branch, r.Base); err != nil {
+				f.mu.Unlock()
+				return false, err
+			}
+		}
+		r.Visits = map[string]int{}
+		r.Answers = nil
+		r.Declined = false
+		if len(first) == 1 && first[0].When == "" {
+			r.Stage, r.Step = first[0].Stage, "work"
+			first := f.memberName(f.stageOf(r.Stage).Worker)
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Started %s. %s goes first (%s).%s", it.ID, first, r.Stage, branchLine(it, f)), At: now()})
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
+		r.Step = "route"
+		r.Stage = ""
+		f.saveItem(it)
+		f.mu.Unlock()
+		return true, nil
+
+	case "work":
+		stage := f.stageOf(r.Stage)
+		if stage == nil {
+			f.mu.Unlock()
+			return false, fmt.Errorf("the blueprint has no stage %q any more", r.Stage)
+		}
+		if d := lastKind(it, "limit"); d != nil && d.Answer != "" && !d.Used {
+			d.Used = true
+			if d.Answer == "no" {
+				r.Step = "report"
+				f.saveItem(it)
+				f.mu.Unlock()
+				return true, nil
+			}
+			r.Visits[stage.Name] = 0
+			if d.Answer == "other" {
+				r.Notes = append(r.Notes, "The owner said: "+d.Text)
+			}
+		}
+		if !r.Fresh {
+			r.Visits[stage.Name]++
+			if r.Visits[stage.Name] > VisitLimit {
+				r.Visits[stage.Name] = VisitLimit
+				f.raise(it, &Decision{Kind: "limit", Question: fmt.Sprintf("%s has run %d times in this conversation. Let it run again?", stage.Name, VisitLimit),
+					Evidence: []string{"Yes runs the stage again and resets the count.", "No ends the run and asks the Lead for a report."}})
+				f.mu.Unlock()
+				return false, nil
+			}
+		}
+		m := f.member(stage.Worker)
+		wi := f.items[r.WorkItem]
+		if wi == nil {
+			wid := f.nextID(prefix(stage.Worker, m.Role))
+			wi = &Item{ID: wid, Kind: "work", Member: stage.Worker, Title: stageTitle(stage, it), State: "open", Parent: it.ID, Branch: it.Branch, Created: now(), Summary: "Working on it."}
+			f.items[wid] = wi
+			r.WorkItem = wid
+			f.saveItem(wi)
+		}
+		prompt := f.stagePrompt(it, stage, wi)
+		r.Notes = nil
+		r.Fresh = true
+		it.Summary = fmt.Sprintf("%s is on %s (%s).", f.memberName(stage.Worker), wi.ID, stage.Name)
+		f.saveItem(it)
+		f.saveState()
+		m.mu.Lock()
+		m.activity = "Working on " + wi.ID
+		m.mu.Unlock()
+		f.mu.Unlock()
+		f.emit(Event{Kind: "note", Member: stage.Worker, Text: fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member as %s.", stage.Name, it.ID, it.Title, wi.ID), About: wi.ID})
+		reply, aborted, err := m.ask(prompt)
+		m.mu.Lock()
+		m.activity = ""
+		m.mu.Unlock()
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if err == errClosed || f.isClosed() {
+			return false, errClosed
+		}
+		if err != nil || aborted {
+			r.Fresh = false
+			r.Paused = "stopped"
+			why := "Stopped"
+			if err != nil {
+				why = "Stopped because " + strings.TrimSuffix(err.Error(), ".")
+			}
+			it.Summary = fmt.Sprintf("%s at %s. Send a message about it to continue.", why, stage.Name)
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s at %s. Send a message about %s to continue.", why, stage.Name, it.ID), At: now()})
+			wi.Summary = "Stopped."
+			f.saveItem(wi)
+			f.saveItem(it)
+			return false, nil
+		}
+		r.Fresh = false
+		r.Handover, r.From = reply, stage.Worker
+		wi.State, wi.Summary = "done", firstLine(reply)
+		wi.Blocks = append(wi.Blocks, Block{Who: stage.Worker, To: lead, Text: reply, At: now()})
+		it.Blocks = append(it.Blocks, Block{Who: stage.Worker, To: lead, Text: reply, At: now()})
+		r.Step, r.Gate = "gates", 0
+		f.saveItem(wi)
+		f.saveItem(it)
+		return true, nil
+
+	case "gates":
+		stage := f.stageOf(r.Stage)
+		if stage == nil || r.Gate >= len(stage.Gates) {
+			r.Step = "route"
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
+		// A gate that was answered: act on the answer.
+		if d := lastGate(it, stage.Gates[r.Gate].Name); d != nil && d.Answer != "" && !d.Used {
+			switch d.Answer {
+			case "yes":
+				r.Answers = append(r.Answers, fmt.Sprintf("%s: the owner said yes", d.Gate))
+				r.Gate++
+			case "no":
+				r.Answers = append(r.Answers, fmt.Sprintf("%s: the owner said no", d.Gate))
+				r.Gate = len(stage.Gates)
+				if !conditional(stage.To) {
+					r.Declined = true
+					r.Step = "report"
+				}
+			case "other":
+				r.Notes = append(r.Notes, fmt.Sprintf("At the gate %q the owner answered: %s", d.Gate, d.Text))
+				r.Step, r.Gate = "work", 0
+			}
+			d.Used = true
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
+		g := stage.Gates[r.Gate]
+		prompt := f.gatePrompt(it, stage, g)
+		f.mu.Unlock()
+		q, ev, ask, err := f.askLeadGate(prompt, g)
+		if err != nil {
+			return false, err
+		}
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if !ask {
+			r.Answers = append(r.Answers, fmt.Sprintf("%s: did not apply here", g.Name))
+			r.Gate++
+			f.saveItem(it)
+			return true, nil
+		}
+		f.raise(it, &Decision{Kind: "gate", Gate: g.Name, Question: q, Evidence: ev})
+		return false, nil
+
+	case "route":
+		var edges []ofs.Edge
+		from := "start"
+		if r.Stage == "" {
+			edges = f.def.Blueprint.Root.Start
+		} else {
+			edges = f.stageOf(r.Stage).To
+			from = r.Stage
+		}
+		if r.Declined {
+			r.Step = "report"
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
+		// An answer to a "where next" card.
+		if d := lastKind(it, "route"); d != nil && d.Answer != "" && !d.Used {
+			next := strings.TrimSpace(d.Text)
+			if d.Answer == "yes" && len(d.Choices) > 0 {
+				next = d.Choices[0]
+			}
+			if d.Answer == "no" {
+				next = "end"
+			}
+			d.Used = true
+			if !validNext(edges, next) {
+				f.raise(it, routeCard(from, edges, fmt.Sprintf("%q is not one of the choices.", next)))
+				f.mu.Unlock()
+				return false, nil
+			}
+			f.goTo(it, next)
+			f.mu.Unlock()
+			return true, nil
+		}
+		if len(edges) == 1 && edges[0].When == "" {
+			f.goTo(it, edges[0].Stage)
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
+		prompt := f.routePrompt(it, from, edges)
+		f.mu.Unlock()
+		next, err := f.askLeadRoute(prompt, edges)
+		if err != nil {
+			return false, err
+		}
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if next == "" {
+			f.raise(it, routeCard(from, edges, "The Lead did not name a next stage."))
+			return false, nil
+		}
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The Lead chose: next is %s.", next), At: now()})
+		f.goTo(it, next)
+		f.saveItem(it)
+		return true, nil
+
+	case "report":
+		prompt := f.reportPrompt(it)
+		f.mu.Unlock()
+		m := f.Member(lead)
+		m.mu.Lock()
+		m.activity = "Writing the report for " + id
+		m.mu.Unlock()
+		reply, aborted, err := m.ask(prompt)
+		m.mu.Lock()
+		m.activity = ""
+		m.mu.Unlock()
+		if err != nil {
+			return false, err
+		}
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if aborted {
+			r.Paused = "stopped"
+			it.Summary = "Stopped while the Lead wrote the report. Send a message about it to continue."
+			f.saveItem(it)
+			return false, nil
+		}
+		it.Blocks = append(it.Blocks, Block{Who: lead, To: "you", Text: reply, At: now()})
+		it.Summary = firstLine(reply)
+		r.Step = "merge"
+		f.saveItem(it)
+		return true, nil
+
+	case "merge":
+		if !f.git {
+			r.Step = "done"
+			it.State = "done"
+			f.saveItem(it)
+			f.mu.Unlock()
+			return false, nil
+		}
+		if d := lastKind(it, "merge"); d != nil && d.Answer != "" && !d.Used {
+			d.Used = true
+			switch d.Answer {
+			case "yes":
+				f.mu.Unlock()
+				err := worktree.Merge(f.Project, it.Branch)
+				f.mu.Lock()
+				defer f.mu.Unlock()
+				if err != nil {
+					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The merge did not happen and nothing was changed. " + err.Error(), At: now()})
+					it.Summary = "Merge refused; the branch " + it.Branch + " is kept."
+				} else {
+					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
+					it.Summary = "Merged into " + r.Base + "."
+				}
+				r.Step, it.State = "done", "done"
+				f.saveItem(it)
+				return false, nil
+			case "no":
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Not merged. The branch " + it.Branch + " is kept.", At: now()})
+				it.Summary = "Not merged; branch kept."
+				r.Step, it.State = "done", "done"
+				f.saveItem(it)
+				f.mu.Unlock()
+				return false, nil
+			default:
+				r.Notes = append(r.Notes, "The owner did not merge and said instead:\n"+d.Text)
+				r.Step, r.Stage, r.WorkItem = "restart", "", ""
+				f.saveItem(it)
+				f.mu.Unlock()
+				return true, nil
+			}
+		}
+		branch, base := it.Branch, r.Base
+		f.mu.Unlock()
+		worktree.CommitAll(f.work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", it.ID, it.Title))
+		n, files, err := worktree.Ahead(f.Project, branch, base)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if err != nil {
+			return false, err
+		}
+		if n == 0 {
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run made no commits, so there is nothing to merge.", At: now()})
+			r.Step, it.State = "done", "done"
+			f.saveItem(it)
+			return false, nil
+		}
+		ev := []string{fmt.Sprintf("%d commit%s on %s", n, plural(n), branch)}
+		shown := files
+		if len(shown) > 8 {
+			shown = shown[:8]
+		}
+		for _, file := range shown {
+			ev = append(ev, "Changes "+file)
+		}
+		if len(files) > len(shown) {
+			ev = append(ev, fmt.Sprintf("and %d more files", len(files)-len(shown)))
+		}
+		f.raise(it, &Decision{Kind: "merge", Question: fmt.Sprintf("Merge %s into %s?", branch, base), Evidence: ev})
+		return false, nil
+	}
+	f.mu.Unlock()
+	return false, nil
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
+}
+
+func branchLine(it *Item, f *Factory) string {
+	if !f.git {
+		return " The team works in the project folder itself: it is not a git repository."
+	}
+	return " The work goes on the branch " + it.Branch + " in " + f.work + "."
+}
+
+func stageTitle(s *ofs.Stage, it *Item) string {
+	return fmt.Sprintf("%s for %s", Title(s.Name), it.Title)
+}
+
+func conditional(edges []ofs.Edge) bool {
+	for _, e := range edges {
+		if e.When != "" {
+			return true
+		}
+	}
+	return len(edges) > 1
+}
+
+func validNext(edges []ofs.Edge, next string) bool {
+	for _, e := range edges {
+		if e.Stage == next {
+			return true
+		}
+	}
+	return false
+}
+
+func routeCard(from string, edges []ofs.Edge, why string) *Decision {
+	var choices, ev []string
+	for _, e := range edges {
+		choices = append(choices, e.Stage)
+		line := e.Stage
+		if e.When != "" {
+			line += " when " + e.When
+		}
+		ev = append(ev, line)
+	}
+	ev = append(ev, why, "Yes takes "+choices[0]+"; No ends the run; Other names the stage.")
+	return &Decision{Kind: "route", Question: fmt.Sprintf("Where should the run go after %s?", from), Evidence: ev, Choices: choices}
+}
+
+func (f *Factory) goTo(it *Item, next string) {
+	r := it.Run
+	r.WorkItem = ""
+	if next == "end" {
+		r.Step = "report"
+		return
+	}
+	r.Stage, r.Step, r.Gate = next, "work", 0
+}
+
+// raise puts a card in front of the owner and pauses the run. Call with f.mu held.
+func (f *Factory) raise(it *Item, d *Decision) {
+	d.ID = f.nextID("D")
+	it.Decisions = append(it.Decisions, d)
+	it.State = "waiting"
+	it.Summary = d.Question
+	it.Run.Paused = "decision"
+	f.saveItem(it)
+	f.saveState()
+}
+
+func lastGate(it *Item, gate string) *Decision {
+	for i := len(it.Decisions) - 1; i >= 0; i-- {
+		if d := it.Decisions[i]; d.Kind == "gate" && d.Gate == gate {
+			return d
+		}
+	}
+	return nil
+}
+
+func lastKind(it *Item, kind string) *Decision {
+	for i := len(it.Decisions) - 1; i >= 0; i-- {
+		if d := it.Decisions[i]; d.Kind == kind {
+			return d
+		}
+	}
+	return nil
+}
+
+var (
+	nextRE = regexp.MustCompile(`(?im)^\W*NEXT:\s*([A-Za-z0-9_.-]+)`)
+	askRE  = regexp.MustCompile(`(?im)^\W*ASK:\s*(yes|no)\b`)
+	qRE    = regexp.MustCompile(`(?im)^\W*QUESTION:\s*(.+)$`)
+)
+
+func (f *Factory) askLeadGate(prompt string, g ofs.Gate) (string, []string, bool, error) {
+	m := f.Member(f.Lead())
+	m.mu.Lock()
+	m.activity = "Writing a question for you"
+	m.mu.Unlock()
+	defer func() { m.mu.Lock(); m.activity = ""; m.mu.Unlock() }()
+	var reply string
+	for try := 0; try < 2; try++ {
+		text, _, err := m.ask(prompt)
+		if err != nil {
+			return "", nil, false, err
+		}
+		reply = text
+		if askRE.MatchString(text) {
+			break
+		}
+		prompt = "Your reply did not end with the line ASK: yes or ASK: no. Write it again in exactly the form asked."
+	}
+	return parseGate(reply, g)
+}
+
+func parseGate(reply string, g ofs.Gate) (string, []string, bool, error) {
+	ask := true
+	if mm := askRE.FindAllStringSubmatch(reply, -1); len(mm) > 0 {
+		ask = strings.EqualFold(mm[len(mm)-1][1], "yes")
+	}
+	q := strings.TrimSpace(g.Prompt)
+	if mm := qRE.FindStringSubmatch(reply); mm != nil {
+		q = strings.TrimSpace(mm[1])
+	}
+	var ev []string
+	for _, line := range strings.Split(reply, "\n") {
+		t := strings.TrimSpace(line)
+		if strings.HasPrefix(t, "- ") || strings.HasPrefix(t, "* ") {
+			ev = append(ev, strings.TrimSpace(t[2:]))
+		}
+	}
+	if len(ev) > 6 {
+		ev = ev[:6]
+	}
+	return q, ev, ask, nil
+}
+
+func (f *Factory) askLeadRoute(prompt string, edges []ofs.Edge) (string, error) {
+	m := f.Member(f.Lead())
+	m.mu.Lock()
+	m.activity = "Choosing the next stage"
+	m.mu.Unlock()
+	defer func() { m.mu.Lock(); m.activity = ""; m.mu.Unlock() }()
+	for try := 0; try < 2; try++ {
+		text, _, err := m.ask(prompt)
+		if err != nil {
+			return "", err
+		}
+		if next := parseNext(text); validNext(edges, next) {
+			return next, nil
+		}
+		prompt = "That reply did not end with a usable line NEXT: <stage>. The choices are: " + choiceList(edges) + ". Answer again, ending with NEXT: and one of them."
+	}
+	return "", nil
+}
+
+func parseNext(text string) string {
+	mm := nextRE.FindAllStringSubmatch(text, -1)
+	if len(mm) == 0 {
+		return ""
+	}
+	return strings.TrimRight(mm[len(mm)-1][1], ".")
+}
+
+func choiceList(edges []ofs.Edge) string {
+	var c []string
+	for _, e := range edges {
+		c = append(c, e.Stage)
+	}
+	return strings.Join(c, ", ")
+}
+
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	for _, line := range strings.Split(s, "\n") {
+		t := strings.TrimSpace(strings.TrimLeft(line, "#*- "))
+		if t != "" {
+			return clip(t, 140)
+		}
+	}
+	return ""
+}

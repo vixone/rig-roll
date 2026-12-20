@@ -1,0 +1,57 @@
+schemaVersion: v1alpha1
+name: issue-to-pr
+description: Turn a labeled issue into a reviewed pull request.
+alias: Acme
+credentialStrategy: EXECUTOR
+codeForges:
+  - GITHUB
+repositories:
+  - owner: acme
+    name: api-service
+    codeForge: GITHUB
+integrations:
+  - type: slack
+  - type: linear
+workerDefaults:
+  model: auto
+  runner: linux-small
+blueprint:
+  worker: foreman
+  start:
+    to:
+      - stage: triage
+        when: The cause or scope is unknown.
+      - stage: deliver
+        when: The issue is ready to implement.
+  stages:
+    triage:
+      worker: triage
+      inputs: The issue and linked work.
+      prompt: |
+        Reproduce the problem and record the scope.
+      outputs: Evidence and scope.
+      to:
+        - stage: deliver
+    deliver:
+      displayName: Implement and review
+      worker: implementer
+      start:
+        to: implement
+      stages:
+        implement:
+          worker: implementer
+          prompt: Make the change and open a pull request.
+          to: review
+        review:
+          worker: reviewer
+          prompt: Review the pull request as someone who did not write it.
+          gates:
+            merge-approval:
+              prompt: Ask a maintainer whether to merge.
+              outputs: merge or revise
+          to:
+            - stage: implement
+              when: merge-approval is revise
+            - stage: end
+              when: merge-approval is merge
+      to: end

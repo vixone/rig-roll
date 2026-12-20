@@ -1,0 +1,29 @@
+schemaVersion: "0.1"
+name: Starter team
+description: A Lead, an Analyst, a Builder and a Reviewer. You approve the plan before anything is built.
+repositories:
+  - owner: any
+    name: any
+workerDefaults:
+  model: included
+blueprint:
+  worker: lead
+  start:
+    to: understand
+  stages:
+    understand:
+      worker: analyst
+      prompt: Read the project and the request, choose the smallest design that does it, and write the plan for the builder. Change no product code.
+      gates:
+        plan-approval:
+          prompt: Show the owner the plan in a few lines and ask whether to build it.
+          outputs: yes or no
+      to: build
+    build:
+      worker: builder
+      prompt: Build what the plan and the request ask for, tests first where the project has tests. Commit your work on the branch you are on.
+      to: review
+    review:
+      worker: reviewer
+      prompt: Review the whole change as someone who did not write it, fix what is wrong, commit the fixes, and say plainly what was done and what was not.
+      to: end

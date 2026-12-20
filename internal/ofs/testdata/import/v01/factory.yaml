@@ -1,0 +1,26 @@
+schemaVersion: "0.1"
+name: Small team
+description: A two-seat team written in the 0.1 dialect.
+repositories:
+  - owner: any
+    name: any
+workerDefaults:
+  model: included
+blueprint:
+  worker: lead
+  start:
+    to: build
+  stages:
+    build:
+      worker: builder
+      prompt:
+        file: stages/build.md
+      gates:
+        approve:
+          prompt: Show the change and ask whether to ship it.
+          outputs: yes or no
+      to:
+        - stage: end
+          when: approve is yes
+        - stage: build
+          when: approve is no

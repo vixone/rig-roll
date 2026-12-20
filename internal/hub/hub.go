@@ -1,0 +1,546 @@
+// Package hub is every factory on this machine: the registry, the templates
+// factories are made from, and starting and stopping them.
+package hub
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"rigroll/internal/factory"
+	"rigroll/internal/ofs"
+	"rigroll/internal/pirun"
+	"rigroll/internal/store"
+)
+
+// Entry is one factory in the registry.
+type Entry struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Project string `json:"project"`
+	Created string `json:"created"`
+}
+
+// Template is a spec folder a factory can be made from.
+type Template struct {
+	ID    string   `json:"id"`
+	Name  string   `json:"name"`
+	Blurb string   `json:"blurb"`
+	Roles []string `json:"roles"`
+	dir   string
+}
+
+// Options are what the hub is started with.
+type Options struct {
+	Home         string           // ~/.rig-roll
+	Templates    map[string]fs.FS // id to spec folder; the order is Order
+	Order        []string
+	DefaultModel string
+	Env          func(factoryID, member string) []string
+	ExtraArgs    func(factoryID, member string) []string
+	Mission      func() bool
+}
+
+// Hub holds every factory.
+type Hub struct {
+	opt       Options
+	mu        sync.Mutex
+	reg       []Entry
+	factories map[string]*factory.Factory
+	broken    map[string]string
+	templates []Template
+
+	smu  sync.Mutex
+	seq  int64
+	subs map[chan struct{}]struct{}
+
+	mmu    sync.Mutex
+	models json.RawMessage
+}
+
+// Home is where rig-roll keeps its own files: RIGROLL_HOME or ~/.rig-roll.
+func Home() string {
+	if h := os.Getenv("RIGROLL_HOME"); h != "" {
+		return h
+	}
+	d, err := os.UserHomeDir()
+	if err != nil {
+		return ".rig-roll"
+	}
+	return filepath.Join(d, ".rig-roll")
+}
+
+// New reads the registry and the templates. Factories are opened by Start.
+func New(opt Options) (*Hub, error) {
+	h := &Hub{opt: opt, factories: map[string]*factory.Factory{}, broken: map[string]string{}, subs: map[chan struct{}]struct{}{}}
+	if err := os.MkdirAll(opt.Home, 0o755); err != nil {
+		return nil, err
+	}
+	if _, err := store.ReadJSON(filepath.Join(opt.Home, "registry.json"), &h.reg); err != nil {
+		return nil, fmt.Errorf("%s is damaged: %w", filepath.Join(opt.Home, "registry.json"), err)
+	}
+	if err := h.loadTemplates(); err != nil {
+		return nil, err
+	}
+	return h, nil
+}
+
+// loadTemplates writes each template out under ~/.rig-roll/templates, where
+// the spec reader can check it and new factories are copied from.
+func (h *Hub) loadTemplates() error {
+	base := filepath.Join(h.opt.Home, "templates")
+	os.RemoveAll(base)
+	for _, id := range h.opt.Order {
+		src := h.opt.Templates[id]
+		dir := filepath.Join(base, id)
+		if err := copyFS(src, dir); err != nil {
+			return err
+		}
+		def, err := ofs.Load(dir)
+		if err != nil {
+			return fmt.Errorf("the built-in template %s is broken: %w", id, err)
+		}
+		t := Template{ID: id, Name: def.Name, Blurb: strings.TrimSpace(fmt.Sprint(def.Raw["description"])), dir: dir}
+		if t.Blurb == "<nil>" {
+			t.Blurb = ""
+		}
+		t.Roles = roles(def)
+		h.templates = append(h.templates, t)
+	}
+	return nil
+}
+
+func roles(def *ofs.Factory) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(n string) {
+		if n != "" && !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	add(def.Foreman)
+	if def.Blueprint != nil {
+		for _, s := range def.Blueprint.Root.Stages {
+			add(s.Worker)
+		}
+	}
+	var rest []string
+	for n := range def.Workers {
+		if !seen[n] {
+			rest = append(rest, n)
+		}
+	}
+	sort.Strings(rest)
+	for _, n := range rest {
+		add(n)
+	}
+	return out
+}
+
+func copyFS(src fs.FS, dst string) error {
+	return fs.WalkDir(src, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		to := filepath.Join(dst, filepath.FromSlash(p))
+		if d.IsDir() {
+			return os.MkdirAll(to, 0o755)
+		}
+		b, err := fs.ReadFile(src, p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(to, b, 0o644)
+	})
+}
+
+// Templates lists the templates.
+func (h *Hub) Templates() []Template { return h.templates }
+
+// Start opens every registered factory. One that cannot be opened is listed
+// with the reason.
+func (h *Hub) Start() {
+	h.mu.Lock()
+	reg := append([]Entry(nil), h.reg...)
+	h.mu.Unlock()
+	for _, e := range reg {
+		h.open(e)
+	}
+}
+
+func (h *Hub) open(e Entry) (*factory.Factory, error) {
+	f, err := factory.Open(factory.Options{ID: e.ID, Name: e.Name, Project: e.Project, DefaultModel: h.opt.DefaultModel,
+		OnChange: func(*factory.Factory) { h.notify() },
+		Env: func(m string) []string {
+			if h.opt.Env == nil {
+				return nil
+			}
+			return h.opt.Env(e.ID, m)
+		},
+		ExtraArgs: func(m string) []string {
+			if h.opt.ExtraArgs == nil {
+				return nil
+			}
+			return h.opt.ExtraArgs(e.ID, m)
+		},
+		Mission: h.opt.Mission})
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err != nil {
+		h.broken[e.ID] = err.Error()
+		return nil, err
+	}
+	delete(h.broken, e.ID)
+	h.factories[e.ID] = f
+	return f, nil
+}
+
+// Factory returns an open factory.
+func (h *Hub) Factory(id string) *factory.Factory {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.factories[id]
+}
+
+// Entries lists the registry.
+func (h *Hub) Entries() []Entry {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]Entry(nil), h.reg...)
+}
+
+// Overview is everything the hub page shows.
+type Overview struct {
+	Factories []factory.Summary `json:"factories"`
+	Templates []Template        `json:"templates"`
+	Waiting   []WaitingCard     `json:"waiting"`
+}
+
+// WaitingCard is one decision waiting for the owner, across factories.
+type WaitingCard struct {
+	Factory     string `json:"factory"`
+	FactoryName string `json:"factoryName"`
+	factory.Waiting
+}
+
+// Overview describes every factory.
+func (h *Hub) Overview() Overview {
+	h.mu.Lock()
+	reg := append([]Entry(nil), h.reg...)
+	fs := map[string]*factory.Factory{}
+	for k, v := range h.factories {
+		fs[k] = v
+	}
+	broken := map[string]string{}
+	for k, v := range h.broken {
+		broken[k] = v
+	}
+	h.mu.Unlock()
+	o := Overview{Templates: h.templates, Factories: []factory.Summary{}, Waiting: []WaitingCard{}}
+	for _, e := range reg {
+		f := fs[e.ID]
+		if f == nil {
+			o.Factories = append(o.Factories, factory.Summary{ID: e.ID, Name: e.Name, Project: e.Project, Status: "idle", Pill: "Cannot start",
+				Activity: "This factory could not be opened: " + broken[e.ID], Error: broken[e.ID], Waiting: []factory.Waiting{}})
+			continue
+		}
+		s := f.Summary()
+		o.Factories = append(o.Factories, s)
+		for _, w := range s.Waiting {
+			o.Waiting = append(o.Waiting, WaitingCard{e.ID, s.Name, w})
+		}
+	}
+	return o
+}
+
+var slugRE = regexp.MustCompile(`[^a-z0-9]+`)
+
+// Slug turns a name into a factory id.
+func Slug(name string) string {
+	s := strings.Trim(slugRE.ReplaceAllString(strings.ToLower(name), "-"), "-")
+	if len(s) > 40 {
+		s = strings.Trim(s[:40], "-")
+	}
+	if s == "" {
+		s = "factory"
+	}
+	return s
+}
+
+// CreateRequest says how to make a factory.
+type CreateRequest struct {
+	Name     string `json:"name"`
+	Project  string `json:"project"`
+	Template string `json:"template"`
+	SpecDir  string `json:"specDir"`
+}
+
+// Created is the answer to a create.
+type Created struct {
+	ID      string   `json:"id"`
+	Dropped []string `json:"dropped,omitempty"`
+	Reused  bool     `json:"reused,omitempty"`
+}
+
+// Create makes a factory on a project folder from a template or a spec
+// folder in any of the dialects the importer reads, registers it and opens it.
+func (h *Hub) Create(req CreateRequest) (*Created, error) {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return nil, errors.New("Give the factory a name.")
+	}
+	project, err := CheckDir(req.Project)
+	if err != nil {
+		return nil, err
+	}
+	h.mu.Lock()
+	for _, e := range h.reg {
+		if same(e.Project, project) {
+			h.mu.Unlock()
+			return nil, fmt.Errorf("The factory %q already works in %s. One folder has one factory.", e.Name, project)
+		}
+	}
+	h.mu.Unlock()
+	out := &Created{}
+	def := factory.DefDir(project)
+	if _, err := os.Stat(filepath.Join(def, "factory.yaml")); err == nil {
+		// A definition left by an earlier factory here is used as it is.
+		out.Reused = true
+	} else {
+		src := ""
+		switch {
+		case req.SpecDir != "":
+			if src, err = CheckDir(req.SpecDir); err != nil {
+				return nil, err
+			}
+		default:
+			id := req.Template
+			if id == "" {
+				id = "starter"
+			}
+			for _, t := range h.templates {
+				if t.ID == id {
+					src = t.dir
+				}
+			}
+			if src == "" {
+				return nil, fmt.Errorf("There is no template %q.", id)
+			}
+		}
+		if err := os.MkdirAll(filepath.Dir(def), 0o755); err != nil {
+			return nil, err
+		}
+		rep, err := ofs.Import(src, def)
+		if err != nil {
+			return nil, fmt.Errorf("The factory's definition could not be made from %s: %w", src, err)
+		}
+		out.Dropped = rep.Dropped
+	}
+	h.mu.Lock()
+	id := Slug(name)
+	for n := 2; h.taken(id); n++ {
+		id = fmt.Sprintf("%s-%d", Slug(name), n)
+	}
+	e := Entry{ID: id, Name: name, Project: project, Created: time.Now().UTC().Format(time.RFC3339)}
+	h.reg = append(h.reg, e)
+	err = store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+	h.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	out.ID = id
+	if _, err := h.open(e); err != nil {
+		h.notify()
+		return out, fmt.Errorf("The factory was registered, but it cannot start: %w", err)
+	}
+	h.notify()
+	return out, nil
+}
+
+func (h *Hub) taken(id string) bool {
+	for _, e := range h.reg {
+		if e.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func same(a, b string) bool {
+	ra, err1 := filepath.EvalSymlinks(a)
+	rb, err2 := filepath.EvalSymlinks(b)
+	if err1 == nil && err2 == nil {
+		return ra == rb
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
+}
+
+// CheckDir makes a folder path absolute (a leading ~ is the home folder)
+// and checks that it is a folder.
+func CheckDir(p string) (string, error) {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return "", errors.New("Name a folder.")
+	}
+	if p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		p = filepath.Join(home, p[1:])
+	}
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return "", fmt.Errorf("There is no folder %s.", abs)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("%s is a file, not a folder.", abs)
+	}
+	return abs, nil
+}
+
+// Remove forgets a factory and stops its members. Its files stay.
+func (h *Hub) Remove(id string) error {
+	h.mu.Lock()
+	f := h.factories[id]
+	idx := -1
+	for i, e := range h.reg {
+		if e.ID == id {
+			idx = i
+		}
+	}
+	if idx < 0 {
+		h.mu.Unlock()
+		return fmt.Errorf("There is no factory %q.", id)
+	}
+	h.reg = append(h.reg[:idx], h.reg[idx+1:]...)
+	delete(h.factories, id)
+	delete(h.broken, id)
+	err := store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+	h.mu.Unlock()
+	if f != nil {
+		f.Close()
+	}
+	h.notify()
+	return err
+}
+
+// Rename changes a factory's name in the registry.
+func (h *Hub) Rename(id, name string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for i := range h.reg {
+		if h.reg[i].ID == id {
+			h.reg[i].Name = name
+			return store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+		}
+	}
+	return fmt.Errorf("There is no factory %q.", id)
+}
+
+// Export writes a factory's definition to dir as a spec folder. dir must
+// not exist yet.
+func Export(project, dir string) error {
+	def, err := ofs.Load(factory.DefDir(project))
+	if err != nil {
+		return err
+	}
+	dst, err := filepath.Abs(strings.TrimSpace(dir))
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(dst); err == nil {
+		return fmt.Errorf("%s already exists. Name a new folder.", dst)
+	}
+	_, err = ofs.Write(factory.DefDir(project), dst, def.Revision, nil)
+	return err
+}
+
+// Close stops every factory, in order.
+func (h *Hub) Close() {
+	h.mu.Lock()
+	fs := make([]*factory.Factory, 0, len(h.factories))
+	for _, f := range h.factories {
+		fs = append(fs, f)
+	}
+	h.mu.Unlock()
+	var wg sync.WaitGroup
+	for _, f := range fs {
+		wg.Add(1)
+		go func() { defer wg.Done(); f.Close() }()
+	}
+	wg.Wait()
+}
+
+// --- hub events ---
+
+func (h *Hub) notify() {
+	h.smu.Lock()
+	h.seq++
+	for c := range h.subs {
+		select {
+		case c <- struct{}{}:
+		default:
+		}
+	}
+	h.smu.Unlock()
+}
+
+// Subscribe returns a channel signalled when anything on the hub changes.
+func (h *Hub) Subscribe() (chan struct{}, func()) {
+	c := make(chan struct{}, 1)
+	h.smu.Lock()
+	h.subs[c] = struct{}{}
+	h.smu.Unlock()
+	return c, func() { h.smu.Lock(); delete(h.subs, c); h.smu.Unlock() }
+}
+
+// Seq counts hub changes.
+func (h *Hub) Seq() int64 {
+	h.smu.Lock()
+	defer h.smu.Unlock()
+	return h.seq
+}
+
+// Models lists the models Pi can reach, asked once per server life unless
+// refresh is set.
+func (h *Hub) Models(refresh bool) (json.RawMessage, error) {
+	h.mmu.Lock()
+	defer h.mmu.Unlock()
+	if h.models != nil && !refresh {
+		return h.models, nil
+	}
+	p, err := pirun.Start(pirun.Config{Args: []string{"--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--offline"}, Dir: h.opt.Home}, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer p.Stop(5 * time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	resp, err := p.Call(ctx, map[string]any{"type": "get_available_models"})
+	if err != nil {
+		return nil, err
+	}
+	var d struct {
+		Models json.RawMessage `json:"models"`
+	}
+	if err := json.Unmarshal(resp.Data, &d); err != nil {
+		return nil, err
+	}
+	h.models = d.Models
+	return d.Models, nil
+}

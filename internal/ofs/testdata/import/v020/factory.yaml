@@ -1,0 +1,41 @@
+schemaVersion: "0.2.0"
+name: Release notes
+description: Draft a release note and check it until it is right.
+repositories: []
+agentDefaults:
+  model: auto
+  hooks:
+    - format: cursor
+      path: .cursor/hooks
+hooks:
+  - format: cursor
+    path: /etc/factory/hooks
+integrations:
+  - type: slack
+secrets:
+  - name: GITHUB_TOKEN
+blueprint:
+  worker: foreman
+  start:
+    to: draft
+  stages:
+    draft:
+      worker: writer
+      inputs: The release facts.
+      prompt:
+        file: stages/draft.md
+      outputs: The draft note.
+      to: check
+    check:
+      worker: acme/checker
+      prompt: Check the draft against the facts and the 40-word limit.
+      gates:
+        sign-off:
+          when: The draft passes the check.
+          prompt: Show the note and ask the requester to sign it off.
+          outputs: approved or changes requested
+      to:
+        - stage: draft
+          when: The requester asks for changes.
+        - stage: end
+          when: The requester approves the note.

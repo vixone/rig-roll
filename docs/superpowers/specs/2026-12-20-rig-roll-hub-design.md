@@ -79,8 +79,17 @@ Checked on this machine with Pi 1.10.0. Pi's own documentation is installed at
 - The spec repository is now at `"0.2.0"` and rejects any other version.
 - The example factories declare `schemaVersion: v1alpha1`, Warp's own dialect.
   Their README says it is not interchangeable with `0.1`: for instance
-  `workerRole: FOREMAN` instead of `foreman`, plus fields the 0.1 schema
-  refuses (`description`, `alias`, `inputs`/`outputs` on stages).
+  `workerRole: FOREMAN` instead of `foreman`, plus `alias` on workers, which
+  the 0.1 schema refuses.
+- *Corrected while building slice 1 (finding on the mission):* the 0.1 schema
+  does accept `description` on the factory and on stages, and `inputs`,
+  `outputs` and `displayName` on stages; only `alias` is refused. For the
+  three examples named below, only `schemaVersion` and `FOREMAN` stand in the
+  way. The spec repository is `github.com/warpdotdev/open-factory-spec`
+  (checked at commit `131a6e0`, version `0.2.0`). `0.2.0` adds `extends`,
+  `imports`, `staffing`, `params`, `hooks` and `agentDefaults`; a blueprint
+  built with `extends` cannot be imported and is listed as dropped. All 22
+  Warp examples import and load.
 
 **[default]** rig-roll keeps writing and reading `"0.1"` for its own factories
 and gains a tolerant **import** for the other two: it reads what rig-roll
@@ -126,6 +135,12 @@ rig-roll list               factories and their state
 rig-roll remove ID          forget a factory; its files stay
 ```
 
+`up` and `serve` take `--port N` and `--model provider/id`, the model for
+members that have none set (default: Pi's own). `new --from` takes a
+template id (`starter`, `debug`, `rig-roll`) or a spec folder. When the
+server is running, `new`, `import`, `list` and `remove` go through it, so
+the registry has one writer.
+
 The old `rig-roll up "task"` form is removed. The README is rewritten.
 
 ### 4.3 Files
@@ -167,17 +182,22 @@ so each part can be tested alone:
 | `internal/ofs` | Reads, checks and writes spec folders; new `Import` for other dialects | nothing |
 | `internal/pirun` | One Pi child: start, send commands with ids, match responses, deliver events, stop | nothing |
 | `internal/store` | Reads and writes the files in 4.3 | nothing |
-| `internal/factory` | A factory in memory: members, items, events, settings | `pirun`, `store`, `ofs`, `worktree` |
-| `internal/run` | The blueprint engine (section 5) | `factory` |
+| `internal/factory` | A factory in memory: members, items, events, settings, and the blueprint engine of section 5 (`engine.go`) | `pirun`, `store`, `ofs`, `worktree` |
 | `internal/worktree` | Git worktree, branch, merge | nothing |
 | `internal/hub` | Registry, templates, starting and stopping factories | `factory` |
 | `internal/web` | HTTP handlers, SSE, the security checks, the embedded page and fonts | `hub` |
 | `internal/platform` | Process groups, background start, opening a browser or file manager; one file per operating system behind build tags | nothing |
 
-Embedded in the binary: `web/page.html` (one page, plain JavaScript, inline
+*Corrected while building slice 1:* the engine lives in `internal/factory`,
+not in a package of its own. It reads and changes the factory's members and
+items at every step, and the factory starts and resumes runs, so two packages
+would import each other.
+
+Embedded in the binary: `internal/web/page.html` (one page, plain JavaScript, inline
 script and style, no build step), `web/fonts/` (IBM Plex Sans 400/500/600 and
 JetBrains Mono 400/500 as woff2, with their OFL licence texts; Figtree goes),
-`templates/starter`, `templates/debug`, and the repository's own `factory/`.
+`templates/starter`, `templates/debug`, and the repository's own `factory/`
+(embedded by `main`, which sits next to them).
 
 ### 4.5 Starting a member
 
@@ -185,7 +205,7 @@ JetBrains Mono 400/500 as woff2, with their OFL licence texts; Figtree goes),
 pi --mode rpc
    --session-id <factory-id>-<member> --session-dir <project>/.rig-roll/sessions
    --append-system-prompt <project>/.rig-roll/run/<member>.prompt.md
-   --provider <p> --model <id> --thinking <level>
+   --model <provider>/<id> --thinking <level>
    [--exclude-tools a,b,c]
 ```
 
@@ -268,6 +288,17 @@ Rules:
 - Stop on a member sends `clear_queue` then `abort`. If that member was
   working a stage, the run pauses and the conversation says "Stopped at
   <stage>". A message about that conversation continues it.
+- *Added while building slice 1:* a run that is paused (a card waiting, or
+  stopped) does not hold the line; the next queued conversation may run
+  meanwhile. Because all conversations share the one worktree, a run
+  checks its own branch out again each time it resumes.
+- Gate answers: Yes goes on to the next gate or stage. No ends the run with
+  the Lead's report when the stage's edges are unconditional; with
+  conditional edges the Lead routes with the answer in hand. Other sends the
+  stage back to its worker with the owner's text. On the route card, Yes is
+  the first choice, No ends the run, and Other is taken as a stage name.
+- rig-roll's own status lines in a conversation ("Started C-1 ...", the
+  merge result) are shown as written by `rig-roll`.
 
 ### 5.2 Items
 

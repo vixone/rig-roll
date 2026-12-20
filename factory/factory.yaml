@@ -1,0 +1,29 @@
+schemaVersion: "0.1"
+name: rig-roll's own team
+description: The team that works on rig-roll itself. Go, one binary, one page; you approve each plan.
+repositories:
+  - owner: any
+    name: rig-roll
+workerDefaults:
+  model: included
+blueprint:
+  worker: lead
+  start:
+    to: understand
+  stages:
+    understand:
+      worker: analyst
+      prompt: Read AGENTS.md, the part of the design the request touches, and the code. Write the smallest plan that does the request. Change nothing.
+      gates:
+        plan-approval:
+          prompt: Show the owner the plan in a few lines and ask whether to build it.
+          outputs: yes or no
+      to: build
+    build:
+      worker: builder
+      prompt: Make the change in the plan, with tests where code changes. Run go test ./... and go vet ./..., then commit on the branch you are on.
+      to: review
+    review:
+      worker: reviewer
+      prompt: Review the change against the request, the design and AGENTS.md. Run go test ./... and go vet ./... yourself, fix what is wrong, commit, and report plainly.
+      to: end

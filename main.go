@@ -1,13 +1,19 @@
-// rig-roll runs a team of agents on a project and lets a person watch
-// and talk to each of them.
+// rig-roll is a local hub for software factories: standing teams of Pi
+// agents, each working on one project folder, watched and steered from one
+// browser page.
 package main
 
 import (
+	"bytes"
+	"context"
+	"crypto/rand"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -18,29 +24,42 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"text/tabwriter"
 	"time"
+
+	"rigroll/internal/hub"
+	"rigroll/internal/platform"
+	"rigroll/internal/store"
+	"rigroll/internal/web"
 )
 
-//go:embed page.html
-var page []byte
+//go:embed all:templates
+var templatesFS embed.FS
 
-//go:embed fonts/*.woff2
-var fonts embed.FS
+//go:embed all:factory
+var ownFS embed.FS
 
-//go:embed all:starter
-var starter embed.FS
+const usage = `rig-roll: teams of Pi agents on your projects, watched from one page.
 
-const usage = `rig-roll runs a team of agents on the project in this folder.
+  rig-roll up                 start the server if it is not running, and open the hub
+  rig-roll serve              run the server in this terminal
+  rig-roll open [ID]          open the hub, or one factory
+  rig-roll stop               stop the server and every member, in order
+  rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME]
+                              make a factory on a project folder
+  rig-roll import DIR --project DIR [--name NAME]
+                              make a factory from a spec folder in another dialect
+  rig-roll export ID DIR      write a factory's definition to a new folder
+  rig-roll list               factories and what they are doing
+  rig-roll remove ID          forget a factory; its files stay
 
-  rig-roll up "what you want done"   start the team and open its page
-  rig-roll open                      open the page of the team that is running
-  rig-roll stop                      stop the team
+Options for up and serve:
+  --port N        the port on 127.0.0.1 (default 4600)
+  --model P/ID    the model for members that have none set, e.g. anthropic/claude-haiku-4-5
+                  (default: Pi's own default)
+  --no-open       up only: do not open the browser
 
-Options for up:
-  --team DIR       the team folder (default: factory; a starter team is written there if it is missing)
-  --model NAME     the model every agent uses (default: the one Pi uses)
-  --provider NAME  the sign-in the model belongs to
-  --no-open        do not open the page
+Templates: starter (Starter team), debug (Debug and fix), rig-roll (rig-roll's own team).
 `
 
 func main() {
@@ -48,17 +67,31 @@ func main() {
 		fmt.Print(usage)
 		os.Exit(2)
 	}
+	args := os.Args[2:]
 	var err error
 	switch os.Args[1] {
 	case "up":
-		err = up(os.Args[2:])
+		err = up(args)
 	case "serve":
-		err = serve(os.Args[2:])
+		err = serve(args)
 	case "open":
-		err = openPage()
+		err = openCmd(args)
 	case "stop":
 		err = stop()
+	case "new":
+		err = newCmd(args, false)
+	case "import":
+		err = newCmd(args, true)
+	case "export":
+		err = exportCmd(args)
+	case "list":
+		err = list()
+	case "remove":
+		err = remove(args)
+	case "help", "-h", "--help":
+		fmt.Print(usage)
 	default:
+		fmt.Fprintf(os.Stderr, "rig-roll has no command %q.\n\n", os.Args[1])
 		fmt.Print(usage)
 		os.Exit(2)
 	}
@@ -68,247 +101,416 @@ func main() {
 	}
 }
 
-func stateDir(dir string) string { return filepath.Join(dir, ".rig-roll") }
+// --- the running server ---
 
-// running returns the page address and the process of the team at work
-// in dir, if there is one.
-func running(dir string) (url string, pid int) {
-	b, err := os.ReadFile(filepath.Join(stateDir(dir), "pid"))
+type serverInfo struct {
+	PID   int    `json:"pid"`
+	Addr  string `json:"addr"`
+	Token string `json:"token"`
+}
+
+func infoPath() string { return filepath.Join(hub.Home(), "server.json") }
+
+// running returns the server that answers, if there is one.
+func running() (*serverInfo, bool) {
+	var si serverInfo
+	ok, err := store.ReadJSON(infoPath(), &si)
+	if !ok || err != nil || si.Addr == "" {
+		return nil, false
+	}
+	if si.PID > 0 && !platform.Alive(si.PID) {
+		return nil, false
+	}
+	c := http.Client{Timeout: 2 * time.Second}
+	resp, err := c.Get("http://" + si.Addr + "/api/hub")
 	if err != nil {
-		return "", 0
+		return nil, false
 	}
-	pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
-	if pid <= 0 || syscall.Kill(pid, 0) != nil {
-		return "", 0
+	resp.Body.Close()
+	return &si, resp.StatusCode == 200
+}
+
+// call sends a request to the running server as its own page would.
+func call(si *serverInfo, method, path string, body, out any) error {
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
 	}
-	u, _ := os.ReadFile(filepath.Join(stateDir(dir), "url"))
-	return strings.TrimSpace(string(u)), pid
+	req, err := http.NewRequest(method, "http://"+si.Addr+path, rd)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Origin", "http://"+si.Addr)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 5 * time.Minute}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 {
+		var e struct{ Error string }
+		if json.Unmarshal(b, &e) == nil && e.Error != "" {
+			return errors.New(e.Error)
+		}
+		return fmt.Errorf("The server answered %s.", resp.Status)
+	}
+	if out != nil {
+		return json.Unmarshal(b, out)
+	}
+	return nil
+}
+
+type serveFlags struct {
+	port   int
+	model  string
+	noOpen bool
+}
+
+func parseServe(name string, args []string) (*serveFlags, error) {
+	fl := flag.NewFlagSet(name, flag.ContinueOnError)
+	sf := &serveFlags{}
+	fl.IntVar(&sf.port, "port", 4600, "")
+	fl.StringVar(&sf.model, "model", "", "")
+	if name == "up" {
+		fl.BoolVar(&sf.noOpen, "no-open", false, "")
+	}
+	fl.SetOutput(io.Discard)
+	if err := fl.Parse(args); err != nil {
+		return nil, fmt.Errorf("%v\n\n%s", err, usage)
+	}
+	if fl.NArg() > 0 {
+		return nil, fmt.Errorf("rig-roll %s takes no task any more. Start the server, open a factory and tell its Lead what you want.", name)
+	}
+	if sf.model != "" && !strings.Contains(sf.model, "/") {
+		return nil, fmt.Errorf("Give the model as provider/id, for example anthropic/claude-haiku-4-5.")
+	}
+	return sf, nil
 }
 
 func up(args []string) error {
-	fl := flag.NewFlagSet("up", flag.ContinueOnError)
-	team := fl.String("team", "factory", "")
-	model := fl.String("model", "", "")
-	provider := fl.String("provider", "", "")
-	noOpen := fl.Bool("no-open", false, "")
-	if err := fl.Parse(args); err != nil {
-		return err
-	}
-	task := strings.TrimSpace(strings.Join(fl.Args(), " "))
-	dir, err := os.Getwd()
+	sf, err := parseServe("up", args)
 	if err != nil {
 		return err
 	}
-	if url, _ := running(dir); url != "" {
-		fmt.Println("A team is already at work here: " + url)
-		fmt.Println("Stop it with: rig-roll stop")
-		if !*noOpen {
-			exec.Command("open", url).Run()
+	if si, ok := running(); ok {
+		fmt.Println("rig-roll is running at http://" + si.Addr)
+		if !sf.noOpen {
+			platform.OpenURL("http://" + si.Addr + "/")
 		}
 		return nil
 	}
-	if task == "" {
-		return errors.New("Say what you want done: rig-roll up \"what you want done\"")
-	}
-	if _, err := os.Stat(filepath.Join(*team, "factory.yaml")); errors.Is(err, fs.ErrNotExist) {
-		if err := writeStarter(*team); err != nil {
-			return err
-		}
-		fmt.Printf("There was no team here, so I wrote a starter team of three to %s/. It is yours to change.\n", *team)
-	}
-	var piArgs []string
-	if *provider != "" {
-		piArgs = append(piArgs, "--provider", *provider)
-	}
-	if *model != "" {
-		piArgs = append(piArgs, "--model", *model)
-	}
-	if _, err := loadRig(dir, *team, task, piArgs); err != nil {
-		return fmt.Errorf("I cannot run the team in %s/:\n%w", *team, err)
-	}
-	if _, err := exec.LookPath("pi"); err != nil {
-		return errors.New("I found no pi on this machine, and the agents run on Pi.")
-	}
-	if err := os.MkdirAll(stateDir(dir), 0o755); err != nil {
-		return err
-	}
-	os.Remove(filepath.Join(stateDir(dir), "url"))
-	log, err := os.Create(filepath.Join(stateDir(dir), "serve.log"))
+	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	self, err := os.Executable()
+	if err := os.MkdirAll(hub.Home(), 0o755); err != nil {
+		return err
+	}
+	logf, err := os.OpenFile(filepath.Join(hub.Home(), "serve.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(self, append([]string{"serve", "--team", *team, "--task", task, "--"}, piArgs...)...)
-	cmd.Stdout, cmd.Stderr = log, log
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // it outlives this terminal
+	defer logf.Close()
+	sargs := []string{"serve", "--port", strconv.Itoa(sf.port)}
+	if sf.model != "" {
+		sargs = append(sargs, "--model", sf.model)
+	}
+	os.Remove(infoPath())
+	cmd := exec.Command(exe, sargs...)
+	cmd.Stdout, cmd.Stderr = logf, logf
+	platform.Detach(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	for i := 0; i < 100; i++ {
-		time.Sleep(100 * time.Millisecond)
-		if url, _ := running(dir); url != "" {
-			fmt.Println("The team is at work in the background. Watch and talk to it here: " + url)
-			if !*noOpen {
-				exec.Command("open", url).Run()
+	exited := make(chan error, 1)
+	go func() { exited <- cmd.Wait() }()
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		select {
+		case <-exited:
+			return fmt.Errorf("The server stopped at once. The end of %s:\n%s", filepath.Join(hub.Home(), "serve.log"), logTail(20))
+		case <-time.After(150 * time.Millisecond):
+		}
+		if si, ok := running(); ok {
+			fmt.Println("rig-roll is running at http://" + si.Addr)
+			if !sf.noOpen {
+				platform.OpenURL("http://" + si.Addr + "/")
 			}
 			return nil
 		}
 	}
-	return errors.New("The team did not start. What went wrong is in .rig-roll/serve.log.")
+	return fmt.Errorf("The server did not answer within 30 seconds. See %s.", filepath.Join(hub.Home(), "serve.log"))
 }
 
-func writeStarter(team string) error {
-	return fs.WalkDir(starter, "starter", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		to := filepath.Join(team, strings.TrimPrefix(p, "starter"))
-		if d.IsDir() {
-			return os.MkdirAll(to, 0o755)
-		}
-		b, err := starter.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(to, b, 0o644)
-	})
+func logTail(n int) string {
+	b, _ := os.ReadFile(filepath.Join(hub.Home(), "serve.log"))
+	lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
 }
 
-func openPage() error {
-	dir, _ := os.Getwd()
-	url, _ := running(dir)
-	if url == "" {
-		return errors.New("No team is at work in this folder. Start one with: rig-roll up \"what you want done\"")
+func templates() (map[string]fs.FS, []string) {
+	m := map[string]fs.FS{}
+	for _, id := range []string{"starter", "debug"} {
+		sub, _ := fs.Sub(templatesFS, "templates/"+id)
+		m[id] = sub
 	}
-	fmt.Println(url)
-	return exec.Command("open", url).Run()
+	own, _ := fs.Sub(ownFS, "factory")
+	m["rig-roll"] = own
+	return m, []string{"starter", "debug", "rig-roll"}
 }
 
-func stop() error {
-	dir, _ := os.Getwd()
-	_, pid := running(dir)
-	if pid == 0 {
-		fmt.Println("No team is at work in this folder.")
-		return nil
-	}
-	// The team's process leads its own group, so this reaches every agent too.
-	if err := syscall.Kill(-pid, syscall.SIGTERM); err != nil {
-		return err
-	}
-	fmt.Println("I stopped the team. What each agent said is kept in .rig-roll/agents/.")
-	return nil
+func newHub(model string) (*hub.Hub, error) {
+	tpl, order := templates()
+	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, Mission: web.HasMX})
 }
 
 func serve(args []string) error {
-	fl := flag.NewFlagSet("serve", flag.ContinueOnError)
-	team := fl.String("team", "factory", "")
-	task := fl.String("task", "", "")
-	if err := fl.Parse(args); err != nil {
-		return err
-	}
-	dir, err := os.Getwd()
+	sf, err := parseServe("serve", args)
 	if err != nil {
 		return err
 	}
-	r, err := loadRig(dir, *team, *task, fl.Args())
+	if si, ok := running(); ok {
+		return fmt.Errorf("rig-roll is already running at http://%s (process %d). Stop it with: rig-roll stop", si.Addr, si.PID)
+	}
+	addr := "127.0.0.1:" + strconv.Itoa(sf.port)
+	ln, err := net.Listen("tcp", addr)
 	if err != nil {
+		return fmt.Errorf("The port %d on 127.0.0.1 is taken by another program. Stop it, or choose another port with --port.", sf.port)
+	}
+	h, err := newHub(sf.model)
+	if err != nil {
+		ln.Close()
 		return err
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
+	h.Start()
+	tok := make([]byte, 16)
+	rand.Read(tok)
+	si := serverInfo{PID: os.Getpid(), Addr: addr, Token: hex.EncodeToString(tok)}
+	stopping := make(chan struct{}, 1)
+	srv := &web.Server{Hub: h, Host: addr, Token: si.Token, Stop: func() {
+		select {
+		case stopping <- struct{}{}:
+		default:
+		}
+	}}
+	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	if err := store.WriteJSON(infoPath(), si); err != nil {
 		return err
 	}
-	host := ln.Addr().String()
-	origin := "http://" + host
-	os.WriteFile(filepath.Join(stateDir(dir), "pid"), []byte(strconv.Itoa(os.Getpid())), 0o644)
-	os.WriteFile(filepath.Join(stateDir(dir), "url"), []byte(origin+"/"), 0o644)
-	defer os.Remove(filepath.Join(stateDir(dir), "url"))
-	defer os.Remove(filepath.Join(stateDir(dir), "pid"))
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, q *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
-		w.Write(page)
-	})
-	mux.Handle("GET /fonts/", http.FileServerFS(fonts))
-	mux.HandleFunc("GET /rig", func(w http.ResponseWriter, q *http.Request) {
-		type seat struct {
-			*Agent
-			State string `json:"state"`
-		}
-		var seats []seat
-		for _, a := range r.Agents {
-			seats = append(seats, seat{a, a.State()})
-		}
-		reply(w, 200, map[string]any{"task": r.Task, "team": r.TeamName, "folder": r.Dir, "agents": seats})
-	})
-	mux.HandleFunc("GET /events", func(w http.ResponseWriter, q *http.Request) {
-		after, _ := strconv.Atoi(q.Header.Get("Last-Event-ID"))
-		w.Header().Set("Content-Type", "text/event-stream")
-		w.Header().Set("Cache-Control", "no-store")
-		wake, done := r.subscribe()
-		defer done()
-		for {
-			for _, e := range r.since(after) {
-				b, _ := json.Marshal(e)
-				fmt.Fprintf(w, "id: %d\ndata: %s\n\n", e.Seq, b)
-				after = e.Seq
-			}
-			w.(http.Flusher).Flush()
-			select {
-			case <-wake:
-			case <-time.After(20 * time.Second):
-				fmt.Fprint(w, ": still here\n\n")
-			case <-q.Context().Done():
-				return
-			}
-		}
-	})
-	mux.HandleFunc("POST /say", func(w http.ResponseWriter, q *http.Request) {
-		// Only this page may speak to an agent, not another site open in the browser.
-		if q.Header.Get("Origin") != origin {
-			reply(w, 403, map[string]string{"error": "Only the team's own page can talk to an agent."})
-			return
-		}
-		var in struct{ Agent, Text string }
-		if err := json.NewDecoder(http.MaxBytesReader(w, q.Body, 1<<20)).Decode(&in); err != nil {
-			reply(w, 400, map[string]string{"error": "I could not read that."})
-			return
-		}
-		if err := r.say(in.Agent, in.Text); err != nil {
-			reply(w, 409, map[string]string{"error": err.Error()})
-			return
-		}
-		reply(w, 200, map[string]string{})
-	})
-	guarded := http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
-		if q.Host != host {
-			http.Error(w, "not here", http.StatusForbidden)
-			return
-		}
-		mux.ServeHTTP(w, q)
-	})
-
 	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() {
-		<-sig
-		r.stop()
-		os.Remove(filepath.Join(stateDir(dir), "url"))
-		os.Remove(filepath.Join(stateDir(dir), "pid"))
-		os.Exit(0)
+		select {
+		case <-sig:
+		case <-stopping:
+		}
+		fmt.Println(time.Now().Format(time.RFC3339), "stopping")
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		hs.Shutdown(ctx)
+		cancel()
 	}()
-	go r.run()
-	fmt.Println("listening on " + origin)
-	return http.Serve(ln, guarded)
+	fmt.Println(time.Now().Format(time.RFC3339), "rig-roll is running at http://"+addr)
+	err = hs.Serve(ln)
+	h.Close()
+	var now serverInfo
+	if ok, _ := store.ReadJSON(infoPath(), &now); ok && now.PID == os.Getpid() {
+		os.Remove(infoPath())
+	}
+	fmt.Println(time.Now().Format(time.RFC3339), "stopped")
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
 }
 
-func reply(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(v)
+func stop() error {
+	si, ok := running()
+	if !ok {
+		fmt.Println("rig-roll is not running.")
+		return nil
+	}
+	req, _ := http.NewRequest("POST", "http://"+si.Addr+"/api/shutdown", nil)
+	req.Header.Set("X-Rigroll-Token", si.Token)
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	deadline := time.Now().Add(60 * time.Second)
+	for time.Now().Before(deadline) {
+		if !platform.Alive(si.PID) {
+			fmt.Println("rig-roll stopped.")
+			return nil
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return fmt.Errorf("The server (process %d) is still stopping its members after a minute.", si.PID)
+}
+
+func openCmd(args []string) error {
+	si, ok := running()
+	if !ok {
+		return errors.New("rig-roll is not running. Start it with: rig-roll up")
+	}
+	u := "http://" + si.Addr + "/"
+	if len(args) > 0 {
+		u += "f/" + args[0]
+	}
+	fmt.Println(u)
+	return platform.OpenURL(u)
+}
+
+// --- factories from the command line ---
+
+func newCmd(args []string, isImport bool) error {
+	name := "new"
+	var src string
+	if isImport {
+		name = "import"
+		if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+			return errors.New("Name the folder to import: rig-roll import DIR --project DIR")
+		}
+		src, args = args[0], args[1:]
+	}
+	fl := flag.NewFlagSet(name, flag.ContinueOnError)
+	fl.SetOutput(io.Discard)
+	project := fl.String("project", "", "")
+	from := fl.String("from", "starter", "")
+	fname := fl.String("name", "", "")
+	if err := fl.Parse(args); err != nil {
+		return fmt.Errorf("%v\n\n%s", err, usage)
+	}
+	if *project == "" {
+		return fmt.Errorf("Say which folder the factory works in: rig-roll %s --project DIR", name)
+	}
+	req := hub.CreateRequest{Project: *project, Name: *fname}
+	if isImport {
+		req.SpecDir = src
+	} else if strings.ContainsAny(*from, `/\`) || *from == "." {
+		req.SpecDir = *from
+	} else {
+		req.Template = *from
+	}
+	for _, p := range []*string{&req.Project, &req.SpecDir} {
+		if *p != "" {
+			abs, err := hub.CheckDir(*p)
+			if err != nil {
+				return err
+			}
+			*p = abs
+		}
+	}
+	if req.Name == "" {
+		req.Name = filepath.Base(req.Project)
+	}
+	var out hub.Created
+	if si, ok := running(); ok {
+		if err := call(si, "POST", "/api/factories", req, &out); err != nil {
+			return err
+		}
+	} else {
+		h, err := newHub("")
+		if err != nil {
+			return err
+		}
+		res, err := h.Create(req)
+		h.Close()
+		if err != nil {
+			return err
+		}
+		out = *res
+	}
+	fmt.Printf("Made the factory %q (%s) on %s.\n", req.Name, out.ID, req.Project)
+	if out.Reused {
+		fmt.Println("The folder already had a factory definition in .rig-roll/factory; it is used as it is.")
+	}
+	for _, d := range out.Dropped {
+		fmt.Println("Left out:", d)
+	}
+	if _, ok := running(); ok {
+		fmt.Println("Open it with: rig-roll open", out.ID)
+	} else {
+		fmt.Println("Start the server with: rig-roll up")
+	}
+	return nil
+}
+
+func exportCmd(args []string) error {
+	if len(args) != 2 {
+		return errors.New("Use: rig-roll export ID DIR")
+	}
+	h, err := newHub("")
+	if err != nil {
+		return err
+	}
+	for _, e := range h.Entries() {
+		if e.ID == args[0] {
+			if err := hub.Export(e.Project, args[1]); err != nil {
+				return err
+			}
+			fmt.Println("Wrote the definition of", e.ID, "to", args[1])
+			return nil
+		}
+	}
+	return fmt.Errorf("There is no factory %q. See: rig-roll list", args[0])
+}
+
+func list() error {
+	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	defer tw.Flush()
+	if si, ok := running(); ok {
+		var o hub.Overview
+		if err := call(si, "GET", "/api/hub", nil, &o); err != nil {
+			return err
+		}
+		if len(o.Factories) == 0 {
+			fmt.Println("No factories yet. Make one with: rig-roll new --project DIR")
+			return nil
+		}
+		fmt.Fprintln(tw, "ID\tNAME\tSTATE\tPROJECT\tDOING")
+		for _, f := range o.Factories {
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", f.ID, f.Name, f.Pill, f.Project, f.Activity)
+		}
+		return nil
+	}
+	h, err := newHub("")
+	if err != nil {
+		return err
+	}
+	es := h.Entries()
+	if len(es) == 0 {
+		fmt.Println("No factories yet. Make one with: rig-roll new --project DIR")
+		return nil
+	}
+	fmt.Fprintln(tw, "ID\tNAME\tPROJECT\t(the server is not running)")
+	for _, e := range es {
+		fmt.Fprintf(tw, "%s\t%s\t%s\n", e.ID, e.Name, e.Project)
+	}
+	return nil
+}
+
+func remove(args []string) error {
+	if len(args) != 1 {
+		return errors.New("Use: rig-roll remove ID")
+	}
+	if si, ok := running(); ok {
+		if err := call(si, "DELETE", "/api/f/"+args[0], nil, nil); err != nil {
+			return err
+		}
+	} else {
+		h, err := newHub("")
+		if err != nil {
+			return err
+		}
+		if err := h.Remove(args[0]); err != nil {
+			return err
+		}
+	}
+	fmt.Println("Forgot", args[0]+". Its files in the project folder stay.")
+	return nil
 }

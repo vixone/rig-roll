@@ -1,0 +1,393 @@
+// fakepi speaks Pi's RPC protocol well enough for rig-roll's tests. It answers
+// prompts from a script, keeps a named session in a file so a restarted
+// process remembers it, and records how it was started.
+//
+// The script is a JSON file named by FAKEPI_SCRIPT:
+//
+//	[{"match": "text in the prompt", "reply": "what to say", "tools": [{"name":"bash","args":{"command":"ls"}}],
+//	  "delayMs": 0, "exit": false, "once": false, "write": {"path":"a.txt","text":"hi"}}]
+//
+// The first rule whose match is in the message is used. Without one the reply
+// is "Done: " and the first line of the message. "what did you just do" is
+// answered from the session: the first line of the previous message.
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+type rule struct {
+	Match   string           `json:"match"`
+	Reply   string           `json:"reply"`
+	Tools   []map[string]any `json:"tools"`
+	DelayMs int              `json:"delayMs"`
+	Exit    bool             `json:"exit"`
+	Once    bool             `json:"once"`
+	Write   *struct {
+		Path, Text string
+	} `json:"write"`
+	used bool
+}
+
+type session struct {
+	Messages []string `json:"messages"`
+	Turns    int      `json:"turns"`
+}
+
+var (
+	outMu     sync.Mutex
+	mu        sync.Mutex
+	rules     []*rule
+	provider  = "anthropic"
+	modelID   = "claude-haiku-4-5"
+	thinking  = "medium"
+	sessID    string
+	sessDir   string
+	sess      session
+	streaming bool
+	steering  []string
+	abortCh   chan struct{}
+	lastText  string
+	cost      float64
+)
+
+func emit(v any) {
+	b, _ := json.Marshal(v)
+	outMu.Lock()
+	os.Stdout.Write(append(b, '\n'))
+	outMu.Unlock()
+}
+
+func sessPath() string {
+	if sessDir == "" || sessID == "" {
+		return ""
+	}
+	return filepath.Join(sessDir, "fake_"+sessID+".json")
+}
+
+func saveSession() {
+	if p := sessPath(); p != "" {
+		b, _ := json.Marshal(sess)
+		os.WriteFile(p, b, 0o644)
+	}
+}
+
+func modelObj() map[string]any {
+	return map[string]any{"id": modelID, "name": modelID, "provider": provider, "input": []string{"text", "image"}, "contextWindow": 200000, "reasoning": true}
+}
+
+func main() {
+	args := os.Args[1:]
+	var record []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		record = append(record, a)
+		val := func() string {
+			if i+1 < len(args) {
+				i++
+				record = append(record, args[i])
+				return args[i]
+			}
+			return ""
+		}
+		switch a {
+		case "--session-id":
+			sessID = val()
+		case "--session-dir":
+			sessDir = val()
+		case "--model":
+			m := val()
+			if p, id, ok := strings.Cut(m, "/"); ok {
+				provider, modelID = p, id
+			} else {
+				modelID = m
+			}
+		case "--provider":
+			provider = val()
+		case "--thinking":
+			thinking = val()
+		case "--append-system-prompt", "--exclude-tools", "-e", "--skill", "--mode", "--session-dir-unused":
+			val()
+		}
+	}
+	if sessDir != "" {
+		os.MkdirAll(sessDir, 0o755)
+		b, _ := json.Marshal(map[string]any{"args": record, "env": os.Getenv("RIGROLL_MEMBER")})
+		os.WriteFile(filepath.Join(sessDir, "fake_"+sessID+".args.json"), b, 0o644)
+		if b, err := os.ReadFile(sessPath()); err == nil {
+			json.Unmarshal(b, &sess)
+		}
+	}
+	if p := os.Getenv("FAKEPI_SCRIPT"); p != "" {
+		if b, err := os.ReadFile(p); err == nil {
+			json.Unmarshal(b, &rules)
+		}
+	}
+	in := bufio.NewReaderSize(os.Stdin, 1<<20)
+	for {
+		line, err := in.ReadBytes('\n')
+		if len(strings.TrimSpace(string(line))) > 0 {
+			command(line)
+		}
+		if err != nil {
+			break
+		}
+	}
+	// Orderly shutdown: let a running turn end.
+	for i := 0; i < 50; i++ {
+		mu.Lock()
+		s := streaming
+		mu.Unlock()
+		if !s {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func respond(id, cmd string, ok bool, data any, errText string) {
+	r := map[string]any{"type": "response", "command": cmd, "success": ok}
+	if id != "" {
+		r["id"] = id
+	}
+	if data != nil {
+		r["data"] = data
+	}
+	if errText != "" {
+		r["error"] = errText
+	}
+	emit(r)
+}
+
+func command(line []byte) {
+	var c map[string]any
+	if json.Unmarshal(line, &c) != nil {
+		respond("", "parse", false, nil, "Failed to parse command")
+		return
+	}
+	id, _ := c["id"].(string)
+	typ, _ := c["type"].(string)
+	msg, _ := c["message"].(string)
+	if log := os.Getenv("FAKEPI_LOG"); log != "" {
+		f, _ := os.OpenFile(log, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+		if f != nil {
+			fmt.Fprintf(f, "%s %s\n", sessID, strings.TrimSpace(string(line)))
+			f.Close()
+		}
+	}
+	switch typ {
+	case "prompt":
+		mu.Lock()
+		busy := streaming
+		mu.Unlock()
+		if busy {
+			if sb, _ := c["streamingBehavior"].(string); sb == "" {
+				respond(id, typ, false, nil, "Agent is already processing. Specify streamingBehavior")
+				return
+			}
+			mu.Lock()
+			steering = append(steering, msg)
+			mu.Unlock()
+			respond(id, typ, true, map[string]any{"disposition": "queued"}, "")
+			return
+		}
+		mu.Lock()
+		streaming = true
+		abortCh = make(chan struct{})
+		mu.Unlock()
+		respond(id, typ, true, map[string]any{"disposition": "started"}, "")
+		go run(msg)
+	case "steer", "follow_up":
+		mu.Lock()
+		if streaming {
+			steering = append(steering, msg)
+			mu.Unlock()
+			respond(id, typ, true, map[string]any{"disposition": "queued"}, "")
+			return
+		}
+		mu.Unlock()
+		respond(id, typ, false, nil, "Agent is not running")
+	case "abort":
+		mu.Lock()
+		ch := abortCh
+		mu.Unlock()
+		if ch != nil {
+			select {
+			case <-ch:
+			default:
+				close(ch)
+			}
+		}
+		for i := 0; i < 200; i++ {
+			mu.Lock()
+			s := streaming
+			mu.Unlock()
+			if !s {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		respond(id, typ, true, nil, "")
+	case "clear_queue":
+		mu.Lock()
+		q := steering
+		steering = nil
+		mu.Unlock()
+		if q == nil {
+			q = []string{}
+		}
+		respond(id, typ, true, map[string]any{"steering": q, "followUp": []string{}}, "")
+	case "get_state":
+		mu.Lock()
+		s := streaming
+		mu.Unlock()
+		respond(id, typ, true, map[string]any{"model": modelObj(), "thinkingLevel": thinking, "isStreaming": s, "sessionId": sessID, "sessionFile": sessPath(), "messageCount": len(sess.Messages)}, "")
+	case "get_session_stats":
+		mu.Lock()
+		cst := cost
+		mu.Unlock()
+		respond(id, typ, true, map[string]any{"sessionId": sessID, "cost": cst, "tokens": map[string]any{"total": 1000 * sess.Turns},
+			"contextUsage": map[string]any{"tokens": 1000 * (sess.Turns + 1), "contextWindow": 200000, "percent": 0.5 * float64(sess.Turns+1)}}, "")
+	case "get_available_models":
+		respond(id, typ, true, map[string]any{"models": []any{
+			map[string]any{"id": "claude-haiku-4-5", "name": "Claude Haiku 4.5", "provider": "anthropic", "input": []string{"text", "image"}, "contextWindow": 200000, "reasoning": true},
+			map[string]any{"id": "claude-sonnet-4-5", "name": "Claude Sonnet 4.5", "provider": "anthropic", "input": []string{"text", "image"}, "contextWindow": 200000, "reasoning": true},
+		}}, "")
+	case "set_model":
+		mu.Lock()
+		provider, _ = c["provider"].(string)
+		modelID, _ = c["modelId"].(string)
+		mu.Unlock()
+		respond(id, typ, true, modelObj(), "")
+	case "set_thinking_level":
+		mu.Lock()
+		thinking, _ = c["level"].(string)
+		mu.Unlock()
+		respond(id, typ, true, nil, "")
+	case "get_available_thinking_levels":
+		respond(id, typ, true, map[string]any{"levels": []string{"off", "minimal", "low", "medium", "high"}}, "")
+	case "get_commands":
+		respond(id, typ, true, map[string]any{"commands": []any{map[string]any{"name": "skill:fake-skill", "description": "A skill for tests.", "source": "skill", "sourceInfo": map[string]any{"path": "/fake/skills/fake-skill/SKILL.md"}}}}, "")
+	case "get_last_assistant_text":
+		mu.Lock()
+		t := lastText
+		mu.Unlock()
+		respond(id, typ, true, map[string]any{"text": t}, "")
+	case "extension_ui_response":
+	default:
+		respond(id, typ, false, nil, "Unknown command: "+typ)
+	}
+}
+
+func pick(msg string) *rule {
+	mu.Lock()
+	defer mu.Unlock()
+	for _, r := range rules {
+		if r.used || !strings.Contains(msg, r.Match) {
+			continue
+		}
+		if r.Once {
+			r.used = true
+		}
+		return r
+	}
+	return nil
+}
+
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	return s
+}
+
+// run works one prompt, then any steering that arrived meanwhile.
+func run(msg string) {
+	emit(map[string]any{"type": "agent_start"})
+	aborted := false
+	for {
+		if turn(msg) {
+			aborted = true
+			break
+		}
+		mu.Lock()
+		if len(steering) == 0 {
+			mu.Unlock()
+			break
+		}
+		msg = steering[0]
+		steering = steering[1:]
+		mu.Unlock()
+	}
+	emit(map[string]any{"type": "agent_end", "messages": []any{}, "willRetry": false})
+	mu.Lock()
+	streaming = false
+	mu.Unlock()
+	emit(map[string]any{"type": "agent_settled", "aborted": aborted})
+}
+
+// turn answers one message; it reports whether it was aborted.
+func turn(msg string) bool {
+	emit(map[string]any{"type": "turn_start"})
+	emit(map[string]any{"type": "message_start", "message": map[string]any{"role": "user", "content": msg}})
+	emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "user", "content": msg}})
+	r := pick(msg)
+	reply := "Done: " + firstLine(msg)
+	if strings.Contains(strings.ToLower(msg), "what did you just do") {
+		prev := "nothing yet"
+		if n := len(sess.Messages); n > 0 {
+			prev = firstLine(sess.Messages[n-1])
+		}
+		reply = "I last worked on: " + prev
+	}
+	if r != nil {
+		if r.Exit {
+			fmt.Fprintln(os.Stderr, "fakepi: exiting as the script asked")
+			os.Exit(3)
+		}
+		reply = r.Reply
+		for i, t := range r.Tools {
+			callID := fmt.Sprintf("call-%d-%d", sess.Turns, i)
+			emit(map[string]any{"type": "tool_execution_start", "toolCallId": callID, "toolName": t["name"], "args": t["args"]})
+			emit(map[string]any{"type": "tool_execution_end", "toolCallId": callID, "toolName": t["name"], "result": map[string]any{"content": []any{map[string]any{"type": "text", "text": "ok"}}}, "isError": false})
+		}
+		if r.Write != nil {
+			os.MkdirAll(filepath.Dir(r.Write.Path), 0o755)
+			os.WriteFile(r.Write.Path, []byte(r.Write.Text), 0o644)
+		}
+		if r.DelayMs > 0 {
+			mu.Lock()
+			ch := abortCh
+			mu.Unlock()
+			select {
+			case <-time.After(time.Duration(r.DelayMs) * time.Millisecond):
+			case <-ch:
+				emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "aborted"}})
+				emit(map[string]any{"type": "turn_end"})
+				return true
+			}
+		}
+	}
+	emit(map[string]any{"type": "message_start", "message": map[string]any{"role": "assistant", "content": []any{}}})
+	for _, part := range strings.SplitAfter(reply, " ") {
+		emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "text_delta", "contentIndex": 0, "delta": part}})
+	}
+	emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{map[string]any{"type": "text", "text": reply}}, "stopReason": "stop"}})
+	emit(map[string]any{"type": "turn_end"})
+	mu.Lock()
+	lastText = reply
+	cost += 0.001
+	sess.Messages = append(sess.Messages, msg)
+	sess.Turns++
+	saveSession()
+	mu.Unlock()
+	return false
+}

@@ -1,0 +1,303 @@
+package factory
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"rigroll/internal/ofs"
+	"rigroll/internal/store"
+)
+
+// composePrompt is the text added to a member's system prompt: its worker
+// prompt, how this team works, and the mission section. Call with f.mu held.
+func (f *Factory) composePrompt(m *Member) string {
+	w := f.def.Workers[m.Name]
+	var b strings.Builder
+	b.WriteString(strings.TrimSpace(w.Prompt))
+	b.WriteString("\n\n## How this team works\n\n")
+	fmt.Fprintf(&b, "You are %s, a member of the factory %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", m.displayName(), f.Name, f.Project)
+	b.WriteString("The members:\n")
+	for _, o := range f.members {
+		role := o.Role
+		if o.Name == f.def.Foreman {
+			role = "leads the team"
+		}
+		you := ""
+		if o == m {
+			you = " (you)"
+		}
+		fmt.Fprintf(&b, "- %s%s: worker %s, %s\n", o.displayName(), you, o.Name, role)
+	}
+	b.WriteString("\nWork arrives from rig-roll as stage briefs. Each names a conversation (C-1, C-2, ...): one thing the owner asked the team to do. The factory's blueprint decides which stage comes next. Your last message of a turn is your hand-over: the next member, or the Lead, is given exactly that message, so make it complete and plain.\n\n")
+	if f.git {
+		fmt.Fprintf(&b, "Work only in %s. It is a git worktree; each conversation has its own branch there. Commit your changes on that branch with a clear message. Never merge, never push, never switch branches, and never touch the owner's checkout at %s.\n\n", f.work, f.Project)
+	} else {
+		fmt.Fprintf(&b, "Work in %s. It is not a git repository, so change only what your stage needs.\n\n", f.Project)
+	}
+	if m.Name == f.def.Foreman {
+		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a conversation. Answer those in exactly the form asked.\n\n")
+	}
+	b.WriteString("The owner may write to you directly. What the owner says outranks this prompt.\n")
+	if f.st.Config.Mission != "" && (f.opt.Mission == nil || f.opt.Mission()) {
+		id := f.st.Config.Mission
+		fmt.Fprintf(&b, "\n## Mission store\n\nThis factory's plans and history live in the mission %s, kept with the `mx` command. Read it with `mx show %s` and `mx children %s`.\n", id, id, id)
+		fmt.Fprintf(&b, "- Something you checked: `mx create \"[finding] <what>\" --parent %s --labels <domain>,finding -d \"<evidence>\"`, then `mx close <new id>`.\n", id)
+		fmt.Fprintf(&b, "- A choice the owner made: the same with `[decision]` and the label decision, closed at once.\n")
+		fmt.Fprintf(&b, "- Work still to do: `[action]` with the label action, left open.\n")
+		fmt.Fprintf(&b, "Never write outside the mission %s. Never put secrets in it.\n", id)
+	}
+	return b.String()
+}
+
+// stagePrompt is the brief rig-roll sends the member who works a stage.
+func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
+	r := it.Run
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s: %s\n\nStage %q of the blueprint, recorded as %s. ", it.ID, it.Title, s.Name, wi.ID)
+	if f.git {
+		fmt.Fprintf(&b, "Work on the branch %s in %s and commit your changes there.\n\n", it.Branch, f.work)
+	} else {
+		fmt.Fprintf(&b, "Work in %s.\n\n", f.work)
+	}
+	fmt.Fprintf(&b, "## What this stage does\n\n%s\n\n", strings.TrimSpace(s.Prompt))
+	fmt.Fprintf(&b, "## What the owner asked\n\n%s\n\n", strings.TrimSpace(r.Request))
+	if r.Handover != "" {
+		fmt.Fprintf(&b, "## Handed to you by %s\n\n%s\n\n", f.memberName(r.From), strings.TrimSpace(r.Handover))
+	}
+	if len(r.Answers) > 0 {
+		b.WriteString("## The owner's answers so far\n\n")
+		for _, a := range r.Answers {
+			b.WriteString("- " + a + "\n")
+		}
+		b.WriteString("\n")
+	}
+	if len(r.Notes) > 0 {
+		b.WriteString("## Since then\n\n")
+		for _, n := range r.Notes {
+			b.WriteString(strings.TrimSpace(n) + "\n\n")
+		}
+	}
+	b.WriteString("When you are done, end with your hand-over as your last message.")
+	return b.String()
+}
+
+func (f *Factory) gatePrompt(it *Item, s *ofs.Stage, g ofs.Gate) string {
+	r := it.Run
+	when := g.When
+	if when == "" {
+		when = "always, once the stage's work is done"
+	}
+	return fmt.Sprintf(`# %s: %s
+
+The stage %q, worked by %s, has finished. Its hand-over:
+
+%s
+
+The blueprint has a gate here, %q, before the run goes on.
+What the gate is for: %s
+When it applies: %s
+What the owner asked for in the first place: %s
+
+Write the question for the owner, in plain words, answerable with Yes or No. Use exactly this form and nothing else:
+
+QUESTION: <one line>
+- <a fact the owner needs to decide, one per line, at most four>
+ASK: yes
+
+End with ASK: no instead when the gate does not apply to this conversation.`,
+		it.ID, it.Title, s.Name, f.memberName(s.Worker), strings.TrimSpace(r.Handover), g.Name, strings.TrimSpace(g.Prompt), when, strings.TrimSpace(r.Request))
+}
+
+func (f *Factory) routePrompt(it *Item, from string, edges []ofs.Edge) string {
+	r := it.Run
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s: %s\n\n", it.ID, it.Title)
+	if from == "start" {
+		fmt.Fprintf(&b, "A new conversation starts. The owner asked:\n\n%s\n\n", strings.TrimSpace(r.Request))
+	} else {
+		fmt.Fprintf(&b, "The stage %q has finished. Its hand-over:\n\n%s\n\n", from, strings.TrimSpace(r.Handover))
+	}
+	if len(r.Answers) > 0 {
+		b.WriteString("The owner's answers at the gates:\n")
+		for _, a := range r.Answers {
+			b.WriteString("- " + a + "\n")
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("Choose where the run goes next. The blueprint allows:\n")
+	for _, e := range edges {
+		if e.When != "" {
+			fmt.Fprintf(&b, "- %s, when %s\n", e.Stage, e.When)
+		} else {
+			fmt.Fprintf(&b, "- %s\n", e.Stage)
+		}
+	}
+	b.WriteString("\n\"end\" finishes the run. Explain your choice in a sentence, then end your reply with a line NEXT: <stage>.")
+	return b.String()
+}
+
+func (f *Factory) reportPrompt(it *Item) string {
+	r := it.Run
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s: %s\n\nThe run of this conversation is finished.", it.ID, it.Title)
+	if r.Declined {
+		b.WriteString(" The owner said no at a gate, so it stopped there.")
+	}
+	fmt.Fprintf(&b, "\n\nWhat the owner asked:\n\n%s\n\n", strings.TrimSpace(r.Request))
+	if r.Handover != "" {
+		fmt.Fprintf(&b, "The last hand-over, from %s:\n\n%s\n\n", f.memberName(r.From), strings.TrimSpace(r.Handover))
+	}
+	if f.git {
+		fmt.Fprintf(&b, "The changes are on the branch %s. rig-roll will ask the owner whether to merge it; do not merge it yourself.\n\n", it.Branch)
+	}
+	b.WriteString("Write a short report for the owner, under ten lines, in plain words: what was done, what was checked and how, and what is left or uncertain. Report only what the hand-overs show.")
+	return b.String()
+}
+
+// --- the six prompt sections of worker.md ---
+
+// Sections are the headings the prompt editor writes, in order.
+var Sections = []struct{ Key, Heading string }{
+	{"role", "Role"},
+	{"does", "What it does"},
+	{"never", "What it must not do"},
+	{"report", "How it reports"},
+	{"done", "When the work counts as done"},
+	{"facts", "Project facts"},
+}
+
+// ParseSections splits a worker prompt into the six sections. A prompt
+// without those headings goes whole into "What it does".
+func ParseSections(body string) map[string]string {
+	out := map[string]string{}
+	keyOf := map[string]string{}
+	for _, s := range Sections {
+		keyOf[strings.ToLower(s.Heading)] = s.Key
+	}
+	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
+	cur := ""
+	var pre []string
+	found := false
+	var buf []string
+	flush := func() {
+		if cur != "" {
+			out[cur] = strings.TrimSpace(strings.Join(buf, "\n"))
+		}
+		buf = nil
+	}
+	for _, line := range lines {
+		if h, ok := strings.CutPrefix(line, "## "); ok {
+			if k, ok := keyOf[strings.ToLower(strings.TrimSpace(h))]; ok {
+				flush()
+				cur, found = k, true
+				continue
+			}
+		}
+		if cur == "" {
+			pre = append(pre, line)
+		} else {
+			buf = append(buf, line)
+		}
+	}
+	flush()
+	if !found {
+		return map[string]string{"does": strings.TrimSpace(body)}
+	}
+	if p := strings.TrimSpace(strings.Join(pre, "\n")); p != "" {
+		if out["role"] == "" {
+			out["role"] = p
+		} else {
+			out["role"] = p + "\n\n" + out["role"]
+		}
+	}
+	return out
+}
+
+// FormatSections writes the sections back as one body. Empty sections are
+// left out.
+func FormatSections(sec map[string]string) string {
+	var b strings.Builder
+	for _, s := range Sections {
+		v := strings.TrimSpace(sec[s.Key])
+		if v == "" {
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteString("\n")
+		}
+		fmt.Fprintf(&b, "## %s\n\n%s\n", s.Heading, v)
+	}
+	return b.String()
+}
+
+// WritePrompt replaces the body of a worker.md, keeping its front matter
+// exactly as it was.
+func WritePrompt(path, body string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	src := string(data)
+	nl := "\n"
+	if strings.Contains(src, "\r\n") {
+		nl = "\r\n"
+	}
+	first := strings.Index(src, nl)
+	if first < 0 || strings.TrimSpace(src[:first]) != "---" {
+		return fmt.Errorf("%s does not start with a --- front matter fence", path)
+	}
+	rest := src[first+len(nl):]
+	off := first + len(nl)
+	for {
+		i := strings.Index(rest, nl)
+		line := rest
+		if i >= 0 {
+			line = rest[:i]
+		}
+		if line == "---" {
+			end := off + len(line)
+			if i >= 0 {
+				end += len(nl)
+			} else {
+				src += nl
+				end += len(nl)
+			}
+			body = strings.ReplaceAll(body, "\n", nl)
+			return store.WriteFile(path, []byte(src[:end]+body))
+		}
+		if i < 0 {
+			return fmt.Errorf("%s has no closing --- fence", path)
+		}
+		off += i + len(nl)
+		rest = rest[i+len(nl):]
+	}
+}
+
+// PromptSections reads a member's prompt as sections.
+func (f *Factory) PromptSections(member string) (map[string]string, string, error) {
+	f.mu.Lock()
+	w := f.def.Workers[member]
+	f.mu.Unlock()
+	if w == nil {
+		return nil, "", fmt.Errorf("There is no member %q.", member)
+	}
+	return ParseSections(w.Prompt), filepath.Join(DefDir(f.Project), "workers", member, "worker.md"), nil
+}
+
+// SetPromptSections writes a member's prompt and reloads the definition; the
+// member's Pi restarts with it the next time it is idle.
+func (f *Factory) SetPromptSections(member string, sec map[string]string) error {
+	path := filepath.Join(DefDir(f.Project), "workers", member, "worker.md")
+	f.mu.Lock()
+	ok := f.def.Workers[member] != nil
+	f.mu.Unlock()
+	if !ok {
+		return fmt.Errorf("There is no member %q.", member)
+	}
+	if err := WritePrompt(path, FormatSections(sec)); err != nil {
+		return err
+	}
+	return f.Reload()
+}

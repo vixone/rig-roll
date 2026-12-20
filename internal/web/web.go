@@ -1,0 +1,471 @@
+// Package web is rig-roll's server: the one page, its fonts, the JSON
+// interface and the event streams, behind the Host and Origin checks.
+package web
+
+import (
+	"crypto/subtle"
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+
+	"rigroll/internal/factory"
+	"rigroll/internal/hub"
+	"rigroll/internal/platform"
+)
+
+//go:embed page.html
+var page []byte
+
+//go:embed fonts
+var fonts embed.FS
+
+// CSP is the content policy every page is served with.
+const CSP = "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
+
+// Server answers the page.
+type Server struct {
+	Hub   *hub.Hub
+	Host  string // the address the page is reached at, e.g. 127.0.0.1:4600
+	Token string // for the command line's stop
+	Stop  func() // called by POST /api/shutdown
+	epoch string
+	mux   *http.ServeMux
+}
+
+// Handler returns the server's handler with the security checks in front.
+func (s *Server) Handler() http.Handler {
+	s.epoch = strconv.FormatInt(time.Now().UnixNano(), 36)
+	m := http.NewServeMux()
+	m.HandleFunc("GET /{$}", s.page)
+	m.HandleFunc("GET /f/{id}", s.page)
+	sub, _ := fs.Sub(fonts, "fonts")
+	m.Handle("GET /fonts/", http.StripPrefix("/fonts/", http.FileServerFS(sub)))
+	m.HandleFunc("GET /favicon.svg", favicon)
+	m.HandleFunc("GET /favicon.ico", favicon)
+	m.HandleFunc("GET /api/hub", s.overview)
+	m.HandleFunc("GET /api/events", s.hubEvents)
+	m.HandleFunc("POST /api/factories", s.create)
+	m.HandleFunc("GET /api/models", s.models)
+	m.HandleFunc("GET /api/f/{id}", s.factory)
+	m.HandleFunc("GET /api/f/{id}/items/{item}", s.item)
+	m.HandleFunc("GET /api/f/{id}/events", s.events)
+	m.HandleFunc("POST /api/f/{id}/say", s.say)
+	m.HandleFunc("POST /api/f/{id}/stop", s.stop)
+	m.HandleFunc("POST /api/f/{id}/decisions/{d}", s.answer)
+	m.HandleFunc("POST /api/f/{id}/items/{item}/state", s.itemState)
+	m.HandleFunc("GET /api/f/{id}/members/{m}", s.member)
+	m.HandleFunc("PATCH /api/f/{id}/members/{m}", s.patchMember)
+	m.HandleFunc("PATCH /api/f/{id}/config", s.patchConfig)
+	m.HandleFunc("POST /api/f/{id}/export", s.export)
+	m.HandleFunc("DELETE /api/f/{id}", s.remove)
+	m.HandleFunc("POST /api/shutdown", s.shutdown)
+	s.mux = m
+	return http.HandlerFunc(s.guard)
+}
+
+// guard refuses a request for another host, and a change that does not
+// come from the page itself.
+func (s *Server) guard(w http.ResponseWriter, r *http.Request) {
+	if r.Host != s.Host {
+		reply(w, http.StatusForbidden, map[string]string{"error": "This server only answers at " + s.Host + "."})
+		return
+	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.URL.Path != "/api/shutdown" {
+		if r.Header.Get("Origin") != "http://"+s.Host {
+			reply(w, http.StatusForbidden, map[string]string{"error": "Only rig-roll's own page can change things here."})
+			return
+		}
+	}
+	s.mux.ServeHTTP(w, r)
+}
+
+func (s *Server) page(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", CSP)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(page)
+}
+
+const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg>`
+
+func favicon(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "max-age=86400")
+	w.Write([]byte(icon))
+}
+
+func reply(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}
+
+func fail(w http.ResponseWriter, code int, err error) {
+	reply(w, code, map[string]string{"error": err.Error()})
+}
+
+func read(w http.ResponseWriter, r *http.Request, v any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(v); err != nil {
+		fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
+		return false
+	}
+	return true
+}
+
+func (s *Server) fac(w http.ResponseWriter, r *http.Request) *factory.Factory {
+	f := s.Hub.Factory(r.PathValue("id"))
+	if f == nil {
+		fail(w, http.StatusNotFound, fmt.Errorf("There is no running factory %q.", r.PathValue("id")))
+	}
+	return f
+}
+
+func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
+	reply(w, 200, s.Hub.Overview())
+}
+
+func (s *Server) create(w http.ResponseWriter, r *http.Request) {
+	var in hub.CreateRequest
+	if !read(w, r, &in) {
+		return
+	}
+	out, err := s.Hub.Create(in)
+	if err != nil {
+		if out != nil {
+			reply(w, http.StatusConflict, map[string]any{"error": err.Error(), "id": out.ID})
+			return
+		}
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	reply(w, 200, out)
+}
+
+func (s *Server) models(w http.ResponseWriter, r *http.Request) {
+	m, err := s.Hub.Models(r.URL.Query().Get("refresh") != "")
+	if err != nil {
+		fail(w, http.StatusBadGateway, fmt.Errorf("Pi could not list its models: %w", err))
+		return
+	}
+	reply(w, 200, map[string]any{"models": m})
+}
+
+// FactoryView is GET /api/f/{id}.
+type FactoryView struct {
+	factory.Summary
+	Items       []*factory.ItemSummary `json:"items"`
+	Mission     string                 `json:"mission"`
+	MX          bool                   `json:"mx"`
+	StateDir    string                 `json:"stateDir"`
+	Stages      []string               `json:"stages"`
+	RevealLabel string                 `json:"revealLabel"`
+	Address     string                 `json:"address"`
+}
+
+// HasMX reports whether the mission command is on this machine.
+func HasMX() bool {
+	_, err := exec.LookPath("mx")
+	return err == nil
+}
+
+func (s *Server) factory(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	v := FactoryView{Summary: f.Summary(), Items: f.Items(), Mission: f.Config().Mission, MX: HasMX(), StateDir: f.Dir(),
+		RevealLabel: platform.RevealLabel(), Address: s.Host + "/f/" + f.ID}
+	if v.Items == nil {
+		v.Items = []*factory.ItemSummary{}
+	}
+	if def := f.Def(); def.Blueprint != nil {
+		for _, st := range def.Blueprint.Root.Stages {
+			line := st.Name + " (" + st.Worker + ")"
+			if len(st.Gates) > 0 {
+				var g []string
+				for _, x := range st.Gates {
+					g = append(g, x.Name)
+				}
+				line += ", gate " + strings.Join(g, ", ")
+			}
+			v.Stages = append(v.Stages, line)
+		}
+	}
+	reply(w, 200, v)
+}
+
+func (s *Server) item(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	it, ok := f.Item(r.PathValue("item"))
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("There is no item %s.", r.PathValue("item")))
+		return
+	}
+	reply(w, 200, it)
+}
+
+func (s *Server) say(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ Member, Text, About string }
+	if !read(w, r, &in) {
+		return
+	}
+	id, err := f.Say(in.Member, in.Text, in.About)
+	if err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{"item": id})
+}
+
+func (s *Server) stop(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ Member string }
+	if !read(w, r, &in) {
+		return
+	}
+	if err := f.Stop(in.Member); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ Answer, Text string }
+	if !read(w, r, &in) {
+		return
+	}
+	if err := f.Answer(r.PathValue("d"), in.Answer, in.Text); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) itemState(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ State string }
+	if !read(w, r, &in) {
+		return
+	}
+	if err := f.SetItemState(r.PathValue("item"), in.State); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) member(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	name := r.PathValue("m")
+	sec, path, err := f.PromptSections(name)
+	if err != nil {
+		fail(w, http.StatusNotFound, err)
+		return
+	}
+	out := map[string]any{"sections": sec, "promptPath": path}
+	if r.URL.Query().Get("live") != "" {
+		if m, err := f.LiveModel(name); err == nil {
+			out["liveModel"] = m
+		} else {
+			out["liveError"] = err.Error()
+		}
+	}
+	reply(w, 200, out)
+}
+
+func (s *Server) patchMember(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in factory.MemberPatch
+	if !read(w, r, &in) {
+		return
+	}
+	if err := f.PatchMember(r.PathValue("m"), in); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) patchConfig(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in factory.ConfigPatch
+	if !read(w, r, &in) {
+		return
+	}
+	if err := f.PatchConfig(in); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	if in.Name != nil {
+		s.Hub.Rename(f.ID, strings.TrimSpace(*in.Name))
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) export(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ Dir string }
+	if !read(w, r, &in) {
+		return
+	}
+	if strings.TrimSpace(in.Dir) == "" {
+		fail(w, http.StatusBadRequest, errors.New("Name the folder to export to."))
+		return
+	}
+	dir := in.Dir
+	if strings.HasPrefix(dir, "~") {
+		if parent, err := hub.CheckDir("~"); err == nil {
+			dir = parent + dir[1:]
+		}
+	}
+	if err := hub.Export(f.Project, dir); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) remove(w http.ResponseWriter, r *http.Request) {
+	if err := s.Hub.Remove(r.PathValue("id")); err != nil {
+		fail(w, http.StatusNotFound, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) shutdown(w http.ResponseWriter, r *http.Request) {
+	got := r.Header.Get("X-Rigroll-Token")
+	if s.Token == "" || subtle.ConstantTimeCompare([]byte(got), []byte(s.Token)) != 1 {
+		fail(w, http.StatusForbidden, errors.New("Only rig-roll's own command line can stop the server."))
+		return
+	}
+	reply(w, 200, map[string]string{})
+	if s.Stop != nil {
+		go s.Stop()
+	}
+}
+
+// --- event streams ---
+
+func sse(w http.ResponseWriter) (http.Flusher, bool) {
+	fl, ok := w.(http.Flusher)
+	if !ok {
+		return nil, false
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(200)
+	return fl, true
+}
+
+func (s *Server) hubEvents(w http.ResponseWriter, r *http.Request) {
+	fl, ok := sse(w)
+	if !ok {
+		return
+	}
+	wake, done := s.Hub.Subscribe()
+	defer done()
+	fmt.Fprintf(w, "data: {\"seq\":%d}\n\n", s.Hub.Seq())
+	fl.Flush()
+	for {
+		select {
+		case <-wake:
+			// Changes come in bursts; one message for each burst is enough.
+			time.Sleep(150 * time.Millisecond)
+			select {
+			case <-wake:
+			default:
+			}
+			fmt.Fprintf(w, "data: {\"seq\":%d}\n\n", s.Hub.Seq())
+		case <-time.After(20 * time.Second):
+			fmt.Fprint(w, ": still here\n\n")
+		case <-r.Context().Done():
+			return
+		}
+		fl.Flush()
+	}
+}
+
+// events streams one factory's events. An event's id is "<epoch>-<seq>";
+// a page that reconnects to a restarted server gets a reset first and then
+// everything again.
+func (s *Server) events(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var after int64
+	reset := false
+	if last := r.Header.Get("Last-Event-ID"); last != "" {
+		ep, seq, _ := strings.Cut(last, "-")
+		if ep == s.epoch {
+			after, _ = strconv.ParseInt(seq, 10, 64)
+		} else {
+			reset = true
+		}
+	}
+	fl, ok := sse(w)
+	if !ok {
+		return
+	}
+	wake, done := f.Subscribe()
+	defer done()
+	if reset {
+		fmt.Fprint(w, "data: {\"kind\":\"reset\"}\n\n")
+	}
+	for {
+		for _, e := range f.Since(after) {
+			b, _ := json.Marshal(e)
+			fmt.Fprintf(w, "id: %s-%d\ndata: %s\n\n", s.epoch, e.Seq, b)
+			after = e.Seq
+		}
+		fl.Flush()
+		select {
+		case <-wake:
+		case <-time.After(20 * time.Second):
+			fmt.Fprint(w, ": still here\n\n")
+		case <-r.Context().Done():
+			return
+		}
+	}
+}

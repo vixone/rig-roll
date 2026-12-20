@@ -1,0 +1,3 @@
+source: acme/shared-components@v1
+workers:
+  - reviewer
