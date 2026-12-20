@@ -167,6 +167,24 @@ export default function (pi: any) {
 		},
 	});
 
+	// Only the Lead of the team that works on rig-roll itself gets this one.
+	if (process.env.RIGROLL_CAN_REBUILD === "1") {
+		pi.registerTool({
+			name: "hub_rebuild",
+			label: "Rebuild rig-roll",
+			description:
+				"Lead only. Rebuild rig-roll from its checkout and restart it, as the owner's Rebuild button does. Use it only after merged work that changes rig-roll itself, never in the middle of a task. It does not build at once: it waits until no member of any team is working (your own turn counts, so finish your reply), then builds and restarts once. You get one line when rig-roll runs on the new build, or the build error if it fails. Call it with cancel true to stop a rebuild set for later.",
+			promptSnippet: "Rebuild and restart rig-roll when the team is idle",
+			parameters: {
+				type: "object",
+				properties: { cancel: { type: "boolean", description: "true to cancel a rebuild set for later (optional)" } },
+			},
+			async execute(_id: string, p: any) {
+				return text(await call("hub_rebuild", p));
+			},
+		});
+	}
+
 	// Tell rig-roll every tool this Pi has, so its Tools page lists them truthfully.
 	pi.on("session_start", async () => {
 		try {

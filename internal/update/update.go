@@ -74,13 +74,20 @@ func New(exe, sourceFile string, restart func()) *Updater {
 			}
 		}
 	}
-	if sourceFile != "" {
-		dir := filepath.Dir(sourceFile)
-		if isRigRoll(dir) {
-			u.Source = dir
-		}
-	}
+	u.Source = SourceDir(sourceFile)
 	return u
+}
+
+// SourceDir is rig-roll's checkout, the folder of sourceFile (a file of
+// package main as the compiler saw it), or "" when that is not rig-roll.
+func SourceDir(sourceFile string) string {
+	if sourceFile == "" {
+		return ""
+	}
+	if dir := filepath.Dir(sourceFile); isRigRoll(dir) {
+		return dir
+	}
+	return ""
 }
 
 func isRigRoll(dir string) bool {

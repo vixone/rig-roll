@@ -58,6 +58,9 @@ type Options struct {
 	// token made from AgentKey.
 	URL      string
 	AgentKey []byte
+	// SelfSource is rig-roll's own checkout, when the server can build
+	// itself. The Lead of the factory on that folder may rebuild rig-roll.
+	SelfSource string
 }
 
 // AgentToken is the token a member's tools present to the server. Each
@@ -94,6 +97,9 @@ type Hub struct {
 
 	// dmu keeps two handovers from starting the same stopped factory twice.
 	dmu sync.Mutex
+
+	// rebuilt is the line about the last rebuild a Lead asked for.
+	rebuilt string
 }
 
 // Home is where rig-roll keeps its own files: RIGROLL_HOME or ~/.rig-roll.
@@ -219,6 +225,7 @@ func (h *Hub) open(e Entry) (*factory.Factory, error) {
 		OnDone:       h.onDone,
 		OnLinkAnswer: h.onLinkAnswer,
 		TeamTools:    h.opt.URL != "" && len(h.opt.AgentKey) > 0,
+		CanRebuild:   h.opt.SelfSource != "" && same(e.Project, h.opt.SelfSource),
 		Env: func(m string) []string {
 			var env []string
 			if h.opt.URL != "" && len(h.opt.AgentKey) > 0 {
