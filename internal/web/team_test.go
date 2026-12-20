@@ -188,3 +188,38 @@ func TestCardAnswerIsForTheLeadOnly(t *testing.T) {
 		t.Fatalf("lead: %d %s", c, b)
 	}
 }
+
+func TestTaskMoveAndListAreForTheLeadOnly(t *testing.T) {
+	e := start(t)
+	id := e.create("Line")
+	call := func(tool, member string, body map[string]string) (int, string) {
+		resp, b := e.do("POST", "/api/agent/"+tool, "", body,
+			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
+		return resp.StatusCode, string(b)
+	}
+	if c, b := call("task_move", "builder", map[string]string{"id": "T-1", "where": "first"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can move tasks.") {
+		t.Fatalf("builder: %d %s", c, b)
+	}
+	if c, b := call("task_move", "lead", map[string]string{"id": "T-9", "where": "first"}); c != http.StatusConflict || !strings.Contains(b, "There is no task T-9.") {
+		t.Fatalf("lead: %d %s", c, b)
+	}
+	if c, b := call("task_list", "builder", map[string]string{}); c != http.StatusConflict {
+		t.Fatalf("builder list: %d %s", c, b)
+	}
+	if c, b := call("task_list", "lead", map[string]string{}); c != 200 || !strings.Contains(b, "No tasks are waiting in line.") {
+		t.Fatalf("lead list: %d %s", c, b)
+	}
+}
+
+func TestOwnersMoveIsOriginCheckedAndSaysWhatIsWrong(t *testing.T) {
+	e := start(t)
+	id := e.create("Move")
+	path := "/api/f/" + id + "/items/T-9/move"
+	if resp, _ := e.do("POST", path, "http://evil.example", map[string]string{"where": "first"}, nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("foreign Origin: %d", resp.StatusCode)
+	}
+	resp, b := e.do("POST", path, e.origin(), map[string]string{"where": "first"}, nil)
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(b), "There is no task T-9.") {
+		t.Fatalf("unknown task: %d %s", resp.StatusCode, b)
+	}
+}

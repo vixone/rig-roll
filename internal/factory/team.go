@@ -390,7 +390,7 @@ func (f *Factory) UpdateItem(member, id, state, summary string) (string, error) 
 	}
 	it.Updated = now()
 	f.saveItem(it)
-	f.emit(Event{Kind: "item", Item: it.summary()})
+	f.emit(Event{Kind: "item", Item: f.summaryOf(it)})
 	return "Updated " + id + ".", nil
 }
 

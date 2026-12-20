@@ -311,3 +311,22 @@ console.log(JSON.stringify([originText({ factory: 'notes', factoryName: 'notes-r
 		t.Fatal("the task header does not show its origin, or the link card has no label")
 	}
 }
+
+func TestTasksInLineComeFirstWithTheirMoves(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "lineOrder") + fn(t, src, "lineMoves") + fn(t, src, "lineTag") + `
+const items = [{ id: 'T-6' }, { id: 'T-5', queue: 2 }, { id: 'T-4' }, { id: 'T-3', queue: 1 }, { id: 'T-2', queue: 3 }, { id: 'T-1' }];
+const order = lineOrder(items).map((it) => it.id).join(' ');
+const m = (id) => JSON.stringify(lineMoves(items, id));
+console.log(order + ' | ' + m('T-3') + ' ' + m('T-5') + ' ' + m('T-2') + ' ' + m('T-6') + ' | ' + lineTag({ queue: 1 }) + ', ' + lineTag({ queue: 3 }) + ', ' + lineTag({}));
+`
+	want := `T-3 T-5 T-2 T-6 T-4 T-1 | {"down":"T-5"} {"first":true,"down":"T-2"} {"first":true,"up":"T-5"} {} | Next in line, In line 3,`
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	for _, s := range []string{"'Run next'", "'Move up'", "'Move down'", "/move'"} {
+		if !strings.Contains(src, s) {
+			t.Errorf("the page has no %s", s)
+		}
+	}
+}

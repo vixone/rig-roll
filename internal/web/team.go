@@ -29,7 +29,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		To, Text, About, Question, ID, Path, Caption, State, Summary, Title, Card, Answer string
+		To, Text, About, Question, ID, Path, Caption, State, Summary, Title, Card, Answer, Where, Ref string
 		Evidence                                                                          []string
 		Tools                                                                             []factory.ToolInfo
 		Cancel                                                                            bool
@@ -70,6 +70,14 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.UpdateItem(member, in.ID, in.State, in.Summary)
 	case "task_create":
 		out, err = f.CreateTask(member, in.Title, in.Text, in.About)
+	case "task_move":
+		out, err = f.MoveTask(member, in.ID, in.Where, in.Ref)
+	case "task_list":
+		if member != f.Lead() {
+			err = errors.New("Only the Lead can see the line of tasks.")
+		} else {
+			out = f.QueueList()
+		}
 	case "card_answer":
 		out, err = f.CardAnswer(member, in.Card, in.Answer, in.Text)
 	case "hub_rebuild":
