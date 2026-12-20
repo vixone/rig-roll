@@ -284,7 +284,7 @@ Models
 <button class="hv" onClick="{{ newConv }}" aria-pressed="{{ composing }}" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid {{ newConvBorder }}; background: #161D2B; font-weight: 500; text-align: left">
 <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
 <span style="flex: 1">New conversation</span>
-<span aria-hidden="true" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056">C</span>
+<span aria-hidden="true" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056">T</span>
 </button>
 </sc-if>
 <div style="display: flex; gap: 4px; flex-wrap: wrap">
@@ -1445,7 +1445,7 @@ const next = shown[Math.max(0, Math.min(shown.length - 1, at + (k === 'j' ? 1 : 
 this.setState((s) => ({ open: Object.assign({}, s.open, { [m]: next.id }), otherOpen: false }));
 }
 else if (k === '/') { this.setState((s) => (s.showChat || s.chatFull ? null : { showChat: true }), () => focus('say')); }
-else if (k === 'c') this.setState({ m: 'lead', composing: true, otherOpen: false, showChat: true }, () => focus('say'));
+else if (k === 't') this.setState({ m: 'lead', composing: true, otherOpen: false, showChat: true }, () => focus('say'));
 else if (k === 'f') this.setState((s) => ({ chatFull: !s.chatFull }));
 else if (k === ',') this.setState({ settings: 'agent' });
 else if (k === 'g') this.gAt = Date.now();
@@ -1674,7 +1674,7 @@ label: x[1], active: st.toolView === x[0], bg: st.toolView === x[0] ? '#E6EBF4' 
 pick: () => this.setState({ toolView: x[0] })
 })),
 cfgRows: [['Name', fac.name], ['Address', '127.0.0.1:4600/f/' + fac.id], ['Project folder', fac.folder], ['State folder', fac.folder + '/.rig-roll/'], ['Template', tplOf(fac.tpl).name], ['Members', roleIds.join(', ')], ['Agent runner', 'pi --mode rpc']].map((r) => ({ k: r[0], v: r[1] })),
-keyRows: [['1 to 9', 'Switch to that member'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['C', 'Start a new conversation with the Lead'], ['/', 'Type in the live session box'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['Esc', 'Close whatever is open']].map((r) => ({ keys: r[0], does: r[1] })),
+keyRows: [['1 to 9', 'Switch to that member'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new conversation with the Lead'], ['/', 'Type in the live session box'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['Esc', 'Close whatever is open']].map((r) => ({ keys: r[0], does: r[1] })),
 members,
 roleColor: role.color, memberName: role.name, memberModel: model,
 listTitle: role.list, listCount: String(shown.length), listEmpty: shown.length === 0,

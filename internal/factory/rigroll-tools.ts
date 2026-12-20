@@ -42,7 +42,7 @@ export default function (pi: any) {
 			properties: {
 				to: str("The member's worker name, e.g. builder"),
 				text: str("The message"),
-				about: opt("The task or item it is about, e.g. C-3 (optional; defaults to the one you work on)"),
+				about: opt("The task or item it is about, e.g. T-3 (optional; defaults to the one you work on)"),
 			},
 			required: ["to", "text"],
 		},
@@ -62,7 +62,7 @@ export default function (pi: any) {
 			properties: {
 				question: str("One question, answerable with yes or no or a short answer"),
 				evidence: { type: "array", items: { type: "string" }, description: "Up to five short facts the owner needs to decide" },
-				about: opt("The task or item it is about, e.g. C-3 (optional)"),
+				about: opt("The task or item it is about, e.g. T-3 (optional)"),
 			},
 			required: ["question"],
 		},

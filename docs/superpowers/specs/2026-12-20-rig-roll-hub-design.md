@@ -385,30 +385,30 @@ Rules:
   owner's own answer to the gate (for example "customers" at a gate that
   offers a choice): it is recorded and the run goes on with it. On the route card, Yes is
   the first choice, No ends the run, and Other is taken as a stage name.
-- rig-roll's own status lines in a task ("Started C-1 ...", the
+- rig-roll's own status lines in a task ("Started T-1 ...", the
   merge result) are shown as written by `rig-roll`.
 
 ### 5.2 Items
 
 Every member has a list in the left pane. In slice 1:
 
-- Lead: tasks, ids `C-1`, `C-2`, ... A task is one thing the owner asks
+- Lead: tasks, ids `T-1`, `T-2`, ... A task is one thing the owner asks
   the team to do. Until 2026-12-20 the page called it a conversation; the
   code, the stored item kind (`"conversation"`), the folder
-  `.rig-roll/conversations/` and the `C-` ids keep that older name, so
+  `.rig-roll/conversations/` and old `C-` ids keep that older name, so
   state from before still loads. The Builder's list is called Builds and
   the Fixer's Fixes, so that only the Lead's list is called Tasks.
 - Other members: one item per stage they work, ids by worker role
-  (`F-` analyst, investigator and researcher, `T-` builder and fixer, `R-`
+  (`F-` analyst, investigator and researcher, `S-` builder and fixer, `R-`
   reviewer, `W-` anything else), linked to its task. The body is the
   member's hand-over text.
 
 `items/<id>.json`:
 
 ```json
-{"id":"C-3","kind":"conversation","member":"lead","title":"Add tags to notes",
+{"id":"T-3","kind":"conversation","member":"lead","title":"Add tags to notes",
  "state":"waiting","summary":"Plan ready. Needs your go-ahead.","parent":"",
- "branch":"rig-roll/C-3-add-tags-to-notes",
+ "branch":"rig-roll/T-3-add-tags-to-notes",
  "blocks":[{"who":"You","to":"Lead","text":"...","at":"..."},
            {"who":"Lead","to":"you","text":"...","at":"..."}],
  "decisions":[{"id":"D-1","gate":"plan-approval","question":"Start building tags?",
@@ -425,14 +425,14 @@ There are two boxes (decision `.27`, changed by C-7).
 
 - The reply box sits under the open item in the middle pane. What is typed
   there always goes to the open item, so the owner never works out which
-  task it answers. The placeholder is "Reply in C-3".
+  task it answers. The placeholder is "Reply in T-3".
 - The chat in the live session pane is for talking to a member directly:
   general words, compact, fresh start, model. It never makes an item and has
   no "About" chip.
 - A task is one thing the owner asks the team to do. The Lead's reply
   box with nothing open says "Say what you want done." and a message there
   starts a task. Its title is the first line of the message, cut to
-  60 characters. The "New task" button in the Lead's list (hotkey `C`)
+  60 characters. The "New task" button in the Lead's list (hotkey `T`)
   only clears the open item so that box shows.
 - A reply to a task is sent to that member (as `steer` when it is
   running, as `prompt` when idle) with the item's id and title in front, and
@@ -816,7 +816,7 @@ repository's `AGENTS.md` and its factory's project facts do.
    member asked "what did you just do?" answers from its session.
 6. Changing a member's model on the page changes what `get_state` reports,
    and survives a restart.
-7. Reloading `/f/<id>?m=builder&open=T-1` shows the same member and item.
+7. Reloading `/f/<id>?m=builder&open=S-1` shows the same member and item.
 8. The run's changes are on a branch in the worktree, not in the checkout;
    the merge card merges on Yes.
 9. The repository's own factory, pointed at this repository, makes one small

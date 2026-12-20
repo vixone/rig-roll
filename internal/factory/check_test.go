@@ -25,13 +25,13 @@ func checked(t *testing.T, command string) (*Factory, string) {
 		t.Fatal(err)
 	}
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "merge" })
+	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	return f, dir
 }
 
 func TestMergeCardCarriesTheCheckAndTheDiff(t *testing.T) {
 	f, dir := checked(t, "test -f new.txt && echo all good")
-	d := pending(item(t, f, "C-1"))
+	d := pending(item(t, f, "T-1"))
 	if d.Check == nil || !d.Check.OK || !strings.Contains(d.Check.Output, "all good") || d.Check.Commit == "" {
 		t.Fatalf("check: %+v", d.Check)
 	}
@@ -42,24 +42,24 @@ func TestMergeCardCarriesTheCheckAndTheDiff(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, ".rig-roll", "check", "new.txt")); err != nil {
 		t.Fatal("the check did not run in .rig-roll/check")
 	}
-	files, err := f.ItemDiff("C-1")
+	files, err := f.ItemDiff("T-1")
 	if err != nil || len(files) != 1 || !strings.Contains(files[0].Patch, "+line") {
 		t.Fatalf("diff: %v %+v", err, files)
 	}
 	for _, name := range []string{"diff.patch", "check.txt"} {
-		if _, err := os.Stat(filepath.Join(f.convDir("C-1"), name)); err != nil {
+		if _, err := os.Stat(filepath.Join(f.convDir("T-1"), name)); err != nil {
 			t.Fatalf("%s not kept: %v", name, err)
 		}
 	}
 	if err := f.Answer(d.ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "merged", func() bool { return item(t, f, "C-1").State == "done" })
+	waitFor(t, "merged", func() bool { return item(t, f, "T-1").State == "done" })
 }
 
 func TestFailedCheckNeedsASecondYes(t *testing.T) {
 	f, dir := checked(t, "echo broken >&2; exit 3")
-	d := pending(item(t, f, "C-1"))
+	d := pending(item(t, f, "T-1"))
 	if d.Check == nil || d.Check.OK || d.Check.Code != 3 || !strings.Contains(d.Check.Output, "broken") {
 		t.Fatalf("check: %+v", d.Check)
 	}
@@ -72,22 +72,22 @@ func TestFailedCheckNeedsASecondYes(t *testing.T) {
 	// Fix the check and run it again from the card.
 	ok := "true"
 	f.PatchConfig(ConfigPatch{Check: &ok})
-	if err := f.Recheck("C-1"); err != nil {
+	if err := f.Recheck("T-1"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the new check", func() bool { d := pending(item(t, f, "C-1")); return d.Check != nil && d.Check.OK })
+	waitFor(t, "the new check", func() bool { d := pending(item(t, f, "T-1")); return d.Check != nil && d.Check.OK })
 	if err := f.Answer(d.ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "merged", func() bool { return item(t, f, "C-1").State == "done" })
+	waitFor(t, "merged", func() bool { return item(t, f, "T-1").State == "done" })
 }
 
 func TestConfirmedYesMergesDespiteAFailedCheck(t *testing.T) {
 	f, dir := checked(t, "false")
-	if err := f.AnswerWith(pending(item(t, f, "C-1")).ID, "yes", "", true); err != nil {
+	if err := f.AnswerWith(pending(item(t, f, "T-1")).ID, "yes", "", true); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "merged", func() bool { return item(t, f, "C-1").State == "done" })
+	waitFor(t, "merged", func() bool { return item(t, f, "T-1").State == "done" })
 	if _, err := os.Stat(filepath.Join(dir, "new.txt")); err != nil {
 		t.Fatal("not merged")
 	}
@@ -95,12 +95,12 @@ func TestConfirmedYesMergesDespiteAFailedCheck(t *testing.T) {
 
 func TestEndedConversationLeavesAResult(t *testing.T) {
 	f, _ := checked(t, "true")
-	if err := f.Answer(pending(item(t, f, "C-1")).ID, "yes", ""); err != nil {
+	if err := f.Answer(pending(item(t, f, "T-1")).ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the record", func() bool { return item(t, f, "C-1").Result != nil })
+	waitFor(t, "the record", func() bool { return item(t, f, "T-1").Result != nil })
 	rows := f.Results()
-	if len(rows) != 1 || rows[0].ID != "C-1" {
+	if len(rows) != 1 || rows[0].ID != "T-1" {
 		t.Fatalf("results: %+v", rows)
 	}
 	r := rows[0].Result
@@ -131,20 +131,20 @@ func TestMergeCardWarnsWhenTheBranchWasRewritten(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "the branch", func() bool { _, ok := f.Item("T-1"); return ok })
-	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "merge" })
-	if strings.Contains(strings.Join(pending(item(t, f, "C-1")).Evidence, "\n"), "rewrote") {
+	waitFor(t, "the branch", func() bool { _, ok := f.Item("S-1"); return ok })
+	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
+	if strings.Contains(strings.Join(pending(item(t, f, "T-1")).Evidence, "\n"), "rewrote") {
 		t.Fatal("a warning on a branch nobody rewrote")
 	}
 	// Rewrite the branch the way the builder did in a real run: back past main.
-	c := item(t, f, "C-1")
+	c := item(t, f, "T-1")
 	git(t, work, "reset", "-q", "--hard", "HEAD~2")
 	os.WriteFile(filepath.Join(work, "new.txt"), []byte("again\n"), 0o644)
 	git(t, work, "add", ".")
 	git(t, work, "commit", "-q", "-m", "rewritten")
 	f.Answer(pending(c).ID, "other", "Look again.")
 	waitFor(t, "a new merge card", func() bool {
-		d := pending(item(t, f, "C-1"))
+		d := pending(item(t, f, "T-1"))
 		return d != nil && d.Kind == "merge" && strings.Contains(strings.Join(d.Evidence, "\n"), "rewrote the branch")
 	})
 }

@@ -46,8 +46,8 @@ func TestAutoModeSkipsGateAndMerges(t *testing.T) {
 		t.Fatal("summary does not show auto")
 	}
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
-	c := item(t, f, "C-1")
+	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+	c := item(t, f, "T-1")
 	for _, d := range c.Decisions {
 		if d.Kind == "gate" {
 			t.Fatalf("a gate card was raised: %+v", d)
@@ -75,7 +75,7 @@ func TestAutoModeLeavesFailedOrMissingCheckForTheOwner(t *testing.T) {
 		f.PatchConfig(ConfigPatch{Check: &check})
 		autoOn(t, f)
 		f.Say("lead", "Add a file", "")
-		waitFor(t, "merge card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "merge" })
+		waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 		f.Close()
 	}
 }
@@ -89,7 +89,7 @@ func TestAutoModeNeverAnswersTheSpendCard(t *testing.T) {
 	f.AddSpend(1.5)
 	autoOn(t, f)
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "spend card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "spend" })
+	waitFor(t, "spend card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "spend" })
 	f.Close()
 }
 
@@ -100,11 +100,11 @@ func TestAutoModeAnswersTheVisitLimitTwiceThenAsks(t *testing.T) {
 	autoOn(t, f)
 	f.Say("lead", "Polish it", "")
 	waitFor(t, "third limit card", func() bool {
-		d := pending(item(t, f, "C-1"))
+		d := pending(item(t, f, "T-1"))
 		return d != nil && d.Kind == "limit"
 	})
 	n := 0
-	for _, d := range item(t, f, "C-1").Decisions {
+	for _, d := range item(t, f, "T-1").Decisions {
 		if d.Kind == "limit" && d.Auto {
 			n++
 		}
@@ -123,7 +123,7 @@ func TestAutoModeOffAsksAsBefore(t *testing.T) {
 		t.Fatal("auto is on by default")
 	}
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "gate card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "gate" })
+	waitFor(t, "gate card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "gate" })
 	f.Close()
 }
 

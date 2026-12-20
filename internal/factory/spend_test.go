@@ -26,7 +26,7 @@ func TestSpendLimitPausesAndAsks(t *testing.T) {
 		t.Fatalf("team message past the limit: %v", err)
 	}
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "the spend card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "spend" })
+	waitFor(t, "the spend card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "spend" })
 	if _, ok := f.Item("F-1"); ok {
 		t.Fatal("a stage was sent past the limit")
 	}
@@ -35,13 +35,13 @@ func TestSpendLimitPausesAndAsks(t *testing.T) {
 	if len(f.Summary().Waiting) != 1 {
 		t.Fatalf("waiting: %+v", f.Summary().Waiting)
 	}
-	if err := f.Answer(pending(item(t, f, "C-1")).ID, "yes", ""); err != nil {
+	if err := f.Answer(pending(item(t, f, "T-1")).ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
 	if s := f.Summary(); s.SpendLimit != 2.5 {
 		t.Fatalf("raised limit %v, want spend so far plus one limit", s.SpendLimit)
 	}
-	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "merge" })
+	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 }
 
 func TestRaisingTheLimitInConfigAnswersTheCard(t *testing.T) {
@@ -52,7 +52,7 @@ func TestRaisingTheLimitInConfigAnswersTheCard(t *testing.T) {
 	f.PatchConfig(ConfigPatch{SpendLimit: &limit})
 	f.AddSpend(1)
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "the spend card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "spend" })
+	waitFor(t, "the spend card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "spend" })
 	more := 5.0
 	f.PatchConfig(ConfigPatch{SpendLimit: &more})
 	deadline := time.Now().Add(20 * time.Second)
@@ -61,7 +61,7 @@ func TestRaisingTheLimitInConfigAnswersTheCard(t *testing.T) {
 			break
 		}
 		if time.Now().After(deadline) {
-			c := item(t, f, "C-1")
+			c := item(t, f, "T-1")
 			f.mu.Lock()
 			q, running := append([]string(nil), f.st.Queue...), f.st.Running
 			f.mu.Unlock()
@@ -69,9 +69,9 @@ func TestRaisingTheLimitInConfigAnswersTheCard(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	waitFor(t, "C-1 ends", func() bool {
-		s := item(t, f, "C-1").State
-		return s == "done" || s == "waiting" && pending(item(t, f, "C-1")).Kind != "spend"
+	waitFor(t, "T-1 ends", func() bool {
+		s := item(t, f, "T-1").State
+		return s == "done" || s == "waiting" && pending(item(t, f, "T-1")).Kind != "spend"
 	})
 	f.Close()
 }
@@ -84,19 +84,19 @@ func TestNoAtTheSpendLimitStops(t *testing.T) {
 	f.PatchConfig(ConfigPatch{SpendLimit: &limit})
 	f.AddSpend(1)
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "the spend card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "spend" })
+	waitFor(t, "the spend card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "spend" })
 	f.Say("lead", "Another thing", "")
-	f.Answer(pending(item(t, f, "C-1")).ID, "no", "")
-	waitFor(t, "stopped", func() bool { return strings.Contains(item(t, f, "C-1").Summary, "spend limit") })
-	if c, ok := f.Item("C-2"); !ok || len(c.Decisions) != 0 || c.Run.Step != "start" {
+	f.Answer(pending(item(t, f, "T-1")).ID, "no", "")
+	waitFor(t, "stopped", func() bool { return strings.Contains(item(t, f, "T-1").Summary, "spend limit") })
+	if c, ok := f.Item("T-2"); !ok || len(c.Decisions) != 0 || c.Run.Step != "start" {
 		t.Fatalf("the next conversation started after No: %+v", c)
 	}
-	waitFor(t, "C-2 says why it waits", func() bool { return strings.HasPrefix(item(t, f, "C-2").Summary, "Held: today's spend limit") })
+	waitFor(t, "T-2 says why it waits", func() bool { return strings.HasPrefix(item(t, f, "T-2").Summary, "Held: today's spend limit") })
 	// No limit at all lets work go on.
 	zero := 0.0
 	f.PatchConfig(ConfigPatch{SpendLimit: &zero})
 	f.wakeEngine()
-	waitFor(t, "C-2 runs", func() bool { _, ok := f.Item("F-1"); return ok })
-	waitFor(t, "C-2 ends", func() bool { s := item(t, f, "C-2").State; return s == "done" || s == "waiting" })
+	waitFor(t, "T-2 runs", func() bool { _, ok := f.Item("F-1"); return ok })
+	waitFor(t, "T-2 ends", func() bool { s := item(t, f, "T-2").State; return s == "done" || s == "waiting" })
 	f.Close()
 }

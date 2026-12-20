@@ -30,7 +30,7 @@ func (f *Factory) composePrompt(m *Member) string {
 		}
 		fmt.Fprintf(&b, "- %s%s: worker %s, %s\n", o.displayName(), you, o.Name, role)
 	}
-	b.WriteString("\nWork arrives from rig-roll as stage briefs. Each names a task (C-1, C-2, ...): one thing the owner asked the team to do. The factory's blueprint decides which stage comes next. Your last message of a turn is your hand-over: the next member, or the Lead, is given exactly that message, so make it complete and plain.\n\n")
+	b.WriteString("\nWork arrives from rig-roll as stage briefs. Each names a task (T-1, T-2, ...): one thing the owner asked the team to do. The factory's blueprint decides which stage comes next. Your last message of a turn is your hand-over: the next member, or the Lead, is given exactly that message, so make it complete and plain.\n\n")
 	if f.git {
 		fmt.Fprintf(&b, "Work only in %s. It is a git worktree; each task has its own branch there. Commit your changes on that branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in the worktree, not there.\n\n", f.work, f.Project)
 	} else {

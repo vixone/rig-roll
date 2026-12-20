@@ -193,7 +193,7 @@ func prefix(worker, role string) string {
 	case "analyst", "investigator", "researcher":
 		return "F"
 	case "builder", "fixer":
-		return "T"
+		return "S"
 	case "reviewer":
 		return "R"
 	}
@@ -201,7 +201,7 @@ func prefix(worker, role string) string {
 	case "spec", "triage":
 		return "F"
 	case "implement":
-		return "T"
+		return "S"
 	case "review", "verify":
 		return "R"
 	}
@@ -320,7 +320,7 @@ func (f *Factory) newConversation(text, titleText string, pictures []string) str
 		title = string(r[:57]) + "..."
 	}
 	f.mu.Lock()
-	id := f.nextID("C")
+	id := f.nextID("T")
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, State: "open", Created: now(),
 		Blocks: []Block{{Who: "you", To: f.def.Foreman, Text: text, At: now()}},
 		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}}
