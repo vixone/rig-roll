@@ -42,21 +42,21 @@ type State struct {
 
 // MemberState is what is kept about one member across restarts.
 type MemberState struct {
-	Worker      string            `json:"worker"`
-	DisplayName string            `json:"displayName"`
-	Model       *ModelRef         `json:"model,omitempty"`
-	Thinking    string            `json:"thinking,omitempty"`
-	ToolsOff    []string          `json:"toolsOff,omitempty"`
-	SessionID   string            `json:"sessionId"`
-	Cost        float64           `json:"cost"` // over all of the member's sessions
+	Worker      string    `json:"worker"`
+	DisplayName string    `json:"displayName"`
+	Model       *ModelRef `json:"model,omitempty"`
+	Thinking    string    `json:"thinking,omitempty"`
+	ToolsOff    []string  `json:"toolsOff,omitempty"`
+	SessionID   string    `json:"sessionId"`
+	Cost        float64   `json:"cost"` // over all of the member's sessions
 	// SessionCost is the cost Pi last reported for each session, so a
 	// session that is used again is not counted twice.
 	SessionCost map[string]float64 `json:"sessionCost,omitempty"`
 	// Handover is the note the member wrote for its next fresh session; it
 	// goes into the composed prompt until the next fresh start.
-	Handover string `json:"handover,omitempty"`
-	Fresh    int    `json:"fresh,omitempty"` // fresh starts within the current session line
-	Skills      map[string]string `json:"skills,omitempty"` // skill name to path, as Pi reported them
+	Handover string            `json:"handover,omitempty"`
+	Fresh    int               `json:"fresh,omitempty"`  // fresh starts within the current session line
+	Skills   map[string]string `json:"skills,omitempty"` // skill name to path, as Pi reported them
 }
 
 // ModelRef names one model.

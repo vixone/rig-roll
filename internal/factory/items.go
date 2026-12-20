@@ -460,8 +460,8 @@ type Summary struct {
 	Work     string       `json:"work"`
 	Template string       `json:"template"`
 	// HandoverAt is the context size in tokens at which members start fresh; 0 is off.
-	HandoverAt int `json:"handoverTokens"`
-	Error    string       `json:"error,omitempty"`
+	HandoverAt int    `json:"handoverTokens"`
+	Error      string `json:"error,omitempty"`
 }
 
 // Summary describes the factory for the hub and the factory page's top bar.
