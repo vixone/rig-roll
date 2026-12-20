@@ -137,8 +137,11 @@ type Factory struct {
 	log     eventLog
 	wake    chan struct{}
 	closed  chan struct{}
-	engine  sync.WaitGroup
-	defErr  string
+	// shut is set, with mu held, once Close has written the state for the
+	// last time: a member's goroutine that finishes late writes nothing.
+	shut   bool
+	engine sync.WaitGroup
+	defErr string
 }
 
 // Dir is the factory's state folder, <project>/.rig-roll.
@@ -303,6 +306,9 @@ func (f *Factory) member(name string) *Member {
 func (f *Factory) Lead() string { return f.def.Foreman }
 
 func (f *Factory) saveState() {
+	if f.shut {
+		return
+	}
 	if err := store.WriteJSON(filepath.Join(f.dir, "state.json"), f.st); err != nil {
 		f.log.add(Event{Kind: "error", Text: "State could not be saved: " + err.Error()})
 	}
@@ -350,6 +356,7 @@ func (f *Factory) Close() {
 	f.engine.Wait()
 	f.mu.Lock()
 	f.saveState()
+	f.shut = true
 	f.mu.Unlock()
 }
 

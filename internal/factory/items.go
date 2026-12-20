@@ -139,6 +139,9 @@ func (f *Factory) loadItems() error {
 // saveItem writes one item and tells the page. Call with f.mu held.
 func (f *Factory) saveItem(it *Item) {
 	it.Updated = now()
+	if f.shut {
+		return // closed: the factory's files are no longer written
+	}
 	if err := store.WriteJSON(f.itemPath(it.ID), it); err != nil {
 		f.log.add(Event{Kind: "error", Text: "Item " + it.ID + " could not be saved: " + err.Error()})
 	}
