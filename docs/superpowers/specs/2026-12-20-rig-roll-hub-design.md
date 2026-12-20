@@ -646,6 +646,13 @@ on the mission.
   handover and a reference to where it came from, and runs like any other.
 - A handover carries the chain of factories it has passed through and is not
   delivered to a factory already in that chain.
+- As built (T-27): a link with When "done" fires when a task's run ends as
+  done (merged, no git, no commits, or the merge refused), not when the owner
+  said No to the merge or closed the task by hand. The new task carries the
+  link's Why, the task's id and title, the Lead's last report, and its branch
+  and merge commit; the receiving task shows "From <factory> <T-n>". The
+  Lead is not asked whether "when" applies. A missing or broken receiving
+  factory is said in the sending task and never blocks it.
 
 ### 8.4 Slice 5: schedules
 

@@ -244,9 +244,21 @@ func (f *Factory) drive(id string) {
 			defer f.wakeEngine()
 		}
 		// A conversation that ran to its end leaves a record for Results.
+		var done *Done
 		if it := f.items[id]; it != nil && it.State == "done" && it.Run != nil && it.Run.Step == "done" && it.Result == nil {
 			it.Result = f.resultOf(it)
 			f.saveItem(it)
+			// Finished work goes on along the factory's links, unless the
+			// owner kept it out of their checkout.
+			if f.opt.OnDone != nil && it.Summary != notMerged && !f.isClosed() {
+				done = &Done{ID: it.ID, Title: it.Title, Report: lastFrom(it, f.def.Foreman), Branch: it.Branch, MergeCommit: it.MergeCommit}
+				if done.Report == "(none)" {
+					done.Report = it.Summary
+				}
+				if it.Origin != nil {
+					done.Chain = append([]string(nil), it.Origin.Chain...)
+				}
+			}
 		}
 		for _, q := range f.st.Queue {
 			if qi := f.items[q]; qi != nil && qi.Run != nil && qi.Run.Paused == "" && waitingToStart(qi.Summary) && qi.Summary != "Starting." {
@@ -258,6 +270,9 @@ func (f *Factory) drive(id string) {
 		f.saveState()
 		f.mu.Unlock()
 		f.changed()
+		if done != nil {
+			go f.opt.OnDone(f, *done)
+		}
 	}()
 	// Another conversation may have used the worktree while this one waited:
 	// put it back on this conversation's branch first.
@@ -704,13 +719,14 @@ func (f *Factory) step(id string) (bool, error) {
 				} else {
 					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
 					it.Summary = "Merged into " + r.Base + "."
+					it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
 				}
 				r.Step, it.State = "done", "done"
 				f.saveItem(it)
 				return false, nil
 			case "no":
 				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Not merged. The branch " + it.Branch + " is kept.", At: now()})
-				it.Summary = "Not merged; branch kept."
+				it.Summary = notMerged
 				r.Step, it.State = "done", "done"
 				f.saveItem(it)
 				f.mu.Unlock()
@@ -767,6 +783,9 @@ func (f *Factory) step(id string) (bool, error) {
 	f.mu.Unlock()
 	return false, nil
 }
+
+// notMerged is the summary of a task whose merge the owner said No to.
+const notMerged = "Not merged; branch kept."
 
 func plural(n int) string {
 	if n == 1 {

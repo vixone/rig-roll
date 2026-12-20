@@ -38,6 +38,10 @@ type Item struct {
 	// Result is its record once it ended.
 	Cost   float64 `json:"cost,omitempty"`
 	Result *Result `json:"result,omitempty"`
+	// Origin is set on a task that came in from another factory's link.
+	Origin *Origin `json:"origin,omitempty"`
+	// MergeCommit is the owner's branch head right after rig-roll merged.
+	MergeCommit string `json:"mergeCommit,omitempty"`
 }
 
 // Block is one message in an item's read view.
@@ -72,6 +76,8 @@ type Decision struct {
 	Check *CheckResult `json:"check,omitempty"`
 	// Files are the files the branch changed, on a merge card.
 	Files []worktree.FileChange `json:"files,omitempty"`
+	// Handover is what a link card sends on Yes.
+	Handover *Handover `json:"handover,omitempty"`
 }
 
 // ItemSummary is an item as its list shows it.
@@ -99,6 +105,17 @@ func (it *Item) summary() *ItemSummary {
 func (it *Item) pending() *Decision {
 	for _, d := range it.Decisions {
 		if d.Answer == "" {
+			return d
+		}
+	}
+	return nil
+}
+
+// pendingLink is the first open card that asks whether to pass the task's
+// result on. It can wait on a task that is done.
+func (it *Item) pendingLink() *Decision {
+	for _, d := range it.Decisions {
+		if d.Answer == "" && d.To == "" && d.Kind == "link" {
 			return d
 		}
 	}
@@ -162,7 +179,17 @@ func (f *Factory) Item(id string) (*Item, bool) {
 	c.Decisions = nil
 	for _, d := range it.Decisions {
 		dc := *d
+		if d.Handover != nil {
+			h := *d.Handover
+			h.Chain = append([]string(nil), d.Handover.Chain...)
+			dc.Handover = &h
+		}
 		c.Decisions = append(c.Decisions, &dc)
+	}
+	if it.Origin != nil {
+		o := *it.Origin
+		o.Chain = append([]string(nil), it.Origin.Chain...)
+		c.Origin = &o
 	}
 	// The engine keeps writing to the run (its visits map above all) while
 	// the page turns this copy into JSON, so the copy gets its own.
@@ -296,7 +323,7 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 				report := lastFrom(it, lead)
 				r.Notes = append(r.Notes, "This task was finished earlier. The Lead's report then:\n"+report, "The owner now says:\n"+text)
 				r.Step, r.Stage, r.Gate, r.WorkItem, r.Paused = "restart", "", 0, "", ""
-				it.Result = nil // a new record when it ends again
+				it.Result, it.MergeCommit = nil, "" // a new record when it ends again
 				r.Visits = map[string]int{}
 				it.State, it.Summary = "open", "Reopened by you."
 				f.enqueue(it.ID)
@@ -338,6 +365,43 @@ func lastFrom(it *Item, who string) string {
 }
 
 func (f *Factory) newConversation(text, titleText, who string, pictures []string) string {
+	return f.newConversationFrom(text, titleText, who, pictures, nil)
+}
+
+// OpenLinked opens a task for the Lead with work another factory passed on.
+func (f *Factory) OpenLinked(text, title string, o Origin) (string, error) {
+	select {
+	case <-f.closed:
+		return "", errors.New("the factory is stopping")
+	default:
+	}
+	o.Chain = append([]string(nil), o.Chain...)
+	return f.newConversationFrom(text, title, "rig-roll", nil, &o), nil
+}
+
+// Note adds a line from rig-roll to an item, for the owner.
+func (f *Factory) Note(id, text string) {
+	f.addBlock(id, Block{Who: "rig-roll", To: "you", Text: text})
+}
+
+// RaiseLinkCard asks the owner whether to pass a task's result on. The task
+// keeps its state; the card waits even on a task that is done.
+func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handover) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	it := f.items[id]
+	if it == nil {
+		return "", fmt.Errorf("There is no item %s.", id)
+	}
+	h.Chain = append([]string(nil), h.Chain...)
+	d := &Decision{ID: f.nextID("D"), Kind: "link", Question: question, Evidence: evidence, Handover: &h}
+	it.Decisions = append(it.Decisions, d)
+	f.saveItem(it)
+	f.saveState()
+	return d.ID, nil
+}
+
+func (f *Factory) newConversationFrom(text, titleText, who string, pictures []string, origin *Origin) string {
 	title := strings.TrimSpace(strings.SplitN(titleText, "\n", 2)[0])
 	title = strings.TrimRight(title, ".!?")
 	if r := []rune(title); len(r) > 60 {
@@ -347,7 +411,7 @@ func (f *Factory) newConversation(text, titleText, who string, pictures []string
 	id := f.nextID("T")
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, State: "open", Created: now(),
 		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
-		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}}
+		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin}
 	if f.st.Running != "" || len(f.st.Queue) > 0 {
 		it.Summary = "Queued. Another task is running."
 	} else {
@@ -523,14 +587,27 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 	if by == "lead" {
 		who, whoName, summary = f.def.Foreman, "The Lead", "The Lead answered: "
 	}
-	it.Blocks = append(it.Blocks, Block{Who: who, To: to, Text: "Decision: " + said, At: now()})
-	it.State = "open"
-	if it.pending() != nil {
-		it.State = "waiting"
+	if d.Kind == "link" {
+		to = "you"
 	}
-	it.Summary = summary + said
+	it.Blocks = append(it.Blocks, Block{Who: who, To: to, Text: "Decision: " + said, At: now()})
+	if d.Kind != "link" {
+		// A link card waits on a task that may be done: it keeps its state.
+		it.State = "open"
+		if it.pending() != nil {
+			it.State = "waiting"
+		}
+		it.Summary = summary + said
+	}
 	var deliver func()
 	switch d.Kind {
+	case "link":
+		d.Used = true
+		if cb := f.opt.OnLinkAnswer; cb != nil {
+			copyD := *d
+			about := it.ID
+			deliver = func() { cb(f, about, copyD) }
+		}
 	case "ask":
 		// A member asked; the answer goes back to it, and the run is not touched.
 		asker := f.member(d.From)
@@ -635,7 +712,11 @@ type Waiting struct {
 func (f *Factory) waiting() []Waiting {
 	var out []Waiting
 	for _, it := range f.items {
-		if d := it.ownerPending(); d != nil && it.State != "done" {
+		d := it.ownerPending()
+		if it.State == "done" {
+			d = it.pendingLink()
+		}
+		if d != nil {
 			kind := "Decision from " + Title(f.def.Foreman)
 			switch d.Kind {
 			case "merge":
@@ -646,6 +727,8 @@ func (f *Factory) waiting() []Waiting {
 				kind = "Team talk paused"
 			case "spend":
 				kind = "Spend limit"
+			case "link":
+				kind = "Pass work on"
 			}
 			out = append(out, Waiting{it.ID, d.ID, kind, d.Question})
 		}

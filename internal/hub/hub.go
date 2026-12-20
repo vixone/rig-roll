@@ -91,6 +91,9 @@ type Hub struct {
 	imu        sync.Mutex
 	installing bool
 	installLog string
+
+	// dmu keeps two handovers from starting the same stopped factory twice.
+	dmu sync.Mutex
 }
 
 // Home is where rig-roll keeps its own files: RIGROLL_HOME or ~/.rig-roll.
@@ -212,8 +215,10 @@ func (h *Hub) Start() {
 
 func (h *Hub) open(e Entry) (*factory.Factory, error) {
 	f, err := factory.Open(factory.Options{ID: e.ID, Name: e.Name, Project: e.Project, DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, AgentDir: h.AgentDir(),
-		OnChange:  func(*factory.Factory) { h.notify() },
-		TeamTools: h.opt.URL != "" && len(h.opt.AgentKey) > 0,
+		OnChange:     func(*factory.Factory) { h.notify() },
+		OnDone:       h.onDone,
+		OnLinkAnswer: h.onLinkAnswer,
+		TeamTools:    h.opt.URL != "" && len(h.opt.AgentKey) > 0,
 		Env: func(m string) []string {
 			var env []string
 			if h.opt.URL != "" && len(h.opt.AgentKey) > 0 {

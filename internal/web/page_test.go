@@ -298,3 +298,16 @@ console.log([S.chatFull, S.showList, S.showChat].join() + ' | ' + picked + ' ' +
 		t.Error("the pill does not open its item")
 	}
 }
+
+func TestTaskShowsWhereItCameFrom(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "originText") + `
+console.log(JSON.stringify([originText({ factory: 'notes', factoryName: 'notes-research', task: 'T-4' }), originText({ factory: 'notes', task: 'T-4' }), originText(null)]));
+`
+	if got, want := node(t, js), `["From notes-research T-4","From notes T-4",""]`; got != want {
+		t.Fatalf("origin: got %s want %s", got, want)
+	}
+	if !strings.Contains(src, "originText(it.origin)") || !strings.Contains(src, "dec.kind === 'link' ? 'Pass work on'") {
+		t.Fatal("the task header does not show its origin, or the link card has no label")
+	}
+}
