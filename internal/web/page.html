@@ -667,7 +667,7 @@ async function launch() {
     openFactory(r.id, '', '');
   } catch (e) { nf.busy = false; nf.error = e.message; render(); }
 }
-function openSettings(page) { S.settings = page || 'agent'; S.settingsTop = true; S.results = null; S.resOpen = {}; S.noteOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); render(); }
+function openSettings(page) { S.settings = page || 'agent'; S.settingsTop = true; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.noteOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); render(); }
 async function loadNotes() {
   const m = S.m;
   try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
@@ -1705,13 +1705,18 @@ function dur(s) { s = Math.round(s || 0); return s < 60 ? s + 's' : s < 3600 ? M
 // Results come 20 at a time, newest first; the tiles count every task.
 function loadResults(limit) {
   if (S.resultsLoading) return;
-  S.resultsLoading = true;
+  S.resultsLoading = true; S.resultsFailed = false;
   const fid = S.fid;
-  api('GET', '/api/f/' + encodeURIComponent(fid) + '/results?limit=' + limit).then((p) => { S.results = { fid, limit, rows: p.rows || [], total: p.total || 0, totals: p.totals || {} }; S.resultsLoading = false; render(); }, (e) => { S.resultsLoading = false; toast(e.message); render(); });
+  api('GET', '/api/f/' + encodeURIComponent(fid) + '/results?limit=' + limit).then((p) => { S.results = { fid, limit, rows: p.rows || [], total: p.total || 0, totals: p.totals || {} }; S.resultsLoading = false; render(); }, (e) => { S.resultsLoading = false; S.resultsFailed = true; toast(e.message); render(); });
 }
 function moreLabel(left) { return left > 20 ? 'Show 20 more (' + left + ' left)' : 'Show the last ' + left; }
 function setResults() {
   const R = S.results;
+  // A failed load waits for the owner to try again, so a hub that keeps
+  // failing is not asked on every draw.
+  if ((!R || R.fid !== S.fid) && S.resultsFailed) return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
+    h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Could not load results.'),
+    h('button', { class: 'hv', onclick: () => loadResults(20), style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Try again'));
   if (!R || R.fid !== S.fid) { loadResults(20); return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…'); }
   const rows = R.rows || [], T = R.totals || {}, n = T.tasks || 0;
   if (!rows.length) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'No task has ended yet. Each one that ends leaves a line here.');

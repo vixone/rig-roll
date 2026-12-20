@@ -404,3 +404,21 @@ func TestSettingsWindowScrollsInside(t *testing.T) {
 		t.Error("the settings window still grows with its content")
 	}
 }
+
+func TestFailedResultsAreNotAskedForAgainOnEachDraw(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
+const calls = [], toasts = [];
+let draws = 0;
+function api(m, p) { calls.push(p); return Promise.reject(new Error('The hub is not answering.')); }
+function render() { if (++draws < 5) setResults(); }
+function toast(m) { toasts.push(m); } function icon() { return ''; } const I = {};
+const S = { fid: 'f', results: null, resOpen: {} };
+setResults();
+setTimeout(() => console.log(calls.length + ' ' + toasts.length + ' ' + setResults()), 50);
+`
+	got := node(t, js)
+	if !strings.HasPrefix(got, "1 1 ") || !strings.Contains(got, "Could not load results.") {
+		t.Fatalf("got %s", got)
+	}
+}
