@@ -1445,7 +1445,7 @@ const next = shown[Math.max(0, Math.min(shown.length - 1, at + (k === 'j' ? 1 : 
 this.setState((s) => ({ open: Object.assign({}, s.open, { [m]: next.id }), otherOpen: false }));
 }
 else if (k === '/') { this.setState((s) => (s.showChat || s.chatFull ? null : { showChat: true }), () => focus('say')); }
-else if (k === 'c') this.setState({ m: 'lead', composing: true, otherOpen: false, showChat: true }, () => focus('say'));
+else if (k === 't') this.setState({ m: 'lead', composing: true, otherOpen: false, showChat: true }, () => focus('say'));
 else if (k === 'f') this.setState((s) => ({ chatFull: !s.chatFull }));
 else if (k === ',') this.setState({ settings: 'agent' });
 else if (k === 'g') this.gAt = Date.now();
