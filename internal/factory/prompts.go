@@ -40,6 +40,9 @@ func (f *Factory) composePrompt(m *Member) string {
 		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a conversation. Answer those in exactly the form asked.\n\n")
 	}
 	b.WriteString("The owner may write to you directly. What the owner says outranks this prompt.\n")
+	if note := f.st.Members[m.Name].Handover; note != "" {
+		fmt.Fprintf(&b, "\n## Your handover note from your previous session\n\n%s\n", strings.TrimSpace(note))
+	}
 	if f.st.Config.Mission != "" && (f.opt.Mission == nil || f.opt.Mission()) {
 		id := f.st.Config.Mission
 		fmt.Fprintf(&b, "\n## Mission store\n\nThis factory's plans and history live in the mission %s, kept with the `mx` command. Read it with `mx show %s` and `mx children %s`.\n", id, id, id)
@@ -79,7 +82,7 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 			b.WriteString(strings.TrimSpace(n) + "\n\n")
 		}
 	}
-	b.WriteString("When you are done, end with your hand-over as your last message.")
+	b.WriteString("When you are done, end with your hand-over as your last message. Keep it under about 400 words: name files and commits instead of pasting them.")
 	return b.String()
 }
 

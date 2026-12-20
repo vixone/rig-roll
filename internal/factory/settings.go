@@ -121,8 +121,9 @@ func (f *Factory) LiveModel(name string) (string, error) {
 
 // ConfigPatch changes the factory's own settings.
 type ConfigPatch struct {
-	Name    *string `json:"name"`
-	Mission *string `json:"mission"`
+	Name       *string `json:"name"`
+	Mission    *string `json:"mission"`
+	HandoverAt *int    `json:"handoverTokens"`
 }
 
 // PatchConfig changes the factory's name or mission. It returns the new name.
@@ -136,13 +137,21 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		}
 		f.Name = n
 	}
+	if p.HandoverAt != nil {
+		if *p.HandoverAt < 0 {
+			f.mu.Unlock()
+			return errors.New("The handover limit is a number of tokens, or 0 for never.")
+		}
+		v := *p.HandoverAt
+		f.st.Config.HandoverAt = &v
+	}
 	if p.Mission != nil {
 		f.st.Config.Mission = strings.TrimSpace(*p.Mission)
-	}
-	for _, m := range f.members {
-		m.mu.Lock()
-		m.needRestart = true
-		m.mu.Unlock()
+		for _, m := range f.members {
+			m.mu.Lock()
+			m.needRestart = true
+			m.mu.Unlock()
+		}
 	}
 	f.saveState()
 	f.mu.Unlock()
@@ -190,4 +199,22 @@ func (f *Factory) AnyRunning() *Member {
 		}
 	}
 	return nil
+}
+
+// FreshStart has a member write a handover note and continue in a new session.
+func (f *Factory) FreshStart(name string) error {
+	m := f.Member(name)
+	if m == nil {
+		return fmt.Errorf("This factory has no member called %q.", name)
+	}
+	return m.Fresh("you asked for it")
+}
+
+// Compact has Pi summarise a member's older messages now.
+func (f *Factory) Compact(name, instructions string) error {
+	m := f.Member(name)
+	if m == nil {
+		return fmt.Errorf("This factory has no member called %q.", name)
+	}
+	return m.Compact(instructions)
 }

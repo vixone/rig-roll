@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -222,6 +223,28 @@ func TestGatePausesAndResumesAcrossRestart(t *testing.T) {
 	b, _ := os.ReadFile(log)
 	if !strings.Contains(string(b), "the owner said yes") {
 		t.Fatal("the builder was not told the gate's answer")
+	}
+}
+
+func TestGateOtherIsTheAnswer(t *testing.T) {
+	dir := project(t, gated, "analyst:spec", "builder:implement")
+	log := pitest.Use(t,
+		pitest.Rule{Match: "The blueprint has a gate here", Reply: "QUESTION: Who is it for?\n- Customers\n- The team\nASK: yes"},
+	)
+	f := open(t, dir)
+	f.Say("lead", "Write an update", "")
+	waitFor(t, "gate card", func() bool { return pending(item(t, f, "C-1")) != nil })
+	if err := f.Answer(pending(item(t, f, "C-1")).ID, "other", "Customers"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
+	c := item(t, f, "C-1")
+	if c.Run.Visits["understand"] != 1 {
+		t.Fatalf("the stage ran again: visits %v", c.Run.Visits)
+	}
+	b, _ := os.ReadFile(log)
+	if !strings.Contains(string(b), "the owner answered: Customers") {
+		t.Fatal("the next stage was not told the owner's answer")
 	}
 }
 
@@ -482,4 +505,68 @@ func TestNotGitWorksInTheFolder(t *testing.T) {
 	}
 	f.Say("lead", "Look around", "")
 	waitFor(t, "done", func() bool { return item(t, f, "C-1").State == "done" })
+}
+
+// sessionsOf lists the session ids a fake Pi was prompted in, per member
+// prefix, in order.
+func promptedSessions(t *testing.T, log string) []string {
+	t.Helper()
+	b, _ := os.ReadFile(log)
+	var out []string
+	for _, line := range strings.Split(string(b), "\n") {
+		id, rest, ok := strings.Cut(line, " ")
+		if ok && strings.Contains(rest, `"type":"prompt"`) {
+			if len(out) == 0 || out[len(out)-1] != id {
+				out = append(out, id)
+			}
+		}
+	}
+	return out
+}
+
+func TestWorkersGetASessionPerConversation(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	log := pitest.Use(t)
+	f := open(t, dir)
+	f.Say("lead", "First", "")
+	waitFor(t, "C-1", func() bool { return item(t, f, "C-1").State == "waiting" || item(t, f, "C-1").State == "done" })
+	f.Say("lead", "Second", "")
+	waitFor(t, "C-2", func() bool { return item(t, f, "C-2").State == "waiting" || item(t, f, "C-2").State == "done" })
+	got := strings.Join(promptedSessions(t, log), " ")
+	for _, want := range []string{"test-analyst-C-1", "test-builder-C-1", "test-analyst-C-2", "test-builder-C-2", "test-lead"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("no prompt in session %s: %s", want, got)
+		}
+	}
+	if strings.Contains(got, "test-lead-C-") {
+		t.Fatalf("the Lead changed session: %s", got)
+	}
+	// A message about T-1 goes back to the builder's session for C-1.
+	f.Say("builder", "One more thing", "T-1")
+	waitFor(t, "reply", func() bool { return strings.HasSuffix(strings.Join(promptedSessions(t, log), " "), "test-builder-C-1") })
+}
+
+func TestFreshStartAtTheLimit(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: "NOTE: I was reporting on C-1."})
+	f := open(t, dir)
+	one := 1500 // the fake reports 1,000 more tokens per turn
+	if err := f.PatchConfig(ConfigPatch{HandoverAt: &one}); err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"C-1", "C-2", "C-3"} {
+		f.Say("lead", "Request "+strconv.Itoa(i), "")
+		waitFor(t, id, func() bool { s := item(t, f, id).State; return s == "waiting" || s == "done" })
+	}
+	got := strings.Join(promptedSessions(t, log), " ")
+	if !strings.Contains(got, "test-lead.1") {
+		t.Fatalf("the Lead never started fresh: %s", got)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, ".rig-roll", "run", "lead.prompt.md"))
+	if !strings.Contains(string(b), "NOTE: I was reporting on C-1.") {
+		t.Fatalf("the handover note is not in the new session's prompt:\n%s", b)
+	}
+	if lead := f.Members()[0]; lead.Session != "test-lead.1" && lead.Session != "test-lead.2" {
+		t.Fatalf("lead session %q", lead.Session)
+	}
 }

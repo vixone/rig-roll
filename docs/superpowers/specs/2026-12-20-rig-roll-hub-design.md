@@ -202,7 +202,7 @@ JetBrains Mono 400/500 as woff2, with their OFL licence texts; Figtree goes),
 ### 4.5 Starting a member
 
 ```
-pi --mode rpc
+pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
    --session-id <factory-id>-<member> --session-dir <project>/.rig-roll/sessions
    --append-system-prompt <project>/.rig-roll/run/<member>.prompt.md
    --model <provider>/<id> --thinking <level>
@@ -251,6 +251,90 @@ order).
   the Lead and the blueprint runs again on the same branch. rig-roll never
   pushes.
 
+### 4.7 Keeping context small (decision `.38`)
+
+Members are standing agents that work for days, so a session must not grow
+without end. Decided by the owner as mission-vuhq.38; facts checked in
+mission-vuhq.40.
+
+1. **A session per conversation for working members.** Every member except
+   the Lead uses the session `<factory>-<member>-<conversation>` for the
+   stages of that conversation (for example `notes-builder-C-3`). A stage
+   brief starts it from the member's prompt and the brief, nothing else. A
+   message about one of its items goes back to that conversation's session;
+   a direct message with no item goes to the session it is on. The Lead keeps
+   one session for the factory (`<factory>-lead`). What a member knows across
+   conversations comes from its notes (slice 2) and the mission, not from a
+   transcript.
+2. **Handover at a token limit.** Each factory has a limit, default 175,000
+   tokens (the owner's `auto-handover.json`), set in Factory config; 0 turns
+   it off. Before rig-roll gives a member its next request, it checks the
+   session's `contextUsage.tokens` from `get_session_stats`. At or over the
+   limit, the member is asked for a handover note (under 400 words, files
+   named not pasted), then Pi is started again with the session id
+   `<id>.<n>` and the note is added to its composed prompt under "Your
+   handover note from your previous session". Pi's own auto-compaction stays
+   on as the safety net; for a model whose window is at or below the limit,
+   compaction is what applies.
+   *Not `new_session`:* the check in .40 showed that `new_session`, like the
+   owner's auto-handover extension, gives the new session a random id, which
+   rig-roll could not find again after a restart. Starting Pi with an id
+   rig-roll chooses keeps sessions resumable.
+3. **No help from extensions** (decision `.41`). Context handling is done by
+   rig-roll itself over RPC. Members run with rig-roll's own agent directory
+   (4.8), so the owner's billion-context and auto-handover extensions are not
+   loaded. As a second guard, members also get `PI_AUTO_HANDOVER_ENABLED=0`:
+   the check in .40 showed auto-handover runs in RPC mode and replaces the
+   session with a random id.
+4. **On the page.** The live session header shows a small context meter
+   (tokens used), amber from 80% of the limit and red at the limit, with two
+   buttons for an idle member: **Compact** (RPC `compact`) and **Fresh
+   start** (handover note, then a new session as in point 2). Agent settings
+   keep the larger meter.
+5. **Short hand-overs.** Stage briefs end by asking for a hand-over under
+   about 400 words that names files and commits instead of pasting them.
+6. **Slice 2: notes feed fresh sessions.** A member's notes
+   (`.rig-roll/notes/<member>.json`) are part of its composed prompt, so every
+   new session, per conversation or after a handover, starts with them. The
+   handover prompt also asks the member to save as notes anything that should
+   outlive the conversation, through `note_add`.
+
+Session cost is counted per session id, so the factory's spend stays right
+when a member moves between sessions or returns to an old one.
+
+### 4.8 A clean Pi (decisions `.41` and `.42`)
+
+rig-roll assumes a fresh Pi: nothing it needs may depend on the owner's Pi
+settings, extensions or packages.
+
+- **The Pi on the machine, with rig-roll's own agent directory.** Every
+  member, and the model listing, starts with `--agent-dir
+  ~/.rig-roll/pi-agent`. rig-roll makes that directory with a plain
+  `settings.json` (`quietStartup`, `defaultTools` read, bash, edit, write,
+  grep, find, ls; no packages) and leaves it alone afterwards. Sessions stay
+  in the project (`--session-dir`, 4.5).
+- **Pi is not bundled.** It needs Node.js 22.19 or newer and the Go binary
+  stays small. The Docker image of slice 6 bakes Pi and Node in at a pinned
+  version.
+- **First run** (`GET /api/setup`, a "Set up" panel at the top of the hub
+  while anything is missing):
+  - Pi missing or older than the tested version (1.10.0): the panel names
+    the install command, `npm install -g --ignore-scripts
+    @earendil-works/pi-coding-agent`, and runs it after the owner's Yes
+    (`POST /api/setup/install`). Without Node.js 22.19 it says to install
+    Node first.
+  - No login in rig-roll's agent directory: when the owner's own Pi has one
+    (`~/.pi/agent/auth.json`, or under `PI_CODING_AGENT_DIR`), "Yes, use my
+    Pi login" links it (`POST /api/setup/login`): a symlink, or a hard link
+    where symlinks are refused. Tokens are never copied. Pi locks the
+    resolved file, so refreshes from both directories are safe (finding
+    .43). Otherwise the panel gives the sign-in command, `pi --agent-dir
+    ~/.rig-roll/pi-agent` then `/login`; a provider key in the server's
+    environment also works.
+- **Extra skills, extensions and MCP servers** come in only through the
+  factory's own settings (passed as `--skill` and `-e`), so a factory behaves
+  the same wherever it is imported.
+
 ## 5. The run engine (slice 1)
 
 ### 5.1 One conversation is one run of the blueprint **[default, question .19]**
@@ -294,8 +378,9 @@ Rules:
   checks its own branch out again each time it resumes.
 - Gate answers: Yes goes on to the next gate or stage. No ends the run with
   the Lead's report when the stage's edges are unconditional; with
-  conditional edges the Lead routes with the answer in hand. Other sends the
-  stage back to its worker with the owner's text. On the route card, Yes is
+  conditional edges the Lead routes with the answer in hand. Other is the
+  owner's own answer to the gate (for example "customers" at a gate that
+  offers a choice): it is recorded and the run goes on with it. On the route card, Yes is
   the first choice, No ends the run, and Other is taken as a stage name.
 - rig-roll's own status lines in a conversation ("Started C-1 ...", the
   merge result) are shown as written by `rig-roll`.
@@ -464,6 +549,9 @@ on the mission.
   and the owner gets a card.
 - Notes: `.rig-roll/notes/<member>.json`, shown on the Notes settings page
   with Remove, and added to the member's composed prompt at start.
+  Because working members start a new session for every conversation (4.7),
+  the notes are what carries over; the handover prompt asks the member to
+  save lasting facts with `note_add` first.
 - Attachments: paste, drop and Attach upload to
   `POST /api/f/{id}/uploads` (20 MB each, stored under `.rig-roll/uploads/`).
   Images go in the `images` field when the member's model accepts images;

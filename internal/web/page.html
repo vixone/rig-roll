@@ -149,7 +149,7 @@ const S = {
   modal: null, settings: null, switcher: false, swFid: '', drafts: {}, aboutOff: {}, composing: false,
   otherOpen: false, otherText: '', toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '' },
-  exportDir: '', cfgName: null, cfgMission: null, saved: ''
+  exportDir: '', cfgName: null, cfgMission: null, cfgHandover: null, saved: ''
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Conversations'],
@@ -189,7 +189,39 @@ async function api(method, path, body) {
 function toast(msg) { S.toast = msg; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 7000); }
 function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn, ms || 200); }
 
-async function loadHub() { try { S.hub = await api('GET', '/api/hub'); render(); } catch (e) { toast(e.message); } }
+async function loadHub() { try { S.hub = await api('GET', '/api/hub'); render(); } catch (e) { toast(e.message); } loadSetup(); }
+async function loadSetup() { try { S.setup = await api('GET', '/api/setup'); render(); } catch (e) { /* shown by the next try */ } }
+async function setupAction(what) {
+  try { S.setup = await api('POST', '/api/setup/' + what, {}); render(); if (what === 'install') setTimeout(function poll() { loadSetup().then(() => { if (S.setup && S.setup.installBusy) setTimeout(poll, 3000); }); }, 3000); }
+  catch (e) { toast(e.message); }
+}
+function setupBanner() {
+  const s = S.setup;
+  if (!s || s.ready) return null;
+  const line = (...k) => h('p', { style: 'margin: 0; color: #C3CCDA; overflow-wrap: anywhere' }, k);
+  const cmd = (t) => h('code', { class: 'mono', style: 'font-size: 12px; padding: 2px 6px; border-radius: 5px; background: #0B0F17; border: 1px solid #2B3548; color: #E6EBF4' }, t);
+  const btn = (label, fn, dis) => h('button', { class: 'pri', disabled: dis, onclick: fn, style: 'align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, label);
+  const parts = [];
+  if (!s.piOk) {
+    parts.push(h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
+      h('strong', null, s.pi ? 'Pi ' + s.pi + ' is older than ' + s.tested + ', the version rig-roll is tested with.' : 'Pi is not installed. rig-roll runs every member on Pi.'),
+      s.nodeOk ? line('It installs with ', cmd(s.install), '. rig-roll can run that for you.')
+        : line('Pi needs Node.js 22.19 or newer' + (s.node ? ' (this machine has ' + s.node + ')' : '') + '. Install Node.js first, then come back here.'),
+      s.nodeOk ? btn(s.installBusy ? 'Installing Pi…' : 'Yes, install Pi', () => setupAction('install'), s.installBusy) : null,
+      s.installLog ? h('pre', { class: 'mono', style: 'margin: 0; max-height: 160px; overflow: auto; padding: 8px 10px; border-radius: 6px; background: #0B0F17; font-size: 11px; color: #9AA6BA; white-space: pre-wrap' }, s.installLog) : null));
+  }
+  if (s.login === 'available' || s.login === 'none') {
+    parts.push(h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
+      h('strong', null, 'Members need a model login.'),
+      line('They run with rig-roll\'s own Pi settings in ', cmd(s.agentDir), ', not with your Pi extensions or packages.'),
+      s.login === 'available' ? line('Your own Pi is signed in. rig-roll can use that login: it links ', cmd(s.ownerAuth), ' there, so the tokens stay in one file.') : null,
+      s.login === 'available' ? btn('Yes, use my Pi login', () => setupAction('login')) : null,
+      line(s.login === 'available' ? 'Or sign in for rig-roll alone: ' : 'Sign in for rig-roll: ', cmd(s.signIn), '. A provider key in the server\'s environment, such as ANTHROPIC_API_KEY, works too.'),
+      h('button', { class: 'hv', onclick: loadSetup, style: 'align-self: flex-start; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Check again')));
+  }
+  return h('section', { 'aria-label': 'Set up', style: 'display: flex; flex-direction: column; gap: 16px; margin: 14px 24px 0; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(251,191,36,.45); background: #131A27' },
+    h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, 'Set up'), parts);
+}
 async function loadFactory() {
   if (!S.fid) return;
   try {
@@ -291,7 +323,7 @@ function enter() {
 function goHome() { S.view = 'home'; S.switcher = false; S.settings = null; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
   if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; }
-  S.view = 'factory'; S.fid = id; if (m) S.m = m; S.filter = 'all'; S.otherOpen = false; S.composing = false;
+  S.view = 'factory'; S.fid = id; S.toBottom = true; if (m) S.m = m; S.filter = 'all'; S.otherOpen = false; S.composing = false;
   if (open && m) S.open[m] = open;
   syncAddress(true); enter();
 }
@@ -360,8 +392,8 @@ function newConversation() {
   const lead = members().find((x) => x.lead); if (!lead) return;
   S.m = lead.name; S.composing = true; S.otherOpen = false; S.showChat = true; syncAddress(); render(); focusSay();
 }
-function pickMember(name) { S.m = name; S.filter = 'all'; S.otherOpen = false; S.composing = false; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(); render(); }
-function pickItem(id) { S.open[S.m] = id; S.otherOpen = false; S.composing = false; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
+function pickMember(name) { S.toBottom = true; S.m = name; S.filter = 'all'; S.otherOpen = false; S.composing = false; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(); render(); }
+function pickItem(id) { S.toBottom = true; S.open[S.m] = id; S.otherOpen = false; S.composing = false; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
 
 // ---------- hotkeys ----------
 document.addEventListener('keydown', (ev) => {
@@ -427,6 +459,7 @@ function viewHome() {
         icon(I.plus, 16, { sw: '2.4' }), 'New factory', h('span', { class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(11,15,23,.3)' }, 'N'))),
     h('div', { class: 'panes', style: 'display: flex; flex: 1; min-height: 0' },
       h('main', { class: 'pane', style: 'flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; min-height: 0' },
+        setupBanner(),
         waiting.length ? h('section', { 'aria-label': 'Waiting for you', style: 'display: flex; align-items: stretch; gap: 12px; padding: 14px 24px; border-bottom: 1px solid #232C3D; background: rgba(251,191,36,.05); overflow-x: auto' },
           h('div', { style: 'display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 0 0 auto; padding-right: 8px' },
             h('span', { style: 'font-size: 22px; font-weight: 600; color: #FBBF24; line-height: 1.1' }, String(waiting.length)),
@@ -604,7 +637,7 @@ function centrePane(mem, lk) {
                 h('span', { style: 'font-weight: 400; color: #9AA6BA' }, blockTo(b))),
               h('p', { class: 'prose', style: b.who === 'rig-roll' ? 'font-size: 14px; color: #9AA6BA' : '' }, b.text));
           }),
-          dec ? h('div', { style: 'display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 12px; border: 1px solid ' + (pendingDec ? 'rgba(251,191,36,.45)' : '#232C3D') + '; background: #131A27' },
+          dec ? h('div', { id: pendingDec ? 'decision-card' : null, style: 'display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 12px; border: 1px solid ' + (pendingDec ? 'rgba(251,191,36,.45)' : '#232C3D') + '; background: #131A27' },
             h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
               h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, 'Decision for you'),
               h('h2', { style: 'margin: 0; font-size: 18px; font-weight: 600' }, dec.question)),
@@ -638,6 +671,31 @@ function feedEntry(e, lk) {
       h('p', { style: 'margin: 0; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere' }, (e.about ? '[' + e.about + '] ' : '') + e.text)));
   return null;
 }
+function ctxColor(mem) {
+  const at = (S.fac && S.fac.handoverTokens) || 0, t = (mem.context && mem.context.tokens) || 0;
+  if (at > 0 && t >= at) return '#F87171';
+  if (at > 0 && t >= at * 0.8) return '#FBBF24';
+  return '#4ADE80';
+}
+function contextMeter(mem) {
+  const c = mem.context || {};
+  if (!c.window) return null;
+  const p = Math.min(100, c.percent || 0), col = ctxColor(mem);
+  const at = (S.fac && S.fac.handoverTokens) || 0;
+  const label = 'Context ' + Math.round((c.tokens || 0) / 1000) + 'k of ' + Math.round(c.window / 1000) + 'k tokens' + (at ? '; fresh start at ' + Math.round(at / 1000) + 'k' : '');
+  return h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; margin-left: auto' },
+    h('span', { role: 'img', 'aria-label': label, title: label, style: 'width: 44px; height: 6px; border-radius: 999px; background: #0B0F17; border: 1px solid #2B3548; overflow: hidden' },
+      h('span', { style: 'display: block; height: 100%; width: ' + p + '%; background: ' + col })),
+    h('span', { class: 'mono', style: 'font-size: 11px; color: ' + (col === '#4ADE80' ? '#9AA6BA' : col) }, Math.round((c.tokens || 0) / 1000) + 'k'),
+    h('button', { class: 'hv', disabled: mem.status === 'working', onclick: () => memberAction('compact', 'Compacting…'), title: 'Have Pi summarise older messages now', style: 'white-space: nowrap; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-size: 11px; color: #C3CCDA' }, 'Compact'),
+    h('button', { class: 'hv', disabled: mem.status === 'working', onclick: () => memberAction('fresh', 'Writing a handover note…'), title: 'Write a handover note, then continue in a new session', style: 'white-space: nowrap; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-size: 11px; color: #C3CCDA' }, 'Fresh start'));
+}
+async function memberAction(what, busyText) {
+  S.saved = busyText; render();
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(S.m) + '/' + what, {}); }
+  catch (e) { toast(e.message); }
+  S.saved = ''; loadFactory();
+}
 function chatPane(mem, lk, full) {
   const pad = full ? 'max(16px, calc(50% - 380px))' : '16px';
   const working = mem.status === 'working';
@@ -651,11 +709,12 @@ function chatPane(mem, lk, full) {
   const tail = f.length > 400 ? f.slice(-400) : f;
   return h('aside', { class: 'pane', style: 'flex: ' + (full ? '1 1 auto' : '0 0 400px') + '; max-width: ' + (full ? 'none' : '400px') + '; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: #0E131D' },
     h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px ' + pad + '; border-bottom: 1px solid #232C3D' },
-      h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-weight: 600' },
+      h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; white-space: nowrap' },
         h('span', { style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + lk.color }), mem.displayName,
-        h('span', { style: 'font-weight: 400; font-size: 12px; color: #9AA6BA' }, 'live session')),
+        (mem.context && mem.context.window) && !full ? null : h('span', { style: 'font-weight: 400; font-size: 12px; color: #9AA6BA' }, 'live session')),
+      contextMeter(mem),
       h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Change model', style: 'display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 11px; color: #C3CCDA' },
-        'pi · ' + shortModel(mem.model), icon(I.down, 12, { sw: '2.2' }))),
+        h('span', { style: 'white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis' }, shortModel(mem.model)), icon(I.down, 12, { sw: '2.2' }))),
     h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 16px ' + pad + '; display: flex; flex-direction: column; gap: 10px; min-height: 160px' },
       f.length > tail.length ? h('p', { style: 'margin: 0; font-size: 12px; color: #9AA6BA' }, (f.length - tail.length) + ' earlier entries are not shown.') : null,
       tail.length === 0 && !partial ? h('p', { style: 'margin: 0; color: #9AA6BA' }, mem.running ? 'Nothing said yet in this session.' : mem.displayName + "'s Pi starts when it is first needed. Say something to start it.") : null,
@@ -897,7 +956,7 @@ function setFactory(f) {
     h('span', { style: 'flex: 0 0 140px; color: #9AA6BA; font-size: 13px' }, k), v instanceof Node ? v : h('span', { class: 'mono', style: 'flex: 1 1 240px; min-width: 0; font-size: 13px; word-break: break-word' }, v));
   const input = (id, val, key, ph) => h('div', { style: 'flex: 1 1 240px; display: flex; gap: 8px' },
     h('input', { id, value: S[key] !== null ? S[key] : val, oninput: (ev) => { S[key] = ev.target.value; }, placeholder: ph || '', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }),
-    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null ? S[key] : val; patchConfig(key === 'cfgName' ? { name: v } : { mission: v }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
+    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null ? S[key] : val; patchConfig(key === 'cfgName' ? { name: v } : key === 'cfgHandover' ? { handoverTokens: parseInt(v, 10) || 0 } : { mission: v }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
       row('Name', input('cfg-name', f.name || '', 'cfgName')),
@@ -909,6 +968,8 @@ function setFactory(f) {
       row('Blueprint', (f.stages || []).join(' → ')),
       row('Members', members().map((m) => m.name).join(', ')),
       f.mx ? row('Mission', input('cfg-mission', f.mission || '', 'cfgMission', 'mission id, e.g. mission-vuhq')) : null,
+      row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000')),
+      row('Sessions', 'Working members start a new Pi session for each conversation; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. Below that, Pi summarises older messages on its own when the context is nearly full.'),
       row('Agent runner', 'pi --mode rpc')),
     card(h('span', { style: 'font-weight: 600' }, 'Export'),
       h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Write this factory\'s definition to a new folder as an Open Factory Spec folder.'),
@@ -931,6 +992,8 @@ function draw() {
   queued = false;
   const feedEl = document.getElementById('feed');
   const stick = !feedEl || feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 80;
+  const ceOld = document.getElementById('centre-scroll');
+  const centreStick = !!ceOld && ceOld.scrollHeight - ceOld.scrollTop - ceOld.clientHeight < 80;
   const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: 100vh; min-height: 640px; display: flex; flex-direction: column; background: #0B0F17; color: #E6EBF4; font-family: \'IBM Plex Sans\', system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
     S.view === 'home' ? viewHome() : viewFactory(),
     S.modal === 'new' ? viewNewFactory() : null,
@@ -941,6 +1004,15 @@ function draw() {
   if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree);
   const fe = document.getElementById('feed');
   if (fe && stick) fe.scrollTop = fe.scrollHeight;
+  // An item opens at its latest point (its decision card, when it has one)
+  // and stays there as blocks arrive, unless the owner has scrolled up.
+  const ce = document.getElementById('centre-scroll');
+  const shownId = curOpenId();
+  if (ce && shownId && S.items[shownId] && (S.toBottom || centreStick || S.centreShown !== shownId)) {
+    ce.scrollTop = ce.scrollHeight;
+    S.toBottom = false;
+  }
+  S.centreShown = ce && S.items[shownId] ? shownId : S.centreShown;
   document.title = S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll';
 }
 readAddress();

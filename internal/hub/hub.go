@@ -65,6 +65,10 @@ type Hub struct {
 
 	mmu    sync.Mutex
 	models json.RawMessage
+
+	imu        sync.Mutex
+	installing bool
+	installLog string
 }
 
 // Home is where rig-roll keeps its own files: RIGROLL_HOME or ~/.rig-roll.
@@ -89,6 +93,9 @@ func New(opt Options) (*Hub, error) {
 		return nil, fmt.Errorf("%s is damaged: %w", filepath.Join(opt.Home, "registry.json"), err)
 	}
 	if err := h.loadTemplates(); err != nil {
+		return nil, err
+	}
+	if err := h.ensureAgentDir(); err != nil {
 		return nil, err
 	}
 	return h, nil
@@ -179,7 +186,7 @@ func (h *Hub) Start() {
 }
 
 func (h *Hub) open(e Entry) (*factory.Factory, error) {
-	f, err := factory.Open(factory.Options{ID: e.ID, Name: e.Name, Project: e.Project, DefaultModel: h.opt.DefaultModel,
+	f, err := factory.Open(factory.Options{ID: e.ID, Name: e.Name, Project: e.Project, DefaultModel: h.opt.DefaultModel, AgentDir: h.AgentDir(),
 		OnChange: func(*factory.Factory) { h.notify() },
 		Env: func(m string) []string {
 			if h.opt.Env == nil {
@@ -524,7 +531,7 @@ func (h *Hub) Models(refresh bool) (json.RawMessage, error) {
 	if h.models != nil && !refresh {
 		return h.models, nil
 	}
-	p, err := pirun.Start(pirun.Config{Args: []string{"--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--offline"}, Dir: h.opt.Home}, nil)
+	p, err := pirun.Start(pirun.Config{Args: []string{"--agent-dir", h.AgentDir(), "--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--offline"}, Dir: h.opt.Home}, nil)
 	if err != nil {
 		return nil, err
 	}

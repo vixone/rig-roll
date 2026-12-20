@@ -53,6 +53,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/events", s.hubEvents)
 	m.HandleFunc("POST /api/factories", s.create)
 	m.HandleFunc("GET /api/models", s.models)
+	m.HandleFunc("GET /api/setup", s.setup)
+	m.HandleFunc("POST /api/setup/login", s.linkLogin)
+	m.HandleFunc("POST /api/setup/install", s.installPi)
 	m.HandleFunc("GET /api/f/{id}", s.factory)
 	m.HandleFunc("GET /api/f/{id}/items/{item}", s.item)
 	m.HandleFunc("GET /api/f/{id}/events", s.events)
@@ -63,6 +66,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/f/{id}/members/{m}", s.member)
 	m.HandleFunc("PATCH /api/f/{id}/members/{m}", s.patchMember)
 	m.HandleFunc("PATCH /api/f/{id}/config", s.patchConfig)
+	m.HandleFunc("POST /api/f/{id}/members/{m}/compact", s.compact)
+	m.HandleFunc("POST /api/f/{id}/members/{m}/fresh", s.fresh)
 	m.HandleFunc("POST /api/f/{id}/export", s.export)
 	m.HandleFunc("DELETE /api/f/{id}", s.remove)
 	m.HandleFunc("POST /api/shutdown", s.shutdown)
@@ -149,6 +154,26 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, 200, out)
+}
+
+func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
+	reply(w, 200, s.Hub.CheckSetup())
+}
+
+func (s *Server) linkLogin(w http.ResponseWriter, r *http.Request) {
+	if err := s.Hub.LinkLogin(); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, s.Hub.CheckSetup())
+}
+
+func (s *Server) installPi(w http.ResponseWriter, r *http.Request) {
+	if err := s.Hub.InstallPi(); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, s.Hub.CheckSetup())
 }
 
 func (s *Server) models(w http.ResponseWriter, r *http.Request) {
@@ -335,6 +360,34 @@ func (s *Server) patchConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Name != nil {
 		s.Hub.Rename(f.ID, strings.TrimSpace(*in.Name))
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) compact(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ Instructions string }
+	if !read(w, r, &in) {
+		return
+	}
+	if err := f.Compact(r.PathValue("m"), in.Instructions); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) fresh(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	if err := f.FreshStart(r.PathValue("m")); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
 	}
 	reply(w, 200, map[string]string{})
 }

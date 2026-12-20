@@ -229,8 +229,16 @@ func (f *Factory) Say(member, text, about string) (string, error) {
 		}
 		f.saveItem(it)
 	}
+	conv := it.ID
+	if it.Parent != "" {
+		conv = it.Parent
+	}
 	f.mu.Unlock()
 	f.wakeEngine()
+	if member != lead && !m.Busy() {
+		// A message about a conversation's work goes to that conversation's session.
+		m.useSession(f.ConversationSession(member, conv), fmt.Sprintf("Back in the session for %s.", conv))
+	}
 	f.emit(Event{Kind: "you", Member: member, Text: text, About: about})
 	return "", m.say("["+about+" "+title+"] "+text, replyTo)
 }
@@ -383,6 +391,7 @@ type MemberInfo struct {
 	Skills      []string     `json:"skills"`
 	Running     bool         `json:"running"`
 	Lead        bool         `json:"lead"`
+	Session     string       `json:"session"`
 }
 
 func (f *Factory) memberInfo(m *Member) MemberInfo {
@@ -390,7 +399,7 @@ func (f *Factory) memberInfo(m *Member) MemberInfo {
 	m.mu.Lock()
 	info := MemberInfo{Name: m.Name, Role: m.Role, DisplayName: m.displayName(), Key: m.Index + 1, Status: m.status,
 		Context: m.ctx, Cost: ms.Cost, ToolsOff: append([]string{}, ms.ToolsOff...), Running: m.proc != nil,
-		Thinking: ms.Thinking, Lead: m.Name == f.def.Foreman}
+		Thinking: ms.Thinking, Lead: m.Name == f.def.Foreman, Session: ms.SessionID}
 	activity := m.activity
 	m.mu.Unlock()
 	if ms.Model != nil {
@@ -450,6 +459,8 @@ type Summary struct {
 	Git      bool         `json:"git"`
 	Work     string       `json:"work"`
 	Template string       `json:"template"`
+	// HandoverAt is the context size in tokens at which members start fresh; 0 is off.
+	HandoverAt int `json:"handoverTokens"`
 	Error    string       `json:"error,omitempty"`
 }
 
@@ -458,7 +469,7 @@ func (f *Factory) Summary() Summary {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := Summary{ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
-		Mission: f.st.Config.Mission, Git: f.git, Work: f.work, Template: f.def.Name}
+		Mission: f.st.Config.Mission, Git: f.git, Work: f.work, Template: f.def.Name, HandoverAt: f.st.Config.handoverAt()}
 	if s.Waiting == nil {
 		s.Waiting = []Waiting{}
 	}

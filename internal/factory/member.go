@@ -158,6 +158,9 @@ func (m *Member) start() error {
 		return err
 	}
 	args := []string{"--session-id", ms.SessionID, "--session-dir", filepath.Join(f.dir, "sessions"), "--append-system-prompt", promptFile}
+	if f.opt.AgentDir != "" {
+		args = append([]string{"--agent-dir", f.opt.AgentDir}, args...)
+	}
 	if ms.Model != nil {
 		args = append(args, "--model", ms.Model.String())
 	}
@@ -192,9 +195,11 @@ func (m *Member) start() error {
 	if f.opt.ExtraArgs != nil {
 		args = append(args, f.opt.ExtraArgs(m.Name)...)
 	}
-	var env []string
+	// rig-roll keeps members' sessions by id and does its own handover, so
+	// an extension that replaces the session behind its back is turned off.
+	env := []string{"PI_AUTO_HANDOVER_ENABLED=0"}
 	if f.opt.Env != nil {
-		env = f.opt.Env(m.Name)
+		env = append(env, f.opt.Env(m.Name)...)
 	}
 	raw, err := os.OpenFile(filepath.Join(agents, m.Name+".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
@@ -514,10 +519,14 @@ func (m *Member) refreshStats() {
 	f := m.f
 	f.mu.Lock()
 	ms := m.state()
-	if d := s.Cost - ms.Cost; d > 0 {
-		f.st.Spend[today()] += d
+	if ms.SessionCost == nil {
+		ms.SessionCost = map[string]float64{}
 	}
-	ms.Cost = s.Cost
+	if d := s.Cost - ms.SessionCost[ms.SessionID]; d > 0 {
+		f.st.Spend[today()] += d
+		ms.Cost += d
+	}
+	ms.SessionCost[ms.SessionID] = s.Cost
 	f.saveState()
 	f.mu.Unlock()
 	m.mu.Lock()
@@ -540,6 +549,15 @@ func (m *Member) refreshStats() {
 func (m *Member) ask(text string) (reply string, aborted bool, err error) {
 	m.askMu.Lock()
 	defer m.askMu.Unlock()
+	if m.overThreshold() {
+		if err := m.freshLocked("its context passed the factory's limit"); err != nil {
+			return "", false, err
+		}
+	}
+	return m.askLocked(text)
+}
+
+func (m *Member) askLocked(text string) (reply string, aborted bool, err error) {
 	for tries := 0; ; tries++ {
 		if err := m.ensure(); err != nil {
 			return "", false, err
@@ -651,4 +669,108 @@ func (m *Member) stop() error {
 	p.Call(ctx, map[string]any{"type": "clear_queue"})
 	_, err := p.Call(ctx, map[string]any{"type": "abort"})
 	return err
+}
+
+// overThreshold reports whether the member's context is fuller than the
+// factory lets it get before a fresh start.
+func (m *Member) overThreshold() bool {
+	m.f.mu.Lock()
+	at := m.f.st.Config.handoverAt()
+	m.f.mu.Unlock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return at > 0 && m.proc != nil && m.ctx.Tokens >= at
+}
+
+// useSession puts the member on the session with the given id from its
+// next request. A member that is working stays where it is.
+func (m *Member) useSession(id, why string) {
+	f := m.f
+	f.mu.Lock()
+	ms := m.state()
+	if ms.SessionID == id || strings.HasPrefix(ms.SessionID, id+".") {
+		f.mu.Unlock()
+		return
+	}
+	ms.SessionID, ms.Fresh, ms.Handover = id, 0, ""
+	f.saveState()
+	f.mu.Unlock()
+	m.mu.Lock()
+	m.needRestart = true
+	m.ctx = ContextUsage{}
+	m.mu.Unlock()
+	f.emit(Event{Kind: "note", Member: m.Name, Text: why})
+}
+
+// HandoverPrompt asks a member for the note it starts its next session with.
+const HandoverPrompt = "You are about to continue in a fresh session, which will not have this conversation. " +
+	"Write a handover note for yourself: what you are working on, what was decided and why, the files involved " +
+	"(name them, do not paste them), and what comes next. Keep it under 400 words. Reply with the note only."
+
+// Fresh has the member write a handover note, then starts it on a new
+// session that begins with that note.
+func (m *Member) Fresh(why string) error {
+	if !m.askMu.TryLock() {
+		return errors.New("This member is busy with a stage. Stop it first, or wait until it is idle.")
+	}
+	defer m.askMu.Unlock()
+	if m.Busy() {
+		return errors.New("This member is working. Stop it first, or wait until it is idle.")
+	}
+	return m.freshLocked(why)
+}
+
+func (m *Member) freshLocked(why string) error {
+	f := m.f
+	note := ""
+	if m.running() != nil {
+		m.f.emit(Event{Kind: "note", Member: m.Name, Text: "Starting a fresh session because " + why + ". Asking for a handover note first."})
+		reply, aborted, err := m.askLocked(HandoverPrompt)
+		if err != nil {
+			return err
+		}
+		if aborted {
+			return errors.New("The handover note was stopped, so the session was kept.")
+		}
+		note = strings.TrimSpace(reply)
+	}
+	f.mu.Lock()
+	ms := m.state()
+	root, _, _ := strings.Cut(ms.SessionID, ".")
+	ms.Fresh++
+	id := fmt.Sprintf("%s.%d", root, ms.Fresh)
+	ms.SessionID = id
+	ms.Handover = note
+	f.saveState()
+	f.mu.Unlock()
+	m.mu.Lock()
+	m.needRestart = true
+	m.ctx = ContextUsage{}
+	m.mu.Unlock()
+	f.emit(Event{Kind: "note", Member: m.Name, Text: "Fresh session " + id + ". It starts from the member's prompt and its handover note."})
+	f.emitMember(m)
+	return m.ensure()
+}
+
+// Compact asks Pi to summarise the member's older messages now.
+func (m *Member) Compact(instructions string) error {
+	if m.Busy() {
+		return errors.New("This member is working. Compact it when it is idle.")
+	}
+	p := m.running()
+	if p == nil {
+		return errors.New("This member's Pi is not running, so there is nothing to compact.")
+	}
+	m.f.emit(Event{Kind: "note", Member: m.Name, Text: "Compacting the context."})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	cmd := map[string]any{"type": "compact"}
+	if strings.TrimSpace(instructions) != "" {
+		cmd["customInstructions"] = instructions
+	}
+	if _, err := p.Call(ctx, cmd); err != nil {
+		return err
+	}
+	go m.refreshStats()
+	return nil
 }

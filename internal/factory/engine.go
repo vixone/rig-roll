@@ -348,6 +348,11 @@ func (f *Factory) step(id string) (bool, error) {
 		m.activity = "Working on " + wi.ID
 		m.mu.Unlock()
 		f.mu.Unlock()
+		if stage.Worker != lead {
+			// Working members keep one session per conversation; only the
+			// Lead keeps one long session.
+			m.useSession(f.ConversationSession(stage.Worker, it.ID), fmt.Sprintf("Session for %s: it starts from this member's prompt and the stage brief.", it.ID))
+		}
 		f.emit(Event{Kind: "note", Member: stage.Worker, Text: fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member as %s.", stage.Name, it.ID, it.Title, wi.ID), About: wi.ID})
 		reply, aborted, err := m.ask(prompt)
 		m.mu.Lock()
@@ -375,8 +380,12 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Fresh = false
 		r.Handover, r.From = reply, stage.Worker
 		wi.State, wi.Summary = "done", firstLine(reply)
-		wi.Blocks = append(wi.Blocks, Block{Who: stage.Worker, To: lead, Text: reply, At: now()})
-		it.Blocks = append(it.Blocks, Block{Who: stage.Worker, To: lead, Text: reply, At: now()})
+		to := lead
+		if stage.Worker == lead {
+			to = "" // the Lead worked this stage itself
+		}
+		wi.Blocks = append(wi.Blocks, Block{Who: stage.Worker, To: to, Text: reply, At: now()})
+		it.Blocks = append(it.Blocks, Block{Who: stage.Worker, To: to, Text: reply, At: now()})
 		r.Step, r.Gate = "gates", 0
 		f.saveItem(wi)
 		f.saveItem(it)
@@ -404,8 +413,10 @@ func (f *Factory) step(id string) (bool, error) {
 					r.Step = "report"
 				}
 			case "other":
-				r.Notes = append(r.Notes, fmt.Sprintf("At the gate %q the owner answered: %s", d.Gate, d.Text))
-				r.Step, r.Gate = "work", 0
+				// The owner's own words are the gate's answer: a choice the
+				// gate offered, or what to do instead. The run goes on with it.
+				r.Answers = append(r.Answers, fmt.Sprintf("%s: the owner answered: %s", d.Gate, d.Text))
+				r.Gate++
 			}
 			d.Used = true
 			f.saveItem(it)
@@ -482,7 +493,11 @@ func (f *Factory) step(id string) (bool, error) {
 			f.raise(it, routeCard(from, edges, "The Lead did not name a next stage."))
 			return false, nil
 		}
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The Lead chose: next is %s.", next), At: now()})
+		text := fmt.Sprintf("The Lead chose: next is %s.", next)
+		if from == "start" && next != "end" {
+			text = fmt.Sprintf("Started %s. The Lead chose to begin with %s (%s).%s", it.ID, next, f.memberName(f.stageOf(next).Worker), branchLine(it, f))
+		}
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
 		f.goTo(it, next)
 		f.saveItem(it)
 		return true, nil

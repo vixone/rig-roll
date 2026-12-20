@@ -85,6 +85,10 @@ func modelObj() map[string]any {
 
 func main() {
 	args := os.Args[1:]
+	if len(args) == 1 && args[0] == "--version" {
+		fmt.Println("1.10.0")
+		return
+	}
 	var record []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
@@ -113,7 +117,7 @@ func main() {
 			provider = val()
 		case "--thinking":
 			thinking = val()
-		case "--append-system-prompt", "--exclude-tools", "-e", "--skill", "--mode", "--session-dir-unused":
+		case "--append-system-prompt", "--exclude-tools", "-e", "--skill", "--mode", "--agent-dir":
 			val()
 		}
 	}

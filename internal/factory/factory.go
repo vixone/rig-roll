@@ -23,6 +23,7 @@ import (
 type Options struct {
 	ID, Name, Project string
 	DefaultModel      string                       // "provider/id" for members with none stored; empty means Pi's own default
+	AgentDir          string                       // Pi's --agent-dir for members; empty means Pi's own
 	OnChange          func(f *Factory)             // called when the factory's state, cards or items change
 	Env               func(member string) []string // extra environment for a member's Pi
 	ExtraArgs         func(member string) []string // extra flags for a member's Pi
@@ -47,7 +48,14 @@ type MemberState struct {
 	Thinking    string            `json:"thinking,omitempty"`
 	ToolsOff    []string          `json:"toolsOff,omitempty"`
 	SessionID   string            `json:"sessionId"`
-	Cost        float64           `json:"cost"`
+	Cost        float64           `json:"cost"` // over all of the member's sessions
+	// SessionCost is the cost Pi last reported for each session, so a
+	// session that is used again is not counted twice.
+	SessionCost map[string]float64 `json:"sessionCost,omitempty"`
+	// Handover is the note the member wrote for its next fresh session; it
+	// goes into the composed prompt until the next fresh start.
+	Handover string `json:"handover,omitempty"`
+	Fresh    int    `json:"fresh,omitempty"` // fresh starts within the current session line
 	Skills      map[string]string `json:"skills,omitempty"` // skill name to path, as Pi reported them
 }
 
@@ -67,6 +75,21 @@ func (m *ModelRef) String() string {
 // Config is the factory's own settings.
 type Config struct {
 	Mission string `json:"mission,omitempty"`
+	// HandoverAt is how many tokens a member's context may hold before
+	// rig-roll has it write a handover note and start a fresh session.
+	// Nil means the default; 0 turns it off.
+	HandoverAt *int `json:"handoverTokens,omitempty"`
+}
+
+// DefaultHandoverAt is the default for Config.HandoverAt: the same limit as
+// the owner's auto-handover extension (mission-vuhq.38).
+const DefaultHandoverAt = 175000
+
+func (c Config) handoverAt() int {
+	if c.HandoverAt == nil {
+		return DefaultHandoverAt
+	}
+	return *c.HandoverAt
 }
 
 // Factory is one factory.
@@ -443,3 +466,9 @@ func (f *Factory) loadEvents() {
 }
 
 func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
+
+// ConversationSession is the session id a working member uses for one
+// conversation.
+func (f *Factory) ConversationSession(member, conv string) string {
+	return f.ID + "-" + member + "-" + conv
+}
