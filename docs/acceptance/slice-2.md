@@ -96,3 +96,10 @@ Screenshots are in `slice-2/`. The factory was the Notes Factory from slice
   checked; paste and drop were not driven in the browser.
 - `item_update` and `note_remove` from a member, with real Pi; both are
   covered by the route tests.
+
+## To do: paste and drop to the Lead (C-4)
+
+Pictures sent in a new conversation with the Lead now reach the Lead's first
+prompts as images (tests in `internal/factory/team_test.go`). Still to do, once,
+in a real browser with a screenshot: paste a picture into the Lead's chat box,
+drop one on it, and start a new conversation with only a picture.

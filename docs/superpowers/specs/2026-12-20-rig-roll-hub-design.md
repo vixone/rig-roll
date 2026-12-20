@@ -568,6 +568,10 @@ on the mission.
   `input` from `get_state`, so the member's Pi is started first). The
   content policy forbids `blob:` pictures, so previews are served back from
   `GET /api/f/{id}/uploads/{name}`.
+  A new conversation with the Lead keeps the saved picture paths in its
+  `Run`; the Lead's first prompts (size and route) carry the pictures as
+  images, and the request text keeps the paths for the stage workers. With
+  no text the conversation is titled "Pictures from you".
 - File references from agents show as rows with "Show in Finder":
   `POST /api/f/{id}/reveal {path}`, allowed only for paths inside the
   project or its `.rig-roll/`, checked after resolving links. The label
