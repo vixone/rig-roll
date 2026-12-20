@@ -11,8 +11,9 @@ import (
 )
 
 // composePrompt is the text added to a member's system prompt: its worker
-// prompt, and how this team works. Call with f.mu held.
-func (f *Factory) composePrompt(m *Member) string {
+// prompt, and how this team works; dir is the folder its Pi runs in. Call
+// with f.mu held.
+func (f *Factory) composePrompt(m *Member, dir string) string {
 	w := f.def.Workers[m.Name]
 	var b strings.Builder
 	b.WriteString(strings.TrimSpace(w.Prompt))
@@ -31,8 +32,10 @@ func (f *Factory) composePrompt(m *Member) string {
 		fmt.Fprintf(&b, "- %s%s: worker %s, %s\n", o.displayName(), you, o.Name, role)
 	}
 	b.WriteString("\nWork arrives from rig-roll as stage briefs. Each names a task (T-1, T-2, ...): one thing the owner asked the team to do. The factory's blueprint decides which stage comes next. Your last message of a turn is your hand-over: the next member, or the Lead, is given exactly that message, so make it complete and plain.\n\n")
-	if f.git {
-		fmt.Fprintf(&b, "Work only in %s. It is a git worktree; each task has its own branch there. Commit your changes on that branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in the worktree, not there.\n\n", f.work, f.Project)
+	if f.git && dir != f.work {
+		fmt.Fprintf(&b, "Work only in %s. It is the git worktree of the task you are on, on that task's own branch. Commit your changes on that branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in the worktree, not there.\n\n", dir, f.Project)
+	} else if f.git {
+		fmt.Fprintf(&b, "Each task has its own git worktree and branch; the stage brief names them. Work only in the worktree the brief names, and outside a task in %s. Commit your changes on the task's branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in a worktree, not there.\n\n", f.work, f.Project)
 	} else {
 		fmt.Fprintf(&b, "Work in %s. It is not a git repository, so change only what your stage needs.\n\n", f.Project)
 	}
@@ -81,7 +84,7 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s: %s\n\nStage %q of the blueprint, recorded as %s. ", it.ID, it.Title, s.Name, wi.ID)
 	if f.git {
-		fmt.Fprintf(&b, "Work on the branch %s in %s and commit your changes there.\n\n", it.Branch, f.work)
+		fmt.Fprintf(&b, "Work on the branch %s in %s and commit your changes there.\n\n", it.Branch, f.workOf(it))
 	} else {
 		fmt.Fprintf(&b, "Work in %s.\n\n", f.work)
 	}

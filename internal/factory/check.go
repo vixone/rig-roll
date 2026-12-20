@@ -138,9 +138,9 @@ func (f *Factory) checkBranch(id string) *CheckResult {
 		return nil
 	}
 	branch, base, title, command := it.Branch, it.Run.Base, it.Title, f.st.Config.Check
-	last := it.Check
+	last, work := it.Check, f.workOf(it)
 	f.mu.Unlock()
-	worktree.CommitAll(f.work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", id, title))
+	worktree.CommitAll(work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", id, title))
 	f.writeDiff(id, base, branch)
 	if command == "" {
 		return nil

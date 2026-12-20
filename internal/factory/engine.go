@@ -254,26 +254,20 @@ func (f *Factory) drive(id string) {
 		f.mu.Unlock()
 		f.changed()
 	}()
-	// Another conversation may have used the worktree while this one waited:
-	// put it back on this conversation's branch first.
+	// The task's worktree may have been removed (a reopened task, or a
+	// restart), and an older task's shared worktree may have been used by
+	// another: make it ready on this task's branch first.
 	f.mu.Lock()
-	var branch, base string
 	if it := f.items[id]; it != nil && it.Run != nil && it.Run.Step != "start" {
-		branch, base = it.Branch, it.Run.Base
-	}
-	f.mu.Unlock()
-	if f.git && branch != "" {
-		if err := worktree.Start(f.work, branch, base); err != nil {
-			f.mu.Lock()
-			if it := f.items[id]; it != nil {
-				it.Run.Paused = "stopped"
-				it.Summary = "Stopped: " + err.Error()
-				f.saveItem(it)
-			}
+		if err := f.prepareWork(it); err != nil {
+			it.Run.Paused = "stopped"
+			it.Summary = "Stopped: " + err.Error()
+			f.saveItem(it)
 			f.mu.Unlock()
 			return
 		}
 	}
+	f.mu.Unlock()
 	for i := 0; i < 200; i++ {
 		select {
 		case <-f.closed:
@@ -355,9 +349,10 @@ func (f *Factory) step(id string) (bool, error) {
 			r.Base = base
 			r.BaseCommit, _ = worktree.Head(f.Project, base)
 			it.Branch = "rig-roll/" + it.ID + "-" + worktree.Slug(it.Title)
+			it.Work = taskWork(it.ID)
 		}
 		if f.git {
-			if err := worktree.Start(f.work, it.Branch, r.Base); err != nil {
+			if err := f.prepareWork(it); err != nil {
 				f.mu.Unlock()
 				return false, err
 			}
@@ -430,6 +425,10 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(wi)
 		}
 		prompt := f.stagePrompt(it, stage, wi)
+		work := ""
+		if f.git {
+			work = it.Work
+		}
 		r.Notes = nil
 		r.Fresh = true
 		r.Started = now()
@@ -444,7 +443,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if stage.Worker != lead {
 			// Working members keep one session per conversation; only the
 			// Lead keeps one long session.
-			m.useSession(f.ConversationSession(stage.Worker, it.ID), fmt.Sprintf("Session for %s: it starts from this member's prompt and the stage brief.", it.ID))
+			m.useSession(f.ConversationSession(stage.Worker, it.ID), work, fmt.Sprintf("Session for %s: it starts from this member's prompt and the stage brief.", it.ID))
 		}
 		f.emit(Event{Kind: "note", Member: stage.Worker, Text: fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member as %s.", stage.Name, it.ID, it.Title, wi.ID), About: wi.ID})
 		reply, aborted, err := m.ask(prompt)
@@ -701,12 +700,14 @@ func (f *Factory) step(id string) (bool, error) {
 					it.Summary = "Merged into " + r.Base + "."
 				}
 				r.Step, it.State = "done", "done"
+				f.dropWork(it)
 				f.saveItem(it)
 				return false, nil
 			case "no":
 				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Not merged. The branch " + it.Branch + " is kept.", At: now()})
 				it.Summary = "Not merged; branch kept."
 				r.Step, it.State = "done", "done"
+				f.dropWork(it)
 				f.saveItem(it)
 				f.mu.Unlock()
 				return false, nil
@@ -732,6 +733,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if n == 0 {
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run made no commits, so there is nothing to merge.", At: now()})
 			r.Step, it.State = "done", "done"
+			f.dropWork(it)
 			f.saveItem(it)
 			return false, nil
 		}
@@ -774,7 +776,7 @@ func branchLine(it *Item, f *Factory) string {
 	if !f.git {
 		return " The team works in the project folder itself: it is not a git repository."
 	}
-	return " The work goes on the branch " + it.Branch + " in " + f.work + "."
+	return " The work goes on the branch " + it.Branch + " in " + f.workOf(it) + "."
 }
 
 func stageTitle(s *ofs.Stage, it *Item) string {
