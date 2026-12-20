@@ -226,6 +226,60 @@ console.log(kept + ' | ' + [S.chatFull, S.showList, S.showChat].join() + ' | ' +
 	}
 }
 
+func TestLinkFormChecksAndPlainWords(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "linkProblem") + fn(t, src, "linkErrorText") + fn(t, src, "linkWhenText") + `
+const dup = new Error('That link already exists.'); dup.status = 409;
+const bad = new Error('Pick two factories that exist.'); bad.status = 400;
+console.log(JSON.stringify([
+  linkProblem({ from: 'a', to: 'a' }), linkProblem({ from: '', to: 'b' }), linkProblem({ from: 'a', to: 'b' }),
+  linkErrorText(dup), linkErrorText(bad), linkErrorText(new Error('gone')),
+  linkWhenText('done'), linkWhenText('merged'), linkWhenText(''),
+]));
+`
+	want := `["Pick two different factories.","Pick a factory on each side.","","These two factories are already linked.","Pick two factories that exist.","gone","When a task is done.","When merged.",""]`
+	if got := node(t, js); got != want {
+		t.Fatalf("link form:\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestLinksPaneOffersLinkTwo(t *testing.T) {
+	src := pageScript(t)
+	for _, want := range []string{
+		"'Link two'",
+		"No links yet. A link passes finished work from one factory to the Lead of another.",
+		"api('POST', '/api/links'",
+		"S.modal === 'link' ? viewLinkForm() : null",
+		"'Ask me first'",
+	} {
+		if !strings.Contains(src, want) {
+			t.Fatalf("the page lacks %q", want)
+		}
+	}
+}
+
+// A select's value names one of its options, so the options get their
+// values before the select does.
+func TestApplyValueSetsOptionsBeforeTheSelect(t *testing.T) {
+	src := pageScript(t)
+	js := `
+function el(name, value, kids) {
+  const n = { nodeType: 1, nodeName: name, __value: value, children: kids || [], _v: '' };
+  Object.defineProperty(n, 'value', { get() { return n._v; }, set(v) {
+    if (name === 'SELECT') n._v = n.children.some((c) => c._v === v) ? v : ''; else n._v = v;
+  } });
+  return n;
+}
+const sel = el('SELECT', 'b', [el('OPTION', 'a'), el('OPTION', 'b')]);
+` + fn(t, src, "applyValue") + `
+applyValue(sel);
+console.log(sel.value);
+`
+	if got := node(t, js); got != "b" {
+		t.Fatalf("select value after applyValue: %q", got)
+	}
+}
+
 // The status pill opens the member's item in the three columns.
 func TestPillOpensTheItem(t *testing.T) {
 	src := pageScript(t)

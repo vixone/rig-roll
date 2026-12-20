@@ -340,8 +340,8 @@ function md(text) {
 
 function applyValue(n) {
   if (n.nodeType !== 1) return;
+  for (const c of n.children) applyValue(c); // options first, so a select can pick one
   if (n.__value !== undefined) n.value = n.__value;
-  for (const c of n.children) applyValue(c);
 }
 
 // ---------- state ----------
@@ -352,6 +352,7 @@ const S = {
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
+  lk: { from: '', to: '', when: 'done', why: '', ask: true, error: '', busy: false },
   exportDir: '', cfgName: null, cfgHandover: null, saved: '',
   atts: {}, notes: {}, revealed: {}
 };
@@ -387,7 +388,7 @@ async function api(method, path, body) {
   const r = await fetch(path, opt);
   let data = null;
   try { data = await r.json(); } catch (e) { data = null; }
-  if (!r.ok) throw new Error((data && data.error) || ('The server answered ' + r.status + '.'));
+  if (!r.ok) { const err = new Error((data && data.error) || ('The server answered ' + r.status + '.')); err.status = r.status; throw err; }
   return data;
 }
 function toast(msg, ok) { S.toast = msg; S.toastOk = !!ok; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 7000); }
@@ -717,7 +718,7 @@ document.addEventListener('keydown', (ev) => {
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   if (ev.key === 'Escape') {
     if (S.appOpen) { ev.preventDefault(); S.appOpen = false; render(); }
-    else if (S.settings || S.switcher || (S.modal && !S.nf.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
+    else if (S.settings || S.switcher || (S.modal && !S.nf.busy && !S.lk.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
     else if (typing) ev.target.blur();
     return;
   }
@@ -892,16 +893,85 @@ function linkMarks(f) {
 async function changeLink(method, path, body) {
   try { await api(method, path, body); await loadHub(); } catch (e) { toast(e.message); }
 }
+// The link form (C-2): pick two factories, when it fires and why.
+function linkProblem(lk) {
+  if (!lk.from || !lk.to) return 'Pick a factory on each side.';
+  if (lk.from === lk.to) return 'Pick two different factories.';
+  return '';
+}
+function linkErrorText(e) { return e.status === 409 ? 'These two factories are already linked.' : e.message; }
+function linkWhenText(w) { return w === 'done' ? 'When a task is done.' : w ? 'When ' + w + '.' : ''; }
+function openLinkForm() {
+  const all = homeAll();
+  if (all.length < 2) return;
+  S.lk = { from: all[0].id, to: all[1].id, when: 'done', why: '', ask: true, error: '', busy: false };
+  S.modal = 'link';
+  focusAfterDraw('lk-from');
+}
+async function saveLink() {
+  const lk = S.lk;
+  if (lk.busy) return;
+  lk.error = linkProblem(lk);
+  if (lk.error) { render(); return; }
+  lk.busy = true; render();
+  try {
+    await api('POST', '/api/links', { from: lk.from, to: lk.to, when: lk.when, why: lk.why.trim(), ask: lk.ask });
+    lk.busy = false; S.modal = null;
+    await loadHub();
+    toast('Linked ' + factoryName(lk.from) + ' to ' + factoryName(lk.to) + '.', true);
+  } catch (e) { lk.busy = false; lk.error = linkErrorText(e); render(); }
+}
+function viewLinkForm() {
+  const lk = S.lk, all = homeAll();
+  const sel = 'height: 44px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17';
+  const seg = (on) => 'height: 36px; padding: 0 14px; border: none; font-size: 13px; background: ' + (on ? '#E6EBF4' : '#161D2B') + '; color: ' + (on ? '#0B0F17' : '#C3CCDA');
+  const same = lk.from && lk.from === lk.to;
+  const close = () => { if (!lk.busy) { S.modal = null; render(); } };
+  const pick = (id, label, key) => h('div', { style: 'display: flex; flex-direction: column; gap: 6px; flex: 1 1 200px; min-width: 0' },
+    h('label', { for: id, style: 'font-size: 13px; font-weight: 500' }, label),
+    h('select', { id, value: lk[key], onchange: (ev) => { lk[key] = ev.target.value; lk.error = ''; render(); }, style: sel + (same ? '; border-color: #F87171' : '') },
+      all.map((f) => h('option', { value: f.id, selected: f.id === lk[key] }, f.name))));
+  return h('div', { style: 'position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; background: rgba(4, 7, 12, 0.72); overflow: auto' },
+    h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'lk-title', style: 'width: 100%; max-width: 560px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
+      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
+        h('h2', { id: 'lk-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'Link two factories'),
+        h('button', { class: 'hv', onclick: close, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
+      h('p', { style: 'margin: 0; font-size: 13px; color: #9AA6BA' }, 'A link passes finished work from one factory to the Lead of another.'),
+      h('div', { style: 'display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap' },
+        pick('lk-from', 'From', 'from'),
+        h('span', { style: 'display: inline-flex; align-items: center; height: 44px; color: #7DB7FF' }, icon('M4 12h15M13 6l6 6-6 6', 18, { sw: '2.2' })),
+        pick('lk-to', 'To', 'to')),
+      same ? h('span', { style: 'margin-top: -8px; font-size: 13px; color: #FCA5A5' }, 'Pick two different factories.') : null,
+      h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+        h('label', { for: 'lk-when', style: 'font-size: 13px; font-weight: 500' }, 'When'),
+        h('select', { id: 'lk-when', value: lk.when, onchange: (ev) => { lk.when = ev.target.value; }, style: sel },
+          h('option', { value: 'done', selected: lk.when === 'done' }, 'A task is done'))),
+      h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+        h('label', { for: 'lk-why', style: 'font-size: 13px; font-weight: 500' }, 'Why'),
+        h('input', { id: 'lk-why', value: lk.why, maxlength: '200', oninput: (ev) => { lk.why = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); saveLink(); } }, placeholder: 'What the other factory should do with it', style: sel + '; padding: 0 12px' })),
+      h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+        h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Before work is passed on'),
+        h('div', { role: 'group', 'aria-label': 'Before work is passed on', style: 'display: flex; align-self: flex-start; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
+          h('button', { onclick: () => { lk.ask = true; render(); }, 'aria-pressed': String(lk.ask), style: seg(lk.ask) }, 'Ask me first'),
+          h('button', { onclick: () => { lk.ask = false; render(); }, 'aria-pressed': String(!lk.ask), style: seg(!lk.ask) }, 'Automatic'))),
+      lk.error && lk.error !== 'Pick two different factories.' ? h('p', { role: 'alert', style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap' }, lk.error) : null,
+      h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' },
+        h('button', { class: 'hv', onclick: close, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
+        h('button', { class: 'pri', onclick: saveLink, disabled: lk.busy || !!same, style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' + (lk.busy || same ? '; opacity: 0.5' : '') }, lk.busy ? 'Linking…' : 'Link them'))));
+}
 function linksPane() {
-  const ls = liveLinks();
+  const ls = liveLinks(), few = homeAll().length < 2;
   const seg = (on) => 'height: 28px; padding: 0 10px; border: none; font-size: 12px; background: ' + (on ? '#E6EBF4' : '#161D2B') + '; color: ' + (on ? '#0B0F17' : '#C3CCDA');
   return h('section', { style: 'display: flex; flex-direction: column; flex: 1 1 55%; min-height: 0; border-bottom: 1px solid #232C3D' },
     h('div', { style: 'display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px' },
       h('h2', { style: 'margin: 0; font-size: 15px; font-weight: 600' }, 'Links'),
-      h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, String(ls.length))),
+      h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, String(ls.length)),
+      h('span', { style: 'flex: 1' }),
+      h('button', { class: 'hv', onclick: openLinkForm, disabled: few, title: few ? 'You need two factories to link them.' : 'Pass finished work from one factory to another', style: 'display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500' + (few ? '; opacity: 0.5' : '') },
+        icon(I.plus, 14, { sw: '2.4' }), 'Link two')),
     h('div', { style: 'flex: 1; min-height: 0; overflow: auto; padding: 0 18px 14px; display: flex; flex-direction: column; gap: 10px' },
       ls.map((l) => {
-        const note = [l.when ? 'When ' + l.when + '.' : '', l.why].filter(Boolean).join(' ');
+        const note = [linkWhenText(l.when), l.why].filter(Boolean).join(' ');
         const url = '/api/links/' + encodeURIComponent(l.id);
         return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
           h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; font-size: 13px' },
@@ -914,7 +984,7 @@ function linksPane() {
             h('span', { style: 'flex: 1' }),
             h('button', { class: 'hv', onclick: () => changeLink('DELETE', url), 'aria-label': 'Remove link', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 13))));
       }),
-      ls.length ? null : h('p', { style: 'margin: 0; font-size: 13px; color: #9AA6BA' }, 'No links yet. A link passes finished work from one factory to the Lead of another.')));
+      ls.length ? null : h('p', { style: 'margin: 0; font-size: 13px; color: #9AA6BA' }, 'No links yet. A link passes finished work from one factory to the Lead of another.' + (few ? ' You need two factories first.' : ''))));
 }
 function hubLead(fid) { const f = hubFactory(fid); const l = f && (f.members || []).find((m) => m.lead); return l ? l.name : ''; }
 function factoryCard(f, i) {
@@ -1699,6 +1769,7 @@ function draw() {
     behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
     S.modal === 'member' ? viewMemberBuilder() : null,
+    S.modal === 'link' ? viewLinkForm() : null,
     S.switcher ? viewSwitcher() : null,
     S.settings && S.view === 'factory' ? viewSettings() : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
