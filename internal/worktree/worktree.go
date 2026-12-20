@@ -318,11 +318,13 @@ func CommitAll(work, message string) (bool, error) {
 		return false, fmt.Errorf("could not stage the changes in %s: %w", work, err)
 	}
 	_, _, err := gitRaw(work, "diff", "--cached", "--quiet")
-	if err == nil {
+	// A merge in progress is finished even when its result equals one
+	// side, so it never stays half done.
+	if err == nil && !merging(work) {
 		return false, nil
 	}
 	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
 		return false, fmt.Errorf("could not tell whether %s has changes: %v", work, err)
 	}
 	args := append(identity(work), "commit", "--quiet", "-m", message)
@@ -393,24 +395,14 @@ func Merge(project, branch string) error {
 		said = trim(s + "\n" + said)
 	}
 
-	_, _, inMerge := gitRaw(project, "rev-parse", "--verify", "--quiet", "MERGE_HEAD")
-	if inMerge == nil {
-		conflicts, _ := git(project, "diff", "--name-only", "-z", "--diff-filter=U")
+	if merging(project) {
+		files := unmerged(project)
 		_, abortErr := git(project, "merge", "--abort")
-		var files []string
-		for _, f := range strings.Split(conflicts, "\x00") {
-			if f != "" {
-				files = append(files, f)
-			}
-		}
-		why := fmt.Sprintf("Could not merge %s into %s because both branches change the same lines", branch, target)
-		if len(files) > 0 {
-			why += " in " + strings.Join(files, ", ")
-		}
+		ce := &ConflictError{Branch: branch, Target: target, Files: files, Said: said}
 		if abortErr != nil {
-			return fmt.Errorf("%s, and undoing the merge failed too, so your checkout may be left mid-merge (%v). Git said: %s", why, abortErr, said)
+			return fmt.Errorf("%s, and undoing the merge failed too, so your checkout may be left mid-merge (%v). Git said: %s", ce.why(), abortErr, said)
 		}
-		return fmt.Errorf("%s. Nothing was changed. Git said: %s", why, said)
+		return ce
 	}
 
 	// Git refused before it started. Make sure HEAD did not move.
@@ -426,6 +418,120 @@ func Merge(project, branch string) error {
 		why += " because uncommitted changes in your checkout are in the way; commit or stash them first"
 	}
 	return fmt.Errorf("%s. Nothing was changed. Git said: %s", why, said)
+}
+
+// ConflictError is a merge refused because both sides changed the same
+// lines. The owner's checkout was left exactly as it was.
+type ConflictError struct {
+	Branch, Target string
+	Files          []string
+	Said           string // what git said
+}
+
+func (e *ConflictError) why() string {
+	why := fmt.Sprintf("Could not merge %s into %s because both branches change the same lines", e.Branch, e.Target)
+	if len(e.Files) > 0 {
+		why += " in " + strings.Join(e.Files, ", ")
+	}
+	return why
+}
+
+func (e *ConflictError) Error() string {
+	return fmt.Sprintf("%s. Nothing was changed. Git said: %s", e.why(), e.Said)
+}
+
+// merging reports whether a merge is in progress in dir.
+func merging(dir string) bool {
+	_, _, err := gitRaw(dir, "rev-parse", "--verify", "--quiet", "MERGE_HEAD")
+	return err == nil
+}
+
+// unmerged lists the files git still marks as conflicted in dir.
+func unmerged(dir string) []string {
+	out, _ := git(dir, "diff", "--name-only", "-z", "--diff-filter=U")
+	var files []string
+	for _, f := range strings.Split(out, "\x00") {
+		if f != "" {
+			files = append(files, f)
+		}
+	}
+	return files
+}
+
+// BeginMerge merges base into the branch checked out in the worktree work,
+// with a merge commit. When it conflicts, the merge is left open for a
+// member to resolve and the conflicted files are returned; a clean merge
+// returns none. History is never rewritten.
+func BeginMerge(work, base string) ([]string, error) {
+	if merging(work) {
+		return nil, errors.New("the worktree is already in the middle of a merge")
+	}
+	args := append(identity(work), "merge", "--no-ff", "--no-edit", base)
+	stdout, stderr, err := gitRaw(work, args...)
+	if err == nil {
+		return nil, nil
+	}
+	said := trim(trim(stdout) + "\n" + trim(stderr))
+	if merging(work) {
+		if files := unmerged(work); len(files) > 0 {
+			return files, nil
+		}
+		git(work, "merge", "--abort")
+	}
+	return nil, fmt.Errorf("could not merge %s into the task's branch. Git said: %s", base, said)
+}
+
+// AbortMerge undoes a merge in progress in work, leaving the branch as it
+// was before. It does nothing when no merge is open.
+func AbortMerge(work string) error {
+	if !merging(work) {
+		return nil
+	}
+	_, err := git(work, "merge", "--abort")
+	return err
+}
+
+// Markers lists the files, of those named, that still hold conflict
+// markers (a line starting with <<<<<<< or >>>>>>>).
+func Markers(work string, files []string) []string {
+	var out []string
+	for _, f := range files {
+		data, err := os.ReadFile(filepath.Join(work, filepath.FromSlash(f)))
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			if strings.HasPrefix(line, "<<<<<<<") || strings.HasPrefix(line, ">>>>>>>") {
+				out = append(out, f)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// CheckResolved says whether a merge of base into the branch in work was
+// finished properly: committed, no conflict markers left in files, base
+// merged in, and the branch's old tip before still in its history.
+func CheckResolved(work, base, before string, files []string) error {
+	if merging(work) {
+		return errors.New("the merge is still open: it was not committed")
+	}
+	if u := unmerged(work); len(u) > 0 {
+		return fmt.Errorf("git still marks these files as conflicted: %s", strings.Join(u, ", "))
+	}
+	if m := Markers(work, files); len(m) > 0 {
+		return fmt.Errorf("conflict markers (<<<<<<< or >>>>>>>) are left in %s", strings.Join(m, ", "))
+	}
+	if _, err := git(work, "merge-base", "--is-ancestor", base, "HEAD"); err != nil {
+		return fmt.Errorf("%s is not merged into the branch", base)
+	}
+	if before != "" {
+		if _, err := git(work, "merge-base", "--is-ancestor", before, "HEAD"); err != nil {
+			return fmt.Errorf("the branch no longer holds its earlier work (%s): its history was rewritten", before[:min(10, len(before))])
+		}
+	}
+	return nil
 }
 
 // Slug turns a title into a short branch-safe slug: lower case letters,

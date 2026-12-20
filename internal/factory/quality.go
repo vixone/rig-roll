@@ -100,6 +100,9 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage) string {
 		b.WriteString("\n\n")
 	}
 	if m := f.member(s.Worker); m != nil && m.Role == "review" && f.git {
+		if c := it.Run.Conflict; c != nil && c.Phase == "review" {
+			b.WriteString(f.conflictReview(it))
+		}
 		b.WriteString("## rig-roll's check and the full diff\n\n")
 		if c := it.Check; c != nil {
 			status := "PASSED"

@@ -75,6 +75,9 @@ func (f *Factory) composePrompt(m *Member) string {
 // stagePrompt is the brief rig-roll sends the member who works a stage.
 func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	r := it.Run
+	if r.Conflict != nil && r.Conflict.Phase == "build" && f.git {
+		return f.conflictPrompt(it, s, wi)
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s: %s\n\nStage %q of the blueprint, recorded as %s. ", it.ID, it.Title, s.Name, wi.ID)
 	if f.git {

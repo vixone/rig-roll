@@ -2,6 +2,7 @@ package factory
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,7 +17,7 @@ import (
 // Run is where a conversation stands in the factory's blueprint. It is saved
 // after every step, so a restarted server continues from the same point.
 type Run struct {
-	Step     string         `json:"step"` // start restart work gates route report merge done
+	Step     string         `json:"step"` // start restart size work gates conflict route report merge done
 	Stage    string         `json:"stage,omitempty"`
 	Gate     int            `json:"gate,omitempty"`
 	Request  string         `json:"request"`
@@ -39,7 +40,33 @@ type Run struct {
 	Started string `json:"started,omitempty"`
 	// BaseCommit is the commit the branch started from.
 	BaseCommit string `json:"baseCommit,omitempty"`
+	// Conflict is a merge conflict being fixed in the worktree; Fixes
+	// counts how often a merge was sent back for one in this task.
+	Conflict *ConflictFix `json:"conflict,omitempty"`
+	Fixes    int          `json:"fixes,omitempty"`
 }
+
+// ConflictFix is a merge that was refused for a conflict and sent back to
+// the Builder: rig-roll merged Target into the task's branch in the
+// worktree, the Builder resolves it, the Reviewer looks at it, and a new
+// merge card says what was resolved.
+type ConflictFix struct {
+	Target  string   `json:"target"` // the branch merged in: the one the task merges into
+	Files   []string `json:"files"`
+	Before  string   `json:"before"` // the branch's tip before the merge
+	Phase   string   `json:"phase"`  // build or review
+	Round   int      `json:"round,omitempty"`
+	Account string   `json:"account,omitempty"`  // the Builder's hand-over
+	Problem string   `json:"problem,omitempty"`  // why the last resolution was not accepted
+	Verdict string   `json:"verdict,omitempty"`  // the Reviewer's verdict line
+	Warning string   `json:"warning,omitempty"`  // put on the merge card
+	Solved  bool     `json:"resolved,omitempty"` // the merge is committed and checked
+}
+
+// ConflictRounds is how often a conflict's resolution may go back to the
+// Builder, and how many conflicts one task may send back, before the owner
+// decides.
+const ConflictRounds = 2
 
 // StageRun is one stage worked in a conversation.
 type StageRun struct {
@@ -397,7 +424,7 @@ func (f *Factory) step(id string) (bool, error) {
 		wi := f.items[r.WorkItem]
 		if wi == nil {
 			wid := f.nextID(prefix(stage.Worker, m.Role))
-			wi = &Item{ID: wid, Kind: "work", Member: stage.Worker, Title: stageTitle(stage, it), State: "open", Parent: it.ID, Branch: it.Branch, Created: now(), Summary: "Working on it."}
+			wi = &Item{ID: wid, Kind: "work", Member: stage.Worker, Title: workTitle(stage, it), State: "open", Parent: it.ID, Branch: it.Branch, Created: now(), Summary: "Working on it."}
 			f.items[wid] = wi
 			r.WorkItem = wid
 			f.saveItem(wi)
@@ -460,6 +487,13 @@ func (f *Factory) step(id string) (bool, error) {
 		return true, nil
 
 	case "gates":
+		if r.Conflict != nil {
+			// Fixing a merge conflict: no gates, rig-roll checks the work.
+			r.Step = "conflict"
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
 		stage := f.stageOf(r.Stage)
 		if stage == nil || r.Gate >= len(stage.Gates) {
 			r.Step = "route"
@@ -517,6 +551,9 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		f.raise(it, &Decision{Kind: "gate", Gate: g.Name, Question: q, Evidence: ev})
 		return false, nil
+
+	case "conflict":
+		return f.conflictStep(it)
 
 	case "size":
 		prompt := f.sizePrompt(it)
@@ -651,6 +688,11 @@ func (f *Factory) step(id string) (bool, error) {
 				err := worktree.Merge(f.Project, it.Branch)
 				f.mu.Lock()
 				defer f.mu.Unlock()
+				var ce *worktree.ConflictError
+				if errors.As(err, &ce) && f.sendBack(it, ce) {
+					f.saveItem(it)
+					return true, nil
+				}
 				if err != nil {
 					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The merge did not happen and nothing was changed. " + err.Error(), At: now()})
 					it.Summary = "Merge refused; the branch " + it.Branch + " is kept."
@@ -712,6 +754,8 @@ func (f *Factory) step(id string) (bool, error) {
 		if check == nil && f.st.Config.Check == "" {
 			ev = append(ev, "No check command is set for this factory, so nothing was run.")
 		}
+		ev = conflictEvidence(r.Conflict, ev)
+		r.Conflict = nil
 		f.raise(it, &Decision{Kind: "merge", Question: fmt.Sprintf("Merge %s into %s?", branch, base), Evidence: ev, Check: check, Files: changes})
 		return false, nil
 	}
