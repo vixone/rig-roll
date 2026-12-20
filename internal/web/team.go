@@ -29,9 +29,9 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		To, Text, About, Question, ID, Path, Caption, State, Summary, Title string
-		Evidence                                                            []string
-		Tools                                                               []factory.ToolInfo
+		To, Text, About, Question, ID, Path, Caption, State, Summary, Title, Reason string
+		Evidence                                                                    []string
+		Tools                                                                       []factory.ToolInfo
 	}
 	if !read(w, r, &in) {
 		return
@@ -69,6 +69,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.UpdateItem(member, in.ID, in.State, in.Summary)
 	case "task_create":
 		out, err = f.CreateTask(member, in.Title, in.Text, in.About)
+	case "task_stop":
+		out, err = f.StopTask(member, in.ID, in.Reason)
 	case "tools":
 		f.SetTools(member, in.Tools)
 		out = "ok"

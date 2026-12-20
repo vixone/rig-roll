@@ -147,6 +147,20 @@ export default function (pi: any) {
 		},
 	});
 
+	pi.registerTool({
+		name: "task_stop",
+		label: "Stop a task",
+		description: "Lead only. Stop a running or queued task (e.g. T-3): its member's turn ends, it leaves the queue, and the next task starts. Nothing is merged; the work stays on its branch, and the owner can reopen it. Stop a task only when the owner asks, or when the work is clearly pointless.",
+		parameters: {
+			type: "object",
+			properties: { id: str("The task, e.g. T-3"), reason: opt("Why, in a few plain words; the owner sees it (optional)") },
+			required: ["id"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("task_stop", p));
+		},
+	});
+
 	// Tell rig-roll every tool this Pi has, so its Tools page lists them truthfully.
 	pi.on("session_start", async () => {
 		try {

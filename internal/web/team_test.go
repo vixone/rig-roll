@@ -172,3 +172,23 @@ func TestTaskCreateIsForTheLeadOnly(t *testing.T) {
 		t.Fatalf("lead: %d", c)
 	}
 }
+
+func TestTaskStopIsForTheLeadOnly(t *testing.T) {
+	e := start(t)
+	id := e.create("Tasks")
+	call := func(member, tool string, body map[string]string) (int, string) {
+		resp, b := e.do("POST", "/api/agent/"+tool, "", body,
+			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
+		return resp.StatusCode, string(b)
+	}
+	if c, b := call("lead", "task_create", map[string]string{"text": "Fix the footer"}); c != 200 {
+		t.Fatalf("create: %d %s", c, b)
+	}
+	stop := map[string]string{"id": "T-1", "reason": "not needed"}
+	if c, b := call("builder", "task_stop", stop); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can stop tasks.") {
+		t.Fatalf("builder: %d %s", c, b)
+	}
+	if c, b := call("lead", "task_stop", stop); c != 200 || !strings.Contains(b, "Stopped T-1.") {
+		t.Fatalf("lead: %d %s", c, b)
+	}
+}

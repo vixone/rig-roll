@@ -179,7 +179,7 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		// answered by it.
 		for _, it := range f.items {
 			for _, d := range it.Decisions {
-				if d.Answer != "" || d.Kind != "spend" || it.Run == nil {
+				if d.Answer != "" || d.Withdrawn || d.Kind != "spend" || it.Run == nil {
 					continue
 				}
 				d.Answer, d.Text, d.AnsweredAt, d.Used = "other", "The limit was changed in Factory config.", now(), true

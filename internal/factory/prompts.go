@@ -58,6 +58,7 @@ func (f *Factory) composePrompt(m *Member) string {
 		b.WriteString("- item_update: change the summary of one of your items.\n")
 		if m.Name == f.def.Foreman {
 			b.WriteString("- task_create: start a new task (title, text, and about for the task it comes from). If the owner asked for several separate things in one message, create one task for each, give each its full context, and say in your reply which tasks you made.\n")
+			b.WriteString("- task_stop: stop a running or queued task (id, and a short reason the owner sees). Nothing is merged and its branch is kept. Use it only when the owner asks, or when the work is clearly pointless.\n")
 		}
 	}
 	if notes := f.notesLocked(m.Name); len(notes) > 0 {
