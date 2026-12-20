@@ -199,7 +199,12 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 func (f *Factory) Config() Config {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.st.Config
+	c := f.st.Config
+	c.Raised = make(map[string]float64, len(f.st.Config.Raised))
+	for k, v := range f.st.Config.Raised {
+		c.Raised[k] = v
+	}
+	return c
 }
 
 // Stop ends a member's current turn. If it was working a stage, the run

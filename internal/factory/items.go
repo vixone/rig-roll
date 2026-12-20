@@ -139,6 +139,19 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		dc := *d
 		c.Decisions = append(c.Decisions, &dc)
 	}
+	// The engine keeps writing to the run (its visits map above all) while
+	// the page turns this copy into JSON, so the copy gets its own.
+	if it.Run != nil {
+		r := *it.Run
+		r.Visits = make(map[string]int, len(it.Run.Visits))
+		for k, v := range it.Run.Visits {
+			r.Visits[k] = v
+		}
+		r.Notes = append([]string(nil), it.Run.Notes...)
+		r.Answers = append([]string(nil), it.Run.Answers...)
+		r.Log = append([]StageRun(nil), it.Run.Log...)
+		c.Run = &r
+	}
 	return &c, true
 }
 
