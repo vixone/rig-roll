@@ -32,6 +32,7 @@ func TestAutoModeSkipsGateAndMerges(t *testing.T) {
 		t.Skip("the check command is for sh")
 	}
 	dir := project(t, gated, "analyst:spec", "builder:implement")
+	git(t, dir, "checkout", "-q", "-b", "work") // auto mode never merges into main
 	work := filepath.Join(dir, ".rig-roll", "work")
 	pitest.Use(t,
 		pitest.Rule{Match: "The blueprint has a gate here", Reply: "QUESTION: Start building?\nASK: yes"},
@@ -137,4 +138,29 @@ func TestAutoModeIsSaved(t *testing.T) {
 		t.Fatal("auto mode was not kept")
 	}
 	f.Close()
+}
+
+// On main, auto mode still asks before merging: the owner's Yes is needed
+// to merge into main.
+func TestAutoModeNeverMergesIntoMain(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the check command is for sh")
+	}
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	work := filepath.Join(dir, ".rig-roll", "work")
+	pitest.Use(t,
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: filepath.Join(work, "new.txt"), Text: "new\n"}},
+	)
+	f := open(t, dir)
+	check := "test -f new.txt"
+	f.PatchConfig(ConfigPatch{Check: &check})
+	autoOn(t, f)
+	f.Say("lead", "Add a file", "")
+	waitFor(t, "the merge card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "merge" })
+	if d := pending(item(t, f, "C-1")); d.Auto || d.Answer != "" {
+		t.Fatalf("auto mode answered the merge into main: %+v", d)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "new.txt")); err == nil {
+		t.Fatal("merged into main without the owner")
+	}
 }

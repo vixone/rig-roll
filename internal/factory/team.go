@@ -180,11 +180,15 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 				Evidence: []string{"Yes lets them send another " + fmt.Sprint(TalkLimit) + ".", "No keeps delivery paused until you write in this task."}}
 			if f.st.Config.Auto && autoAnswers(conv, "talk") < AutoLimit {
 				d.ID = f.nextID("D")
+				f.saveState() // the id counter, so no later card reuses D-n
 				conv.Decisions = append(conv.Decisions, d)
 				f.autoAnswer(conv, d)
-				conv.State = "open"
-				if conv.pending() != nil {
-					conv.State = "waiting"
+				conv.Talk = 1 // this message counts toward the next round
+				if conv.State != "done" {
+					conv.State = "open"
+					if conv.pending() != nil {
+						conv.State = "waiting"
+					}
 				}
 			} else {
 				f.raiseCard(conv, d)

@@ -109,3 +109,49 @@ func TestAutoToggleIsInTheHeaderAndConfig(t *testing.T) {
 		}
 	}
 }
+
+// mdJS loads the page's Markdown renderer with an h() that prints tags.
+func mdJS(t *testing.T) string {
+	src := pageScript(t)
+	return `
+function h(tag, props, ...kids) {
+  const a = props ? Object.keys(props).filter((k) => props[k] != null && k !== 'style' && k !== 'class').map((k) => ' ' + k + '="' + props[k] + '"').join('') : '';
+  const flat = (x) => Array.isArray(x) ? x.map(flat).join('') : x == null || x === false ? '' : String(x);
+  return '<' + tag + a + '>' + flat(kids) + '</' + tag + '>';
+}
+` + fn(t, src, "mdInline") + fn(t, src, "mdLines") + fn(t, src, "mdList") + fn(t, src, "mdHeading") + fn(t, src, "md") + `
+const flat = (x) => Array.isArray(x) ? x.map(flat).join('') : String(x);
+`
+}
+
+func TestMarkdownHeadingsAndNumberedSteps(t *testing.T) {
+	js := mdJS(t) + `
+const cases = [
+  '# Learn C#',
+  '## Done ##',
+  '1. First\n\n2. Second\n\n3. Third',
+  '3. three\n4. four',
+];
+console.log(JSON.stringify(cases.map((c) => flat(md(c)))));
+`
+	got := node(t, js)
+	for _, want := range []string{`Learn C#<`, `>Done<`, `<ol><li>First</li><li>Second</li><li>Third</li></ol>`, `<ol start=\"3\"><li>three</li><li>four</li></ol>`} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in\n%s", want, got)
+		}
+	}
+}
+
+// A heading followed by thousands of spaces froze the tab: the renderer
+// must stay linear on it.
+func TestMarkdownHeadingDoesNotBacktrack(t *testing.T) {
+	js := mdJS(t) + `
+const t0 = Date.now();
+md('# x' + ' '.repeat(20000) + 'y');
+md('# x' + '\t'.repeat(20000) + 'y');
+console.log(Date.now() - t0 < 500 ? 'fast' : 'slow ' + (Date.now() - t0));
+`
+	if got := node(t, js); got != "fast" {
+		t.Fatal(got)
+	}
+}

@@ -202,9 +202,13 @@ func (f *Factory) drive(id string) {
 				f.enqueue(id)
 			}
 		} else if it != nil && it.Run != nil && it.Run.Paused == "" && it.Run.Step != "done" && it.State != "done" && !f.isClosed() {
-			// The owner answered while the run was still stopping: its
-			// answer's enqueue was skipped because the run counted as running.
+			// The owner answered while the run was still stopping (its
+			// answer's enqueue was skipped because the run counted as
+			// running), or auto mode answered a card itself: it keeps its
+			// place at the front of the line.
 			f.enqueue(id)
+			f.dequeue(id)
+			f.st.Queue = append([]string{id}, f.st.Queue...)
 			defer f.wakeEngine()
 		}
 		// A conversation that ran to its end leaves a record for Results.
@@ -821,6 +825,13 @@ func (f *Factory) autoAnswer(it *Item, d *Decision) bool {
 	case "route":
 	case "merge":
 		if d.Check == nil || !d.Check.OK {
+			return false
+		}
+		// Never merge into main without the owner, and never into a
+		// branch the task did not start from: the merge goes into whatever
+		// the owner's checkout is on now.
+		cur, err := worktree.Current(f.Project)
+		if err != nil || cur == "main" || cur == "master" || it.Run == nil || cur != it.Run.Base {
 			return false
 		}
 		for _, e := range d.Evidence {

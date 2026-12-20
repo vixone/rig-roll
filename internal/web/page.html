@@ -234,6 +234,10 @@ function mdList(lines, start, base) {
         let k = i + 1;
         while (k < lines.length && /^\s*$/.test(lines[k])) k++;
         if (k < lines.length && (inFence || (/^\s*/.exec(lines[k])[0].length > indent && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[k])))) { cont.push(''); i++; continue; }
+        // A blank line between items of the same list does not end it:
+        // agents number steps with blank lines (or code) between them.
+        const nx = k < lines.length ? /^(\s*)([-*+]|\d+[.)])\s+/.exec(lines[k]) : null;
+        if (nx && nx[1].length === indent && /\d/.test(nx[2]) === ordered) i = k;
         break;
       }
       if (ind <= indent) break;
@@ -248,7 +252,19 @@ function mdList(lines, start, base) {
     }
     items.push(kids);
   }
-  return [h(ordered ? 'ol' : 'ul', null, items.map((k) => h('li', null, k))), i];
+  const from = ordered ? parseInt(first[2], 10) : 1;
+  return [h(ordered ? 'ol' : 'ul', ordered && from !== 1 ? { start: String(from) } : null, items.map((k) => h('li', null, k))), i];
+}
+// mdHeading drops a closing run of # only when a space comes before it, so
+// "# Learn C#" keeps its C#. Plain string code: a backtracking regex here
+// froze the page on a heading followed by thousands of spaces.
+function mdHeading(t) {
+  t = t.trim();
+  let j = t.length;
+  while (j > 0 && t[j - 1] === '#') j--;
+  if (j === 0) return '';
+  if (j < t.length && (t[j - 1] === ' ' || t[j - 1] === '\t')) t = t.slice(0, j).trim();
+  return t;
 }
 function md(text) {
   const lines = String(text === undefined || text === null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
@@ -273,8 +289,8 @@ function md(text) {
       continue;
     }
     if (/^\s*$/.test(l)) { endPara(); i++; continue; }
-    if ((m = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l))) {
-      endPara(); out.push(h('div', { class: 'mdh mdh' + Math.min(m[1].length, 4) }, mdInline(m[2]))); i++; continue;
+    if ((m = /^ {0,3}(#{1,6})(?:[ \t]+(.*))?$/.exec(l))) {
+      endPara(); out.push(h('div', { class: 'mdh mdh' + Math.min(m[1].length, 4) }, mdInline(mdHeading(m[2] || '')))); i++; continue;
     }
     if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(l)) { endPara(); out.push(h('hr')); i++; continue; }
     if (/^\s*>/.test(l)) {
