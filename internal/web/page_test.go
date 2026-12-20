@@ -162,3 +162,42 @@ func TestMiddlePaneForgottenWhenHiddenSoItReopensAtBottom(t *testing.T) {
 		t.Error("draw must forget the shown item when the middle pane is not on screen")
 	}
 }
+
+// Pasting an image adds the attachment row above the message box. The row is
+// always there (hidden when empty), so the box is not swapped for a new one
+// and keeps the focus.
+func TestAttachmentRowIsAlwaysThere(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "attRow") + `
+const h = (tag, attrs, ...kids) => ({ tag, attrs, kids });
+const icon = () => null, uploadURL = (p) => p, render = () => {}, I = {};
+const empty = attRow([], () => {});
+const full = attRow([{ name: 'a.png', isImage: true, path: 'a.png' }], () => {});
+console.log(!!empty, /display: none/.test(empty.attrs.style), /display: none/.test(full.attrs.style));
+`
+	if got := node(t, js); got != "true true false" {
+		t.Errorf("got %q", got)
+	}
+	for _, id := range []string{"reply", "say"} {
+		i := strings.Index(src, "h('textarea', { id: '"+id+"'")
+		if i < 0 || !strings.Contains(src[i-400:i], "attRow(") {
+			t.Errorf("the %s box must have attRow above it", id)
+		}
+	}
+}
+
+// keepFocus gives the focus back when a draw swaps the focused field for a
+// new one with the same id.
+func TestKeepFocusRestoresAReplacedField(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "keepFocus") + `
+const old = { id: 'say', isConnected: true, selectionStart: 3, selectionEnd: 3 };
+const nu = { id: 'say', isConnected: true, focus() { document.activeElement = nu; }, setSelectionRange(a, b) { nu.sel = [a, b]; } };
+const document = { activeElement: old, body: {}, getElementById: (id) => id === 'say' ? nu : null };
+keepFocus(() => { old.isConnected = false; document.activeElement = document.body; });
+console.log(document.activeElement === nu, JSON.stringify(nu.sel));
+`
+	if got := node(t, js); got != "true [3,3]" {
+		t.Errorf("got %q", got)
+	}
+}

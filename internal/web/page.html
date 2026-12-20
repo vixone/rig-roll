@@ -670,6 +670,16 @@ function addFiles(list, key) {
   });
   render();
 }
+// attRow shows the files waiting to be sent above a message box. It is
+// always drawn, hidden when empty, so adding the first file does not shift
+// the box and swap it for a new one (which would take its focus away).
+function attRow(atts, onRemove) {
+  return h('div', { style: 'display: ' + (atts.length ? 'flex' : 'none') + '; flex-wrap: wrap; gap: 8px' },
+    atts.map((a, i) => h('div', { style: 'display: flex; align-items: flex-start; gap: 4px' },
+      a.isImage && a.path ? h('img', { src: uploadURL(a.path), alt: a.name, style: 'display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056' })
+        : h('span', { class: 'mono', style: 'display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' }, icon(I.file, 14, { stroke: '#9AA6BA' }), a.name, a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
+      h('button', { class: 'hv', onclick: () => onRemove(i), 'aria-label': 'Remove attachment', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA' }, icon(I.x, 12, { sw: '2.4' })))));
+}
 function fileRow(path) {
   const shown = S.revealed[path];
   return h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 6px 6px 10px; border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17' },
@@ -1083,10 +1093,7 @@ function replyBox(mem, lk, openId) {
   const atts = S.atts[key] || [];
   return h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files, key); }, style: 'flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid #232C3D; background: #0B0F17' },
     h('div', { style: 'max-width: 720px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 8px' },
-      atts.length ? h('div', { style: 'display: flex; flex-wrap: wrap; gap: 8px' },
-        atts.map((a, i) => h('div', { style: 'display: flex; align-items: flex-start; gap: 4px' },
-          a.isImage && a.path ? h('img', { src: uploadURL(a.path), alt: a.name, style: 'display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056' }) : h('span', { class: 'mono', style: 'display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' }, icon(I.file, 14, { stroke: '#9AA6BA' }), a.name, a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
-          h('button', { class: 'hv', onclick: () => { S.atts[key].splice(i, 1); render(); }, 'aria-label': 'Remove attachment', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA' }, icon(I.x, 12, { sw: '2.4' }))))) : null,
+      attRow(atts, (i) => { S.atts[key].splice(i, 1); render(); }),
       h('label', { for: 'reply', class: 'sr' }, 'Reply'),
       h('textarea', { id: 'reply', rows: '2', value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; },
         onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send('reply'); } },
@@ -1206,11 +1213,7 @@ function chatPane(mem, lk, full) {
       partial ? h('div', { style: 'display: flex; flex-direction: column' }, h('div', { class: 'said md' }, md(partial))) : null,
       working ? h('span', { class: 'live mono', style: 'font-size: 12px; color: #4ADE80' }, mem.displayName + ' is working') : null),
     h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files); }, style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px ' + pad + '; border-top: 1px solid #232C3D' },
-      (S.atts[S.m] || []).length ? h('div', { style: 'display: flex; flex-wrap: wrap; gap: 8px' },
-        (S.atts[S.m] || []).map((a, i) => h('div', { style: 'display: flex; align-items: flex-start; gap: 4px' },
-          a.isImage && a.path ? h('img', { src: uploadURL(a.path), alt: a.name, style: 'display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056' })
-            : h('span', { class: 'mono', style: 'display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' }, icon(I.file, 14, { stroke: '#9AA6BA' }), a.name, a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
-          h('button', { class: 'hv', onclick: () => { S.atts[S.m].splice(i, 1); render(); }, 'aria-label': 'Remove attachment', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA' }, icon(I.x, 12, { sw: '2.4' }))))) : null,
+      attRow(S.atts[S.m] || [], (i) => { S.atts[S.m].splice(i, 1); render(); }),
       h('label', { for: 'say', class: 'sr' }, 'Message'),
       h('textarea', { id: 'say', rows: '2', value: S.drafts[S.m] || '', oninput: (ev) => { S.drafts[S.m] = ev.target.value; },
         onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send('chat'); } },
@@ -1696,7 +1699,7 @@ function draw() {
     S.settings && S.view === 'factory' ? viewSettings() : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');
-  if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree);
+  keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); });
   const fe = document.getElementById('feed');
   if (fe && stick) fe.scrollTop = fe.scrollHeight;
   // An item opens at its latest point (its decision card, when it has one)
@@ -1712,6 +1715,18 @@ function draw() {
   const nWait = ((S.hub && S.hub.waiting) || []).length;
   document.title = (nWait && pref('title', true) ? '(' + nWait + ') ' : '') + (S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll');
   if (S.focusNext) { const el = document.getElementById(S.focusNext); if (el) { el.focus(); S.focusNext = ''; } }
+}
+// keepFocus runs a draw and, if it swapped the focused field for a new one
+// with the same id, puts the focus and the caret back.
+function keepFocus(drawIt) {
+  const a = document.activeElement;
+  const id = a && a.id, s = a && a.selectionStart, e = a && a.selectionEnd;
+  drawIt();
+  if (!id || a.isConnected || document.activeElement !== document.body) return;
+  const el = document.getElementById(id);
+  if (!el || el === a) return;
+  el.focus();
+  if (typeof s === 'number' && el.setSelectionRange) { try { el.setSelectionRange(s, e); } catch (_) { } }
 }
 // behind makes the page under an open dialog inert, so keys and focus
 // cannot reach it.
