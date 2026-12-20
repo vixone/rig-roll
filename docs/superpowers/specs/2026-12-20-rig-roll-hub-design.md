@@ -392,7 +392,8 @@ Rules:
 
 Every member has a list in the left pane. In slice 1:
 
-- Lead: tasks, ids `T-1`, `T-2`, ... A task is one thing the owner asks The Builder's work items use `S-1`, `S-2`, ... (S for slice of work).
+- Lead: tasks, ids `T-1`, `T-2`, ... A task is one thing the owner asks
+- Builder: work items, ids `S-1`, `S-2`, ... (S for slice of work).
   the team to do. Until 2026-12-20 the page called it a conversation; the
   code, the stored item kind (`"conversation"`), the folder
   `.rig-roll/conversations/` and the `C-` ids keep that older name, so
