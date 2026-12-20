@@ -264,6 +264,19 @@ order).
   removed while a conflict fix is under way. A closed task that is reopened
   or sent a message gets its worktree back from its branch. After a restart,
   a running task whose folder is missing gets it back the same way.
+  Other on the merge card runs the blueprint again, so the worktree stays
+  until the task really ends. At start, rig-roll also removes the worktrees
+  of tasks that are already merged or closed (left behind by a crash).
+- If removing a worktree fails (a locked or busy folder), the task says so
+  in plain words, and the merge or close goes ahead; the folder is tried
+  again the next time rig-roll starts.
+- If the owner's checkout is not on a branch (a detached HEAD), the task
+  starts from the commit the checkout is on, and the merge card says it
+  cannot merge into a checkout that is not on a branch, as today. A task's
+  branch is always new and named after the task, so it is never checked out
+  in another worktree; if git still refuses, the task stops and says why.
+- Restarting a member in another folder waits until it is idle, and keeps
+  the messages waiting for it.
 - Old tasks, which have no `work` of their own, still load and continue in
   `.rig-roll/work` as before. That folder is never removed.
 - Not a git project: members work in the folder itself, and Factory config
