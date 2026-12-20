@@ -212,7 +212,7 @@ function syncAddress() {}
 function enter() {}
 function hubLead(id) { return id === 'a' ? 'lead' : ''; }
 const S = { fid: '', open: {}, items: {}, m: '', chatFull: true, showList: false, showChat: false };
-` + fn(t, src, "openFactory") + `
+` + fn(t, src, "showColumns") + fn(t, src, "openFactory") + `
 openFactory('a', '', '');
 const kept = [S.chatFull, S.showList, S.showChat].join();
 openFactory('a', '', 'T-7');
@@ -277,5 +277,24 @@ console.log(sel.value);
 `
 	if got := node(t, js); got != "b" {
 		t.Fatalf("select value after applyValue: %q", got)
+	}
+}
+
+// The status pill opens the member's item in the three columns.
+func TestPillOpensTheItem(t *testing.T) {
+	src := pageScript(t)
+	js := `
+let picked = '';
+function pickMember(name) { picked = name; }
+const S = { open: {}, chatFull: true, showList: false, showChat: false };
+` + fn(t, src, "showColumns") + fn(t, src, "openItem") + `
+openItem('reviewer', 'R-17');
+console.log([S.chatFull, S.showList, S.showChat].join() + ' | ' + picked + ' ' + S.open.reviewer + ' ' + S.reveal);
+`
+	if got := node(t, js); got != "false,true,true | reviewer R-17 R-17" {
+		t.Fatalf("after a click on the pill: %s", got)
+	}
+	if !strings.Contains(src, "onclick: () => openItem(f.pillMember, f.pillItem)") {
+		t.Error("the pill does not open its item")
 	}
 }
