@@ -7,6 +7,8 @@ Run a team of agents on a project, watch each one work, and talk to any of them 
 
 A page opens with one column per agent. Each column shows what that agent says and does as it happens, and a box under it sends your words to that agent: while it works they steer it, after it is done they ask it for more. The team keeps working in the background when you close the page or the terminal.
 
+The server listens only on 127.0.0.1 and never loads anything from another host.
+
     rig-roll open    # the page again
     rig-roll stop    # stop the team
 
