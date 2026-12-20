@@ -89,7 +89,7 @@ Half of this was built before `.60` and parked on the branch
 `slice-4-links-wip`. It was tested with the fake Pi only, never with real Pi
 or in the browser.
 
-**L1. Links: store and hub page.**
+**L1. Links: store and hub page.** *Built (branch C-2): the list, the routes, the Links column and the marks on cards. No handover yet.*
 
 > Build the first part of links between factories (mission-vuhq.17, design section 8.3). Start from the parked branch slice-4-links-wip: read `git diff 2c52e1b slice-4-links-wip` and take what fits, do not merge the branch. This part only: ~/.rig-roll/links.json with {id, from, to, when, why, ask}; the hub API to add, switch between Ask me first and Automatic, and remove a link (Origin-checked like every change); removing a factory removes its links; the hub's Links column and the "sends to / receives from" marks on factory cards as in docs/mockup/hub-and-factory.dc.html. No handover yet. Tests for the store and the routes.
 

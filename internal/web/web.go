@@ -75,6 +75,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/members/{m}/fresh", s.fresh)
 	m.HandleFunc("POST /api/f/{id}/export", s.export)
 	m.HandleFunc("DELETE /api/f/{id}", s.remove)
+	m.HandleFunc("POST /api/links", s.addLink)
+	m.HandleFunc("PATCH /api/links/{link}", s.patchLink)
+	m.HandleFunc("DELETE /api/links/{link}", s.removeLink)
 	m.HandleFunc("POST /api/shutdown", s.shutdown)
 	m.HandleFunc("POST /api/agent/{tool}", s.agent)
 	m.HandleFunc("POST /api/builder/chats", s.builderOpen)
@@ -541,4 +544,56 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+func linkFail(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, hub.ErrNoLink):
+		fail(w, http.StatusNotFound, err)
+	case errors.Is(err, hub.ErrLinkExists):
+		fail(w, http.StatusConflict, err)
+	default:
+		fail(w, http.StatusBadRequest, err)
+	}
+}
+
+func (s *Server) addLink(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		From, To, When, Why string
+		Ask                 *bool
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	ask := in.Ask == nil || *in.Ask
+	l, err := s.Hub.AddLink(in.From, in.To, in.When, in.Why, ask)
+	if err != nil {
+		linkFail(w, err)
+		return
+	}
+	reply(w, 200, l)
+}
+
+func (s *Server) patchLink(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Ask *bool }
+	if !read(w, r, &in) {
+		return
+	}
+	if in.Ask == nil {
+		fail(w, http.StatusBadRequest, errors.New("Say whether to ask first."))
+		return
+	}
+	if err := s.Hub.SetLinkAsk(r.PathValue("link"), *in.Ask); err != nil {
+		linkFail(w, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+func (s *Server) removeLink(w http.ResponseWriter, r *http.Request) {
+	if err := s.Hub.RemoveLink(r.PathValue("link")); err != nil {
+		linkFail(w, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
 }

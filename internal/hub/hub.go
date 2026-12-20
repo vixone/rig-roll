@@ -76,6 +76,7 @@ type Hub struct {
 	opt       Options
 	mu        sync.Mutex
 	reg       []Entry
+	links     []Link
 	factories map[string]*factory.Factory
 	broken    map[string]string
 	templates []Template
@@ -112,6 +113,9 @@ func New(opt Options) (*Hub, error) {
 	}
 	if _, err := store.ReadJSON(filepath.Join(opt.Home, "registry.json"), &h.reg); err != nil {
 		return nil, fmt.Errorf("%s is damaged: %w", filepath.Join(opt.Home, "registry.json"), err)
+	}
+	if err := h.loadLinks(); err != nil {
+		return nil, err
 	}
 	if err := h.loadTemplates(); err != nil {
 		return nil, err
@@ -256,6 +260,7 @@ type Overview struct {
 	Factories []factory.Summary `json:"factories"`
 	Templates []Template        `json:"templates"`
 	Waiting   []WaitingCard     `json:"waiting"`
+	Links     []Link            `json:"links"`
 }
 
 // WaitingCard is one decision waiting for the owner, across factories.
@@ -278,7 +283,7 @@ func (h *Hub) Overview() Overview {
 		broken[k] = v
 	}
 	h.mu.Unlock()
-	o := Overview{Templates: h.templates, Factories: []factory.Summary{}, Waiting: []WaitingCard{}}
+	o := Overview{Templates: h.templates, Factories: []factory.Summary{}, Waiting: []WaitingCard{}, Links: h.Links()}
 	for _, e := range reg {
 		f := fs[e.ID]
 		if f == nil {
@@ -463,6 +468,9 @@ func (h *Hub) Remove(id string) error {
 	delete(h.factories, id)
 	delete(h.broken, id)
 	err := store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
+	if lerr := h.dropLinksLocked(id); err == nil {
+		err = lerr
+	}
 	h.mu.Unlock()
 	if f != nil {
 		f.Close()
