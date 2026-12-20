@@ -340,8 +340,8 @@ function md(text) {
 
 function applyValue(n) {
   if (n.nodeType !== 1) return;
+  for (const c of n.children) applyValue(c); // options first, so a select can pick one
   if (n.__value !== undefined) n.value = n.__value;
-  for (const c of n.children) applyValue(c);
 }
 
 // ---------- state ----------
