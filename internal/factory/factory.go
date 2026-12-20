@@ -83,6 +83,8 @@ type State struct {
 	Spend   map[string]float64 `json:"spend"`
 	// Order is the owner's own order of the members, set by drag and drop.
 	Order []string `json:"order,omitempty"`
+	// LeadQueue is the Lead's turns, waiting or running (leadq.go).
+	LeadQueue []*LeadTurn `json:"leadQueue,omitempty"`
 }
 
 // MemberState is what is kept about one member across restarts.
@@ -196,6 +198,12 @@ type Factory struct {
 	shut   bool
 	engine sync.WaitGroup
 	defErr string
+	// leadWait is the answer channel of each Lead turn a run waits for;
+	// leadImgs the pictures sent with a turn; leadWake starts the Lead's
+	// queue (leadq.go). Guarded by mu.
+	leadWait map[string]chan leadResult
+	leadImgs map[string][]Image
+	leadWake chan struct{}
 }
 
 // Dir is the factory's state folder, <project>/.rig-roll.
@@ -248,16 +256,19 @@ func Open(opt Options) (*Factory, error) {
 	if f.st.Spend == nil {
 		f.st.Spend = map[string]float64{}
 	}
+	f.startLead()
 	f.buildMembers()
 	if err := f.loadItems(); err != nil {
 		return nil, err
 	}
 	f.loadEvents()
 	f.tidyWork()
-	f.saveState()
 	f.resumeRuns()
-	f.engine.Add(1)
+	f.dropOrphanTurns()
+	f.saveState()
+	f.engine.Add(2)
 	go f.loop()
+	go f.leadLoop()
 	return f, nil
 }
 

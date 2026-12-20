@@ -206,7 +206,10 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 	f.emit(Event{Kind: "msg", Member: to, Text: text, From: from, About: idOf(conv)})
 	f.emit(Event{Kind: "note", Member: from, Text: "Sent to " + dst.DisplayName() + ": " + clip(text, 300)})
 	msg := fmt.Sprintf("From %s (%s)%s:\n\n%s\n\nIf %s needs an answer, reply with the message_member tool.", srcName, from, prefix, text, srcName)
-	if err := dst.say(msg, ""); err != nil {
+	if dst.Name == f.Lead() {
+		// The Lead takes it as a turn of its own, in order.
+		f.queueLeadNote(idOf(conv), "member", msg, "", false, nil)
+	} else if err := dst.say(msg, ""); err != nil {
 		return "", err
 	}
 	if conv != nil {
@@ -276,7 +279,6 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 		target.Blocks = append(target.Blocks, Block{Who: member, To: f.def.Foreman, Text: "Question for the Lead (" + d.ID + "): " + question, At: now()})
 		target.Summary = "Waiting on the Lead: " + question
 		f.saveItem(target)
-		lead := f.member(f.def.Foreman)
 		var b strings.Builder
 		fmt.Fprintf(&b, "[%s] %s asks (card %s): %s\n", target.ID, m.displayName(), d.ID, question)
 		if len(ev) > 0 {
@@ -289,8 +291,7 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 		msg, about := b.String(), target.ID
 		f.mu.Unlock()
 		f.emit(Event{Kind: "msg", Member: f.def.Foreman, From: member, Text: "Question (" + d.ID + "): " + question, About: about})
-		go lead.say(msg, "")
-		f.changed()
+		f.queueLeadNote(about, "card", msg, "", false, nil)
 		return fmt.Sprintf("The Lead has been asked (%s on %s): auto mode is on, so it decides for the owner. The answer comes to you as a message and counts as the owner's. If your next step depends on it, end your turn now and wait; do only work that is independent of the answer.", d.ID, target.ID), nil
 	}
 	target.Blocks = append(target.Blocks, Block{Who: member, To: "you", Text: "Question for you (" + d.ID + "): " + question, At: now()})

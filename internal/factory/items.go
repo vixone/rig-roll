@@ -101,6 +101,9 @@ type ItemSummary struct {
 	Wait string `json:"wait,omitempty"`
 	// Queue is the task's place in line, from 1; 0 when it is not waiting.
 	Queue int `json:"queue,omitempty"`
+	// LeadWait says the task waits for a turn of the Lead, in plain words:
+	// "Waiting for the Lead: route choice (2 ahead)."
+	LeadWait string `json:"leadWait,omitempty"`
 }
 
 func (it *Item) summary() *ItemSummary {
@@ -309,6 +312,12 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 	}
 	if about == "" {
 		f.emit(Event{Kind: "you", Member: member, Text: text})
+		if member == lead {
+			// The owner's words wait for the Lead's running turn to end,
+			// then go ahead of the tasks' turns.
+			f.queueLeadNote("", "owner", text, "", true, images)
+			return "", nil
+		}
 		return "", m.sayWith(text, "", images)
 	}
 	f.mu.Lock()
@@ -367,6 +376,10 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 	m.current = conv
 	m.mu.Unlock()
 	f.emit(Event{Kind: "you", Member: member, Text: text, About: about})
+	if member == lead {
+		f.queueLeadNote(conv, "owner", "["+about+" "+title+"] "+text, replyTo, true, images)
+		return "", nil
+	}
 	return "", m.sayWith("["+about+" "+title+"] "+text, replyTo, images)
 }
 
@@ -512,6 +525,7 @@ func (f *Factory) SetItemState(id, state string) error {
 			it.Run.Paused = "closed"
 			f.dropWork(it)
 		}
+		f.dropLeadTurns(id, true)
 		// A task waiting for a member or a merge stops waiting.
 		f.free.Broadcast()
 		defer f.wakeEngine()
@@ -691,12 +705,14 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 		msg := fmt.Sprintf("%s answered your question %s (%q): %s", whoName, d.ID, d.Question, said)
 		about, id := it.ID, d.ID
 		deliver = func() {
-			if asker != nil {
+			if asker != nil && lead != nil && asker == lead {
+				f.queueLeadNote(about, "note", "["+about+"] "+msg, "", true, nil)
+			} else if asker != nil {
 				asker.say("["+about+"] "+msg, "")
 			}
 			if heldByLead && by != "lead" && lead != nil {
 				// The Lead was asked too: tell it the owner took the card.
-				lead.say("["+about+"] The owner answered "+id+" themselves: "+said+". You do not need to answer it.", "")
+				f.queueLeadNote(about, "note", "["+about+"] The owner answered "+id+" themselves: "+said+". You do not need to answer it.", "", false, nil)
 			}
 		}
 	case "talk":
@@ -706,7 +722,7 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 		if answer == "other" {
 			if lead := f.member(f.def.Foreman); lead != nil {
 				about, msg := it.ID, text
-				deliver = func() { lead.say("["+about+"] The owner says: "+msg, about) }
+				deliver = func() { f.queueLeadNote(about, "owner", "["+about+"] The owner says: "+msg, about, true, nil) }
 			}
 		}
 	default:
@@ -921,6 +937,10 @@ type Summary struct {
 	BaseLimit  float64 `json:"baseLimit"`  // as set in Factory config
 	Route      bool    `json:"route"`
 	Auto       bool    `json:"auto"`
+	// LeadQueue is the Lead's turns in the order it takes them; LeadLine
+	// says what waits on it: "3 waiting on Lead: T-41 gate, T-42 report, …".
+	LeadQueue []LeadTurnInfo `json:"leadQueue"`
+	LeadLine  string         `json:"leadLine,omitempty"`
 }
 
 // Summary describes the factory for the hub and the factory page's top bar.
@@ -932,6 +952,10 @@ func (f *Factory) Summary() Summary {
 		Check: f.st.Config.Check, SpendLimit: f.limitToday(), BaseLimit: f.st.Config.spendLimit(), Route: !f.st.Config.NoRoute, Auto: f.st.Config.Auto}
 	if s.Waiting == nil {
 		s.Waiting = []Waiting{}
+	}
+	s.LeadQueue, s.LeadLine = f.leadQueueInfo()
+	if s.LeadQueue == nil {
+		s.LeadQueue = []LeadTurnInfo{}
 	}
 	working := false
 	for _, m := range f.members {

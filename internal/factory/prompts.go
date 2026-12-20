@@ -44,6 +44,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	}
 	if m.Name == f.def.Foreman {
 		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a task. Answer those in exactly the form asked.\n\n")
+		b.WriteString("Several tasks may run side by side, and you take their turns one at a time. Each message starts with a line like [T-3 · L-7 · route]: the task it is about, the turn's id, and what kind of turn it is. Answer only that task in that turn. Your session may start fresh between turns, so keep what you need in notes and in the task's files.\n\n")
 	}
 	if f.st.Config.Auto {
 		if m.Name == f.def.Foreman {

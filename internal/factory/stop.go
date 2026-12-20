@@ -104,6 +104,8 @@ func (f *Factory) stopTask(id, who, reason string) error {
 		// the folder again from it.
 		f.dropWork(it)
 	}
+	// Its turns waiting for the Lead go; one the Lead is on now finishes.
+	f.dropLeadTurns(id, false)
 	// A task waiting in line for a member stops waiting.
 	f.free.Broadcast()
 	f.saveItem(it)

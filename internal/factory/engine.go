@@ -419,10 +419,13 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 		it.Summary = fmt.Sprintf("%s is on %s (%s).", f.memberName(m.Name), wi.ID, stage.Name)
 		f.saveItem(it)
 		f.saveState()
-		m.mu.Lock()
-		m.activity = "Working on " + wi.ID + " for " + it.ID
-		m.current = it.ID
-		m.mu.Unlock()
+		if m.Name != lead {
+			// The Lead's turn sets these when it runs (leadq.go).
+			m.mu.Lock()
+			m.activity = "Working on " + wi.ID + " for " + it.ID
+			m.current = it.ID
+			m.mu.Unlock()
+		}
 		f.mu.Unlock()
 		if m.Name != lead {
 			// Working members keep one session per conversation; only the
@@ -434,10 +437,16 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			note = fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member again as %s (try %d of %d).", stage.Name, it.ID, it.Title, wi.ID, try, tries)
 		}
 		f.emit(Event{Kind: "note", Member: m.Name, Text: note, About: wi.ID})
-		reply, aborted, err = m.ask(prompt)
-		m.mu.Lock()
-		m.activity = ""
-		m.mu.Unlock()
+		if m.Name == lead {
+			// The Lead works the stage in its turn, in order with the
+			// other tasks' turns.
+			reply, aborted, err = f.leadTurn(it.ID, "stage", prompt, nil, false)
+		} else {
+			reply, aborted, err = m.ask(prompt)
+			m.mu.Lock()
+			m.activity = ""
+			m.mu.Unlock()
+		}
 		if err == errClosed || f.isClosed() {
 			return m, "", false, errClosed
 		}
@@ -720,7 +729,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		prompt := f.gatePrompt(it, stage, g)
 		f.mu.Unlock()
-		q, ev, ask, err := f.askLeadGate(prompt, g)
+		q, ev, ask, err := f.askLeadGate(it.ID, prompt, g)
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if stoppedByHand(it) {
@@ -744,7 +753,7 @@ func (f *Factory) step(id string) (bool, error) {
 	case "size":
 		prompt := f.sizePrompt(it)
 		f.mu.Unlock()
-		route, err := f.askLeadSize(prompt, f.leadImages(r.Images))
+		route, err := f.askLeadSize(it.ID, prompt, f.leadImages(r.Images))
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if stoppedByHand(it) {
@@ -814,7 +823,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		prompt := f.routePrompt(it, from, edges)
 		f.mu.Unlock()
-		next, err := f.askLeadRoute(prompt, edges, f.routeImages(r, from))
+		next, err := f.askLeadRoute(it.ID, prompt, edges, f.routeImages(r, from))
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if stoppedByHand(it) {
@@ -839,14 +848,7 @@ func (f *Factory) step(id string) (bool, error) {
 	case "report":
 		prompt := f.reportPrompt(it)
 		f.mu.Unlock()
-		m := f.Member(lead)
-		m.mu.Lock()
-		m.activity = "Writing the report for " + id
-		m.mu.Unlock()
-		reply, aborted, err := m.ask(prompt)
-		m.mu.Lock()
-		m.activity = ""
-		m.mu.Unlock()
+		reply, aborted, err := f.leadTurn(id, "report", prompt, nil, false)
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if stoppedByHand(it) {
@@ -1135,15 +1137,10 @@ var (
 	qRE    = regexp.MustCompile(`(?im)^\W*QUESTION:\s*(.+)$`)
 )
 
-func (f *Factory) askLeadGate(prompt string, g ofs.Gate) (string, []string, bool, error) {
-	m := f.Member(f.Lead())
-	m.mu.Lock()
-	m.activity = "Writing a question for you"
-	m.mu.Unlock()
-	defer func() { m.mu.Lock(); m.activity = ""; m.mu.Unlock() }()
+func (f *Factory) askLeadGate(task, prompt string, g ofs.Gate) (string, []string, bool, error) {
 	var reply string
 	for try := 0; try < 2; try++ {
-		text, _, err := m.ask(prompt)
+		text, _, err := f.leadTurn(task, "gate", prompt, nil, try > 0)
 		if err != nil {
 			return "", nil, false, err
 		}
@@ -1222,14 +1219,9 @@ func (f *Factory) leadImages(paths []string) []Image {
 	return out
 }
 
-func (f *Factory) askLeadRoute(prompt string, edges []ofs.Edge, images []Image) (string, error) {
-	m := f.Member(f.Lead())
-	m.mu.Lock()
-	m.activity = "Choosing the next stage"
-	m.mu.Unlock()
-	defer func() { m.mu.Lock(); m.activity = ""; m.mu.Unlock() }()
+func (f *Factory) askLeadRoute(task, prompt string, edges []ofs.Edge, images []Image) (string, error) {
 	for try := 0; try < 2; try++ {
-		text, _, err := m.askWith(prompt, images)
+		text, _, err := f.leadTurn(task, "route", prompt, images, try > 0)
 		images = nil
 		if err != nil {
 			return "", err
