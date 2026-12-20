@@ -1,0 +1,1747 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rig-roll hub and factory</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0B0F17}
+*{scrollbar-width:thin;scrollbar-color:#2B3548 transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2B3548;border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:#3C4960;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-corner{background:transparent}
+a{color:#7DB7FF}a:hover{color:#A9CFFF}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.hv{transition:background-color .15s ease,border-color .15s ease}
+.hv:hover{background-color:#1B2435 !important}
+.pri{transition:background-color .15s ease}
+.pri:hover{background-color:#FFFFFF !important}
+.yes:hover{background-color:#6EE7A0 !important}
+.no:hover{background-color:rgba(248,113,113,.14) !important}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid #7DB7FF;outline-offset:2px}
+::placeholder{color:#7F8CA3;opacity:1}
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+.live{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{from{opacity:1}50%{opacity:.35}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){.live{animation:none}.hv,.pri{transition:none}}
+@media (max-width: 900px){
+.root{height:auto !important;overflow:visible !important}
+.panes{flex-wrap:wrap}
+.pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important;border-bottom:1px solid #232C3D}
+.addr{display:none !important}
+}
+</style>
+</helmet>
+<div class="root" tabIndex="0" onKeyDown="{{ onRootKey }}" style="outline: none; position: relative; height: 100vh; min-height: 640px; display: flex; flex-direction: column; background: #0B0F17; color: #E6EBF4; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden">
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; flex: 1; min-height: 0">
+<header style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 20px; border-bottom: 1px solid #232C3D; background: #101622">
+<div style="display: flex; align-items: center; gap: 10px">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle><path d="M12 3v6M12 15v6M3 12h6M15 12h6"></path></svg>
+<span style="font-weight: 600; font-size: 15px; letter-spacing: 0.01em">rig-roll</span>
+</div>
+<span class="addr" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px">127.0.0.1:4600</span>
+<div style="flex: 1"></div>
+<div style="display: flex; align-items: center; gap: 14px; font-size: 13px; color: #9AA6BA">
+<sc-for list="{{ homeStats }}" as="s" hint-placeholder-count="3">
+<span style="display: inline-flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{ s.color }}"></span>{{ s.text }}</span>
+</sc-for>
+</div>
+<button class="pri" onClick="{{ openModal }}" style="display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+New factory
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(11,15,23,.3)">N</span>
+</button>
+</header>
+
+<div class="panes" style="display: flex; flex: 1; min-height: 0">
+
+<main class="pane" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; min-height: 0">
+
+<sc-if value="{{ hasWaiting }}" hint-placeholder-val="{{ true }}">
+<section aria-label="Waiting for you" style="display: flex; align-items: stretch; gap: 12px; padding: 14px 24px; border-bottom: 1px solid #232C3D; background: rgba(251,191,36,.05); overflow-x: auto">
+<div style="display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 0 0 auto; padding-right: 8px">
+<span style="font-size: 22px; font-weight: 600; color: #FBBF24; line-height: 1.1">{{ waitingCount }}</span>
+<span style="font-size: 12px; color: #C3CCDA; white-space: nowrap">waiting for you</span>
+</div>
+<sc-for list="{{ waiting }}" as="w" hint-placeholder-count="1">
+<button class="hv" onClick="{{ w.open }}" style="display: flex; align-items: center; gap: 14px; flex: 0 1 460px; min-width: 300px; text-align: left; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(251,191,36,.35); background: #131A27">
+<div style="display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0">
+<span style="font-size: 12px; color: #9AA6BA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ w.factory }} · <span style="font-family: 'JetBrains Mono', monospace">{{ w.id }}</span> · {{ w.kind }}</span>
+<span style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ w.question }}</span>
+</div>
+<span style="display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: 13px; font-weight: 500; color: #FBBF24">Answer
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+</span>
+</button>
+</sc-for>
+</section>
+</sc-if>
+
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px 24px 12px">
+<h1 style="margin: 0 8px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em">Factories</h1>
+<div role="group" aria-label="Show" style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ homeFilters }}" as="hf" hint-placeholder-count="4">
+<button class="hv" onClick="{{ hf.pick }}" aria-pressed="{{ hf.active }}" style="display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid {{ hf.border }}; background: {{ hf.bg }}; color: {{ hf.color }}">{{ hf.label }}<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA">{{ hf.count }}</span></button>
+</sc-for>
+</div>
+<div style="flex: 1"></div>
+<label style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; flex: 0 1 260px; min-width: 180px">
+<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+<input id="home-find" value="{{ homeQuery }}" onChange="{{ onHomeQuery }}" aria-label="Find a factory" placeholder="Find a factory or folder" style="flex: 1; min-width: 0; height: 32px; border: none; outline: none; background: transparent; font-size: 13px">
+<span aria-hidden="true" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056">/</span>
+</label>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow: auto; padding: 4px 24px 24px">
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px">
+<sc-for list="{{ factories }}" as="f" hint-placeholder-count="3">
+<button class="hv" onClick="{{ f.open }}" style="display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 16px; border-radius: 12px; border: 1px solid {{ f.border }}; background: #101622; min-height: 172px">
+<div style="display: flex; align-items: flex-start; gap: 10px; width: 100%">
+<div style="display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0">
+<span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ f.name }}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ f.folder }}</span>
+</div>
+<span style="display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 500; color: {{ f.statusColor }}; background: {{ f.statusTint }}">
+<span style="width: 7px; height: 7px; border-radius: 50%; background: {{ f.statusColor }}"></span>{{ f.status }}</span>
+</div>
+<span style="font-size: 13px; color: #C3CCDA; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 38px">{{ f.activity }}</span>
+<div style="display: flex; flex-wrap: wrap; gap: 5px">
+<sc-for list="{{ f.dots }}" as="d" hint-placeholder-count="4">
+<span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 7px; border-radius: 5px; color: {{ d.color }}; background: {{ d.tint }}"><span style="width: 6px; height: 6px; border-radius: 2px; background: {{ d.color }}"></span>{{ d.name }}</span>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; margin-top: auto; padding-top: 10px; border-top: 1px solid #232C3D; font-size: 12px; color: #9AA6BA">
+<sc-for list="{{ f.linkChips }}" as="lc" hint-placeholder-count="1">
+<span title="{{ lc.title }}" style="display: inline-flex; align-items: center; gap: 5px; color: #7DB7FF">
+<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ lc.path }}"></path></svg>{{ lc.text }}</span>
+</sc-for>
+<sc-if value="{{ f.noLinks }}" hint-placeholder-val="{{ false }}"><span>Works on its own</span></sc-if>
+<span style="flex: 1"></span>
+<span>{{ f.counts }}</span>
+<sc-if value="{{ f.hasKey }}" hint-placeholder-val="{{ true }}">
+<span aria-hidden="true" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056">{{ f.key }}</span>
+</sc-if>
+</div>
+</button>
+</sc-for>
+<sc-if value="{{ showNewCard }}" hint-placeholder-val="{{ true }}">
+<button class="hv" onClick="{{ openModal }}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; border-radius: 12px; border: 1px dashed #334056; background: transparent; color: #9AA6BA; min-height: 172px">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+<span style="font-weight: 500; color: #E6EBF4">New factory</span>
+<span style="font-size: 12px; text-align: center; max-width: 220px">Say what you want built. The builder proposes a team.</span>
+</button>
+</sc-if>
+</div>
+<sc-if value="{{ noFactoryMatch }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 16px 0 0; color: #9AA6BA">No factory matches. <button onClick="{{ clearHomeFilter }}" style="background: none; border: none; padding: 0; color: #7DB7FF; text-decoration: underline">Show all</button></p>
+</sc-if>
+</div>
+</main>
+
+<aside class="pane" style="flex: 0 0 372px; max-width: 372px; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid #232C3D; background: #0E131D">
+
+<section style="display: flex; flex-direction: column; flex: 1 1 55%; min-height: 0; border-bottom: 1px solid #232C3D">
+<div style="display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Links</h2>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA">{{ linkCount }}</span>
+<span style="flex: 1"></span>
+<button class="hv" onClick="{{ openLinkBuilder }}" style="display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500">Link two
+<span aria-hidden="true" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; padding: 0 5px; border-radius: 4px; border: 1px solid #334056">L</span></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow: auto; padding: 0 18px 14px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{ links }}" as="lk" hint-placeholder-count="1">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #232C3D; border-radius: 10px; background: #101622">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; font-size: 13px">
+<span>{{ lk.from }}</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7DB7FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"></path></svg>
+<span>{{ lk.to }}</span>
+</div>
+<span title="{{ lk.note }}" style="font-size: 12px; color: #9AA6BA; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">{{ lk.note }}</span>
+<div style="display: flex; align-items: center; gap: 8px">
+<div style="display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden">
+<button onClick="{{ lk.setAsk }}" aria-pressed="{{ lk.ask }}" style="height: 28px; padding: 0 10px; border: none; font-size: 12px; background: {{ lk.askBg }}; color: {{ lk.askColor }}">Ask me first</button>
+<button onClick="{{ lk.setAuto }}" aria-pressed="{{ lk.auto }}" style="height: 28px; padding: 0 10px; border: none; font-size: 12px; background: {{ lk.autoBg }}; color: {{ lk.autoColor }}">Automatic</button>
+</div>
+<span style="flex: 1"></span>
+<button class="hv" onClick="{{ lk.remove }}" aria-label="Remove link" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA">
+<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
+</button>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{ linksEmpty }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 13px; color: #9AA6BA">No links yet. A link passes finished work from one factory to the Lead of another.</p>
+</sc-if>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; flex: 1 1 45%; min-height: 0">
+<div style="display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Templates</h2>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA">{{ templateCount }}</span>
+</div>
+<div style="flex: 1; min-height: 0; overflow: auto; padding: 0 18px 16px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{ templates }}" as="t" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #232C3D; border-radius: 10px; background: #101622">
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+<span title="{{ t.blurb }}" style="font-weight: 600; font-size: 13px">{{ t.name }}</span>
+<div style="display: flex; flex-wrap: wrap; gap: 5px">
+<sc-for list="{{ t.roles }}" as="r" hint-placeholder-count="3">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 2px 7px; border-radius: 5px; color: {{ r.color }}; background: {{ r.tint }}">{{ r.name }}</span>
+</sc-for>
+</div>
+</div>
+<button class="hv" onClick="{{ t.use }}" aria-label="Use {{ t.name }}" style="flex: 0 0 auto; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500">Use</button>
+</div>
+</sc-for>
+</div>
+</section>
+
+</aside>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isFactory }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; flex: 1; min-height: 0">
+
+<header style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #101622">
+<button class="hv" onClick="{{ goHome }}" aria-label="Back to all factories" style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #101622">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle><path d="M12 3v6M12 15v6M3 12h6M15 12h6"></path></svg>
+<span style="font-weight: 600; color: #9AA6BA">rig-roll</span>
+</button>
+<span style="color: #5E6B82">/</span>
+<button class="hv" onClick="{{ openSwitcher }}" aria-label="Switch factory or member" style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; font-weight: 600; font-size: 15px">
+{{ factoryName }}
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+</button>
+<span class="addr" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px">{{ address }}</span>
+<div style="flex: 1"></div>
+<span style="display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: {{ pillColor }}; background: {{ pillBg }}">
+<span class="live" style="width: 8px; height: 8px; border-radius: 50%; background: {{ pillColor }}"></span>
+{{ pillText }}
+</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">{{ spend }} today</span>
+<div style="display: flex; gap: 4px">
+<button class="hv" onClick="{{ toggleList }}" aria-label="Show or hide the list" aria-pressed="{{ showList }}" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: {{ listBtnBg }}">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg>
+</button>
+<button class="hv" onClick="{{ toggleChat }}" aria-label="Show or hide the chat" aria-pressed="{{ showChat }}" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: {{ chatBtnBg }}">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16"></path></svg>
+</button>
+<button class="hv" onClick="{{ toggleFull }}" aria-label="Chat full screen" aria-pressed="{{ chatFull }}" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: {{ fullBtnBg }}">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
+</button>
+<button class="hv" onClick="{{ openSettings }}" aria-label="Settings" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: 8px; border-radius: 8px; border: 1px solid #232C3D; background: #101622">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"></path><circle cx="15" cy="6" r="2.5"></circle><circle cx="9" cy="12" r="2.5"></circle><circle cx="17" cy="18" r="2.5"></circle></svg>
+</button>
+</div>
+</header>
+
+<nav aria-label="Team members" style="display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #0E131D">
+<sc-for list="{{ members }}" as="mem" hint-placeholder-count="4">
+<button class="hv" onClick="{{ mem.pick }}" aria-pressed="{{ mem.active }}" style="display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid {{ mem.border }}; background: {{ mem.bg }}">
+<span style="width: 10px; height: 10px; border-radius: 3px; background: {{ mem.color }}"></span>
+<span style="display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2">
+<span style="font-weight: 600; color: {{ mem.nameColor }}">{{ mem.name }}</span>
+<span style="font-size: 12px; color: #9AA6BA">{{ mem.status }}</span>
+</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px">{{ mem.key }}</span>
+</button>
+</sc-for>
+<button class="hv" onClick="{{ openMemberBuilder }}" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px dashed #334056; background: #0E131D; color: #C3CCDA; font-weight: 500">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+Add member
+</button>
+<div style="flex: 1"></div>
+<button class="hv" onClick="{{ openModels }}" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; font-weight: 500">
+<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"></rect><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"></path></svg>
+Models
+</button>
+</nav>
+
+<div class="panes" style="display: flex; flex: 1; min-height: 0">
+
+<sc-if value="{{ effList }}" hint-placeholder-val="{{ true }}">
+<aside class="pane" style="flex: 0 0 320px; max-width: 320px; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D; background: #0E131D">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 10px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: {{ roleColor }}">{{ listTitle }}</h2>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">{{ listCount }}</span>
+</div>
+<sc-if value="{{ isLead }}" hint-placeholder-val="{{ true }}">
+<button class="hv" onClick="{{ newConv }}" aria-pressed="{{ composing }}" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid {{ newConvBorder }}; background: #161D2B; font-weight: 500; text-align: left">
+<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+<span style="flex: 1">New conversation</span>
+<span aria-hidden="true" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056">C</span>
+</button>
+</sc-if>
+<div style="display: flex; gap: 4px; flex-wrap: wrap">
+<sc-for list="{{ filters }}" as="fl" hint-placeholder-count="4">
+<button class="hv" onClick="{{ fl.pick }}" aria-pressed="{{ fl.active }}" style="height: 30px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid {{ fl.border }}; background: {{ fl.bg }}; color: {{ fl.color }}">{{ fl.label }}</button>
+</sc-for>
+</div>
+</div>
+<div style="flex: 1; overflow: auto; padding: 0 8px 12px; display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{ items }}" as="it" hint-placeholder-count="3">
+<button class="hv" onClick="{{ it.pick }}" aria-pressed="{{ it.active }}" style="display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid {{ it.border }}; background: {{ it.bg }}">
+<span style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA">{{ it.id }}</span>
+<span style="font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: {{ it.stateColor }}; background: {{ it.stateBg }}">{{ it.stateLabel }}</span>
+</span>
+<span style="font-weight: 500">{{ it.title }}</span>
+<span style="font-size: 12px; color: #9AA6BA">{{ it.summary }}</span>
+</button>
+</sc-for>
+<sc-if value="{{ listEmpty }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 12px 8px; color: #9AA6BA; font-size: 13px">Nothing here yet. Ask {{ memberName }} for something in the chat.</p>
+</sc-if>
+</div>
+</aside>
+</sc-if>
+
+<sc-if value="{{ showCentre }}" hint-placeholder-val="{{ true }}">
+<section class="pane" style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D">
+<sc-if value="{{ hasOpen }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; flex: 1; min-height: 0">
+<div style="flex: 1; min-height: 0; overflow: auto">
+<div style="max-width: 720px; width: 100%; box-sizing: border-box; margin: 0 auto; padding: 28px 32px 48px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">{{ cur.id }}</span>
+<span style="font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: {{ cur.stateColor }}; background: {{ cur.stateBg }}">{{ cur.stateLabel }}</span>
+<sc-for list="{{ people }}" as="pp" hint-placeholder-count="2">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 2px 8px; border-radius: 5px; color: {{ pp.color }}; background: {{ pp.tint }}">{{ pp.name }}</span>
+</sc-for>
+<div style="flex: 1"></div>
+<sc-if value="{{ hasThread }}" hint-placeholder-val="{{ true }}">
+<button class="hv" onClick="{{ toggleClosed }}" style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px">{{ closeLabel }}</button>
+</sc-if>
+</div>
+<h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em">{{ cur.title }}</h1>
+</div>
+
+<sc-for list="{{ blocks }}" as="b" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: {{ b.color }}">
+<span style="width: 8px; height: 8px; border-radius: 2px; background: {{ b.color }}"></span>
+{{ b.who }}
+<span style="font-weight: 400; color: #9AA6BA">{{ b.to }}</span>
+</span>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #D5DCE8">{{ b.text }}</p>
+</div>
+</sc-for>
+
+<sc-if value="{{ hasDecision }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 12px; border: 1px solid {{ decBorder }}; background: #131A27">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24">Decision for you</span>
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">{{ decision.question }}</h2>
+</div>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ evidence }}" as="ev" hint-placeholder-count="3">
+<li style="display: flex; gap: 10px; align-items: flex-start; color: #C3CCDA">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 auto; margin-top: 3px"><path d="M5 12l4 4 10-10"></path></svg>
+<span>{{ ev.text }}</span>
+</li>
+</sc-for>
+</ul>
+<sc-if value="{{ decPending }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button class="yes" onClick="{{ sayYes }}" style="height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: none; background: #4ADE80; color: #06240F; font-weight: 600">Yes</button>
+<button class="no" onClick="{{ sayNo }}" style="height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600">No</button>
+<button class="hv" onClick="{{ toggleOther }}" style="height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600">Other</button>
+</div>
+<sc-if value="{{ otherOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<label for="other-answer" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Your answer</label>
+<input id="other-answer" value="{{ otherText }}" onChange="{{ onOther }}" placeholder="Say what you want instead" style="flex: 1 1 240px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17">
+<button class="pri" onClick="{{ sendOther }}" style="height: 44px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">Send answer</button>
+</div>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ decAnswered }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<span style="font-weight: 500; color: #C3CCDA">You answered: <span style="color: #E6EBF4; font-weight: 600">{{ answerText }}</span></span>
+<button class="hv" onClick="{{ undoAnswer }}" style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px">Change</button>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ noOpen }}" hint-placeholder-val="{{ false }}">
+<div style="margin: auto; padding: 48px 32px; max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center">
+<span style="width: 14px; height: 14px; border-radius: 4px; background: {{ roleColor }}"></span>
+<h1 style="margin: 0; font-size: 20px; font-weight: 600">{{ emptyTitle }}</h1>
+<p style="margin: 0; color: #9AA6BA">{{ emptyText }}</p>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{ effChat }}" hint-placeholder-val="{{ true }}">
+<aside class="pane" style="flex: {{ chatFlex }}; max-width: {{ chatMax }}; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: #0E131D">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px {{ chatPad }}; border-bottom: 1px solid #232C3D">
+<span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600">
+<span style="width: 10px; height: 10px; border-radius: 3px; background: {{ roleColor }}"></span>
+{{ memberName }}
+<span style="font-weight: 400; font-size: 12px; color: #9AA6BA">live session</span>
+</span>
+<button class="hv" onClick="{{ openSettings }}" aria-label="Change model" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #C3CCDA">
+pi · {{ memberModel }}
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+</button>
+</div>
+<div style="flex: 1; overflow: auto; padding: 16px {{ chatPad }}; display: flex; flex-direction: column; gap: 10px; min-height: 160px">
+<sc-for list="{{ feed }}" as="e" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column">
+<sc-if value="{{ e.isSaid }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; line-height: 1.55; color: #D5DCE8">{{ e.text }}</p>
+<sc-for list="{{ e.files }}" as="fr" hint-placeholder-count="0">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 6px 6px 10px; border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path></svg>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ fr.path }}</span>
+<button class="hv" onClick="{{ fr.reveal }}" style="height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px">{{ fr.label }}</button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ e.isTool }}" hint-placeholder-val="{{ false }}">
+<details style="border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17">
+<summary style="display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+<span style="color: {{ roleColor }}">{{ e.tool }}</span>
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1">{{ e.text }}</span>
+</summary>
+<pre style="margin: 0; padding: 10px 12px; border-top: 1px solid #232C3D; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word">{{ e.raw }}</pre>
+</details>
+</sc-if>
+<sc-if value="{{ e.isYou }}" hint-placeholder-val="{{ false }}">
+<div style="align-self: flex-end; max-width: 85%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+<sc-for list="{{ e.atts }}" as="a" hint-placeholder-count="0">
+<div style="display: flex">
+<sc-if value="{{ a.isImage }}" hint-placeholder-val="{{ false }}">
+<img src="{{ a.url }}" alt="{{ a.name }}" style="display: block; max-width: 220px; max-height: 160px; border-radius: 8px; border: 1px solid #334056">
+</sc-if>
+<sc-if value="{{ a.isFile }}" hint-placeholder-val="{{ true }}">
+<span style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path></svg>
+{{ a.name }}
+</span>
+</sc-if>
+</div>
+</sc-for>
+<sc-if value="{{ e.hasText }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5">{{ e.text }}</p>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+<sc-if value="{{ replying }}" hint-placeholder-val="{{ false }}">
+<span class="live" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #4ADE80">{{ memberName }} is answering</span>
+</sc-if>
+</div>
+<div onDragOver="{{ onDragOver }}" onDrop="{{ onDrop }}" style="display: flex; flex-direction: column; gap: 8px; padding: 12px {{ chatPad }}; border-top: 1px solid #232C3D">
+<sc-if value="{{ hasAtts }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ atts }}" as="a" hint-placeholder-count="1">
+<div style="display: flex; align-items: flex-start; gap: 4px">
+<sc-if value="{{ a.isImage }}" hint-placeholder-val="{{ false }}">
+<img src="{{ a.url }}" alt="{{ a.name }}" style="display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056">
+</sc-if>
+<sc-if value="{{ a.isFile }}" hint-placeholder-val="{{ true }}">
+<span style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path></svg>
+{{ a.name }}
+</span>
+</sc-if>
+<button class="hv" onClick="{{ a.remove }}" aria-label="Remove attachment" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ newChip }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; min-width: 0">
+<span style="display: inline-flex; align-items: center; gap: 7px; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 6px; border: 1px solid rgba(255,138,122,.45); background: rgba(255,138,122,.10); font-size: 12px; color: #FFB4A8; white-space: nowrap">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+Starts a new conversation</span>
+</div>
+</sc-if>
+<sc-if value="{{ aboutOn }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; min-width: 0">
+<span title="{{ aboutHint }}" style="display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; height: 28px; box-sizing: border-box; padding: 0 4px 0 10px; border-radius: 6px; border: 1px solid #334056; background: #131A27; font-size: 12px; color: #9AA6BA; white-space: nowrap">
+<span style="flex: 0 0 auto">About</span>
+<span style="flex: 0 0 auto; font-family: 'JetBrains Mono', monospace; color: #E6EBF4">{{ aboutId }}</span>
+<span style="flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #C3CCDA">{{ aboutTitle }}</span>
+<button class="hv" onClick="{{ aboutClear }}" aria-label="Send without the open item" style="flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 4px; border: none; background: transparent; color: #9AA6BA">
+<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</span>
+</div>
+</sc-if>
+<label for="say" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Message</label>
+<textarea id="say" rows="2" value="{{ draft }}" onChange="{{ onDraft }}" onKeyDown="{{ onDraftKey }}" onPaste="{{ onPaste }}" placeholder="{{ sayPlaceholder }}" style="width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid {{ sayBorder }}; background: #0B0F17; line-height: 1.45"></textarea>
+<div style="display: flex; align-items: center; gap: 8px">
+<button class="hv" onClick="{{ openSettings }}" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0E131D; font-size: 13px; color: #9AA6BA">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10"></path><circle cx="15" cy="6" r="2.5"></circle><circle cx="9" cy="12" r="2.5"></circle><circle cx="17" cy="18" r="2.5"></circle></svg>
+Settings
+</button>
+<label class="hv" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0E131D; font-size: 13px; color: #9AA6BA; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.5 3.5 0 0 1 5 5L10 17.5a2 2 0 0 1-3-3l7.5-7.5"></path></svg>
+Attach
+<input type="file" multiple onChange="{{ onPickFiles }}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">
+</label>
+<div style="flex: 1"></div>
+<sc-if value="{{ replying }}" hint-placeholder-val="{{ false }}">
+<button class="no" onClick="{{ stop }}" style="display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"></rect></svg>
+Stop
+</button>
+</sc-if>
+<button class="pri" onClick="{{ send }}" style="display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
+{{ sendLabel }}
+</button>
+</div>
+</div>
+</aside>
+</sc-if>
+
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ modal }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; background: rgba(4, 7, 12, 0.72); overflow: auto">
+<div role="dialog" aria-modal="true" aria-labelledby="nf-title" style="width: 100%; max-width: 660px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<h2 id="nf-title" style="margin: 0; font-size: 20px; font-weight: 600">New factory</h2>
+<button class="hv" onClick="{{ closeModal }}" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</div>
+
+<sc-if value="{{ nfChatOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 10px; max-height: 240px; overflow: auto">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #4ADE80">Factory builder</span>
+<p style="margin: 0; line-height: 1.55; color: #D5DCE8">What should this factory do? Describe the work in a sentence or two, and name the folder it should work in if you know it.</p>
+<sc-for list="{{ nfFeed }}" as="nm" hint-placeholder-count="0">
+<div style="display: flex; flex-direction: column">
+<sc-if value="{{ nm.isAgent }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; line-height: 1.55; color: #D5DCE8">{{ nm.text }}</p>
+</sc-if>
+<sc-if value="{{ nm.isYou }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5">{{ nm.text }}</p>
+</sc-if>
+</div>
+</sc-for>
+<sc-if value="{{ nfThinking }}" hint-placeholder-val="{{ false }}">
+<span class="live" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #4ADE80">Working out a team</span>
+</sc-if>
+</div>
+
+<sc-if value="{{ hasProposal }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid rgba(74, 222, 128, 0.4); border-radius: 12px; background: #101622">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA">{{ propKind }}</span>
+<span style="font-size: 17px; font-weight: 600">{{ propName }}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{ propRoles }}" as="pr" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="flex: 0 0 110px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 3px 8px; border-radius: 5px; color: {{ pr.color }}; background: {{ pr.tint }}">{{ pr.name }}</span></span>
+<span style="flex: 1; min-width: 0; font-size: 13px; color: #C3CCDA">{{ pr.what }}</span>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 200px">
+<label for="np-name" style="font-size: 13px; font-weight: 500">Name</label>
+<input id="np-name" value="{{ newName }}" onChange="{{ onName }}" placeholder="Notes research" style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; background: #0B0F17; border: 1px solid {{ nameBorder }}">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 240px">
+<label for="np-folder" style="font-size: 13px; font-weight: 500">Project folder</label>
+<input id="np-folder" value="{{ newFolder }}" onChange="{{ onFolder }}" style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; background: #0B0F17; border: 1px solid #334056; font-family: 'JetBrains Mono', monospace; font-size: 13px">
+</div>
+</div>
+<sc-if value="{{ nameError }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 13px; color: #FCA5A5">Give the factory a name.</span>
+</sc-if>
+<div style="display: flex; justify-content: flex-end">
+<button class="pri" onClick="{{ launch }}" style="height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">Launch this factory</button>
+</div>
+</div>
+</sc-if>
+
+<div style="display: flex; gap: 8px; align-items: flex-end">
+<label for="nf-say" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Describe the factory</label>
+<textarea id="nf-say" rows="2" value="{{ nfDraft }}" onChange="{{ onNfDraft }}" onKeyDown="{{ onNfKey }}" placeholder="{{ nfPlaceholder }}" style="flex: 1; min-width: 0; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; line-height: 1.45"></textarea>
+<button class="hv" onClick="{{ nfSend }}" style="height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600">Send</button>
+</div>
+<button class="hv" onClick="{{ nfToForm }}" style="align-self: flex-start; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #131A27; color: #9AA6BA; font-size: 13px">Pick a template myself</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ formOpen }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="nf-name" style="font-size: 13px; font-weight: 500">Name</label>
+<input id="nf-name" value="{{ newName }}" onChange="{{ onName }}" placeholder="Notes Factory" style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid {{ nameBorder }}; background: #0B0F17">
+<sc-if value="{{ nameError }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 13px; color: #FCA5A5">Give the factory a name.</span>
+</sc-if>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">{{ newAddress }}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="nf-folder" style="font-size: 13px; font-weight: 500">Project folder</label>
+<input id="nf-folder" value="{{ newFolder }}" onChange="{{ onFolder }}" style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px">
+<span style="font-size: 12px; color: #9AA6BA">The team reads and changes files in this folder.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 500">Template</span>
+<sc-for list="{{ tplChoices }}" as="tc" hint-placeholder-count="3">
+<button class="hv" onClick="{{ tc.pick }}" aria-pressed="{{ tc.active }}" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid {{ tc.border }}; background: {{ tc.bg }}">
+<span style="width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 4px solid {{ tc.ring }}; background: #0B0F17"></span>
+<span style="font-weight: 600; flex: 0 0 auto">{{ tc.name }}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">{{ tc.roleLine }}</span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<button class="hv" onClick="{{ closeModal }}" style="height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Cancel</button>
+<button class="pri" onClick="{{ launch }}" style="height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">Launch factory</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ launching }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<p style="margin: 0; color: #C3CCDA">Starting <span style="font-weight: 600; color: #E6EBF4">{{ newName }}</span></p>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{ steps }}" as="s" hint-placeholder-count="3">
+<li style="display: flex; align-items: center; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: {{ s.color }}">
+<span style="width: 10px; height: 10px; border-radius: 50%; background: {{ s.dot }}"></span>
+<span>{{ s.text }}</span>
+<span style="margin-left: auto; font-size: 12px">{{ s.mark }}</span>
+</li>
+</sc-for>
+</ul>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ switcher }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 20px; background: rgba(4, 7, 12, 0.84); overflow: auto">
+<div role="dialog" aria-modal="true" aria-labelledby="sw-title" style="width: 100%; max-width: 1080px; box-sizing: border-box; display: flex; flex-wrap: wrap; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden">
+<div style="flex: 1 1 240px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 6px; background: #101622; border-right: 1px solid #232C3D">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA; padding: 4px 8px 8px">Factories</span>
+<sc-for list="{{ switchFactories }}" as="sf" hint-placeholder-count="2">
+<button class="hv" onClick="{{ sf.pick }}" aria-pressed="{{ sf.active }}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid {{ sf.border }}; background: {{ sf.bg }}">
+<span style="font-weight: 600">{{ sf.name }}</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: {{ sf.statusColor }}"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{ sf.statusColor }}"></span>{{ sf.status }}</span>
+</button>
+</sc-for>
+<div style="flex: 1; min-height: 12px"></div>
+<button class="hv" onClick="{{ swGoHome }}" style="height: 40px; padding: 0 12px; text-align: left; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA">All factories</button>
+</div>
+<div style="flex: 999 1 520px; min-width: 0; box-sizing: border-box; padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<h2 id="sw-title" style="margin: 0; font-size: 22px; font-weight: 600">{{ swName }}</h2>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">{{ swFolder }}</span>
+</div>
+<button class="hv" onClick="{{ closeSwitcher }}" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px">
+<sc-for list="{{ switchCards }}" as="sc" hint-placeholder-count="4">
+<button class="hv" onClick="{{ sc.go }}" style="display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 14px; min-height: 190px; border-radius: 10px; border: 1px solid {{ sc.border }}; background: #101622">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 3px 8px; border-radius: 5px; color: {{ sc.color }}; background: {{ sc.tint }}">{{ sc.name }}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px">{{ sc.key }}</span>
+<span style="margin-left: auto; font-size: 12px; color: #9AA6BA">{{ sc.status }}</span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 6px; flex: 1; width: 100%">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA">{{ sc.listTitle }} · {{ sc.count }}</span>
+<sc-for list="{{ sc.lines }}" as="ln" hint-placeholder-count="2">
+<span style="font-size: 13px; color: #D5DCE8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%">{{ ln.text }}</span>
+</sc-for>
+</span>
+<span style="display: flex; justify-content: space-between; gap: 8px; width: 100%; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA">
+<span>{{ sc.model }}</span><span>{{ sc.spend }}</span>
+</span>
+</button>
+</sc-for>
+</div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ bdOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; background: rgba(4, 7, 12, 0.72); overflow: auto">
+<div role="dialog" aria-modal="true" aria-labelledby="bd-title" style="width: 100%; max-width: 640px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<h2 id="bd-title" style="margin: 0; font-size: 20px; font-weight: 600">{{ bdTitle }}</h2>
+<button class="hv" onClick="{{ bdClose }}" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; max-height: 260px; overflow: auto">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #4ADE80">{{ bdAgent }}</span>
+<p style="margin: 0; line-height: 1.55; color: #D5DCE8">{{ bdIntro }}</p>
+<sc-for list="{{ bdFeed }}" as="bm" hint-placeholder-count="0">
+<div style="display: flex; flex-direction: column">
+<sc-if value="{{ bm.isAgent }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; line-height: 1.55; color: #D5DCE8">{{ bm.text }}</p>
+</sc-if>
+<sc-if value="{{ bm.isYou }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5">{{ bm.text }}</p>
+</sc-if>
+</div>
+</sc-for>
+<sc-if value="{{ bdThinking }}" hint-placeholder-val="{{ false }}">
+<span class="live" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #4ADE80">Working it out</span>
+</sc-if>
+</div>
+<sc-if value="{{ bdIsLink }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ bdChips }}" as="bc" hint-placeholder-count="3">
+<button class="hv" onClick="{{ bc.pick }}" aria-pressed="{{ bc.active }}" style="display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid {{ bc.border }}; background: {{ bc.bg }}; font-weight: 500">
+<sc-if value="{{ bc.active }}" hint-placeholder-val="{{ false }}">
+<span style="display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: {{ bc.border }}; color: #0B0F17; font-size: 12px; font-weight: 700">{{ bc.num }}</span>
+</sc-if>
+{{ bc.name }}
+<sc-if value="{{ bc.active }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 12px; font-weight: 400; color: #9AA6BA">{{ bc.tag }}</span>
+</sc-if>
+</button>
+</sc-for>
+</div>
+<span style="font-size: 13px; color: #9AA6BA">{{ bdPickLine }}</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ bdHasProp }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid rgba(74, 222, 128, 0.4); border-radius: 12px; background: #101622">
+<span style="font-size: 17px; font-weight: 600">{{ bdPropTitle }}</span>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ bdRows }}" as="br" hint-placeholder-count="4">
+<div style="display: flex; gap: 12px; flex-wrap: wrap">
+<span style="flex: 0 0 90px; font-size: 13px; color: #9AA6BA">{{ br.k }}</span>
+<span style="flex: 1 1 260px; min-width: 0; color: #D5DCE8">{{ br.v }}</span>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: flex-end">
+<button class="pri" onClick="{{ bdConfirm }}" style="height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">{{ bdConfirmLabel }}</button>
+</div>
+</div>
+</sc-if>
+<div style="display: flex; gap: 8px; align-items: flex-end">
+<label for="bd-say" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Describe what you want</label>
+<textarea id="bd-say" rows="2" value="{{ bdDraft }}" onChange="{{ onBdDraft }}" onKeyDown="{{ onBdKey }}" placeholder="{{ bdPlaceholder }}" style="flex: 1; min-width: 0; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; line-height: 1.45"></textarea>
+<button class="hv" onClick="{{ bdSend }}" style="height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600">Send</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ settingsOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 20px; background: rgba(4, 7, 12, 0.84); overflow: auto">
+<div role="dialog" aria-modal="true" aria-labelledby="set-title" style="width: 100%; max-width: 920px; box-sizing: border-box; display: flex; flex-wrap: wrap; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden">
+<div style="flex: 1 1 200px; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: #101622; border-right: 1px solid #232C3D">
+<sc-for list="{{ navItems }}" as="nv" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column">
+<sc-if value="{{ nv.isHead }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA; padding: 12px 10px 4px">{{ nv.label }}</span>
+</sc-if>
+<sc-if value="{{ nv.isItem }}" hint-placeholder-val="{{ true }}">
+<button class="hv" onClick="{{ nv.pick }}" aria-pressed="{{ nv.active }}" style="height: 40px; padding: 0 10px; text-align: left; border-radius: 8px; border: 1px solid {{ nv.border }}; background: {{ nv.bg }}; color: {{ nv.color }}; font-weight: 500">{{ nv.label }}</button>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<div style="flex: 999 1 480px; min-width: 0; box-sizing: border-box; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 18px; min-height: 520px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 id="set-title" style="margin: 0; font-size: 20px; font-weight: 600">{{ setTitle }}</h2>
+<span style="color: #9AA6BA; font-size: 13px">{{ setSub }}</span>
+</div>
+<button class="hv" onClick="{{ closeSettings }}" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</div>
+
+<sc-if value="{{ setAgent }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622">
+<label for="ag-name" style="font-weight: 600">Name</label>
+<input id="ag-name" value="{{ agentName }}" onChange="{{ onAgentName }}" placeholder="No name yet" style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17">
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622">
+<div style="display: flex; justify-content: space-between; gap: 12px">
+<span style="font-weight: 600">Context</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">{{ ctxText }}</span>
+</div>
+<div role="img" aria-label="{{ ctxText }}" style="height: 10px; border-radius: 999px; background: #0B0F17; border: 1px solid #232C3D; overflow: hidden">
+<div style="height: 100%; width: {{ ctxPct }}; background: {{ roleColor }}"></div>
+</div>
+<span style="font-size: 12px; color: #9AA6BA">Older messages are summarised when the context is 80% full.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+<span style="font-weight: 600">Model</span>
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="font-size: 13px; color: #9AA6BA">Thinking</span>
+<div style="display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden">
+<sc-for list="{{ thinkChoices }}" as="th" hint-placeholder-count="3">
+<button onClick="{{ th.pick }}" aria-pressed="{{ th.active }}" style="height: 32px; padding: 0 12px; border: none; font-size: 13px; background: {{ th.bg }}; color: {{ th.color }}">{{ th.label }}</button>
+</sc-for>
+</div>
+</div>
+</div>
+<sc-for list="{{ modelChoices }}" as="mc" hint-placeholder-count="3">
+<button class="hv" onClick="{{ mc.pick }}" aria-pressed="{{ mc.active }}" style="display: flex; align-items: center; gap: 12px; text-align: left; min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid {{ mc.border }}; background: {{ mc.bg }}">
+<span style="width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 4px solid {{ mc.ring }}; background: #0B0F17"></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">{{ mc.id }}</span>
+<span style="margin-left: auto; font-size: 12px; color: #9AA6BA">{{ mc.note }}</span>
+</button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ setPrompt }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<sc-for list="{{ promptSecs }}" as="ps" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px">
+<label for="{{ ps.fid }}" style="font-weight: 600">{{ ps.label }}</label>
+<sc-if value="{{ ps.empty }}" hint-placeholder-val="{{ false }}">
+<button class="hv" onClick="{{ ps.use }}" style="height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px">Start from the example</button>
+</sc-if>
+</div>
+<textarea id="{{ ps.fid }}" rows="{{ ps.rows }}" value="{{ ps.value }}" onChange="{{ ps.change }}" placeholder="{{ ps.ghost }}" style="box-sizing: border-box; width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.55"></textarea>
+</div>
+</sc-for>
+<span style="font-size: 12px; color: #9AA6BA">Saved as one file, <span style="font-family: 'JetBrains Mono', monospace">{{ promptPath }}</span>, with a heading per section. Empty sections are left out.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ setTools }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+<span style="font-size: 13px; color: #9AA6BA">{{ toolsOnLine }}</span>
+<div style="display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden">
+<sc-for list="{{ toolViews }}" as="tv" hint-placeholder-count="3">
+<button onClick="{{ tv.pick }}" aria-pressed="{{ tv.active }}" style="height: 32px; padding: 0 12px; border: none; font-size: 13px; background: {{ tv.bg }}; color: {{ tv.color }}">{{ tv.label }}</button>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{ toolsCompact }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<sc-for list="{{ toolGroups }}" as="tg" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA">{{ tg.title }}</span>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px">
+<sc-for list="{{ tg.tools }}" as="tr" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: {{ tr.nameColor }}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0">{{ tr.name }}</span>
+<button role="switch" aria-checked="{{ tr.on }}" aria-label="{{ tr.name }}" onClick="{{ tr.toggle }}" style="flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: {{ tr.track }}; display: flex; justify-content: {{ tr.side }}">
+<span style="width: 20px; height: 20px; border-radius: 50%; background: {{ tr.knob }}"></span>
+</button>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ toolsDetail }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<sc-for list="{{ toolGroups }}" as="tg" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA">{{ tg.title }}</span>
+<sc-for list="{{ tg.tools }}" as="tr" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 8px; background: #101622">
+<div style="display: flex; align-items: flex-start; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: {{ tr.nameColor }}">{{ tr.name }}</span>
+<span style="font-size: 13px; color: #C3CCDA">{{ tr.what }}</span>
+</div>
+<button role="switch" aria-checked="{{ tr.on }}" aria-label="{{ tr.name }}" onClick="{{ tr.toggle }}" style="flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: {{ tr.track }}; display: flex; justify-content: {{ tr.side }}">
+<span style="width: 20px; height: 20px; border-radius: 50%; background: {{ tr.knob }}"></span>
+</button>
+</div>
+<sc-if value="{{ toolsParams }}" hint-placeholder-val="{{ false }}">
+<pre style="margin: 0; padding: 10px 12px; border: 1px solid #232C3D; border-radius: 6px; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word">{{ tr.params }}</pre>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ setFactory }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622">
+<sc-for list="{{ cfgRows }}" as="cr" hint-placeholder-count="5">
+<div style="display: flex; gap: 14px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid #232C3D">
+<span style="flex: 0 0 140px; color: #9AA6BA; font-size: 13px">{{ cr.k }}</span>
+<span style="flex: 1 1 240px; min-width: 0; font-family: 'JetBrains Mono', monospace; font-size: 13px; word-break: break-word">{{ cr.v }}</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ setModels }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622">
+<sc-for list="{{ teamModels }}" as="tm" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid #232C3D">
+<span style="display: inline-flex; align-items: center; gap: 8px; flex: 0 0 120px; font-weight: 600"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{ tm.color }}"></span>{{ tm.name }}</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 320px">
+<sc-for list="{{ tm.choices }}" as="ch" hint-placeholder-count="3">
+<button class="hv" onClick="{{ ch.pick }}" aria-pressed="{{ ch.active }}" style="height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid {{ ch.border }}; background: {{ ch.bg }}; color: {{ ch.color }}; font-family: 'JetBrains Mono', monospace; font-size: 12px">{{ ch.label }}</button>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+<span style="font-size: 13px; color: #9AA6BA">The list is whatever models Pi can reach with the account it is signed in to. A change applies from that member's next message.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ setNotes }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{ notes }}" as="nt" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px">{{ nt.id }}</span>
+<span style="font-weight: 600; flex: 1; min-width: 0">{{ nt.title }}</span>
+<button class="hv" onClick="{{ nt.remove }}" aria-label="Delete note" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA">
+<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
+</button>
+</div>
+<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: #D5DCE8">
+<sc-for list="{{ nt.lines }}" as="nl" hint-placeholder-count="2">
+<li>{{ nl.text }}</li>
+</sc-for>
+</ul>
+</div>
+</sc-for>
+<sc-if value="{{ notesEmpty }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA">No notes yet. {{ memberName }} writes one when it learns something worth keeping.</p>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ setKeys }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622">
+<sc-for list="{{ keyRows }}" as="kr" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #232C3D">
+<span style="flex: 0 0 110px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; border: 1px solid #334056; border-radius: 5px; padding: 2px 8px; background: #0B0F17">{{ kr.keys }}</span></span>
+<span style="flex: 1; min-width: 0">{{ kr.does }}</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = {
+view: 'home', fid: 'notes-factory', m: 'lead',
+open: { lead: 'C-3', analyst: 'F-2', builder: 'T-4', reviewer: 'R-1' },
+filter: 'all', answers: {}, otherOpen: false, otherText: '',
+extra: {}, draft: '', replying: false,
+modal: false, tpl: 'starter', newName: '', newFolder: '~/code/', nameError: false, step: -1,
+made: [], showList: true, showChat: true, chatFull: false,
+settings: null, switcher: false, swFid: null,
+names: {}, models: {}, think: {}, prompts: {}, toolsOff: {},
+threadExtra: {}, closed: {}, post: '', notesGone: {}, toolView: 'names', mentionIdx: 0, mentionHide: false, atts: [], revealed: {}, secs: {},
+links: [{ from: 'notes-research', to: 'notes-factory', ask: true, when: 'a research conversation is closed as done', why: 'Turn what the research found into build work.' }], bd: null, added: {}, linkForm: false, lfFrom: 'notes-research', lfTo: 'rig-roll-site', lfError: '',
+nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, homeFilter: 'all', homeQuery: '', aboutOff: {}, convs: {}, composing: false
+};
+
+componentWillUnmount() { (this.timers || []).forEach(clearTimeout); clearTimeout(this.replyTimer); }
+later(fn, ms) { this.timers = this.timers || []; this.timers.push(setTimeout(fn, ms)); }
+
+roles() {
+return {
+lead: { name: 'Lead', color: '#FF8A7A', tint: 'rgba(255,138,122,.14)', list: 'Conversations', model: 'claude-opus-5-5' },
+analyst: { name: 'Analyst', color: '#F5C451', tint: 'rgba(245,196,81,.14)', list: 'Findings', model: 'claude-sonnet-5-5' },
+builder: { name: 'Builder', color: '#3DD6C3', tint: 'rgba(61,214,195,.14)', list: 'Tasks', model: 'claude-sonnet-5-5' },
+reviewer: { name: 'Reviewer', color: '#B4A0FF', tint: 'rgba(180,160,255,.16)', list: 'Reviews', model: 'claude-sonnet-5-5' },
+investigator: { name: 'Investigator', color: '#F5C451', tint: 'rgba(245,196,81,.14)', list: 'Findings', model: 'claude-sonnet-5-5' },
+researcher: { name: 'Researcher', color: '#F5C451', tint: 'rgba(245,196,81,.14)', list: 'Findings', model: 'claude-sonnet-5-5' },
+tester: { name: 'Tester', color: '#F9A8D4', tint: 'rgba(249,168,212,.14)', list: 'Test runs', model: 'claude-sonnet-5-5' },
+designer: { name: 'Designer', color: '#7DB7FF', tint: 'rgba(125,183,255,.14)', list: 'Designs', model: 'claude-sonnet-5-5' },
+writer: { name: 'Writer', color: '#7DB7FF', tint: 'rgba(125,183,255,.14)', list: 'Drafts', model: 'claude-sonnet-5-5' },
+fixer: { name: 'Fixer', color: '#3DD6C3', tint: 'rgba(61,214,195,.14)', list: 'Tasks', model: 'claude-sonnet-5-5' }
+};
+}
+
+tpls() {
+return [
+{ id: 'starter', name: 'Starter team', blurb: 'A lead who plans, an analyst who reads the project, a builder and a reviewer.', roles: ['lead', 'analyst', 'builder', 'reviewer'] },
+{ id: 'debug', name: 'Debug and fix', blurb: 'For a project with a bug to chase: find the cause, fix it, report back.', roles: ['lead', 'investigator', 'fixer'] },
+{ id: 'custom-research', hidden: true, name: 'Research and report', blurb: '', roles: ['lead', 'researcher', 'writer'] }
+];
+}
+
+seed() {
+return {
+lead: [
+{ id: 'C-3', title: 'Add tags to notes', state: 'waiting', summary: 'Plan ready. Needs your go-ahead.',
+blocks: [
+{ who: 'You', text: 'I want tags on notes, with a filter in the sidebar.' },
+{ who: 'Lead', role: 'lead', text: 'Analyst mapped where notes are stored and listed. Tags fit in the front matter of each note, so storage stays as it is. Builder would take it as three tasks: read tags from notes, add the tag filter to the sidebar, and tests.' }
+],
+decision: { question: 'Start building tags?', evidence: ['No change to how notes are stored', 'Three tasks for Builder; Reviewer checks each one', 'Touches notes/parse.go and ui/sidebar.js'] } },
+{ id: 'C-2', title: 'Search is slow on large vaults', state: 'open', summary: 'Builder is on T-4.',
+blocks: [
+{ who: 'You', text: 'Search takes seconds once I have a few thousand notes.' },
+{ who: 'Lead', role: 'lead', text: 'Analyst found the cause (F-2): every key press scans every file. Two fixes are agreed. Wait for a pause in typing before searching (T-3, done, in review as R-1), and keep an index that updates when a note is saved (T-4, in progress).' }
+] },
+{ id: 'C-1', title: 'Set up the team', state: 'done', summary: 'Four members up, project mapped.',
+blocks: [
+{ who: 'Lead', role: 'lead', text: 'Four members are running on Pi and each one answered a check message. Analyst wrote a project map (F-1) that the rest of the team reads before starting work.' }
+] }
+],
+analyst: [
+{ id: 'F-2', title: 'Search scans every file on each key press', state: 'done', summary: 'Cause of slow search (C-2).',
+blocks: [{ who: 'Analyst', role: 'analyst', text: 'notes/search.go opens and reads every note each time it is called, and ui/search.js calls it on every input event. With 4,000 notes that is 4,000 file reads per key.' }] },
+{ id: 'F-1', title: 'Project map', state: 'done', summary: 'Where things live in ~/code/notes.',
+blocks: [{ who: 'Analyst', role: 'analyst', text: 'Go server in notes/, plain JavaScript front end in ui/. Notes are Markdown files with front matter. Tests run with go test ./...' }] }
+],
+builder: [
+{ id: 'T-4', title: 'Index notes on save', state: 'open', summary: 'Index built, wiring the save hook.',
+blocks: [{ who: 'Builder', role: 'builder', text: 'Adding notes/index.go: an index held in memory, built at start and updated when a note is saved. Search reads the index instead of the files. The index build is written and its tests pass; the save hook is next.' }] },
+{ id: 'T-3', title: 'Wait for a pause before searching', state: 'done', summary: 'Sent to Reviewer as R-1.',
+blocks: [{ who: 'Builder', role: 'builder', text: 'ui/search.js now waits 200 ms after the last key before it searches. Sent to Reviewer as R-1.' }] }
+],
+reviewer: [
+{ id: 'R-1', title: 'Review of T-3', state: 'open', summary: 'One question for Builder.',
+blocks: [{ who: 'Reviewer', role: 'reviewer', text: 'Reading the change for T-3. One question so far: a search that is still waiting is not cancelled when the box is cleared.' }] }
+]
+};
+}
+
+seedChat() {
+return {
+lead: [
+{ k: 'said', text: 'One decision is waiting on you in C-3.' },
+{ k: 'tool', tool: 'send_message', text: 'builder: status of T-4?', raw: '{"tool":"send_message","to":"builder","text":"Status of T-4?"}' },
+{ k: 'said', text: 'Builder reports the index build is done and the save hook is next.' }
+],
+analyst: [
+{ k: 'tool', tool: 'read', text: 'notes/search.go', raw: '{"tool":"read","path":"notes/search.go"}' },
+{ k: 'tool', tool: 'grep', text: 'Search( in ui/', raw: '{"tool":"grep","pattern":"Search\\\\(","path":"ui/"}' },
+{ k: 'said', text: 'Cause found and written up as F-2.' }
+],
+builder: [
+{ k: 'tool', tool: 'read', text: 'notes/search.go', raw: '{"tool":"read","path":"notes/search.go"}' },
+{ k: 'tool', tool: 'write', text: 'notes/index.go (+86 lines)', raw: '{"tool":"write","path":"notes/index.go","lines":86}' },
+{ k: 'tool', tool: 'bash', text: 'go test ./notes/...', raw: '$ go test ./notes/...\nok  \tnotes\t0.412s' },
+{ k: 'said', text: 'The index build passes its tests. Wiring the save hook now.', files: ['notes/index.go', 'notes/index_test.go'] }
+],
+reviewer: [
+{ k: 'tool', tool: 'bash', text: 'git diff main -- ui/search.js', raw: '$ git diff main -- ui/search.js\n 1 file changed, 14 insertions(+), 3 deletions(-)' },
+{ k: 'said', text: 'Reviewing T-3. I have one question for Builder.' }
+]
+};
+}
+
+allFactories() {
+return [
+{ id: 'notes-factory', name: 'Notes Factory', folder: '~/code/notes', tpl: 'starter', fresh: false },
+{ id: 'notes-research', name: 'Notes research', folder: '~/code/notes-research', tpl: 'debug', fresh: true },
+{ id: 'rig-roll-site', name: 'Rig-roll site', folder: '~/sandbox/rig-roll-site', tpl: 'starter', fresh: true }
+].concat(this.state.made);
+}
+
+slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+
+addChat(fid, m, entries) {
+this.setState((st) => {
+const key = fid + ':' + m;
+const extra = Object.assign({}, st.extra);
+extra[key] = (extra[key] || []).concat(entries);
+return { extra };
+});
+}
+
+answer(id, text, reply) {
+this.setState((st) => ({ answers: Object.assign({}, st.answers, { [id]: text }), otherOpen: false, otherText: '' }));
+this.setState((st) => { const te = Object.assign({}, st.threadExtra); te[id] = (te[id] || []).concat([{ who: 'You', text: 'Decision: ' + text }, { who: 'Lead', role: 'lead', text: reply }]); return { threadExtra: te }; });
+this.addChat('notes-factory', 'lead', [{ k: 'tool', tool: 'from you in ' + id, text: 'Decision: ' + text, raw: '{"conversation":"' + id + '","from":"you","decision":' + JSON.stringify(text) + '}' }, { k: 'said', text: reply }]);
+}
+
+send(about, inThread, fresh) {
+const text = this.state.draft.trim();
+const atts = this.state.atts;
+if (!text && !atts.length) return;
+const fid = this.state.fid, m = this.state.m;
+let made = null;
+if (fresh && text) {
+const n = (this.allFactories().find((f) => f.id === fid) || {}).fresh ? 0 : 3;
+made = 'C-' + (n + (this.state.convs[fid] || []).length + 1);
+const title = text.split('\n')[0].replace(/[.!?]+$/, '');
+const conv = { id: made, title: title.length > 60 ? title.slice(0, 57) + '...' : title, state: 'open', summary: 'Lead is planning it.', blocks: [{ who: 'You', text }] };
+this.setState((s) => ({ convs: Object.assign({}, s.convs, { [fid]: [conv].concat(s.convs[fid] || []) }), open: Object.assign({}, s.open, { lead: made }), composing: false, filter: 'all' }));
+about = made; inThread = false;
+}
+this.addChat(fid, m, [{ k: 'you', text: (about ? '[' + about + '] ' : '') + text, atts }]);
+const toThread = (b) => this.setState((s) => { const te = Object.assign({}, s.threadExtra); te[about] = (te[about] || []).concat([b]); return { threadExtra: te }; });
+if (about && inThread && text) toThread({ who: 'You', to: 'to Lead', text });
+if (this.state.replying) { this.setState({ draft: '', atts: [] }); return; }
+this.setState({ draft: '', atts: [], replying: true });
+this.replyTimer = setTimeout(() => {
+if (about && inThread) toThread({ who: 'Lead', role: 'lead', to: 'to you', text: 'Seen. I will pick this up here and bring in whoever it needs.' });
+if (made) toThread({ who: 'Lead', role: 'lead', to: 'to you', text: 'I have opened ' + made + ' for this. Analyst reads the project first, then I will bring you a plan to approve before anything is built.' });
+const reply = made ? 'Opened ' + made + '. I will report in that conversation.' : about ? 'Got it. I have added that to ' + about + '.' : m === 'lead'
+? 'Noted. I will open a conversation for it and report back there.'
+: 'Understood. I will take that into account on what I have open.';
+this.addChat(fid, m, [{ k: 'said', text: reply }]);
+this.setState({ replying: false });
+}, 2200);
+}
+
+stop() {
+if (!this.state.replying) return;
+clearTimeout(this.replyTimer);
+this.addChat(this.state.fid, this.state.m, [{ k: 'said', text: 'Stopped. Nothing further was done.' }]);
+this.setState({ replying: false });
+}
+
+post(id, targets) {
+const t = this.state.post.trim();
+if (!t) return;
+const R = this.roles();
+const add = (b) => this.setState((s) => { const te = Object.assign({}, s.threadExtra); te[id] = (te[id] || []).concat([b]); return { threadExtra: te }; });
+add({ who: 'You', to: 'to ' + targets.map((x) => R[x].name).join(', '), text: t });
+this.setState({ post: '', mentionIdx: 0, mentionHide: false });
+targets.forEach((x, n) => this.later(() => add({ who: R[x].name, role: x, to: 'to you', text: x === 'lead' ? 'Seen. I will pick this up here and bring in whoever it needs.' : 'Got it. I will answer here once I have looked.' }), 1200 + n * 700));
+}
+
+addFiles(list) {
+const files = Array.prototype.slice.call(list || []);
+if (!files.length) return;
+const add = files.map((f) => {
+const img = (f.type || '').indexOf('image/') === 0;
+return { name: f.name || (img ? 'Pasted image' : 'File'), isImage: img, url: img ? URL.createObjectURL(f) : '' };
+});
+this.setState((s) => ({ atts: s.atts.concat(add) }));
+}
+
+defaultPrompt(m) {
+const P = {
+lead: 'You lead this team. Talk to the person, plan the work, hand it to the members and report back. You never do their work yourself.',
+analyst: 'You read the project and explain how it works. Write findings the rest of the team can act on. You do not change files.',
+builder: 'You make the changes. Keep each task small, run the tests, and hand the result to the reviewer.',
+reviewer: 'You check each change against the task. Say plainly what is wrong and what must change before it is done.',
+investigator: 'You find the cause of the bug. Reproduce it first, then write down the cause with evidence.',
+fixer: 'You fix the cause the investigator found, add a test that fails without the fix, and report back.'
+};
+return P[m];
+}
+
+bdSend() {
+const b0 = this.state.bd;
+if (!b0) return;
+const text = b0.draft.trim();
+if (!text || b0.thinking) return;
+this.setState((s) => ({ bd: Object.assign({}, s.bd, { chat: s.bd.chat.concat([{ k: 'you', text }]), draft: '', thinking: true }) }));
+this.later(() => {
+const b = this.state.bd;
+if (!b) return;
+const mine = b.chat.filter((x) => x.k === 'you').map((x) => x.text);
+const all = mine.join(' ');
+const low = all.toLowerCase();
+let say = '', prop = null;
+if (b.kind === 'link') {
+let found = (b.picks || []).map((id) => ({ id }));
+if (found.length < 2) found = this.allFactories().map((f) => ({ id: f.id, at: low.indexOf(f.name.toLowerCase()) })).filter((x) => x.at >= 0).sort((x, y) => x.at - y.at);
+if (found.length < 2) say = 'Pick two factories above first: the one that hands work over, then the one that receives it.';
+else {
+const wm = /\b(?:when|whenever|once|after|every time)\s+([^,.;]+)/i.exec(all);
+prop = { from: found[0].id, to: found[1].id, when: wm ? wm[1].trim() : 'a conversation is closed as done', why: '' };
+let why = mine[mine.length - 1].replace(wm ? wm[0] : '', '').replace(/^[\s,.;]+/, '').replace(/\s+/g, ' ').slice(0, 220);
+prop.why = why ? why.charAt(0).toUpperCase() + why.slice(1) + (/[.!?]$/.test(why) ? '' : '.') : 'Pass finished work on so it gets acted on.';
+say = 'Here is the link as I understood it. Check the trigger and the purpose, then create it, or tell me what to change.';
+}
+} else {
+let role = 'researcher';
+if (/\b(test|qa|quality)/.test(low)) role = 'tester';
+else if (/\b(design|ui|ux|screen|layout)/.test(low)) role = 'designer';
+else if (/\b(doc|write|report|changelog|readme)/.test(low)) role = 'writer';
+prop = { role };
+say = 'That is a job for a ' + this.roles()[role].name.toLowerCase() + '. Here is the member I would add. Tell me if the job or the tools should be different.';
+}
+this.setState((s) => (s.bd ? { bd: Object.assign({}, s.bd, { chat: s.bd.chat.concat([{ k: 'agent', text: say }]), thinking: false, prop: prop || s.bd.prop, picks: prop && prop.from ? [prop.from, prop.to] : s.bd.picks }) } : null));
+}, 1000);
+}
+
+nfSend() {
+const text = this.state.nfDraft.trim();
+if (!text || this.state.nfThinking) return;
+this.setState((s) => ({ nfChat: s.nfChat.concat([{ k: 'you', text }]), nfDraft: '', nfThinking: true }));
+this.later(() => {
+const all = this.state.nfChat.filter((x) => x.k === 'you').map((x) => x.text).join(' ').toLowerCase();
+let tpl = 'starter', custom = false, say = 'This is ordinary build work, so the Starter team fits: a lead, someone to read the project, a builder and a reviewer.';
+if (/\b(bug|fix|debug|crash|broken|error)/.test(all)) { tpl = 'debug'; say = 'This is about chasing a fault, so the Debug and fix template fits: one member finds the cause and another fixes it.'; }
+else if (/\b(research|compare|investigat|report|survey|write up|look into)/.test(all)) { tpl = 'custom-research'; custom = true; say = 'No template covers this well, so I put together a custom team: a researcher who gathers the facts and a writer who turns them into a report.'; }
+const m = /(~|\/)[\w.\-\/]+/.exec(text);
+const next = { tpl, nfProposal: { custom }, nfThinking: false };
+if (m) {
+const base = m[0].replace(/\/+$/, '').split('/').pop().replace(/[-_]+/g, ' ');
+next.newFolder = m[0];
+if (!this.state.newName && base) next.newName = base.charAt(0).toUpperCase() + base.slice(1);
+}
+this.setState((s) => Object.assign({ nfChat: s.nfChat.concat([{ k: 'agent', text: say + ' Check the name and folder below, then launch it, or tell me what to change.' }]) }, next));
+}, 1000);
+}
+
+launch() {
+const name = this.state.newName.trim();
+if (!name) { this.setState({ nameError: true }); return; }
+this.setState({ step: 0, nameError: false });
+this.later(() => this.setState({ step: 1 }), 700);
+this.later(() => this.setState({ step: 2 }), 1400);
+this.later(() => {
+const id = this.slug(name) || 'factory';
+const f = { id, name, folder: this.state.newFolder.trim() || '~/code/' + id, tpl: this.state.tpl, fresh: true };
+this.setState((st) => ({ made: st.made.filter((x) => x.id !== id).concat([f]), modal: false, step: -1, view: 'factory', fid: id, m: 'lead', filter: 'all', newName: '', newFolder: '~/code/' }));
+}, 2200);
+}
+
+renderVals() {
+const st = this.state, R = this.roles(), T = this.tpls();
+const factories = this.allFactories();
+const fac = factories.find((f) => f.id === st.fid) || factories[0];
+const tplOf = (id) => T.find((t) => t.id === id) || T[0];
+const rolesOf = (f) => { const base = tplOf(f.tpl).roles; return base.concat((st.added[f.id] || []).filter((r) => base.indexOf(r) < 0)); };
+const roleIds = rolesOf(fac);
+const m = roleIds.indexOf(st.m) >= 0 ? st.m : 'lead';
+const role = R[m];
+const pending = !fac.fresh && st.answers['C-3'] === undefined;
+const SL = { open: ['Open', '#7DB7FF', 'rgba(125,183,255,.14)'], waiting: ['Waiting on you', '#FBBF24', 'rgba(251,191,36,.14)'], done: ['Done', '#9AA6BA', 'rgba(154,166,186,.14)'] };
+
+const seed = fac.fresh ? {} : this.seed();
+const madeConvs = m === 'lead' ? (st.convs[fac.id] || []) : [];
+const raw = madeConvs.concat(seed[m] || []).map((it) => {
+let state = it.state, summary = it.summary;
+if (it.decision && st.answers[it.id] !== undefined) { state = 'open'; summary = 'You answered: ' + st.answers[it.id]; }
+if (st.closed[it.id]) { state = 'done'; summary = 'Closed by you.'; }
+return Object.assign({}, it, { state, summary });
+});
+const shown = raw.filter((it) => st.filter === 'all' || it.state === st.filter);
+const composing = st.composing && m === 'lead';
+const openId = composing ? null : st.open[m];
+const cur0 = raw.find((it) => it.id === openId) || null;
+const deco = (it) => Object.assign({}, it, { stateLabel: SL[it.state][0], stateColor: SL[it.state][1], stateBg: SL[it.state][2] });
+const items = shown.map((it) => Object.assign(deco(it), {
+active: it.id === openId,
+border: it.id === openId ? role.color : 'transparent',
+bg: it.id === openId ? '#161D2B' : 'transparent',
+pick: () => this.setState((s) => ({ open: Object.assign({}, s.open, { [m]: it.id }), otherOpen: false, composing: false }))
+}));
+const cur = cur0 ? deco(cur0) : { id: '', title: '', stateLabel: '', stateColor: '#9AA6BA', stateBg: 'transparent' };
+const blocks = cur0 ? cur0.blocks.concat(st.threadExtra[cur0.id] || []).map((b) => ({ who: b.who, to: b.to || (m === 'lead' ? (b.who === 'You' ? 'to Lead' : 'to you') : ''), text: b.text, color: b.role ? R[b.role].color : '#E6EBF4' })) : [];
+const dec = cur0 && cur0.decision ? cur0.decision : null;
+const ans = dec ? st.answers[cur0.id] : undefined;
+
+const statusFor = (f, id) => {
+if (f.fresh) return 'Idle';
+if (id === 'lead') return pending ? 'Waiting on you' : 'Working on C-3';
+if (id === 'builder') return 'Working on T-4';
+if (id === 'reviewer') return 'Working on R-1';
+return 'Idle';
+};
+const members = roleIds.map((id, i) => ({
+name: R[id].name, color: R[id].color, key: String(i + 1), status: statusFor(fac, id), model: (st.models[fac.id + ':' + id] || R[id].model).replace('claude-', ''),
+active: id === m,
+border: id === m ? R[id].color : '#232C3D',
+bg: id === m ? R[id].tint : '#0E131D',
+nameColor: id === m ? R[id].color : '#E6EBF4',
+pick: () => this.setState({ m: id, filter: 'all', otherOpen: false, draft: '' })
+}));
+
+const baseChat = fac.fresh
+? (m === 'lead' ? [{ k: 'said', text: 'The team is up in ' + fac.folder + '. Every member answered a check message. What should we work on?' }] : [{ k: 'said', text: 'Ready. Nothing assigned yet.' }])
+: (this.seedChat()[m] || []);
+const feed = baseChat.concat(st.extra[fac.id + ':' + m] || []).map((e) => ({ isSaid: e.k === 'said', isTool: e.k === 'tool', isYou: e.k === 'you', text: e.text, hasText: !!e.text, tool: e.tool || '', raw: e.raw || '',
+atts: (e.atts || []).map((a) => ({ name: a.name, url: a.url, isImage: a.isImage, isFile: !a.isImage })),
+files: (e.files || []).map((f) => ({ path: f, label: st.revealed[f] ? 'Shown in Finder' : 'Show in Finder', reveal: () => this.setState((s) => ({ revealed: Object.assign({}, s.revealed, { [f]: true }) })) })) }));
+
+let pillText = 'Idle', pillColor = '#9AA6BA', pillBg = 'rgba(154,166,186,.12)';
+if (st.replying) { pillText = 'Answering you'; pillColor = '#4ADE80'; pillBg = 'rgba(74,222,128,.12)'; }
+else if (pending) { pillText = 'Waiting on you · 1 decision'; pillColor = '#FBBF24'; pillBg = 'rgba(251,191,36,.12)'; }
+else if (!fac.fresh) { pillText = 'Working · T-4 Index notes on save'; pillColor = '#4ADE80'; pillBg = 'rgba(74,222,128,.12)'; }
+
+const mk = fac.id + ':' + m;
+const aboutKey = mk + ':' + (cur0 ? cur0.id : '');
+const aboutOn = !!cur0 && !st.aboutOff[aboutKey];
+const newChip = m === 'lead' && !aboutOn;
+const model = st.models[mk] || role.model;
+const think = st.think[mk] || 'medium';
+const full = st.chatFull;
+const hasThread = !!cur0 && m === 'lead';
+const peopleIds = hasThread ? (cur0.id === 'C-1' ? ['lead', 'analyst'] : ['lead', 'analyst', 'builder']) : [];
+const mMatch = /(^|\s)@([\w-]*)$/.exec(st.post);
+const mQuery = mMatch ? mMatch[2].toLowerCase() : '';
+const mCands = !mMatch ? [] : roleIds.map((id) => ({ name: R[id].name, color: R[id].color, hint: peopleIds.indexOf(id) >= 0 ? 'in this conversation' : 'will be added' }))
+.concat([{ name: 'all', color: '#9AA6BA', hint: 'everyone on the team' }])
+.filter((c) => c.name.toLowerCase().indexOf(mQuery) === 0);
+const mOpen = hasThread && !st.mentionHide && mCands.length > 0;
+const mIdx = Math.min(st.mentionIdx, Math.max(0, mCands.length - 1));
+const pickMention = (name) => {
+this.setState((s) => ({ post: s.post.replace(/@([\w-]*)$/, '@' + name + ' '), mentionIdx: 0 }));
+const el = document.getElementById('post'); if (el) el.focus();
+};
+const said = (st.post.match(/@[\w-]+/g) || []).map((x) => x.slice(1).toLowerCase());
+const targets = said.indexOf('all') >= 0 ? roleIds.slice() : ['lead'].concat(roleIds.filter((id) => id !== 'lead' && said.indexOf(R[id].name.toLowerCase()) >= 0));
+const swFac = factories.find((f) => f.id === st.swFid) || fac;
+const spendOf = { lead: '$0.92', analyst: '$0.21', builder: '$0.58', reviewer: '$0.13' };
+const page = st.settings;
+const pageMeta = {
+agent: [role.name + ' settings', 'What this member runs on. Changes apply from its next message.'],
+prompt: [role.name + ' prompt', 'The standing instructions this member starts every session with.'],
+tools: [role.name + ' tools and skills', 'Everything this member can call in this factory. Turning one off applies from its next message.'],
+factory: ['Factory config', 'Set when the factory was launched.'],
+models: ['Team models', 'Which model each member of ' + fac.name + ' runs on.'],
+notes: [role.name + ' notes', 'Short notes this member keeps for itself. They survive restarts and new contexts.'],
+keys: ['Hotkeys', 'They work when you are not typing in a box. In this mockup, click the page once first.']
+}[page] || ['', ''];
+const TOOLS = [
+['Coding', [['read', 'Read a file in the project folder.', '{ path: string, offset?: number, limit?: number }'], ['write', 'Create or overwrite a file.', '{ path: string, content: string }'], ['edit', 'Replace part of a file.', '{ path: string, old: string, new: string }'], ['bash', 'Run a shell command in the project folder.', '{ command: string, timeout?: number }'], ['grep', 'Search file contents.', '{ pattern: string, path?: string }']]],
+['Team', [['send_message', 'Message another member, or everyone in a conversation.', '{ to: string, text: string, conversation?: string }'], ['raise_decision', 'Ask you a Yes / No / Other question with evidence.', '{ question: string, evidence: string[] }'], ['report_status', 'Set the status line you see for this member.', '{ text: string }']]],
+['Notes', [['note_save', 'Keep a short note for later sessions.', '{ title: string, lines: string[] }'], ['note_list', 'List the notes this member has kept.', '{}'], ['note_delete', 'Remove a note.', '{ id: string }']]],
+['Skills', [['brainstorming', 'Turn an idea into a design before any code.', 'skill, no parameters'], ['test-driven-development', 'Write the failing test first.', 'skill, no parameters'], ['systematic-debugging', 'Find the cause before proposing a fix.', 'skill, no parameters'], ['code-review', 'Review a change for bugs.', 'skill, no parameters']]]
+];
+const readOnly = m === 'analyst' || m === 'reviewer' || m === 'investigator' || m === 'lead';
+const toolGroups = TOOLS.map((g) => ({ title: g[0], tools: g[1].map((t) => {
+const k = mk + ':' + t[0];
+const off = st.toolsOff[k] !== undefined ? st.toolsOff[k] : (readOnly && (t[0] === 'write' || t[0] === 'edit'));
+return { name: t[0], what: t[1], params: t[2], on: !off, nameColor: off ? '#9AA6BA' : role.color,
+track: off ? '#0B0F17' : '#4ADE80', knob: off ? '#9AA6BA' : '#06240F', side: off ? 'flex-start' : 'flex-end',
+toggle: () => this.setState((s) => ({ toolsOff: Object.assign({}, s.toolsOff, { [k]: !off }) })) };
+}) }));
+const toolAll = toolGroups.reduce((a, g) => a.concat(g.tools), []);
+const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
+const NOTES = fac.fresh ? {} : {
+lead: [
+{ id: 'note-1', title: 'How this person likes to work', lines: ['Wants a plan and a Yes before any build starts.', 'Short reports: what changed and what is left.'] },
+{ id: 'note-2', title: 'Project facts', lines: ['Tests run with go test ./...', 'Front end is plain JavaScript in ui/, with no build step.'] }
+],
+builder: [{ id: 'note-1', title: 'Before handing off', lines: ['Run go test ./... and paste the result into the task.', 'Reviewer wants one task per change.'] }]
+};
+const notes = (NOTES[m] || []).filter((n) => !st.notesGone[mk + ':' + n.id]);
+const nameOf = (id) => (factories.find((f) => f.id === id) || { name: id }).name;
+const liveLinks = st.links.filter((l) => factories.some((f) => f.id === l.from) && factories.some((f) => f.id === l.to));
+const WHAT = { lead: 'Plans the work and talks to you', analyst: 'Reads the project and explains how it works', builder: 'Makes the changes', reviewer: 'Checks each change before it counts as done', investigator: 'Reproduces the bug and finds the cause', fixer: 'Fixes the cause and adds a test', researcher: 'Gathers sources and facts, with links', writer: 'Turns the findings into a report you can read', tester: 'Writes and runs tests for each change, and reports what fails', designer: 'Proposes how screens should look and work before they are built' };
+const openFac = (id, extra) => this.setState(Object.assign({ view: 'factory', fid: id, m: 'lead', filter: 'all', otherOpen: false, draft: '' }, extra || {}));
+const homeAll = factories.map((f) => {
+const wait = !f.fresh && st.answers['C-3'] === undefined;
+const kind = f.fresh ? 'idle' : (wait ? 'waiting' : 'working');
+const ids = rolesOf(f);
+const outs = liveLinks.filter((l) => l.from === f.id).map((l) => ({ text: nameOf(l.to), title: 'Sends work to ' + nameOf(l.to), path: 'M4 12h15M13 6l6 6-6 6' }));
+const ins = liveLinks.filter((l) => l.to === f.id).map((l) => ({ text: nameOf(l.from), title: 'Receives work from ' + nameOf(l.from), path: 'M20 12H5M11 6l-6 6 6 6' }));
+return {
+id: f.id, name: f.name, folder: f.folder, kind,
+dots: ids.map((r) => ({ name: R[r].name, color: R[r].color, tint: R[r].tint })),
+status: kind === 'idle' ? 'Idle' : (wait ? 'Waiting on you' : 'Working'),
+statusColor: kind === 'idle' ? '#9AA6BA' : (wait ? '#FBBF24' : '#4ADE80'),
+statusTint: kind === 'idle' ? 'rgba(154,166,186,.12)' : (wait ? 'rgba(251,191,36,.12)' : 'rgba(74,222,128,.12)'),
+dotClass: kind === 'working' ? 'live' : '',
+border: wait ? 'rgba(251,191,36,.35)' : '#232C3D',
+activity: kind === 'idle' ? 'No conversations yet. Open it and tell the Lead what you want.' : (wait ? 'Lead has a plan for "Add tags to notes" and needs your go-ahead. Builder is on T-4 meanwhile.' : 'Builder is on T-4: keep a search index that updates when a note is saved.'),
+counts: kind === 'idle' ? ids.length + ' members' : '2 open · 1 done',
+linkChips: outs.concat(ins), noLinks: outs.length + ins.length === 0,
+open: () => openFac(f.id)
+};
+});
+const hq = st.homeQuery.trim().toLowerCase();
+const homeShown = homeAll.filter((f) => (st.homeFilter === 'all' || f.kind === st.homeFilter) && (!hq || (f.name + ' ' + f.folder).toLowerCase().indexOf(hq) >= 0))
+.map((f, i) => Object.assign({}, f, { hasKey: i < 9, key: String(i + 1) }));
+this.homeCards = homeShown.map((f) => f.id);
+const waiting = homeAll.filter((f) => f.kind === 'waiting').map((f) => ({
+factory: f.name, id: 'C-3', kind: 'Decision from Lead', question: 'Start building tags?',
+open: () => openFac(f.id, { open: Object.assign({}, st.open, { lead: 'C-3' }) })
+}));
+const bd = st.bd;
+const bdP = bd && bd.prop;
+const stepTexts = ['Copy the template into the project folder', 'Start ' + tplOf(st.tpl).roles.length + ' members on Pi', 'Check that every member answers'];
+const slug = this.slug(st.newName);
+
+return {
+isHome: st.view === 'home', isFactory: st.view === 'factory',
+onRootKey: (ev) => {
+const tag = (ev.target && ev.target.tagName) || '';
+const typing = tag === 'INPUT' || tag === 'TEXTAREA';
+if (ev.key === 'Escape') {
+if (st.settings || st.switcher || (st.modal && st.step < 0)) { ev.preventDefault(); this.setState({ settings: null, switcher: false, modal: false }); }
+else if (typing) ev.target.blur();
+return;
+}
+if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+if (st.settings || st.switcher || st.modal || st.bd) return;
+if (st.view === 'home') {
+const hk = ev.key.toLowerCase();
+const cards = this.homeCards || [];
+let hhit = true;
+if (hk === 'n') this.setState({ modal: true, step: -1, nameError: false, nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, newName: '', newFolder: '~/code/' });
+else if (hk === 'l') this.setState({ bd: { kind: 'link', picks: [], chat: [], draft: '', thinking: false, prop: null } });
+else if (hk === '/') { const el = document.getElementById('home-find'); if (el) el.focus(); }
+else if (hk >= '1' && hk <= '9' && cards[Number(hk) - 1]) this.setState({ view: 'factory', fid: cards[Number(hk) - 1], m: 'lead', filter: 'all', otherOpen: false, draft: '' });
+else hhit = false;
+if (hhit) ev.preventDefault();
+return;
+}
+if (st.view !== 'factory') return;
+const k = ev.key.toLowerCase();
+const wasG = this.gAt && Date.now() - this.gAt < 1500; this.gAt = 0;
+const focus = (id) => { const el = document.getElementById(id); if (el) el.focus(); };
+let hit = true;
+if (k >= '1' && k <= '9' && roleIds[Number(k) - 1]) this.setState({ m: roleIds[Number(k) - 1], filter: 'all', otherOpen: false, draft: '' });
+else if (k === '`' || k === '~') this.setState({ switcher: true, swFid: fac.id });
+else if ((k === 'j' || k === 'k') && shown.length) {
+const at = shown.findIndex((it) => it.id === openId);
+const next = shown[Math.max(0, Math.min(shown.length - 1, at + (k === 'j' ? 1 : -1)))];
+this.setState((s) => ({ open: Object.assign({}, s.open, { [m]: next.id }), otherOpen: false }));
+}
+else if (k === '/') { this.setState((s) => (s.showChat || s.chatFull ? null : { showChat: true }), () => focus('say')); }
+else if (k === 'c') this.setState({ m: 'lead', composing: true, otherOpen: false, showChat: true }, () => focus('say'));
+else if (k === 'f') this.setState((s) => ({ chatFull: !s.chatFull }));
+else if (k === ',') this.setState({ settings: 'agent' });
+else if (k === 'g') this.gAt = Date.now();
+else if (k === 'h' && wasG) this.setState({ view: 'home' });
+else hit = false;
+if (hit) ev.preventDefault();
+},
+factoryCount: factories.length,
+homeStats: [
+{ text: homeAll.filter((f) => f.kind === 'waiting').length + ' waiting on you', color: '#FBBF24' },
+{ text: homeAll.filter((f) => f.kind === 'working').length + ' working', color: '#4ADE80' },
+{ text: homeAll.filter((f) => f.kind === 'idle').length + ' idle', color: '#9AA6BA' }
+],
+hasWaiting: waiting.length > 0, waitingCount: waiting.length, waiting,
+homeQuery: st.homeQuery, onHomeQuery: (ev) => this.setState({ homeQuery: ev.target.value }),
+homeFilters: [['all', 'All'], ['waiting', 'Waiting on you'], ['working', 'Working'], ['idle', 'Idle']].map(([id, label]) => ({
+label, count: id === 'all' ? homeAll.length : homeAll.filter((f) => f.kind === id).length, active: st.homeFilter === id,
+border: st.homeFilter === id ? '#E6EBF4' : '#334056', bg: st.homeFilter === id ? '#E6EBF4' : '#101622', color: st.homeFilter === id ? '#0B0F17' : '#C3CCDA',
+pick: () => this.setState({ homeFilter: id })
+})),
+factories: homeShown,
+showNewCard: st.homeFilter === 'all' && !st.homeQuery.trim(),
+noFactoryMatch: homeShown.length === 0,
+clearHomeFilter: () => this.setState({ homeFilter: 'all', homeQuery: '' }),
+linkCount: liveLinks.length, templateCount: T.filter((t) => !t.hidden).length,
+templates: T.filter((t) => !t.hidden).map((t) => ({
+name: t.name, blurb: t.blurb,
+roles: t.roles.map((r) => ({ name: r, color: R[r].color, tint: R[r].tint })),
+use: () => this.setState({ modal: true, nfMode: 'form', tpl: t.id, step: -1, nameError: false })
+})),
+links: liveLinks.map((l) => {
+const same = (x) => x.from === l.from && x.to === l.to;
+const setAsk = (v) => this.setState((s) => ({ links: s.links.map((x) => (same(x) ? Object.assign({}, x, { ask: v }) : x)) }));
+return { from: nameOf(l.from), to: nameOf(l.to), ask: l.ask, auto: !l.ask, note: 'When ' + l.when + '. ' + l.why,
+askBg: l.ask ? '#E6EBF4' : '#0B0F17', askColor: l.ask ? '#0B0F17' : '#C3CCDA', autoBg: l.ask ? '#0B0F17' : '#E6EBF4', autoColor: l.ask ? '#C3CCDA' : '#0B0F17',
+setAsk: () => setAsk(true), setAuto: () => setAsk(false),
+remove: () => this.setState((s) => ({ links: s.links.filter((x) => !same(x)) })) };
+}),
+linksEmpty: liveLinks.length === 0,
+linkForm: st.linkForm, toggleLinkForm: () => this.setState((s) => ({ linkForm: !s.linkForm, lfError: '' })),
+lfFromList: factories.map((f) => ({ name: f.name, active: f.id === st.lfFrom, dot: f.id === st.lfFrom ? '#7DB7FF' : '#4A5870',
+border: f.id === st.lfFrom ? '#7DB7FF' : '#334056', bg: f.id === st.lfFrom ? 'rgba(125,183,255,.10)' : '#0B0F17', color: '#E6EBF4',
+pick: () => this.setState((s) => ({ lfFrom: f.id, lfTo: s.lfTo === f.id ? '' : s.lfTo, lfError: '' })) })),
+lfToList: factories.filter((f) => f.id !== st.lfFrom).map((f) => ({ name: f.name, active: f.id === st.lfTo, dot: f.id === st.lfTo ? '#4ADE80' : '#4A5870',
+border: f.id === st.lfTo ? '#4ADE80' : '#334056', bg: f.id === st.lfTo ? 'rgba(74,222,128,.10)' : '#0B0F17', color: '#E6EBF4',
+pick: () => this.setState({ lfTo: f.id, lfError: '' }) })),
+lfLine: st.lfError || (st.lfTo ? nameOf(st.lfFrom) + ' hands its finished work to the Lead of ' + nameOf(st.lfTo) + '. It asks you first; you can change that after.' : 'Pick where the result should go.'),
+lfLineColor: st.lfError ? '#FCA5A5' : '#C3CCDA',
+addLink: () => {
+const a = this.state.lfFrom, b = this.state.lfTo;
+if (!b || a === b) { this.setState({ lfError: 'Pick where the result should go.' }); return; }
+if (this.state.links.some((x) => x.from === a && x.to === b)) { this.setState({ lfError: 'That link already exists.' }); return; }
+this.setState((s) => ({ links: s.links.concat([{ from: a, to: b, ask: true }]), linkForm: false, lfError: '' }));
+},
+openLinkBuilder: () => this.setState({ bd: { kind: 'link', picks: [], chat: [], draft: '', thinking: false, prop: null } }),
+openMemberBuilder: () => this.setState({ bd: { kind: 'member', fid: fac.id, chat: [], draft: '', thinking: false, prop: null } }),
+bdOpen: !!bd, bdClose: () => this.setState({ bd: null }),
+bdTitle: bd && bd.kind === 'link' ? 'Link two factories' : 'Add a member to ' + fac.name,
+bdAgent: bd && bd.kind === 'link' ? 'Link builder' : 'Team builder',
+bdIntro: bd && bd.kind === 'link'
+? 'Pick the factory that hands work over, then the one that receives it. Then tell me when work should pass across and what the other side should do with it.'
+: 'What should the new member do? Describe the job. I will propose a role, write its instructions and choose its tools.',
+bdFeed: (bd ? bd.chat : []).map((x) => ({ isAgent: x.k === 'agent', isYou: x.k === 'you', text: x.text })),
+bdThinking: !!bd && bd.thinking, bdDraft: bd ? bd.draft : '',
+bdPlaceholder: bd && bd.kind === 'link' ? 'For example: when it finishes comparing apps, the other side should plan the features worth copying' : 'For example: someone who writes tests for every change and runs them',
+onBdDraft: (ev) => { const v = ev.target.value; this.setState((s) => (s.bd ? { bd: Object.assign({}, s.bd, { draft: v }) } : null)); },
+onBdKey: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); this.bdSend(); } },
+bdSend: () => this.bdSend(),
+bdIsLink: !!bd && bd.kind === 'link',
+bdChips: !bd || bd.kind !== 'link' ? [] : factories.map((f) => {
+const at = bd.picks.indexOf(f.id);
+const col = at === 0 ? '#7DB7FF' : '#4ADE80';
+return { name: f.name, active: at >= 0, num: String(at + 1), tag: at === 0 ? 'hands over' : 'receives',
+border: at >= 0 ? col : '#334056', bg: at >= 0 ? (at === 0 ? 'rgba(125,183,255,.10)' : 'rgba(74,222,128,.10)') : '#0B0F17',
+pick: () => this.setState((s) => {
+if (!s.bd) return null;
+const cur = s.bd.picks;
+const picks = cur.indexOf(f.id) >= 0 ? cur.filter((x) => x !== f.id) : (cur.length < 2 ? cur.concat([f.id]) : [cur[0], f.id]);
+const prop = s.bd.prop && picks.length === 2 ? Object.assign({}, s.bd.prop, { from: picks[0], to: picks[1] }) : (picks.length === 2 ? s.bd.prop : null);
+return { bd: Object.assign({}, s.bd, { picks, prop }) };
+}) };
+}),
+bdPickLine: !bd || bd.kind !== 'link' ? '' : (bd.picks.length === 0 ? 'Click the factory that hands work over.' : (bd.picks.length === 1 ? 'Now click the factory that receives it.' : nameOf(bd.picks[0]) + ' hands over to ' + nameOf(bd.picks[1]) + '. Describe how below.')),
+bdHasProp: !!bdP,
+bdPropTitle: !bdP ? '' : (bd.kind === 'link' ? nameOf(bdP.from) + '  →  ' + nameOf(bdP.to) : 'New member: ' + R[bdP.role].name),
+bdRows: !bdP ? [] : (bd.kind === 'link'
+? [['When', bdP.when.charAt(0).toUpperCase() + bdP.when.slice(1)], ['Purpose', bdP.why], ['Sends', 'A handover written by the Lead of ' + nameOf(bdP.from) + ': what was found and what it recommends'], ['Approval', 'Asks you before each handover. You can switch it to automatic on the hub.']]
+: [['Job', WHAT[bdP.role]], ['Tools', bdP.role === 'tester' ? 'read, bash, grep, send_message' : 'read, grep, send_message'], ['Model', R[bdP.role].model], ['Prompt', 'Written in the six standard sections; you can edit it in Settings']]).map((r) => ({ k: r[0], v: r[1] })),
+bdConfirmLabel: bd && bd.kind === 'link' ? 'Create this link' : 'Add to the team',
+bdConfirm: () => {
+if (!bdP) return;
+if (bd.kind === 'link') this.setState((s) => ({ bd: null, links: s.links.filter((x) => !(x.from === bdP.from && x.to === bdP.to)).concat([{ from: bdP.from, to: bdP.to, ask: true, when: bdP.when, why: bdP.why }]) }));
+else this.setState((s) => ({ bd: null, m: bdP.role, filter: 'all', added: Object.assign({}, s.added, { [bd.fid]: (s.added[bd.fid] || []).concat([bdP.role]) }) }));
+},
+openModal: () => this.setState({ modal: true, step: -1, nameError: false, nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, newName: '', newFolder: '~/code/' }),
+nfChatOpen: st.step < 0 && st.nfMode === 'chat',
+nfFeed: st.nfChat.map((x) => ({ isAgent: x.k === 'agent', isYou: x.k === 'you', text: x.text })),
+nfThinking: st.nfThinking, nfDraft: st.nfDraft,
+nfPlaceholder: st.nfProposal ? 'Say what to change, or launch it' : 'For example: research note-taking apps and write up what we should copy, in ~/code/notes-research',
+onNfDraft: (ev) => this.setState({ nfDraft: ev.target.value }),
+onNfKey: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); this.nfSend(); } },
+nfSend: () => this.nfSend(),
+nfToForm: () => this.setState({ nfMode: 'form' }),
+hasProposal: !!st.nfProposal,
+propKind: st.nfProposal && st.nfProposal.custom ? 'Custom team, built for this' : 'Fits an existing template',
+propName: tplOf(st.tpl).name,
+propRoles: tplOf(st.tpl).roles.map((r) => ({ name: R[r].name, color: R[r].color, tint: R[r].tint, what: WHAT[r] })),
+closeModal: () => { if (this.state.step < 0) this.setState({ modal: false }); },
+goHome: () => this.setState({ view: 'home' }),
+
+factoryName: fac.name,
+address: '127.0.0.1:4600/f/' + fac.id + '?m=' + m + (cur0 ? '&open=' + cur0.id : ''),
+pillText, pillColor, pillBg,
+spend: fac.fresh ? '$0.00' : '$1.84',
+effList: st.showList && !full, showCentre: !full, effChat: st.showChat || full,
+showList: st.showList, showChat: st.showChat, chatFull: full,
+listBtnBg: st.showList && !full ? '#1F2A3D' : '#101622', chatBtnBg: st.showChat && !full ? '#1F2A3D' : '#101622', fullBtnBg: full ? '#1F2A3D' : '#101622',
+toggleList: () => this.setState((s) => ({ showList: s.chatFull ? true : !s.showList, chatFull: false })),
+toggleChat: () => this.setState((s) => ({ showChat: s.chatFull ? true : !s.showChat, chatFull: false })),
+toggleFull: () => this.setState((s) => ({ chatFull: !s.chatFull })),
+chatFlex: full ? '1 1 auto' : '0 0 400px', chatMax: full ? 'none' : '400px',
+chatPad: full ? 'max(16px, calc(50% - 380px))' : '16px',
+sayBorder: st.replying ? role.color : '#334056', sendLabel: st.replying ? 'Steer' : 'Send',
+stop: () => this.stop(),
+
+hasThread, people: peopleIds.map((id) => ({ name: R[id].name, color: R[id].color, tint: R[id].tint })),
+reachLine: peopleIds.filter((id) => id !== 'lead').map((id) => R[id].name).join(' and '),
+closeLabel: cur0 && st.closed[cur0.id] ? 'Reopen' : 'Close',
+toggleClosed: () => this.setState((s) => ({ closed: Object.assign({}, s.closed, { [cur0.id]: !s.closed[cur0.id] }) })),
+postPlaceholder: 'Reply to Lead, or type @ to pick someone',
+post: st.post, onPost: (ev) => this.setState({ post: ev.target.value, mentionIdx: 0, mentionHide: false }),
+onPostKey: (ev) => {
+if (mOpen) {
+if (ev.key === 'ArrowDown') { ev.preventDefault(); this.setState({ mentionIdx: (mIdx + 1) % mCands.length }); return; }
+if (ev.key === 'ArrowUp') { ev.preventDefault(); this.setState({ mentionIdx: (mIdx + mCands.length - 1) % mCands.length }); return; }
+if (ev.key === 'Enter' || ev.key === 'Tab') { ev.preventDefault(); pickMention(mCands[mIdx].name); return; }
+if (ev.key === 'Escape') { ev.preventDefault(); this.setState({ mentionHide: true }); return; }
+}
+if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); this.post(cur0.id, targets); }
+},
+doPost: () => this.post(cur0.id, targets),
+mentionOpen: mOpen,
+mentionList: mCands.map((c, n) => ({ name: c.name, color: c.color, hint: c.hint, active: n === mIdx, bg: n === mIdx ? '#232F45' : 'transparent', pick: () => pickMention(c.name) })),
+goesLine: targets.length === roleIds.length && roleIds.length > 1 && /@all\b/i.test(st.post) ? 'Goes to everyone on the team.' : 'Goes to ' + targets.map((x) => R[x].name).join(' and ') + '. Type @ to send it to someone else too.',
+
+switcher: st.switcher, swName: swFac.name, swFolder: swFac.folder,
+openSwitcher: () => this.setState({ switcher: true, swFid: fac.id }),
+closeSwitcher: () => this.setState({ switcher: false }),
+swGoHome: () => this.setState({ switcher: false, view: 'home' }),
+switchFactories: factories.map((f) => {
+const wait = !f.fresh && st.answers['C-3'] === undefined;
+return {
+name: f.name, active: f.id === swFac.id,
+status: f.fresh ? 'Idle' : (wait ? 'Waiting on you' : 'Working'),
+statusColor: f.fresh ? '#9AA6BA' : (wait ? '#FBBF24' : '#4ADE80'),
+border: f.id === swFac.id ? '#4A5870' : 'transparent', bg: f.id === swFac.id ? '#1B2435' : '#101622',
+pick: () => this.setState({ swFid: f.id })
+};
+}),
+switchCards: rolesOf(swFac).map((id, i) => {
+const list = swFac.fresh ? [] : (this.seed()[id] || []);
+return {
+name: R[id].name, color: R[id].color, tint: R[id].tint, key: String(i + 1),
+border: swFac.id === fac.id && id === m ? R[id].color : '#232C3D',
+status: statusFor(swFac, id), model: st.models[swFac.id + ':' + id] || R[id].model,
+listTitle: R[id].list, count: String(list.length),
+lines: list.length ? list.slice(0, 3).map((x) => ({ text: x.id + '  ' + x.title })) : [{ text: 'Nothing here yet' }],
+spend: (swFac.fresh ? '$0.00' : (spendOf[id] || '$0.00')) + ' today',
+go: () => this.setState({ switcher: false, view: 'factory', fid: swFac.id, m: id, filter: 'all', otherOpen: false, draft: '' })
+};
+}),
+
+settingsOpen: !!page, setTitle: pageMeta[0], setSub: pageMeta[1],
+openSettings: () => this.setState({ settings: 'agent' }),
+openModels: () => this.setState({ settings: 'models' }),
+setModels: page === 'models', setNotes: page === 'notes',
+teamModels: roleIds.map((id) => {
+const k = fac.id + ':' + id, cur = st.models[k] || R[id].model;
+return { name: R[id].name, color: R[id].color, choices: MODELS.map((mo) => ({
+label: mo.replace('claude-', ''), active: cur === mo,
+border: cur === mo ? R[id].color : '#334056', bg: cur === mo ? R[id].tint : '#0B0F17', color: cur === mo ? '#E6EBF4' : '#C3CCDA',
+pick: () => this.setState((s) => ({ models: Object.assign({}, s.models, { [k]: mo }) }))
+})) };
+}),
+notes: notes.map((n) => ({ id: n.id, title: n.title, lines: n.lines.map((t) => ({ text: t })),
+remove: () => this.setState((s) => ({ notesGone: Object.assign({}, s.notesGone, { [mk + ':' + n.id]: true }) })) })),
+notesEmpty: notes.length === 0,
+closeSettings: () => this.setState({ settings: null }),
+setAgent: page === 'agent', setPrompt: page === 'prompt', setTools: page === 'tools', setFactory: page === 'factory', setKeys: page === 'keys',
+navItems: [['h', 'Member: ' + role.name], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']].map((n) => ({
+isHead: n[0] === 'h', isItem: n[0] !== 'h', label: n[1], active: n[0] === page,
+border: n[0] === page ? '#4A5870' : 'transparent', bg: n[0] === page ? '#1B2435' : '#101622', color: n[0] === page ? '#E6EBF4' : '#C3CCDA',
+pick: () => this.setState({ settings: n[0] })
+})),
+agentName: st.names[mk] || '',
+onAgentName: (ev) => { const v = ev.target.value; this.setState((s) => ({ names: Object.assign({}, s.names, { [mk]: v }) })); },
+ctxText: fac.fresh ? '2k of 200k tokens' : '41k of 200k tokens', ctxPct: fac.fresh ? '1%' : '20%',
+thinkChoices: ['low', 'medium', 'high'].map((t) => ({
+label: t, active: think === t, bg: think === t ? '#E6EBF4' : '#0B0F17', color: think === t ? '#0B0F17' : '#C3CCDA',
+pick: () => this.setState((s) => ({ think: Object.assign({}, s.think, { [mk]: t }) }))
+})),
+modelChoices: [['claude-opus-5-5', 'Most capable'], ['claude-sonnet-5-5', 'Balanced'], ['claude-haiku-5-5', 'Fastest']].map((c) => ({
+id: c[0], note: c[1], active: model === c[0],
+border: model === c[0] ? role.color : '#334056', bg: model === c[0] ? role.tint : '#0B0F17', ring: model === c[0] ? role.color : '#334056',
+pick: () => this.setState((s) => ({ models: Object.assign({}, s.models, { [mk]: c[0] }) }))
+})),
+promptPath: fac.folder + '/.rig-roll/workers/' + m + '/worker.md',
+promptSecs: [
+['role', 'Role', 2, 'One or two sentences: who this member is and what it is responsible for.'],
+['does', 'What it does', 4, '- Break the request into small tasks\n- Hand each task to the member best placed to do it\n- Report back when something is done or blocked'],
+['never', 'What it must not do', 3, '- Never start a build without a Yes from the person\n- Never change files outside the project folder'],
+['report', 'How it reports', 3, 'Say what changed, what is left and what you need from the person. Keep a report under ten lines.'],
+['done', 'When the work counts as done', 2, 'The tests pass, the reviewer has approved, and the person has been told.'],
+['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.']
+].map((d) => {
+const k = mk + ':' + d[0];
+const val = st.secs[k] !== undefined ? st.secs[k] : (d[0] === 'role' ? this.defaultPrompt(m) : '');
+const set = (v) => this.setState((s) => ({ secs: Object.assign({}, s.secs, { [k]: v }) }));
+return { fid: 'ps-' + d[0], label: d[1], rows: String(d[2]), ghost: d[3], value: val, empty: !val, change: (ev) => set(ev.target.value), use: () => set(d[3]) };
+}),
+toolGroups,
+toolsOnLine: toolAll.filter((t) => t.on).length + ' of ' + toolAll.length + ' on for ' + role.name + ' in ' + fac.name,
+toolsCompact: st.toolView === 'names', toolsDetail: st.toolView !== 'names', toolsParams: st.toolView === 'params',
+toolViews: [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => ({
+label: x[1], active: st.toolView === x[0], bg: st.toolView === x[0] ? '#E6EBF4' : '#0B0F17', color: st.toolView === x[0] ? '#0B0F17' : '#C3CCDA',
+pick: () => this.setState({ toolView: x[0] })
+})),
+cfgRows: [['Name', fac.name], ['Address', '127.0.0.1:4600/f/' + fac.id], ['Project folder', fac.folder], ['State folder', fac.folder + '/.rig-roll/'], ['Template', tplOf(fac.tpl).name], ['Members', roleIds.join(', ')], ['Agent runner', 'pi --mode rpc']].map((r) => ({ k: r[0], v: r[1] })),
+keyRows: [['1 to 9', 'Switch to that member'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['C', 'Start a new conversation with the Lead'], ['/', 'Type in the live session box'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['Esc', 'Close whatever is open']].map((r) => ({ keys: r[0], does: r[1] })),
+members,
+roleColor: role.color, memberName: role.name, memberModel: model,
+listTitle: role.list, listCount: String(shown.length), listEmpty: shown.length === 0,
+filters: [['all', 'All'], ['open', 'Open'], ['waiting', 'Waiting'], ['done', 'Done']].map((f) => ({
+label: f[1], active: st.filter === f[0],
+border: st.filter === f[0] ? '#4A5870' : '#232C3D',
+bg: st.filter === f[0] ? '#1F2A3D' : 'transparent',
+color: st.filter === f[0] ? '#E6EBF4' : '#9AA6BA',
+pick: () => this.setState({ filter: f[0] })
+})),
+items,
+hasOpen: !!cur0, noOpen: !cur0, cur, blocks,
+hasDecision: !!dec, decision: dec || { question: '' },
+evidence: dec ? dec.evidence.map((t) => ({ text: t })) : [],
+decPending: !!dec && ans === undefined, decAnswered: !!dec && ans !== undefined,
+decBorder: dec && ans === undefined ? 'rgba(251,191,36,.45)' : '#232C3D',
+answerText: ans || '',
+sayYes: () => this.answer(cur0.id, 'Yes', 'Approved. I have opened three tasks for Builder under C-3.'),
+sayNo: () => this.answer(cur0.id, 'No', 'Understood. C-3 is parked and nothing was started.'),
+toggleOther: () => this.setState((s) => ({ otherOpen: !s.otherOpen })),
+otherOpen: st.otherOpen, otherText: st.otherText,
+onOther: (ev) => this.setState({ otherText: ev.target.value }),
+sendOther: () => { const t = this.state.otherText.trim(); if (t) this.answer(cur0.id, t, 'Thanks. I will rework the plan for C-3 with that in mind.'); },
+undoAnswer: () => this.setState((s) => { const a = Object.assign({}, s.answers); delete a[cur0.id]; const te = Object.assign({}, s.threadExtra); te[cur0.id] = (te[cur0.id] || []).filter((b) => b.text.indexOf('Decision: ') !== 0); return { answers: a, threadExtra: te }; }),
+
+feed, replying: st.replying,
+draft: st.draft, sayPlaceholder: st.replying ? 'Steer the current run' : newChip ? 'Say what you want done. The Lead opens a conversation for it.' : 'Message ' + role.name + '. Paste a screenshot or drop a file here.',
+onDraft: (ev) => this.setState({ draft: ev.target.value }),
+onDraftKey: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); this.send(aboutOn ? cur0.id : null, hasThread, newChip); } },
+send: () => this.send(aboutOn ? cur0.id : null, hasThread, newChip),
+isLead: m === 'lead', composing, newChip, newConvBorder: composing ? role.color : '#334056',
+newConv: () => this.setState({ composing: true, otherOpen: false, showChat: true }, () => { const el = document.getElementById('say'); if (el) el.focus(); }),
+emptyTitle: m === 'lead' ? 'New conversation' : role.name + ' has nothing open',
+emptyText: m === 'lead' ? 'A conversation is one thing you ask the team to do. Say what you want in the chat box. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + role.name + ' a part of a conversation. You can still message ' + role.name + ' directly in the chat.',
+aboutOn, aboutId: aboutOn ? cur0.id : '', aboutTitle: aboutOn ? cur0.title : '',
+aboutHint: hasThread ? 'Your message is added to this conversation. Remove to send something unrelated.' : 'Your message is about this item. Remove to send something unrelated.',
+aboutClear: () => this.setState((s) => ({ aboutOff: Object.assign({}, s.aboutOff, { [aboutKey]: true }) })),
+hasAtts: st.atts.length > 0,
+atts: st.atts.map((a, n) => ({ name: a.name, url: a.url, isImage: a.isImage, isFile: !a.isImage, remove: () => this.setState((s) => ({ atts: s.atts.filter((x, i) => i !== n) })) })),
+onPaste: (ev) => { const f = ev.clipboardData && ev.clipboardData.files; if (f && f.length) { ev.preventDefault(); this.addFiles(f); } },
+onDragOver: (ev) => ev.preventDefault(),
+onDrop: (ev) => { ev.preventDefault(); this.addFiles(ev.dataTransfer && ev.dataTransfer.files); },
+onPickFiles: (ev) => { this.addFiles(ev.target.files); ev.target.value = ''; },
+
+modal: st.modal, formOpen: st.step < 0 && st.nfMode === 'form', launching: st.step >= 0,
+newName: st.newName, newFolder: st.newFolder, nameError: st.nameError,
+nameBorder: st.nameError ? '#F87171' : '#334056',
+newAddress: '127.0.0.1:4600/f/' + (slug || 'your-factory'),
+onName: (ev) => this.setState({ newName: ev.target.value, nameError: false }),
+onFolder: (ev) => this.setState({ newFolder: ev.target.value }),
+tplChoices: T.filter((t) => !t.hidden).map((t) => ({
+name: t.name, roleLine: t.roles.join(' · '), active: st.tpl === t.id,
+border: st.tpl === t.id ? '#7DB7FF' : '#334056',
+bg: st.tpl === t.id ? 'rgba(125,183,255,.08)' : '#0B0F17',
+ring: st.tpl === t.id ? '#7DB7FF' : '#334056',
+pick: () => this.setState({ tpl: t.id })
+})),
+launch: () => this.launch(),
+steps: stepTexts.map((t, i) => ({
+text: t,
+color: i <= st.step ? '#E6EBF4' : '#9AA6BA',
+dot: i < st.step ? '#4ADE80' : (i === st.step ? '#FBBF24' : '#334056'),
+mark: i < st.step ? 'done' : (i === st.step ? 'running' : '')
+}))
+};
+}
+}
+</script>
+</body>
+</html>

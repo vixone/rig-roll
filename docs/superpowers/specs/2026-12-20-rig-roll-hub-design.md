@@ -1,0 +1,565 @@
+# rig-roll hub: design for the whole build
+
+Date: 2026-12-20. Mission: `mission-vuhq`. Status: written for the owner's
+review; defaults marked **[default]** are my proposals and stand unless the
+owner changes them.
+
+This document is the technical plan for turning rig-roll from "three agents in
+a row in one folder" into a hub of software factories. It is written so a new
+session can build from it without the conversation that produced it.
+
+## 1. What is being built
+
+- A **factory** is a standing team of Pi agents (members) working on one
+  project folder. Members keep their sessions across restarts.
+- One `rig-roll` server on the owner's machine serves every factory. The home
+  page (hub) lists them; each factory has its own address `/f/<id>`.
+- The owner talks to any member, sees what each one does as it happens, and
+  answers decisions on cards (Yes / No / Other).
+- Factories are defined in Open Factory Spec folders, so they can be created
+  from templates, exported and imported.
+- The first factory is the one that develops rig-roll itself.
+
+The look and behaviour are fixed by the clickable mockup,
+`docs/mockup/hub-and-factory.dc.html` (source; it renders only inside the
+Claude design canvas, so read it as a specification: markup for layout and
+copy, `renderVals()` for behaviour). Live copy for the owner:
+https://claude.ai/artifact/JU6U1bY6p6Mvu4yN8hKP7G#play-Main
+
+The owner's decisions are children `.1` to `.10`, `.25` and `.27` of the
+mission. Where this document and a later decision in the mission disagree, the
+mission wins.
+
+## 2. Build order
+
+Six slices, built in this order in one go. Each slice ends with: tests and
+`go vet` passing, a run against real Pi following that slice's acceptance
+list, a commit on the work branch, and a Context Snapshot on the mission.
+
+| # | Slice | Mission action |
+|---|---|---|
+| 1 | Hub and standing teams | `mission-vuhq.14` |
+| 2 | Teamwork | `mission-vuhq.15` |
+| 3 | Builder agent | `mission-vuhq.16` |
+| 4 | Links between factories | `mission-vuhq.17` |
+| 5 | Schedules | `mission-vuhq.18` |
+| 6 | Linux, Windows, Docker | `mission-vuhq.26` |
+
+The owner asked on 2026-12-20 for one end-to-end goal, which replaces the
+earlier rule "the owner uses every slice before the next is built" for this
+build. The slices still land as separate commits so each can be tried and
+reverted on its own.
+
+## 3. Facts checked on 2026-12-20
+
+Checked on this machine with Pi 1.10.0. Pi's own documentation is installed at
+`~/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/docs/`
+(`rpc.md`, `rpc-commands.md`, `json.md`, `extensions.md`, `mcp.md`,
+`sessions.md`, `containerization.md`, `windows.md`). Read those, not memory.
+
+| Question | Answer | How it was checked |
+|---|---|---|
+| Does a named session survive a restart? | Yes. `pi --mode rpc --session-id <id> --session-dir <dir>` creates the session the first time and continues it the next. | Real run: first process was told a word, second process with the same flags recalled it. Session file: `<dir>/<timestamp>_<id>.jsonl`. |
+| Does the model choice survive a restart? | No. A restarted process uses its `--model` flag again. rig-roll must store the model and pass it on every start. | Same run: `set_model` in one process, the flag's model in the next. |
+| How are available models listed? | RPC command `get_available_models` returns full model objects (id, name, provider, `input`, `contextWindow`, `cost`, `reasoning`). This machine: 27 models from `anthropic` and `openai-codex`. `pi --list-models` prints the same as a table. | Real run. |
+| Changing model and thinking while running | `set_model {provider, modelId}`, `set_thinking_level {level}`, `get_available_thinking_levels`. | Real run and `rpc-commands.md`. |
+| Context meter and spend | `get_session_stats` returns `contextUsage {tokens, contextWindow, percent}` and `cost` in dollars. | Real run. |
+| Images on a message | `prompt`, `steer` and `follow_up` take `images: [{type:"image", data:<base64>, mimeType}]`. A model accepts them when its `input` includes `"image"`. | `rpc-commands.md`; not run. |
+| Stop | `abort` ends the current run and answers when the session is idle. `clear_queue` first returns queued messages. | `rpc-commands.md`; not run. |
+| Sending while a run is active | `prompt` is refused during a run unless `streamingBehavior` is set; `steer` queues until the current turn's tool calls finish. | `rpc-commands.md`. |
+| When is a member finished? | `agent_settled`, not `agent_end`. A `prompt` response only means accepted; `data.disposition` is `started`, `queued` or `handled`. | `rpc.md`. |
+| Orderly shutdown | Close stdin, give it time, then SIGTERM. | `rpc.md`. |
+| Giving agents tools that call back into rig-roll | Two ways: an extension file loaded with `-e <path>` that calls `pi.registerTool()`, or an MCP server (stdio or streamable HTTP) from `mcp.json`. Project `mcp.json` is read only in a trusted project. | `extensions.md`, `mcp.md`; not run. Verify in slice 2 before building on it, including with the owner's setting `codemode: {mode: "only"}`. |
+| Do the published example factories load? | **No.** 0 of 22. See 3.1. | Temporary test over a fresh clone of `warpdotdev/warp-factory-examples`. |
+
+### 3.1 Three dialects of the spec
+
+- rig-roll's reader `internal/ofs` is pinned to Open Factory Spec `"0.1"`
+  (schemas vendored from spec commit `a2e08ab`).
+- The spec repository is now at `"0.2.0"` and rejects any other version.
+- The example factories declare `schemaVersion: v1alpha1`, Warp's own dialect.
+  Their README says it is not interchangeable with `0.1`: for instance
+  `workerRole: FOREMAN` instead of `foreman`, plus fields the 0.1 schema
+  refuses (`description`, `alias`, `inputs`/`outputs` on stages).
+
+**[default]** rig-roll keeps writing and reading `"0.1"` for its own factories
+and gains a tolerant **import** for the other two: it reads what rig-roll
+uses (name, description, workers and their prompts, the foreman, the
+blueprint with stages, gates and edges) and lists everything it leaves out
+(integrations, secrets, runners, automations, webhooks, scorers, imports) so
+the owner sees what was dropped. Import writes a clean `"0.1"` folder.
+Acceptance: the examples `blueprint-linear`, `blueprint-human-gate` and
+`blueprint-revision-loop` import and run.
+
+## 4. Architecture
+
+### 4.1 Processes
+
+```
+browser ──HTTP + SSE──▶ rig-roll serve (one process, 127.0.0.1:4600)
+                          ├─ hub: registry of factories, templates, links
+                          ├─ factory A ── member "lead"     ── pi --mode rpc (child)
+                          │             ── member "analyst"  ── pi --mode rpc (child)
+                          │             ── run engine (blueprint)
+                          └─ factory B ── ...
+```
+
+- One server process. Each member is one long-lived `pi --mode rpc` child,
+  spoken to with one JSON object per line on stdin and read from stdout.
+- **[default]** A member's Pi starts the first time it is needed and stays up
+  until the server stops. An idle factory therefore costs no processes.
+- **[default]** Fixed address `127.0.0.1:4600` so links and bookmarks keep
+  working; `--port` changes it; if the port is taken the server says so and
+  stops. (Today's random port goes away.)
+
+### 4.2 Command line
+
+```
+rig-roll up                 start the server in the background if it is not running, open the hub
+rig-roll serve              run the server in the foreground
+rig-roll open [id]          open the hub or one factory
+rig-roll stop               stop the server and every member, in order
+rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME]
+rig-roll import DIR --project DIR     import an example in another dialect
+rig-roll export ID DIR      write the factory's definition as a spec folder
+rig-roll list               factories and their state
+rig-roll remove ID          forget a factory; its files stay
+```
+
+The old `rig-roll up "task"` form is removed. The README is rewritten.
+
+### 4.3 Files
+
+Server-wide, in `~/.rig-roll/`:
+
+- `registry.json`: factories `{id, name, project, created}`.
+- `server.json`: pid and address of the running server. `serve.log`.
+- `links.json` (slice 4), `builder/` (slice 3).
+
+Per factory, in `<project>/.rig-roll/` (already in `.gitignore`; rig-roll also
+adds it to `.git/info/exclude` when the project is a git repository):
+
+- `factory/`: the factory's definition, an Open Factory Spec folder
+  (`factory.yaml`, `workers/<name>/worker.md`). Copied from the template at
+  creation. Settings edits change these files. `export` copies them out.
+- `state.json`: per member `{worker, displayName, model:{provider,id},
+  thinking, toolsOff, sessionId}`; factory config; counters for item ids.
+- `items/<id>.json`: one conversation or work item (see 5.2).
+- `agents/<member>.events.jsonl`: every page event for that member, appended.
+  The last 2,000 are loaded at start so the live session pane has history.
+- `agents/<member>.jsonl`, `<member>.stderr.log`: raw Pi output, as today.
+- `sessions/`: Pi's `--session-dir`. Session id is `<factory-id>-<member>`.
+- `run/<member>.prompt.md`: the composed text passed to Pi (see 4.5).
+- `work/`: the git worktree members work in (see 4.6).
+- `uploads/`, `notes/` (slice 2).
+
+Every write of a state file goes to a temporary file and is renamed, so a
+crash never leaves half a file.
+
+### 4.4 Code layout
+
+Today everything is `package main` (`main.go`, `rig.go`, `page.html`). Split it
+so each part can be tested alone:
+
+| Package | Does | Depends on |
+|---|---|---|
+| `main` | Command line only | everything below |
+| `internal/ofs` | Reads, checks and writes spec folders; new `Import` for other dialects | nothing |
+| `internal/pirun` | One Pi child: start, send commands with ids, match responses, deliver events, stop | nothing |
+| `internal/store` | Reads and writes the files in 4.3 | nothing |
+| `internal/factory` | A factory in memory: members, items, events, settings | `pirun`, `store`, `ofs`, `worktree` |
+| `internal/run` | The blueprint engine (section 5) | `factory` |
+| `internal/worktree` | Git worktree, branch, merge | nothing |
+| `internal/hub` | Registry, templates, starting and stopping factories | `factory` |
+| `internal/web` | HTTP handlers, SSE, the security checks, the embedded page and fonts | `hub` |
+| `internal/platform` | Process groups, background start, opening a browser or file manager; one file per operating system behind build tags | nothing |
+
+Embedded in the binary: `web/page.html` (one page, plain JavaScript, inline
+script and style, no build step), `web/fonts/` (IBM Plex Sans 400/500/600 and
+JetBrains Mono 400/500 as woff2, with their OFL licence texts; Figtree goes),
+`templates/starter`, `templates/debug`, and the repository's own `factory/`.
+
+### 4.5 Starting a member
+
+```
+pi --mode rpc
+   --session-id <factory-id>-<member> --session-dir <project>/.rig-roll/sessions
+   --append-system-prompt <project>/.rig-roll/run/<member>.prompt.md
+   --provider <p> --model <id> --thinking <level>
+   [--exclude-tools a,b,c]
+```
+
+- Working folder: `<project>/.rig-roll/work` for a git project, else the
+  project folder.
+- `run/<member>.prompt.md` is composed by rig-roll: the worker's prompt from
+  `worker.md`, then a fixed section "How this team works" (who the other
+  members are, that work arrives as stage briefs, that the final message of a
+  turn is the hand-over, where to work, never to merge or push), then the
+  mission section when the factory names a mission (see 9).
+- After start: `get_state` to confirm model and session, then
+  `get_session_stats` after every `agent_settled` for the context meter and
+  the factory's spend.
+- A changed prompt or tool switch restarts that member's Pi the next time it is
+  idle; the session continues. Model and thinking change at once through RPC
+  and are saved.
+- A request from an extension for input (`extension_ui_request` of kind
+  select, confirm, input, editor) is cancelled at once, as today.
+- If a member's Pi exits unexpectedly: the member shows "Ended", the last
+  lines of its stderr log are shown, and the next message starts it again
+  with the same session.
+
+`pirun` must read stdout continuously, split records only on LF, and give
+every command a unique `id` so responses can be matched (Pi answers out of
+order).
+
+### 4.6 Where members change files
+
+- Git project: rig-roll creates one worktree per factory at
+  `<project>/.rig-roll/work`. Members always run there, so they never touch
+  the owner's checkout. Each conversation gets a branch
+  `rig-roll/<item-id>-<slug>` cut from the branch the owner's checkout is on.
+- Not a git project: members work in the folder itself, and Factory config
+  says so plainly.
+- **[default]** One conversation runs at a time per factory; others wait in
+  order and show as "Queued". (Members are single sessions; running two
+  conversations through one member would mix their context.)
+- When a run ends with commits on its branch, rig-roll itself raises a
+  decision card: "Merge `<branch>` into `<current branch>`?" with the commit
+  count and changed files. Yes: rig-roll merges in the owner's checkout; if
+  git refuses (conflict, dirty files in the way) nothing is changed and the
+  conversation says why. No: the branch is kept. Other: the text goes back to
+  the Lead and the blueprint runs again on the same branch. rig-roll never
+  pushes.
+
+## 5. The run engine (slice 1)
+
+### 5.1 One conversation is one run of the blueprint **[default, question .19]**
+
+A conversation starts when the owner sends the Lead a message that is not
+about an existing item. The engine then walks the factory's blueprint:
+
+1. Take the start edge to the first stage.
+2. Send that stage's worker a `prompt`: the conversation id and title, the
+   stage's own text from `factory.yaml`, the owner's request, the hand-over
+   from the previous stage, and the branch name.
+3. Wait for `agent_settled`. The member's last message is the hand-over.
+4. Gates of the stage, in order: the Lead is asked to write the question for
+   the owner from the gate's text and the hand-over, ending with the line
+   `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a
+   decision card is created, the conversation becomes "Waiting on you" and the
+   run pauses on disk. The owner's answer (Yes, No, or other text) resumes it.
+5. Next stage: one unconditional edge is taken directly. Otherwise the Lead
+   gets the hand-over, the gate answers and the edges with their conditions,
+   and must end its reply with `NEXT: <stage>`. An unusable reply is asked for
+   once more; after that the owner gets a card listing the choices.
+6. At `end`: the Lead writes a short report for the owner, the merge card of
+   4.6 is raised when there is something to merge, and the conversation is
+   done.
+
+Rules:
+
+- A stage visited more than five times in one run pauses the run and asks the
+  owner (loops in examples such as `blueprint-revision-loop`).
+- Nested stages are refused when a factory is created, with a plain message,
+  as today.
+- The run's position (stage, hand-over, pending card, visit counts) is saved
+  after every step, so a server restart continues from the same point: a
+  stage that was mid-flight is sent again with "you were interrupted, continue".
+- Stop on a member sends `clear_queue` then `abort`. If that member was
+  working a stage, the run pauses and the conversation says "Stopped at
+  <stage>". A message about that conversation continues it.
+
+### 5.2 Items
+
+Every member has a list in the left pane. In slice 1:
+
+- Lead: conversations, ids `C-1`, `C-2`, ...
+- Other members: one item per stage they work, ids by worker role
+  (`F-` analyst, investigator and researcher, `T-` builder and fixer, `R-`
+  reviewer, `W-` anything else), linked to its conversation. The body is the
+  member's hand-over text.
+
+`items/<id>.json`:
+
+```json
+{"id":"C-3","kind":"conversation","member":"lead","title":"Add tags to notes",
+ "state":"waiting","summary":"Plan ready. Needs your go-ahead.","parent":"",
+ "branch":"rig-roll/C-3-add-tags-to-notes",
+ "blocks":[{"who":"You","to":"Lead","text":"...","at":"..."},
+           {"who":"Lead","to":"you","text":"...","at":"..."}],
+ "decisions":[{"id":"D-1","gate":"plan-approval","question":"Start building tags?",
+               "evidence":["..."],"answer":"","answeredAt":""}],
+ "run":{"stage":"understand","handover":"...","visits":{"understand":1},"paused":"gate"}}
+```
+
+States: `open`, `waiting` (a card needs the owner), `done`. Close and Reopen
+on a conversation set the state by hand.
+
+### 5.3 Talking to members
+
+There is one chat box, in the live session pane (decision `.27`).
+
+- A conversation is one thing the owner asks the team to do. It is started
+  with the "New conversation" button at the top of the Lead's list (hotkey
+  `C`), which clears the open item, shows a "Starts a new conversation" chip
+  above the chat box and puts the cursor there. Removing the "About" chip on
+  the Lead's tab does the same.
+- Message to the Lead with no "About" chip: new conversation. Its title is
+  the first line of the message, cut to 60 characters.
+- Message with the chip, to any member: sent to that member (as `steer` when it
+  is running, as `prompt` when idle) with the item's id and title in front, and
+  recorded in the conversation's blocks when the item is a conversation. If the
+  conversation's run was stopped, the message continues it. If the
+  conversation was done, it reopens and the blueprint runs again with the
+  earlier report and the new message.
+- Message to a member other than the Lead with no chip: goes to that member
+  directly and creates no item.
+
+## 6. The page and the server interface
+
+### 6.1 Security, unchanged in kind
+
+- Listens on `127.0.0.1` only. Every request's `Host` must be the server's own
+  address.
+- Every request that changes something must carry `Origin` equal to the
+  server's own origin.
+- Pages are served with
+  `Content-Security-Policy: default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'`.
+  Nothing is loaded from another host; the fonts are served from the binary.
+- Text from agents is put into the page as text, never as HTML.
+- Paths that arrive from the page (project folder, export folder, reveal) are
+  made absolute and checked before use.
+
+### 6.2 Routes
+
+| Method and path | Purpose |
+|---|---|
+| `GET /`, `GET /f/{id}` | The one page. It reads the address to decide what to show, and keeps `?m=<member>&open=<item>` up to date. |
+| `GET /fonts/...` | Fonts |
+| `GET /api/hub` | Factories with state, current activity, members, counts; templates; everything waiting for the owner across factories |
+| `GET /api/events` | SSE for the hub: a factory changed state, a card appeared or was answered |
+| `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}` |
+| `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
+| `GET /api/f/{id}/items/{item}` | One item in full |
+| `GET /api/f/{id}/events` | SSE for one factory, resumable with `Last-Event-ID`: member state, text deltas, finished text, tool start and end, item changes |
+| `POST /api/f/{id}/say` | `{member, text, about}` |
+| `POST /api/f/{id}/stop` | `{member}` |
+| `POST /api/f/{id}/decisions/{d}` | `{answer: "yes"|"no"|"other", text}` |
+| `POST /api/f/{id}/items/{item}/state` | `{state: "done"|"open"}` |
+| `GET /api/models` | From `get_available_models`, cached for the life of the server; refreshed on request |
+| `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
+| `PATCH /api/f/{id}/config` | Name, mission id, work mode |
+| `POST /api/f/{id}/export` | `{dir}` |
+
+Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
+
+### 6.3 What ships from the mockup in slice 1
+
+- Hub: top bar with counts, the "waiting for you" strip, factory cards with
+  filters and the find box, the Templates column, New factory as the plain
+  form (name, folder, template), home hotkeys `1`-`9`, `N`, `/`.
+- Factory page: top bar, member tabs, the three panes and their toggles, chat
+  full screen, the factory and member switcher, the "About" chip, Send, Steer
+  and Stop, decision cards, all factory hotkeys.
+- Settings: Agent, Prompt, Tools and skills, Team models, Factory config,
+  Hotkeys.
+
+Left out of slice 1 and added by later slices, with no placeholder buttons:
+the Links column and `L` hotkey (4), Attach, paste and drop, file references
+(2), the Notes page (2), "Add member" and the builder chat (3).
+
+### 6.4 The prompt editor and `worker.md`
+
+The six sections are stored as second-level headings in the body of
+`worker.md`, under the front matter, which is kept as it is:
+
+```
+## Role
+## What it does
+## What it must not do
+## How it reports
+## When the work counts as done
+## Project facts
+```
+
+Reading a `worker.md` without these headings puts the whole body in "What it
+does". Empty sections are not written. The greyed examples in the editor come
+from the mockup's text.
+
+### 6.5 Tools and skills page
+
+The switches map to Pi's `--exclude-tools` for that member. Slice 1 lists
+Pi's built-in tools and the skills Pi reports through `get_commands`. How to
+list every tool of a session over RPC was not found in the documentation:
+check `rpc-commands.md` and `extensions.md` first, and if there is no way,
+show only what can be listed truthfully.
+
+## 7. The repository's own factory (slice 1)
+
+- `factory/` in the repository: `factory.yaml` and four workers (lead,
+  analyst, builder, reviewer), blueprint understand, build, review, with a
+  gate `plan-approval` after understand.
+- The prompts carry this project's facts: Go, `go test ./...` and
+  `go vet ./...`, the mockup, this document, `AGENTS.md`, mission
+  `mission-vuhq`, and the rules: work only in the worktree, one change per
+  conversation, never merge or push.
+- It is also offered as a template on the hub, next to Starter team and Debug
+  and fix.
+- The server that runs it is the installed binary (`go build -o
+  ~/.local/bin/rig-roll .`), never `go run` in the checkout. A new build takes
+  effect when the owner reinstalls and restarts; members resume.
+
+## 8. Later slices
+
+Each is outlined here in enough detail to build. Where a point depends on
+something not yet checked, it says so; check it first and record the finding
+on the mission.
+
+### 8.1 Slice 2: teamwork
+
+- **Tools for members that call back into rig-roll.** One extension file,
+  embedded in the binary and written to `.rig-roll/run/`, loaded with `-e`.
+  It registers tools that call `POST /api/agent/<tool>` with a bearer token
+  made at server start and passed in the member's environment
+  (`RIGROLL_URL`, `RIGROLL_TOKEN`, `RIGROLL_FACTORY`, `RIGROLL_MEMBER`). These
+  routes skip the Origin check, require the token and still require the Host.
+  Fall back to an MCP server only if the extension route does not work.
+- Tools: `message_member(to, text, about)`, `ask_owner(question, evidence,
+  about)` which makes a decision card, `note_add`, `note_list`,
+  `note_remove`, `send_file(path, caption)`, `item_update(id, state, summary)`.
+- Messages between members arrive as `prompt` or `steer` with "From
+  <member>:" in front and are recorded in the conversation. After 20 such
+  messages in one conversation without a word from the owner, delivery pauses
+  and the owner gets a card.
+- Notes: `.rig-roll/notes/<member>.json`, shown on the Notes settings page
+  with Remove, and added to the member's composed prompt at start.
+- Attachments: paste, drop and Attach upload to
+  `POST /api/f/{id}/uploads` (20 MB each, stored under `.rig-roll/uploads/`).
+  Images go in the `images` field when the member's model accepts images;
+  otherwise, and for other files, the saved path is named in the message.
+- File references from agents show as rows with "Show in Finder":
+  `POST /api/reveal {path}`, allowed only for paths inside the project or its
+  `.rig-roll/`, checked after resolving links. The label follows the
+  operating system.
+- `@mentions` are out (decision `.27`).
+
+### 8.2 Slice 3: the builder agent
+
+- One Pi agent for the hub, session in `~/.rig-roll/builder/`, read-only
+  tools, plus three skills shipped in the binary and loaded with `--skill`:
+  new factory, new member, new link.
+- It cannot write files. It has tools that only propose:
+  `list_templates`, `inspect_project(dir)`, `propose_factory`,
+  `propose_member`, `propose_link`. A proposal shows as a card in the dialog.
+  When the owner confirms, rig-roll writes the spec folder, checks it with
+  `ofs.Load`, and launches. A proposal that fails the check goes back to the
+  builder with the problems.
+- New factory dialog: the chat from the mockup, with "Pick a template myself"
+  keeping the plain form.
+- Add member: the dashed tab opens the same chat for one factory. The new
+  worker is written into the factory's definition and can be messaged at
+  once; putting it on a stage of the blueprint is a Factory config edit.
+
+### 8.3 Slice 4: links
+
+- `~/.rig-roll/links.json`: `{id, from, to, when, why, ask}`.
+- The hub's Links column, the "Sends to / Receives from" marks on factory
+  cards, and the link builder (pick two factory chips, describe when and
+  why) from the mockup.
+- **[default, question .21]** A link is considered when a conversation in the
+  sending factory is closed as done. Its Lead is asked whether the link's
+  "when" applies and to write the handover. With "Ask me first" the owner gets
+  a card (it also shows in the hub's waiting strip); on Yes, or at once when
+  "Automatic", a conversation is opened in the receiving factory with the
+  handover and a reference to where it came from, and runs like any other.
+- A handover carries the chain of factories it has passed through and is not
+  delivered to a factory already in that chain.
+
+### 8.4 Slice 5: schedules
+
+- `.rig-roll/schedules.json` per factory: `{id, every|at, text, enabled}`.
+  A schedule opens a conversation with its text at the set time.
+- Runs only while the server is running; missed times are not replayed.
+- A Schedules page in settings: list, add, switch off, remove. On import,
+  cron automations of a spec folder become schedules, switched off.
+
+### 8.5 Slice 6: Linux, Windows, Docker
+
+- Until this slice, nothing that only works on macOS goes in without a
+  fallback. Everything operating-system specific lives in
+  `internal/platform` from slice 1 on: starting in the background, stopping a
+  process tree, opening a browser, revealing a file.
+- Done when: `GOOS=linux go build ./...` and `GOOS=windows go build ./...`
+  succeed, `go test ./...` passes on Linux, and a `Dockerfile` builds an image
+  with Pi and rig-roll that serves the hub with a project folder and the
+  owner's Pi sign-in mounted in.
+- In a container the server must listen beyond loopback, so `serve` gains
+  `--listen <addr>` and `--allow-host <host:port>`; the Host and Origin checks
+  then compare against the allowed host. The documented way to run it
+  publishes the port on the host's `127.0.0.1` only.
+- Read Pi's `containerization.md` and `windows.md` first.
+
+## 9. The mission store **[default, question .20]**
+
+- Factory config has an optional mission id. When set, the member's composed
+  prompt gets a short section: the id, the commands to record a finding, a
+  decision or remaining work under it, and "never write outside this mission".
+  The repository's own factory is set to `mission-vuhq`.
+- Slice 2 adds: the owner's answer on a decision card is recorded by rig-roll
+  itself as a closed `[decision]` under that mission (through the `mx`
+  command, when it is installed), and the Lead writes a Context Snapshot when
+  the factory is stopped.
+- Without `mx` on the machine, the field is hidden and nothing else changes.
+
+## 10. Testing
+
+- `pirun`, the engine and the web layer are tested against a **fake Pi**: a
+  small program built for the tests that speaks the same line protocol and
+  follows a script (answer, call a tool, stay busy, exit). The command used to
+  start Pi comes from the environment variable `RIGROLL_PI`, default `pi`.
+- Tests to have by the end of slice 1: reading and importing spec folders
+  (own fixtures in each dialect); a linear run; a gate that pauses and resumes
+  across a server restart; a conditional edge; the visit limit; stop and
+  continue; the queue of conversations; Host and Origin refusals; the CSP
+  header; SSE resume with `Last-Event-ID`; the six prompt sections read and
+  written unchanged; worktree, branch and merge in a temporary repository,
+  including a refused merge; state files surviving a kill mid-write.
+- Each slice also has an acceptance run against real Pi with a cheap model
+  (`anthropic/claude-haiku-4-5`), looked at in a browser, written up in
+  `docs/acceptance/slice-<n>.md` with what was done and what was seen.
+
+### Acceptance for slice 1
+
+1. `rig-roll up` opens the hub at `127.0.0.1:4600`. A factory made from the
+   Starter team on a scratch git project appears as a card.
+2. A message to the Lead opens a conversation; the three members work in
+   turn; their text and tool calls stream in the live session pane; items
+   appear in their lists.
+3. A gate shows as a card on the factory page and in the hub's waiting strip;
+   Yes continues the run.
+4. Steer changes what a working member does; Stop ends its turn.
+5. `rig-roll stop`, then `rig-roll up`: the page shows the same state, and a
+   member asked "what did you just do?" answers from its session.
+6. Changing a member's model on the page changes what `get_state` reports,
+   and survives a restart.
+7. Reloading `/f/<id>?m=builder&open=T-1` shows the same member and item.
+8. The run's changes are on a branch in the worktree, not in the checkout;
+   the merge card merges on Yes.
+9. The repository's own factory, pointed at this repository, makes one small
+   real change (for instance a sentence in the README) through to the merge
+   card.
+10. The three named example factories import and run.
+
+## 11. Rules for whoever builds this
+
+- Work on a branch. One commit per coherent step. Never commit to `main`,
+  merge into it or push.
+- No code for a slice before reading its section here and the mission's
+  decisions. Where something here turns out wrong, record a `[finding]` on the
+  mission and change this document in the same commit.
+- A default marked here may be taken without asking. Anything else that only
+  the owner can decide becomes a `[question]` on the mission with a
+  recommendation; continue with the recommendation unless it cannot be undone.
+- Plain words in everything the owner reads: page text, error messages, the
+  README.
+- Real runs use the cheap model unless a test needs another.
