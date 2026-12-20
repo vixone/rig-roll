@@ -140,7 +140,7 @@ function onEvent(type) {
     }
   };
 }
-['click', 'input', 'keydown', 'paste', 'dragstart', 'dragend', 'dragover', 'drop', 'change', 'toggle'].forEach((t) => document.addEventListener(t, onEvent(t), t === 'toggle'));
+['click', 'input', 'keydown', 'paste', 'dragover', 'drop', 'change', 'toggle'].forEach((t) => document.addEventListener(t, onEvent(t), t === 'toggle'));
 
 function morph(old, nu) {
   if (old.nodeType !== nu.nodeType || old.nodeName !== nu.nodeName) { old.parentNode.replaceChild(nu, old); applyValue(nu); return; }
@@ -563,13 +563,6 @@ function openFactory(id, m, open) {
 
 // ---------- derived values ----------
 function lead() { const m = members()[0]; return m ? m.name : ''; }
-function dropMember(from, before) {
-  const names = members().map((m) => m.name).filter((n) => n !== from);
-  const i = names.indexOf(before);
-  if (i < 1) { render(); return; }
-  names.splice(i, 0, from);
-  saveOrder(names, from);
-}
 function moveMember(name, d) {
   const names = members().map((m) => m.name), i = names.indexOf(name), j = i + d;
   if (i < 1 || j < 1 || j >= names.length) return;
@@ -982,15 +975,11 @@ function viewFactory() {
     h('nav', { 'aria-label': 'Team members', style: 'display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #0E131D' },
       members().map((m) => {
         const l = memberLook(m), on = m.name === S.m;
-        const movable = m.name !== lead(), over = S.dragOver === m.name && S.dragName && S.dragName !== m.name;
-        return h('button', { class: 'hv', 'data-member': m.name, draggable: movable, title: movable ? 'Drag to reorder, or press Alt with the left or right arrow' : false,
+        const movable = m.name !== lead();
+        return h('button', { class: 'hv', 'data-member': m.name, title: movable ? 'Press Alt with the left or right arrow to move' : false,
           onclick: () => pickMember(m.name),
           onkeydown: movable ? (ev) => { if (ev.altKey && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { ev.preventDefault(); moveMember(m.name, ev.key === 'ArrowLeft' ? -1 : 1); } } : null,
-          ondragstart: movable ? (ev) => { S.dragName = m.name; try { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', m.name); } catch (e) {} } : null,
-          ondragend: () => { S.dragName = ''; S.dragOver = ''; render(); },
-          ondragover: movable ? (ev) => { if (!S.dragName) return; ev.preventDefault(); if (S.dragOver !== m.name) { S.dragOver = m.name; render(); } } : null,
-          ondrop: movable ? (ev) => { if (!S.dragName) return; ev.preventDefault(); const from = S.dragName; S.dragName = ''; S.dragOver = ''; dropMember(from, m.name); } : null,
-          'aria-pressed': String(on), style: (over ? 'box-shadow: -3px 0 0 #4ADE80; ' : '') + 'display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (on ? l.color : '#232C3D') + '; background: ' + (on ? l.tint : '#0E131D') },
+          'aria-pressed': String(on), style: 'display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (on ? l.color : '#232C3D') + '; background: ' + (on ? l.tint : '#0E131D') },
           h('span', { class: m.status === 'working' ? 'live' : '', style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + l.color }),
           h('span', { style: 'display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2' },
             h('span', { style: 'font-weight: 600; color: ' + (on ? l.color : '#E6EBF4') }, m.displayName),
