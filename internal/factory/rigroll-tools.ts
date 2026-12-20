@@ -42,7 +42,7 @@ export default function (pi: any) {
 			properties: {
 				to: str("The member's worker name, e.g. builder"),
 				text: str("The message"),
-				about: opt("The conversation or item it is about, e.g. C-3 (optional; defaults to the one you work on)"),
+				about: opt("The task or item it is about, e.g. C-3 (optional; defaults to the one you work on)"),
 			},
 			required: ["to", "text"],
 		},
@@ -62,7 +62,7 @@ export default function (pi: any) {
 			properties: {
 				question: str("One question, answerable with yes or no or a short answer"),
 				evidence: { type: "array", items: { type: "string" }, description: "Up to five short facts the owner needs to decide" },
-				about: opt("The conversation or item it is about, e.g. C-3 (optional)"),
+				about: opt("The task or item it is about, e.g. C-3 (optional)"),
 			},
 			required: ["question"],
 		},
@@ -75,7 +75,7 @@ export default function (pi: any) {
 		name: "note_add",
 		label: "Keep a note",
 		description:
-			"Keep a short note that you will have in every later session: facts about the project, how to run things, decisions to remember. Each new conversation starts a fresh session, so notes are your memory across conversations. Name files instead of pasting them.",
+			"Keep a short note that you will have in every later session: facts about the project, how to run things, decisions to remember. Each new task starts a fresh session, so notes are your memory across tasks. Name files instead of pasting them.",
 		promptSnippet: "Keep a note for later sessions",
 		parameters: { type: "object", properties: { text: str("The note, at most a few lines") }, required: ["text"] },
 		async execute(_id: string, p: any) {

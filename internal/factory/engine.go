@@ -259,7 +259,7 @@ func (f *Factory) drive(id string) {
 				if err != errClosed {
 					it.Run.Paused = "stopped"
 					it.Summary = "Stopped: " + err.Error()
-					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run stopped: " + err.Error() + " Send a message about this conversation to continue.", At: now()})
+					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run stopped: " + err.Error() + " Send a message about this task to continue.", At: now()})
 					f.saveItem(it)
 				}
 			}
@@ -383,7 +383,7 @@ func (f *Factory) step(id string) (bool, error) {
 			r.Visits[stage.Name]++
 			if r.Visits[stage.Name] > VisitLimit {
 				r.Visits[stage.Name] = VisitLimit
-				f.raise(it, &Decision{Kind: "limit", Question: fmt.Sprintf("%s has run %d times in this conversation. Let it run again?", stage.Name, VisitLimit),
+				f.raise(it, &Decision{Kind: "limit", Question: fmt.Sprintf("%s has run %d times in this task. Let it run again?", stage.Name, VisitLimit),
 					Evidence: []string{"Yes runs the stage again and resets the count.", "No ends the run and asks the Lead for a report."}})
 				f.mu.Unlock()
 				return false, nil

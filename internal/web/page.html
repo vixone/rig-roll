@@ -340,27 +340,27 @@ const S = {
   atts: {}, notes: {}, revealed: {}
 };
 const ROLES = {
-  lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Conversations'],
+  lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Tasks'],
   analyst: ['Analyst', '#F5C451', 'rgba(245,196,81,.14)', 'Findings'],
-  builder: ['Builder', '#3DD6C3', 'rgba(61,214,195,.14)', 'Tasks'],
+  builder: ['Builder', '#3DD6C3', 'rgba(61,214,195,.14)', 'Builds'],
   reviewer: ['Reviewer', '#B4A0FF', 'rgba(180,160,255,.16)', 'Reviews'],
   investigator: ['Investigator', '#F5C451', 'rgba(245,196,81,.14)', 'Findings'],
   researcher: ['Researcher', '#F5C451', 'rgba(245,196,81,.14)', 'Findings'],
   tester: ['Tester', '#F9A8D4', 'rgba(249,168,212,.14)', 'Test runs'],
   designer: ['Designer', '#7DB7FF', 'rgba(125,183,255,.14)', 'Designs'],
   writer: ['Writer', '#7DB7FF', 'rgba(125,183,255,.14)', 'Drafts'],
-  fixer: ['Fixer', '#3DD6C3', 'rgba(61,214,195,.14)', 'Tasks']
+  fixer: ['Fixer', '#3DD6C3', 'rgba(61,214,195,.14)', 'Fixes']
 };
 const BY_ROLE = { foreman: 'lead', spec: 'analyst', triage: 'investigator', implement: 'builder', review: 'reviewer', verify: 'tester' };
 const EXTRA = [['#93C5FD', 'rgba(147,197,253,.14)'], ['#FDBA74', 'rgba(253,186,116,.14)'], ['#86EFAC', 'rgba(134,239,172,.14)'], ['#C4B5FD', 'rgba(196,181,253,.14)']];
 function look(name, role, i) {
   const r = ROLES[name] || ROLES[BY_ROLE[role]];
   if (name && ROLES[name]) return { color: r[1], tint: r[2], list: r[3] };
-  if (r) return { color: r[1], tint: r[2], list: name === 'lead' || role === 'foreman' ? 'Conversations' : r[3] };
+  if (r) return { color: r[1], tint: r[2], list: name === 'lead' || role === 'foreman' ? 'Tasks' : r[3] };
   const e = EXTRA[(i || 0) % EXTRA.length];
   return { color: e[0], tint: e[1], list: 'Work' };
 }
-function memberLook(mem) { const l = look(mem.name, mem.role, mem.key); if (mem.lead) l.list = 'Conversations'; return l; }
+function memberLook(mem) { const l = look(mem.name, mem.role, mem.key); if (mem.lead) l.list = 'Tasks'; return l; }
 const SL = { open: ['Open', '#7DB7FF', 'rgba(125,183,255,.14)'], waiting: ['Waiting on you', '#FBBF24', 'rgba(251,191,36,.14)'], done: ['Done', '#9AA6BA', 'rgba(154,166,186,.14)'] };
 const STATUS = { waiting: ['Waiting on you', '#FBBF24', 'rgba(251,191,36,.12)'], working: ['Working', '#4ADE80', 'rgba(74,222,128,.12)'], idle: ['Idle', '#9AA6BA', 'rgba(154,166,186,.12)'] };
 
@@ -377,7 +377,8 @@ async function api(method, path, body) {
 function toast(msg, ok) { S.toast = msg; S.toastOk = !!ok; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 7000); }
 function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn, ms || 200); }
 
-async function loadHub() { try { S.hub = await api('GET', '/api/hub'); notifyWaiting(); render(); } catch (e) { toast(e.message); } loadSetup(); }
+setInterval(loadApp, 60000);
+async function loadHub() { if (!S.app) loadApp(); try { S.hub = await api('GET', '/api/hub'); notifyWaiting(); render(); } catch (e) { toast(e.message); } loadSetup(); }
 // ---------- notifications (8.6) ----------
 function pref(k, def) { try { const v = localStorage.getItem('rigroll.' + k); return v === null ? def : v === '1'; } catch (e) { return def; } }
 function setPref(k, on) { try { localStorage.setItem('rigroll.' + k, on ? '1' : '0'); } catch (e) { /* private mode */ } render(); }
@@ -432,7 +433,7 @@ function setupBanner() {
   return h('section', { 'aria-label': 'Set up', style: 'display: flex; flex-direction: column; gap: 16px; margin: 14px 24px 0; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(251,191,36,.45); background: #131A27' },
     h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, 'Set up'), parts);
 }
-async function loadFactory() {
+async function loadFactory() { if (!S.app) loadApp();
   if (!S.fid) return;
   try {
     const f = await api('GET', '/api/f/' + encodeURIComponent(S.fid));
@@ -662,7 +663,8 @@ document.addEventListener('keydown', (ev) => {
   const tag = (ev.target && ev.target.tagName) || '';
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   if (ev.key === 'Escape') {
-    if (S.settings || S.switcher || (S.modal && !S.nf.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
+    if (S.appOpen) { ev.preventDefault(); S.appOpen = false; render(); }
+    else if (S.settings || S.switcher || (S.modal && !S.nf.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
     else if (typing) ev.target.blur();
     return;
   }
@@ -749,7 +751,7 @@ async function bdConfirm() {
     const r = await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', { name: bd.name.trim(), folder: bd.folder.trim() });
     S.modal = null; S.bd = null;
     if (bd.kind === 'factory') { await loadHub(); openFactory(r.result, '', ''); }
-    else { await loadFactory(); pickMember(r.result); toast('Added to the team. Add a stage for it in Factory config to give it part of every conversation.', true); }
+    else { await loadFactory(); pickMember(r.result); toast('Added to the team. Add a stage for it in Factory config to give it part of every task.', true); }
   } catch (e) { bd.busy = false; bd.error = e.message; render(); }
 }
 
@@ -771,6 +773,7 @@ function viewHome() {
         [[count('waiting') + ' waiting on you', '#FBBF24'], [count('working') + ' working', '#4ADE80'], [count('idle') + ' idle', '#9AA6BA']].map(([t, c]) =>
           h('span', { style: 'display: inline-flex; align-items: center; gap: 7px' }, h('span', { style: 'width: 8px; height: 8px; border-radius: 50%; background: ' + c }), t)),
         h('span', { class: 'mono', title: 'Spent today by all factories', style: 'padding-left: 14px; border-left: 1px solid #232C3D' }, money(homeAll().reduce((a, f) => a + (f.spend || 0), 0)) + ' today')),
+      appButton(),
       h('button', { class: 'pri', onclick: () => openNewFactory(), style: 'display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' },
         icon(I.plus, 16, { sw: '2.4' }), 'New factory', h('span', { class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(11,15,23,.3)' }, 'N'))),
     h('div', { class: 'panes', style: 'display: flex; flex: 1; min-height: 0' },
@@ -905,6 +908,7 @@ function viewFactory() {
         h('span', { class: f.status === 'idle' ? '' : 'live', style: 'width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: ' + pillColor }), h('span', { class: 'ellip' }, f.pill)),
       h('button', { class: 'hv', id: 'auto-toggle', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked', style: 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (f.auto ? '#4ADE80' : '#334056') + '; color: ' + (f.auto ? '#4ADE80' : '#9AA6BA') + '; background: ' + (f.auto ? 'rgba(74,222,128,.12)' : '#101622') }, f.auto ? 'Auto: on' : 'Auto'),
       h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, money(f.spend) + ' today'),
+      appButton(),
       h('div', { style: 'display: flex; gap: 4px' },
         h('button', { class: 'hv', onclick: () => { S.showList = S.chatFull ? true : !S.showList; S.chatFull = false; render(); }, 'aria-label': 'Show or hide the list', 'aria-pressed': String(S.showList), style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: ' + tb(effList) }, icon(I.list, 16)),
         h('button', { class: 'hv', onclick: () => { S.showChat = S.chatFull ? true : !S.showChat; S.chatFull = false; render(); }, 'aria-label': 'Show or hide the chat', 'aria-pressed': String(S.showChat), style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: ' + tb(S.showChat && !full) }, icon(I.chat, 16)),
@@ -936,7 +940,7 @@ function listPane(mem, lk) {
         h('h2', { style: 'margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: ' + lk.color }, lk.list),
         h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, String(shown.length))),
       mem.lead ? h('button', { class: 'hv', onclick: newConversation, 'aria-pressed': String(!openId), style: 'display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (!openId ? lk.color : '#334056') + '; background: #161D2B; font-weight: 500; text-align: left' },
-        icon(I.plus, 15, { sw: '2.2' }), h('span', { style: 'flex: 1' }, 'New conversation'), h('span', { 'aria-hidden': 'true', class: 'kbd' }, 'C')) : null,
+        icon(I.plus, 15, { sw: '2.2' }), h('span', { style: 'flex: 1' }, 'New task'), h('span', { 'aria-hidden': 'true', class: 'kbd' }, 'C')) : null,
       h('div', { style: 'display: flex; gap: 4px; flex-wrap: wrap' },
         [['all', 'All'], ['open', 'Open'], ['waiting', 'Waiting'], ['done', 'Done']].map(([id, label]) => {
           const on = S.filter === id;
@@ -964,8 +968,8 @@ function centrePane(mem, lk) {
     return h('section', { class: 'pane', style: 'flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D' },
       h('div', { style: 'margin: auto; padding: 48px 32px; max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center' },
         h('span', { style: 'width: 14px; height: 14px; border-radius: 4px; background: ' + lk.color }),
-        h('h1', { style: 'margin: 0; font-size: 20px; font-weight: 600' }, openId ? 'Loading ' + openId + '…' : lead ? 'New conversation' : mem.displayName + ' has nothing open'),
-        openId ? null : h('p', { style: 'margin: 0; color: #9AA6BA' }, lead ? 'A conversation is one thing you ask the team to do. Say what you want in the box below. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a conversation. You can still message ' + mem.displayName + ' directly in the chat.')),
+        h('h1', { style: 'margin: 0; font-size: 20px; font-weight: 600' }, openId ? 'Loading ' + openId + '…' : lead ? 'New task' : mem.displayName + ' has nothing open'),
+        openId ? null : h('p', { style: 'margin: 0; color: #9AA6BA' }, lead ? 'A task is one thing you ask the team to do. Say what you want in the box below. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.')),
       !openId && lead ? replyBox(mem, lk, '') : null);
   }
   const sl = SL[it.state] || SL.open;
@@ -1104,18 +1108,25 @@ function ctxColor(mem) {
   if (at > 0 && t >= at * 0.8) return '#FBBF24';
   return '#4ADE80';
 }
-function contextMeter(mem) {
+function contextMeter(mem, pad) {
   const c = mem.context || {};
   if (!c.window) return null;
   const p = Math.min(100, c.percent || 0), col = ctxColor(mem);
   const at = (S.fac && S.fac.handoverTokens) || 0;
-  const label = 'Context ' + Math.round((c.tokens || 0) / 1000) + 'k of ' + Math.round(c.window / 1000) + 'k tokens' + (at ? '; fresh start at ' + Math.round(at / 1000) + 'k' : '');
-  return h('span', { style: 'order: 3; flex: 1 0 100%; display: inline-flex; align-items: center; gap: 6px' },
-    h('span', { role: 'img', 'aria-label': label, title: label, style: 'width: 44px; height: 6px; border-radius: 999px; background: #0B0F17; border: 1px solid #2B3548; overflow: hidden' },
-      h('span', { style: 'display: block; height: 100%; width: ' + p + '%; background: ' + col })),
-    h('span', { class: 'mono', style: 'font-size: 11px; color: ' + (col === '#4ADE80' ? '#9AA6BA' : col) }, Math.round((c.tokens || 0) / 1000) + 'k'),
-    h('button', { class: 'hv', disabled: mem.status === 'working', onclick: () => memberAction('compact', 'Compacting…'), title: 'Have Pi summarise older messages now', style: 'white-space: nowrap; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-size: 11px; color: #C3CCDA' }, 'Compact'),
-    h('button', { class: 'hv', disabled: mem.status === 'working', onclick: () => memberAction('fresh', 'Writing a handover note…'), title: 'Write a handover note, then continue in a new session', style: 'white-space: nowrap; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-size: 11px; color: #C3CCDA' }, 'Fresh start'));
+  const k = (n) => Math.round((n || 0) / 1000) + 'k';
+  const label = 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? '; fresh start at ' + k(at) : '');
+  const off = mem.status === 'working';
+  const act = (txt, title, fn) => h('button', { class: 'hv', disabled: off, onclick: fn, title, style: 'height: 22px; padding: 0 6px; border: none; border-radius: 5px; background: transparent; font-size: 11px; color: ' + (off ? '#5B6678' : '#9AA6BA') + '; white-space: nowrap' }, txt);
+  // Its own slim row under the member's name: a full-width bar, then the
+  // numbers and the two actions on one small line.
+  return h('div', { class: 'ctx-row', style: 'display: flex; flex-direction: column; gap: 4px; padding: 6px ' + pad + ' 4px; border-bottom: 1px solid #232C3D' },
+    h('div', { role: 'img', 'aria-label': label, title: label, style: 'position: relative; display: block; height: 3px; border-radius: 999px; background: #1C2433; overflow: hidden' },
+      h('div', { style: 'display: block; height: 100%; width: ' + p + '%; background: ' + col }),
+      at && c.window ? h('div', { style: 'position: absolute; top: 0; bottom: 0; width: 1px; left: ' + Math.min(100, at / c.window * 100) + '%; background: #5B6678' }) : null),
+    h('div', { style: 'display: flex; align-items: center; gap: 4px; min-width: 0' },
+      h('span', { class: 'mono', style: 'flex: 1; min-width: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: ' + (col === '#4ADE80' ? '#9AA6BA' : col) }, k(c.tokens) + ' / ' + k(c.window) + (at ? ' · fresh start at ' + k(at) : '')),
+      act('Compact', 'Have Pi summarise older messages now', () => memberAction('compact', 'Compacting…')),
+      act('Fresh start', 'Write a handover note, then continue in a new session', () => memberAction('fresh', 'Writing a handover note…'))));
 }
 async function memberAction(what, busyText) {
   S.saved = busyText; render();
@@ -1135,10 +1146,10 @@ function chatPane(mem, lk, full) {
     h('div', { style: 'display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; row-gap: 8px; column-gap: 10px; padding: 12px ' + pad + '; border-bottom: 1px solid #232C3D' },
       h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-weight: 600; flex: 0 0 auto; white-space: nowrap' },
         h('span', { style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + lk.color }), mem.displayName,
-        (mem.context && mem.context.window) && !full ? null : h('span', { style: 'font-weight: 400; font-size: 12px; color: #9AA6BA' }, 'live session')),
-      contextMeter(mem),
+        h('span', { style: 'font-weight: 400; font-size: 12px; color: #9AA6BA' }, 'live session')),
       h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Change model', style: 'display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 11px; color: #C3CCDA' },
-        h('span', { style: 'white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis' }, shortModel(mem.model)), icon(I.down, 12, { sw: '2.2' }))),
+        h('span', { style: 'white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis' }, shortModel(mem.model)), icon(I.down, 12, { sw: '2.2' }))),
+    contextMeter(mem, pad),
     h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 16px ' + pad + '; display: flex; flex-direction: column; gap: 10px; min-height: 160px' },
       f.length > tail.length ? h('p', { style: 'margin: 0; font-size: 12px; color: #9AA6BA' }, (f.length - tail.length) + ' earlier entries are not shown.') : null,
       tail.length === 0 && !partial ? h('p', { style: 'margin: 0; color: #9AA6BA' }, mem.running ? 'Nothing said yet in this session.' : mem.displayName + "'s Pi starts when it is first needed. Say something to start it.") : null,
@@ -1330,10 +1341,10 @@ function viewSettings() {
     agent: [mem.displayName + ' settings', 'What this member runs on. Model and thinking apply at once; a new name applies from its next message.'],
     prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
-    notes: [mem.displayName + ' notes', 'Short notes this member keeps for itself. They are in every session it starts, so they carry over between conversations.'],
+    notes: [mem.displayName + ' notes', 'Short notes this member keeps for itself. They are in every session it starts, so they carry over between tasks.'],
     factory: ['Factory config', 'Set when the factory was launched.'],
     models: ['Team models', 'Which model each member of ' + (f.name || '') + ' runs on.'],
-    results: ['Results', 'Every conversation that ended: how long it took, what it cost, which stages ran on which model, the check and the merge. Compare a team with Solo on real work.'],
+    results: ['Results', 'Every task that ended: how long it took, what it cost, which stages ran on which model, the check and the merge. Compare a team with Solo on real work.'],
     keys: ['Hotkeys and app', 'Notifications, and keys that work when you are not typing in a box.']
   }[page] || ['', ''];
   const nav = [['h', 'Member: ' + mem.displayName], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['results', 'Results'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys and app']];
@@ -1468,19 +1479,19 @@ function setFactory(f) {
       row('Name', input('cfg-name', f.name || '', 'cfgName')),
       row('Address', f.address || ''),
       row('Project folder', f.project || ''),
-      row('Works in', f.git ? (f.work + ' (a git worktree; each conversation gets its own branch)') : f.project + ' itself: it is not a git repository, so there is no branch to review and no merge card.'),
+      row('Works in', f.git ? (f.work + ' (a git worktree; each task gets its own branch)') : f.project + ' itself: it is not a git repository, so there is no branch to review and no merge card.'),
       row('State folder', f.stateDir || ''),
       row('Template', f.template || ''),
       row('Blueprint', (f.stages || []).join(' → ')),
       row('Members', members().map((m) => m.name).join(', ')),
       row('Check command', input('cfg-check', f.check || '', 'cfgCheck', 'go test ./... && go vet ./...')),
-      row('', 'rig-roll runs this itself on each conversation\'s branch, before review and before the merge card, in its own checkout. Empty means no check.'),
+      row('', 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.'),
       row('Spend limit', input('cfg-limit', String(f.baseLimit === undefined ? 10 : f.baseLimit), 'cfgLimit', '10')),
       row('', 'USD per day; 0 for none. Today: ' + money(f.spend || 0) + ' of ' + (f.spendLimit ? money(f.spendLimit) : 'no limit') + '. At the limit the factory pauses and asks you.'),
       row('Auto mode', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-auto', checked: !!f.auto, onchange: (ev) => patchConfig({ auto: ev.target.checked }) }), 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck)')),
       row('Small route', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-route', checked: !!f.route, onchange: (ev) => patchConfig({ route: ev.target.checked }) }), 'The Lead may send small work straight to the builder and the check')),
       row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000')),
-      row('Sessions', 'Working members start a new Pi session for each conversation; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. Below that, Pi summarises older messages on its own when the context is nearly full.'),
+      row('Sessions', 'Working members start a new Pi session for each task; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. Below that, Pi summarises older messages on its own when the context is nearly full.'),
       row('Agent runner', 'pi --mode rpc')),
     stageForm(f),
     card(h('span', { style: 'font-weight: 600' }, 'Export'),
@@ -1497,7 +1508,7 @@ function stageForm(f) {
   const worker = sf.worker || (ms[ms.length - 1] || {}).name || '';
   const sel = 'height: 36px; box-sizing: border-box; padding: 0 8px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17';
   return card(h('span', { style: 'font-weight: 600' }, 'Add a stage'),
-    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Put a member into the order every conversation runs through. The new stage comes right after the one you pick.'),
+    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Put a member into the order every task runs through. The new stage comes right after the one you pick.'),
     h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap; align-items: center' },
       h('label', { for: 'sf-after', style: 'font-size: 13px; color: #9AA6BA' }, 'After'),
       h('select', { id: 'sf-after', value: after, onchange: (ev) => { sf.after = ev.target.value; }, style: sel }, st.map((x) => h('option', { value: x, selected: x === after }, x))),
@@ -1520,7 +1531,7 @@ function setResults() {
     return h('p', { style: 'color: #9AA6BA' }, 'Loading…');
   }
   const rows = R.rows || [];
-  if (!rows.length) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'No conversation has ended yet. Each one that ends leaves a line here.');
+  if (!rows.length) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'No task has ended yet. Each one that ends leaves a line here.');
   const n = rows.length, sum = (k) => rows.reduce((a, r) => a + (r.result[k] || 0), 0);
   const checked = rows.filter((r) => r.result.check !== 'none'), passed = checked.filter((r) => r.result.check === 'passed').length;
   const stat = (k, v) => h('div', { style: 'display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px' },
@@ -1530,18 +1541,76 @@ function setResults() {
   const chk = (c) => h('span', { style: 'color: ' + (c === 'passed' ? '#4ADE80' : c === 'failed' ? '#F87171' : '#9AA6BA') }, c);
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
-      stat('Conversations', String(n)), stat('Merged', rows.filter((r) => r.result.merged).length + ' of ' + n),
+      stat('Tasks', String(n)), stat('Merged', rows.filter((r) => r.result.merged).length + ' of ' + n),
       stat('Check passed', checked.length ? passed + ' of ' + checked.length : 'no check'),
       stat('Average time', dur(sum('seconds') / n)), stat('Average cost', money(sum('cost') / n)), stat('Total cost', money(sum('cost')))),
     h('div', { style: 'overflow-x: auto; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
       h('table', { style: 'width: 100%; border-collapse: collapse' },
-        h('thead', null, h('tr', null, th('Conversation'), th('Route'), th('Time'), th('Cost'), th('Stages, member and model'), th('Check'), th('Merged'))),
+        h('thead', null, h('tr', null, th('Task'), th('Route'), th('Time'), th('Cost'), th('Stages, member and model'), th('Check'), th('Merged'))),
         h('tbody', null, rows.map((r) => { const x = r.result; return h('tr', null,
           td(h('span', { style: 'display: flex; flex-direction: column; gap: 2px' }, h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, r.id), h('span', null, r.title))),
           td(x.route || 'full', true), td(dur(x.seconds), true), td(money(x.cost), true),
           td(h('span', { style: 'display: flex; flex-direction: column; gap: 2px' }, (x.stages || []).map((s) => h('span', null, s.stage + ' · ' + s.member + ' · ' + shortModel(s.model) + ' · ' + dur(s.seconds)))), true),
           td(chk(x.check), true), td(x.merged ? 'yes' : 'no', true)); })))));
 }
+// ---------- build and restart ----------
+// The running build against rig-roll's checkout, and the button that builds
+// the checkout and restarts the server on it.
+async function loadApp() { try { S.app = await api('GET', '/api/app'); render(); } catch (e) { /* the server is restarting */ } }
+function short(rev) { return rev ? rev.slice(0, 7) : 'unknown'; }
+function workingCount() {
+  if (S.view === 'factory' && S.fac && S.fac.members) return S.fac.members.filter((m) => m.status === 'working').length;
+  return homeAll().filter((f) => f.status === 'working').length;
+}
+async function rebuild() {
+  const from = S.app && S.app.running ? S.app.running.revision : '';
+  try { S.app = await api('POST', '/api/app/rebuild'); render(); } catch (e) { toast(e.message); return; }
+  // Follow the build; once the server answers again from another build, load the new page.
+  const started = Date.now();
+  const tick = async () => {
+    let st = null;
+    try { st = await api('GET', '/api/app'); } catch (e) { st = null; }
+    if (st) {
+      if (st.state === 'failed') { S.app = st; render(); return; }
+      if (st.running && st.running.revision !== from || (st.state === 'idle' && S.app && S.app.state === 'restarting')) { location.reload(); return; }
+      S.app = st; render();
+    } else if (S.app) { S.app.state = 'restarting'; render(); }
+    if (Date.now() - started < 15 * 60 * 1000) setTimeout(tick, 1000);
+    else { toast('The server did not come back. Start it with: rig-roll up'); }
+  };
+  setTimeout(tick, 1000);
+}
+function appButton() {
+  const a = S.app;
+  if (!a) return null;
+  const busy = a.state === 'building' || a.state === 'restarting';
+  const fresh = a.newer > 0 || a.dirty;
+  const label = busy ? (a.state === 'building' ? 'Building…' : 'Restarting…') : a.state === 'failed' ? 'Build failed' : a.newer > 0 ? 'Update · ' + a.newer + ' new' : 'Rebuild';
+  const col = a.state === 'failed' ? '#F87171' : fresh || busy ? '#FBBF24' : '#9AA6BA';
+  return h('div', { style: 'position: relative' },
+    h('button', { class: 'hv', id: 'app-button', onclick: () => { S.appOpen = !S.appOpen; if (S.appOpen) loadApp(); render(); }, 'aria-expanded': String(!!S.appOpen), title: 'Build rig-roll from its checkout and restart',
+      style: 'display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (fresh || busy || a.state === 'failed' ? col : '#334056') + '; color: ' + col + '; background: #101622' },
+      h('span', { class: busy ? 'live' : '', style: 'width: 7px; height: 7px; border-radius: 50%; background: ' + col }), label),
+    S.appOpen ? appPanel(a, busy) : null);
+}
+function appPanel(a, busy) {
+  const row = (k, v) => h('div', { style: 'display: flex; gap: 10px; font-size: 13px' }, h('span', { style: 'flex: 0 0 92px; color: #9AA6BA' }, k), h('span', { class: 'mono', style: 'flex: 1; min-width: 0; overflow-wrap: anywhere' }, v));
+  const working = workingCount();
+  return h('div', { role: 'dialog', 'aria-label': 'Build and restart', style: 'position: absolute; right: 0; top: 38px; z-index: 50; width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
+    h('div', { style: 'font-weight: 600' }, 'Build and restart rig-roll'),
+    a.error ? h('div', { style: 'font-size: 13px; color: #FBBF24' }, a.error) : null,
+    row('Running', short(a.running && a.running.revision) + (a.running && a.running.modified ? ' with changes' : '')),
+    a.source ? row('Checkout', a.source) : null,
+    a.head ? row('Latest', (a.branch || '') + ' at ' + short(a.head) + (a.newer > 0 ? ', ' + a.newer + ' commit' + (a.newer === 1 ? '' : 's') + ' newer' : a.newer === 0 ? ', the same' : '')) : null,
+    a.dirty ? h('div', { style: 'font-size: 12px; color: #FBBF24' }, 'The checkout has uncommitted changes. They are built too.') : null,
+    h('div', { style: 'font-size: 12px; color: #9AA6BA' }, 'Runs go build in the checkout. Only if that works is the running binary kept as rig-roll.prev and replaced. The server then stops every member and starts again on the new build. Unfinished work goes on where it stopped.'),
+    working > 0 ? h('div', { style: 'font-size: 12px; color: #FBBF24' }, working + (working === 1 ? ' member is' : ' members are') + ' working now. They are stopped and pick up again after the restart.') : null,
+    a.state === 'failed' ? h('pre', { class: 'mono', style: 'margin: 0; max-height: 200px; overflow: auto; padding: 8px; border-radius: 6px; background: #0B0F17; font-size: 11px; color: #F87171; white-space: pre-wrap' }, a.output || 'The build failed.') : null,
+    h('div', { style: 'display: flex; gap: 8px; justify-content: flex-end' },
+      h('button', { class: 'hv', onclick: () => { S.appOpen = false; render(); }, style: 'height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #101622; color: #E6EBF4' }, 'Close'),
+      h('button', { class: 'pri', id: 'app-rebuild', disabled: busy || !!a.error, onclick: rebuild, style: 'height: 34px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600; opacity: ' + (busy || a.error ? '.5' : '1') }, busy ? (a.state === 'building' ? 'Building…' : 'Restarting…') : a.state === 'failed' ? 'Try again' : 'Build and restart')));
+}
+
 function setKeys() {
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   const sw = (id, k, label, note) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
@@ -1554,7 +1623,7 @@ function setKeys() {
     keyRows());
 }
 function keyRows() {
-  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['C', 'Start a new conversation with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
+  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['C', 'Start a new task with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
   return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
     rows.map((r) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #232C3D' },
       h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 12px; border: 1px solid #334056; border-radius: 5px; padding: 2px 8px; background: #0B0F17' }, r[0])),

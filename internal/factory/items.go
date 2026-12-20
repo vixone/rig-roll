@@ -270,7 +270,7 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 			case it.State == "done":
 				// A finished conversation reopens and runs again.
 				report := lastFrom(it, lead)
-				r.Notes = append(r.Notes, "This conversation was finished earlier. The Lead's report then:\n"+report, "The owner now says:\n"+text)
+				r.Notes = append(r.Notes, "This task was finished earlier. The Lead's report then:\n"+report, "The owner now says:\n"+text)
 				r.Step, r.Stage, r.Gate, r.WorkItem, r.Paused = "restart", "", 0, "", ""
 				it.Result = nil // a new record when it ends again
 				r.Visits = map[string]int{}
@@ -325,7 +325,7 @@ func (f *Factory) newConversation(text, titleText string, pictures []string) str
 		Blocks: []Block{{Who: "you", To: f.def.Foreman, Text: text, At: now()}},
 		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}}
 	if f.st.Running != "" || len(f.st.Queue) > 0 {
-		it.Summary = "Queued. Another conversation is running."
+		it.Summary = "Queued. Another task is running."
 	} else {
 		it.Summary = "Starting."
 	}
@@ -659,7 +659,7 @@ func (f *Factory) Summary() Summary {
 		s.Status = "idle"
 		s.Pill = "Idle"
 		if convs == 0 {
-			s.Activity = "No conversations yet. Open it and tell the Lead what you want."
+			s.Activity = "No tasks yet. Open it and tell the Lead what you want."
 		} else {
 			s.Activity = "Nothing running."
 			var last *Item

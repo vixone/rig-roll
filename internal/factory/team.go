@@ -177,7 +177,7 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 		conv.Talk++
 		if conv.Talk > TalkLimit {
 			d := &Decision{Kind: "talk", Question: fmt.Sprintf("The team has sent %d messages to each other in %s without a word from you. Let them go on?", TalkLimit, conv.ID),
-				Evidence: []string{"Yes lets them send another " + fmt.Sprint(TalkLimit) + ".", "No keeps delivery paused until you write in this conversation."}}
+				Evidence: []string{"Yes lets them send another " + fmt.Sprint(TalkLimit) + ".", "No keeps delivery paused until you write in this task."}}
 			if f.st.Config.Auto && autoAnswers(conv, "talk") < AutoLimit {
 				d.ID = f.nextID("D")
 				conv.Decisions = append(conv.Decisions, d)
@@ -253,7 +253,7 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 	}
 	if target == nil {
 		f.mu.Unlock()
-		return "", errors.New("Name the conversation or item this is about (about: \"C-1\"); you are not working on one now.")
+		return "", errors.New("Name the task or item this is about (about: \"C-1\"); you are not working on one now.")
 	}
 	var ev []string
 	for _, e := range evidence {
@@ -342,7 +342,7 @@ func (f *Factory) UpdateItem(member, id, state, summary string) (string, error) 
 	case "":
 	case "open", "done":
 		if it.Kind == "conversation" {
-			return "", errors.New("Conversations are opened and closed by the owner and by rig-roll's run, not by tools.")
+			return "", errors.New("Tasks are opened and closed by the owner and by rig-roll's run, not by tools.")
 		}
 		it.State = state
 	default:

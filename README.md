@@ -4,7 +4,7 @@ A local hub for software factories: standing teams of [Pi](https://pi.dev) agent
 
     rig-roll up --model anthropic/claude-haiku-4-5
 
-The hub opens at http://127.0.0.1:4600. Each factory is a team on one folder: a Lead who talks to you, and members who plan, build and review. You tell the Lead what you want. Each request becomes a conversation that runs through the team's blueprint, and you watch any member's live session and can write to it while it works.
+The hub opens at http://127.0.0.1:4600. Each factory is a team on one folder: a Lead who talks to you, and members who plan, build and review. You tell the Lead what you want. Each request becomes a task that runs through the team's blueprint, and you watch any member's live session and can write to it while it works.
 
 The server listens only on 127.0.0.1, checks the Host and Origin of every request, and never loads anything from another host.
 
@@ -18,13 +18,13 @@ The server listens only on 127.0.0.1, checks the Host and Origin of every reques
   - *Debug and fix*: Lead, Investigator, Fixer.
   - *Solo*: one agent with all the tools.
   - *rig-roll's own team*: the team that develops rig-roll.
-- **Where it works.** In a git worktree of your project. Each conversation gets its own branch, and nothing reaches your checkout until you say Yes on the merge card. Nothing is pushed.
+- **Where it works.** In a git worktree of your project. Each task gets its own branch, and nothing reaches your checkout until you say Yes on the merge card. Nothing is pushed.
 - **The merge card** shows the files the branch changed, with their diffs, and the result of the factory's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout, not a member. A failed check needs a second Yes.
 - **Seats that only read.** In the templates only the Builder (or Fixer) can change files or run commands. The Reviewer judges rig-roll's check and the full diff, and sends the work back when changes are needed.
 - **Small work.** The Lead may send a small request straight to the Builder, then the check and the merge card.
 - **Spend.** Each factory has a daily spend limit (10 USD unless you change it). At the limit it pauses and asks you.
-- **Results** lists every finished conversation: time, cost, the stages with their member and model, the check, and whether it was merged. Use it to compare a team with Solo on your own work.
-- **Teamwork.** Members message each other, ask you questions on cards, keep notes between conversations, and show you files. You can attach screenshots and files to any message.
+- **Results** lists every finished task: time, cost, the stages with their member and model, the check, and whether it was merged. Use it to compare a team with Solo on your own work.
+- **Teamwork.** Members message each other, ask you questions on cards, keep notes between tasks, and show you files. You can attach screenshots and files to any message.
 - **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
 
 The team is an Open Factory Spec folder: `factory.yaml` and `workers/<name>/worker.md`. Edit members' prompts, tools and models on the page, or export the folder with `rig-roll export`.
@@ -35,7 +35,7 @@ The team is an Open Factory Spec folder: `factory.yaml` and `workers/<name>/work
 
 ## What it does not do yet
 
-- One conversation runs at a time per factory.
+- One task runs at a time per factory.
 - Links between factories: the list in the hub and the marks on factory cards exist, but nothing is handed over yet and there is no link builder. Schedules, Linux, Windows and Docker, and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
 - A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox.
 

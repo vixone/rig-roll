@@ -1,7 +1,7 @@
 # Handing rig-roll to its own factory
 
 From decision `mission-vuhq.60` on, rig-roll is built by its own factory,
-*rig-roll's own team*, one conversation per feature. This page says how to
+*rig-roll's own team*, one task per feature. This page says how to
 run that day to day, and lists the remaining work as requests to paste into
 the Lead's box, in order.
 
@@ -25,7 +25,7 @@ the Lead's box, in order.
   second Yes to merge.
 - **Spend limit:** 30 USD a day. At the limit the factory pauses and asks.
 - **Where it works:** in its own git worktree at `.rig-roll/work`. Each
-  conversation gets its own branch, made from the branch your checkout is on.
+  task gets its own branch, made from the branch your checkout is on.
   On Yes, rig-roll merges into that branch in your checkout. Nothing is
   pushed.
 
@@ -36,7 +36,7 @@ card merges into whatever branch you are on.
 ## After a merge: build, install, restart, keep the previous binary
 
 Do this when the factory is idle. Stopping the server stops its members; an
-unfinished conversation goes on from where it was after the restart.
+unfinished task goes on from where it was after the restart.
 
 ```bash
 cd ~/sandbox/rig-roll                      # on branch hub
@@ -65,13 +65,13 @@ it again before the next install, not after.
 
 ## How to give it work
 
-- Paste one request at a time into the Lead's box ("New conversation"), in
+- Paste one request at a time into the Lead's box ("New task"), in
   the order below.
 - Approve or correct the plan at the gate. Read the merge card: the check,
   the files and their diffs. Then answer.
 - When the Lead proposes splitting a request, approve the split, or say
   which part comes first.
-- Look at **Results** (settings → Results) after five or so conversations:
+- Look at **Results** (settings → Results) after five or so tasks:
   time, cost, stage visits, check and merge for each.
 - If the factory cannot carry a feature (stuck, poor results, the same
   review failing again and again), record it as a `[finding]` on
@@ -81,7 +81,7 @@ it again before the next install, not after.
 ## The remaining work, in order
 
 Each request names its mission action. Close the action when its last
-conversation is merged and you have used it.
+task is merged and you have used it.
 
 ### Links between factories (`mission-vuhq.17`, design 8.3)
 
@@ -95,7 +95,7 @@ or in the browser.
 
 **L2. Links: the handover.**
 
-> Build the handover of links (mission-vuhq.17, design 8.3), on top of the Links column that is merged. When a conversation in the sending factory ends as done, ask that factory's Lead whether each of its links applies (YES or NO on the first line, then the handover), and either put a card in front of the owner (Ask me first; it shows in the hub's waiting strip) or open a conversation in the receiving factory at once (Automatic). The new conversation says where it came from and carries the chain of factories, and a link never delivers to a factory already in the chain. A factory at its spend limit does not start handed-over work. slice-4-links-wip has a version of this in internal/hub/links.go. Tests with the fake Pi for automatic, ask-first, the Lead saying no, and loops.
+> Build the handover of links (mission-vuhq.17, design 8.3), on top of the Links column that is merged. When a task in the sending factory ends as done, ask that factory's Lead whether each of its links applies (YES or NO on the first line, then the handover), and either put a card in front of the owner (Ask me first; it shows in the hub's waiting strip) or open a task in the receiving factory at once (Automatic). The new task says where it came from and carries the chain of factories, and a link never delivers to a factory already in the chain. A factory at its spend limit does not start handed-over work. slice-4-links-wip has a version of this in internal/hub/links.go. Tests with the fake Pi for automatic, ask-first, the Lead saying no, and loops.
 
 **L3. Links: the link builder.**
 
@@ -109,21 +109,21 @@ you want them.
 
 **S1. Schedules.**
 
-> Build schedules (mission-vuhq.18, design 8.4): .rig-roll/schedules.json per factory with {id, every or at, text, enabled}; at the set time the schedule opens a conversation with its text, like a message from the owner. It runs only while the server runs, and missed times are not replayed. A factory at its spend limit, or with a stop for the day, does not start scheduled work; the schedule says why it skipped. A Schedules page in the factory's settings: list, add, switch off, remove. Tests with a fake clock.
+> Build schedules (mission-vuhq.18, design 8.4): .rig-roll/schedules.json per factory with {id, every or at, text, enabled}; at the set time the schedule opens a task with its text, like a message from the owner. It runs only while the server runs, and missed times are not replayed. A factory at its spend limit, or with a stop for the day, does not start scheduled work; the schedule says why it skipped. A Schedules page in the factory's settings: list, add, switch off, remove. Tests with a fake clock.
 
 **S2. Schedules from imported automations.**
 
 > When a spec folder is imported (rig-roll import), turn its cron automations into schedules of the new factory, switched off, and say so in the import's output. Tests with a spec folder that has an automation.
 
-### Several conversations at once (`mission-vuhq.58`, decision `.56` point 2)
+### Several tasks at once (`mission-vuhq.58`, decision `.56` point 2)
 
 **P1. The design first.**
 
-> Write the design section for running several conversations of one factory at once (mission-vuhq.58), as a new subsection of section 8 of docs/superpowers/specs/2026-12-20-rig-roll-hub-design.md, and change no code. It must settle: a worktree and branch per conversation; a limit on how many run at once (default 2) in Factory config; how the Lead's one session follows several conversations; merge order and conflicts between branches, including finding mission-vuhq.63 (a branch made from main before an earlier conversation was merged conflicts at the merge; offer to bring it up to date instead of only refusing); how the check worktree is shared; the spend limit with several runs; and what the page shows. Record what only the owner can decide as questions on the mission.
+> Write the design section for running several tasks of one factory at once (mission-vuhq.58), as a new subsection of section 8 of docs/superpowers/specs/2026-12-20-rig-roll-hub-design.md, and change no code. It must settle: a worktree and branch per task; a limit on how many run at once (default 2) in Factory config; how the Lead's one session follows several tasks; merge order and conflicts between branches, including finding mission-vuhq.63 (a branch made from main before an earlier task was merged conflicts at the merge; offer to bring it up to date instead of only refusing); how the check worktree is shared; the spend limit with several runs; and what the page shows. Record what only the owner can decide as questions on the mission.
 
 **P2. Build it.** Send this only after you have approved P1's design.
 
-> Build several conversations at once to the approved design section for mission-vuhq.58, in the order the design gives. If it is more than one reviewable change, propose the split first and build the first part.
+> Build several tasks at once to the approved design section for mission-vuhq.58, in the order the design gives. If it is more than one reviewable change, propose the split first and build the first part.
 
 ### Linux, Windows, Docker, and members in a container (`mission-vuhq.26`, design 8.5, `.53` point 3b)
 
@@ -142,6 +142,6 @@ you want them.
 ## After that
 
 The factory keeps developing rig-roll (`.60`): every later change, fix and
-idea goes in as a conversation the same way. Planning and questions about
+idea goes in as a task the same way. Planning and questions about
 direction can still happen in a Claude Code or Pi session, and reach the
-factory as conversations.
+factory as tasks.

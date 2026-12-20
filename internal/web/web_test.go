@@ -294,3 +294,20 @@ func TestEventsResumeAfterLastEventID(t *testing.T) {
 		t.Fatalf("after a restart: %d events, first %v", len(again), again[0].data)
 	}
 }
+
+func TestRebuildIsOriginCheckedAndSaysWhenItCannotBuild(t *testing.T) {
+	e := start(t)
+	if resp, _ := e.do("POST", "/api/app/rebuild", "http://evil.example", nil, nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("rebuild from another origin: %d", resp.StatusCode)
+	}
+	if resp, _ := e.do("POST", "/api/app/rebuild", "", nil, nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("rebuild without an origin: %d", resp.StatusCode)
+	}
+	resp, b := e.do("GET", "/api/app", "", nil, nil)
+	if resp.StatusCode != 200 || !strings.Contains(string(b), "cannot build itself") {
+		t.Fatalf("status: %d %s", resp.StatusCode, b)
+	}
+	if resp, _ := e.do("POST", "/api/app/rebuild", e.origin(), nil, nil); resp.StatusCode != http.StatusNotImplemented {
+		t.Fatalf("rebuild without an updater: %d", resp.StatusCode)
+	}
+}

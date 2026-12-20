@@ -21,8 +21,11 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"rigroll/internal/update"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"text/tabwriter"
 	"time"
@@ -322,12 +325,19 @@ func serve(args []string) error {
 	rand.Read(tok)
 	si := serverInfo{PID: os.Getpid(), Addr: addr, Token: hex.EncodeToString(tok)}
 	stopping := make(chan struct{}, 1)
-	srv := &web.Server{Hub: h, Host: addr, Token: si.Token, Stop: func() {
+	stopNow := func() {
 		select {
 		case stopping <- struct{}{}:
 		default:
 		}
-	}}
+	}
+	srv := &web.Server{Hub: h, Host: addr, Token: si.Token, Stop: stopNow}
+	// "Build and restart" on the page: the new binary replaces this one,
+	// then the server stops as with rig-roll stop and starts it again.
+	var restart atomic.Bool
+	exe, _ := os.Executable()
+	_, mainFile, _, _ := runtime.Caller(0)
+	srv.Update = update.New(exe, mainFile, func() { restart.Store(true); stopNow() })
 	btok := make([]byte, 16)
 	rand.Read(btok)
 	srv.BuilderToken = hex.EncodeToString(btok)
@@ -361,6 +371,16 @@ func serve(args []string) error {
 		os.Remove(infoPath())
 	}
 	fmt.Println(time.Now().Format(time.RFC3339), "stopped")
+	if restart.Load() {
+		cmd := exec.Command(exe, os.Args[1:]...)
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		platform.Detach(cmd)
+		if serr := cmd.Start(); serr != nil {
+			return fmt.Errorf("The new build could not be started: %v. Start it with: rig-roll up", serr)
+		}
+		fmt.Println(time.Now().Format(time.RFC3339), "restarting on the new build, process", cmd.Process.Pid)
+		return nil
+	}
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

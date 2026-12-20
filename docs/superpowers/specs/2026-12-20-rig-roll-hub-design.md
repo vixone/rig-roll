@@ -6,7 +6,7 @@ owner changes them.
 
 This document is the technical plan for turning rig-roll from "three agents in
 a row in one folder" into a hub of software factories. It is written so a new
-session can build from it without the conversation that produced it.
+session can build from it without the task that produced it.
 
 ## 1. What is being built
 
@@ -40,7 +40,7 @@ mission wins.
 | T | Trust and team quality (8.6) | `mission-vuhq.54`, `.57` | goal session |
 | 4 | Links between factories | `mission-vuhq.17` | rig-roll's own factory |
 | 5 | Schedules | `mission-vuhq.18` | rig-roll's own factory |
-| P | Several conversations at once | `mission-vuhq.58` | rig-roll's own factory |
+| P | Several tasks at once | `mission-vuhq.58` | rig-roll's own factory |
 | 6 | Linux, Windows, Docker; members in a container | `mission-vuhq.26` | rig-roll's own factory |
 
 The owner asked on 2026-12-20 for one end-to-end goal, which set aside the
@@ -48,7 +48,7 @@ rule "the owner uses every slice before the next is built". Decision `.60`
 then moved the line: the goal session builds slices 1 to 3 and the
 additions of 8.6, which make the factory trustworthy enough to work
 unattended; from there rig-roll's own factory builds the rest, one
-conversation per feature (`docs/handover-to-factory.md`). Each slice lands
+task per feature (`docs/handover-to-factory.md`). Each slice lands
 as its own commits so it can be tried and reverted on its own. Slice 4 was
 half built when `.60` arrived; that code is parked on the branch
 `slice-4-links-wip` (finding `.61`).
@@ -162,7 +162,7 @@ adds it to `.git/info/exclude` when the project is a git repository):
   creation. Settings edits change these files. `export` copies them out.
 - `state.json`: per member `{worker, displayName, model:{provider,id},
   thinking, toolsOff, sessionId}`; factory config; counters for item ids.
-- `items/<id>.json`: one conversation or work item (see 5.2).
+- `items/<id>.json`: one task or work item (see 5.2).
 - `agents/<member>.events.jsonl`: every page event for that member, appended.
   The last 2,000 are loaded at start so the live session pane has history.
 - `agents/<member>.jsonl`, `<member>.stderr.log`: raw Pi output, as today.
@@ -239,18 +239,18 @@ order).
 
 - Git project: rig-roll creates one worktree per factory at
   `<project>/.rig-roll/work`. Members always run there, so they never touch
-  the owner's checkout. Each conversation gets a branch
+  the owner's checkout. Each task gets a branch
   `rig-roll/<item-id>-<slug>` cut from the branch the owner's checkout is on.
 - Not a git project: members work in the folder itself, and Factory config
   says so plainly.
-- **[default]** One conversation runs at a time per factory; others wait in
+- **[default]** One task runs at a time per factory; others wait in
   order and show as "Queued". (Members are single sessions; running two
-  conversations through one member would mix their context.)
+  tasks through one member would mix their context.)
 - When a run ends with commits on its branch, rig-roll itself raises a
   decision card: "Merge `<branch>` into `<current branch>`?" with the commit
   count and changed files. Yes: rig-roll merges in the owner's checkout; if
   git refuses (conflict, dirty files in the way) nothing is changed and the
-  conversation says why. No: the branch is kept. Other: the text goes back to
+  task says why. No: the branch is kept. Other: the text goes back to
   the Lead and the blueprint runs again on the same branch. rig-roll never
   pushes.
 
@@ -260,14 +260,14 @@ Members are standing agents that work for days, so a session must not grow
 without end. Decided by the owner as mission-vuhq.38; facts checked in
 mission-vuhq.40.
 
-1. **A session per conversation for working members.** Every member except
+1. **A session per task for working members.** Every member except
    the Lead uses the session `<factory>-<member>-<conversation>` for the
-   stages of that conversation (for example `notes-builder-C-3`). A stage
+   stages of that task (for example `notes-builder-C-3`). A stage
    brief starts it from the member's prompt and the brief, nothing else. A
-   message about one of its items goes back to that conversation's session;
+   message about one of its items goes back to that task's session;
    a direct message with no item goes to the session it is on. The Lead keeps
    one session for the factory (`<factory>-lead`). What a member knows across
-   conversations comes from its notes (slice 2) and the project's own files,
+   tasks comes from its notes (slice 2) and the project's own files,
    not from a transcript.
 2. **Handover at a token limit.** Each factory has a limit, default 175,000
    tokens (the owner's `auto-handover.json`), set in Factory config; 0 turns
@@ -298,9 +298,9 @@ mission-vuhq.40.
    about 400 words that names files and commits instead of pasting them.
 6. **Slice 2: notes feed fresh sessions.** A member's notes
    (`.rig-roll/notes/<member>.json`) are part of its composed prompt, so every
-   new session, per conversation or after a handover, starts with them. The
+   new session, per task or after a handover, starts with them. The
    handover prompt also asks the member to save as notes anything that should
-   outlive the conversation, through `note_add`.
+   outlive the task, through `note_add`.
 
 Session cost is counted per session id, so the factory's spend stays right
 when a member moves between sessions or returns to an old one.
@@ -340,27 +340,27 @@ settings, extensions or packages.
 
 ## 5. The run engine (slice 1)
 
-### 5.1 One conversation is one run of the blueprint **[default, question .19]**
+### 5.1 One task is one run of the blueprint **[default, question .19]**
 
-A conversation starts when the owner sends the Lead a message that is not
+A task starts when the owner sends the Lead a message that is not
 about an existing item. The engine then walks the factory's blueprint:
 
 1. Take the start edge to the first stage.
-2. Send that stage's worker a `prompt`: the conversation id and title, the
+2. Send that stage's worker a `prompt`: the task id and title, the
    stage's own text from `factory.yaml`, the owner's request, the hand-over
    from the previous stage, and the branch name.
 3. Wait for `agent_settled`. The member's last message is the hand-over.
 4. Gates of the stage, in order: the Lead is asked to write the question for
    the owner from the gate's text and the hand-over, ending with the line
    `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a
-   decision card is created, the conversation becomes "Waiting on you" and the
+   decision card is created, the task becomes "Waiting on you" and the
    run pauses on disk. The owner's answer (Yes, No, or other text) resumes it.
 5. Next stage: one unconditional edge is taken directly. Otherwise the Lead
    gets the hand-over, the gate answers and the edges with their conditions,
    and must end its reply with `NEXT: <stage>`. An unusable reply is asked for
    once more; after that the owner gets a card listing the choices.
 6. At `end`: the Lead writes a short report for the owner, the merge card of
-   4.6 is raised when there is something to merge, and the conversation is
+   4.6 is raised when there is something to merge, and the task is
    done.
 
 Rules:
@@ -373,11 +373,11 @@ Rules:
   after every step, so a server restart continues from the same point: a
   stage that was mid-flight is sent again with "you were interrupted, continue".
 - Stop on a member sends `clear_queue` then `abort`. If that member was
-  working a stage, the run pauses and the conversation says "Stopped at
-  <stage>". A message about that conversation continues it.
+  working a stage, the run pauses and the task says "Stopped at
+  <stage>". A message about that task continues it.
 - *Added while building slice 1:* a run that is paused (a card waiting, or
-  stopped) does not hold the line; the next queued conversation may run
-  meanwhile. Because all conversations share the one worktree, a run
+  stopped) does not hold the line; the next queued task may run
+  meanwhile. Because all tasks share the one worktree, a run
   checks its own branch out again each time it resumes.
 - Gate answers: Yes goes on to the next gate or stage. No ends the run with
   the Lead's report when the stage's edges are unconditional; with
@@ -385,17 +385,22 @@ Rules:
   owner's own answer to the gate (for example "customers" at a gate that
   offers a choice): it is recorded and the run goes on with it. On the route card, Yes is
   the first choice, No ends the run, and Other is taken as a stage name.
-- rig-roll's own status lines in a conversation ("Started C-1 ...", the
+- rig-roll's own status lines in a task ("Started C-1 ...", the
   merge result) are shown as written by `rig-roll`.
 
 ### 5.2 Items
 
 Every member has a list in the left pane. In slice 1:
 
-- Lead: conversations, ids `C-1`, `C-2`, ...
+- Lead: tasks, ids `C-1`, `C-2`, ... A task is one thing the owner asks
+  the team to do. Until 2026-12-20 the page called it a conversation; the
+  code, the stored item kind (`"conversation"`), the folder
+  `.rig-roll/conversations/` and the `C-` ids keep that older name, so
+  state from before still loads. The Builder's list is called Builds and
+  the Fixer's Fixes, so that only the Lead's list is called Tasks.
 - Other members: one item per stage they work, ids by worker role
   (`F-` analyst, investigator and researcher, `T-` builder and fixer, `R-`
-  reviewer, `W-` anything else), linked to its conversation. The body is the
+  reviewer, `W-` anything else), linked to its task. The body is the
   member's hand-over text.
 
 `items/<id>.json`:
@@ -412,7 +417,7 @@ Every member has a list in the left pane. In slice 1:
 ```
 
 States: `open`, `waiting` (a card needs the owner), `done`. Close and Reopen
-on a conversation set the state by hand.
+on a task set the state by hand.
 
 ### 5.3 Talking to members
 
@@ -420,19 +425,19 @@ There are two boxes (decision `.27`, changed by C-7).
 
 - The reply box sits under the open item in the middle pane. What is typed
   there always goes to the open item, so the owner never works out which
-  conversation it answers. The placeholder is "Reply in C-3".
+  task it answers. The placeholder is "Reply in C-3".
 - The chat in the live session pane is for talking to a member directly:
   general words, compact, fresh start, model. It never makes an item and has
   no "About" chip.
-- A conversation is one thing the owner asks the team to do. The Lead's reply
+- A task is one thing the owner asks the team to do. The Lead's reply
   box with nothing open says "Say what you want done." and a message there
-  starts a conversation. Its title is the first line of the message, cut to
-  60 characters. The "New conversation" button in the Lead's list (hotkey `C`)
+  starts a task. Its title is the first line of the message, cut to
+  60 characters. The "New task" button in the Lead's list (hotkey `C`)
   only clears the open item so that box shows.
-- A reply to a conversation is sent to that member (as `steer` when it is
+- A reply to a task is sent to that member (as `steer` when it is
   running, as `prompt` when idle) with the item's id and title in front, and
-  recorded in the conversation's blocks. If the conversation's run was
-  stopped, the message continues it. If the conversation was done, it reopens
+  recorded in the task's blocks. If the task's run was
+  stopped, the message continues it. If the task was done, it reopens
   and the blueprint runs again with the earlier report and the new message.
 - A reply under a work item goes to the member that holds it, about that item.
 - A chat message to any member, the Lead included, goes to that member
@@ -527,7 +532,7 @@ From Pi extensions. `--exclude-tools` switches extension tools off too.
 - The prompts carry this project's facts: Go, `go test ./...` and
   `go vet ./...`, the mockup, this document, `AGENTS.md`, mission
   `mission-vuhq`, and the rules: work only in the worktree, one change per
-  conversation, never merge or push.
+  task, never merge or push.
 - It is also offered as a template on the hub, next to Starter team and Debug
   and fix.
 - The server that runs it is the installed binary (`go build -o
@@ -557,12 +562,12 @@ on the mission.
   `note_add`, `note_list`, `note_remove`, `send_file(path, caption)`,
   `item_update(id, state, summary)`.
 - Messages between members arrive as `prompt` or `steer` with "From
-  <member>:" in front and are recorded in the conversation. After 20 such
-  messages in one conversation without a word from the owner, delivery pauses
+  <member>:" in front and are recorded in the task. After 20 such
+  messages in one task without a word from the owner, delivery pauses
   and the owner gets a card.
 - Notes: `.rig-roll/notes/<member>.json`, shown on the Notes settings page
   with Remove, and added to the member's composed prompt at start.
-  Because working members start a new session for every conversation (4.7),
+  Because working members start a new session for every task (4.7),
   the notes are what carries over; the handover prompt asks the member to
   save lasting facts with `note_add` first.
 - Attachments: paste, drop and Attach upload to
@@ -572,10 +577,10 @@ on the mission.
   `input` from `get_state`, so the member's Pi is started first). The
   content policy forbids `blob:` pictures, so previews are served back from
   `GET /api/f/{id}/uploads/{name}`.
-  A new conversation with the Lead keeps the saved picture paths in its
+  A new task with the Lead keeps the saved picture paths in its
   `Run`; the Lead's first prompts (size and route) carry the pictures as
   images, and the request text keeps the paths for the stage workers. With
-  no text the conversation is titled "Pictures from you".
+  no text the task is titled "Pictures from you".
 - File references from agents show as rows with "Show in Finder":
   `POST /api/f/{id}/reveal {path}`, allowed only for paths inside the
   project or its `.rig-roll/`, checked after resolving links. The label
@@ -620,11 +625,11 @@ on the mission.
 - The hub's Links column, the "Sends to / Receives from" marks on factory
   cards, and the link builder (pick two factory chips, describe when and
   why) from the mockup.
-- **[default, question .21]** A link is considered when a conversation in the
+- **[default, question .21]** A link is considered when a task in the
   sending factory is closed as done. Its Lead is asked whether the link's
   "when" applies and to write the handover. With "Ask me first" the owner gets
   a card (it also shows in the hub's waiting strip); on Yes, or at once when
-  "Automatic", a conversation is opened in the receiving factory with the
+  "Automatic", a task is opened in the receiving factory with the
   handover and a reference to where it came from, and runs like any other.
 - A handover carries the chain of factories it has passed through and is not
   delivered to a factory already in that chain.
@@ -632,7 +637,7 @@ on the mission.
 ### 8.4 Slice 5: schedules
 
 - `.rig-roll/schedules.json` per factory: `{id, every|at, text, enabled}`.
-  A schedule opens a conversation with its text at the set time.
+  A schedule opens a task with its text at the set time.
 - Runs only while the server is running; missed times are not replayed.
 - A Schedules page in settings: list, add, switch off, remove. On import,
   cron automations of a spec folder become schedules, switched off.
@@ -662,8 +667,8 @@ decision.
 - Factory config has a *check command* (empty means none). rig-roll's own
   factory uses `go test ./... && go vet ./...`.
 - rig-roll runs it itself, never a member, in a second worktree of its own
-  (`.rig-roll/check`), checked out detached at the conversation's branch.
-  The members' worktree may be on another conversation's branch by then.
+  (`.rig-roll/check`), checked out detached at the task's branch.
+  The members' worktree may be on another task's branch by then.
 - It runs through the system shell: `sh -c` on Linux and macOS,
   `cmd /C` on Windows. It has a 15-minute limit and keeps the last 64 KB of
   output.
@@ -690,12 +695,12 @@ decision.
   It is already kept for the meter.
 - Before the engine sends a stage, or a member messages another member, it
   compares today's spend with the limit. At or over the limit:
-  - the running conversation gets a card "Today's spend reached the limit".
+  - the running task gets a card "Today's spend reached the limit".
     Yes lets the factory spend one more limit's worth above what it has
-    spent today. No stops that conversation, and nothing else starts that
+    spent today. No stops that task, and nothing else starts that
     day;
   - members finish the turn they are in; nothing new starts. Queued
-    conversations say they are held, and only one card asks at a time;
+    tasks say they are held, and only one card asks at a time;
   - raising the limit in Factory config answers the open spend cards, and
     the runs go on.
 - The owner's own messages to a member are not blocked: the owner is the
@@ -728,9 +733,9 @@ decision.
 **Solo template and Results (`.53` point 5).**
 - Template *Solo*: one member, Solo, a foreman with all tools, and one
   stage. It goes through the same check and merge card.
-- When a conversation ends, rig-roll keeps a record of it:
+- When a task ends, rig-roll keeps a record of it:
   - wall time from start to end;
-  - cost (spend reported while it was the running conversation);
+  - cost (spend reported while it was the running task);
   - visits per stage, and the member and model of each stage;
   - the check result, and whether it was merged;
   - whether the Lead sent it the small route.
@@ -748,12 +753,12 @@ decision.
    - The Team models page warns when the reviewer is on the same provider
      as the member who builds.
 2. *Routing by size.*
-   - When a conversation starts, and the factory has more than one stage
+   - When a task starts, and the factory has more than one stage
      and a member with the role `implement`, the Lead is asked whether the
      request is small. Its answer ends with `SIZE: small` or
      `SIZE: normal`.
    - Small work goes straight to the implement stage, then the check and
-     the merge card. The conversation says so in a rig-roll line.
+     the merge card. The task says so in a rig-roll line.
    - A switch in Factory config turns this off.
 3. *Hand-overs as files.*
    - Each stage's hand-over is written to
@@ -789,7 +794,7 @@ repository's `AGENTS.md` and its factory's project facts do.
 - Tests to have by the end of slice 1: reading and importing spec folders
   (own fixtures in each dialect); a linear run; a gate that pauses and resumes
   across a server restart; a conditional edge; the visit limit; stop and
-  continue; the queue of conversations; Host and Origin refusals; the CSP
+  continue; the queue of tasks; Host and Origin refusals; the CSP
   header; SSE resume with `Last-Event-ID`; the six prompt sections read and
   written unchanged; worktree, branch and merge in a temporary repository,
   including a refused merge; state files surviving a kill mid-write.
@@ -801,7 +806,7 @@ repository's `AGENTS.md` and its factory's project facts do.
 
 1. `rig-roll up` opens the hub at `127.0.0.1:4600`. A factory made from the
    Starter team on a scratch git project appears as a card.
-2. A message to the Lead opens a conversation; the three members work in
+2. A message to the Lead opens a task; the three members work in
    turn; their text and tool calls stream in the live session pane; items
    appear in their lists.
 3. A gate shows as a card on the factory page and in the hub's waiting strip;

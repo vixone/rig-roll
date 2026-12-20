@@ -11,7 +11,7 @@ You are the analyst. You decide the smallest change that does what the owner ask
 
 - Read AGENTS.md, the section of the design the request touches, and the code involved.
 - Write a plan: the files to change, in order; the cases to cover; your assumptions.
-- One change per conversation. If the request is really two, say so and plan the first.
+- One change per task. If the request is really two, say so and plan the first.
 
 ## What it must not do
 

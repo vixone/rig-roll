@@ -1,0 +1,231 @@
+// Package update builds rig-roll from its own checkout and swaps the new
+// binary in, keeping the one before it, so the page can offer "Build and
+// restart".
+package update
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"runtime/debug"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// BuildTimeout bounds one build.
+const BuildTimeout = 10 * time.Minute
+
+// Build is what the running binary was built from.
+type Build struct {
+	Revision string `json:"revision,omitempty"` // the commit, empty when unknown
+	Modified bool   `json:"modified,omitempty"` // built with uncommitted changes
+	Time     string `json:"time,omitempty"`     // the commit's time
+}
+
+// Status is what the page shows about updating.
+type Status struct {
+	Running Build  `json:"running"`
+	Source  string `json:"source,omitempty"` // the checkout rig-roll builds from
+	Branch  string `json:"branch,omitempty"`
+	Head    string `json:"head,omitempty"`
+	// Newer counts the checkout's commits the running binary lacks; -1 when
+	// that cannot be told (the running commit is not in the checkout).
+	Newer int  `json:"newer"`
+	Dirty bool `json:"dirty,omitempty"` // the checkout has uncommitted changes
+	// State is idle, building, failed or restarting.
+	State  string `json:"state"`
+	Output string `json:"output,omitempty"` // the end of a failed build's output
+	Error  string `json:"error,omitempty"`  // why updating is not possible
+}
+
+// Updater builds and swaps the binary.
+type Updater struct {
+	Exe     string // the running binary
+	Source  string // rig-roll's checkout; empty when unknown
+	Running Build
+	Restart func() // stops the server, which then starts Exe again
+
+	mu     sync.Mutex
+	state  string
+	output string
+}
+
+// New finds the running build and its checkout. sourceFile is a file of
+// package main as the compiler saw it, from runtime.Caller.
+func New(exe, sourceFile string, restart func()) *Updater {
+	u := &Updater{Exe: exe, Restart: restart, state: "idle"}
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range bi.Settings {
+			switch s.Key {
+			case "vcs.revision":
+				u.Running.Revision = s.Value
+			case "vcs.modified":
+				u.Running.Modified = s.Value == "true"
+			case "vcs.time":
+				u.Running.Time = s.Value
+			}
+		}
+	}
+	if sourceFile != "" {
+		dir := filepath.Dir(sourceFile)
+		if isRigRoll(dir) {
+			u.Source = dir
+		}
+	}
+	return u
+}
+
+func isRigRoll(dir string) bool {
+	b, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil {
+		return false
+	}
+	first, _, _ := strings.Cut(string(b), "\n")
+	return strings.TrimSpace(first) == "module rigroll"
+}
+
+// Status reports the running build against the checkout.
+func (u *Updater) Status() Status {
+	u.mu.Lock()
+	st := Status{Running: u.Running, Source: u.Source, State: u.state, Output: u.output, Newer: -1}
+	u.mu.Unlock()
+	if u.Source == "" {
+		st.Error = "rig-roll does not know where its source is. Build it once by hand from its checkout: go build -o " + u.Exe + " ."
+		return st
+	}
+	if !isRigRoll(u.Source) {
+		st.Error = "rig-roll's checkout is no longer at " + u.Source + "."
+		return st
+	}
+	st.Branch = git(u.Source, "rev-parse", "--abbrev-ref", "HEAD")
+	st.Head = git(u.Source, "rev-parse", "HEAD")
+	st.Dirty = git(u.Source, "status", "--porcelain", "--untracked-files=no") != ""
+	if u.Running.Revision != "" && st.Head != "" {
+		if n, err := strconv.Atoi(git(u.Source, "rev-list", "--count", u.Running.Revision+"..HEAD")); err == nil {
+			st.Newer = n
+		}
+	}
+	return st
+}
+
+func git(dir string, args ...string) string {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// ErrBusy says a build is already under way.
+var ErrBusy = errors.New("rig-roll is already being built.")
+
+// Rebuild builds the checkout in the background. On success it keeps the
+// running binary as <exe>.prev, puts the new one in its place and restarts;
+// on failure nothing is replaced and Status carries the output.
+func (u *Updater) Rebuild() error {
+	if u.Source == "" || !isRigRoll(u.Source) {
+		return errors.New(u.Status().Error)
+	}
+	goBin, err := exec.LookPath("go")
+	if err != nil {
+		return errors.New("Go is not installed, or not on the server's PATH, so rig-roll cannot be built.")
+	}
+	u.mu.Lock()
+	if u.state == "building" || u.state == "restarting" {
+		u.mu.Unlock()
+		return ErrBusy
+	}
+	u.state, u.output = "building", ""
+	u.mu.Unlock()
+	go u.build(goBin)
+	return nil
+}
+
+func (u *Updater) build(goBin string) {
+	next := u.Exe + ".next"
+	if runtime.GOOS == "windows" {
+		next = strings.TrimSuffix(u.Exe, ".exe") + ".next.exe"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), BuildTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, goBin, "build", "-o", next, ".")
+	cmd.Dir = u.Source
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		err = u.swap(next)
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if err != nil {
+		os.Remove(next)
+		u.state = "failed"
+		u.output = tail(strings.TrimSpace(string(out))+"\n"+err.Error(), 4000)
+		return
+	}
+	u.state = "restarting"
+	if u.Restart != nil {
+		go u.Restart()
+	}
+}
+
+// swap keeps the running binary as .prev and moves next into its place.
+func (u *Updater) swap(next string) error {
+	if err := copyFile(u.Exe, u.Exe+".prev"); err != nil {
+		return fmt.Errorf("Could not keep the previous binary: %v", err)
+	}
+	if runtime.GOOS == "windows" {
+		// A running program cannot be replaced there, only renamed.
+		os.Remove(u.Exe + ".old")
+		if err := os.Rename(u.Exe, u.Exe+".old"); err != nil {
+			return err
+		}
+	}
+	return os.Rename(next, u.Exe)
+}
+
+func copyFile(from, to string) error {
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	fi, err := in.Stat()
+	if err != nil {
+		return err
+	}
+	tmp := to + ".tmp"
+	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, fi.Mode().Perm())
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp, to)
+}
+
+func tail(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	b := []byte(s[len(s)-n:])
+	if i := bytes.IndexByte(b, '\n'); i >= 0 {
+		b = b[i+1:]
+	}
+	return string(b)
+}

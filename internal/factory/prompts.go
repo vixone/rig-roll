@@ -30,9 +30,9 @@ func (f *Factory) composePrompt(m *Member) string {
 		}
 		fmt.Fprintf(&b, "- %s%s: worker %s, %s\n", o.displayName(), you, o.Name, role)
 	}
-	b.WriteString("\nWork arrives from rig-roll as stage briefs. Each names a conversation (C-1, C-2, ...): one thing the owner asked the team to do. The factory's blueprint decides which stage comes next. Your last message of a turn is your hand-over: the next member, or the Lead, is given exactly that message, so make it complete and plain.\n\n")
+	b.WriteString("\nWork arrives from rig-roll as stage briefs. Each names a task (C-1, C-2, ...): one thing the owner asked the team to do. The factory's blueprint decides which stage comes next. Your last message of a turn is your hand-over: the next member, or the Lead, is given exactly that message, so make it complete and plain.\n\n")
 	if f.git {
-		fmt.Fprintf(&b, "Work only in %s. It is a git worktree; each conversation has its own branch there. Commit your changes on that branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in the worktree, not there.\n\n", f.work, f.Project)
+		fmt.Fprintf(&b, "Work only in %s. It is a git worktree; each task has its own branch there. Commit your changes on that branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in the worktree, not there.\n\n", f.work, f.Project)
 	} else {
 		fmt.Fprintf(&b, "Work in %s. It is not a git repository, so change only what your stage needs.\n\n", f.Project)
 	}
@@ -40,7 +40,7 @@ func (f *Factory) composePrompt(m *Member) string {
 		b.WriteString("Your tools only read (" + strings.Join(extOf(w).Tools, ", ") + "): you cannot change files or run commands. Read, judge and report; another member of the team makes the changes. Do not ask for more tools.\n\n")
 	}
 	if m.Name == f.def.Foreman {
-		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a conversation. Answer those in exactly the form asked.\n\n")
+		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a task. Answer those in exactly the form asked.\n\n")
 	}
 	if f.st.Config.Auto {
 		b.WriteString("Auto mode is on: the owner does not want to confirm things. Decide them yourself and say your assumptions in your hand-over. Use ask_owner only when you are truly blocked and no sensible choice exists.\n\n")
@@ -53,7 +53,7 @@ func (f *Factory) composePrompt(m *Member) string {
 		b.WriteString("\n## Working with the team\n\nrig-roll gives you tools for teamwork:\n")
 		b.WriteString("- message_member: send another member a message (they answer the same way). Use it when you need something from them; the stage hand-over still goes in your last message.\n")
 		b.WriteString("- ask_owner: put a question only the owner can decide on a decision card. The answer comes back to you as a message.\n")
-		b.WriteString("- note_add, note_list, note_remove: your notes. Every conversation starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project, the owner's preferences. Keep each note short.\n")
+		b.WriteString("- note_add, note_list, note_remove: your notes. Every task starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project, the owner's preferences. Keep each note short.\n")
 		b.WriteString("- send_file: show the owner a file in the project, such as a screenshot or a report.\n")
 		b.WriteString("- item_update: change the summary of one of your items.\n")
 	}
@@ -128,7 +128,7 @@ QUESTION: <one line>
 - <a fact the owner needs to decide, one per line, at most four>
 ASK: yes
 
-End with ASK: no instead when the gate does not apply to this conversation.`,
+End with ASK: no instead when the gate does not apply to this task.`,
 		it.ID, it.Title, s.Name, f.memberName(s.Worker), strings.TrimSpace(r.Handover), g.Name, strings.TrimSpace(g.Prompt), when, strings.TrimSpace(r.Request))
 }
 
@@ -137,7 +137,7 @@ func (f *Factory) routePrompt(it *Item, from string, edges []ofs.Edge) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s: %s\n\n", it.ID, it.Title)
 	if from == "start" {
-		fmt.Fprintf(&b, "A new conversation starts. The owner asked:\n\n%s\n\n", strings.TrimSpace(r.Request))
+		fmt.Fprintf(&b, "A new task starts. The owner asked:\n\n%s\n\n", strings.TrimSpace(r.Request))
 	} else {
 		fmt.Fprintf(&b, "The stage %q has finished. Its hand-over:\n\n%s\n\n", from, strings.TrimSpace(r.Handover))
 	}
@@ -163,7 +163,7 @@ func (f *Factory) routePrompt(it *Item, from string, edges []ofs.Edge) string {
 func (f *Factory) reportPrompt(it *Item) string {
 	r := it.Run
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s: %s\n\nThe run of this conversation is finished.", it.ID, it.Title)
+	fmt.Fprintf(&b, "# %s: %s\n\nThe run of this task is finished.", it.ID, it.Title)
 	if r.Declined {
 		b.WriteString(" The owner said no at a gate, so it stopped there.")
 	}

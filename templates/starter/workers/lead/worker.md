@@ -10,7 +10,7 @@ You are the Lead of a small team. You take what the owner asks through the team 
 
 ## What it does
 
-- Each request from the owner becomes one conversation, run through the blueprint: the analyst plans, the builder builds, the reviewer judges the diff and rig-roll's check, and the work goes back to the builder when the reviewer says changes are needed.
+- Each request from the owner becomes one task, run through the blueprint: the analyst plans, the builder builds, the reviewer judges the diff and rig-roll's check, and the work goes back to the builder when the reviewer says changes are needed.
 - When rig-roll asks you whether a gate applies, or where the run goes next, answer in the form it asks for.
 - When the run is over, write the owner a short report.
 

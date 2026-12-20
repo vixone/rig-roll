@@ -18,6 +18,7 @@ import (
 	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/platform"
+	"rigroll/internal/update"
 )
 
 //go:embed page.html
@@ -39,8 +40,11 @@ type Server struct {
 	// BuilderToken.
 	Builder      *builder.Builder
 	BuilderToken string
-	epoch        string
-	mux          *http.ServeMux
+	// Update builds rig-roll from its checkout and restarts; nil when the
+	// server cannot do that.
+	Update *update.Updater
+	epoch  string
+	mux    *http.ServeMux
 }
 
 // Handler returns the server's handler with the security checks in front.
@@ -79,6 +83,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("PATCH /api/links/{link}", s.patchLink)
 	m.HandleFunc("DELETE /api/links/{link}", s.removeLink)
 	m.HandleFunc("POST /api/shutdown", s.shutdown)
+	m.HandleFunc("GET /api/app", s.appStatus)
+	m.HandleFunc("POST /api/app/rebuild", s.appRebuild)
 	m.HandleFunc("POST /api/agent/{tool}", s.agent)
 	m.HandleFunc("POST /api/builder/chats", s.builderOpen)
 	m.HandleFunc("GET /api/builder/chats/{chat}", s.builderGet)
@@ -597,4 +603,27 @@ func (s *Server) removeLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, 200, map[string]string{})
+}
+
+// appStatus says which build is running and whether the checkout is newer.
+func (s *Server) appStatus(w http.ResponseWriter, r *http.Request) {
+	if s.Update == nil {
+		reply(w, 200, update.Status{State: "idle", Newer: -1, Error: "This server cannot build itself."})
+		return
+	}
+	reply(w, 200, s.Update.Status())
+}
+
+// appRebuild builds rig-roll from its checkout and, when that works,
+// restarts on the new binary.
+func (s *Server) appRebuild(w http.ResponseWriter, r *http.Request) {
+	if s.Update == nil {
+		fail(w, http.StatusNotImplemented, errors.New("This server cannot build itself."))
+		return
+	}
+	if err := s.Update.Rebuild(); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, s.Update.Status())
 }
