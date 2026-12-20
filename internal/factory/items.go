@@ -208,16 +208,18 @@ func prefix(worker, role string) string {
 	return "W"
 }
 
-// Say handles a message the owner typed in a member's chat box. about names
-// the open item when the About chip is on.
+// Say handles a message to a member. about names the item it is a reply to.
+// With no about, a message to the Lead starts a conversation.
 func (f *Factory) Say(member, text, about string) (string, error) {
-	return f.SayWith(member, text, about, nil)
+	return f.SayWith(member, text, about, nil, about == "" && member == f.Lead())
 }
 
 // SayWith is Say with files the owner attached (uploads in the factory's
 // folder). Each file is named in the message by its path; pictures also go
-// to the member as images when its model takes them.
-func (f *Factory) SayWith(member, text, about string, files []string) (string, error) {
+// to the member as images when its model takes them. With no about, newConv
+// asks the Lead to open a new conversation; without it the message goes
+// straight to the member and makes no item.
+func (f *Factory) SayWith(member, text, about string, files []string, newConv bool) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" && len(files) == 0 {
 		return "", errors.New("There is nothing to send.")
@@ -235,7 +237,7 @@ func (f *Factory) SayWith(member, text, about string, files []string) (string, e
 		}
 	}
 	lead := f.Lead()
-	if about == "" && member == lead {
+	if about == "" && newConv && member == lead {
 		title := ownText
 		if title == "" {
 			title = "Pictures from you"

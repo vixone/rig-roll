@@ -267,11 +267,12 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Member, Text, About string
 		Files               []string
+		New                 bool
 	}
 	if !read(w, r, &in) {
 		return
 	}
-	id, err := f.SayWith(in.Member, in.Text, in.About, in.Files)
+	id, err := f.SayWith(in.Member, in.Text, in.About, in.Files, in.New)
 	if err != nil {
 		fail(w, http.StatusConflict, err)
 		return

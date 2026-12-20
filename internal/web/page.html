@@ -333,7 +333,7 @@ const S = {
   view: 'home', fid: '', m: '', open: {},
   hub: null, fac: null, items: {}, feeds: {}, partial: {}, models: null,
   homeFilter: 'all', homeQuery: '', filter: 'all', showList: true, showChat: true, chatFull: false,
-  modal: null, settings: null, switcher: false, swFid: '', drafts: {}, aboutOff: {}, composing: false,
+  modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   exportDir: '', cfgName: null, cfgHandover: null, saved: '',
@@ -438,7 +438,7 @@ async function loadFactory() {
     const f = await api('GET', '/api/f/' + encodeURIComponent(S.fid));
     S.fac = f;
     if (!S.m || !f.members.some((x) => x.name === S.m)) S.m = (f.members.find((x) => x.lead) || f.members[0] || {}).name || '';
-    if (S.open[S.m] === undefined && !S.composing) {
+    if (S.open[S.m] === undefined) {
       const first = f.items.find((it) => it.member === S.m);
       if (first) S.open[S.m] = first.id;
     }
@@ -510,7 +510,7 @@ function readAddress() {
     S.view = 'factory'; const fid = decodeURIComponent(mm[1]);
     if (fid !== S.fid) { S.fac = null; S.items = {}; S.open = {}; }
     S.fid = fid; S.m = q.get('m') || S.m;
-    if (q.get('open')) { S.open[S.m] = q.get('open'); S.composing = false; }
+    if (q.get('open')) { S.open[S.m] = q.get('open'); }
   } else { S.view = 'home'; }
 }
 function address() {
@@ -535,7 +535,7 @@ function enter() {
 function goHome() { S.view = 'home'; S.switcher = false; S.settings = null; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
   if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; }
-  S.view = 'factory'; S.fid = id; S.toBottom = true; if (m) S.m = m; S.filter = 'all'; S.otherOpen = false; S.composing = false;
+  S.view = 'factory'; S.fid = id; S.toBottom = true; if (m) S.m = m; S.filter = 'all'; S.otherOpen = false;
   if (open && m) S.open[m] = open;
   syncAddress(true); enter();
 }
@@ -543,7 +543,7 @@ function openFactory(id, m, open) {
 // ---------- derived values ----------
 function members() { return (S.fac && S.fac.members) || []; }
 function curMember() { return members().find((x) => x.name === S.m) || members()[0] || null; }
-function curOpenId() { return S.composing && cur() && cur().lead ? '' : (S.open[S.m] || ''); }
+function curOpenId() { return S.open[S.m] || ''; }
 function cur() { return curMember(); }
 function itemsOf(m) { return ((S.fac && S.fac.items) || []).filter((it) => it.member === m); }
 function nameOf(member) { const x = members().find((y) => y.name === member); return x ? x.displayName : (member === 'you' ? 'You' : member === 'rig-roll' ? 'rig-roll' : member); }
@@ -553,20 +553,27 @@ function hubFactory(id) { return ((S.hub && S.hub.factories) || []).find((f) => 
 function statusOf(f) { return STATUS[f.status] || STATUS.idle; }
 
 // ---------- actions ----------
-async function send() {
+// send posts the draft of one box. The chat on the right (mode 'chat') talks
+// to the member and makes no item. The reply box in the middle (mode 'reply')
+// answers the open item, or starts a conversation when the Lead has none open.
+async function send(mode) {
   const mem = cur(); if (!mem || S.sending) return;
-  const text = (S.drafts[S.m] || '').trim();
+  const reply = mode === 'reply';
+  const key = reply ? 'c:' + S.m : S.m;
+  const text = (S.drafts[key] || '').trim();
   const atts = S.atts[S.m] || [];
   if (!text && !atts.length) return;
   if (atts.some((a) => !a.path)) { toast('The attachments are still uploading.'); return; }
   const openId = curOpenId();
-  const about = openId && !S.aboutOff[S.m + ':' + openId] ? openId : '';
+  const about = reply ? openId : '';
+  const isNew = reply && !openId && mem.lead;
+  if (reply && !openId && !mem.lead) return;
   S.sending = true; render();
   try {
-    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, files: atts.map((a) => a.path) });
-    S.drafts[S.m] = ''; S.atts[S.m] = [];
-    const el = document.getElementById('say'); if (el) { el.value = ''; }
-    if (r && r.item) { S.composing = false; S.open[S.m] = r.item; S.filter = 'all'; loadItem(r.item); syncAddress(); }
+    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, files: atts.map((a) => a.path) });
+    S.drafts[key] = ''; S.atts[S.m] = [];
+    const el = document.getElementById(reply ? 'reply' : 'say'); if (el) { el.value = ''; }
+    if (r && r.item) { S.open[S.m] = r.item; S.filter = 'all'; loadItem(r.item); syncAddress(); }
     loadFactory();
   } catch (e) { toast(e.message); }
   S.sending = false; render();
@@ -644,10 +651,10 @@ function setNotes(mem) {
 function focusSay() { focusAfterDraw('say'); }
 function newConversation() {
   const lead = members().find((x) => x.lead); if (!lead) return;
-  S.m = lead.name; S.composing = true; S.otherOpen = false; S.showChat = true; syncAddress(); render(); focusSay();
+  S.m = lead.name; S.open[lead.name] = ''; S.otherOpen = false; syncAddress(); render(); focusAfterDraw('reply');
 }
-function pickMember(name) { S.toBottom = true; S.m = name; S.filter = 'all'; S.otherOpen = false; S.composing = false; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(); render(); }
-function pickItem(id) { S.toBottom = true; S.open[S.m] = id; S.otherOpen = false; S.composing = false; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
+function pickMember(name) { S.toBottom = true; S.m = name; S.filter = 'all'; S.otherOpen = false; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(); render(); }
+function pickItem(id) { S.toBottom = true; S.open[S.m] = id; S.otherOpen = false; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
 
 // ---------- hotkeys ----------
 document.addEventListener('keydown', (ev) => {
@@ -927,7 +934,7 @@ function listPane(mem, lk) {
       h('div', { style: 'display: flex; align-items: baseline; justify-content: space-between' },
         h('h2', { style: 'margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: ' + lk.color }, lk.list),
         h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, String(shown.length))),
-      mem.lead ? h('button', { class: 'hv', onclick: newConversation, 'aria-pressed': String(S.composing), style: 'display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (S.composing ? lk.color : '#334056') + '; background: #161D2B; font-weight: 500; text-align: left' },
+      mem.lead ? h('button', { class: 'hv', onclick: newConversation, 'aria-pressed': String(!openId), style: 'display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (!openId ? lk.color : '#334056') + '; background: #161D2B; font-weight: 500; text-align: left' },
         icon(I.plus, 15, { sw: '2.2' }), h('span', { style: 'flex: 1' }, 'New conversation'), h('span', { 'aria-hidden': 'true', class: 'kbd' }, 'C')) : null,
       h('div', { style: 'display: flex; gap: 4px; flex-wrap: wrap' },
         [['all', 'All'], ['open', 'Open'], ['waiting', 'Waiting'], ['done', 'Done']].map(([id, label]) => {
@@ -944,7 +951,7 @@ function listPane(mem, lk) {
           h('span', { style: 'font-weight: 500' }, it.title),
           h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, it.summary));
       }),
-      shown.length === 0 ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, 'Nothing here yet. Ask ' + mem.displayName + ' for something in the chat.') : null));
+      shown.length === 0 ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, 'Nothing here yet. Ask ' + mem.displayName + ' for something in the box in the middle.') : null));
 }
 function blockTo(b) { if (!b.to) return ''; if (b.to === 'you') return 'to you'; return 'to ' + nameOf(b.to); }
 function blockColor(who) { if (who === 'you' || who === 'rig-roll') return who === 'rig-roll' ? '#9AA6BA' : '#E6EBF4'; const m = members().find((x) => x.name === who); return m ? memberLook(m).color : '#E6EBF4'; }
@@ -957,7 +964,8 @@ function centrePane(mem, lk) {
       h('div', { style: 'margin: auto; padding: 48px 32px; max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center' },
         h('span', { style: 'width: 14px; height: 14px; border-radius: 4px; background: ' + lk.color }),
         h('h1', { style: 'margin: 0; font-size: 20px; font-weight: 600' }, openId ? 'Loading ' + openId + '…' : lead ? 'New conversation' : mem.displayName + ' has nothing open'),
-        openId ? null : h('p', { style: 'margin: 0; color: #9AA6BA' }, lead ? 'A conversation is one thing you ask the team to do. Say what you want in the chat box. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a conversation. You can still message ' + mem.displayName + ' directly in the chat.')));
+        openId ? null : h('p', { style: 'margin: 0; color: #9AA6BA' }, lead ? 'A conversation is one thing you ask the team to do. Say what you want in the box below. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a conversation. You can still message ' + mem.displayName + ' directly in the chat.')),
+      !openId && lead ? replyBox(mem, lk, '') : null);
   }
   const sl = SL[it.state] || SL.open;
   const isConv = it.kind === 'conversation';
@@ -1011,7 +1019,32 @@ function centrePane(mem, lk) {
                 h('input', { id: 'other-answer', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: 'Say what you want instead', style: 'flex: 1 1 240px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
                 h('button', { class: 'pri', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Send answer')) : null)
               : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-                h('span', { style: 'font-weight: 500; color: #C3CCDA' }, 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')))) : null))));
+                h('span', { style: 'font-weight: 500; color: #C3CCDA' }, 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')))) : null))), replyBox(mem, lk, openId));
+}
+// replyBox is the box under the open item. What is typed here always goes to
+// the open item, so there is no doubt which conversation it answers. The Lead
+// with nothing open starts a new conversation from it.
+function replyBox(mem, lk, openId) {
+  const key = 'c:' + S.m;
+  const atts = S.atts[S.m] || [];
+  return h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files); }, style: 'flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid #232C3D; background: #0B0F17' },
+    h('div', { style: 'max-width: 720px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 8px' },
+      atts.length ? h('div', { style: 'display: flex; flex-wrap: wrap; gap: 8px' },
+        atts.map((a, i) => h('div', { style: 'display: flex; align-items: flex-start; gap: 4px' },
+          h('span', { class: 'mono', style: 'display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' }, icon(I.file, 14, { stroke: '#9AA6BA' }), a.name, a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
+          h('button', { class: 'hv', onclick: () => { S.atts[S.m].splice(i, 1); render(); }, 'aria-label': 'Remove attachment', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA' }, icon(I.x, 12, { sw: '2.4' }))))) : null,
+      h('label', { for: 'reply', class: 'sr' }, 'Reply'),
+      h('textarea', { id: 'reply', rows: '2', value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; },
+        onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send('reply'); } },
+        onpaste: (ev) => { const fl = ev.clipboardData && ev.clipboardData.files; if (fl && fl.length) { ev.preventDefault(); addFiles(fl); } },
+        placeholder: openId ? 'Reply in ' + openId : 'Say what you want done.',
+        style: 'width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0E131D; line-height: 1.45' }),
+      h('div', { style: 'display: flex; align-items: center; gap: 8px' },
+        h('label', { class: 'hv', style: 'position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0B0F17; font-size: 13px; color: #9AA6BA; cursor: pointer' },
+          icon(I.clip, 14), 'Attach',
+          h('input', { type: 'file', multiple: true, onchange: (ev) => { addFiles(ev.target.files); ev.target.value = ''; }, class: 'sr' })),
+        h('div', { style: 'flex: 1' }),
+        h('button', { class: 'pri', onclick: () => send('reply'), disabled: S.sending, style: 'display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, icon(I.send, 14, { sw: '2.4' }), 'Send'))));
 }
 function checkBox(dec, it, pending) {
   const c = dec.check, running = it.checking;
@@ -1094,9 +1127,6 @@ function chatPane(mem, lk, full) {
   const working = mem.status === 'working';
   const openId = curOpenId();
   const it = openId ? S.items[openId] : null;
-  const aboutKey = S.m + ':' + openId;
-  const aboutOn = !!openId && !S.aboutOff[aboutKey];
-  const newChip = mem.lead && !aboutOn;
   const f = S.feeds[S.m] || [];
   const partial = S.partial[S.m];
   const tail = f.length > 400 ? f.slice(-400) : f;
@@ -1120,20 +1150,11 @@ function chatPane(mem, lk, full) {
           a.isImage && a.path ? h('img', { src: uploadURL(a.path), alt: a.name, style: 'display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056' })
             : h('span', { class: 'mono', style: 'display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' }, icon(I.file, 14, { stroke: '#9AA6BA' }), a.name, a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
           h('button', { class: 'hv', onclick: () => { S.atts[S.m].splice(i, 1); render(); }, 'aria-label': 'Remove attachment', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA' }, icon(I.x, 12, { sw: '2.4' }))))) : null,
-      newChip ? h('div', { style: 'display: flex; min-width: 0' },
-        h('span', { style: 'display: inline-flex; align-items: center; gap: 7px; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 6px; border: 1px solid rgba(255,138,122,.45); background: rgba(255,138,122,.10); font-size: 12px; color: #FFB4A8; white-space: nowrap' },
-          icon(I.plus, 12, { sw: '2.4' }), 'Starts a new conversation')) : null,
-      aboutOn ? h('div', { style: 'display: flex; min-width: 0' },
-        h('span', { title: mem.lead && it && it.kind === 'conversation' ? 'Your message is added to this conversation. Remove to send something unrelated.' : 'Your message is about this item. Remove to send something unrelated.', style: 'display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; height: 28px; box-sizing: border-box; padding: 0 4px 0 10px; border-radius: 6px; border: 1px solid #334056; background: #131A27; font-size: 12px; color: #9AA6BA; white-space: nowrap' },
-          h('span', { style: 'flex: 0 0 auto' }, 'About'),
-          h('span', { class: 'mono', style: 'flex: 0 0 auto; color: #E6EBF4' }, openId),
-          h('span', { style: 'flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #C3CCDA' }, it ? it.title : ''),
-          h('button', { class: 'hv', onclick: () => { S.aboutOff[aboutKey] = true; render(); focusSay(); }, 'aria-label': 'Send without the open item', style: 'flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 4px; border: none; background: transparent; color: #9AA6BA' }, icon(I.x, 10, { sw: '2.6' })))) : null,
       h('label', { for: 'say', class: 'sr' }, 'Message'),
       h('textarea', { id: 'say', rows: '2', value: S.drafts[S.m] || '', oninput: (ev) => { S.drafts[S.m] = ev.target.value; },
-        onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(); } },
+        onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send('chat'); } },
         onpaste: (ev) => { const fl = ev.clipboardData && ev.clipboardData.files; if (fl && fl.length) { ev.preventDefault(); addFiles(fl); } },
-        placeholder: working ? 'Steer the current run' : newChip ? 'Say what you want done. The Lead opens a conversation for it.' : 'Message ' + mem.displayName + '.',
+        placeholder: working ? 'Steer the current run' : 'Message ' + mem.displayName + '.',
         style: 'width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (working ? lk.color : '#334056') + '; background: #0B0F17; line-height: 1.45' }),
       h('div', { style: 'display: flex; align-items: center; gap: 8px' },
         h('button', { class: 'hv', onclick: () => openSettings('agent'), style: 'display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0E131D; font-size: 13px; color: #9AA6BA' }, icon(I.sliders, 14), 'Settings'),
@@ -1142,7 +1163,7 @@ function chatPane(mem, lk, full) {
           h('input', { type: 'file', multiple: true, onchange: (ev) => { addFiles(ev.target.files); ev.target.value = ''; }, class: 'sr' })),
         h('div', { style: 'flex: 1' }),
         working ? h('button', { class: 'no', onclick: stopMember, style: 'display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600' }, icon(I.stop, 12), 'Stop') : null,
-        h('button', { class: 'pri', onclick: send, disabled: S.sending, style: 'display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, icon(I.send, 14, { sw: '2.4' }), working ? 'Steer' : 'Send'))));
+        h('button', { class: 'pri', onclick: () => send('chat'), disabled: S.sending, style: 'display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, icon(I.send, 14, { sw: '2.4' }), working ? 'Steer' : 'Send'))));
 }
 
 // ---------- the new factory dialog ----------
