@@ -122,7 +122,7 @@ func (it *Item) pending() *Decision {
 // result on. It can wait on a task that is done.
 func (it *Item) pendingLink() *Decision {
 	for _, d := range it.Decisions {
-		if d.Answer == "" && d.To == "" && d.Kind == "link" {
+		if d.Answer == "" && !d.Withdrawn && d.To == "" && d.Kind == "link" {
 			return d
 		}
 	}
@@ -132,7 +132,7 @@ func (it *Item) pendingLink() *Decision {
 // ownerPending is the first open card that waits on the owner.
 func (it *Item) ownerPending() *Decision {
 	for _, d := range it.Decisions {
-		if d.Answer == "" && d.To == "" {
+		if d.Answer == "" && !d.Withdrawn && d.To == "" {
 			return d
 		}
 	}

@@ -99,6 +99,12 @@ func (f *Factory) stopTask(id, who, reason string) error {
 			m = f.member(f.def.Foreman)
 		}
 	}
+	if f.st.Running != id {
+		// No one works there: the task's own folder goes, as on a close.
+		// Uncommitted changes are saved on the branch, and Reopen makes
+		// the folder again from it.
+		f.dropWork(it)
+	}
 	f.saveItem(it)
 	f.saveState()
 	lead := f.def.Foreman

@@ -485,7 +485,7 @@ func (f *Factory) step(id string) (bool, error) {
 			if r.Conflict != nil && f.git {
 				// Do not leave the worktree half merged; the conflict
 				// brief restarts the merge when the task goes on.
-				worktree.AbortMerge(f.work)
+				worktree.AbortMerge(f.workOf(it))
 			}
 			return false, nil
 		}
