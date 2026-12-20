@@ -30,20 +30,24 @@ func TestReadOnlySeatsGetAnAllowlist(t *testing.T) {
 		})
 		return string(b)
 	}
-	if a := args("analyst"); !strings.Contains(a, `"--tools","read,grep,find,ls,message_member,ask_owner,note_add,note_list,note_remove,send_file,item_update,task_create,task_stop"`) {
+	if a := args("analyst"); !strings.Contains(a, `"--tools","read,grep,find,ls,message_member,ask_owner,note_add,note_list,note_remove,send_file,item_update,task_create,card_answer,task_stop"`) {
 		t.Fatalf("analyst args: %s", a)
 	}
 	if a := args("builder"); strings.Contains(a, `"--tools"`) {
 		t.Fatalf("the builder was limited: %s", a)
 	}
 	f.mu.Lock()
-	pa, pb := f.composePrompt(f.member("analyst")), f.composePrompt(f.member("builder"))
+	task := filepath.Join(f.dir, "tasks", "T-1")
+	pa, pb, pc := f.composePrompt(f.member("analyst"), task), f.composePrompt(f.member("builder"), task), f.composePrompt(f.member("lead"), f.work)
 	f.mu.Unlock()
 	if !strings.Contains(pa, "Your tools only read") || strings.Contains(pb, "Your tools only read") {
 		t.Fatal("the read-only note is wrong")
 	}
-	if !strings.Contains(pa, "Work only in "+f.work) {
+	if !strings.Contains(pa, "Work only in "+task) {
 		t.Fatal("the worktree boundary is missing")
+	}
+	if !strings.Contains(pc, "Work only in the worktree the brief names, and outside a task in "+f.work) {
+		t.Fatal("the shared worktree's boundary is missing")
 	}
 }
 

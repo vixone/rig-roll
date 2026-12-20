@@ -162,6 +162,20 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	}
 	if p.Auto != nil {
 		f.st.Config.Auto = *p.Auto
+		if !*p.Auto {
+			// The Lead no longer answers for the owner: its open questions
+			// go to the owner.
+			for _, it := range f.items {
+				for _, d := range it.Decisions {
+					if d.Answer == "" && d.To == "lead" {
+						d.To = ""
+						it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Auto mode was switched off, so " + d.ID + " now waits on you: " + d.Question, At: now()})
+						it.Summary = d.Question
+						f.saveItem(it)
+					}
+				}
+			}
+		}
 	}
 	if p.Route != nil {
 		f.st.Config.NoRoute = !*p.Route

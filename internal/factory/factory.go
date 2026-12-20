@@ -29,6 +29,41 @@ type Options struct {
 	OnChange          func(f *Factory)             // called when the factory's state, cards or items change
 	Env               func(member string) []string // extra environment for a member's Pi
 	ExtraArgs         func(member string) []string // extra flags for a member's Pi
+	// OnDone is called, outside the factory's lock, when a task's run ends
+	// as done with work to pass on (not when the owner said No to its merge).
+	OnDone func(f *Factory, d Done)
+	// OnLinkAnswer is called, outside the lock, when the owner answers a
+	// card that asks whether to pass a task's result on (kind "link").
+	OnLinkAnswer func(f *Factory, item string, d Decision)
+}
+
+// Done is a task that ended as done, as a link passes it on.
+type Done struct {
+	ID, Title   string
+	Report      string // the Lead's last report, or the task's summary
+	Branch      string
+	MergeCommit string
+	// Chain is the factories the work came through before this one.
+	Chain []string
+}
+
+// Origin is where a task that came in through a link came from.
+type Origin struct {
+	Factory     string   `json:"factory"`
+	FactoryName string   `json:"factoryName"`
+	Task        string   `json:"task"`
+	Chain       []string `json:"chain,omitempty"` // every factory the work passed through, the sender last
+}
+
+// Handover is what a link card keeps so the work can be sent once the owner
+// says Yes, also after a restart.
+type Handover struct {
+	Link   string   `json:"link"`
+	To     string   `json:"to"`
+	ToName string   `json:"toName"`
+	Title  string   `json:"title"`
+	Text   string   `json:"text"`
+	Chain  []string `json:"chain,omitempty"`
 }
 
 // State is state.json.
@@ -59,6 +94,9 @@ type MemberState struct {
 	// goes into the composed prompt until the next fresh start.
 	Handover string `json:"handover,omitempty"`
 	Fresh    int    `json:"fresh,omitempty"` // fresh starts within the current session line
+	// Work is the task worktree the current session was made in, relative
+	// to .rig-roll; empty for the shared worktree.
+	Work string `json:"work,omitempty"`
 	// Tools is every tool the member's Pi has, as rig-roll's extension
 	// reported it from pi.getAllTools().
 	Tools  []ToolInfo        `json:"tools,omitempty"`
@@ -137,8 +175,11 @@ type Factory struct {
 	log     eventLog
 	wake    chan struct{}
 	closed  chan struct{}
-	engine  sync.WaitGroup
-	defErr  string
+	// shut is set, with mu held, once Close has written the state for the
+	// last time: a member's goroutine that finishes late writes nothing.
+	shut   bool
+	engine sync.WaitGroup
+	defErr string
 }
 
 // Dir is the factory's state folder, <project>/.rig-roll.
@@ -194,6 +235,7 @@ func Open(opt Options) (*Factory, error) {
 		return nil, err
 	}
 	f.loadEvents()
+	f.tidyWork()
 	f.saveState()
 	f.resumeRuns()
 	f.engine.Add(1)
@@ -303,6 +345,9 @@ func (f *Factory) member(name string) *Member {
 func (f *Factory) Lead() string { return f.def.Foreman }
 
 func (f *Factory) saveState() {
+	if f.shut {
+		return
+	}
 	if err := store.WriteJSON(filepath.Join(f.dir, "state.json"), f.st); err != nil {
 		f.log.add(Event{Kind: "error", Text: "State could not be saved: " + err.Error()})
 	}
@@ -350,6 +395,7 @@ func (f *Factory) Close() {
 	f.engine.Wait()
 	f.mu.Lock()
 	f.saveState()
+	f.shut = true
 	f.mu.Unlock()
 }
 

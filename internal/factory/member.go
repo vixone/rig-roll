@@ -46,6 +46,7 @@ type Member struct {
 	replyTo     string // a conversation the member's next answer belongs to
 	current     string // the conversation or item the member last worked for
 	needRestart bool
+	dir         string // the folder its Pi runs in
 	ctx         ContextUsage
 	liveModel   *ModelRef
 	images      bool     // the model takes images
@@ -150,7 +151,12 @@ func (m *Member) ensure() error {
 func (m *Member) start() error {
 	f := m.f
 	f.mu.Lock()
-	prompt := f.composePrompt(m)
+	dir, err := f.memberDir(m)
+	if err != nil {
+		f.mu.Unlock()
+		return err
+	}
+	prompt := f.composePrompt(m, dir)
 	ms := *m.state()
 	ms.ToolsOff = append([]string(nil), ms.ToolsOff...)
 	f.mu.Unlock()
@@ -233,14 +239,14 @@ func (m *Member) start() error {
 		return err
 	}
 	tail := &tailWriter{w: errLog, m: m}
-	p, err := pirun.Start(pirun.Config{Args: args, Dir: f.work, Env: env, Stderr: tail, Raw: raw}, m.onEvent)
+	p, err := pirun.Start(pirun.Config{Args: args, Dir: dir, Env: env, Stderr: tail, Raw: raw}, m.onEvent)
 	if err != nil {
 		raw.Close()
 		errLog.Close()
 		return err
 	}
 	m.mu.Lock()
-	m.proc, m.closing, m.needRestart, m.status, m.tail = p, false, false, "idle", nil
+	m.proc, m.closing, m.needRestart, m.status, m.tail, m.dir = p, false, false, "idle", nil, dir
 	if m.busy {
 		m.busy = false
 		close(m.idle)
@@ -364,6 +370,10 @@ func (m *Member) exited(p *pirun.Proc) {
 }
 
 func (m *Member) shutdown() {
+	// Wait for a start in progress, so its Pi is stopped too and does not
+	// write after the factory has closed. ensure starts nothing once closed.
+	m.startMu.Lock()
+	defer m.startMu.Unlock()
 	m.mu.Lock()
 	p := m.proc
 	m.closing = true
@@ -758,8 +768,10 @@ func (m *Member) overThreshold() bool {
 }
 
 // useSession puts the member on the session with the given id from its
-// next request. A member that is working stays where it is.
-func (m *Member) useSession(id, why string) {
+// next request, in the folder work (relative to .rig-roll; empty for the
+// shared worktree). The session stays in the folder it was made in. A
+// member that is working stays where it is.
+func (m *Member) useSession(id, work, why string) {
 	f := m.f
 	f.mu.Lock()
 	ms := m.state()
@@ -767,7 +779,7 @@ func (m *Member) useSession(id, why string) {
 		f.mu.Unlock()
 		return
 	}
-	ms.SessionID, ms.Fresh, ms.Handover = id, 0, ""
+	ms.SessionID, ms.Fresh, ms.Handover, ms.Work = id, 0, "", work
 	f.saveState()
 	f.mu.Unlock()
 	m.mu.Lock()

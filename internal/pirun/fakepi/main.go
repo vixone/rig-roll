@@ -40,6 +40,9 @@ type rule struct {
 type session struct {
 	Messages []string `json:"messages"`
 	Turns    int      `json:"turns"`
+	// Cwd is the folder the session was made in. Like Pi with
+	// --session-dir, a session id is only found again from that folder.
+	Cwd string `json:"cwd,omitempty"`
 }
 
 var (
@@ -124,11 +127,17 @@ func main() {
 	}
 	if sessDir != "" {
 		os.MkdirAll(sessDir, 0o755)
-		b, _ := json.Marshal(map[string]any{"args": record, "env": os.Getenv("RIGROLL_MEMBER")})
+		cwd, _ := os.Getwd()
+		b, _ := json.Marshal(map[string]any{"args": record, "env": os.Getenv("RIGROLL_MEMBER"), "cwd": cwd})
 		os.WriteFile(filepath.Join(sessDir, "fake_"+sessID+".args.json"), b, 0o644)
 		if b, err := os.ReadFile(sessPath()); err == nil {
 			json.Unmarshal(b, &sess)
 		}
+		if sess.Cwd != "" && sess.Cwd != cwd {
+			fmt.Fprintf(os.Stderr, "Warning: No project session found with id '%s'; creating a new session with that id.\n", sessID)
+			sess = session{}
+		}
+		sess.Cwd = cwd
 	}
 	if p := os.Getenv("FAKEPI_SCRIPT"); p != "" {
 		if b, err := os.ReadFile(p); err == nil {

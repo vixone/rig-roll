@@ -161,6 +161,26 @@ export default function (pi: any) {
 		},
 	});
 
+	pi.registerTool({
+		name: "card_answer",
+		label: "Answer a member's question",
+		description:
+			"Lead only. In auto mode, a member's ask_owner question comes to you first, as a message naming its card (D-n). Answer it for the owner: yes, no, or other with your own words in text. The member gets your answer as if the owner gave it. Pass it on to the owner with answer owner only when it truly needs them.",
+		promptSnippet: "Answer a member's question card",
+		parameters: {
+			type: "object",
+			properties: {
+				card: str("The card's id, e.g. D-12"),
+				answer: { type: "string", enum: ["yes", "no", "other", "owner"], description: "yes, no, other (your own words in text), or owner to pass it on" },
+				text: opt("Your own words, with answer other"),
+			},
+			required: ["card", "answer"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("card_answer", p));
+		},
+	});
+
 	// Tell rig-roll every tool this Pi has, so its Tools page lists them truthfully.
 	pi.on("session_start", async () => {
 		try {

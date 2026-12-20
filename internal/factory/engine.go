@@ -244,9 +244,21 @@ func (f *Factory) drive(id string) {
 			defer f.wakeEngine()
 		}
 		// A conversation that ran to its end leaves a record for Results.
+		var done *Done
 		if it := f.items[id]; it != nil && it.State == "done" && it.Run != nil && it.Run.Step == "done" && it.Result == nil {
 			it.Result = f.resultOf(it)
 			f.saveItem(it)
+			// Finished work goes on along the factory's links, unless the
+			// owner kept it out of their checkout.
+			if f.opt.OnDone != nil && it.Summary != notMerged && !f.isClosed() {
+				done = &Done{ID: it.ID, Title: it.Title, Report: lastFrom(it, f.def.Foreman), Branch: it.Branch, MergeCommit: it.MergeCommit}
+				if done.Report == "(none)" {
+					done.Report = it.Summary
+				}
+				if it.Origin != nil {
+					done.Chain = append([]string(nil), it.Origin.Chain...)
+				}
+			}
 		}
 		for _, q := range f.st.Queue {
 			if qi := f.items[q]; qi != nil && qi.Run != nil && qi.Run.Paused == "" && waitingToStart(qi.Summary) && qi.Summary != "Starting." {
@@ -258,27 +270,24 @@ func (f *Factory) drive(id string) {
 		f.saveState()
 		f.mu.Unlock()
 		f.changed()
+		if done != nil {
+			go f.opt.OnDone(f, *done)
+		}
 	}()
-	// Another conversation may have used the worktree while this one waited:
-	// put it back on this conversation's branch first.
+	// The task's worktree may have been removed (a reopened task, or a
+	// restart), and an older task's shared worktree may have been used by
+	// another: make it ready on this task's branch first.
 	f.mu.Lock()
-	var branch, base string
 	if it := f.items[id]; it != nil && it.Run != nil && it.Run.Step != "start" {
-		branch, base = it.Branch, it.Run.Base
-	}
-	f.mu.Unlock()
-	if f.git && branch != "" {
-		if err := worktree.Start(f.work, branch, base); err != nil {
-			f.mu.Lock()
-			if it := f.items[id]; it != nil {
-				it.Run.Paused = "stopped"
-				it.Summary = "Stopped: " + err.Error()
-				f.saveItem(it)
-			}
+		if err := f.prepareWork(it); err != nil {
+			it.Run.Paused = "stopped"
+			it.Summary = "Stopped: " + err.Error()
+			f.saveItem(it)
 			f.mu.Unlock()
 			return
 		}
 	}
+	f.mu.Unlock()
 	for i := 0; i < 200; i++ {
 		select {
 		case <-f.closed:
@@ -360,9 +369,10 @@ func (f *Factory) step(id string) (bool, error) {
 			r.Base = base
 			r.BaseCommit, _ = worktree.Head(f.Project, base)
 			it.Branch = "rig-roll/" + it.ID + "-" + worktree.Slug(it.Title)
+			it.Work = taskWork(it.ID)
 		}
 		if f.git {
-			if err := worktree.Start(f.work, it.Branch, r.Base); err != nil {
+			if err := f.prepareWork(it); err != nil {
 				f.mu.Unlock()
 				return false, err
 			}
@@ -439,6 +449,10 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(wi)
 		}
 		prompt := f.stagePrompt(it, stage, wi)
+		work := ""
+		if f.git {
+			work = it.Work
+		}
 		r.Notes = nil
 		r.Fresh = true
 		r.Started = now()
@@ -453,7 +467,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if stage.Worker != lead {
 			// Working members keep one session per conversation; only the
 			// Lead keeps one long session.
-			m.useSession(f.ConversationSession(stage.Worker, it.ID), fmt.Sprintf("Session for %s: it starts from this member's prompt and the stage brief.", it.ID))
+			m.useSession(f.ConversationSession(stage.Worker, it.ID), work, fmt.Sprintf("Session for %s: it starts from this member's prompt and the stage brief.", it.ID))
 		}
 		f.emit(Event{Kind: "note", Member: stage.Worker, Text: fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member as %s.", stage.Name, it.ID, it.Title, wi.ID), About: wi.ID})
 		reply, aborted, err := m.ask(prompt)
@@ -730,14 +744,17 @@ func (f *Factory) step(id string) (bool, error) {
 				} else {
 					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
 					it.Summary = "Merged into " + r.Base + "."
+					it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
 				}
 				r.Step, it.State = "done", "done"
+				f.dropWork(it)
 				f.saveItem(it)
 				return false, nil
 			case "no":
 				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Not merged. The branch " + it.Branch + " is kept.", At: now()})
-				it.Summary = "Not merged; branch kept."
+				it.Summary = notMerged
 				r.Step, it.State = "done", "done"
+				f.dropWork(it)
 				f.saveItem(it)
 				f.mu.Unlock()
 				return false, nil
@@ -766,6 +783,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if n == 0 {
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run made no commits, so there is nothing to merge.", At: now()})
 			r.Step, it.State = "done", "done"
+			f.dropWork(it)
 			f.saveItem(it)
 			return false, nil
 		}
@@ -797,6 +815,9 @@ func (f *Factory) step(id string) (bool, error) {
 	return false, nil
 }
 
+// notMerged is the summary of a task whose merge the owner said No to.
+const notMerged = "Not merged; branch kept."
+
 func plural(n int) string {
 	if n == 1 {
 		return ""
@@ -808,7 +829,7 @@ func branchLine(it *Item, f *Factory) string {
 	if !f.git {
 		return " The team works in the project folder itself: it is not a git repository."
 	}
-	return " The work goes on the branch " + it.Branch + " in " + f.work + "."
+	return " The work goes on the branch " + it.Branch + " in " + f.workOf(it) + "."
 }
 
 func stageTitle(s *ofs.Stage, it *Item) string {
@@ -920,7 +941,7 @@ func (f *Factory) autoAnswer(it *Item, d *Decision) bool {
 	default:
 		return false // gate is skipped before it is asked; spend and ask are the owner's
 	}
-	d.Answer, d.AnsweredAt, d.Auto = "yes", now(), true
+	d.Answer, d.AnsweredAt, d.Auto, d.By = "yes", now(), true, "auto"
 	if d.Kind == "talk" {
 		it.Talk = 0
 	}

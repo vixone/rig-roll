@@ -1,0 +1,157 @@
+package hub
+
+import (
+	"fmt"
+	"strings"
+
+	"rigroll/internal/factory"
+)
+
+// onDone passes a task that ended as done along the sending factory's links
+// (design 8.3). It never blocks the task: what goes wrong is said in it.
+func (h *Hub) onDone(from *factory.Factory, d factory.Done) {
+	chain := append(append([]string(nil), d.Chain...), from.ID)
+	h.mu.Lock()
+	var links []Link
+	for _, l := range h.links {
+		if l.From == from.ID && l.When == "done" && h.knownLocked(l.To) {
+			links = append(links, l)
+		}
+	}
+	h.mu.Unlock()
+	fromName := h.nameOf(from.ID, from.Name)
+	for _, l := range links {
+		toName := h.nameOf(l.To, l.To)
+		if contains(chain, l.To) {
+			from.Note(d.ID, "Not sent to "+toName+": the work came from there.")
+			continue
+		}
+		ho := factory.Handover{Link: l.ID, To: l.To, ToName: toName, Title: fmt.Sprintf("From %s %s: %s", fromName, d.ID, d.Title),
+			Text: handoverText(fromName, d, l.Why), Chain: chain}
+		if !l.Ask {
+			h.deliver(from, d.ID, ho, "")
+			continue
+		}
+		q := fmt.Sprintf("Send %s's result to %s's Lead?", d.ID, toName)
+		if l.Why != "" {
+			q += " " + l.Why
+		}
+		ev := []string{fmt.Sprintf("%s: %s", d.ID, d.Title), "Report: " + firstLine(d.Report)}
+		if d.MergeCommit != "" {
+			ev = append(ev, "Merged as "+d.MergeCommit)
+		}
+		ev = append(ev, "Yes sends it now. No keeps it here. Your own words go along as a note.")
+		if _, err := from.RaiseLinkCard(d.ID, q, ev, ho); err != nil {
+			from.Note(d.ID, "Could not ask whether to send this to "+toName+": "+err.Error())
+		}
+	}
+}
+
+// onLinkAnswer acts on the owner's answer to a link card.
+func (h *Hub) onLinkAnswer(from *factory.Factory, item string, d factory.Decision) {
+	if d.Handover == nil {
+		return
+	}
+	switch d.Answer {
+	case "yes":
+		h.deliver(from, item, *d.Handover, "")
+	case "other":
+		h.deliver(from, item, *d.Handover, d.Text)
+	default:
+		from.Note(item, "Not sent to "+d.Handover.ToName+".")
+	}
+}
+
+// deliver opens the work as a task for the receiving factory's Lead, and
+// says in the sending task what happened.
+func (h *Hub) deliver(from *factory.Factory, item string, ho factory.Handover, note string) {
+	name := h.nameOf(ho.To, ho.ToName)
+	h.dmu.Lock()
+	to := h.Factory(ho.To)
+	reason := ""
+	if to == nil {
+		h.mu.Lock()
+		var e *Entry
+		for i := range h.reg {
+			if h.reg[i].ID == ho.To {
+				x := h.reg[i]
+				e = &x
+			}
+		}
+		h.mu.Unlock()
+		if e != nil {
+			// Registered but not running: try to start it once.
+			f, err := h.open(*e)
+			if err != nil {
+				reason = err.Error()
+			}
+			to = f
+		}
+	}
+	h.dmu.Unlock()
+	if to == nil {
+		msg := "Could not send this to " + name + ": that factory is missing or could not start."
+		if reason != "" {
+			msg += " " + firstLine(reason)
+		}
+		from.Note(item, msg)
+		return
+	}
+	text := ho.Text
+	if note != "" {
+		text += "\n\nThe owner adds: " + note
+	}
+	id, err := to.OpenLinked(text, ho.Title, factory.Origin{Factory: from.ID, FactoryName: h.nameOf(from.ID, from.Name), Task: item, Chain: ho.Chain})
+	if err != nil {
+		from.Note(item, "Could not send this to "+name+": "+err.Error())
+		return
+	}
+	from.Note(item, "Sent to "+name+"'s Lead as "+id+".")
+	h.notify()
+}
+
+// handoverText is the receiving Lead's first message: plain text.
+func handoverText(fromName string, d factory.Done, why string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Work came in from the factory %s: %s %q, which is done.\n", fromName, d.ID, d.Title)
+	if why != "" {
+		fmt.Fprintf(&b, "\nWhy it was sent to you: %s\n", why)
+	}
+	fmt.Fprintf(&b, "\nTheir report:\n%s\n", strings.TrimSpace(d.Report))
+	if d.Branch != "" {
+		fmt.Fprintf(&b, "\nBranch: %s\n", d.Branch)
+	}
+	if d.MergeCommit != "" {
+		fmt.Fprintf(&b, "Merged as %s\n", d.MergeCommit)
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// nameOf is a factory's name in the registry, or else def.
+func (h *Hub) nameOf(id, def string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, e := range h.reg {
+		if e.ID == id {
+			return e.Name
+		}
+	}
+	return def
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		return s[:i]
+	}
+	return s
+}

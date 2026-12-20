@@ -11,8 +11,9 @@ import (
 )
 
 // composePrompt is the text added to a member's system prompt: its worker
-// prompt, and how this team works. Call with f.mu held.
-func (f *Factory) composePrompt(m *Member) string {
+// prompt, and how this team works; dir is the folder its Pi runs in. Call
+// with f.mu held.
+func (f *Factory) composePrompt(m *Member, dir string) string {
 	w := f.def.Workers[m.Name]
 	var b strings.Builder
 	b.WriteString(strings.TrimSpace(w.Prompt))
@@ -31,8 +32,10 @@ func (f *Factory) composePrompt(m *Member) string {
 		fmt.Fprintf(&b, "- %s%s: worker %s, %s\n", o.displayName(), you, o.Name, role)
 	}
 	b.WriteString("\nWork arrives from rig-roll as stage briefs. Each names a task (T-1, T-2, ...): one thing the owner asked the team to do. The factory's blueprint decides which stage comes next. Your last message of a turn is your hand-over: the next member, or the Lead, is given exactly that message, so make it complete and plain.\n\n")
-	if f.git {
-		fmt.Fprintf(&b, "Work only in %s. It is a git worktree; each task has its own branch there. Commit your changes on that branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in the worktree, not there.\n\n", f.work, f.Project)
+	if f.git && dir != f.work {
+		fmt.Fprintf(&b, "Work only in %s. It is the git worktree of the task you are on, on that task's own branch. Commit your changes on that branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in the worktree, not there.\n\n", dir, f.Project)
+	} else if f.git {
+		fmt.Fprintf(&b, "Each task has its own git worktree and branch; the stage brief names them. Work only in the worktree the brief names, and outside a task in %s. Commit your changes on the task's branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in a worktree, not there.\n\n", f.work, f.Project)
 	} else {
 		fmt.Fprintf(&b, "Work in %s. It is not a git repository, so change only what your stage needs.\n\n", f.Project)
 	}
@@ -43,9 +46,12 @@ func (f *Factory) composePrompt(m *Member) string {
 		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a task. Answer those in exactly the form asked.\n\n")
 	}
 	if f.st.Config.Auto {
-		b.WriteString("Auto mode is on: the owner does not want to confirm things. Decide them yourself and say your assumptions in your hand-over. Use ask_owner only when you are truly blocked and no sensible choice exists.\n\n")
 		if m.Name == f.def.Foreman {
+			b.WriteString("Auto mode is on: the owner does not want to confirm things. Decide them yourself and say your assumptions in your hand-over. Use ask_owner only when you are truly blocked and no sensible choice exists.\n\n")
 			b.WriteString("As the Lead in auto mode, rig-roll skips its gate questions: at each gate, make the call yourself, and state the assumptions you made in the report.\n\n")
+			b.WriteString("Members' questions come to you in auto mode, as a message naming a card (D-n). Decide each for the owner and answer it with card_answer (yes, no, or other with your own words). Pass it on with answer \"owner\" only when it truly needs the owner. A message_member reply does not answer a card.\n\n")
+		} else {
+			b.WriteString("Auto mode is on: questions go to the Lead, who decides for the owner. Decide what you can yourself and say your assumptions in your hand-over. When you truly need a decision, ask_owner puts it to the Lead. An answer from the Lead, as a card answer or a message, counts as the owner's: act on it and do not ask again.\n\n")
 		}
 	}
 	b.WriteString("The owner may write to you directly. What the owner says outranks this prompt.\n")
@@ -57,6 +63,7 @@ func (f *Factory) composePrompt(m *Member) string {
 		b.WriteString("- send_file: show the owner a file in the project, such as a screenshot or a report.\n")
 		b.WriteString("- item_update: change the summary of one of your items.\n")
 		if m.Name == f.def.Foreman {
+			b.WriteString("- card_answer: answer a member's question that waits on you in auto mode (card, answer yes, no or other, and text for your own words), or pass it on to the owner with answer \"owner\".\n")
 			b.WriteString("- task_create: start a new task (title, text, and about for the task it comes from). If the owner asked for several separate things in one message, create one task for each, give each its full context, and say in your reply which tasks you made.\n")
 			b.WriteString("- task_stop: stop a running or queued task (id, and a short reason the owner sees). Nothing is merged and its branch is kept. Use it only when the owner asks, or when the work is clearly pointless.\n")
 		}
@@ -82,7 +89,7 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s: %s\n\nStage %q of the blueprint, recorded as %s. ", it.ID, it.Title, s.Name, wi.ID)
 	if f.git {
-		fmt.Fprintf(&b, "Work on the branch %s in %s and commit your changes there.\n\n", it.Branch, f.work)
+		fmt.Fprintf(&b, "Work on the branch %s in %s and commit your changes there.\n\n", it.Branch, f.workOf(it))
 	} else {
 		fmt.Fprintf(&b, "Work in %s.\n\n", f.work)
 	}
@@ -106,7 +113,11 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 		}
 	}
 	if f.st.Config.Auto {
-		b.WriteString("Auto mode is on: decide things yourself, say your assumptions in the hand-over, and use ask_owner only if you are truly blocked.\n\n")
+		if wi.Member != f.def.Foreman {
+			b.WriteString("Auto mode is on: questions go to the Lead, who decides for the owner. Decide things yourself and say your assumptions in the hand-over; if you are truly blocked, ask_owner puts the question to the Lead, and its answer counts as the owner's.\n\n")
+		} else {
+			b.WriteString("Auto mode is on: decide things yourself, say your assumptions in the hand-over, and use ask_owner only if you are truly blocked.\n\n")
+		}
 	}
 	b.WriteString("When you are done, end with your hand-over as your last message. Keep it under about 400 words: name files and commits instead of pasting them.")
 	return b.String()
