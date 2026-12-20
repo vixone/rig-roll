@@ -46,12 +46,16 @@ summary::-webkit-details-marker{display:none}
 .said{margin:0;line-height:1.55;color:#D5DCE8;white-space:pre-wrap;overflow-wrap:anywhere}
 .md{white-space:normal;min-width:0}
 .md>*:first-child{margin-top:0}.md>*:last-child{margin-bottom:0}
-.md p{margin:0 0 .6em}
+.md p{margin:0 0 .6em}.md li>p{margin:0}.md del{color:#9AA6BA}
+.dl{display:block;color:#9AA6BA}.dl-add{color:#86EFAC;background:rgba(74,222,128,.08)}.dl-del{color:#FCA5A5;background:rgba(248,113,113,.08)}
+.dl-hunk{color:#7DB7FF;background:rgba(125,183,255,.14)}.dl-head{color:#D5DCE8;font-weight:600}.dl-note{color:#6B778C;font-style:italic}
+.md .mdcode{position:relative;margin:0 0 .6em}.md .mdcode pre{margin:0}
+.md .mdlang{position:absolute;top:3px;right:8px;font-size:11px;color:#6B778C;pointer-events:none}
 .md ul,.md ol{margin:0 0 .6em;padding-left:1.4em}.md li{margin:.15em 0}.md li>ul,.md li>ol{margin:.15em 0 0}
 .md .mdh{font-weight:600;margin:.9em 0 .35em;line-height:1.3}
 .md .mdh1{font-size:1.2em}.md .mdh2{font-size:1.12em}.md .mdh3{font-size:1.05em}.md .mdh4{font-size:1em;color:#9AA6BA}
 .md code{background:#0B0F17;border:1px solid #232C3D;border-radius:4px;padding:1px 5px;font-family:ui-monospace,Menlo,monospace;font-size:.9em}
-.md pre{background:#0B0F17;border:1px solid #232C3D;border-radius:8px;padding:10px 12px;margin:0 0 .6em;overflow:auto;white-space:pre;font-size:.88em;line-height:1.5}
+.md pre{max-height:420px;background:#0B0F17;border:1px solid #232C3D;border-radius:8px;padding:10px 12px;margin:0 0 .6em;overflow:auto;white-space:pre;font-size:.88em;line-height:1.5}
 .md pre code{background:none;border:0;padding:0}
 .md blockquote{margin:0 0 .6em;padding:2px 0 2px 12px;border-left:3px solid #2F3B52;color:#9AA6BA}
 .md hr{border:0;border-top:1px solid #232C3D;margin:.8em 0}
@@ -153,6 +157,15 @@ function morph(old, nu) {
   while (oc.length > nc.length) old.removeChild(old.lastChild);
 }
 // ---------- a small, forgiving Markdown renderer: builds nodes, never HTML ----------
+function diffLine(l) {
+  let cls = 'dl';
+  if (/^(\+\+\+|---)( |$)/.test(l) || /^(diff --git|index |new file mode|deleted file mode|old mode|new mode|rename |similarity |copy )/.test(l)) cls += ' dl-head';
+  else if (l.startsWith('+')) cls += ' dl-add';
+  else if (l.startsWith('-')) cls += ' dl-del';
+  else if (l.startsWith('@@')) cls += ' dl-hunk';
+  else if (l.startsWith('\\')) cls += ' dl-note';
+  return h('span', { class: cls }, l || ' ');
+}
 function mdInline(s) {
   const out = [];
   let buf = '';
@@ -174,6 +187,9 @@ function mdInline(s) {
     }
     if ((c === '*' || c === '_') && s[i + 1] !== c && (m = new RegExp('^\\' + c + '(?=\\S)([^' + (c === '*' ? '\\*' : '_') + '\\n]*?\\S)\\' + c).exec(s.slice(i)))) {
       if (!/\w/.test(s[i - 1] || '') && !/\w/.test(s[i + m[0].length] || '')) { flush(); out.push(h('em', null, mdInline(m[1]))); i += m[0].length; continue; }
+    }
+    if (c === '~' && s[i + 1] === '~' && (m = /^~~(?=\S)([\s\S]*?\S)~~/.exec(s.slice(i)))) {
+      flush(); out.push(h('del', null, mdInline(m[1]))); i += m[0].length; continue;
     }
     if (c === 'h' && (m = /^https?:\/\/[^\s<>)\]]+[^\s<>)\].,;:!?'"]/.exec(s.slice(i))) && !/\w/.test(s[i - 1] || '')) {
       flush(); out.push(h('a', { href: m[0], target: '_blank', rel: 'noopener noreferrer' }, m[0])); i += m[0].length; continue;
@@ -204,8 +220,33 @@ function mdList(lines, start, base) {
       if (items.length) items[items.length - 1].push(r[0]); else items.push([r[0]]);
       i = r[1]; continue;
     }
-    items.push([mdInline(m[3])]);
+    let text = m[3];
+    const tm = /^\[( |x|X)\]\s+/.exec(text);
+    if (tm) text = (tm[1] === ' ' ? '\u2610 ' : '\u2611 ') + text.slice(tm[0].length);
     i++;
+    // continuation lines: indented deeper than the marker, not a nested item (unless inside a fence)
+    const cont = [];
+    let inFence = false;
+    while (i < lines.length) {
+      const ln = lines[i];
+      const ind = /^\s*/.exec(ln)[0].length;
+      if (/^\s*$/.test(ln)) {
+        let k = i + 1;
+        while (k < lines.length && /^\s*$/.test(lines[k])) k++;
+        if (k < lines.length && (inFence || (/^\s*/.exec(lines[k])[0].length > indent && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[k])))) { cont.push(''); i++; continue; }
+        break;
+      }
+      if (ind <= indent) break;
+      if (!inFence && /^\s*([-*+]|\d+[.)])\s+/.test(ln)) break;
+      if (/^\s*(```|~~~)/.test(ln)) inFence = !inFence;
+      cont.push(ln); i++;
+    }
+    const kids = [mdInline(text)];
+    if (cont.length) {
+      const cut = Math.min.apply(null, cont.filter((x) => x).map((x) => /^\s*/.exec(x)[0].length));
+      kids.push(md(cont.map((x) => x.slice(cut)).join('\n')));
+    }
+    items.push(kids);
   }
   return [h(ordered ? 'ol' : 'ul', null, items.map((k) => h('li', null, k))), i];
 }
@@ -218,13 +259,17 @@ function md(text) {
   while (i < lines.length) {
     const l = lines[i];
     let m;
-    if ((m = /^\s*(```+|~~~+)/.exec(l))) {
+    if ((m = /^\s*(```+|~~~+)[ \t]*([^\s`]*)/.exec(l))) {
       endPara();
       const fence = m[1], code = [];
       i++;
       while (i < lines.length && !new RegExp('^\\s*' + fence[0] + '{' + fence.length + ',}\\s*$').test(lines[i])) code.push(lines[i++]);
       i++; // closing fence (or the end: an unclosed fence still shows as code)
-      out.push(h('pre', { class: 'mono' }, code.join('\n')));
+      const lang = m[2].toLowerCase();
+      const isDiff = lang === 'diff' || lang === 'patch';
+      out.push(h('div', { class: 'mdcode' },
+        lang ? h('span', { class: 'mdlang' }, m[2]) : null,
+        isDiff ? h('pre', { class: 'mono mddiff' }, code.map(diffLine)) : h('pre', { class: 'mono' }, code.join('\n'))));
       continue;
     }
     if (/^\s*$/.test(l)) { endPara(); i++; continue; }
@@ -246,13 +291,29 @@ function md(text) {
     }
     if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1])) {
       endPara();
-      const cells = (r) => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+      const cells = (r) => {
+        const t = r.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1');
+        const res = []; let cur = '', tick = false;
+        for (let k = 0; k < t.length; k++) {
+          const ch = t[k];
+          if (ch === '\\' && t[k + 1] === '|') { cur += '|'; k++; }
+          else if (ch === '`') { tick = !tick; cur += ch; }
+          else if (ch === '|' && !tick) { res.push(cur.trim()); cur = ''; }
+          else cur += ch;
+        }
+        res.push(cur.trim());
+        return res;
+      };
       const head = cells(l), rows = [];
+      const n = head.length;
+      const aligns = cells(lines[i + 1]).map((c) => (/^:-+:$/.test(c) ? 'center' : /-:$/.test(c) ? 'right' : /^:-/.test(c) ? 'left' : ''));
+      const fit = (r) => { r = r.slice(0, n); while (r.length < n) r.push(''); return r; };
+      const cell = (tag, c, k) => h(tag, aligns[k] ? { style: 'text-align: ' + aligns[k] } : null, mdInline(c));
       i += 2;
-      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(cells(lines[i++]));
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(fit(cells(lines[i++])));
       out.push(h('div', { class: 'mdtable' }, h('table', null,
-        h('thead', null, h('tr', null, head.map((c) => h('th', null, mdInline(c))))),
-        h('tbody', null, rows.map((r) => h('tr', null, r.map((c) => h('td', null, mdInline(c)))))))));
+        h('thead', null, h('tr', null, head.map((c, k) => cell('th', c, k)))),
+        h('tbody', null, rows.map((r) => h('tr', null, r.map((c, k) => cell('td', c, k))))))));
       continue;
     }
     para.push(l); i++;
@@ -970,7 +1031,7 @@ function filesBox(dec, it) {
   const d = (S.diffs || (S.diffs = {}))[it.id];
   const load = () => { if (d) return; S.diffs[it.id] = { loading: true }; api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(it.id) + '/diff').then((r) => { S.diffs[it.id] = r; render(); }, (e) => { S.diffs[it.id] = { error: e.message }; render(); }); };
   const patchOf = (p) => { if (!d || d.loading) return 'Loading…'; if (d.error) return d.error; const f = (d.files || []).find((x) => x.path === p); return f ? f.patch : ''; };
-  const line = (l) => h('span', { style: 'display: block; color: ' + (l.startsWith('+') && !l.startsWith('+++') ? '#86EFAC' : l.startsWith('-') && !l.startsWith('---') ? '#FCA5A5' : l.startsWith('@@') ? '#7DB7FF' : '#9AA6BA') }, l || ' ');
+  const line = diffLine;
   const open = S.openFiles || (S.openFiles = {});
   return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
     h('span', { style: 'font-size: 12px; font-weight: 600; color: #9AA6BA' }, 'Changed files'),
