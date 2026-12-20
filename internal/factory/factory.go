@@ -22,13 +22,16 @@ import (
 // Options are what a factory is opened with.
 type Options struct {
 	ID, Name, Project string
-	DefaultModel      string                       // "provider/id" for members with none stored; empty means Pi's own default
-	AgentDir          string                       // Pi's --agent-dir for members; empty means Pi's own
-	TierModels        map[string]string            // model per x-rig-roll tier, for new members
-	TeamTools         bool                         // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
-	OnChange          func(f *Factory)             // called when the factory's state, cards or items change
-	Env               func(member string) []string // extra environment for a member's Pi
-	ExtraArgs         func(member string) []string // extra flags for a member's Pi
+	DefaultModel      string            // "provider/id" for members with none stored; empty means Pi's own default
+	AgentDir          string            // Pi's --agent-dir for members; empty means Pi's own
+	TierModels        map[string]string // model per x-rig-roll tier, for new members
+	TeamTools         bool              // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
+	// CanRebuild gives the Lead hub_rebuild: the factory works on
+	// rig-roll's own checkout, and the server can build it.
+	CanRebuild bool
+	OnChange   func(f *Factory)             // called when the factory's state, cards or items change
+	Env        func(member string) []string // extra environment for a member's Pi
+	ExtraArgs  func(member string) []string // extra flags for a member's Pi
 	// OnDone is called, outside the factory's lock, when a task's run ends
 	// as done with work to pass on (not when the owner said No to its merge).
 	OnDone func(f *Factory, d Done)

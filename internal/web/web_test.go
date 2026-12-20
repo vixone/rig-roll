@@ -38,6 +38,7 @@ type env struct {
 	host string
 	hub  *hub.Hub
 	srv  *Server
+	log  string // the fake Pi's log of what members were sent
 }
 
 // start runs a server with the starter template and one factory on a

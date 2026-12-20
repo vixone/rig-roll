@@ -309,3 +309,60 @@ func (f *Factory) heldName(it *Item, s *ofs.Stage) string {
 	}
 	return f.memberName(s.Worker)
 }
+
+// Busy lists, in plain words, who in the factory is working now: members
+// in a turn, and tasks being driven that are not only waiting on a card or
+// on another task's merge. A restart while it is empty cuts nothing off.
+func (f *Factory) Busy() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for _, m := range f.members {
+		m.mu.Lock()
+		working := m.status == "working"
+		m.mu.Unlock()
+		if working {
+			out = append(out, m.displayName()+" is working")
+		}
+	}
+	openCard := func(x *Item) bool {
+		if x == nil {
+			return false
+		}
+		for _, d := range x.Decisions {
+			if d.Answer == "" {
+				return true
+			}
+		}
+		return false
+	}
+	ids := append([]string(nil), f.st.Active...)
+	if f.st.Running != "" {
+		ids = append(ids, f.st.Running)
+	}
+	for _, id := range ids {
+		it := f.items[id]
+		if it == nil || it.Run == nil || it.Run.Paused != "" || it.State == "done" {
+			continue
+		}
+		if openCard(it) || openCard(f.items[it.Run.WorkItem]) || strings.HasPrefix(it.Summary, "Waiting for the merge of") {
+			continue
+		}
+		out = append(out, fmt.Sprintf("%s %q is running", it.ID, it.Title))
+	}
+	return out
+}
+
+// TellLead gives the Lead a line from rig-roll itself, outside any task,
+// and shows it on the page.
+func (f *Factory) TellLead(text string) {
+	lead := f.Member(f.Lead())
+	if lead == nil {
+		return
+	}
+	f.emit(Event{Kind: "note", Member: lead.Name, Text: text})
+	go lead.say(text, "")
+}
+
+// CanRebuild says whether the factory's Lead may rebuild rig-roll.
+func (f *Factory) CanRebuild() bool { return f.opt.CanRebuild }

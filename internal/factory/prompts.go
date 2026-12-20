@@ -65,6 +65,9 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		if m.Name == f.def.Foreman {
 			b.WriteString("- card_answer: answer a member's question that waits on you in auto mode (card, answer yes, no or other, and text for your own words), or pass it on to the owner with answer \"owner\".\n")
 			b.WriteString("- task_create: start a new task (title, text, and about for the task it comes from). If the owner asked for several separate things in one message, create one task for each, give each its full context, and say in your reply which tasks you made.\n")
+			if f.rebuilds(m) {
+				b.WriteString("- hub_rebuild: rebuild and restart rig-roll from its checkout. Use it only after merged work that changes rig-roll itself and when no stage is running; never in the middle of a task. It waits until every member is idle, then restarts once; hub_rebuild with cancel stops it.\n")
+			}
 		}
 	}
 	if notes := f.notesLocked(m.Name); len(notes) > 0 {

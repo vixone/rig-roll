@@ -78,6 +78,26 @@ func (m *Member) DisplayName() string {
 	return m.displayName()
 }
 
+// rebuilds says whether the member gets hub_rebuild: the Lead of a team on
+// rig-roll's own checkout.
+func (f *Factory) rebuilds(m *Member) bool {
+	return f.opt.TeamTools && f.opt.CanRebuild && m.Name == f.def.Foreman
+}
+
+// memberEnv is the environment a member's Pi gets on top of rig-roll's own.
+func (f *Factory) memberEnv(m *Member) []string {
+	// rig-roll keeps members' sessions by id and does its own handover, so
+	// an extension that replaces the session behind its back is turned off.
+	env := []string{"PI_AUTO_HANDOVER_ENABLED=0"}
+	if f.opt.Env != nil {
+		env = append(env, f.opt.Env(m.Name)...)
+	}
+	if f.rebuilds(m) {
+		env = append(env, "RIGROLL_CAN_REBUILD=1")
+	}
+	return env
+}
+
 func (m *Member) displayName() string {
 	if ms := m.state(); ms != nil && ms.DisplayName != "" {
 		return ms.DisplayName
@@ -197,6 +217,9 @@ func (m *Member) start() error {
 		// The worker's own allowlist, with rig-roll's team tools.
 		if f.opt.TeamTools {
 			allow = append(append([]string(nil), allow...), TeamToolNames...)
+			if f.rebuilds(m) {
+				allow = append(allow, "hub_rebuild")
+			}
 		}
 		args = append(args, "--tools", strings.Join(allow, ","))
 	}
@@ -227,12 +250,7 @@ func (m *Member) start() error {
 	if f.opt.ExtraArgs != nil {
 		args = append(args, f.opt.ExtraArgs(m.Name)...)
 	}
-	// rig-roll keeps members' sessions by id and does its own handover, so
-	// an extension that replaces the session behind its back is turned off.
-	env := []string{"PI_AUTO_HANDOVER_ENABLED=0"}
-	if f.opt.Env != nil {
-		env = append(env, f.opt.Env(m.Name)...)
-	}
+	env := f.memberEnv(m)
 	raw, err := os.OpenFile(filepath.Join(agents, m.Name+".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err

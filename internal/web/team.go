@@ -32,6 +32,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		To, Text, About, Question, ID, Path, Caption, State, Summary, Title, Card, Answer string
 		Evidence                                                                          []string
 		Tools                                                                             []factory.ToolInfo
+		Cancel                                                                            bool
 	}
 	if !read(w, r, &in) {
 		return
@@ -71,6 +72,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.CreateTask(member, in.Title, in.Text, in.About)
 	case "card_answer":
 		out, err = f.CardAnswer(member, in.Card, in.Answer, in.Text)
+	case "hub_rebuild":
+		out, err = s.hubRebuild(f, member, in.Cancel)
 	case "tools":
 		f.SetTools(member, in.Tools)
 		out = "ok"
