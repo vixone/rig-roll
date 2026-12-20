@@ -502,3 +502,18 @@ console.log([levels(a), levels(b), levels(c), /Pi tells which/.test(a), /nearest
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 }
+
+// The Lead's queue shows on the page as text: the line of what waits on
+// the Lead in the top bar and on the hub card, and each task's own wait in
+// its line in the list.
+func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
+	src := pageScript(t)
+	for _, want := range []string{"id: 'lead-line'", "}, f.leadLine) : null", "class: 'lead-wait'", "}, it.leadWait) : null"} {
+		if !strings.Contains(src, want) {
+			t.Fatalf("the page script has no %q", want)
+		}
+	}
+	if regexp.MustCompile(`innerHTML[^;\n]*(leadLine|leadWait)`).MatchString(src) {
+		t.Fatal("the Lead's queue is put in as HTML")
+	}
+}

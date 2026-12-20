@@ -391,6 +391,21 @@ waits, and the answer still lands where the question was asked.
 - The Lead's long session fills faster when many tasks pass through.
   Hand-over at the token limit (hub design 4.7) already covers it. T-32 may
   add a fresh start between task turns.
+- **As built (T-41).** `internal/factory/leadq.go`. Every Lead turn is a
+  `LeadTurn` (id L-n) in `State.LeadQueue`, taken one at a time by one
+  worker. Order: the running turn, a second try of the turn just answered,
+  the owner's messages, then the rest as they came. Each prompt starts
+  `[T-n · L-k · kind]` (kinds: size, gate, route, report, stage, card,
+  member, note, owner). A run's turn waits on its own reply channel, so an
+  answer goes only to the turn that asked. Members' messages, question
+  cards, rig-roll's notes and the owner's words to the Lead are queued too;
+  nothing is steered into a running Lead turn. After a restart a run's turn
+  is taken over by the run when it asks again, keeping its id and place;
+  stopping a task drops its waiting turns. The context check (and a fresh
+  start past the limit) runs before each turn, never inside one. The page
+  shows "3 waiting on Lead: T-41 gate, T-42 report, …" and each task's
+  "Waiting for the Lead: route choice (2 ahead)." The one-line team summary
+  above is left for the scaling loop (T-35).
 
 ## 9. Tasks side by side
 

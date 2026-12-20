@@ -208,6 +208,9 @@ func (f *Factory) waitWord(it *Item) string {
 // caller holds f.mu.
 func (f *Factory) summaryOf(it *Item) *ItemSummary {
 	s := it.summary()
+	if it.Kind == "conversation" {
+		s.LeadWait = f.leadWaitOf(it.ID)
+	}
 	for i, q := range f.st.Queue {
 		if q == it.ID {
 			s.Queue = i + 1

@@ -361,7 +361,7 @@ func (f *Factory) TellLead(text string) {
 		return
 	}
 	f.emit(Event{Kind: "note", Member: lead.Name, Text: text})
-	go lead.say(text, "")
+	f.queueLeadNote("", "note", text, "", false, nil)
 }
 
 // CanRebuild says whether the factory's Lead may rebuild rig-roll.

@@ -674,6 +674,29 @@ func (m *Member) askWith(text string, images []Image) (reply string, aborted boo
 	return m.askLocked(text, images)
 }
 
+// askTurn is one turn of the Lead's queue (leadq.go). A fresh start, when
+// the context is too full, comes before the turn, never inside it. task is
+// the task the turn is for; replyTo the task its answer is shown in.
+func (m *Member) askTurn(text string, images []Image, replyTo, task, activity string) (reply string, aborted bool, err error) {
+	m.askMu.Lock()
+	defer m.askMu.Unlock()
+	// The context size as it is after the last turn, not as last read.
+	m.refreshStats()
+	if m.overThreshold() {
+		if err := m.freshLocked("its context passed the factory's limit"); err != nil {
+			return "", false, err
+		}
+	}
+	m.mu.Lock()
+	m.replyTo, m.activity = replyTo, activity
+	if task != "" {
+		m.current = task
+	}
+	m.mu.Unlock()
+	defer func() { m.mu.Lock(); m.activity = ""; m.mu.Unlock() }()
+	return m.askLocked(text, images)
+}
+
 func (m *Member) askLocked(text string, images []Image) (reply string, aborted bool, err error) {
 	for tries := 0; ; tries++ {
 		if err := m.ensure(); err != nil {

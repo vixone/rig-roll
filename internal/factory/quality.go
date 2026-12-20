@@ -49,13 +49,8 @@ var sizeLine = regexp.MustCompile(`(?i)SIZE:\s*\**\s*(small|normal)`)
 
 // askLeadSize asks the Lead for the size of a new conversation. Anything
 // but a clear "small" is normal.
-func (f *Factory) askLeadSize(prompt string, images []Image) (string, error) {
-	m := f.Member(f.Lead())
-	m.mu.Lock()
-	m.activity = "Judging the size of the work"
-	m.mu.Unlock()
-	defer func() { m.mu.Lock(); m.activity = ""; m.mu.Unlock() }()
-	text, _, err := m.askWith(prompt, images)
+func (f *Factory) askLeadSize(task, prompt string, images []Image) (string, error) {
+	text, _, err := f.leadTurn(task, "size", prompt, images, false)
 	if err != nil {
 		return "", err
 	}
