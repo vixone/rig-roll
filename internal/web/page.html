@@ -71,6 +71,13 @@ select{background:#0B0F17;border:1px solid #334056;border-radius:8px;height:36px
 .pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important;border-bottom:1px solid #232C3D}
 .addr{display:none !important}
 }
+.setnav>*{flex:none}
+@media (max-width: 700px){
+.setwin{flex-direction:column !important;height:94vh !important}
+.setnav{flex:none !important;flex-direction:row !important;overflow-x:auto !important;overflow-y:hidden !important;border-right:none !important;border-bottom:1px solid #232C3D;padding:8px !important}
+.setnav>span{display:none}.setnav>button{flex:none;white-space:nowrap}
+.rs-opt{display:none}
+}
 </style>
 </head>
 <body>
@@ -660,7 +667,7 @@ async function launch() {
     openFactory(r.id, '', '');
   } catch (e) { nf.busy = false; nf.error = e.message; render(); }
 }
-function openSettings(page) { S.settings = page || 'agent'; S.results = null; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); render(); }
+function openSettings(page) { S.settings = page || 'agent'; S.settingsTop = true; S.results = null; S.resOpen = {}; S.noteOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); render(); }
 async function loadNotes() {
   const m = S.m;
   try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
@@ -699,17 +706,25 @@ function fileRow(path) {
     h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/reveal', { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px' },
       (shown ? 'Shown in ' : 'Show in ') + (((S.fac && S.fac.revealLabel) || 'Show in Finder').replace(/^Show in /, ''))));
 }
+// notesNewestFirst gives a copy of the notes with the newest first.
+function notesNewestFirst(list) {
+  return list.map((n, i) => [n, i]).sort((a, b) => (b[0].at || '').localeCompare(a[0].at || '') || b[1] - a[1]).map((x) => x[0]);
+}
+// setNotes shows one line per note; a click opens the whole text.
 function setNotes(mem) {
   const list = S.notes[mem.name];
   if (!list) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…');
   if (!list.length) return h('p', { style: 'margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA' }, 'No notes yet. ' + mem.displayName + ' writes one when it learns something worth keeping.');
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
-    list.map((nt) => card(
-      h('div', { style: 'display: flex; align-items: flex-start; gap: 10px' },
-        h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, nt.id),
-        h('p', { style: 'margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #D5DCE8' }, nt.text),
-        h('button', { class: 'hv', 'aria-label': 'Delete note ' + nt.id, onclick: async () => { try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/notes/' + encodeURIComponent(nt.id)); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 15))),
-      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Kept ' + new Date(nt.at).toLocaleString()))));
+  const open = S.noteOpen || (S.noteOpen = {});
+  return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; background: #101622; overflow: hidden' },
+    notesNewestFirst(list).map((nt) => { const on = !!open[nt.id]; return h('div', { style: 'display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px 4px 0; border-bottom: 1px solid #232C3D' },
+      h('button', { class: 'hv', 'aria-expanded': String(on), onclick: () => { open[nt.id] = !open[nt.id]; render(); }, style: 'flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: none; border-radius: 8px; background: #101622; text-align: left' },
+        h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, nt.id),
+        h('span', { style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px' },
+          h('span', { class: on ? null : 'ellip', style: 'color: #D5DCE8' + (on ? '; white-space: pre-wrap; overflow-wrap: anywhere' : '') }, nt.text),
+          on ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Kept ' + new Date(nt.at).toLocaleString()) : null),
+        on ? null : h('span', { style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA' }, new Date(nt.at).toLocaleDateString())),
+      h('button', { class: 'hv', 'aria-label': 'Delete note ' + nt.id, onclick: async () => { try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/notes/' + encodeURIComponent(nt.id)); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 15))); }));
 }
 function focusSay() { focusAfterDraw('say'); }
 function newConversation() {
@@ -1483,24 +1498,43 @@ function viewSettings() {
     notes: [mem.displayName + ' notes', 'Short notes this member keeps for itself. They are in every session it starts, so they carry over between tasks.'],
     factory: ['Factory config', 'Set when the factory was launched.'],
     models: ['Team models', 'Which model each member of ' + (f.name || '') + ' runs on.'],
-    results: ['Results', 'Every task that ended: how long it took, what it cost, which stages ran on which model, the check and the merge. Compare a team with Solo on real work.'],
+    results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
     keys: ['Hotkeys and app', 'Notifications, and keys that work when you are not typing in a box.']
   }[page] || ['', ''];
   const nav = [['h', 'Member: ' + mem.displayName], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['results', 'Results'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys and app']];
-  return h('div', { style: 'position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 20px; background: rgba(4, 7, 12, 0.84); overflow: auto' },
-    h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'set-title', style: 'width: 100%; max-width: 920px; box-sizing: border-box; display: flex; flex-wrap: wrap; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
-      h('div', { style: 'flex: 1 1 200px; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: #101622; border-right: 1px solid #232C3D' },
+  const pb = pageBody(page, mem, f);
+  // The window has a fixed size; the list on the left and the title stay put
+  // and only the content (#set-body) scrolls.
+  return h('div', { style: 'position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: hidden' },
+    h('div', { class: 'setwin', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'set-title', style: 'width: min(920px, 100%); height: min(760px, 90vh); box-sizing: border-box; display: flex; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
+      h('div', { class: 'setnav', style: 'flex: 0 0 200px; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: #101622; border-right: 1px solid #232C3D; overflow-y: auto' },
         nav.map((n) => n[0] === 'h' ? h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA; padding: 12px 10px 4px' }, n[1])
           : h('button', { class: 'hv', onclick: () => openSettings(n[0]), 'aria-pressed': String(n[0] === page), style: 'height: 40px; padding: 0 10px; text-align: left; border-radius: 8px; border: 1px solid ' + (n[0] === page ? '#4A5870' : 'transparent') + '; background: ' + (n[0] === page ? '#1B2435' : '#101622') + '; color: ' + (n[0] === page ? '#E6EBF4' : '#C3CCDA') + '; font-weight: 500' }, n[1]))),
-      h('div', { style: 'flex: 999 1 480px; min-width: 0; box-sizing: border-box; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 18px; min-height: 520px' },
-        h('div', { style: 'display: flex; align-items: flex-start; justify-content: space-between; gap: 12px' },
+      h('div', { style: 'flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column' },
+        h('div', { style: 'flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 24px 16px; border-bottom: 1px solid #232C3D' },
           h('div', { style: 'display: flex; flex-direction: column; gap: 4px' },
             h('h2', { id: 'set-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, meta[0]),
             h('span', { style: 'color: #9AA6BA; font-size: 13px' }, meta[1])),
           h('div', { style: 'display: flex; align-items: center; gap: 10px' },
             S.saved ? h('span', { style: 'font-size: 13px; color: #4ADE80' }, S.saved) : null,
             h('button', { class: 'hv', onclick: () => { S.settings = null; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' })))),
-        page === 'agent' ? setAgent(mem) : page === 'prompt' ? setPrompt(mem) : page === 'tools' ? setTools(mem) : page === 'notes' ? setNotes(mem) : page === 'models' ? setModels() : page === 'factory' ? setFactory(f) : page === 'results' ? setResults() : setKeys())));
+        h('div', { id: 'set-body', style: 'flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 0 24px 24px' }, // the top gap is inside, so sticky headers sit at the very top
+          h('div', { style: 'padding-top: 18px' }, pb.body)),
+        pb.footer ? h('div', { style: 'flex: none; padding: 12px 24px; border-top: 1px solid #232C3D; background: #131A27' }, pb.footer) : null)));
+}
+// pageBody gives a settings page's scrolling content and, for a page with one
+// Save for the whole page, the footer that keeps it in view.
+function pageBody(page, mem, f) {
+  switch (page) {
+    case 'agent': return { body: setAgent(mem) };
+    case 'prompt': return { body: setPrompt(mem), footer: promptSave(mem) };
+    case 'tools': return { body: setTools(mem) };
+    case 'notes': return { body: setNotes(mem) };
+    case 'models': return { body: setModels() };
+    case 'factory': return { body: setFactory(f) };
+    case 'results': return { body: setResults() };
+    default: return { body: setKeys() };
+  }
 }
 function card(...kids) { return h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' }, kids); }
 function setAgent(mem) {
@@ -1551,11 +1585,16 @@ function setPrompt(mem) {
         h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px' },
           h('label', { for: 'ps-' + d[0], style: 'font-weight: 600' }, d[1]),
           !val ? h('button', { class: 'hv', onclick: () => { sec[d[0]] = d[3]; S.prompt.dirty = true; render(); }, style: 'height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, 'Start from the example') : null),
-        h('textarea', { id: 'ps-' + d[0], rows: String(Math.max(d[2], Math.min(14, val.split('\n').length + 1))), value: val, oninput: (ev) => { sec[d[0]] = ev.target.value; S.prompt.dirty = true; soon('pd', render, 300); }, placeholder: d[3], style: 'box-sizing: border-box; width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }));
-    }),
-    h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
+        h('textarea', { id: 'ps-' + d[0], rows: String(Math.max(d[2], Math.min(14, val.split('\n').length + 1))), value: val, oninput: (ev) => { sec[d[0]] = ev.target.value; S.prompt.dirty = true; soon('pd', render, 300); }, placeholder: d[3], style: 'box-sizing: border-box; width: 100%; resize: vertical; max-height: 40vh; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }));
+    }));
+}
+// promptSave is the Prompt page's footer: where it is saved and the Save.
+function promptSave(mem) {
+  if (!S.prompt || S.promptFor !== mem.name) return null;
+  const sec = S.prompt.sections;
+  return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
       h('span', { style: 'font-size: 12px; color: #9AA6BA; flex: 1' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
-      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { await patchMember(mem.name, { sections: sec }, 'Prompt saved. It applies from the next message.'); S.prompt.dirty = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt')));
+      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { await patchMember(mem.name, { sections: sec }, 'Prompt saved. It applies from the next message.'); S.prompt.dirty = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
 }
 function setTools(mem) {
   const off = mem.toolsOff || [];
@@ -1574,7 +1613,7 @@ function setTools(mem) {
       h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
         [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => h('button', { onclick: () => { S.toolView = x[0]; render(); }, 'aria-pressed': String(S.toolView === x[0]), style: 'height: 32px; padding: 0 12px; border: none; font-size: 13px; background: ' + (S.toolView === x[0] ? '#E6EBF4' : '#0B0F17') + '; color: ' + (S.toolView === x[0] ? '#0B0F17' : '#C3CCDA') }, x[1])))),
     groups.filter((g) => g[1].length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, g[0]),
+      h('span', { style: 'position: sticky; top: 0; z-index: 1; margin: 0 -4px; padding: 6px 4px; background: #131A27; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, g[0]),
       S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px' },
         g[1].map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
           h('span', { class: 'mono ellip', style: 'font-size: 13px; min-width: 0; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name), sw(t))))
@@ -1663,34 +1702,53 @@ function stageForm(f) {
     }, style: 'align-self: flex-start; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add stage'));
 }
 function dur(s) { s = Math.round(s || 0); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm'; }
+// Results come 20 at a time, newest first; the tiles count every task.
+function loadResults(limit) {
+  if (S.resultsLoading) return;
+  S.resultsLoading = true;
+  const fid = S.fid;
+  api('GET', '/api/f/' + encodeURIComponent(fid) + '/results?limit=' + limit).then((p) => { S.results = { fid, limit, rows: p.rows || [], total: p.total || 0, totals: p.totals || {} }; S.resultsLoading = false; render(); }, (e) => { S.resultsLoading = false; toast(e.message); render(); });
+}
+function moreLabel(left) { return left > 20 ? 'Show 20 more (' + left + ' left)' : 'Show the last ' + left; }
 function setResults() {
   const R = S.results;
-  if (!R || R.fid !== S.fid) {
-    if (!S.resultsLoading) { S.resultsLoading = true; api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/results').then((rows) => { S.results = { fid: S.fid, rows }; S.resultsLoading = false; render(); }, (e) => { S.resultsLoading = false; toast(e.message); }); }
-    return h('p', { style: 'color: #9AA6BA' }, 'Loading…');
-  }
-  const rows = R.rows || [];
+  if (!R || R.fid !== S.fid) { loadResults(20); return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…'); }
+  const rows = R.rows || [], T = R.totals || {}, n = T.tasks || 0;
   if (!rows.length) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'No task has ended yet. Each one that ends leaves a line here.');
-  const n = rows.length, sum = (k) => rows.reduce((a, r) => a + (r.result[k] || 0), 0);
-  const checked = rows.filter((r) => r.result.check !== 'none'), passed = checked.filter((r) => r.result.check === 'passed').length;
   const stat = (k, v) => h('div', { style: 'display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px' },
     h('span', { style: 'font-size: 12px; color: #9AA6BA' }, k), h('span', { class: 'mono', style: 'font-size: 16px; font-weight: 600' }, v));
-  const th = (t) => h('th', { style: 'text-align: left; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #9AA6BA; border-bottom: 1px solid #232C3D; white-space: nowrap' }, t);
-  const td = (v, mono) => h('td', { class: mono ? 'mono' : null, style: 'padding: 8px 10px; font-size: ' + (mono ? '12px' : '13px') + '; border-bottom: 1px solid #232C3D; vertical-align: top' }, v);
+  // The header row stays at the top of the scrolling content.
+  const th = (t, w, cls, corner) => h('th', { class: cls || null, style: 'position: sticky; top: 0; z-index: 1; width: ' + (w || 'auto') + '; text-align: left; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap' + (corner ? '; border-top-' + corner + '-radius: 9px' : '') }, t);
+  const td = (v, cls) => h('td', { class: 'mono ellip' + (cls ? ' ' + cls : ''), style: 'padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #232C3D' }, v);
   const chk = (c) => h('span', { style: 'color: ' + (c === 'passed' ? '#4ADE80' : c === 'failed' ? '#F87171' : '#9AA6BA') }, c);
+  const open = S.resOpen || (S.resOpen = {});
+  const left = (R.total || 0) - rows.length;
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
-      stat('Tasks', String(n)), stat('Merged', rows.filter((r) => r.result.merged).length + ' of ' + n),
-      stat('Check passed', checked.length ? passed + ' of ' + checked.length : 'no check'),
-      stat('Average time', dur(sum('seconds') / n)), stat('Average cost', money(sum('cost') / n)), stat('Total cost', money(sum('cost')))),
-    h('div', { style: 'overflow-x: auto; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
-      h('table', { style: 'width: 100%; border-collapse: collapse' },
-        h('thead', null, h('tr', null, th('Task'), th('Route'), th('Time'), th('Cost'), th('Stages, member and model'), th('Check'), th('Merged'))),
-        h('tbody', null, rows.map((r) => { const x = r.result; return h('tr', null,
-          td(h('span', { style: 'display: flex; flex-direction: column; gap: 2px' }, h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, r.id), h('span', null, r.title))),
-          td(x.route || 'full', true), td(dur(x.seconds), true), td(money(x.cost), true),
-          td(h('span', { style: 'display: flex; flex-direction: column; gap: 2px' }, (x.stages || []).map((s) => h('span', null, s.stage + ' · ' + s.member + ' · ' + shortModel(s.model) + ' · ' + dur(s.seconds)))), true),
-          td(chk(x.check), true), td(x.merged ? 'yes' : 'no', true)); })))));
+      stat('Tasks', String(n)), stat('Merged', (T.merged || 0) + ' of ' + n),
+      stat('Check passed', T.checked ? (T.passed || 0) + ' of ' + T.checked : 'no check'),
+      stat('Average time', dur(n ? T.seconds / n : 0)), stat('Average cost', money(n ? T.cost / n : 0)), stat('Total cost', money(T.cost))),
+    h('div', { style: 'border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
+      h('table', { style: 'width: 100%; table-layout: fixed; border-collapse: collapse' },
+        h('thead', null, h('tr', null, th('Task', 'auto', null, 'left'), th('Route', '64px', 'rs-opt'), th('Time', '76px', 'rs-opt'), th('Cost', '70px'), th('Check', '70px'), th('Merged', '66px', null, 'right'))),
+        h('tbody', null, rows.map((r) => {
+          const x = r.result || {}, on = !!open[r.id];
+          const line = h('tr', { class: 'hv', onclick: () => { open[r.id] = !open[r.id]; render(); }, style: 'cursor: pointer' + (on ? '; background: #161D2B' : '') },
+            h('td', { style: 'padding: 0; border-bottom: 1px solid #232C3D; min-width: 0' },
+              h('button', { 'aria-expanded': String(on), title: r.title, style: 'display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 10px; border: none; background: transparent; text-align: left; font-size: 13px' },
+                icon(on ? I.down : I.chev, 12, { stroke: '#9AA6BA', style: 'flex: 0 0 auto' }),
+                h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA' }, r.id),
+                h('span', { class: 'ellip', style: 'min-width: 0' }, r.title))),
+            td(x.route || 'full', 'rs-opt'), td(dur(x.seconds), 'rs-opt'), td(money(x.cost)), td(chk(x.check)), td(x.merged ? 'yes' : 'no'));
+          if (!on) return line;
+          const st = x.stages || [];
+          return [line, h('tr', null, h('td', { colspan: '6', style: 'padding: 8px 10px 12px 30px; border-bottom: 1px solid #232C3D; background: #0E131D' },
+            h('div', { style: 'display: flex; flex-direction: column; gap: 4px; font-size: 13px' },
+              h('span', { style: 'color: #D5DCE8; overflow-wrap: anywhere' }, r.title),
+              st.length ? st.map((s) => h('span', { class: 'mono', style: 'font-size: 12px; color: #C3CCDA; overflow-wrap: anywhere' }, s.stage + ' · ' + s.member + ' · ' + shortModel(s.model) + ' · ' + dur(s.seconds)))
+                : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'No stages were recorded.'))))];
+        })))),
+    left > 0 ? h('button', { class: 'hv', disabled: !!S.resultsLoading, onclick: () => loadResults(rows.length + 20), style: 'align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, S.resultsLoading ? 'Loading…' : moreLabel(left)) : null);
 }
 // ---------- build and restart ----------
 // The running build against rig-roll's checkout, and the button that builds
@@ -1818,6 +1876,11 @@ function draw() {
   const nWait = ((S.hub && S.hub.waiting) || []).length;
   document.title = (nWait && pref('title', true) ? '(' + nWait + ') ' : '') + (S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll');
   if (S.focusNext) { const el = document.getElementById(S.focusNext); if (el) { el.focus(); S.focusNext = ''; } }
+  // The settings window scrolls inside; the page behind it stays still, and
+  // a newly picked settings page starts at its top.
+  const setOpen = !!(S.settings && S.view === 'factory');
+  document.documentElement.style.overflow = setOpen ? 'hidden' : '';
+  if (S.settingsTop) { const sb = document.getElementById('set-body'); if (sb) sb.scrollTop = 0; S.settingsTop = false; }
 }
 // keepFocus runs a draw and, if it swapped the focused field for a new one
 // with the same id, puts the focus and the caret back.
