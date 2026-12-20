@@ -192,7 +192,7 @@ func (f *Factory) loop() {
 func (f *Factory) nextRunnable() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if len(f.st.Active) >= f.slots() {
+	if len(f.st.Active) >= f.slots() || f.sharedActive() {
 		return ""
 	}
 	if f.overLimit() && (f.spendCardOpen() || f.st.Config.StoppedOn == today()) {
@@ -211,7 +211,7 @@ func (f *Factory) nextRunnable() string {
 			f.dequeue(id)
 			continue
 		}
-		if it.Run.Paused != "" {
+		if it.Run.Paused != "" || f.shared(it) && len(f.st.Active) > 0 {
 			continue
 		}
 		if ahead := f.mergeAhead(it); ahead != "" {

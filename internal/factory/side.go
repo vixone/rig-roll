@@ -14,8 +14,13 @@ import (
 // busy, the task waits in line for one, first come first served. Merge
 // cards come one at a time.
 
-// slots is how many tasks may run at once. The caller holds f.mu.
+// slots is how many tasks may run at once. Without git every task works in
+// the project folder itself, so only one runs at a time. The caller holds
+// f.mu.
 func (f *Factory) slots() int {
+	if !f.git {
+		return 1
+	}
 	n := 0
 	for _, m := range f.members {
 		if m.Role == "implement" && m.Name != f.def.Foreman {
@@ -26,6 +31,23 @@ func (f *Factory) slots() int {
 		n = 1
 	}
 	return n
+}
+
+// shared says whether a task works in the shared worktree: one started
+// before tasks had their own, whose branch is checked out there. Such a
+// task runs alone. The caller holds f.mu.
+func (f *Factory) shared(it *Item) bool {
+	return f.git && it != nil && it.Work == "" && it.Run != nil && it.Run.Step != "start"
+}
+
+// sharedActive says whether a running task works in the shared worktree.
+func (f *Factory) sharedActive() bool {
+	for _, id := range f.st.Active {
+		if f.shared(f.items[id]) {
+			return true
+		}
+	}
+	return false
 }
 
 // isActive says whether a task is being driven now. The caller holds f.mu.
@@ -58,7 +80,7 @@ func (f *Factory) queuedText() string {
 		}
 	}
 	n := len(f.st.Active)
-	if n+ahead < f.slots() {
+	if n+ahead < f.slots() && !f.sharedActive() {
 		return ""
 	}
 	if n > 1 {
