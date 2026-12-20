@@ -1083,7 +1083,8 @@ function centrePane(mem, lk) {
                 h('input', { id: 'other-answer', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: 'Say what you want instead', style: 'flex: 1 1 240px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
                 h('button', { class: 'pri', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Send answer')) : null)
               : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-                h('span', { style: 'font-weight: 500; color: #C3CCDA' }, 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')))) : null))), replyBox(mem, lk, openId));
+                h('span', { style: 'font-weight: 500; color: #C3CCDA' }, 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')),
+                dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: #93C5FD; font-weight: 500' }, it.summary) : null)) : null))), replyBox(mem, lk, openId));
 }
 // replyBox is the box under the open item. What is typed here always goes to
 // the open item, so there is no doubt which conversation it answers. The Lead

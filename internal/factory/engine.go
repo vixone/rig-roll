@@ -53,6 +53,11 @@ type StageRun struct {
 // owner is asked.
 const VisitLimit = 5
 
+// waitingToStart tells a summary that only says a task waits in line.
+func waitingToStart(s string) bool {
+	return strings.HasPrefix(s, "Queued") || s == "Starting." || strings.HasPrefix(s, "Going back to the team")
+}
+
 func (f *Factory) enqueue(id string) {
 	for _, q := range f.st.Queue {
 		if q == id {
@@ -152,7 +157,7 @@ func (f *Factory) nextRunnable() string {
 	if f.overLimit() && (f.spendCardOpen() || f.st.Config.StoppedOn == today()) {
 		// One card at the limit is enough; the rest wait for its answer.
 		for _, id := range f.st.Queue {
-			if it := f.items[id]; it != nil && it.Run != nil && it.Run.Paused == "" && (strings.HasPrefix(it.Summary, "Queued") || it.Summary == "Starting.") {
+			if it := f.items[id]; it != nil && it.Run != nil && it.Run.Paused == "" && waitingToStart(it.Summary) {
 				it.Summary = "Held: today's spend limit is reached. Raise it in Factory config, or answer the card."
 				f.saveItem(it)
 			}
@@ -217,7 +222,7 @@ func (f *Factory) drive(id string) {
 			f.saveItem(it)
 		}
 		for _, q := range f.st.Queue {
-			if qi := f.items[q]; qi != nil && qi.Run != nil && qi.Run.Paused == "" && strings.HasPrefix(qi.Summary, "Queued") {
+			if qi := f.items[q]; qi != nil && qi.Run != nil && qi.Run.Paused == "" && waitingToStart(qi.Summary) && qi.Summary != "Starting." {
 				qi.Summary = "Starting."
 				f.saveItem(qi)
 				break
