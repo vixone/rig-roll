@@ -226,6 +226,7 @@ func (f *Factory) SayWith(member, text, about string, files []string) (string, e
 		return "", fmt.Errorf("This factory has no member called %q.", member)
 	}
 	var images []Image
+	ownText := text
 	if len(files) > 0 {
 		var err error
 		if text, images, err = f.attach(m, text, files); err != nil {
@@ -234,7 +235,11 @@ func (f *Factory) SayWith(member, text, about string, files []string) (string, e
 	}
 	lead := f.Lead()
 	if about == "" && member == lead {
-		id := f.newConversation(text)
+		title := ownText
+		if title == "" {
+			title = "Pictures from you"
+		}
+		id := f.newConversation(text, title, files)
 		f.emit(Event{Kind: "you", Member: member, Text: text, About: id})
 		return id, nil
 	}
@@ -305,8 +310,8 @@ func lastFrom(it *Item, who string) string {
 	return "(none)"
 }
 
-func (f *Factory) newConversation(text string) string {
-	title := strings.TrimSpace(strings.SplitN(text, "\n", 2)[0])
+func (f *Factory) newConversation(text, titleText string, pictures []string) string {
+	title := strings.TrimSpace(strings.SplitN(titleText, "\n", 2)[0])
 	title = strings.TrimRight(title, ".!?")
 	if r := []rune(title); len(r) > 60 {
 		title = string(r[:57]) + "..."
@@ -315,7 +320,7 @@ func (f *Factory) newConversation(text string) string {
 	id := f.nextID("C")
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, State: "open", Created: now(),
 		Blocks: []Block{{Who: "you", To: f.def.Foreman, Text: text, At: now()}},
-		Run:    &Run{Step: "start", Request: text, Visits: map[string]int{}}}
+		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}}
 	if f.st.Running != "" || len(f.st.Queue) > 0 {
 		it.Summary = "Queued. Another conversation is running."
 	} else {

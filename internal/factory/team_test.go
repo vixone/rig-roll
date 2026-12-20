@@ -212,3 +212,48 @@ func TestAddStagePutsAMemberIntoTheBlueprint(t *testing.T) {
 		return strings.Contains(string(b), "test-tester-C-1")
 	})
 }
+
+func TestNewConversationPicturesGoToTheLead(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	log := pitest.Use(t)
+	f := open(t, dir)
+	up, err := f.Upload("shot.png", []byte("not really a png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := f.SayWith("lead", "", "", []string{up})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := f.Item(id)
+	if c.Title != "Pictures from you" {
+		t.Fatalf("title %q", c.Title)
+	}
+	waitFor(t, "the Lead's prompt with the picture", func() bool {
+		b, _ := os.ReadFile(log)
+		return strings.Contains(string(b), `"images":[{"type":"image"`)
+	})
+}
+
+func TestLeadImagesNeedAModelThatTakesImages(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	pitest.Use(t)
+	f := open(t, dir)
+	up, err := f.Upload("shot.png", []byte("png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.leadImages([]string{up}); len(got) != 1 {
+		t.Fatalf("got %d images", len(got))
+	}
+	m := f.Member(f.Lead())
+	m.mu.Lock()
+	m.images = false
+	m.mu.Unlock()
+	if got := f.leadImages([]string{up}); got != nil {
+		t.Fatal("pictures were sent to a model that does not take them")
+	}
+	if got := f.leadImages([]string{"/nope/missing.png"}); got != nil {
+		t.Fatal("an unreadable picture was sent")
+	}
+}

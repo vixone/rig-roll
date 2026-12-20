@@ -573,6 +573,11 @@ func (m *Member) refreshStats() {
 // ask sends the member one request from the engine and waits until it has
 // finished. It returns the member's last message.
 func (m *Member) ask(text string) (reply string, aborted bool, err error) {
+	return m.askWith(text, nil)
+}
+
+// askWith is ask with pictures sent along in the same prompt.
+func (m *Member) askWith(text string, images []Image) (reply string, aborted bool, err error) {
 	m.askMu.Lock()
 	defer m.askMu.Unlock()
 	if m.overThreshold() {
@@ -580,10 +585,10 @@ func (m *Member) ask(text string) (reply string, aborted bool, err error) {
 			return "", false, err
 		}
 	}
-	return m.askLocked(text)
+	return m.askLocked(text, images)
 }
 
-func (m *Member) askLocked(text string) (reply string, aborted bool, err error) {
+func (m *Member) askLocked(text string, images []Image) (reply string, aborted bool, err error) {
 	for tries := 0; ; tries++ {
 		if err := m.ensure(); err != nil {
 			return "", false, err
@@ -609,7 +614,11 @@ func (m *Member) askLocked(text string) (reply string, aborted bool, err error) 
 		m.mu.Unlock()
 		m.f.emitMember(m)
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		resp, err := p.Call(ctx, map[string]any{"type": "prompt", "message": text})
+		cmd := map[string]any{"type": "prompt", "message": text}
+		if len(images) > 0 {
+			cmd["images"] = images
+		}
+		resp, err := p.Call(ctx, cmd)
 		cancel()
 		if err != nil {
 			m.setBusy(false)
@@ -771,7 +780,7 @@ func (m *Member) freshLocked(why string) error {
 	note := ""
 	if m.running() != nil {
 		m.f.emit(Event{Kind: "note", Member: m.Name, Text: "Starting a fresh session because " + why + ". Asking for a handover note first."})
-		reply, aborted, err := m.askLocked(HandoverPrompt)
+		reply, aborted, err := m.askLocked(HandoverPrompt, nil)
 		if err != nil {
 			return err
 		}

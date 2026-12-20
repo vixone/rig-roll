@@ -1,7 +1,10 @@
 package factory
 
 import (
+	"encoding/base64"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -17,6 +20,7 @@ type Run struct {
 	Stage    string         `json:"stage,omitempty"`
 	Gate     int            `json:"gate,omitempty"`
 	Request  string         `json:"request"`
+	Images   []string       `json:"images,omitempty"` // saved paths of pictures the owner sent with the request
 	Handover string         `json:"handover,omitempty"`
 	From     string         `json:"from,omitempty"`
 	Visits   map[string]int `json:"visits"`
@@ -504,7 +508,7 @@ func (f *Factory) step(id string) (bool, error) {
 	case "size":
 		prompt := f.sizePrompt(it)
 		f.mu.Unlock()
-		route, err := f.askLeadSize(prompt)
+		route, err := f.askLeadSize(prompt, f.leadImages(r.Images))
 		if err != nil {
 			return false, err
 		}
@@ -571,7 +575,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		prompt := f.routePrompt(it, from, edges)
 		f.mu.Unlock()
-		next, err := f.askLeadRoute(prompt, edges)
+		next, err := f.askLeadRoute(prompt, edges, f.routeImages(r, from))
 		if err != nil {
 			return false, err
 		}
@@ -840,14 +844,59 @@ func parseGate(reply string, g ofs.Gate) (string, []string, bool, error) {
 	return q, ev, ask, nil
 }
 
-func (f *Factory) askLeadRoute(prompt string, edges []ofs.Edge) (string, error) {
+// routeImages are the owner's pictures for the Lead's first route ask only.
+func (f *Factory) routeImages(r *Run, from string) []Image {
+	if from != "start" {
+		return nil
+	}
+	return f.leadImages(r.Images)
+}
+
+// leadImages reads the saved pictures for the Lead, when its model takes
+// images. Pictures that cannot be read are left out: the Lead still has
+// their paths in the request text.
+func (f *Factory) leadImages(paths []string) []Image {
+	if len(paths) == 0 {
+		return nil
+	}
+	m := f.Member(f.Lead())
+	if m == nil || m.ensure() != nil {
+		return nil
+	}
+	m.mu.Lock()
+	ok := m.images
+	m.mu.Unlock()
+	if !ok {
+		return nil
+	}
+	var out []Image
+	for _, p := range paths {
+		abs, err := f.Inside(p)
+		if err != nil {
+			continue
+		}
+		mime := map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}[strings.ToLower(filepath.Ext(abs))]
+		if mime == "" {
+			continue
+		}
+		data, err := os.ReadFile(abs)
+		if err != nil {
+			continue
+		}
+		out = append(out, Image{Type: "image", Data: base64.StdEncoding.EncodeToString(data), MimeType: mime})
+	}
+	return out
+}
+
+func (f *Factory) askLeadRoute(prompt string, edges []ofs.Edge, images []Image) (string, error) {
 	m := f.Member(f.Lead())
 	m.mu.Lock()
 	m.activity = "Choosing the next stage"
 	m.mu.Unlock()
 	defer func() { m.mu.Lock(); m.activity = ""; m.mu.Unlock() }()
 	for try := 0; try < 2; try++ {
-		text, _, err := m.ask(prompt)
+		text, _, err := m.askWith(prompt, images)
+		images = nil
 		if err != nil {
 			return "", err
 		}
