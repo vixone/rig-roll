@@ -560,7 +560,8 @@ on the mission.
   about)` which makes a decision card ("Question from <member>") whose
   answer goes back to that member as a message and does not touch the run,
   `note_add`, `note_list`, `note_remove`, `send_file(path, caption)`,
-  `item_update(id, state, summary)`.
+  `item_update(id, state, summary)`, and for the Lead only
+  `task_create(text, title, about)`, which starts a new task.
 - Messages between members arrive as `prompt` or `steer` with "From
   <member>:" in front and are recorded in the task. After 20 such
   messages in one task without a word from the owner, delivery pauses

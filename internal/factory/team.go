@@ -361,6 +361,35 @@ func (f *Factory) UpdateItem(member, id, state, summary string) (string, error) 
 	return "Updated " + id + ".", nil
 }
 
+// CreateTask lets the Lead start a new task, for example to split one
+// message from the owner into several.
+func (f *Factory) CreateTask(member, title, text, about string) (string, error) {
+	if member != f.def.Foreman {
+		return "", errors.New("Only the Lead can create tasks.")
+	}
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "", errors.New("Say what the task is.")
+	}
+	if about = strings.TrimSpace(about); about != "" {
+		text = "Made by the Lead, split from " + about + ":\n\n" + text
+	}
+	title = strings.TrimSpace(title)
+	if title == "" {
+		title = text
+		if about != "" {
+			title = strings.SplitN(text, "\n\n", 2)[1]
+		}
+	}
+	id := f.newConversation(text, title, member, nil)
+	it, _ := f.Item(id)
+	sum := ""
+	if it != nil {
+		sum = " " + it.Summary
+	}
+	return "Created " + id + "." + sum, nil
+}
+
 // SetTools records the tools a member's Pi reported.
 func (f *Factory) SetTools(member string, tools []ToolInfo) {
 	sort.Slice(tools, func(i, j int) bool { return tools[i].Name < tools[j].Name })

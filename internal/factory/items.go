@@ -242,7 +242,7 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 		if title == "" {
 			title = "Pictures from you"
 		}
-		id := f.newConversation(text, title, files)
+		id := f.newConversation(text, title, "you", files)
 		f.emit(Event{Kind: "you", Member: member, Text: text, About: id})
 		return id, nil
 	}
@@ -313,7 +313,7 @@ func lastFrom(it *Item, who string) string {
 	return "(none)"
 }
 
-func (f *Factory) newConversation(text, titleText string, pictures []string) string {
+func (f *Factory) newConversation(text, titleText, who string, pictures []string) string {
 	title := strings.TrimSpace(strings.SplitN(titleText, "\n", 2)[0])
 	title = strings.TrimRight(title, ".!?")
 	if r := []rune(title); len(r) > 60 {
@@ -322,7 +322,7 @@ func (f *Factory) newConversation(text, titleText string, pictures []string) str
 	f.mu.Lock()
 	id := f.nextID("T")
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, State: "open", Created: now(),
-		Blocks: []Block{{Who: "you", To: f.def.Foreman, Text: text, At: now()}},
+		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
 		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}}
 	if f.st.Running != "" || len(f.st.Queue) > 0 {
 		it.Summary = "Queued. Another task is running."

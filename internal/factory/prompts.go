@@ -56,6 +56,9 @@ func (f *Factory) composePrompt(m *Member) string {
 		b.WriteString("- note_add, note_list, note_remove: your notes. Every task starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project, the owner's preferences. Keep each note short.\n")
 		b.WriteString("- send_file: show the owner a file in the project, such as a screenshot or a report.\n")
 		b.WriteString("- item_update: change the summary of one of your items.\n")
+		if m.Name == f.def.Foreman {
+			b.WriteString("- task_create: start a new task (title, text, and about for the task it comes from). If the owner asked for several separate things in one message, create one task for each, give each its full context, and say in your reply which tasks you made.\n")
+		}
 	}
 	if notes := f.notesLocked(m.Name); len(notes) > 0 {
 		b.WriteString("\n## Your notes\n\n")
