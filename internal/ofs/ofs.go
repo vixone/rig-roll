@@ -46,6 +46,8 @@ type Factory struct {
 	Foreman       string
 	Blueprint     *Blueprint
 	Raw           map[string]any
+	// Warnings are things in the tree that were ignored, in plain words.
+	Warnings []string
 
 	Runners, Automations, Scorers, Webhooks, Benchmarks []string
 
@@ -59,6 +61,9 @@ type Worker struct {
 	Prompt string
 	Front  map[string]any
 	Ext    Ext
+	// Lowest and Highest are how few and how many copies of the worker
+	// may run at once, from x-rig-roll.scale; both 1 when it is not set.
+	Lowest, Highest int
 }
 
 // Ext contains the worker's optional x-workmill settings.

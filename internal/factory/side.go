@@ -8,11 +8,11 @@ import (
 	"rigroll/internal/ofs"
 )
 
-// Tasks run side by side: as many at once as the team has members with the
-// implement role. Each task works in its own worktree. A stage goes to a
-// free member with the role of the stage's worker; while all of them are
-// busy, the task waits in line for one, first come first served. Merge
-// cards come one at a time.
+// Tasks run side by side: as many at once as the team has copies of the
+// roles with the implement role that the blueprint uses. Each task works in
+// its own worktree. A stage goes to a free copy of the stage's own role;
+// while all of them are busy, the task waits in line for one, first come
+// first served. Merge cards come one at a time.
 
 // slots is how many tasks may run at once. Without git every task works in
 // the project folder itself, so only one runs at a time. The caller holds
@@ -21,10 +21,16 @@ func (f *Factory) slots() int {
 	if !f.git {
 		return 1
 	}
+	used := map[string]bool{}
+	if f.def.Blueprint != nil {
+		for _, s := range f.def.Blueprint.Root.Stages {
+			used[s.Worker] = true
+		}
+	}
 	n := 0
-	for _, m := range f.members {
-		if m.Role == "implement" && m.Name != f.def.Foreman {
-			n++
+	for _, r := range f.roles {
+		if r.Kind == "implement" && r.Name != f.def.Foreman && used[r.Name] {
+			n += len(r.copies)
 		}
 	}
 	if n < 1 {
@@ -89,68 +95,45 @@ func (f *Factory) queuedText() string {
 	return "Queued. Another task is running."
 }
 
-// poolKey names the line a stage's member is picked from: the role of its
-// worker, or the worker itself when it has no role.
-func (f *Factory) poolKey(worker string) string {
-	if m := f.member(worker); m != nil && m.Role != "" {
-		return "role:" + m.Role
-	}
-	return "member:" + worker
-}
-
-// pool is every member who can work a stage written for worker: the worker
-// first, then the others with its role, in the team's order. The Lead is
-// never one of them. The caller holds f.mu.
-func (f *Factory) pool(worker string) []string {
-	out := []string{worker}
-	w := f.member(worker)
-	if w == nil || w.Role == "" {
-		return out
-	}
-	for _, m := range f.members {
-		if m.Name != worker && m.Name != f.def.Foreman && m.Role == w.Role {
-			out = append(out, m.Name)
-		}
-	}
-	return out
-}
-
-// takeMember picks the member who works a stage of a task and marks it
-// busy: the member the task had for this role before, if it is free, else
-// the first free one. While every one of them is busy the task waits in line
-// and its summary says for whom. The Lead is not picked this way: its asks
-// queue on their own. Call with f.mu held; it is held again on return. It
-// returns "" when the task stopped waiting: it was closed or paused, or the
-// factory is closing (then with errClosed).
-func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (string, error) {
+// takeMember picks the copy of the stage's role that works a stage of a
+// task and marks it busy: the copy the task had for this role before, if it
+// is free, else the lowest-numbered free one. While every copy is busy the
+// task waits in line for the role and its summary says for whom. The Lead
+// is not picked this way: its asks queue on their own. Call with f.mu held;
+// it is held again on return. It returns nil when the task stopped waiting:
+// it was closed or paused, or the factory is closing (then with errClosed).
+func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 	if stage.Worker == f.def.Foreman {
-		return stage.Worker, nil
+		return f.member(stage.Worker), nil
 	}
-	key := f.poolKey(stage.Worker)
+	key := stage.Worker
 	defer f.leaveLine(key, it.ID)
 	for {
 		if f.isClosed() {
-			return "", errClosed
+			return nil, errClosed
 		}
 		if it.State == "done" || it.Run == nil || it.Run.Paused != "" {
-			return "", nil
+			return nil, nil
 		}
-		pool := f.pool(stage.Worker)
+		r := f.role(key)
+		if r == nil {
+			return nil, fmt.Errorf("the team has no %s any more", f.memberName(key))
+		}
 		line := f.lines[key]
 		if len(line) == 0 || line[0] == it.ID {
-			if name := f.freeMember(it, key, pool); name != "" {
-				f.busy[name] = it.ID
+			if m := f.freeCopy(it, r); m != nil {
+				f.busy[m.Copy] = it.ID
 				if it.Run.Members == nil {
 					it.Run.Members = map[string]string{}
 				}
-				it.Run.Members[key] = name
-				return name, nil
+				it.Run.Members[key] = m.Copy
+				return m, nil
 			}
 		}
 		if !inList(line, it.ID) {
 			f.lines[key] = append(line, it.ID)
 		}
-		if s := f.waitText(it.ID, key, pool); it.Summary != s {
+		if s := f.waitText(it.ID, r); it.Summary != s {
 			it.Summary = s
 			f.saveItem(it)
 		}
@@ -158,36 +141,45 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (string, error) {
 	}
 }
 
-// freeMember is the member of the pool this task gets now, or "".
-func (f *Factory) freeMember(it *Item, key string, pool []string) string {
-	if held := it.Run.Members[key]; held != "" && f.busy[held] == "" && inList(pool, held) {
+// freeCopy is the copy of the role this task gets now, or nil: the one it
+// had before, then one already on the task's session, then the first one
+// not in a turn, then any not in a stage. Call with f.mu held.
+func (f *Factory) freeCopy(it *Item, r *Role) *Member {
+	if held := f.copyNamed(it.Run.Members[r.Name]); held != nil && held.role == r && f.busy[held.Copy] == "" {
 		return held
 	}
-	for _, name := range pool {
-		if f.busy[name] == "" {
-			return name
+	sess := f.ConversationSession(r.Name, it.ID)
+	for _, m := range r.copies {
+		if f.busy[m.Copy] == "" && m.sessKey() == sess {
+			return m
 		}
 	}
-	return ""
+	for _, m := range r.copies {
+		if !f.copyBusy(m) {
+			return m
+		}
+	}
+	for _, m := range r.copies {
+		if f.busy[m.Copy] == "" {
+			return m
+		}
+	}
+	return nil
 }
 
 // waitText says plainly what a task waits for.
-func (f *Factory) waitText(id, key string, pool []string) string {
-	var names, tasks []string
+func (f *Factory) waitText(id string, r *Role) string {
+	var tasks []string
 	all := true
-	for _, name := range pool {
-		names = append(names, f.memberName(name))
-		t := f.busy[name]
+	for _, m := range r.copies {
+		t := f.busy[m.Copy]
 		all = all && t != ""
 		if t != "" && !inList(tasks, t) {
 			tasks = append(tasks, t)
 		}
 	}
-	who := strings.Join(names, " or ")
-	if len(pool) > 1 {
-		who = "a free " + who
-	}
-	if line := f.lines[key]; !all && len(line) > 0 && line[0] != id {
+	who := f.memberName(r.Name)
+	if line := f.lines[r.Name]; !all && len(line) > 0 && line[0] != id {
 		return fmt.Sprintf("Waiting for %s: %s is first in line.", who, line[0])
 	}
 	return fmt.Sprintf("Waiting for %s (busy with %s).", who, strings.Join(tasks, " and "))
@@ -210,7 +202,7 @@ func (f *Factory) leaveLine(key, id string) {
 	f.free.Broadcast()
 }
 
-// releaseMember lets a member go after its stage. The caller holds f.mu.
+// releaseMember lets a copy go after its stage. The caller holds f.mu.
 func (f *Factory) releaseMember(name, id string) {
 	if f.busy[name] == id {
 		delete(f.busy, name)
@@ -232,7 +224,8 @@ func (f *Factory) releaseTask(id string) {
 	f.free.Broadcast()
 }
 
-// BusyWith is the task each member works a stage for now, by member name.
+// BusyWith is the task each copy works a stage for now, by copy name
+// (builder-1).
 func (f *Factory) BusyWith() map[string]string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -299,12 +292,15 @@ func mergeWait(ahead string) string {
 	return fmt.Sprintf("Waiting for the merge of %s first.", ahead)
 }
 
-// heldName is the name of the member a task had for a stage's role, or of
-// the stage's own worker when it had none yet. The caller holds f.mu.
+// heldName is the name of the copy a task had for a stage's role, or of
+// the stage's role when it had none yet. The caller holds f.mu.
 func (f *Factory) heldName(it *Item, s *ofs.Stage) string {
 	if it.Run != nil {
-		if held := it.Run.Members[f.poolKey(s.Worker)]; held != "" && f.member(held) != nil {
-			return f.memberName(held)
+		if held := f.copyNamed(it.Run.Members[s.Worker]); held != nil && held.Name == s.Worker {
+			if len(held.role.copies) > 1 {
+				return held.copyLabel()
+			}
+			return held.displayName()
 		}
 	}
 	return f.memberName(s.Worker)
@@ -322,7 +318,7 @@ func (f *Factory) Busy() []string {
 		working := m.status == "working"
 		m.mu.Unlock()
 		if working {
-			out = append(out, m.displayName()+" is working")
+			out = append(out, f.workerLabel(m)+" is working")
 		}
 	}
 	openCard := func(x *Item) bool {

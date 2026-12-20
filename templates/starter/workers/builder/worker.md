@@ -1,5 +1,9 @@
 ---
 workerRole: implement
+x-rig-roll:
+  scale:
+    lowest: 1
+    highest: 1
 ---
 ## Role
 

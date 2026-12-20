@@ -20,13 +20,19 @@ import (
 //go:embed rigroll-tools.ts
 var toolsExtension []byte
 
-// Member is one standing agent of the team: a worker of the factory's
-// definition and the Pi process that plays it.
+// Member is one copy of a role: one Pi process playing a worker of the
+// factory's definition (roles.go).
 type Member struct {
 	f     *Factory
-	Name  string // the worker's folder name
-	Role  string // the worker's role in the spec
-	Index int
+	Name  string // the role: the worker's folder name
+	Copy  string // the copy's own name: builder-2, or lead for the Lead
+	N     int    // the copy's number
+	Kind  string // the worker's workerRole in the spec
+	Index int    // the role's place in the team
+	role  *Role
+	// session is the session line the copy is on (a key of State.Sessions);
+	// empty for its role's own chat. Guarded by the factory's mu.
+	session string
 
 	askMu   sync.Mutex // the engine asks one thing at a time
 	startMu sync.Mutex
@@ -91,9 +97,10 @@ func (f *Factory) rebuilds(m *Member) bool {
 func (f *Factory) memberEnv(m *Member) []string {
 	// rig-roll keeps members' sessions by id and does its own handover, so
 	// an extension that replaces the session behind its back is turned off.
-	env := []string{"PI_AUTO_HANDOVER_ENABLED=0"}
+	env := []string{"PI_AUTO_HANDOVER_ENABLED=0", "RIGROLL_ROLE=" + m.Name, "RIGROLL_COPY=" + m.Copy}
 	if f.opt.Env != nil {
-		env = append(env, f.opt.Env(m.Name)...)
+		// The copy's own name: its tools act as that copy, of its role.
+		env = append(env, f.opt.Env(m.Copy)...)
 	}
 	if f.rebuilds(m) {
 		env = append(env, "RIGROLL_CAN_REBUILD=1")
@@ -186,6 +193,7 @@ func (m *Member) start() error {
 	prompt := f.composePrompt(m, dir)
 	ms := *m.state()
 	ms.ToolsOff = append([]string(nil), ms.ToolsOff...)
+	sessionID := m.sess().ID
 	f.mu.Unlock()
 	run := filepath.Join(f.dir, "run")
 	agents := filepath.Join(f.dir, "agents")
@@ -194,11 +202,11 @@ func (m *Member) start() error {
 			return err
 		}
 	}
-	promptFile := filepath.Join(run, m.Name+".prompt.md")
+	promptFile := filepath.Join(run, m.Copy+".prompt.md")
 	if err := store.WriteFile(promptFile, []byte(prompt)); err != nil {
 		return err
 	}
-	args := []string{"--session-id", ms.SessionID, "--session-dir", filepath.Join(f.dir, "sessions"), "--append-system-prompt", promptFile}
+	args := []string{"--session-id", sessionID, "--session-dir", filepath.Join(f.dir, "sessions"), "--append-system-prompt", promptFile}
 	if f.opt.AgentDir != "" {
 		args = append([]string{"--agent-dir", f.opt.AgentDir}, args...)
 	}
@@ -251,14 +259,14 @@ func (m *Member) start() error {
 		args = append(args, "-e", ext)
 	}
 	if f.opt.ExtraArgs != nil {
-		args = append(args, f.opt.ExtraArgs(m.Name)...)
+		args = append(args, f.opt.ExtraArgs(m.Copy)...)
 	}
 	env := f.memberEnv(m)
-	raw, err := os.OpenFile(filepath.Join(agents, m.Name+".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	raw, err := os.OpenFile(filepath.Join(agents, m.Copy+".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
 	}
-	errLog, err := os.OpenFile(filepath.Join(agents, m.Name+".stderr.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	errLog, err := os.OpenFile(filepath.Join(agents, m.Copy+".stderr.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		raw.Close()
 		return err
@@ -312,7 +320,7 @@ func (m *Member) start() error {
 	} else {
 		select {
 		case <-p.Done():
-			return fmt.Errorf("%s's Pi ended as it started. %s", m.Name, m.stderrTail())
+			return fmt.Errorf("%s's Pi ended as it started. %s", m.Copy, m.stderrTail())
 		default:
 		}
 	}
@@ -389,7 +397,7 @@ func (m *Member) exited(p *pirun.Proc) {
 	}
 	m.mu.Unlock()
 	if !closing {
-		m.f.emit(Event{Kind: "error", Member: m.Name, Text: "This member's Pi ended unexpectedly. The next message starts it again with the same session. " + m.stderrTail()})
+		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "This member's Pi ended unexpectedly. The next message starts it again with the same session. " + m.stderrTail()})
 	}
 	m.f.emitMember(m)
 	m.f.changed()
@@ -430,7 +438,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		}
 		e.Decode(&u)
 		if u.E.Type == "text_delta" && u.E.Delta != "" {
-			f.emit(Event{Kind: "delta", Member: m.Name, Text: u.E.Delta})
+			f.emit(Event{Kind: "delta", Member: m.Name, Copy: m.Copy, Text: u.E.Delta})
 		}
 	case "message_end":
 		var msg struct {
@@ -473,7 +481,7 @@ func (m *Member) onEvent(e pirun.Event) {
 				m.runText = text
 			}
 			m.mu.Unlock()
-			f.emit(Event{Kind: "text", Member: m.Name, Text: text})
+			f.emit(Event{Kind: "text", Member: m.Name, Copy: m.Copy, Text: text})
 		}
 		m.mu.Lock()
 		m.runErr = ""
@@ -485,7 +493,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		}
 		m.mu.Unlock()
 		if msg.Message.StopReason == "error" {
-			f.emit(Event{Kind: "error", Member: m.Name, Text: "The model call failed: " + msg.Message.ErrorMessage})
+			f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The model call failed: " + msg.Message.ErrorMessage})
 		}
 	case "tool_execution_start":
 		var t struct {
@@ -505,7 +513,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		if code, ok := t.Args["code"].(string); ok {
 			raw = []byte(code)
 		}
-		f.emit(Event{Kind: "tool", Member: m.Name, Tool: t.Name, ID: t.ID, Text: argsSaid(t.Args), Raw: clip(string(raw), 8000)})
+		f.emit(Event{Kind: "tool", Member: m.Name, Copy: m.Copy, Tool: t.Name, ID: t.ID, Text: argsSaid(t.Args), Raw: clip(string(raw), 8000)})
 	case "tool_execution_end":
 		var t struct {
 			ID     string `json:"toolCallId"`
@@ -521,7 +529,7 @@ func (m *Member) onEvent(e pirun.Event) {
 				out = append(out, c.Text)
 			}
 		}
-		f.emit(Event{Kind: "tool_end", Member: m.Name, ID: t.ID, Bad: t.IsError, Raw: clip(strings.Join(out, "\n"), 4000)})
+		f.emit(Event{Kind: "tool_end", Member: m.Name, Copy: m.Copy, ID: t.ID, Bad: t.IsError, Raw: clip(strings.Join(out, "\n"), 4000)})
 	case "agent_settled":
 		var s struct{ Aborted bool }
 		e.Decode(&s)
@@ -544,15 +552,15 @@ func (m *Member) onEvent(e pirun.Event) {
 	case "extension_error":
 		var x struct{ Error string }
 		e.Decode(&x)
-		f.emit(Event{Kind: "error", Member: m.Name, Text: "An extension failed: " + x.Error})
+		f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "An extension failed: " + x.Error})
 	case "auto_retry_start":
 		var x struct {
 			ErrorMessage string `json:"errorMessage"`
 		}
 		e.Decode(&x)
-		f.emit(Event{Kind: "note", Member: m.Name, Text: "The model call failed and is being tried again: " + x.ErrorMessage})
+		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "The model call failed and is being tried again: " + x.ErrorMessage})
 	case "compaction_start":
-		f.emit(Event{Kind: "note", Member: m.Name, Text: "Summarising older messages to make room in the context."})
+		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Summarising older messages to make room in the context."})
 	}
 }
 
@@ -622,7 +630,8 @@ func (m *Member) refreshStats() {
 	if ms.SessionCost == nil {
 		ms.SessionCost = map[string]float64{}
 	}
-	if d := s.Cost - ms.SessionCost[ms.SessionID]; d > 0 {
+	sid := m.sess().ID
+	if d := s.Cost - ms.SessionCost[sid]; d > 0 {
 		f.st.Spend[today()] += d
 		ms.Cost += d
 		// The cost goes to the task the member works for: the one task
@@ -638,7 +647,7 @@ func (m *Member) refreshStats() {
 			f.saveItem(it)
 		}
 	}
-	ms.SessionCost[ms.SessionID] = s.Cost
+	ms.SessionCost[sid] = s.Cost
 	f.saveState()
 	f.mu.Unlock()
 	m.mu.Lock()
@@ -714,7 +723,9 @@ func (m *Member) askLocked(text string, images []Image) (reply string, aborted b
 			return "", false, errClosed
 		}
 		m.mu.Lock()
-		if m.busy {
+		if m.busy || m.needRestart && tries < 6 {
+			// Busy again, or put on another session while it worked: look
+			// again, so ensure starts it on the right one.
 			m.mu.Unlock()
 			continue
 		}
@@ -857,26 +868,51 @@ func (m *Member) overThreshold() bool {
 	return at > 0 && m.proc != nil && m.ctx.Tokens >= at
 }
 
-// useSession puts the member on the session with the given id from its
-// next request, in the folder work (relative to .rig-roll; empty for the
-// shared worktree). The session stays in the folder it was made in. A
-// member that is working stays where it is.
+// useSession puts the copy on the session line with the given root id from
+// its next request, in the folder work (relative to .rig-roll; empty for
+// the shared worktree). The session keeps its own fresh starts and handover
+// note, and stays in the folder it was made in. Another copy of the role
+// that was on it lets go of it.
 func (m *Member) useSession(id, work, why string) {
 	f := m.f
 	f.mu.Lock()
-	ms := m.state()
-	if ms.SessionID == id || strings.HasPrefix(ms.SessionID, id+".") {
-		f.mu.Unlock()
-		return
-	}
-	ms.SessionID, ms.Fresh, ms.Handover, ms.Work = id, 0, "", work
-	f.saveState()
+	changed := f.putOnSession(m, id, work)
 	f.mu.Unlock()
+	if changed {
+		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: why})
+	}
+}
+
+// putOnSession is useSession with f.mu held; it reports whether the copy
+// moved.
+func (f *Factory) putOnSession(m *Member, id, work string) bool {
+	s := f.st.Sessions[id]
+	if s == nil {
+		s = &SessionState{ID: id}
+		f.st.Sessions[id] = s
+	}
+	if id != f.chatSession(m.Name) {
+		s.Work = work
+	}
+	if m.sessKey() == id {
+		return false
+	}
+	for _, o := range m.role.copies {
+		if o != m && o.sessKey() == id {
+			o.session = "-" // on a scratch session of its own until it is put on one
+			o.mu.Lock()
+			o.needRestart = true
+			o.ctx = ContextUsage{}
+			o.mu.Unlock()
+		}
+	}
+	m.session = id
+	f.saveState()
 	m.mu.Lock()
 	m.needRestart = true
 	m.ctx = ContextUsage{}
 	m.mu.Unlock()
-	f.emit(Event{Kind: "note", Member: m.Name, Text: why})
+	return true
 }
 
 // HandoverPrompt asks a member for the note it starts its next session with.
@@ -902,7 +938,7 @@ func (m *Member) freshLocked(why string) error {
 	f := m.f
 	note := ""
 	if m.running() != nil {
-		m.f.emit(Event{Kind: "note", Member: m.Name, Text: "Starting a fresh session because " + why + ". Asking for a handover note first."})
+		m.f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Starting a fresh session because " + why + ". Asking for a handover note first."})
 		reply, aborted, err := m.askLocked(HandoverPrompt, nil)
 		if err != nil {
 			return err
@@ -913,19 +949,18 @@ func (m *Member) freshLocked(why string) error {
 		note = strings.TrimSpace(reply)
 	}
 	f.mu.Lock()
-	ms := m.state()
-	root, _, _ := strings.Cut(ms.SessionID, ".")
-	ms.Fresh++
-	id := fmt.Sprintf("%s.%d", root, ms.Fresh)
-	ms.SessionID = id
-	ms.Handover = note
+	s := m.sess()
+	s.Fresh++
+	id := fmt.Sprintf("%s.%d", m.sessKey(), s.Fresh)
+	s.ID = id
+	s.Handover = note
 	f.saveState()
 	f.mu.Unlock()
 	m.mu.Lock()
 	m.needRestart = true
 	m.ctx = ContextUsage{}
 	m.mu.Unlock()
-	f.emit(Event{Kind: "note", Member: m.Name, Text: "Fresh session " + id + ". It starts from the member's prompt and its handover note."})
+	f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Fresh session " + id + ". It starts from the member's prompt and its handover note."})
 	f.emitMember(m)
 	return m.ensure()
 }
@@ -939,7 +974,7 @@ func (m *Member) Compact(instructions string) error {
 	if p == nil {
 		return errors.New("This member's Pi is not running, so there is nothing to compact.")
 	}
-	m.f.emit(Event{Kind: "note", Member: m.Name, Text: "Compacting the context."})
+	m.f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Compacting the context."})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	cmd := map[string]any{"type": "compact"}

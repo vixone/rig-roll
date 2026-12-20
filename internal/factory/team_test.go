@@ -121,7 +121,7 @@ func TestNotesAreInTheComposedPrompt(t *testing.T) {
 		t.Fatal("an empty note was kept")
 	}
 	f.Say("builder", "hello", "")
-	prompt := filepath.Join(f.dir, "run", "builder.prompt.md")
+	prompt := filepath.Join(f.dir, "run", "builder-1.prompt.md")
 	waitFor(t, "prompt", func() bool { b, _ := os.ReadFile(prompt); return strings.Contains(string(b), "## Your notes") })
 	b, _ := os.ReadFile(prompt)
 	if !strings.Contains(string(b), "(N-1) Run the tests with go test ./...") || !strings.Contains(string(b), "## Working with the team") {

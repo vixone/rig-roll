@@ -16,7 +16,7 @@ import (
 // implement, or nil. The caller holds f.mu.
 func (f *Factory) implementStage() *ofs.Stage {
 	for _, s := range f.def.Blueprint.Root.Stages {
-		if m := f.member(s.Worker); m != nil && m.Role == "implement" {
+		if m := f.member(s.Worker); m != nil && m.Kind == "implement" {
 			return s
 		}
 	}
@@ -94,7 +94,7 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 		}
 		b.WriteString("\n\n")
 	}
-	if m := f.member(s.Worker); m != nil && m.Role == "review" && f.git {
+	if m := f.member(s.Worker); m != nil && m.Kind == "review" && f.git {
 		if c := it.Run.Conflict; c != nil && c.Phase == "review" {
 			b.WriteString(f.conflictReview(it))
 		}

@@ -106,10 +106,14 @@ func (f *Factory) RemoveNote(member, id string) error {
 // restartWhenIdle has a member's Pi start again with a fresh composed prompt
 // before its next request; its session continues.
 func (f *Factory) restartWhenIdle(member string) {
-	if m := f.Member(member); m != nil {
-		m.mu.Lock()
-		m.needRestart = true
-		m.mu.Unlock()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r := f.role(f.roleOf(member)); r != nil {
+		for _, m := range r.copies {
+			m.mu.Lock()
+			m.needRestart = true
+			m.mu.Unlock()
+		}
 	}
 }
 
@@ -145,22 +149,39 @@ func (f *Factory) currentConversation(m *Member, about string) *Item {
 	return nil
 }
 
-// MessageMember delivers one member's message to another.
+// MessageMember delivers one member's message to another (spec section 7).
+// from is the sender's copy (or role); to is a role, which the message
+// reaches on the copy on the task it is about (or the role's chat when it
+// is about none), or one copy by its own name.
 func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return "", errors.New("The message is empty.")
 	}
-	src, dst := f.Member(from), f.Member(to)
+	f.mu.Lock()
+	src := f.member(from)
+	var direct *Member // to names one copy
+	dstRole := f.role(to)
+	if dstRole == nil {
+		if direct = f.copyNamed(to); direct != nil {
+			dstRole = direct.role
+		}
+	}
+	stopped := f.stoppedCopy(to)
+	f.mu.Unlock()
 	if src == nil {
 		return "", fmt.Errorf("There is no member %q.", from)
 	}
-	if dst == nil {
+	if stopped != nil {
+		return "", stopped
+	}
+	if dstRole == nil {
 		return "", fmt.Errorf("There is no member %q. The members are: %s.", to, strings.Join(f.MemberNames(), ", "))
 	}
-	if dst == src {
+	if direct == src || direct == nil && dstRole == src.role && len(dstRole.copies) == 1 {
 		return "", errors.New("That is you.")
 	}
+	from, to = src.Name, dstRole.Name
 	f.mu.Lock()
 	if f.overLimit() {
 		err := f.errSpendLimit()
@@ -201,26 +222,45 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 		f.saveItem(conv)
 		prefix = " about " + conv.ID + " " + conv.Title
 	}
-	srcName := src.displayName()
+	srcName, srcAddr := f.workerLabel(src), src.Name
+	if srcName != src.displayName() {
+		srcAddr = src.Copy // a role with several copies: the reply finds this one
+	}
+	dstName := f.memberName(to)
+	if direct != nil {
+		dstName = direct.copyLabel()
+	}
 	f.mu.Unlock()
 	f.emit(Event{Kind: "msg", Member: to, Text: text, From: from, About: idOf(conv)})
-	f.emit(Event{Kind: "note", Member: from, Text: "Sent to " + dst.DisplayName() + ": " + clip(text, 300)})
-	msg := fmt.Sprintf("From %s (%s)%s:\n\n%s\n\nIf %s needs an answer, reply with the message_member tool.", srcName, from, prefix, text, srcName)
-	if dst.Name == f.Lead() {
+	f.emit(Event{Kind: "note", Member: from, Copy: src.Copy, Text: "Sent to " + dstName + ": " + clip(text, 300)})
+	msg := fmt.Sprintf("From %s (%s)%s:\n\n%s\n\nIf %s needs an answer, reply with the message_member tool.", srcName, srcAddr, prefix, text, srcName)
+	switch {
+	case to == f.Lead():
 		// The Lead takes it as a turn of its own, in order.
 		f.queueLeadNote(idOf(conv), "member", msg, "", false, nil)
-	} else if err := dst.say(msg, ""); err != nil {
-		return "", err
-	}
-	if conv != nil {
-		dst.mu.Lock()
-		if dst.current == "" {
-			dst.current = conv.ID
+	case direct != nil:
+		if err := direct.say(msg, ""); err != nil {
+			return "", err
 		}
-		dst.mu.Unlock()
+		if conv != nil {
+			direct.mu.Lock()
+			if direct.current == "" {
+				direct.current = conv.ID
+			}
+			direct.mu.Unlock()
+		}
+	default:
+		queued, err := f.deliver(to, idOf(conv), msg, "", nil)
+		if err != nil {
+			return "", err
+		}
+		if queued {
+			f.changed()
+			return "Queued for " + dstName + ": all copies are busy. It is given to the first that is free.", nil
+		}
 	}
 	f.changed()
-	return "Delivered to " + dst.DisplayName() + ".", nil
+	return "Delivered to " + dstName + ".", nil
 }
 
 func idOf(it *Item) string {
@@ -254,6 +294,7 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 	if m == nil {
 		return "", fmt.Errorf("There is no member %q.", member)
 	}
+	member = m.Name // the card belongs to the role: any copy can take its answer
 	f.mu.Lock()
 	conv := f.currentConversation(m, about)
 	target := conv
@@ -280,7 +321,7 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 		target.Summary = "Waiting on the Lead: " + question
 		f.saveItem(target)
 		var b strings.Builder
-		fmt.Fprintf(&b, "[%s] %s asks (card %s): %s\n", target.ID, m.displayName(), d.ID, question)
+		fmt.Fprintf(&b, "[%s] %s asks (card %s): %s\n", target.ID, f.workerLabel(m), d.ID, question)
 		if len(ev) > 0 {
 			b.WriteString("Facts:\n")
 			for _, e := range ev {
@@ -314,6 +355,7 @@ func (f *Factory) SendFile(member, path, caption string) (string, error) {
 	if m == nil {
 		return "", fmt.Errorf("There is no member %q.", member)
 	}
+	member = m.Name
 	if !filepath.IsAbs(path) {
 		// Relative to the folder the member's Pi runs in.
 		m.mu.Lock()
@@ -337,7 +379,7 @@ func (f *Factory) SendFile(member, path, caption string) (string, error) {
 		f.saveItem(conv)
 	}
 	f.mu.Unlock()
-	f.emit(Event{Kind: "file", Member: member, Text: strings.TrimSpace(caption), Raw: abs})
+	f.emit(Event{Kind: "file", Member: member, Copy: m.Copy, Text: strings.TrimSpace(caption), Raw: abs})
 	f.changed()
 	return "The owner can see " + abs + " now.", nil
 }

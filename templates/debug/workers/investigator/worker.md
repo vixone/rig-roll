@@ -2,6 +2,9 @@
 workerRole: triage
 x-rig-roll:
   tools: [read, grep, find, ls]
+  scale:
+    lowest: 1
+    highest: 1
 ---
 ## Role
 

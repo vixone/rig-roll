@@ -18,18 +18,36 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	var b strings.Builder
 	b.WriteString(strings.TrimSpace(w.Prompt))
 	b.WriteString("\n\n## How this team works\n\n")
-	fmt.Fprintf(&b, "You are %s, a member of the factory %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", m.displayName(), f.Name, f.Project)
+	if f.workerLabel(m) != m.displayName() {
+		fmt.Fprintf(&b, "You are %s, a copy of %s, in the factory %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", m.copyLabel(), m.displayName(), f.Name, f.Project)
+	} else {
+		fmt.Fprintf(&b, "You are %s, a member of the factory %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", m.displayName(), f.Name, f.Project)
+	}
 	b.WriteString("The members:\n")
-	for _, o := range f.members {
-		role := o.Role
-		if o.Name == f.def.Foreman {
+	several := false
+	for _, r := range f.roles {
+		o := r.copies[0]
+		role := r.Kind
+		if r.Name == f.def.Foreman {
 			role = "leads the team"
 		}
 		you := ""
-		if o == m {
+		if r == m.role {
 			you = " (you)"
 		}
-		fmt.Fprintf(&b, "- %s%s: worker %s, %s\n", o.displayName(), you, o.Name, role)
+		count := ""
+		if r.Name != f.def.Foreman && (r.Highest > 1 || len(r.copies) > 1) {
+			several = true
+			var names []string
+			for _, c := range r.copies {
+				names = append(names, c.Copy)
+			}
+			count = fmt.Sprintf(", %d %s now (%s; lowest %d, highest %d)", len(r.copies), plural2(len(r.copies), "copy", "copies"), strings.Join(names, ", "), r.Lowest, r.Highest)
+		}
+		fmt.Fprintf(&b, "- %s%s: worker %s, %s%s\n", o.displayName(), you, r.Name, role, count)
+	}
+	if several {
+		b.WriteString("\nA member may run as several copies, each on a task of its own (builder-1, builder-2). The copies share the member's prompt and notes. A message to a member (message_member to builder) about a task reaches the copy on that task, and one about no task reaches the member's own chat; a message to one copy by its name (builder-2) reaches only that copy.\n")
 	}
 	b.WriteString("\nWork arrives from rig-roll as stage briefs. Each names a task (T-1, T-2, ...): one thing the owner asked the team to do. The factory's blueprint decides which stage comes next. Your last message of a turn is your hand-over: the next member, or the Lead, is given exactly that message, so make it complete and plain.\n\n")
 	if f.git && dir != f.work {
@@ -79,7 +97,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			fmt.Fprintf(&b, "- (%s) %s\n", n.ID, strings.ReplaceAll(strings.TrimSpace(n.Text), "\n", "\n  "))
 		}
 	}
-	if note := f.st.Members[m.Name].Handover; note != "" {
+	if note := m.sess().Handover; note != "" {
 		fmt.Fprintf(&b, "\n## Your handover note from your previous session\n\n%s\n", strings.TrimSpace(note))
 	}
 	return b.String()
@@ -348,4 +366,11 @@ func (f *Factory) SetPromptSections(member string, sec map[string]string) error 
 		return err
 	}
 	return f.Reload()
+}
+
+func plural2(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }

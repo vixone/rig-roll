@@ -40,7 +40,7 @@ export default function (pi: any) {
 		parameters: {
 			type: "object",
 			properties: {
-				to: str("The member's worker name, e.g. builder"),
+				to: str("The member's worker name, e.g. builder (its copy on the task reaches it), or one copy by name, e.g. builder-2"),
 				text: str("The message"),
 				about: opt("The task or item it is about, e.g. T-3 (optional; defaults to the one you work on)"),
 			},

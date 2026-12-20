@@ -29,6 +29,9 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, errors.New("There is no such factory or member."))
 		return
 	}
+	// member is the copy that calls (builder-2); notes, tools and the
+	// Lead's rights belong to its role (builder).
+	copyName, member := member, f.RoleOf(member)
 	var in struct {
 		To, Text, About, Question, ID, Path, Caption, State, Summary, Title, Card, Answer, Where, Ref, Reason string
 		Evidence                                                                                              []string
@@ -42,9 +45,9 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch r.PathValue("tool") {
 	case "message_member":
-		out, err = f.MessageMember(member, in.To, in.Text, in.About)
+		out, err = f.MessageMember(copyName, in.To, in.Text, in.About)
 	case "ask_owner":
-		out, err = f.AskOwner(member, in.Question, in.Evidence, in.About)
+		out, err = f.AskOwner(copyName, in.Question, in.Evidence, in.About)
 	case "note_add":
 		var n factory.Note
 		if n, err = f.AddNote(member, in.Text); err == nil {
@@ -66,7 +69,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 			out = "Removed " + in.ID + "."
 		}
 	case "send_file":
-		out, err = f.SendFile(member, in.Path, in.Caption)
+		out, err = f.SendFile(copyName, in.Path, in.Caption)
 	case "item_update":
 		out, err = f.UpdateItem(member, in.ID, in.State, in.Summary)
 	case "task_create":
