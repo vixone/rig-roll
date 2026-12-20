@@ -100,6 +100,23 @@ func (f *Factory) enqueue(id string) {
 	f.st.Queue = append(f.st.Queue, id)
 }
 
+// requeue puts a task back in line by its number: ahead of every newer
+// task, so one opened while it was stopping does not take its turn. A task
+// already in line keeps its place.
+func (f *Factory) requeue(id string) {
+	if f.isActive(id) || inList(f.st.Queue, id) {
+		return
+	}
+	n := idNum(id)
+	for i, q := range f.st.Queue {
+		if idNum(q) > n {
+			f.st.Queue = append(f.st.Queue[:i], append([]string{id}, f.st.Queue[i:]...)...)
+			return
+		}
+	}
+	f.st.Queue = append(f.st.Queue, id)
+}
+
 func (f *Factory) dequeue(id string) {
 	q := f.st.Queue[:0]
 	for _, x := range f.st.Queue {
@@ -239,7 +256,7 @@ func (f *Factory) drive(id string) {
 		if it := f.items[id]; it != nil && it.Run != nil && it.Run.Paused != "" && it.Run.Paused != "closed" && it.Run.Step != "done" {
 			// Keep it in line for when the owner answers.
 			if it.Run.Paused == "decision" {
-				f.enqueue(id)
+				f.requeue(id)
 			}
 		} else if it != nil && it.Run != nil && it.Run.Paused == "" && it.Run.Step != "done" && it.State != "done" && !f.isClosed() {
 			// The owner answered while the run was still stopping (its

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"rigroll/internal/pirun/pitest"
@@ -272,4 +273,17 @@ func TestAnOpenMergeCardKeepsItsTurnAfterARestart(t *testing.T) {
 	}
 	delete(f.items, "T-5")
 	delete(f.items, "T-2")
+}
+
+// A task that stops on a card goes back in line by its number, so a task
+// opened while it was stopping does not take its turn.
+func TestAStoppedTaskKeepsItsPlaceInLine(t *testing.T) {
+	f := &Factory{items: map[string]*Item{}}
+	f.st.Queue = []string{"T-2", "T-4"}
+	f.requeue("T-3")
+	f.requeue("T-1")
+	f.requeue("T-2") // already in line: stays where it is
+	if got := strings.Join(f.st.Queue, " "); got != "T-1 T-2 T-3 T-4" {
+		t.Fatalf("queue %s", got)
+	}
 }
