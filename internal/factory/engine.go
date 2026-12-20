@@ -891,7 +891,7 @@ func (f *Factory) autoAnswer(it *Item, d *Decision) bool {
 	default:
 		return false // gate is skipped before it is asked; spend and ask are the owner's
 	}
-	d.Answer, d.AnsweredAt, d.Auto = "yes", now(), true
+	d.Answer, d.AnsweredAt, d.Auto, d.By = "yes", now(), true, "auto"
 	if d.Kind == "talk" {
 		it.Talk = 0
 	}
