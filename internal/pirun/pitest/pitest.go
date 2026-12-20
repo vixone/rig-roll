@@ -39,7 +39,9 @@ type Rule struct {
 	DelayMs int              `json:"delayMs,omitempty"`
 	Exit    bool             `json:"exit,omitempty"`
 	Once    bool             `json:"once,omitempty"`
-	Write   *Write           `json:"write,omitempty"`
+	// Fail ends the turn on a failed model call with this message.
+	Fail  string `json:"fail,omitempty"`
+	Write *Write `json:"write,omitempty"`
 }
 
 // Write makes the fake write a file during its turn.

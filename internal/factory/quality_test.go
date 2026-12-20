@@ -124,3 +124,31 @@ func TestTierModelsForNewMembers(t *testing.T) {
 		}
 	}
 }
+
+// A reviewer whose model call fails gave no review: the run stops and says
+// why, and no merge card is offered as if the work had been reviewed.
+func TestAFailedModelCallIsNoReview(t *testing.T) {
+	dir := project(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
+	work := filepath.Join(dir, ".rig-roll", "work")
+	pitest.Use(t,
+		pitest.Rule{Match: "Is this small?", Reply: "SIZE: normal"},
+		pitest.Rule{Match: `Stage "understand"`, Reply: "PLAN: add a file."},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: filepath.Join(work, "new.txt"), Text: "new\n"}},
+		pitest.Rule{Match: `Stage "review"`, Fail: "Your subscription has ended."},
+	)
+	f := open(t, dir)
+	f.Say("lead", "Add a file", "")
+	waitFor(t, "the run stops", func() bool { c := item(t, f, "C-1"); return c.Run.Paused == "stopped" })
+	c := item(t, f, "C-1")
+	if d := pending(c); d != nil && d.Kind == "merge" {
+		t.Fatal("a merge card came after a failed review")
+	}
+	if !strings.Contains(c.Summary, "subscription has ended") || !strings.Contains(c.Summary, "Reviewer") {
+		t.Fatalf("summary does not say why: %q", c.Summary)
+	}
+	// The reviewer was given the whole change to read.
+	diff, err := os.ReadFile(filepath.Join(f.convDir("C-1"), "diff.patch"))
+	if err != nil || !strings.Contains(string(diff), "new.txt") {
+		t.Fatalf("diff.patch: %v %q", err, diff)
+	}
+}

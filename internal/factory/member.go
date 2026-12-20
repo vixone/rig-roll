@@ -39,6 +39,8 @@ type Member struct {
 	idle        chan struct{} // closed while the member is not working
 	runText     string        // the last thing said in the current run
 	lastText    string        // the last thing said in the last finished run
+	runErr      string        // the model error the current run's last message ended on
+	lastErr     string        // the same for the last finished run
 	aborted     bool
 	activity    string // what the engine has it on, e.g. "Working on T-4"
 	replyTo     string // a conversation the member's next answer belongs to
@@ -418,6 +420,15 @@ func (m *Member) onEvent(e pirun.Event) {
 			m.mu.Unlock()
 			f.emit(Event{Kind: "text", Member: m.Name, Text: text})
 		}
+		m.mu.Lock()
+		m.runErr = ""
+		if msg.Message.StopReason == "error" {
+			m.runErr = msg.Message.ErrorMessage
+			if m.runErr == "" {
+				m.runErr = "no reason was given"
+			}
+		}
+		m.mu.Unlock()
 		if msg.Message.StopReason == "error" {
 			f.emit(Event{Kind: "error", Member: m.Name, Text: "The model call failed: " + msg.Message.ErrorMessage})
 		}
@@ -453,7 +464,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		var s struct{ Aborted bool }
 		e.Decode(&s)
 		m.mu.Lock()
-		m.lastText, m.aborted = m.runText, s.Aborted
+		m.lastText, m.lastErr, m.aborted = m.runText, m.runErr, s.Aborted
 		replyTo, text := m.replyTo, m.runText
 		m.replyTo = ""
 		m.mu.Unlock()
@@ -609,7 +620,7 @@ func (m *Member) askLocked(text string, images []Image) (reply string, aborted b
 			m.mu.Unlock()
 			continue
 		}
-		m.busy, m.idle, m.status, m.runText, m.aborted = true, make(chan struct{}), "working", "", false
+		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 		done := m.idle
 		m.mu.Unlock()
 		m.f.emitMember(m)
@@ -642,8 +653,18 @@ func (m *Member) askLocked(text string, images []Image) (reply string, aborted b
 			return "", false, errClosed
 		}
 		m.mu.Lock()
-		defer m.mu.Unlock()
-		return m.lastText, m.aborted, nil
+		text, failed, aborted := m.lastText, m.lastErr, m.aborted
+		model := ""
+		if m.liveModel != nil {
+			model = " on " + m.liveModel.String()
+		}
+		m.mu.Unlock()
+		if failed != "" && !aborted {
+			// A turn that ended on a failed model call is no answer, even
+			// when something was said before it failed.
+			return text, false, fmt.Errorf("%s's model call%s failed: %s. Change its model in Team models if it cannot work, then send a message about this to continue.", Title(m.Name), model, strings.TrimRight(failed, "."))
+		}
+		return text, aborted, nil
 	}
 }
 
@@ -672,7 +693,7 @@ func (m *Member) sayWith(text, replyTo string, images []Image) error {
 	m.mu.Lock()
 	working := m.busy
 	if !working {
-		m.busy, m.idle, m.status, m.runText, m.aborted = true, make(chan struct{}), "working", "", false
+		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 	}
 	if replyTo != "" {
 		m.replyTo = replyTo

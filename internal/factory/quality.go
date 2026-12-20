@@ -33,7 +33,7 @@ func (f *Factory) sizePrompt(it *Item) string {
 	st := f.implementStage()
 	return fmt.Sprintf(`# %s: %s
 
-A new conversation starts. The owner asked:
+A new task starts. The owner asked:
 
 %s
 
@@ -110,7 +110,12 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage) string {
 		} else {
 			b.WriteString("This factory has no check command, so rig-roll ran nothing. Say so in your report if the change needs tests run.\n")
 		}
-		fmt.Fprintf(&b, "The branch's whole change against where it started is in %s. Read all of it.\n\n", filepath.Join(f.convDir(it.ID), "diff.patch"))
+		diff := filepath.Join(f.convDir(it.ID), "diff.patch")
+		if st, err := os.Stat(diff); err == nil && st.Size() == 0 {
+			b.WriteString("The branch has no changes against the branch it merges into: there is nothing new to review. Say so plainly, and end with VERDICT: ready only if nothing was asked to change.\n\n")
+		} else {
+			fmt.Fprintf(&b, "The branch's whole change against where it started is in %s. Read all of it.\n\n", diff)
+		}
 		b.WriteString("Judge the diff and the check, not the builder's account of them. End your hand-over with one line: VERDICT: ready, or VERDICT: changes needed.\n\n")
 	}
 	return b.String()

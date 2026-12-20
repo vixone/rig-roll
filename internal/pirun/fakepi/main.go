@@ -30,6 +30,7 @@ type rule struct {
 	DelayMs int              `json:"delayMs"`
 	Exit    bool             `json:"exit"`
 	Once    bool             `json:"once"`
+	Fail    string           `json:"fail,omitempty"`
 	Write   *struct {
 		Path, Text string
 	} `json:"write"`
@@ -358,6 +359,12 @@ func turn(msg string) bool {
 			os.Exit(3)
 		}
 		reply = r.Reply
+		if r.Fail != "" {
+			// A model call that fails at once, as with a lapsed subscription.
+			emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "error", "errorMessage": r.Fail}})
+			emit(map[string]any{"type": "turn_end"})
+			return false
+		}
 		for i, t := range r.Tools {
 			callID := fmt.Sprintf("call-%d-%d", sess.Turns, i)
 			emit(map[string]any{"type": "tool_execution_start", "toolCallId": callID, "toolName": t["name"], "args": t["args"]})
