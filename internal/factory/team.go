@@ -178,10 +178,20 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 		if conv.Talk > TalkLimit {
 			d := &Decision{Kind: "talk", Question: fmt.Sprintf("The team has sent %d messages to each other in %s without a word from you. Let them go on?", TalkLimit, conv.ID),
 				Evidence: []string{"Yes lets them send another " + fmt.Sprint(TalkLimit) + ".", "No keeps delivery paused until you write in this conversation."}}
-			f.raiseCard(conv, d)
-			f.mu.Unlock()
-			f.changed()
-			return "", fmt.Errorf("Delivery is paused: the owner has been asked (%s) whether the team may go on talking.", d.ID)
+			if f.st.Config.Auto && autoAnswers(conv, "talk") < AutoLimit {
+				d.ID = f.nextID("D")
+				conv.Decisions = append(conv.Decisions, d)
+				f.autoAnswer(conv, d)
+				conv.State = "open"
+				if conv.pending() != nil {
+					conv.State = "waiting"
+				}
+			} else {
+				f.raiseCard(conv, d)
+				f.mu.Unlock()
+				f.changed()
+				return "", fmt.Errorf("Delivery is paused: the owner has been asked (%s) whether the team may go on talking.", d.ID)
+			}
 		}
 		conv.Blocks = append(conv.Blocks, Block{Who: from, To: to, Text: text, At: now()})
 		f.saveItem(conv)

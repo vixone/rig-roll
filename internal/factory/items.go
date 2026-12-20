@@ -62,6 +62,7 @@ type Decision struct {
 	Text       string   `json:"text,omitempty"`
 	AnsweredAt string   `json:"answeredAt"`
 	Used       bool     `json:"used,omitempty"` // the run has acted on the answer
+	Auto       bool     `json:"auto,omitempty"` // auto mode answered it
 	// Check is rig-roll's own check of the branch, on a merge card.
 	Check *CheckResult `json:"check,omitempty"`
 	// Files are the files the branch changed, on a merge card.
@@ -587,6 +588,7 @@ type Summary struct {
 	SpendLimit float64 `json:"spendLimit"` // today's, with what the owner raised
 	BaseLimit  float64 `json:"baseLimit"`  // as set in Factory config
 	Route      bool    `json:"route"`
+	Auto       bool    `json:"auto"`
 }
 
 // Summary describes the factory for the hub and the factory page's top bar.
@@ -595,7 +597,7 @@ func (f *Factory) Summary() Summary {
 	defer f.mu.Unlock()
 	s := Summary{ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
 		Git: f.git, Work: f.work, Template: f.def.Name, HandoverAt: f.st.Config.handoverAt(),
-		Check: f.st.Config.Check, SpendLimit: f.limitToday(), BaseLimit: f.st.Config.spendLimit(), Route: !f.st.Config.NoRoute}
+		Check: f.st.Config.Check, SpendLimit: f.limitToday(), BaseLimit: f.st.Config.spendLimit(), Route: !f.st.Config.NoRoute, Auto: f.st.Config.Auto}
 	if s.Waiting == nil {
 		s.Waiting = []Waiting{}
 	}

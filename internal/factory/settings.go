@@ -133,6 +133,7 @@ type ConfigPatch struct {
 	Check      *string  `json:"check"`
 	SpendLimit *float64 `json:"spendLimit"`
 	Route      *bool    `json:"route"`
+	Auto       *bool    `json:"auto"`
 }
 
 // PatchConfig changes the factory's name or its handover limit.
@@ -157,6 +158,9 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		v := *p.SpendLimit
 		f.st.Config.SpendLimit = &v
 		f.st.Config.StoppedOn = ""
+	}
+	if p.Auto != nil {
+		f.st.Config.Auto = *p.Auto
 	}
 	if p.Route != nil {
 		f.st.Config.NoRoute = !*p.Route
