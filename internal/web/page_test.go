@@ -225,3 +225,35 @@ console.log(kept + ' | ' + [S.chatFull, S.showList, S.showChat].join() + ' | ' +
 		t.Error("draw must scroll the opened item into view in the list, then forget it")
 	}
 }
+
+func TestLinkFormChecksAndPlainWords(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "linkProblem") + fn(t, src, "linkErrorText") + fn(t, src, "linkWhenText") + `
+const dup = new Error('That link already exists.'); dup.status = 409;
+const bad = new Error('Pick two factories that exist.'); bad.status = 400;
+console.log(JSON.stringify([
+  linkProblem({ from: 'a', to: 'a' }), linkProblem({ from: '', to: 'b' }), linkProblem({ from: 'a', to: 'b' }),
+  linkErrorText(dup), linkErrorText(bad), linkErrorText(new Error('gone')),
+  linkWhenText('done'), linkWhenText('merged'), linkWhenText(''),
+]));
+`
+	want := `["Pick two different factories.","Pick a factory on each side.","","These two factories are already linked.","Pick two factories that exist.","gone","When a task is done.","When merged.",""]`
+	if got := node(t, js); got != want {
+		t.Fatalf("link form:\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestLinksPaneOffersLinkTwo(t *testing.T) {
+	src := pageScript(t)
+	for _, want := range []string{
+		"'Link two'",
+		"No links yet. A link passes finished work from one factory to the Lead of another.",
+		"api('POST', '/api/links'",
+		"S.modal === 'link' ? viewLinkForm() : null",
+		"'Ask me first'",
+	} {
+		if !strings.Contains(src, want) {
+			t.Fatalf("the page lacks %q", want)
+		}
+	}
+}
