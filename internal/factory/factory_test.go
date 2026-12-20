@@ -145,8 +145,10 @@ func TestLinearRunMergesOnYes(t *testing.T) {
 	}
 }
 
+// Without a member who implements, nobody can fix a conflict: the merge is
+// refused as it was.
 func TestRefusedMergeChangesNothing(t *testing.T) {
-	dir := project(t, linear, "analyst:spec", "builder:implement")
+	dir := project(t, linear, "analyst:spec", "builder:spec")
 	work := filepath.Join(dir, ".rig-roll", "work")
 	pitest.Use(t,
 		pitest.Rule{Match: `Stage "build"`, Reply: "Changed README.", Write: &pitest.Write{Path: filepath.Join(work, "README.md"), Text: "from the team\n"}},
