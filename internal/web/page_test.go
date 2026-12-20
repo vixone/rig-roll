@@ -201,3 +201,27 @@ console.log(document.activeElement === nu, JSON.stringify(nu.sel));
 		t.Errorf("got %q", got)
 	}
 }
+
+// Opening one item that waits on the owner (the waiting list on home, a
+// notification) shows the three columns, so its card can be answered. Opening
+// a factory without an item keeps the owner's layout.
+func TestOpeningAWaitingItemLeavesChatFullScreen(t *testing.T) {
+	src := pageScript(t)
+	js := `
+function syncAddress() {}
+function enter() {}
+function hubLead(id) { return id === 'a' ? 'lead' : ''; }
+const S = { fid: '', open: {}, items: {}, m: '', chatFull: true, showList: false, showChat: false };
+` + fn(t, src, "openFactory") + `
+openFactory('a', '', '');
+const kept = [S.chatFull, S.showList, S.showChat].join();
+openFactory('a', '', 'T-7');
+console.log(kept + ' | ' + [S.chatFull, S.showList, S.showChat].join() + ' | ' + S.open.lead + ' ' + S.reveal);
+`
+	if got := node(t, js); got != "true,false,false | false,true,true | T-7 T-7" {
+		t.Fatalf("layout after opening: %s", got)
+	}
+	if !strings.Contains(src, "S.reveal = ''") {
+		t.Error("draw must scroll the opened item into view in the list, then forget it")
+	}
+}
