@@ -127,7 +127,7 @@ func (f *Factory) tidyWork() {
 		return
 	}
 	for _, it := range f.items {
-		if it.Work == "" || !ended(it) || f.st.Running == it.ID {
+		if it.Work == "" || !ended(it) || f.isActive(it.ID) {
 			continue
 		}
 		if _, err := os.Stat(f.workOf(it)); err == nil {

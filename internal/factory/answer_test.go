@@ -57,7 +57,7 @@ func TestOwnWordsOnAMergeCardSayWhatTheTaskIsQueuedBehind(t *testing.T) {
 	f.Say("lead", "Add a file", "")
 	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	f.Say("lead", "Something else", "")
-	waitFor(t, "T-2 running", func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.st.Running == "T-2" })
+	waitFor(t, "T-2 running", func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.isActive("T-2") })
 	if err := f.AnswerWith(pending(item(t, f, "T-1")).ID, "other", "checks are still failing, fix them", false); err != nil {
 		t.Fatal(err)
 	}

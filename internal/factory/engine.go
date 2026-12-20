@@ -44,6 +44,9 @@ type Run struct {
 	// counts how often a merge was sent back for one in this task.
 	Conflict *ConflictFix `json:"conflict,omitempty"`
 	Fixes    int          `json:"fixes,omitempty"`
+	// Members is the member the task had for each role (see poolKey), so
+	// a later stage of the same role goes back to it when it is free.
+	Members map[string]string `json:"members,omitempty"`
 }
 
 // ConflictFix is a merge that was refused for a conflict and sent back to
@@ -91,7 +94,7 @@ func (f *Factory) enqueue(id string) {
 			return
 		}
 	}
-	if f.st.Running == id {
+	if f.isActive(id) {
 		return
 	}
 	f.st.Queue = append(f.st.Queue, id)
@@ -117,10 +120,14 @@ func (f *Factory) wakeEngine() {
 // resumeRuns puts conversations that were mid-run when the server stopped
 // back in line. A stage that was sent and not answered is sent again.
 func (f *Factory) resumeRuns() {
+	var was []string
 	if r := f.st.Running; r != "" {
-		f.st.Queue = append([]string{r}, f.st.Queue...)
+		was = append(was, r)
 		f.st.Running = ""
 	}
+	was = append(was, f.st.Active...)
+	f.st.Active = nil
+	f.st.Queue = append(was, f.st.Queue...)
 	// Any conversation that is not finished belongs in line, in id order
 	// after those already waiting, even if the queue was not saved in time.
 	var rest []string
@@ -159,26 +166,33 @@ func (f *Factory) loop() {
 		case <-f.wake:
 		}
 		for {
-			id := f.nextRunnable()
-			if id == "" {
-				break
-			}
-			f.drive(id)
 			select {
 			case <-f.closed:
 				return
 			default:
 			}
+			id := f.nextRunnable()
+			if id == "" {
+				break
+			}
+			// Each task is driven on its own, side by side with the others.
+			f.engine.Add(1)
+			go func() {
+				defer f.engine.Done()
+				f.drive(id)
+				f.wakeEngine() // a place is free
+			}()
 		}
 	}
 }
 
-// nextRunnable picks the conversation to work on: the first in line that is
-// not paused.
+// nextRunnable picks the next conversation to work on, while fewer run
+// than may: the first in line that is not paused, and not waiting for
+// another task's merge.
 func (f *Factory) nextRunnable() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.st.Running != "" {
+	if len(f.st.Active) >= f.slots() {
 		return ""
 	}
 	if f.overLimit() && (f.spendCardOpen() || f.st.Config.StoppedOn == today()) {
@@ -191,31 +205,26 @@ func (f *Factory) nextRunnable() string {
 		}
 		return ""
 	}
-	for _, id := range f.st.Queue {
+	for _, id := range append([]string(nil), f.st.Queue...) {
 		it := f.items[id]
 		if it == nil || it.Run == nil || it.State == "done" && it.Run.Step != "restart" {
 			f.dequeue(id)
-			return f.unlockedNext()
+			continue
 		}
-		if it.Run.Paused == "" {
-			f.dequeue(id)
-			f.st.Running = id
-			f.saveState()
-			return id
+		if it.Run.Paused != "" {
+			continue
 		}
-	}
-	return ""
-}
-
-func (f *Factory) unlockedNext() string {
-	for _, id := range f.st.Queue {
-		it := f.items[id]
-		if it != nil && it.Run != nil && it.Run.Paused == "" {
-			f.dequeue(id)
-			f.st.Running = id
-			f.saveState()
-			return id
+		if ahead := f.mergeAhead(it); ahead != "" {
+			if s := mergeWait(ahead); it.Summary != s {
+				it.Summary = s
+				f.saveItem(it)
+			}
+			continue
 		}
+		f.dequeue(id)
+		f.st.Active = append(f.st.Active, id)
+		f.saveState()
+		return id
 	}
 	return ""
 }
@@ -225,9 +234,8 @@ func (f *Factory) unlockedNext() string {
 func (f *Factory) drive(id string) {
 	defer func() {
 		f.mu.Lock()
-		if f.st.Running == id {
-			f.st.Running = ""
-		}
+		f.dropActive(id)
+		f.releaseTask(id)
 		if it := f.items[id]; it != nil && it.Run != nil && it.Run.Paused != "" && it.Run.Paused != "closed" && it.Run.Step != "done" {
 			// Keep it in line for when the owner answers.
 			if it.Run.Paused == "decision" {
@@ -352,6 +360,13 @@ func (f *Factory) step(id string) (bool, error) {
 	lead := f.def.Foreman
 	// The daily spend limit: nothing new is sent to a member past it.
 	if r.Step != "merge" && f.overLimit() {
+		if f.spendCardOpen() {
+			// Another task asked already: this one holds until the answer.
+			it.Summary = "Held: today's spend limit is reached. Raise it in Factory config, or answer the card."
+			f.saveItem(it)
+			f.mu.Unlock()
+			return false, nil
+		}
 		f.raise(it, &Decision{Kind: "spend", Question: fmt.Sprintf("%s spent %s today, its limit. Raise the limit for today?", f.Name, usd(f.st.Spend[today()])),
 			Evidence: []string{fmt.Sprintf("Yes lets it spend %s more today, and the run goes on.", usd(f.st.Config.spendLimit())), "No leaves the factory stopped. Members finish the turn they are in; nothing new starts.", "The limit itself is in Factory config."}})
 		f.mu.Unlock()
@@ -435,13 +450,23 @@ func (f *Factory) step(id string) (bool, error) {
 				return false, nil
 			}
 		}
-		m := f.member(stage.Worker)
+		// A free member with the stage's role works it; while all are busy
+		// the task waits in line for one.
+		who, err := f.takeMember(it, stage)
+		if who == "" {
+			f.mu.Unlock()
+			return false, err
+		}
+		m := f.member(who)
 		wi := f.items[r.WorkItem]
 		if wi == nil {
-			wid := f.nextID(prefix(stage.Worker, m.Role))
-			wi = &Item{ID: wid, Kind: "work", Member: stage.Worker, Title: workTitle(stage, it), State: "open", Parent: it.ID, Branch: it.Branch, Created: now(), Summary: "Working on it."}
+			wid := f.nextID(prefix(who, m.Role))
+			wi = &Item{ID: wid, Kind: "work", Member: who, Title: workTitle(stage, it), State: "open", Parent: it.ID, Branch: it.Branch, Created: now(), Summary: "Working on it."}
 			f.items[wid] = wi
 			r.WorkItem = wid
+			f.saveItem(wi)
+		} else if wi.Member != who {
+			wi.Member = who
 			f.saveItem(wi)
 		}
 		prompt := f.stagePrompt(it, stage, wi)
@@ -452,26 +477,27 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Notes = nil
 		r.Fresh = true
 		r.Started = now()
-		it.Summary = fmt.Sprintf("%s is on %s (%s).", f.memberName(stage.Worker), wi.ID, stage.Name)
+		it.Summary = fmt.Sprintf("%s is on %s (%s).", f.memberName(who), wi.ID, stage.Name)
 		f.saveItem(it)
 		f.saveState()
 		m.mu.Lock()
-		m.activity = "Working on " + wi.ID
+		m.activity = "Working on " + wi.ID + " for " + it.ID
 		m.current = it.ID
 		m.mu.Unlock()
 		f.mu.Unlock()
-		if stage.Worker != lead {
+		if who != lead {
 			// Working members keep one session per conversation; only the
 			// Lead keeps one long session.
-			m.useSession(f.ConversationSession(stage.Worker, it.ID), work, fmt.Sprintf("Session for %s: it starts from this member's prompt and the stage brief.", it.ID))
+			m.useSession(f.ConversationSession(who, it.ID), work, fmt.Sprintf("Session for %s: it starts from this member's prompt and the stage brief.", it.ID))
 		}
-		f.emit(Event{Kind: "note", Member: stage.Worker, Text: fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member as %s.", stage.Name, it.ID, it.Title, wi.ID), About: wi.ID})
+		f.emit(Event{Kind: "note", Member: who, Text: fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member as %s.", stage.Name, it.ID, it.Title, wi.ID), About: wi.ID})
 		reply, aborted, err := m.ask(prompt)
 		m.mu.Lock()
 		m.activity = ""
 		m.mu.Unlock()
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		f.releaseMember(who, it.ID)
 		if err == errClosed || f.isClosed() {
 			return false, errClosed
 		}
@@ -490,16 +516,16 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		r.Fresh = false
-		r.Handover, r.From = reply, stage.Worker
-		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: stage.Worker, Model: m.modelName(), Seconds: since(r.Started)})
-		f.keepHandover(it, stage.Name, stage.Worker, reply)
+		r.Handover, r.From = reply, who
+		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Model: m.modelName(), Seconds: since(r.Started)})
+		f.keepHandover(it, stage.Name, who, reply)
 		wi.State, wi.Summary = "done", firstLine(reply)
 		to := lead
-		if stage.Worker == lead {
+		if who == lead {
 			to = "" // the Lead worked this stage itself
 		}
-		wi.Blocks = append(wi.Blocks, Block{Who: stage.Worker, To: to, Text: reply, At: now()})
-		it.Blocks = append(it.Blocks, Block{Who: stage.Worker, To: to, Text: reply, At: now()})
+		wi.Blocks = append(wi.Blocks, Block{Who: who, To: to, Text: reply, At: now()})
+		it.Blocks = append(it.Blocks, Block{Who: who, To: to, Text: reply, At: now()})
 		r.Step, r.Gate = "gates", 0
 		f.saveItem(wi)
 		f.saveItem(it)
@@ -695,6 +721,14 @@ func (f *Factory) step(id string) (bool, error) {
 		if !f.git {
 			r.Step = "done"
 			it.State = "done"
+			f.saveItem(it)
+			f.mu.Unlock()
+			return false, nil
+		}
+		// One merge at a time: a task that finished second waits for the
+		// first one's card to be answered and its merge to end.
+		if ahead := f.mergeAhead(it); ahead != "" {
+			it.Summary = mergeWait(ahead)
 			f.saveItem(it)
 			f.mu.Unlock()
 			return false, nil

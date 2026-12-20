@@ -42,7 +42,7 @@ type Member struct {
 	runErr      string        // the model error the current run's last message ended on
 	lastErr     string        // the same for the last finished run
 	aborted     bool
-	activity    string // what the engine has it on, e.g. "Working on S-4"
+	activity    string // what the engine has it on, e.g. "Working on S-4 for T-2"
 	replyTo     string // a conversation the member's next answer belongs to
 	current     string // the conversation or item the member last worked for
 	needRestart bool
@@ -568,7 +568,15 @@ func (m *Member) refreshStats() {
 	if d := s.Cost - ms.SessionCost[ms.SessionID]; d > 0 {
 		f.st.Spend[today()] += d
 		ms.Cost += d
-		if it := f.items[f.st.Running]; it != nil {
+		// The cost goes to the task the member works for: the one task
+		// running, or with several side by side, the member's own.
+		var it *Item
+		if len(f.st.Active) == 1 {
+			it = f.items[f.st.Active[0]]
+		} else if len(f.st.Active) > 1 {
+			it = f.currentConversation(m, "")
+		}
+		if it != nil {
 			it.Cost += d
 			f.saveItem(it)
 		}

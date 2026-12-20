@@ -420,9 +420,7 @@ func (f *Factory) newConversationFrom(text, titleText, who string, pictures []st
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, State: "open", Created: now(),
 		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
 		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin}
-	if f.st.Running != "" || len(f.st.Queue) > 0 {
-		it.Summary = "Queued. Another task is running."
-	} else {
+	if it.Summary = f.queuedText(); it.Summary == "" {
 		it.Summary = "Starting."
 	}
 	f.items[id] = it
@@ -447,11 +445,14 @@ func (f *Factory) SetItemState(id, state string) error {
 	}
 	if state == "done" {
 		it.State, it.Summary = "done", "Closed by you."
-		if it.Run != nil && f.st.Running != id {
+		if it.Run != nil && !f.isActive(id) {
 			f.dequeue(id)
 			it.Run.Paused = "closed"
 			f.dropWork(it)
 		}
+		// A task waiting for a member or a merge stops waiting.
+		f.free.Broadcast()
+		defer f.wakeEngine()
 	} else {
 		it.State, it.Summary = "open", "Reopened by you."
 		if it.pending() != nil {
@@ -693,20 +694,29 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 // aheadOf names the task that runs just before id: the last task that can run
 // in line before it, or else the one running now. It is empty when id is next.
 func (f *Factory) aheadOf(id string) string {
-	if f.st.Running == id {
+	if f.isActive(id) {
 		// Still winding down; it keeps its place at the front.
 		return ""
 	}
-	ahead := f.st.Running
+	last := ""
+	if n := len(f.st.Active); n > 0 {
+		last = f.st.Active[n-1]
+	}
+	free := f.slots() - len(f.st.Active)
+	ahead, n := last, 0
 	for _, q := range f.st.Queue {
 		if q == id {
+			if n < free {
+				return "" // a place is free for it
+			}
 			return ahead
 		}
 		if qi := f.items[q]; qi != nil && qi.Run != nil && qi.Run.Paused == "" && qi.State != "done" {
 			ahead = q
+			n++
 		}
 	}
-	return f.st.Running
+	return last
 }
 
 // Waiting lists the decisions that wait for the owner. A member's question
@@ -873,9 +883,16 @@ func (f *Factory) Summary() Summary {
 			s.Open++
 		}
 	}
-	run := f.items[f.st.Running]
-	if run != nil && run.Run != nil && run.Run.Paused == "" {
+	var runs []*Item
+	for _, id := range f.st.Active {
+		if it := f.items[id]; it != nil && it.Run != nil && it.Run.Paused == "" {
+			runs = append(runs, it)
+		}
+	}
+	var run *Item
+	if len(runs) > 0 {
 		working = true
+		run = runs[0]
 	}
 	switch {
 	case len(s.Waiting) > 0:
@@ -892,7 +909,16 @@ func (f *Factory) Summary() Summary {
 		s.Status = "working"
 		s.Pill = "Working"
 		s.Activity = "Working."
-		if run != nil {
+		if len(runs) > 1 {
+			// Several tasks side by side: the pill counts them, the
+			// activity names each.
+			s.Pill = fmt.Sprintf("Working · %d tasks", len(runs))
+			var parts []string
+			for _, r := range runs {
+				parts = append(parts, r.ID+": "+r.Summary)
+			}
+			s.Activity = strings.Join(parts, " ")
+		} else if run != nil {
 			if wi := f.items[run.Run.WorkItem]; wi != nil && run.Run.Step == "work" {
 				s.Pill = "Working · " + wi.ID + " " + wi.Title
 				s.PillMember, s.PillItem = wi.Member, wi.ID

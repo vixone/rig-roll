@@ -289,7 +289,8 @@ func TestAMemberResumesItsSessionInTheTasksFolder(t *testing.T) {
 	f.Say("lead", "Make alpha", "")
 	d1 := mergeCard(t, f, "T-1")
 	f.Say("lead", "Make beta", "")
-	mergeCard(t, f, "T-2")
+	// Merge cards come one at a time: T-2 waits for T-1's.
+	waitFor(t, "T-2 waits for the merge of T-1", func() bool { return item(t, f, "T-2").Summary == "Waiting for the merge of T-1 first." })
 	if got := cwdOf(t, dir, "test-builder-T-2"); got != real(t, filepath.Join(dir, ".rig-roll", "tasks", "T-2")) {
 		t.Fatalf("T-2's builder ran in %s", got)
 	}
