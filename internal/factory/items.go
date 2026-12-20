@@ -24,6 +24,9 @@ type Item struct {
 	Summary   string      `json:"summary"`
 	Parent    string      `json:"parent"`
 	Branch    string      `json:"branch,omitempty"`
+	// Work is the task's own worktree, relative to .rig-roll (tasks/<id>).
+	// Tasks from before it have none and use the shared worktree.
+	Work      string      `json:"work,omitempty"`
 	Created   string      `json:"created"`
 	Updated   string      `json:"updated"`
 	Blocks    []Block     `json:"blocks"`
@@ -342,11 +345,16 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 	if it.Parent != "" {
 		conv = it.Parent
 	}
+	convWork := ""
+	if c := f.items[conv]; c != nil && f.git {
+		convWork = c.Work
+	}
 	f.mu.Unlock()
 	f.wakeEngine()
 	if member != lead && !m.Busy() {
-		// A message about a conversation's work goes to that conversation's session.
-		m.useSession(f.ConversationSession(member, conv), fmt.Sprintf("Back in the session for %s.", conv))
+		// A message about a conversation's work goes to that conversation's
+		// session, in that conversation's worktree.
+		m.useSession(f.ConversationSession(member, conv), convWork, fmt.Sprintf("Back in the session for %s.", conv))
 	}
 	m.mu.Lock()
 	m.current = conv
@@ -442,6 +450,7 @@ func (f *Factory) SetItemState(id, state string) error {
 		if it.Run != nil && f.st.Running != id {
 			f.dequeue(id)
 			it.Run.Paused = "closed"
+			f.dropWork(it)
 		}
 	} else {
 		it.State, it.Summary = "open", "Reopened by you."
@@ -839,7 +848,7 @@ func (f *Factory) Summary() Summary {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := Summary{ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
-		Git: f.git, Work: f.work, Template: f.def.Name, HandoverAt: f.st.Config.handoverAt(),
+		Git: f.git, Work: f.workRoot(), Template: f.def.Name, HandoverAt: f.st.Config.handoverAt(),
 		Check: f.st.Config.Check, SpendLimit: f.limitToday(), BaseLimit: f.st.Config.spendLimit(), Route: !f.st.Config.NoRoute, Auto: f.st.Config.Auto}
 	if s.Waiting == nil {
 		s.Waiting = []Waiting{}

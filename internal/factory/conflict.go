@@ -24,14 +24,15 @@ func (f *Factory) sendBack(it *Item, ce *worktree.ConflictError) bool {
 	if impl == nil || r.Fixes >= ConflictRounds || !f.git {
 		return false
 	}
-	if err := worktree.Start(f.work, it.Branch, r.Base); err != nil {
+	if err := f.prepareWork(it); err != nil {
 		return false
 	}
-	before, err := worktree.Head(f.work, "HEAD")
+	work := f.workOf(it)
+	before, err := worktree.Head(work, "HEAD")
 	if err != nil {
 		return false
 	}
-	files, err := worktree.BeginMerge(f.work, ce.Target)
+	files, err := worktree.BeginMerge(work, ce.Target)
 	if err != nil {
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll tried to merge " + ce.Target + " into the task's branch in the team's worktree to fix the conflict, and could not: " + err.Error(), At: now()})
 		return false
@@ -134,20 +135,21 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 
 	files, target, before := c.Files, c.Target, c.Before
 	msg := fmt.Sprintf("Merge %s into %s", target, it.Branch)
+	work := f.workOf(it)
 	f.mu.Unlock()
 	problem := ""
-	if m := worktree.Markers(f.work, files); len(m) > 0 {
+	if m := worktree.Markers(work, files); len(m) > 0 {
 		// Not committed: the merge stays open for the next try.
 		problem = "conflict markers (<<<<<<< or >>>>>>>) are left in " + strings.Join(m, ", ")
-	} else if _, err := worktree.CommitAll(f.work, msg); err != nil {
+	} else if _, err := worktree.CommitAll(work, msg); err != nil {
 		problem = err.Error()
-	} else if err := worktree.CheckResolved(f.work, target, before, files); err != nil {
+	} else if err := worktree.CheckResolved(work, target, before, files); err != nil {
 		problem = err.Error()
 	}
 	var undo error
 	giveUp := problem != "" && c.Round >= ConflictRounds
 	if giveUp {
-		undo = worktree.AbortMerge(f.work)
+		undo = worktree.AbortMerge(work)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -212,7 +214,7 @@ func workTitle(s *ofs.Stage, it *Item) string {
 func (f *Factory) conflictPrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	r, c := it.Run, it.Run.Conflict
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s: %s\n\nStage %q of the blueprint, recorded as %s. Work on the branch %s in %s.\n\n", it.ID, it.Title, s.Name, wi.ID, it.Branch, f.work)
+	fmt.Fprintf(&b, "# %s: %s\n\nStage %q of the blueprint, recorded as %s. Work on the branch %s in %s.\n\n", it.ID, it.Title, s.Name, wi.ID, it.Branch, f.workOf(it))
 	b.WriteString("## Fix the merge conflict\n\n")
 	fmt.Fprintf(&b, "The owner said yes to merging this task's branch into %s, and the merge was refused: both sides changed the same lines in %s. Nothing was changed in the owner's checkout.\n\n", c.Target, strings.Join(c.Files, ", "))
 	if c.Round == 0 {

@@ -94,6 +94,9 @@ type MemberState struct {
 	// goes into the composed prompt until the next fresh start.
 	Handover string `json:"handover,omitempty"`
 	Fresh    int    `json:"fresh,omitempty"` // fresh starts within the current session line
+	// Work is the task worktree the current session was made in, relative
+	// to .rig-roll; empty for the shared worktree.
+	Work string `json:"work,omitempty"`
 	// Tools is every tool the member's Pi has, as rig-roll's extension
 	// reported it from pi.getAllTools().
 	Tools  []ToolInfo        `json:"tools,omitempty"`
@@ -232,6 +235,7 @@ func Open(opt Options) (*Factory, error) {
 		return nil, err
 	}
 	f.loadEvents()
+	f.tidyWork()
 	f.saveState()
 	f.resumeRuns()
 	f.engine.Add(1)
