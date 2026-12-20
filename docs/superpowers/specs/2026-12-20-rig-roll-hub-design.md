@@ -416,22 +416,26 @@ on a conversation set the state by hand.
 
 ### 5.3 Talking to members
 
-There is one chat box, in the live session pane (decision `.27`).
+There are two boxes (decision `.27`, changed by C-7).
 
-- A conversation is one thing the owner asks the team to do. It is started
-  with the "New conversation" button at the top of the Lead's list (hotkey
-  `C`), which clears the open item, shows a "Starts a new conversation" chip
-  above the chat box and puts the cursor there. Removing the "About" chip on
-  the Lead's tab does the same.
-- Message to the Lead with no "About" chip: new conversation. Its title is
-  the first line of the message, cut to 60 characters.
-- Message with the chip, to any member: sent to that member (as `steer` when it
-  is running, as `prompt` when idle) with the item's id and title in front, and
-  recorded in the conversation's blocks when the item is a conversation. If the
-  conversation's run was stopped, the message continues it. If the
-  conversation was done, it reopens and the blueprint runs again with the
-  earlier report and the new message.
-- Message to a member other than the Lead with no chip: goes to that member
+- The reply box sits under the open item in the middle pane. What is typed
+  there always goes to the open item, so the owner never works out which
+  conversation it answers. The placeholder is "Reply in C-3".
+- The chat in the live session pane is for talking to a member directly:
+  general words, compact, fresh start, model. It never makes an item and has
+  no "About" chip.
+- A conversation is one thing the owner asks the team to do. The Lead's reply
+  box with nothing open says "Say what you want done." and a message there
+  starts a conversation. Its title is the first line of the message, cut to
+  60 characters. The "New conversation" button in the Lead's list (hotkey `C`)
+  only clears the open item so that box shows.
+- A reply to a conversation is sent to that member (as `steer` when it is
+  running, as `prompt` when idle) with the item's id and title in front, and
+  recorded in the conversation's blocks. If the conversation's run was
+  stopped, the message continues it. If the conversation was done, it reopens
+  and the blueprint runs again with the earlier report and the new message.
+- A reply under a work item goes to the member that holds it, about that item.
+- A chat message to any member, the Lead included, goes to that member
   directly and creates no item.
 
 ## 6. The page and the server interface

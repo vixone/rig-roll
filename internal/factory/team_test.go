@@ -156,7 +156,7 @@ func TestFilesOutsideTheProjectAreRefused(t *testing.T) {
 	if _, err := f.SendFile("builder", "README.md", "the readme"); err != nil {
 		t.Fatalf("a project file was refused: %v", err)
 	}
-	if _, err := f.SayWith("builder", "Look", "", []string{outside}); err == nil {
+	if _, err := f.SayWith("builder", "Look", "", []string{outside}, false); err == nil {
 		t.Fatal("an attachment outside the project was sent")
 	}
 	up, err := f.Upload("../../shot one.png", []byte("png"))
@@ -177,7 +177,7 @@ func TestAttachedPicturesGoAsImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The member's Pi is not running yet: the attachment starts it first.
-	if _, err := f.SayWith("analyst", "What is this?", "", []string{up}); err != nil {
+	if _, err := f.SayWith("analyst", "What is this?", "", []string{up}, false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "prompt with an image", func() bool {
@@ -221,7 +221,7 @@ func TestNewConversationPicturesGoToTheLead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := f.SayWith("lead", "", "", []string{up})
+	id, err := f.SayWith("lead", "", "", []string{up}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,5 +255,26 @@ func TestLeadImagesNeedAModelThatTakesImages(t *testing.T) {
 	}
 	if got := f.leadImages([]string{"/nope/missing.png"}); got != nil {
 		t.Fatal("an unreadable picture was sent")
+	}
+}
+
+func TestLeadMessageWithoutAboutOrNewMakesNoItem(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	pitest.Use(t)
+	f, err := Open(Options{ID: "test", Name: "Test", Project: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(f.Close)
+	id, err := f.SayWith(f.Lead(), "hello", "", nil, false)
+	if err != nil || id != "" {
+		t.Fatalf("id %q err %v", id, err)
+	}
+	if len(f.Items()) != 0 {
+		t.Fatalf("a chat message made an item: %v", f.Items())
+	}
+	id, err = f.SayWith(f.Lead(), "do it", "", nil, true)
+	if err != nil || id == "" {
+		t.Fatalf("new conversation: %q %v", id, err)
 	}
 }
