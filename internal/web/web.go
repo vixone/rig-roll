@@ -71,6 +71,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/stop", s.stop)
 	m.HandleFunc("POST /api/f/{id}/decisions/{d}", s.answer)
 	m.HandleFunc("POST /api/f/{id}/items/{item}/state", s.itemState)
+	m.HandleFunc("POST /api/f/{id}/items/{item}/continue", s.itemContinue)
 	m.HandleFunc("GET /api/f/{id}/members/{m}", s.member)
 	m.HandleFunc("PATCH /api/f/{id}/members/{m}", s.patchMember)
 	m.HandleFunc("PUT /api/f/{id}/members-order", s.putOrder)
@@ -332,6 +333,19 @@ func (s *Server) itemState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := f.SetItemState(r.PathValue("item"), in.State); err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
+// itemContinue is the owner's Continue on a task that stopped.
+func (s *Server) itemContinue(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	if err := f.Continue(r.PathValue("item")); err != nil {
 		fail(w, http.StatusConflict, err)
 		return
 	}

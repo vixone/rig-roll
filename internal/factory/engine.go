@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"rigroll/internal/ofs"
 	"rigroll/internal/worktree"
@@ -304,7 +305,7 @@ func (f *Factory) drive(id string) {
 				if err != errClosed {
 					it.Run.Paused = "stopped"
 					it.Summary = "Stopped: " + err.Error()
-					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run stopped: " + err.Error() + " Send a message about this task to continue.", At: now()})
+					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run stopped: " + err.Error() + " Press Continue to go on, or send a message about this task.", At: now()})
 					f.saveItem(it)
 				}
 			}
@@ -323,6 +324,108 @@ func (f *Factory) isClosed() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// retryWait is how long rig-roll waits before each new try of a stage whose
+// try failed. A stage gets one try and one more for each wait.
+var retryWait = []time.Duration{5 * time.Second, 15 * time.Second}
+
+func stageTries() int { return 1 + len(retryWait) }
+
+func times(n int) string {
+	switch n {
+	case 1:
+		return "once"
+	case 2:
+		return "twice"
+	case 3:
+		return "three times"
+	}
+	return fmt.Sprintf("%d times", n)
+}
+
+// memberFor picks the member that runs one try of a stage. This is the one
+// place that choice is made: today it is always the stage's worker; giving
+// a try to another copy of the same role is a change here only.
+// Call with f.mu held.
+func (f *Factory) memberFor(stage *ofs.Stage, try int) *Member {
+	return f.member(stage.Worker)
+}
+
+// failedTry says in short why a try of a stage gave no hand-over, or ""
+// when it did. A model or provider error, a Pi that ended or would not
+// start, and an empty answer all count as failed.
+func failedTry(reply string, err error) string {
+	if err != nil {
+		return clip(firstLine(strings.TrimSuffix(strings.TrimSpace(err.Error()), ".")), 300)
+	}
+	if strings.TrimSpace(reply) == "" {
+		return "the answer was empty"
+	}
+	return ""
+}
+
+// tryStage gives a stage's brief to a member and waits for the hand-over.
+// A failed try is given out again, after a short wait, up to stageTries in
+// all; a try the owner stopped is not. Call with f.mu held; it returns with
+// f.mu held, except with errClosed. m is nil when the task was paused or
+// closed between tries.
+func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) (m *Member, reply string, aborted bool, err error) {
+	lead := f.def.Foreman
+	tries := stageTries()
+	run := it.Run
+	for try := 1; ; try++ {
+		m = f.memberFor(stage, try)
+		work := ""
+		if f.git {
+			work = it.Work
+		}
+		it.Summary = fmt.Sprintf("%s is on %s (%s).", f.memberName(m.Name), wi.ID, stage.Name)
+		f.saveItem(it)
+		f.saveState()
+		m.mu.Lock()
+		m.activity = "Working on " + wi.ID
+		m.current = it.ID
+		m.mu.Unlock()
+		f.mu.Unlock()
+		if m.Name != lead {
+			// Working members keep one session per conversation; only the
+			// Lead keeps one long session.
+			m.useSession(f.ConversationSession(m.Name, it.ID), work, fmt.Sprintf("Session for %s: it starts from this member's prompt and the stage brief.", it.ID))
+		}
+		note := fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member as %s.", stage.Name, it.ID, it.Title, wi.ID)
+		if try > 1 {
+			note = fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member again as %s (try %d of %d).", stage.Name, it.ID, it.Title, wi.ID, try, tries)
+		}
+		f.emit(Event{Kind: "note", Member: m.Name, Text: note, About: wi.ID})
+		reply, aborted, err = m.ask(prompt)
+		m.mu.Lock()
+		m.activity = ""
+		m.mu.Unlock()
+		if err == errClosed || f.isClosed() {
+			return m, "", false, errClosed
+		}
+		f.mu.Lock()
+		why := failedTry(reply, err)
+		if aborted || why == "" || try >= tries {
+			return m, reply, aborted, err
+		}
+		name := f.memberName(m.Name)
+		it.Summary = fmt.Sprintf("%s did not answer. Trying again (%d of %d).", name, try+1, tries)
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s did not answer (%s). Trying again (%d of %d).", name, why, try+1, tries), At: now()})
+		f.saveItem(it)
+		f.mu.Unlock()
+		f.changed()
+		select {
+		case <-time.After(retryWait[try-1]):
+		case <-f.closed:
+			return m, "", false, errClosed
+		}
+		f.mu.Lock()
+		if it.Run != run || run.Paused != "" || it.State == "done" {
+			return nil, "", false, nil
+		}
 	}
 }
 
@@ -435,55 +538,48 @@ func (f *Factory) step(id string) (bool, error) {
 				return false, nil
 			}
 		}
-		m := f.member(stage.Worker)
 		wi := f.items[r.WorkItem]
 		if wi == nil {
-			wid := f.nextID(prefix(stage.Worker, m.Role))
+			wid := f.nextID(prefix(stage.Worker, f.member(stage.Worker).Role))
 			wi = &Item{ID: wid, Kind: "work", Member: stage.Worker, Title: workTitle(stage, it), State: "open", Parent: it.ID, Branch: it.Branch, Created: now(), Summary: "Working on it."}
 			f.items[wid] = wi
 			r.WorkItem = wid
 			f.saveItem(wi)
 		}
 		prompt := f.stagePrompt(it, stage, wi)
-		work := ""
-		if f.git {
-			work = it.Work
-		}
 		r.Notes = nil
 		r.Fresh = true
 		r.Started = now()
-		it.Summary = fmt.Sprintf("%s is on %s (%s).", f.memberName(stage.Worker), wi.ID, stage.Name)
-		f.saveItem(it)
-		f.saveState()
-		m.mu.Lock()
-		m.activity = "Working on " + wi.ID
-		m.current = it.ID
-		m.mu.Unlock()
-		f.mu.Unlock()
-		if stage.Worker != lead {
-			// Working members keep one session per conversation; only the
-			// Lead keeps one long session.
-			m.useSession(f.ConversationSession(stage.Worker, it.ID), work, fmt.Sprintf("Session for %s: it starts from this member's prompt and the stage brief.", it.ID))
-		}
-		f.emit(Event{Kind: "note", Member: stage.Worker, Text: fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member as %s.", stage.Name, it.ID, it.Title, wi.ID), About: wi.ID})
-		reply, aborted, err := m.ask(prompt)
-		m.mu.Lock()
-		m.activity = ""
-		m.mu.Unlock()
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		if err == errClosed || f.isClosed() {
+		m, reply, aborted, err := f.tryStage(it, stage, wi, prompt)
+		if err == errClosed {
 			return false, errClosed
 		}
-		if err != nil || aborted {
+		defer f.mu.Unlock()
+		if m == nil {
+			return false, nil // the task was closed or paused between tries
+		}
+		if aborted {
 			r.Fresh = false
 			r.Paused = "stopped"
-			why := "Stopped"
-			if err != nil {
-				why = "Stopped because " + strings.TrimSuffix(err.Error(), ".")
+			it.Summary = fmt.Sprintf("Stopped at %s. Press Continue to go on.", stage.Name)
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Stopped at %s. Press Continue to go on, or send a message about %s.", stage.Name, it.ID), At: now()})
+			wi.Summary = "Stopped."
+			f.saveItem(wi)
+			f.saveItem(it)
+			return false, nil
+		}
+		if why := failedTry(reply, err); why != "" {
+			// Every try failed: the stage did not happen. The task waits
+			// for the owner; it does not move on and is not done.
+			r.Fresh = false
+			r.Paused = "stopped"
+			name := f.memberName(m.Name)
+			text := fmt.Sprintf("%s could not answer %s: %s. Fix the model in Team models, then press Continue.", name, times(stageTries()), why)
+			if err == nil {
+				text = fmt.Sprintf("%s sent back an empty answer %s. Fix the model in Team models, then press Continue.", name, times(stageTries()))
 			}
-			it.Summary = fmt.Sprintf("%s at %s. Send a message about it to continue.", why, stage.Name)
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s at %s. Send a message about %s to continue.", why, stage.Name, it.ID), At: now()})
+			it.Summary = text
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
 			wi.Summary = "Stopped."
 			f.saveItem(wi)
 			f.saveItem(it)
@@ -491,7 +587,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		r.Fresh = false
 		r.Handover, r.From = reply, stage.Worker
-		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: stage.Worker, Model: m.modelName(), Seconds: since(r.Started)})
+		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: m.Name, Model: m.modelName(), Seconds: since(r.Started)})
 		f.keepHandover(it, stage.Name, stage.Worker, reply)
 		wi.State, wi.Summary = "done", firstLine(reply)
 		to := lead
@@ -681,7 +777,7 @@ func (f *Factory) step(id string) (bool, error) {
 		defer f.mu.Unlock()
 		if aborted {
 			r.Paused = "stopped"
-			it.Summary = "Stopped while the Lead wrote the report. Send a message about it to continue."
+			it.Summary = "Stopped while the Lead wrote the report. Press Continue to go on."
 			f.saveItem(it)
 			return false, nil
 		}
