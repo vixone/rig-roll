@@ -51,7 +51,7 @@ var research = Proposal{
 
 func TestCustomFactoryIsCheckedAndLaunched(t *testing.T) {
 	b, h := newBuilder(t)
-	c, err := b.Open("factory", "")
+	c, err := b.Open("factory")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestCustomFactoryIsCheckedAndLaunched(t *testing.T) {
 
 func TestProposalProblemsGoBackToTheBuilder(t *testing.T) {
 	b, _ := newBuilder(t)
-	c, _ := b.Open("factory", "")
+	c, _ := b.Open("factory")
 	p := research
 	p.Folder = t.TempDir()
 	p.Members = []MemberSpec{{Name: "Writer", Role: "boss", Does: "x"}}
@@ -115,7 +115,7 @@ func TestProposalProblemsGoBackToTheBuilder(t *testing.T) {
 
 func TestTemplateProposal(t *testing.T) {
 	b, _ := newBuilder(t)
-	c, _ := b.Open("factory", "")
+	c, _ := b.Open("factory")
 	if _, err := b.ProposeFactory(c.ID, Proposal{Name: "Notes", Folder: t.TempDir(), Template: "starter"}); err != nil {
 		t.Fatal(err)
 	}
@@ -125,50 +125,29 @@ func TestTemplateProposal(t *testing.T) {
 	}
 }
 
-func TestMemberIsAddedToTheFactory(t *testing.T) {
-	b, h := newBuilder(t)
-	dir := t.TempDir()
-	exec.Command("git", "-C", dir, "init", "-q", "-b", "main").Run()
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o644)
-	exec.Command("git", "-C", dir, "add", ".").Run()
-	exec.Command("git", "-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "a").Run()
-	out, err := h.Create(hub.CreateRequest{Name: "Notes", Project: dir, Template: "starter"})
-	if err != nil {
-		t.Fatal(err)
+// A new role gets into a team only through a template or the team's spec
+// file, so the builder has no way to add a member.
+func TestBuilderCannotAddAMember(t *testing.T) {
+	b, _ := newBuilder(t)
+	for _, tool := range Tools {
+		if tool == "propose_member" {
+			t.Fatalf("the builder still has propose_member: %v", Tools)
+		}
 	}
-	c, err := b.Open("member", out.ID)
-	if err != nil {
-		t.Fatal(err)
+	if _, err := b.Open("member"); err == nil {
+		t.Fatal("an Add member dialog was opened")
 	}
-	if _, err := b.ProposeMember(c.ID, MemberSpec{Name: "builder", Role: "verify", Job: "x", Does: "x"}); err == nil {
-		t.Fatal("a member with a taken name was accepted")
+	if strings.Contains(string(toolsExtension), "propose_member") {
+		t.Fatal("tools.ts still has propose_member")
 	}
-	if _, err := b.ProposeMember(c.ID, MemberSpec{Name: "boss", Role: "foreman", Job: "x", Does: "x"}); err == nil {
-		t.Fatal("a second foreman was accepted")
-	}
-	tester := MemberSpec{Name: "tester", Role: "verify", Job: "Writes and runs tests for each change.", Does: "Run the tests and report what fails."}
-	if _, err := b.ProposeMember(c.ID, tester); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := b.Confirm(c.ID, "", ""); err != nil {
-		t.Fatal(err)
-	}
-	f := h.Factory(out.ID)
-	found := false
-	for _, n := range f.MemberNames() {
-		found = found || n == "tester"
-	}
-	if !found {
-		t.Fatalf("members: %v", f.MemberNames())
-	}
-	if _, err := f.Say("tester", "hello", ""); err != nil {
-		t.Fatalf("the new member cannot be messaged: %v", err)
+	if _, err := fs.Stat(skillsFS, "skills/new-member"); err == nil {
+		t.Fatal("the new-member skill is still there")
 	}
 }
 
 func TestBuilderStartsReadOnlyWithItsSkills(t *testing.T) {
 	b, _ := newBuilder(t)
-	c, _ := b.Open("factory", "")
+	c, _ := b.Open("factory")
 	if err := b.Say(c.ID, "A team to research note apps."); err != nil {
 		t.Fatal(err)
 	}
@@ -188,10 +167,13 @@ func TestBuilderStartsReadOnlyWithItsSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := string(args)
-	for _, want := range []string{`"--tools","read,grep,find,ls,list_templates,inspect_project,propose_factory,propose_member"`, `"--no-skills"`, `builder-tools.ts`, `skills/new-factory`, `skills/new-member`, `"--agent-dir"`} {
+	for _, want := range []string{`"--tools","read,grep,find,ls,list_templates,inspect_project,propose_factory"`, `"--no-skills"`, `builder-tools.ts`, `skills/new-factory`, `"--agent-dir"`} {
 		if !strings.Contains(a, want) {
 			t.Errorf("the builder's Pi was started without %s: %s", want, a)
 		}
+	}
+	if strings.Contains(a, "propose_member") || strings.Contains(a, "new-member") {
+		t.Errorf("the builder's Pi was started with the Add member tool or skill: %s", a)
 	}
 	if strings.Contains(a, "write") || strings.Contains(a, "bash") {
 		t.Errorf("the builder can write or run commands: %s", a)

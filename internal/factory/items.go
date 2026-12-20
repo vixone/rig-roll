@@ -332,11 +332,7 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 				f.enqueue(it.ID)
 			case r.Paused == "stopped" || r.Paused == "declined":
 				r.Notes = append(r.Notes, "The owner says:\n"+text)
-				r.Paused = ""
-				// The owner asks to go on: at the spend limit that asks again.
-				f.st.Config.StoppedOn = ""
-				it.Summary = "Continuing at " + r.Stage + "."
-				f.enqueue(it.ID)
+				f.carryOn(it)
 			}
 		}
 		f.saveItem(it)
@@ -361,6 +357,43 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 	m.mu.Unlock()
 	f.emit(Event{Kind: "you", Member: member, Text: text, About: about})
 	return "", m.sayWith("["+about+" "+title+"] "+text, replyTo, images)
+}
+
+// carryOn puts a stopped or declined task back in line, at the step it
+// stopped on. Call with f.mu held.
+func (f *Factory) carryOn(it *Item) {
+	r := it.Run
+	r.Paused = ""
+	// The owner asks to go on: at the spend limit that asks again.
+	f.st.Config.StoppedOn = ""
+	if r.Stage != "" {
+		it.Summary = "Continuing at " + r.Stage + "."
+	} else {
+		it.Summary = "Continuing."
+	}
+	f.enqueue(it.ID)
+}
+
+// Continue is the owner's Continue on a task that stopped: the run goes on
+// where it stopped, and a stage that failed gets its tries again.
+func (f *Factory) Continue(id string) error {
+	f.mu.Lock()
+	it := f.items[id]
+	if it == nil {
+		f.mu.Unlock()
+		return fmt.Errorf("There is no item %s.", id)
+	}
+	if it.Run == nil || (it.Run.Paused != "stopped" && it.Run.Paused != "declined") || it.State == "done" {
+		f.mu.Unlock()
+		return fmt.Errorf("%s has not stopped, so there is nothing to continue.", id)
+	}
+	f.carryOn(it)
+	f.saveItem(it)
+	f.saveState()
+	f.mu.Unlock()
+	f.wakeEngine()
+	f.changed()
+	return nil
 }
 
 func lastFrom(it *Item, who string) string {
@@ -649,8 +682,8 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 			d.Used = true
 			it.Run.Paused = "stopped"
 			it.State = "open"
-			it.Summary = "Stopped at today's spend limit. Send a message about it to continue."
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Stopped at today's spend limit. Raise the limit in Factory config, or send a message about " + it.ID + " to be asked again.", At: now()})
+			it.Summary = "Stopped at today's spend limit. Press Continue to be asked again."
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Stopped at today's spend limit. Raise the limit in Factory config, or press Continue to be asked again.", At: now()})
 			break
 		}
 		if d.Kind == "spend" && answer == "yes" {

@@ -287,3 +287,26 @@ func TestAStoppedTaskKeepsItsPlaceInLine(t *testing.T) {
 		t.Fatalf("queue %s", got)
 	}
 }
+
+// A try that failed is given again to the member the task already has.
+func TestATryAgainStaysWithTheTasksBuilder(t *testing.T) {
+	dir := project(t, buildOnly, "builder:implement", "builder2:implement")
+	log := pitest.Use(t,
+		pitest.Rule{Match: "# T-2: Make beta\n\nStage \"build\"", Reply: "", Once: true},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 800, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
+	)
+	f := open(t, dir)
+	f.Say("lead", "Make alpha", "")
+	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder"] == "T-1" })
+	f.Say("lead", "Make beta", "")
+	otherMerge(t, f, "T-1", "T-2")
+	if n := prompts(t, log, `# T-2: Make beta\n\nStage \"build\"`); n != 2 {
+		t.Fatalf("T-2's brief was sent %d times, want 2", n)
+	}
+	if w := workItems(f, "T-2", "builder"); len(w) != 0 {
+		t.Fatalf("the try again went to Builder: %+v", w[0])
+	}
+	if w := workItems(f, "T-2", "builder2"); len(w) != 1 || w[0].State != "done" {
+		t.Fatalf("Builder2's work on T-2: %+v", w)
+	}
+}

@@ -311,3 +311,16 @@ func TestRebuildIsOriginCheckedAndSaysWhenItCannotBuild(t *testing.T) {
 		t.Fatalf("rebuild without an updater: %d", resp.StatusCode)
 	}
 }
+
+func TestContinueIsOriginCheckedAndSaysWhatIsWrong(t *testing.T) {
+	e := start(t)
+	id := e.create("Cont")
+	path := "/api/f/" + id + "/items/T-9/continue"
+	if resp, _ := e.do("POST", path, "http://evil.example", nil, nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("foreign Origin: %d", resp.StatusCode)
+	}
+	resp, b := e.do("POST", path, e.origin(), nil, nil)
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(b), "There is no item T-9.") {
+		t.Fatalf("unknown task: %d %s", resp.StatusCode, b)
+	}
+}

@@ -7,7 +7,9 @@
 //	[{"match": "text in the prompt", "reply": "what to say", "tools": [{"name":"bash","args":{"command":"ls"}}],
 //	  "delayMs": 0, "exit": false, "once": false, "write": {"path":"a.txt","text":"hi"}}]
 //
-// The first rule whose match is in the message is used. Without one the reply
+// The first rule whose match is in the message is used. A rule with "once"
+// is used once per process, except "once" with "exit", which is used once
+// in all. Without one the reply
 // is "Done: " and the first line of the message. "what did you just do" is
 // answered from the session: the first line of the previous message.
 package main
@@ -303,9 +305,18 @@ func command(line []byte) {
 func pick(msg string) *rule {
 	mu.Lock()
 	defer mu.Unlock()
-	for _, r := range rules {
+	for i, r := range rules {
 		if r.used || !strings.Contains(msg, r.Match) {
 			continue
+		}
+		if r.Once && r.Exit {
+			// The process ends with this rule, so "once" is kept on disk
+			// for the Pi that is started after it.
+			mark := fmt.Sprintf("%s.exited-%d", os.Getenv("FAKEPI_SCRIPT"), i)
+			if _, err := os.Stat(mark); err == nil {
+				continue
+			}
+			os.WriteFile(mark, nil, 0o644)
 		}
 		if r.Once {
 			r.used = true
