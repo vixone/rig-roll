@@ -121,3 +121,38 @@ func TestBuilderToolsNeedTheBuildersToken(t *testing.T) {
 		t.Fatalf("confirm: %d %s", resp.StatusCode, b)
 	}
 }
+
+func TestMembersCanBeReordered(t *testing.T) {
+	e := start(t)
+	id := e.create("Order")
+	path := "/api/f/" + id + "/members-order"
+	_, b := e.do("GET", "/api/f/"+id, "", nil, nil)
+	var fac struct{ Members []struct{ Name string } }
+	json.Unmarshal(b, &fac)
+	if len(fac.Members) < 3 {
+		t.Fatalf("members: %s", b)
+	}
+	var order []string
+	for _, m := range fac.Members {
+		order = append(order, m.Name)
+	}
+	n := len(order)
+	order[n-1], order[1] = order[1], order[n-1]
+	if resp, _ := e.do("PUT", path, "", map[string]any{"order": order}, nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("without Origin: %d", resp.StatusCode)
+	}
+	if resp, b := e.do("PUT", path, e.origin(), map[string]any{"order": order[1:]}, nil); resp.StatusCode != 400 {
+		t.Fatalf("a short list: %d %s", resp.StatusCode, b)
+	}
+	if resp, b := e.do("PUT", path, e.origin(), map[string]any{"order": order}, nil); resp.StatusCode != 200 {
+		t.Fatalf("with Origin: %d %s", resp.StatusCode, b)
+	}
+	_, b = e.do("GET", "/api/f/"+id, "", nil, nil)
+	fac.Members = nil
+	json.Unmarshal(b, &fac)
+	for i, m := range fac.Members {
+		if m.Name != order[i] {
+			t.Fatalf("member %d is %s, want %s", i, m.Name, order[i])
+		}
+	}
+}

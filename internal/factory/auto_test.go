@@ -156,8 +156,8 @@ func TestAutoModeNeverMergesIntoMain(t *testing.T) {
 	f.PatchConfig(ConfigPatch{Check: &check})
 	autoOn(t, f)
 	f.Say("lead", "Add a file", "")
-	waitFor(t, "the merge card", func() bool { d := pending(item(t, f, "C-1")); return d != nil && d.Kind == "merge" })
-	if d := pending(item(t, f, "C-1")); d.Auto || d.Answer != "" {
+	waitFor(t, "the merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
+	if d := pending(item(t, f, "T-1")); d.Auto || d.Answer != "" {
 		t.Fatalf("auto mode answered the merge into main: %+v", d)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "new.txt")); err == nil {

@@ -39,6 +39,8 @@ type State struct {
 	Queue    []string                `json:"queue"`
 	Running  string                  `json:"running"`
 	Spend    map[string]float64      `json:"spend"`
+	// Order is the owner's own order of the members, set by drag and drop.
+	Order []string `json:"order,omitempty"`
 }
 
 // MemberState is what is kept about one member across restarts.
@@ -216,7 +218,8 @@ func checkRunnable(def *ofs.Factory) error {
 }
 
 // buildMembers lines the members up: the foreman first, then in the order
-// the blueprint uses them, then the rest by name.
+// the owner put them (if they did), then in the order the blueprint uses
+// them, then the rest by name.
 func (f *Factory) buildMembers() {
 	var order []string
 	seen := map[string]bool{}
@@ -227,6 +230,9 @@ func (f *Factory) buildMembers() {
 		}
 	}
 	add(f.def.Foreman)
+	for _, n := range f.st.Order {
+		add(n)
+	}
 	if f.def.Blueprint != nil {
 		for _, s := range f.def.Blueprint.Root.Stages {
 			add(s.Worker)
