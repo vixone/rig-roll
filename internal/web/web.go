@@ -803,14 +803,15 @@ func linkFail(w http.ResponseWriter, err error) {
 
 func (s *Server) addLink(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		From, To, When, Why string
-		Ask                 *bool
+		From, To, Prompt string
+		Why              string // the old name of prompt
+		Ask              *bool
 	}
 	if !read(w, r, &in) {
 		return
 	}
 	ask := in.Ask == nil || *in.Ask
-	l, err := s.Hub.AddLink(in.From, in.To, in.When, in.Why, ask)
+	l, err := s.Hub.AddLink(in.From, in.To, firstOf(in.Prompt, in.Why), ask)
 	if err != nil {
 		linkFail(w, err)
 		return
@@ -819,17 +820,29 @@ func (s *Server) addLink(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) patchLink(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Ask *bool }
+	var in struct {
+		Ask    *bool
+		Prompt *string
+	}
 	if !read(w, r, &in) {
 		return
 	}
-	if in.Ask == nil {
-		fail(w, http.StatusBadRequest, errors.New("Say whether to ask first."))
+	if in.Ask == nil && in.Prompt == nil {
+		fail(w, http.StatusBadRequest, errors.New("Say whether to ask first, or give the link's new prompt."))
 		return
 	}
-	if err := s.Hub.SetLinkAsk(r.PathValue("link"), *in.Ask); err != nil {
-		linkFail(w, err)
-		return
+	id := r.PathValue("link")
+	if in.Prompt != nil {
+		if err := s.Hub.SetLinkPrompt(id, *in.Prompt); err != nil {
+			linkFail(w, err)
+			return
+		}
+	}
+	if in.Ask != nil {
+		if err := s.Hub.SetLinkAsk(id, *in.Ask); err != nil {
+			linkFail(w, err)
+			return
+		}
 	}
 	reply(w, 200, map[string]string{})
 }
