@@ -211,7 +211,12 @@ func (f *Factory) Recheck(id string) error {
 		f.mu.Unlock()
 		return errors.New("The check is already running.")
 	}
-	it.Checking, it.Check = true, nil
+	it.Checking, it.Check, it.CheckStopped = true, nil, false
+	// The card loses its old result while the new check runs, so a check a
+	// restart cuts short leaves no stale result behind.
+	if d := it.pending(); d != nil && d.Kind == "merge" {
+		d.Check = nil
+	}
 	f.saveItem(it)
 	f.mu.Unlock()
 	f.changed()
@@ -220,6 +225,9 @@ func (f *Factory) Recheck(id string) error {
 		f.mu.Lock()
 		if it := f.items[id]; it != nil {
 			it.Checking = false
+			if r == nil && f.isClosed() {
+				it.CheckStopped = true // stopped by a restart
+			}
 			if d := it.pending(); d != nil && d.Kind == "merge" {
 				d.Check = r
 			}
