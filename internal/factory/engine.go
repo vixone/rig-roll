@@ -636,7 +636,9 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			f.checkBranch(id)
 			f.mu.Lock()
-			if stoppedByHand(it) {
+			if stoppedByHand(it) || f.isClosed() {
+				// Closed meanwhile (a restart): the check was stopped and
+				// this step runs again after the restart.
 				f.mu.Unlock()
 				return false, nil
 			}
@@ -1049,7 +1051,9 @@ func (f *Factory) step(id string) (bool, error) {
 		changes, _ := worktree.Numstat(f.Project, base, branch)
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		if stoppedByHand(it) {
+		if stoppedByHand(it) || f.isClosed() {
+			// Closed meanwhile (a restart): no card without its check;
+			// this step runs again after the restart.
 			return false, nil
 		}
 		if err != nil {

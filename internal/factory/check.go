@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"time"
 
+	"rigroll/internal/platform"
 	"rigroll/internal/store"
 	"rigroll/internal/worktree"
 )
@@ -47,12 +48,20 @@ func shell(line string) (string, []string) {
 
 // runCheck runs the check command on a commit, in rig-roll's own check
 // worktree, and writes its output to the conversation's folder. It is
-// called without f.mu held.
+// called without f.mu held. When the factory closes meanwhile (a restart)
+// the check is stopped, with whatever it started, and runCheck returns nil:
+// the check did not end, so no result is kept and it runs again after the
+// restart.
 func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 	r := &CheckResult{Command: command, Commit: commit, At: now()}
 	dir := filepath.Join(f.dir, "check")
 	f.checkMu.Lock()
 	defer f.checkMu.Unlock()
+	if f.isClosed() {
+		return nil
+	}
+	f.checks.Add(1)
+	defer f.checks.Add(-1)
 	start := time.Now()
 	if err := worktree.CheckOut(f.Project, dir, commit); err != nil {
 		r.Error = "rig-roll could not check out the branch for the check: " + err.Error()
@@ -61,12 +70,27 @@ func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), CheckTimeout)
 	defer cancel()
+	go func() {
+		select {
+		case <-f.closed:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
 	name, args := shell(command)
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
+	// The check's own children (go test starts many) are stopped with it,
+	// and a child that keeps the output open cannot hold the check.
+	platform.Group(cmd)
+	cmd.Cancel = func() error { return platform.Kill(cmd) }
+	cmd.WaitDelay = 2 * time.Second
 	var out tailBuffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()
+	if f.isClosed() {
+		return nil
+	}
 	r.Seconds = time.Since(start).Round(100 * time.Millisecond).Seconds()
 	r.Output = out.String()
 	var exit *exec.ExitError
@@ -93,6 +117,9 @@ func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 	}
 	return r
 }
+
+// ChecksRunning is how many checks run now.
+func (f *Factory) ChecksRunning() int { return int(f.checks.Load()) }
 
 // tailBuffer keeps the end of what is written to it.
 type tailBuffer struct{ b bytes.Buffer }
@@ -155,6 +182,9 @@ func (f *Factory) checkBranch(id string) *CheckResult {
 		return last
 	}
 	r := f.runCheck(id, command, head)
+	if r == nil {
+		return nil // stopped by a restart: it runs again after it
+	}
 	f.mu.Lock()
 	if it := f.items[id]; it != nil {
 		it.Check = r
