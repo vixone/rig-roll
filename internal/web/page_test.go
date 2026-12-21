@@ -574,7 +574,7 @@ func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
 
 func TestARoleWithCopiesShowsItsCountAndChips(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "roleTab") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + `
+	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + `
 const one = { displayName: 'Reviewer', statusText: 'Working on R-1 for T-2', status: 'working', working: 1, copies: [{ name: 'reviewer-1' }] };
 const two = { displayName: 'Builder', statusText: 'Working on S-1 for T-1', status: 'working', working: 1, copies: [
   { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', status: 'working', running: true },
@@ -595,7 +595,7 @@ console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two), copyC
 // button on a waiting message.
 func TestARolesScaleInWords(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "roleTab") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + fn(t, src, "pinText") + fn(t, src, "scaleCount") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
+	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + fn(t, src, "pinText") + fn(t, src, "scaleCount") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
 const pinned = { displayName: 'Builder', status: 'working', working: 1, pin: { n: 3, by: 'owner' }, copies: [
   { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', stage: 'build', status: 'working', running: true },
   { name: 'builder-2', displayName: 'Builder-2', status: 'idle', running: true }] };
@@ -633,5 +633,33 @@ func TestThePageShowsScaling(t *testing.T) {
 	}
 	if regexp.MustCompile(`innerHTML[^;\n]*(heldLine|scaleWhy|hold\.wait|e\.text)`).MatchString(src) {
 		t.Error("scaling text is put in as HTML")
+	}
+}
+
+// A seat fixed at 0 says it is off, not that a copy starts when needed;
+// Remove this seat says in its confirm what happens to the seat's notes and
+// files, and its words go in as text.
+func TestRemoveThisSeatAndOffInWords(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "removeSeatText") + `
+const off = { name: 'builder2', displayName: 'Builder2', statusText: 'Idle', pin: { n: 0, by: 'owner' }, copies: [], nearOf: 'Builder' };
+const other = { name: 'helper', displayName: 'Helper', statusText: 'Idle', copies: [] };
+console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeatText(other)].join(' | '));
+`
+	want := "Off: fixed at 0 copies by you | starts when needed | " +
+		"Remove Builder2? Its copies stop and its tab goes away. Its notes are added to Builder's notes. Its files move to .rig-roll/retired/builder2/; you can put it back from there by hand. | " +
+		"Remove Helper? Its copies stop and its tab goes away. Its notes are kept in the retired folder. Its files move to .rig-roll/retired/helper/; you can put it back from there by hand."
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	for _, want := range []string{
+		"isOff(mem) ? offText(mem) + '. No work goes to this seat.'",
+		"mem.removable ? h('button', { class: 'hv', onclick: () => removeSeat(mem)",
+		"seatRemoveCell(r.name)",
+		"api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name))",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
 	}
 }

@@ -988,6 +988,11 @@ type MemberInfo struct {
 	Hold     *ScaleHold `json:"hold,omitempty"`
 	ScaleWhy string     `json:"scaleWhy,omitempty"`
 	Waits    []string   `json:"waits"`
+	// Removable says the seat may be removed (Remove this seat): it is not
+	// the Lead and no stage names it. NearOf is the seat it is a near-copy
+	// of, whose notes its own would join, or "".
+	Removable bool   `json:"removable"`
+	NearOf    string `json:"nearOf,omitempty"`
 }
 
 // copyInfo describes one copy. Call with f.mu held.
@@ -1029,6 +1034,10 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{},
 		Waits: f.waitsFor(r.Name)}
 	if !info.Lead {
+		info.Removable = f.stageNaming(r.Name) == ""
+		if n := f.nearCopies()[r.Name]; n != "" {
+			info.NearOf = f.memberName(n)
+		}
 		if p := f.st.Pins[r.Name]; p != nil {
 			cp := *p
 			info.Pin = &cp

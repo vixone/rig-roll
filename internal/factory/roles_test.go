@@ -291,7 +291,9 @@ func TestBuilder2BecomesASecondCopyOfBuilderOnYes(t *testing.T) {
 	dir := builder2Team(t)
 	f := open(t, dir)
 	it, d := foldCard(t, f)
-	if d == nil || d.Kind != "fold" || d.Question != "Builder2 is never given work. Make it a second copy of Builder instead? Builder2's prompt is set aside, and its notes join Builder's." {
+	if d == nil || d.Kind != "fold" || d.Question != "Builder2 is never given work. Make it a second copy of Builder instead?" ||
+		!strings.Contains(d.Evidence[1], "Yes: Builder2 becomes a second copy of Builder: its notes join Builder's, its files move to .rig-roll/retired/builder2/, and Builder may run one more copy (up to 2).") ||
+		d.Evidence[2] != "No: Builder2 stays as it is, and you are not asked again. You can still remove it later with Remove this seat on its tab." {
 		t.Fatalf("card %+v", d)
 	}
 	found := false

@@ -89,6 +89,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			b.WriteString("- task_list: the tasks running and in line, the open tasks not in line, and every open card with who it waits on. Look at it before you say that nothing is waiting.\n")
 			b.WriteString("- task_move: change the order of tasks that are still waiting (first, last, before or after another task). Use it when the owner asks for something sooner, or when a task needs another one merged first. A running task is never moved.\n")
 			b.WriteString("- scale_role: pin a member at a number of copies within its lowest and highest (role, count, and why, which the owner reads), or give it back with count \"auto\". rig-roll starts and stops copies by itself as work waits, so pin only when you know more is coming. You cannot change a pin the owner set, and you yourself always run as one. A pin of yours ends by itself once nothing has waited for that member for a while.\n")
+			b.WriteString("- seat_remove: take a seat out of the team (role, and why, which the owner reads), only when the owner asks. Its files move to .rig-roll/retired/ and nothing is deleted. rig-roll refuses you yourself, a seat a stage of the blueprint names, and a seat with a copy at work.\n")
 			if f.rebuilds(m) {
 				b.WriteString("- hub_rebuild: rebuild and restart rig-roll from its checkout. Use it only after merged work that changes rig-roll itself and when no stage is running; never in the middle of a task. It waits until every member is idle, then restarts once; hub_rebuild with cancel stops it.\n")
 			}

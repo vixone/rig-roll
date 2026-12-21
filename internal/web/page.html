@@ -734,6 +734,13 @@ async function setPin(role, n, anyway) {
   try { await api('PUT', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(role) + '/scale', { pin: n, anyway: !!anyway }); S.pinAsk = null; loadFactory(); }
   catch (e) { if (e.data && e.data.confirm) { S.pinAsk = { role, n, text: e.data.confirm }; render(); } else toast(e.message); }
 }
+// removeSeat is Remove this seat: a plain confirm that says what happens,
+// then the seat goes and the page falls back to the Lead's tab.
+async function removeSeat(mem) {
+  if (!confirm(removeSeatText(mem))) return;
+  try { const out = await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name)); toast((out && out.result) || (mem.displayName + ' is removed.'), true); loadFactory(); if (S.scale) loadScale(); }
+  catch (e) { toast(e.message); }
+}
 async function setBounds(role, lowest, highest) {
   try { await api('PUT', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(role) + '/scale', { lowest, highest }); S.scaleEdit = ''; S.saved = 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 3000); loadFactory(); }
   catch (e) { toast(e.message); }
@@ -1431,9 +1438,19 @@ function roleTab(m) {
 function roleStatus(m) {
   const n = (m.copies || []).length;
   if (m.hold && m.hold.kind === 'failing') return 'cannot start';
+  if (isOff(m)) return offText(m);
   if (n === 0 && !m.lead) return 'starts when needed';
   if (n < 2 || m.status === 'ended') return m.statusText;
   return m.working ? m.working + ' working' : 'Idle';
+}
+// isOff says a role is fixed at 0 copies by hand: nothing will start.
+function isOff(m) { return !m.lead && !!m.pin && m.pin.n === 0; }
+function offText(m) { return 'Off: fixed at 0 copies by ' + (m.pin && m.pin.by === 'lead' ? 'the Lead' : 'you'); }
+// removeSeatText is the confirm of Remove this seat, in plain words.
+function removeSeatText(m) {
+  return 'Remove ' + m.displayName + '? Its copies stop and its tab goes away. ' +
+    (m.nearOf ? 'Its notes are added to ' + m.nearOf + "'s notes. " : 'Its notes are kept in the retired folder. ') +
+    'Its files move to .rig-roll/retired/' + m.name + '/; you can put it back from there by hand.';
 }
 // One copy's chip: "Builder-2 · T-31 build", or its state when it has no task.
 function copyChip(c) {
@@ -1446,7 +1463,7 @@ function copyChips(mem, pad) {
   const cs = mem.copies || [];
   const box = (...kids) => h('div', { 'aria-label': 'Copies of ' + mem.displayName, style: 'display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 6px ' + pad + '; border-bottom: 1px solid #232C3D' }, kids);
   if (mem.lead) return null;
-  if (cs.length === 0) return box(h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'No copy runs now. One starts when work comes for ' + mem.displayName + '.'));
+  if (cs.length === 0) return box(h('span', { style: 'font-size: 12px; color: #9AA6BA' }, isOff(mem) ? offText(mem) + '. No work goes to this seat.' : 'No copy runs now. One starts when work comes for ' + mem.displayName + '.'));
   if (cs.length === 1) return box(h('span', { style: 'height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #2B3548; background: #0B0F17; font-size: 12px; color: #C3CCDA; white-space: nowrap' }, copyChip(cs[0])));
   const sel = S.copySel[mem.name] || '';
   const chip = (name, text) => h('button', { class: 'hv', 'aria-pressed': String(sel === name), onclick: () => { S.copySel[mem.name] = name; render(); },
@@ -1482,7 +1499,8 @@ function scaleControl(mem, pad) {
       h('span', { class: 'mono', 'aria-live': 'polite', style: 'min-width: 18px; text-align: center; font-size: 13px; color: #E6EBF4' }, String(n)),
       btn('+', 'One copy more', () => setPin(mem.name, n + 1)),
       btn('Automatic', 'Let rig-roll start and stop copies', () => setPin(mem.name, null), !mem.pin),
-      h('button', { class: 'hv', onclick: () => { S.scaleEdit = editing ? '' : mem.name; S.scaleLo = String(mem.lowest); S.scaleHi = String(mem.highest); render(); }, 'aria-expanded': String(editing), style: 'height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; font-size: 12px; color: #9AA6BA' }, 'Lowest ' + mem.lowest + ' · Highest ' + mem.highest)),
+      h('button', { class: 'hv', onclick: () => { S.scaleEdit = editing ? '' : mem.name; S.scaleLo = String(mem.lowest); S.scaleHi = String(mem.highest); render(); }, 'aria-expanded': String(editing), style: 'height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; font-size: 12px; color: #9AA6BA' }, 'Lowest ' + mem.lowest + ' · Highest ' + mem.highest),
+      mem.removable ? h('button', { class: 'hv', onclick: () => removeSeat(mem), 'aria-label': 'Remove ' + mem.displayName + ' from the team', style: 'margin-left: auto; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid rgba(248,113,113,.45); background: transparent; font-size: 12px; color: #FCA5A5' }, 'Remove this seat') : null),
     editing ? h('div', { style: 'display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: #9AA6BA' },
       h('label', { for: 'sc-lo' }, 'Lowest'), h('input', { id: 'sc-lo', type: 'number', min: '0', value: S.scaleLo, oninput: (ev) => { S.scaleLo = ev.target.value; }, style: 'width: 56px; height: 28px; box-sizing: border-box; padding: 0 6px; border-radius: 6px; border: 1px solid #334056; background: #0B0F17' }),
       h('label', { for: 'sc-hi' }, 'Highest'), h('input', { id: 'sc-hi', type: 'number', min: '1', value: S.scaleHi, oninput: (ev) => { S.scaleHi = ev.target.value; }, style: 'width: 56px; height: 28px; box-sizing: border-box; padding: 0 6px; border-radius: 6px; border: 1px solid #334056; background: #0B0F17' }),
@@ -1918,6 +1936,13 @@ function scaleTime(at) {
 }
 // setScale is the Team size page: each role's size, what holds work back
 // and what lifts it, and the list of changes, newest first.
+// seatRemoveCell is the Team size row's Remove this seat, for a seat that
+// may go.
+function seatRemoveCell(name) {
+  const mem = members().find((x) => x.name === name);
+  return h('span', { style: 'padding: 4px 12px; display: flex; align-items: center' }, mem && mem.removable ?
+    h('button', { class: 'hv', onclick: () => removeSeat(mem), 'aria-label': 'Remove ' + mem.displayName + ' from the team', style: 'height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid rgba(248,113,113,.45); background: transparent; font-size: 12px; color: #FCA5A5; white-space: nowrap' }, 'Remove this seat') : null);
+}
 function setScale() {
   const v = S.scale;
   if (!v) return h('span', { style: 'color: #9AA6BA' }, 'Reading the Team size list…');
@@ -1925,14 +1950,15 @@ function setScale() {
   const pinOf = (r) => !r.pin ? 'Automatic' : 'Pinned at ' + r.pin.n + ' by ' + (r.pin.by === 'lead' ? 'the Lead' : 'you');
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Team cap ' + v.teamCap + ' copies, the Lead included. Idle copies stop after ' + v.idleMinutes + ' min. Extra copies stop starting at ' + v.slowAtPercent + '% of the daily limit. Change these in Factory config.'),
-    h('div', { style: 'display: grid; grid-template-columns: minmax(110px, 1.2fr) 0.7fr 1fr 1.4fr 0.7fr; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
-      ['Member', 'Copies', 'Lowest · highest', 'Count set by', 'Waiting'].map((x) => h('span', { style: 'padding: 8px 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #9AA6BA; border-bottom: 1px solid #232C3D' }, x)),
+    h('div', { style: 'display: grid; grid-template-columns: minmax(110px, 1.2fr) 0.7fr 1fr 1.4fr 0.7fr auto; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
+      ['Member', 'Copies', 'Lowest · highest', 'Count set by', 'Waiting', ''].map((x) => h('span', { style: 'padding: 8px 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #9AA6BA; border-bottom: 1px solid #232C3D' }, x)),
       v.roles.filter((r) => !r.lead).map((r) => [
         h('span', { style: 'padding: 8px 12px; font-weight: 600; font-size: 13px' }, r.displayName),
         h('span', { class: 'mono', style: 'padding: 8px 12px; font-size: 13px', title: r.copies.join(', ') }, String(r.copies.length)),
         h('span', { class: 'mono', style: 'padding: 8px 12px; font-size: 13px' }, r.lowest + ' · ' + r.highest),
         h('span', { style: 'padding: 8px 12px; font-size: 13px; color: ' + (r.pin ? '#E6EBF4' : '#9AA6BA') }, pinOf(r)),
-        h('span', { class: 'mono', style: 'padding: 8px 12px; font-size: 13px' }, String(r.waiting))])),
+        h('span', { class: 'mono', style: 'padding: 8px 12px; font-size: 13px' }, String(r.waiting)),
+        seatRemoveCell(r.name)])),
     v.holds.length ? card(h('span', { style: 'font-weight: 600' }, 'Held now'),
       v.holds.map((x) => cell(x.wait, 'color: ' + (x.kind === 'failing' ? '#FCA5A5' : '#FCD34D')))) : null,
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },

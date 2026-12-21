@@ -452,3 +452,82 @@ func TestTaskEditForTheLeadAndTheOwner(t *testing.T) {
 		t.Fatalf("owner on running: %d %s", resp.StatusCode, b)
 	}
 }
+
+// addNearCopy gives a factory the owner's Builder2: a second implement seat
+// that no stage names.
+func addNearCopy(t *testing.T, e *env, id string) *factory.Factory {
+	t.Helper()
+	f := e.hub.Factory(id)
+	workers := filepath.Join(factory.DefDir(f.Project), "workers")
+	b, err := os.ReadFile(filepath.Join(workers, "builder", "worker.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.MkdirAll(filepath.Join(workers, "builder2"), 0o755)
+	os.WriteFile(filepath.Join(workers, "builder2", "worker.md"), b, 0o644)
+	if err := f.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	if f.Member("builder2") == nil {
+		t.Fatal("no Builder2")
+	}
+	return f
+}
+
+// seat_remove is the Lead's alone, with a reason the owner reads.
+func TestSeatRemoveIsForTheLeadWithAReason(t *testing.T) {
+	e := start(t)
+	id := e.create("Seats")
+	f := addNearCopy(t, e, id)
+	call := func(member string, body map[string]any) (int, string) {
+		resp, b := e.do("POST", "/api/agent/seat_remove", "", body,
+			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
+		return resp.StatusCode, string(b)
+	}
+	if c, b := call("builder-1", map[string]any{"role": "builder2", "why": "x"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can remove a seat.") {
+		t.Fatalf("builder: %d %s", c, b)
+	}
+	if c, b := call("lead", map[string]any{"role": "builder2"}); c != http.StatusConflict || !strings.Contains(b, "Say why") {
+		t.Fatalf("no why: %d %s", c, b)
+	}
+	if c, b := call("lead", map[string]any{"role": "builder", "why": "x"}); c != http.StatusConflict || !strings.Contains(b, "only seat for the") {
+		t.Fatalf("builder seat: %d %s", c, b)
+	}
+	if c, b := call("lead", map[string]any{"role": "builder2", "why": "the owner asked"}); c != 200 || !strings.Contains(b, "Builder2 is removed.") {
+		t.Fatalf("remove: %d %s", c, b)
+	}
+	if f.Member("builder2") != nil {
+		t.Fatal("Builder2 is still there")
+	}
+	found := false
+	for _, ev := range f.Since(0) {
+		found = found || ev.Member == "lead" && strings.HasPrefix(ev.Text, "The Lead removed Builder2: the owner asked.")
+	}
+	if !found {
+		t.Fatal("the reason is not in the Lead's thread")
+	}
+}
+
+// The owner's Remove this seat: Origin checked, the seat goes, a seat the
+// team needs is refused.
+func TestTheOwnerRemovesASeat(t *testing.T) {
+	e := start(t)
+	id := e.create("Seats")
+	f := addNearCopy(t, e, id)
+	path := "/api/f/" + id + "/roles/builder2"
+	if resp, _ := e.do("DELETE", path, "http://evil.example", nil, nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("another origin: %d", resp.StatusCode)
+	}
+	if f.Member("builder2") == nil {
+		t.Fatal("removed from another origin")
+	}
+	if resp, b := e.do("DELETE", "/api/f/"+id+"/roles/lead", e.origin(), nil, nil); resp.StatusCode != http.StatusConflict || !strings.Contains(string(b), "leads the team and cannot be removed.") {
+		t.Fatalf("lead: %d %s", resp.StatusCode, b)
+	}
+	if resp, b := e.do("DELETE", path, e.origin(), nil, nil); resp.StatusCode != 200 || !strings.Contains(string(b), "its notes were added to Builder's notes.") {
+		t.Fatalf("remove: %d %s", resp.StatusCode, b)
+	}
+	if f.Member("builder2") != nil {
+		t.Fatal("Builder2 is still there")
+	}
+}
