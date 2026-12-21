@@ -146,13 +146,14 @@ func (t *try) demo() (string, error) {
 
 // tell says text to a member and waits for words in its answers.
 func (t *try) tell(fid, member, text, want string) error {
-	if err := t.call("POST", "/api/f/"+fid+"/say", map[string]any{"member": member, "text": text}, nil); err != nil {
+	var said struct{ Item string }
+	if err := t.call("POST", "/api/f/"+fid+"/say", map[string]any{"member": member, "text": text}, &said); err != nil {
 		return err
 	}
 	deadline := time.Now().Add(time.Minute)
 	var got json.RawMessage
 	for time.Now().Before(deadline) {
-		if err := t.call("GET", "/api/f/"+fid+"/members/"+member, nil, &got); err != nil {
+		if err := t.call("GET", "/api/f/"+fid+"/items/"+said.Item, nil, &got); err != nil {
 			return err
 		}
 		if bytes.Contains(got, []byte(want)) {
@@ -594,7 +595,9 @@ func lanIP() string {
 
 func say(f string, a ...any) { fmt.Printf("ok: "+f+"\n", a...) }
 
-func sh(dir string, name string, args ...string) (string, error) { return shEnv(dir, nil, name, args...) }
+func sh(dir string, name string, args ...string) (string, error) {
+	return shEnv(dir, nil, name, args...)
+}
 
 func shEnv(dir string, env []string, name string, args ...string) (string, error) {
 	cmd := exec.Command(name, args...)
