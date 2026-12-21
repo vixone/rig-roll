@@ -37,6 +37,9 @@ type Item struct {
 	// Checking is set while one runs.
 	Check    *CheckResult `json:"check,omitempty"`
 	Checking bool         `json:"checking,omitempty"`
+	// CheckStopped is set when a restart cut the last recheck short: the
+	// merge card has no result until the owner runs the check again.
+	CheckStopped bool `json:"checkStopped,omitempty"`
 	// Cost is the spend reported while this was the running conversation;
 	// Result is its record once it ended.
 	Cost   float64 `json:"cost,omitempty"`
@@ -190,6 +193,15 @@ func (f *Factory) loadItems() error {
 		}
 		if it.Ended == "" {
 			it.Ended = endedOf(&it)
+		}
+		if it.Checking {
+			// Nothing runs while the team opens: the hub stopped before the
+			// recheck could clear its flag. Mark the card and save it, so a
+			// second restart does not bring the flag back.
+			it.Checking, it.CheckStopped = false, true
+			if err := store.WriteJSON(filepath.Join(f.dir, "items", e.Name()), &it); err != nil {
+				f.log.add(Event{Kind: "error", Text: "Item " + it.ID + " could not be saved: " + err.Error()})
+			}
 		}
 		f.items[it.ID] = &it
 	}

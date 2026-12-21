@@ -1437,3 +1437,22 @@ console.log([
 		}
 	}
 }
+
+// T-83: a merge card whose recheck a restart cut short says so.
+func TestTheMergeCardSaysARestartStoppedTheCheck(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + fn(t, src, "checkBox") + `
+const S = { fac: { check: 'go test ./...' }, fid: 'f' };
+console.log(checkBox({}, { id: 'T-1', checkStopped: true }, true));
+console.log('|' + checkBox({ check: { ok: true, command: 'true', seconds: 1, commit: 'abc' } }, { id: 'T-1' }, true));
+`
+	out := node(t, js)
+	parts := strings.SplitN(out, "|", 2)
+	want := "The check was stopped by a restart. Press Run the check again to run it again."
+	if !strings.Contains(parts[0], want) {
+		t.Fatalf("the stopped card lacks the line: %s", parts[0])
+	}
+	if strings.Contains(parts[1], "stopped by a restart") {
+		t.Fatalf("a finished check shows the line: %s", parts[1])
+	}
+}

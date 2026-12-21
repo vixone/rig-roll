@@ -1680,7 +1680,7 @@ function replyBox(mem, lk, openId) {
 function checkBox(dec, it, pending) {
   const c = dec.check, running = it.checking;
   const again = pending && S.fac && S.fac.check ? h('button', { class: 'hv', disabled: running, onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(it.id) + '/check'); loadItem(it.id); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, running ? 'Checking…' : 'Run the check again') : null;
-  if (!c) return running || again ? h('div', { style: 'display: flex; align-items: center; gap: 10px' }, h('span', { style: 'flex: 1; font-size: 13px; color: #9AA6BA' }, running ? 'rig-roll is running the check…' : ''), again) : null;
+  if (!c) return running || again ? h('div', { style: 'display: flex; align-items: center; gap: 10px' }, h('span', { style: 'flex: 1; font-size: 13px; color: #9AA6BA' }, running ? 'rig-roll is running the check…' : it.checkStopped ? 'The check was stopped by a restart. Press Run the check again to run it again.' : ''), again) : null;
   const ok = c.ok, col = ok ? '#4ADE80' : '#F87171';
   return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid ' + (ok ? 'rgba(74,222,128,.4)' : '#F87171') + '; background: ' + (ok ? '#10251A' : '#2A1518') },
     h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
