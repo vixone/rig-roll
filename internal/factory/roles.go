@@ -376,18 +376,21 @@ func (f *Factory) routeCopy(r *Role, task string) *Member {
 // routeCopySkip is routeCopy that never picks the copy named skip: the
 // copy that sent the message.
 func (f *Factory) routeCopySkip(r *Role, task, skip string) *Member {
-	if task != "" {
-		for _, m := range r.copies {
-			if f.busy[m.Copy] == task && m.Copy != skip {
-				return m
-			}
-		}
-	}
 	sess, work := f.chatSession(r.Name), ""
 	if task != "" {
 		sess = f.ConversationSession(r.Name, task)
 		if c := f.items[task]; c != nil && f.git {
 			work = c.Work
+		}
+		for _, m := range r.copies {
+			if f.busy[m.Copy] == task && m.Copy != skip {
+				// It may have been given the stage a moment ago and not be on
+				// the task's session yet (tryStage puts it there after
+				// takeMember): put it there now, so the message does not land
+				// in the session it worked before.
+				f.putOnSession(m, sess, work)
+				return m
+			}
 		}
 	}
 	for _, m := range r.copies {
