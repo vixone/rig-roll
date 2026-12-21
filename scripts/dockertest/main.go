@@ -52,6 +52,7 @@ func main() {
 }
 
 type try struct {
+	env     []string // more environment for docker compose
 	dir     string   // the clone
 	project string   // compose project name
 	files   []string // compose files
@@ -84,7 +85,11 @@ func run() error {
 	stamp := strconv.FormatInt(time.Now().Unix(), 36)
 	host := "127.0.0.1:" + strconv.Itoa(*port)
 	if *only != "dev" {
-		t := &try{dir: clone, project: "rigroll-test-user-" + stamp, files: []string{"compose.yaml"}, host: host}
+		// The projects are a folder of this computer, as with
+		// RIGROLL_PROJECTS=C:\code on Windows.
+		projects := filepath.Join(work, "projects")
+		os.MkdirAll(projects, 0o755)
+		t := &try{dir: clone, project: "rigroll-test-user-" + stamp, files: []string{"compose.yaml"}, host: host, env: []string{"RIGROLL_PROJECTS=" + projects}}
 		if !*keep {
 			defer t.down(true)
 		}
@@ -209,6 +214,18 @@ func (t *try) user(work string) error {
 		return errors.New("the task's work is not on main in /projects/demo")
 	}
 	say("a team on /projects/demo ran %s through build and check, and it was merged", said.Item)
+	// What git on this computer sees of the project folder.
+	for _, e := range t.env {
+		if dir, ok := strings.CutPrefix(e, "RIGROLL_PROJECTS="); ok {
+			demo := filepath.Join(dir, "demo")
+			log, err := sh(demo, "git", "log", "--format=%s", "main", "--", "parser.txt")
+			if err != nil || log == "" {
+				return fmt.Errorf("git on this computer does not see the merge in %s: %v", demo, err)
+			}
+			wt, _ := sh(demo, "git", "worktree", "list")
+			say("git on this computer sees the merged work in %s; its worktree list:\n%s", demo, wt)
+		}
+	}
 
 	// No source: no Rebuild, and plain words for it.
 	if err := t.noSource(made.ID); err != nil {
@@ -464,7 +481,7 @@ func (t *try) compose(args ...string) (string, error) {
 	for _, f := range t.files {
 		a = append(a, "-f", f)
 	}
-	return shEnv(t.dir, []string{"RIGROLL_PORT=" + strconv.Itoa(*port)}, "docker", append(a, args...)...)
+	return shEnv(t.dir, append([]string{"RIGROLL_PORT=" + strconv.Itoa(*port)}, t.env...), "docker", append(a, args...)...)
 }
 
 func (t *try) up(build bool) error {
