@@ -356,7 +356,7 @@ console.log(JSON.stringify([originText({ factory: 'notes', factoryName: 'notes-r
 
 func TestTasksInLineComeFirstWithTheirMoves(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "lineOrder") + fn(t, src, "lineMoves") + fn(t, src, "lineTag") + `
+	js := "const SL = { open: ['Open'] };\nconst ENDED = {};\n" + fn(t, src, "slOf") + fn(t, src, "lineOrder") + fn(t, src, "lineMoves") + fn(t, src, "lineTag") + `
 const items = [{ id: 'T-6' }, { id: 'T-5', queue: 2 }, { id: 'T-4' }, { id: 'T-3', queue: 1 }, { id: 'T-2', queue: 3 }, { id: 'T-1' }];
 const order = lineOrder(items).map((it) => it.id).join(' ');
 const m = (id) => JSON.stringify(lineMoves(items, id));
@@ -1172,10 +1172,58 @@ func TestTheTopBarHasNoWorkingOrLeadSign(t *testing.T) {
 			t.Errorf("the page still has %q", gone)
 		}
 	}
-	for _, want := range []string{"id: 'scale-sign'", "id: 'auto-toggle'", "id: 'held-line'", "money(f.spend) + ' today'", "appButton(),"} {
+	for _, want := range []string{"id: 'scale-sign'", "id: 'auto-toggle'", "id: 'held-line'", "money(f.spend) + ' today'", "appButton(),", "ownerSign(f),"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the top bar lacks %q", want)
 		}
+	}
+	// The one sign drawn from the pill shows only the waiting state: never
+	// "Working", "N working: ..." or "Idle".
+	js := signJS + fn(t, src, "ownerSign") + `
+const out = [];
+for (const f of [
+  { status: 'working', pill: 'Working', pillMember: 'builder', pillItem: 'T-2' },
+  { status: 'working', pill: '2 working: T-2 build, T-3 review' },
+  { status: 'idle', pill: 'Idle' },
+]) out.push(String(ownerSign(f)));
+console.log(out.join(' '));
+`
+	if got := node(t, js); got != "null null null" {
+		t.Errorf("the top bar shows a working or idle sign: %s", got)
+	}
+}
+
+// signJS is an h() that keeps a button's id, text and click, and stubs
+// openItem and lead().
+const signJS = `
+const opened = [];
+function h(tag, props, ...kids) { return { tag, id: props && props.id, onclick: props && props.onclick, text: kids.join('') }; }
+function openItem(member, item) { opened.push(member + '/' + item); }
+function lead() { return 'lead'; }
+`
+
+// While a card waits on the owner, the team's top bar shows one yellow
+// sign, "Waiting on you · N decision(s)", and a click opens the first
+// waiting item on its member's tab. With no card waiting on the owner, or
+// only a card the Lead holds, there is no sign.
+func TestTheTopBarSaysWhenACardWaitsOnYou(t *testing.T) {
+	src := pageScript(t)
+	js := signJS + fn(t, src, "ownerSign") + `
+const one = ownerSign({ status: 'waiting', pill: 'Waiting on you · 1 decision', pillMember: 'builder', pillItem: 'T-4' });
+const two = ownerSign({ status: 'waiting', pill: 'Waiting on you · 2 decisions', pillMember: 'reviewer', pillItem: 'T-7' });
+const none = ownerSign({ status: 'idle', pill: 'Idle' });
+// A card the Lead holds in auto mode does not make the status "waiting".
+const leadHeld = ownerSign({ status: 'working', pill: 'Working · T-5 Fix it', pillMember: 'builder', pillItem: 'T-5' });
+one.onclick();
+two.onclick();
+console.log([one.tag, one.id, one.text, two.text, String(none), String(leadHeld), opened.join(',')].join('|'));
+`
+	want := "button|owner-sign|Waiting on you · 1 decision|Waiting on you · 2 decisions|null|null|builder/T-4,reviewer/T-7"
+	if got := node(t, js); got != want {
+		t.Fatalf("ownerSign:\n got %s\nwant %s", got, want)
+	}
+	if !strings.Contains(src, "color: #FBBF24; background: rgba(251,191,36,.12)") {
+		t.Error("the sign is not yellow")
 	}
 }
 
@@ -1548,5 +1596,27 @@ console.log(JSON.stringify(markedParts('plain words')));
 		if !strings.Contains(src, s) {
 			t.Errorf("the page lacks %q", s)
 		}
+	}
+}
+
+// Items waiting on the owner come first in the list, above the line and
+// above newer open and done items; one waiting on the Lead is not lifted.
+func TestItemsWaitingOnYouComeFirst(t *testing.T) {
+	src := pageScript(t)
+	js := "const SL = { open: ['Open'], waiting: ['Waiting on you'], done: ['Done'] };\nconst ENDED = {};\n" +
+		fn(t, src, "slOf") + fn(t, src, "lineOrder") + `
+const items = [
+  { id: 'T-9', state: 'open' },
+  { id: 'T-8', state: 'done' },
+  { id: 'C-7', state: 'waiting', decisions: [{ to: 'lead' }] },
+  { id: 'T-6', state: 'open', queue: 1 },
+  { id: 'C-5', state: 'waiting', decisions: [{ to: 'you' }] },
+  { id: 'T-4', state: 'waiting' },
+];
+console.log(lineOrder(items).map((it) => it.id + ':' + slOf(it)[0]).join(', '));
+`
+	want := "C-5:Waiting on you, T-4:Waiting on you, T-6:Open, T-9:Open, T-8:Done, C-7:Waiting on the Lead"
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 }

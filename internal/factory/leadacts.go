@@ -113,10 +113,11 @@ func (f *Factory) AskApproval(action, question, reason, args string, evidence []
 		}
 	}
 	id := f.nextID("C")
-	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: question, State: "open", Created: now()}
+	ask := "The Lead asks: " + strings.TrimRight(question, ".?") + "?"
+	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: ask, State: "open", Created: now()}
 	ev := append([]string{"The Lead's reason: " + strings.TrimRight(reason, ".") + "."}, evidence...)
 	ev = append(ev, "Yes: rig-roll does it now and tells the Lead. No: nothing is done.")
-	d := &Decision{Kind: "approve", Action: action, Args: args, Question: "The Lead asks to: " + question, Evidence: ev}
+	d := &Decision{Kind: "approve", Action: action, Args: args, Question: ask, Evidence: ev}
 	f.items[id] = it
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: d.Question + " Reason: " + reason, At: now()})
 	f.raiseCard(it, d)
