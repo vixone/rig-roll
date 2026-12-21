@@ -182,6 +182,9 @@ type Config struct {
 	// BrowserAllow are the addresses on this computer, besides the test
 	// hub's, that a member's browser may open (http://localhost:3000).
 	BrowserAllow []string `json:"browserAllow,omitempty"`
+	// Mission is the project's mission in the owner's mission store (mx),
+	// such as mission-vuhq; empty means none.
+	Mission string `json:"mission,omitempty"`
 }
 
 // DefaultSpendLimit is a factory's daily spend limit unless set.

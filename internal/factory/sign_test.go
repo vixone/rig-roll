@@ -1,6 +1,9 @@
 package factory
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,7 +48,7 @@ func TestTheScalingSignInEachState(t *testing.T) {
 			"rig-roll starts and stops copies of Builder by the work waiting, within each role's lowest and highest."},
 		{"all fixed", true, []signRole{fix(b(1, 3), 2, "owner"), fix(r(0, 2), 1, "lead"), signRole{Label: "Analyst", Lowest: 1, Highest: 1}}, nil, 4, 6, "fixed",
 			"Scaling: off · Builder is fixed at 2 by you, Reviewer is fixed at 1 by the Lead. Choose “rig-roll decides” to turn it on.",
-			"Open Team size and choose “rig-roll decides” for Builder and Reviewer."},
+			"Open Team size and choose “rig-roll decides” instead of “Fixed number” for Builder and Reviewer."},
 		{"no room", true, []signRole{b(1, 1), r(1, 1)}, nil, 3, 6, "noroom",
 			"Scaling: off · every role has the same lowest and highest.",
 			"Raise Highest for a role in Team size."},
@@ -54,7 +57,7 @@ func TestTheScalingSignInEachState(t *testing.T) {
 			"Raise Highest for a role in Team size, and choose “rig-roll decides” for Builder (fixed at 2 by you)."},
 		{"switched off", false, []signRole{b(1, 3)}, []ScaleHold{capHold}, 3, 6, "off",
 			"Scaling: off · switched off in Factory config · 3 of 6 copies",
-			"Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Factory config to let rig-roll add copies when work waits."},
+			"Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Team size or Factory config to let rig-roll add copies when work waits."},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -142,4 +145,20 @@ func TestSwitchingScalingOffAndOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitLine(t, f, "Started Builder-2: 1 stage waiting for Builder.")
+}
+
+// The sign names the two choices with the same words as the buttons of
+// the scale control on the page.
+func TestTheSignUsesTheControlsWords(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "web", "page.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "const SCALE_DECIDES = '" + wordDecides + "', SCALE_FIXED = '" + wordFixed + "';"
+	if !strings.Contains(string(b), want) {
+		t.Fatalf("the page lacks %q", want)
+	}
+	if wordDecides != "rig-roll decides" || wordFixed != "Fixed number" {
+		t.Fatalf("%q, %q", wordDecides, wordFixed)
+	}
 }

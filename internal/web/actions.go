@@ -177,6 +177,8 @@ func init() {
 		{Name: "member.send_file", Tool: "send_file", Member: true, Say: "show the owner a file"},
 		{Name: "member.item_update", Tool: "item_update", Member: true, Say: "change an item's summary"},
 		{Name: "member.tools", Tool: "tools", Member: true, Say: "tell rig-roll which tools a Pi has"},
+		{Name: "mission.read", Tool: "mx_read", Member: true, Read: true, Say: "read and search the mission store (mx)"},
+		{Name: "mission.mx", Tool: "mx", Say: "read and write the mission store (mx): decisions, findings, work left, Context Snapshots"},
 
 		// --- extra tools, only for roles whose spec asks (x-rig-roll extras) ---
 		{Name: "member.testhub", Tool: "testhub", Member: true, Say: "start or stop a test copy of rig-roll"},
@@ -379,7 +381,7 @@ func init() {
 
 		// --- the team's settings ---
 		{Name: "settings.set", Tool: "team_settings", Verb: "set", Route: "PATCH /api/f/{id}/config",
-			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route",
+			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route, mission",
 			run: func(c *actCtx) (string, error) {
 				p := c.a.ConfigPatch
 				if p.SpendLimit != nil || p.SlowAtPercent != nil {
@@ -784,6 +786,9 @@ func configFields(p factory.ConfigPatch) []string {
 	if p.Route != nil {
 		out = append(out, fmt.Sprintf("small route %v", *p.Route))
 	}
+	if p.Mission != nil {
+		out = append(out, "mission "+firstOf(strings.TrimSpace(*p.Mission), "none"))
+	}
 	if p.SpendLimit != nil {
 		out = append(out, fmt.Sprintf("daily limit $%g", *p.SpendLimit))
 	}
@@ -856,7 +861,8 @@ func (s *Server) teamRead(f *factory.Factory, what string, limit int) (string, e
 	}
 	if want("settings") {
 		out["settings"] = map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
-			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "leadMayWithoutAsking": askList(f)}
+			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "leadMayWithoutAsking": askList(f),
+			"mission": sum.Mission, "missionStore": sum.MissionState}
 	}
 	if want("results") {
 		out["results"] = f.ResultsPage(limit)

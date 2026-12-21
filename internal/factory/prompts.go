@@ -106,6 +106,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			}
 		}
 	}
+	b.WriteString(f.missionSection(m))
 	if f.opt.TeamTools && m.Name == f.def.Foreman {
 		b.WriteString("\n## What you can do\n\n")
 		b.WriteString("You can do whatever the owner can do to this team on the page, with the tools above; team_read with what \"actions\" lists them. When the owner asks for something, do it and say what you did. Every change needs a reason, and the owner reads it in the team's activity.\n\n")
@@ -120,6 +121,42 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	}
 	if note := m.sess().Handover; note != "" {
 		fmt.Fprintf(&b, "\n## Your handover note from your previous session\n\n%s\n", strings.TrimSpace(note))
+	}
+	return b.String()
+}
+
+// missionSection tells a member about the mission store and when to use
+// it, or is empty when the store is off. Call with f.mu held.
+func (f *Factory) missionSection(m *Member) string {
+	id, state := f.missionLocked()
+	tool := f.mxToolOf(m, state)
+	if tool == "" {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n## The mission store\n\n")
+	fmt.Fprintf(&b, "The mission store is the owner's plan and memory for this project, kept with the command mx and shared across sessions and teams: decisions, findings, work left and questions. This project's mission is %s.\n\n", id)
+	fmt.Fprintf(&b, "Read it with %s (args as a list): [\"show\", %q] for the description and the latest Context Snapshot, [\"children\", %q] for decisions, work left and open questions, [\"search\", \"<words>\", \"--status\", \"all\"] to find an earlier decision, [\"history\", \"<id>\"] for what happened to one.\n\n", tool, id, id)
+	b.WriteString("When:\n")
+	b.WriteString("- Look before you plan or build anything that touches an earlier decision.\n")
+	b.WriteString("- Search before you ask the owner or the Lead something that may already be decided.\n")
+	if tool == "mx" {
+		b.WriteString("- At a fresh start, read the latest Context Snapshot when your notes are not enough.\n")
+		fmt.Fprintf(&b, "- When the owner or you decide something, record it as a child [decision] and close it at once: [\"create\", \"[decision] <what>\", \"--parent\", %q, \"--labels\", \"<domain>,decision\", \"-d\", \"<why>\", \"--silent\"], then [\"close\", \"<new id>\"].\n", id)
+		b.WriteString("- At the end of a task, record each [finding] the same way, work left as an open [action], and what only the owner can answer as an open [question]; members mark what is worth keeping under \"For the mission store:\" in their hand-overs.\n")
+		rebuild := ""
+		if f.rebuilds(m) {
+			rebuild = " and before hub_rebuild"
+		}
+		fmt.Fprintf(&b, "- After each finished task%s, add a Context Snapshot: [\"note\", %q, \"## Context Snapshot <YYYY-MM-DD HH:MM>Z ...\"].\n", rebuild, id)
+		b.WriteString("\nYou are the only member who writes to it; mx takes every command (args [\"--help\"] lists them). Read ~/Missions.md before your first write in a session and follow it: always pass the mission id, titles start with [decision], [finding], [action] or [question], and no secrets.\n")
+	} else {
+		b.WriteString("- Put what is worth keeping (a decision, a finding, work left) in your hand-over under \"For the mission store:\".\n")
+		b.WriteString("\nOnly the Lead writes to the mission store; it records what you mark.")
+		if writes(extOf(f.def.Workers[m.Name]).Tools) {
+			b.WriteString(" Do not run mx commands that write (create, update, note, comment, close and the like) in bash.")
+		}
+		b.WriteString("\n")
 	}
 	return b.String()
 }

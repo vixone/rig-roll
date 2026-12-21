@@ -142,7 +142,7 @@ func Scale(in ScaleInput) ScaleOutput {
 			}
 			if r.Waiting == 0 && !in.Now.Before(last.Add(in.IdleWait)) {
 				out.Unpins = append(out.Unpins, ScaleUnpin{Role: r.Name,
-					Reason: fmt.Sprintf("%s is automatic again: the Lead's pin ended, as nothing waited for %s for %s.", r.Label, r.Label, durWords(in.IdleWait))})
+					Reason: fmt.Sprintf("%s is back to %s: the Lead's fixed number ended, as nothing waited for %s for %s.", r.Label, wordDecides, r.Label, durWords(in.IdleWait))})
 				p.pin = nil
 			}
 		}
@@ -211,7 +211,7 @@ func Scale(in ScaleInput) ScaleOutput {
 		case need:
 			reason = fmt.Sprintf("Started %s: %d %s waiting for %s.", label, r.Waiting, plural2(r.Waiting, "stage", "stages"), r.Label)
 		default:
-			reason = fmt.Sprintf("Started %s: %s is pinned at %d.", label, r.Label, p.pin.N)
+			reason = fmt.Sprintf("Started %s: %s is fixed at %d.", label, r.Label, p.pin.N)
 		}
 		hold := func(kind, log, wait, short string) {
 			if r.Waiting > p.free {
@@ -269,7 +269,7 @@ func Scale(in ScaleInput) ScaleOutput {
 			if in.Off && p.pin == nil {
 				reason = fmt.Sprintf("Stopped %s: scaling is switched off, so %s stays at its lowest of %d.", c.Label, p.r.Label, p.r.Lowest)
 			} else if p.pin != nil && p.pin.N < clampInt(p.r.Running+p.r.Waiting, p.r.Lowest, p.r.Highest) {
-				reason = fmt.Sprintf("Stopped %s: %s is pinned at %d.", c.Label, p.r.Label, p.pin.N)
+				reason = fmt.Sprintf("Stopped %s: %s is fixed at %d.", c.Label, p.r.Label, p.pin.N)
 			}
 			out.Stops = append(out.Stops, ScaleStop{Role: p.r.Name, Copy: c.Name, Reason: reason})
 		}

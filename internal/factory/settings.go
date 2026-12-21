@@ -170,6 +170,8 @@ type ConfigPatch struct {
 	// BrowserAllow replaces the addresses on this computer a member's
 	// browser may open besides its test hub.
 	BrowserAllow *[]string `json:"browserAllow"`
+	// Mission is the project's mission id in the mission store; "" clears it.
+	Mission *string `json:"mission"`
 }
 
 // PatchConfig changes the factory's name or its handover limit.
@@ -215,11 +217,26 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 			allow = append(allow, testhub.Origin(u))
 		}
 	}
+	mission := ""
+	if p.Mission != nil {
+		if mission = strings.TrimSpace(*p.Mission); mission != "" && !missionID.MatchString(mission) {
+			f.mu.Unlock()
+			return errors.New("A mission id has only letters, digits, dots, dashes and underscores, like mission-abcd.")
+		}
+	}
 	if name != "" {
 		f.Name = name
 	}
 	if p.BrowserAllow != nil {
 		f.st.Config.BrowserAllow = allow
+	}
+	if p.Mission != nil && mission != f.st.Config.Mission {
+		f.st.Config.Mission = mission
+		for _, o := range f.members {
+			o.mu.Lock()
+			o.needRestart = true // the prompt and the tools follow the mission
+			o.mu.Unlock()
+		}
 	}
 	if p.TeamCap != nil {
 		v := *p.TeamCap

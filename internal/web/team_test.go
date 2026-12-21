@@ -292,12 +292,12 @@ func TestScaleRouteIsOriginCheckedAndPlain(t *testing.T) {
 	}
 	refused(path, map[string]any{"lowest": 3, "highest": 2}, "Builder: highest must be at least lowest.")
 	refused(path, map[string]any{"lowest": 1}, "Give both lowest and highest.")
-	refused(path, map[string]any{"pin": 4}, "Builder's highest is 3. Pin at 4 anyway?")
+	refused(path, map[string]any{"pin": 4}, "Builder's highest is 3. Fix it at 4 anyway?")
 	// The page asks the confirm field's words and sends the pin again.
-	if _, b := e.do("PUT", path, e.origin(), map[string]any{"pin": 4}, nil); !strings.Contains(string(b), `"confirm":"Builder's highest is 3. Pin at 4 anyway?"`) {
+	if _, b := e.do("PUT", path, e.origin(), map[string]any{"pin": 4}, nil); !strings.Contains(string(b), `"confirm":"Builder's highest is 3. Fix it at 4 anyway?"`) {
 		t.Fatalf("no confirm: %s", b)
 	}
-	refused(path, map[string]any{}, "Send a pin")
+	refused(path, map[string]any{}, "Send a fixed number")
 	refused("/api/f/"+id+"/roles/lead/scale", map[string]any{"pin": 4}, "Lead leads the team and always runs as exactly one")
 	if resp, b := e.do("PUT", path, e.origin(), map[string]any{"pin": 4, "anyway": true}, nil); resp.StatusCode != 200 {
 		t.Fatalf("pin: %d %s", resp.StatusCode, b)
@@ -318,6 +318,67 @@ func TestScaleRouteIsOriginCheckedAndPlain(t *testing.T) {
 	}
 }
 
+// The page's scale control saves the range and the choice in one call;
+// a refusal changes nothing, and past the new highest it asks first.
+func TestTheScaleControlSavesInOneCall(t *testing.T) {
+	e := start(t)
+	id := e.create("Size")
+	path := "/api/f/" + id + "/roles/builder/scale"
+	put := func(body map[string]any) (int, string) {
+		resp, b := e.do("PUT", path, e.origin(), body, nil)
+		return resp.StatusCode, string(b)
+	}
+	builder := func() factory.ScaleRoleView {
+		_, b := e.do("GET", "/api/f/"+id+"/scale", "", nil, nil)
+		var v factory.ScaleView
+		json.Unmarshal(b, &v)
+		for _, r := range v.Roles {
+			if r.Name == "builder" {
+				return r
+			}
+		}
+		t.Fatal("no builder")
+		return factory.ScaleRoleView{}
+	}
+	if c, b := put(map[string]any{"lowest": 1, "highest": 4, "pin": 2}); c != 200 || !strings.Contains(b, "Builder is fixed at 2") {
+		t.Fatalf("range and fixed: %d %s", c, b)
+	}
+	if r := builder(); r.Lowest != 1 || r.Highest != 4 || r.Pin == nil || r.Pin.N != 2 {
+		t.Fatalf("%+v", r)
+	}
+	if c, b := put(map[string]any{"lowest": 1, "highest": 3, "pin": nil}); c != 200 || !strings.Contains(b, "back to rig-roll decides") {
+		t.Fatalf("range and rig-roll decides: %d %s", c, b)
+	}
+	if r := builder(); r.Highest != 3 || r.Pin != nil {
+		t.Fatalf("%+v", r)
+	}
+	c, b := put(map[string]any{"lowest": 1, "highest": 2, "pin": 3})
+	if c != http.StatusBadRequest || !strings.Contains(b, `"confirm":"Builder's highest is 2. Fix it at 3 anyway?"`) {
+		t.Fatalf("past highest: %d %s", c, b)
+	}
+	for _, body := range []map[string]any{
+		{"lowest": 1, "highest": 3, "pin": 9, "anyway": true},
+		{"lowest": 3, "highest": 1, "pin": nil},
+		{"lowest": 1, "highest": 3, "pin": "two"},
+	} {
+		if c, b := put(body); c != http.StatusBadRequest {
+			t.Fatalf("%v: %d %s", body, c, b)
+		}
+		if r := builder(); r.Lowest != 1 || r.Highest != 3 || r.Pin != nil {
+			t.Fatalf("%v half applied: %+v", body, r)
+		}
+	}
+	if c, b := put(map[string]any{"lowest": 1, "highest": 2, "pin": 3, "anyway": true}); c != 200 {
+		t.Fatalf("anyway: %d %s", c, b)
+	}
+	if r := builder(); r.Highest != 2 || r.Pin == nil || r.Pin.N != 3 {
+		t.Fatalf("%+v", r)
+	}
+	if resp, b := e.do("PUT", "/api/f/"+id+"/roles/lead/scale", e.origin(), map[string]any{"lowest": 1, "highest": 2, "pin": nil}, nil); resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(b), "always runs as exactly one") {
+		t.Fatalf("lead: %d %s", resp.StatusCode, b)
+	}
+}
+
 // scale_role is the Lead's alone, within a role's highest, and never over
 // an owner's pin.
 func TestScaleRoleIsForTheLeadWithinHighest(t *testing.T) {
@@ -334,16 +395,16 @@ func TestScaleRoleIsForTheLeadWithinHighest(t *testing.T) {
 	if c, b := call("lead", map[string]any{"role": "builder", "count": 4, "why": "four tasks"}); c != http.StatusConflict || !strings.Contains(b, "To go past them, use team_seat") {
 		t.Fatalf("above highest: %d %s", c, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder", "count": 1, "why": "one is enough"}); c != 200 || !strings.Contains(b, "Builder is pinned at 1") {
+	if c, b := call("lead", map[string]any{"role": "builder", "count": 1, "why": "one is enough"}); c != 200 || !strings.Contains(b, "Builder is fixed at 1") {
 		t.Fatalf("within: %d %s", c, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder", "count": "auto", "why": "done"}); c != 200 || !strings.Contains(b, "automatic again") {
+	if c, b := call("lead", map[string]any{"role": "builder", "count": "auto", "why": "done"}); c != 200 || !strings.Contains(b, "back to rig-roll decides") {
 		t.Fatalf("auto: %d %s", c, b)
 	}
 	if resp, b := e.do("PUT", "/api/f/"+id+"/roles/builder/scale", e.origin(), map[string]any{"pin": 1}, nil); resp.StatusCode != 200 {
 		t.Fatalf("owner pin: %d %s", resp.StatusCode, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder", "count": "auto", "why": "done"}); c != http.StatusConflict || !strings.Contains(b, "Builder is pinned by the owner. Only the owner can change that") {
+	if c, b := call("lead", map[string]any{"role": "builder", "count": "auto", "why": "done"}); c != http.StatusConflict || !strings.Contains(b, "Builder is fixed by the owner. Only the owner can change that") {
 		t.Fatalf("over the owner's pin: %d %s", c, b)
 	}
 }

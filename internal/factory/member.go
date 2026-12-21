@@ -216,6 +216,8 @@ func (m *Member) start() error {
 	ms := *m.state()
 	ms.ToolsOff = append([]string(nil), ms.ToolsOff...)
 	sessionID := m.sess().ID
+	_, mission := f.missionLocked()
+	mxTool := f.mxToolOf(m, mission)
 	f.mu.Unlock()
 	run := filepath.Join(f.dir, "run")
 	agents := filepath.Join(f.dir, "agents")
@@ -250,10 +252,16 @@ func (m *Member) start() error {
 		// The worker's own allowlist, with rig-roll's team tools.
 		if f.opt.TeamTools {
 			allow = append(append([]string(nil), allow...), TeamToolNames...)
+			if m.Name == f.def.Foreman {
+				allow = append(allow, LeadToolNames...)
+			}
 			if f.rebuilds(m) {
 				allow = append(allow, "hub_rebuild")
 			}
 			allow = append(allow, extraToolNames(extOf(f.def.Workers[m.Name]).Extras)...)
+			if mxTool != "" {
+				allow = append(allow, mxTool)
+			}
 		}
 		args = append(args, "--tools", strings.Join(allow, ","))
 	}
@@ -285,6 +293,10 @@ func (m *Member) start() error {
 		args = append(args, f.opt.ExtraArgs(m.Copy)...)
 	}
 	env := f.memberEnv(m)
+	if mxTool != "" {
+		// The extension offers only this one of mx and mx_read.
+		env = append(env, "RIGROLL_MX="+mxTool)
+	}
 	raw, err := os.OpenFile(filepath.Join(agents, m.Copy+".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err

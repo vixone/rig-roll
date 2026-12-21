@@ -362,7 +362,7 @@ func TestTheTeamLineKeepsNames(t *testing.T) {
 	pitest.Use(t)
 	f := open(t, dir)
 	f.mu.Lock()
-	f.scaleNote("builder", "Builder is automatic again, by you.")
+	f.scaleNote("builder", "Builder is back to rig-roll decides, by you.")
 	f.scaleNote("builder", "Started Builder-1: 1 stage waiting for Builder.")
 	line := f.teamLine(0)
 	f.st.ScaleLog = f.st.ScaleLog[:len(f.st.ScaleLog)-1]
@@ -371,7 +371,7 @@ func TestTheTeamLineKeepsNames(t *testing.T) {
 	if line != "Team: Builder ×1 (1 to 1; started Builder-1: 1 stage waiting)." {
 		t.Fatalf("line %q", line)
 	}
-	if two != "Team: Builder ×1 (1 to 1; Builder is automatic again, by you)." {
+	if two != "Team: Builder ×1 (1 to 1; Builder is back to rig-roll decides, by you)." {
 		t.Fatalf("line %q", two)
 	}
 }

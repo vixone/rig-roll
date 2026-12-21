@@ -50,15 +50,16 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		To, Text, About, Question, ID, Path, Caption, State, Summary, Title, Card, Answer, Where, Ref, Reason, Add string
-		Evidence                                                                                              []string
-		Tools                                                                                                 []factory.ToolInfo
-		Cancel                                                                                                bool
-		Role, Why                                                                                             string
-		Count                                                                                                 json.RawMessage
+		Evidence                                                                                                   []string
+		Tools                                                                                                      []factory.ToolInfo
+		Cancel                                                                                                     bool
+		Role, Why                                                                                                  string
+		Count                                                                                                      json.RawMessage
 		// The extra tools: testhub, browser and git_view.
 		Action, URL, Target, Key, Name, Code, Commit string
 		Width, Height                                int
 		Full                                         bool
+		Args                                         []string
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &in); err != nil {
@@ -134,6 +135,10 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.SeatRemoveTool(copyName, in.Role, in.Why)
 	case "card_answer":
 		out, err = f.CardAnswer(member, in.Card, in.Answer, in.Text)
+	case "mx":
+		out, err = f.MxTool(member, in.Args, true)
+	case "mx_read":
+		out, err = f.MxTool(member, in.Args, false)
 	case "hub_rebuild":
 		out, err = s.hubRebuild(f, member, in.Cancel)
 	case "tools":
