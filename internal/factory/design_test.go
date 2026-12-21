@@ -270,10 +270,36 @@ func TestDesignMakesAMockAndGetsThePick(t *testing.T) {
 	if code, _ := get("/.impeccable/live/server.json"); code != 404 {
 		t.Fatalf("the mock site showed a hidden file: %d", code)
 	}
-	for _, bad := range [][]string{{"install"}, {"update"}, {"live-poll", "--stream"}, {"detect", "https://example.com"}, {"detect", "/etc/passwd"}, {"live-poll", "--file", "../x"}, {"live-server"}} {
+	for _, bad := range [][]string{{"install"}, {"update"}, {"live-poll", "--stream"}, {"detect", "https://example.com"}, {"detect", "/etc/passwd"}, {"live-poll", "--file", "../x"}, {"live-server"},
+		{"live-wrap", "--file=../x"}, {"live-wrap", "--file=/etc/x"}, {"live", "--target=~/x"}, {"live-insert", "--file=a/../../x"},
+		{"live-wrap", "--file=https://example.com/x"}} {
 		if _, err := f.Design("lead", "run", "", "", bad); err == nil {
 			t.Errorf("design ran %v", bad)
 		}
+	}
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(mocks, "out")); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"out/x.html", "out/deep/x.html"} {
+		if _, err := f.Design("lead", "write", bad, "x", nil); err == nil {
+			t.Errorf("design wrote %q through a link out of the mocks folder", bad)
+		}
+	}
+	if es, _ := os.ReadDir(outside); len(es) > 0 {
+		t.Fatalf("a write went out of the mocks folder: %v", es)
+	}
+	os.Symlink(filepath.Join(outside, "page.html"), filepath.Join(mocks, "linked.html"))
+	if _, err := f.Design("lead", "write", "linked.html", "x", nil); err == nil {
+		t.Error("design wrote through a linked file")
+	}
+	for _, bad := range [][]string{{"live-poll", "--data-file", "out/x.json"}, {"live-wrap", "--file", "out/x.html"}, {"live-wrap", "--file=out"}, {"live-wrap", "--file=linked.html"}} {
+		if _, err := f.Design("lead", "run", "", "", bad); err == nil {
+			t.Errorf("design ran %v through a link out of the mocks folder", bad)
+		}
+	}
+	if _, err := f.Design("lead", "run", "", "", []string{"live-wrap", "--file=css/site.css", "--text", "Hello / there"}); err != nil {
+		t.Errorf("a plain path inside the folder was refused: %v", err)
 	}
 	got, err := f.Design("lead", "run", "", "", []string{"live-poll", "--timeout=99999999"})
 	if err != nil || !strings.Contains(got, `"variantId":"2"`) {

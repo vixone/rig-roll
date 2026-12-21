@@ -229,8 +229,61 @@ func localURL(s string) bool {
 	return false
 }
 
-// designArgs checks the launcher's arguments and bounds live-poll's wait.
-func designArgs(args []string) ([]string, error) {
+// designPathFlags are the launcher's flags whose value is a file it reads
+// or writes; the value must be a plain path inside the mocks folder.
+var designPathFlags = map[string]bool{"--file": true, "--target": true, "--data-file": true, "--prompt-file": true}
+
+// plainArg checks one argument, or the value of a --flag=value: an address
+// only on this computer, and no path that leaves the mocks folder.
+func plainArg(a string) error {
+	if strings.Contains(a, "://") {
+		if !localURL(a) {
+			return fmt.Errorf("design opens only addresses on this computer (127.0.0.1 or localhost), not %q.", a)
+		}
+		return nil
+	}
+	if strings.HasPrefix(a, "/") || strings.HasPrefix(a, "~") || strings.HasPrefix(a, "\\") || filepath.IsAbs(a) {
+		return errors.New("Give paths relative to the mocks folder, such as index.html.")
+	}
+	for _, part := range strings.Split(strings.ReplaceAll(a, "\\", "/"), "/") {
+		if part == ".." {
+			return errors.New("Give paths inside the mocks folder, without ..")
+		}
+	}
+	return nil
+}
+
+// insideMocks checks that a relative path stays in the mocks folder: no
+// .., and no link on the way that leads out of it.
+func insideMocks(dir, rel string) error {
+	bad := errors.New("Give the file as a plain path inside the mocks folder, such as index.html; a link there may not lead out of it.")
+	rel = filepath.ToSlash(strings.TrimSpace(rel))
+	if rel == "" || strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, "~") || filepath.IsAbs(rel) || strings.Contains(rel, "\\") || strings.Contains(rel, "://") {
+		return bad
+	}
+	p := dir
+	for _, part := range strings.Split(rel, "/") {
+		if part == "" || part == "." {
+			continue
+		}
+		if part == ".." {
+			return bad
+		}
+		p = filepath.Join(p, part)
+		st, err := os.Lstat(p)
+		if err != nil {
+			break // the rest does not exist yet, so it is no link
+		}
+		if st.Mode()&os.ModeSymlink != 0 {
+			return bad
+		}
+	}
+	return nil
+}
+
+// designArgs checks the launcher's arguments, with paths against the
+// mocks folder dir, and bounds live-poll's wait.
+func designArgs(dir string, args []string) ([]string, error) {
 	if len(args) == 0 || !designVerbs[args[0]] {
 		return nil, errors.New("Give the launcher's verb first in args, e.g. [\"live-poll\"]. design runs context, live, live-generate, live-poll, live-status, live-resume, live-accept, live-complete, live-wrap, live-insert, live-server (stop or status), detect and detect-csp.")
 	}
@@ -242,17 +295,21 @@ func designArgs(args []string) ([]string, error) {
 		if len(a) > 8000 {
 			return nil, errors.New("One argument is too long; put long text in a file with action write and pass its name.")
 		}
-		if strings.Contains(a, "://") && !localURL(a) {
-			return nil, fmt.Errorf("design opens only addresses on this computer (127.0.0.1 or localhost), not %q.", a)
+		if err := plainArg(a); err != nil {
+			return nil, err
 		}
-		if !strings.Contains(a, "://") {
-			if strings.HasPrefix(a, "/") || strings.HasPrefix(a, "~") {
-				return nil, errors.New("Give paths relative to the mocks folder, such as index.html.")
+		if flag, v, ok := strings.Cut(a, "="); ok && strings.HasPrefix(flag, "-") {
+			if err := plainArg(v); err != nil {
+				return nil, err
 			}
-			for _, part := range strings.Split(filepath.ToSlash(a), "/") {
-				if part == ".." {
-					return nil, errors.New("Give paths inside the mocks folder, without ..")
+			if designPathFlags[flag] {
+				if err := insideMocks(dir, v); err != nil {
+					return nil, err
 				}
+			}
+		} else if designPathFlags[a] && i+1 < len(args) {
+			if err := insideMocks(dir, args[i+1]); err != nil {
+				return nil, err
 			}
 		}
 		if verb == "live-poll" {
@@ -314,6 +371,9 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 		if len(text) > 2<<20 {
 			return "", errors.New("The file is too big for a mock (more than 2 MB).")
 		}
+		if err := insideMocks(dir, filepath.ToSlash(p)); err != nil {
+			return "", err
+		}
 		full := filepath.Join(dir, p)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			return "", err
@@ -356,7 +416,7 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 		}
 		return said + "The mock is at " + page + " . " + opened + " Give the owner this address in your reply as well, as a link; it is on this computer only. Then wait for the owner's choice with action run and args [\"live-poll\"].", nil
 	case "run":
-		a, err := designArgs(args)
+		a, err := designArgs(dir, args)
 		if err != nil {
 			return "", err
 		}
