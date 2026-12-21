@@ -48,10 +48,13 @@ func TestTheMissionStoreTools(t *testing.T) {
 	if resp, b := e.do("PATCH", path, e.origin(), map[string]any{"mission": "mission-test"}, nil); resp.StatusCode != 200 {
 		t.Fatalf("set: %d %s", resp.StatusCode, b)
 	}
-	var sum struct{ Mission, MissionState string }
+	var sum struct {
+		Mission, MissionState string
+		MissionSign           struct{ State, Text, Hint string }
+	}
 	_, b := e.do("GET", "/api/f/"+e.id, e.origin(), nil, nil)
 	json.Unmarshal(b, &sum)
-	if sum.Mission != "mission-test" || sum.MissionState != "on" {
+	if sum.Mission != "mission-test" || sum.MissionState != "on" || sum.MissionSign.State != "on" || !strings.HasPrefix(sum.MissionSign.Text, "Mission: ") || sum.MissionSign.Hint == "" {
 		t.Fatalf("summary: %s", b)
 	}
 	if out := e.lead("mx", map[string]any{"args": []string{"create", "[decision] x", "--parent", "mission-test"}}); !strings.Contains(out, "ARGS:create [decision] x --parent mission-test") {
@@ -88,5 +91,26 @@ console.log([missionText({ mission: 'mission-vuhq', missionState: 'on' }), missi
 	}
 	if !strings.Contains(src, "cfgMission: { mission: v }") || !strings.Contains(src, "id: 'cfg-mission-state'") {
 		t.Fatal("the Mission row is missing")
+	}
+}
+
+// The mission sign sits in the top bar, worded by the server, and opens the
+// field of the mission in focus in Factory config.
+func TestThePageShowsTheMissionSign(t *testing.T) {
+	src := pageScript(t)
+	for _, want := range []string{"id: 'mission-sign'", "f.missionSign.text", "f.missionSign.hint", "onclick: openMission", "openSettings('factory')", "S.revealNext = 'cfg-mission'", "row('Mission in focus', input('cfg-mission'"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	js := fn(t, src, "signStyle") + fn(t, src, "missionStyle") + `
+console.log(['on', 'none', 'off'].map((s) => missionStyle(s).match(/color: (#[0-9A-F]+)/)[1]).join(' '));`
+	if got := node(t, js); got != "#4ADE80 #9AA6BA #FCD34D" {
+		t.Fatalf("colours: %q", got)
+	}
+	js = fn(t, src, "missionText") + `
+console.log(missionText({ mission: 'mission-vuhq', missionState: 'on', missionSign: { title: 'A hub' } }));`
+	if got := node(t, js); !strings.Contains(got, "Mission in focus: A hub (mission-vuhq).") || !strings.Contains(got, "at its next turn") || strings.Contains(got, "fresh start") {
+		t.Fatalf("hint: %q", got)
 	}
 }

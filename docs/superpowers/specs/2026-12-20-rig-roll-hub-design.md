@@ -576,6 +576,9 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   tab says "Fixed number: 2, set by you" or "rig-roll decides: 1 to 3
   copies", so the tab and the sign never disagree. Details: section 18a of
   the autoscaling design.
+- Beside it the top bar shows the mission sign (T-59, section 9): "Mission:
+  <title> (<id>)", "No mission in focus" or "Mission: off (mx not found)";
+  a click opens Factory config at "Mission in focus".
 - Long pages stay short: Notes shows one line per note, newest first, and
   opens a note on click. Tools and skills keeps its group names at the top
   while scrolling.
@@ -1012,14 +1015,47 @@ a seat a stage of the blueprint needs at 0 copies. Past a seat's bounds or
 over the owner's pin the Lead goes only with `anyway`, and the owner sees
 the line.
 
-## 9. The mission store: removed (decision `.49`)
+## 9. The mission store and the mission in focus
 
-rig-roll has no link to missions or the `mx` command: no Mission field in
-Factory config, no mission section in the composed prompt, no decisions
-recorded from cards and no snapshot on stop. A field for a mission id was
-confusing in a tool not built around missions (`.48`). A project that wants
-its agents to use a mission says so in its own instructions, as this
-repository's `AGENTS.md` and its factory's project facts do.
+Decision `.49` (no link to missions) was reversed by T-51: a team can name
+the mission in focus, its mission in the owner's mission store (`mx`), and
+T-59 shows it in the top bar, like `/focus mission <id>` in a terminal Pi.
+
+- **Setting it.** `Config.Mission`, one id per team, in state.json. The
+  owner sets it in Factory config, row "Mission in focus"; the Lead with
+  `team_settings` (`mission`). Only letters, digits, dots, dashes and
+  underscores; empty clears it.
+- **The store's state** (`missionLocked`, internal/factory/mx.go): `on`,
+  `no mission set`, `mx not found` (no `mx` on PATH) or `rig-roll's tools
+  are off`.
+- **The title.** rig-roll runs `mx show <id>` once, when the mission is set
+  and when the team opens: the binary itself, no shell, a 5 s time limit,
+  in a goroutine that does not hold the factory's lock. It takes the line
+  `○ <id> · <title>   [● P2 · OPEN]`, keeps the title (at most 80
+  characters) in memory only, and drops an answer that comes back after the
+  mission was changed. A page update never runs mx. When mx fails or is
+  slow, the sign shows the id alone.
+- **The sign.** The top bar shows it beside the scaling sign, in the same
+  look, worked out by the server in `Summary.missionSign` (`missionSign`,
+  one pure function, a test per state):
+
+  | Store | Sign | Look |
+  |---|---|---|
+  | on, title read | Mission: <title> (<id>) | green |
+  | on, no title | Mission: <id> | green |
+  | no mission set | No mission in focus | grey |
+  | mx not found | Mission: off (mx not found) | amber |
+  | tools off | Mission: off (rig-roll's tools are off) | amber |
+
+  Its tooltip says what it means; a click opens Factory config at the
+  "Mission in focus" field. Agent and mx text goes in as text, never HTML.
+- **The prompt.** With the store on, every member's prompt has a section
+  "The mission store" that says "The mission in focus is <id>: <title>."
+  and when to read it (`mx_read`; the Lead has `mx`, which writes). A
+  change of mission, or a newly read title, restarts each member at its
+  next turn so the new prompt reaches it.
+- `team_read` (settings) returns the mission, the store's state, the title
+  and the sign.
 
 ## 10. Testing
 

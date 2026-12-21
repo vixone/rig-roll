@@ -265,6 +265,9 @@ type Factory struct {
 	lastQueue []string
 	// tests are the members' test hubs (testtools.go).
 	tests testHubs
+	// missionTitle is the title of the mission in focus as mx last gave
+	// it, for the mission missionTitleID (mx.go). Guarded by mu; never saved.
+	missionTitle, missionTitleID string
 }
 
 // Dir is the factory's state folder, <project>/.rig-roll.
@@ -337,6 +340,9 @@ func Open(opt Options) (*Factory, error) {
 	go f.leadLoop()
 	go f.scaleLoop()
 	f.wakeScale()
+	f.mu.Lock()
+	f.readMissionTitleLater()
+	f.mu.Unlock()
 	return f, nil
 }
 

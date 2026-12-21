@@ -237,6 +237,7 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 			o.needRestart = true // the prompt and the tools follow the mission
 			o.mu.Unlock()
 		}
+		f.readMissionTitleLater()
 	}
 	if p.TeamCap != nil {
 		v := *p.TeamCap

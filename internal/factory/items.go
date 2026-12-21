@@ -1205,6 +1205,8 @@ type Summary struct {
 	// MissionState is "on" or why it is off: "mx not found", "no mission set".
 	Mission      string `json:"mission"`
 	MissionState string `json:"missionState"`
+	// MissionSign is the top bar's sign of the mission in focus.
+	MissionSign MissionSign `json:"missionSign"`
 }
 
 // PillRun is one running task in the pill's list: "T-31 build".
@@ -1272,6 +1274,7 @@ func (f *Factory) Summary() Summary {
 	s.HeldLine, s.HeldItem = f.heldLine()
 	s.Scaling = f.scalingSign()
 	s.Mission, s.MissionState = f.missionLocked()
+	s.MissionSign = f.missionSignLocked()
 	s.Runs = []PillRun{}
 	if s.LeadQueue == nil {
 		s.LeadQueue = []LeadTurnInfo{}

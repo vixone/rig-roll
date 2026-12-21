@@ -1180,6 +1180,8 @@ function viewFactory() {
         runs && S.runsOpen ? h('div', { id: 'runs-list', role: 'menu', style: 'position: absolute; top: 36px; left: 0; z-index: 20; min-width: 240px; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 10px; border: 1px solid #2B3548; background: #131A27; box-shadow: 0 8px 24px rgba(0,0,0,.4)' },
           runs.map((r) => h('button', { class: 'hv', role: 'menuitem', onclick: () => { S.runsOpen = false; openItem(r.member, r.item); }, style: 'height: 32px; padding: 0 10px; text-align: left; border-radius: 6px; border: 1px solid transparent; background: #131A27; font-size: 13px; white-space: nowrap' }, r.text))) : null),
       f.scaling ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: 'max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + signStyle(f.scaling.state) }, f.scaling.text) : null,
+      f.missionSign ? h('button', { class: 'hv ellip', id: 'mission-sign', title: f.missionSign.hint, 'aria-label': f.missionSign.text + '. ' + f.missionSign.hint, onclick: openMission, style: 'flex: 100 1 0; min-width: 140px; max-width: fit-content; text-align: left; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + missionStyle(f.missionSign.state) },
+        h('span', { class: 'ellip', style: 'display: block; max-width: 256px' }, f.missionSign.text)) : null,
       f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => openItem(heldWho, f.heldItem) : null, style: 'max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); font-family: inherit; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
       f.leadLine ? h('span', { id: 'lead-line', class: 'ellip', title: f.leadLine, style: 'max-width: 360px; height: 30px; line-height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: #7DB7FF; background: rgba(125,183,255,.12)' }, f.leadLine) : null,
       h('button', { class: 'hv', id: 'auto-toggle', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked', style: 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (f.auto ? '#4ADE80' : '#334056') + '; color: ' + (f.auto ? '#4ADE80' : '#9AA6BA') + '; background: ' + (f.auto ? 'rgba(74,222,128,.12)' : '#101622') }, f.auto ? 'Auto: on' : 'Auto'),
@@ -1427,6 +1429,11 @@ function signStyle(state) {
   if (state === 'held') return 'border: 1px solid rgba(251,191,36,.5); color: #FCD34D; background: rgba(251,191,36,.12)';
   return 'border: 1px solid #334056; color: #9AA6BA; background: #101622';
 }
+// missionStyle colours the mission sign: green with a mission in focus,
+// grey with none, amber when the mission store is off.
+function missionStyle(state) { return signStyle(state === 'off' ? 'held' : state); }
+// openMission opens Factory config at the field of the mission in focus.
+function openMission() { S.revealNext = 'cfg-mission'; openSettings('factory'); }
 function roleTab(m) {
   const n = (m.copies || []).length;
   return (n > 1 ? m.displayName + ' ×' + n : m.displayName) + (m.pin ? ' · fixed' : '');
@@ -2173,8 +2180,10 @@ function cfgInput(id, val, key, ph, num) {
 // missionText is the state of the team's mission store (mx) in words.
 function missionText(f) {
   const st = f.missionState || 'no mission set';
-  if (st === 'on') return 'Mission store: on (' + (f.mission || '') + '). The Lead reads and writes it with mx; the other members only read it. A change reaches each member at its next fresh start.';
-  return 'Mission store: off (' + st + '). Give the project\'s mission id from the mission store (mx), and the Lead records decisions, findings and work left there.';
+  const title = f.missionSign && f.missionSign.title ? f.missionSign.title + ' (' + (f.mission || '') + ')' : (f.mission || '');
+  const reach = ' A change reaches each member at its next turn: rig-roll restarts it with the new mission in its prompt.';
+  if (st === 'on') return 'Mission store: on (' + (f.mission || '') + '). Mission in focus: ' + title + '. The Lead reads and writes it with mx; the other members only read it.' + reach;
+  return 'Mission store: off (' + st + '). Give the id of the mission in focus from the mission store (mx), and the Lead records decisions, findings and work left there.' + reach;
 }
 // limitFields are the four limits that hold scaling back, each as [id,
 // label, field, what it does]; Team size and Factory config both show them.
@@ -2201,7 +2210,7 @@ function setFactory(f) {
       row('Members', members().map((m) => m.name).join(', ')),
       row('Check command', input('cfg-check', f.check || '', 'cfgCheck', 'go test ./... && go vet ./...')),
       row('', 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.'),
-      row('Mission', input('cfg-mission', f.mission || '', 'cfgMission', 'mission-abcd')),
+      row('Mission in focus', input('cfg-mission', f.mission || '', 'cfgMission', 'mission-abcd')),
       row('', h('span', { id: 'cfg-mission-state', style: 'font-size: 13px' }, missionText(f))),
       limitFields(f).map((x) => [row(x[1], x[2]), row('', x[3])]),
       row('', 'See Team size for each seat\'s copies, what changed and why. Scaling off: every seat stays at its Lowest; a copy that ends is still replaced.'),
@@ -2477,6 +2486,8 @@ function draw() {
   const setOpen = !!(S.settings && S.view === 'factory');
   document.documentElement.style.overflow = setOpen ? 'hidden' : '';
   if (S.settingsTop) { const sb = document.getElementById('set-body'); if (sb) sb.scrollTop = 0; S.settingsTop = false; }
+  // A sign that opens a setting brings its field into view, once.
+  if (S.revealNext) { const el = document.getElementById(S.revealNext); if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); S.revealNext = ''; } }
   // The model the arrow keys reached is kept in view inside its list.
   if (S.modelScroll) { const r = document.querySelector('[data-mrow="sel"]'); if (r) r.scrollIntoView({ block: 'nearest' }); S.modelScroll = false; }
 }
