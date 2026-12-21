@@ -1012,14 +1012,25 @@ a seat a stage of the blueprint needs at 0 copies. Past a seat's bounds or
 over the owner's pin the Lead goes only with `anyway`, and the owner sees
 the line.
 
-## 9. The mission store: removed (decision `.49`)
+## 9. The mission store: a link to mx (replaces decision `.49`)
 
-rig-roll has no link to missions or the `mx` command: no Mission field in
-Factory config, no mission section in the composed prompt, no decisions
-recorded from cards and no snapshot on stop. A field for a mission id was
-confusing in a tool not built around missions (`.48`). A project that wants
-its agents to use a mission says so in its own instructions, as this
-repository's `AGENTS.md` and its factory's project facts do.
+Earlier, decision `.49` removed every link to missions: a field for a
+mission id was confusing in a tool not built around missions (`.48`). The
+link is back, designed in full in
+[`2026-12-21-mission-stack-design.md`](2026-12-21-mission-stack-design.md).
+
+In short: a team's link to the mission store is **on** when rig-roll's
+tools are on, the team has a mission id (Settings, or the Lead's
+`team_settings`), and the `mx` command is found (`MX_BIN`, else
+`~/.local/bin/mx`, else `PATH`). Otherwise it is **off**, with the reason
+in plain words: "mx not found", "no mission set" or "rig-roll's tools are
+off". While off for want of `mx`, rig-roll looks again every 5 minutes and
+when the mission changes, so installing `mx` turns the link on without a
+restart. When on, the Lead gets the tool `mx` and every other member
+`mx_read`, and the prompt gets a mission section. Only `internal/mission`
+runs `mx`: the binary itself, no shell, free text on stdin, a time limit
+and output cut to a size. The rest of that design is built in the order of
+its section 11.
 
 ## 10. Testing
 
