@@ -417,6 +417,63 @@ export default function (pi: any) {
 		},
 	});
 
+	// The decisions log (.rig-roll/decisions.jsonl): every member searches
+	// it; the Lead adds and imports.
+	pi.registerTool({
+		name: "log_search",
+		label: "Search the decisions log",
+		description:
+			"Search the team's decisions log: the decisions and findings the team has recorded, newest first. words: all must match, any case, in the id, title, reason and task; no words lists the latest. kind: decision or finding. task: e.g. T-12. id: one entry, e.g. E-7, in full. limit: how many (20, at most 100). An entry a later one replaced says so: follow the later one.",
+		promptSnippet: "Search the team's decisions log",
+		parameters: {
+			type: "object",
+			properties: {
+				words: opt("Words to search for (optional)"),
+				kind: opt("decision or finding (optional)"),
+				task: opt("Only entries from this task, e.g. T-12 (optional)"),
+				id: opt("One entry, e.g. E-7 (optional)"),
+				limit: { type: "integer", description: "How many entries, 20 by default, at most 100" },
+			},
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("log_search", p));
+		},
+	});
+
+	pi.registerTool({
+		name: "log_add",
+		label: "Add to the decisions log",
+		description:
+			"Lead only. Add an entry to the team's decisions log: a decision when it is made, a finding at the end of a task. Entries are never changed; to change an earlier decision, add a new one with replaces naming it (e.g. E-4), and the earlier one shows as replaced.",
+		promptSnippet: "Add a decision or finding to the log",
+		parameters: {
+			type: "object",
+			properties: {
+				kind: { type: "string", enum: ["decision", "finding"], description: "decision or finding" },
+				title: str("One line: what was decided or found (at most 160 characters)"),
+				why: str("The reason or the evidence, in plain words (at most 4,000 characters)"),
+				task: opt("The task it came from, e.g. T-12 (optional)"),
+				replaces: opt("The earlier entry this one replaces, e.g. E-4 (optional)"),
+			},
+			required: ["kind", "title", "why"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("log_add", p));
+		},
+	});
+
+	pi.registerTool({
+		name: "log_import",
+		label: "Import the mission's decisions",
+		description:
+			"Lead only. Copy the closed [decision] and [finding] children of the mission in focus (mx) into the decisions log, oldest first, each with its own date and its mx id. Ones already in the log are skipped, so running it again adds none.",
+		promptSnippet: "Import the mission's decisions and findings into the log",
+		parameters: { type: "object", properties: {} },
+		async execute() {
+			return text(await call("log_import", {}));
+		},
+	});
+
 	// Only the Lead of the team that works on rig-roll itself gets this one.
 	if (process.env.RIGROLL_CAN_REBUILD === "1") {
 		pi.registerTool({

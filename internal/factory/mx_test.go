@@ -166,13 +166,13 @@ func TestTheMissionSectionInThePrompt(t *testing.T) {
 			t.Fatalf("%s: %s", name, p)
 		}
 	}
-	if !strings.Contains(lead, "Read it with mx ") || !strings.Contains(lead, `"create"`) || !strings.Contains(lead, "Context Snapshot: [\"note\", \"mission-test\"") || !strings.Contains(lead, "only member who writes") {
+	if !strings.Contains(lead, "Read it with mx ") || !strings.Contains(lead, "decisions log with log_add") || strings.Contains(lead, "[decision] <what>") || !strings.Contains(lead, "Context Snapshot: [\"note\", \"mission-test\"") || !strings.Contains(lead, "only member who writes") {
 		t.Fatalf("lead: %s", lead)
 	}
 	if strings.Contains(lead, "hub_rebuild\n") || strings.Contains(lead, "before hub_rebuild") {
 		t.Fatal("hub_rebuild for a team that does not rebuild")
 	}
-	if !strings.Contains(builder, "Read it with mx_read") || strings.Contains(builder, `"create"`) || !strings.Contains(builder, "Do not run mx commands that write") || !strings.Contains(builder, `"For the mission store:"`) {
+	if !strings.Contains(builder, "Read it with mx_read") || strings.Contains(builder, `"create"`) || !strings.Contains(builder, "Do not run mx commands that write") || !strings.Contains(builder, `"For the decisions log:"`) {
 		t.Fatalf("builder: %s", builder)
 	}
 	if strings.Contains(analyst, "in bash") {
@@ -212,10 +212,10 @@ func TestMissionToolsInTheArgs(t *testing.T) {
 		f.Say("lead", "hello", "")
 		a, l := args("analyst"), args("lead")
 		if on {
-			if !strings.Contains(a, ",seat_remove,mx_read\"") || strings.Contains(a, ",mx\"") {
+			if !strings.Contains(a, ",seat_remove,log_search,mx_read\"") || strings.Contains(a, ",mx\"") {
 				t.Fatalf("analyst: %s", a)
 			}
-			if !strings.Contains(l, ",team_read,mx\"") || strings.Contains(l, "mx_read") {
+			if !strings.Contains(l, ",team_read,log_add,log_import,mx\"") || strings.Contains(l, "mx_read") {
 				t.Fatalf("lead: %s", l)
 			}
 		} else if strings.Contains(a+l, "mx") {

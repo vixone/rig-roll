@@ -25,7 +25,7 @@ const (
 )
 
 // MxReadOnlyText is the refusal a member gets for anything but a read.
-const MxReadOnlyText = "Only the Lead writes to the mission store. Put it in your hand-over under 'For the mission store:' and the Lead will record it."
+const MxReadOnlyText = "Only the Lead writes to the mission store. Put it in your hand-over under 'For the decisions log:' and the Lead will record it."
 
 // mxReads are the mx commands that only read, with the subcommands that
 // only read for the commands that have them (nil: the command itself reads).

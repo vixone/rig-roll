@@ -98,7 +98,7 @@ func TestExtraToolsGoOnlyToTheRolesThatAskForThem(t *testing.T) {
 		})
 		return string(b)
 	}
-	if a := args("reviewer"); !strings.Contains(a, "seat_remove,testhub,browser,run_checks,git_view\"") {
+	if a := args("reviewer"); !strings.Contains(a, "seat_remove,log_search,testhub,browser,run_checks,git_view\"") {
 		t.Fatalf("reviewer args: %s", a)
 	}
 	if a := args("analyst"); strings.Contains(a, "testhub") || strings.Contains(a, "git_view") {

@@ -129,6 +129,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/builder/tool/{tool}", s.builderTool)
 	m.HandleFunc("GET /api/f/{id}/items/{item}/diff", s.itemDiff)
 	m.HandleFunc("GET /api/f/{id}/results", s.results)
+	m.HandleFunc("GET /api/f/{id}/log", s.decisionLog)
+	m.HandleFunc("POST /api/f/{id}/log", s.decisionLogAdd)
 	m.HandleFunc("POST /api/f/{id}/items/{item}/check", s.recheck)
 	m.HandleFunc("POST /api/f/{id}/uploads", s.upload)
 	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.uploaded)

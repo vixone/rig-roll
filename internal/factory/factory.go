@@ -227,6 +227,7 @@ type Factory struct {
 	// checked out under it.
 	checkMu           sync.Mutex
 	checks            atomic.Int32 // checks running now, for the restart's words
+	logMu             sync.Mutex   // the decisions log: next id and append (declog.go)
 	ID, Name, Project string
 	opt               Options
 	dir, work         string
