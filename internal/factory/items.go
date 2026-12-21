@@ -1280,6 +1280,8 @@ type Summary struct {
 	MissionState string `json:"missionState"`
 	// Fallbacks are the model fallback rules, for Settings > Team models.
 	Fallbacks []FallbackInfo `json:"fallbacks"`
+	// MissionSign is the top bar's sign of the mission in focus.
+	MissionSign MissionSign `json:"missionSign"`
 }
 
 // PillRun is one running task in the pill's list: "T-31 build".
@@ -1351,6 +1353,7 @@ func (f *Factory) Summary() Summary {
 	if s.Fallbacks == nil {
 		s.Fallbacks = []FallbackInfo{}
 	}
+	s.MissionSign = f.missionSignLocked()
 	s.Runs = []PillRun{}
 	if s.LeadQueue == nil {
 		s.LeadQueue = []LeadTurnInfo{}

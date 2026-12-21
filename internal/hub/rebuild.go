@@ -3,6 +3,7 @@ package hub
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"rigroll/internal/factory"
@@ -143,4 +144,39 @@ func (h *Hub) DrainStages() int {
 		n += f.DrainStages()
 	}
 	return n
+}
+
+// StopWords names, for the page, what a restart stops: "Stopping 3
+// members and 1 check", or "Stopping" when nothing is at work.
+func (h *Hub) StopWords() string {
+	h.mu.Lock()
+	fs := make([]*factory.Factory, 0, len(h.factories))
+	for _, f := range h.factories {
+		fs = append(fs, f)
+	}
+	h.mu.Unlock()
+	members, checks := 0, 0
+	for _, f := range fs {
+		members += f.WorkingMembers()
+		checks += f.ChecksRunning()
+	}
+	return stopWords(members, checks)
+}
+
+func stopWords(members, checks int) string {
+	count := func(n int, one string) string {
+		if n == 1 {
+			return "1 " + one
+		}
+		return strconv.Itoa(n) + " " + one + "s"
+	}
+	switch {
+	case members > 0 && checks > 0:
+		return "Stopping " + count(members, "member") + " and " + count(checks, "check")
+	case members > 0:
+		return "Stopping " + count(members, "member")
+	case checks > 0:
+		return "Stopping " + count(checks, "check")
+	}
+	return "Stopping"
 }

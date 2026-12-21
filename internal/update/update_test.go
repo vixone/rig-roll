@@ -140,3 +140,41 @@ func TestSourceDirIsOnlyRigRollsCheckout(t *testing.T) {
 		t.Fatalf("no file: %q", got)
 	}
 }
+
+// While it rebuilds, Status names the step in plain words, so the page can
+// show which one is slow: Building, then the restart's own steps.
+func TestTheStatusNamesTheStep(t *testing.T) {
+	dir, _ := source(t, "package main\n\nfunc main() {}\n")
+	exe := filepath.Join(t.TempDir(), "rig-roll")
+	os.WriteFile(exe, []byte("old binary"), 0o755)
+	steps := make(chan string, 4)
+	var u *Updater
+	u = New(exe, filepath.Join(dir, "main.go"), func() {
+		steps <- u.Status().Step
+		u.SetStep("Stopping 3 members")
+		steps <- u.Status().Step
+		u.SetStep("Starting")
+		steps <- u.Status().Step
+	})
+	if err := u.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	if st := u.Status(); st.State != "building" || st.Step != "Building" {
+		t.Fatalf("while building: %q %q", st.State, st.Step)
+	}
+	var got []string
+	for len(got) < 3 {
+		select {
+		case s := <-steps:
+			got = append(got, s)
+		case <-time.After(2 * time.Minute):
+			t.Fatalf("steps so far %q", got)
+		}
+	}
+	if strings.Join(got, ", ") != "Stopping, Stopping 3 members, Starting" {
+		t.Fatalf("steps %q", got)
+	}
+	if st := u.Status(); st.State != "restarting" || st.Step != "Starting" {
+		t.Fatalf("at the end: %q %q", st.State, st.Step)
+	}
+}

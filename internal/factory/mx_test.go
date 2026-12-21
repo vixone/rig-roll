@@ -13,7 +13,9 @@ import (
 // fakeMx puts a fake mx first on PATH (and takes every real mx off it), so
 // no test ever reaches a real mission store. With present false, PATH has
 // no mx at all. The fake prints its arguments; "fail" exits with 3 and
-// "big" prints more than the output limit.
+// "big" prints more than the output limit. "show" prints mx's first line
+// with the title $FAKEMX_TITLE when it is set, after $FAKEMX_SLEEP seconds,
+// and counts its calls in $FAKEMX_COUNT.
 func fakeMx(t *testing.T, present bool) {
 	t.Helper()
 	var keep []string
@@ -27,6 +29,11 @@ func fakeMx(t *testing.T, present bool) {
 		dir := t.TempDir()
 		script := "#!/bin/sh\necho \"ARGS:$*\"\n" +
 			"if [ \"$1\" = fail ]; then echo broken; exit 3; fi\n" +
+			"if [ \"$1\" = show ]; then\n" +
+			"  if [ -n \"$FAKEMX_COUNT\" ]; then echo x >> \"$FAKEMX_COUNT\"; fi\n" +
+			"  if [ -n \"$FAKEMX_SLEEP\" ]; then sleep \"$FAKEMX_SLEEP\"; fi\n" +
+			"  if [ -n \"$FAKEMX_TITLE\" ]; then echo \"○ $2 · $FAKEMX_TITLE   [● P2 · OPEN]\"; echo \"  child line · not this\"; fi\n" +
+			"fi\n" +
 			"if [ \"$1\" = big ]; then i=0; while [ $i -lt 3000 ]; do echo 0123456789; i=$((i+1)); done; fi\n"
 		if err := os.WriteFile(filepath.Join(dir, "mx"), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
@@ -155,7 +162,7 @@ func TestTheMissionSectionInThePrompt(t *testing.T) {
 	setMission(t, f, "mission-test")
 	lead, analyst, builder := prompts()
 	for name, p := range map[string]string{"lead": lead, "analyst": analyst, "builder": builder} {
-		if !strings.Contains(p, "## The mission store") || !strings.Contains(p, "This project's mission is mission-test.") || !strings.Contains(p, "Search before you ask") {
+		if !strings.Contains(p, "## The mission store") || !strings.Contains(p, "The mission in focus is mission-test.") || !strings.Contains(p, "Search before you ask") {
 			t.Fatalf("%s: %s", name, p)
 		}
 	}

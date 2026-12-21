@@ -152,8 +152,10 @@ func TestTheLeadClosesAndReopensATask(t *testing.T) {
 	if err := g.SetItemStateBy("T-1", "open", "the Lead", "the owner wants it after all"); err != nil {
 		t.Fatal(err)
 	}
-	if it := item(t, g, "T-1"); !strings.HasPrefix(it.Summary, "Reopened by the Lead: the owner wants it after all.") {
-		t.Fatalf("%q", it.Summary)
+	// The engine may already have put the task back to work, so the live
+	// summary can have moved on; the history keeps the reopen line.
+	if it := item(t, g, "T-1"); !hasBlock(it, "Reopened by the Lead: the owner wants it after all. T-1 is back in the queue") {
+		t.Fatalf("no reopen line in the history: %q", it.Summary)
 	}
 }
 

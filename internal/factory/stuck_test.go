@@ -347,9 +347,10 @@ func TestACopyCannotMessageItself(t *testing.T) {
 			me = c
 		}
 	}
-	f.Member(me).mu.Lock()
-	f.Member(me).current = "T-1"
-	f.Member(me).mu.Unlock()
+	m := f.Member(me) // never f.Member (f.mu) while holding m.mu: the scaling loop takes them the other way
+	m.mu.Lock()
+	m.current = "T-1"
+	m.mu.Unlock()
 	if _, err := f.MessageMember(me, "builder", "Hello, me", "T-1"); err == nil || err.Error() != "That is you." {
 		t.Fatalf("to itself: %v", err)
 	}

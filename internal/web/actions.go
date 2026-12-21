@@ -383,7 +383,7 @@ func init() {
 
 		// --- the team's settings ---
 		{Name: "settings.set", Tool: "team_settings", Verb: "set", Route: "PATCH /api/f/{id}/config",
-			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route, mission",
+			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route, mission in focus",
 			run: func(c *actCtx) (string, error) {
 				p := c.a.ConfigPatch
 				if p.SpendLimit != nil || p.SlowAtPercent != nil {
@@ -826,7 +826,7 @@ func configFields(p factory.ConfigPatch) []string {
 		out = append(out, fmt.Sprintf("small route %v", *p.Route))
 	}
 	if p.Mission != nil {
-		out = append(out, "mission "+firstOf(strings.TrimSpace(*p.Mission), "none"))
+		out = append(out, "mission in focus "+firstOf(strings.TrimSpace(*p.Mission), "none"))
 	}
 	if r := p.ModelFallback; r != nil {
 		s := "fallback for " + r.Model
@@ -916,7 +916,8 @@ func (s *Server) teamRead(f *factory.Factory, what string, limit int) (string, e
 	if want("settings") {
 		out["settings"] = map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
 			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "leadMayWithoutAsking": askList(f),
-			"mission": sum.Mission, "missionStore": sum.MissionState, "modelFallbacks": sum.Fallbacks}
+			"mission": sum.Mission, "missionStore": sum.MissionState, "missionTitle": sum.MissionSign.Title, "missionSign": sum.MissionSign.Text,
+			"modelFallbacks": sum.Fallbacks}
 	}
 	if want("results") {
 		out["results"] = f.ResultsPage(limit)

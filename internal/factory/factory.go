@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"rigroll/internal/mission"
@@ -225,6 +226,7 @@ type Factory struct {
 	// (.rig-roll/check), so a check never runs on files another check
 	// checked out under it.
 	checkMu           sync.Mutex
+	checks            atomic.Int32 // checks running now, for the restart's words
 	ID, Name, Project string
 	opt               Options
 	dir, work         string
@@ -253,6 +255,9 @@ type Factory struct {
 	// last time: a member's goroutine that finishes late writes nothing.
 	shut   bool
 	engine sync.WaitGroup
+	// scaleQuiet, set with mu held, makes the scaling loop skip its
+	// passes; a test that drives logHolds by hand sets it.
+	scaleQuiet bool
 	// mx is the team's link to the mission store.
 	mx     mission.Link
 	defErr string
@@ -291,6 +296,9 @@ type Factory struct {
 	tests testHubs
 	// design is the team's mock site and impeccable's helper (design.go).
 	design designRun
+	// missionTitle is the title of the mission in focus as mx last gave
+	// it, for the mission missionTitleID (mx.go). Guarded by mu; never saved.
+	missionTitle, missionTitleID string
 }
 
 // Dir is the factory's state folder, <project>/.rig-roll.
@@ -363,6 +371,9 @@ func Open(opt Options) (*Factory, error) {
 	go f.leadLoop()
 	go f.scaleLoop()
 	f.wakeScale()
+	f.mu.Lock()
+	f.readMissionTitleLater()
+	f.mu.Unlock()
 	return f, nil
 }
 

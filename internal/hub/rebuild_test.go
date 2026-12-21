@@ -72,3 +72,20 @@ func TestOnlyTheFactoryOnRigRollsCheckoutCanRebuild(t *testing.T) {
 		t.Fatal("dropped note still there")
 	}
 }
+
+func TestTheRestartSaysWhatItStops(t *testing.T) {
+	for _, c := range []struct {
+		members, checks int
+		want            string
+	}{
+		{0, 0, "Stopping"},
+		{1, 0, "Stopping 1 member"},
+		{3, 0, "Stopping 3 members"},
+		{0, 1, "Stopping 1 check"},
+		{2, 1, "Stopping 2 members and 1 check"},
+	} {
+		if got := stopWords(c.members, c.checks); got != c.want {
+			t.Errorf("stopWords(%d, %d) = %q, want %q", c.members, c.checks, got, c.want)
+		}
+	}
+}
