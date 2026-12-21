@@ -47,7 +47,42 @@ func writeNotes(project string) error {
 			return err
 		}
 	}
-	return nil
+	return writeLog(project)
+}
+
+// writeLog fills a new project's decisions log with 200 entries, a day
+// apart, so the Decisions log page has pages to show: a few imported from
+// mx, one replaced by a later one, a long one to wrap, one with HTML in it.
+func writeLog(project string) error {
+	var b bytes.Buffer
+	start := time.Now().UTC().Add(-200 * 24 * time.Hour).Truncate(time.Hour)
+	topics := []string{"scaling", "the page", "merges", "the Lead's turns", "worktrees", "the mission store", "notes", "the check"}
+	for i := 1; i <= 200; i++ {
+		e := map[string]string{
+			"id": fmt.Sprintf("E-%d", i), "kind": "decision", "at": start.Add(time.Duration(i) * 24 * time.Hour).Format(time.RFC3339),
+			"title": fmt.Sprintf("A rule about %s, number %d", topics[i%len(topics)], i),
+			"why":   "The owner chose it after trying the page in person.", "by": "lead", "task": fmt.Sprintf("T-%d", i/2+1),
+		}
+		if i%3 == 0 {
+			e["kind"], e["title"], e["why"] = "finding", fmt.Sprintf("Found while building %s (%d)", topics[i%len(topics)], i), "Seen in the tests: "+longText
+		}
+		switch {
+		case i <= 5:
+			e["by"], e["source"] = "import", fmt.Sprintf("mx:mission-test.%d", i)
+			delete(e, "task")
+		case i == 198:
+			e["title"] = "A very long title that goes on and on to see how it wraps inside the settings window: " + longText[:60]
+			e["why"] = longText + " " + longText + " a_very_long_word_without_any_space_" + "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+		case i == 199:
+			e["title"], e["why"] = "Text is text: <b>not bold</b> <img src=x>", "Agent text goes in as text, never HTML."
+		case i == 200:
+			e["title"], e["replaces"], e["by"] = "Scaling waits for idle copies before it stops one", "E-196", "owner"
+		}
+		line, _ := json.Marshal(e)
+		b.Write(line)
+		b.WriteByte('\n')
+	}
+	return os.WriteFile(filepath.Join(project, ".rig-roll", "decisions.jsonl"), b.Bytes(), 0o644)
 }
 
 // seedTasksAt gives the test hub at url its seed tasks over the page's API,

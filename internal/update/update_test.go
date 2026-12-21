@@ -178,3 +178,42 @@ func TestTheStatusNamesTheStep(t *testing.T) {
 		t.Fatalf("at the end: %q %q", st.State, st.Step)
 	}
 }
+
+// In the Docker image a user runs without rig-roll's source: Status and
+// Rebuild say in plain words how to update there.
+func TestAContainerWithoutSourceSaysHowToUpdate(t *testing.T) {
+	u := New("/usr/local/bin/rig-roll", "", nil)
+	u.Container = true
+	st := u.Status()
+	if !strings.Contains(st.Error, "This container has no rig-roll source to build from") || !strings.Contains(st.Error, "docker compose up --build") {
+		t.Fatalf("status %+v", st)
+	}
+	if err := u.Rebuild(); err == nil || err.Error() != st.Error {
+		t.Fatalf("rebuild: %v", err)
+	}
+}
+
+// A binary built with -trimpath knows its main file only as a relative
+// path; that is never taken for a checkout, even where one happens to be.
+func TestSourceDirNeedsAFullPath(t *testing.T) {
+	dir, _ := source(t, "package main\n\nfunc main() {}\n")
+	t.Chdir(filepath.Dir(dir))
+	if got := SourceDir(filepath.Join(filepath.Base(dir), "main.go")); got != "" {
+		t.Fatalf("a relative path gave %q", got)
+	}
+}
+
+// RIGROLL_SOURCE names the checkout where the binary cannot know it (the
+// Docker image's development way mounts it at /rig-roll).
+func TestSourceFromTheEnvironment(t *testing.T) {
+	dir, _ := source(t, "package main\n\nfunc main() {}\n")
+	if got := SourceFrom(dir, ""); got != dir {
+		t.Fatalf("got %q", got)
+	}
+	if got := SourceFrom(t.TempDir(), filepath.Join(dir, "main.go")); got != "" {
+		t.Fatalf("a folder that is not rig-roll: %q", got)
+	}
+	if got := SourceFrom("", filepath.Join(dir, "main.go")); got != dir {
+		t.Fatalf("without the setting: %q", got)
+	}
+}

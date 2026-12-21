@@ -214,6 +214,8 @@ type Item struct {
 	Parent      string   `json:"parent"`
 	Labels      []string `json:"labels"`
 	Priority    int      `json:"priority"`
+	CreatedAt   string   `json:"created_at"`
+	ClosedAt    string   `json:"closed_at"`
 }
 
 // Show is one issue.

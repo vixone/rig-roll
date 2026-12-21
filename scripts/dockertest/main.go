@@ -1,0 +1,637 @@
+// dockertest tries rig-roll's Docker image on this computer, from a fresh
+// clone of the committed HEAD:
+//
+//   - the way a user runs it (no source): the page answers on 127.0.0.1
+//     only, a team on a project in /projects runs one task through build and
+//     check (members on a fake Pi, so no sign-in is needed), the page offers
+//     no Rebuild and hub_rebuild says why, and after docker compose down and
+//     up the team, its task and the sign-in files are still there;
+//   - the development way: a string changed in the checkout is served after
+//     Rebuild by the same container, and again after down and up.
+//
+// It needs Docker with compose, git and Go. It uses compose project names
+// of its own and port 4697, and removes its containers and volumes at the
+// end (not with -keep).
+//
+//	go run ./scripts/dockertest [-port 4697] [-only user|dev] [-keep] [-limit 10m]
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+var (
+	port  = flag.Int("port", 4697, "the port on 127.0.0.1 the tries publish")
+	only  = flag.String("only", "", "run only the user or the dev part")
+	keep  = flag.Bool("keep", false, "leave the containers, volumes and clone behind")
+	limit = flag.Duration("limit", 10*time.Minute, "how long a Rebuild may take")
+)
+
+func main() {
+	flag.Parse()
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "FAILED:", err)
+		os.Exit(1)
+	}
+	fmt.Println("All Docker tries passed.")
+}
+
+type try struct {
+	env     []string // more environment for docker compose
+	dir     string   // the clone
+	project string   // compose project name
+	files   []string // compose files
+	host    string   // 127.0.0.1:port
+}
+
+func run() error {
+	repo, err := sh("", "git", "rev-parse", "--show-toplevel")
+	if err != nil {
+		return fmt.Errorf("run it inside rig-roll's checkout: %w", err)
+	}
+	if _, err := sh("", "docker", "compose", "version"); err != nil {
+		return errors.New("Docker with compose is needed, and it must be running")
+	}
+	work, err := os.MkdirTemp("", "rigroll-dockertest-")
+	if err != nil {
+		return err
+	}
+	work, _ = filepath.EvalSymlinks(work)
+	if !*keep {
+		defer os.RemoveAll(work)
+	}
+	branch, _ := sh(repo, "git", "rev-parse", "--abbrev-ref", "HEAD")
+	clone := filepath.Join(work, "rig-roll")
+	if _, err := sh("", "git", "clone", "-q", "--branch", branch, repo, clone); err != nil {
+		return err
+	}
+	head, _ := sh(clone, "git", "log", "-1", "--format=%h %s")
+	say("a fresh clone of %s at %s", branch, head)
+	stamp := strconv.FormatInt(time.Now().Unix(), 36)
+	host := "127.0.0.1:" + strconv.Itoa(*port)
+	if *only != "dev" {
+		// The projects are a folder of this computer, as with
+		// RIGROLL_PROJECTS=C:\code on Windows.
+		projects := filepath.Join(work, "projects")
+		os.MkdirAll(projects, 0o755)
+		t := &try{dir: clone, project: "rigroll-test-user-" + stamp, files: []string{"compose.yaml"}, host: host, env: []string{"RIGROLL_PROJECTS=" + projects}}
+		if !*keep {
+			defer t.down(true)
+		}
+		if err := t.user(work); err != nil {
+			t.logs()
+			return fmt.Errorf("the user's way: %w", err)
+		}
+		t.down(true)
+	}
+	if *only != "user" {
+		t := &try{dir: clone, project: "rigroll-test-dev-" + stamp, files: []string{"compose.yaml", "compose.dev.yaml"}, host: host}
+		if !*keep {
+			defer t.down(true)
+		}
+		if err := t.dev(work); err != nil {
+			t.logs()
+			return fmt.Errorf("the development way: %w", err)
+		}
+	}
+	return nil
+}
+
+// --- the user's way ---
+
+// fake makes members run on a fake Pi, mounted from a folder of the test.
+func (t *try) fake(work string) error {
+	fake := filepath.Join(work, "fake")
+	os.MkdirAll(fake, 0o755)
+	arch, _ := sh("", "docker", "version", "-f", "{{.Server.Arch}}")
+	if _, err := shEnv(t.dir, []string{"GOOS=linux", "GOARCH=" + arch, "CGO_ENABLED=0"}, "go", "build", "-o", filepath.Join(fake, "fakepi"), "./internal/pirun/fakepi"); err != nil {
+		return err
+	}
+	rules := `[
+ {"match": "Choose where the run goes next", "reply": "Ready.\nNEXT: end"},
+ {"match": "Stage \"review\"", "reply": "Looks right. VERDICT ready"},
+ {"match": "Stage \"build\"", "reply": "Built it.", "write": {"path": "parser.txt", "text": "parser\n"}}
+]`
+	os.WriteFile(filepath.Join(fake, "fakepi.json"), []byte(rules), 0o644)
+	override := filepath.Join(work, "compose.fake.yaml")
+	os.WriteFile(override, []byte(`services:
+  rig-roll:
+    environment:
+      RIGROLL_PI: /fake/fakepi
+      FAKEPI_SCRIPT: /fake/fakepi.json
+    volumes:
+      - `+fake+`:/fake:ro
+`), 0o644)
+	t.files = append(t.files, override)
+	return nil
+}
+
+// demo makes a small git project in /projects and a team on it.
+func (t *try) demo() (string, error) {
+	if _, err := t.exec(`set -e; mkdir -p /projects/demo; cd /projects/demo; git init -q -b main; echo "A demo project." > README.md; git add README.md; git commit -q -m Start`); err != nil {
+		return "", err
+	}
+	var made struct{ ID string }
+	err := t.call("POST", "/api/factories", map[string]string{"name": "Demo", "project": "/projects/demo", "template": "starter"}, &made)
+	return made.ID, err
+}
+
+// tell says text to a member and waits for words in what it answers, on
+// the team's event stream.
+func (t *try) tell(fid, member, text, want string) error {
+	req, _ := http.NewRequest("GET", "http://"+t.host+"/api/f/"+fid+"/events", nil)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	resp, err := http.DefaultClient.Do(req.WithContext(ctx))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if err := t.call("POST", "/api/f/"+fid+"/say", map[string]any{"member": member, "text": text}, nil); err != nil {
+		return err
+	}
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 1<<20), 1<<24)
+	for sc.Scan() {
+		if strings.Contains(sc.Text(), want) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s never said %q", member, want)
+}
+
+func (t *try) user(work string) error {
+	if err := t.fake(work); err != nil {
+		return err
+	}
+	if err := t.up(true); err != nil {
+		return err
+	}
+	if err := t.pageAnswers(); err != nil {
+		return err
+	}
+	if err := t.onlyHere(); err != nil {
+		return err
+	}
+	tools, err := t.exec(`pi --version; node --version; git --version; go version; playwright-cli --version`)
+	if err != nil {
+		return err
+	}
+	say("inside: %s", strings.ReplaceAll(tools, "\n", ", "))
+
+	// A small project in /projects, and a team on it with a check.
+	var made struct{ ID string }
+	if made.ID, err = t.demo(); err != nil {
+		return err
+	}
+	if err := t.call("PATCH", "/api/f/"+made.ID+"/config", map[string]string{"check": "test -f parser.txt && go version"}, nil); err != nil {
+		return err
+	}
+	var said struct{ Item string }
+	if err := t.call("POST", "/api/f/"+made.ID+"/say", map[string]any{"member": "lead", "text": "Build the parser", "new": true}, &said); err != nil {
+		return err
+	}
+	if err := t.runTask(made.ID, said.Item); err != nil {
+		return err
+	}
+	merged, _ := t.exec(`git -C /projects/demo log --format=%s main -- parser.txt`)
+	if strings.TrimSpace(merged) == "" {
+		return errors.New("the task's work is not on main in /projects/demo")
+	}
+	say("a team on /projects/demo ran %s through build and check, and it was merged", said.Item)
+	// What git on this computer sees of the project folder.
+	for _, e := range t.env {
+		if dir, ok := strings.CutPrefix(e, "RIGROLL_PROJECTS="); ok {
+			demo := filepath.Join(dir, "demo")
+			log, err := sh(demo, "git", "log", "--format=%s", "main", "--", "parser.txt")
+			if err != nil || log == "" {
+				return fmt.Errorf("git on this computer does not see the merge in %s: %v", demo, err)
+			}
+			wt, _ := sh(demo, "git", "worktree", "list")
+			say("git on this computer sees the merged work in %s; its worktree list:\n%s", demo, wt)
+		}
+	}
+
+	// No source: no Rebuild, and plain words for it.
+	if err := t.noSource(made.ID); err != nil {
+		return err
+	}
+
+	// The sign-in files (stand-ins) and everything else outlive the container.
+	if _, err := t.exec(`set -e; mkdir -p ~/.pi/agent ~/.rig-roll/pi-agent; echo '{"stand-in":1}' > ~/.pi/agent/auth.json; echo '{"stand-in":1}' > ~/.rig-roll/pi-agent/auth.json`); err != nil {
+		return err
+	}
+	if err := t.down(false); err != nil {
+		return err
+	}
+	if err := t.up(false); err != nil {
+		return err
+	}
+	var o struct{ Factories []struct{ ID, Name string } }
+	if err := t.call("GET", "/api/hub", nil, &o); err != nil {
+		return err
+	}
+	if len(o.Factories) != 1 || o.Factories[0].ID != made.ID {
+		return fmt.Errorf("after down and up the hub has %+v", o.Factories)
+	}
+	var it map[string]any
+	if err := t.call("GET", "/api/f/"+made.ID+"/items/"+said.Item, nil, &it); err != nil {
+		return err
+	}
+	if s := state(it); s != "done" {
+		return fmt.Errorf("after down and up %s is %q", said.Item, s)
+	}
+	if _, err := t.exec(`test -s ~/.pi/agent/auth.json && test -s ~/.rig-roll/pi-agent/auth.json`); err != nil {
+		return errors.New("the sign-in files are gone after down and up")
+	}
+	say("after docker compose down and up: the team, %s (done) and the sign-in files are still there", said.Item)
+	return nil
+}
+
+// pageAnswers checks the page from this computer, as a browser asks.
+func (t *try) pageAnswers() error {
+	b, code, err := t.get("/", t.host)
+	if err != nil || code != 200 || !strings.Contains(string(b), "<title>rig-roll") {
+		return fmt.Errorf("the page at http://%s/: %d %v", t.host, code, err)
+	}
+	say("the page answers at http://%s/", t.host)
+	return nil
+}
+
+// onlyHere checks that only 127.0.0.1 with the allowed Host gets answers.
+func (t *try) onlyHere() error {
+	if _, code, err := t.get("/", "evil.example"); err != nil || code != 403 {
+		return fmt.Errorf("another Host: %d %v, want 403", code, err)
+	}
+	var e struct{ Error string }
+	code, err := t.raw("POST", "/api/factories", "http://evil.example", map[string]string{}, &e)
+	if err != nil || code != 403 {
+		return fmt.Errorf("another Origin: %d %v, want 403", code, err)
+	}
+	ip := lanIP()
+	if ip == "" {
+		say("no address of another network on this computer, so the outside try was skipped")
+		return nil
+	}
+	c := http.Client{Timeout: 3 * time.Second}
+	if resp, err := c.Get("http://" + net.JoinHostPort(ip, strconv.Itoa(*port)) + "/"); err == nil {
+		resp.Body.Close()
+		return fmt.Errorf("the port answered on %s (%s)", ip, resp.Status)
+	}
+	say("another Host and Origin are refused; %s:%d (this computer's network address) does not answer", ip, *port)
+	return nil
+}
+
+// runTask says Yes to every card of the item until it is done.
+func (t *try) runTask(fid, item string) error {
+	deadline := time.Now().Add(4 * time.Minute)
+	for time.Now().Before(deadline) {
+		var o struct {
+			Waiting []struct{ Factory, Item, Decision, Kind string }
+		}
+		if err := t.call("GET", "/api/hub", nil, &o); err != nil {
+			return err
+		}
+		for _, w := range o.Waiting {
+			if w.Factory == fid {
+				if err := t.call("POST", "/api/f/"+fid+"/decisions/"+w.Decision, map[string]string{"answer": "yes"}, nil); err != nil {
+					return fmt.Errorf("answering %s (%s): %w", w.Decision, w.Kind, err)
+				}
+				say("said Yes to %s: %s", w.Decision, w.Kind)
+			}
+		}
+		var it map[string]any
+		if err := t.call("GET", "/api/f/"+fid+"/items/"+item, nil, &it); err != nil {
+			return err
+		}
+		if state(it) == "done" {
+			return nil
+		}
+		time.Sleep(time.Second)
+	}
+	var it json.RawMessage
+	t.call("GET", "/api/f/"+fid+"/items/"+item, nil, &it)
+	return fmt.Errorf("%s did not finish in 4 minutes: %s", item, it)
+}
+
+// noSource checks the page and hub_rebuild in a container without source.
+func (t *try) noSource(fid string) error {
+	const words = "This container has no rig-roll source to build from. Update by rebuilding the image: git pull, then docker compose up --build."
+	var a struct {
+		Container bool
+		Source    string
+		Error     string
+	}
+	if err := t.call("GET", "/api/app", nil, &a); err != nil {
+		return err
+	}
+	if !a.Container || a.Source != "" || a.Error != words {
+		return fmt.Errorf("/api/app: %+v", a)
+	}
+	var e struct{ Error string }
+	if code, err := t.raw("POST", "/api/app/rebuild", "http://"+t.host, map[string]string{}, &e); err != nil || code != 409 || e.Error != words {
+		return fmt.Errorf("Rebuild: %d %v %q", code, err, e.Error)
+	}
+	// hub_rebuild, called with the Lead's own token, from its Pi's environment.
+	env, err := t.exec(`for p in /proc/[0-9]*; do if tr '\0' '\n' < $p/environ 2>/dev/null | grep -qx 'RIGROLL_ROLE=lead'; then tr '\0' '\n' < $p/environ | grep -E '^RIGROLL_(TOKEN|FACTORY|MEMBER)='; break; fi; done`)
+	if err != nil {
+		return err
+	}
+	v := map[string]string{}
+	for _, l := range strings.Split(env, "\n") {
+		if k, val, ok := strings.Cut(strings.TrimSpace(l), "="); ok {
+			v[k] = val
+		}
+	}
+	if v["RIGROLL_TOKEN"] == "" {
+		return errors.New("no Lead process found in the container")
+	}
+	req, _ := http.NewRequest("POST", "http://"+t.host+"/api/agent/hub_rebuild", strings.NewReader("{}"))
+	req.Header.Set("Authorization", "Bearer "+v["RIGROLL_TOKEN"])
+	req.Header.Set("X-Rigroll-Factory", v["RIGROLL_FACTORY"])
+	req.Header.Set("X-Rigroll-Member", v["RIGROLL_MEMBER"])
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(b), words) {
+		return fmt.Errorf("hub_rebuild: %s %s", resp.Status, b)
+	}
+	say("hub_rebuild answers: %s", words)
+	// The page, in the container's own browser: "In Docker", no Rebuild.
+	snap, err := t.exec(`cd /tmp && echo '{"browser":{"isolated":true,"launchOptions":{"headless":true}}}' > pw.json && timeout 120 playwright-cli -s=dt --config=pw.json open http://127.0.0.1:4600/ >/dev/null; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; timeout 60 playwright-cli -s=dt snapshot --filename=snap.yml >/dev/null; grep -q "In Docker" snap.yml && break; done; cat snap.yml; timeout 30 playwright-cli -s=dt close >/dev/null 2>&1; true`)
+	if err != nil {
+		return err
+	}
+	if !strings.Contains(snap, "In Docker") || strings.Contains(snap, "Rebuild") || strings.Contains(snap, "Build and restart") {
+		return fmt.Errorf("the page's top bar, in a browser:\n%s", snap)
+	}
+	say("the page shows \"In Docker\" and no Rebuild button")
+	return nil
+}
+
+// --- the development way ---
+
+func (t *try) dev(work string) error {
+	if err := t.fake(work); err != nil {
+		return err
+	}
+	if err := t.up(true); err != nil {
+		return err
+	}
+	if err := t.pageAnswers(); err != nil {
+		return err
+	}
+	var a struct {
+		Container bool
+		Source    string
+		Error     string
+	}
+	if err := t.call("GET", "/api/app", nil, &a); err != nil {
+		return err
+	}
+	if !a.Container || a.Source != "/rig-roll" || a.Error != "" {
+		return fmt.Errorf("/api/app: %+v", a)
+	}
+	// A member with a session of its own, to see it again after the restart.
+	fid, err := t.demo()
+	if err != nil {
+		return err
+	}
+	if err := t.tell(fid, "analyst", "Note the word kiwi", "Done: Note the word kiwi"); err != nil {
+		return err
+	}
+	id1, started1 := t.container()
+	mark := "rig-roll, rebuilt in Docker " + strconv.FormatInt(time.Now().Unix(), 36)
+	pagePath := filepath.Join(t.dir, "internal", "web", "page.html")
+	src, err := os.ReadFile(pagePath)
+	if err != nil {
+		return err
+	}
+	if !bytes.Contains(src, []byte("<title>rig-roll</title>")) {
+		return errors.New("page.html has no <title>rig-roll</title> to change")
+	}
+	os.WriteFile(pagePath, bytes.Replace(src, []byte("<title>rig-roll</title>"), []byte("<title>"+mark+"</title>"), 1), 0o644)
+	defer os.WriteFile(pagePath, src, 0o644)
+	var e struct{ Error string }
+	if code, err := t.raw("POST", "/api/app/rebuild", "http://"+t.host, map[string]string{}, &e); err != nil || code != 200 {
+		return fmt.Errorf("Rebuild: %d %v %s", code, err, e.Error)
+	}
+	start := time.Now()
+	say("Rebuild asked for, with the title changed to %q", mark)
+	if err := t.waitFor(mark, *limit); err != nil {
+		var st json.RawMessage
+		t.call("GET", "/api/app", nil, &st)
+		return fmt.Errorf("%w; /api/app: %s", err, st)
+	}
+	id2, started2 := t.container()
+	if id1 == "" || id1 != id2 || started1 != started2 {
+		return fmt.Errorf("the container changed: %s (%s) then %s (%s)", id1, started1, id2, started2)
+	}
+	say("the new title is served after %s by the same container %.12s, started at %s", time.Since(start).Round(time.Second), id2, started2)
+	if err := t.tell(fid, "analyst", "what did you just do", "I last worked on: Note the word kiwi"); err != nil {
+		return fmt.Errorf("after the rebuild: %w", err)
+	}
+	say("after the rebuild the Analyst goes on in its session: \"I last worked on: Note the word kiwi\"")
+	if err := t.down(false); err != nil {
+		return err
+	}
+	if err := t.up(false); err != nil {
+		return err
+	}
+	if err := t.waitFor(mark, time.Minute); err != nil {
+		return fmt.Errorf("after down and up: %w", err)
+	}
+	say("after docker compose down and up the rebuilt rig-roll still serves the new title")
+	return nil
+}
+
+func (t *try) waitFor(mark string, d time.Duration) error {
+	deadline := time.Now().Add(d)
+	for time.Now().Before(deadline) {
+		if b, code, err := t.get("/", t.host); err == nil && code == 200 && bytes.Contains(b, []byte(mark)) {
+			return nil
+		}
+		time.Sleep(2 * time.Second)
+	}
+	return fmt.Errorf("the page did not show %q within %s", mark, d)
+}
+
+// --- compose ---
+
+func (t *try) compose(args ...string) (string, error) {
+	a := []string{"compose", "-p", t.project}
+	for _, f := range t.files {
+		a = append(a, "-f", f)
+	}
+	return shEnv(t.dir, append([]string{"RIGROLL_PORT=" + strconv.Itoa(*port)}, t.env...), "docker", append(a, args...)...)
+}
+
+func (t *try) up(build bool) error {
+	args := []string{"up", "-d"}
+	if build {
+		args = append(args, "--build")
+	}
+	start := time.Now()
+	if _, err := t.compose(args...); err != nil {
+		return err
+	}
+	deadline := time.Now().Add(3 * time.Minute)
+	for time.Now().Before(deadline) {
+		if _, code, err := t.get("/api/hub", t.host); err == nil && code == 200 {
+			say("docker compose %s: up in %s", strings.Join(args, " "), time.Since(start).Round(time.Second))
+			return nil
+		}
+		time.Sleep(time.Second)
+	}
+	return errors.New("the hub did not answer within 3 minutes of docker compose up")
+}
+
+func (t *try) down(volumes bool) error {
+	args := []string{"down"}
+	if volumes {
+		args = append(args, "-v")
+	}
+	_, err := t.compose(args...)
+	if err == nil && !volumes {
+		say("docker compose down")
+	}
+	return err
+}
+
+func (t *try) logs() {
+	out, _ := t.compose("logs", "--tail", "60")
+	fmt.Fprintln(os.Stderr, out)
+}
+
+func (t *try) exec(script string) (string, error) {
+	return t.compose("exec", "-T", "rig-roll", "sh", "-c", script)
+}
+
+// container is the rig-roll container's id and when it started.
+func (t *try) container() (string, string) {
+	id, _ := t.compose("ps", "-q", "rig-roll")
+	started, _ := sh("", "docker", "inspect", "-f", "{{.State.StartedAt}}", id)
+	return id, started
+}
+
+// --- HTTP, as the page in the browser of this computer ---
+
+func (t *try) get(path, host string) ([]byte, int, error) {
+	req, _ := http.NewRequest("GET", "http://"+t.host+path, nil)
+	req.Host = host
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return b, resp.StatusCode, nil
+}
+
+func (t *try) raw(method, path, origin string, body, out any) (int, error) {
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, "http://"+t.host+path, rd)
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 2 * time.Minute}).Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	if out != nil {
+		json.Unmarshal(b, out)
+	}
+	return resp.StatusCode, nil
+}
+
+func (t *try) call(method, path string, body, out any) error {
+	var e struct{ Error string }
+	var raw json.RawMessage
+	code, err := t.raw(method, path, "http://"+t.host, body, &raw)
+	if err != nil {
+		return err
+	}
+	if code != 200 {
+		json.Unmarshal(raw, &e)
+		return fmt.Errorf("%s %s: %d %s", method, path, code, e.Error)
+	}
+	if out != nil {
+		return json.Unmarshal(raw, out)
+	}
+	return nil
+}
+
+func state(it map[string]any) string {
+	if s, ok := it["state"].(string); ok {
+		return s
+	}
+	if inner, ok := it["item"].(map[string]any); ok {
+		s, _ := inner["state"].(string)
+		return s
+	}
+	return ""
+}
+
+// lanIP is an address of this computer on a network other than itself.
+func lanIP() string {
+	ifs, _ := net.Interfaces()
+	for _, i := range ifs {
+		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, _ := i.Addrs()
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && !n.IP.IsLinkLocalUnicast() {
+				return n.IP.String()
+			}
+		}
+	}
+	return ""
+}
+
+// --- commands ---
+
+func say(f string, a ...any) { fmt.Printf("ok: "+f+"\n", a...) }
+
+func sh(dir string, name string, args ...string) (string, error) {
+	return shEnv(dir, nil, name, args...)
+}
+
+func shEnv(dir string, env []string, name string, args ...string) (string, error) {
+	cmd := exec.Command(name, args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), env...)
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	s := strings.TrimSpace(out.String())
+	if err != nil {
+		return s, fmt.Errorf("%s %s: %v\n%s", name, strings.Join(args, " "), err, s)
+	}
+	return s, nil
+}
