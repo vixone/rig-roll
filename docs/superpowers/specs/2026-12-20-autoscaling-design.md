@@ -512,8 +512,8 @@ The stage log notes the change of copy.
 - **Holds** show in the task's line ("Waiting for Builder: …", section 5.5).
   When anything is held, the top bar adds a short note, "2 tasks held: team
   cap", which opens the first held task.
-- **Status pill** copes with several runs: "3 working: T-31 build, T-32
-  review, T-33 plan", and pressing it opens a short list.
+- **Status pill**: removed from the top bar at the owner's word (T-60); the
+  member tabs and the held note say what works and what waits.
 - **Factory config** gains three fields: Team cap, Stop idle copies after,
   and Slow down at (% of the daily limit).
 - The mockup (`docs/mockup/hub-and-factory.dc.html`) and the hub design are
@@ -533,8 +533,9 @@ All agent text goes in as text through `h()`, never as HTML, as today.
   its task's `stage`.
 - Holds use one source of words: the task's line is `ScaleHold.Wait` and the
   top bar is "N tasks held. " followed by that same text.
-- The pill with several runs: "3 working: T-1 build, T-2 review, T-3 plan, …"
-  (cut after three); the activity names each run.
+- The server still builds the pill text with several runs ("3 working: T-1
+  build, …", cut after three) in Summary.Pill and Runs; the factory's top
+  bar no longer shows it (T-60).
 - "Send to Builder-1 now": a queued message has an id (W-n, `f.waits`); the
   note "Waiting for a free Builder (2 busy: T-31, T-32)" carries it (`id`) and
   the role's copies (`raw`). `POST /api/f/{id}/waiting/{wait}/now {copy}`

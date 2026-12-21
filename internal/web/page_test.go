@@ -280,8 +280,8 @@ console.log(sel.value);
 	}
 }
 
-// The status pill opens the member's item in the three columns.
-func TestPillOpensTheItem(t *testing.T) {
+// openItem (the held line, a card) opens the member's item in the three columns.
+func TestOpenItemShowsTheColumns(t *testing.T) {
 	src := pageScript(t)
 	js := `
 let picked = '';
@@ -292,10 +292,7 @@ openItem('reviewer', 'R-17');
 console.log([S.chatFull, S.showList, S.showChat].join() + ' | ' + picked + ' ' + S.open.reviewer + ' ' + S.reveal);
 `
 	if got := node(t, js); got != "false,true,true | reviewer R-17 R-17" {
-		t.Fatalf("after a click on the pill: %s", got)
-	}
-	if !strings.Contains(src, ": () => openItem(f.pillMember, f.pillItem)") {
-		t.Error("the pill does not open its item")
+		t.Fatalf("after openItem: %s", got)
 	}
 }
 
@@ -579,9 +576,12 @@ const one = { displayName: 'Reviewer', statusText: 'Working on R-1 for T-2', sta
 const two = { displayName: 'Builder', statusText: 'Working on S-1 for T-1', status: 'working', working: 1, copies: [
   { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', status: 'working', running: true },
   { name: 'builder-2', displayName: 'Builder-2', task: '', status: 'idle', running: true }] };
-console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two), copyChip(two.copies[0]), copyChip(two.copies[1])].join(' | '));
+console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two), copyChip(two.copies[0]), copyChip(two.copies[1]),
+  copyChip({ name: 'builder-3', displayName: 'Builder-3', status: 'idle', running: false })].join(' | '));
 `
-	want := "Reviewer | Working on R-1 for T-2 | Builder ×2 | 1 working | Builder-1 · T-31 | Builder-2 · idle"
+	// A copy rig-roll started whose Pi has not run yet is ready, never
+	// "not started" beside the log's "Started Builder-3" (T-60).
+	want := "Reviewer | Working on R-1 for T-2 | Builder ×2 | 1 working | Builder-1 · T-31 | Builder-2 · idle | Builder-3 · ready, no task yet"
 	if got := node(t, js); got != want {
 		t.Fatalf("got %s\nwant %s", got, want)
 	}
@@ -629,6 +629,7 @@ const cases = [
   { lowest: 0, highest: 3, copies: [] },
   { lowest: 1, highest: 3, copies: cs },
   { lowest: 1, highest: 3, pin: { n: 2, by: 'owner' }, copies: cs.slice(0, 1) },
+  { lowest: 1, highest: 3, pin: { n: 1, by: 'owner' }, copies: cs },
   { lowest: 1, highest: 3, pin: { n: 2, by: 'lead', why: 'two tasks need building.' }, copies: [] },
   { lowest: 1, highest: 1, pin: { n: 2, by: 'owner' }, copies: [] },
   { lowest: 1, highest: 3, pin: { n: 0, by: 'owner' }, copies: [] },
@@ -638,10 +639,11 @@ const cases = [
 console.log(cases.map((m) => scaleStatus(m)).concat([scaleStatus(cases[1], true)]).join('\n'));
 `
 	want := strings.Join([]string{
-		"2 copies running: Builder-1 on T-45 build, Builder-2 has no task yet. rig-roll is deciding.",
+		"2 copies: Builder-1 on T-45 build, Builder-2 has no task yet. rig-roll is deciding.",
 		"No copy is running. One starts when work comes. rig-roll is deciding.",
-		"2 copies running: Builder-1 on T-45 build, Builder-2 has no task yet, Builder-3 is starting. rig-roll is deciding.",
-		"1 copy running: Builder-1 on T-45 build. Fixed at 2 by you.",
+		"3 copies: Builder-1 on T-45 build, Builder-2 has no task yet, Builder-3 is ready, no task yet. rig-roll is deciding.",
+		"1 copy: Builder-1 on T-45 build. Fixed at 2 by you.",
+		"3 copies: Builder-1 on T-45 build, Builder-2 has no task yet, Builder-3 is ready, no task yet. Fixed at 1 by you. 3 run, fixed at 1: an idle copy stops at once; a working one finishes its stage first, then stops.",
 		"No copy is running. One starts when work comes. Fixed at 2 by the Lead: two tasks need building.",
 		"No copy is running. One starts when work comes. Fixed at 2 by you, which is above Highest (1). A number you fix can go past the range; the Lead's cannot.",
 		"Off: fixed at 0 copies by you. No work goes to this seat.",
@@ -739,7 +741,7 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 	want := strings.Join([]string{
 		"rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap.",
 		"A copy with nothing to do stops after 10 minutes. It never stops in the middle of a stage, and a seat never drops below Lowest.",
-		"A fixed number switches rig-roll's choice off for that seat. It runs exactly that many; copies that are busy finish first.",
+		"A fixed number switches rig-roll's choice off for that seat. It runs exactly that many: below the copies running, an idle copy stops at once and a working one finishes its stage first, then stops.",
 		"Money: past 80% of the daily limit no extra copies start; at the limit the factory pauses and asks you.",
 		"You can change anything, even past Highest after a confirm. The Lead can only fix a number inside the range, and cannot change what you fixed.",
 	}, "\n")
@@ -790,7 +792,7 @@ func TestThePageShowsScaling(t *testing.T) {
 	for _, want := range []string{
 		"scaleControl(mem, pad),", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
 		"['scale', 'Team size']", "case 'scale': return { body: setScale() };", "if (page === 'scale') loadScale();",
-		"id: 'runs-list'", "openItem(r.member, r.item)", "'/waiting/' + encodeURIComponent(wait) + '/now'",
+		"'/waiting/' + encodeURIComponent(wait) + '/now'",
 		"cfgCap: { teamCap:", "cfgIdle: { idleMinutes:", "cfgSlow: { slowAtPercent:",
 		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
 	} {
@@ -1017,6 +1019,85 @@ console.log(out.join('\n'));
 	for _, want := range []string{"const bad = scaleBad(d, chk)", "scaleHeadline(mem, d)),", "scaleHeadline(m, S.scaleDraft[m.name])", "auto ? errs('lo', 'hi') : null"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
+		}
+	}
+}
+
+// The owner took the working sign out of the top bar (T-60): no status
+// pill and no list of running tasks; the scaling sign, Auto, the money and
+// the held line stay.
+func TestTheTopBarHasNoWorkingSign(t *testing.T) {
+	src := pageScript(t)
+	for _, gone := range []string{"status-pill", "runs-list", "runsOpen", "pillGo", "f.pill)"} {
+		if strings.Contains(src, gone) {
+			t.Errorf("the page still has %q", gone)
+		}
+	}
+	for _, want := range []string{"id: 'scale-sign'", "id: 'auto-toggle'", "id: 'held-line'", "money(f.spend) + ' today'", "appButton(),"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the top bar lacks %q", want)
+		}
+	}
+}
+
+// Unsaved text in the Prompt box is not dropped at the first Escape, Close
+// or change of page: a note asks first, the same step again goes ahead,
+// and typing clears the note (T-60).
+func TestUnsavedPromptTextIsKeptOnce(t *testing.T) {
+	src := pageScript(t)
+	js := "let drawn = 0; function render() { drawn++; }\n" + fn(t, src, "promptKeep") + `
+const S = { settings: 'prompt', prompt: { dirty: true } };
+const out = [];
+out.push(promptKeep(), S.promptLeave, drawn);   // the first try is refused and shows the note
+out.push(promptKeep(), S.promptLeave);          // the second goes ahead
+S.prompt.dirty = false; out.push(promptKeep()); // nothing unsaved: no question
+S.prompt.dirty = true; S.settings = 'agent'; out.push(promptKeep()); // another page: no question
+console.log(out.join(' '));
+`
+	if got := node(t, js); got != "true true 1 false false false false" {
+		t.Fatalf("got %s", got)
+	}
+	for _, want := range []string{
+		"else if (S.settings && promptKeep()) ev.preventDefault();",
+		"onclick: () => { if (promptKeep()) return; S.settings = null; render(); }, 'aria-label': 'Close'",
+		"function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return;",
+		"function pickMember(name) { if (name !== S.m && promptKeep()) return;",
+		"S.promptLeave && S.prompt.dirty ? h('span', { id: 'prompt-leave', role: 'alert'",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	if i, j := strings.Index(src, "else if (S.settings && promptKeep())"), strings.Index(src, "S.settings = null; S.switcher = false; S.modal = null;"); i < 0 || j < i {
+		t.Error("Escape closes the settings before it asks about the prompt")
+	}
+}
+
+// A model picked from the search empties the search box itself, not only
+// the page's copy of it (T-60).
+func TestPickingAModelEmptiesTheSearchBox(t *testing.T) {
+	body := fn(t, pageScript(t), "modelPicker")
+	if !strings.Contains(body, "const box = document.getElementById(qid); if (box) box.value = '';") {
+		t.Fatal("pick does not empty the search box")
+	}
+}
+
+// Factory config's fields have real labels: clicking one puts the cursor
+// in its field, and the field is named by it (T-60).
+func TestFactoryConfigFieldsHaveLabels(t *testing.T) {
+	src := pageScript(t)
+	body := fn(t, src, "setFactory")
+	if !strings.Contains(body, "h(forId ? 'label' : 'span', { for: forId || null,") {
+		t.Fatal("the rows have no labels")
+	}
+	for _, want := range []string{"'cfg-name'),", "'cfg-check'),", "'cfg-mission'),", "row(x[1], x[2], x[0])", "'cfg-handover'),"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("setFactory lacks %q", want)
+		}
+	}
+	for _, id := range []string{"cfg-cap", "cfg-idle", "cfg-slow", "cfg-limit"} {
+		if !strings.Contains(fn(t, src, "limitFields"), "['"+id+"',") {
+			t.Errorf("limitFields lacks %s", id)
 		}
 	}
 }

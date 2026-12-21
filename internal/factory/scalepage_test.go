@@ -157,3 +157,30 @@ func TestAWaitingMessageCanBeSentNow(t *testing.T) {
 		t.Fatalf("msgWait %d", left)
 	}
 }
+
+// A fixed number the team cap does not let run says why, on the role and in
+// Team size, though no work waits (T-60).
+func TestAFixedNumberPastTheCapSaysWhy(t *testing.T) {
+	scalePass = Scale
+	dir := project(t, buildOnly, "analyst:spec", "builder:implement:1:3", "reviewer:review")
+	pitest.Use(t)
+	f := open(t, dir)
+	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(5)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.SetPin("builder", ptr(4), "owner", "", true); err != nil {
+		t.Fatal(err)
+	}
+	waitLine(t, f, "Held Builder-3: the team is at its cap of 5.")
+	b := roleInfo(t, f, "builder")
+	if len(b.Copies) != 2 || b.Hold == nil || b.Hold.Wait != "Builder is fixed at 4 but only 2 run: the team is at its cap of 5 copies. Raise the team cap in Team size." {
+		t.Fatalf("builder %+v hold %+v", b.Copies, b.Hold)
+	}
+	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(7)}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "four builders", func() bool { return len(roleInfo(t, f, "builder").Copies) == 4 })
+	if b := roleInfo(t, f, "builder"); b.Hold != nil {
+		t.Fatalf("still held: %+v", b.Hold)
+	}
+}

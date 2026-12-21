@@ -26,7 +26,9 @@ mod.default(pi);
 	os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o644)
 	cmd := exec.Command("node", "run.mjs")
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "RIGROLL_EXTRAS="+extras)
+	// RIGROLL_MX is emptied: run by a member of a team with a mission
+	// store, the test would see that member's mx tool too.
+	cmd.Env = append(os.Environ(), "RIGROLL_EXTRAS="+extras, "RIGROLL_MX=")
 	out, err := cmd.Output()
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok && strings.Contains(string(ee.Stderr), "Unknown file extension") {

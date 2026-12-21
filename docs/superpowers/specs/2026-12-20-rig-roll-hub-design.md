@@ -559,9 +559,9 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   says who pinned the role, the last change of its size ("Started
   Builder-2: 2 stages waiting for Builder.") and what holds it. None on the
   Lead. An owner's message waiting for a free copy shows "Send to Builder-1
-  now" until it is given. The top bar's pill reads "3 working: T-31 build,
-  T-32 review, T-33 plan, …" and opens a short list; when work is held, a
-  note beside it says "1 task held." and then the held task's own words,
+  now" until it is given. (The top bar's working pill, "3 working: T-31
+  build, …", was removed at the owner's word in T-60; the member tabs show
+  who works.) When work is held, a note in the top bar says "1 task held." and then the held task's own words,
   and opens that task. Factory config has Team cap, Stop idle copies after
   (minutes) and Slow down at (% of the daily limit); Team size lists the
   roles, the holds and every change with its local time.

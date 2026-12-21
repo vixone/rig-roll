@@ -239,3 +239,28 @@ func TestABuilder2SeatBesideBuilderCopies(t *testing.T) {
 		t.Fatalf("task_list %q", line)
 	}
 }
+
+// A fixed number below the running copies stops an idle copy at once, not
+// after the idle wait (T-60).
+func TestAFixedNumberBelowTheCopiesStopsTheIdleOneAtOnce(t *testing.T) {
+	scalePass = Scale
+	dir := project(t, buildOnly, "builder:implement:1:3")
+	pitest.Use(t)
+	f := open(t, dir)
+	if _, err := f.SetPin("builder", ptr(2), "owner", "", false); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "two builders", func() bool { return copiesOf(f, "builder") == "builder-1 builder-2" })
+	out, err := f.SetPin("builder", ptr(1), "owner", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Idle copies over that stop at once; a copy that is working finishes its stage first, then stops.") {
+		t.Fatalf("the answer: %q", out)
+	}
+	// The idle wait is the default ten minutes; the copy goes in one pass.
+	waitLine(t, f, "Stopped Builder-2: Builder is fixed at 1.")
+	if got := copiesOf(f, "builder"); got != "builder-1" {
+		t.Fatalf("builder runs %q", got)
+	}
+}

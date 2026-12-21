@@ -213,16 +213,22 @@ func Scale(in ScaleInput) ScaleOutput {
 		default:
 			reason = fmt.Sprintf("Started %s: %s is fixed at %d.", label, r.Label, p.pin.N)
 		}
-		hold := func(kind, log, wait, short string) {
-			if r.Waiting > p.free {
+		// hold says why no copy starts: for work that waits, or for a
+		// fixed number that is not reached (fixed says what to change).
+		hold := func(kind, log, wait, short, fixed string) {
+			switch {
+			case r.Waiting > p.free:
 				out.Holds = append(out.Holds, ScaleHold{Role: r.Name, Kind: kind, Log: fmt.Sprintf("Held %s: %s", label, log), Wait: fmt.Sprintf("Waiting for %s: %s", r.Label, wait), Short: short})
+			case pinUp:
+				out.Holds = append(out.Holds, ScaleHold{Role: r.Name, Kind: kind, Log: fmt.Sprintf("Held %s: %s", label, log),
+					Wait: fmt.Sprintf("%s is fixed at %d but only %d %s: %s", r.Label, p.pin.N, n, plural2(n, "runs", "run"), fixed), Short: short})
 			}
 		}
 		if back := startBackoff(r.Fails); back > 0 && in.Now.Before(r.FailAt.Add(back)) {
 			left := r.FailAt.Add(back).Sub(in.Now)
 			hold("failing", fmt.Sprintf("%s cannot start: %s.", r.Label, strings.TrimSuffix(r.FailErr, ".")),
 				fmt.Sprintf("it cannot start (%s). Fix it in Models; rig-roll tries again in %s.", strings.TrimSuffix(r.FailErr, "."), durWords(left)),
-				"it cannot start")
+				"it cannot start", fmt.Sprintf("it cannot start (%s). Fix it in Models; rig-roll tries again in %s.", strings.TrimSuffix(r.FailErr, "."), durWords(left)))
 			continue
 		}
 		if !below {
@@ -230,17 +236,20 @@ func Scale(in ScaleInput) ScaleOutput {
 			case in.TeamCap > 0 && total >= in.TeamCap:
 				hold("cap", fmt.Sprintf("the team is at its cap of %d.", in.TeamCap),
 					fmt.Sprintf("the team is at its cap of %d copies. Raise it in Factory config, or it goes on when a copy is free.", in.TeamCap),
-					fmt.Sprintf("the team cap of %d", in.TeamCap))
+					fmt.Sprintf("the team cap of %d", in.TeamCap),
+					fmt.Sprintf("the team is at its cap of %d copies. Raise the team cap in Team size.", in.TeamCap))
 				continue
 			case atLimit:
 				hold("limit", "today's spend limit is reached.",
 					"today's spend limit is reached, so no extra copies start. Raise it in Factory config.",
-					"the daily spend limit")
+					"the daily spend limit",
+					"today's spend limit is reached, so no extra copies start. Raise it in Team size.")
 				continue
 			case slow:
 				hold("slow", fmt.Sprintf("today's spend is %.2f of %.2f USD, past the slow-down point of %d%%.", in.Spend, in.Limit, in.SlowAt),
 					fmt.Sprintf("today's spend is %.2f of %.2f USD, so no extra copies start. Raise the limit in Factory config.", in.Spend, in.Limit),
-					"the daily limit is near")
+					"the daily limit is near",
+					fmt.Sprintf("today's spend is %.2f of %.2f USD, past the slow-down point, so no extra copies start. Raise the limit in Team size.", in.Spend, in.Limit))
 				continue
 			}
 		}
@@ -249,16 +258,19 @@ func Scale(in ScaleInput) ScaleOutput {
 	}
 
 	// Scale down: the highest-numbered copies that sat idle for the idle
-	// wait, while the role has more than it wants. A busy copy is never
-	// stopped.
+	// wait, while the role has more than it wants; over a fixed number,
+	// idle copies stop at once. A busy copy is never stopped.
 	for _, p := range plans {
 		excess := len(p.live) - p.wanted
 		if excess <= 0 {
 			continue
 		}
+		// Over a fixed number an idle copy stops at once; a busy one
+		// finishes its stage and stops on the first pass after.
+		fixedDown := p.pin != nil
 		var idle []ScaleCopy
 		for _, c := range p.live {
-			if !c.Busy && !in.Now.Before(c.IdleSince.Add(in.IdleWait)) {
+			if !c.Busy && (fixedDown || !in.Now.Before(c.IdleSince.Add(in.IdleWait))) {
 				idle = append(idle, c)
 			}
 		}
@@ -268,7 +280,7 @@ func Scale(in ScaleInput) ScaleOutput {
 			reason := fmt.Sprintf("Stopped %s: idle for %s.", c.Label, durWords(in.IdleWait))
 			if in.Off && p.pin == nil {
 				reason = fmt.Sprintf("Stopped %s: scaling is switched off, so %s stays at its lowest of %d.", c.Label, p.r.Label, p.r.Lowest)
-			} else if p.pin != nil && p.pin.N < clampInt(p.r.Running+p.r.Waiting, p.r.Lowest, p.r.Highest) {
+			} else if fixedDown {
 				reason = fmt.Sprintf("Stopped %s: %s is fixed at %d.", c.Label, p.r.Label, p.pin.N)
 			}
 			out.Stops = append(out.Stops, ScaleStop{Role: p.r.Name, Copy: c.Name, Reason: reason})

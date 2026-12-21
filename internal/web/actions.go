@@ -192,7 +192,7 @@ func init() {
 		{Name: "task.stop_old", Tool: "task_stop", Say: "stop a task"},
 		{Name: "task.move_old", Tool: "task_move", Route: "POST /api/f/{id}/items/{item}/move", Say: "move a task in line"},
 		{Name: "task.list_old", Tool: "task_list", Read: true, Say: "see the line of tasks"},
-		{Name: "seat.scale_old", Tool: "scale_role", Say: "pin a member within its lowest and highest"},
+		{Name: "seat.scale_old", Tool: "scale_role", Say: "fix a member at a number of copies within its lowest and highest"},
 		// T-55's Remove this seat; seat_remove checks the guards itself
 		// (not the Lead, not a seat a stage names, no copy at work).
 		{Name: "seat.remove", Tool: "seat_remove", Route: "DELETE /api/f/{id}/roles/{role}", Say: "remove a seat from the team"},
