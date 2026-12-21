@@ -65,6 +65,9 @@ type Server struct {
 type Updater interface {
 	Rebuild() error
 	Status() update.Status
+	// State is Status().State without asking git: cheap enough for every
+	// message of the hub's stream.
+	State() string
 }
 
 // Handler returns the server's handler with the security checks in front.
@@ -737,7 +740,7 @@ func (s *Server) hubEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	wake, done := s.Hub.Subscribe()
 	defer done()
-	fmt.Fprintf(w, "data: {\"seq\":%d}\n\n", s.Hub.Seq())
+	fmt.Fprintf(w, "data: {\"seq\":%d,\"app\":%q}\n\n", s.Hub.Seq(), s.appMark())
 	fl.Flush()
 	for {
 		select {
@@ -748,7 +751,7 @@ func (s *Server) hubEvents(w http.ResponseWriter, r *http.Request) {
 			case <-wake:
 			default:
 			}
-			fmt.Fprintf(w, "data: {\"seq\":%d}\n\n", s.Hub.Seq())
+			fmt.Fprintf(w, "data: {\"seq\":%d,\"app\":%q}\n\n", s.Hub.Seq(), s.appMark())
 		case <-time.After(20 * time.Second):
 			fmt.Fprint(w, ": still here\n\n")
 		case <-r.Context().Done():
@@ -756,6 +759,20 @@ func (s *Server) hubEvents(w http.ResponseWriter, r *http.Request) {
 		}
 		fl.Flush()
 	}
+}
+
+// appMark is where a rebuild stands, for the hub's stream: pending while
+// a Lead's hub_rebuild waits, else the updater's state (idle, building,
+// failed, restarting). The page asks /api/app again when it changes, so
+// the top bar follows a rebuild the page did not start.
+func (s *Server) appMark() string {
+	if s.pendingRebuild() != nil {
+		return "pending"
+	}
+	if s.Update == nil {
+		return "idle"
+	}
+	return s.Update.State()
 }
 
 // events streams one factory's events. An event's id is "<epoch>-<seq>";
