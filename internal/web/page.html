@@ -77,6 +77,24 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .addr{display:none !important}
 }
 .setnav>*{flex:none}
+/* The board (lanes spec §8): cards in lanes, as in docs/mockup/board.html. */
+.bcard{position:relative;background:#121925;border:1px solid #232C3D;border-radius:8px;padding:8px 10px 9px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:border-color .15s ease-out,background-color .15s ease-out}
+.bcard:hover,.bcard:focus-within{border-color:#334056;background:#172030}
+.bcard.foryou{border-color:rgba(251,191,36,.55)}.bcard.foryou:hover,.bcard.foryou:focus-within{border-color:#FBBF24}
+.bcard.on{border-color:#7DB7FF}
+.bcard:focus{outline:none}.bcard:focus-visible{outline:2px solid #7DB7FF;outline-offset:2px}
+.brow{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:22px;font-size:11px;color:#9AA6BA;font-variant-numeric:tabular-nums}
+.bcard:hover .bage,.bcard:focus-within .bage{visibility:hidden}
+.btitle{margin:2px 0 8px;font-size:13px;font-weight:500;line-height:1.35;overflow-wrap:anywhere;text-wrap:pretty}
+.bwho{margin:0;font-size:12px;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.bdot{width:8px;height:8px;border-radius:2px;flex:none}
+.bwhy{margin:3px 0 0;font-size:12px;color:#9AA6BA;overflow-wrap:anywhere}
+.bcard select.moveto{position:absolute;right:8px;top:8px;max-width:calc(100% - 64px);height:22px;padding:0 4px;border-radius:6px;border:1px solid #334056;background:#101622;color:#9AA6BA;font-size:11px;opacity:0}
+.bcard:hover select.moveto,.bcard:focus-within select.moveto{opacity:1}
+@media (hover: none){.bcard select.moveto{opacity:1}.bcard .bage{visibility:hidden}}
+.blane>header{position:sticky;top:-16px;z-index:2;background:#0B0F17;padding:8px 4px 10px;margin-bottom:10px;border-bottom:1px solid #232C3D}
+.bfold{writing-mode:vertical-rl;width:44px;min-height:190px;border:1px solid #232C3D;border-radius:8px;background:#0E131D;color:#9AA6BA;font-size:13px;padding:12px 0;display:flex;align-items:center;gap:8px}
+.bfold:hover{color:#E6EBF4;border-color:#334056}
 @media (max-width: 700px){
 .setwin{flex-direction:column !important;height:94vh !important}
 .setnav{flex:none !important;flex-direction:row !important;overflow-x:auto !important;overflow-y:hidden !important;border-right:none !important;border-bottom:1px solid #232C3D;padding:8px !important}
@@ -366,7 +384,8 @@ const S = {
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
-  atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleOpen: {}, scaleAsk: null, scale: null
+  atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleOpen: {}, scaleAsk: null, scale: null,
+  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Tasks'],
@@ -489,6 +508,7 @@ async function loadFactory() { if (!S.app) loadApp();
     const o = S.open[S.m];
     if (o && !S.items[o]) loadItem(o);
     if (S.settings === 'scale') loadScale();
+    if (S.mode === 'board') loadBoard();
     render();
   } catch (e) { S.fac = { error: e.message, members: [], items: [] }; render(); }
 }
@@ -1025,14 +1045,14 @@ function newConversation() {
 // showColumns leaves the Chat view for Tasks (the list, the centre and the
 // chat), so an opened item and its card can be seen.
 function showColumns() { S.mode = 'tasks'; }
-// VIEWS are the entries of the top bar's switch, in order. A third view
-// (the board) is one more row here and one more case in viewFactory.
-const VIEWS = [['tasks', 'Tasks'], ['chat', 'Chat']];
+// VIEWS are the entries of the top bar's switch, in order: the task list
+// with the chat, the board of lanes over the whole width, the chat alone.
+const VIEWS = [['tasks', 'Tasks'], ['board', 'Board'], ['chat', 'Chat']];
 // viewOf reads the view from the address: an unknown name is Tasks.
 function viewOf(name) { return VIEWS.some((v) => v[0] === name) ? name : 'tasks'; }
 // setMode changes the view, puts it in the address and draws the page. The
 // typed text stays: it lives in S.drafts, not in the box.
-function setMode(mode) { S.mode = viewOf(mode); syncAddress(true); render(); }
+function setMode(mode) { S.mode = viewOf(mode); if (S.mode === 'board') loadBoard(); syncAddress(true); render(); }
 // viewSwitch is the switch beside the team's name, the chosen view marked.
 function viewSwitch() {
   return h('div', { id: 'view-switch', role: 'group', 'aria-label': 'View', style: 'display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid #232C3D; background: #0B0F17' },
@@ -1041,8 +1061,9 @@ function viewSwitch() {
       return h('button', { class: 'hv', 'data-view': id, 'aria-pressed': String(on), onclick: () => setMode(id), style: 'height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-family: inherit; font-size: 13px; cursor: pointer; background: ' + (on ? '#1F2A3D' : 'transparent') + '; color: ' + (on ? '#E6EBF4' : '#9AA6BA') + '; font-weight: ' + (on ? '600' : '400') }, word);
     }));
 }
-// fullButton sits in the chat panel's own header: full screen from Tasks,
-// back to Tasks from Chat. It is the same view as the switch.
+// fullButton sits in the chat panel's own header: full screen from Tasks
+// or the board's panel, back to Tasks from Chat. It is the same view as
+// the switch.
 function fullButton(full) {
   const word = full ? 'Back to tasks' : 'Full screen';
   return h('button', { class: 'hv', id: 'chat-full', title: word, 'aria-label': word, 'aria-pressed': String(full), onclick: () => setMode(full ? 'tasks' : 'chat'), style: 'display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2B3548; background: ' + (full ? '#1F2A3D' : '#0B0F17') }, icon(I.full, 14));
@@ -1080,6 +1101,8 @@ document.addEventListener('keydown', (ev) => {
       const c = back && connEl(back); if (c) c.focus();
     }
     else if (S.appOpen) { ev.preventDefault(); S.appOpen = false; render(); }
+    else if (S.mode === 'board' && S.boardAsk && !S.settings) { ev.preventDefault(); S.boardAsk = null; render(); }
+    else if (S.mode === 'board' && S.boardOpen && !typing && !S.settings && !S.switcher && !S.modal) { ev.preventDefault(); closeBoardChat(); }
     else if (S.settings && promptKeep()) ev.preventDefault();
     else if (S.settings || S.switcher || (S.modal && !S.nf.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
     else if (typing) ev.target.blur();
@@ -1619,7 +1642,8 @@ function viewFactory() {
     h('button', { class: 'hv', onclick: goHome, style: 'height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B' }, 'All factories'));
   const mem = cur() || { name: '', displayName: '', role: '' };
   const lk = memberLook(mem);
-  const full = S.mode === 'chat', effList = !full, showCentre = !full, effChat = true;
+  const board = S.mode === 'board';
+  const full = S.mode === 'chat', effList = !full && !board, showCentre = !full && !board, effChat = !board;
   const heldWho = f.heldItem ? ((f.items || []).find((x) => x.id === f.heldItem) || {}).member || lead() : '';
   return h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
     h('header', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
@@ -1661,10 +1685,142 @@ function viewFactory() {
       }),
       h('div', { style: 'flex: 1' }),
       h('button', { class: 'hv', onclick: () => openSettings('models'), style: 'display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; font-weight: 500' }, icon(I.chip, 15), 'Models')),
-    h('div', { class: 'panes', style: 'display: flex; flex: 1; min-height: 0' },
+    h('div', { class: board ? 'board-panes' : 'panes', style: 'display: flex; flex: 1; min-height: 0' },
+      board ? boardView(mem, lk) : null,
       effList ? listPane(mem, lk) : null,
       showCentre ? centrePane(mem, lk) : null,
       effChat ? chatPane(mem, lk, full) : null));
+}
+// ---------- the board (lanes spec §8, build L5) ----------
+// The server lists the lanes in their order with their names, and each
+// task with its lane, why, owner, time in the lane and the lanes a move by
+// hand may take it to (GET .../board). The page keeps no copy of the lanes
+// or of the table of moves: a lane it has never seen is a column like any
+// other. A move goes to POST .../items/{item}/lane with the lane the card
+// showed (seen); a move that would stop a member's stage comes back with
+// stops, and the page asks before it sends it again with sure.
+const BOARD_RAILS = ['done', 'stopped']; // folded at first, as a narrow rail
+const BOARD_SHOWN = 30; // the cards an opened rail draws, newest first
+async function loadBoard() {
+  if (!S.fid) return;
+  try { S.board = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/board'); render(); } catch (e) { toast(e.message); }
+}
+// ageText is how long a card has been in its lane.
+function ageText(since, now) {
+  const t = Date.parse(since || '');
+  if (isNaN(t)) return '';
+  const m = Math.floor(Math.max(0, now - t) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + ' min here';
+  const hrs = Math.floor(m / 60);
+  return hrs < 48 ? hrs + ' h here' : Math.floor(hrs / 24) + ' days here';
+}
+// boardColumns puts the cards in the server's lanes, in its order; a card
+// in a lane the list lacks gets a column of its own at the end.
+function boardColumns(b) {
+  const cols = ((b && b.lanes) || []).map((l) => ({ id: l.id, name: l.name || l.id, acts: l.acts || '', cards: [] }));
+  const at = {}; cols.forEach((c) => { at[c.id] = c; });
+  for (const t of (b && b.tasks) || []) {
+    if (!at[t.lane]) { at[t.lane] = { id: t.lane, name: t.lane, acts: '', cards: [] }; cols.push(at[t.lane]); }
+    at[t.lane].cards.push(t);
+  }
+  return cols;
+}
+function laneWord(id) { const l = ((S.board && S.board.lanes) || []).find((x) => x.id === id); return l ? l.name : id; }
+// boardWaits says whether a card waits on the owner where the board shows
+// it: every lane but Done and Stopped.
+function boardWaits(c) { return !!c.forYou && BOARD_RAILS.indexOf(c.lane) < 0; }
+function ownerColor(role) {
+  if (role === 'you') return '#FBBF24';
+  const m = members().find((x) => x.name === role);
+  return m ? memberLook(m).color : '#6B7890';
+}
+async function boardMove(c, to, sure) {
+  if (!to) return;
+  S.boardAsk = null;
+  try {
+    await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(c.id) + '/lane', { lane: to, seen: c.lane, sure: !!sure });
+  } catch (e) {
+    if (e.data && e.data.stops) { S.boardAsk = { card: c, to, text: e.data.question || e.message }; render(); focusAfterDraw('board-ask-yes'); return; }
+    toast(e.message);
+  }
+  loadBoard();
+}
+function moveMenu(c) {
+  return h('select', { class: 'moveto', value: '', 'aria-label': 'Move ' + c.id + ' to another lane', onclick: () => {}, onchange: (ev) => { const to = ev.target.value; ev.target.value = ''; boardMove(c, to, false); } },
+    h('option', { value: '' }, 'Move to'),
+    (c.mayGo || []).map((l) => h('option', { value: l }, laneWord(l))));
+}
+function boardCard(c, now) {
+  const waits = boardWaits(c);
+  const open = () => openBoardChat(c);
+  return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : ''), tabindex: '0', 'data-card': c.id, 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
+    onclick: open, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target === ev.currentTarget) { ev.preventDefault(); open(); } } },
+    h('div', { class: 'brow' },
+      h('span', { class: 'mono', style: 'color: #E6EBF4; font-weight: 500' }, c.id),
+      h('span', { class: 'bage' }, ageText(c.since, now))),
+    (c.mayGo || []).length ? moveMenu(c) : null,
+    h('h3', { class: 'btitle' }, c.title),
+    h('p', { class: 'bwho' }, h('i', { class: 'bdot', style: 'background: ' + ownerColor(c.ownerRole) + (c.ownerRole === 'you' ? '; border-radius: 50%' : '') }), c.owner),
+    c.why ? h('p', { class: 'bwhy' }, c.why) : null);
+}
+function boardLane(col, now) {
+  const rail = BOARD_RAILS.indexOf(col.id) >= 0, open = !rail || !!S.boardUnfold[col.id];
+  const mine = col.id === 'owner' ? 0 : col.cards.filter(boardWaits).length;
+  const n = h('span', { class: 'mono', style: 'color: #9AA6BA; font-weight: 400; font-size: 12px' }, String(col.cards.length));
+  const fold = () => { S.boardUnfold[col.id] = !S.boardUnfold[col.id]; render(); };
+  if (!open) return h('section', { class: 'blane', 'data-lane': col.id, 'aria-label': col.name, style: 'flex: 0 0 44px' },
+    h('button', { class: 'bfold', type: 'button', 'aria-expanded': 'false', title: 'Open ' + col.name, onclick: fold }, h('span', null, col.name), n));
+  const shown = rail ? col.cards.slice(0, BOARD_SHOWN) : col.cards;
+  const yellow = col.id === 'owner';
+  return h('section', { class: 'blane', 'data-lane': col.id, 'aria-label': col.name, style: 'flex: ' + (rail ? '0 0 200px' : '1 1 150px') + '; min-width: ' + (rail ? '200px' : '150px') + '; box-sizing: border-box; padding: 0 4px 8px; min-height: 100%' },
+    h('header', { style: yellow ? 'border-bottom-color: rgba(251,191,36,.5)' : null },
+      rail ? h('button', { class: 'hv', type: 'button', 'aria-expanded': 'true', title: 'Fold ' + col.name, onclick: fold, style: 'display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; padding: 0; border: 0; border-radius: 4px; background: transparent; font-size: 13px; font-weight: 600; color: #E6EBF4; text-align: left' }, h('span', null, col.name), n)
+        : h('h2', { style: 'margin: 0; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; color: ' + (yellow ? '#FCD34D' : '#E6EBF4') }, h('span', null, col.name), n),
+      col.acts || mine ? h('p', { style: 'margin: 2px 0 0; font-size: 12px; color: #9AA6BA' }, col.acts,
+        mine ? h('span', { class: 'lane-mine', style: 'color: #FCD34D' }, (col.acts ? ' · ' : '') + mine + (mine === 1 ? ' waits' : ' wait') + ' on you') : null) : null),
+    h('div', { style: 'display: flex; flex-direction: column; gap: 8px; min-height: 60px' },
+      shown.map((c) => boardCard(c, now)),
+      col.cards.length === 0 ? h('p', { style: 'margin: 0; padding: 8px 4px; font-size: 12px; color: #9AA6BA' }, 'Nothing here.') : null,
+      col.cards.length > shown.length ? h('p', { style: 'margin: 8px 4px 0; font-size: 12px; color: #9AA6BA' }, 'and ' + (col.cards.length - shown.length) + ' older ones') : null));
+}
+// openBoardChat opens a card's chat as a panel on the right, the board
+// behind it: the chat of the copy at work on the task, else the Lead's,
+// with the task open.
+function openBoardChat(c) {
+  let who = lead();
+  const m = members().find((x) => !x.lead && (x.copies || []).some((k) => k.task === c.id && k.status === 'working'));
+  if (m) { who = m.name; if ((m.copies || []).length > 1) S.copySel[who] = m.copies.find((k) => k.task === c.id).name; }
+  S.boardOpen = c.id; S.m = who; S.open[lead()] = c.id; S.toBottom = true;
+  if (!S.items[c.id]) loadItem(c.id);
+  syncAddress(); render();
+}
+function closeBoardChat() {
+  const id = S.boardOpen; S.boardOpen = ''; render();
+  const el = id && document.querySelector('[data-card="' + id + '"]'); if (el) el.focus();
+}
+function boardAskBox() {
+  const a = S.boardAsk;
+  return h('div', { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'board-ask-text', id: 'board-ask', style: 'position: absolute; left: 50%; top: 72px; transform: translateX(-50%); z-index: 20; width: min(460px, calc(100% - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 12px; border: 1px solid rgba(251,191,36,.5); background: #131A27; box-shadow: 0 16px 40px rgba(0,0,0,.55)' },
+    h('p', { id: 'board-ask-text', style: 'margin: 0; line-height: 1.5; overflow-wrap: anywhere' }, a.text),
+    h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' },
+      h('button', { class: 'hv', onclick: () => { S.boardAsk = null; render(); }, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B' }, 'Cancel'),
+      h('button', { class: 'pri', id: 'board-ask-yes', onclick: () => boardMove(a.card, a.to, true), style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Move it')));
+}
+function boardView(mem, lk) {
+  const now = Date.now();
+  const cols = S.board ? boardColumns(S.board) : null;
+  return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
+    h('main', { id: 'board', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px; align-items: stretch' },
+      cols ? cols.map((c) => boardLane(c, now)) : h('p', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the board…')),
+    S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: 10; width: 400px; max-width: 100%; display: flex; flex-direction: column; border-left: 1px solid #334056; background: #0E131D; box-shadow: -12px 0 32px rgba(0,0,0,.5)' },
+      h('div', { style: 'display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
+        h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA; padding-top: 2px' }, S.boardOpen),
+        h('span', { style: 'flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere' }, ((S.board && S.board.tasks) || []).filter((t) => t.id === S.boardOpen).map((t) => t.title)),
+        h('button', { class: 'hv', onclick: () => { const id = S.boardOpen; S.boardOpen = ''; openItem(lead(), id); }, style: 'flex: 0 0 auto; height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-size: 12px' }, 'Show in Tasks'),
+        h('button', { class: 'hv', id: 'board-close', onclick: closeBoardChat, 'aria-label': 'Close the chat', title: 'Close (Escape)', style: 'flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17' }, icon(I.x, 14, { sw: '2.2' }))),
+      h('div', { style: 'flex: 1; min-height: 0; display: flex' }, chatPane(mem, lk, false))) : null,
+    S.boardAsk ? boardAskBox() : null);
 }
 function listPane(mem, lk) {
   const shown = shownItems(), openId = curOpenId();

@@ -1,0 +1,145 @@
+package factory
+
+import (
+	"sort"
+	"strings"
+)
+
+// The owner's board (lanes spec §8, build L5): one read of every task in
+// its lane, and the lanes a move by hand may take each one to. The page
+// keeps no copy of the lanes or of the table of moves: it draws what this
+// says, and sends a move through MoveLaneByOwner.
+
+// BoardLane is one column of the board, in the board's order.
+type BoardLane struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Acts is who moves a task on from this lane, in a few words.
+	Acts string `json:"acts,omitempty"`
+}
+
+// BoardCard is one task on the board.
+type BoardCard struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// LaneID is the task's lane (only lanes.go sets Item.Lane).
+	LaneID string `json:"lane"`
+	Why    string `json:"why,omitempty"`
+	// Owner is who acts next, as the owner reads it (Builder-2, the Lead's
+	// name, You, rig-roll; Merged or Closed in Done). OwnerRole is the
+	// member whose colour the page uses: a role's name, "you" or "".
+	Owner     string `json:"owner"`
+	OwnerRole string `json:"ownerRole,omitempty"`
+	// Since is when the task came into its lane (RFC 3339).
+	Since string `json:"since,omitempty"`
+	// MayGo are the lanes a move by hand may take it to, from laneMoves.
+	MayGo []string `json:"mayGo"`
+	// ForYou: a card of the task waits on the owner.
+	ForYou bool `json:"forYou,omitempty"`
+}
+
+// Board is the whole board.
+type Board struct {
+	Lanes []BoardLane  `json:"lanes"`
+	Tasks []*BoardCard `json:"tasks"`
+}
+
+// boardNames are the board's own words for a lane where the owner reads
+// them differently from the Lead: the board is the owner's page.
+var boardNames = map[string]string{LaneOwner: "Waiting on you", LaneBlocked: "Blocked"}
+
+// BoardName is a lane's name on the board.
+func BoardName(l string) string {
+	if n := boardNames[l]; n != "" {
+		return n
+	}
+	return LaneName(l)
+}
+
+// Board is every task with a lane, newest move first, and the lanes in
+// their order.
+func (f *Factory) Board() Board {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b := Board{Tasks: []*BoardCard{}}
+	for _, l := range Lanes {
+		b.Lanes = append(b.Lanes, BoardLane{ID: l, Name: BoardName(l), Acts: f.laneActs(l)})
+	}
+	for _, it := range f.items {
+		if it.Kind != "conversation" || it.Lane == "" {
+			continue
+		}
+		c := &BoardCard{ID: it.ID, Title: it.Title, LaneID: it.Lane, Why: it.LaneWhy, Since: it.LaneAt, MayGo: []string{}}
+		c.Owner, c.OwnerRole = f.boardOwner(it)
+		c.MayGo = append(c.MayGo, laneMoves[it.Lane]...)
+		c.ForYou = it.Lane != LaneDone && it.Lane != LaneStopped && it.ownerPending() != nil
+		b.Tasks = append(b.Tasks, c)
+	}
+	sort.Slice(b.Tasks, func(i, j int) bool {
+		x, y := b.Tasks[i], b.Tasks[j]
+		if x.Since != y.Since {
+			return x.Since > y.Since
+		}
+		return idNum(x.ID) > idNum(y.ID)
+	})
+	return b
+}
+
+// boardOwner is who acts next on a task, in words, and whose colour it
+// is. Call with f.mu held.
+func (f *Factory) boardOwner(it *Item) (string, string) {
+	o := f.ownerOf(it, it.Lane)
+	switch o {
+	case "":
+		if it.Lane == LaneDone {
+			if it.Ended == EndMerged {
+				return "Merged", ""
+			}
+			return "Closed", ""
+		}
+		return "rig-roll", ""
+	case "you":
+		return "You", "you"
+	case "rig-roll":
+		return "rig-roll", ""
+	}
+	if m := f.copyNamed(o); m != nil && m.Name != o {
+		return f.workerLabel(m), m.Name
+	}
+	if m := f.member(o); m != nil {
+		return m.displayName(), m.Name
+	}
+	return o, ""
+}
+
+var laneActs = map[string]string{
+	LaneWaiting: "rig-roll starts it", LaneBlocked: "rig-roll frees it after a merge", LaneOwner: "You",
+	LaneMerging: "rig-roll, then you", LaneDone: "Merged or closed", LaneStopped: "By you or the Lead",
+}
+
+// laneActs is who moves a task on from a lane: for a work lane, the roles
+// of the blueprint's stages in it. Call with f.mu held.
+func (f *Factory) laneActs(l string) string {
+	if l == LaneLead {
+		if m := f.member(f.def.Foreman); m != nil {
+			return "The " + m.displayName()
+		}
+		return "The Lead"
+	}
+	if !workLane(l) {
+		return laneActs[l]
+	}
+	var who []string
+	for _, s := range f.def.Blueprint.Root.Stages {
+		if f.laneOfStage(s.Name) != l {
+			continue
+		}
+		if m := f.member(s.Worker); m != nil && !inList(who, m.displayName()) {
+			who = append(who, m.displayName())
+		}
+	}
+	if len(who) == 0 {
+		return ""
+	}
+	return "The " + strings.Join(who, ", the ")
+}

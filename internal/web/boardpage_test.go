@@ -1,0 +1,193 @@
+package web
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// boardJS is the board's code cut from the page, with stubs for what it
+// calls, a team of a Lead and a Builder, and a board the server could send.
+func boardJS(t *testing.T) string {
+	t.Helper()
+	src := pageScript(t)
+	consts := regexp.MustCompile(`(?m)^const (BOARD_RAILS|BOARD_SHOWN|VIEWS) = .*$`).FindAllString(src, -1)
+	if len(consts) != 3 {
+		t.Fatalf("the board's constants: %v", consts)
+	}
+	code := strings.Join(consts, "\n") + "\n"
+	for _, name := range []string{"ageText", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "boardCard", "boardLane", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton"} {
+		code += fn(t, src, name)
+	}
+	return treeJS + code + `
+let draws = 0, toasts = [], calls = [], answers = [], focused = '';
+function render() { draws++; }
+function toast(m) { toasts.push(m); }
+function syncAddress() {}
+function focusAfterDraw(id) { focused = id; }
+function loadItem() {}
+const document = { querySelector: () => null };
+const MEMBERS = [{ name: 'lead', lead: true, displayName: 'Lead', copies: [] }, { name: 'builder', displayName: 'Builder', copies: [{ name: 'builder-1', task: 'T-5', status: 'working' }] }];
+function members() { return MEMBERS; }
+function lead() { return 'lead'; }
+function memberLook(m) { return { color: m.name === 'lead' ? '#FF8A7A' : '#3DD6C3' }; }
+function chatPane(mem, lk, full) { return h('aside', { id: 'chat-of-' + mem.name }, fullButton(full)); }
+async function api(method, path, body) {
+  calls.push(method + ' ' + path + (body ? ' ' + JSON.stringify(body) : ''));
+  const a = answers.shift();
+  if (a && a.error) { const e = new Error(a.error); e.data = a; throw e; }
+  return a || BOARD;
+}
+const BOARD = {
+  lanes: [{ id: 'waiting', name: 'Waiting to start', acts: 'rig-roll starts it' }, { id: 'backlog', name: 'Backlog' }, { id: 'building', name: 'Building', acts: 'The Builder' },
+    { id: 'owner', name: 'Waiting on you', acts: 'You' }, { id: 'done', name: 'Done' }, { id: 'stopped', name: 'Stopped' }],
+  tasks: [
+    { id: 'T-5', title: 'Make the parser <b>fast</b>', lane: 'building', why: 'Moved by you from Waiting to start to Building.', owner: 'Builder-1', ownerRole: 'builder', since: '2026-12-22T10:00:00Z', mayGo: ['planning', 'owner', 'stopped'], forYou: true },
+    { id: 'T-6', title: 'Second', lane: 'owner', why: 'Its card D-3 waits on you.', owner: 'You', ownerRole: 'you', since: '2026-12-22T11:55:00Z', mayGo: ['building', 'stopped'], forYou: true },
+    { id: 'T-7', title: 'Old', lane: 'done', why: 'Merged.', owner: 'Merged', since: '2026-12-20T09:00:00Z', mayGo: ['waiting'], forYou: true },
+    { id: 'T-8', title: 'Triage', lane: 'triage', why: 'A lane the page never saw.', owner: 'rig-roll', since: '2026-12-22T11:59:30Z', mayGo: [] }
+  ]
+};
+const NOW = Date.parse('2026-12-22T12:00:00Z');
+const S = { fid: 'team', m: 'lead', mode: 'board', open: {}, items: {}, copySel: {}, board: BOARD, boardOpen: '', boardAsk: null, boardUnfold: {} };
+const find = (n, ok) => all(n, ok)[0];
+const byData = (n, k, v) => find(n, (x) => x.props['data-' + k] === v);
+`
+}
+
+// The board draws one column per lane the server lists, in its order and
+// with its names, and a column for a lane id the page has never seen.
+func TestTheBoardHasAColumnForEveryLaneEvenAnUnknownOne(t *testing.T) {
+	js := boardJS(t) + `
+const v = boardView({ name: 'lead' }, {});
+console.log(all(v, (n) => n.tag === 'section').map((s) => s.props['data-lane'] + '=' + s.props['aria-label']).join(' '));
+console.log(all(byData(v, 'lane', 'backlog'), (n) => n.tag === 'article').length + ' ' + text(byData(v, 'lane', 'triage')).includes('T-8'));
+`
+	want := "waiting=Waiting to start backlog=Backlog building=Building owner=Waiting on you done=Done stopped=Stopped triage=triage\n0 true"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A card shows its id, title, owner, why and age, all as text; Done and
+// Stopped start folded and open on a click.
+func TestABoardCardShowsIdTitleOwnerWhyAndAge(t *testing.T) {
+	js := boardJS(t) + `
+const c = boardCard(BOARD.tasks[0], NOW);
+const parts = (cls) => text(find(c, (n) => n.props.class === cls));
+console.log([c.tag, c.props['data-card'], parts('brow'), parts('btitle'), parts('bwho'), parts('bwhy')].join(' | '));
+console.log(ageText('2026-12-22T11:59:40Z', NOW) + ', ' + ageText('2026-12-22T11:00:00Z', NOW) + ', ' + ageText('2026-12-19T12:00:00Z', NOW) + ', ' + ageText('', NOW));
+let done = boardLane(boardColumns(BOARD).find((x) => x.id === 'done'), NOW);
+console.log(done.props.style + ' ' + text(done) + ' ' + all(done, (n) => n.tag === 'article').length);
+find(done, (n) => n.tag === 'button').props.onclick();
+done = boardLane(boardColumns(BOARD).find((x) => x.id === 'done'), NOW);
+console.log(all(done, (n) => n.tag === 'article').length);
+`
+	want := "article | T-5 | T-52 h here | Make the parser <b>fast</b> | Builder-1 | Moved by you from Waiting to start to Building.\n" +
+		"just now, 1 h here, 3 days here, \n" +
+		"flex: 0 0 44px Done1 0\n1"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// The Move to menu in a card's top row lists only the lanes the server
+// allows for that card, with the server's names.
+func TestTheMoveMenuListsOnlyTheAllowedLanes(t *testing.T) {
+	js := boardJS(t) + `
+const m = find(boardCard(BOARD.tasks[1], NOW), (n) => n.tag === 'select');
+console.log(m.props['aria-label'] + ': ' + all(m, (n) => n.tag === 'option').map((o) => (o.props.value || '-') + '=' + text(o)).join(', '));
+console.log(String(find(boardCard(BOARD.tasks[3], NOW), (n) => n.tag === 'select')));
+`
+	want := "Move T-6 to another lane: -=Move to, building=Building, stopped=Stopped\nundefined"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A move sends the lane the card showed. When the server says it would
+// stop a member's stage, the page asks; Move it sends it again with sure,
+// Cancel sends nothing. Any other refusal is a toast.
+func TestABoardMoveThatStopsAStageAsksAndSendsAgainWithSure(t *testing.T) {
+	js := boardJS(t) + `
+(async () => {
+  const card = BOARD.tasks[0];
+  answers = [{ error: 'Moving T-5 stops Builder-1\'s stage build. Its work so far stays on the branch. Move it again with sure to go on.', stops: true, question: 'Moving T-5 stops Builder-1\'s stage build. Its work so far stays on the branch. Move it to Waiting on you anyway?' }];
+  const sel = find(boardCard(card, NOW), (n) => n.tag === 'select');
+  const target = { value: 'owner' };
+  await sel.props.onchange({ target });
+  console.log(calls.join('\n') + '\n' + target.value + '|' + focused);
+  const box = boardAskBox();
+  console.log(box.props.role + ': ' + text(find(box, (n) => n.props.id === 'board-ask-text')));
+  const v = boardView({ name: 'lead' }, {});
+  console.log(!!find(v, (n) => n.props.id === 'board-ask'));
+  calls = []; answers = [{ result: 'Moved.' }];
+  await find(box, (n) => n.props.id === 'board-ask-yes').props.onclick();
+  console.log(calls[0] + ' ' + S.boardAsk);
+  answers = [{ error: 'T-5 is now in Reviewing.' }];
+  await boardMove(card, 'owner', false);
+  console.log(toasts.join() + ' ' + S.boardAsk);
+})();
+`
+	want := `POST /api/f/team/items/T-5/lane {"lane":"owner","seen":"building","sure":false}
+|board-ask-yes
+alertdialog: Moving T-5 stops Builder-1's stage build. Its work so far stays on the branch. Move it to Waiting on you anyway?
+true
+POST /api/f/team/items/T-5/lane {"lane":"owner","seen":"building","sure":true} null
+T-5 is now in Reviewing. null`
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A click on a card opens its chat as a panel on the right, the board
+// still drawn behind it; the panel's header has the full-screen button,
+// which goes to the Chat view.
+func TestACardClickOpensTheChatPanelWithFullScreen(t *testing.T) {
+	js := boardJS(t) + `
+boardCard(BOARD.tasks[0], NOW).props.onclick();
+console.log(S.boardOpen + ' ' + S.m + ' ' + S.copySel.builder + ' ' + S.open.lead);
+let v = boardView({ name: S.m }, {});
+const panel = find(v, (n) => n.props.id === 'board-panel');
+const full = find(panel, (n) => n.props.id === 'chat-full');
+console.log(!!find(v, (n) => n.props.id === 'board') + ' ' + panel.props.style.includes('right: 0') + ' ' + text(panel).includes('Make the parser') + ' ' + !!find(panel, (n) => n.props.id === 'chat-of-builder') + ' ' + full.props.title);
+full.props.onclick();
+console.log(S.mode);
+S.mode = 'board';
+boardCard(BOARD.tasks[1], NOW).props.onclick();
+console.log(S.boardOpen + ' ' + S.m);
+closeBoardChat();
+console.log('[' + S.boardOpen + '] ' + !find(boardView({ name: S.m }, {}), (n) => n.props.id === 'board-panel'));
+`
+	want := "T-5 builder undefined T-5\ntrue true true true Full screen\nchat\nT-6 lead\n[] true"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A card that waits on the owner has the yellow edge in any lane, and
+// its lane's header says so; in Done or Stopped it has none.
+func TestTheYellowEdgeMarksACardThatWaitsOnYouInAnotherLane(t *testing.T) {
+	js := boardJS(t) + `
+S.boardUnfold.done = true;
+const v = boardView({ name: 'lead' }, {});
+const cls = (id) => byData(v, 'card', id).props.class;
+console.log(cls('T-5') + ' | ' + cls('T-6') + ' | ' + cls('T-7') + ' | ' + cls('T-8'));
+const hdr = (id) => text(find(byData(v, 'lane', id), (n) => n.tag === 'header'));
+console.log(hdr('building') + ' | ' + hdr('owner') + ' | ' + hdr('done'));
+`
+	want := "bcard foryou | bcard foryou | bcard | bcard\nBuilding1The Builder · 1 waits on you | Waiting on you1You | Done1"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// The board sets task text as text, never as HTML.
+func TestTheBoardSetsTextAsText(t *testing.T) {
+	src := pageScript(t)
+	for _, name := range []string{"boardView", "boardLane", "boardCard", "moveMenu", "boardAskBox", "boardColumns"} {
+		if b := fn(t, src, name); strings.Contains(b, "innerHTML") || strings.Contains(b, "javascript:") {
+			t.Errorf("%s writes HTML", name)
+		}
+	}
+}

@@ -97,6 +97,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/items/{item}/continue", s.itemContinue)
 	m.HandleFunc("POST /api/f/{id}/items/{item}/move", s.itemMove)
 	m.HandleFunc("POST /api/f/{id}/items/{item}/edit", s.itemEdit)
+	m.HandleFunc("GET /api/f/{id}/board", s.board)
+	m.HandleFunc("POST /api/f/{id}/items/{item}/lane", s.itemLane)
 	m.HandleFunc("GET /api/f/{id}/members/{m}", s.member)
 	m.HandleFunc("PATCH /api/f/{id}/members/{m}", s.patchMember)
 	m.HandleFunc("PUT /api/f/{id}/members-order", s.putOrder)
@@ -417,6 +419,44 @@ func (s *Server) itemMove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := f.MoveTaskByOwner(r.PathValue("item"), in.Where, in.Ref)
+	if err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{"result": out})
+}
+
+// board is every task in its lane, for the page's Board view.
+func (s *Server) board(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	reply(w, 200, f.Board())
+}
+
+// itemLane is the owner's move by hand on the board: the task goes to
+// another lane through the same door as the Lead's task_move with a lane.
+// A move that would stop a copy's stage comes back with stops set, so the
+// page asks the owner and sends it again with sure.
+func (s *Server) itemLane(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct {
+		Lane, Seen, Stage, Need string
+		Sure                    bool
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	out, err := f.MoveLaneByOwner(r.PathValue("item"), in.Lane, factory.HandMove{Seen: in.Seen, Stage: in.Stage, Need: in.Need, Sure: in.Sure})
+	var stops *factory.ErrMoveStops
+	if errors.As(err, &stops) {
+		reply(w, http.StatusConflict, map[string]any{"error": err.Error(), "stops": true, "question": stops.Ask})
+		return
+	}
 	if err != nil {
 		fail(w, http.StatusConflict, err)
 		return

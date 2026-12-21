@@ -459,8 +459,9 @@ type HandMove struct {
 }
 
 // ErrMoveStops is a hand move that would stop a copy's stage: the mover is
-// told first and asked to say sure.
-type ErrMoveStops struct{ Text string }
+// told first and asked to say sure. Ask is the same as a question for the
+// owner's board.
+type ErrMoveStops struct{ Text, Ask string }
 
 func (e *ErrMoveStops) Error() string { return e.Text }
 
@@ -582,7 +583,8 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	h := f.holder(id)
 	if h != nil && !o.Sure {
 		stageName := it.Run.Stage
-		return "", nil, &ErrMoveStops{Text: fmt.Sprintf("Moving %s stops %s's stage %s. Its work so far stays on the branch. Move it again with sure to go on.", id, f.workerLabel(h), stageName)}
+		stops := fmt.Sprintf("Moving %s stops %s's stage %s. Its work so far stays on the branch.", id, f.workerLabel(h), stageName)
+		return "", nil, &ErrMoveStops{Text: stops + " Move it again with sure to go on.", Ask: stops + " Move it to " + BoardName(to) + " anyway?"}
 	}
 	if runs && !started(it) {
 		if err := f.begin(it); err != nil {
