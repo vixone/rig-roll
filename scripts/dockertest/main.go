@@ -17,7 +17,9 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -144,24 +146,28 @@ func (t *try) demo() (string, error) {
 	return made.ID, err
 }
 
-// tell says text to a member and waits for words in its answers.
+// tell says text to a member and waits for words in what it answers, on
+// the team's event stream.
 func (t *try) tell(fid, member, text, want string) error {
-	var said struct{ Item string }
-	if err := t.call("POST", "/api/f/"+fid+"/say", map[string]any{"member": member, "text": text}, &said); err != nil {
+	req, _ := http.NewRequest("GET", "http://"+t.host+"/api/f/"+fid+"/events", nil)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	resp, err := http.DefaultClient.Do(req.WithContext(ctx))
+	if err != nil {
 		return err
 	}
-	deadline := time.Now().Add(time.Minute)
-	var got json.RawMessage
-	for time.Now().Before(deadline) {
-		if err := t.call("GET", "/api/f/"+fid+"/items/"+said.Item, nil, &got); err != nil {
-			return err
-		}
-		if bytes.Contains(got, []byte(want)) {
+	defer resp.Body.Close()
+	if err := t.call("POST", "/api/f/"+fid+"/say", map[string]any{"member": member, "text": text}, nil); err != nil {
+		return err
+	}
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 1<<20), 1<<24)
+	for sc.Scan() {
+		if strings.Contains(sc.Text(), want) {
 			return nil
 		}
-		time.Sleep(time.Second)
 	}
-	return fmt.Errorf("%s never said %q: %.2000s", member, want, got)
+	return fmt.Errorf("%s never said %q", member, want)
 }
 
 func (t *try) user(work string) error {
