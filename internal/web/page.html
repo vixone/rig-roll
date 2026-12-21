@@ -1406,11 +1406,13 @@ function factoryCard(f, i, groups) {
 
 // ---------- views: a factory ----------
 function shownItems() { return lineOrder(itemsOf(S.m).filter((it) => S.filter === 'all' || it.state === S.filter)); }
-// lineOrder puts the tasks waiting in line first, in the order they start;
-// the rest keep their order, newest first.
+// lineOrder puts what waits on the owner first, then the tasks waiting in
+// line, in the order they start; the rest keep their order, newest first.
 function lineOrder(items) {
-  const q = items.filter((it) => it.queue > 0).sort((a, b) => a.queue - b.queue);
-  return q.concat(items.filter((it) => !(it.queue > 0)));
+  const you = (it) => slOf(it)[0] === 'Waiting on you';
+  const rest = items.filter((it) => !you(it));
+  const q = rest.filter((it) => it.queue > 0).sort((a, b) => a.queue - b.queue);
+  return items.filter(you).concat(q, rest.filter((it) => !(it.queue > 0)));
 }
 // lineMoves says where a waiting task can go: first, up (before a task) and
 // down (after a task).

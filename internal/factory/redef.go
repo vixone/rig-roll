@@ -82,6 +82,25 @@ func (f *Factory) DefinitionPreview(dir string, prompts bool) (string, error) {
 	return text, nil
 }
 
+// DefinitionFiles names the files an update from dir would change, one
+// line each, such as "Builder (workers/builder/worker.md)". It writes
+// nothing.
+func (f *Factory) DefinitionFiles(dir string, prompts bool) ([]string, error) {
+	src, err := f.DefinitionSource(dir)
+	if err != nil {
+		return nil, err
+	}
+	p, err := ofs.PlanUpdate(src, DefDir(f.Project), prompts)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, fu := range p.Files {
+		out = append(out, fu.Label())
+	}
+	return out, nil
+}
+
 // DefinitionUpdate brings the definition up to date from dir: checked
 // first, the old files kept for Undo, then loaded again.
 func (f *Factory) DefinitionUpdate(dir string, prompts bool) (string, error) {
