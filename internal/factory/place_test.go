@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"time"
 	"strings"
 	"testing"
 
@@ -150,5 +151,76 @@ func TestTaskListPageAndTeamSizeAgree(t *testing.T) {
 	// Only tasks that have not started can be moved.
 	if _, err := f.MoveTask("lead", "T-4", "first", ""); err == nil || !strings.Contains(err.Error(), "has started") {
 		t.Fatalf("moving a started task: %v", err)
+	}
+}
+
+// A hold that flickers off and on between two stages writes one line, not
+// a "Held" and "no longer held" pair each time; a real end writes one.
+func TestAHoldThatFlickersWritesOneLine(t *testing.T) {
+	f := handMade(t)
+	h := ScaleHold{Role: "builder", Kind: "highest", Log: "Held Builder-3: 2 is Builder's highest."}
+	at := t0
+	lines := func() []string {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		var out []string
+		for _, e := range f.st.ScaleLog {
+			if e.Role == "builder" {
+				out = append(out, e.Text)
+			}
+		}
+		return out
+	}
+	pass := func(held bool, d time.Duration) {
+		at = at.Add(d)
+		hs := map[string]ScaleHold{}
+		if held {
+			hs["builder"] = h
+		}
+		f.mu.Lock()
+		f.logHolds(hs, at)
+		f.mu.Unlock()
+	}
+	for i := 0; i < 3; i++ {
+		pass(true, 0)
+		pass(false, 100*time.Millisecond)
+	}
+	pass(true, 0)
+	if got := lines(); len(got) != 1 || got[0] != h.Log {
+		t.Fatalf("lines %q", got)
+	}
+	pass(false, time.Millisecond)
+	pass(false, holdSettle+time.Millisecond)
+	pass(false, time.Second)
+	if got := lines(); len(got) != 2 || got[1] != "Builder is no longer held." {
+		t.Fatalf("lines %q", got)
+	}
+}
+
+// While new tasks wait for a place, the hold names the seat the open tasks
+// wait for, not only Builder.
+func TestTheHoldNamesTheNarrowSeat(t *testing.T) {
+	a, b := task71("T-1", "work"), task71("T-2", "work")
+	c := task71("T-3", "start")
+	f := handMade(t, a, b, c)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.st.Active = []string{"T-1", "T-2"}
+	f.st.Queue = []string{"T-3"}
+	f.lines["reviewer"] = []string{"T-1", "T-2"}
+	r := f.role("builder")
+	r.Highest = 1 // one copy runs: the builder is at its highest
+	defer func() { r.Highest = 2 }()
+	f.st.Pins = nil
+	for _, m := range f.role("reviewer").copies {
+		f.busy[m.Copy] = "T-9"
+	}
+	h, ok := f.highestHold(r)
+	if !ok {
+		t.Fatal("no hold")
+	}
+	want := "New tasks wait in line: 2 tasks are open and 1 is Builder's highest, so work begun is finished first. The narrow point is Reviewer: 2 stages wait for it, and 1 is Reviewer's highest."
+	if h.Wait != want {
+		t.Fatalf("hold %q\nwant %q", h.Wait, want)
 	}
 }

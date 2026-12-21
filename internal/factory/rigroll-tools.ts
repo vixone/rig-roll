@@ -413,7 +413,7 @@ export default function (pi: any) {
 			name: "hub_rebuild",
 			label: "Rebuild rig-roll",
 			description:
-				"Lead only. Rebuild rig-roll from its checkout and restart it, as the owner's Rebuild button does. Use it only after merged work that changes rig-roll itself, never in the middle of a task. It does not build at once: it waits until no member of any team is working (your own turn counts, so finish your reply), then builds and restarts once. You get one line when rig-roll runs on the new build, or the build error if it fails. Call it with cancel true to stop a rebuild set for later.",
+				"Lead only. Rebuild rig-roll from its checkout and restart it, as the owner's Rebuild button does. Use it only after merged work that changes rig-roll itself, never in the middle of a task. It does not build at once: from the moment you call it no new stage starts in any team, the running stages finish, and once no member is working (your own turn counts, so finish your reply) it builds and restarts once; the line then goes on by itself. You get one line when rig-roll runs on the new build, or the build error if it fails. Call it with cancel true to stop a rebuild set for later; the line goes on at once.",
 			promptSnippet: "Rebuild and restart rig-roll when the team is idle",
 			parameters: {
 				type: "object",

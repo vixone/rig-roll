@@ -1147,7 +1147,13 @@ function canEditTask(it, sums) {
   const s = (sums || []).find((x) => x.id === it.id);
   return !!(s && s.queue > 0);
 }
-function lineTag(it) { return !(it.queue > 0) ? '' : it.queue === 1 ? 'Next in line' : 'In line ' + it.queue; }
+// lineTag is a task's short tag: its place in line when it has not
+// started, else what it waits for, in the words task_list and Team size
+// use. A running task has none; its line says what it does.
+function lineTag(it) {
+  if (it.queue > 0) return it.queue === 1 ? 'Next in line' : 'In line ' + it.queue;
+  return it.place && it.phase && it.phase !== 'running' && it.phase !== 'not-started' ? it.place : '';
+}
 function viewFactory() {
   const f = S.fac;
   if (!f) return h('div', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the factory…');
@@ -1235,7 +1241,7 @@ function listPane(mem, lk) {
           h('span', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px' },
             h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' },
               h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, it.id),
-              it.queue > 0 ? h('span', { style: 'font-size: 11px; color: #C3CCDA; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056' }, lineTag(it)) : null),
+              lineTag(it) ? h('span', { class: 'line-tag', style: 'font-size: 11px; color: #C3CCDA; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056' }, lineTag(it)) : null),
             h('span', { style: 'font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0])),
           h('span', { style: 'font-weight: 500' }, it.title),
           h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, it.summary),
@@ -2138,6 +2144,11 @@ function setScale() {
     members().filter((m) => m.lead).map((m) => card(h('div', { style: 'display: flex; align-items: center; gap: 10px' }, h('span', { style: 'font-weight: 600' }, m.displayName), scaleEditor(m, 'size')))),
     members().filter((m) => !m.lead).map(seat),
     (v.notes || []).map((x) => h('span', { class: 'scale-note', style: 'font-size: 13px; color: #FCD34D' }, x)),
+    (v.tasks || []).length ? card(h('span', { style: 'font-weight: 600' }, 'Tasks now'),
+      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'A task that has started goes on before any task that has not.'),
+      v.tasks.map((x) => h('div', { class: 'scale-task', style: 'display: flex; gap: 10px; align-items: baseline' },
+        h('span', { class: 'mono', style: 'flex: 0 0 52px; font-size: 12px; color: #9AA6BA' }, x.id),
+        cell(x.short, 'flex: 0 0 170px; color: #E6EBF4'), cell(x.text, 'flex: 1; min-width: 0; overflow-wrap: anywhere')))) : null,
     v.holds.length ? card(h('span', { style: 'font-weight: 600' }, 'Held now'),
       v.holds.map((x) => cell(x.wait, 'color: ' + (x.kind === 'failing' ? '#FCA5A5' : '#FCD34D')))) : null,
     h('span', { style: 'font-weight: 600; margin-top: 4px' }, 'What changed, newest first'),
@@ -2375,12 +2386,18 @@ async function rebuild() {
   };
   setTimeout(tick, 1000);
 }
+// rebuildWaits is the top bar's words for a rebuild a Lead set: how many
+// running stages it still waits for.
+function rebuildWaits(a) {
+  const n = a.waitingStages || 0;
+  return n > 0 ? 'Rebuild waits for ' + n + (n === 1 ? ' stage' : ' stages') : 'Rebuild starts soon';
+}
 function appButton() {
   const a = S.app;
   if (!a) return null;
   const busy = a.state === 'building' || a.state === 'restarting';
   const fresh = a.newer > 0 || a.dirty;
-  const label = busy ? (a.state === 'building' ? 'Building…' : 'Restarting…') : a.state === 'failed' ? 'Build failed' : a.pending ? 'Rebuild when idle' : a.newer > 0 ? 'Update · ' + a.newer + ' new' : 'Rebuild';
+  const label = busy ? (a.state === 'building' ? 'Building…' : 'Restarting…') : a.state === 'failed' ? 'Build failed' : a.pending ? rebuildWaits(a) : a.newer > 0 ? 'Update · ' + a.newer + ' new' : 'Rebuild';
   const col = a.state === 'failed' ? '#F87171' : fresh || busy || a.pending ? '#FBBF24' : '#9AA6BA';
   return h('div', { style: 'position: relative' },
     h('button', { class: 'hv', id: 'app-button', onclick: () => { S.appOpen = !S.appOpen; if (S.appOpen) loadApp(); render(); }, 'aria-expanded': String(!!S.appOpen), title: 'Build rig-roll from its checkout and restart',
@@ -2401,7 +2418,7 @@ function appPanel(a, busy) {
     h('div', { style: 'font-size: 12px; color: #9AA6BA' }, 'Runs go build in the checkout. Only if that works is the running binary kept as rig-roll.prev and replaced. The server then stops every member and starts again on the new build. Unfinished work goes on where it stopped.'),
     working > 0 ? h('div', { style: 'font-size: 12px; color: #FBBF24' }, working + (working === 1 ? ' member is' : ' members are') + ' working now. They are stopped and pick up again after the restart.') : null,
     a.pending ? h('div', { style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: #FBBF24' },
-      h('span', { style: 'flex: 1' }, 'Set for when the team is idle, by ' + (a.pendingBy || 'a Lead') + '.' + (a.waitingOn && a.waitingOn.length ? ' Waiting on: ' + a.waitingOn.join('; ') + '.' : '')),
+      h('span', { id: 'app-waits', style: 'flex: 1' }, rebuildWaits(a) + ', set by ' + (a.pendingBy || 'a Lead') + '. No new stage starts until rig-roll has restarted; the line goes on by itself after that, or at once if you cancel.' + (a.waitingOn && a.waitingOn.length ? ' Waiting on: ' + a.waitingOn.join('; ') + '.' : '')),
       h('button', { class: 'hv', id: 'app-cancel', onclick: cancelRebuild, style: 'height: 28px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #101622; color: #E6EBF4' }, 'Cancel')) : null,
     a.note ? h('div', { style: 'font-size: 12px; color: #9AA6BA' }, a.note) : null,
     a.state === 'failed' ? h('pre', { class: 'mono', style: 'margin: 0; max-height: 200px; overflow: auto; padding: 8px; border-radius: 6px; background: #0B0F17; font-size: 11px; color: #F87171; white-space: pre-wrap' }, a.output || 'The build failed.') : null,
