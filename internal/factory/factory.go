@@ -247,6 +247,9 @@ type Factory struct {
 	// last time: a member's goroutine that finishes late writes nothing.
 	shut   bool
 	engine sync.WaitGroup
+	// scaleQuiet, set with mu held, makes the scaling loop skip its
+	// passes; a test that drives logHolds by hand sets it.
+	scaleQuiet bool
 	// mx is the team's link to the mission store.
 	mx     mission.Link
 	defErr string
