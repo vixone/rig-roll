@@ -13,14 +13,34 @@ import (
 
 // Link passes finished work from one factory to the Lead of another: when a
 // task in From ends as done, its result opens a task for To's Lead
-// (handover.go), after a card for the owner when Ask is set.
+// (handover.go), after a card for the owner when Ask is set. The owner's
+// Prompt is the link: it goes along with each piece of work, and the
+// receiving Lead decides whether it applies and what to do.
 type Link struct {
-	ID   string `json:"id"`
-	From string `json:"from"`
-	To   string `json:"to"`
-	When string `json:"when"` // when the Lead should hand over
-	Why  string `json:"why"`  // what the other side should do with it
-	Ask  bool   `json:"ask"`  // ask the owner before each handover
+	ID     string `json:"id"`
+	From   string `json:"from"`
+	To     string `json:"to"`
+	When   string `json:"when"`   // always "done" for links made now
+	Prompt string `json:"prompt"` // the owner's words: what should happen
+	Ask    bool   `json:"ask"`    // ask the owner before each handover
+	// Why is the old name of Prompt; a links.json from before is read
+	// with it moved into Prompt.
+	Why string `json:"why,omitempty"`
+}
+
+// MaxLinkPrompt is the longest prompt a link takes, in characters.
+const MaxLinkPrompt = 1000
+
+// cleanPrompt checks the owner's prompt for a link.
+func cleanPrompt(p string) (string, error) {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return "", errors.New("Say what should happen between these two.")
+	}
+	if len([]rune(p)) > MaxLinkPrompt {
+		return "", fmt.Errorf("Keep it under %d characters.", MaxLinkPrompt)
+	}
+	return p, nil
 }
 
 func (h *Hub) linksPath() string { return filepath.Join(h.opt.Home, "links.json") }
@@ -28,6 +48,16 @@ func (h *Hub) linksPath() string { return filepath.Join(h.opt.Home, "links.json"
 func (h *Hub) loadLinks() error {
 	if _, err := store.ReadJSON(h.linksPath(), &h.links); err != nil {
 		return fmt.Errorf("%s is damaged: %w", h.linksPath(), err)
+	}
+	for i := range h.links {
+		l := &h.links[i]
+		if l.Prompt == "" {
+			l.Prompt = strings.TrimSpace(l.Why)
+		}
+		l.Why = ""
+		if l.When == "" {
+			l.When = "done"
+		}
 	}
 	return nil
 }
@@ -55,9 +85,14 @@ func (h *Hub) knownLocked(id string) bool {
 	return false
 }
 
-// AddLink makes a link between two factories.
-func (h *Hub) AddLink(from, to, when, why string, ask bool) (Link, error) {
-	l := Link{From: from, To: to, When: strings.TrimSpace(when), Why: strings.TrimSpace(why), Ask: ask}
+// AddLink makes a link between two factories, from the one whose work is
+// passed on to the one whose Lead gets it, with the owner's prompt.
+func (h *Hub) AddLink(from, to, prompt string, ask bool) (Link, error) {
+	p, err := cleanPrompt(prompt)
+	if err != nil {
+		return Link{}, err
+	}
+	l := Link{From: from, To: to, When: "done", Prompt: p, Ask: ask}
 	h.mu.Lock()
 	if !h.knownLocked(from) || !h.knownLocked(to) {
 		h.mu.Unlock()
@@ -109,6 +144,20 @@ func (h *Hub) linkIndexLocked(id string) int {
 
 // SetLinkAsk switches a link between Ask me first and Automatic.
 func (h *Hub) SetLinkAsk(id string, ask bool) error {
+	return h.changeLink(id, func(l *Link) { l.Ask = ask })
+}
+
+// SetLinkPrompt changes a link's prompt; the next piece of work passed on
+// carries the new one.
+func (h *Hub) SetLinkPrompt(id, prompt string) error {
+	p, err := cleanPrompt(prompt)
+	if err != nil {
+		return err
+	}
+	return h.changeLink(id, func(l *Link) { l.Prompt = p })
+}
+
+func (h *Hub) changeLink(id string, change func(*Link)) error {
 	h.mu.Lock()
 	i := h.linkIndexLocked(id)
 	if i < 0 {
@@ -116,7 +165,7 @@ func (h *Hub) SetLinkAsk(id string, ask bool) error {
 		return ErrNoLink
 	}
 	next := append([]Link(nil), h.links...)
-	next[i].Ask = ask
+	change(&next[i])
 	if err := store.WriteJSON(h.linksPath(), next); err != nil {
 		h.mu.Unlock()
 		return err

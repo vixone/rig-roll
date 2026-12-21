@@ -1,0 +1,174 @@
+package factory
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"rigroll/internal/worktree"
+)
+
+// Tasks side by side can change the same files. rig-roll catches that
+// early, so the clash goes back to the Builder and never waits for the
+// owner's merge Yes:
+//
+//   - Each stage brief lists the files the other open tasks change
+//     ("Side by side"), so the team can keep clear of them.
+//   - When a Builder hands over, rig-roll says so on the task and tells
+//     the Lead if another open task changes the same files.
+//   - Before the review, and again before the merge card, rig-roll merges
+//     the branch the task merges into into the task's branch when that
+//     branch changed the same files meanwhile. A clean merge is only
+//     noted; a conflict goes back to the Builder (sendEarly), sharing the
+//     ConflictRounds limit with conflicts found at the merge.
+
+// branchFiles is the files a task's branch changes against its base, or
+// nil. The caller holds f.mu.
+func (f *Factory) branchFiles(it *Item) []string {
+	if !f.git || it == nil || it.Branch == "" || it.Run == nil || it.Run.Base == "" {
+		return nil
+	}
+	_, files, err := worktree.Ahead(f.Project, it.Branch, it.Run.Base)
+	if err != nil {
+		return nil
+	}
+	return files
+}
+
+// overlap is the files in both lists, sorted.
+func overlap(a, b []string) []string {
+	in := map[string]bool{}
+	for _, x := range a {
+		in[x] = true
+	}
+	var out []string
+	for _, x := range b {
+		if in[x] {
+			out = append(out, x)
+			delete(in, x)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// otherOpen is the other open tasks that have a branch, oldest first. The
+// caller holds f.mu.
+func (f *Factory) otherOpen(it *Item) []*Item {
+	var out []*Item
+	for id, x := range f.items {
+		if id != it.ID && openTask(x) && x.Branch != "" && x.Run.Paused != "closed" {
+			out = append(out, x)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return idNum(out[i].ID) < idNum(out[j].ID) })
+	return out
+}
+
+// fileList names at most eight files.
+func fileList(files []string) string {
+	if len(files) > 8 {
+		return strings.Join(files[:8], ", ") + fmt.Sprintf(" and %d more", len(files)-8)
+	}
+	return strings.Join(files, ", ")
+}
+
+// sideBySide is the "Side by side" section of a stage brief: the files the
+// other open tasks change, so the team can keep clear of them. Empty when
+// no other task changes anything. The caller holds f.mu.
+func (f *Factory) sideBySide(it *Item) string {
+	var lines []string
+	for _, x := range f.otherOpen(it) {
+		if files := f.branchFiles(x); len(files) > 0 {
+			lines = append(lines, fmt.Sprintf("- %s changes %s", x.ID, fileList(files)))
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "## Side by side\n\nOther open tasks change these files. Change them only where this task needs it: the task merged second has to merge the other's changes first.\n\n" + strings.Join(lines, "\n") + "\n\n"
+}
+
+// clashWarning says on the task, and tells the Lead, when a Builder's
+// hand-over changed files another open task changes too. It says nothing
+// twice for the same pair and files. The caller holds f.mu.
+func (f *Factory) clashWarning(it *Item) {
+	mine := f.branchFiles(it)
+	if len(mine) == 0 {
+		return
+	}
+	for _, x := range f.otherOpen(it) {
+		both := overlap(mine, f.branchFiles(x))
+		if len(both) == 0 {
+			continue
+		}
+		text := fmt.Sprintf("%s and %s both change %s. The one merged second gets the other's changes merged in before its review or its merge card, and any conflict goes back to its Builder.", it.ID, x.ID, fileList(both))
+		if hasBlockText(it, text) {
+			continue
+		}
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+		lead := f.def.Foreman
+		f.emit(Event{Kind: "note", Member: lead, Text: text})
+		go f.queueLeadNote("", "note", text, "", false, nil) // it takes f.mu
+	}
+}
+
+func hasBlockText(it *Item, text string) bool {
+	for _, b := range it.Blocks {
+		if b.Who == "rig-roll" && b.Text == text {
+			return true
+		}
+	}
+	return false
+}
+
+// syncBase merges the branch the task merges into into the task's branch
+// when that branch changed files this task changes too since the task
+// branched or last merged it. when is "review" or "card": what comes next.
+// It reports true when the task goes back to its Builder with a conflict;
+// the caller then saves and goes on with the run. The caller holds f.mu.
+func (f *Factory) syncBase(it *Item, when string) bool {
+	r := it.Run
+	impl := f.implementStage()
+	if !f.git || impl == nil || r.Base == "" || it.Branch == "" || r.Conflict != nil || r.Fixes >= ConflictRounds {
+		return false
+	}
+	n, moved, err := worktree.Ahead(f.Project, r.Base, it.Branch)
+	if err != nil || n == 0 {
+		return false
+	}
+	if err := f.prepareWork(it); err != nil {
+		return false
+	}
+	work := f.workOf(it)
+	// What the team left uncommitted counts too, as checkBranch does.
+	worktree.CommitAll(work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", it.ID, it.Title))
+	both := overlap(f.branchFiles(it), moved)
+	if len(both) == 0 {
+		return false // the merge will be clean; nothing to do now
+	}
+	before, err := worktree.Head(work, "HEAD")
+	if err != nil {
+		return false
+	}
+	next := "the review"
+	if when == "card" {
+		next = "the merge card"
+	}
+	files, err := worktree.BeginMerge(work, r.Base)
+	if err != nil {
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s changed %s meanwhile, as this task does. rig-roll could not merge it into the task's branch before %s: %s", r.Base, fileList(both), next, err.Error()), At: now()})
+		return false
+	}
+	if len(files) == 0 {
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s changed %s meanwhile, as this task does. rig-roll merged %s into the task's branch before %s, with no conflict. Nothing was changed in your checkout.", r.Base, fileList(both), r.Base, next), At: now()})
+		return false
+	}
+	r.Fixes++
+	r.Conflict = &ConflictFix{Target: r.Base, Files: files, Before: before, Phase: "build", When: when, Resume: r.Stage}
+	who := f.heldName(it, impl)
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Clash with work merged meanwhile: %s changed %s, as this task does, and merging it into the task's branch conflicts in %s. Sending it back to %s to resolve before %s, so the clash does not reach your merge. Nothing was changed in your checkout.", r.Base, fileList(both), fileList(files), who, next), At: now()})
+	r.Stage, r.Step, r.Gate, r.WorkItem = impl.Name, "work", 0, ""
+	it.Summary = "Fixing a clash with " + r.Base + " in " + fileList(files) + "."
+	return true
+}

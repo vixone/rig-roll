@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"rigroll/internal/factory"
 	"rigroll/internal/store"
 )
 
@@ -104,3 +105,42 @@ func (h *Hub) Busy() []string {
 
 // Notify tells the page's hub stream that something changed.
 func (h *Hub) Notify() { h.notify() }
+
+// SetDrain switches the drain for a rebuild on or off in every team: while
+// it is on no new stage starts anywhere, so the teams fall idle and the
+// rebuild gets its turn. Off, the line goes on at once.
+func (h *Hub) SetDrain(on bool) {
+	h.mu.Lock()
+	h.drain = on
+	var fs []*factory.Factory
+	for _, f := range h.factories {
+		fs = append(fs, f)
+	}
+	h.mu.Unlock()
+	for _, f := range fs {
+		f.SetDrain(on)
+	}
+	h.notify()
+}
+
+// Draining says whether a rebuild drains the teams now.
+func (h *Hub) Draining() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.drain
+}
+
+// DrainStages is how many stages a drain still waits for, in every team.
+func (h *Hub) DrainStages() int {
+	h.mu.Lock()
+	var fs []*factory.Factory
+	for _, f := range h.factories {
+		fs = append(fs, f)
+	}
+	h.mu.Unlock()
+	n := 0
+	for _, f := range fs {
+		n += f.DrainStages()
+	}
+	return n
+}

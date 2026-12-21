@@ -3,8 +3,10 @@
 package web
 
 import (
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,6 +26,10 @@ import (
 
 //go:embed page.html
 var page []byte
+
+// pageVersion names this build's page. /api/app gives it, so a page left
+// open across a rebuild sees that it is the older one and reloads.
+var pageVersion = func() string { h := sha256.Sum256(page); return hex.EncodeToString(h[:6]) }()
 
 //go:embed fonts
 var fonts embed.FS
@@ -101,6 +107,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/members/{m}/compact", s.compact)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/fresh", s.fresh)
 	m.HandleFunc("POST /api/f/{id}/export", s.export)
+	m.HandleFunc("POST /api/f/{id}/definition/preview", s.definition("preview"))
+	m.HandleFunc("POST /api/f/{id}/definition/update", s.definition("update"))
+	m.HandleFunc("POST /api/f/{id}/definition/undo", s.definition("undo"))
 	m.HandleFunc("DELETE /api/f/{id}", s.remove)
 	m.HandleFunc("POST /api/links", s.addLink)
 	m.HandleFunc("PATCH /api/links/{link}", s.patchLink)
@@ -304,8 +313,20 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request) {
 		Member, Text, About string
 		Files               []string
 		New                 bool
+		ToLead              bool // a reply in a task: to the Lead although a member works on it
 	}
 	if !read(w, r, &in) {
+		return
+	}
+	if in.About != "" && in.Member == f.Lead() {
+		// The reply box of a task on the Lead's tab: it goes to whoever
+		// works on the task now, else to the Lead.
+		to, err := f.Reply(in.About, in.Text, in.Files, in.ToLead)
+		if err != nil {
+			fail(w, http.StatusConflict, err)
+			return
+		}
+		reply(w, 200, map[string]string{"item": "", "to": to})
 		return
 	}
 	id, err := f.SayWith(in.Member, in.Text, in.About, in.Files, in.New)
@@ -642,6 +663,40 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]string{})
 }
 
+// definition is the owner's "Update the team's definition" on Factory
+// config: preview, update or undo. The answer is {text}.
+func (s *Server) definition(what string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		f := s.fac(w, r)
+		if f == nil {
+			return
+		}
+		var in struct {
+			Dir     string
+			Prompts bool
+		}
+		if !read(w, r, &in) {
+			return
+		}
+		text, err := definitionDo(f, what, in.Dir, in.Prompts)
+		if err != nil {
+			fail(w, http.StatusBadRequest, err)
+			return
+		}
+		reply(w, 200, map[string]string{"text": text})
+	}
+}
+
+func definitionDo(f *factory.Factory, what, dir string, prompts bool) (string, error) {
+	switch what {
+	case "preview":
+		return f.DefinitionPreview(dir, prompts)
+	case "update":
+		return f.DefinitionUpdate(dir, prompts)
+	}
+	return f.DefinitionUndo()
+}
+
 func (s *Server) remove(w http.ResponseWriter, r *http.Request) {
 	if err := s.Hub.Remove(r.PathValue("id")); err != nil {
 		fail(w, http.StatusNotFound, err)
@@ -760,14 +815,15 @@ func linkFail(w http.ResponseWriter, err error) {
 
 func (s *Server) addLink(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		From, To, When, Why string
-		Ask                 *bool
+		From, To, Prompt string
+		Why              string // the old name of prompt
+		Ask              *bool
 	}
 	if !read(w, r, &in) {
 		return
 	}
 	ask := in.Ask == nil || *in.Ask
-	l, err := s.Hub.AddLink(in.From, in.To, in.When, in.Why, ask)
+	l, err := s.Hub.AddLink(in.From, in.To, firstOf(in.Prompt, in.Why), ask)
 	if err != nil {
 		linkFail(w, err)
 		return
@@ -776,17 +832,29 @@ func (s *Server) addLink(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) patchLink(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Ask *bool }
+	var in struct {
+		Ask    *bool
+		Prompt *string
+	}
 	if !read(w, r, &in) {
 		return
 	}
-	if in.Ask == nil {
-		fail(w, http.StatusBadRequest, errors.New("Say whether to ask first."))
+	if in.Ask == nil && in.Prompt == nil {
+		fail(w, http.StatusBadRequest, errors.New("Say whether to ask first, or give the link's new prompt."))
 		return
 	}
-	if err := s.Hub.SetLinkAsk(r.PathValue("link"), *in.Ask); err != nil {
-		linkFail(w, err)
-		return
+	id := r.PathValue("link")
+	if in.Prompt != nil {
+		if err := s.Hub.SetLinkPrompt(id, *in.Prompt); err != nil {
+			linkFail(w, err)
+			return
+		}
+	}
+	if in.Ask != nil {
+		if err := s.Hub.SetLinkAsk(id, *in.Ask); err != nil {
+			linkFail(w, err)
+			return
+		}
 	}
 	reply(w, 200, map[string]string{})
 }
@@ -809,6 +877,12 @@ type AppStatus struct {
 	Pending   bool     `json:"pending,omitempty"`
 	PendingBy string   `json:"pendingBy,omitempty"`
 	WaitingOn []string `json:"waitingOn,omitempty"`
+	// WaitingStages is how many stages the rebuild still waits for; no new
+	// one starts meanwhile. Waits says it in words for the top bar.
+	WaitingStages int    `json:"waitingStages"`
+	Waits         string `json:"waits,omitempty"`
+	// Page names the page this server serves (pageVersion).
+	Page string `json:"page"`
 }
 
 func (s *Server) app() AppStatus {
@@ -818,9 +892,12 @@ func (s *Server) app() AppStatus {
 	} else {
 		a.Status = s.Update.Status()
 	}
+	a.Page = pageVersion
 	a.Note = s.Hub.RebuildNote()
 	if p := s.pendingRebuild(); p != nil {
 		a.Pending, a.PendingBy, a.WaitingOn = true, p.by, s.Hub.Busy()
+		a.WaitingStages = s.Hub.DrainStages()
+		a.Waits = waitsFor(a.WaitingStages)
 	}
 	return a
 }
@@ -840,6 +917,9 @@ func (s *Server) appRebuild(w http.ResponseWriter, r *http.Request) {
 	}
 	p := s.takePending()
 	if p != nil {
+		// The page's rebuild starts now and takes the Lead's place; if it
+		// does not happen, the line goes on.
+		s.Hub.SetDrain(false)
 		s.Hub.SaveRebuildNote(p.factory)
 	}
 	if err := s.Update.Rebuild(); err != nil {
@@ -862,8 +942,9 @@ func (s *Server) appRebuildCancel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, errors.New("No rebuild is set for later."))
 		return
 	}
+	s.Hub.SetDrain(false)
 	if f := s.Hub.Factory(p.factory); f != nil {
-		f.TellLead("The owner cancelled the rebuild of rig-roll you set for later.")
+		f.TellLead("The owner cancelled the rebuild of rig-roll you set for later. The line goes on.")
 	}
 	reply(w, 200, s.app())
 }

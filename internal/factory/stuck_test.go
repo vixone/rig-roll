@@ -197,8 +197,16 @@ func TestReopenPutsAFinishedTaskBackInLine(t *testing.T) {
 			t.Fatalf("%s after Reopen: %+v %+v", id, it, it.Run)
 		}
 	}
-	// It runs again, to its end: the same file again is nothing new.
-	waitFor(t, "T-1 ran again", func() bool { it := item(t, f, "T-1"); return it.State == "done" && it.Ended == EndNothingBuilt })
+	// It runs again, to its end: the same file again is nothing new. Both
+	// reopened tasks have started, so both go on at once (T-71); T-2's
+	// merge card may come first and is answered No again.
+	waitFor(t, "T-1 ran again", func() bool {
+		if d := pending(item(t, f, "T-2")); d != nil && d.Kind == "merge" {
+			f.Answer(d.ID, "no", "")
+		}
+		it := item(t, f, "T-1")
+		return it.State == "done" && it.Ended == EndNothingBuilt
+	})
 }
 
 func TestATaskThatBuiltNothingSaysSo(t *testing.T) {

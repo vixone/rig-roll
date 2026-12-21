@@ -89,7 +89,7 @@ func TestFourTasksRunThreeAtOnceAndTheCopiesStopAfter(t *testing.T) {
 	if !hasLinePrefix(f, "Started Builder-2: ") || !hasLinePrefix(f, "Started Builder-3: ") {
 		t.Fatalf("the Team size list: %v", sizeLog(f))
 	}
-	waitLine(t, f, "Held Builder-4: 3 is Builder's highest.")
+	waitLine(t, f, "Held Builder-4: 3 is Builder's highest, so new tasks wait in line.")
 	if line := f.QueueList(); !strings.HasSuffix(line, "Team: Builder ×3 (1 to 3). Held: Builder (at its highest).") {
 		t.Fatalf("task_list %q", line)
 	}
@@ -154,7 +154,7 @@ func TestAtBuildersHighestTheSecondTaskWaitsAndSaysWhy(t *testing.T) {
 	if s := item(t, f, "T-2").Summary; s != want {
 		t.Fatalf("T-2 summary %q", s)
 	}
-	waitLine(t, f, "Held Builder-2: 1 is Builder's highest.")
+	waitLine(t, f, "Held Builder-2: 1 is Builder's highest, so new tasks wait in line.")
 	mergeCard(t, f, "T-1")
 	waitFor(t, "the builder on T-2", func() bool { return f.BusyWith()["builder-1"] == "T-2" })
 }

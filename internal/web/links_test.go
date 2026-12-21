@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/pirun/pitest"
 )
 
 func addLink(t *testing.T, e *env, from, to string) string {
 	t.Helper()
-	resp, b := e.do("POST", "/api/links", e.origin(), map[string]any{"from": from, "to": to, "when": "done", "why": "check it"}, nil)
+	resp, b := e.do("POST", "/api/links", e.origin(), map[string]any{"from": from, "to": to, "prompt": "check it"}, nil)
 	if resp.StatusCode != 200 {
 		t.Fatalf("add: %d %s", resp.StatusCode, b)
 	}
@@ -47,13 +48,13 @@ func TestLinkRoutes(t *testing.T) {
 	if ls := hubLinks(t, e); len(ls) != 1 || ls[0]["id"] != id || ls[0]["from"] != a || ls[0]["to"] != b {
 		t.Fatalf("links = %v", ls)
 	}
-	if resp, _ := e.do("POST", "/api/links", e.origin(), map[string]any{"from": a, "to": b}, nil); resp.StatusCode != 409 {
+	if resp, _ := e.do("POST", "/api/links", e.origin(), map[string]any{"from": a, "to": b, "prompt": "again"}, nil); resp.StatusCode != 409 {
 		t.Fatalf("duplicate: %d", resp.StatusCode)
 	}
-	if resp, _ := e.do("POST", "/api/links", e.origin(), map[string]any{"from": a, "to": a}, nil); resp.StatusCode != 400 {
+	if resp, _ := e.do("POST", "/api/links", e.origin(), map[string]any{"from": a, "to": a, "prompt": "x"}, nil); resp.StatusCode != 400 {
 		t.Fatalf("self: %d", resp.StatusCode)
 	}
-	if resp, _ := e.do("POST", "/api/links", e.origin(), map[string]any{"from": a, "to": "zzz"}, nil); resp.StatusCode != 400 {
+	if resp, _ := e.do("POST", "/api/links", e.origin(), map[string]any{"from": a, "to": "zzz", "prompt": "x"}, nil); resp.StatusCode != 400 {
 		t.Fatalf("unknown: %d", resp.StatusCode)
 	}
 	if resp, _ := e.do("PATCH", "/api/links/"+id, e.origin(), map[string]any{"ask": false}, nil); resp.StatusCode != 200 {
@@ -79,6 +80,35 @@ func TestLinkRoutes(t *testing.T) {
 	}
 }
 
+// The prompt is the link: an empty one is refused in plain words, the old
+// field why still makes one, and PATCH changes it.
+func TestALinkPromptOverHTTP(t *testing.T) {
+	e := start(t)
+	a, b := e.create("A"), e.create("B")
+	for _, body := range []map[string]any{{"from": a, "to": b}, {"from": a, "to": b, "prompt": "  "}} {
+		resp, out := e.do("POST", "/api/links", e.origin(), body, nil)
+		if resp.StatusCode != 400 || !strings.Contains(string(out), "Say what should happen between these two.") {
+			t.Fatalf("empty prompt: %d %s", resp.StatusCode, out)
+		}
+	}
+	resp, out := e.do("POST", "/api/links", e.origin(), map[string]any{"from": b, "to": a, "when": "done", "why": "old words"}, nil)
+	if resp.StatusCode != 200 || !strings.Contains(string(out), `"prompt":"old words"`) {
+		t.Fatalf("why as the prompt: %d %s", resp.StatusCode, out)
+	}
+	id := addLink(t, e, a, b)
+	if resp, _ := e.do("PATCH", "/api/links/"+id, e.origin(), map[string]any{"prompt": "new words"}, nil); resp.StatusCode != 200 {
+		t.Fatalf("patch prompt: %d", resp.StatusCode)
+	}
+	if resp, out := e.do("PATCH", "/api/links/"+id, e.origin(), map[string]any{"prompt": "", "ask": false}, nil); resp.StatusCode != 400 || !strings.Contains(string(out), "Say what should happen") {
+		t.Fatalf("patch empty prompt: %d %s", resp.StatusCode, out)
+	}
+	for _, l := range hubLinks(t, e) {
+		if l["id"] == id && (l["prompt"] != "new words" || l["ask"] != true || l["when"] != "done") {
+			t.Fatalf("link = %v", l)
+		}
+	}
+}
+
 func TestLinkChangesNeedTheOrigin(t *testing.T) {
 	e := start(t)
 	a, b := e.create("A"), e.create("B")
@@ -88,7 +118,7 @@ func TestLinkChangesNeedTheOrigin(t *testing.T) {
 			method, path string
 			body         any
 		}{
-			{"POST", "/api/links", map[string]any{"from": b, "to": a}},
+			{"POST", "/api/links", map[string]any{"from": b, "to": a, "prompt": "x"}},
 			{"PATCH", "/api/links/" + id, map[string]any{"ask": false}},
 			{"DELETE", "/api/links/" + id, nil},
 		} {
@@ -222,4 +252,24 @@ func waitUntil(t *testing.T, what string, cond func() bool) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Fatalf("timed out waiting for %s", what)
+}
+
+// The Lead's team_links takes the prompt too: add with one, and the verb
+// prompt changes it.
+func TestTheLeadsLinkToolTakesAPrompt(t *testing.T) {
+	e := startLead(t)
+	other := e.create("Other")
+	e.do("PATCH", "/api/f/"+e.id+"/config", e.origin(), map[string]any{"leadFree": map[string]bool{factory.ActLinks: true}}, nil)
+	if c, b := e.call("lead", "team_links", map[string]any{"action": "add", "to": other, "reason": "x"}); !strings.Contains(b, "Say what should happen between these two.") {
+		t.Fatalf("no prompt: %d %s", c, b)
+	}
+	e.lead("team_links", map[string]any{"action": "add", "to": other, "prompt": "Turn reports into tasks.", "reason": "the owner asked"})
+	ls := hubLinks(t, e.env)
+	if len(ls) != 1 || ls[0]["prompt"] != "Turn reports into tasks." || ls[0]["ask"] != true {
+		t.Fatalf("links = %v", ls)
+	}
+	e.lead("team_links", map[string]any{"action": "prompt", "link": ls[0]["id"], "prompt": "Only bugs.", "reason": "the owner asked"})
+	if ls := hubLinks(t, e.env); ls[0]["prompt"] != "Only bugs." {
+		t.Fatalf("links = %v", ls)
+	}
 }

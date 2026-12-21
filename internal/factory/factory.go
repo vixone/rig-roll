@@ -91,6 +91,10 @@ type State struct {
 	Order []string `json:"order,omitempty"`
 	// LeadQueue is the Lead's turns, waiting or running (leadq.go).
 	LeadQueue []*LeadTurn `json:"leadQueue,omitempty"`
+	// LeadCut are the turns the Lead was given and had not answered when
+	// the hub stopped: the next turn tells the Lead not to answer them
+	// there (leadq.go).
+	LeadCut []LeadCut `json:"leadCut,omitempty"`
 	// Sessions are the session lines of roles and tasks, by their root id
 	// (roles.go).
 	Sessions map[string]*SessionState `json:"sessions,omitempty"`
@@ -211,6 +215,10 @@ func (c Config) handoverAt() int {
 
 // Factory is one factory.
 type Factory struct {
+	// checkMu keeps one check at a time in the shared check worktree
+	// (.rig-roll/check), so a check never runs on files another check
+	// checked out under it.
+	checkMu           sync.Mutex
 	ID, Name, Project string
 	opt               Options
 	dir, work         string
@@ -266,8 +274,17 @@ type Factory struct {
 	// lastQueue is the line as the page was last told it, so each task
 	// whose place changes gets a new "In line N" tag. Guarded by mu.
 	lastQueue []string
+	// drain is set while a rebuild waits: no new stage starts (drain.go).
+	// holdShown are the holds the Team size list says now; holdGone when
+	// each went missing, so a hold that flickers between two stages writes
+	// no line (scaling.go). Guarded by mu.
+	drain     bool
+	holdShown map[string]ScaleHold
+	holdGone  map[string]time.Time
 	// tests are the members' test hubs (testtools.go).
 	tests testHubs
+	// design is the team's mock site and impeccable's helper (design.go).
+	design designRun
 }
 
 // Dir is the factory's state folder, <project>/.rig-roll.
@@ -289,7 +306,7 @@ func Open(opt Options) (*Factory, error) {
 		dir: filepath.Join(opt.Project, ".rig-roll"), items: map[string]*Item{},
 		wake: make(chan struct{}, 1), closed: make(chan struct{}),
 		busy: map[string]string{}, lines: map[string][]string{},
-		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, fails: map[string]*startFail{},
+		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, holdGone: map[string]time.Time{}, fails: map[string]*startFail{},
 		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}, tests: testHubs{hubs: map[string]*testhub.Hub{}, starting: map[string]bool{}}}
 	f.free = sync.NewCond(&f.mu)
 	f.log.init()

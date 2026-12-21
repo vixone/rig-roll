@@ -57,6 +57,7 @@ type Member struct {
 	aborted     bool
 	activity    string // what the engine has it on, e.g. "Working on S-4 for T-2"
 	replyTo     string // a conversation the member's next answer belongs to
+	replySide   bool   // replyTo came in as a steer: only the reply to it is its answer
 	current     string // the conversation or item the member last worked for
 	needRestart bool
 	dir         string // the folder its Pi runs in
@@ -282,6 +283,10 @@ func (m *Member) start() error {
 			}
 		}
 	}
+	if skill := f.designSkill(m, ms.ToolsOff); skill != "" && !hasSkillArg(args, skill) {
+		// The owner's impeccable, from his own Pi's packages (design.go).
+		args = append(args, "--skill", skill)
+	}
 	if f.opt.TeamTools {
 		ext := filepath.Join(run, "rigroll-tools.ts")
 		if err := store.WriteFile(ext, toolsExtension); err != nil {
@@ -476,7 +481,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		}
 		e.Decode(&u)
 		if u.E.Type == "text_delta" && u.E.Delta != "" {
-			f.emit(Event{Kind: "delta", Member: m.Name, Copy: m.Copy, Text: u.E.Delta})
+			f.emit(Event{Kind: "delta", Member: m.Name, Copy: m.Copy, Text: u.E.Delta, About: m.answerAbout()})
 		}
 	case "message_end":
 		var msg struct {
@@ -519,7 +524,7 @@ func (m *Member) onEvent(e pirun.Event) {
 				m.runText = text
 			}
 			m.mu.Unlock()
-			f.emit(Event{Kind: "text", Member: m.Name, Copy: m.Copy, Text: text})
+			f.emit(Event{Kind: "text", Member: m.Name, Copy: m.Copy, Text: text, About: m.answerAbout()})
 		}
 		m.mu.Lock()
 		m.runErr = ""
@@ -574,12 +579,12 @@ func (m *Member) onEvent(e pirun.Event) {
 		m.mu.Lock()
 		m.lastText, m.lastErr, m.aborted = m.runText, m.runErr, s.Aborted
 		replyTo, text := m.replyTo, m.runText
-		if m.sideLast {
+		if m.sideLast || m.replySide {
 			// The owner's words came in during the run: the answer to them
-			// is what was said after them.
+			// is what was said after them, never the run's own answer.
 			text = m.sideText
 		}
-		m.replyTo = ""
+		m.replyTo, m.replySide = "", false
 		m.mu.Unlock()
 		if replyTo != "" && text != "" {
 			f.addBlock(replyTo, Block{Who: m.Name, To: "you", Text: text})
@@ -818,6 +823,18 @@ func (m *Member) askLocked(text string, images []Image) (reply string, aborted b
 	}
 }
 
+// answerAbout is the task the Lead's words of this turn answer the owner
+// in: the task thread shows them, so the Lead's own chat shows them as one
+// short line only. Empty for every other member and turn.
+func (m *Member) answerAbout() string {
+	if m.Name != m.f.def.Foreman {
+		return ""
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.replyTo
+}
+
 // say gives the owner's words to the member: as a steer while it works, as
 // a new request when it is idle. replyTo names a conversation its answer
 // belongs to.
@@ -847,6 +864,7 @@ func (m *Member) sayWith(text, replyTo string, images []Image) error {
 	}
 	if replyTo != "" {
 		m.replyTo = replyTo
+		m.replySide = working
 	}
 	m.mu.Unlock()
 	m.f.emitMember(m)
@@ -863,6 +881,9 @@ func (m *Member) sayWith(text, replyTo string, images []Image) error {
 			return err
 		}
 		// Its turn ended just before the steer arrived: a new prompt then.
+		m.mu.Lock()
+		m.replySide = false
+		m.mu.Unlock()
 	}
 	resp, err := p.Call(ctx, cmd("prompt"))
 	if err != nil && strings.Contains(err.Error(), "already") {
