@@ -7,9 +7,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"rigroll/internal/builder"
 	"rigroll/internal/factory"
+	"rigroll/internal/pirun/pitest"
 )
 
 func TestAgentToolsNeedTheMembersOwnToken(t *testing.T) {
@@ -390,5 +392,63 @@ func TestSendNowRoute(t *testing.T) {
 	}
 	if resp, b := e.do("POST", path, e.origin(), map[string]string{"copy": "builder-1"}, nil); resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(b), "no longer waiting") {
 		t.Fatalf("unknown: %d %s", resp.StatusCode, b)
+	}
+}
+
+// The Lead edits a task that waits in line; other members cannot, and a
+// task that has started is refused in plain words. The owner's page route
+// is Origin checked.
+func TestTaskEditForTheLeadAndTheOwner(t *testing.T) {
+	e := start(t)
+	pitest.Use(t, pitest.Rule{Match: `Stage "understand"`, Reply: "Plan.", DelayMs: 8000})
+	id := e.create("Edit")
+	call := func(tool, member string, body map[string]string) (int, string) {
+		resp, b := e.do("POST", "/api/agent/"+tool, "", body,
+			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
+		return resp.StatusCode, string(b)
+	}
+	for _, text := range []string{"Make alpha", "Make beta"} {
+		if c, b := call("task_create", "lead", map[string]string{"text": text}); c != 200 {
+			t.Fatalf("create: %d %s", c, b)
+		}
+	}
+	f := e.hub.Factory(id)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		it, _ := f.Item("T-1")
+		if it != nil && it.Branch != "" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("T-1 did not start")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if c, b := call("task_edit", "builder", map[string]string{"id": "T-2", "text": "Make zeta"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can edit tasks.") {
+		t.Fatalf("builder: %d %s", c, b)
+	}
+	if c, b := call("task_edit", "lead", map[string]string{"id": "T-1", "text": "Make zeta"}); c != http.StatusConflict || !strings.Contains(b, "T-1 has already started. Send the change to the member working on it, or stop it.") {
+		t.Fatalf("running: %d %s", c, b)
+	}
+	if c, b := call("task_edit", "lead", map[string]string{"id": "T-2", "add": "in blue"}); c != 200 || !strings.Contains(b, "Edited T-2") {
+		t.Fatalf("lead: %d %s", c, b)
+	}
+	path := "/api/f/" + id + "/items/T-2/edit"
+	body := map[string]string{"title": "Make zeta", "text": "Make zeta instead"}
+	if resp, _ := e.do("POST", path, "http://evil.example", body, nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("foreign Origin: %d", resp.StatusCode)
+	}
+	if resp, _ := e.do("POST", path, "", body, nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("no Origin: %d", resp.StatusCode)
+	}
+	if resp, b := e.do("POST", path, e.origin(), body, nil); resp.StatusCode != 200 {
+		t.Fatalf("owner: %d %s", resp.StatusCode, b)
+	}
+	it, _ := f.Item("T-2")
+	if it.Title != "Make zeta" || it.Run.Request != "Make zeta instead" || len(it.Edits) != 2 || it.Edits[1].By != "you" {
+		t.Fatalf("T-2 %q %q %+v", it.Title, it.Run.Request, it.Edits)
+	}
+	if resp, b := e.do("POST", "/api/f/"+id+"/items/T-1/edit", e.origin(), body, nil); resp.StatusCode != http.StatusConflict || !strings.Contains(string(b), "T-1 has already started.") {
+		t.Fatalf("owner on running: %d %s", resp.StatusCode, b)
 	}
 }

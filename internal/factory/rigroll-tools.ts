@@ -148,6 +148,27 @@ export default function (pi: any) {
 	});
 
 	pi.registerTool({
+		name: "task_edit",
+		label: "Edit a waiting task",
+		description:
+			"Lead only. Change a task that waits in line and has not started yet: its title, its whole request (text), or a short correction added to the request with today's date (add). It keeps its id and its place in line, and the first member gets the new words. When the owner changes their mind about a task that has not started, edit it; do not stop it and create a new one. A task that has started cannot be edited: message the member working on it, or stop it.",
+		promptSnippet: "Change a task that has not started yet",
+		parameters: {
+			type: "object",
+			properties: {
+				id: str("The task, e.g. T-7"),
+				title: opt("A new title (optional)"),
+				text: opt("A new text for the whole request (optional)"),
+				add: opt("A short correction added to the end of the request, dated (optional)"),
+			},
+			required: ["id"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("task_edit", p));
+		},
+	});
+
+	pi.registerTool({
 		name: "task_stop",
 		label: "Stop a task",
 		description: "Lead only. Stop a running or queued task (e.g. T-3): its member's turn ends, it leaves the queue, and the next task starts. Nothing is merged; the work stays on its branch, and the owner can reopen it. Stop a task only when the owner asks, or when the work is clearly pointless.",
