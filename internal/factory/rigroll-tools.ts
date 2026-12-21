@@ -354,7 +354,7 @@ export default function (pi: any) {
 	group(
 		"team_settings",
 		"Change the team's settings",
-		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route. export: the team's definition to dir. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
+		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route, mission (the mission store id, empty for none). export: the team's definition to dir. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
 		["set", "money", "auto", "lead_free", "export", "delete_team"],
 		{
 			name: opt("set: the team's name"),
@@ -363,6 +363,7 @@ export default function (pi: any) {
 			handoverTokens: num("set: context tokens before a fresh start, 0 for never"),
 			check: opt("set: the check command, empty for none"),
 			route: bool("set: the small route on or off"),
+			mission: opt("set: the project's mission id in the mission store, e.g. mission-abcd; empty for none"),
 			spendLimit: num("money: USD a day, 0 for none"),
 			slowAtPercent: num("money: percent of the daily limit to slow down at"),
 			auto: bool("auto: auto mode on or off"),
@@ -420,6 +421,42 @@ export default function (pi: any) {
 			},
 			async execute(_id: string, p: any) {
 				return text(await call("hub_rebuild", p));
+			},
+		});
+	}
+
+	// The mission store (mx), when the team has a mission and mx is
+	// installed: the Lead gets mx, every other member mx_read.
+	const mxArgs = {
+		type: "object",
+		properties: {
+			args: { type: "array", items: { type: "string" }, description: "mx's arguments, one per item, e.g. [\"show\", \"mission-abcd\"] or [\"search\", \"scaling\", \"--status\", \"all\"]" },
+		},
+		required: ["args"],
+	};
+	if (process.env.RIGROLL_MX === "mx") {
+		pi.registerTool({
+			name: "mx",
+			label: "Use the mission store",
+			description:
+				"Lead only. Run the mission store command mx with the arguments given, in the project folder, and get its output. Every mx command: show, children, search, list, ready, history, create, update, note, comment, close, reopen, dep, link, remember, recall and the rest (args [\"--help\"] lists them). Always pass the mission id where a command takes one. No secrets.",
+			promptSnippet: "Read and write the mission store (mx)",
+			parameters: mxArgs,
+			async execute(_id: string, p: any) {
+				return text(await call("mx", { args: p.args ?? [] }));
+			},
+		});
+	}
+	if (process.env.RIGROLL_MX === "mx_read") {
+		pi.registerTool({
+			name: "mx_read",
+			label: "Read the mission store",
+			description:
+				"Read and search the mission store with mx: show, children, list, ready, search, history, memories, recall, memory lookup, knowledge get. Only the Lead writes to it; any other command is refused.",
+			promptSnippet: "Read and search the mission store (mx)",
+			parameters: mxArgs,
+			async execute(_id: string, p: any) {
+				return text(await call("mx_read", { args: p.args ?? [] }));
 			},
 		});
 	}

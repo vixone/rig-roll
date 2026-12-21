@@ -54,6 +54,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Cancel                                                                                                bool
 		Role, Why                                                                                             string
 		Count                                                                                                 json.RawMessage
+		Args                                                                                                  []string
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &in); err != nil {
@@ -123,6 +124,10 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.SeatRemoveTool(copyName, in.Role, in.Why)
 	case "card_answer":
 		out, err = f.CardAnswer(member, in.Card, in.Answer, in.Text)
+	case "mx":
+		out, err = f.MxTool(member, in.Args, true)
+	case "mx_read":
+		out, err = f.MxTool(member, in.Args, false)
 	case "hub_rebuild":
 		out, err = s.hubRebuild(f, member, in.Cancel)
 	case "tools":
