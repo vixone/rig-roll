@@ -3,8 +3,10 @@
 package web
 
 import (
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,6 +26,10 @@ import (
 
 //go:embed page.html
 var page []byte
+
+// pageVersion names this build's page. /api/app gives it, so a page left
+// open across a rebuild sees that it is the older one and reloads.
+var pageVersion = func() string { h := sha256.Sum256(page); return hex.EncodeToString(h[:6]) }()
 
 //go:embed fonts
 var fonts embed.FS
@@ -846,6 +852,8 @@ type AppStatus struct {
 	Pending   bool     `json:"pending,omitempty"`
 	PendingBy string   `json:"pendingBy,omitempty"`
 	WaitingOn []string `json:"waitingOn,omitempty"`
+	// Page names the page this server serves (pageVersion).
+	Page string `json:"page"`
 }
 
 func (s *Server) app() AppStatus {
@@ -855,6 +863,7 @@ func (s *Server) app() AppStatus {
 	} else {
 		a.Status = s.Update.Status()
 	}
+	a.Page = pageVersion
 	a.Note = s.Hub.RebuildNote()
 	if p := s.pendingRebuild(); p != nil {
 		a.Pending, a.PendingBy, a.WaitingOn = true, p.by, s.Hub.Busy()

@@ -520,6 +520,28 @@ export default function (pi: any) {
 			},
 		});
 	}
+	if (EXTRAS.has("design")) {
+		pi.registerTool({
+			name: "design",
+			label: "Design mocks (impeccable)",
+			description:
+				"Mocks with the owner's impeccable skill, in the team's mocks folder only (.rig-roll/mocks). write: write a page file there (path, text; .html, .css, .js, .svg, .json or .md). start: show a page (path, default index.html): starts impeccable's live mode and opens the page in a new tab of the owner's browser at an address on this computer. open: open that page again. run: run impeccable with args [verb, arguments...], e.g. [\"live-poll\"] to wait up to four minutes for the owner's pick, or [\"live-poll\", \"--reply\", \"ID\", \"done\", \"--file\", \"index.html\"]. status, stop: see or stop the mock.",
+			promptSnippet: "Make mock pages with impeccable and let the owner pick a variant",
+			parameters: {
+				type: "object",
+				properties: {
+					action: str("write, start, open, run, status or stop"),
+					path: opt("write, start, open: a file in the mocks folder, e.g. index.html"),
+					text: opt("write: the file's whole text"),
+					args: { type: "array", items: { type: "string" }, description: "run: impeccable's verb and arguments, one per item" },
+				},
+				required: ["action"],
+			},
+			async execute(_id: string, p: any) {
+				return text(await call("design", p));
+			},
+		});
+	}
 	// The mission store (mx), when the team has a mission and mx is
 	// installed: the Lead gets mx, every other member mx_read.
 	const mxArgs = {

@@ -282,6 +282,10 @@ func (m *Member) start() error {
 			}
 		}
 	}
+	if skill := f.designSkill(m, ms.ToolsOff); skill != "" && !hasSkillArg(args, skill) {
+		// The owner's impeccable, from his own Pi's packages (design.go).
+		args = append(args, "--skill", skill)
+	}
 	if f.opt.TeamTools {
 		ext := filepath.Join(run, "rigroll-tools.ts")
 		if err := store.WriteFile(ext, toolsExtension); err != nil {

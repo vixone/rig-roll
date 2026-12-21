@@ -278,3 +278,123 @@ func TestMergedWorkCarriesItsCommitAndMergeNoSendsNothing(t *testing.T) {
 		t.Fatalf("commit %q, handover:\n%s", src.MergeCommit, first)
 	}
 }
+
+// threeFactories adds C to twoFactories' A and B.
+func threeFactories(t *testing.T) (*Hub, *factory.Factory, *factory.Factory, *factory.Factory) {
+	t.Helper()
+	h, a, b := twoFactories(t, false)
+	if _, err := h.Create(CreateRequest{Name: "C", Project: defined(t, false)}); err != nil {
+		t.Fatal(err)
+	}
+	return h, a, b, h.Factory("c")
+}
+
+func linkCard(t *testing.T, h *Hub, f, it string) string {
+	t.Helper()
+	var card string
+	waitFor(t, "the link card on "+f+" "+it, func() bool {
+		for _, w := range h.Overview().Waiting {
+			if w.Factory == f && w.Item == it && w.Kind == "Pass work on" {
+				card = w.Decision
+				return true
+			}
+		}
+		return false
+	})
+	return card
+}
+
+func TestARemovedLinkPassesNothing(t *testing.T) {
+	h, a, b := twoFactories(t, false)
+	l, err := h.AddLink("a", "b", "done", "x", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.RemoveLink(l.ID); err != nil {
+		t.Fatal(err)
+	}
+	a.Say("lead", "Build the parser", "")
+	waitFor(t, "done", func() bool { return item(t, a, "T-1").Result != nil })
+	time.Sleep(150 * time.Millisecond)
+	if _, ok := b.Item("T-1"); ok || said(item(t, a, "T-1"), "Sent to") {
+		t.Fatal("a removed link sent the work")
+	}
+}
+
+func TestYesOnTheCardOfARemovedLinkSendsNothing(t *testing.T) {
+	h, a, b := twoFactories(t, false)
+	l, err := h.AddLink("a", "b", "done", "x", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Say("lead", "Build the parser", "")
+	card := linkCard(t, h, "a", "T-1")
+	if err := h.RemoveLink(l.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Answer(card, "yes", ""); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the note", func() bool { return said(item(t, a, "T-1"), "Not sent to B: the link was removed.") })
+	time.Sleep(100 * time.Millisecond)
+	if _, ok := b.Item("T-1"); ok {
+		t.Fatal("sent along a removed link")
+	}
+}
+
+func TestSwitchingToAutomaticLeavesTheOpenCard(t *testing.T) {
+	h, a, b := twoFactories(t, false)
+	l, err := h.AddLink("a", "b", "done", "x", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Say("lead", "Build the parser", "")
+	card := linkCard(t, h, "a", "T-1")
+	if err := h.SetLinkAsk(l.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(150 * time.Millisecond)
+	if _, ok := b.Item("T-1"); ok {
+		t.Fatal("sent without an answer")
+	}
+	if err := a.Answer(card, "yes", ""); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the handover", func() bool { return said(item(t, a, "T-1"), "Sent to B's Lead as T-1.") })
+}
+
+func TestTwoLinksFromOneTeamBothSend(t *testing.T) {
+	h, a, b, c := threeFactories(t)
+	link(t, h, "a", "b", false)
+	link(t, h, "a", "c", false)
+	a.Say("lead", "Build the parser", "")
+	waitFor(t, "both handovers", func() bool {
+		it := item(t, a, "T-1")
+		return said(it, "Sent to B's Lead as T-1.") && said(it, "Sent to C's Lead as T-1.")
+	})
+	if _, ok := b.Item("T-1"); !ok {
+		t.Fatal("B got nothing")
+	}
+	if _, ok := c.Item("T-1"); !ok {
+		t.Fatal("C got nothing")
+	}
+}
+
+func TestNoLoopAroundThreeTeams(t *testing.T) {
+	h, a, b, c := threeFactories(t)
+	link(t, h, "a", "b", false)
+	link(t, h, "b", "c", false)
+	link(t, h, "c", "a", false)
+	a.Say("lead", "Build the parser", "")
+	waitFor(t, "C's task to stop the loop", func() bool { return said(item(t, c, "T-1"), "Not sent to A: the work came from there.") })
+	if got := item(t, c, "T-1").Origin; got == nil || len(got.Chain) != 2 || got.Chain[0] != "a" || got.Chain[1] != "b" {
+		t.Fatalf("C's origin = %+v", got)
+	}
+	if !said(item(t, b, "T-1"), "Sent to C's Lead as T-1.") {
+		t.Fatal("B did not pass it to C")
+	}
+	time.Sleep(150 * time.Millisecond)
+	if _, ok := a.Item("T-2"); ok {
+		t.Fatal("the work came back to A")
+	}
+}

@@ -69,6 +69,11 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		}
 	}
 	b.WriteString(extrasText(extras))
+	if contains(extras, "design") {
+		if _, err := findImpeccable(); err != nil {
+			b.WriteString("Right now design cannot run: " + err.Error() + " Tell the owner so if a mock is asked for.\n\n")
+		}
+	}
 	if m.Name == f.def.Foreman {
 		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a task. Answer those in exactly the form asked.\n\n")
 		b.WriteString("Several tasks may run side by side, and you take their turns one at a time. Each message starts with a line like [T-3 · L-7 · route]: the task it is about, the turn's id, and what kind of turn it is. Answer only that task in that turn. Your session may start fresh between turns, so keep what you need in notes and in the task's files.\n\n")
@@ -449,6 +454,13 @@ func extrasText(extras []string) string {
 			b.WriteString("run_checks runs go vet and go test in your folder and gives you the end of their output; the whole test run takes a few minutes, so give package and run to try one part first.\n\n")
 		case "git":
 			b.WriteString("git_view shows your branch's commits (log), its changes against the branch it started from (diff, stat), what is not committed (status) and one commit (show), without changing anything.\n\n")
+		case "design":
+			b.WriteString("Mocks for the owner. You have impeccable, the owner's design skill (the skill impeccable; read its SKILL.md and reference files with read), and the tool design, which does for you what the skill runs in a terminal. Use it for mocks and design choices the owner will look at, never for backend work. design works only in the team's mocks folder (.rig-roll/mocks), never in the project's files:\n")
+			b.WriteString("1. design write (file, text) writes a page there, e.g. index.html with its style inside. Put each element on lines of its own.\n")
+			b.WriteString("2. design start shows it: it starts impeccable's live mode and opens the page in a new tab of the owner's browser at an address on this computer (http://127.0.0.1:…). Give the owner that address as a link in your reply too.\n")
+			b.WriteString("3. Where the skill or impeccable's output says to run `impeccable <verb> <arguments>` (or .pi/skills/impeccable/scripts/impeccable), call design with action run and args [verb, arguments…], e.g. [\"live-poll\"] or [\"live-generate\", \"--selector\", \".hero\", \"--action\", \"bolder\", \"--count\", \"3\", \"--boot\", \"--wait-for-browser\", \"60000\"]. Where it says to edit the page, read the file and write it whole with design write. Skip the skill's context step; nothing else is to be run.\n")
+			b.WriteString("4. The owner clicks an element on the page, says what to change and presses Go, or cycles your variants and presses Accept. live-poll waits up to four minutes for that and gives the event: generate (write the variants, then reply), accept (variantId is the one the owner picked) or timeout (poll again; after three, tell the owner the page stays open and end your turn). Tell the owner and the team which variant was picked.\n")
+			b.WriteString("5. design stop when you are done; the mock stops by itself when your Pi ends or the team closes.\n\n")
 		}
 	}
 	return b.String()

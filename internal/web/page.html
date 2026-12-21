@@ -506,6 +506,7 @@ function connectHub() {
   if (hubES) return;
   hubES = new EventSource('/api/events');
   hubES.onmessage = () => soon('hub', loadHub, 100);
+  hubES.onopen = loadApp; // after a restart too: the page may be the older one
 }
 function connectFactory() {
   if (facES && facES.__fid === S.fid) return;
@@ -513,6 +514,7 @@ function connectFactory() {
   S.feeds = {}; S.partial = {};
   facES = new EventSource('/api/f/' + encodeURIComponent(S.fid) + '/events');
   facES.__fid = S.fid;
+  facES.onopen = loadApp;
   facES.onmessage = (msg) => {
     let e; try { e = JSON.parse(msg.data); } catch (x) { return; }
     onFactoryEvent(e);
@@ -2047,7 +2049,7 @@ function setTools(mem) {
   const rep = (mem.tools || []).filter((t) => t.active || off.indexOf(t.name) >= 0);
   const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
   // The extra tools a role's spec asks for (x-rig-roll extras), with what each does in plain words.
-  const TEST = { testhub: 'Starts a test copy of rig-roll from the task\'s worktree, on its own port, with its own data and a fake Pi.', browser: 'A browser on that test copy only: it clicks through the page and takes screenshots.', run_checks: 'Runs go vet and go test in the member\'s folder. It changes no files.', git_view: 'Shows the branch\'s commits, diff and status. It changes nothing.' };
+  const TEST = { testhub: 'Starts a test copy of rig-roll from the task\'s worktree, on its own port, with its own data and a fake Pi.', browser: 'A browser on that test copy only: it clicks through the page and takes screenshots.', run_checks: 'Runs go vet and go test in the member\'s folder. It changes no files.', git_view: 'Shows the branch\'s commits, diff and status. It changes nothing.', design: 'Makes mock pages with your impeccable skill in the team\'s mocks folder and opens them in a new tab of your browser, where you pick a variant.' };
   const other = (t) => TEAM.indexOf(t.name) < 0 && !TEST[t.name];
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && other(t)).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));
   const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['Test tools', rep.filter((t) => TEST[t.name]).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t)).map(asRow)], ['Skills', (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, what: 'A skill Pi loads for this member.', params: 'skill, no parameters' }))]];
@@ -2344,7 +2346,33 @@ function setResults() {
 // ---------- build and restart ----------
 // The running build against rig-roll's checkout, and the button that builds
 // the checkout and restarts the server on it.
-async function loadApp() { try { S.app = await api('GET', '/api/app'); render(); rebuildNote(S.app.note); } catch (e) { /* the server is restarting */ } }
+async function loadApp() {
+  try { S.app = await api('GET', '/api/app'); } catch (e) { return; /* the server is restarting */ }
+  if (!S.pageV) S.pageV = S.app.page;
+  const next = pageNext(S.pageV, S.app.page, typedSomething());
+  if (next === 'reload') { location.reload(); return; }
+  S.stale = next === 'ask';
+  render(); rebuildNote(S.app.note);
+}
+// A page left open while the server was rebuilt is the older page: it has
+// none of the new build's changes. pageNext says what to do with it, given
+// the page it was loaded as, the page the server serves now, and whether
+// the owner has something typed that a reload would lose.
+function pageNext(mine, served, typed) {
+  if (!mine || !served || mine === served) return 'keep';
+  return typed ? 'ask' : 'reload';
+}
+function typedSomething() {
+  if (S.modal || S.settings || S.edit) return true;
+  for (const k in S.drafts) if (S.drafts[k]) return true;
+  for (const k in S.atts) if (S.atts[k] && S.atts[k].length) return true;
+  return Array.prototype.some.call(document.querySelectorAll('textarea'), (t) => t.value.trim() !== '');
+}
+function stalePage() {
+  return h('div', { id: 'stale-page', role: 'status', style: 'flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid #FBBF24; background: #2A2110; color: #FDE68A; font-size: 13px' },
+    h('span', { style: 'flex: 1' }, 'rig-roll was rebuilt, and this page is still the older one. Send or copy what you typed, then reload.'),
+    h('button', { class: 'hv', onclick: () => location.reload(), style: 'height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid #FBBF24; background: transparent; color: #FDE68A; font-weight: 600' }, 'Reload page'));
+}
 // The line about a rebuild a Lead asked for shows once as a toast.
 function rebuildNote(note) {
   if (!note) return;
@@ -2477,6 +2505,7 @@ function draw() {
   const ceOld = document.getElementById('centre-scroll');
   const centreStick = !!ceOld && ceOld.scrollHeight - ceOld.scrollTop - ceOld.clientHeight < 80;
   const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: 100vh; min-height: 640px; display: flex; flex-direction: column; background: #0B0F17; color: #E6EBF4; font-family: \'IBM Plex Sans\', system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
+    S.stale ? stalePage() : null,
     behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
     S.modal === 'link' ? viewLinkForm() : null,
