@@ -81,6 +81,9 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 		ms.Model = model
 		for _, c := range copies {
 			c.levels = nil // not known for the new model until Pi says
+			c.mu.Lock()
+			c.fellBack, c.liveModel = nil, model // the owner's pick; the next turn checks its limit
+			c.mu.Unlock()
 		}
 	}
 	if p.Thinking != nil {
@@ -173,6 +176,8 @@ type ConfigPatch struct {
 	BrowserAllow *[]string `json:"browserAllow"`
 	// Mission is the project's mission id in the mission store; "" clears it.
 	Mission *string `json:"mission"`
+	// ModelFallback changes or adds the fallback rule of one model.
+	ModelFallback *FallbackPatch `json:"modelFallback"`
 }
 
 // PatchConfig changes the factory's name or its handover limit.
@@ -225,8 +230,19 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 			return errors.New("A mission id has only letters, digits, dots, dashes and underscores, and starts with a letter or digit, like mission-abcd.")
 		}
 	}
+	var fallbacks []ModelFallback
+	if p.ModelFallback != nil {
+		var err error
+		if fallbacks, err = f.patchFallbackLocked(*p.ModelFallback); err != nil {
+			f.mu.Unlock()
+			return err
+		}
+	}
 	if name != "" {
 		f.Name = name
+	}
+	if p.ModelFallback != nil {
+		f.st.Config.ModelFallbacks = fallbacks
 	}
 	if p.BrowserAllow != nil {
 		f.st.Config.BrowserAllow = allow
@@ -350,6 +366,7 @@ func (f *Factory) Config() Config {
 	for k, v := range f.st.Config.LeadFree {
 		c.LeadFree[k] = v
 	}
+	c.ModelFallbacks = append([]ModelFallback(nil), f.st.Config.ModelFallbacks...)
 	c.Raised = make(map[string]float64, len(f.st.Config.Raised))
 	for k, v := range f.st.Config.Raised {
 		c.Raised[k] = v

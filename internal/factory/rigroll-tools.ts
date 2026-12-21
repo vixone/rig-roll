@@ -354,8 +354,8 @@ export default function (pi: any) {
 	group(
 		"team_settings",
 		"Change the team's settings",
-		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route, mission (the mission store id, empty for none). export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
-		["set", "money", "auto", "lead_free", "export", "definition_preview", "definition_update", "definition_undo", "delete_team"],
+		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route, mission (the mission store id, empty for none). export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. model_fallback (modelFallback: model, fallback, percent, on): when an Anthropic model with a usage limit of its own, such as Fable, reaches percent of that limit, its members run on the fallback model until it resets. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
+		["set", "money", "auto", "lead_free", "model_fallback", "export", "definition_preview", "definition_update", "definition_undo", "delete_team"],
 		{
 			name: opt("set: the team's name"),
 			teamCap: num("set: the most copies the team runs, the Lead included"),
@@ -368,6 +368,16 @@ export default function (pi: any) {
 			slowAtPercent: num("money: percent of the daily limit to slow down at"),
 			auto: bool("auto: auto mode on or off"),
 			leadFree: { type: "object", additionalProperties: { type: "boolean" }, description: "lead_free: action → true to do it without asking" },
+			modelFallback: {
+				type: "object",
+				description: "model_fallback: the rule for one model",
+				properties: {
+					model: opt("the Anthropic model, provider/id, e.g. anthropic/claude-fable-5-2"),
+					fallback: opt("the model to run on meanwhile, provider/id"),
+					percent: num("the percent of the model's own limit to switch at, 1 to 100 (95 by default)"),
+					on: bool("the rule on or off"),
+				},
+			},
 			dir: opt("export: the folder; definition_*: the source folder (empty for the project's factory/)"),
 			prompts: bool("definition_preview, definition_update: take the source's prompt text too (by default each member's own is kept)"),
 		},
@@ -576,6 +586,20 @@ export default function (pi: any) {
 			},
 		});
 	}
+
+	// Tell rig-roll how much of an Anthropic model's own usage limit is
+	// used, from the rate-limit headers of each response (the model
+	// fallback). Only those headers are sent, and the turn never waits.
+	pi.on("after_provider_response", (event: any, ctx: any) => {
+		const model = ctx?.model;
+		if (!model || model.provider !== "anthropic" || !URL || !TOKEN) return;
+		const headers: Record<string, string> = {};
+		for (const [k, v] of Object.entries(event?.headers ?? {})) {
+			if (k.toLowerCase().startsWith("anthropic-ratelimit-unified-")) headers[k] = String(v);
+		}
+		if (!Object.keys(headers).length) return;
+		call("limit_seen", { provider: model.provider, model: model.id, status: event?.status ?? 0, headers }).catch(() => {});
+	});
 
 	// Tell rig-roll every tool this Pi has, so its Tools page lists them truthfully.
 	pi.on("session_start", async () => {

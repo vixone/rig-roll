@@ -1078,6 +1078,9 @@ type MemberInfo struct {
 	// something not installed in the owner's Pi (impeccable,
 	// writing-for-agents, pi-web-access), with how to install it.
 	Missing []string `json:"missing,omitempty"`
+	// RunsOn is the line on the tab while a copy runs on a fallback model
+	// because its own is near its usage limit (fallback.go).
+	RunsOn string `json:"runsOn,omitempty"`
 }
 
 // copyInfo describes one copy. Call with f.mu held.
@@ -1139,6 +1142,9 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 				break
 			}
 		}
+	}
+	if len(r.copies) > 0 {
+		info.RunsOn = f.runsOnLocked(r.copies[0])
 	}
 	info.DisplayName = Title(r.Name)
 	if ms.DisplayName != "" {
@@ -1272,6 +1278,8 @@ type Summary struct {
 	// MissionState is "on" or why it is off: "mx not found", "no mission set".
 	Mission      string `json:"mission"`
 	MissionState string `json:"missionState"`
+	// Fallbacks are the model fallback rules, for Settings > Team models.
+	Fallbacks []FallbackInfo `json:"fallbacks"`
 }
 
 // PillRun is one running task in the pill's list: "T-31 build".
@@ -1339,6 +1347,10 @@ func (f *Factory) Summary() Summary {
 	s.HeldLine, s.HeldItem = f.heldLine()
 	s.Scaling = f.scalingSign()
 	s.Mission, s.MissionState = f.missionLocked()
+	s.Fallbacks = f.fallbackRulesLocked()
+	if s.Fallbacks == nil {
+		s.Fallbacks = []FallbackInfo{}
+	}
 	s.Runs = []PillRun{}
 	if s.LeadQueue == nil {
 		s.LeadQueue = []LeadTurnInfo{}

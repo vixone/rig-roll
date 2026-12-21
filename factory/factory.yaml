@@ -31,3 +31,10 @@ blueprint:
           when: The reviewer's verdict is changes needed.
         - stage: end
           when: The reviewer's verdict is ready, or the owner should decide what is left.
+x-rig-roll:
+  # Fable has a usage limit of its own on the owner's Anthropic plan: at
+  # 95% of it, its members run on Opus 5.5 until it resets.
+  modelFallbacks:
+    - model: anthropic/claude-fable-5-2
+      fallback: anthropic/claude-opus-5-5
+      percent: 95

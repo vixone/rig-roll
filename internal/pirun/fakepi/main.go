@@ -33,7 +33,9 @@ type rule struct {
 	Exit    bool             `json:"exit"`
 	Once    bool             `json:"once"`
 	Fail    string           `json:"fail,omitempty"`
-	Write   *struct {
+	// Model, when set, is the only model (provider/id) the rule answers on.
+	Model string `json:"model,omitempty"`
+	Write *struct {
 		Path, Text string
 	} `json:"write"`
 	used bool
@@ -368,7 +370,7 @@ func pick(msg string) *rule {
 	mu.Lock()
 	defer mu.Unlock()
 	for i, r := range rules {
-		if r.used || !strings.Contains(msg, r.Match) {
+		if r.used || !strings.Contains(msg, r.Match) || r.Model != "" && r.Model != provider+"/"+modelID {
 			continue
 		}
 		if r.Once && r.Exit {
