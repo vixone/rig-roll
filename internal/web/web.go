@@ -107,6 +107,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/members/{m}/compact", s.compact)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/fresh", s.fresh)
 	m.HandleFunc("POST /api/f/{id}/export", s.export)
+	m.HandleFunc("POST /api/f/{id}/definition/preview", s.definition("preview"))
+	m.HandleFunc("POST /api/f/{id}/definition/update", s.definition("update"))
+	m.HandleFunc("POST /api/f/{id}/definition/undo", s.definition("undo"))
 	m.HandleFunc("DELETE /api/f/{id}", s.remove)
 	m.HandleFunc("POST /api/links", s.addLink)
 	m.HandleFunc("PATCH /api/links/{link}", s.patchLink)
@@ -646,6 +649,40 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, 200, map[string]string{})
+}
+
+// definition is the owner's "Update the team's definition" on Factory
+// config: preview, update or undo. The answer is {text}.
+func (s *Server) definition(what string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		f := s.fac(w, r)
+		if f == nil {
+			return
+		}
+		var in struct {
+			Dir     string
+			Prompts bool
+		}
+		if !read(w, r, &in) {
+			return
+		}
+		text, err := definitionDo(f, what, in.Dir, in.Prompts)
+		if err != nil {
+			fail(w, http.StatusBadRequest, err)
+			return
+		}
+		reply(w, 200, map[string]string{"text": text})
+	}
+}
+
+func definitionDo(f *factory.Factory, what, dir string, prompts bool) (string, error) {
+	switch what {
+	case "preview":
+		return f.DefinitionPreview(dir, prompts)
+	case "update":
+		return f.DefinitionUpdate(dir, prompts)
+	}
+	return f.DefinitionUndo()
 }
 
 func (s *Server) remove(w http.ResponseWriter, r *http.Request) {
