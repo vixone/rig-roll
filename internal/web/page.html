@@ -507,8 +507,9 @@ let hubES = null, facES = null;
 function connectHub() {
   if (hubES) return;
   hubES = new EventSource('/api/events');
-  hubES.onmessage = () => soon('hub', loadHub, 100);
+  hubES.onmessage = (msg) => { soon('hub', loadHub, 100); appMarked(msg.data); };
   hubES.onopen = loadApp; // after a restart too: the page may be the older one
+  hubES.onerror = followApp; // the server went away: ask until it is back
 }
 function connectFactory() {
   if (facES && facES.__fid === S.fid) return;
@@ -517,6 +518,7 @@ function connectFactory() {
   facES = new EventSource('/api/f/' + encodeURIComponent(S.fid) + '/events');
   facES.__fid = S.fid;
   facES.onopen = loadApp;
+  facES.onerror = followApp;
   facES.onmessage = (msg) => {
     let e; try { e = JSON.parse(msg.data); } catch (x) { return; }
     onFactoryEvent(e);
@@ -2728,12 +2730,52 @@ function setResults() {
 // The running build against rig-roll's checkout, and the button that builds
 // the checkout and restarts the server on it.
 async function loadApp() {
-  try { S.app = await api('GET', '/api/app'); } catch (e) { return; /* the server is restarting */ }
-  if (!S.pageV) S.pageV = S.app.page;
-  const next = pageNext(S.pageV, S.app.page, typedSomething());
+  let st;
+  try { st = await api('GET', '/api/app'); } catch (e) { followApp(); return; /* the server is restarting */ }
+  appUp(st);
+}
+// appUp shows a fresh answer of /api/app: the top bar first, then the
+// toast about a rebuild a Lead asked for, never the other way round.
+function appUp(st) {
+  S.app = st;
+  if (!S.pageV) S.pageV = st.page;
+  const next = pageNext(S.pageV, st.page, typedSomething());
   if (next === 'reload') { location.reload(); return; }
   S.stale = next === 'ask';
-  render(); rebuildNote(S.app.note);
+  render(); rebuildNote(st.note);
+  if (appBusy(st)) followApp();
+}
+function appBusy(a) { return !!a && (a.state === 'building' || a.state === 'restarting'); }
+// followApp asks the server every second while a rebuild runs or the
+// server cannot be reached, whoever started the rebuild, so the sign is
+// right the moment the restarted server answers, not when the stream
+// happens to reconnect or the minute's check comes round.
+function followApp() {
+  if (S.appFollow) return;
+  S.appFollow = true;
+  const tick = async () => {
+    let st = null;
+    try { st = await api('GET', '/api/app'); } catch (e) { st = null; }
+    if (st && !appBusy(st)) { S.appFollow = false; appUp(st); return; }
+    if (st) appUp(st);
+    else if (S.app && (appBusy(S.app) || S.app.pending)) {
+      // The old server has stopped every team and gone; the new one is
+      // starting and answers soon.
+      if (S.app.state === 'restarting') S.app.step = 'Starting';
+      S.app.state = 'restarting'; S.app.pending = false; render();
+    }
+    setTimeout(tick, 1000);
+  };
+  tick();
+}
+// appMarked reads where a rebuild stands from a message of the hub's
+// stream; when that changed (a Lead's hub_rebuild set, started, failed),
+// the top bar asks /api/app again.
+function appMarked(data) {
+  let m; try { m = JSON.parse(data).app; } catch (e) { return; }
+  if (m === undefined) return;
+  const was = S.appMark; S.appMark = m;
+  if (was !== undefined && was !== m) loadApp();
 }
 // A page left open while the server was rebuilt is the older page: it has
 // none of the new build's changes. pageNext says what to do with it, given

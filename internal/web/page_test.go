@@ -45,6 +45,9 @@ func fn(t *testing.T, src, name string) string {
 	t.Helper()
 	i := strings.Index(src, "\nfunction "+name+"(")
 	if i < 0 {
+		i = strings.Index(src, "\nasync function "+name+"(")
+	}
+	if i < 0 {
 		t.Fatalf("no function %s", name)
 	}
 	first := src[i+1 : i+1+strings.Index(src[i+1:], "\n")]
