@@ -160,6 +160,9 @@ type Config struct {
 	StoppedOn  string             `json:"stoppedOn,omitempty"` // the day the owner said No at the limit
 	// NoRoute turns off the Lead's small route (8.6, team quality 2).
 	NoRoute bool `json:"noRoute,omitempty"`
+	// NoScale switches scaling off for the whole team: every role stays at
+	// its lowest (or its pin); a copy that ends is still replaced.
+	NoScale bool `json:"noScale,omitempty"`
 	// Auto is auto mode: the run does not stop for the owner at its own
 	// cards, only at the ones that really need them.
 	Auto bool `json:"auto,omitempty"`

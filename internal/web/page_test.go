@@ -574,7 +574,7 @@ func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
 
 func TestARoleWithCopiesShowsItsCountAndChips(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "roleTab") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + `
+	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + `
 const one = { displayName: 'Reviewer', statusText: 'Working on R-1 for T-2', status: 'working', working: 1, copies: [{ name: 'reviewer-1' }] };
 const two = { displayName: 'Builder', statusText: 'Working on S-1 for T-1', status: 'working', working: 1, copies: [
   { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', status: 'working', running: true },
@@ -595,7 +595,7 @@ console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two), copyC
 // button on a waiting message.
 func TestARolesScaleInWords(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "roleTab") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + fn(t, src, "pinText") + fn(t, src, "scaleCount") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
+	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + fn(t, src, "pinText") + fn(t, src, "scaleCount") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
 const pinned = { displayName: 'Builder', status: 'working', working: 1, pin: { n: 3, by: 'owner' }, copies: [
   { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', stage: 'build', status: 'working', running: true },
   { name: 'builder-2', displayName: 'Builder-2', status: 'idle', running: true }] };
@@ -607,11 +607,46 @@ console.log([roleTab(pinned), roleStatus(pinned), copyChip(pinned.copies[0]), pi
   roleTab(none), roleStatus(none), quiet(none), roleStatus(failing), pinText(byLead), scaleCount(none),
   roleStatus(lead), quiet(lead), sendNowLabel(pinned, 'builder-1')].join(' | '));
 `
-	want := "Builder ×2 · pinned | 1 working | Builder-1 · T-31 build | Pinned at 3 by you. Automatic gives it back to rig-roll. | 3 | " +
-		"Reviewer | starts when needed | true | cannot start | Pinned at 2 by the Lead: three tasks need building. Automatic gives it back to rig-roll. | 0 | " +
+	want := "Builder ×2 · fixed | 1 working | Builder-1 · T-31 build | Fixed number: 3, set by you. Choose “rig-roll decides” to give it back to rig-roll. | 3 | " +
+		"Reviewer | starts when needed | true | cannot start | Fixed number: 2, set by the Lead: three tasks need building. Choose “rig-roll decides” to give it back to rig-roll. | 0 | " +
 		"Idle | false | Send to Builder-1 now"
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// A role's tab says who decides its count, in step with the top bar's
+// sign: fixed by hand, rig-roll decides, no room, or switched off.
+func TestARoleSaysWhoDecides(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "pinText") + `
+const free = { lowest: 1, highest: 3 }, same = { lowest: 1, highest: 1 }, fixedSame = { lowest: 1, highest: 1, pin: { n: 2, by: 'owner' } };
+console.log([pinText(free), pinText(same), pinText(fixedSame), pinText(free, true), pinText(fixedSame, true)].join(' | '));
+`
+	want := "rig-roll decides: 1 to 3 copies, by the work waiting. | " +
+		"rig-roll decides, but Lowest and Highest are both 1, so it stays at 1. Raise Highest to let it scale. | " +
+		"Fixed number: 2, set by you. Choose “rig-roll decides” to give it back to rig-roll. Then Highest must be above Lowest for it to scale. | " +
+		"Scaling is switched off for the team, so this role stays at its lowest. | " +
+		"Fixed number: 2, set by you. Choose “rig-roll decides” to give it back to rig-roll. Then Highest must be above Lowest for it to scale."
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// The top bar's scaling sign opens Team size, the Factory config page has
+// the switch, and the sign's words go in as text.
+func TestThePageShowsTheScalingSign(t *testing.T) {
+	src := pageScript(t)
+	for _, want := range []string{
+		"id: 'scale-sign'", "onclick: () => openSettings('scale')", "f.scaling.text)", "title: f.scaling.hint",
+		"id: 'cfg-scaling'", "patchConfig({ scaling: ev.target.checked })", "id: 'scale-state'", "btn('rig-roll decides',",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	if regexp.MustCompile(`innerHTML[^;\n]*(scaling\.text|scaling\.hint|sg\.text|sg\.hint)`).MatchString(src) {
+		t.Error("the scaling sign is put in as HTML")
 	}
 }
 
@@ -625,13 +660,13 @@ func TestThePageShowsScaling(t *testing.T) {
 		"id: 'runs-list'", "openItem(r.member, r.item)", "'/waiting/' + encodeURIComponent(wait) + '/now'",
 		"e.data && e.data.confirm", "setPin(ask.role, ask.n, true)",
 		"input('cfg-cap'", "input('cfg-idle'", "input('cfg-slow'", "cfgCap: { teamCap:", "cfgIdle: { idleMinutes:", "cfgSlow: { slowAtPercent:",
-		"wait: e.id, to: e.raw",
+		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
 	}
-	if regexp.MustCompile(`innerHTML[^;\n]*(heldLine|scaleWhy|hold\.wait|e\.text)`).MatchString(src) {
+	if regexp.MustCompile(`innerHTML[^;\n]*(heldLine|scaleWhy|hold\.wait|e\.text|notes)`).MatchString(src) {
 		t.Error("scaling text is put in as HTML")
 	}
 }
@@ -651,5 +686,33 @@ func TestThePageListsWhatTheLeadMayDoWithoutAsking(t *testing.T) {
 	}
 	if !strings.Contains(src, "    leadFreeCard(f),\n") {
 		t.Error("Factory config does not show the list")
+	}
+}
+
+// A seat fixed at 0 says it is off, not that a copy starts when needed;
+// Remove this seat says in its confirm what happens to the seat's notes and
+// files, and its words go in as text.
+func TestRemoveThisSeatAndOffInWords(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "removeSeatText") + `
+const off = { name: 'builder2', displayName: 'Builder2', statusText: 'Idle', pin: { n: 0, by: 'owner' }, copies: [], nearOf: 'Builder' };
+const other = { name: 'helper', displayName: 'Helper', statusText: 'Idle', copies: [] };
+console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeatText(other)].join(' | '));
+`
+	want := "Off: fixed at 0 copies by you | starts when needed | " +
+		"Remove Builder2? Its copies stop and its tab goes away. Its notes are added to Builder's notes. Its files move to .rig-roll/retired/builder2/; you can put it back from there by hand. | " +
+		"Remove Helper? Its copies stop and its tab goes away. Its notes are kept in the retired folder. Its files move to .rig-roll/retired/helper/; you can put it back from there by hand."
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	for _, want := range []string{
+		"isOff(mem) ? offText(mem) + '. No work goes to this seat.'",
+		"mem.removable ? h('button', { class: 'hv', onclick: () => removeSeat(mem)",
+		"seatRemoveCell(r.name)",
+		"api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name))",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
 	}
 }

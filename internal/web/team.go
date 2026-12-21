@@ -119,6 +119,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 			n = &v
 		}
 		out, err = f.ScaleRole(copyName, in.Role, n, in.Why)
+	case "seat_remove":
+		out, err = f.SeatRemoveTool(copyName, in.Role, in.Why)
 	case "card_answer":
 		out, err = f.CardAnswer(member, in.Card, in.Answer, in.Text)
 	case "hub_rebuild":

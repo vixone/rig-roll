@@ -280,7 +280,7 @@ func TestScaleRouteIsOriginCheckedAndPlain(t *testing.T) {
 	e := start(t)
 	id := e.create("Scale")
 	path := "/api/f/" + id + "/roles/builder/scale"
-	if resp, _ := e.do("PUT", path, "", map[string]any{"pin": 2, "anyway": true}, nil); resp.StatusCode != http.StatusForbidden {
+	if resp, _ := e.do("PUT", path, "", map[string]any{"pin": 4, "anyway": true}, nil); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("without Origin: %d", resp.StatusCode)
 	}
 	refused := func(p string, body map[string]any, want string) {
@@ -292,14 +292,14 @@ func TestScaleRouteIsOriginCheckedAndPlain(t *testing.T) {
 	}
 	refused(path, map[string]any{"lowest": 3, "highest": 2}, "Builder: highest must be at least lowest.")
 	refused(path, map[string]any{"lowest": 1}, "Give both lowest and highest.")
-	refused(path, map[string]any{"pin": 2}, "Builder's highest is 1. Pin at 2 anyway?")
+	refused(path, map[string]any{"pin": 4}, "Builder's highest is 3. Pin at 4 anyway?")
 	// The page asks the confirm field's words and sends the pin again.
-	if _, b := e.do("PUT", path, e.origin(), map[string]any{"pin": 2}, nil); !strings.Contains(string(b), `"confirm":"Builder's highest is 1. Pin at 2 anyway?"`) {
+	if _, b := e.do("PUT", path, e.origin(), map[string]any{"pin": 4}, nil); !strings.Contains(string(b), `"confirm":"Builder's highest is 3. Pin at 4 anyway?"`) {
 		t.Fatalf("no confirm: %s", b)
 	}
 	refused(path, map[string]any{}, "Send a pin")
-	refused("/api/f/"+id+"/roles/lead/scale", map[string]any{"pin": 2}, "Lead leads the team and always runs as exactly one")
-	if resp, b := e.do("PUT", path, e.origin(), map[string]any{"pin": 2, "anyway": true}, nil); resp.StatusCode != 200 {
+	refused("/api/f/"+id+"/roles/lead/scale", map[string]any{"pin": 4}, "Lead leads the team and always runs as exactly one")
+	if resp, b := e.do("PUT", path, e.origin(), map[string]any{"pin": 4, "anyway": true}, nil); resp.StatusCode != 200 {
 		t.Fatalf("pin: %d %s", resp.StatusCode, b)
 	}
 	if resp, b := e.do("PUT", "/api/f/"+id+"/roles/reviewer/scale", e.origin(), map[string]any{"lowest": 0, "highest": 2}, nil); resp.StatusCode != 200 {
@@ -308,7 +308,7 @@ func TestScaleRouteIsOriginCheckedAndPlain(t *testing.T) {
 	_, b := e.do("GET", "/api/f/"+id+"/scale", "", nil, nil)
 	var v factory.ScaleView
 	json.Unmarshal(b, &v)
-	if v.Pins["builder"] == nil || v.Pins["builder"].N != 2 || v.TeamCap != 6 || !strings.HasPrefix(v.Summary, "Team: ") || len(v.Entries) < 2 {
+	if v.Pins["builder"] == nil || v.Pins["builder"].N != 4 || v.TeamCap != 6 || !strings.HasPrefix(v.Summary, "Team: ") || len(v.Entries) < 2 {
 		t.Fatalf("the list: %s", b)
 	}
 	for _, r := range v.Roles {
@@ -331,7 +331,7 @@ func TestScaleRoleIsForTheLeadWithinHighest(t *testing.T) {
 	if c, b := call("builder-1", map[string]any{"role": "builder", "count": 1, "why": "x"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can change how many copies") {
 		t.Fatalf("builder: %d %s", c, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder", "count": 2, "why": "two tasks"}); c != http.StatusConflict || !strings.Contains(b, "To go past them, use team_seat") {
+	if c, b := call("lead", map[string]any{"role": "builder", "count": 4, "why": "four tasks"}); c != http.StatusConflict || !strings.Contains(b, "To go past them, use team_seat") {
 		t.Fatalf("above highest: %d %s", c, b)
 	}
 	if c, b := call("lead", map[string]any{"role": "builder", "count": 1, "why": "one is enough"}); c != 200 || !strings.Contains(b, "Builder is pinned at 1") {
@@ -381,6 +381,27 @@ func TestScalingConfigRoundTrips(t *testing.T) {
 	}
 }
 
+// The team-wide scaling switch is patched and read back in the sign.
+func TestTheScalingSwitchRoundTrips(t *testing.T) {
+	e := start(t)
+	id := e.create("Switch")
+	read := func() FactoryView {
+		_, b := e.do("GET", "/api/f/"+id, "", nil, nil)
+		var v FactoryView
+		json.Unmarshal(b, &v)
+		return v
+	}
+	if v := read(); !v.Scaling.Enabled || v.Scaling.Text == "" {
+		t.Fatalf("by default: %+v", v.Scaling)
+	}
+	if resp, b := e.do("PATCH", "/api/f/"+id+"/config", e.origin(), map[string]any{"scaling": false}, nil); resp.StatusCode != 200 {
+		t.Fatalf("patch: %d %s", resp.StatusCode, b)
+	}
+	if v := read(); v.Scaling.Enabled || v.Scaling.State != "off" || !strings.HasPrefix(v.Scaling.Text, "Scaling: off · switched off in Factory config") {
+		t.Fatalf("switched off: %+v", v.Scaling)
+	}
+}
+
 // "Send to Builder-1 now" is checked like every change and refuses a
 // message that is not waiting.
 func TestSendNowRoute(t *testing.T) {
@@ -407,12 +428,16 @@ func TestTaskEditForTheLeadAndTheOwner(t *testing.T) {
 			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
 		return resp.StatusCode, string(b)
 	}
+	f := e.hub.Factory(id)
+	// One Builder, so T-2 waits in line while T-1 runs.
+	if err := f.SetBounds("builder", 1, 1); err != nil {
+		t.Fatal(err)
+	}
 	for _, text := range []string{"Make alpha", "Make beta"} {
 		if c, b := call("task_create", "lead", map[string]string{"text": text}); c != 200 {
 			t.Fatalf("create: %d %s", c, b)
 		}
 	}
-	f := e.hub.Factory(id)
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		it, _ := f.Item("T-1")
@@ -450,5 +475,84 @@ func TestTaskEditForTheLeadAndTheOwner(t *testing.T) {
 	}
 	if resp, b := e.do("POST", "/api/f/"+id+"/items/T-1/edit", e.origin(), body, nil); resp.StatusCode != http.StatusConflict || !strings.Contains(string(b), "T-1 has already started.") {
 		t.Fatalf("owner on running: %d %s", resp.StatusCode, b)
+	}
+}
+
+// addNearCopy gives a factory the owner's Builder2: a second implement seat
+// that no stage names.
+func addNearCopy(t *testing.T, e *env, id string) *factory.Factory {
+	t.Helper()
+	f := e.hub.Factory(id)
+	workers := filepath.Join(factory.DefDir(f.Project), "workers")
+	b, err := os.ReadFile(filepath.Join(workers, "builder", "worker.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.MkdirAll(filepath.Join(workers, "builder2"), 0o755)
+	os.WriteFile(filepath.Join(workers, "builder2", "worker.md"), b, 0o644)
+	if err := f.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	if f.Member("builder2") == nil {
+		t.Fatal("no Builder2")
+	}
+	return f
+}
+
+// seat_remove is the Lead's alone, with a reason the owner reads.
+func TestSeatRemoveIsForTheLeadWithAReason(t *testing.T) {
+	e := start(t)
+	id := e.create("Seats")
+	f := addNearCopy(t, e, id)
+	call := func(member string, body map[string]any) (int, string) {
+		resp, b := e.do("POST", "/api/agent/seat_remove", "", body,
+			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, member), "X-Rigroll-Factory": id, "X-Rigroll-Member": member})
+		return resp.StatusCode, string(b)
+	}
+	if c, b := call("builder-1", map[string]any{"role": "builder2", "why": "x"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can remove a seat.") {
+		t.Fatalf("builder: %d %s", c, b)
+	}
+	if c, b := call("lead", map[string]any{"role": "builder2"}); c != http.StatusConflict || !strings.Contains(b, "Say why") {
+		t.Fatalf("no why: %d %s", c, b)
+	}
+	if c, b := call("lead", map[string]any{"role": "builder", "why": "x"}); c != http.StatusConflict || !strings.Contains(b, "only seat for the") {
+		t.Fatalf("builder seat: %d %s", c, b)
+	}
+	if c, b := call("lead", map[string]any{"role": "builder2", "why": "the owner asked"}); c != 200 || !strings.Contains(b, "Builder2 is removed.") {
+		t.Fatalf("remove: %d %s", c, b)
+	}
+	if f.Member("builder2") != nil {
+		t.Fatal("Builder2 is still there")
+	}
+	found := false
+	for _, ev := range f.Since(0) {
+		found = found || ev.Member == "lead" && strings.HasPrefix(ev.Text, "The Lead removed Builder2: the owner asked.")
+	}
+	if !found {
+		t.Fatal("the reason is not in the Lead's thread")
+	}
+}
+
+// The owner's Remove this seat: Origin checked, the seat goes, a seat the
+// team needs is refused.
+func TestTheOwnerRemovesASeat(t *testing.T) {
+	e := start(t)
+	id := e.create("Seats")
+	f := addNearCopy(t, e, id)
+	path := "/api/f/" + id + "/roles/builder2"
+	if resp, _ := e.do("DELETE", path, "http://evil.example", nil, nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("another origin: %d", resp.StatusCode)
+	}
+	if f.Member("builder2") == nil {
+		t.Fatal("removed from another origin")
+	}
+	if resp, b := e.do("DELETE", "/api/f/"+id+"/roles/lead", e.origin(), nil, nil); resp.StatusCode != http.StatusConflict || !strings.Contains(string(b), "leads the team and cannot be removed.") {
+		t.Fatalf("lead: %d %s", resp.StatusCode, b)
+	}
+	if resp, b := e.do("DELETE", path, e.origin(), nil, nil); resp.StatusCode != 200 || !strings.Contains(string(b), "its notes were added to Builder's notes.") {
+		t.Fatalf("remove: %d %s", resp.StatusCode, b)
+	}
+	if f.Member("builder2") != nil {
+		t.Fatal("Builder2 is still there")
 	}
 }

@@ -95,6 +95,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/f/{id}/scale", s.scale)
 	m.HandleFunc("GET /api/f/{id}/actions", s.leadActions)
 	m.HandleFunc("PUT /api/f/{id}/roles/{role}/scale", s.putScale)
+	m.HandleFunc("DELETE /api/f/{id}/roles/{role}", s.removeSeat)
 	m.HandleFunc("POST /api/f/{id}/waiting/{wait}/now", s.sendNow)
 	m.HandleFunc("POST /api/f/{id}/stages", s.addStage)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/compact", s.compact)
@@ -517,6 +518,21 @@ func (s *Server) sendNow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, 200, map[string]string{})
+}
+
+// removeSeat is the owner's Remove this seat. A seat the team needs is
+// refused in plain words.
+func (s *Server) removeSeat(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	out, err := f.RemoveSeat("owner", r.PathValue("role"), "")
+	if err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{"result": out})
 }
 
 // putScale pins a role ({pin: n}, or {pin: null} for Automatic; anyway to

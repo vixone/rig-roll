@@ -138,7 +138,7 @@ func TestHubRebuildWaitsForEveryTeamToBeIdle(t *testing.T) {
 	}
 	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
 	code, msg := e.tool("self", "lead", "hub_rebuild", map[string]any{})
-	if code != 200 || !strings.Contains(msg, "Other: Builder is working") {
+	if code != 200 || !strings.Contains(msg, "Other: Builder-1 is working") {
 		t.Fatalf("lead: %d %s", code, msg)
 	}
 	_, b := e.do("GET", "/api/app", "", nil, nil)

@@ -203,6 +203,25 @@ export default function (pi: any) {
 	});
 
 	pi.registerTool({
+		name: "seat_remove",
+		label: "Remove a seat",
+		description:
+			"Lead only. Take a seat (a member such as builder2) out of the team, only when the owner asks. Its copies stop, its tab goes away, and its files move to .rig-roll/retired/<name>/; when it is a near-copy of another seat, its notes join that seat's. rig-roll refuses the Lead, a seat a stage of the blueprint names, and a seat with a copy at work. Say why: the owner reads it.",
+		promptSnippet: "Remove a seat from the team",
+		parameters: {
+			type: "object",
+			properties: {
+				role: str("The seat, e.g. builder2"),
+				why: str("Why, in a few plain words; the owner reads it"),
+			},
+			required: ["role", "why"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("seat_remove", p));
+		},
+	});
+
+	pi.registerTool({
 		name: "task_move",
 		label: "Move a task in line",
 		description:

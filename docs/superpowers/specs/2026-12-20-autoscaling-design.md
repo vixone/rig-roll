@@ -757,6 +757,76 @@ build in.
 Tasks 6 and 7 can be one task if the owner prefers. Task 6 alone is usable
 through the API and the Lead's tool.
 
+## 18a. The scaling sign and the switch (T-46)
+
+The top bar of a team's page always shows one sign that says whether
+scaling is on. The server works it out (`scalingState` in
+`internal/factory/scaling.go`) and sends it in the Summary as `scaling`:
+`enabled` (the switch), `state`, `text`, `hint`, `copies` (the Lead
+included) and `teamCap`. The page adds no words of its own. A click opens
+Team size, whose top repeats the sign with its hint.
+
+It looks at the roles other than the Lead and takes the first state that
+fits:
+
+| State | When | Sign |
+|---|---|---|
+| `off` | the Scaling switch in Factory config is off | Scaling: off · switched off in Factory config · 3 of 6 copies |
+| `noroom` | no role has highest above lowest | Scaling: off · every role has the same lowest and highest. Hint: Raise Highest for a role in Team size (and choose "rig-roll decides" for a role fixed by hand). |
+| `fixed` | every role with room is fixed by hand (by you or the Lead) | Scaling: off · Builder is fixed at 2 by you. Choose "rig-roll decides" to turn it on. |
+| `held` | a role is held by the team cap, the daily limit or the slow-down point (not one that cannot start) | Scaling: on, held by the team cap of 6 · 6 of 6 copies; the hint is the hold's own words |
+| `on` | otherwise | Scaling: on · 3 of 6 copies ("3 copies" with no cap) |
+
+On is green, held yellow, the off states grey. A role fixed by hand does
+not make the sign off while another role is free.
+
+**The switch.** `Config.NoScale` (off by default, so scaling is on; old
+state files load unchanged), set with `PATCH .../config {"scaling": bool}`
+and the Scaling checkbox in Factory config. Off, the loop (`ScaleInput.Off`)
+wants each role's lowest: no copy starts for waiting work, a copy below the
+lowest still starts (so a copy that ends is replaced), a pin is still
+obeyed, and an idle extra copy stops after the idle wait ("Stopped
+Builder-2: scaling is switched off, so Builder stays at its lowest of 1.").
+Switching writes a line to the Team size list.
+
+**The role's tab** says who decides the count: "Fixed number: 2, set by
+you. Choose “rig-roll decides” to give it back to rig-roll.", "rig-roll
+decides: 1 to 3 copies, by the work waiting.", "rig-roll decides, but Lowest
+and Highest are both 1, …", or, switched off, "Scaling is switched off for
+the team, so this role stays at its lowest." The scale control's button is
+"rig-roll decides" (was Automatic).
+
+## 18b. Why nothing scaled, in plain words (T-52)
+
+Why the second task did not start beside T-45: `slots()` counts the highest
+(or a higher pin) of each implement role a stage names. Builder was 1..1
+and Builder2 is named by no stage, so one task ran at a time, and the
+others only said "Queued. Another task is running."
+
+- Defaults: Builder (this repository's `factory/` and the Starter
+  template) and Debug's Fixer are lowest 1, highest 3. Analyst, Reviewer
+  and Investigator stay 1..1. Teams made before keep their own bounds.
+- A task in line with every place taken says why: "Queued: 3 tasks are
+  ahead of it, and 3 is Builder's highest. It starts when a place is
+  free." (or "Builder is fixed at 2 by you"). Without git: "Queued: this
+  folder has no git, so tasks cannot run side by side."
+- A stage waiting with every copy busy says the limit too (section 5.5):
+  "…its only copy is busy (T-1), and 1 is Reviewer's highest…", "…and
+  Builder is fixed at 2 by you…", "…and scaling is switched off in Factory
+  config…".
+- At its highest with work waiting, the runner (`highestHold` in
+  `scaling.go`, not the pure `Scale`) adds a hold of kind `highest`: "Held
+  Builder-4: 3 is Builder's highest." in the Team size list, once, and
+  "Builder is no longer held." when it ends. It shows under Held now and on
+  the role, but not in the top bar's held line or the scaling sign: scaling
+  is on, the role is only full.
+- The Team size list has standing notes (`ScaleView.Notes`): no git, and
+  work waiting for the Lead, who runs as one.
+- The team line reads "Builder ×2 (1 to 3; started Builder-2: …)", and the
+  Lead's `task_list` always ends with it.
+- The Analyst's prompt names "Parts that can run side by side"; the Lead
+  files each as its own task and orders them.
+
 ## 18. Not in this design
 
 - Scaling the Lead, or several Leads.

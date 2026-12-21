@@ -196,3 +196,41 @@ func TestStartBackoff(t *testing.T) {
 		}
 	}
 }
+
+// With scaling switched off every role stays at its lowest: no copy starts
+// for waiting work, a copy below the lowest still starts, a pin is still
+// obeyed, and an idle extra copy stops after the idle wait.
+func TestScalingSwitchedOff(t *testing.T) {
+	later := t0.Add(10 * time.Minute)
+	off := func(in ScaleInput) ScaleInput { in.Off = true; return in }
+	pinned := func(r ScaleRole, n int) ScaleRole {
+		r.Pin = &ScalePin{N: n, By: "owner", At: t0}
+		return r
+	}
+	tests := []struct {
+		name string
+		in   ScaleInput
+		want string
+	}{
+		{"a stage waits and the copy is busy: no start, no hold",
+			off(input(t0, sRole("builder", 1, 3, 1, true))), ""},
+		{"below its lowest: still starts",
+			off(input(t0, sRole("analyst", 2, 3, 0, false))),
+			"Started Analyst-2: Analyst's lowest is 2."},
+		{"a pin is still obeyed",
+			off(input(t0, pinned(sRole("builder", 1, 3, 0, false), 2))),
+			"Started Builder-2: Builder is pinned at 2."},
+		{"an idle extra copy stops after the idle wait, and says why",
+			off(input(later, sRole("builder", 1, 3, 1, true, false))),
+			"Stopped Builder-2: scaling is switched off, so Builder stays at its lowest of 1."},
+		{"a busy extra copy is never stopped",
+			off(input(later, sRole("builder", 1, 3, 2, true, true))), ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := says(Scale(tc.in)); got != tc.want {
+				t.Fatalf("got\n%s\nwant\n%s", got, tc.want)
+			}
+		})
+	}
+}

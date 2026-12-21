@@ -156,6 +156,7 @@ type ConfigPatch struct {
 	SpendLimit *float64 `json:"spendLimit"`
 	Route      *bool    `json:"route"`
 	Auto       *bool    `json:"auto"`
+	Scaling    *bool    `json:"scaling"` // the team-wide scaling switch
 	// Scaling: the team cap in copies, the idle wait in minutes, and the
 	// slow-down point in percent of the daily limit.
 	TeamCap       *int     `json:"teamCap"`
@@ -249,6 +250,14 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 			f.st.Config.LeadFree[k] = true
 		} else {
 			delete(f.st.Config.LeadFree, k)
+		}
+	}
+	if p.Scaling != nil && f.st.Config.NoScale == *p.Scaling {
+		f.st.Config.NoScale = !*p.Scaling
+		if *p.Scaling {
+			f.scaleLogLine("", "Scaling was switched on, by you.")
+		} else {
+			f.scaleLogLine("", "Scaling was switched off, by you: every role stays at its lowest.")
 		}
 	}
 	if p.HandoverAt != nil {

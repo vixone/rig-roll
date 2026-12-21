@@ -1009,6 +1009,11 @@ type MemberInfo struct {
 	Hold     *ScaleHold `json:"hold,omitempty"`
 	ScaleWhy string     `json:"scaleWhy,omitempty"`
 	Waits    []string   `json:"waits"`
+	// Removable says the seat may be removed (Remove this seat): it is not
+	// the Lead and no stage names it. NearOf is the seat it is a near-copy
+	// of, whose notes its own would join, or "".
+	Removable bool   `json:"removable"`
+	NearOf    string `json:"nearOf,omitempty"`
 }
 
 // copyInfo describes one copy. Call with f.mu held.
@@ -1050,6 +1055,10 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{},
 		Waits: f.waitsFor(r.Name)}
 	if !info.Lead {
+		info.Removable = f.stageNaming(r.Name) == ""
+		if n := f.nearCopies()[r.Name]; n != "" {
+			info.NearOf = f.memberName(n)
+		}
 		if p := f.st.Pins[r.Name]; p != nil {
 			cp := *p
 			info.Pin = &cp
@@ -1190,6 +1199,8 @@ type Summary struct {
 	TeamCap       int     `json:"teamCap"`
 	IdleMinutes   float64 `json:"idleMinutes"`
 	SlowAtPercent int     `json:"slowAtPercent"`
+	// Scaling is the top bar's sign of whether scaling is on.
+	Scaling ScalingSign `json:"scaling"`
 }
 
 // PillRun is one running task in the pill's list: "T-31 build".
@@ -1224,8 +1235,8 @@ func (f *Factory) heldLine() (line, first string) {
 	var parts []string
 	for _, r := range f.roles {
 		h, ok := f.holds[r.Name]
-		if !ok {
-			continue
+		if !ok || h.Kind == "highest" {
+			continue // at its highest is said in Team size, not the top bar
 		}
 		n := len(f.lines[r.Name])
 		if n == 0 {
@@ -1255,6 +1266,7 @@ func (f *Factory) Summary() Summary {
 	c := f.st.Config
 	s.TeamCap, s.IdleMinutes, s.SlowAtPercent = c.teamCap(), c.idleWait().Minutes(), c.slowAt()
 	s.HeldLine, s.HeldItem = f.heldLine()
+	s.Scaling = f.scalingSign()
 	s.Runs = []PillRun{}
 	if s.LeadQueue == nil {
 		s.LeadQueue = []LeadTurnInfo{}
