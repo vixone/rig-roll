@@ -506,6 +506,7 @@ function connectHub() {
   if (hubES) return;
   hubES = new EventSource('/api/events');
   hubES.onmessage = () => soon('hub', loadHub, 100);
+  hubES.onopen = loadApp; // after a restart too: the page may be the older one
 }
 function connectFactory() {
   if (facES && facES.__fid === S.fid) return;
@@ -513,6 +514,7 @@ function connectFactory() {
   S.feeds = {}; S.partial = {};
   facES = new EventSource('/api/f/' + encodeURIComponent(S.fid) + '/events');
   facES.__fid = S.fid;
+  facES.onopen = loadApp;
   facES.onmessage = (msg) => {
     let e; try { e = JSON.parse(msg.data); } catch (x) { return; }
     onFactoryEvent(e);
@@ -2299,7 +2301,33 @@ function setResults() {
 // ---------- build and restart ----------
 // The running build against rig-roll's checkout, and the button that builds
 // the checkout and restarts the server on it.
-async function loadApp() { try { S.app = await api('GET', '/api/app'); render(); rebuildNote(S.app.note); } catch (e) { /* the server is restarting */ } }
+async function loadApp() {
+  try { S.app = await api('GET', '/api/app'); } catch (e) { return; /* the server is restarting */ }
+  if (!S.pageV) S.pageV = S.app.page;
+  const next = pageNext(S.pageV, S.app.page, typedSomething());
+  if (next === 'reload') { location.reload(); return; }
+  S.stale = next === 'ask';
+  render(); rebuildNote(S.app.note);
+}
+// A page left open while the server was rebuilt is the older page: it has
+// none of the new build's changes. pageNext says what to do with it, given
+// the page it was loaded as, the page the server serves now, and whether
+// the owner has something typed that a reload would lose.
+function pageNext(mine, served, typed) {
+  if (!mine || !served || mine === served) return 'keep';
+  return typed ? 'ask' : 'reload';
+}
+function typedSomething() {
+  if (S.modal || S.settings || S.edit) return true;
+  for (const k in S.drafts) if (S.drafts[k]) return true;
+  for (const k in S.atts) if (S.atts[k] && S.atts[k].length) return true;
+  return Array.prototype.some.call(document.querySelectorAll('textarea'), (t) => t.value.trim() !== '');
+}
+function stalePage() {
+  return h('div', { id: 'stale-page', role: 'status', style: 'flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid #FBBF24; background: #2A2110; color: #FDE68A; font-size: 13px' },
+    h('span', { style: 'flex: 1' }, 'rig-roll was rebuilt, and this page is still the older one. Send or copy what you typed, then reload.'),
+    h('button', { class: 'hv', onclick: () => location.reload(), style: 'height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid #FBBF24; background: transparent; color: #FDE68A; font-weight: 600' }, 'Reload page'));
+}
 // The line about a rebuild a Lead asked for shows once as a toast.
 function rebuildNote(note) {
   if (!note) return;
@@ -2432,6 +2460,7 @@ function draw() {
   const ceOld = document.getElementById('centre-scroll');
   const centreStick = !!ceOld && ceOld.scrollHeight - ceOld.scrollTop - ceOld.clientHeight < 80;
   const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: 100vh; min-height: 640px; display: flex; flex-direction: column; background: #0B0F17; color: #E6EBF4; font-family: \'IBM Plex Sans\', system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
+    S.stale ? stalePage() : null,
     behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
     S.modal === 'link' ? viewLinkForm() : null,
