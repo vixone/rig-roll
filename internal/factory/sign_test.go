@@ -35,7 +35,7 @@ func TestTheScalingSignInEachState(t *testing.T) {
 			"Scaling: on · 3 copies",
 			"rig-roll starts and stops copies of Builder and Reviewer by the work waiting, within each role's lowest and highest."},
 		{"on while another role is fixed", true, []signRole{fix(b(1, 3), 2, "owner"), r(0, 2)}, nil, 3, 6, "on",
-			"Scaling: on · 3 of 6 copies",
+			"Scaling: on · 3 of 6 copies · Builder is fixed at 2 by you",
 			"rig-roll starts and stops copies of Reviewer by the work waiting, within each role's lowest and highest."},
 		{"held by the cap", true, []signRole{b(1, 6)}, []ScaleHold{capHold}, 6, 6, "held",
 			"Scaling: on, held by the team cap of 6 · 6 of 6 copies", capHold.Wait},
@@ -47,13 +47,18 @@ func TestTheScalingSignInEachState(t *testing.T) {
 			"Scaling: on · 2 of 6 copies",
 			"rig-roll starts and stops copies of Builder by the work waiting, within each role's lowest and highest."},
 		{"all fixed", true, []signRole{fix(b(1, 3), 2, "owner"), fix(r(0, 2), 1, "lead"), signRole{Label: "Analyst", Lowest: 1, Highest: 1}}, nil, 4, 6, "fixed",
-			"Scaling: off · Builder is fixed at 2 by you, Reviewer is fixed at 1 by the Lead. Choose “rig-roll decides” to turn it on.",
+			"Scaling: on · Builder is fixed at 2 by you, Reviewer is fixed at 1 by the Lead · no other role has room to grow",
 			"Open Team size and choose “rig-roll decides” instead of “Fixed number” for Builder and Reviewer."},
+		// The starter team with Builder fixed: the switch is on, so the
+		// sign does not say off (T-60).
+		{"one role fixed, the others at 1 to 1", true, []signRole{signRole{Label: "Analyst", Lowest: 1, Highest: 1}, fix(b(1, 3), 4, "owner"), r(1, 1)}, nil, 5, 6, "fixed",
+			"Scaling: on · Builder is fixed at 4 by you · no other role has room to grow",
+			"Open Team size and choose “rig-roll decides” instead of “Fixed number” for Builder."},
 		{"no room", true, []signRole{b(1, 1), r(1, 1)}, nil, 3, 6, "noroom",
-			"Scaling: off · every role has the same lowest and highest.",
+			"Scaling: on · no role has room to grow: each has the same lowest and highest",
 			"Raise Highest for a role in Team size."},
 		{"no room, and a role fixed by hand (the rig-roll team)", true, []signRole{fix(b(1, 1), 2, "owner"), r(1, 1)}, nil, 4, 6, "noroom",
-			"Scaling: off · every role has the same lowest and highest.",
+			"Scaling: on · no role has room to grow: each has the same lowest and highest",
 			"Raise Highest for a role in Team size, and choose “rig-roll decides” for Builder (fixed at 2 by you)."},
 		{"switched off", false, []signRole{b(1, 3)}, []ScaleHold{capHold}, 3, 6, "off",
 			"Scaling: off · switched off in Factory config · 3 of 6 copies",
@@ -82,7 +87,7 @@ func TestTheSummaryCarriesTheScalingSign(t *testing.T) {
 	if _, err := f.SetPin("builder", ptr(2), "owner", "", false); err != nil {
 		t.Fatal(err)
 	}
-	if s := sign(); s.State != "fixed" || s.Text != "Scaling: off · Builder is fixed at 2 by you. Choose “rig-roll decides” to turn it on." {
+	if s := sign(); s.State != "fixed" || s.Text != "Scaling: on · Builder is fixed at 2 by you · no other role has room to grow" {
 		t.Fatalf("fixed: %+v", s)
 	}
 	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(false)}); err != nil {

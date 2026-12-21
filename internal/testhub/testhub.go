@@ -139,7 +139,9 @@ func Start(work, ownerHome string) (*Hub, error) {
 		return nil, err
 	}
 	henv := env("RIGROLL_HOME="+l.Home, "RIGROLL_PI="+fake, "FAKEPI_SCRIPT="+script)
+	fresh := false
 	if _, err := os.Stat(filepath.Join(l.Project, ".rig-roll")); err != nil {
+		fresh = true
 		// The first start: a scratch project with one factory on it.
 		g := func(args ...string) error {
 			return run(ctx, l.Project, henv, "git", append([]string{"-c", "user.name=Test hub", "-c", "user.email=testhub@localhost"}, args...)...)
@@ -156,6 +158,9 @@ func Start(work, ownerHome string) (*Hub, error) {
 		}
 		if err := run(ctx, l.Project, henv, exe, "new", "--project", l.Project, "--from", "starter", "--name", "Test team"); err != nil {
 			return nil, fmt.Errorf("The test hub's team could not be made: %w", err)
+		}
+		if err := writeNotes(l.Project); err != nil {
+			return nil, err
 		}
 	}
 	info := filepath.Join(l.Home, "server.json")
@@ -194,6 +199,12 @@ func Start(work, ownerHome string) (*Hub, error) {
 			resp.Body.Close()
 			if resp.StatusCode == 200 {
 				h.URL = url
+				if fresh {
+					if err := seedTasksAt(url); err != nil {
+						h.Stop()
+						return nil, fmt.Errorf("The test hub started but its seed tasks could not be added: %w", err)
+					}
+				}
 				return h, nil
 			}
 		}

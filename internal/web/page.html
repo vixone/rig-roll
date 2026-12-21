@@ -610,7 +610,7 @@ function enter() {
   else { connectHub(); loadHub(); connectFactory(); loadFactory(); }
   render();
 }
-function goHome() { S.view = 'home'; S.switcher = false; S.settings = null; syncAddress(true); enter(); }
+function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
   if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; }
   S.view = 'factory'; S.fid = id; S.toBottom = true; if (m) S.m = m; S.filter = 'all'; S.otherOpen = false;
@@ -852,7 +852,14 @@ async function launch() {
     openFactory(r.id, '', '');
   } catch (e) { nf.busy = false; nf.error = e.message; render(); }
 }
-function openSettings(page) { S.settings = page || 'agent'; S.settingsTop = true; S.pickFor = ''; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.noteOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); if (page === 'scale') loadScale(); render(); }
+// promptKeep guards unsaved text in the Prompt box. A step that would drop
+// it (Escape, Close, another page or member) is refused once with a note;
+// the same step again goes ahead. Typing or Save clears the note.
+function promptKeep() {
+  if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
+  S.promptLeave = true; render(); return true;
+}
+function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.settingsTop = true; S.pickFor = ''; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.noteOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); if (page === 'scale') loadScale(); render(); }
 async function loadNotes() {
   const m = S.m;
   try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
@@ -925,7 +932,7 @@ function showColumns() { S.chatFull = false; S.showList = true; S.showChat = tru
 // openItem picks a member and opens one of their items in the three columns,
 // as if the owner had clicked them by hand.
 function openItem(member, item) { showColumns(); S.reveal = item; S.open[member] = item; pickMember(member); }
-function pickMember(name) { S.toBottom = true; S.m = name; S.filter = 'all'; S.otherOpen = false; S.edit = null; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(); render(); }
+function pickMember(name) { if (name !== S.m && promptKeep()) return; S.toBottom = true; S.m = name; S.filter = 'all'; S.otherOpen = false; S.edit = null; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(); render(); }
 function pickItem(id) { S.toBottom = true; S.open[S.m] = id; S.otherOpen = false; S.edit = null; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
 
 // ---------- hotkeys ----------
@@ -940,6 +947,7 @@ document.addEventListener('keydown', (ev) => {
       const c = back && connEl(back); if (c) c.focus();
     }
     else if (S.appOpen) { ev.preventDefault(); S.appOpen = false; render(); }
+    else if (S.settings && promptKeep()) ev.preventDefault();
     else if (S.settings || S.switcher || (S.modal && !S.nf.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
     else if (typing) ev.target.blur();
     return;
@@ -1759,9 +1767,12 @@ function removeSeatText(m) {
     (m.nearOf ? 'Its notes are added to ' + m.nearOf + "'s notes. " : 'Its notes are kept in the retired folder. ') +
     'Its files move to .rig-roll/retired/' + m.name + '/; you can put it back from there by hand.';
 }
-// One copy's chip: "Builder-2 · T-31 build", or its state when it has no task.
+// One copy's chip: "Builder-2 · T-31 build", or its state when it has no
+// task. A copy rig-roll started is ready even before its Pi runs (Pi starts
+// with its first task), so it never says "not started" beside the log's
+// "Started Builder-2".
 function copyChip(c) {
-  return c.displayName + ' · ' + (c.task ? c.task + (c.stage ? ' ' + c.stage : '') : (c.status === 'working' ? 'working' : c.running ? 'idle' : 'not started'));
+  return c.displayName + ' · ' + (c.task ? c.task + (c.stage ? ' ' + c.stage : '') : (c.status === 'working' ? 'working' : c.running ? 'idle' : 'ready, no task yet'));
 }
 // The copies of a role above its live pane. With several, each is a chip
 // and choosing one shows only what that copy did; with one, a plain line;
@@ -1825,7 +1836,7 @@ const SCALE_DECIDES = 'rig-roll decides', SCALE_FIXED = 'Fixed number';
 // copyNow says what one copy does now, for the status line.
 function copyNow(c) {
   if (c.task) return c.displayName + ' on ' + c.task + (c.stage ? ' ' + c.stage : '');
-  return c.displayName + (c.running ? ' has no task yet' : ' is starting');
+  return c.displayName + (c.running ? ' has no task yet' : ' is ready, no task yet');
 }
 // scaleStatus is the status line under a seat's scale control: what runs
 // now and who decides, in plain words. off: scaling is switched off for the
@@ -1834,14 +1845,14 @@ function scaleStatus(mem, off) {
   if (mem.lead) return 'The Lead always runs as one.';
   if (isOff(mem)) return offText(mem) + '. No work goes to this seat.' + (mem.hold ? ' ' + mem.hold.wait : '');
   const cs = mem.copies || [], p = mem.pin, lo = mem.lowest, hi = mem.highest;
-  const up = cs.filter((c) => c.running).length;
-  const parts = [cs.length ? up + ' ' + (up === 1 ? 'copy' : 'copies') + ' running: ' + cs.map(copyNow).join(', ') + '.' : 'No copy is running. One starts when work comes.'];
+  const parts = [cs.length ? cs.length + ' ' + (cs.length === 1 ? 'copy' : 'copies') + ': ' + cs.map(copyNow).join(', ') + '.' : 'No copy is running. One starts when work comes.'];
   const same = typeof lo === 'number' && lo === hi;
   if (p) {
     const who = p.by === 'lead' ? 'the Lead' : 'you';
     const past = p.n > hi ? ', which is above Highest (' + hi + ')' : p.n < lo ? ', which is below Lowest (' + lo + ')' : '';
     parts.push('Fixed at ' + p.n + ' by ' + who + past + (p.why ? ': ' + String(p.why).replace(/\.$/, '') : '') + '.');
     if (past) parts.push('A number you fix can go past the range; the Lead\'s cannot.');
+    if (cs.length > p.n) parts.push(cs.length + ' run, fixed at ' + p.n + ': an idle copy stops at once; a working one finishes its stage first, then stops.');
   } else if (off) {
     parts.push('Scaling is switched off for the team, so it stays at Lowest (' + lo + '). The Scaling switch is at the top of Settings, Team size.');
   } else if (same) {
@@ -1933,7 +1944,7 @@ function scaleEditor(mem, where) {
   };
   const auto = d.mode === 'auto', fixed = d.mode === 'fixed';
   return h('div', { class: 'scale-ctl', style: 'display: flex; flex-direction: column; gap: 8px' },
-    h('div', { role: 'radiogroup', 'aria-label': 'Who decides how many copies of ' + mem.displayName + ' run', style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+    h('div', { role: 'radiogroup', 'aria-label': 'Who decides how many copies of ' + mem.displayName + ' run. Saved: ' + scaleChoice(mem), style: 'display: flex; gap: 8px; flex-wrap: wrap' },
       choice('auto', SCALE_DECIDES,
         h('div', { class: 'scale-range', style: 'display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #C3CCDA' },
           h('div', { style: 'display: flex; align-items: flex-start; flex-wrap: wrap; column-gap: 8px; row-gap: 4px' },
@@ -1979,7 +1990,7 @@ function scaleHeadline(mem, d) {
 // choice and the status, Remove this seat, and the editor behind Change
 // (open by itself while a change is not saved).
 function scaleControl(mem, pad) {
-  const box = (...kids) => h('div', { 'aria-label': 'Copies of ' + mem.displayName, style: 'display: flex; flex-direction: column; gap: 6px; padding: 6px ' + pad + ' 8px; border-bottom: 1px solid #232C3D' }, kids);
+  const box = (...kids) => h('div', { 'aria-label': 'Copies of ' + mem.displayName + ': ' + scaleChoice(mem), style: 'display: flex; flex-direction: column; gap: 6px; padding: 6px ' + pad + ' 8px; border-bottom: 1px solid #232C3D' }, kids);
   if (mem.lead) return box(scaleEditor(mem, 'tab'));
   const d = S.scaleDraft[mem.name], open = !!S.scaleOpen[mem.name] || !!(d && draftChanged(d)) || !!(S.scaleAsk && S.scaleAsk.role === mem.name);
   return box(
@@ -2230,7 +2241,7 @@ function viewSettings() {
             h('span', { style: 'color: #9AA6BA; font-size: 13px' }, meta[1])),
           h('div', { style: 'display: flex; align-items: center; gap: 10px' },
             S.saved ? h('span', { style: 'font-size: 13px; color: #4ADE80' }, S.saved) : null,
-            h('button', { class: 'hv', onclick: () => { S.settings = null; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' })))),
+            h('button', { class: 'hv', onclick: () => { if (promptKeep()) return; S.settings = null; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' })))),
         h('div', { id: 'set-body', style: 'flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 0 24px 24px' }, // the top gap is inside, so sticky headers sit at the very top
           h('div', { style: 'padding-top: 18px' }, pb.body)),
         pb.footer ? h('div', { style: 'flex: none; padding: 12px 24px; border-top: 1px solid #232C3D; background: #131A27' }, pb.footer) : null)));
@@ -2301,7 +2312,9 @@ function modelPicker(o) {
   const curRow = o.current ? (ranked.find((r) => r.id === o.current) || { mo: curMo || { provider: '', id: o.current, name: '' }, id: o.current, idIdx: [], nameIdx: [], miss: searching }) : null;
   const rows = ranked.filter((r) => r.id !== o.current);
   const sel = Math.max(0, Math.min(S.modelSel || 0, rows.length - 1)), lit = searching || !!S.modelArrow;
-  const pick = (r) => { S.modelQ = ''; S.modelSel = 0; S.modelArrow = false; o.onPick(r.id, r.mo); };
+  // A pick empties the search box itself too: the box keeps its own value
+  // across a redraw, so clearing S.modelQ alone left the typed text there.
+  const pick = (r) => { S.modelQ = ''; S.modelSel = 0; S.modelArrow = false; const box = document.getElementById(qid); if (box) box.value = ''; o.onPick(r.id, r.mo); };
   const row = (r, isCur, isSel) => h('button', { class: 'hv', 'data-mrow': isSel ? 'sel' : null, onclick: () => pick(r), 'aria-pressed': String(isCur), style: 'display: flex; align-items: center; gap: 12px; flex: 0 0 auto; text-align: left; min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid ' + (isCur ? o.color : isSel ? '#9AA6BA' : '#334056') + '; background: ' + (isCur ? o.tint : isSel ? '#161D2B' : '#0B0F17') },
     h('span', { style: 'width: 14px; height: 14px; flex: 0 0 auto; border-radius: 50%; box-sizing: border-box; border: 4px solid ' + (isCur ? o.color : '#334056') + '; background: #0B0F17' }),
     h('span', { class: 'mono', style: 'font-size: 13px; overflow-wrap: anywhere; color: #C3CCDA' }, markMatch(r.id, r.idIdx)),
@@ -2332,6 +2345,7 @@ const PROMPT_SECS = [
   ['done', 'When the work counts as done', 2, 'The tests pass, the reviewer has approved, and the person has been told.'],
   ['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.']
 ];
+const PROMPT_LEAVE = 'This prompt has changes that are not saved. Press Save prompt to keep them, or do the same again (Escape, Close, another page) to leave without saving.';
 function setPrompt(mem) {
   if (!S.prompt || S.promptFor !== mem.name) return h('span', { style: 'color: #9AA6BA' }, 'Reading the prompt…');
   const sec = S.prompt.sections;
@@ -2341,8 +2355,8 @@ function setPrompt(mem) {
       return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
         h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px' },
           h('label', { for: 'ps-' + d[0], style: 'font-weight: 600' }, d[1]),
-          !val ? h('button', { class: 'hv', onclick: () => { sec[d[0]] = d[3]; S.prompt.dirty = true; render(); }, style: 'height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, 'Start from the example') : null),
-        h('textarea', { id: 'ps-' + d[0], rows: String(Math.max(d[2], Math.min(14, val.split('\n').length + 1))), value: val, oninput: (ev) => { sec[d[0]] = ev.target.value; S.prompt.dirty = true; soon('pd', render, 300); }, placeholder: d[3], style: 'box-sizing: border-box; width: 100%; resize: vertical; max-height: 40vh; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }));
+          !val ? h('button', { class: 'hv', onclick: () => { sec[d[0]] = d[3]; S.prompt.dirty = true; S.promptLeave = false; render(); }, style: 'height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, 'Start from the example') : null),
+        h('textarea', { id: 'ps-' + d[0], rows: String(Math.max(d[2], Math.min(14, val.split('\n').length + 1))), value: val, oninput: (ev) => { sec[d[0]] = ev.target.value; S.prompt.dirty = true; if (S.promptLeave) { S.promptLeave = false; render(); } else soon('pd', render, 300); }, placeholder: d[3], style: 'box-sizing: border-box; width: 100%; resize: vertical; max-height: 40vh; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }));
     }));
 }
 // promptSave is the Prompt page's footer: where it is saved and the Save.
@@ -2350,8 +2364,9 @@ function promptSave(mem) {
   if (!S.prompt || S.promptFor !== mem.name) return null;
   const sec = S.prompt.sections;
   return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
+      S.promptLeave && S.prompt.dirty ? h('span', { id: 'prompt-leave', role: 'alert', style: 'flex: 1 1 100%; font-size: 13px; color: #FCD34D' }, PROMPT_LEAVE) : null,
       h('span', { style: 'font-size: 12px; color: #9AA6BA; flex: 1' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
-      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { await patchMember(mem.name, { sections: sec }, 'Prompt saved. It applies from the next message.'); S.prompt.dirty = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
+      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { await patchMember(mem.name, { sections: sec }, 'Prompt saved. It applies from the next message.'); S.prompt.dirty = false; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
 }
 function setTools(mem) {
   const off = mem.toolsOff || [];
@@ -2425,11 +2440,11 @@ function setScale() {
   const sg = f.scaling;
   const waiting = {}; (v.roles || []).forEach((r) => { waiting[r.name] = r.waiting; });
   const seat = (m) => {
-    const up = (m.copies || []).filter((c) => c.running).length, w = waiting[m.name] || 0;
+    const up = (m.copies || []).length, w = waiting[m.name] || 0;
     return card(
       h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
         h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-weight: 600' }, h('span', { style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + memberLook(m).color }), m.displayName),
-        h('span', { class: 'seat-now', style: 'font-size: 12px; color: #9AA6BA' }, up + ' running now' + (w ? ' · ' + w + (w === 1 ? ' stage waits' : ' stages wait') : '')),
+        h('span', { class: 'seat-now', style: 'font-size: 12px; color: #9AA6BA' }, up + (up === 1 ? ' copy' : ' copies') + ' now' + (w ? ' · ' + w + (w === 1 ? ' stage waits' : ' stages wait') : '')),
         h('span', { class: 'scale-head', style: 'font-size: 12px; color: ' + (S.scaleDraft[m.name] && draftChanged(S.scaleDraft[m.name]) ? '#FCD34D' : m.pin ? '#E6EBF4' : '#9AA6BA') }, '· ' + scaleHeadline(m, S.scaleDraft[m.name])),
         m.removable ? h('button', { class: 'hv', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team', style: 'margin-left: auto; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid rgba(248,113,113,.45); background: transparent; font-size: 12px; color: #FCA5A5; white-space: nowrap' }, 'Remove this seat') : null),
       scaleEditor(m, 'size'));
@@ -2471,7 +2486,7 @@ function scaleHelp(f) {
   return [
     'rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap.',
     'A copy with nothing to do stops after ' + idle + ' ' + (idle === 1 ? 'minute' : 'minutes') + '. It never stops in the middle of a stage, and a seat never drops below Lowest.',
-    'A fixed number switches rig-roll\'s choice off for that seat. It runs exactly that many; copies that are busy finish first.',
+    'A fixed number switches rig-roll\'s choice off for that seat. It runs exactly that many: below the copies running, an idle copy stops at once and a working one finishes its stage first, then stops.',
     'Money: past ' + slow + '% of the daily limit no extra copies start; at the limit the factory pauses and asks you.',
     'You can change anything, even past Highest after a confirm. The Lead can only fix a number inside the range, and cannot change what you fixed.'];
 }
@@ -2504,12 +2519,14 @@ function limitFields(f) {
     ['cfg-limit', 'Spend limit', cfgInput('cfg-limit', String(f.baseLimit === undefined ? 10 : f.baseLimit), 'cfgLimit', '10', { label: 'Spend limit (USD per day)', min: '0', step: 'any' }), 'USD per day; 0 for none. Today: ' + money(f.spend || 0) + ' of ' + (f.spendLimit ? money(f.spendLimit) : 'no limit') + '. At the limit the factory pauses and asks you.']];
 }
 function setFactory(f) {
-  const row = (k, v) => h('div', { style: 'display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
-    h('span', { style: 'flex: 0 0 140px; color: #9AA6BA; font-size: 13px' }, k), v instanceof Node ? v : h('span', { class: 'mono', style: 'flex: 1 1 240px; min-width: 0; font-size: 13px; word-break: break-word' }, v));
+  // A row with a field (forId) gets a real label: clicking it puts the
+  // cursor in the field, and the field is named by it.
+  const row = (k, v, forId) => h('div', { style: 'display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
+    h(forId ? 'label' : 'span', { for: forId || null, style: 'flex: 0 0 140px; color: #9AA6BA; font-size: 13px' }, k), v instanceof Node ? v : h('span', { class: 'mono', style: 'flex: 1 1 240px; min-width: 0; font-size: 13px; word-break: break-word' }, v));
   const input = cfgInput;
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
-      row('Name', input('cfg-name', f.name || '', 'cfgName')),
+      row('Name', input('cfg-name', f.name || '', 'cfgName'), 'cfg-name'),
       row('Address', f.address || ''),
       row('Project folder', f.project || ''),
       row('Works in', f.git ? (f.work + ' (a git worktree; each task gets its own branch)') : f.project + ' itself: it is not a git repository, so there is no branch to review and no merge card.'),
@@ -2517,16 +2534,16 @@ function setFactory(f) {
       row('Template', f.template || ''),
       row('Blueprint', (f.stages || []).join(' → ')),
       row('Members', members().map((m) => m.name).join(', ')),
-      row('Check command', input('cfg-check', f.check || '', 'cfgCheck', 'go test ./... && go vet ./...')),
+      row('Check command', input('cfg-check', f.check || '', 'cfgCheck', 'go test ./... && go vet ./...'), 'cfg-check'),
       row('', 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.'),
-      row('Mission', input('cfg-mission', f.mission || '', 'cfgMission', 'mission-abcd')),
+      row('Mission', input('cfg-mission', f.mission || '', 'cfgMission', 'mission-abcd'), 'cfg-mission'),
       row('', h('span', { id: 'cfg-mission-state', style: 'font-size: 13px' }, missionText(f))),
-      limitFields(f).map((x) => [row(x[1], x[2]), row('', x[3])]),
+      limitFields(f).map((x) => [row(x[1], x[2], x[0]), row('', x[3])]),
       row('', 'See Team size for each seat\'s copies, what changed and why. Scaling off: every seat stays at its Lowest; a copy that ends is still replaced.'),
       row('Scaling', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-scaling', checked: !(f.scaling && !f.scaling.enabled), onchange: (ev) => patchConfig({ scaling: ev.target.checked }) }), 'rig-roll adds copies when work waits, within each seat\'s Lowest and Highest')),
       row('Auto mode', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-auto', checked: !!f.auto, onchange: (ev) => patchConfig({ auto: ev.target.checked }) }), 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck)')),
       row('Small route', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-route', checked: !!f.route, onchange: (ev) => patchConfig({ route: ev.target.checked }) }), 'The Lead may send small work straight to the builder and the check')),
-      row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000', { label: 'Fresh start at (tokens)', min: '0', buttons: false })),
+      row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000', { label: 'Fresh start at (tokens)', min: '0', buttons: false }), 'cfg-handover'),
       row('Sessions', 'Working members start a new Pi session for each task; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. Below that, Pi summarises older messages on its own when the context is nearly full.'),
       row('Agent runner', 'pi --mode rpc'),
       (f.warnings || []).length ? row('Ignored', h('span', { style: 'font-size: 13px; color: #FBBF24' }, f.warnings.join(' '))) : null),

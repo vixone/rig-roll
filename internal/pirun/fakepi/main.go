@@ -89,6 +89,36 @@ func modelObj() map[string]any {
 	return map[string]any{"id": modelID, "name": modelID, "provider": provider, "input": []string{"text", "image"}, "contextWindow": 200000, "reasoning": true}
 }
 
+// fakeModels is the model list: a few providers, a long name, one with no
+// name and several that match "opus", so the model search has work to do.
+func fakeModels() []any {
+	m := func(provider, id, name string, window int, reasoning bool) any {
+		o := map[string]any{"id": id, "provider": provider, "input": []string{"text", "image"}, "contextWindow": window, "reasoning": reasoning}
+		if name != "" {
+			o["name"] = name
+		}
+		return o
+	}
+	return []any{
+		m("anthropic", "claude-haiku-4-5", "Claude Haiku 4.5", 200000, true),
+		m("anthropic", "claude-sonnet-4-5", "Claude Sonnet 4.5", 200000, true),
+		m("anthropic", "claude-opus-4-1", "Claude Opus 4.1", 200000, true),
+		m("anthropic", "claude-opus-4-5", "Claude Opus 4.5", 200000, true),
+		m("anthropic", "claude-opus-4-5-long-context-preview-with-a-very-long-name", "Claude Opus 4.5 (long context preview, with a name long enough to wrap in the list)", 1000000, true),
+		m("anthropic", "claude-3-5-haiku-latest", "", 200000, false),
+		m("openai", "gpt-5", "GPT-5", 400000, true),
+		m("openai", "gpt-5-mini", "GPT-5 mini", 400000, true),
+		m("openai", "gpt-4.1", "GPT-4.1", 1000000, false),
+		m("openai", "o3", "o3", 200000, true),
+		m("openai", "o4-mini", "o4-mini", 200000, true),
+		m("openrouter", "anthropic/claude-opus-4", "Anthropic: Claude Opus 4", 200000, true),
+		m("openrouter", "google/gemini-2.5-pro", "Google: Gemini 2.5 Pro", 1048576, true),
+		m("openrouter", "deepseek/deepseek-r1", "DeepSeek: R1", 128000, true),
+		m("openrouter", "meta-llama/llama-4-maverick", "Meta: Llama 4 Maverick", 1048576, false),
+		m("openrouter", "mistralai/mistral-large", "Mistral Large", 128000, false),
+	}
+}
+
 // levelsFor is the thinking levels a model offers: like Pi, xhigh only for
 // some models (here the ones called sonnet).
 func levelsFor(id string) []string {
@@ -302,10 +332,7 @@ func command(line []byte) {
 		respond(id, typ, true, map[string]any{"sessionId": sessID, "cost": cst, "tokens": map[string]any{"total": 1000 * sess.Turns},
 			"contextUsage": map[string]any{"tokens": 1000 * (sess.Turns + 1), "contextWindow": 200000, "percent": 0.5 * float64(sess.Turns+1)}}, "")
 	case "get_available_models":
-		respond(id, typ, true, map[string]any{"models": []any{
-			map[string]any{"id": "claude-haiku-4-5", "name": "Claude Haiku 4.5", "provider": "anthropic", "input": []string{"text", "image"}, "contextWindow": 200000, "reasoning": true},
-			map[string]any{"id": "claude-sonnet-4-5", "name": "Claude Sonnet 4.5", "provider": "anthropic", "input": []string{"text", "image"}, "contextWindow": 200000, "reasoning": true},
-		}}, "")
+		respond(id, typ, true, map[string]any{"models": fakeModels()}, "")
 	case "set_model":
 		mu.Lock()
 		provider, _ = c["provider"].(string)
