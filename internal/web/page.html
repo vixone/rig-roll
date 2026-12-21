@@ -2155,7 +2155,7 @@ function viewNewFactory() {
             h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: #E6EBF4' }, h('span', { class: 'live', style: 'width: 10px; height: 10px; border-radius: 50%; background: #FBBF24' }), h('span', null, t)))))
       : nf.mode === 'chat' ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
         builderChat('Factory builder', 'What should this factory do? Describe the work in a sentence or two, and name the folder it should work in if you know it.',
-          'For example: research note-taking apps and write up what we should copy, in ~/code/notes-research', 'Working out a team'),
+          'For example: research note-taking apps and write up what we should copy, in ' + (S.app && S.app.container ? '/projects/notes-research' : '~/code/notes-research'), 'Working out a team'),
         h('button', { class: 'hv', onclick: () => { nf.mode = 'form'; render(); }, style: 'align-self: flex-start; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #131A27; color: #9AA6BA; font-size: 13px' }, 'Pick a template myself'))
       : h('div', { style: 'display: flex; flex-direction: column; gap: 18px' },
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
@@ -2166,7 +2166,7 @@ function viewNewFactory() {
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
           h('label', { for: 'nf-folder', style: 'font-size: 13px; font-weight: 500' }, 'Project folder'),
           h('input', { id: 'nf-folder', value: nf.folder, oninput: (ev) => { nf.folder = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
-          h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'The team reads and changes files in this folder. In a git repository it works on its own branches in a worktree.')),
+          h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'The team reads and changes files in this folder. In a git repository it works on its own branches in a worktree.' + (S.app && S.app.container ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : ''))),
         h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
           h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Template'),
           tpls.map((t) => { const on = nf.tpl === t.id; return h('button', { class: 'hv', onclick: () => { nf.tpl = t.id; render(); }, 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid ' + (on ? '#7DB7FF' : '#334056') + '; background: ' + (on ? 'rgba(125,183,255,.08)' : '#0B0F17') },
@@ -2929,7 +2929,7 @@ function imageButton() {
       style: 'display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid #334056; color: #9AA6BA; background: #101622' }, 'In Docker'),
     S.appOpen ? h('div', { role: 'dialog', 'aria-label': 'rig-roll in Docker', style: 'position: absolute; right: 0; top: 38px; z-index: 50; width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
       h('div', { style: 'font-weight: 600' }, 'rig-roll in Docker'),
-      h('div', { id: 'docker-update', style: 'font-size: 13px' }, DOCKER_UPDATE + '.'),
+      h('div', { id: 'docker-update', style: 'font-size: 13px' }, 'Update by rebuilding the image: ', h('code', { class: 'mono', style: 'white-space: nowrap' }, 'git pull'), ', then ', h('code', { class: 'mono', style: 'white-space: nowrap' }, 'docker compose up --build'), '.'),
       h('div', { id: 'docker-browser', style: 'font-size: 12px; color: #9AA6BA' }, DOCKER_BROWSER),
       h('div', { style: 'display: flex; justify-content: flex-end' },
         h('button', { class: 'hv', onclick: () => { S.appOpen = false; render(); }, style: 'height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #101622; color: #E6EBF4' }, 'Close'))) : null);
