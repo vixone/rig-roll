@@ -136,6 +136,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 	files, target, before := c.Files, c.Target, c.Before
 	msg := fmt.Sprintf("Merge %s into %s", target, it.Branch)
 	work := f.workOf(it)
+	gen := it.Gen
 	f.mu.Unlock()
 	problem := ""
 	if m := worktree.Markers(work, files); len(m) > 0 {
@@ -153,6 +154,9 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.moved(it, gen, "check of the clash fix") {
+		return false, nil
+	}
 	switch {
 	case problem == "":
 		c.Solved, c.Account, c.Problem = true, r.Handover, ""

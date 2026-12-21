@@ -57,6 +57,9 @@ type Run struct {
 	// Criteria are the Lead's acceptance criteria, set when the task
 	// starts (brief.go).
 	Criteria []Criterion `json:"criteria,omitempty"`
+	// Skipped are the stages a move by hand to the merge skipped; the merge
+	// card names them (lanes.go).
+	Skipped []string `json:"skipped,omitempty"`
 }
 
 // ConflictFix is a merge that was refused for a conflict and sent back to
@@ -346,10 +349,20 @@ func (f *Factory) drive(id string) {
 	// another: make it ready on this task's branch first.
 	f.mu.Lock()
 	if it := f.items[id]; it != nil && it.Run != nil && it.Run.Step != "start" {
-		if err := f.prepareWork(it); err != nil {
-			it.Run.Paused = "stopped"
-			it.Summary = "Stopped: " + err.Error()
-			f.saveItem(it)
+		var err error
+		if f.git && it.Branch != "" && it.Work != "" && !worktree.BranchExists(f.Project, it.Branch) {
+			// Made again from its base it would lose the work: the owner
+			// decides (rule k).
+			err = fmt.Errorf("its branch %s is gone", it.Branch)
+		} else {
+			err = f.prepareWork(it)
+		}
+		if err != nil {
+			// The lane it was in cannot run: the owner decides (rule k).
+			why := strings.TrimSuffix(strings.TrimSpace(err.Error()), ".")
+			f.toOwner(it, fmt.Sprintf("%s cannot go on at %s: its folder or branch cannot be made (%s). Start it again from today's base on a new branch?", id, where(it.Run), why),
+				[]string{"Yes starts it again on a new branch from today's base; the old branch is kept.", "No leaves it stopped.", "Other: your words go with the run, which tries again where it was."}, "start",
+				"Its folder or branch cannot be made: "+why+".")
 			f.mu.Unlock()
 			return
 		}
@@ -455,6 +468,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 		it.Summary = fmt.Sprintf("%s is on %s (%s).", f.workerLabel(m), wi.ID, stage.Name)
 		f.saveItem(it)
 		f.saveState()
+		g := it.Gen
 		if m.Name != lead {
 			// The Lead's turn sets these when it runs (leadq.go).
 			m.mu.Lock()
@@ -487,6 +501,9 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			return m, "", false, errClosed
 		}
 		f.mu.Lock()
+		if f.moved(it, g, "stage hand-over") {
+			return nil, "", false, nil
+		}
 		why := failedTry(reply, err)
 		if aborted || why == "" || try >= tries {
 			return m, reply, aborted, err
@@ -509,7 +526,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			return m, "", false, errClosed
 		}
 		f.mu.Lock()
-		if it.Run != run || run.Paused != "" || it.State == "done" {
+		if it.Run != run || run.Paused != "" || it.State == "done" || f.moved(it, g, "try of a stage") {
 			return nil, "", false, nil
 		}
 	}
@@ -570,7 +587,9 @@ func (f *Factory) step(id string) (bool, error) {
 			}
 			r.Base = base
 			r.BaseCommit, _ = worktree.Head(f.Project, base)
-			it.Branch = "rig-roll/" + it.ID + "-" + worktree.Slug(it.Title)
+			if it.Branch == "" {
+				it.Branch = f.newBranch(it)
+			}
 			it.Work = taskWork(it.ID)
 		}
 		if f.git {
@@ -633,10 +652,11 @@ func (f *Factory) step(id string) (bool, error) {
 				return true, nil
 			}
 			// The reviewer judges rig-roll's own check and the full diff.
+			g := it.Gen
 			f.mu.Unlock()
 			f.checkBranch(id)
 			f.mu.Lock()
-			if stoppedByHand(it) || f.isClosed() {
+			if stoppedByHand(it) || f.isClosed() || f.moved(it, g, "check before the review") {
 				// Closed meanwhile (a restart): the check was stopped and
 				// this step runs again after the restart.
 				f.mu.Unlock()
@@ -734,6 +754,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		r.Fresh = false
+		r.Skipped = dropName(r.Skipped, stage.Name)
 		r.Handover, r.From = reply, who
 		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: since(r.Started), Waited: waited})
 		f.keepHandover(it, stage.Name, who, reply)
@@ -802,11 +823,12 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		prompt := f.gatePrompt(it, stage, g)
+		gen := it.Gen
 		f.mu.Unlock()
 		q, ev, ask, err := f.askLeadGate(it.ID, prompt, g)
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		if stoppedByHand(it) {
+		if stoppedByHand(it) || f.moved(it, gen, "Lead answer (gate)") {
 			return false, nil
 		}
 		if err != nil {
@@ -832,6 +854,7 @@ func (f *Factory) step(id string) (bool, error) {
 		} else {
 			prompt = f.sizePrompt(it)
 		}
+		gen := it.Gen
 		f.mu.Unlock()
 		var route, reply string
 		var err error
@@ -842,7 +865,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		if stoppedByHand(it) {
+		if stoppedByHand(it) || f.moved(it, gen, "Lead answer (size)") {
 			return false, nil
 		}
 		if err != nil {
@@ -917,11 +940,12 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		prompt := f.routePrompt(it, from, edges)
+		gen := it.Gen
 		f.mu.Unlock()
 		next, err := f.askLeadRoute(it.ID, prompt, edges, f.routeImages(r, from))
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		if stoppedByHand(it) {
+		if stoppedByHand(it) || f.moved(it, gen, "Lead answer (route)") {
 			return false, nil
 		}
 		if err != nil {
@@ -951,11 +975,12 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		prompt := f.reportPrompt(it)
+		gen := it.Gen
 		f.mu.Unlock()
 		reply, aborted, err := f.leadTurn(id, "report", prompt, nil, false)
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		if stoppedByHand(it) {
+		if stoppedByHand(it) || f.moved(it, gen, "Lead answer (report)") {
 			return false, nil
 		}
 		if err != nil {
@@ -996,10 +1021,12 @@ func (f *Factory) step(id string) (bool, error) {
 			d.Used = true
 			switch d.Answer {
 			case "yes":
+				it.Merging = true // no move while the merge runs (rule e)
 				f.mu.Unlock()
 				err := worktree.Merge(f.Project, it.Branch)
 				f.mu.Lock()
 				defer f.mu.Unlock()
+				it.Merging = false
 				var ce *worktree.ConflictError
 				if errors.As(err, &ce) && f.sendBack(it, ce) {
 					f.saveItem(it)
@@ -1012,6 +1039,7 @@ func (f *Factory) step(id string) (bool, error) {
 				} else {
 					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
 					it.Summary = "Merged into " + r.Base + "."
+					r.Skipped = nil
 					it.Ended = EndMerged
 					it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
 				}
@@ -1044,6 +1072,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		branch, base, conv, baseCommit := it.Branch, r.Base, it.ID, r.BaseCommit
+		gen := it.Gen
 		f.mu.Unlock()
 		rewritten := baseCommit != "" && !worktree.Contains(f.Project, branch, baseCommit)
 		check := f.checkBranch(conv)
@@ -1051,7 +1080,7 @@ func (f *Factory) step(id string) (bool, error) {
 		changes, _ := worktree.Numstat(f.Project, base, branch)
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		if stoppedByHand(it) || f.isClosed() {
+		if stoppedByHand(it) || f.isClosed() || f.moved(it, gen, "check before the merge card") {
 			// Closed meanwhile (a restart): no card without its check;
 			// this step runs again after the restart.
 			return false, nil
@@ -1086,6 +1115,7 @@ func (f *Factory) step(id string) (bool, error) {
 			ev = append(ev, "No check command is set for this factory, so nothing was run.")
 		}
 		ev = conflictEvidence(r.Conflict, ev)
+		ev = append(f.skippedEvidence(it), ev...)
 		r.Conflict = nil
 		if r.MergeFrom != "" {
 			r.MergeWaited += since(r.MergeFrom)

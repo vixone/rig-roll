@@ -59,6 +59,24 @@ type Item struct {
 	// Edits are the earlier titles and requests of a task edited before
 	// it started, oldest first.
 	Edits []Edit `json:"edits,omitempty"`
+	// Lane is where the task sits on the board, one lane at a time; only
+	// lanes.go sets it (docs/superpowers/specs/2026-12-22-lanes-design.md).
+	// LaneWhy says why in plain words, LaneOwner who acts next (a copy, a
+	// role, the Lead, you or rig-roll), LaneAt since when. LanePrev is the
+	// lane it was stopped in, for Continue. Gen counts the moves: an answer
+	// from before the last move is dropped. Repairs counts the watchdog's
+	// repairs since the last move. Needs are the tasks it waits for.
+	Lane      string   `json:"lane,omitempty"`
+	LaneWhy   string   `json:"laneWhy,omitempty"`
+	LaneOwner string   `json:"laneOwner,omitempty"`
+	LaneAt    string   `json:"laneAt,omitempty"`
+	LanePrev  string   `json:"lanePrev,omitempty"`
+	Gen       int      `json:"gen,omitempty"`
+	Repairs   int      `json:"repairs,omitempty"`
+	Needs     []string `json:"needs,omitempty"`
+	// Merging is set, never saved, while rig-roll merges the branch into
+	// the owner's checkout: no move is made meanwhile.
+	Merging bool `json:"-"`
 }
 
 // Block is one message in an item's read view.
@@ -105,6 +123,11 @@ type Decision struct {
 	Args   string `json:"args,omitempty"`
 	// Result is what came of an approve card's Yes.
 	Result string `json:"result,omitempty"`
+	// Gen is the task's move count the card was raised at (lanes.go): an
+	// answer after a later move is dropped. Resume "start" makes Yes on a
+	// card of kind lane start the task again on a new branch.
+	Gen    int    `json:"gen,omitempty"`
+	Resume string `json:"resume,omitempty"`
 }
 
 // ItemSummary is an item as its list shows it.
@@ -211,6 +234,7 @@ func (f *Factory) loadItems() error {
 // saveItem writes one item and tells the page. Call with f.mu held.
 func (f *Factory) saveItem(it *Item) {
 	it.Updated = now()
+	f.track(it)
 	if f.shut {
 		return // closed: the factory's files are no longer written
 	}
@@ -234,6 +258,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 	c.Stuck = f.stuckOf(it)
 	c.Blocks = append([]Block(nil), it.Blocks...)
 	c.Edits = append([]Edit(nil), it.Edits...)
+	c.Needs = append([]string(nil), it.Needs...)
 	c.Decisions = nil
 	for _, d := range it.Decisions {
 		dc := *d
@@ -829,6 +854,13 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		f.mu.Unlock()
 		return errors.New("This card was closed when its task was stopped.")
 	}
+	if runKinds[d.Kind] && d.Gen != 0 && it.Kind == "conversation" && d.Gen != it.Gen {
+		// The task moved since the card was asked (rule b).
+		f.logMove(MoveLine{Task: it.ID, From: it.Lane, To: it.Lane, Who: "rig-roll", Gen: it.Gen,
+			Why: fmt.Sprintf("Dropped a late answer to %s: it belongs to count %d, and %s has moved since (now %d).", d.ID, d.Gen, it.ID, it.Gen)})
+		f.mu.Unlock()
+		return fmt.Errorf("%s moved since %s was asked, so the answer was dropped. It is in %s now.", it.ID, d.ID, LaneName(it.Lane))
+	}
 	if by == "lead" {
 		if err := f.leadMayAnswer(d, answer, any); err != nil {
 			f.mu.Unlock()
@@ -937,6 +969,24 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			}
 		}
 	default:
+		if (d.Kind == "hand" || d.Kind == "lane") && it.Run != nil {
+			// A card of a move: Yes goes on (or starts again), No stops.
+			d.Used = true
+			switch {
+			case answer == "no":
+				it.Run.Paused = "stopped"
+				it.State = "open"
+				it.Summary = "Stopped: " + whoName + " said No on " + d.ID + ". Press Continue to go on."
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+			case answer == "yes" && d.Resume == "start":
+				f.freshStart(it, "The owner started this task again after its folder or branch was lost.")
+			case answer == "other":
+				it.Run.Notes = append(it.Run.Notes, "The owner said: "+text)
+			}
+			if answer == "no" {
+				break
+			}
+		}
 		if d.Kind == "spend" && answer != "yes" && it.Run != nil {
 			f.st.Config.StoppedOn = today()
 			d.Used = true

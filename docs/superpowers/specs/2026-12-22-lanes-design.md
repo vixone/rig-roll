@@ -376,13 +376,14 @@ every step. L2 turns this round: `Lane` is the only store and `Paused`,
   hand move, logged, and the task keeps its lane; the random test fails
   on any such line.
 
-The table of §3 with these additions:
+The table of §3 with these additions (a lane to itself is no move; the
+engine going from one stage to the next of the same lane keeps the lane):
 
 | From | To |
 |---|---|
 | waiting | blocked, planning, building, reviewing, lead, owner, stopped |
 | blocked | waiting, owner, stopped |
-| planning, building, reviewing | planning, building, reviewing, lead, owner, merging, stopped |
+| planning, building, reviewing | another work lane, lead, owner, merging, stopped |
 | lead | planning, building, reviewing, owner, merging, done, stopped |
 | owner | planning, building, reviewing, lead, merging, waiting, stopped |
 | merging | planning, building, reviewing, lead, owner, done, stopped |

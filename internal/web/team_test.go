@@ -237,6 +237,13 @@ func TestTaskMoveAndListAreForTheLeadOnly(t *testing.T) {
 	if c, b := call("task_move", "lead", map[string]string{"id": "T-9", "where": "first"}); c != http.StatusConflict || !strings.Contains(b, "There is no task T-9.") {
 		t.Fatalf("lead: %d %s", c, b)
 	}
+	// By lane (lanes, L1): the same rules, and the lane must be one.
+	if c, b := call("task_move", "builder", map[string]string{"id": "T-1", "lane": "building", "seen": "waiting"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can move tasks.") {
+		t.Fatalf("builder lane: %d %s", c, b)
+	}
+	if c, b := call("task_move", "lead", map[string]string{"id": "T-9", "lane": "building", "seen": "waiting"}); c != http.StatusConflict || !strings.Contains(b, "There is no task T-9.") {
+		t.Fatalf("lead lane: %d %s", c, b)
+	}
 	if c, b := call("task_list", "builder", map[string]string{}); c != http.StatusConflict {
 		t.Fatalf("builder list: %d %s", c, b)
 	}

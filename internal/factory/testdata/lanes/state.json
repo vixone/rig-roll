@@ -1,0 +1,1 @@
+{"queue": ["T-95", "T-92", "T-93", "T-94"], "active": ["T-88", "T-89", "T-90", "T-91"], "counters": {"C": 14, "D": 116, "F": 82, "L": 199, "R": 113, "S": 121, "T": 95}, "config": {"auto": true}, "leadQueue": [{"id": "L-199", "kind": "owner", "owner": true, "running": true, "at": "2026-12-21T20:40:36Z", "prompt": "(removed)"}]}
