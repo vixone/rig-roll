@@ -41,7 +41,7 @@ mod.default(pi);
 func TestTheExtensionRegistersOnlyTheExtrasAsked(t *testing.T) {
 	list := `console.log(Object.keys(tools).join(","));`
 	none := extRun(t, "", list)
-	for _, x := range []string{"testhub", "browser", "git_view", "run_checks"} {
+	for _, x := range []string{"testhub", "browser", "git_view", "run_checks", "design"} {
 		if strings.Contains(none, x) {
 			t.Errorf("%s registered with no extras: %s", x, none)
 		}
@@ -51,6 +51,9 @@ func TestTheExtensionRegistersOnlyTheExtrasAsked(t *testing.T) {
 	}
 	if got := extRun(t, "browser,checks,git", list); !strings.HasSuffix(got, ",testhub,browser,git_view,run_checks") {
 		t.Errorf("all: %s", got)
+	}
+	if got := extRun(t, "git,design", list); !strings.HasSuffix(got, ",git_view,design") {
+		t.Errorf("git and design: %s", got)
 	}
 }
 
