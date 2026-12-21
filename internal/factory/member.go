@@ -112,6 +112,12 @@ func (f *Factory) memberEnv(m *Member) []string {
 	if f.rebuilds(m) {
 		env = append(env, "RIGROLL_CAN_REBUILD=1")
 	}
+	if f.opt.TeamTools {
+		// The extension registers only the extra tools the spec asks for.
+		if ex := extOf(f.def.Workers[m.Name]).Extras; len(ex) > 0 {
+			env = append(env, "RIGROLL_EXTRAS="+strings.Join(ex, ","))
+		}
+	}
 	return env
 }
 
@@ -252,6 +258,7 @@ func (m *Member) start() error {
 			if f.rebuilds(m) {
 				allow = append(allow, "hub_rebuild")
 			}
+			allow = append(allow, extraToolNames(extOf(f.def.Workers[m.Name]).Extras)...)
 			if mxTool != "" {
 				allow = append(allow, mxTool)
 			}
@@ -429,6 +436,7 @@ func (m *Member) exited(p *pirun.Proc) {
 		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "This member's Pi ended unexpectedly. The next message starts it again with the same session. " + m.stderrTail()})
 	}
 	m.f.emitMember(m)
+	go m.f.stopTestHub(m)
 	m.f.wakeScale()
 	m.f.changed()
 }

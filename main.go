@@ -58,7 +58,7 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
   rig-roll remove ID          forget a factory; its files stay
 
 Options for up and serve:
-  --port N        the port on 127.0.0.1 (default 4600)
+  --port N        the port on 127.0.0.1 (default 4600; 0 takes a free one)
   --model P/ID    the model for members that have none set, e.g. anthropic/claude-haiku-4-5
                   (default: Pi's own default)
   --strong-model P/ID
@@ -304,10 +304,9 @@ func serve(args []string) error {
 	if si, ok := running(); ok {
 		return fmt.Errorf("rig-roll is already running at http://%s (process %d). Stop it with: rig-roll stop", si.Addr, si.PID)
 	}
-	addr := "127.0.0.1:" + strconv.Itoa(sf.port)
-	ln, err := net.Listen("tcp", addr)
+	ln, addr, err := listen(sf.port)
 	if err != nil {
-		return fmt.Errorf("The port %d on 127.0.0.1 is taken by another program. Stop it, or choose another port with --port.", sf.port)
+		return err
 	}
 	key := make([]byte, 32)
 	rand.Read(key)
@@ -390,6 +389,16 @@ func serve(args []string) error {
 		return nil
 	}
 	return err
+}
+
+// listen opens the server's port on 127.0.0.1. Port 0 takes a free one
+// (the test hub does); addr is the address it really got.
+func listen(port int) (net.Listener, string, error) {
+	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
+	if err != nil {
+		return nil, "", fmt.Errorf("The port %d on 127.0.0.1 is taken by another program. Stop it, or choose another port with --port.", port)
+	}
+	return ln, ln.Addr().String(), nil
 }
 
 func stop() error {

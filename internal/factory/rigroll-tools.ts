@@ -425,6 +425,100 @@ export default function (pi: any) {
 		});
 	}
 
+	// The extra tools: only those the role's spec asks for (x-rig-roll extras).
+	const EXTRAS = new Set((process.env.RIGROLL_EXTRAS ?? "").split(",").filter(Boolean));
+	const int = (description: string) => ({ type: "integer", description });
+	if (EXTRAS.has("browser")) {
+		pi.registerTool({
+			name: "testhub",
+			label: "Test hub",
+			description:
+				"Start, stop or check your test hub: a copy of rig-roll built from your task's worktree, on its own free port, with its own data folder and a fake Pi, never the owner's hub or data. start builds and starts it (up to a few minutes) and answers with its address; then use the browser tool on it. It stops with stop, and when your Pi ends.",
+			promptSnippet: "Start or stop a test copy of rig-roll to look at in the browser",
+			parameters: { type: "object", properties: { action: str("start, stop or status") }, required: ["action"] },
+			async execute(_id: string, p: any) {
+				return text(await call("testhub", p));
+			},
+		});
+		pi.registerTool({
+			name: "browser",
+			label: "Browser",
+			description:
+				"A browser on your test hub's page (Playwright, no window, a fresh profile). It opens only the test hub and addresses on this computer the owner allowed. Actions: open (url optional: the test hub), goto (url), snapshot (the page as text with element refs such as e15), click, hover, check, uncheck (target: a ref or a selector), fill and select (target, text), type (text), press (key, e.g. Enter, Escape), screenshot (name; target for one element; full for the whole page), eval (code: a function that reads the page, e.g. () => document.title), resize (width, height), reload, back, console, close. A screenshot is saved in your task's folder; show it to the owner with send_file.",
+			promptSnippet: "Click through the test hub's page and take screenshots",
+			parameters: {
+				type: "object",
+				properties: {
+					action: str("open, goto, snapshot, click, fill, type, press, hover, select, check, uncheck, screenshot, eval, resize, reload, back, console or close"),
+					url: opt("open, goto: an address of the test hub"),
+					target: opt("an element ref from the snapshot, e.g. e15, or a selector"),
+					text: opt("fill, select, type: the text"),
+					key: opt("press: the key"),
+					name: opt("screenshot: a file name without .png, e.g. settings-window"),
+					code: opt("eval: a function that reads the page"),
+					width: int("resize: width in pixels"),
+					height: int("resize: height in pixels"),
+					full: { type: "boolean", description: "screenshot: the whole page, not only what shows" },
+				},
+				required: ["action"],
+			},
+			async execute(_id: string, p: any) {
+				return text(await call("browser", p));
+			},
+		});
+	}
+	if (EXTRAS.has("git")) {
+		pi.registerTool({
+			name: "git_view",
+			label: "Git, read only",
+			description:
+				"Read git in your folder without changing anything. log: your branch's commits since the base it started from; diff: the branch's changes against that base; stat: the same as a list of files; status: files changed and not committed; show: one commit (commit). path limits log, diff, stat and show to one file or folder.",
+			promptSnippet: "See the branch's commits and diff, read only",
+			parameters: {
+				type: "object",
+				properties: { action: str("log, diff, stat, status or show"), path: opt("a file or folder, relative to your folder (optional)"), commit: opt("show: the commit, e.g. a1b2c3d") },
+				required: ["action"],
+			},
+			async execute(_id: string, p: any) {
+				return text(await call("git_view", p));
+			},
+		});
+	}
+	if (EXTRAS.has("checks")) {
+		// It runs here, in this Pi's own folder, as the tests may take minutes.
+		pi.registerTool({
+			name: "run_checks",
+			label: "Run the checks",
+			description:
+				"Run the project's checks in your folder and get the end of their output: vet (go vet ./...), test (go test, all packages or one), or all (vet, then test). It runs only these fixed commands and changes no files. The whole test run takes a few minutes; give package (e.g. ./internal/web/...) and run (a test name pattern) to run fewer.",
+			promptSnippet: "Run go vet and go test in your folder",
+			parameters: {
+				type: "object",
+				properties: { which: str("all, vet or test"), package: opt("test: a package, e.g. ./internal/web/... (default ./...)"), run: opt("test: only tests whose name matches, e.g. TestThePage") },
+				required: ["which"],
+			},
+			async execute(_id: string, p: any, signal: any) {
+				const which = String(p.which ?? "all");
+				const pkg = String(p.package ?? "") || "./...";
+				const run = String(p.run ?? "");
+				if (!/^\.\/[A-Za-z0-9_\/.-]*$/.test(pkg) || pkg.split("/").includes("..")) throw new Error("Give the package as a path inside your folder, e.g. ./internal/web/...");
+				if (run.startsWith("-") || run.length > 200) throw new Error("Give run as a test name pattern, e.g. TestThePage.");
+				const steps: string[][] = [];
+				if (which === "vet" || which === "all") steps.push(["vet", "./..."]);
+				if (which === "test" || which === "all") steps.push(run ? ["test", pkg, "-run", run] : ["test", pkg]);
+				if (!steps.length) throw new Error("which is all, vet or test.");
+				const out: string[] = [];
+				for (const args of steps) {
+					const r = await pi.exec("go", args, { signal, timeout: 15 * 60 * 1000, cwd: process.cwd() });
+					const said = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+					const cut = said.length > 12000 ? "…" + said.slice(-12000) : said;
+					const how = r.killed ? "was stopped (too long)" : r.code === 0 ? "passed" : "failed";
+					out.push(`go ${args.join(" ")} ${how}.${cut ? "\n" + cut : ""}`);
+				}
+				return text(out.join("\n\n"));
+			},
+		});
+	}
 	// The mission store (mx), when the team has a mission and mx is
 	// installed: the Lead gets mx, every other member mx_read.
 	const mxArgs = {

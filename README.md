@@ -20,7 +20,12 @@ The server listens only on 127.0.0.1, checks the Host and Origin of every reques
   - *rig-roll's own team*: the team that develops rig-roll.
 - **Where it works.** In a git worktree of your project. Each task gets its own branch, and nothing reaches your checkout until you say Yes on the merge card. Nothing is pushed.
 - **The merge card** shows the files the branch changed, with their diffs, and the result of the factory's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout, not a member. A failed check needs a second Yes.
-- **Seats that only read.** In the templates only the Builder (or Fixer) can change files or run commands. The Reviewer judges rig-roll's check and the full diff, and sends the work back when changes are needed.
+- **Seats that only read.** In the templates only the Builder (or Fixer) can change files or run any command. The Reviewer judges rig-roll's check and the full diff, and sends the work back when changes are needed.
+- **Extra tools, only where a role's spec asks.** A worker's `x-rig-roll` can list `extras`; no other team gets them. Each shows under *Test tools* on the member's *Tools and skills* page, where you can switch it off, and stays as you left it after a restart.
+  - `git`: `git_view` reads the branch's commits, diff and status, and changes nothing.
+  - `checks`: `run_checks` runs `go vet ./...` and `go test` in the member's folder, and nothing else.
+  - `browser`: `testhub` builds rig-roll from the task's worktree and starts it on a free port, with its own data folder (`.testhub/` in the worktree) and a fake Pi, never your hub or your data; `browser` clicks through that copy's page with your Playwright command line (`playwright-cli`) and saves screenshots in the task's folder, which the member can show you. The browser opens only the test hub and addresses on this computer you allow (`browserAllow` in the factory's settings); the browser's own settings block every other address too.
+  - In rig-roll's own team the Builder and the Reviewer have all three, the Analyst and the Lead have `git`. In the Starter team the Analyst and the Reviewer have `git`.
 - **Small work.** The Lead may send a small request straight to the Builder, then the check and the merge card.
 - **Spend.** Each factory has a daily spend limit (10 USD unless you change it). At the limit it pauses and asks you.
 - **Results** lists every finished task: time, cost, the stages with their member and model, the check, and whether it was merged. Use it to compare a team with Solo on your own work.

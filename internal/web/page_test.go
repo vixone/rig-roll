@@ -849,6 +849,25 @@ console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeat
 	}
 }
 
+// The extra tools show in a group of their own on the Tools and skills page,
+// with plain words for each, and can be switched off like any tool.
+func TestTheToolsPageShowsTheTestTools(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + fn(t, src, "setTools") + `
+function memberLook() { return { color: 'c' }; } function patchMember() {}
+const TOOLS = [];
+const S = { toolView: 'desc', fac: { name: 'F' } };
+const tool = (name, source) => ({ name, source, active: true, description: 'd', parameters: '{"properties":{}}' });
+const out = setTools({ name: 'reviewer', displayName: 'Reviewer', toolsOff: ['browser'], tools: [tool('read', 'builtin'), tool('message_member', 'builtin'), tool('testhub', 'extension'), tool('browser', 'extension'), tool('git_view', 'extension'), tool('web_search', 'extension')] });
+const i = out.indexOf('>Test tools<'), j = out.indexOf('>From Pi extensions<');
+const part = out.slice(i, j);
+console.log([i > 0, j > i, /testhub/.test(part), /git_view/.test(part), !/web_search/.test(part), /fake Pi/.test(part), /aria-label="browser" aria-checked="false"|aria-checked="false" aria-label="browser"/.test(part)].join('|'));
+`
+	if got := node(t, js); got != "true|true|true|true|true|true|true" {
+		t.Fatalf("got %s", got)
+	}
+}
+
 // The message boxes start at two lines, grow with the text up to ten lines
 // or 40% of the window, whichever is smaller, and then scroll inside.
 func TestTheMessageBoxGrowsAsYouType(t *testing.T) {

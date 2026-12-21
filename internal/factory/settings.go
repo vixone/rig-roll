@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,6 +17,7 @@ import (
 
 	"rigroll/internal/pirun"
 	"rigroll/internal/store"
+	"rigroll/internal/testhub"
 )
 
 // MemberPatch is a change to one member's settings. Nil fields are left as
@@ -165,6 +167,9 @@ type ConfigPatch struct {
 	// LeadFree sets actions the Lead may do without asking (true) or
 	// must ask the owner for again (false); others are left as they are.
 	LeadFree map[string]bool `json:"leadFree"`
+	// BrowserAllow replaces the addresses on this computer a member's
+	// browser may open besides its test hub.
+	BrowserAllow *[]string `json:"browserAllow"`
 	// Mission is the project's mission id in the mission store; "" clears it.
 	Mission *string `json:"mission"`
 }
@@ -201,6 +206,17 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		f.mu.Unlock()
 		return errors.New("Slow down at a percent of the daily limit, from 1 to 100.")
 	}
+	var allow []string
+	if p.BrowserAllow != nil {
+		for _, a := range *p.BrowserAllow {
+			u, err := url.Parse(strings.TrimSpace(a))
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || !testhub.Local(u.Hostname()) {
+				f.mu.Unlock()
+				return fmt.Errorf("%q is not an address on this computer; the browser may only open http://localhost or http://127.0.0.1 addresses.", a)
+			}
+			allow = append(allow, testhub.Origin(u))
+		}
+	}
 	mission := ""
 	if p.Mission != nil {
 		if mission = strings.TrimSpace(*p.Mission); mission != "" && !missionID.MatchString(mission) {
@@ -210,6 +226,9 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	}
 	if name != "" {
 		f.Name = name
+	}
+	if p.BrowserAllow != nil {
+		f.st.Config.BrowserAllow = allow
 	}
 	if p.Mission != nil && mission != f.st.Config.Mission {
 		f.st.Config.Mission = mission

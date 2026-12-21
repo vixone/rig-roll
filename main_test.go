@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
 
 // TestTemplatesLoad checks that every template built into the binary is a
 // valid factory definition with a Lead and a blueprint.
@@ -23,5 +27,31 @@ func TestTemplatesLoad(t *testing.T) {
 	}
 	if got["starter"] != 4 || got["debug"] != 3 || got["solo"] != 1 || got["rig-roll"] != 4 {
 		t.Fatalf("templates: %v", got)
+	}
+}
+
+// Port 0 gives the server a free port, and the address it reports is the
+// real one (the test hub starts this way).
+func TestPortZeroTakesAFreePort(t *testing.T) {
+	ln, addr, err := listen(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	if !strings.HasPrefix(addr, "127.0.0.1:") || strings.HasSuffix(addr, ":0") {
+		t.Fatalf("address %q", addr)
+	}
+}
+
+// The server's file is kept in RIGROLL_HOME, so a test hub never meets the
+// owner's running hub.
+func TestServerInfoFollowsRigrollHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("RIGROLL_HOME", home)
+	if infoPath() != filepath.Join(home, "server.json") {
+		t.Fatalf("server.json at %s", infoPath())
+	}
+	if _, ok := running(); ok {
+		t.Fatal("a server was found in an empty home")
 	}
 }
