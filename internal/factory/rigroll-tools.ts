@@ -375,14 +375,13 @@ export default function (pi: any) {
 	group(
 		"team_links",
 		"Change links to other teams",
-		"Lead only. Links pass a team's finished work on to another team. add (to, from, when, why, ask), ask (link, ask true or false), remove (link). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
-		["add", "ask", "remove"],
+		"Lead only. Links pass a team's finished work on to another team. add (to, from, prompt, ask): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), remove (link). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
+		["add", "ask", "prompt", "remove"],
 		{
-			link: opt("ask, remove: the link's id"),
+			link: opt("ask, prompt, remove: the link's id"),
 			from: opt("add: the team it passes from (this one by default)"),
 			to: opt("add: the team it passes to"),
-			when: opt("add: when it passes work on"),
-			why: opt("add: what the link is for"),
+			prompt: opt("add, prompt: what should happen with the work passed on, in plain words"),
 			ask: bool("add, ask: ask the owner before passing work on"),
 		},
 	);

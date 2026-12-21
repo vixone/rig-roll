@@ -27,7 +27,7 @@ func (h *Hub) onDone(from *factory.Factory, d factory.Done) {
 			continue
 		}
 		ho := factory.Handover{Link: l.ID, To: l.To, ToName: toName, Title: fmt.Sprintf("From %s %s: %s", fromName, d.ID, d.Title),
-			Text: handoverText(fromName, d, l.Why), Chain: chain}
+			Text: handoverText(fromName, from.Project, d, l.Prompt), Chain: chain}
 		if !l.Ask {
 			h.deliver(from, d.ID, ho, "")
 			continue
@@ -36,8 +36,8 @@ func (h *Hub) onDone(from *factory.Factory, d factory.Done) {
 			continue // removed while the others were sent
 		}
 		q := fmt.Sprintf("Send %s's result to %s's Lead?", d.ID, toName)
-		if l.Why != "" {
-			q += " " + l.Why
+		if l.Prompt != "" {
+			q += " Your instruction: " + l.Prompt
 		}
 		ev := []string{fmt.Sprintf("%s: %s", d.ID, d.Title), "Report: " + firstLine(d.Report)}
 		if d.MergeCommit != "" {
@@ -125,14 +125,27 @@ func (h *Hub) linkLive(id string) bool {
 	return h.linkIndexLocked(id) >= 0
 }
 
+// handoverFrame is rig-roll's fixed words around the owner's prompt in the
+// receiving Lead's first message (design 8.3): the factory, the task, the
+// owner's instruction. The report and where the work is follow it.
+const handoverFrame = `Work came in from the factory %s: %s %q, which is done.
+
+The owner linked these two teams with this instruction:
+%s
+
+Decide what, if anything, your team should do with this work. Do nothing if the instruction does not apply to it.`
+
 // handoverText is the receiving Lead's first message: plain text.
-func handoverText(fromName string, d factory.Done, why string) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "Work came in from the factory %s: %s %q, which is done.\n", fromName, d.ID, d.Title)
-	if why != "" {
-		fmt.Fprintf(&b, "\nWhy it was sent to you: %s\n", why)
+func handoverText(fromName, project string, d factory.Done, prompt string) string {
+	if prompt == "" {
+		prompt = "(none given)"
 	}
+	var b strings.Builder
+	fmt.Fprintf(&b, handoverFrame+"\n", fromName, d.ID, d.Title, prompt)
 	fmt.Fprintf(&b, "\nTheir report:\n%s\n", strings.TrimSpace(d.Report))
+	if project != "" {
+		fmt.Fprintf(&b, "\nTheir project folder: %s\n", project)
+	}
 	if d.Branch != "" {
 		fmt.Fprintf(&b, "\nBranch: %s\n", d.Branch)
 	}
