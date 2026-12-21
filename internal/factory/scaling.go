@@ -169,7 +169,7 @@ func (f *Factory) scaleOnce() {
 // scaleInput is the factory as the loop sees it. Call with f.mu held.
 func (f *Factory) scaleInput(t time.Time) ScaleInput {
 	c := f.st.Config
-	in := ScaleInput{Now: t, TeamCap: c.teamCap(), IdleWait: c.idleWait(), Spend: f.st.Spend[today()], Limit: f.limitToday(), SlowAt: c.slowAt()}
+	in := ScaleInput{Now: t, TeamCap: c.teamCap(), IdleWait: c.idleWait(), Spend: f.st.Spend[today()], Limit: f.limitToday(), SlowAt: c.slowAt(), Off: c.NoScale}
 	for _, r := range f.roles {
 		sr := ScaleRole{Name: r.Name, Label: f.memberName(r.Name), Lead: r.Name == f.def.Foreman, Lowest: r.Lowest, Highest: r.Highest}
 		if p := f.st.Pins[r.Name]; p != nil && !sr.Lead {
@@ -538,4 +538,135 @@ func (f *Factory) leadTeamLine() string {
 	line := f.teamLine(f.st.ScaleTold)
 	f.st.ScaleTold = f.st.ScaleSeq
 	return line
+}
+
+// ScalingSign is the top bar's sign of whether scaling is on, worked out
+// from the real state (spec 2026-12-20-autoscaling-design.md, section 16).
+type ScalingSign struct {
+	Enabled bool   `json:"enabled"` // the switch in Factory config
+	State   string `json:"state"`   // off | noroom | fixed | held | on
+	Text    string `json:"text"`    // the sign
+	Hint    string `json:"hint"`    // what to change, or what it means
+	Copies  int    `json:"copies"`  // copies running, the Lead included
+	TeamCap int    `json:"teamCap"` // 0 is no cap
+}
+
+// signRole is a role other than the Lead as the sign sees it.
+type signRole struct {
+	Label           string
+	Lowest, Highest int
+	Pin             *Pin
+}
+
+// The words of the two choices on a role's scale control.
+const (
+	wordDecides = "rig-roll decides"
+)
+
+// scalingState says whether scaling is on. The first state that fits wins:
+// switched off, no room (no role's highest is above its lowest), fixed
+// (every role with room is fixed by hand), held (the loop holds work back
+// for the cap, the slow-down point or the daily limit), or on.
+func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, teamCap int) ScalingSign {
+	s := ScalingSign{Enabled: enabled, Copies: copies, TeamCap: teamCap}
+	count := fmt.Sprintf("%d %s", copies, plural2(copies, "copy", "copies"))
+	if teamCap > 0 {
+		count = fmt.Sprintf("%d of %d copies", copies, teamCap)
+	}
+	fixed := func(r signRole) string {
+		by := "you"
+		if r.Pin.By == "lead" {
+			by = "the Lead"
+		}
+		return fmt.Sprintf("fixed at %d by %s", r.Pin.N, by)
+	}
+	var room, free, pinned []signRole
+	for _, r := range roles {
+		if r.Pin != nil {
+			pinned = append(pinned, r)
+		}
+		if r.Highest > r.Lowest {
+			room = append(room, r)
+			if r.Pin == nil {
+				free = append(free, r)
+			}
+		}
+	}
+	labels := func(rs []signRole, f func(signRole) string) string {
+		var out []string
+		for _, r := range rs {
+			out = append(out, f(r))
+		}
+		return joinAnd(out)
+	}
+	switch {
+	case !enabled:
+		s.State = "off"
+		s.Text = "Scaling: off · switched off in Factory config · " + count
+		s.Hint = "Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Factory config to let rig-roll add copies when work waits."
+	case len(room) == 0:
+		s.State = "noroom"
+		s.Text = "Scaling: off · every role has the same lowest and highest."
+		s.Hint = "Raise Highest for a role in Team size."
+		if len(pinned) > 0 {
+			s.Hint = "Raise Highest for a role in Team size, and choose “" + wordDecides + "” for " +
+				labels(pinned, func(r signRole) string { return r.Label + " (" + fixed(r) + ")" }) + "."
+		}
+	case len(free) == 0:
+		s.State = "fixed"
+		var parts []string
+		for _, r := range room {
+			parts = append(parts, r.Label+" is "+fixed(r))
+		}
+		s.Text = "Scaling: off · " + strings.Join(parts, ", ") + ". Choose “" + wordDecides + "” to turn it on."
+		s.Hint = "Open Team size and choose “" + wordDecides + "” for " + labels(room, func(r signRole) string { return r.Label }) + "."
+	default:
+		for _, h := range holds {
+			if h.Kind == "failing" {
+				continue
+			}
+			by := h.Short
+			if h.Kind == "slow" {
+				by = "the slow-down point"
+			}
+			s.State = "held"
+			s.Text = "Scaling: on, held by " + by + " · " + count
+			s.Hint = h.Wait
+			return s
+		}
+		s.State = "on"
+		s.Text = "Scaling: on · " + count
+		s.Hint = "rig-roll starts and stops copies of " + labels(free, func(r signRole) string { return r.Label }) +
+			" by the work waiting, within each role's lowest and highest."
+	}
+	return s
+}
+
+// joinAnd joins words as "a", "a and b", "a, b and c".
+func joinAnd(ws []string) string {
+	switch len(ws) {
+	case 0:
+		return ""
+	case 1:
+		return ws[0]
+	}
+	return strings.Join(ws[:len(ws)-1], ", ") + " and " + ws[len(ws)-1]
+}
+
+// scalingSign is the sign for the factory now. Call with f.mu held.
+func (f *Factory) scalingSign() ScalingSign {
+	var roles []signRole
+	var holds []ScaleHold
+	copies := 0
+	for _, r := range f.roles {
+		copies += len(r.copies)
+		if r.Name == f.def.Foreman {
+			continue
+		}
+		roles = append(roles, signRole{Label: f.memberName(r.Name), Lowest: r.Lowest, Highest: r.Highest, Pin: f.st.Pins[r.Name]})
+		if h, ok := f.holds[r.Name]; ok {
+			holds = append(holds, h)
+		}
+	}
+	return scalingState(!f.st.Config.NoScale, roles, holds, copies, f.st.Config.teamCap())
 }

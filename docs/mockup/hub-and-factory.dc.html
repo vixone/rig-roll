@@ -233,6 +233,8 @@ New factory
 {{ pillText }}
 </span>
 <!-- Scaling (T-44): when the scaling loop holds work back, a note in the same words as the held task's line; it opens the first held task. -->
+<!-- Scaling sign (T-46): always shown, worked out by the server; green on, yellow held, grey off. Opens Team size. -->
+<button class="hv" onClick="{{ openScale }}" title="{{ scaleHint }}" style="max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid {{ scaleBorder }}; color: {{ scaleColor }}; background: {{ scaleBg }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ scaleText }}</button>
 <sc-if value="{{ heldShown }}" hint-placeholder-val="{{ true }}">
 <button class="hv" title="{{ heldText }}" style="max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ heldText }}</button>
 </sc-if>
@@ -421,9 +423,10 @@ pi · {{ memberModel }}
 <button class="hv" aria-label="One copy fewer" style="min-width: 28px; height: 28px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px">−</button>
 <span style="min-width: 18px; text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 13px">2</span>
 <button class="hv" aria-label="One copy more" style="min-width: 28px; height: 28px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px">+</button>
-<button class="hv" aria-pressed="true" style="height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid #4ADE80; background: rgba(74,222,128,.12); color: #4ADE80; font-size: 12px">Automatic</button>
+<button class="hv" aria-pressed="true" style="height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid #4ADE80; background: rgba(74,222,128,.12); color: #4ADE80; font-size: 12px">rig-roll decides</button>
 <button class="hv" style="height: 28px; padding: 0 8px; border: 1px solid transparent; background: transparent; font-size: 12px; color: #9AA6BA">Lowest 1 · Highest 2</button>
 </div>
+<span style="font-size: 12px; color: #9AA6BA">rig-roll decides: 1 to 2 copies, by the work waiting.</span>
 <span style="font-size: 12px; color: #9AA6BA">Started {{ memberName }}-2: 1 stage waiting for {{ memberName }}.</span>
 </div>
 </sc-if>
@@ -946,12 +949,13 @@ Stop
 <sc-if value="{{ setScale }}" hint-placeholder-val="{{ false }}">
 <!-- Team size (T-44): each role's count, bounds and pin; what is held and what lifts it; then every change, newest first, in local time. -->
 <div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid {{ scaleBorder }}; color: {{ scaleColor }}; background: {{ scaleBg }}"><span style="font-size: 13px; font-weight: 600">{{ scaleText }}</span><span style="font-size: 12px; color: #C3CCDA">{{ scaleHint }}</span></div>
 <span style="font-size: 13px; color: #9AA6BA">Team cap 6 copies, the Lead included. Idle copies stop after 10 min. Extra copies stop starting at 80% of the daily limit. Change these in Factory config.</span>
 <div style="display: grid; grid-template-columns: 1.2fr 0.7fr 1fr 1.4fr 0.7fr; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622; font-size: 13px">
 <span style="padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9AA6BA">Member</span><span style="padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9AA6BA">Copies</span><span style="padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9AA6BA">Lowest · highest</span><span style="padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9AA6BA">Count set by</span><span style="padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9AA6BA">Waiting</span>
-<span style="padding: 8px 12px; font-weight: 600">Analyst</span><span style="padding: 8px 12px">1</span><span style="padding: 8px 12px">1 · 1</span><span style="padding: 8px 12px; color: #9AA6BA">Automatic</span><span style="padding: 8px 12px">0</span>
-<span style="padding: 8px 12px; font-weight: 600">Builder</span><span style="padding: 8px 12px">2</span><span style="padding: 8px 12px">1 · 2</span><span style="padding: 8px 12px; color: #9AA6BA">Automatic</span><span style="padding: 8px 12px">1</span>
-<span style="padding: 8px 12px; font-weight: 600">Reviewer</span><span style="padding: 8px 12px">0</span><span style="padding: 8px 12px">0 · 1</span><span style="padding: 8px 12px">Pinned at 0 by you</span><span style="padding: 8px 12px">0</span>
+<span style="padding: 8px 12px; font-weight: 600">Analyst</span><span style="padding: 8px 12px">1</span><span style="padding: 8px 12px">1 · 1</span><span style="padding: 8px 12px; color: #9AA6BA">rig-roll decides</span><span style="padding: 8px 12px">0</span>
+<span style="padding: 8px 12px; font-weight: 600">Builder</span><span style="padding: 8px 12px">2</span><span style="padding: 8px 12px">1 · 2</span><span style="padding: 8px 12px; color: #9AA6BA">rig-roll decides</span><span style="padding: 8px 12px">1</span>
+<span style="padding: 8px 12px; font-weight: 600">Reviewer</span><span style="padding: 8px 12px">0</span><span style="padding: 8px 12px">0 · 1</span><span style="padding: 8px 12px">Fixed at 0 by you</span><span style="padding: 8px 12px">0</span>
 </div>
 <div style="display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622; font-size: 13px">
 <div style="display: flex; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #232C3D"><span style="flex: 0 0 92px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">12:31</span><span>Pinned Reviewer at 0, by you.</span></div>
@@ -1625,6 +1629,10 @@ goHome: () => this.setState({ view: 'home' }),
 factoryName: fac.name,
 address: '127.0.0.1:4600/f/' + fac.id + '?m=' + m + (cur0 ? '&open=' + cur0.id : ''),
 pillText, pillColor, pillBg,
+openScale: () => this.setState({ settings: 'scale' }),
+scaleText: fac.fresh ? 'Scaling: on · 2 of 6 copies' : 'Scaling: on, held by the team cap of 6 · 6 of 6 copies',
+scaleHint: fac.fresh ? 'rig-roll starts and stops copies of Builder and Reviewer by the work waiting, within each role\'s lowest and highest.' : 'Waiting for Reviewer: the team is at its cap of 6 copies. Raise it in Factory config, or it goes on when a copy is free.',
+scaleBorder: fac.fresh ? 'rgba(74,222,128,.5)' : 'rgba(251,191,36,.5)', scaleColor: fac.fresh ? '#4ADE80' : '#FCD34D', scaleBg: fac.fresh ? 'rgba(74,222,128,.12)' : 'rgba(251,191,36,.12)',
 heldShown: !fac.fresh, heldText: '1 task held. Waiting for Reviewer: the team is at its cap of 6 copies. Raise it in Factory config, or it goes on when a copy is free.',
 spend: fac.fresh ? '$0.00' : '$1.84',
 effList: st.showList && !full, showCentre: !full, effChat: st.showChat || full,
@@ -1740,7 +1748,7 @@ toolViews: [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parame
 label: x[1], active: st.toolView === x[0], bg: st.toolView === x[0] ? '#E6EBF4' : '#0B0F17', color: st.toolView === x[0] ? '#0B0F17' : '#C3CCDA',
 pick: () => this.setState({ toolView: x[0] })
 })),
-cfgRows: [['Name', fac.name], ['Address', '127.0.0.1:4600/f/' + fac.id], ['Project folder', fac.folder], ['State folder', fac.folder + '/.rig-roll/'], ['Template', tplOf(fac.tpl).name], ['Members', roleIds.join(', ')], ['Team cap', '6 copies, the Lead included'], ['Stop idle copies after (minutes)', '10'], ['Slow down at (% of the daily limit)', '80'], ['Agent runner', 'pi --mode rpc']].map((r) => ({ k: r[0], v: r[1] })),
+cfgRows: [['Name', fac.name], ['Address', '127.0.0.1:4600/f/' + fac.id], ['Project folder', fac.folder], ['State folder', fac.folder + '/.rig-roll/'], ['Template', tplOf(fac.tpl).name], ['Members', roleIds.join(', ')], ['Team cap', '6 copies, the Lead included'], ['Stop idle copies after (minutes)', '10'], ['Slow down at (% of the daily limit)', '80'], ['Scaling', 'On: rig-roll adds copies when work waits, within each role\'s lowest and highest. Off: every role stays at its lowest; a copy that ends is still replaced.'], ['Agent runner', 'pi --mode rpc']].map((r) => ({ k: r[0], v: r[1] })),
 keyRows: [['1 to 9', 'Switch to that member'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new conversation with the Lead'], ['/', 'Type in the live session box'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['Esc', 'Close whatever is open']].map((r) => ({ keys: r[0], does: r[1] })),
 members,
 roleColor: role.color, memberName: role.name, memberModel: model, showScale: m !== 'lead',

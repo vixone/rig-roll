@@ -607,11 +607,46 @@ console.log([roleTab(pinned), roleStatus(pinned), copyChip(pinned.copies[0]), pi
   roleTab(none), roleStatus(none), quiet(none), roleStatus(failing), pinText(byLead), scaleCount(none),
   roleStatus(lead), quiet(lead), sendNowLabel(pinned, 'builder-1')].join(' | '));
 `
-	want := "Builder ×2 · pinned | 1 working | Builder-1 · T-31 build | Pinned at 3 by you. Automatic gives it back to rig-roll. | 3 | " +
-		"Reviewer | starts when needed | true | cannot start | Pinned at 2 by the Lead: three tasks need building. Automatic gives it back to rig-roll. | 0 | " +
+	want := "Builder ×2 · fixed | 1 working | Builder-1 · T-31 build | Fixed number: 3, set by you. Choose “rig-roll decides” to give it back to rig-roll. | 3 | " +
+		"Reviewer | starts when needed | true | cannot start | Fixed number: 2, set by the Lead: three tasks need building. Choose “rig-roll decides” to give it back to rig-roll. | 0 | " +
 		"Idle | false | Send to Builder-1 now"
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// A role's tab says who decides its count, in step with the top bar's
+// sign: fixed by hand, rig-roll decides, no room, or switched off.
+func TestARoleSaysWhoDecides(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "pinText") + `
+const free = { lowest: 1, highest: 3 }, same = { lowest: 1, highest: 1 }, fixedSame = { lowest: 1, highest: 1, pin: { n: 2, by: 'owner' } };
+console.log([pinText(free), pinText(same), pinText(fixedSame), pinText(free, true), pinText(fixedSame, true)].join(' | '));
+`
+	want := "rig-roll decides: 1 to 3 copies, by the work waiting. | " +
+		"rig-roll decides, but Lowest and Highest are both 1, so it stays at 1. Raise Highest to let it scale. | " +
+		"Fixed number: 2, set by you. Choose “rig-roll decides” to give it back to rig-roll. Then Highest must be above Lowest for it to scale. | " +
+		"Scaling is switched off for the team, so this role stays at its lowest. | " +
+		"Fixed number: 2, set by you. Choose “rig-roll decides” to give it back to rig-roll. Then Highest must be above Lowest for it to scale."
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// The top bar's scaling sign opens Team size, the Factory config page has
+// the switch, and the sign's words go in as text.
+func TestThePageShowsTheScalingSign(t *testing.T) {
+	src := pageScript(t)
+	for _, want := range []string{
+		"id: 'scale-sign'", "onclick: () => openSettings('scale')", "f.scaling.text)", "title: f.scaling.hint",
+		"id: 'cfg-scaling'", "patchConfig({ scaling: ev.target.checked })", "id: 'scale-state'", "btn('rig-roll decides',",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	if regexp.MustCompile(`innerHTML[^;\n]*(scaling\.text|scaling\.hint|sg\.text|sg\.hint)`).MatchString(src) {
+		t.Error("the scaling sign is put in as HTML")
 	}
 }
 

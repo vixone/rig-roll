@@ -22,6 +22,9 @@ type ScaleInput struct {
 	Limit    float64       // today's limit, with what the owner raised; 0 is none
 	SlowAt   int           // percent of Limit from which no copy above lowest starts
 	Roles    []ScaleRole   // in the team's order, the Lead included
+	// Off is scaling switched off for the team: every role stays at its
+	// lowest (or its pin); a copy that ends is still replaced.
+	Off bool
 }
 
 // ScaleRole is one role as the loop sees it.
@@ -144,6 +147,9 @@ func Scale(in ScaleInput) ScaleOutput {
 			}
 		}
 		p.wanted = clampInt(r.Running+r.Waiting, r.Lowest, r.Highest)
+		if in.Off {
+			p.wanted = r.Lowest
+		}
 		if p.pin != nil {
 			p.wanted = p.pin.N
 		}
@@ -179,7 +185,7 @@ func Scale(in ScaleInput) ScaleOutput {
 		r := p.r
 		n := len(p.live)
 		below := n < r.Lowest && (p.pin == nil || n < p.pin.N)
-		need := r.Waiting > p.free && n < p.wanted
+		need := !in.Off && r.Waiting > p.free && n < p.wanted
 		pinUp := p.pin != nil && n < p.pin.N
 		if !below && !need && !pinUp {
 			continue
@@ -260,7 +266,9 @@ func Scale(in ScaleInput) ScaleOutput {
 		for k := 0; k < excess && k < len(idle); k++ {
 			c := idle[k]
 			reason := fmt.Sprintf("Stopped %s: idle for %s.", c.Label, durWords(in.IdleWait))
-			if p.pin != nil && p.pin.N < clampInt(p.r.Running+p.r.Waiting, p.r.Lowest, p.r.Highest) {
+			if in.Off && p.pin == nil {
+				reason = fmt.Sprintf("Stopped %s: scaling is switched off, so %s stays at its lowest of %d.", c.Label, p.r.Label, p.r.Lowest)
+			} else if p.pin != nil && p.pin.N < clampInt(p.r.Running+p.r.Waiting, p.r.Lowest, p.r.Highest) {
 				reason = fmt.Sprintf("Stopped %s: %s is pinned at %d.", c.Label, p.r.Label, p.pin.N)
 			}
 			out.Stops = append(out.Stops, ScaleStop{Role: p.r.Name, Copy: c.Name, Reason: reason})

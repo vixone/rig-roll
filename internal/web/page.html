@@ -1187,6 +1187,7 @@ function viewFactory() {
           h('span', { class: f.status === 'idle' ? '' : 'live', style: 'width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: ' + pillColor }), h('span', { class: 'ellip' }, f.pill)),
         runs && S.runsOpen ? h('div', { id: 'runs-list', role: 'menu', style: 'position: absolute; top: 36px; left: 0; z-index: 20; min-width: 240px; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 10px; border: 1px solid #2B3548; background: #131A27; box-shadow: 0 8px 24px rgba(0,0,0,.4)' },
           runs.map((r) => h('button', { class: 'hv', role: 'menuitem', onclick: () => { S.runsOpen = false; openItem(r.member, r.item); }, style: 'height: 32px; padding: 0 10px; text-align: left; border-radius: 6px; border: 1px solid transparent; background: #131A27; font-size: 13px; white-space: nowrap' }, r.text))) : null),
+      f.scaling ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: 'max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + signStyle(f.scaling.state) }, f.scaling.text) : null,
       f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => openItem(heldWho, f.heldItem) : null, style: 'max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); font-family: inherit; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
       f.leadLine ? h('span', { id: 'lead-line', class: 'ellip', title: f.leadLine, style: 'max-width: 360px; height: 30px; line-height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: #7DB7FF; background: rgba(125,183,255,.12)' }, f.leadLine) : null,
       h('button', { class: 'hv', id: 'auto-toggle', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked', style: 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (f.auto ? '#4ADE80' : '#334056') + '; color: ' + (f.auto ? '#4ADE80' : '#9AA6BA') + '; background: ' + (f.auto ? 'rgba(74,222,128,.12)' : '#101622') }, f.auto ? 'Auto: on' : 'Auto'),
@@ -1428,9 +1429,15 @@ function feedEntry(e, lk) {
 // A role's tab: its name, with the number of copies when it has several,
 // and "pinned" when its count is set by hand.
 function quiet(m) { return !m.lead && !(m.copies || []).length; }
+// signStyle colours the scaling sign: green on, yellow held, grey off.
+function signStyle(state) {
+  if (state === 'on') return 'border: 1px solid rgba(74,222,128,.5); color: #4ADE80; background: rgba(74,222,128,.12)';
+  if (state === 'held') return 'border: 1px solid rgba(251,191,36,.5); color: #FCD34D; background: rgba(251,191,36,.12)';
+  return 'border: 1px solid #334056; color: #9AA6BA; background: #101622';
+}
 function roleTab(m) {
   const n = (m.copies || []).length;
-  return (n > 1 ? m.displayName + ' ×' + n : m.displayName) + (m.pin ? ' · pinned' : '');
+  return (n > 1 ? m.displayName + ' ×' + n : m.displayName) + (m.pin ? ' · fixed' : '');
 }
 // The line under a role's tab: with several copies, how many work; at 0
 // copies, that one starts when needed; a role whose Pi fails, that it
@@ -1475,11 +1482,16 @@ function sendNowLabel(mem, copy) {
   const c = (mem.copies || []).find((x) => x.name === copy);
   return 'Send to ' + (c ? c.displayName : copy) + ' now';
 }
-// pinText says who set a role's count by hand: "Pinned at 3 by you".
-function pinText(mem) {
-  const p = mem.pin;
-  if (!p) return '';
-  return 'Pinned at ' + p.n + ' by ' + (p.by === 'lead' ? 'the Lead' : 'you') + (p.why ? ': ' + p.why : '') + '. Automatic gives it back to rig-roll.';
+// pinText says who decides a role's count: "Fixed number: 3, set by you",
+// "rig-roll decides: 1 to 3 copies", or that scaling is switched off for
+// the team (off), so the tab never disagrees with the top bar's sign.
+function pinText(mem, off) {
+  const p = mem.pin, same = typeof mem.lowest === 'number' && mem.lowest === mem.highest;
+  if (p) return 'Fixed number: ' + p.n + ', set by ' + (p.by === 'lead' ? 'the Lead' : 'you') + (p.why ? ': ' + p.why : '') + '. Choose “rig-roll decides” to give it back to rig-roll' + (same ? '. Then Highest must be above Lowest for it to scale.' : '.');
+  if (off) return 'Scaling is switched off for the team, so this role stays at its lowest.';
+  if (same) return 'rig-roll decides, but Lowest and Highest are both ' + mem.lowest + ', so it stays at ' + mem.lowest + '. Raise Highest to let it scale.';
+  if (typeof mem.lowest !== 'number') return '';
+  return 'rig-roll decides: ' + mem.lowest + ' to ' + mem.highest + ' copies, by the work waiting.';
 }
 // scaleCount is the number the control shows: the pin, or the copies now.
 function scaleCount(mem) { return mem.pin ? mem.pin.n : (mem.copies || []).length; }
@@ -1498,7 +1510,7 @@ function scaleControl(mem, pad) {
       btn('−', 'One copy fewer', () => setPin(mem.name, Math.max(0, n - 1)), undefined, n <= 0),
       h('span', { class: 'mono', 'aria-live': 'polite', style: 'min-width: 18px; text-align: center; font-size: 13px; color: #E6EBF4' }, String(n)),
       btn('+', 'One copy more', () => setPin(mem.name, n + 1)),
-      btn('Automatic', 'Let rig-roll start and stop copies', () => setPin(mem.name, null), !mem.pin),
+      btn('rig-roll decides', 'Let rig-roll start and stop copies', () => setPin(mem.name, null), !mem.pin),
       h('button', { class: 'hv', onclick: () => { S.scaleEdit = editing ? '' : mem.name; S.scaleLo = String(mem.lowest); S.scaleHi = String(mem.highest); render(); }, 'aria-expanded': String(editing), style: 'height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; font-size: 12px; color: #9AA6BA' }, 'Lowest ' + mem.lowest + ' · Highest ' + mem.highest),
       mem.removable ? h('button', { class: 'hv', onclick: () => removeSeat(mem), 'aria-label': 'Remove ' + mem.displayName + ' from the team', style: 'margin-left: auto; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid rgba(248,113,113,.45); background: transparent; font-size: 12px; color: #FCA5A5' }, 'Remove this seat') : null),
     editing ? h('div', { style: 'display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: #9AA6BA' },
@@ -1510,7 +1522,7 @@ function scaleControl(mem, pad) {
       h('span', { style: 'flex: 1 1 160px' }, ask.text),
       btn('Yes', 'Pin anyway', () => setPin(ask.role, ask.n, true)),
       btn('No', 'Keep it', () => { S.pinAsk = null; render(); })) : null,
-    mem.pin ? h('span', { style: 'font-size: 12px; color: #C3CCDA' }, pinText(mem)) : null,
+    h('span', { class: 'pin-text', style: 'font-size: 12px; color: ' + (mem.pin ? '#C3CCDA' : '#9AA6BA') }, pinText(mem, !!(S.fac && S.fac.scaling && !S.fac.scaling.enabled))),
     mem.scaleWhy ? h('span', { class: 'scale-why', style: 'font-size: 12px; color: #9AA6BA' }, mem.scaleWhy) : null,
     hold ? h('span', { style: 'font-size: 12px; color: ' + (hold.kind === 'failing' ? '#FCA5A5' : '#FCD34D') }, hold.wait) : null);
 }
@@ -1947,8 +1959,11 @@ function setScale() {
   const v = S.scale;
   if (!v) return h('span', { style: 'color: #9AA6BA' }, 'Reading the Team size list…');
   const cell = (txt, extra) => h('span', { style: 'font-size: 13px; color: #C3CCDA; ' + (extra || '') }, txt);
-  const pinOf = (r) => !r.pin ? 'Automatic' : 'Pinned at ' + r.pin.n + ' by ' + (r.pin.by === 'lead' ? 'the Lead' : 'you');
+  const pinOf = (r) => !r.pin ? 'rig-roll decides' : 'Fixed at ' + r.pin.n + ' by ' + (r.pin.by === 'lead' ? 'the Lead' : 'you');
+  const sg = S.fac && S.fac.scaling;
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    sg ? h('div', { id: 'scale-state', style: 'display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; ' + signStyle(sg.state) },
+      h('span', { style: 'font-size: 13px; font-weight: 600' }, sg.text), h('span', { style: 'font-size: 12px; color: #C3CCDA' }, sg.hint)) : null,
     h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Team cap ' + v.teamCap + ' copies, the Lead included. Idle copies stop after ' + v.idleMinutes + ' min. Extra copies stop starting at ' + v.slowAtPercent + '% of the daily limit. Change these in Factory config.'),
     h('div', { style: 'display: grid; grid-template-columns: minmax(110px, 1.2fr) 0.7fr 1fr 1.4fr 0.7fr auto; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
       ['Member', 'Copies', 'Lowest · highest', 'Count set by', 'Waiting', ''].map((x) => h('span', { style: 'padding: 8px 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #9AA6BA; border-bottom: 1px solid #232C3D' }, x)),
@@ -1992,7 +2007,8 @@ function setFactory(f) {
       row('Team cap', input('cfg-cap', String(f.teamCap || 6), 'cfgCap', '6')),
       row('Stop idle copies after (minutes)', input('cfg-idle', String(f.idleMinutes === undefined ? 10 : f.idleMinutes), 'cfgIdle', '10')),
       row('Slow down at (% of the daily limit)', input('cfg-slow', String(f.slowAtPercent || 80), 'cfgSlow', '80')),
-      row('', 'The team cap is the most copies the whole team runs at once, the Lead included. A copy with nothing to do stops after the idle wait. Past the slow-down point no extra copies start; the ones running go on. See Team size for what changed and why.'),
+      row('', 'The team cap is the most copies the whole team runs at once, the Lead included. A copy with nothing to do stops after the idle wait. Past the slow-down point no extra copies start; the ones running go on. See Team size for what changed and why. Scaling off: every role stays at its lowest. A copy that ends is still replaced.'),
+      row('Scaling', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-scaling', checked: !(f.scaling && !f.scaling.enabled), onchange: (ev) => patchConfig({ scaling: ev.target.checked }) }), 'rig-roll adds copies when work waits, within each role\'s lowest and highest')),
       row('Auto mode', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-auto', checked: !!f.auto, onchange: (ev) => patchConfig({ auto: ev.target.checked }) }), 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck)')),
       row('Small route', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-route', checked: !!f.route, onchange: (ev) => patchConfig({ route: ev.target.checked }) }), 'The Lead may send small work straight to the builder and the check')),
       row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000')),
