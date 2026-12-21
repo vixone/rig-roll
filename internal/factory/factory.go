@@ -97,6 +97,9 @@ type State struct {
 	ScaleLog  []ScaleEntry `json:"scaleLog,omitempty"`
 	ScaleSeq  int          `json:"scaleSeq,omitempty"`
 	ScaleTold int          `json:"scaleTold,omitempty"`
+	// Told are the cards waiting on the owner that the Lead was told of,
+	// by card id (stuck.go, leadCardsLine).
+	Told map[string]bool `json:"told,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
@@ -157,7 +160,7 @@ type Config struct {
 	// cards, only at the ones that really need them.
 	Auto bool `json:"auto,omitempty"`
 	// TeamCap is the most copies the team may run, the Lead included (nil
-	// is DefaultTeamCap, 0 is none); IdleSeconds is how long a copy sits
+	// is DefaultTeamCap; 0 means no cap); IdleSeconds is how long a copy sits
 	// idle before it is stopped; SlowAtPercent is the share of the daily
 	// limit from which no copy above a role's lowest starts.
 	TeamCap       *int     `json:"teamCap,omitempty"`
@@ -238,6 +241,9 @@ type Factory struct {
 	// owner can send one to a busy copy at once (SendNow). Guarded by mu.
 	waits   map[string]*waitMsg
 	waitSeq int
+	// lastQueue is the line as the page was last told it, so each task
+	// whose place changes gets a new "In line N" tag. Guarded by mu.
+	lastQueue []string
 }
 
 // Dir is the factory's state folder, <project>/.rig-roll.
@@ -301,6 +307,7 @@ func Open(opt Options) (*Factory, error) {
 	f.loadEvents()
 	f.tidyWork()
 	f.resumeRuns()
+	f.sweepStuck()
 	f.dropOrphanTurns()
 	f.offerFolds()
 	f.saveState()
@@ -355,6 +362,7 @@ func (f *Factory) saveState() {
 	if f.shut {
 		return
 	}
+	f.queueMoved()
 	if err := store.WriteJSON(filepath.Join(f.dir, "state.json"), f.st); err != nil {
 		f.log.add(Event{Kind: "error", Text: "State could not be saved: " + err.Error()})
 	}

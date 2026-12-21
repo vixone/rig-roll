@@ -370,9 +370,15 @@ func (f *Factory) workerLabel(m *Member) string {
 // another stage; else a free copy, which is put on the session. It returns
 // nil while every copy is busy. Call with f.mu held.
 func (f *Factory) routeCopy(r *Role, task string) *Member {
+	return f.routeCopySkip(r, task, "")
+}
+
+// routeCopySkip is routeCopy that never picks the copy named skip: the
+// copy that sent the message.
+func (f *Factory) routeCopySkip(r *Role, task, skip string) *Member {
 	if task != "" {
 		for _, m := range r.copies {
-			if f.busy[m.Copy] == task {
+			if f.busy[m.Copy] == task && m.Copy != skip {
 				return m
 			}
 		}
@@ -385,13 +391,13 @@ func (f *Factory) routeCopy(r *Role, task string) *Member {
 		}
 	}
 	for _, m := range r.copies {
-		if f.busy[m.Copy] == "" && m.sessKey() == sess {
+		if m.Copy != skip && f.busy[m.Copy] == "" && m.sessKey() == sess {
 			m.usedAt = time.Now()
 			return m
 		}
 	}
 	for _, m := range r.copies {
-		if !f.copyBusy(m) {
+		if m.Copy != skip && !f.copyBusy(m) {
 			f.putOnSession(m, sess, work)
 			m.usedAt = time.Now()
 			return m
@@ -403,6 +409,7 @@ func (f *Factory) routeCopy(r *Role, task string) *Member {
 // waitMsg is a message waiting for a free copy of its role.
 type waitMsg struct {
 	id, role, task, text, replyTo string
+	skip                          string // the sender's own copy, never given it
 	images                        []Image
 	taken                         bool // given to a copy, or by SendNow
 }
@@ -412,13 +419,19 @@ type waitMsg struct {
 // for the first one that is free, and wait names it (W-n). The Lead takes
 // everything as turns of its own (leadq.go) and is not delivered this way.
 func (f *Factory) deliver(role, task, text, replyTo string, images []Image) (wait string, err error) {
+	return f.deliverFrom(role, task, text, replyTo, images, "")
+}
+
+// deliverFrom is deliver from a copy of the same role, which is never
+// given its own message.
+func (f *Factory) deliverFrom(role, task, text, replyTo string, images []Image, skip string) (wait string, err error) {
 	f.mu.Lock()
 	r := f.role(role)
 	if r == nil {
 		f.mu.Unlock()
 		return "", fmt.Errorf("There is no member %q.", role)
 	}
-	m := f.routeCopy(r, task)
+	m := f.routeCopySkip(r, task, skip)
 	if m != nil && task != "" {
 		m.mu.Lock()
 		m.current = task
@@ -429,7 +442,7 @@ func (f *Factory) deliver(role, task, text, replyTo string, images []Image) (wai
 		// It waits for a free copy, and counts as work waiting for the role.
 		f.msgWait[role]++
 		f.waitSeq++
-		w = &waitMsg{id: fmt.Sprintf("W-%d", f.waitSeq), role: role, task: task, text: text, replyTo: replyTo, images: images}
+		w = &waitMsg{id: fmt.Sprintf("W-%d", f.waitSeq), role: role, task: task, text: text, replyTo: replyTo, images: images, skip: skip}
 		f.waits[w.id] = w
 		f.wakeScale()
 	}
@@ -466,7 +479,7 @@ func (f *Factory) deliverLater(w *waitMsg) {
 			f.mu.Unlock()
 			return
 		}
-		m := f.routeCopy(r, w.task)
+		m := f.routeCopySkip(r, w.task, w.skip)
 		if m != nil {
 			w.taken = true
 			if w.task != "" {

@@ -85,11 +85,17 @@ func (f *Factory) offerFolds() {
 
 // foldAnswer acts on the owner's answer to a fold card. It is called by
 // answer with f.mu held, before the answer is recorded; an error refuses
-// the answer. On Yes it returns the work to do outside the lock.
+// the answer. On No it records the choice. On Yes it only checks that the
+// change can start and marks it under way (d.Used); answer then makes it
+// with f.fold and calls foldDone. It returns the note to give once the
+// answer is recorded.
 func (f *Factory) foldAnswer(it *Item, d *Decision, answer string) (func(), error) {
 	near, into := d.From, d.Into
 	if f.st.Folds == nil {
 		f.st.Folds = map[string]string{}
+	}
+	if d.Used {
+		return nil, fmt.Errorf("%s is being made a copy of %s now.", f.memberName(near), f.memberName(into))
 	}
 	if answer != "yes" {
 		f.st.Folds[near] = "no"
@@ -106,18 +112,33 @@ func (f *Factory) foldAnswer(it *Item, d *Decision, answer string) (func(), erro
 			return nil, fmt.Errorf("%s is working. Answer again when it is idle.", f.memberName(near))
 		}
 	}
-	d.Used = true
-	f.st.Folds[near] = "yes"
-	id := it.ID
+	d.Used = true // under way: a second Yes waits for this one
+	nearName, intoName := f.memberName(near), f.memberName(into)
 	return func() {
-		text := fmt.Sprintf("%s became a second copy of %s.", f.memberName(near), f.memberName(into))
-		if err := f.fold(near, into); err != nil {
-			text = fmt.Sprintf("%s could not be made a copy of %s: %s", f.memberName(near), f.memberName(into), err.Error())
-		}
-		f.addBlock(id, Block{Who: "rig-roll", To: "you", Text: text})
+		text := fmt.Sprintf("%s became a second copy of %s.", nearName, intoName)
 		f.emit(Event{Kind: "note", Member: into, Text: text})
 		f.changed()
 	}, nil
+}
+
+// foldDone records how the change of a Yes on a fold card went: on success
+// the choice is kept and a line added; on failure the card stays open, as
+// it was, with a line saying why, and the error is returned for the page.
+// Call with f.mu held.
+func (f *Factory) foldDone(it *Item, d *Decision, err error) error {
+	nearName, intoName := Title(d.From), Title(d.Into)
+	if err != nil {
+		d.Used = false
+		f.st.Folds[d.From] = "asked"
+		text := fmt.Sprintf("%s could not be made a copy of %s: %s.", nearName, intoName, strings.TrimRight(err.Error(), "."))
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text + " The card stays open; answer it again once that is put right.", At: now()})
+		f.saveItem(it)
+		f.saveState()
+		return errors.New(text + " The card stays open.")
+	}
+	f.st.Folds[d.From] = "yes"
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s became a second copy of %s.", nearName, intoName), At: now()})
+	return nil
 }
 
 // fold makes near another copy of into: its notes join into's, its folder,

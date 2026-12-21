@@ -16,7 +16,7 @@ import (
 // ScaleInput is everything one pass of the loop looks at.
 type ScaleInput struct {
 	Now      time.Time
-	TeamCap  int           // most copies of the whole team, the Lead included; 0 is none
+	TeamCap  int           // most copies of the whole team, the Lead included; 0 means no cap
 	IdleWait time.Duration // how long a copy sits idle before it is stopped
 	Spend    float64       // today's spend
 	Limit    float64       // today's limit, with what the owner raised; 0 is none

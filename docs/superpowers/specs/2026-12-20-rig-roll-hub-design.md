@@ -638,8 +638,30 @@ on the mission.
   answer goes back to that member as a message and does not touch the run,
   `note_add`, `note_list`, `note_remove`, `send_file(path, caption)`,
   `item_update(id, state, summary)`, and for the Lead only
-  `task_create(text, title, about)`, which starts a new task, and
-  `card_answer(card, answer, text)`.
+  `task_create(text, title, about)`, which starts a new task,
+  `card_answer(card, answer, text)`, `task_move(id, where, ref)`, which
+  changes the order of waiting tasks, `task_list()`, `task_stop(id,
+  reason)`, `scale_role(role, count, why)` and `hub_rebuild()`. The Lead
+  cannot merge.
+- `task_list` shows what the owner's page shows: the tasks running, the
+  line, the open tasks that are not in line (stopped, needing the owner's
+  Continue, or stuck), and every open card with who it waits on, the
+  owner or the Lead. With nothing open it says "No task is stuck and no
+  card is waiting."
+- `task_stop` stops a running or queued task. On an open task with no run
+  left to stop (a stuck task) it closes the task instead: "Closed by the
+  Lead: <reason>." Nothing is merged and the branch is kept.
+- A stuck task is open, yet neither running, in line, stopped with a
+  Continue, nor waiting on a card. Reopen and a message on a finished task
+  always put it back in line (a run that ended starts again from the Lead;
+  one stopped part way goes on where it stopped), so none is made any
+  more. On start rig-roll mends older ones (a waiting task with no card
+  goes back to open; a task whose card went goes on) and marks the rest
+  "Not in line. Run it or close it.", with Run it and Close on the page.
+- A finished task records how it ended (`Item.ended`: merged, refused,
+  not-merged, nothing-built, stopped, closed). The page's pill reads
+  Merged in grey, and Not merged, Nothing built, Stopped or Closed in
+  amber.
 - In auto mode, a member's `ask_owner` (any member but the Lead) goes to
   the Lead first: the card shows "waiting on the Lead", is left out of the
   owner's waiting list, and the Lead gets the question and its facts as a
@@ -651,6 +673,18 @@ on the mission.
   The Lead's own questions, spend-limit cards and every card with auto
   mode off go to the owner. Switching auto mode off hands the Lead's open
   cards to the owner.
+- Cards rig-roll makes itself, in auto mode: gates are skipped, route
+  cards are answered by auto mode, visit-limit and talk cards too up to
+  its limit, and a merge card only when its check passed and the owner's
+  checkout is on the task's own base, not main; past that they wait on
+  the owner. A member's question goes to the Lead first. Fold (team
+  change), spend and link cards always wait on the owner. The Lead is told of
+  each card that waits on the owner once, in a line at the start of its
+  next turn ("Waiting on the owner, not on you: C-12 "Builder2 and
+  Builder" (D-58). Until the owner answers, do not say that nothing is
+  waiting."). "Waiting on you" on the page only ever means the owner; a
+  task whose only open cards wait on the Lead reads "Waiting on the
+  Lead".
 - Messages between members arrive as `prompt` or `steer` with "From
   <member>:" in front and are recorded in the task. After 20 such
   messages in one task without a word from the owner, delivery pauses

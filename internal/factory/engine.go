@@ -909,9 +909,11 @@ func (f *Factory) step(id string) (bool, error) {
 				if err != nil {
 					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The merge did not happen and nothing was changed. " + err.Error(), At: now()})
 					it.Summary = "Merge refused; the branch " + it.Branch + " is kept."
+					it.Ended = EndRefused
 				} else {
 					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
 					it.Summary = "Merged into " + r.Base + "."
+					it.Ended = EndMerged
 					it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
 				}
 				r.Step, it.State = "done", "done"
@@ -921,6 +923,7 @@ func (f *Factory) step(id string) (bool, error) {
 			case "no":
 				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Not merged. The branch " + it.Branch + " is kept.", At: now()})
 				it.Summary = notMerged
+				it.Ended = EndNotMerged
 				r.Step, it.State = "done", "done"
 				f.dropWork(it)
 				f.saveItem(it)
@@ -949,8 +952,8 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, err
 		}
 		if n == 0 {
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run made no commits, so there is nothing to merge.", At: now()})
-			r.Step, it.State = "done", "done"
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: noCommits, At: now()})
+			r.Step, it.State, it.Ended = "done", "done", EndNothingBuilt
 			f.dropWork(it)
 			f.saveItem(it)
 			return false, nil
@@ -985,6 +988,57 @@ func (f *Factory) step(id string) (bool, error) {
 
 // notMerged is the summary of a task whose merge the owner said No to.
 const notMerged = "Not merged; branch kept."
+
+// noCommits is rig-roll's line on a task whose run made no commits.
+const noCommits = "The run made no commits, so there is nothing to merge."
+
+// How a task ended, in Item.Ended. A task that ends without git, where
+// there is nothing to merge, has none.
+const (
+	EndMerged       = "merged"        // merged into the owner's checkout
+	EndRefused      = "refused"       // the merge was tried and did not happen
+	EndNotMerged    = "not-merged"    // the owner said No to the merge
+	EndNothingBuilt = "nothing-built" // the run made no commits
+	EndStopped      = "stopped"       // stopped by the owner or the Lead
+	EndClosed       = "closed"        // closed by the owner or the Lead
+)
+
+// endedOf works out how an older task, saved before Item.Ended, ended. It
+// is empty for a task that is not done.
+func endedOf(it *Item) string {
+	if it.Kind != "conversation" || it.State != "done" {
+		return ""
+	}
+	switch {
+	case strings.HasPrefix(it.Summary, "Merged into"):
+		return EndMerged
+	case strings.HasPrefix(it.Summary, "Merge refused"):
+		return EndRefused
+	case it.Summary == notMerged:
+		return EndNotMerged
+	case strings.HasPrefix(it.Summary, "Stopped"):
+		return EndStopped
+	case strings.HasPrefix(it.Summary, "Closed"):
+		return EndClosed
+	}
+	if it.Run != nil {
+		switch it.Run.Paused {
+		case "stopped":
+			return EndStopped
+		case "closed":
+			return EndClosed
+		}
+	}
+	for i := len(it.Blocks) - 1; i >= 0; i-- {
+		if b := it.Blocks[i]; b.Who == "rig-roll" {
+			if b.Text == noCommits {
+				return EndNothingBuilt
+			}
+			break
+		}
+	}
+	return ""
+}
 
 func plural(n int) string {
 	if n == 1 {
