@@ -284,7 +284,7 @@ func Open(opt Options) (*Factory, error) {
 		wake: make(chan struct{}, 1), closed: make(chan struct{}),
 		busy: map[string]string{}, lines: map[string][]string{},
 		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, fails: map[string]*startFail{},
-		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}, tests: testHubs{hubs: map[string]*testhub.Hub{}}}
+		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}, tests: testHubs{hubs: map[string]*testhub.Hub{}, starting: map[string]bool{}}}
 	f.free = sync.NewCond(&f.mu)
 	f.log.init()
 	def, err := ofs.Load(DefDir(opt.Project))

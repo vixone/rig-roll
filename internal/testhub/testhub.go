@@ -212,11 +212,21 @@ func (h *Hub) Alive() bool {
 	}
 }
 
+// Fake is a test hub with no process behind it, for tests of the tools
+// that hold test hubs.
+func Fake(url string) *Hub {
+	return &Hub{URL: url, done: make(chan struct{})}
+}
+
 // Stop stops the test hub as rig-roll stop does: its members end in order.
 func (h *Hub) Stop() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if !h.Alive() {
+		return
+	}
+	if h.cmd == nil {
+		close(h.done)
 		return
 	}
 	h.cmd.Process.Signal(os.Interrupt)

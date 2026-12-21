@@ -19,11 +19,20 @@ import (
 // rig-roll and a browser on it, and git read only. run_checks runs in the
 // member's own Pi (rigroll-tools.ts), as it may take minutes.
 
-// testHubs are the test hubs the members run, by copy name.
+// testHubs are the test hubs the members run, by copy name. mu guards
+// only the maps, never a build or a stop: a start takes minutes, and the
+// team's other copies, its Close and a Pi's exit must not wait for it.
 type testHubs struct {
-	mu   sync.Mutex // held while one starts, so a copy starts one at a time
+	mu   sync.Mutex
 	hubs map[string]*testhub.Hub
+	// starting holds the copies whose test hub is being built; its value
+	// turns true when the copy is stopped meanwhile, so the new hub is
+	// stopped as soon as it is up.
+	starting map[string]bool
 }
+
+// startTestHub starts a test hub; tests replace it.
+var startTestHub = testhub.Start
 
 // toolMember is the member copy that calls an extra tool, and the folder
 // its Pi runs in; it fails when the copy's spec does not give it the tool
@@ -66,45 +75,84 @@ func (f *Factory) TestHub(copy, action string) (string, error) {
 	}
 	th := &f.tests
 	th.mu.Lock()
-	defer th.mu.Unlock()
 	h := th.hubs[m.Copy]
 	if h != nil && !h.Alive() {
 		delete(th.hubs, m.Copy)
 		h = nil
 	}
+	_, starting := th.starting[m.Copy]
 	switch action {
 	case "", "status":
+		th.mu.Unlock()
+		if starting {
+			return "Your test hub is starting (it builds rig-roll first, which can take a few minutes). Ask again soon.", nil
+		}
 		if h == nil {
 			return "No test hub runs for you. Start one with action start.", nil
 		}
 		return "Your test hub runs at " + h.URL + " from " + filepath.Dir(h.Dir) + ".", nil
 	case "start":
+		if starting {
+			th.mu.Unlock()
+			return "Your test hub is already starting. Ask with action status in a little while.", nil
+		}
 		if h != nil {
+			th.mu.Unlock()
 			return "Your test hub already runs at " + h.URL + ". Open it with the browser (action open).", nil
+		}
+		if filepath.Clean(dir) == filepath.Clean(f.Project) {
+			th.mu.Unlock()
+			return "", errors.New("The test hub runs only from a task's worktree, never from the owner's own checkout.")
 		}
 		select {
 		case <-f.closed:
+			th.mu.Unlock()
 			return "", errors.New("This team is stopping; no test hub starts now.")
 		default:
 		}
-		if filepath.Clean(dir) == filepath.Clean(f.Project) {
-			return "", errors.New("The test hub runs only from a task's worktree, never from the owner's own checkout.")
+		th.starting[m.Copy] = false
+		th.mu.Unlock()
+
+		h, err := startTestHub(dir, f.opt.HubHome)
+
+		th.mu.Lock()
+		stopped := th.starting[m.Copy]
+		delete(th.starting, m.Copy)
+		closed := false
+		select {
+		case <-f.closed:
+			closed = true
+		default:
 		}
-		h, err := testhub.Start(dir, f.opt.HubHome)
+		if err == nil && !stopped && !closed {
+			th.hubs[m.Copy] = h
+		}
+		th.mu.Unlock()
 		if err != nil {
 			return "", err
 		}
-		th.hubs[m.Copy] = h
+		if stopped || closed {
+			h.Stop()
+			return "", errors.New("The test hub was stopped while it was starting, so it does not run. Start it again if you need it.")
+		}
 		return "The test hub runs at " + h.URL + ", built from " + dir + ", with its own data in " + h.Home + " and a fake Pi that answers every message with one fixed line. It has one team, Test team. Open it with the browser (action open). It stops when you call testhub with action stop, and when your Pi ends.", nil
 	case "stop":
+		if starting {
+			th.starting[m.Copy] = true
+		}
+		delete(th.hubs, m.Copy)
+		th.mu.Unlock()
 		if h == nil {
+			if starting {
+				return "Your test hub was still starting; it stops as soon as it is up.", nil
+			}
 			return "No test hub runs for you.", nil
 		}
 		f.closeBrowser(m, dir)
 		h.Stop()
-		delete(th.hubs, m.Copy)
 		return "The test hub stopped.", nil
 	}
+	th.mu.Unlock()
 	return "", fmt.Errorf("testhub has no action %q; use start, stop or status.", action)
 }
 
@@ -197,6 +245,9 @@ func (f *Factory) stopTestHub(m *Member) {
 	f.tests.mu.Lock()
 	h := f.tests.hubs[m.Copy]
 	delete(f.tests.hubs, m.Copy)
+	if _, ok := f.tests.starting[m.Copy]; ok {
+		f.tests.starting[m.Copy] = true
+	}
 	f.tests.mu.Unlock()
 	if h != nil {
 		f.closeBrowser(m, filepath.Dir(h.Dir))
