@@ -107,7 +107,7 @@ func TestOneBuilderTakesTasksOneAfterAnother(t *testing.T) {
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	f.Say("lead", "Make beta", "")
-	if s := item(t, f, "T-2").Summary; s != "Queued. Another task is running." {
+	if s := item(t, f, "T-2").Summary; s != "Queued: 1 task is ahead of it, and 1 is Builder's highest. It starts when a place is free." {
 		t.Fatalf("T-2 summary %q", s)
 	}
 	if a := active(f); len(a) != 1 || a[0] != "T-1" {
@@ -121,7 +121,7 @@ func TestOneBuilderTakesTasksOneAfterAnother(t *testing.T) {
 	}
 }
 
-var waitsForReviewer = regexp.MustCompile(`^Waiting for Reviewer \(busy with (T-[12])\)\.$`)
+var waitsForReviewer = regexp.MustCompile(`^Waiting for Reviewer: its only copy is busy \((T-[12])\), and 1 is Reviewer's highest\. It goes on when one is free\.$`)
 
 func reviewWait(t *testing.T, f *Factory) (waiting, busy string) {
 	t.Helper()
@@ -212,7 +212,7 @@ func TestWithoutGitTasksRunOneAfterAnother(t *testing.T) {
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "a builder on T-1", func() bool { b := f.BusyWith(); return b["builder-1"] == "T-1" || b["builder-2"] == "T-1" })
 	f.Say("lead", "Make beta", "")
-	if s := item(t, f, "T-2").Summary; s != "Queued. Another task is running." {
+	if s := item(t, f, "T-2").Summary; s != "Queued: this folder has no git, so tasks cannot run side by side." {
 		t.Fatalf("T-2 summary %q", s)
 	}
 	if a := active(f); len(a) != 1 {

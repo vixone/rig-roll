@@ -1974,6 +1974,7 @@ function setScale() {
         h('span', { style: 'padding: 8px 12px; font-size: 13px; color: ' + (r.pin ? '#E6EBF4' : '#9AA6BA') }, pinOf(r)),
         h('span', { class: 'mono', style: 'padding: 8px 12px; font-size: 13px' }, String(r.waiting)),
         seatRemoveCell(r.name)])),
+    (v.notes || []).map((x) => h('span', { class: 'scale-note', style: 'font-size: 13px; color: #FCD34D' }, x)),
     v.holds.length ? card(h('span', { style: 'font-weight: 600' }, 'Held now'),
       v.holds.map((x) => cell(x.wait, 'color: ' + (x.kind === 'failing' ? '#FCA5A5' : '#FCD34D')))) : null,
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },

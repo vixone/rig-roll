@@ -158,7 +158,7 @@ func TestTaskListSaysWhenNothingWaits(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
 	pitest.Use(t)
 	f := open(t, dir)
-	if got := f.QueueList(); got != "Running: nothing.\nNo tasks are waiting in line.\nNo task is stuck and no card is waiting." {
+	if got := f.QueueList(); got != "Running: nothing.\nNo tasks are waiting in line.\nNo task is stuck and no card is waiting.\nTeam: Builder ×1 (1 to 1)." {
 		t.Fatalf("list %q", got)
 	}
 }
@@ -368,10 +368,10 @@ func TestTheTeamLineKeepsNames(t *testing.T) {
 	f.st.ScaleLog = f.st.ScaleLog[:len(f.st.ScaleLog)-1]
 	two := f.teamLine(0)
 	f.mu.Unlock()
-	if line != "Team: Builder ×1 (started Builder-1: 1 stage waiting)." {
+	if line != "Team: Builder ×1 (1 to 1; started Builder-1: 1 stage waiting)." {
 		t.Fatalf("line %q", line)
 	}
-	if two != "Team: Builder ×1 (Builder is automatic again, by you)." {
+	if two != "Team: Builder ×1 (1 to 1; Builder is automatic again, by you)." {
 		t.Fatalf("line %q", two)
 	}
 }

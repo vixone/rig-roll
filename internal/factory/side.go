@@ -23,24 +23,16 @@ func (f *Factory) slots() int {
 	if !f.git {
 		return 1
 	}
-	used := map[string]bool{}
-	if f.def.Blueprint != nil {
-		for _, s := range f.def.Blueprint.Root.Stages {
-			used[s.Worker] = true
-		}
-	}
 	n := 0
-	for _, r := range f.roles {
-		if r.Kind == "implement" && r.Name != f.def.Foreman && used[r.Name] {
-			most := r.Highest
-			if p := f.st.Pins[r.Name]; p != nil && p.N > most {
-				most = p.N
-			}
-			if len(r.copies) > most {
-				most = len(r.copies)
-			}
-			n += most
+	for _, r := range f.slotsRoles() {
+		most := r.Highest
+		if p := f.st.Pins[r.Name]; p != nil && p.N > most {
+			most = p.N
 		}
+		if len(r.copies) > most {
+			most = len(r.copies)
+		}
+		n += most
 	}
 	if n < 1 {
 		n = 1
@@ -86,7 +78,8 @@ func (f *Factory) dropActive(id string) {
 }
 
 // queuedText is the summary of a new task that waits in line, or "" when it
-// starts at once. The caller holds f.mu.
+// starts at once. It says why it cannot run beside the others. The caller
+// holds f.mu.
 func (f *Factory) queuedText() string {
 	ahead := 0
 	for _, q := range f.st.Queue {
@@ -98,10 +91,94 @@ func (f *Factory) queuedText() string {
 	if n+ahead < f.slots() && !f.sharedActive() {
 		return ""
 	}
-	if n > 1 {
-		return fmt.Sprintf("Queued. %d tasks are running.", n)
+	if !f.git {
+		return "Queued: " + noGitWhy
 	}
-	return "Queued. Another task is running."
+	why := f.slotsWhy()
+	if f.sharedActive() || why == "" {
+		if n > 1 {
+			return fmt.Sprintf("Queued. %d tasks are running.", n)
+		}
+		return "Queued. Another task is running."
+	}
+	k := n + ahead
+	return fmt.Sprintf("Queued: %d %s ahead of it, and %s. It starts when a place is free.", k, plural2(k, "task is", "tasks are"), why)
+}
+
+// noGitWhy is why tasks in a folder without git run one at a time.
+const noGitWhy = "this folder has no git, so tasks cannot run side by side."
+
+// noGitNote is the Team size list's standing note for such a folder.
+const noGitNote = "Tasks run one at a time: " + noGitWhy
+
+// slotsRoles are the roles whose copies set how many tasks run at once:
+// those with the implement role that a blueprint stage names. The caller
+// holds f.mu.
+func (f *Factory) slotsRoles() []*Role {
+	used := map[string]bool{}
+	if f.def.Blueprint != nil {
+		for _, s := range f.def.Blueprint.Root.Stages {
+			used[s.Worker] = true
+		}
+	}
+	var out []*Role
+	for _, r := range f.roles {
+		if r.Kind == "implement" && r.Name != f.def.Foreman && used[r.Name] {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// slotsWhy says what sets the number of tasks that run at once, as slots
+// counts it: "3 is Builder's highest", or "Builder is fixed at 2 by you".
+// The caller holds f.mu.
+func (f *Factory) slotsWhy() string {
+	var parts []string
+	for _, r := range f.slotsRoles() {
+		label := f.memberName(r.Name)
+		switch p := f.st.Pins[r.Name]; {
+		case len(r.copies) > r.Highest && (p == nil || len(r.copies) > p.N):
+			parts = append(parts, fmt.Sprintf("%s runs %d copies", label, len(r.copies)))
+		case p != nil && p.N > r.Highest:
+			by := "you"
+			if p.By == "lead" {
+				by = "the Lead"
+			}
+			parts = append(parts, fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by))
+		default:
+			parts = append(parts, fmt.Sprintf("%d is %s's highest", r.Highest, label))
+		}
+	}
+	return joinAnd(parts)
+}
+
+// limitWhy is what keeps a role from running more copies than it has now:
+// its pin, scaling switched off, or its highest. Empty when the loop may
+// still start one. The caller holds f.mu.
+func (f *Factory) limitWhy(r *Role) string {
+	label := f.memberName(r.Name)
+	n := len(r.copies)
+	if p := f.st.Pins[r.Name]; p != nil {
+		if n < p.N {
+			return ""
+		}
+		by := "you"
+		if p.By == "lead" {
+			by = "the Lead"
+		}
+		return fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by)
+	}
+	if f.st.Config.NoScale {
+		if n < r.Lowest {
+			return ""
+		}
+		return "scaling is switched off in Factory config"
+	}
+	if n < r.Highest {
+		return ""
+	}
+	return fmt.Sprintf("%d is %s's highest", r.Highest, label)
 }
 
 // takeMember picks the copy of the stage's role that works a stage of a
@@ -194,11 +271,21 @@ func (f *Factory) waitText(id string, r *Role) string {
 	if line := f.lines[r.Name]; !all && len(line) > 0 && line[0] != id {
 		return fmt.Sprintf("Waiting for %s: %s is first in line.", who, line[0])
 	}
-	if h, ok := f.holds[r.Name]; ok {
+	if h, ok := f.holds[r.Name]; ok && h.Kind != "highest" {
 		return h.Wait
 	}
 	if len(tasks) == 0 {
 		return fmt.Sprintf("Waiting for %s: a copy is starting.", who)
+	}
+	if why := f.limitWhy(r); why != "" && all {
+		busy := fmt.Sprintf("all %d copies are busy", len(r.copies))
+		switch len(r.copies) {
+		case 1:
+			busy = "its only copy is busy"
+		case 2:
+			busy = "both copies are busy"
+		}
+		return fmt.Sprintf("Waiting for %s: %s (%s), and %s. It goes on when one is free.", who, busy, strings.Join(tasks, ", "), why)
 	}
 	return fmt.Sprintf("Waiting for %s (busy with %s).", who, strings.Join(tasks, " and "))
 }

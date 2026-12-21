@@ -101,6 +101,7 @@ func (f *Factory) enqueue(id string) {
 		return
 	}
 	f.st.Queue = append(f.st.Queue, id)
+	f.wakeScale() // the loop says when the line is held at a highest
 }
 
 // requeue puts a task back in line by its number: ahead of every newer

@@ -796,6 +796,37 @@ and Highest are both 1, …", or, switched off, "Scaling is switched off for
 the team, so this role stays at its lowest." The scale control's button is
 "rig-roll decides" (was Automatic).
 
+## 18b. Why nothing scaled, in plain words (T-52)
+
+Why the second task did not start beside T-45: `slots()` counts the highest
+(or a higher pin) of each implement role a stage names. Builder was 1..1
+and Builder2 is named by no stage, so one task ran at a time, and the
+others only said "Queued. Another task is running."
+
+- Defaults: Builder (this repository's `factory/` and the Starter
+  template) and Debug's Fixer are lowest 1, highest 3. Analyst, Reviewer
+  and Investigator stay 1..1. Teams made before keep their own bounds.
+- A task in line with every place taken says why: "Queued: 3 tasks are
+  ahead of it, and 3 is Builder's highest. It starts when a place is
+  free." (or "Builder is fixed at 2 by you"). Without git: "Queued: this
+  folder has no git, so tasks cannot run side by side."
+- A stage waiting with every copy busy says the limit too (section 5.5):
+  "…its only copy is busy (T-1), and 1 is Reviewer's highest…", "…and
+  Builder is fixed at 2 by you…", "…and scaling is switched off in Factory
+  config…".
+- At its highest with work waiting, the runner (`highestHold` in
+  `scaling.go`, not the pure `Scale`) adds a hold of kind `highest`: "Held
+  Builder-4: 3 is Builder's highest." in the Team size list, once, and
+  "Builder is no longer held." when it ends. It shows under Held now and on
+  the role, but not in the top bar's held line or the scaling sign: scaling
+  is on, the role is only full.
+- The Team size list has standing notes (`ScaleView.Notes`): no git, and
+  work waiting for the Lead, who runs as one.
+- The team line reads "Builder ×2 (1 to 3; started Builder-2: …)", and the
+  Lead's `task_list` always ends with it.
+- The Analyst's prompt names "Parts that can run side by side"; the Lead
+  files each as its own task and orders them.
+
 ## 18. Not in this design
 
 - Scaling the Lead, or several Leads.

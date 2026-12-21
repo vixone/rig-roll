@@ -138,6 +138,19 @@ func (f *Factory) scaleOnce() {
 	holds := map[string]ScaleHold{}
 	for _, h := range out.Holds {
 		holds[h.Role] = h
+	}
+	for _, r := range f.roles {
+		if _, ok := holds[r.Name]; !ok {
+			if h, ok := f.highestHold(r); ok {
+				holds[r.Name] = h
+			}
+		}
+	}
+	for _, r := range f.roles {
+		h, ok := holds[r.Name]
+		if !ok {
+			continue
+		}
 		if old, ok := f.holds[h.Role]; !ok || old.Kind != h.Kind {
 			f.scaleNote(h.Role, h.Log)
 			changed = true
@@ -164,6 +177,47 @@ func (f *Factory) scaleOnce() {
 	if changed {
 		f.changed()
 	}
+}
+
+// highestHold is a role held at its highest while work waits for it: a
+// stage in its line with every copy busy, or, for a role that sets how many
+// tasks run at once, a task in line with every place taken. The pure loop
+// has nothing to start there; this only says why. A pin or scaling
+// switched off is said elsewhere. Call with f.mu held.
+func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
+	if r.Name == f.def.Foreman || f.st.Pins[r.Name] != nil || f.st.Config.NoScale || len(r.copies) < r.Highest {
+		return ScaleHold{}, false
+	}
+	label := f.memberName(r.Name)
+	h := ScaleHold{Role: r.Name, Kind: "highest", Short: "at its highest",
+		Log: fmt.Sprintf("Held %s-%d: %d is %s's highest.", label, len(r.copies)+1, r.Highest, label)}
+	if line := f.lines[r.Name]; len(line) > 0 {
+		all := true
+		for _, m := range r.copies {
+			all = all && f.busy[m.Copy] != ""
+		}
+		if all {
+			h.Wait = f.waitText(line[0], r)
+			return h, true
+		}
+	}
+	if !f.git || f.sharedActive() || len(f.st.Active) < f.slots() {
+		return ScaleHold{}, false
+	}
+	setsSlots := false
+	for _, x := range f.slotsRoles() {
+		setsSlots = setsSlots || x == r
+	}
+	if !setsSlots {
+		return ScaleHold{}, false
+	}
+	for _, q := range f.st.Queue {
+		if it := f.items[q]; it != nil && it.Run != nil && it.Run.Paused == "" && it.Run.Step != "merge" && it.State != "done" {
+			h.Wait = fmt.Sprintf("Tasks wait in line: %d is %s's highest, so no more run side by side. One starts when a place is free.", r.Highest, label)
+			return h, true
+		}
+	}
+	return ScaleHold{}, false
 }
 
 // scaleInput is the factory as the loop sees it. Call with f.mu held.
@@ -441,6 +495,9 @@ type ScaleView struct {
 	Holds         []ScaleHold     `json:"holds"`
 	Entries       []ScaleEntry    `json:"entries"` // newest first
 	Pins          map[string]*Pin `json:"pins"`
+	// Notes are standing reasons why copies would not help now: a folder
+	// without git, or work waiting for the Lead, who runs as one.
+	Notes []string `json:"notes"`
 }
 
 // ScaleRoleView is one role's size.
@@ -461,7 +518,13 @@ func (f *Factory) Scale() ScaleView {
 	defer f.mu.Unlock()
 	c := f.st.Config
 	v := ScaleView{Summary: f.teamLine(0), TeamCap: c.teamCap(), IdleMinutes: c.idleWait().Minutes(), SlowAtPercent: c.slowAt(),
-		Roles: []ScaleRoleView{}, Holds: []ScaleHold{}, Entries: []ScaleEntry{}, Pins: map[string]*Pin{}}
+		Roles: []ScaleRoleView{}, Holds: []ScaleHold{}, Entries: []ScaleEntry{}, Pins: map[string]*Pin{}, Notes: []string{}}
+	if !f.git {
+		v.Notes = append(v.Notes, noGitNote)
+	}
+	if _, line := f.leadQueueInfo(); line != "" {
+		v.Notes = append(v.Notes, "The Lead always runs as one, so more copies do not help with this: "+line+".")
+	}
 	for _, r := range f.roles {
 		rv := ScaleRoleView{Name: r.Name, DisplayName: f.memberName(r.Name), Lead: r.Name == f.def.Foreman, Copies: []string{},
 			Lowest: r.Lowest, Highest: r.Highest, Waiting: len(f.lines[r.Name]) + f.msgWait[r.Name]}
@@ -498,6 +561,7 @@ func (f *Factory) teamLine(since int) string {
 		if pin := f.st.Pins[r.Name]; pin != nil {
 			p += " pinned"
 		}
+		bounds := fmt.Sprintf("%d to %d", r.Lowest, r.Highest)
 		var last string
 		for _, e := range f.st.ScaleLog {
 			if e.Seq > since && e.Role == r.Name {
@@ -511,8 +575,9 @@ func (f *Factory) teamLine(since int) string {
 				// a line that starts with the role's name keeps it as written.
 				last = strings.ToLower(last[:1]) + last[1:]
 			}
-			p += " (" + last + ")"
+			bounds += "; " + last
 		}
+		p += " (" + bounds + ")"
 		parts = append(parts, p)
 	}
 	line := "Team: " + strings.Join(parts, ", ") + "."
@@ -622,7 +687,7 @@ func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, tea
 		s.Hint = "Open Team size and choose “" + wordDecides + "” for " + labels(room, func(r signRole) string { return r.Label }) + "."
 	default:
 		for _, h := range holds {
-			if h.Kind == "failing" {
+			if h.Kind == "failing" || h.Kind == "highest" {
 				continue
 			}
 			by := h.Short

@@ -660,13 +660,13 @@ func TestThePageShowsScaling(t *testing.T) {
 		"id: 'runs-list'", "openItem(r.member, r.item)", "'/waiting/' + encodeURIComponent(wait) + '/now'",
 		"e.data && e.data.confirm", "setPin(ask.role, ask.n, true)",
 		"input('cfg-cap'", "input('cfg-idle'", "input('cfg-slow'", "cfgCap: { teamCap:", "cfgIdle: { idleMinutes:", "cfgSlow: { slowAtPercent:",
-		"wait: e.id, to: e.raw",
+		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
 	}
-	if regexp.MustCompile(`innerHTML[^;\n]*(heldLine|scaleWhy|hold\.wait|e\.text)`).MatchString(src) {
+	if regexp.MustCompile(`innerHTML[^;\n]*(heldLine|scaleWhy|hold\.wait|e\.text|notes)`).MatchString(src) {
 		t.Error("scaling text is put in as HTML")
 	}
 }

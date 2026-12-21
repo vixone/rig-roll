@@ -83,7 +83,7 @@ type ScaleStop struct {
 // ScaleHold is a role whose waiting work cannot get a new copy now.
 type ScaleHold struct {
 	Role  string `json:"role"`
-	Kind  string `json:"kind"`  // cap | slow | limit | failing
+	Kind  string `json:"kind"`  // cap | slow | limit | failing; highest is added by the runner
 	Log   string `json:"log"`   // for the Team size list
 	Wait  string `json:"wait"`  // for the waiting task's line
 	Short string `json:"short"` // for the Lead's team line

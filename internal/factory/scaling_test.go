@@ -88,7 +88,7 @@ func TestTwoQueuedTasksBringUpASecondBuilderThatStopsWhenIdle(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "a Lead prompt with the team line", func() bool {
-		for _, id := range sentTo(t, log, "Team: Builder ×1 (stopped Builder-") {
+		for _, id := range sentTo(t, log, "Team: Builder ×1 (1 to 2; stopped Builder-") {
 			if id == "test-lead" {
 				return true
 			}
