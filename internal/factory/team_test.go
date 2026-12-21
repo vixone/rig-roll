@@ -299,3 +299,42 @@ func TestOnlyTheLeadCreatesTasks(t *testing.T) {
 		t.Fatalf("%+v", it)
 	}
 }
+
+// TestMarkedPicturesAreNamedBesideTheirMarkers: the owner's text keeps its
+// [image-N] markers and the list of attached files names each file beside
+// its marker, in the order of the markers; a file with no marker comes last.
+func TestMarkedPicturesAreNamedBesideTheirMarkers(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	log := pitest.Use(t)
+	f := open(t, dir)
+	up := func(name, body string) string {
+		p, _ := f.Upload(name, []byte(body))
+		abs, err := f.Inside(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return abs
+	}
+	a, b, c := up("first.png", "a"), up("second.png", "b"), up("notes.txt", "c")
+	text := "Fix [image-1] and then [image-2]."
+	if _, err := f.SayWithMarks("analyst", text, "", []string{b, c, a}, []int{2, 0, 1}, false); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	waitFor(t, "prompt with marked files", func() bool {
+		raw, _ := os.ReadFile(log)
+		got = string(raw)
+		return strings.Contains(got, "The owner attached:")
+	})
+	i1 := strings.Index(got, `\n- [image-1] `+a)
+	i2 := strings.Index(got, `\n- [image-2] `+b)
+	i3 := strings.Index(got, `\n- `+c)
+	if !strings.Contains(got, text) || i1 < 0 || i2 < 0 || i3 < 0 || !(i1 < i2 && i2 < i3) {
+		t.Fatalf("markers and files do not line up (%d %d %d):\n%s", i1, i2, i3, got)
+	}
+	for _, bad := range [][]int{{1, 1, 0}, {1, 2}, {-1, 1, 2}} {
+		if _, err := f.SayWithMarks("analyst", text, "", []string{b, c, a}, bad, false); err == nil {
+			t.Fatalf("marks %v were taken", bad)
+		}
+	}
+}

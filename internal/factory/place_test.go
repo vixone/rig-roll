@@ -20,7 +20,13 @@ func task71(id, step string) *Item {
 // tasks in it; nothing is driven unless the test calls nextRunnable.
 func handMade(t *testing.T, items ...*Item) *Factory {
 	t.Helper()
-	dir := project(t, buildReview, "builder:implement:1:2", "reviewer:review")
+	return handMadeAs(t, []string{"builder:implement:1:2", "reviewer:review"}, items...)
+}
+
+// handMadeAs is handMade with the team's roles given.
+func handMadeAs(t *testing.T, roles []string, items ...*Item) *Factory {
+	t.Helper()
+	dir := project(t, buildReview, roles...)
 	pitest.Use(t)
 	f := open(t, dir)
 	f.mu.Lock()
@@ -232,7 +238,7 @@ func TestTheHoldNamesTheNarrowSeat(t *testing.T) {
 	if !ok {
 		t.Fatal("no hold")
 	}
-	want := "New tasks wait in line: 2 tasks are open and 1 is Builder's highest, so work begun is finished first. The narrow point is Reviewer: 2 stages wait for it, and 1 is Reviewer's highest."
+	want := "1 new task waits in line: 2 tasks are open, and 1 is Builder's highest. 2 tasks wait for the Reviewer: 1 is Reviewer's highest."
 	if h.Wait != want {
 		t.Fatalf("hold %q\nwant %q", h.Wait, want)
 	}

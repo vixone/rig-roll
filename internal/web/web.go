@@ -315,6 +315,7 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Member, Text, About string
 		Files               []string
+		Marks               []int // [image-N] per file, 0 for none; nil from an older page
 		New                 bool
 		ToLead              bool // a reply in a task: to the Lead although a member works on it
 	}
@@ -324,7 +325,7 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request) {
 	if in.About != "" && in.Member == f.Lead() {
 		// The reply box of a task on the Lead's tab: it goes to whoever
 		// works on the task now, else to the Lead.
-		to, err := f.Reply(in.About, in.Text, in.Files, in.ToLead)
+		to, err := f.ReplyMarked(in.About, in.Text, in.Files, in.Marks, in.ToLead)
 		if err != nil {
 			fail(w, http.StatusConflict, err)
 			return
@@ -332,7 +333,7 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, map[string]string{"item": "", "to": to})
 		return
 	}
-	id, err := f.SayWith(in.Member, in.Text, in.About, in.Files, in.New)
+	id, err := f.SayWithMarks(in.Member, in.Text, in.About, in.Files, in.Marks, in.New)
 	if err != nil {
 		fail(w, http.StatusConflict, err)
 		return

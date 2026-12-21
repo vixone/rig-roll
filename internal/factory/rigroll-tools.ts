@@ -151,7 +151,7 @@ export default function (pi: any) {
 		name: "task_edit",
 		label: "Edit a waiting task",
 		description:
-			"Lead only. Change a task that waits in line and has not started yet: its title, its whole request (text), or a short correction added to the request with today's date (add). It keeps its id and its place in line, and the first member gets the new words. When the owner changes their mind about a task that has not started, edit it; do not stop it and create a new one. A task that has started cannot be edited: message the member working on it, or stop it.",
+			"Lead only. Change a task that waits in line and has not started yet: its title, its whole request (text), or a short correction added to the request with today's date (add). It keeps its id and its place in line, and the first member gets the new words. When the owner changes their mind about a task that has not started, edit it; do not stop it and create a new one. A task that has started keeps its text (message the member working on it, or stop it), but its title can still be changed: send id and title only. The title follows the title rule in your prompt.",
 		promptSnippet: "Change a task that has not started yet",
 		parameters: {
 			type: "object",
@@ -334,7 +334,7 @@ export default function (pi: any) {
 	group(
 		"team_task",
 		"Change a task",
-		"Lead only. Do to a task what the owner can on the page. create (title, text, about), edit a task that has not started (id, title, text or add), close any task or item (a running one stops; nothing is merged), reopen (back in line), stop, continue a stopped one, move in line (where first, last, before or after, ref), recheck (run the check again).",
+		"Lead only. Do to a task what the owner can on the page. create (title, text, about), edit a task that has not started (id, title, text or add), or only the title of a started one, close any task or item (a running one stops; nothing is merged), reopen (back in line), stop, continue a stopped one, move in line (where first, last, before or after, ref), recheck (run the check again).",
 		["create", "edit", "close", "reopen", "stop", "continue", "move", "recheck"],
 		{
 			id: opt("The task, e.g. T-7"),

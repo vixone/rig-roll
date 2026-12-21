@@ -266,21 +266,55 @@ func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
 	return ScaleHold{}, false
 }
 
-// openLimitText says why new tasks wait in line: how many are open, what
-// sets the limit, and which seat is the narrow point now. Call with f.mu
-// held.
+// openLimitText says why new tasks wait in line, in plain words: how many
+// new tasks wait and for which seat, and, only when work waits for
+// another seat than the one that sets the limit, a second sentence about
+// that seat. n is how many tasks are open. Call with f.mu held.
 func (f *Factory) openLimitText(n int) string {
-	text := fmt.Sprintf("New tasks wait in line: %d %s open and %s, so work begun is finished first.", n, plural2(n, "task is", "tasks are"), f.slotsWhy())
-	if np := f.narrowPoint(); np != "" {
+	waiting := 0
+	for _, q := range f.st.Queue {
+		if it := f.items[q]; openTask(it) && !started(it) && it.Run.Paused == "" && !f.isActive(q) {
+			waiting++
+		}
+	}
+	news := fmt.Sprintf("%d new %s", waiting, plural2(waiting, "task waits", "tasks wait"))
+	var text string
+	sr := f.slotsRoles()
+	if len(sr) == 1 && allBusy(f, sr[0]) {
+		label := f.memberName(sr[0].Name)
+		busy := fmt.Sprintf("all %d are busy", len(sr[0].copies))
+		if len(sr[0].copies) == 1 {
+			busy = "the one " + label + " is busy"
+		}
+		text = fmt.Sprintf("%s for a free %s: %s, and %s.", news, label, busy, f.slotsWhy())
+	} else {
+		text = fmt.Sprintf("%s in line: %d %s open, and %s.", news, n, plural2(n, "task is", "tasks are"), f.slotsWhy())
+	}
+	if np := f.narrowPoint(sr); np != "" {
 		text += " " + np
 	}
 	return text
 }
 
-// narrowPoint names the seat the open tasks wait for most: the role with
-// the longest line whose copies are all busy and which may not start
-// another. Empty when no stage waits. Call with f.mu held.
-func (f *Factory) narrowPoint() string {
+// allBusy says whether every copy of a role is at work. Call with f.mu
+// held.
+func allBusy(f *Factory, r *Role) bool {
+	if len(r.copies) == 0 {
+		return false
+	}
+	for _, m := range r.copies {
+		if f.busy[m.Copy] == "" {
+			return false
+		}
+	}
+	return true
+}
+
+// narrowPoint names, in a sentence of its own, the seat the started tasks
+// wait for most when it is not one of the seats that set the limit (those
+// are said already): the role with the longest line, or else the Lead.
+// Empty when nothing else waits. Call with f.mu held.
+func (f *Factory) narrowPoint(limit []*Role) string {
 	var best *Role
 	for _, r := range f.roles {
 		if r.Name == f.def.Foreman || len(f.lines[r.Name]) == 0 {
@@ -291,17 +325,36 @@ func (f *Factory) narrowPoint() string {
 		}
 	}
 	if best == nil {
-		if _, line := f.leadQueueInfo(); line != "" {
-			return "The narrow point is the Lead, who runs as one: " + line + "."
+		k := f.tasksAtLead()
+		if k == 0 {
+			return ""
 		}
-		return ""
+		return fmt.Sprintf("%d %s for the Lead, who runs as one.", k, plural2(k, "task waits", "tasks wait"))
+	}
+	for _, r := range limit {
+		if r == best {
+			return ""
+		}
 	}
 	k := len(f.lines[best.Name])
-	text := fmt.Sprintf("The narrow point is %s: %d %s for it", f.memberName(best.Name), k, plural2(k, "stage waits", "stages wait"))
+	text := fmt.Sprintf("%d %s for the %s", k, plural2(k, "task waits", "tasks wait"), f.memberName(best.Name))
 	if why := f.limitWhy(best); why != "" {
-		text += ", and " + why
+		text += ": " + why
 	}
 	return text + "."
+}
+
+// tasksAtLead counts the tasks with a turn waiting for the Lead (not the
+// one it is in, and not one held for its step). Call with f.mu held.
+func (f *Factory) tasksAtLead() int {
+	seen := map[string]bool{}
+	for _, t := range f.leadOrder() {
+		if t.Running || t.Task == "" || (driven(t.Kind) && f.leadWait[t.ID] == nil) {
+			continue
+		}
+		seen[t.Task] = true
+	}
+	return len(seen)
 }
 
 // scaleInput is the factory as the loop sees it. Call with f.mu held.

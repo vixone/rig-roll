@@ -355,17 +355,22 @@ func (f *Factory) Say(member, text, about string) (string, error) {
 // sends them to the Lead in any case. It gives the name of who got them:
 // the copy (builder-2) or the Lead.
 func (f *Factory) Reply(about, text string, files []string, toLead bool) (string, error) {
+	return f.ReplyMarked(about, text, files, nil, toLead)
+}
+
+// ReplyMarked is Reply with the [image-N] markers of the files (see attach).
+func (f *Factory) ReplyMarked(about, text string, files []string, marks []int, toLead bool) (string, error) {
 	if !toLead {
 		f.mu.Lock()
 		m := f.replyCopy(about)
 		f.mu.Unlock()
 		if m != nil {
-			_, err := f.SayWith(m.Copy, text, about, files, false)
+			_, err := f.SayWithMarks(m.Copy, text, about, files, marks, false)
 			return m.Copy, err
 		}
 	}
 	lead := f.Lead()
-	_, err := f.SayWith(lead, text, about, files, false)
+	_, err := f.SayWithMarks(lead, text, about, files, marks, false)
 	return lead, err
 }
 
@@ -408,6 +413,12 @@ func (f *Factory) replyCopy(about string) *Member {
 // asks the Lead to open a new conversation; without it the message goes
 // straight to the member and makes no item.
 func (f *Factory) SayWith(member, text, about string, files []string, newConv bool) (string, error) {
+	return f.SayWithMarks(member, text, about, files, nil, newConv)
+}
+
+// SayWithMarks is SayWith with the [image-N] markers of the files: one
+// number per file, 0 for a file the text does not mark (see attach).
+func (f *Factory) SayWithMarks(member, text, about string, files []string, marks []int, newConv bool) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" && len(files) == 0 {
 		return "", errors.New("There is nothing to send.")
@@ -437,7 +448,7 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 	ownText := text
 	if len(files) > 0 {
 		var err error
-		if text, images, err = f.attach(m, text, files); err != nil {
+		if text, images, err = f.attach(m, text, files, marks); err != nil {
 			return "", err
 		}
 	}
