@@ -146,22 +146,7 @@ func (f *Factory) scaleOnce() {
 			}
 		}
 	}
-	for _, r := range f.roles {
-		h, ok := holds[r.Name]
-		if !ok {
-			continue
-		}
-		if old, ok := f.holds[h.Role]; !ok || old.Kind != h.Kind {
-			f.scaleNote(h.Role, h.Log)
-			changed = true
-		}
-	}
-	for role := range f.holds {
-		if _, ok := holds[role]; !ok {
-			f.scaleNote(role, fmt.Sprintf("%s is no longer held.", f.memberName(role)))
-			changed = true
-		}
-	}
+	changed = f.logHolds(holds, scaleNow()) || changed
 	f.holds = holds
 	if changed {
 		f.saveState()
@@ -177,6 +162,59 @@ func (f *Factory) scaleOnce() {
 	if changed {
 		f.changed()
 	}
+}
+
+// holdSettle is how long a hold must stay away before the Team size list
+// says it ended. A copy is let go and taken again between two stages of
+// the same task; without it the list would flap "Held" and "no longer
+// held" in the same second.
+var holdSettle = 15 * time.Second
+
+// scaleNow is the loop's clock; a test may put another in its place.
+var scaleNow = time.Now
+
+// logHolds writes a line to the Team size list only where a hold really
+// changed: a new hold, or one whose reason changed, says so once; a hold
+// that ended says so once it has stayed away for holdSettle, and one that
+// comes back before that writes nothing. It reports whether it wrote. Call
+// with f.mu held.
+func (f *Factory) logHolds(holds map[string]ScaleHold, now time.Time) bool {
+	if f.holdShown == nil {
+		f.holdShown = map[string]ScaleHold{}
+	}
+	wrote := false
+	for _, r := range f.roles {
+		h, ok := holds[r.Name]
+		if !ok {
+			continue
+		}
+		delete(f.holdGone, r.Name)
+		if old, ok := f.holdShown[r.Name]; ok && old.Kind == h.Kind && old.Log == h.Log {
+			continue
+		}
+		f.holdShown[r.Name] = h
+		f.scaleNote(r.Name, h.Log)
+		wrote = true
+	}
+	for role := range f.holdShown {
+		if _, ok := holds[role]; ok {
+			continue
+		}
+		gone, ok := f.holdGone[role]
+		if !ok {
+			f.holdGone[role] = now
+			time.AfterFunc(holdSettle+10*time.Millisecond, f.wakeScale)
+			continue
+		}
+		if now.Sub(gone) < holdSettle {
+			continue
+		}
+		delete(f.holdShown, role)
+		delete(f.holdGone, role)
+		f.scaleNote(role, fmt.Sprintf("%s is no longer held.", f.memberName(role)))
+		wrote = true
+	}
+	return wrote
 }
 
 // highestHold is a role held at its highest while work waits for it: a
@@ -201,7 +239,11 @@ func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
 			return h, true
 		}
 	}
-	if !f.git || f.sharedActive() || len(f.st.Active) < f.slots() {
+	if !f.git || f.sharedActive() {
+		return ScaleHold{}, false
+	}
+	n := f.openTasks()
+	if n < f.slots() {
 		return ScaleHold{}, false
 	}
 	setsSlots := false
@@ -212,12 +254,51 @@ func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
 		return ScaleHold{}, false
 	}
 	for _, q := range f.st.Queue {
-		if it := f.items[q]; it != nil && it.Run != nil && it.Run.Paused == "" && it.Run.Step != "merge" && it.State != "done" {
-			h.Wait = fmt.Sprintf("Tasks wait in line: %d is %s's highest, so no more run side by side. One starts when a place is free.", r.Highest, label)
+		if it := f.items[q]; openTask(it) && !started(it) && it.Run.Paused == "" && !f.isActive(q) {
+			h.Log = fmt.Sprintf("Held %s-%d: %s, so new tasks wait in line.", label, len(r.copies)+1, f.slotsWhy())
+			h.Wait = f.openLimitText(n)
 			return h, true
 		}
 	}
 	return ScaleHold{}, false
+}
+
+// openLimitText says why new tasks wait in line: how many are open, what
+// sets the limit, and which seat is the narrow point now. Call with f.mu
+// held.
+func (f *Factory) openLimitText(n int) string {
+	text := fmt.Sprintf("New tasks wait in line: %d %s open and %s, so work begun is finished first.", n, plural2(n, "task is", "tasks are"), f.slotsWhy())
+	if np := f.narrowPoint(); np != "" {
+		text += " " + np
+	}
+	return text
+}
+
+// narrowPoint names the seat the open tasks wait for most: the role with
+// the longest line whose copies are all busy and which may not start
+// another. Empty when no stage waits. Call with f.mu held.
+func (f *Factory) narrowPoint() string {
+	var best *Role
+	for _, r := range f.roles {
+		if r.Name == f.def.Foreman || len(f.lines[r.Name]) == 0 {
+			continue
+		}
+		if best == nil || len(f.lines[r.Name]) > len(f.lines[best.Name]) {
+			best = r
+		}
+	}
+	if best == nil {
+		if _, line := f.leadQueueInfo(); line != "" {
+			return "The narrow point is the Lead, who runs as one: " + line + "."
+		}
+		return ""
+	}
+	k := len(f.lines[best.Name])
+	text := fmt.Sprintf("The narrow point is %s: %d %s for it", f.memberName(best.Name), k, plural2(k, "stage waits", "stages wait"))
+	if why := f.limitWhy(best); why != "" {
+		text += ", and " + why
+	}
+	return text + "."
 }
 
 // scaleInput is the factory as the loop sees it. Call with f.mu held.
@@ -622,6 +703,9 @@ type ScaleView struct {
 	// Notes are standing reasons why copies would not help now: a folder
 	// without git, or work waiting for the Lead, who runs as one.
 	Notes []string `json:"notes"`
+	// Tasks are the open tasks and where each stands, in the same words
+	// as task_list and the page's list (place.go).
+	Tasks []TaskPlace `json:"tasks"`
 }
 
 // ScaleRoleView is one role's size.
@@ -667,6 +751,10 @@ func (f *Factory) Scale() ScaleView {
 	}
 	for i := len(f.st.ScaleLog) - 1; i >= 0; i-- {
 		v.Entries = append(v.Entries, f.st.ScaleLog[i])
+	}
+	v.Tasks = append([]TaskPlace{}, f.places()...)
+	if f.drain {
+		v.Notes = append(v.Notes, fmt.Sprintf("A rebuild of rig-roll waits for %s: no new stage starts.", stagesWord(f.drainStages())))
 	}
 	return v
 }

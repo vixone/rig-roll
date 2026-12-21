@@ -207,13 +207,16 @@ func (f *Factory) loop() {
 	}
 }
 
-// nextRunnable picks the next conversation to work on, while fewer run
-// than may: the first in line that is not paused, and not waiting for
-// another task's merge.
+// nextRunnable picks the next conversation to work on. A task that has
+// started goes first, whatever its place: it needs no free place, so work
+// begun is finished before more is begun. A task that has not started
+// begins only while fewer tasks are open than may run side by side
+// (openTasks, slots), in the order of the line. Neither starts while a
+// rebuild drains the factory, or past today's spend limit.
 func (f *Factory) nextRunnable() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if len(f.st.Active) >= f.slots() || f.sharedActive() {
+	if f.drain || f.sharedActive() {
 		return ""
 	}
 	if f.overLimit() && (f.spendCardOpen() || f.st.Config.StoppedOn == today()) {
@@ -226,26 +229,32 @@ func (f *Factory) nextRunnable() string {
 		}
 		return ""
 	}
-	for _, id := range append([]string(nil), f.st.Queue...) {
-		it := f.items[id]
-		if it == nil || it.Run == nil || it.State == "done" && it.Run.Step != "restart" {
-			f.dequeue(id)
-			continue
+	room := f.openTasks() < f.slots()
+	for _, begun := range []bool{true, false} {
+		if !begun && !room {
+			return ""
 		}
-		if it.Run.Paused != "" || f.shared(it) && len(f.st.Active) > 0 {
-			continue
-		}
-		if ahead := f.mergeAhead(it); ahead != "" {
-			if s := mergeWait(ahead); it.Summary != s {
-				it.Summary = s
-				f.saveItem(it)
+		for _, id := range append([]string(nil), f.st.Queue...) {
+			it := f.items[id]
+			if it == nil || it.Run == nil || it.State == "done" && it.Run.Step != "restart" {
+				f.dequeue(id)
+				continue
 			}
-			continue
+			if started(it) != begun || it.Run.Paused != "" || f.shared(it) && len(f.st.Active) > 0 {
+				continue
+			}
+			if ahead := f.mergeAhead(it); ahead != "" {
+				if s := mergeWait(ahead); it.Summary != s {
+					it.Summary = s
+					f.saveItem(it)
+				}
+				continue
+			}
+			f.dequeue(id)
+			f.st.Active = append(f.st.Active, id)
+			f.saveState()
+			return id
 		}
-		f.dequeue(id)
-		f.st.Active = append(f.st.Active, id)
-		f.saveState()
-		return id
 	}
 	return ""
 }
@@ -505,6 +514,12 @@ func (f *Factory) step(id string) (bool, error) {
 		f.mu.Unlock()
 		return false, nil
 	}
+	if f.parkForDrain(it) {
+		// A rebuild waits: the task parks at the front of the line and
+		// goes on when the drain ends or after the restart.
+		f.mu.Unlock()
+		return false, nil
+	}
 	lead := f.def.Foreman
 	// The daily spend limit: nothing new is sent to a member past it.
 	if r.Step != "merge" && f.overLimit() {
@@ -592,7 +607,8 @@ func (f *Factory) step(id string) (bool, error) {
 				return false, nil
 			}
 		}
-		if !r.Fresh {
+		counted := !r.Fresh
+		if counted {
 			r.Visits[stage.Name]++
 			if r.Visits[stage.Name] > VisitLimit {
 				r.Visits[stage.Name] = VisitLimit
@@ -605,6 +621,14 @@ func (f *Factory) step(id string) (bool, error) {
 		// A free member with the stage's role works it; while all are busy
 		// the task waits in line for one.
 		held, err := f.takeMember(it, stage)
+		if err == errDrain {
+			if counted {
+				r.Visits[stage.Name]--
+			}
+			f.parkForDrain(it)
+			f.mu.Unlock()
+			return false, nil
+		}
 		if held == nil {
 			f.mu.Unlock()
 			return false, err
