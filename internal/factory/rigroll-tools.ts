@@ -225,7 +225,7 @@ export default function (pi: any) {
 		name: "task_move",
 		label: "Move a task in line",
 		description:
-			"Lead only. Change the order of tasks that are still waiting in line: put one first, last, or before or after another waiting task. A running task is never moved. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order.",
+			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order.",
 		promptSnippet: "Change the order of waiting tasks",
 		parameters: {
 			type: "object",
@@ -244,7 +244,7 @@ export default function (pi: any) {
 	pi.registerTool({
 		name: "task_list",
 		label: "See the line of tasks",
-		description: "Lead only. See the tasks running now and the tasks waiting in line, in the order they start, with each one's id, title and state; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting.",
+		description: "Lead only. See the tasks running now, the started tasks and what each waits for (a member, the Lead, the merge or the owner; they go before any new task), and the tasks not started yet, in the order they start; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting.",
 		promptSnippet: "See the line of tasks",
 		parameters: { type: "object", properties: {} },
 		async execute(_id: string, _p: any) {
@@ -413,7 +413,7 @@ export default function (pi: any) {
 			name: "hub_rebuild",
 			label: "Rebuild rig-roll",
 			description:
-				"Lead only. Rebuild rig-roll from its checkout and restart it, as the owner's Rebuild button does. Use it only after merged work that changes rig-roll itself, never in the middle of a task. It does not build at once: it waits until no member of any team is working (your own turn counts, so finish your reply), then builds and restarts once. You get one line when rig-roll runs on the new build, or the build error if it fails. Call it with cancel true to stop a rebuild set for later.",
+				"Lead only. Rebuild rig-roll from its checkout and restart it, as the owner's Rebuild button does. Use it only after merged work that changes rig-roll itself, never in the middle of a task. It does not build at once: from the moment you call it no new stage starts in any team, the running stages finish, and once no member is working (your own turn counts, so finish your reply) it builds and restarts once; the line then goes on by itself. You get one line when rig-roll runs on the new build, or the build error if it fails. Call it with cancel true to stop a rebuild set for later; the line goes on at once.",
 			promptSnippet: "Rebuild and restart rig-roll when the team is idle",
 			parameters: {
 				type: "object",

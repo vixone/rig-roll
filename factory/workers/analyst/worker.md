@@ -5,7 +5,7 @@ x-rig-roll:
   extras: [git]
   scale:
     lowest: 1
-    highest: 1
+    highest: 2
 ---
 ## Role
 

@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,6 +14,9 @@ import (
 // of its own turn, and other teams may be working. It is set for later and
 // starts once every member of every team has been idle for RebuildSettle,
 // once only. It is held in memory, so a restart or a cancel forgets it.
+// While it waits it drains the teams: no new stage starts anywhere, the
+// running ones finish, and the line goes on after the restart, or at once
+// when the rebuild is cancelled or does not start.
 
 type pendingRebuild struct {
 	factory string // the factory whose Lead asked
@@ -63,7 +67,7 @@ func (s *Server) hubRebuild(f *factory.Factory, member string, cancel bool) (str
 		if s.takePending() == nil {
 			return "No rebuild was set, so there is nothing to cancel.", nil
 		}
-		s.Hub.Notify()
+		s.Hub.SetDrain(false)
 		return "The rebuild set for later is cancelled. rig-roll keeps running as it is.", nil
 	}
 	st := s.Update.Status()
@@ -81,9 +85,9 @@ func (s *Server) hubRebuild(f *factory.Factory, member string, cancel bool) (str
 	p := &pendingRebuild{factory: f.ID, by: "the Lead of " + f.Name, cancel: make(chan struct{})}
 	s.pending = p
 	s.rmu.Unlock()
-	s.Hub.Notify()
+	s.Hub.SetDrain(true)
 	go s.watch(p)
-	msg := "Rebuild is set for when the team is idle. It starts once no member of any team has worked for a few seconds, and rig-roll then restarts once. Finish your reply now: your own turn counts as working. You get one line when rig-roll runs on the new build, or the build error if it fails. hub_rebuild with cancel stops it."
+	msg := waitsFor(s.Hub.DrainStages()) + " No new stage starts in any team until then; the stages running now finish first. It starts once no member of any team has worked for a few seconds, and rig-roll then restarts once and the line goes on by itself. Finish your reply now: your own turn counts as working. You get one line when rig-roll runs on the new build, or the build error if it fails. hub_rebuild with cancel stops it, and the line goes on at once."
 	if busy := s.Hub.Busy(); len(busy) > 0 {
 		msg += "\nWorking now: " + strings.Join(busy, "; ") + "."
 	}
@@ -132,6 +136,7 @@ func (s *Server) start(fid string) {
 	s.Hub.SaveRebuildNote(fid)
 	if err := s.Update.Rebuild(); err != nil {
 		s.Hub.DropRebuildNote()
+		s.Hub.SetDrain(false)
 		why := err.Error()
 		if errors.Is(err, update.ErrBusy) {
 			why = "rig-roll was already being built, started from the page."
@@ -155,11 +160,24 @@ func (s *Server) follow(fid string) {
 			continue
 		case "failed":
 			s.Hub.DropRebuildNote()
+			s.Hub.SetDrain(false)
 			s.tell(fid, "The rebuild failed; the running rig-roll is unchanged. The end of the build's output:\n"+lastLines(st.Output, 15, 1500))
 			s.Hub.Notify()
 		}
 		return
 	}
+}
+
+// waitsFor is the line about a rebuild that waits: "Rebuild waits for 3
+// stages."
+func waitsFor(n int) string {
+	if n == 0 {
+		return "Rebuild is set: no stage is running, so it starts in a few seconds."
+	}
+	if n == 1 {
+		return "Rebuild waits for 1 stage."
+	}
+	return "Rebuild waits for " + strconv.Itoa(n) + " stages."
 }
 
 func (s *Server) tell(fid, text string) {

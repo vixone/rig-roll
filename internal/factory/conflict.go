@@ -160,6 +160,15 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		if rs := f.reviewStage(); rs != nil {
 			next += " and " + f.memberName(rs.Worker) + " reviews the resolution"
 		}
+		if c.When == "review" && c.Resume != "" {
+			// Found before the review: the review that was due now sees
+			// the whole task with the merge in it.
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s resolved the clash with %s in %s and committed the merge. The review goes on as planned.", who, target, strings.Join(files, ", ")), At: now()})
+			r.Notes = append(r.Notes, fmt.Sprintf("Before this review, %s changed the same files as this task; the Builder merged it into the branch and resolved the conflict in %s. Judge the task with that merge in it.", target, strings.Join(files, ", ")))
+			r.Conflict = nil
+			r.Stage, r.Step, r.Gate, r.WorkItem = c.Resume, "work", 0, ""
+			break
+		}
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s resolved the merge conflict with %s in %s and committed the merge. %s before a new merge card.", who, target, strings.Join(files, ", "), next), At: now()})
 		f.afterResolved(it)
 	case !giveUp:
@@ -170,6 +179,13 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 			c.Warning += " rig-roll undid the unfinished merge in the worktree, so merging will be refused again."
 		}
 		r.Step = "merge"
+		if c.When == "review" && c.Resume != "" {
+			// The review that was due still happens; the warning goes on
+			// the merge card.
+			r.Notes = append(r.Notes, c.Warning)
+			r.Stage, r.Step, r.Gate, r.WorkItem = c.Resume, "work", 0, ""
+			r.Conflict = nil
+		}
 	}
 	f.saveItem(it)
 	return true, nil
@@ -216,7 +232,16 @@ func (f *Factory) conflictPrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s: %s\n\nStage %q of the blueprint, recorded as %s. Work on the branch %s in %s.\n\n", it.ID, it.Title, s.Name, wi.ID, it.Branch, f.workOf(it))
 	b.WriteString("## Fix the merge conflict\n\n")
-	fmt.Fprintf(&b, "The owner said yes to merging this task's branch into %s, and the merge was refused: both sides changed the same lines in %s. Nothing was changed in the owner's checkout.\n\n", c.Target, strings.Join(c.Files, ", "))
+	switch c.When {
+	case "review", "card":
+		next := "the review"
+		if c.When == "card" {
+			next = "the merge card"
+		}
+		fmt.Fprintf(&b, "Before %s, rig-roll found that %s changed files this task changes too, since the task began (another task was merged meanwhile). Merging %s into this task's branch conflicts in %s. Resolve it now, so the clash does not reach the owner's merge. Nothing was changed in the owner's checkout.\n\n", next, c.Target, c.Target, strings.Join(c.Files, ", "))
+	default:
+		fmt.Fprintf(&b, "The owner said yes to merging this task's branch into %s, and the merge was refused: both sides changed the same lines in %s. Nothing was changed in the owner's checkout.\n\n", c.Target, strings.Join(c.Files, ", "))
+	}
 	if c.Round == 0 {
 		fmt.Fprintf(&b, "rig-roll has already started merging %s into %s in the worktree (`git merge --no-ff %s`). The conflicts are in the files above, marked with <<<<<<<, ======= and >>>>>>>.\n\n", c.Target, it.Branch, c.Target)
 	} else {
@@ -248,7 +273,11 @@ func (f *Factory) conflictReview(it *Item) string {
 	c := it.Run.Conflict
 	var b strings.Builder
 	b.WriteString("## Review the conflict resolution\n\n")
-	fmt.Fprintf(&b, "This is not a new review of the whole task. Merging the branch into %s was refused because both sides changed the same lines in %s. rig-roll merged %s into the branch in the worktree, and the Builder resolved the conflict and committed the merge (find it with `git log --merges -1`, read it with `git show --cc <commit>`).\n\n", c.Target, strings.Join(c.Files, ", "), c.Target)
+	why := fmt.Sprintf("Merging the branch into %s was refused because both sides changed the same lines in %s.", c.Target, strings.Join(c.Files, ", "))
+	if c.When != "" {
+		why = fmt.Sprintf("Before the merge card, rig-roll found that %s changed the same lines as this task in %s meanwhile.", c.Target, strings.Join(c.Files, ", "))
+	}
+	fmt.Fprintf(&b, "This is not a new review of the whole task. %s rig-roll merged %s into the branch in the worktree, and the Builder resolved the conflict and committed the merge (find it with `git log --merges -1`, read it with `git show --cc <commit>`).\n\n", why, c.Target)
 	b.WriteString("Judge the resolution: did the intent of both sides survive, is nothing lost or doubled, and does rig-roll's check below still pass? The Builder's account is the hand-over above; check it against the merge commit.\n\n")
 	return b.String()
 }

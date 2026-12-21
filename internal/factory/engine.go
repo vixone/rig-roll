@@ -39,6 +39,11 @@ type Run struct {
 	Route string     `json:"route,omitempty"`
 	// Started is when the stage in flight was sent.
 	Started string `json:"started,omitempty"`
+	// MergeFrom is when the run reached its merge step; MergeWaited how
+	// many seconds it then waited for its merge card (another task's merge
+	// and rig-roll's check), for reviews of how the team scales.
+	MergeFrom   string  `json:"mergeFrom,omitempty"`
+	MergeWaited float64 `json:"mergeWaited,omitempty"`
 	// BaseCommit is the commit the branch started from.
 	BaseCommit string `json:"baseCommit,omitempty"`
 	// Conflict is a merge conflict being fixed in the worktree; Fixes
@@ -69,6 +74,12 @@ type ConflictFix struct {
 	Verdict string   `json:"verdict,omitempty"`  // the Reviewer's verdict line
 	Warning string   `json:"warning,omitempty"`  // put on the merge card
 	Solved  bool     `json:"resolved,omitempty"` // the merge is committed and checked
+	// When is set for a clash rig-roll found itself, before the owner's
+	// merge Yes (clash.go): "review" before the review stage, "card"
+	// before the merge card. Resume is the stage that comes after a clash
+	// found before the review.
+	When   string `json:"when,omitempty"`
+	Resume string `json:"resume,omitempty"`
 }
 
 // ConflictRounds is how often a conflict's resolution may go back to the
@@ -83,6 +94,9 @@ type StageRun struct {
 	Copy    string  `json:"copy,omitempty"` // the copy of the role that worked it
 	Model   string  `json:"model"`
 	Seconds float64 `json:"seconds"`
+	// Waited is how many seconds the stage waited for a free copy of its
+	// role before it was sent.
+	Waited float64 `json:"waited,omitempty"`
 }
 
 // VisitLimit is how often one stage may run in one conversation before the
@@ -210,13 +224,16 @@ func (f *Factory) loop() {
 	}
 }
 
-// nextRunnable picks the next conversation to work on, while fewer run
-// than may: the first in line that is not paused, and not waiting for
-// another task's merge.
+// nextRunnable picks the next conversation to work on. A task that has
+// started goes first, whatever its place: it needs no free place, so work
+// begun is finished before more is begun. A task that has not started
+// begins only while fewer tasks are open than may run side by side
+// (openTasks, slots), in the order of the line. Neither starts while a
+// rebuild drains the factory, or past today's spend limit.
 func (f *Factory) nextRunnable() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if len(f.st.Active) >= f.slots() || f.sharedActive() {
+	if f.drain || f.sharedActive() {
 		return ""
 	}
 	if f.overLimit() && (f.spendCardOpen() || f.st.Config.StoppedOn == today()) {
@@ -229,26 +246,32 @@ func (f *Factory) nextRunnable() string {
 		}
 		return ""
 	}
-	for _, id := range append([]string(nil), f.st.Queue...) {
-		it := f.items[id]
-		if it == nil || it.Run == nil || it.State == "done" && it.Run.Step != "restart" {
-			f.dequeue(id)
-			continue
+	room := f.openTasks() < f.slots()
+	for _, begun := range []bool{true, false} {
+		if !begun && !room {
+			return ""
 		}
-		if it.Run.Paused != "" || f.shared(it) && len(f.st.Active) > 0 {
-			continue
-		}
-		if ahead := f.mergeAhead(it); ahead != "" {
-			if s := mergeWait(ahead); it.Summary != s {
-				it.Summary = s
-				f.saveItem(it)
+		for _, id := range append([]string(nil), f.st.Queue...) {
+			it := f.items[id]
+			if it == nil || it.Run == nil || it.State == "done" && it.Run.Step != "restart" {
+				f.dequeue(id)
+				continue
 			}
-			continue
+			if started(it) != begun || it.Run.Paused != "" || f.shared(it) && len(f.st.Active) > 0 {
+				continue
+			}
+			if ahead := f.mergeAhead(it); ahead != "" {
+				if s := mergeWait(ahead); it.Summary != s {
+					it.Summary = s
+					f.saveItem(it)
+				}
+				continue
+			}
+			f.dequeue(id)
+			f.st.Active = append(f.st.Active, id)
+			f.saveState()
+			return id
 		}
-		f.dequeue(id)
-		f.st.Active = append(f.st.Active, id)
-		f.saveState()
-		return id
 	}
 	return ""
 }
@@ -515,6 +538,12 @@ func (f *Factory) step(id string) (bool, error) {
 		f.mu.Unlock()
 		return false, nil
 	}
+	if f.parkForDrain(it) {
+		// A rebuild waits: the task parks at the front of the line and
+		// goes on when the drain ends or after the restart.
+		f.mu.Unlock()
+		return false, nil
+	}
 	lead := f.def.Foreman
 	// The daily spend limit: nothing new is sent to a member past it.
 	if r.Step != "merge" && f.overLimit() {
@@ -596,6 +625,13 @@ func (f *Factory) step(id string) (bool, error) {
 			}
 		}
 		if wm := f.member(stage.Worker); wm != nil && wm.Kind == "review" && f.git && !r.Fresh {
+			if f.syncBase(it, "review") {
+				// Work merged meanwhile clashes with this task's: back to
+				// the Builder before the review (clash.go).
+				f.saveItem(it)
+				f.mu.Unlock()
+				return true, nil
+			}
 			// The reviewer judges rig-roll's own check and the full diff.
 			f.mu.Unlock()
 			f.checkBranch(id)
@@ -605,7 +641,8 @@ func (f *Factory) step(id string) (bool, error) {
 				return false, nil
 			}
 		}
-		if !r.Fresh {
+		counted := !r.Fresh
+		if counted {
 			r.Visits[stage.Name]++
 			if r.Visits[stage.Name] > VisitLimit {
 				r.Visits[stage.Name] = VisitLimit
@@ -617,7 +654,17 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		// A free member with the stage's role works it; while all are busy
 		// the task waits in line for one.
+		asked := time.Now()
 		held, err := f.takeMember(it, stage)
+		waited := time.Since(asked).Round(time.Second).Seconds()
+		if err == errDrain {
+			if counted {
+				r.Visits[stage.Name]--
+			}
+			f.parkForDrain(it)
+			f.mu.Unlock()
+			return false, nil
+		}
 		if held == nil {
 			f.mu.Unlock()
 			return false, err
@@ -686,8 +733,11 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		r.Fresh = false
 		r.Handover, r.From = reply, who
-		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: since(r.Started)})
+		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: since(r.Started), Waited: waited})
 		f.keepHandover(it, stage.Name, who, reply)
+		if m.Kind == "implement" && f.git && r.Conflict == nil {
+			f.clashWarning(it)
+		}
 		wi.State, wi.Summary = "done", firstLine(reply)
 		to := lead
 		if who == lead {
@@ -929,6 +979,9 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return false, nil
 		}
+		if r.MergeFrom == "" {
+			r.MergeFrom = now()
+		}
 		// One merge at a time: a task that finished second waits for the
 		// first one's card to be answered and its merge to end.
 		if ahead := f.mergeAhead(it); ahead != "" {
@@ -981,6 +1034,13 @@ func (f *Factory) step(id string) (bool, error) {
 				return true, nil
 			}
 		}
+		if f.syncBase(it, "card") {
+			// Work merged meanwhile clashes with this task's: back to the
+			// Builder before the owner sees a merge card (clash.go).
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
 		branch, base, conv, baseCommit := it.Branch, r.Base, it.ID, r.BaseCommit
 		f.mu.Unlock()
 		rewritten := baseCommit != "" && !worktree.Contains(f.Project, branch, baseCommit)
@@ -1023,6 +1083,10 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		ev = conflictEvidence(r.Conflict, ev)
 		r.Conflict = nil
+		if r.MergeFrom != "" {
+			r.MergeWaited += since(r.MergeFrom)
+			r.MergeFrom = ""
+		}
 		f.raise(it, &Decision{Kind: "merge", Question: fmt.Sprintf("Merge %s into %s?", branch, base), Evidence: ev, Check: check, Files: changes})
 		return false, nil
 	}

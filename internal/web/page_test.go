@@ -370,6 +370,29 @@ console.log(order + ' | ' + m('T-3') + ' ' + m('T-5') + ' ' + m('T-2') + ' ' + m
 	}
 }
 
+// A started task shows what it waits for, never a place in line; the
+// rebuild in the top bar says how many stages it waits for (T-71).
+func TestAStartedTaskShowsWhatItWaitsFor(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "lineTag") + fn(t, src, "rebuildWaits") + `
+console.log(JSON.stringify([
+  lineTag({ phase: 'waits-role', place: 'Waits for Reviewer' }),
+  lineTag({ phase: 'waits-owner', place: 'Waits for your merge' }),
+  lineTag({ phase: 'running', place: 'Running: build' }),
+  lineTag({ phase: 'not-started', queue: 2, place: 'In line 2' }),
+  rebuildWaits({ waitingStages: 3 }), rebuildWaits({ waitingStages: 1 }), rebuildWaits({})]));
+`
+	want := `["Waits for Reviewer","Waits for your merge","","In line 2","Rebuild waits for 3 stages","Rebuild waits for 1 stage","Rebuild starts soon"]`
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	for _, s := range []string{"'Tasks now'", "v.tasks.map", "id: 'app-waits'", "No new stage starts until rig-roll has restarted"} {
+		if !strings.Contains(src, s) {
+			t.Errorf("the page has no %s", s)
+		}
+	}
+}
+
 // A task that ended with nothing merged does not look like a merged one;
 // a card on the Lead reads so only when no card waits on the owner.
 func TestTheStatePillSaysHowATaskEnded(t *testing.T) {

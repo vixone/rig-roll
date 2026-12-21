@@ -274,6 +274,13 @@ type Factory struct {
 	// lastQueue is the line as the page was last told it, so each task
 	// whose place changes gets a new "In line N" tag. Guarded by mu.
 	lastQueue []string
+	// drain is set while a rebuild waits: no new stage starts (drain.go).
+	// holdShown are the holds the Team size list says now; holdGone when
+	// each went missing, so a hold that flickers between two stages writes
+	// no line (scaling.go). Guarded by mu.
+	drain     bool
+	holdShown map[string]ScaleHold
+	holdGone  map[string]time.Time
 	// tests are the members' test hubs (testtools.go).
 	tests testHubs
 	// design is the team's mock site and impeccable's helper (design.go).
@@ -299,7 +306,7 @@ func Open(opt Options) (*Factory, error) {
 		dir: filepath.Join(opt.Project, ".rig-roll"), items: map[string]*Item{},
 		wake: make(chan struct{}, 1), closed: make(chan struct{}),
 		busy: map[string]string{}, lines: map[string][]string{},
-		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, fails: map[string]*startFail{},
+		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, holdGone: map[string]time.Time{}, fails: map[string]*startFail{},
 		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}, tests: testHubs{hubs: map[string]*testhub.Hub{}, starting: map[string]bool{}}}
 	f.free = sync.NewCond(&f.mu)
 	f.log.init()

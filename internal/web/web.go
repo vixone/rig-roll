@@ -877,6 +877,10 @@ type AppStatus struct {
 	Pending   bool     `json:"pending,omitempty"`
 	PendingBy string   `json:"pendingBy,omitempty"`
 	WaitingOn []string `json:"waitingOn,omitempty"`
+	// WaitingStages is how many stages the rebuild still waits for; no new
+	// one starts meanwhile. Waits says it in words for the top bar.
+	WaitingStages int    `json:"waitingStages"`
+	Waits         string `json:"waits,omitempty"`
 	// Page names the page this server serves (pageVersion).
 	Page string `json:"page"`
 }
@@ -892,6 +896,8 @@ func (s *Server) app() AppStatus {
 	a.Note = s.Hub.RebuildNote()
 	if p := s.pendingRebuild(); p != nil {
 		a.Pending, a.PendingBy, a.WaitingOn = true, p.by, s.Hub.Busy()
+		a.WaitingStages = s.Hub.DrainStages()
+		a.Waits = waitsFor(a.WaitingStages)
 	}
 	return a
 }
@@ -911,6 +917,9 @@ func (s *Server) appRebuild(w http.ResponseWriter, r *http.Request) {
 	}
 	p := s.takePending()
 	if p != nil {
+		// The page's rebuild starts now and takes the Lead's place; if it
+		// does not happen, the line goes on.
+		s.Hub.SetDrain(false)
 		s.Hub.SaveRebuildNote(p.factory)
 	}
 	if err := s.Update.Rebuild(); err != nil {
@@ -933,8 +942,9 @@ func (s *Server) appRebuildCancel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, errors.New("No rebuild is set for later."))
 		return
 	}
+	s.Hub.SetDrain(false)
 	if f := s.Hub.Factory(p.factory); f != nil {
-		f.TellLead("The owner cancelled the rebuild of rig-roll you set for later.")
+		f.TellLead("The owner cancelled the rebuild of rig-roll you set for later. The line goes on.")
 	}
 	reply(w, 200, s.app())
 }

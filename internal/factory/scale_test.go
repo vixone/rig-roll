@@ -10,6 +10,8 @@ import (
 func init() {
 	// The loop's slow timer, short so tests see the idle wait end.
 	scaleTick = 50 * time.Millisecond
+	// A hold must stay away this long before the list says it ended.
+	holdSettle = 300 * time.Millisecond
 }
 
 var t0 = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
