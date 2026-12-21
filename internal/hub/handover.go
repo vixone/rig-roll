@@ -32,6 +32,9 @@ func (h *Hub) onDone(from *factory.Factory, d factory.Done) {
 			h.deliver(from, d.ID, ho, "")
 			continue
 		}
+		if !h.linkLive(l.ID) {
+			continue // removed while the others were sent
+		}
 		q := fmt.Sprintf("Send %s's result to %s's Lead?", d.ID, toName)
 		if l.Why != "" {
 			q += " " + l.Why
@@ -66,6 +69,10 @@ func (h *Hub) onLinkAnswer(from *factory.Factory, item string, d factory.Decisio
 // says in the sending task what happened.
 func (h *Hub) deliver(from *factory.Factory, item string, ho factory.Handover, note string) {
 	name := h.nameOf(ho.To, ho.ToName)
+	if ho.Link != "" && !h.linkLive(ho.Link) {
+		from.Note(item, "Not sent to "+name+": the link was removed.")
+		return
+	}
 	h.dmu.Lock()
 	to := h.Factory(ho.To)
 	reason := ""
@@ -108,6 +115,14 @@ func (h *Hub) deliver(from *factory.Factory, item string, ho factory.Handover, n
 	}
 	from.Note(item, "Sent to "+name+"'s Lead as "+id+".")
 	h.notify()
+}
+
+// linkLive says whether the link is still there; a removed link passes
+// nothing, even on a card raised before it was removed.
+func (h *Hub) linkLive(id string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.linkIndexLocked(id) >= 0
 }
 
 // handoverText is the receiving Lead's first message: plain text.
