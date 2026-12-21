@@ -29,8 +29,13 @@ import (
 // rig-roll's page; the helper and that server stop when the member's Pi
 // ends or the team closes.
 
-// ownerPiDir is the owner's own Pi folder, read only; tests replace it.
+// ownerPiDir is the owner's own Pi folder, read only; tests replace it,
+// and RIGROLL_OWNER_PI names another one (pitest.Main sets it, so no
+// package's tests read the owner's folder).
 var ownerPiDir = func() string {
+	if d := os.Getenv("RIGROLL_OWNER_PI"); d != "" {
+		return d
+	}
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, ".pi", "agent")
 }
@@ -54,25 +59,7 @@ var errNoImpeccable = errors.New("impeccable is not installed in the owner's Pi 
 // owner's Pi settings list. It only reads.
 func findImpeccable() (string, error) {
 	base := ownerPiDir()
-	raw, err := os.ReadFile(filepath.Join(base, "settings.json"))
-	if err != nil {
-		return "", errNoImpeccable
-	}
-	var st struct {
-		Packages []json.RawMessage `json:"packages"`
-	}
-	if json.Unmarshal(raw, &st) != nil {
-		return "", errNoImpeccable
-	}
-	for _, p := range st.Packages {
-		var src string
-		if json.Unmarshal(p, &src) != nil {
-			var o struct {
-				Source string `json:"source"`
-			}
-			json.Unmarshal(p, &o)
-			src = o.Source
-		}
+	for _, src := range ownerPackages(base) {
 		if dir := packageDir(base, src); dir != "" {
 			if skill := impeccableIn(dir); skill != "" {
 				return skill, nil

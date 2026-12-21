@@ -1,6 +1,7 @@
 ---
 workerRole: implement
 x-rig-roll:
+  extras: [web]
   scale:
     lowest: 1
     highest: 3

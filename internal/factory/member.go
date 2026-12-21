@@ -249,6 +249,7 @@ func (m *Member) start() error {
 			tools = append(tools, t)
 		}
 	}
+	webExt := f.webExtension(m)
 	if allow := extOf(f.def.Workers[m.Name]).Tools; allow != nil {
 		// The worker's own allowlist, with rig-roll's team tools.
 		if f.opt.TeamTools {
@@ -259,7 +260,12 @@ func (m *Member) start() error {
 			if f.rebuilds(m) {
 				allow = append(allow, "hub_rebuild")
 			}
-			allow = append(allow, extraToolNames(extOf(f.def.Workers[m.Name]).Extras)...)
+			for _, t := range extraToolNames(extOf(f.def.Workers[m.Name]).Extras) {
+				if contains(WebToolNames, t) && webExt == "" {
+					continue // pi-web-access is not installed: no names for tools no one registers
+				}
+				allow = append(allow, t)
+			}
 			if mxTool != "" {
 				allow = append(allow, mxTool)
 			}
@@ -286,6 +292,14 @@ func (m *Member) start() error {
 	if skill := f.designSkill(m, ms.ToolsOff); skill != "" && !hasSkillArg(args, skill) {
 		// The owner's impeccable, from his own Pi's packages (design.go).
 		args = append(args, "--skill", skill)
+	}
+	if skill := f.writingSkill(m, ms.ToolsOff); skill != "" && !hasSkillArg(args, skill) {
+		// The owner's writing-for-agents, from his own Pi's skills (webextras.go).
+		args = append(args, "--skill", skill)
+	}
+	if webExt != "" {
+		// The owner's pi-web-access: Pi loads the extensions its package.json names.
+		args = append(args, "-e", webExt)
 	}
 	if f.opt.TeamTools {
 		ext := filepath.Join(run, "rigroll-tools.ts")

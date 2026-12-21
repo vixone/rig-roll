@@ -1,6 +1,7 @@
 ---
 workerRole: triage
 x-rig-roll:
+  extras: [web]
   tools: [read, grep, find, ls]
   scale:
     lowest: 1

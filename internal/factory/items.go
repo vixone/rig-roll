@@ -1074,6 +1074,10 @@ type MemberInfo struct {
 	// of, whose notes its own would join, or "".
 	Removable bool   `json:"removable"`
 	NearOf    string `json:"nearOf,omitempty"`
+	// Missing are plain lines, one per extra of the role's spec that needs
+	// something not installed in the owner's Pi (impeccable,
+	// writing-for-agents, pi-web-access), with how to install it.
+	Missing []string `json:"missing,omitempty"`
 }
 
 // copyInfo describes one copy. Call with f.mu held.
@@ -1114,6 +1118,9 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		ToolsOff: append([]string{}, ms.ToolsOff...), Thinking: ms.Thinking, Lead: r.Name == f.def.Foreman,
 		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{},
 		Waits: f.waitsFor(r.Name)}
+	if f.opt.TeamTools {
+		info.Missing = extraMissing(extOf(f.def.Workers[r.Name]).Extras)
+	}
 	if !info.Lead {
 		info.Removable = f.stageNaming(r.Name) == ""
 		if n := f.nearCopies()[r.Name]; n != "" {

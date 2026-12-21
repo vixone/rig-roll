@@ -26,6 +26,10 @@ func Main(m *testing.M) {
 		os.RemoveAll(dir)
 		os.Exit(1)
 	}
+	if os.Getenv("RIGROLL_OWNER_PI") == "" {
+		// No test reads the owner's own Pi folder (his skills and packages).
+		os.Setenv("RIGROLL_OWNER_PI", filepath.Join(dir, "no-owner-pi"))
+	}
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
