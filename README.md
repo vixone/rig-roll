@@ -43,8 +43,38 @@ The team is an Open Factory Spec folder: `factory.yaml` and `workers/<name>/work
 ## What it does not do yet
 
 - One task runs at a time per factory.
-- Links between factories: the list in the hub and the marks on factory cards exist, but nothing is handed over yet and there is no link builder. Schedules, Linux, Windows and Docker, and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
+- Links between factories: the list in the hub and the marks on factory cards exist, but nothing is handed over yet and there is no link builder. Schedules, native Windows (it builds, but nobody has tried it), Docker, and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
 - A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox.
+
+## Install
+
+rig-roll runs on macOS, on Linux, and on Windows inside WSL (Windows Subsystem for Linux). Nothing is published yet: you build it from a clone of this repository.
+
+| | macOS | Linux | Windows inside WSL | Windows (native) |
+|---|---|---|---|---|
+| The program | `~/.local/bin/rig-roll` | `~/.local/bin/rig-roll` | `~/.local/bin/rig-roll` in the Linux home | `%LOCALAPPDATA%\Programs\rig-roll\rig-roll.exe`, on PATH |
+| rig-roll's own data | `~/.rig-roll` | `~/.rig-roll` | `~/.rig-roll` in the Linux home | `%USERPROFILE%\.rig-roll` |
+| Pi and its sign-in | `~/.pi/agent` | `~/.pi/agent` | `~/.pi/agent` in the Linux home | `%USERPROFILE%\.pi\agent` |
+| In each project | `<project>/.rig-roll/` (the team and the task worktrees) | same | same; keep projects in the Linux home | same |
+| Also needed | git, Node 22.19 or newer, Pi | same | same as Linux, installed inside WSL | Git for Windows, Node, Pi |
+
+**macOS and Linux.** Install git, Node and Pi, sign in to Pi once (`pi`, then `/login`), then in a clone:
+
+    go build -o ~/.local/bin/rig-roll .     # or: go install .
+
+`go install .` puts the program in `$(go env GOPATH)/bin` instead. Either way the program knows its source folder, so *Build and restart* on the page works.
+
+**Windows inside WSL.** Open your Linux shell (for example Ubuntu) and follow the Linux steps there, with git, Node and Pi installed inside WSL, not in Windows. Keep your projects in the Linux home (`~/…`), not under `/mnt/c`: there git is slow and loses track of which files may run. rig-roll opens the page in your Windows browser with `wslview` (from the `wslu` package) or with `explorer.exe`.
+
+**Windows (native).** It builds, but nobody has tried it yet; use WSL for now. If you try it anyway: a project with deep folders (such as `node_modules`) inside a task's worktree can pass Windows' 260-character limit on paths, so first run `git config --global core.longpaths true`.
+
+**Ready-made programs.** `scripts/release.sh` builds rig-roll for macOS, Linux and Windows, each for Intel and ARM, into `dist/` (with `SHA256SUMS`). Nothing is uploaded. Those programs do not know where their source is, so they have no *Build and restart*: replace the file and restart instead.
+
+**A computer with no desktop** (a server over SSH). `rig-roll up` prints the address; open it yourself in a browser, for example through a tunnel from your own computer: `ssh -L 4600:127.0.0.1:4600 <server>`, then http://127.0.0.1:4600. The *Show in folder* buttons are hidden when nothing there can show a folder. A server that has `xdg-open` but no screen may still do nothing when rig-roll tries to open a page.
+
+**If rig-roll cannot use your Pi sign-in.** rig-roll links its own Pi folder's sign-in (`~/.rig-roll/pi-agent/auth.json`) to yours. Where that link cannot be made (on Windows, when the two folders are on different drives, or symbolic links are not allowed), the page says so; then sign in once for rig-roll alone:
+
+    pi --agent-dir ~/.rig-roll/pi-agent     # then type /login
 
 ## Build
 
