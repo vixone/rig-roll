@@ -232,6 +232,10 @@ New factory
 <span class="live" style="width: 8px; height: 8px; border-radius: 50%; background: {{ pillColor }}"></span>
 {{ pillText }}
 </span>
+<!-- Scaling (T-44): when the scaling loop holds work back, a note in the same words as the held task's line; it opens the first held task. -->
+<sc-if value="{{ heldShown }}" hint-placeholder-val="{{ true }}">
+<button class="hv" title="{{ heldText }}" style="max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ heldText }}</button>
+</sc-if>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">{{ spend }} today</span>
 <div style="display: flex; gap: 4px">
 <button class="hv" onClick="{{ toggleList }}" aria-label="Show or hide the list" aria-pressed="{{ showList }}" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: {{ listBtnBg }}">
@@ -404,6 +408,25 @@ pi · {{ memberModel }}
 <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
 </button>
 </div>
+<!-- Scaling (T-44): the role's copies as chips, then the control to set the count by hand. Not on the Lead. -->
+<sc-if value="{{ showScale }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 6px; flex-wrap: wrap; padding: 6px {{ chatPad }}; border-bottom: 1px solid #232C3D">
+<span style="height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #93C5FD; font-size: 12px; color: #C3CCDA">All copies</span>
+<span style="height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #2B3548; font-size: 12px; color: #C3CCDA">{{ memberName }}-1 · T-4 build</span>
+<span style="height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #2B3548; font-size: 12px; color: #C3CCDA">{{ memberName }}-2 · idle</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 6px {{ chatPad }} 8px; border-bottom: 1px solid #232C3D">
+<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+<span style="font-size: 12px; color: #9AA6BA">Copies</span>
+<button class="hv" aria-label="One copy fewer" style="min-width: 28px; height: 28px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px">−</button>
+<span style="min-width: 18px; text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 13px">2</span>
+<button class="hv" aria-label="One copy more" style="min-width: 28px; height: 28px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px">+</button>
+<button class="hv" aria-pressed="true" style="height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid #4ADE80; background: rgba(74,222,128,.12); color: #4ADE80; font-size: 12px">Automatic</button>
+<button class="hv" style="height: 28px; padding: 0 8px; border: 1px solid transparent; background: transparent; font-size: 12px; color: #9AA6BA">Lowest 1 · Highest 2</button>
+</div>
+<span style="font-size: 12px; color: #9AA6BA">Started {{ memberName }}-2: 1 stage waiting for {{ memberName }}.</span>
+</div>
+</sc-if>
 <div style="flex: 1; overflow: auto; padding: 16px {{ chatPad }}; display: flex; flex-direction: column; gap: 10px; min-height: 160px">
 <sc-for list="{{ feed }}" as="e" hint-placeholder-count="4">
 <div style="display: flex; flex-direction: column">
@@ -920,6 +943,24 @@ Stop
 </div>
 </sc-if>
 
+<sc-if value="{{ setScale }}" hint-placeholder-val="{{ false }}">
+<!-- Team size (T-44): each role's count, bounds and pin; what is held and what lifts it; then every change, newest first, in local time. -->
+<div style="display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 13px; color: #9AA6BA">Team cap 6 copies, the Lead included. Idle copies stop after 10 min. Extra copies stop starting at 80% of the daily limit. Change these in Factory config.</span>
+<div style="display: grid; grid-template-columns: 1.2fr 0.7fr 1fr 1.4fr 0.7fr; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622; font-size: 13px">
+<span style="padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9AA6BA">Member</span><span style="padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9AA6BA">Copies</span><span style="padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9AA6BA">Lowest · highest</span><span style="padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9AA6BA">Count set by</span><span style="padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9AA6BA">Waiting</span>
+<span style="padding: 8px 12px; font-weight: 600">Analyst</span><span style="padding: 8px 12px">1</span><span style="padding: 8px 12px">1 · 1</span><span style="padding: 8px 12px; color: #9AA6BA">Automatic</span><span style="padding: 8px 12px">0</span>
+<span style="padding: 8px 12px; font-weight: 600">Builder</span><span style="padding: 8px 12px">2</span><span style="padding: 8px 12px">1 · 2</span><span style="padding: 8px 12px; color: #9AA6BA">Automatic</span><span style="padding: 8px 12px">1</span>
+<span style="padding: 8px 12px; font-weight: 600">Reviewer</span><span style="padding: 8px 12px">0</span><span style="padding: 8px 12px">0 · 1</span><span style="padding: 8px 12px">Pinned at 0 by you</span><span style="padding: 8px 12px">0</span>
+</div>
+<div style="display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622; font-size: 13px">
+<div style="display: flex; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #232C3D"><span style="flex: 0 0 92px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">12:31</span><span>Pinned Reviewer at 0, by you.</span></div>
+<div style="display: flex; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #232C3D"><span style="flex: 0 0 92px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">12:19</span><span>Stopped Builder-3: idle for 10 minutes.</span></div>
+<div style="display: flex; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #232C3D"><span style="flex: 0 0 92px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">12:04</span><span>Started Builder-2: 2 stages waiting for Builder.</span></div>
+</div>
+</div>
+</sc-if>
+
 <sc-if value="{{ setModels }}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 12px">
 <div style="display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622">
@@ -1317,12 +1358,12 @@ const ans = dec ? st.answers[cur0.id] : undefined;
 const statusFor = (f, id) => {
 if (f.fresh) return 'Idle';
 if (id === 'lead') return pending ? 'Waiting on you' : 'Working on C-3';
-if (id === 'builder') return 'Working on T-4';
+if (id === 'builder') return '1 working';
 if (id === 'reviewer') return 'Working on R-1';
 return 'Idle';
 };
 const members = roleIds.map((id, i) => ({
-name: R[id].name, color: R[id].color, key: String(i + 1), status: statusFor(fac, id), model: (st.models[fac.id + ':' + id] || R[id].model).replace('claude-', ''),
+name: R[id].name + (id === 'builder' && !fac.fresh ? ' ×2' : ''), color: R[id].color, key: String(i + 1), status: statusFor(fac, id), model: (st.models[fac.id + ':' + id] || R[id].model).replace('claude-', ''),
 active: id === m,
 border: id === m ? R[id].color : '#232C3D',
 bg: id === m ? R[id].tint : '#0E131D',
@@ -1340,7 +1381,7 @@ files: (e.files || []).map((f) => ({ path: f, label: st.revealed[f] ? 'Shown in 
 let pillText = 'Idle', pillColor = '#9AA6BA', pillBg = 'rgba(154,166,186,.12)';
 if (st.replying) { pillText = 'Answering you'; pillColor = '#4ADE80'; pillBg = 'rgba(74,222,128,.12)'; }
 else if (pending) { pillText = 'Waiting on you · 1 decision'; pillColor = '#FBBF24'; pillBg = 'rgba(251,191,36,.12)'; }
-else if (!fac.fresh) { pillText = 'Working · T-4 Index notes on save'; pillColor = '#4ADE80'; pillBg = 'rgba(74,222,128,.12)'; }
+else if (!fac.fresh) { pillText = '3 working: T-4 build, T-5 review, T-6 plan'; pillColor = '#4ADE80'; pillBg = 'rgba(74,222,128,.12)'; }
 
 const mk = fac.id + ':' + m;
 const aboutKey = mk + ':' + (cur0 ? cur0.id : '');
@@ -1374,6 +1415,7 @@ tools: [role.name + ' tools and skills', 'Everything this member can call in thi
 factory: ['Factory config', 'Set when the factory was launched.'],
 models: ['Team models', 'Which model each member of ' + fac.name + ' runs on.'],
 notes: [role.name + ' notes', 'Short notes this member keeps for itself. They survive restarts and new contexts.'],
+scale: ['Team size', 'How many copies each member runs, and every start, stop, pin and hold with its reason, newest first.'],
 results: ['Results', 'Every task that ended, newest first. Click a task to see which stages ran on which model.'],
 keys: ['Hotkeys', 'They work when you are not typing in a box. In this mockup, click the page once first.']
 }[page] || ['', ''];
@@ -1583,6 +1625,7 @@ goHome: () => this.setState({ view: 'home' }),
 factoryName: fac.name,
 address: '127.0.0.1:4600/f/' + fac.id + '?m=' + m + (cur0 ? '&open=' + cur0.id : ''),
 pillText, pillColor, pillBg,
+heldShown: !fac.fresh, heldText: '1 task held. Waiting for Reviewer: the team is at its cap of 6 copies. Raise it in Factory config, or it goes on when a copy is free.',
 spend: fac.fresh ? '$0.00' : '$1.84',
 effList: st.showList && !full, showCentre: !full, effChat: st.showChat || full,
 showList: st.showList, showChat: st.showChat, chatFull: full,
@@ -1658,8 +1701,8 @@ notes: notes.map((n) => ({ id: n.id, title: n.title, lines: n.lines.map((t) => (
 remove: () => this.setState((s) => ({ notesGone: Object.assign({}, s.notesGone, { [mk + ':' + n.id]: true }) })) })),
 notesEmpty: notes.length === 0,
 closeSettings: () => this.setState({ settings: null }),
-setAgent: page === 'agent', setPrompt: page === 'prompt', setTools: page === 'tools', setFactory: page === 'factory', setKeys: page === 'keys', setResults: page === 'results',
-navItems: [['h', 'Member: ' + role.name], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['results', 'Results'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']].map((n) => ({
+setAgent: page === 'agent', setPrompt: page === 'prompt', setTools: page === 'tools', setFactory: page === 'factory', setKeys: page === 'keys', setResults: page === 'results', setScale: page === 'scale',
+navItems: [['h', 'Member: ' + role.name], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['scale', 'Team size'], ['results', 'Results'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']].map((n) => ({
 isHead: n[0] === 'h', isItem: n[0] !== 'h', label: n[1], active: n[0] === page,
 border: n[0] === page ? '#4A5870' : 'transparent', bg: n[0] === page ? '#1B2435' : '#101622', color: n[0] === page ? '#E6EBF4' : '#C3CCDA',
 pick: () => this.setState({ settings: n[0] })
@@ -1697,10 +1740,10 @@ toolViews: [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parame
 label: x[1], active: st.toolView === x[0], bg: st.toolView === x[0] ? '#E6EBF4' : '#0B0F17', color: st.toolView === x[0] ? '#0B0F17' : '#C3CCDA',
 pick: () => this.setState({ toolView: x[0] })
 })),
-cfgRows: [['Name', fac.name], ['Address', '127.0.0.1:4600/f/' + fac.id], ['Project folder', fac.folder], ['State folder', fac.folder + '/.rig-roll/'], ['Template', tplOf(fac.tpl).name], ['Members', roleIds.join(', ')], ['Agent runner', 'pi --mode rpc']].map((r) => ({ k: r[0], v: r[1] })),
+cfgRows: [['Name', fac.name], ['Address', '127.0.0.1:4600/f/' + fac.id], ['Project folder', fac.folder], ['State folder', fac.folder + '/.rig-roll/'], ['Template', tplOf(fac.tpl).name], ['Members', roleIds.join(', ')], ['Team cap', '6 copies, the Lead included'], ['Stop idle copies after (minutes)', '10'], ['Slow down at (% of the daily limit)', '80'], ['Agent runner', 'pi --mode rpc']].map((r) => ({ k: r[0], v: r[1] })),
 keyRows: [['1 to 9', 'Switch to that member'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new conversation with the Lead'], ['/', 'Type in the live session box'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['Esc', 'Close whatever is open']].map((r) => ({ keys: r[0], does: r[1] })),
 members,
-roleColor: role.color, memberName: role.name, memberModel: model,
+roleColor: role.color, memberName: role.name, memberModel: model, showScale: m !== 'lead',
 listTitle: role.list, listCount: String(shown.length), listEmpty: shown.length === 0,
 filters: [['all', 'All'], ['open', 'Open'], ['waiting', 'Waiting'], ['done', 'Done']].map((f) => ({
 label: f[1], active: st.filter === f[0],

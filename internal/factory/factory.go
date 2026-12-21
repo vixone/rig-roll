@@ -234,6 +234,10 @@ type Factory struct {
 	lastDemand map[string]time.Time
 	lineAt     map[string]time.Time
 	msgWait    map[string]int
+	// waits are the messages waiting for a free copy, by id (W-n), so the
+	// owner can send one to a busy copy at once (SendNow). Guarded by mu.
+	waits   map[string]*waitMsg
+	waitSeq int
 }
 
 // Dir is the factory's state folder, <project>/.rig-roll.
@@ -256,7 +260,7 @@ func Open(opt Options) (*Factory, error) {
 		wake: make(chan struct{}, 1), closed: make(chan struct{}),
 		busy: map[string]string{}, lines: map[string][]string{},
 		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, fails: map[string]*startFail{},
-		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}}
+		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}}
 	f.free = sync.NewCond(&f.mu)
 	f.log.init()
 	def, err := ofs.Load(DefDir(opt.Project))

@@ -291,6 +291,10 @@ func TestScaleRouteIsOriginCheckedAndPlain(t *testing.T) {
 	refused(path, map[string]any{"lowest": 3, "highest": 2}, "Builder: highest must be at least lowest.")
 	refused(path, map[string]any{"lowest": 1}, "Give both lowest and highest.")
 	refused(path, map[string]any{"pin": 2}, "Builder's highest is 1. Pin at 2 anyway?")
+	// The page asks the confirm field's words and sends the pin again.
+	if _, b := e.do("PUT", path, e.origin(), map[string]any{"pin": 2}, nil); !strings.Contains(string(b), `"confirm":"Builder's highest is 1. Pin at 2 anyway?"`) {
+		t.Fatalf("no confirm: %s", b)
+	}
 	refused(path, map[string]any{}, "Send a pin")
 	refused("/api/f/"+id+"/roles/lead/scale", map[string]any{"pin": 2}, "Lead leads the team and always runs as exactly one")
 	if resp, b := e.do("PUT", path, e.origin(), map[string]any{"pin": 2, "anyway": true}, nil); resp.StatusCode != 200 {
@@ -339,5 +343,52 @@ func TestScaleRoleIsForTheLeadWithinHighest(t *testing.T) {
 	}
 	if c, b := call("lead", map[string]any{"role": "builder", "count": "auto", "why": "done"}); c != http.StatusConflict || !strings.Contains(b, "Builder is pinned by the owner. Only the owner can change that.") {
 		t.Fatalf("over the owner's pin: %d %s", c, b)
+	}
+}
+
+// The three scaling fields of Factory config are patched and read back on
+// the factory, and bad values are refused in plain words.
+func TestScalingConfigRoundTrips(t *testing.T) {
+	e := start(t)
+	id := e.create("Config")
+	path := "/api/f/" + id + "/config"
+	for body, want := range map[string]string{
+		`{"teamCap": 0}`:         "The team cap is a number of copies, 1 or more",
+		`{"idleMinutes": -1}`:    "Stop idle copies after a number of minutes",
+		`{"slowAtPercent": 120}`: "Slow down at a percent of the daily limit, from 1 to 100.",
+	} {
+		var v any
+		json.Unmarshal([]byte(body), &v)
+		if resp, b := e.do("PATCH", path, e.origin(), v, nil); resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(b), want) {
+			t.Fatalf("%s: %d %s", body, resp.StatusCode, b)
+		}
+	}
+	if resp, b := e.do("PATCH", path, e.origin(), map[string]any{"teamCap": 4, "idleMinutes": 3, "slowAtPercent": 70}, nil); resp.StatusCode != 200 {
+		t.Fatalf("patch: %d %s", resp.StatusCode, b)
+	}
+	_, b := e.do("GET", "/api/f/"+id, "", nil, nil)
+	var v FactoryView
+	json.Unmarshal(b, &v)
+	if v.TeamCap != 4 || v.IdleMinutes != 3 || v.SlowAtPercent != 70 || v.Runs == nil {
+		t.Fatalf("read back: %d %v %d %v", v.TeamCap, v.IdleMinutes, v.SlowAtPercent, v.Runs)
+	}
+	for _, m := range v.Members {
+		if m.Waits == nil {
+			t.Fatalf("%s has no waits list", m.Name)
+		}
+	}
+}
+
+// "Send to Builder-1 now" is checked like every change and refuses a
+// message that is not waiting.
+func TestSendNowRoute(t *testing.T) {
+	e := start(t)
+	id := e.create("Now")
+	path := "/api/f/" + id + "/waiting/W-1/now"
+	if resp, _ := e.do("POST", path, "", map[string]string{"copy": "builder-1"}, nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("without Origin: %d", resp.StatusCode)
+	}
+	if resp, b := e.do("POST", path, e.origin(), map[string]string{"copy": "builder-1"}, nil); resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(b), "no longer waiting") {
+		t.Fatalf("unknown: %d %s", resp.StatusCode, b)
 	}
 }

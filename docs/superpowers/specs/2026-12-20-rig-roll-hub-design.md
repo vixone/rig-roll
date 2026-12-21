@@ -522,7 +522,10 @@ There are two boxes (decision `.27`, changed by C-7).
 | `POST /api/f/{id}/items/{item}/state` | `{state: "done"|"open"}` |
 | `GET /api/models` | From `get_available_models`, cached for the life of the server; refreshed on request |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
-| `PATCH /api/f/{id}/config` | Name, handover limit |
+| `PATCH /api/f/{id}/config` | Name, handover limit, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent` |
+| `GET /api/f/{id}/scale` | The Team size list: roles with copies, bounds, pins and waiting work; holds; changes newest first |
+| `PUT /api/f/{id}/roles/{role}/scale` | `{pin: n|null, anyway, why}` or `{lowest, highest}`. A pin past highest without `anyway` answers 400 with `confirm`, the question the page asks |
+| `POST /api/f/{id}/waiting/{wait}/now` | `{copy}`: give an owner's message that waits for a free copy (W-n) to that copy at once |
 | `POST /api/f/{id}/export` | `{dir}` |
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
@@ -535,8 +538,8 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 - Factory page: top bar, member tabs, the three panes and their toggles, chat
   full screen, the factory and member switcher, the "About" chip, Send, Steer
   and Stop, decision cards, all factory hotkeys.
-- Settings: Agent, Prompt, Tools and skills, Notes, Team models, Results,
-  Factory config, Hotkeys and app.
+- Settings: Agent, Prompt, Tools and skills, Notes, Team models, Team size,
+  Results, Factory config, Hotkeys and app.
 - The settings window has a fixed size: at most 920 px wide and 760 px or 90%
   of the screen high (94% and stacked, the page list on top, under 700 px
   wide). The page list on the left and the title with the close button stay
@@ -546,6 +549,22 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   field keep it next to the field. Escape and the close button close the
   window. New pages (the Team size list and role bounds of the scaling design,
   section 12) only add an entry to the list and a case in `pageBody`.
+- Roles that scale (T-44, scaling spec section 12): one tab per role,
+  "Builder ×2 · pinned" over "1 working"; a role at 0 copies stays, quiet,
+  "starts when needed"; a role whose Pi will not start says "cannot start"
+  in red. The model stays off the tabs (decision `.4`). Opening a role shows
+  its copies as chips ("Builder-1 · T-31 build") and under them the scale
+  control: minus, count, plus, Automatic, and "Lowest 1 · Highest 2" that
+  opens two fields. A pin past highest asks first in the pane. The control
+  says who pinned the role, the last change of its size ("Started
+  Builder-2: 2 stages waiting for Builder.") and what holds it. None on the
+  Lead. An owner's message waiting for a free copy shows "Send to Builder-1
+  now" until it is given. The top bar's pill reads "3 working: T-31 build,
+  T-32 review, T-33 plan, …" and opens a short list; when work is held, a
+  note beside it says "1 task held." and then the held task's own words,
+  and opens that task. Factory config has Team cap, Stop idle copies after
+  (minutes) and Slow down at (% of the daily limit); Team size lists the
+  roles, the holds and every change with its local time.
 - Long pages stay short: Notes shows one line per note, newest first, and
   opens a note on click. Tools and skills keeps its group names at the top
   while scrolling.

@@ -361,7 +361,7 @@ const S = {
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   lk: { from: '', to: '', when: 'done', why: '', ask: true, error: '', busy: false },
   exportDir: '', cfgName: null, cfgHandover: null, saved: '',
-  atts: {}, notes: {}, revealed: {}, copySel: {}
+  atts: {}, notes: {}, revealed: {}, copySel: {}, scaleEdit: '', scale: null, runsOpen: false
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Tasks'],
@@ -402,7 +402,7 @@ async function api(method, path, body) {
   const r = await fetch(path, opt);
   let data = null;
   try { data = await r.json(); } catch (e) { data = null; }
-  if (!r.ok) { const err = new Error((data && data.error) || ('The server answered ' + r.status + '.')); err.status = r.status; throw err; }
+  if (!r.ok) { const err = new Error((data && data.error) || ('The server answered ' + r.status + '.')); err.status = r.status; err.data = data; throw err; }
   return data;
 }
 function toast(msg, ok) { S.toast = msg; S.toastOk = !!ok; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 7000); }
@@ -476,6 +476,7 @@ async function loadFactory() { if (!S.app) loadApp();
     }
     const o = S.open[S.m];
     if (o && !S.items[o]) loadItem(o);
+    if (S.settings === 'scale') loadScale();
     render();
   } catch (e) { S.fac = { error: e.message, members: [], items: [] }; render(); }
 }
@@ -520,7 +521,7 @@ function onFactoryEvent(e) {
       break;
     }
     case 'you': feed(e.member).push({ k: 'you', text: e.text, about: e.about }); break;
-    case 'note': feed(e.member).push({ k: 'note', text: e.text, copy: e.copy }); break;
+    case 'note': feed(e.member).push({ k: 'note', text: e.text, copy: e.copy, wait: e.id, to: e.raw }); break;
     case 'msg': feed(e.member).push({ k: 'msg', from: e.from, text: e.text, about: e.about }); break;
     case 'file': feed(e.member).push({ k: 'said', text: e.text || 'A file for you.', files: [e.raw], copy: e.copy }); break;
     case 'error': if (e.member) feed(e.member).push({ k: 'error', text: e.text, copy: e.copy }); else toast(e.text); break;
@@ -710,6 +711,24 @@ async function patchConfig(patch) {
   try { await api('PATCH', '/api/f/' + encodeURIComponent(S.fid) + '/config', patch); S.saved = 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 3000); loadFactory(); loadHub(); }
   catch (e) { toast(e.message); }
 }
+// setPin pins a role at n copies, or gives it back to rig-roll (n null).
+// Past the role's highest the server asks first; the page puts that
+// question to the owner and sends it again with anyway.
+async function setPin(role, n, anyway) {
+  try { await api('PUT', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(role) + '/scale', { pin: n, anyway: !!anyway }); S.pinAsk = null; loadFactory(); }
+  catch (e) { if (e.data && e.data.confirm) { S.pinAsk = { role, n, text: e.data.confirm }; render(); } else toast(e.message); }
+}
+async function setBounds(role, lowest, highest) {
+  try { await api('PUT', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(role) + '/scale', { lowest, highest }); S.scaleEdit = ''; S.saved = 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 3000); loadFactory(); }
+  catch (e) { toast(e.message); }
+}
+async function sendNow(wait, copy) {
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/waiting/' + encodeURIComponent(wait) + '/now', { copy }); loadFactory(); }
+  catch (e) { toast(e.message); loadFactory(); }
+}
+async function loadScale() {
+  try { S.scale = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/scale'); render(); } catch (e) { toast(e.message); }
+}
 async function launch() {
   const nf = S.nf;
   if (!nf.name.trim()) { nf.nameError = true; render(); return; }
@@ -722,7 +741,7 @@ async function launch() {
     openFactory(r.id, '', '');
   } catch (e) { nf.busy = false; nf.error = e.message; render(); }
 }
-function openSettings(page) { S.settings = page || 'agent'; S.settingsTop = true; S.pickFor = ''; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.noteOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); render(); }
+function openSettings(page) { S.settings = page || 'agent'; S.settingsTop = true; S.pickFor = ''; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.noteOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); if (page === 'scale') loadScale(); render(); }
 async function loadNotes() {
   const m = S.m;
   try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
@@ -1117,7 +1136,10 @@ function viewFactory() {
   const tb = (on) => on ? '#1F2A3D' : '#101622';
   // A working or waiting pill opens what it is about; its title says where it goes.
   const pillWho = (f.members || []).find((x) => x.name === f.pillMember);
-  const pillGo = !(f.pillMember && f.pillItem) || f.status === 'idle' ? '' : f.status === 'waiting' ? 'Open the decision' : 'Open ' + (pillWho && pillWho.displayName || f.pillMember) + "'s work";
+  // With several tasks running, the pill opens a short list of them.
+  const runs = f.status === 'working' && (f.runs || []).length > 1 ? f.runs : null;
+  const pillGo = runs ? 'Show the running tasks' : !(f.pillMember && f.pillItem) || f.status === 'idle' ? '' : f.status === 'waiting' ? 'Open the decision' : 'Open ' + (pillWho && pillWho.displayName || f.pillMember) + "'s work";
+  const heldWho = f.heldItem ? ((f.items || []).find((x) => x.id === f.heldItem) || {}).member || lead() : '';
   return h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
     h('header', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
       h('button', { class: 'hv', onclick: goHome, 'aria-label': 'Back to all factories', style: 'display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #101622' },
@@ -1127,9 +1149,13 @@ function viewFactory() {
         f.name, icon(I.down, 14, { stroke: '#9AA6BA', sw: '2.2' })),
       h('span', { class: 'addr mono', style: 'font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px' }, location.host + address()),
       h('div', { style: 'flex: 1' }),
-      h(pillGo ? 'button' : 'span', Object.assign({ style: 'display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: ' + pillColor + '; background: ' + pillBg + '; max-width: 420px' + (pillGo ? '; border: 0; cursor: pointer; font-family: inherit' : '') },
-        pillGo ? { class: 'hv', id: 'status-pill', onclick: () => openItem(f.pillMember, f.pillItem), title: pillGo, 'aria-label': pillGo } : {}),
-        h('span', { class: f.status === 'idle' ? '' : 'live', style: 'width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: ' + pillColor }), h('span', { class: 'ellip' }, f.pill)),
+      h('div', { style: 'position: relative; display: inline-flex; min-width: 0' },
+        h(pillGo ? 'button' : 'span', Object.assign({ style: 'display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: ' + pillColor + '; background: ' + pillBg + '; max-width: 420px' + (pillGo ? '; border: 0; cursor: pointer; font-family: inherit' : '') },
+          pillGo ? { class: 'hv', id: 'status-pill', onclick: runs ? () => { S.runsOpen = !S.runsOpen; render(); } : () => openItem(f.pillMember, f.pillItem), title: runs ? f.activity : pillGo, 'aria-label': pillGo, 'aria-expanded': runs ? String(!!S.runsOpen) : null } : {}),
+          h('span', { class: f.status === 'idle' ? '' : 'live', style: 'width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: ' + pillColor }), h('span', { class: 'ellip' }, f.pill)),
+        runs && S.runsOpen ? h('div', { id: 'runs-list', role: 'menu', style: 'position: absolute; top: 36px; left: 0; z-index: 20; min-width: 240px; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 10px; border: 1px solid #2B3548; background: #131A27; box-shadow: 0 8px 24px rgba(0,0,0,.4)' },
+          runs.map((r) => h('button', { class: 'hv', role: 'menuitem', onclick: () => { S.runsOpen = false; openItem(r.member, r.item); }, style: 'height: 32px; padding: 0 10px; text-align: left; border-radius: 6px; border: 1px solid transparent; background: #131A27; font-size: 13px; white-space: nowrap' }, r.text))) : null),
+      f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => openItem(heldWho, f.heldItem) : null, style: 'max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); font-family: inherit; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
       f.leadLine ? h('span', { id: 'lead-line', class: 'ellip', title: f.leadLine, style: 'max-width: 360px; height: 30px; line-height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: #7DB7FF; background: rgba(125,183,255,.12)' }, f.leadLine) : null,
       h('button', { class: 'hv', id: 'auto-toggle', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked', style: 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (f.auto ? '#4ADE80' : '#334056') + '; color: ' + (f.auto ? '#4ADE80' : '#9AA6BA') + '; background: ' + (f.auto ? 'rgba(74,222,128,.12)' : '#101622') }, f.auto ? 'Auto: on' : 'Auto'),
       h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, money(f.spend) + ' today'),
@@ -1150,8 +1176,8 @@ function viewFactory() {
           'aria-pressed': String(on), style: 'display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (on ? l.color : '#232C3D') + '; background: ' + (on ? l.tint : '#0E131D') },
           h('span', { class: m.status === 'working' ? 'live' : '', style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + l.color }),
           h('span', { style: 'display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2' },
-            h('span', { style: 'font-weight: 600; color: ' + (on ? l.color : '#E6EBF4') }, roleTab(m)),
-            h('span', { style: 'font-size: 12px; color: ' + (m.status === 'ended' ? '#FCA5A5' : '#9AA6BA') }, roleStatus(m))),
+            h('span', { style: 'font-weight: 600; color: ' + (on ? l.color : quiet(m) ? '#7A869B' : '#E6EBF4') }, roleTab(m)),
+            h('span', { style: 'font-size: 12px; color: ' + (m.status === 'ended' || (m.hold && m.hold.kind === 'failing') ? '#FCA5A5' : quiet(m) ? '#5E6B82' : '#9AA6BA') }, roleStatus(m))),
           h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, String(m.key)));
       }),
       h('div', { style: 'flex: 1' }),
@@ -1327,7 +1353,14 @@ function feedEntry(e, lk) {
       h('span', { style: 'font-size: 12px; font-weight: 600; color: ' + c }, 'From ' + nameOf(e.from), e.about ? h('span', { class: 'mono', style: 'font-weight: 400; color: #9AA6BA; margin-left: 6px' }, e.about) : null),
       h('div', { class: 'said md' }, md(e.text)));
   }
-  if (e.k === 'note') return h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said', style: 'font-size: 12px; color: #9AA6BA' }, e.text));
+  if (e.k === 'note') {
+    // A message of the owner's waiting for a free copy: while it still
+    // waits, it can be sent to a busy copy at once.
+    const mm = cur() || {}, open = e.wait && (mm.waits || []).indexOf(e.wait) >= 0;
+    return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, h('p', { class: 'said', style: 'font-size: 12px; color: #9AA6BA' }, e.text),
+      open ? h('div', { style: 'display: flex; gap: 6px; flex-wrap: wrap' }, (e.to || '').split(',').filter(Boolean).map((c) =>
+        h('button', { class: 'hv', 'data-wait': e.wait, onclick: () => sendNow(e.wait, c), style: 'height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, sendNowLabel(mm, c)))) : null);
+  }
   if (e.k === 'error') return h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said', style: 'font-size: 13px; color: #FCA5A5; padding: 8px 10px; border: 1px solid rgba(248,113,113,.35); border-radius: 8px' }, e.text));
   if (e.k === 'tool') return h('div', { style: 'display: flex; flex-direction: column' },
     h('details', { style: 'border: 1px solid ' + (e.bad ? 'rgba(248,113,113,.45)' : '#232C3D') + '; border-radius: 8px; background: #0B0F17' },
@@ -1341,31 +1374,83 @@ function feedEntry(e, lk) {
       h('p', { style: 'margin: 0; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere' }, (e.about ? '[' + e.about + '] ' : '') + e.text)));
   return null;
 }
-// A role's tab: its name, with the number of copies when it has several.
+// A role's tab: its name, with the number of copies when it has several,
+// and "pinned" when its count is set by hand.
+function quiet(m) { return !m.lead && !(m.copies || []).length; }
 function roleTab(m) {
   const n = (m.copies || []).length;
-  return n > 1 ? m.displayName + ' ×' + n : m.displayName;
+  return (n > 1 ? m.displayName + ' ×' + n : m.displayName) + (m.pin ? ' · pinned' : '');
 }
-// The line under a role's tab: with several copies, how many work.
+// The line under a role's tab: with several copies, how many work; at 0
+// copies, that one starts when needed; a role whose Pi fails, that it
+// cannot start.
 function roleStatus(m) {
   const n = (m.copies || []).length;
+  if (m.hold && m.hold.kind === 'failing') return 'cannot start';
+  if (n === 0 && !m.lead) return 'starts when needed';
   if (n < 2 || m.status === 'ended') return m.statusText;
   return m.working ? m.working + ' working' : 'Idle';
 }
-// One copy's chip: "Builder-2 · T-31", or its state when it has no task.
+// One copy's chip: "Builder-2 · T-31 build", or its state when it has no task.
 function copyChip(c) {
-  return c.displayName + ' · ' + (c.task || (c.status === 'working' ? 'working' : c.running ? 'idle' : 'not started'));
+  return c.displayName + ' · ' + (c.task ? c.task + (c.stage ? ' ' + c.stage : '') : (c.status === 'working' ? 'working' : c.running ? 'idle' : 'not started'));
 }
-// The copies of a role as chips above its live pane; choosing one shows
-// only what that copy did. Nothing when the role has one copy.
+// The copies of a role above its live pane. With several, each is a chip
+// and choosing one shows only what that copy did; with one, a plain line;
+// with none, that one starts when work comes.
 function copyChips(mem, pad) {
   const cs = mem.copies || [];
-  if (cs.length < 2) return null;
+  const box = (...kids) => h('div', { 'aria-label': 'Copies of ' + mem.displayName, style: 'display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 6px ' + pad + '; border-bottom: 1px solid #232C3D' }, kids);
+  if (mem.lead) return null;
+  if (cs.length === 0) return box(h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'No copy runs now. One starts when work comes for ' + mem.displayName + '.'));
+  if (cs.length === 1) return box(h('span', { style: 'height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #2B3548; background: #0B0F17; font-size: 12px; color: #C3CCDA; white-space: nowrap' }, copyChip(cs[0])));
   const sel = S.copySel[mem.name] || '';
   const chip = (name, text) => h('button', { class: 'hv', 'aria-pressed': String(sel === name), onclick: () => { S.copySel[mem.name] = name; render(); },
     style: 'height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid ' + (sel === name ? '#93C5FD' : '#2B3548') + '; background: ' + (sel === name ? 'rgba(147,197,253,.12)' : '#0B0F17') + '; font-size: 12px; color: #C3CCDA; white-space: nowrap' }, text);
-  return h('div', { 'aria-label': 'Copies of ' + mem.displayName, style: 'display: flex; gap: 6px; flex-wrap: wrap; padding: 6px ' + pad + '; border-bottom: 1px solid #232C3D' },
-    chip('', 'All copies'), cs.map((c) => chip(c.name, copyChip(c))));
+  return box(chip('', 'All copies'), cs.map((c) => chip(c.name, copyChip(c))));
+}
+// sendNowLabel is the button on a waiting message: "Send to Builder-1 now".
+function sendNowLabel(mem, copy) {
+  const c = (mem.copies || []).find((x) => x.name === copy);
+  return 'Send to ' + (c ? c.displayName : copy) + ' now';
+}
+// pinText says who set a role's count by hand: "Pinned at 3 by you".
+function pinText(mem) {
+  const p = mem.pin;
+  if (!p) return '';
+  return 'Pinned at ' + p.n + ' by ' + (p.by === 'lead' ? 'the Lead' : 'you') + (p.why ? ': ' + p.why : '') + '. Automatic gives it back to rig-roll.';
+}
+// scaleCount is the number the control shows: the pin, or the copies now.
+function scaleCount(mem) { return mem.pin ? mem.pin.n : (mem.copies || []).length; }
+// scaleControl sets how many copies a role runs, by hand: minus, the
+// count, plus and Automatic, and its lowest and highest. Under it, why the
+// role last changed size and what holds it back. The Lead has none.
+function scaleControl(mem, pad) {
+  if (mem.lead) return null;
+  const n = scaleCount(mem), editing = S.scaleEdit === mem.name;
+  const btn = (txt, label, fn, on, off) => h('button', { class: 'hv', onclick: fn, disabled: !!off, 'aria-label': label, 'aria-pressed': on === undefined ? null : String(on), style: 'min-width: 28px; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid ' + (on ? '#4ADE80' : '#334056') + '; background: ' + (on ? 'rgba(74,222,128,.12)' : '#161D2B') + '; font-size: 12px; color: ' + (on ? '#4ADE80' : off ? '#5B6678' : '#C3CCDA') }, txt);
+  const ask = S.pinAsk && S.pinAsk.role === mem.name ? S.pinAsk : null;
+  const hold = mem.hold;
+  return h('div', { class: 'scale-ctl', 'aria-label': 'Copies of ' + mem.displayName + ', set by hand', style: 'display: flex; flex-direction: column; gap: 6px; padding: 6px ' + pad + ' 8px; border-bottom: 1px solid #232C3D' },
+    h('div', { style: 'display: flex; align-items: center; gap: 6px; flex-wrap: wrap' },
+      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Copies'),
+      btn('−', 'One copy fewer', () => setPin(mem.name, Math.max(0, n - 1)), undefined, n <= 0),
+      h('span', { class: 'mono', 'aria-live': 'polite', style: 'min-width: 18px; text-align: center; font-size: 13px; color: #E6EBF4' }, String(n)),
+      btn('+', 'One copy more', () => setPin(mem.name, n + 1)),
+      btn('Automatic', 'Let rig-roll start and stop copies', () => setPin(mem.name, null), !mem.pin),
+      h('button', { class: 'hv', onclick: () => { S.scaleEdit = editing ? '' : mem.name; S.scaleLo = String(mem.lowest); S.scaleHi = String(mem.highest); render(); }, 'aria-expanded': String(editing), style: 'height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; font-size: 12px; color: #9AA6BA' }, 'Lowest ' + mem.lowest + ' · Highest ' + mem.highest)),
+    editing ? h('div', { style: 'display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: #9AA6BA' },
+      h('label', { for: 'sc-lo' }, 'Lowest'), h('input', { id: 'sc-lo', type: 'number', min: '0', value: S.scaleLo, oninput: (ev) => { S.scaleLo = ev.target.value; }, style: 'width: 56px; height: 28px; box-sizing: border-box; padding: 0 6px; border-radius: 6px; border: 1px solid #334056; background: #0B0F17' }),
+      h('label', { for: 'sc-hi' }, 'Highest'), h('input', { id: 'sc-hi', type: 'number', min: '1', value: S.scaleHi, oninput: (ev) => { S.scaleHi = ev.target.value; }, style: 'width: 56px; height: 28px; box-sizing: border-box; padding: 0 6px; border-radius: 6px; border: 1px solid #334056; background: #0B0F17' }),
+      btn('Save', 'Save lowest and highest', () => setBounds(mem.name, parseInt(S.scaleLo, 10), parseInt(S.scaleHi, 10))),
+      btn('Cancel', 'Cancel', () => { S.scaleEdit = ''; render(); })) : null,
+    ask ? h('div', { role: 'alert', style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(251,191,36,.5); background: #2A2210; font-size: 12px; color: #FCD34D' },
+      h('span', { style: 'flex: 1 1 160px' }, ask.text),
+      btn('Yes', 'Pin anyway', () => setPin(ask.role, ask.n, true)),
+      btn('No', 'Keep it', () => { S.pinAsk = null; render(); })) : null,
+    mem.pin ? h('span', { style: 'font-size: 12px; color: #C3CCDA' }, pinText(mem)) : null,
+    mem.scaleWhy ? h('span', { class: 'scale-why', style: 'font-size: 12px; color: #9AA6BA' }, mem.scaleWhy) : null,
+    hold ? h('span', { style: 'font-size: 12px; color: ' + (hold.kind === 'failing' ? '#FCA5A5' : '#FCD34D') }, hold.wait) : null);
 }
 function ctxColor(mem) {
   const at = (S.fac && S.fac.handoverTokens) || 0, t = (mem.context && mem.context.tokens) || 0;
@@ -1417,6 +1502,7 @@ function chatPane(mem, lk, full) {
         h('span', { style: 'white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis' }, shortModel(mem.model)), icon(I.down, 12, { sw: '2.2' }))),
     contextMeter(mem, pad),
     copyChips(mem, pad),
+    scaleControl(mem, pad),
     h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 16px ' + pad + '; display: flex; flex-direction: column; gap: 10px; min-height: 160px' },
       f.length > tail.length ? h('p', { style: 'margin: 0; font-size: 12px; color: #9AA6BA' }, (f.length - tail.length) + ' earlier entries are not shown.') : null,
       tail.length === 0 && !partial ? h('p', { style: 'margin: 0; color: #9AA6BA' }, mem.running ? 'Nothing said yet in this session.' : mem.displayName + "'s Pi starts when it is first needed. Say something to start it.") : null,
@@ -1585,10 +1671,11 @@ function viewSettings() {
     notes: [mem.displayName + ' notes', 'Short notes this member keeps for itself. They are in every session it starts, so they carry over between tasks.'],
     factory: ['Factory config', 'Set when the factory was launched.'],
     models: ['Team models', 'Which model each member of ' + (f.name || '') + ' runs on.'],
+    scale: ['Team size', 'How many copies each member runs, and every start, stop, pin and hold with its reason, newest first.'],
     results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
     keys: ['Hotkeys and app', 'Notifications, and keys that work when you are not typing in a box.']
   }[page] || ['', ''];
-  const nav = [['h', 'Member: ' + mem.displayName], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['results', 'Results'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys and app']];
+  const nav = [['h', 'Member: ' + mem.displayName], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['scale', 'Team size'], ['results', 'Results'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys and app']];
   const pb = pageBody(page, mem, f);
   // The window has a fixed size; the list on the left and the title stay put
   // and only the content (#set-body) scrolls.
@@ -1620,6 +1707,7 @@ function pageBody(page, mem, f) {
     case 'models': return { body: setModels() };
     case 'factory': return { body: setFactory(f) };
     case 'results': return { body: setResults() };
+    case 'scale': return { body: setScale() };
     default: return { body: setKeys() };
   }
 }
@@ -1776,12 +1864,47 @@ function setModels() {
         S.pickFor === m.name && models && models.length ? h('div', { style: 'flex: 1 1 100%' }, modelPicker({ key: 'team:' + m.name, current: m.model, color: l.color, tint: l.tint, label: 'Search models for ' + m.displayName, onClose: () => { S.pickFor = ''; render(); }, onPick: (id) => { S.pickFor = ''; patchMember(m.name, { model: id }, m.displayName + ' is now on ' + shortModel(id) + '.'); } })) : null); })),
     h('span', { style: 'font-size: 13px; color: #9AA6BA' }, models === null ? 'Asking Pi which models it can reach…' : 'The list is whatever models Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.'));
 }
+// scaleTime shows a Team size line's time in local time: today as 12:04,
+// another day with its date.
+function scaleTime(at) {
+  const d = new Date(at);
+  if (isNaN(d)) return at || '';
+  const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + t;
+}
+// setScale is the Team size page: each role's size, what holds work back
+// and what lifts it, and the list of changes, newest first.
+function setScale() {
+  const v = S.scale;
+  if (!v) return h('span', { style: 'color: #9AA6BA' }, 'Reading the Team size list…');
+  const cell = (txt, extra) => h('span', { style: 'font-size: 13px; color: #C3CCDA; ' + (extra || '') }, txt);
+  const pinOf = (r) => !r.pin ? 'Automatic' : 'Pinned at ' + r.pin.n + ' by ' + (r.pin.by === 'lead' ? 'the Lead' : 'you');
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Team cap ' + v.teamCap + ' copies, the Lead included. Idle copies stop after ' + v.idleMinutes + ' min. Extra copies stop starting at ' + v.slowAtPercent + '% of the daily limit. Change these in Factory config.'),
+    h('div', { style: 'display: grid; grid-template-columns: minmax(110px, 1.2fr) 0.7fr 1fr 1.4fr 0.7fr; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
+      ['Member', 'Copies', 'Lowest · highest', 'Count set by', 'Waiting'].map((x) => h('span', { style: 'padding: 8px 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #9AA6BA; border-bottom: 1px solid #232C3D' }, x)),
+      v.roles.filter((r) => !r.lead).map((r) => [
+        h('span', { style: 'padding: 8px 12px; font-weight: 600; font-size: 13px' }, r.displayName),
+        h('span', { class: 'mono', style: 'padding: 8px 12px; font-size: 13px', title: r.copies.join(', ') }, String(r.copies.length)),
+        h('span', { class: 'mono', style: 'padding: 8px 12px; font-size: 13px' }, r.lowest + ' · ' + r.highest),
+        h('span', { style: 'padding: 8px 12px; font-size: 13px; color: ' + (r.pin ? '#E6EBF4' : '#9AA6BA') }, pinOf(r)),
+        h('span', { class: 'mono', style: 'padding: 8px 12px; font-size: 13px' }, String(r.waiting))])),
+    v.holds.length ? card(h('span', { style: 'font-weight: 600' }, 'Held now'),
+      v.holds.map((x) => cell(x.wait, 'color: ' + (x.kind === 'failing' ? '#FCA5A5' : '#FCD34D')))) : null,
+    h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
+      v.entries.length ? v.entries.map((e) => h('div', { class: 'scale-entry', style: 'display: flex; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #232C3D' },
+        h('span', { class: 'mono', style: 'flex: 0 0 92px; font-size: 12px; color: #9AA6BA' }, scaleTime(e.at)), cell(e.text, 'flex: 1; min-width: 0; overflow-wrap: anywhere')))
+        : h('span', { style: 'padding: 12px; font-size: 13px; color: #9AA6BA' }, 'Nothing has started or stopped yet.')));
+}
+// numOr sends a number field as typed; an empty or broken one as -1, so
+// the server refuses it in plain words instead of keeping the old value.
+function numOr(n) { return isNaN(n) ? -1 : n; }
 function setFactory(f) {
   const row = (k, v) => h('div', { style: 'display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
     h('span', { style: 'flex: 0 0 140px; color: #9AA6BA; font-size: 13px' }, k), v instanceof Node ? v : h('span', { class: 'mono', style: 'flex: 1 1 240px; min-width: 0; font-size: 13px; word-break: break-word' }, v));
   const input = (id, val, key, ph) => h('div', { style: 'flex: 1 1 240px; display: flex; gap: 8px' },
     h('input', { id, value: S[key] !== null && S[key] !== undefined ? S[key] : val, oninput: (ev) => { S[key] = ev.target.value; }, placeholder: ph || '', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }),
-    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null && S[key] !== undefined ? S[key] : val; patchConfig(({ cfgName: { name: v }, cfgCheck: { check: v }, cfgLimit: { spendLimit: parseFloat(v) || 0 } })[key] || { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
+    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null && S[key] !== undefined ? S[key] : val; patchConfig(({ cfgName: { name: v }, cfgCheck: { check: v }, cfgLimit: { spendLimit: parseFloat(v) || 0 }, cfgCap: { teamCap: numOr(parseInt(v, 10)) }, cfgIdle: { idleMinutes: numOr(parseFloat(v)) }, cfgSlow: { slowAtPercent: numOr(parseInt(v, 10)) } })[key] || { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
       row('Name', input('cfg-name', f.name || '', 'cfgName')),
@@ -1796,6 +1919,10 @@ function setFactory(f) {
       row('', 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.'),
       row('Spend limit', input('cfg-limit', String(f.baseLimit === undefined ? 10 : f.baseLimit), 'cfgLimit', '10')),
       row('', 'USD per day; 0 for none. Today: ' + money(f.spend || 0) + ' of ' + (f.spendLimit ? money(f.spendLimit) : 'no limit') + '. At the limit the factory pauses and asks you.'),
+      row('Team cap', input('cfg-cap', String(f.teamCap || 6), 'cfgCap', '6')),
+      row('Stop idle copies after (minutes)', input('cfg-idle', String(f.idleMinutes === undefined ? 10 : f.idleMinutes), 'cfgIdle', '10')),
+      row('Slow down at (% of the daily limit)', input('cfg-slow', String(f.slowAtPercent || 80), 'cfgSlow', '80')),
+      row('', 'The team cap is the most copies the whole team runs at once, the Lead included. A copy with nothing to do stops after the idle wait. Past the slow-down point no extra copies start; the ones running go on. See Team size for what changed and why.'),
       row('Auto mode', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-auto', checked: !!f.auto, onchange: (ev) => patchConfig({ auto: ev.target.checked }) }), 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck)')),
       row('Small route', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-route', checked: !!f.route, onchange: (ev) => patchConfig({ route: ev.target.checked }) }), 'The Lead may send small work straight to the builder and the check')),
       row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000')),

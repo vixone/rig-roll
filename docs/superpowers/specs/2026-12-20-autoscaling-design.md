@@ -521,6 +521,32 @@ The stage log notes the change of copy.
 
 All agent text goes in as text through `h()`, never as HTML, as today.
 
+### As built (T-44, step 7 of section 17)
+
+- Decision `.4` checked in the mission store: "Model is shown and changed in
+  the agent chat header and on a Team models page, not on the member tabs".
+  The tabs carry no model; the chat header chip stays.
+- `GET /api/f/{id}` (`Summary`) gains `teamCap`, `idleMinutes`,
+  `slowAtPercent`; `runs` (each running task as "T-31 build", with the item
+  and member a click opens); `heldLine` and `heldItem`. Each member gains
+  `pin`, `hold`, `scaleWhy` (its last Team size line) and `waits`; each copy
+  its task's `stage`.
+- Holds use one source of words: the task's line is `ScaleHold.Wait` and the
+  top bar is "N tasks held. " followed by that same text.
+- The pill with several runs: "3 working: T-1 build, T-2 review, T-3 plan, …"
+  (cut after three); the activity names each run.
+- "Send to Builder-1 now": a queued message has an id (W-n, `f.waits`); the
+  note "Waiting for a free Builder (2 busy: T-31, T-32)" carries it (`id`) and
+  the role's copies (`raw`). `POST /api/f/{id}/waiting/{wait}/now {copy}`
+  (`Factory.SendNow`) marks it taken and steers it into that copy;
+  `deliverLater` sees it taken and stops, so it is given once, and `msgWait`
+  drops as before.
+- A pin past highest without `anyway` is a `*factory.PastHighest`; the route
+  answers 400 with `{error, confirm}` and the page asks `confirm` in the
+  role's pane, then sends the pin again with `anyway`.
+- Team size is a settings page (`setScale`), loaded when opened and again on
+  every factory change while it is open.
+
 ## 13. Removing Add member, and how a new role gets in
 
 Removed (task 1 of the build plan):

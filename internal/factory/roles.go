@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -313,7 +314,8 @@ type CopyInfo struct {
 	DisplayName string `json:"displayName"` // Builder-2
 	Status      string `json:"status"`      // idle | working | ended
 	StatusText  string `json:"statusText"`
-	Task        string `json:"task,omitempty"` // the task it works a stage for now
+	Task        string `json:"task,omitempty"`  // the task it works a stage for now
+	Stage       string `json:"stage,omitempty"` // that task's stage
 	Running     bool   `json:"running"`
 	Session     string `json:"session"`
 }
@@ -398,16 +400,23 @@ func (f *Factory) routeCopy(r *Role, task string) *Member {
 	return nil
 }
 
+// waitMsg is a message waiting for a free copy of its role.
+type waitMsg struct {
+	id, role, task, text, replyTo string
+	images                        []Image
+	taken                         bool // given to a copy, or by SendNow
+}
+
 // deliver gives a message to the role, about a task or to its own chat,
 // on the copy routeCopy picks. While every copy is busy it waits in line
-// for the first one that is free, and queued says so. The Lead takes
+// for the first one that is free, and wait names it (W-n). The Lead takes
 // everything as turns of its own (leadq.go) and is not delivered this way.
-func (f *Factory) deliver(role, task, text, replyTo string, images []Image) (queued bool, err error) {
+func (f *Factory) deliver(role, task, text, replyTo string, images []Image) (wait string, err error) {
 	f.mu.Lock()
 	r := f.role(role)
 	if r == nil {
 		f.mu.Unlock()
-		return false, fmt.Errorf("There is no member %q.", role)
+		return "", fmt.Errorf("There is no member %q.", role)
 	}
 	m := f.routeCopy(r, task)
 	if m != nil && task != "" {
@@ -415,27 +424,35 @@ func (f *Factory) deliver(role, task, text, replyTo string, images []Image) (que
 		m.current = task
 		m.mu.Unlock()
 	}
+	var w *waitMsg
 	if m == nil {
 		// It waits for a free copy, and counts as work waiting for the role.
 		f.msgWait[role]++
+		f.waitSeq++
+		w = &waitMsg{id: fmt.Sprintf("W-%d", f.waitSeq), role: role, task: task, text: text, replyTo: replyTo, images: images}
+		f.waits[w.id] = w
 		f.wakeScale()
 	}
 	f.mu.Unlock()
 	if m != nil {
-		return false, m.sayWith(text, replyTo, images)
+		return "", m.sayWith(text, replyTo, images)
 	}
-	go f.deliverLater(role, task, text, replyTo, images)
-	return true, nil
+	go f.deliverLater(w)
+	return w.id, nil
 }
 
-// deliverLater waits for a free copy of the role and gives it the message.
-func (f *Factory) deliverLater(role, task, text, replyTo string, images []Image) {
+// deliverLater waits for a free copy of the role and gives it the message,
+// unless the owner sent it on with SendNow first.
+func (f *Factory) deliverLater(w *waitMsg) {
 	defer func() {
 		f.mu.Lock()
-		if f.msgWait[role]--; f.msgWait[role] <= 0 {
-			delete(f.msgWait, role)
+		w.taken = true
+		delete(f.waits, w.id)
+		if f.msgWait[w.role]--; f.msgWait[w.role] <= 0 {
+			delete(f.msgWait, w.role)
 		}
 		f.mu.Unlock()
+		f.changed()
 	}()
 	for {
 		select {
@@ -444,25 +461,73 @@ func (f *Factory) deliverLater(role, task, text, replyTo string, images []Image)
 		case <-time.After(deliverPoll):
 		}
 		f.mu.Lock()
-		r := f.role(role)
-		if r == nil {
+		r := f.role(w.role)
+		if r == nil || w.taken {
 			f.mu.Unlock()
 			return
 		}
-		m := f.routeCopy(r, task)
-		if m != nil && task != "" {
-			m.mu.Lock()
-			m.current = task
-			m.mu.Unlock()
+		m := f.routeCopy(r, w.task)
+		if m != nil {
+			w.taken = true
+			if w.task != "" {
+				m.mu.Lock()
+				m.current = w.task
+				m.mu.Unlock()
+			}
 		}
 		f.mu.Unlock()
 		if m != nil {
-			if err := m.sayWith(text, replyTo, images); err != nil {
+			if err := m.sayWith(w.text, w.replyTo, w.images); err != nil {
 				f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "A message waiting for a free copy could not be given: " + err.Error()})
 			}
 			return
 		}
 	}
+}
+
+// SendNow is the owner's "Send to Builder-1 now" on a message that waits
+// for a free copy: it steers the message into that copy, busy or not, and
+// it is not given again when a copy is free.
+func (f *Factory) SendNow(id, copy string) error {
+	f.mu.Lock()
+	w := f.waits[id]
+	if w == nil || w.taken {
+		f.mu.Unlock()
+		return errors.New("That message is no longer waiting: it has been given to a copy already.")
+	}
+	m := f.copyNamed(copy)
+	if m == nil || m.Name != w.role || m.Name == f.def.Foreman {
+		f.mu.Unlock()
+		return fmt.Errorf("There is no copy %q of %s.", copy, f.memberName(w.role))
+	}
+	w.taken = true
+	delete(f.waits, id)
+	label := m.copyLabel()
+	f.mu.Unlock()
+	if err := m.sayWith(w.text, w.replyTo, w.images); err != nil {
+		return err
+	}
+	f.emit(Event{Kind: "note", Member: w.role, Copy: m.Copy, Text: "Sent to " + label + " now."})
+	f.changed()
+	return nil
+}
+
+// waitsFor lists the ids of the messages waiting for a free copy of a
+// role, oldest first. Call with f.mu held.
+func (f *Factory) waitsFor(role string) []string {
+	out := []string{}
+	for id, w := range f.waits {
+		if w.role == role && !w.taken {
+			out = append(out, id)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return waitNum(out[i]) < waitNum(out[j]) })
+	return out
+}
+
+func waitNum(id string) int {
+	n, _ := strconv.Atoi(strings.TrimPrefix(id, "W-"))
+	return n
 }
 
 // deliverPoll is how often a message waiting for a free copy looks again.
@@ -472,15 +537,20 @@ var deliverPoll = 250 * time.Millisecond
 // Call with f.mu held.
 func (f *Factory) busyLine(r *Role) string {
 	var tasks []string
+	n := 0
 	for _, m := range r.copies {
-		if t := f.busy[m.Copy]; t != "" && !inList(tasks, t) {
+		t := f.busy[m.Copy]
+		if t != "" || f.copyBusy(m) {
+			n++
+		}
+		if t != "" && !inList(tasks, t) {
 			tasks = append(tasks, t)
 		}
 	}
 	if len(tasks) == 0 {
 		return f.memberName(r.Name)
 	}
-	return fmt.Sprintf("%s (busy with %s)", f.memberName(r.Name), strings.Join(tasks, " and "))
+	return fmt.Sprintf("%s (%d busy: %s)", f.memberName(r.Name), n, strings.Join(tasks, ", "))
 }
 
 // backToChat puts a copy back on its role's own chat, or on a scratch line

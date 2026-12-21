@@ -408,17 +408,24 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 // own chat. While every copy is busy the words wait for the first free one,
 // and the chat says so.
 func (f *Factory) ownerDeliver(role, task, text, replyTo string, images []Image) error {
-	queued, err := f.deliver(role, task, text, replyTo, images)
-	if err != nil || !queued {
+	wait, err := f.deliver(role, task, text, replyTo, images)
+	if err != nil || wait == "" {
 		return err
 	}
 	f.mu.Lock()
 	line := "Waiting for a free " + f.memberName(role) + "."
+	var copies []string
 	if r := f.role(role); r != nil {
 		line = "Waiting for a free " + f.busyLine(r) + ". Your message goes to the first copy that is free."
+		for _, m := range r.copies {
+			copies = append(copies, m.Copy)
+		}
 	}
 	f.mu.Unlock()
-	f.emit(Event{Kind: "note", Member: role, Text: line})
+	// The note names the message (ID) and the copies it can be sent to now
+	// (Raw), for the page's "Send to Builder-1 now".
+	f.emit(Event{Kind: "note", Member: role, Text: line, ID: wait, Raw: strings.Join(copies, ",")})
+	f.changed()
 	return nil
 }
 
@@ -926,12 +933,22 @@ type MemberInfo struct {
 	Copies  []CopyInfo `json:"copies"`
 	// Working is how many copies are at work.
 	Working int `json:"working"`
+	// Pin is the count set by hand, if any; Hold why no more copies start
+	// now; ScaleWhy the last change of the role's size, in plain words;
+	// Waits the owner's messages waiting for a free copy (W-n).
+	Pin      *Pin       `json:"pin,omitempty"`
+	Hold     *ScaleHold `json:"hold,omitempty"`
+	ScaleWhy string     `json:"scaleWhy,omitempty"`
+	Waits    []string   `json:"waits"`
 }
 
 // copyInfo describes one copy. Call with f.mu held.
 func (f *Factory) copyInfo(m *Member) CopyInfo {
 	m.mu.Lock()
 	c := CopyInfo{Name: m.Copy, Status: m.status, Running: m.proc != nil, Task: f.busy[m.Copy]}
+	if it := f.items[c.Task]; it != nil && it.Run != nil {
+		c.Stage = it.Run.Stage
+	}
 	activity := m.activity
 	m.mu.Unlock()
 	c.DisplayName = m.copyLabel()
@@ -961,7 +978,23 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 	}
 	info := MemberInfo{Name: r.Name, Role: r.Kind, Key: r.Index + 1, Status: "idle", Cost: ms.Cost,
 		ToolsOff: append([]string{}, ms.ToolsOff...), Thinking: ms.Thinking, Lead: r.Name == f.def.Foreman,
-		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{}}
+		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{},
+		Waits: f.waitsFor(r.Name)}
+	if !info.Lead {
+		if p := f.st.Pins[r.Name]; p != nil {
+			cp := *p
+			info.Pin = &cp
+		}
+		if h, ok := f.holds[r.Name]; ok {
+			info.Hold = &h
+		}
+		for i := len(f.st.ScaleLog) - 1; i >= 0; i-- {
+			if f.st.ScaleLog[i].Role == r.Name {
+				info.ScaleWhy = f.st.ScaleLog[i].Text
+				break
+			}
+		}
+	}
 	info.DisplayName = Title(r.Name)
 	if ms.DisplayName != "" {
 		info.DisplayName = ms.DisplayName
@@ -1077,6 +1110,65 @@ type Summary struct {
 	// Warnings are settings in the team's spec file that were ignored,
 	// such as a scale written on the Lead.
 	Warnings []string `json:"warnings,omitempty"`
+	// Runs are the tasks running now, for the pill's short list.
+	Runs []PillRun `json:"runs"`
+	// HeldLine is the top bar's note when the scaling loop holds work back,
+	// in the same words as the held task's line; HeldItem the first held
+	// task, which the note opens.
+	HeldLine string `json:"heldLine,omitempty"`
+	HeldItem string `json:"heldItem,omitempty"`
+	// The three scaling fields of Factory config.
+	TeamCap       int     `json:"teamCap"`
+	IdleMinutes   float64 `json:"idleMinutes"`
+	SlowAtPercent int     `json:"slowAtPercent"`
+}
+
+// PillRun is one running task in the pill's list: "T-31 build".
+type PillRun struct {
+	Item   string `json:"item"`   // the item to open: the stage's work item, or the task
+	Member string `json:"member"` // whose list it is in
+	Text   string `json:"text"`
+}
+
+// runWord says where a running task is: its stage, or a plain word for the
+// steps between stages. Call with f.mu held.
+func runWord(r *Run) string {
+	if r.Stage != "" && (r.Step == "work" || r.Step == "gates") {
+		return r.Stage
+	}
+	switch r.Step {
+	case "conflict":
+		return "merge conflict"
+	case "merge":
+		return "merge"
+	case "report", "done":
+		return "report"
+	case "work", "gates":
+		return "work"
+	}
+	return "with the Lead"
+}
+
+// heldLine is the top bar's note on held work: per held role, how many
+// tasks wait and the same words their task line says. Call with f.mu held.
+func (f *Factory) heldLine() (line, first string) {
+	var parts []string
+	for _, r := range f.roles {
+		h, ok := f.holds[r.Name]
+		if !ok {
+			continue
+		}
+		n := len(f.lines[r.Name])
+		if n == 0 {
+			parts = append(parts, h.Wait)
+			continue
+		}
+		if first == "" {
+			first = f.lines[r.Name][0]
+		}
+		parts = append(parts, fmt.Sprintf("%d %s held. %s", n, plural2(n, "task", "tasks"), h.Wait))
+	}
+	return strings.Join(parts, " "), first
 }
 
 // Summary describes the factory for the hub and the factory page's top bar.
@@ -1091,6 +1183,10 @@ func (f *Factory) Summary() Summary {
 	}
 	s.LeadQueue, s.LeadLine = f.leadQueueInfo()
 	s.Warnings = append([]string(nil), f.def.Warnings...)
+	c := f.st.Config
+	s.TeamCap, s.IdleMinutes, s.SlowAtPercent = c.teamCap(), c.idleWait().Minutes(), c.slowAt()
+	s.HeldLine, s.HeldItem = f.heldLine()
+	s.Runs = []PillRun{}
 	if s.LeadQueue == nil {
 		s.LeadQueue = []LeadTurnInfo{}
 	}
@@ -1120,6 +1216,13 @@ func (f *Factory) Summary() Summary {
 			runs = append(runs, it)
 		}
 	}
+	for _, r := range runs {
+		pr := PillRun{Item: r.ID, Member: r.Member, Text: r.ID + " " + runWord(r.Run)}
+		if wi := f.items[r.Run.WorkItem]; wi != nil && r.Run.Step == "work" {
+			pr.Item, pr.Member = wi.ID, wi.Member
+		}
+		s.Runs = append(s.Runs, pr)
+	}
 	var run *Item
 	if len(runs) > 0 {
 		working = true
@@ -1141,10 +1244,18 @@ func (f *Factory) Summary() Summary {
 		s.Pill = "Working"
 		s.Activity = "Working."
 		if len(runs) > 1 {
-			// Several tasks side by side: the pill counts them, the
-			// activity names each.
-			s.Pill = fmt.Sprintf("Working · %d tasks", len(runs))
-			var parts []string
+			// Several tasks side by side: the pill names the first three
+			// with their stage ("3 working: T-31 build, T-32 review, …"),
+			// the activity says what each is doing.
+			var names, parts []string
+			for i, r := range s.Runs {
+				if i == 3 {
+					names = append(names, "…")
+					break
+				}
+				names = append(names, r.Text)
+			}
+			s.Pill = fmt.Sprintf("%d working: %s", len(runs), strings.Join(names, ", "))
 			for _, r := range runs {
 				parts = append(parts, r.ID+": "+r.Summary)
 			}

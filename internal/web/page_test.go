@@ -294,7 +294,7 @@ console.log([S.chatFull, S.showList, S.showChat].join() + ' | ' + picked + ' ' +
 	if got := node(t, js); got != "false,true,true | reviewer R-17 R-17" {
 		t.Fatalf("after a click on the pill: %s", got)
 	}
-	if !strings.Contains(src, "onclick: () => openItem(f.pillMember, f.pillItem)") {
+	if !strings.Contains(src, ": () => openItem(f.pillMember, f.pillItem)") {
 		t.Error("the pill does not open its item")
 	}
 }
@@ -533,5 +533,51 @@ console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two), copyC
 	}
 	if !strings.Contains(src, "copyChips(mem, pad),") {
 		t.Fatal("the chips are not above the live pane")
+	}
+}
+
+// A role's tab, its copies and its scale control in words: pinned, at 0
+// copies, failing, a copy's task with its stage, who pinned it, and the
+// button on a waiting message.
+func TestARolesScaleInWords(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "roleTab") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + fn(t, src, "pinText") + fn(t, src, "scaleCount") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
+const pinned = { displayName: 'Builder', status: 'working', working: 1, pin: { n: 3, by: 'owner' }, copies: [
+  { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', stage: 'build', status: 'working', running: true },
+  { name: 'builder-2', displayName: 'Builder-2', status: 'idle', running: true }] };
+const none = { displayName: 'Reviewer', statusText: 'Idle', status: 'idle', copies: [] };
+const failing = { displayName: 'Analyst', statusText: 'Idle', status: 'idle', hold: { kind: 'failing' }, copies: [] };
+const byLead = { displayName: 'Builder', pin: { n: 2, by: 'lead', why: 'three tasks need building' }, copies: [] };
+const lead = { displayName: 'Lead', lead: true, statusText: 'Idle', copies: [{ name: 'lead' }] };
+console.log([roleTab(pinned), roleStatus(pinned), copyChip(pinned.copies[0]), pinText(pinned), scaleCount(pinned),
+  roleTab(none), roleStatus(none), quiet(none), roleStatus(failing), pinText(byLead), scaleCount(none),
+  roleStatus(lead), quiet(lead), sendNowLabel(pinned, 'builder-1')].join(' | '));
+`
+	want := "Builder ×2 · pinned | 1 working | Builder-1 · T-31 build | Pinned at 3 by you. Automatic gives it back to rig-roll. | 3 | " +
+		"Reviewer | starts when needed | true | cannot start | Pinned at 2 by the Lead: three tasks need building. Automatic gives it back to rig-roll. | 0 | " +
+		"Idle | false | Send to Builder-1 now"
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// The page has the pieces of the scaling slice, and puts their text in as
+// text.
+func TestThePageShowsScaling(t *testing.T) {
+	src := pageScript(t)
+	for _, want := range []string{
+		"scaleControl(mem, pad),", "if (mem.lead) return null;", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
+		"['scale', 'Team size']", "case 'scale': return { body: setScale() };", "if (page === 'scale') loadScale();",
+		"id: 'runs-list'", "openItem(r.member, r.item)", "'/waiting/' + encodeURIComponent(wait) + '/now'",
+		"e.data && e.data.confirm", "setPin(ask.role, ask.n, true)",
+		"input('cfg-cap'", "input('cfg-idle'", "input('cfg-slow'", "cfgCap: { teamCap:", "cfgIdle: { idleMinutes:", "cfgSlow: { slowAtPercent:",
+		"wait: e.id, to: e.raw",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	if regexp.MustCompile(`innerHTML[^;\n]*(heldLine|scaleWhy|hold\.wait|e\.text)`).MatchString(src) {
+		t.Error("scaling text is put in as HTML")
 	}
 }
