@@ -87,6 +87,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/items/{item}/state", s.itemState)
 	m.HandleFunc("POST /api/f/{id}/items/{item}/continue", s.itemContinue)
 	m.HandleFunc("POST /api/f/{id}/items/{item}/move", s.itemMove)
+	m.HandleFunc("POST /api/f/{id}/items/{item}/edit", s.itemEdit)
 	m.HandleFunc("GET /api/f/{id}/members/{m}", s.member)
 	m.HandleFunc("PATCH /api/f/{id}/members/{m}", s.patchMember)
 	m.HandleFunc("PUT /api/f/{id}/members-order", s.putOrder)
@@ -383,6 +384,25 @@ func (s *Server) itemMove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := f.MoveTaskByOwner(r.PathValue("item"), in.Where, in.Ref)
+	if err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{"result": out})
+}
+
+// itemEdit is the owner's Edit on a task that waits in line and has not
+// started: a new title and a new text for the whole request.
+func (s *Server) itemEdit(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ Title, Text string }
+	if !read(w, r, &in) {
+		return
+	}
+	out, err := f.EditTaskByOwner(r.PathValue("item"), in.Title, in.Text)
 	if err != nil {
 		fail(w, http.StatusConflict, err)
 		return
