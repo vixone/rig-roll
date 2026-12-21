@@ -313,8 +313,20 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request) {
 		Member, Text, About string
 		Files               []string
 		New                 bool
+		ToLead              bool // a reply in a task: to the Lead although a member works on it
 	}
 	if !read(w, r, &in) {
+		return
+	}
+	if in.About != "" && in.Member == f.Lead() {
+		// The reply box of a task on the Lead's tab: it goes to whoever
+		// works on the task now, else to the Lead.
+		to, err := f.Reply(in.About, in.Text, in.Files, in.ToLead)
+		if err != nil {
+			fail(w, http.StatusConflict, err)
+			return
+		}
+		reply(w, 200, map[string]string{"item": "", "to": to})
 		return
 	}
 	id, err := f.SayWith(in.Member, in.Text, in.About, in.Files, in.New)

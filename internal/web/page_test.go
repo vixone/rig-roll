@@ -1160,3 +1160,88 @@ console.log(r.join(' '));
 		}
 	}
 }
+
+// T-74: the reply box says who gets a reply in a task, and it follows the
+// task as its stages change.
+func TestTheReplyBoxSaysWhoGetsIt(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "replyTarget") + fn(t, src, "replyHint") + `
+const lead = { name: 'lead', lead: true, displayName: 'Lead', copies: [{ name: 'lead', task: 'T-62', status: 'working', displayName: 'Lead' }] };
+const one = { name: 'reviewer', displayName: 'Reviewer', highest: 1, copies: [{ name: 'reviewer-1', displayName: 'Reviewer-1', status: 'idle' }] };
+const two = { name: 'builder', displayName: 'Builder', highest: 3, copies: [{ name: 'builder-1', displayName: 'Builder-1', status: 'working', task: 'T-9' }, { name: 'builder-2', displayName: 'Builder-2', status: 'idle' }] };
+const it = { id: 'T-62', decisions: [] };
+const say = (sub) => replyHint('T-62', true, replyTarget(sub || it, [lead, one, two]));
+const out = [];
+out.push(say());                                   // nobody works on it
+two.copies[1].task = 'T-62'; two.copies[1].status = 'working';
+out.push(say());                                   // Builder-2 builds it
+out.push(say({ id: 'S-3', parent: 'T-62' }));      // a part of the task open
+two.copies[1].status = 'idle';
+out.push(say());                                   // held, not working
+two.copies[1].status = 'working';
+out.push(say({ id: 'T-62', decisions: [{ id: 'D-1' }] })); // a card waits on the owner
+out.push(say({ id: 'T-62', decisions: [{ id: 'D-1', to: 'lead' }] })); // a card on the Lead
+two.copies[1].task = ''; one.copies[0].task = 'T-62'; one.copies[0].status = 'working';
+out.push(say());                                   // on to the review
+out.push(replyHint('T-62', false, null), replyHint('', true, null));
+console.log(out.join(' | '));
+`
+	want := "Reply in T-62 · goes to the Lead | Reply in T-62 · goes to Builder-2 | Reply in T-62 · goes to Builder-2 | Reply in T-62 · goes to the Lead | Reply in T-62 · goes to the Lead | Reply in T-62 · goes to Builder-2 | Reply in T-62 · goes to Reviewer | Reply in T-62 | Say what you want done."
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// The switch next to Send shows only while a member is the target, and the
+// placeholder then says the Lead.
+func TestTheReplySwitchShowsOnlyForAMember(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + fn(t, src, "replyTarget") + fn(t, src, "replyHint") + fn(t, src, "replyBox") + `
+const S = { m: 'lead', atts: {}, drafts: {}, toLead: {}, items: { 'T-62': { id: 'T-62' } }, sending: false };
+let mems = [{ name: 'lead', lead: true, copies: [] }];
+function members() { return mems; }
+function attRow() { return ''; } function icon() { return ''; } function addFiles() {} function fitBox() {} function send() {} function render() {}
+const I = {};
+const box = () => replyBox({ lead: true }, {}, 'T-62');
+const a = box();
+mems.push({ name: 'builder', displayName: 'Builder', highest: 1, copies: [{ name: 'builder-1', displayName: 'Builder-1', status: 'working', task: 'T-62' }] });
+const b = box();
+S.toLead['c:lead'] = true;
+const c = box();
+const ph = (x) => /placeholder="([^"]*)"/.exec(x)[1];
+console.log([ph(a), a.includes('To the Lead instead'), ph(b), b.includes('To the Lead instead'), ph(c), c.includes('To the Lead instead')].join(' | '));
+`
+	want := "Reply in T-62 · goes to the Lead | false | Reply in T-62 · goes to Builder | true | Reply in T-62 · goes to the Lead | true"
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// The Lead's answer to a reply in a task is drawn once, in the task: its
+// own chat gets one short line, and nothing goes in as HTML.
+func TestTheLeadsAnswerInATaskIsNotDrawnTwice(t *testing.T) {
+	src := pageScript(t)
+	js := `
+class Node {}
+class El extends Node { constructor(t) { super(); this.tag = t; this.attrs = {}; this.kids = []; } setAttribute(k, v) { this.attrs[k] = v; } appendChild(c) { this.kids.push(c); } }
+class Text extends Node { constructor(s) { super(); this.text = s; } }
+const document = { createElement: (t) => new El(t), createTextNode: (s) => new Text(s) };
+const dump = (n) => n instanceof Text ? n.text : '<' + n.tag + '>' + n.kids.map(dump).join('') + '</' + n.tag + '>';
+` + fn(t, src, "h") + fn(t, src, "add") + fn(t, src, "feed") + fn(t, src, "feedText") + fn(t, src, "onFactoryEvent") + `
+const S = { feeds: {}, partial: {} };
+function render() {} function soon() {} function toast() {} function loadItem() {} function loadFactory() {} function pickItem() {}
+onFactoryEvent({ kind: 'delta', member: 'lead', copy: 'lead', text: 'Zeb', about: 'T-62' });
+onFactoryEvent({ kind: 'text', member: 'lead', copy: 'lead', text: 'Zebra <b>answer</b>', about: 'T-62' });
+onFactoryEvent({ kind: 'text', member: 'lead', copy: 'lead', text: 'More on it', about: 'T-62' });
+onFactoryEvent({ kind: 'text', member: 'lead', copy: 'lead', text: 'Plain words' });
+const f = S.feeds.lead;
+console.log(JSON.stringify(S.partial), f.length, f[0].k, f[0].about, f[0].text === undefined, f[1].k);
+` + fn(t, src, "feedEntry") + `
+const md = (s) => s; function fileRow() { return null; } function blockColor() { return ''; } function nameOf(x) { return x; } function cur() { return {}; } function sendNowLabel() { return ''; }
+console.log(dump(feedEntry({ k: 'answered', about: 'T-<i>62' }, {})));
+`
+	want := "{} 2 answered T-62 true said\n<p>Answered in <button>T-<i>62</button></p>"
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}

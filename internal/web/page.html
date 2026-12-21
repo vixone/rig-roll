@@ -361,7 +361,7 @@ const S = {
   view: 'home', fid: '', m: '', open: {},
   hub: null, fac: null, items: {}, feeds: {}, partial: {}, models: null,
   homeFilter: 'all', homeQuery: '', filter: 'all', showList: true, showChat: true, chatFull: false,
-  modal: null, settings: null, switcher: false, swFid: '', drafts: {},
+  modal: null, settings: null, switcher: false, swFid: '', drafts: {}, toLead: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null,
@@ -523,11 +523,42 @@ function connectFactory() {
   };
 }
 function feed(m) { return S.feeds[m] || (S.feeds[m] = []); }
+// feedText adds a member's words to its feed. The Lead's answer to a reply
+// in a task (about set) is shown in the task's thread, so here it is one
+// short line, and several in a row for the same task are one line.
+function feedText(f, e) {
+  if (!e.about) { f.push({ k: 'said', text: e.text, copy: e.copy }); return; }
+  const last = f[f.length - 1];
+  if (last && last.k === 'answered' && last.about === e.about) return;
+  f.push({ k: 'answered', about: e.about, copy: e.copy });
+}
+// replyTarget is who a reply typed in the open task goes to now: the copy
+// at work on a stage of it ({name, label}), or null for the Lead. While a
+// card of the task waits on the owner it is the Lead, as before.
+function replyTarget(it, mems) {
+  if (!it) return null;
+  const decs = it.decisions || [];
+  if (decs.some((d) => !d.answer && !d.withdrawn && d.to !== 'lead')) return null;
+  const conv = it.parent || it.id;
+  for (const m of mems || []) {
+    if (m.lead) continue;
+    const cs = m.copies || [];
+    for (const c of cs) if (c.task === conv && c.status === 'working') return { name: c.name, label: cs.length > 1 || m.highest > 1 ? c.displayName : m.displayName };
+  }
+  return null;
+}
+// replyHint is the reply box's placeholder: which task, and on the Lead's
+// tab who gets it.
+function replyHint(openId, lead, target) {
+  if (!openId) return 'Say what you want done.';
+  if (!lead) return 'Reply in ' + openId;
+  return 'Reply in ' + openId + ' · goes to ' + (target ? target.label : 'the Lead');
+}
 function onFactoryEvent(e) {
   switch (e.kind) {
     case 'reset': S.feeds = {}; S.partial = {}; break;
-    case 'delta': { const pk = e.member + '\u0000' + (e.copy || ''); S.partial[pk] = (S.partial[pk] || '') + e.text; break; }
-    case 'text': delete S.partial[e.member + '\u0000' + (e.copy || '')]; feed(e.member).push({ k: 'said', text: e.text, copy: e.copy }); break;
+    case 'delta': { if (e.about) break; const pk = e.member + '\u0000' + (e.copy || ''); S.partial[pk] = (S.partial[pk] || '') + e.text; break; }
+    case 'text': delete S.partial[e.member + '\u0000' + (e.copy || '')]; feedText(feed(e.member), e); break;
     case 'tool': feed(e.member).push({ k: 'tool', tool: e.tool, text: e.text, raw: e.raw, id: e.id, copy: e.copy }); break;
     case 'tool_end': {
       const f = feed(e.member);
@@ -691,10 +722,11 @@ async function send(mode) {
   const about = reply ? openId : '';
   const isNew = reply && !openId && mem.lead;
   if (reply && !openId && !mem.lead) return;
+  const toLead = !!(reply && S.toLead[key]);
   S.sending = true; render();
   try {
-    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, files: atts.map((a) => a.path) });
-    S.drafts[key] = ''; S.atts[key] = [];
+    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, toLead, files: atts.map((a) => a.path) });
+    S.drafts[key] = ''; S.atts[key] = []; S.toLead[key] = false;
     const el = document.getElementById(reply ? 'reply' : 'say'); if (el) { el.value = ''; }
     if (r && r.item) { S.open[S.m] = r.item; S.filter = 'all'; loadItem(r.item); syncAddress(); }
     loadFactory();
@@ -1547,6 +1579,7 @@ function editForm() {
 function replyBox(mem, lk, openId) {
   const key = 'c:' + S.m;
   const atts = S.atts[key] || [];
+  const target = openId && mem.lead ? replyTarget(S.items[openId], members()) : null;
   return h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files, key); }, style: 'flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid #232C3D; background: #0B0F17' },
     h('div', { style: 'max-width: 720px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 8px' },
       attRow(atts, (i) => { S.atts[key].splice(i, 1); render(); }),
@@ -1554,13 +1587,15 @@ function replyBox(mem, lk, openId) {
       h('textarea', { id: 'reply', rows: '2', value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; fitBox(ev.target); },
         onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send('reply'); } },
         onpaste: (ev) => { const fl = ev.clipboardData && ev.clipboardData.files; if (fl && fl.length) { ev.preventDefault(); addFiles(fl, key); } },
-        placeholder: openId ? 'Reply in ' + openId : 'Say what you want done.',
+        placeholder: replyHint(openId, mem.lead, target && !S.toLead[key] ? target : null),
         style: 'width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0E131D; line-height: 1.45' }),
       h('div', { style: 'display: flex; align-items: center; gap: 8px' },
         h('label', { class: 'hv', style: 'position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0B0F17; font-size: 13px; color: #9AA6BA; cursor: pointer' },
           icon(I.clip, 14), 'Attach',
           h('input', { type: 'file', multiple: true, onchange: (ev) => { addFiles(ev.target.files, key); ev.target.value = ''; }, class: 'sr' })),
         h('div', { style: 'flex: 1' }),
+        target ? h('label', { id: 'reply-lead', title: target.label + ' is working on ' + openId + ' now. Tick this to send your reply to the Lead instead.', style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #9AA6BA; cursor: pointer' },
+          h('input', { type: 'checkbox', checked: !!S.toLead[key], onchange: (ev) => { S.toLead[key] = ev.target.checked; render(); } }), 'To the Lead instead') : null,
         h('button', { class: 'pri', onclick: () => send('reply'), disabled: S.sending, style: 'display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, icon(I.send, 14, { sw: '2.4' }), 'Send'))));
 }
 function checkBox(dec, it, pending) {
@@ -1594,6 +1629,7 @@ function filesBox(dec, it) {
 }
 function feedEntry(e, lk) {
   if (e.k === 'said') return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, h('div', { class: 'said md' }, md(e.text)), (e.files || []).map(fileRow));
+  if (e.k === 'answered') return h('p', { class: 'said', style: 'font-size: 12px; color: #9AA6BA' }, 'Answered in ', h('button', { class: 'hv mono', title: 'Open ' + e.about, onclick: () => pickItem(e.about), style: 'padding: 0 4px; border: none; border-radius: 4px; background: transparent; color: #93C5FD; font-size: 12px' }, e.about));
   if (e.k === 'msg') {
     const c = blockColor(e.from);
     return h('div', { style: 'display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-left: 2px solid ' + c + '; background: #0B0F17; border-radius: 0 8px 8px 0' },
