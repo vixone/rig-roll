@@ -590,56 +590,189 @@ console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two), copyC
 	}
 }
 
-// A role's tab, its copies and its scale control in words: pinned, at 0
-// copies, failing, a copy's task with its stage, who pinned it, and the
-// button on a waiting message.
+// A role's tab, its copies and the button on a waiting message: fixed,
+// at 0 copies, failing, a copy's task with its stage.
 func TestARolesScaleInWords(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + fn(t, src, "pinText") + fn(t, src, "scaleCount") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
-const pinned = { displayName: 'Builder', status: 'working', working: 1, pin: { n: 3, by: 'owner' }, copies: [
+	js := fn(t, src, "roleTab") + fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + fn(t, src, "scaleChoice") + fn(t, src, "sendNowLabel") + fn(t, src, "quiet") + `
+const SCALE_DECIDES = 'rig-roll decides';
+const fixed = { displayName: 'Builder', status: 'working', working: 1, pin: { n: 3, by: 'owner' }, copies: [
   { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', stage: 'build', status: 'working', running: true },
   { name: 'builder-2', displayName: 'Builder-2', status: 'idle', running: true }] };
-const none = { displayName: 'Reviewer', statusText: 'Idle', status: 'idle', copies: [] };
+const none = { displayName: 'Reviewer', statusText: 'Idle', status: 'idle', lowest: 1, highest: 3, copies: [] };
 const failing = { displayName: 'Analyst', statusText: 'Idle', status: 'idle', hold: { kind: 'failing' }, copies: [] };
 const byLead = { displayName: 'Builder', pin: { n: 2, by: 'lead', why: 'three tasks need building' }, copies: [] };
 const lead = { displayName: 'Lead', lead: true, statusText: 'Idle', copies: [{ name: 'lead' }] };
-console.log([roleTab(pinned), roleStatus(pinned), copyChip(pinned.copies[0]), pinText(pinned), scaleCount(pinned),
-  roleTab(none), roleStatus(none), quiet(none), roleStatus(failing), pinText(byLead), scaleCount(none),
-  roleStatus(lead), quiet(lead), sendNowLabel(pinned, 'builder-1')].join(' | '));
+console.log([roleTab(fixed), roleStatus(fixed), copyChip(fixed.copies[0]), scaleChoice(fixed),
+  roleTab(none), roleStatus(none), quiet(none), roleStatus(failing), scaleChoice(byLead), scaleChoice(none),
+  roleStatus(lead), quiet(lead), scaleChoice(lead), sendNowLabel(fixed, 'builder-1')].join(' | '));
 `
-	want := "Builder ×2 · fixed | 1 working | Builder-1 · T-31 build | Fixed number: 3, set by you. Choose “rig-roll decides” to give it back to rig-roll. | 3 | " +
-		"Reviewer | starts when needed | true | cannot start | Fixed number: 2, set by the Lead: three tasks need building. Choose “rig-roll decides” to give it back to rig-roll. | 0 | " +
-		"Idle | false | Send to Builder-1 now"
+	want := "Builder ×2 · fixed | 1 working | Builder-1 · T-31 build | Fixed at 3 by you | " +
+		"Reviewer | starts when needed | true | cannot start | Fixed at 2 by the Lead | rig-roll decides, 1 to 3 | " +
+		"Idle | false | Always one | Send to Builder-1 now"
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 }
 
-// A role's tab says who decides its count, in step with the top bar's
-// sign: fixed by hand, rig-roll decides, no room, or switched off.
-func TestARoleSaysWhoDecides(t *testing.T) {
+// The status line under a seat's scale control says what runs now and
+// who decides, in plain words, in step with the top bar's sign.
+func TestTheScaleStatusLine(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "pinText") + `
-const free = { lowest: 1, highest: 3 }, same = { lowest: 1, highest: 1 }, fixedSame = { lowest: 1, highest: 1, pin: { n: 2, by: 'owner' } };
-console.log([pinText(free), pinText(same), pinText(fixedSame), pinText(free, true), pinText(fixedSame, true)].join(' | '));
+	js := fn(t, src, "isOff") + fn(t, src, "offText") + fn(t, src, "copyNow") + fn(t, src, "scaleStatus") + `
+const cs = [
+  { displayName: 'Builder-1', task: 'T-45', stage: 'build', running: true },
+  { displayName: 'Builder-2', running: true },
+  { displayName: 'Builder-3', running: false }];
+const cases = [
+  { lowest: 1, highest: 3, copies: cs.slice(0, 2) },
+  { lowest: 0, highest: 3, copies: [] },
+  { lowest: 1, highest: 3, copies: cs },
+  { lowest: 1, highest: 3, pin: { n: 2, by: 'owner' }, copies: cs.slice(0, 1) },
+  { lowest: 1, highest: 3, pin: { n: 2, by: 'lead', why: 'two tasks need building.' }, copies: [] },
+  { lowest: 1, highest: 1, pin: { n: 2, by: 'owner' }, copies: [] },
+  { lowest: 1, highest: 3, pin: { n: 0, by: 'owner' }, copies: [] },
+  { lowest: 1, highest: 3, hold: { kind: 'cap', wait: 'Held by the team cap: 6 of 6 copies run.' }, copies: [] },
+  { lowest: 1, highest: 1, copies: [] },
+  { lead: true, copies: [] }];
+console.log(cases.map((m) => scaleStatus(m)).concat([scaleStatus(cases[1], true)]).join('\n'));
 `
-	want := "rig-roll decides: 1 to 3 copies, by the work waiting. | " +
-		"rig-roll decides, but Lowest and Highest are both 1, so it stays at 1. Raise Highest to let it scale. | " +
-		"Fixed number: 2, set by you. Choose “rig-roll decides” to give it back to rig-roll. Then Highest must be above Lowest for it to scale. | " +
-		"Scaling is switched off for the team, so this role stays at its lowest. | " +
-		"Fixed number: 2, set by you. Choose “rig-roll decides” to give it back to rig-roll. Then Highest must be above Lowest for it to scale."
+	want := strings.Join([]string{
+		"2 copies running: Builder-1 on T-45 build, Builder-2 has no task yet. rig-roll is deciding.",
+		"No copy is running. One starts when work comes. rig-roll is deciding.",
+		"2 copies running: Builder-1 on T-45 build, Builder-2 has no task yet, Builder-3 is starting. rig-roll is deciding.",
+		"1 copy running: Builder-1 on T-45 build. Fixed at 2 by you.",
+		"No copy is running. One starts when work comes. Fixed at 2 by the Lead: two tasks need building.",
+		"No copy is running. One starts when work comes. Fixed at 2 by you, which is above Highest (1). A number you fix can go past the range; the Lead's cannot.",
+		"Off: fixed at 0 copies by you. No work goes to this seat.",
+		"No copy is running. One starts when work comes. rig-roll is deciding. Held by the team cap: 6 of 6 copies run.",
+		"No copy is running. One starts when work comes. rig-roll is deciding, but Lowest and Highest are both 1, so it stays at 1. Raise Highest to let it scale.",
+		"The Lead always runs as one.",
+		"No copy is running. One starts when work comes. Scaling is switched off for the team, so it stays at Lowest (0). The Scaling switch is at the top of Settings, Team size.",
+	}, "\n")
 	if got := node(t, js); got != want {
-		t.Fatalf("got  %s\nwant %s", got, want)
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
-// The top bar's scaling sign opens Team size, the Factory config page has
-// the switch, and the sign's words go in as text.
+// The draft of the scale control: wrong input is answered beside its
+// field, it follows the server while untouched, keeps typing across a
+// refresh, Undo drops it, and Save sends the range and the choice at once.
+func TestTheScaleDraft(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "scaleBase") + fn(t, src, "draftChanged") + fn(t, src, "scaleDraftOf") + fn(t, src, "scaleChecks") + fn(t, src, "scaleBody") + `
+const S = { scaleDraft: {} };
+const out = [];
+const check = (d) => JSON.stringify(scaleChecks(Object.assign({ mode: 'auto', lo: '1', hi: '3', n: '2' }, d), 6));
+out.push(check({}), check({ lo: '' }), check({ lo: '-1' }), check({ hi: '0' }), check({ lo: '3', hi: '2' }), check({ hi: '1.5' }),
+  check({ mode: 'fixed', n: '6' }), check({ mode: 'fixed', n: '-1' }), check({ mode: 'fixed', n: 'x' }), check({ hi: '9' }), check({ mode: 'fixed', n: '5', hi: '9' }));
+let mem = { name: 'builder', lowest: 1, highest: 3, copies: [{}, {}] };
+let d = scaleDraftOf(mem);
+out.push(d.mode + ' ' + d.lo + ' ' + d.hi + ' ' + d.n + ' ' + draftChanged(d));
+mem = Object.assign({}, mem, { highest: 4 });           // the server changed, the draft is untouched
+d = scaleDraftOf(mem); out.push(d.hi + ' ' + draftChanged(d));
+d.mode = 'fixed'; d.n = '3';                             // the owner types
+mem = Object.assign({}, mem, { copies: [{}] });          // a refresh
+d = scaleDraftOf(mem); out.push(d.mode + ' ' + d.n + ' ' + draftChanged(d));
+out.push(JSON.stringify(scaleBody(d)));
+d.mode = 'auto'; out.push(JSON.stringify(scaleBody(d)));
+d.n = '2'; d.mode = 'auto'; out.push(String(draftChanged(d)));  // the fixed number does not count while rig-roll decides
+delete S.scaleDraft.builder; d = scaleDraftOf(mem); out.push(d.mode + ' ' + draftChanged(d));
+const other = scaleDraftOf({ name: 'reviewer', lowest: 0, highest: 2, copies: [] });
+other.lo = '1'; out.push(String(draftChanged(scaleDraftOf(mem))) + ' ' + String(draftChanged(other)));
+console.log(out.join('\n'));
+`
+	want := strings.Join([]string{
+		`{}`,
+		`{"lo":"Type a whole number."}`,
+		`{"lo":"Lowest must be 0 or more."}`,
+		`{"hi":"Highest must be at least 1."}`,
+		`{"hi":"Highest must be at least Lowest."}`,
+		`{"hi":"Type a whole number."}`,
+		`{"n":"The team cap is 6 copies, the Lead included, so at most 5 here. Raise the team cap in Settings, Team size."}`,
+		`{"n":"A fixed number is 0 or more."}`,
+		`{"n":"Type a whole number."}`,
+		`{"note":"The team cap allows at most 5 here, so Highest 9 is never reached."}`,
+		`{}`,
+		"auto 1 3 2 false",
+		"4 false",
+		"fixed 3 true",
+		`{"lowest":1,"highest":4,"pin":3}`,
+		`{"lowest":1,"highest":4,"pin":null}`,
+		"false",
+		"auto false",
+		"false true",
+	}, "\n")
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// The scale control's markup and words: two choices in a radio group, one
+// Save for the whole control, the Lead's one line, and Team size with the
+// switch, the limits and How this works. Its text goes in as text.
+func TestTheScaleControlsMarkupAndWords(t *testing.T) {
+	src := pageScript(t)
+	for _, want := range []string{
+		"const SCALE_DECIDES = 'rig-roll decides', SCALE_FIXED = 'Fixed number';",
+		"role: 'radiogroup'", "role: 'radio', 'aria-checked': String(on)",
+		"'Runs between ', field('lo', 'Lowest', '0', auto), ' and ', field('hi', 'Highest', '1', auto), ' copies, depending on how much work waits.'",
+		"'Lowest copies stay up even when idle. Highest is the most rig-roll will start.'",
+		"'Always run',", "'copies until you switch back to ' + SCALE_DECIDES + '.'",
+		"btn('Save', 'Save how many copies of ' + mem.displayName + ' run', () => saveScale(mem), !changed || bad, true)",
+		"'Undo changes'", "'Not saved yet.'", "'Last change: ' + mem.scaleWhy",
+		"if (e.data && e.data.confirm) S.scaleAsk", "btn('Yes', 'Yes, fix it past Highest', () => saveScale(mem, true))",
+		"'The Lead always runs as one.'", "if (mem.lead) return h('span', { class: 'scale-status'",
+		"scaleControl(mem, pad),", "scaleEditor(mem, 'tab')", "scaleEditor(m, 'size')",
+		"id: 'scale-switch', checked: !!sg.enabled, onchange: (ev) => patchConfig({ scaling: ev.target.checked })",
+		"'How this works'", "h('details', { id: 'scale-help'", "limitFields(f).map(",
+		"cfgInput('cfg-cap'", "cfgInput('cfg-idle'", "cfgInput('cfg-slow'", "cfgInput('cfg-limit'",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	if regexp.MustCompile(`innerHTML[^;\n]*(scaleStatus|scaleChoice|scaleWhy|hold\.wait|ask\.text|d\.err|chk\[)`).MatchString(src) {
+		t.Error("scale control text is put in as HTML")
+	}
+	js := fn(t, src, "scaleHelp") + `console.log(scaleHelp({ idleMinutes: 10, slowAtPercent: 80 }).join('\n'));`
+	want := strings.Join([]string{
+		"rig-roll counts the stages waiting for each seat and starts one copy for each, up to Highest and the team cap.",
+		"A copy with nothing to do stops after 10 minutes. It never stops in the middle of a stage, and a seat never drops below Lowest.",
+		"A fixed number switches rig-roll's choice off for that seat. It runs exactly that many; copies that are busy finish first.",
+		"Money: past 80% of the daily limit no extra copies start; at the limit the factory pauses and asks you.",
+		"You can change anything, even past Highest after a confirm. The Lead can only fix a number inside the range, and cannot change what you fixed.",
+	}, "\n")
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// The words the owner reads never say pin: inside string literals of the
+// page, "pin", "pinned" and "pinning" do not appear (names in the code and
+// the JSON field pin are not strings the owner reads).
+func TestThePageNeverSaysPin(t *testing.T) {
+	src := pageScript(t)
+	lit := regexp.MustCompile(`'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"`)
+	word := regexp.MustCompile(`(?i)\bpin(ned|ning|s)?\b`)
+	for _, s := range lit.FindAllString(src, -1) {
+		if word.MatchString(s) {
+			t.Errorf("the page says %s", s)
+		}
+	}
+	html := regexp.MustCompile(`(?s)<script>.*</script>`).ReplaceAllString(string(page), "")
+	if word.MatchString(html) {
+		t.Error("the page's markup says pin")
+	}
+}
+
+// The top bar's scaling sign opens Team size, Factory config and Team size
+// have the switch, and the sign's words go in as text.
 func TestThePageShowsTheScalingSign(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
 		"id: 'scale-sign'", "onclick: () => openSettings('scale')", "f.scaling.text)", "title: f.scaling.hint",
-		"id: 'cfg-scaling'", "patchConfig({ scaling: ev.target.checked })", "id: 'scale-state'", "btn('rig-roll decides',",
+		"id: 'cfg-scaling'", "patchConfig({ scaling: ev.target.checked })", "id: 'scale-state'", "id: 'scale-switch'",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
@@ -655,11 +788,10 @@ func TestThePageShowsTheScalingSign(t *testing.T) {
 func TestThePageShowsScaling(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
-		"scaleControl(mem, pad),", "if (mem.lead) return null;", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
+		"scaleControl(mem, pad),", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
 		"['scale', 'Team size']", "case 'scale': return { body: setScale() };", "if (page === 'scale') loadScale();",
 		"id: 'runs-list'", "openItem(r.member, r.item)", "'/waiting/' + encodeURIComponent(wait) + '/now'",
-		"e.data && e.data.confirm", "setPin(ask.role, ask.n, true)",
-		"input('cfg-cap'", "input('cfg-idle'", "input('cfg-slow'", "cfgCap: { teamCap:", "cfgIdle: { idleMinutes:", "cfgSlow: { slowAtPercent:",
+		"cfgCap: { teamCap:", "cfgIdle: { idleMinutes:", "cfgSlow: { slowAtPercent:",
 		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
 	} {
 		if !strings.Contains(src, want) {
@@ -689,8 +821,8 @@ console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeat
 	}
 	for _, want := range []string{
 		"isOff(mem) ? offText(mem) + '. No work goes to this seat.'",
-		"mem.removable ? h('button', { class: 'hv', onclick: () => removeSeat(mem)",
-		"seatRemoveCell(r.name)",
+		"mem.removable ? h('button', { class: 'hv', onclick: () => removeSeat(mem), 'aria-label': 'Remove ' + mem.displayName + ' from the team'",
+		"m.removable ? h('button', { class: 'hv', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team'",
 		"api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name))",
 	} {
 		if !strings.Contains(src, want) {

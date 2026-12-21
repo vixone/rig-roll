@@ -528,8 +528,10 @@ func (s *Server) removeSeat(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]string{"result": out})
 }
 
-// putScale pins a role ({pin: n}, or {pin: null} for Automatic; anyway to
-// go past its highest) or sets its bounds ({lowest, highest}).
+// putScale sets how many copies a role runs. Three shapes: {pin: n} or
+// {pin: null} (a fixed number, or back to rig-roll decides; anyway to go
+// past its highest), {lowest, highest} (its range), or all three together,
+// which is the page's whole scale control saved in one call.
 func (s *Server) putScale(w http.ResponseWriter, r *http.Request) {
 	f := s.fac(w, r)
 	if f == nil {
@@ -545,31 +547,19 @@ func (s *Server) putScale(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	role := r.PathValue("role")
-	switch {
-	case in.Lowest != nil || in.Highest != nil:
-		if in.Lowest == nil || in.Highest == nil {
-			fail(w, http.StatusBadRequest, errors.New("Give both lowest and highest."))
+	var n *int
+	if len(in.Pin) > 0 && string(in.Pin) != "null" {
+		var v int
+		if err := json.Unmarshal(in.Pin, &v); err != nil {
+			fail(w, http.StatusBadRequest, errors.New("A fixed number is a whole number of copies, or null for rig-roll decides."))
 			return
 		}
-		if err := f.SetBounds(role, *in.Lowest, *in.Highest); err != nil {
-			fail(w, http.StatusBadRequest, err)
-			return
-		}
-		reply(w, 200, map[string]string{})
-	case len(in.Pin) > 0:
-		var n *int
-		if string(in.Pin) != "null" {
-			var v int
-			if err := json.Unmarshal(in.Pin, &v); err != nil {
-				fail(w, http.StatusBadRequest, errors.New("A pin is a whole number of copies, or null for Automatic."))
-				return
-			}
-			n = &v
-		}
-		out, err := f.SetPin(role, n, "owner", in.Why, in.Anyway)
+		n = &v
+	}
+	answer := func(out string, err error) {
 		var past *factory.PastHighest
 		if errors.As(err, &past) {
-			// The page asks this and sends the pin again with anyway.
+			// The page asks this and sends the same again with anyway.
 			reply(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "confirm": past.Ask})
 			return
 		}
@@ -578,8 +568,22 @@ func (s *Server) putScale(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reply(w, 200, map[string]string{"result": out})
+	}
+	switch {
+	case (in.Lowest != nil || in.Highest != nil) && (in.Lowest == nil || in.Highest == nil):
+		fail(w, http.StatusBadRequest, errors.New("Give both lowest and highest."))
+	case in.Lowest != nil && len(in.Pin) > 0:
+		answer(f.SetSize(role, *in.Lowest, *in.Highest, n, in.Anyway))
+	case in.Lowest != nil:
+		if err := f.SetBounds(role, *in.Lowest, *in.Highest); err != nil {
+			fail(w, http.StatusBadRequest, err)
+			return
+		}
+		reply(w, 200, map[string]string{})
+	case len(in.Pin) > 0:
+		answer(f.SetPin(role, n, "owner", in.Why, in.Anyway))
 	default:
-		fail(w, http.StatusBadRequest, errors.New("Send a pin (a number, or null for Automatic), or lowest and highest."))
+		fail(w, http.StatusBadRequest, errors.New("Send a fixed number (or null), or lowest and highest."))
 	}
 }
 

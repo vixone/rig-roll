@@ -547,6 +547,43 @@ All agent text goes in as text through `h()`, never as HTML, as today.
 - Team size is a settings page (`setScale`), loaded when opened and again on
   every factory change while it is open.
 
+### The scale control reworked (T-54)
+
+The owner could not tell what the three numbers did. The owner's word for a
+pin is now **fixed**: no text the owner reads says "pin" (a page test checks
+the page's strings). The JSON field `pin`, the Go names and the Lead's
+`scale_role` tool keep their names.
+
+- One control, `scaleEditor(mem, where)`, sits on the seat's tab (behind
+  "Change") and on Settings → Team size, so the two never disagree.
+- Two choices side by side in a radio group: **rig-roll decides** — "Runs
+  between [1] and [3] copies, depending on how much work waits." with
+  "Lowest copies stay up even when idle. Highest is the most rig-roll will
+  start." — and **Fixed number** — "Always run [−] 2 [+] copies until you
+  switch back to rig-roll decides." Only the chosen side's fields are on.
+- Choosing and typing change a draft (`S.scaleDraft[role]`); a refresh does
+  not wipe it. One **Save** sends the range and the choice in one call,
+  `PUT /api/f/{id}/roles/{role}/scale {lowest, highest, pin, anyway}`
+  (`Factory.SetSize`: everything is checked first against the new range, so
+  a refusal changes nothing; the old range is put back if the second step
+  fails). "Undo changes" and "Not saved yet." sit beside it. Wrong input is
+  answered beside its field. Past Highest the control asks "Builder's highest
+  is 1. Fix it at 2 anyway?". The old `{pin}` and `{lowest, highest}` bodies
+  still work.
+- One status line (`scaleStatus`): "2 copies running: Builder-1 on T-45
+  build, Builder-2 has no task yet. rig-roll is deciding." or "Fixed at 2 by
+  you, which is above Highest (1). A number you fix can go past the range;
+  the Lead's cannot.", the hold in the Team size list's words, and "Last
+  change: …". The Lead shows only "The Lead always runs as one."
+- Team size: the sign with a **Scaling on** switch, a Limits card (team cap,
+  idle wait, slow-down point, spend limit, each with what it does), one card
+  per seat with the control and Remove this seat, held now, the log, and a
+  "How this works" fold.
+- The log and the sign say "Fixed Builder at 2, by you.", "Builder is fixed
+  at 2", "Builder is back to rig-roll decides, by you."; the sign's words for
+  the two choices are the page's (`wordDecides`, `wordFixed`, checked by a
+  test).
+
 ## 13. Removing Add member, and how a new role gets in
 
 Removed (task 1 of the build plan):

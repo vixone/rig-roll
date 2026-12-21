@@ -91,7 +91,7 @@ func TestARoleSaysItsPinAndWhyItScaled(t *testing.T) {
 	if b.Pin == nil || b.Pin.N != 2 || b.Pin.By != "owner" {
 		t.Fatalf("pin %+v", b.Pin)
 	}
-	if b.ScaleWhy != "Started Builder-2: Builder is pinned at 2." {
+	if b.ScaleWhy != "Started Builder-2: Builder is fixed at 2." {
 		t.Fatalf("why %q", b.ScaleWhy)
 	}
 	if l := roleInfo(t, f, "lead"); l.ScaleWhy != "" || l.Pin != nil {

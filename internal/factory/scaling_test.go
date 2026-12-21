@@ -114,7 +114,7 @@ func TestACopyInAStageIsNeverStopped(t *testing.T) {
 		t.Fatalf("a copy in a stage was stopped: %q", got)
 	}
 	mergeCard(t, f, "T-1")
-	waitLine(t, f, "Stopped Builder-1: Builder is pinned at 0.")
+	waitLine(t, f, "Stopped Builder-1: Builder is fixed at 0.")
 	if got := copiesOf(f, "builder"); got != "" {
 		t.Fatalf("pinned at 0, builder runs %q", got)
 	}
@@ -125,7 +125,7 @@ func TestACopyInAStageIsNeverStopped(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitLine(t, f, "Started Builder-1: Builder's lowest is 1.")
-	if !hasLine(f, "Pinned Builder at 0, by you.") || !hasLine(f, "Builder is automatic again, by you.") {
+	if !hasLine(f, "Fixed Builder at 0, by you.") || !hasLine(f, "Builder is back to rig-roll decides, by you.") {
 		t.Fatalf("the pin lines: %v", sizeLog(f))
 	}
 }
@@ -168,7 +168,7 @@ func TestARestartWithTwoStagesRunning(t *testing.T) {
 	if p := f.Scale().Pins["builder"]; p == nil || p.N != 2 || p.By != "owner" {
 		t.Fatalf("the pin after the restart: %+v", p)
 	}
-	if !hasLine(f, "Started Builder-2: 1 stage waiting for Builder.") || !hasLine(f, "Pinned Builder at 2, by you.") {
+	if !hasLine(f, "Started Builder-2: 1 stage waiting for Builder.") || !hasLine(f, "Fixed Builder at 2, by you.") {
 		t.Fatalf("the list after the restart: %v", sizeLog(f))
 	}
 	waitFor(t, "both builders at work again", func() bool {
@@ -241,7 +241,7 @@ func TestPinsAndBounds(t *testing.T) {
 		}
 	}
 	_, err := f.ScaleRole("lead", "builder", ptr(3), "three tasks")
-	refused(err, "Builder can be pinned between 1 and 2 copies, its lowest and highest. Only the owner can go past them.")
+	refused(err, "Builder can be fixed between 1 and 2 copies, its lowest and highest. Only the owner can go past them.")
 	_, err = f.ScaleRole("lead", "builder", ptr(2), "")
 	refused(err, "Say why, in a few plain words (why); the owner reads it in the Team size list.")
 	_, err = f.ScaleRole("builder-1", "builder", ptr(2), "more")
@@ -251,19 +251,19 @@ func TestPinsAndBounds(t *testing.T) {
 	if _, err := f.ScaleRole("lead", "builder", ptr(2), "two tasks need building"); err != nil {
 		t.Fatal(err)
 	}
-	waitLine(t, f, "Started Builder-2: Builder is pinned at 2.")
-	if !hasLine(f, "Pinned Builder at 2, by the Lead: two tasks need building.") {
+	waitLine(t, f, "Started Builder-2: Builder is fixed at 2.")
+	if !hasLine(f, "Fixed Builder at 2, by the Lead: two tasks need building.") {
 		t.Fatalf("%v", sizeLog(f))
 	}
 	_, err = f.SetPin("builder", ptr(3), "owner", "", false)
-	refused(err, "Builder's highest is 2. Pin at 3 anyway? Send it again with anyway, or raise the highest.")
+	refused(err, "Builder's highest is 2. Fix it at 3 anyway? Send it again with anyway, or raise the highest.")
 	_, err = f.SetPin("builder", ptr(6), "owner", "", true)
-	refused(err, "The team cap is 6 copies, the Lead included, so Builder cannot be pinned at 6. Raise the cap in Factory config first.")
+	refused(err, "The team cap is 6 copies, the Lead included, so Builder cannot be fixed at 6. Raise the team cap in Team size first.")
 	if _, err := f.SetPin("builder", ptr(3), "owner", "", true); err != nil {
 		t.Fatal(err)
 	}
 	_, err = f.ScaleRole("lead", "builder", nil, "back to normal")
-	refused(err, "Builder is pinned by the owner. Only the owner can change that.")
+	refused(err, "Builder is fixed by the owner. Only the owner can change that.")
 	refused(f.SetBounds("builder", 3, 2), "Builder: highest must be at least lowest.")
 	refused(f.SetBounds("builder", -1, 2), "Builder: lowest must be 0 or more.")
 	refused(f.SetBounds("lead", 1, 2), "Lead leads the team and always runs as exactly one, so it has no lowest or highest.")
@@ -294,6 +294,6 @@ func TestALeadPinEndsByItself(t *testing.T) {
 	if _, err := f.ScaleRole("lead", "builder", ptr(2), "a burst is coming"); err != nil {
 		t.Fatal(err)
 	}
-	waitLine(t, f, "Builder is automatic again: the Lead's pin ended, as nothing waited for Builder for 0.1 seconds.")
+	waitLine(t, f, "Builder is back to rig-roll decides: the Lead's fixed number ended, as nothing waited for Builder for 0.1 seconds.")
 	waitLine(t, f, "Stopped Builder-2: idle for 0.1 seconds.")
 }
