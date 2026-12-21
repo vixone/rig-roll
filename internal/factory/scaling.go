@@ -362,11 +362,11 @@ func (e *PastHighest) Error() string {
 	return e.Ask + " Send it again with anyway, or raise the highest."
 }
 
-// SetPin pins a role at n copies, or gives it back to the loop when n is
-// nil ("Automatic"). by is "owner" or "lead". The owner may pin past the
-// role's highest only with anyway, and never past the team cap. The Lead
-// pins within the role's lowest and highest, says why, and never changes
-// an owner's pin.
+// SetPin fixes a role at n copies, or gives it back to the loop when n is
+// nil ("rig-roll decides"). by is "owner" or "lead". The owner may go past
+// the role's highest only with anyway, and never past the team cap. The
+// Lead fixes a number within the role's lowest and highest, says why, and
+// never changes a number the owner fixed.
 func (f *Factory) SetPin(role string, n *int, by, why string, anyway bool) (string, error) {
 	why = strings.TrimSpace(why)
 	f.mu.Lock()
@@ -375,48 +375,69 @@ func (f *Factory) SetPin(role string, n *int, by, why string, anyway bool) (stri
 	if r == nil {
 		return "", fmt.Errorf("There is no member %q.", role)
 	}
+	if by != "lead" {
+		by = "owner"
+	}
+	if err := f.checkPin(r, n, r.Lowest, r.Highest, by, why, anyway); err != nil {
+		return "", err
+	}
+	return f.pinLocked(r, n, by, why), nil
+}
+
+// checkPin says whether by may fix role r at n (nil: rig-roll decides)
+// with the role's range lowest..highest, which may be a range the same
+// call is about to write. Call with f.mu held.
+func (f *Factory) checkPin(r *Role, n *int, lowest, highest int, by, why string, anyway bool) error {
 	label := f.memberName(r.Name)
 	if r.Name == f.def.Foreman {
-		return "", fmt.Errorf("%s leads the team and always runs as exactly one, so it cannot be scaled.", label)
+		return fmt.Errorf("%s leads the team and always runs as exactly one, so it cannot be scaled.", label)
 	}
 	old := f.st.Pins[r.Name]
 	if by == "lead" {
 		if why == "" {
-			return "", errors.New("Say why, in a few plain words (why); the owner reads it in the Team size list.")
+			return errors.New("Say why, in a few plain words (why); the owner reads it in the Team size list.")
 		}
 		if n != nil && *n == 0 {
 			if st := f.stageFor(r.Name); st != "" {
-				return "", fmt.Errorf("%s works the %s stage of the blueprint, so the Lead cannot fix it at 0 copies: that stage would never run. The owner can, on the page.", label, st)
+				return fmt.Errorf("%s works the %s stage of the blueprint, so the Lead cannot fix it at 0 copies: that stage would never run. The owner can, on the page.", label, st)
 			}
 		}
 		if old != nil && old.By == "owner" && !anyway {
-			return "", fmt.Errorf("%s is pinned by the owner. Only the owner can change that, unless you use team_seat (action scale) with anyway true; the owner is told.", label)
+			return fmt.Errorf("%s is fixed by the owner. Only the owner can change that, unless you use team_seat (action scale) with anyway true; the owner is told.", label)
 		}
-		if n != nil && (*n < r.Lowest || *n > r.Highest) && !anyway {
-			return "", fmt.Errorf("%s can be pinned between %d and %d copies, its lowest and highest. To go past them, use team_seat (action scale) with anyway true, or change them with action bounds; the owner is told.", label, r.Lowest, r.Highest)
+		if n != nil && (*n < lowest || *n > highest) && !anyway {
+			return fmt.Errorf("%s can be fixed between %d and %d copies, its lowest and highest. To go past them, use team_seat (action scale) with anyway true, or change them with action bounds; the owner is told.", label, lowest, highest)
 		}
 		if n != nil {
 			if *n < 0 {
-				return "", errors.New("A pin is a number of copies, 0 or more.")
+				return errors.New("A fixed number is 0 or more.")
 			}
 			if c := f.st.Config.teamCap(); c > 0 && *n+1 > c {
-				return "", fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be pinned at %d. Raise the cap first (team_settings, action set, teamCap).", c, label, *n)
+				return fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be fixed at %d. Raise the cap first (team_settings, action set, teamCap).", c, label, *n)
 			}
 		}
-	} else {
-		by = "owner"
-		if n != nil {
-			if *n < 0 {
-				return "", errors.New("A pin is a number of copies, 0 or more.")
-			}
-			if c := f.st.Config.teamCap(); c > 0 && *n+1 > c {
-				return "", fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be pinned at %d. Raise the cap in Factory config first.", c, label, *n)
-			}
-			if *n > r.Highest && !anyway {
-				return "", &PastHighest{Ask: fmt.Sprintf("%s's highest is %d. Pin at %d anyway?", label, r.Highest, *n)}
-			}
-		}
+		return nil
 	}
+	if n == nil {
+		return nil
+	}
+	if *n < 0 {
+		return errors.New("A fixed number is 0 or more.")
+	}
+	if c := f.st.Config.teamCap(); c > 0 && *n+1 > c {
+		return fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be fixed at %d. Raise the team cap in Team size first.", c, label, *n)
+	}
+	if *n > highest && !anyway {
+		return &PastHighest{Ask: fmt.Sprintf("%s's highest is %d. Fix it at %d anyway?", label, highest, *n)}
+	}
+	return nil
+}
+
+// pinLocked writes a checked fixed number (or takes it away) and says so
+// in the Team size list. Call with f.mu held.
+func (f *Factory) pinLocked(r *Role, n *int, by, why string) string {
+	label := f.memberName(r.Name)
+	old := f.st.Pins[r.Name]
 	who := "by you"
 	if by == "lead" {
 		who = "by the Lead: " + strings.TrimSuffix(why, ".")
@@ -426,24 +447,96 @@ func (f *Factory) SetPin(role string, n *int, by, why string, anyway bool) (stri
 	var text, result string
 	if n == nil {
 		if old == nil {
-			return fmt.Sprintf("%s is already automatic.", label), nil
+			return fmt.Sprintf("%s is already on %s.", label, wordDecides)
 		}
 		delete(f.st.Pins, r.Name)
-		text = fmt.Sprintf("%s is automatic again, %s.", label, who)
-		result = fmt.Sprintf("%s is automatic again: rig-roll starts and stops its copies by the work waiting.", label)
+		text = fmt.Sprintf("%s is back to %s, %s.", label, wordDecides, who)
+		result = fmt.Sprintf("%s is back to %s: rig-roll starts and stops its copies by the work waiting.", label, wordDecides)
 	} else {
 		if f.st.Pins == nil {
 			f.st.Pins = map[string]*Pin{}
 		}
 		f.st.Pins[r.Name] = &Pin{N: *n, By: by, Why: why, At: time.Now().UTC().Format(time.RFC3339Nano)}
-		text = fmt.Sprintf("Pinned %s at %d, %s.", label, *n, who)
-		result = fmt.Sprintf("%s is pinned at %d %s. Idle copies over that stop after the idle wait; busy ones finish first.", label, *n, plural2(*n, "copy", "copies"))
+		text = fmt.Sprintf("Fixed %s at %d, %s.", label, *n, who)
+		result = fmt.Sprintf("%s is fixed at %d %s. Idle copies over that stop after the idle wait; busy ones finish first.", label, *n, plural2(*n, "copy", "copies"))
 	}
 	f.scaleNote(r.Name, text)
 	f.saveState()
 	f.wakeScale()
 	f.changed()
-	return result, nil
+	return result
+}
+
+// sizePinFails lets a test make the fixed-number step of SetSize fail
+// after the range was written.
+var sizePinFails func() error
+
+// SetSize is the owner's whole scale control in one call: the range
+// (lowest and highest) and the choice, a fixed number n or nil for
+// rig-roll decides. Everything is checked first, against the new range,
+// so a refusal changes nothing; a fixed number past the new highest needs
+// anyway. If the second step still fails, the old range is put back. Only
+// what changed goes into the Team size list.
+func (f *Factory) SetSize(role string, lowest, highest int, n *int, anyway bool) (string, error) {
+	f.mu.Lock()
+	r := f.role(role)
+	if r == nil {
+		f.mu.Unlock()
+		return "", fmt.Errorf("There is no member %q.", role)
+	}
+	label := f.memberName(r.Name)
+	if r.Name == f.def.Foreman {
+		f.mu.Unlock()
+		return "", fmt.Errorf("%s leads the team and always runs as exactly one, so it cannot be scaled.", label)
+	}
+	if err := boundsErr(label, lowest, highest); err != nil {
+		f.mu.Unlock()
+		return "", err
+	}
+	if err := f.checkPin(r, n, lowest, highest, "owner", "", anyway); err != nil {
+		f.mu.Unlock()
+		return "", err
+	}
+	oldLo, oldHi := r.Lowest, r.Highest
+	old := f.st.Pins[r.Name]
+	// The same number is no change, whoever fixed it.
+	samePin := (n == nil && old == nil) || (n != nil && old != nil && old.N == *n)
+	f.mu.Unlock()
+	var said []string
+	moved := lowest != oldLo || highest != oldHi
+	if moved {
+		if err := f.setBounds(role, lowest, highest, "you"); err != nil {
+			return "", err
+		}
+		said = append(said, fmt.Sprintf("%s runs between %d and %d copies.", label, lowest, highest))
+	}
+	if !samePin {
+		err := error(nil)
+		if sizePinFails != nil {
+			err = sizePinFails()
+		}
+		var out string
+		if err == nil {
+			f.mu.Lock()
+			if r = f.role(role); r == nil {
+				err = fmt.Errorf("There is no member %q.", role)
+			} else if err = f.checkPin(r, n, r.Lowest, r.Highest, "owner", "", true); err == nil {
+				out = f.pinLocked(r, n, "owner", "")
+			}
+			f.mu.Unlock()
+		}
+		if err != nil {
+			if moved {
+				f.setBounds(role, oldLo, oldHi, "")
+			}
+			return "", err
+		}
+		said = append(said, out)
+	}
+	if len(said) == 0 {
+		return "Nothing changed.", nil
+	}
+	return strings.Join(said, " "), nil
 }
 
 // ScaleRole is the Lead's scale_role tool: pin a role within its bounds,
@@ -465,6 +558,22 @@ func (f *Factory) SetBounds(role string, lowest, highest int) error {
 	return f.setBounds(role, lowest, highest, "you")
 }
 
+// boundsErr checks a range in plain words.
+func boundsErr(label string, lowest, highest int) error {
+	switch {
+	case lowest < 0:
+		return fmt.Errorf("%s: lowest must be 0 or more.", label)
+	case highest < 1:
+		return fmt.Errorf("%s: highest must be at least 1.", label)
+	case highest < lowest:
+		return fmt.Errorf("%s: highest must be at least lowest.", label)
+	}
+	return nil
+}
+
+// setBounds writes the range; who ("you", or the Lead with its reason) is
+// said in the Team size list. An empty who writes no line: a range put
+// back after a failed SetSize is not news.
 func (f *Factory) setBounds(role string, lowest, highest int, who string) error {
 	f.mu.Lock()
 	r := f.role(role)
@@ -475,15 +584,11 @@ func (f *Factory) setBounds(role string, lowest, highest int, who string) error 
 	label, lead := f.memberName(r.Name), r.Name == f.def.Foreman
 	oldLo, oldHi := r.Lowest, r.Highest
 	f.mu.Unlock()
-	switch {
-	case lead:
+	if lead {
 		return fmt.Errorf("%s leads the team and always runs as exactly one, so it has no lowest or highest.", label)
-	case lowest < 0:
-		return fmt.Errorf("%s: lowest must be 0 or more.", label)
-	case highest < 1:
-		return fmt.Errorf("%s: highest must be at least 1.", label)
-	case highest < lowest:
-		return fmt.Errorf("%s: highest must be at least lowest.", label)
+	}
+	if err := boundsErr(label, lowest, highest); err != nil {
+		return err
 	}
 	if err := ofs.SetScale(DefDir(f.Project), r.Name, lowest, highest); err != nil {
 		return err
@@ -494,7 +599,9 @@ func (f *Factory) setBounds(role string, lowest, highest int, who string) error 
 		return err
 	}
 	f.mu.Lock()
-	f.scaleNote(r.Name, fmt.Sprintf("%s's lowest is now %d and its highest %d, by %s.", label, lowest, highest, strings.TrimSuffix(who, ".")))
+	if who != "" {
+		f.scaleNote(r.Name, fmt.Sprintf("%s's lowest is now %d and its highest %d, by %s.", label, lowest, highest, strings.TrimSuffix(who, ".")))
+	}
 	f.saveState()
 	f.mu.Unlock()
 	f.wakeScale()
@@ -576,7 +683,7 @@ func (f *Factory) teamLine(since int) string {
 		label := f.memberName(r.Name)
 		p := fmt.Sprintf("%s ×%d", label, len(r.copies))
 		if pin := f.st.Pins[r.Name]; pin != nil {
-			p += " pinned"
+			p += " fixed"
 		}
 		bounds := fmt.Sprintf("%d to %d", r.Lowest, r.Highest)
 		var last string
@@ -643,6 +750,7 @@ type signRole struct {
 // The words of the two choices on a role's scale control.
 const (
 	wordDecides = "rig-roll decides"
+	wordFixed   = "Fixed number"
 )
 
 // scalingState says whether scaling is on. The first state that fits wins:
@@ -685,7 +793,7 @@ func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, tea
 	case !enabled:
 		s.State = "off"
 		s.Text = "Scaling: off · switched off in Factory config · " + count
-		s.Hint = "Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Factory config to let rig-roll add copies when work waits."
+		s.Hint = "Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Team size or Factory config to let rig-roll add copies when work waits."
 	case len(room) == 0:
 		s.State = "noroom"
 		s.Text = "Scaling: off · every role has the same lowest and highest."
@@ -701,7 +809,7 @@ func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, tea
 			parts = append(parts, r.Label+" is "+fixed(r))
 		}
 		s.Text = "Scaling: off · " + strings.Join(parts, ", ") + ". Choose “" + wordDecides + "” to turn it on."
-		s.Hint = "Open Team size and choose “" + wordDecides + "” for " + labels(room, func(r signRole) string { return r.Label }) + "."
+		s.Hint = "Open Team size and choose “" + wordDecides + "” instead of “" + wordFixed + "” for " + labels(room, func(r signRole) string { return r.Label }) + "."
 	default:
 		for _, h := range holds {
 			if h.Kind == "failing" || h.Kind == "highest" {
