@@ -1015,29 +1015,44 @@ a seat a stage of the blueprint needs at 0 copies. Past a seat's bounds or
 over the owner's pin the Lead goes only with `anyway`, and the owner sees
 the line.
 
-## 9. The mission store and the mission in focus
+## 9. The mission store: a link to mx (replaces decision `.49`)
 
-Decision `.49` (no link to missions) was reversed by T-51: a team can name
-the mission in focus, its mission in the owner's mission store (`mx`), and
-T-59 shows it in the top bar, like `/focus mission <id>` in a terminal Pi.
+Earlier, decision `.49` removed every link to missions: a field for a
+mission id was confusing in a tool not built around missions (`.48`). The
+link is back, designed in full in
+[`2026-12-21-mission-stack-design.md`](2026-12-21-mission-stack-design.md).
 
-- **Setting it.** `Config.Mission`, one id per team, in state.json. The
-  owner sets it in Factory config, row "Mission in focus"; the Lead with
-  `team_settings` (`mission`). Only letters, digits, dots, dashes and
-  underscores; empty clears it.
-- **The store's state** (`missionLocked`, internal/factory/mx.go): `on`,
-  `no mission set`, `mx not found` (no `mx` on PATH) or `rig-roll's tools
-  are off`.
+In short: a team's link to the mission store is **on** when rig-roll's
+tools are on, the team has a mission id (Settings, or the Lead's
+`team_settings`), and the `mx` command is found (`MX_BIN`, else
+`~/.local/bin/mx`, else `PATH`). Otherwise it is **off**, with the reason
+in plain words: "mx not found", "no mission set" or "rig-roll's tools are
+off". While off for want of `mx`, rig-roll looks again every 5 minutes and
+when the mission changes, so installing `mx` turns the link on without a
+restart. When on, the Lead gets the tool `mx` and every other member
+`mx_read`, and the prompt gets a mission section. Only `internal/mission`
+runs `mx`: the binary itself, no shell, free text on stdin, a time limit
+and output cut to a size. The rest of that design is built in the order of
+its section 11.
+
+### The mission in focus (T-59)
+
+Like `/focus mission <id>` in a terminal Pi, the team's mission is the
+mission in focus, and the top bar shows it.
+
+- **Setting it.** `Config.Mission`, one id per team, in state.json: Factory
+  config row "Mission in focus", or the Lead's `team_settings` (`mission`).
+  Empty clears it.
 - **The title.** rig-roll runs `mx show <id>` once, when the mission is set
-  and when the team opens: the binary itself, no shell, a 5 s time limit,
+  and when the team opens, through `internal/mission` with a 5 s time limit,
   in a goroutine that does not hold the factory's lock. It takes the line
   `○ <id> · <title>   [● P2 · OPEN]`, keeps the title (at most 80
   characters) in memory only, and drops an answer that comes back after the
   mission was changed. A page update never runs mx. When mx fails or is
   slow, the sign shows the id alone.
-- **The sign.** The top bar shows it beside the scaling sign, in the same
-  look, worked out by the server in `Summary.missionSign` (`missionSign`,
-  one pure function, a test per state):
+- **The sign.** Beside the scaling sign, in the same look, worked out by
+  the server in `Summary.missionSign` (`missionSign` in
+  internal/factory/mx.go, one pure function, a test per state):
 
   | Store | Sign | Look |
   |---|---|---|
@@ -1049,11 +1064,9 @@ T-59 shows it in the top bar, like `/focus mission <id>` in a terminal Pi.
 
   Its tooltip says what it means; a click opens Factory config at the
   "Mission in focus" field. Agent and mx text goes in as text, never HTML.
-- **The prompt.** With the store on, every member's prompt has a section
-  "The mission store" that says "The mission in focus is <id>: <title>."
-  and when to read it (`mx_read`; the Lead has `mx`, which writes). A
-  change of mission, or a newly read title, restarts each member at its
-  next turn so the new prompt reaches it.
+- **The prompt.** The mission section says "The mission in focus is <id>:
+  <title>." A change of mission, or a newly read title, restarts each member
+  at its next turn so the new prompt reaches it.
 - `team_read` (settings) returns the mission, the store's state, the title
   and the sign.
 

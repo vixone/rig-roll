@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"rigroll/internal/mission"
 	"rigroll/internal/pirun/pitest"
 )
 
@@ -41,6 +42,11 @@ func fakeMx(t *testing.T, present bool) {
 	}
 	t.Setenv("PATH", strings.Join(keep, string(os.PathListSeparator)))
 	t.Setenv("MX_DB", filepath.Join(t.TempDir(), "mx.db"))
+	// MX_BIN wins over ~/.local/bin/mx and PATH: the fake, or no file.
+	t.Setenv("MX_BIN", filepath.Join(keep[0], "mx"))
+	if !present {
+		t.Setenv("MX_BIN", filepath.Join(t.TempDir(), "mx"))
+	}
 }
 
 func openTools(t *testing.T, dir string) *Factory {
@@ -67,6 +73,9 @@ func TestTheMissionStoreSaysWhyItIsOff(t *testing.T) {
 	}
 	if err := setMission(t, f, "mission a; rm"); err == nil || !strings.Contains(err.Error(), "like mission-abcd") {
 		t.Fatalf("a bad id: %v", err)
+	}
+	if err := setMission(t, f, "-x"); err == nil || !strings.Contains(err.Error(), "starts with a letter or digit") {
+		t.Fatalf("an id like a flag: %v", err)
 	}
 	if err := setMission(t, f, " mission-test "); err != nil {
 		t.Fatal(err)
@@ -131,7 +140,7 @@ func TestOnlyTheLeadWritesToTheMissionStore(t *testing.T) {
 		t.Fatalf("failing mx: %v", err)
 	}
 	out, err = f.MxTool("lead", []string{"big"}, true)
-	if err != nil || len(out) > mxMaxOutput+200 || !strings.Contains(out, "(cut:") {
+	if err != nil || len(out) > mission.MaxOutput+200 || !strings.Contains(out, "(cut:") {
 		t.Fatalf("long output: %d %v", len(out), err)
 	}
 }

@@ -31,6 +31,11 @@ func fakeMx(t *testing.T, present bool) {
 	}
 	t.Setenv("PATH", strings.Join(keep, string(os.PathListSeparator)))
 	t.Setenv("MX_DB", filepath.Join(t.TempDir(), "mx.db"))
+	// MX_BIN wins over ~/.local/bin/mx and PATH: the fake, or no file.
+	t.Setenv("MX_BIN", filepath.Join(keep[0], "mx"))
+	if !present {
+		t.Setenv("MX_BIN", filepath.Join(t.TempDir(), "mx"))
+	}
 }
 
 func TestTheMissionStoreTools(t *testing.T) {

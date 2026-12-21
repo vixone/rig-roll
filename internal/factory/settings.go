@@ -15,6 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"rigroll/internal/mission"
 	"rigroll/internal/pirun"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
@@ -217,11 +218,11 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 			allow = append(allow, testhub.Origin(u))
 		}
 	}
-	mission := ""
+	missionID := ""
 	if p.Mission != nil {
-		if mission = strings.TrimSpace(*p.Mission); mission != "" && !missionID.MatchString(mission) {
+		if missionID = strings.TrimSpace(*p.Mission); missionID != "" && !mission.ValidID(missionID) {
 			f.mu.Unlock()
-			return errors.New("A mission id has only letters, digits, dots, dashes and underscores, like mission-abcd.")
+			return errors.New("A mission id has only letters, digits, dots, dashes and underscores, and starts with a letter or digit, like mission-abcd.")
 		}
 	}
 	if name != "" {
@@ -230,8 +231,9 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	if p.BrowserAllow != nil {
 		f.st.Config.BrowserAllow = allow
 	}
-	if p.Mission != nil && mission != f.st.Config.Mission {
-		f.st.Config.Mission = mission
+	if p.Mission != nil && missionID != f.st.Config.Mission {
+		f.st.Config.Mission = missionID
+		f.mx.Recheck() // a new mission looks for mx at once
 		for _, o := range f.members {
 			o.mu.Lock()
 			o.needRestart = true // the prompt and the tools follow the mission
