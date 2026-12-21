@@ -381,6 +381,27 @@ func TestScalingConfigRoundTrips(t *testing.T) {
 	}
 }
 
+// The team-wide scaling switch is patched and read back in the sign.
+func TestTheScalingSwitchRoundTrips(t *testing.T) {
+	e := start(t)
+	id := e.create("Switch")
+	read := func() FactoryView {
+		_, b := e.do("GET", "/api/f/"+id, "", nil, nil)
+		var v FactoryView
+		json.Unmarshal(b, &v)
+		return v
+	}
+	if v := read(); !v.Scaling.Enabled || v.Scaling.Text == "" {
+		t.Fatalf("by default: %+v", v.Scaling)
+	}
+	if resp, b := e.do("PATCH", "/api/f/"+id+"/config", e.origin(), map[string]any{"scaling": false}, nil); resp.StatusCode != 200 {
+		t.Fatalf("patch: %d %s", resp.StatusCode, b)
+	}
+	if v := read(); v.Scaling.Enabled || v.Scaling.State != "off" || !strings.HasPrefix(v.Scaling.Text, "Scaling: off · switched off in Factory config") {
+		t.Fatalf("switched off: %+v", v.Scaling)
+	}
+}
+
 // "Send to Builder-1 now" is checked like every change and refuses a
 // message that is not waiting.
 func TestSendNowRoute(t *testing.T) {

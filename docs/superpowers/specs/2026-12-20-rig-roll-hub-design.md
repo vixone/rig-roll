@@ -565,6 +565,17 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   and opens that task. Factory config has Team cap, Stop idle copies after
   (minutes) and Slow down at (% of the daily limit); Team size lists the
   roles, the holds and every change with its local time.
+- The top bar always shows the scaling sign (T-46), worked out by the
+  server in `Summary.scaling` and opening Team size on click: "Scaling: on ·
+  3 of 6 copies" (green), "Scaling: on, held by the team cap of 6 · 6 of 6
+  copies" (yellow), or grey for the three off states: switched off in
+  Factory config, every role fixed by hand, or every role with the same
+  lowest and highest. Its tooltip, and the top of Team size, say what to
+  change. Factory config has a Scaling switch; off keeps every role at its
+  lowest. The scale control's buttons read "rig-roll decides" and a role's
+  tab says "Fixed number: 2, set by you" or "rig-roll decides: 1 to 3
+  copies", so the tab and the sign never disagree. Details: section 18a of
+  the autoscaling design.
 - Long pages stay short: Notes shows one line per note, newest first, and
   opens a note on click. Tools and skills keeps its group names at the top
   while scrolling.
