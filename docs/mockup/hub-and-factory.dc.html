@@ -497,7 +497,7 @@ pi · {{ memberModel }}
 </div>
 </sc-for>
 <sc-if value="{{ e.hasText }}" hint-placeholder-val="{{ true }}">
-<p style="margin: 0; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5">{{ e.text }}</p>
+<p style="margin: 0; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5; white-space: pre-wrap"><sc-for list="{{ e.parts }}" as="p" hint-placeholder-count="1"><sc-if value="{{ p.isMark }}" hint-placeholder-val="{{ false }}"><a href="{{ p.url }}" target="_blank" rel="noopener noreferrer" title="Open {{ p.text }}" style="padding: 0 4px; border-radius: 4px; background: #13233D; color: #93C5FD; font-family: 'JetBrains Mono', monospace; font-size: 0.92em; text-decoration: none">{{ p.text }}</a></sc-if><sc-if value="{{ p.isText }}" hint-placeholder-val="{{ true }}">{{ p.text }}</sc-if></sc-for></p>
 </sc-if>
 </div>
 </sc-if>
@@ -513,6 +513,7 @@ pi · {{ memberModel }}
 <sc-for list="{{ atts }}" as="a" hint-placeholder-count="1">
 <div style="display: flex; align-items: flex-start; gap: 4px">
 <sc-if value="{{ a.isImage }}" hint-placeholder-val="{{ false }}">
+<span style="align-self: flex-end; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #93C5FD">{{ a.mark }}</span>
 <img src="{{ a.url }}" alt="{{ a.name }}" style="display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056">
 </sc-if>
 <sc-if value="{{ a.isFile }}" hint-placeholder-val="{{ true }}">
@@ -1113,12 +1114,12 @@ state = {
 view: 'home', fid: 'notes-factory', m: 'lead',
 open: { lead: 'C-3', analyst: 'F-2', builder: 'T-4', reviewer: 'R-1' },
 filter: 'all', answers: {}, otherOpen: false, otherText: '',
-extra: {}, draft: '', replying: false,
+extra: {}, draft: 'And this one jumps too [image-1]', replying: false,
 modal: false, tpl: 'starter', newName: '', newFolder: '~/code/', nameError: false, step: -1,
 made: [], showList: true, showChat: true, chatFull: false,
 settings: null, switcher: false, swFid: null,
 names: {}, models: {}, think: {}, prompts: {}, toolsOff: {},
-threadExtra: {}, closed: {}, post: '', notesGone: {}, toolView: 'names', mentionIdx: 0, mentionHide: false, atts: [], revealed: {}, secs: {},
+threadExtra: {}, closed: {}, post: '', notesGone: {}, toolView: 'names', mentionIdx: 0, mentionHide: false, atts: [{ name: 'Pasted image', isImage: true, n: 1, url: this.sampleShot() }], revealed: {}, secs: {},
 links: [{ from: 'notes-research', to: 'notes-factory', ask: true, prompt: 'When Notes Research finishes a report, have Notes Factory turn it into tasks.' }], lkFrom: null, lkTag: null, lkPop: null, bd: null, added: {}, linkForm: false, lfFrom: 'notes-research', lfTo: 'rig-roll-site', lfError: '',
 nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, homeFilter: 'all', homeQuery: '', aboutOff: {}, convs: {}, composing: false
 };
@@ -1190,6 +1191,7 @@ blocks: [{ who: 'Reviewer', role: 'reviewer', text: 'Reading the change for T-3.
 seedChat() {
 return {
 lead: [
+{ k: 'you', text: 'The search box jumps when I type [image-1]. Fix that first.', atts: [{ name: 'Pasted image', isImage: true, n: 1, url: this.sampleShot() }] },
 { k: 'said', text: 'One decision is waiting on you in C-3.' },
 { k: 'tool', tool: 'send_message', text: 'builder: status of T-4?', raw: '{"tool":"send_message","to":"builder","text":"Status of T-4?"}' },
 { k: 'said', text: 'Builder reports the index build is done and the save hook is next.' }
@@ -1284,14 +1286,43 @@ this.setState({ post: '', mentionIdx: 0, mentionHide: false });
 targets.forEach((x, n) => this.later(() => add({ who: R[x].name, role: x, to: 'to you', text: x === 'lead' ? 'Seen. I will pick this up here and bring in whoever it needs.' : 'Got it. I will answer here once I have looked.' }), 1200 + n * 700));
 }
 
-addFiles(list) {
+// An image added to the message puts [image-N] into the draft: at the
+// cursor for a paste (at), at the end for the file button and a drop.
+addFiles(list, at) {
 const files = Array.prototype.slice.call(list || []);
 if (!files.length) return;
+let n = this.state.atts.filter((a) => a.isImage).length;
 const add = files.map((f) => {
 const img = (f.type || '').indexOf('image/') === 0;
-return { name: f.name || (img ? 'Pasted image' : 'File'), isImage: img, url: img ? URL.createObjectURL(f) : '' };
+return { name: f.name || (img ? 'Pasted image' : 'File'), isImage: img, n: img ? ++n : 0, url: img ? URL.createObjectURL(f) : '' };
 });
-this.setState((s) => ({ atts: s.atts.concat(add) }));
+const marks = add.filter((a) => a.isImage).map((a) => '[image-' + a.n + ']').join(' ');
+this.setState((s) => {
+let d = s.draft;
+if (marks) d = at ? d.slice(0, at.start) + marks + d.slice(at.end) : d + (d && !/\s$/.test(d) ? ' ' : '') + marks;
+return { atts: s.atts.concat(add), draft: d };
+});
+}
+// dropImage removes an image and its marker; the rest are numbered again.
+dropImage(k) {
+this.setState((s) => {
+const gone = s.atts[k];
+let d = gone.isImage ? s.draft.replace(' [image-' + gone.n + ']', '').replace('[image-' + gone.n + ']', '') : s.draft;
+const left = s.atts.filter((x, i) => i !== k);
+let i = 0;
+left.forEach((a) => { if (a.isImage) { const was = a.n; a.n = ++i; d = d.replace('[image-' + was + ']', '[image-' + a.n + ']'); } });
+return { atts: left, draft: d };
+});
+}
+// markParts splits a sent message into text and [image-N] markers that open their image.
+markParts(text, atts) {
+return String(text || '').split(/(\[image-\d+\])/).filter(Boolean).map((t) => {
+const a = (atts || []).find((x) => x.isImage && '[image-' + x.n + ']' === t);
+return a ? { isMark: true, isText: false, text: t, url: a.url } : { isMark: false, isText: true, text: t };
+});
+}
+sampleShot() {
+return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" fill="#161D2B"/><rect x="12" y="14" width="136" height="18" rx="4" fill="#334056"/><rect x="12" y="44" width="96" height="8" rx="4" fill="#232C3D"/><rect x="12" y="60" width="120" height="8" rx="4" fill="#232C3D"/></svg>');
 }
 
 defaultPrompt(m) {
@@ -1423,7 +1454,7 @@ pick: () => this.setState({ m: id, filter: 'all', otherOpen: false, draft: '' })
 const baseChat = fac.fresh
 ? (m === 'lead' ? [{ k: 'said', text: 'The team is up in ' + fac.folder + '. Every member answered a check message. What should we work on?' }] : [{ k: 'said', text: 'Ready. Nothing assigned yet.' }])
 : (this.seedChat()[m] || []);
-const feed = baseChat.concat(st.extra[fac.id + ':' + m] || []).map((e) => ({ isSaid: e.k === 'said', isTool: e.k === 'tool', isYou: e.k === 'you', text: e.text, hasText: !!e.text, tool: e.tool || '', raw: e.raw || '',
+const feed = baseChat.concat(st.extra[fac.id + ':' + m] || []).map((e) => ({ isSaid: e.k === 'said', isTool: e.k === 'tool', isYou: e.k === 'you', text: e.text, hasText: !!e.text, parts: this.markParts(e.text, e.atts), tool: e.tool || '', raw: e.raw || '',
 atts: (e.atts || []).map((a) => ({ name: a.name, url: a.url, isImage: a.isImage, isFile: !a.isImage })),
 files: (e.files || []).map((f) => ({ path: f, label: st.revealed[f] ? 'Shown in Finder' : 'Show in Finder', reveal: () => this.setState((s) => ({ revealed: Object.assign({}, s.revealed, { [f]: true }) })) })) }));
 
@@ -1862,8 +1893,8 @@ aboutOn, aboutId: aboutOn ? cur0.id : '', aboutTitle: aboutOn ? cur0.title : '',
 aboutHint: hasThread ? 'Your message is added to this conversation. Remove to send something unrelated.' : 'Your message is about this item. Remove to send something unrelated.',
 aboutClear: () => this.setState((s) => ({ aboutOff: Object.assign({}, s.aboutOff, { [aboutKey]: true }) })),
 hasAtts: st.atts.length > 0,
-atts: st.atts.map((a, n) => ({ name: a.name, url: a.url, isImage: a.isImage, isFile: !a.isImage, remove: () => this.setState((s) => ({ atts: s.atts.filter((x, i) => i !== n) })) })),
-onPaste: (ev) => { const f = ev.clipboardData && ev.clipboardData.files; if (f && f.length) { ev.preventDefault(); this.addFiles(f); } },
+atts: st.atts.map((a, n) => ({ name: a.name, url: a.url, isImage: a.isImage, isFile: !a.isImage, mark: a.isImage ? '[image-' + a.n + ']' : '', remove: () => this.dropImage(n) })),
+onPaste: (ev) => { const f = ev.clipboardData && ev.clipboardData.files; if (f && f.length) { ev.preventDefault(); this.addFiles(f, { start: ev.target.selectionStart, end: ev.target.selectionEnd }); } },
 onDragOver: (ev) => ev.preventDefault(),
 onDrop: (ev) => { ev.preventDefault(); this.addFiles(ev.dataTransfer && ev.dataTransfer.files); },
 onPickFiles: (ev) => { this.addFiles(ev.target.files); ev.target.value = ''; },
