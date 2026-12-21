@@ -129,6 +129,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		}
 	}
 	b.WriteString(f.missionSection(m))
+	b.WriteString(f.logSection(m))
 	if f.opt.TeamTools && m.Name == f.def.Foreman {
 		b.WriteString("\n## What you can do\n\n")
 		b.WriteString("You can do whatever the owner can do to this team on the page, with the tools above; team_read with what \"actions\" lists them. When the owner asks for something, do it and say what you did. Every change needs a reason, and the owner reads it in the team's activity.\n\n")
@@ -164,21 +165,48 @@ func (f *Factory) missionSection(m *Member) string {
 	b.WriteString("- Search before you ask the owner or the Lead something that may already be decided.\n")
 	if tool == "mx" {
 		b.WriteString("- At a fresh start, read the latest Context Snapshot when your notes are not enough.\n")
-		fmt.Fprintf(&b, "- When the owner or you decide something, record it as a child [decision] and close it at once: [\"create\", \"[decision] <what>\", \"--parent\", %q, \"--labels\", \"<domain>,decision\", \"-d\", \"<why>\", \"--silent\"], then [\"close\", \"<new id>\"].\n", id)
-		b.WriteString("- At the end of a task, record each [finding] the same way, work left as an open [action], and what only the owner can answer as an open [question]; members mark what is worth keeping under \"For the mission store:\" in their hand-overs.\n")
+		b.WriteString("- Decisions and findings go in the team's decisions log with log_add (see \"The decisions log\" below), the one place to write them; do not create [decision] or [finding] items in mx any more.\n")
+		fmt.Fprintf(&b, "- At the end of a task, record work left as an open [action] and what only the owner can answer as an open [question], children of %s; members mark what is worth keeping under \"For the decisions log:\" in their hand-overs.\n", id)
 		rebuild := ""
 		if f.rebuilds(m) {
 			rebuild = " and before hub_rebuild"
 		}
 		fmt.Fprintf(&b, "- After each finished task%s, add a Context Snapshot: [\"note\", %q, \"## Context Snapshot <YYYY-MM-DD HH:MM>Z ...\"].\n", rebuild, id)
-		b.WriteString("\nYou are the only member who writes to it; mx takes every command (args [\"--help\"] lists them). Read ~/Missions.md before your first write in a session and follow it: always pass the mission id, titles start with [decision], [finding], [action] or [question], and no secrets.\n")
+		b.WriteString("\nYou are the only member who writes to it; mx takes every command (args [\"--help\"] lists them). Read ~/Missions.md before your first write in a session and follow it: always pass the mission id, titles start with [action] or [question], and no secrets.\n")
 	} else {
-		b.WriteString("- Put what is worth keeping (a decision, a finding, work left) in your hand-over under \"For the mission store:\".\n")
-		b.WriteString("\nOnly the Lead writes to the mission store; it records what you mark.")
+		b.WriteString("- Put what is worth keeping (a decision, a finding, work left) in your hand-over under \"For the decisions log:\".\n")
+		b.WriteString("\nOnly the Lead writes to the mission store and the decisions log; it records what you mark.")
 		if writes(extOf(f.def.Workers[m.Name]).Tools) {
 			b.WriteString(" Do not run mx commands that write (create, update, note, comment, close and the like) in bash.")
 		}
 		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// logSection tells a member about the team's decisions log: when to look
+// in it, and for the Lead when to write. Empty when rig-roll's tools are
+// off. Call with f.mu held.
+func (f *Factory) logSection(m *Member) string {
+	if !f.opt.TeamTools {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n## The decisions log\n\n")
+	b.WriteString("The team's decisions log keeps the decisions and findings the team has recorded, each with its date, its reason and the task it came from: the team's memory across tasks and sessions. Search it with log_search (words, kind, task; id for one entry in full); it lists the newest first. An entry a later one replaced says so: follow the later one.\n\n")
+	b.WriteString("When to look:\n")
+	b.WriteString("- Before you plan or build anything an earlier decision touches.\n")
+	b.WriteString("- Before you ask the Lead or the owner something that may be decided already.\n")
+	if m.Name == f.def.Foreman {
+		b.WriteString("\nWhen to write (only you write to it, with log_add):\n")
+		b.WriteString("- Each decision when it is made, by the owner or by you: kind decision, a one-line title, why, and the task.\n")
+		b.WriteString("- Each finding at the end of a task: kind finding, with the evidence; take in what members marked under \"For the decisions log:\" in their hand-overs.\n")
+		b.WriteString("- To change an earlier decision, add a new entry with replaces naming it (E-n); entries are never edited.\n")
+		if _, state := f.missionLocked(); state == MissionOn {
+			b.WriteString("- If the log is still empty, run log_import once: it copies the decisions and findings of the mission in focus in.\n")
+		}
+	} else {
+		b.WriteString("- Put a decision or a finding worth keeping in your hand-over under \"For the decisions log:\". Only the Lead writes to the log; it records what you mark.\n")
 	}
 	return b.String()
 }

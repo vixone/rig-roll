@@ -68,6 +68,9 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Provider, Model string
 		Status          int
 		Headers         map[string]string
+		// The decisions log.
+		Kind, Task, Replaces, Words string
+		Limit                       int
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &in); err != nil {
@@ -155,6 +158,12 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.MxTool(member, in.Args, true)
 	case "mx_read":
 		out, err = f.MxTool(member, in.Args, false)
+	case "log_search":
+		out, err = f.LogSearchTool(factory.LogQuery{Words: in.Words, Kind: in.Kind, Task: in.Task, ID: in.ID, Limit: in.Limit})
+	case "log_add":
+		out, err = f.LogAddTool(copyName, factory.LogIn{Kind: in.Kind, Title: in.Title, Why: in.Why, Task: in.Task, Replaces: in.Replaces})
+	case "log_import":
+		out, err = f.LogImport(copyName)
 	case "hub_rebuild":
 		out, err = s.hubRebuild(f, member, in.Cancel)
 	case "tools":
@@ -284,4 +293,38 @@ func (s *Server) results(w http.ResponseWriter, r *http.Request) {
 	// ?limit=N gives the newest N rows; none, 0 or a bad value gives them all.
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	reply(w, 200, f.ResultsPage(limit))
+}
+
+// decisionLog is the team's decisions log for the page: ?q= words, ?limit=
+// the newest N matches (none or 0: all), with the totals.
+func (s *Server) decisionLog(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	p, err := f.LogSearch(factory.LogQuery{Words: r.URL.Query().Get("q"), Limit: max(limit, 0)})
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	reply(w, 200, p)
+}
+
+// decisionLogAdd is the owner's add to the decisions log.
+func (s *Server) decisionLogAdd(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ Kind, Title, Why, Task, Replaces string }
+	if !read(w, r, &in) {
+		return
+	}
+	e, err := f.LogAdd("owner", factory.LogIn{Kind: in.Kind, Title: in.Title, Why: in.Why, Task: in.Task, Replaces: in.Replaces})
+	if err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	reply(w, 200, e)
 }
