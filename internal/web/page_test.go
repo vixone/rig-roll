@@ -541,7 +541,7 @@ setTimeout(() => console.log(calls.length + ' ' + toasts.length + ' ' + setResul
 
 func TestFuzzyModelSearch(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "fuzzyStart") + fn(t, src, "fuzzyScore") + fn(t, src, "rankModels") + `
+	js := fn(t, src, "fuzzyStart") + fn(t, src, "fuzzyScore") + fn(t, src, "oneSlip") + fn(t, src, "slipMatch") + fn(t, src, "spansOf") + fn(t, src, "rankModels") + `
 const models = [
   { provider: 'anthropic', id: 'claude-haiku-4-5', name: 'Claude Haiku 4.5' },
   { provider: 'anthropic', id: 'claude-sonnet-4-5', name: 'Claude Sonnet 4.5' },
@@ -551,6 +551,8 @@ const models = [
   { provider: 'anthropic', id: 'claude-fable-5-2', name: 'Claude Fable 5.2' },
   { provider: 'openai', id: 'gpt-5.6', name: 'GPT-5.6' },
   { provider: 'zai', id: 'glm-5.2-fast', name: 'GLM 5.2 Fast' },
+  { provider: 'mistral', id: 'mistral-large', name: 'Mistral Large' },
+  { provider: 'deepseek', id: 'deepseek-r1', name: 'DeepSeek R1' },
 ];
 const first = (q) => { const r = rankModels(models, q); return r.length ? r[0].id : 'none'; };
 const out = [];
@@ -562,15 +564,56 @@ out.push(String(fuzzyScore('son', 'claude-sonnet').score > fuzzyScore('son', 'xs
 out.push(JSON.stringify(fuzzyScore('fab52', 'anthropic/claude-fable-5-2').idx));
 console.log(out.join(' | '));
 `
-	want := "anthropic/claude-fable-5-2 | anthropic/claude-opus-5 | anthropic/claude-sonnet-5-5 | anthropic/claude-sonnet-5-5 | zai/glm-5.2-fast | none | 0,1,2,3,4,5,6,7 | null | [0,7] | true | [17,18,19,23,25]"
+	want := "anthropic/claude-fable-5-2 | anthropic/claude-opus-5 | anthropic/claude-sonnet-5-5 | anthropic/claude-sonnet-5-5 | zai/glm-5.2-fast | none | 0,1,2,3,4,5,6,7,8,9 | null | [0,7] | true | [17,18,19,23,25]"
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	// T-75: "opus" listed sonnet, mistral-large and deepseek-r1 too, from
+	// letters scattered inside their words. Now only the opus models, the
+	// whole word first; a slip ("opsu") still finds them; strict fuzzy
+	// needs each run to start a word.
+	js2 := js[:strings.LastIndex(js, "const first")] + `
+const ids = (q) => rankModels(models, q).map((r) => r.id.split('/')[1]).join(',');
+console.log([ids('opus'), ids('opsu'), ids('Opus 4.5'), ids('sonet'), ids('cs45'), ids('large'), ids('r1'),
+  String(fuzzyScore('opus', 'claude-sonnet-4-5', true)), String(fuzzyScore('cs', 'claude-sonnet', true) !== null),
+  JSON.stringify(rankModels(models, 'opus')[0].idIdx)].join(' | '));
+`
+	want2 := "claude-opus-4-5,claude-opus-5 | claude-opus-4-5,claude-opus-5 | claude-opus-4-5 | claude-sonnet-4-5,claude-sonnet-5-5 | claude-sonnet-4-5 | mistral-large | deepseek-r1 | null | true | [17,18,19,20]"
+	if got := node(t, js2); got != want2 {
+		t.Fatalf("T-75 search:\ngot  %s\nwant %s", got, want2)
+	}
+}
+
+// T-75: a model's details have a dot only between the parts there are, the
+// context reads 1M or 1.5M rather than 1000k, and Team models' quick buttons
+// show the provider only where two would read the same.
+func TestModelDetailsSizesAndLabels(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "shortModel") + fn(t, src, "modelLabels") + fn(t, src, "tokensText") + fn(t, src, "modelDetails") + `
+const d = (name, mo) => modelDetails(name, mo).flat().join('');
+console.log([
+  d('', { contextWindow: 200000, input: ['text', 'image'] }),
+  d('', {}),
+  d('Claude Opus 5', { contextWindow: 1000000 }),
+  d(['Claude ', 'Opus'], { input: ['image'] }),
+  tokensText(1000000), tokensText(1500000), tokensText(200000), tokensText(999999), tokensText(0),
+  modelLabels(['anthropic/claude-opus-4', 'bedrock/claude-opus-4', 'openai/gpt-5', '']).join(','),
+].join(' | '));
+`
+	want := "200k · images |  | Claude Opus 5 · 1M | Claude Opus · images | 1M | 1.5M | 200k | 1M | 0k | anthropic/claude-opus-4,bedrock/claude-opus-4,gpt-5,Pi default"
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	for _, want := range []string{"modelDetails(markMatch(r.mo.name || '', r.nameIdx), r.mo)", "chipText = modelLabels(chips)", "}, chipText[ci]); })"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
 	}
 }
 
 func TestModelPickerKeepsTheChosenModelOnTop(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "fuzzyStart") + fn(t, src, "fuzzyScore") + fn(t, src, "rankModels") + fn(t, src, "markMatch") + fn(t, src, "modelPicker") + `
+	js := tagJS + fn(t, src, "fuzzyStart") + fn(t, src, "fuzzyScore") + fn(t, src, "oneSlip") + fn(t, src, "slipMatch") + fn(t, src, "spansOf") + fn(t, src, "rankModels") + fn(t, src, "markMatch") + fn(t, src, "tokensText") + fn(t, src, "modelDetails") + fn(t, src, "modelPicker") + `
 const document = { getElementById: () => null };
 function icon() { return ''; } const I = {}; function render() {}
 const S = { models: [
@@ -602,7 +645,7 @@ console.log([S.focusNext, a, b, c].join('\n'));
 
 func TestThinkingShowsTheModelsLevels(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "card") + fn(t, src, "shortModel") + fn(t, src, "setAgent") + `
+	js := tagJS + fn(t, src, "card") + fn(t, src, "shortModel") + fn(t, src, "tokensText") + fn(t, src, "setAgent") + `
 function memberLook() { return { color: 'c', tint: 't' }; }
 function modelPicker() { return ''; } function patchMember() {}
 const S = { models: [] };
@@ -778,7 +821,9 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 	for _, want := range []string{
 		"const SCALE_DECIDES = 'rig-roll decides', SCALE_FIXED = 'Fixed number';",
 		"role: 'radiogroup'", "role: 'radio', 'aria-checked': String(on)",
-		"'Runs between ', field('lo', 'Lowest', '0', auto), ' and ', field('hi', 'Highest', '1', auto), ' copies, depending on how much work waits.'",
+		"'Runs between'),", "field('lo', 'Lowest', '0', auto), h('span', { style: 'line-height: 28px' }, 'and')),",
+		"field('hi', 'Highest', '1', auto), h('span', { style: 'line-height: 28px' }, 'copies,'))),",
+		"h('span', null, 'depending on how much work waits.')",
 		"'Lowest copies stay up even when idle. Highest is the most rig-roll will start.'",
 		"'Always run',", "'copies until you switch back to ' + SCALE_DECIDES + '.'",
 		"btn('Save', 'Save how many copies of ' + mem.displayName + ' run', () => saveScale(mem), !changed || bad, true)",
