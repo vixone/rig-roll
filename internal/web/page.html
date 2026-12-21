@@ -903,7 +903,7 @@ function fileRow(path) {
   return h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 6px 6px 10px; border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17' },
     icon(I.file, 14, { stroke: '#9AA6BA' }),
     h('span', { class: 'mono', title: path, style: 'font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap' }, path),
-    !label ? null : h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/reveal', { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px' },
+    !label ? (S.app && S.app.container ? h('span', { class: 'reveal-docker', style: 'font-size: 12px; color: #9AA6BA' }, DOCKER_REVEAL) : null) : h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/reveal', { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px' },
       (shown ? 'Shown in ' : 'Show in ') + label.replace(/^Show in /, '')));
 }
 // notesNewestFirst gives a copy of the notes with the newest first.
@@ -2916,9 +2916,28 @@ function rebuildWaits(a) {
   const n = a.waitingStages || 0;
   return n > 0 ? 'Rebuild waits for ' + n + (n === 1 ? ' stage' : ' stages') : 'Rebuild starts soon';
 }
+// Inside Docker (S.app.container) three things work another way; the page
+// says so in these words.
+const DOCKER_UPDATE = 'Update by rebuilding the image: git pull, then docker compose up --build';
+const DOCKER_REVEAL = 'Show in folder does not work inside Docker. Open the project folder on your computer.';
+const DOCKER_BROWSER = 'rig-roll runs inside Docker, so it cannot open a browser for you. Open the addresses members give you in your own browser; of the container, only this page\'s address reaches it.';
+// imageButton stands for Rebuild in a container that has no rig-roll
+// source: updating there means rebuilding the image.
+function imageButton() {
+  return h('div', { style: 'position: relative' },
+    h('button', { class: 'hv', id: 'app-image', onclick: () => { S.appOpen = !S.appOpen; render(); }, 'aria-expanded': String(!!S.appOpen), title: DOCKER_UPDATE,
+      style: 'display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid #334056; color: #9AA6BA; background: #101622' }, 'In Docker'),
+    S.appOpen ? h('div', { role: 'dialog', 'aria-label': 'rig-roll in Docker', style: 'position: absolute; right: 0; top: 38px; z-index: 50; width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
+      h('div', { style: 'font-weight: 600' }, 'rig-roll in Docker'),
+      h('div', { id: 'docker-update', style: 'font-size: 13px' }, DOCKER_UPDATE + '.'),
+      h('div', { id: 'docker-browser', style: 'font-size: 12px; color: #9AA6BA' }, DOCKER_BROWSER),
+      h('div', { style: 'display: flex; justify-content: flex-end' },
+        h('button', { class: 'hv', onclick: () => { S.appOpen = false; render(); }, style: 'height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #101622; color: #E6EBF4' }, 'Close'))) : null);
+}
 function appButton() {
   const a = S.app;
   if (!a) return null;
+  if (a.container && !a.source) return imageButton();
   const busy = a.state === 'building' || a.state === 'restarting';
   const fresh = a.newer > 0 || a.dirty;
   const label = busy ? rebuildStep(a, stepSecs(a.step || a.state)) : a.state === 'failed' ? 'Build failed' : a.pending ? rebuildWaits(a) : a.newer > 0 ? 'Update · ' + a.newer + ' new' : 'Rebuild';
@@ -2946,6 +2965,7 @@ function appPanel(a, busy) {
       h('span', { id: 'app-waits', style: 'flex: 1' }, rebuildWaits(a) + ', set by ' + (a.pendingBy || 'a Lead') + '. No new stage starts until rig-roll has restarted; the line goes on by itself after that, or at once if you cancel.' + (a.waitingOn && a.waitingOn.length ? ' Waiting on: ' + a.waitingOn.join('; ') + '.' : '')),
       h('button', { class: 'hv', id: 'app-cancel', onclick: cancelRebuild, style: 'height: 28px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #101622; color: #E6EBF4' }, 'Cancel')) : null,
     a.note ? h('div', { style: 'font-size: 12px; color: #9AA6BA' }, a.note) : null,
+    a.container ? h('div', { id: 'docker-browser', style: 'font-size: 12px; color: #9AA6BA' }, DOCKER_BROWSER) : null,
     a.state === 'failed' ? h('pre', { class: 'mono', style: 'margin: 0; max-height: 200px; overflow: auto; padding: 8px; border-radius: 6px; background: #0B0F17; font-size: 11px; color: #F87171; white-space: pre-wrap' }, a.output || 'The build failed.') : null,
     h('div', { style: 'display: flex; gap: 8px; justify-content: flex-end' },
       h('button', { class: 'hv', onclick: () => { S.appOpen = false; render(); }, style: 'height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #101622; color: #E6EBF4' }, 'Close'),

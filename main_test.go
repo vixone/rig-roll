@@ -83,3 +83,57 @@ func TestBuildsForEverySystem(t *testing.T) {
 		}
 	}
 }
+
+// Inside Docker the server listens on every address, but members and the
+// command line still call it on 127.0.0.1.
+func TestListeningOnEveryAddressCallsBackInside(t *testing.T) {
+	for _, bind := range []string{"0.0.0.0:0", ":0"} {
+		ln, addr, err := listenAt(bind, 4600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ln.Close()
+		if !strings.HasPrefix(addr, "127.0.0.1:") || strings.HasSuffix(addr, ":0") || strings.HasSuffix(addr, ":4600") {
+			t.Errorf("%s: address %q", bind, addr)
+		}
+	}
+	ln, addr, err := listenAt("127.0.0.1:0", 4600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln.Close()
+	if !strings.HasPrefix(addr, "127.0.0.1:") || strings.HasSuffix(addr, ":0") {
+		t.Errorf("address %q", addr)
+	}
+}
+
+func TestServeFlagsForDocker(t *testing.T) {
+	sf, err := parseServe("serve", []string{"--listen", "0.0.0.0:4600", "--allow-host", "127.0.0.1:4600"})
+	if err != nil || sf.listen != "0.0.0.0:4600" || sf.allow != "127.0.0.1:4600" {
+		t.Fatalf("%+v %v", sf, err)
+	}
+	for _, bad := range [][]string{
+		{"--port", "4600", "--listen", "0.0.0.0:4600"},
+		{"--listen", "0.0.0.0"},
+		{"--allow-host", "127.0.0.1"},
+		{"--allow-host", ":4600"},
+		{"--allow-host", "127.0.0.1:x"},
+	} {
+		if _, err := parseServe("serve", bad); err == nil {
+			t.Errorf("%v: no error", bad)
+		}
+	}
+	// Without the flags nothing changes.
+	sf, err = parseServe("serve", nil)
+	if err != nil || sf.listen != "" || sf.allow != "" || sf.port != 4600 {
+		t.Fatalf("%+v %v", sf, err)
+	}
+	si := serverInfo{Addr: "127.0.0.1:4600"}
+	if si.page() != "http://127.0.0.1:4600" {
+		t.Error(si.page())
+	}
+	si = serverInfo{Addr: "127.0.0.1:4600", Allow: "127.0.0.1:8080"}
+	if si.page() != "http://127.0.0.1:8080" {
+		t.Error(si.page())
+	}
+}

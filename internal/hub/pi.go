@@ -136,7 +136,7 @@ func (h *Hub) CheckSetup() Setup {
 	}
 	s.NodeOK = s.Node != "" && atLeast(s.Node, MinNode)
 	s.Install = "npm install -g --ignore-scripts " + PiPackage
-	s.SignIn = "pi --agent-dir " + quote(h.AgentDir()) + "   (then type /login)"
+	s.SignIn = signInCommand(h.AgentDir(), os.Getenv("RIGROLL_DOCKER") == "1")
 	own := filepath.Join(h.AgentDir(), "auth.json")
 	switch fi, err := os.Lstat(own); {
 	case err == nil && fi.Mode()&os.ModeSymlink != 0:
@@ -170,6 +170,17 @@ func envKey() bool {
 		}
 	}
 	return false
+}
+
+// signInCommand is the command that signs Pi in for rig-roll alone. In the
+// Docker image it runs inside the container, from the folder of the
+// compose file on the owner's computer.
+func signInCommand(agentDir string, container bool) string {
+	c := "pi --agent-dir " + quote(agentDir) + "   (then type /login)"
+	if container {
+		c = "docker compose exec -it rig-roll " + c
+	}
+	return c
 }
 
 func quote(p string) string {

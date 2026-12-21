@@ -41,6 +41,14 @@ const CSP = "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-i
 type Server struct {
 	Hub   *hub.Hub
 	Host  string // the address the page is reached at, e.g. 127.0.0.1:4600
+	// AllowHost is the address the browser uses when it is not Host: in a
+	// container the server listens inside and the browser comes through a
+	// published port (serve --allow-host). Host stays served, for the
+	// members' tools and the command line inside. "" when unused.
+	AllowHost string
+	// Container says the server runs inside Docker (RIGROLL_DOCKER=1): the
+	// page then says what works another way there.
+	Container bool
 	Token string // for the command line's stop
 	Stop  func() // called by POST /api/shutdown
 	// Builder is the hub's builder agent; its tools call back with
@@ -145,8 +153,8 @@ func (s *Server) Handler() http.Handler {
 // guard refuses a request for another host, and a change that does not
 // come from the page itself.
 func (s *Server) guard(w http.ResponseWriter, r *http.Request) {
-	if r.Host != s.Host {
-		reply(w, http.StatusForbidden, map[string]string{"error": "This server only answers at " + s.Host + "."})
+	if !s.ownHost(r.Host) {
+		reply(w, http.StatusForbidden, map[string]string{"error": "This server only answers at " + s.browserHost() + "."})
 		return
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -155,12 +163,26 @@ func (s *Server) guard(w http.ResponseWriter, r *http.Request) {
 	// instead of the page's Origin.
 	tokened := r.URL.Path == "/api/shutdown" || strings.HasPrefix(r.URL.Path, "/api/agent/") || strings.HasPrefix(r.URL.Path, "/api/builder/tool/")
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && !tokened {
-		if r.Header.Get("Origin") != "http://"+s.Host {
+		if o := r.Header.Get("Origin"); !strings.HasPrefix(o, "http://") || !s.ownHost(strings.TrimPrefix(o, "http://")) {
 			reply(w, http.StatusForbidden, map[string]string{"error": "Only rig-roll's own page can change things here."})
 			return
 		}
 	}
 	s.mux.ServeHTTP(w, r)
+}
+
+// ownHost says whether host is an address this server answers at: its
+// own, or the allowed one.
+func (s *Server) ownHost(host string) bool {
+	return host == s.Host || (s.AllowHost != "" && host == s.AllowHost)
+}
+
+// browserHost is the address the owner's browser reaches the page at.
+func (s *Server) browserHost() string {
+	if s.AllowHost != "" {
+		return s.AllowHost
+	}
+	return s.Host
 }
 
 func (s *Server) page(w http.ResponseWriter, r *http.Request) {
@@ -274,7 +296,7 @@ func (s *Server) factory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := FactoryView{Summary: f.Summary(), Items: f.Items(), StateDir: f.Dir(),
-		RevealLabel: platform.RevealLabel(), Address: s.Host + "/f/" + f.ID, LeadAsk: askList(f)}
+		RevealLabel: platform.RevealLabel(), Address: s.browserHost() + "/f/" + f.ID, LeadAsk: askList(f)}
 	if v.Items == nil {
 		v.Items = []*factory.ItemSummary{}
 	}
@@ -900,6 +922,8 @@ type AppStatus struct {
 	Waits         string `json:"waits,omitempty"`
 	// Page names the page this server serves (pageVersion).
 	Page string `json:"page"`
+	// Container says the server runs in its Docker image.
+	Container bool `json:"container,omitempty"`
 }
 
 func (s *Server) app() AppStatus {
@@ -910,6 +934,7 @@ func (s *Server) app() AppStatus {
 		a.Status = s.Update.Status()
 	}
 	a.Page = pageVersion
+	a.Container = s.Container
 	a.Note = s.Hub.RebuildNote()
 	if p := s.pendingRebuild(); p != nil {
 		a.Pending, a.PendingBy, a.WaitingOn = true, p.by, s.Hub.Busy()

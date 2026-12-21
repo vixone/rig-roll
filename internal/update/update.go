@@ -55,6 +55,9 @@ type Updater struct {
 	Source  string // rig-roll's checkout; empty when unknown
 	Running Build
 	Restart func() // stops the server, which then starts Exe again
+	// Container says rig-roll runs in its Docker image: without a source
+	// there, updating means rebuilding the image.
+	Container bool
 
 	mu     sync.Mutex
 	state  string
@@ -92,7 +95,9 @@ func New(exe, sourceFile string, restart func()) *Updater {
 // SourceDir is rig-roll's checkout, the folder of sourceFile (a file of
 // package main as the compiler saw it), or "" when that is not rig-roll.
 func SourceDir(sourceFile string) string {
-	if sourceFile == "" {
+	// A binary built with -trimpath (the Docker image) has only a relative
+	// path, which says nothing about where the checkout is.
+	if sourceFile == "" || !filepath.IsAbs(sourceFile) {
 		return ""
 	}
 	if dir := filepath.Dir(sourceFile); isRigRoll(dir) {
@@ -100,6 +105,22 @@ func SourceDir(sourceFile string) string {
 	}
 	return ""
 }
+
+// SourceFrom is rig-roll's checkout: the folder dir names (RIGROLL_SOURCE)
+// when it is set, else what SourceDir finds from sourceFile.
+func SourceFrom(dir, sourceFile string) string {
+	if dir != "" {
+		abs, err := filepath.Abs(dir)
+		if err != nil {
+			return ""
+		}
+		return SourceDir(filepath.Join(abs, "main.go"))
+	}
+	return SourceDir(sourceFile)
+}
+
+// ImageUpdate is how rig-roll is updated in its Docker image.
+const ImageUpdate = "git pull, then docker compose up --build"
 
 func isRigRoll(dir string) bool {
 	b, err := os.ReadFile(filepath.Join(dir, "go.mod"))
@@ -122,6 +143,10 @@ func (u *Updater) Status() Status {
 	u.mu.Lock()
 	st := Status{Running: u.Running, Source: u.Source, State: u.state, Step: u.step, Output: u.output, Newer: -1}
 	u.mu.Unlock()
+	if u.Source == "" && u.Container {
+		st.Error = "This container has no rig-roll source to build from. Update by rebuilding the image: " + ImageUpdate + "."
+		return st
+	}
 	if u.Source == "" {
 		st.Error = "rig-roll does not know where its source is. Build it once by hand from its checkout: go build -o " + u.Exe + " ."
 		return st
