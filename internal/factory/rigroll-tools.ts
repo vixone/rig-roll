@@ -225,16 +225,25 @@ export default function (pi: any) {
 		name: "task_move",
 		label: "Move a task in line",
 		description:
-			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order.",
+			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order. With lane instead of where, move a task to another lane by hand (waiting, blocked, planning, building, reviewing, lead, owner, merging, done, stopped): say the lane you saw it in as seen; a move that would stop a member's stage is refused until you add sure true; blocked needs need, the task it waits for; a work lane takes stage, or its first stage.",
 		promptSnippet: "Change the order of waiting tasks",
 		parameters: {
 			type: "object",
 			properties: {
 				id: str("The task to move, e.g. T-7"),
-				where: { type: "string", enum: ["first", "last", "before", "after"], description: "Where it goes" },
+				where: { type: "string", enum: ["first", "last", "before", "after"], description: "Where it goes in line (or give lane)" },
 				ref: opt("The other task, with before or after, e.g. T-5"),
+				lane: {
+					type: "string",
+					enum: ["waiting", "blocked", "planning", "building", "reviewing", "lead", "owner", "merging", "done", "stopped"],
+					description: "Move the task to this lane by hand instead (optional)",
+				},
+				seen: opt("With lane: the lane you saw the task in; a task that moved meanwhile is not moved"),
+				stage: opt("With a work lane: the stage to run, e.g. review"),
+				need: opt("With lane blocked: the task it waits for, e.g. T-5"),
+				sure: { type: "boolean", description: "With lane: go on although a member's stage on the task stops" },
 			},
-			required: ["id", "where"],
+			required: ["id"],
 		},
 		async execute(_id: string, p: any) {
 			return text(await call("task_move", p));

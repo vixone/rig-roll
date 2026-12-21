@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sync/atomic"
 	"time"
 
 	"rigroll/internal/platform"
@@ -70,6 +71,16 @@ func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), CheckTimeout)
 	defer cancel()
+	// A move by hand stops the task's check (lanes.go, rule e).
+	var cut atomic.Bool
+	f.mu.Lock()
+	f.checkStop[conv] = func() { cut.Store(true); cancel() }
+	f.mu.Unlock()
+	defer func() {
+		f.mu.Lock()
+		delete(f.checkStop, conv)
+		f.mu.Unlock()
+	}()
 	go func() {
 		select {
 		case <-f.closed:
@@ -88,8 +99,8 @@ func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 	var out tailBuffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()
-	if f.isClosed() {
-		return nil
+	if f.isClosed() || cut.Load() {
+		return nil // stopped: it runs again
 	}
 	r.Seconds = time.Since(start).Round(100 * time.Millisecond).Seconds()
 	r.Output = out.String()
@@ -225,7 +236,7 @@ func (f *Factory) Recheck(id string) error {
 		f.mu.Lock()
 		if it := f.items[id]; it != nil {
 			it.Checking = false
-			if r == nil && f.isClosed() {
+			if r == nil && (f.isClosed() || it.CheckStopped) {
 				it.CheckStopped = true // stopped by a restart
 			}
 			if d := it.pending(); d != nil && d.Kind == "merge" {

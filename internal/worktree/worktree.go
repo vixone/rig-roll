@@ -237,6 +237,9 @@ func checkBranch(dir, name string) error {
 	return nil
 }
 
+// BranchExists says whether a branch is in the repository.
+func BranchExists(dir, branch string) bool { return branchExists(dir, branch) }
+
 func branchExists(dir, branch string) bool {
 	_, err := git(dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
 	return err == nil

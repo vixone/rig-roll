@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"rigroll/internal/store"
 )
@@ -46,6 +47,8 @@ type LeadTurn struct {
 	Cut bool `json:"cut,omitempty"`
 	// Images is set when pictures go with the piece (lead-mail/<id>.json).
 	Images bool `json:"images,omitempty"`
+	// Began is when the Lead was given the turn.
+	Began string `json:"began,omitempty"`
 }
 
 // LeadCut is a piece the Lead had been given and not answered when the
@@ -194,7 +197,20 @@ func (f *Factory) orphan(t *LeadTurn) bool {
 	if it == nil || it.Run == nil || it.State == "done" || it.Run.Paused != "" {
 		return true
 	}
-	if !inList(f.st.Queue, t.Task) && !inList(f.st.Active, t.Task) {
+	if it.Lane == "" {
+		// Not seated yet (a task made by hand in a test): the old rule.
+		if !inList(f.st.Queue, t.Task) && !inList(f.st.Active, t.Task) {
+			return true
+		}
+		return turnStep[t.Kind] != it.Run.Step
+	}
+	// A run's turn is kept while its task sits in the lane the turn is
+	// for, at that step; the watchdog sees that the run asks it (lanes).
+	if t.Kind == "stage" {
+		if !workLane(it.Lane) && it.Lane != LaneLead {
+			return true
+		}
+	} else if it.Lane != LaneLead {
 		return true
 	}
 	return turnStep[t.Kind] != it.Run.Step
@@ -282,6 +298,7 @@ func (f *Factory) leadLoop() {
 			continue
 		}
 		t.Running = true
+		t.Began = time.Now().UTC().Format(time.RFC3339Nano)
 		f.saveState()
 		f.leadChanged(t.Task)
 		lead := f.member(f.def.Foreman)
@@ -324,6 +341,11 @@ func (f *Factory) leadLoop() {
 		f.removeTurn(turn.ID)
 		ch := f.leadWait[turn.ID]
 		delete(f.leadWait, turn.ID)
+		if it := f.items[turn.Task]; ch == nil && it != nil && driven(turn.Kind) {
+			// The task moved while the Lead was on it: no run waits.
+			f.logMove(MoveLine{Task: it.ID, From: it.Lane, To: it.Lane, Who: "rig-roll", Gen: it.Gen,
+				Why: "Dropped a late Lead answer (" + turnWords(turn.Kind) + ", " + turn.ID + "): the task moved while the Lead was on it."})
+		}
 		f.saveState()
 		f.leadChanged(turn.Task)
 		f.mu.Unlock()
@@ -401,7 +423,7 @@ func (f *Factory) leadTurn(task, kind, prompt string, images []Image, follow boo
 	f.mu.Lock()
 	var t *LeadTurn
 	for _, x := range f.st.LeadQueue {
-		if x.Task == task && x.Kind == kind && driven(x.Kind) && f.leadWait[x.ID] == nil {
+		if x.Task == task && x.Kind == kind && driven(x.Kind) && f.leadWait[x.ID] == nil && !x.Running {
 			t = x
 			break
 		}

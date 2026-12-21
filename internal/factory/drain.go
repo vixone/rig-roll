@@ -69,7 +69,7 @@ func (f *Factory) DrainStages() int {
 }
 
 func (f *Factory) drainStages() int {
-	n := len(f.busy)
+	n := len(f.busy) + len(f.ending)
 	for _, t := range f.st.LeadQueue {
 		if t.Task != "" {
 			n++
