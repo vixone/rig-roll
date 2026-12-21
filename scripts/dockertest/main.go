@@ -376,7 +376,7 @@ func (t *try) noSource(fid string) error {
 	}
 	say("hub_rebuild answers: %s", words)
 	// The page, in the container's own browser: "In Docker", no Rebuild.
-	snap, err := t.exec(`cd /tmp && echo '{"browser":{"isolated":true,"launchOptions":{"headless":true}}}' > pw.json && timeout 120 playwright-cli -s=dt --config=pw.json open http://127.0.0.1:4600/ >/dev/null && sleep 2 && timeout 60 playwright-cli -s=dt snapshot >/dev/null; cat .playwright-cli/*.yml | tail -400; timeout 30 playwright-cli -s=dt close >/dev/null 2>&1; true`)
+	snap, err := t.exec(`cd /tmp && echo '{"browser":{"isolated":true,"launchOptions":{"headless":true}}}' > pw.json && timeout 120 playwright-cli -s=dt --config=pw.json open http://127.0.0.1:4600/ >/dev/null; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; timeout 60 playwright-cli -s=dt snapshot --filename=snap.yml >/dev/null; grep -q "In Docker" snap.yml && break; done; cat snap.yml; timeout 30 playwright-cli -s=dt close >/dev/null 2>&1; true`)
 	if err != nil {
 		return err
 	}
