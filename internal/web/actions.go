@@ -196,6 +196,9 @@ func init() {
 				if err := c.needTarget(); err != nil {
 					return "", err
 				}
+				if c.f.RoleOf(c.target()) == c.f.Lead() && (c.a.ToolsOff != nil || len(c.a.Sections) > 0) {
+					return "", errors.New("You are the Lead: you cannot change your own tools or prompt; the owner can, on your tab.")
+				}
 				p := factory.MemberPatch{DisplayName: c.a.DisplayName, Model: c.a.Model, Thinking: c.a.Thinking, ToolsOff: c.a.ToolsOff, Sections: c.a.Sections}
 				if len(patched(c.a)) == 0 {
 					return "", errors.New("Say what to change: model, thinking, displayName, toolsOff or sections.")

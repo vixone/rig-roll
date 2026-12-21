@@ -1,8 +1,10 @@
 package factory
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 )
 
@@ -105,7 +107,7 @@ func (f *Factory) AskApproval(action, question, reason, args string, evidence []
 	question, reason = strings.TrimSpace(question), strings.TrimSpace(reason)
 	f.mu.Lock()
 	for _, c := range f.openCards() {
-		if c.d.Kind == "approve" && c.d.Action == action && c.d.Args == args {
+		if c.d.Kind == "approve" && c.d.Action == action && sameCall(c.d.Args, args) {
 			f.mu.Unlock()
 			return fmt.Sprintf("This waits on the owner already, on card %s (%s). Do not ask again; you are told when they answer.", c.d.ID, c.item.ID), nil
 		}
@@ -122,6 +124,21 @@ func (f *Factory) AskApproval(action, question, reason, args string, evidence []
 	f.mu.Unlock()
 	f.LeadDid("The Lead asks you to approve: " + question + " (" + did + "). Reason: " + reason)
 	return fmt.Sprintf("This needs the owner's Yes, so rig-roll put it to them on card %s (%s). Nothing is done until they answer; you are told then. Do not ask again, and do not answer that card.", did, id), nil
+}
+
+// sameCall says whether two calls ask for the same thing: the same
+// arguments, whatever reason the Lead gave.
+func sameCall(a, b string) bool {
+	if a == b {
+		return true
+	}
+	var x, y map[string]any
+	if json.Unmarshal([]byte(a), &x) != nil || json.Unmarshal([]byte(b), &y) != nil {
+		return false
+	}
+	delete(x, "reason")
+	delete(y, "reason")
+	return reflect.DeepEqual(x, y)
 }
 
 // approved is what an answer on an approve card does, outside the lock.

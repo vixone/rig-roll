@@ -234,6 +234,11 @@ func TestTheLeadsGuards(t *testing.T) {
 	e.refused("team_seat", map[string]any{"action": "scale", "member": "builder", "count": 0, "anyway": true, "reason": "x"},
 		"Builder works the build stage of the blueprint, so the Lead cannot fix it at 0 copies")
 	e.refused("team_seat", map[string]any{"action": "scale", "member": "builder", "count": 3, "reason": "x"}, "To go past them, use team_seat (action scale) with anyway true")
+	e.refused("team_seat", map[string]any{"action": "set", "member": "lead", "toolsOff": []string{"team_seat"}, "reason": "x"},
+		"You are the Lead: you cannot change your own tools or prompt; the owner can, on your tab.")
+	e.refused("team_seat", map[string]any{"action": "set", "member": "lead", "sections": map[string]string{"role": "x"}, "reason": "x"},
+		"You are the Lead: you cannot change your own tools or prompt")
+	e.lead("team_seat", map[string]any{"action": "set", "member": "lead", "thinking": "high", "reason": "harder thinking"})
 	e.refused("team_card", map[string]any{"action": "answer", "card": "D-9", "answer": "yes", "reason": "x"}, "There is no decision D-9.")
 }
 
@@ -255,6 +260,10 @@ func TestApproveCards(t *testing.T) {
 	}
 	if again := e.lead("team_settings", money); !strings.Contains(again, "waits on the owner already, on card "+card) {
 		t.Fatalf("second call: %s", again)
+	}
+	reworded := map[string]any{"reason": "a long run, today", "spendLimit": 25, "action": "money"}
+	if again := e.lead("team_settings", reworded); !strings.Contains(again, "waits on the owner already, on card "+card) {
+		t.Fatalf("reworded call: %s", again)
 	}
 	e.activity("The Lead asks you to approve: changed the money settings (daily limit $25) (" + card + "). Reason: a long run today")
 	e.refused("team_card", map[string]any{"action": "answer", "card": card, "answer": "yes", "reason": "x"}, "Only the owner answers it")
