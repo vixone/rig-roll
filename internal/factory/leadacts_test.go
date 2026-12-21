@@ -123,7 +123,7 @@ func TestApproveCardRunsOnlyOnTheOwnersYes(t *testing.T) {
 		t.Fatalf("ran %q", got)
 	}
 	waitFor(t, "the result", func() bool {
-		return strings.Contains(item(t, f, "C-1").Decisions[0].Result, "The owner said Yes to D-1 (The Lead asks to: remove the team). Done: done it")
+		return strings.Contains(item(t, f, "C-1").Decisions[0].Result, "The owner said Yes to D-1 (The Lead asks: remove the team?). Done: done it")
 	})
 	// A new call after the answer is a new card; No runs nothing.
 	if out, _ := f.AskApproval("team.delete", "remove the team", "again", `{"action":"delete_team"}`, nil); !strings.Contains(out, "card D-2") {

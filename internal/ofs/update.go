@@ -140,6 +140,15 @@ func problemsText(err error) string {
 	return "\n" + strings.Join(lines, "\n")
 }
 
+// Label names the file for the owner: "Builder (workers/builder/worker.md)",
+// or only its path when it is no worker's.
+func (f FileUpdate) Label() string {
+	if f.Worker == "" {
+		return f.Path
+	}
+	return displayName(f.Worker) + " (" + f.Path + ")"
+}
+
 // mergeWorker is one worker's new worker.md, or nil when it stays as it is.
 func mergeWorker(name, rel string, src, live []byte, prompts bool) (*FileUpdate, error) {
 	sfront, sbody, err := splitFront(string(src))
