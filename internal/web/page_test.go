@@ -215,14 +215,14 @@ func TestOpeningAWaitingItemLeavesChatFullScreen(t *testing.T) {
 function syncAddress() {}
 function enter() {}
 function hubLead(id) { return id === 'a' ? 'lead' : ''; }
-const S = { fid: '', open: {}, items: {}, m: '', chatFull: true, showList: false, showChat: false };
+const S = { fid: '', open: {}, items: {}, m: '', mode: 'chat' };
 ` + fn(t, src, "showColumns") + fn(t, src, "openFactory") + `
 openFactory('a', '', '');
-const kept = [S.chatFull, S.showList, S.showChat].join();
+const kept = S.mode;
 openFactory('a', '', 'T-7');
-console.log(kept + ' | ' + [S.chatFull, S.showList, S.showChat].join() + ' | ' + S.open.lead + ' ' + S.reveal);
+console.log(kept + ' | ' + S.mode + ' | ' + S.open.lead + ' ' + S.reveal);
 `
-	if got := node(t, js); got != "true,false,false | false,true,true | T-7 T-7" {
+	if got := node(t, js); got != "chat | tasks | T-7 T-7" {
 		t.Fatalf("layout after opening: %s", got)
 	}
 	if !strings.Contains(src, "S.reveal = ''") {
@@ -331,12 +331,12 @@ func TestOpenItemShowsTheColumns(t *testing.T) {
 	js := `
 let picked = '';
 function pickMember(name) { picked = name; }
-const S = { open: {}, chatFull: true, showList: false, showChat: false };
+const S = { open: {}, mode: 'chat' };
 ` + fn(t, src, "showColumns") + fn(t, src, "openItem") + `
 openItem('reviewer', 'R-17');
-console.log([S.chatFull, S.showList, S.showChat].join() + ' | ' + picked + ' ' + S.open.reviewer + ' ' + S.reveal);
+console.log(S.mode + ' | ' + picked + ' ' + S.open.reviewer + ' ' + S.reveal);
 `
-	if got := node(t, js); got != "false,true,true | reviewer R-17 R-17" {
+	if got := node(t, js); got != "tasks | reviewer R-17 R-17" {
 		t.Fatalf("after openItem: %s", got)
 	}
 }

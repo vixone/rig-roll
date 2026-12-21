@@ -240,31 +240,34 @@ New factory
 {{ factoryName }}
 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
 </button>
-<span class="addr" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px">{{ address }}</span>
+<!-- One switch with words beside the team's name (T-90, design A of the owner's top-bar mock): Tasks is the list, the centre and the chat; Chat is the chat alone. The view is in the address (?view=chat). The board (lanes L5) joins as a third entry. The address pill is gone: the browser shows the address. -->
+<div role="group" aria-label="View" style="display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid #232C3D; background: #0B0F17">
+<button class="hv" onClick="{{ showTasks }}" aria-pressed="{{ tasksOn }}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-size: 13px; background: {{ tasksBg }}; color: {{ tasksColor }}; font-weight: {{ tasksWeight }}">Tasks</button>
+<button class="hv" onClick="{{ showChatView }}" aria-pressed="{{ chatOn }}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-size: 13px; background: {{ chatBg }}; color: {{ chatColor }}; font-weight: {{ chatWeight }}">Chat</button>
+</div>
 <div style="flex: 1"></div>
 <!-- The working sign ("3 working: …", "Idle") was taken out of the top bar at the owner's word (T-60); the member tabs show who works. -->
 <!-- Scaling (T-44): when the scaling loop holds work back, a note in the same words as the held task's line; it opens the first held task. -->
-<!-- Scaling sign (T-46): always shown, worked out by the server; green on, yellow held, grey off. Opens Team size. -->
+<!-- The right side keeps what needs the owner or costs him (T-90), in order: Waiting on you (T-86), the held line, Auto, the money, Update, Settings. -->
+<sc-if value="{{ waitShown }}" hint-placeholder-val="{{ true }}">
+<button class="hv" style="display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid rgba(251,191,36,.5); color: #FCD34D; background: rgba(251,191,36,.12)"><span style="width: 7px; height: 7px; border-radius: 50%; background: #FBBF24"></span>1 waiting on you</button>
+</sc-if>
+<!-- Scaling sign (T-46, T-90): shown only while scaling holds work back (yellow) or is switched off (grey); in its normal state it is absent and Settings, Team size shows it. Opens Team size. -->
+<sc-if value="{{ scaleShown }}" hint-placeholder-val="{{ true }}">
 <button class="hv" onClick="{{ openScale }}" title="{{ scaleHint }}" style="max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid {{ scaleBorder }}; color: {{ scaleColor }}; background: {{ scaleBg }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ scaleText }}</button>
+</sc-if>
 <button class="hv" onClick="{{ openMission }}" title="{{ missionHint }}" style="max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid rgba(74,222,128,.5); color: #4ADE80; background: rgba(74,222,128,.12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ missionText }}</button>
 <sc-if value="{{ heldShown }}" hint-placeholder-val="{{ true }}">
 <button class="hv" title="{{ heldText }}" style="max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ heldText }}</button>
 </sc-if>
+<button class="hv" aria-pressed="true" title="Auto mode: the team goes on without asking, except when really blocked" style="height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid #4ADE80; color: #4ADE80; background: rgba(74,222,128,.12)">Auto: on</button>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">{{ spend }} today</span>
-<div style="display: flex; gap: 4px">
-<button class="hv" onClick="{{ toggleList }}" aria-label="Show or hide the list" aria-pressed="{{ showList }}" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: {{ listBtnBg }}">
-<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg>
-</button>
-<button class="hv" onClick="{{ toggleChat }}" aria-label="Show or hide the chat" aria-pressed="{{ showChat }}" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: {{ chatBtnBg }}">
-<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16"></path></svg>
-</button>
-<button class="hv" onClick="{{ toggleFull }}" aria-label="Chat full screen" aria-pressed="{{ chatFull }}" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: {{ fullBtnBg }}">
-<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
-</button>
-<button class="hv" onClick="{{ openSettings }}" aria-label="Settings" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: 8px; border-radius: 8px; border: 1px solid #232C3D; background: #101622">
+<sc-if value="{{ waitShown }}" hint-placeholder-val="{{ true }}">
+<button class="hv" style="display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid rgba(251,191,36,.5); color: #FCD34D; background: rgba(251,191,36,.12)"><span style="width: 7px; height: 7px; border-radius: 50%; background: #FBBF24"></span>Update · 2 new</button>
+</sc-if>
+<button class="hv" onClick="{{ openSettings }}" aria-label="Settings" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622">
 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"></path><circle cx="15" cy="6" r="2.5"></circle><circle cx="9" cy="12" r="2.5"></circle><circle cx="17" cy="18" r="2.5"></circle></svg>
 </button>
-</div>
 </header>
 
 <nav aria-label="Team members" style="display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #0E131D">
@@ -420,6 +423,10 @@ Models
 <button class="hv" onClick="{{ openSettings }}" aria-label="Change model" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #C3CCDA">
 pi · {{ memberModel }}
 <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+</button>
+<!-- Full screen from the chat itself (T-90): Tasks → Chat, Chat → Tasks; the same view as the switch. -->
+<button class="hv" onClick="{{ toggleFull }}" title="{{ fullWord }}" aria-label="{{ fullWord }}" aria-pressed="{{ chatFull }}" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2B3548; background: {{ fullBtnBg }}">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
 </button>
 </div>
 <!-- Scaling (T-44): the role's copies as chips, then the control to set the count by hand. Not on the Lead. -->
@@ -1115,7 +1122,7 @@ open: { lead: 'C-3', analyst: 'F-2', builder: 'T-4', reviewer: 'R-1' },
 filter: 'all', answers: {}, otherOpen: false, otherText: '',
 extra: {}, draft: '', replying: false,
 modal: false, tpl: 'starter', newName: '', newFolder: '~/code/', nameError: false, step: -1,
-made: [], showList: true, showChat: true, chatFull: false,
+made: [], mode: 'tasks',
 settings: null, switcher: false, swFid: null,
 names: {}, models: {}, think: {}, prompts: {}, toolsOff: {},
 threadExtra: {}, closed: {}, post: '', notesGone: {}, toolView: 'names', mentionIdx: 0, mentionHide: false, atts: [], revealed: {}, secs: {},
@@ -1434,7 +1441,7 @@ const aboutOn = !!cur0 && !st.aboutOff[aboutKey];
 const newChip = m === 'lead' && !aboutOn;
 const model = st.models[mk] || role.model;
 const think = st.think[mk] || 'medium';
-const full = st.chatFull;
+const full = st.mode === 'chat';
 const hasThread = !!cur0 && m === 'lead';
 const peopleIds = hasThread ? (cur0.id === 'C-1' ? ['lead', 'analyst'] : ['lead', 'analyst', 'builder']) : [];
 const mMatch = /(^|\s)@([\w-]*)$/.exec(st.post);
@@ -1580,9 +1587,9 @@ const at = shown.findIndex((it) => it.id === openId);
 const next = shown[Math.max(0, Math.min(shown.length - 1, at + (k === 'j' ? 1 : -1)))];
 this.setState((s) => ({ open: Object.assign({}, s.open, { [m]: next.id }), otherOpen: false }));
 }
-else if (k === '/') { this.setState((s) => (s.showChat || s.chatFull ? null : { showChat: true }), () => focus('say')); }
-else if (k === 't') this.setState({ m: 'lead', composing: true, otherOpen: false, showChat: true }, () => focus('say'));
-else if (k === 'f') this.setState((s) => ({ chatFull: !s.chatFull }));
+else if (k === '/') focus('say');
+else if (k === 't') this.setState({ m: 'lead', composing: true, otherOpen: false }, () => focus('say'));
+else if (k === 'f') this.setState((s) => ({ mode: s.mode === 'chat' ? 'tasks' : 'chat' }));
 else if (k === ',') this.setState({ settings: 'agent' });
 else if (k === 'g') this.gAt = Date.now();
 else if (k === 'h' && wasG) this.setState({ view: 'home' });
@@ -1699,7 +1706,6 @@ closeModal: () => { if (this.state.step < 0) this.setState({ modal: false }); },
 goHome: () => this.setState({ view: 'home' }),
 
 factoryName: fac.name,
-address: '127.0.0.1:4600/f/' + fac.id + '?m=' + m + (cur0 ? '&open=' + cur0.id : ''),
 openScale: () => this.setState({ settings: 'scale' }),
 openMission: () => this.setState({ settings: 'factory' }),
 missionText: 'Mission: rig-roll hub (mission-vuhq)',
@@ -1709,12 +1715,15 @@ scaleHint: fac.fresh ? 'rig-roll starts and stops copies of Builder and Reviewer
 scaleBorder: fac.fresh ? 'rgba(74,222,128,.5)' : 'rgba(251,191,36,.5)', scaleColor: fac.fresh ? '#4ADE80' : '#FCD34D', scaleBg: fac.fresh ? 'rgba(74,222,128,.12)' : 'rgba(251,191,36,.12)',
 heldShown: !fac.fresh, heldText: '1 task held. Waiting for Reviewer: the team is at its cap of 6 copies. Raise it in Factory config, or it goes on when a copy is free.',
 spend: fac.fresh ? '$0.00' : '$1.84',
-effList: st.showList && !full, showCentre: !full, effChat: st.showChat || full,
-showList: st.showList, showChat: st.showChat, chatFull: full,
-listBtnBg: st.showList && !full ? '#1F2A3D' : '#101622', chatBtnBg: st.showChat && !full ? '#1F2A3D' : '#101622', fullBtnBg: full ? '#1F2A3D' : '#101622',
-toggleList: () => this.setState((s) => ({ showList: s.chatFull ? true : !s.showList, chatFull: false })),
-toggleChat: () => this.setState((s) => ({ showChat: s.chatFull ? true : !s.showChat, chatFull: false })),
-toggleFull: () => this.setState((s) => ({ chatFull: !s.chatFull })),
+effList: !full, showCentre: !full, effChat: true, chatFull: full,
+scaleShown: !fac.fresh, waitShown: !fac.fresh,
+tasksOn: !full, chatOn: full,
+tasksBg: full ? 'transparent' : '#1F2A3D', chatBg: full ? '#1F2A3D' : 'transparent',
+tasksColor: full ? '#9AA6BA' : '#E6EBF4', chatColor: full ? '#E6EBF4' : '#9AA6BA',
+tasksWeight: full ? '400' : '600', chatWeight: full ? '600' : '400',
+showTasks: () => this.setState({ mode: 'tasks' }), showChatView: () => this.setState({ mode: 'chat' }),
+fullWord: full ? 'Back to tasks' : 'Full screen', fullBtnBg: full ? '#1F2A3D' : '#0B0F17',
+toggleFull: () => this.setState((s) => ({ mode: s.mode === 'chat' ? 'tasks' : 'chat' })),
 chatFlex: full ? '1 1 auto' : '0 0 400px', chatMax: full ? 'none' : '400px',
 chatPad: full ? 'max(16px, calc(50% - 380px))' : '16px',
 sayBorder: st.replying ? role.color : '#334056', sendLabel: st.replying ? 'Steer' : 'Send',
@@ -1823,7 +1832,7 @@ label: x[1], active: st.toolView === x[0], bg: st.toolView === x[0] ? '#E6EBF4' 
 pick: () => this.setState({ toolView: x[0] })
 })),
 cfgRows: [['Name', fac.name], ['Address', '127.0.0.1:4600/f/' + fac.id], ['Project folder', fac.folder], ['State folder', fac.folder + '/.rig-roll/'], ['Template', tplOf(fac.tpl).name], ['Members', roleIds.join(', ')], ['Mission in focus', 'mission-vuhq: rig-roll hub. A change reaches each member at its next turn: rig-roll restarts it with the new mission in its prompt.'], ['Team cap', '6 copies, the Lead included'], ['Stop idle copies after (minutes)', '10'], ['Slow down at (% of the daily limit)', '80'], ['Scaling', 'On: rig-roll adds copies when work waits, within each role\'s lowest and highest. Off: every role stays at its lowest; a copy that ends is still replaced.'], ['Agent runner', 'pi --mode rpc']].map((r) => ({ k: r[0], v: r[1] })),
-keyRows: [['1 to 9', 'Switch to that member'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new conversation with the Lead'], ['/', 'Type in the live session box'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['Esc', 'Close whatever is open']].map((r) => ({ keys: r[0], does: r[1] })),
+keyRows: [['1 to 9', 'Switch to that member'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new conversation with the Lead'], ['/', 'Type in the live session box'], ['F', 'Switch between Tasks and Chat'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['Esc', 'Close whatever is open']].map((r) => ({ keys: r[0], does: r[1] })),
 members,
 roleColor: role.color, memberName: role.name, memberModel: model, showScale: m !== 'lead',
 listTitle: role.list, listCount: String(shown.length), listEmpty: shown.length === 0,
@@ -1855,7 +1864,7 @@ onDraft: (ev) => this.setState({ draft: ev.target.value }),
 onDraftKey: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); this.send(aboutOn ? cur0.id : null, hasThread, newChip); } },
 send: () => this.send(aboutOn ? cur0.id : null, hasThread, newChip),
 isLead: m === 'lead', composing, newChip, newConvBorder: composing ? role.color : '#334056',
-newConv: () => this.setState({ composing: true, otherOpen: false, showChat: true }, () => { const el = document.getElementById('say'); if (el) el.focus(); }),
+newConv: () => this.setState({ composing: true, otherOpen: false }, () => { const el = document.getElementById('say'); if (el) el.focus(); }),
 emptyTitle: m === 'lead' ? 'New conversation' : role.name + ' has nothing open',
 emptyText: m === 'lead' ? 'A conversation is one thing you ask the team to do. Say what you want in the chat box. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + role.name + ' a part of a conversation. You can still message ' + role.name + ' directly in the chat.',
 aboutOn, aboutId: aboutOn ? cur0.id : '', aboutTitle: aboutOn ? cur0.title : '',
