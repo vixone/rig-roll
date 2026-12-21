@@ -203,6 +203,9 @@ func init() {
 		{Name: "task.edit_old", Tool: "task_edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started, or the title of a started one"},
 		{Name: "task.stop_old", Tool: "task_stop", Say: "stop a task"},
 		{Name: "task.move_old", Tool: "task_move", Route: "POST /api/f/{id}/items/{item}/move", Say: "move a task in line"},
+		// The owner's board moves a task to another lane by hand; the Lead's
+		// side is task_move with a lane (lanes.go moveByHand).
+		{Name: "task.lane", Tool: "task_move", Route: "POST /api/f/{id}/items/{item}/lane", Say: "move a task to another lane by hand"},
 		{Name: "task.list_old", Tool: "task_list", Read: true, Say: "see the line of tasks"},
 		{Name: "seat.scale_old", Tool: "scale_role", Say: "fix a member at a number of copies within its lowest and highest"},
 		// T-55's Remove this seat; seat_remove checks the guards itself

@@ -211,15 +211,50 @@ and `Active` are read for rule 5–6, then no longer written. A test loads a
 copy of today's .rig-roll (items + state.json) and checks that every open
 task gets exactly one lane and none is lost.
 
-## 8. The board (later)
+## 8. The board (built in T-99, L5)
 
-A full-screen view from the hub's factory page: one column per lane, left
-to right in the order of §2 (Done and Stopped folded at the right), tasks
-as cards (id, title, owner, `LaneWhy`, age in lane), a small mark and line
-for each `Needs`, drag a card to a lane to move it by hand (only to lanes
-the table allows; others are greyed). Note for
-docs/mockup/hub-and-factory.dc.html: add a "Board" button next to the task
-list and a board screen as above; built only after L1–L4.
+The look is the mock the owner approved, kept as docs/mockup/board.html.
+What was built:
+
+- **The view.** Board is the middle entry of the factory's top-bar switch,
+  Tasks | Board | Chat, kept in the address as `?view=board`. It takes the
+  full width: one column per lane, in the order of §2, with Done and
+  Stopped folded at the right as narrow rails that open on a click (an
+  opened rail draws its 30 newest cards and says "and N older ones").
+- **One read.** `GET /api/f/{id}/board` (`Factory.Board`, board.go) gives
+  the lanes in order with their names and who acts in each ("The Analyst",
+  "rig-roll starts it"), and every task with its lane, `LaneWhy`, who acts
+  next (a copy such as Builder-1, You, rig-roll; Merged or Closed in Done),
+  the time it came into the lane, the lanes a move by hand may take it to
+  (`laneMoves`, so the page keeps no copy of the table) and whether a card
+  of it waits on the owner. The page draws whatever lanes it is given: a
+  lane id it has never seen is a column like any other, for the Backlog
+  lane and the lanes named after a blueprint's stages that come later. On
+  the board the owner's lane reads "Waiting on you" and Blocked reads
+  "Blocked"; the Lead's tools keep `LaneName`.
+- **Cards.** Id, age in the lane, title (wrapped), who acts next with that
+  member's colour, and why. A card that waits on the owner has the yellow
+  edge in every lane but Done and Stopped, and its lane's header says "1
+  waits on you". All task text is set as text.
+- **Move to.** A menu in the card's top row (shown on hover or focus, in
+  place of the age) lists only the lanes the server allows. It sends
+  `POST /api/f/{id}/items/{item}/lane` `{lane, seen}` with the lane the card
+  showed; the route calls `moveByHand` as the owner (rule d holds). A move
+  that would stop a member's stage (rule a) answers 409 with `stops` and a
+  question; the page asks it ("Move it to Building anyway?") and sends the
+  move again with `sure`. Every other refusal is a toast with its plain
+  error. The route stands in the table of actions as `task.lane`; the
+  Lead's side is `task_move` with a lane.
+- **Live.** A move saves the task, which sends an item event on the
+  team's stream; the page reloads the board with the factory.
+- **The chat panel.** A click on a card opens its chat as a panel on the
+  right, the board still in view behind it: the chat of the copy at work on
+  the task, else the Lead's with the task open. Its header has the task's
+  title, "Show in Tasks", Close (or Escape), and the chat's own full-screen
+  button, which goes to the Chat view.
+- **Not built.** Drag and drop (the menu does the same, by mouse and by
+  keyboard), and the marks and lines for `Needs`: they wait for the build
+  that lets a task need another (L4).
 
 ## 9. Moves by hand
 
@@ -452,7 +487,7 @@ Every one of these goes through `track` in L1 (it is followed by a
   lane, removing the proof and seeing the repair, then the owner card.
 - **L4. Dependencies.** `Needs`, cycle check, tool fields, Edit form.
   Tests: unblock on merge, stay on No-merge, cycle refused, stopped need.
-- **L5. The board.** After the owner has seen a mockup.
+- **L5. The board.** Built in T-99 (§8), after the owner approved the mock.
 
 ## Open questions (with the recommended answer)
 

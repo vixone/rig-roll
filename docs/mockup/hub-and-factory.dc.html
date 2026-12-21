@@ -240,9 +240,10 @@ New factory
 {{ factoryName }}
 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
 </button>
-<!-- One switch with words beside the team's name (T-90, design A of the owner's top-bar mock): Tasks is the list, the centre and the chat; Chat is the chat alone. The view is in the address (?view=chat). The board (lanes L5) joins as a third entry. The address pill is gone: the browser shows the address. -->
+<!-- One switch with words beside the team's name (T-90, design A of the owner's top-bar mock): Tasks is the list, the centre and the chat; Board (T-99, lanes L5) is every task as a card in its lane over the whole width; Chat is the chat alone. The view is in the address (?view=board, ?view=chat). The address pill is gone: the browser shows the address. -->
 <div role="group" aria-label="View" style="display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid #232C3D; background: #0B0F17">
 <button class="hv" onClick="{{ showTasks }}" aria-pressed="{{ tasksOn }}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-size: 13px; background: {{ tasksBg }}; color: {{ tasksColor }}; font-weight: {{ tasksWeight }}">Tasks</button>
+<button class="hv" onClick="{{ showBoard }}" aria-pressed="{{ boardOn }}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-size: 13px; background: {{ boardBg }}; color: {{ boardColor }}; font-weight: {{ boardWeight }}">Board</button>
 <button class="hv" onClick="{{ showChatView }}" aria-pressed="{{ chatOn }}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-size: 13px; background: {{ chatBg }}; color: {{ chatColor }}; font-weight: {{ chatWeight }}">Chat</button>
 </div>
 <div style="flex: 1"></div>
@@ -289,6 +290,19 @@ Models
 </nav>
 
 <div class="panes" style="display: flex; flex: 1; min-height: 0">
+
+<!-- The board (T-99, lanes L5; the full look is docs/mockup/board.html): one column per lane the server lists, in its order and with its names; Done and Stopped folded at the right. A card shows its id, age in the lane, title, who acts next and why; one that waits on the owner has a yellow edge. Move to, in the card's top row, lists only the lanes a move by hand may take it to; a move that stops a member's stage asks first. A click on a card opens its chat as a panel on the right, with the full-screen button in its header. -->
+<sc-if value="{{ boardOn }}" hint-placeholder-val="{{ false }}">
+<main aria-label="Board" style="flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px">
+<section style="flex: 1 1 150px; min-width: 150px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between">Waiting to start <span style="color: #9AA6BA; font-weight: 400">1</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">rig-roll starts it</p>
+<article style="background: #121925; border: 1px solid #232C3D; border-radius: 8px; padding: 8px 10px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-12</span><span>4 min here</span></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">A setting for how many tasks may be open</h3><p style="margin: 0; font-size: 12px">rig-roll</p><p style="margin: 3px 0 0; font-size: 12px; color: #9AA6BA">Waiting for a free Analyst</p></article></section>
+<section style="flex: 1 1 150px; min-width: 150px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between">Building <span style="color: #9AA6BA; font-weight: 400">1</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">The Builder <span style="color: #FCD34D">· 1 waits on you</span></p>
+<article style="background: #121925; border: 1px solid rgba(251,191,36,.55); border-radius: 8px; padding: 8px 10px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-14</span><select aria-label="Move T-14 to another lane" style="height: 22px; font-size: 11px"><option>Move to</option><option>Planning</option><option>Reviewing</option><option>Waiting on the Lead</option><option>Waiting on you</option><option>Merging and check</option><option>Stopped</option></select></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">Hello command</h3><p style="margin: 0; font-size: 12px">Builder-1</p><p style="margin: 3px 0 0; font-size: 12px; color: #9AA6BA">Builder-1 asks: which flag name?</p></article></section>
+<section style="flex: 1 1 150px; min-width: 150px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between; color: #FCD34D">Waiting on you <span style="color: #9AA6BA; font-weight: 400">0</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">You</p><p style="font-size: 12px; color: #9AA6BA">Nothing here.</p></section>
+<section style="flex: 0 0 44px"><button style="writing-mode: vertical-rl; width: 44px; min-height: 190px; border: 1px solid #232C3D; border-radius: 8px; background: #0E131D; color: #9AA6BA">Done 23</button></section>
+<section style="flex: 0 0 44px"><button style="writing-mode: vertical-rl; width: 44px; min-height: 190px; border: 1px solid #232C3D; border-radius: 8px; background: #0E131D; color: #9AA6BA">Stopped 2</button></section>
+</main>
+</sc-if>
 
 <sc-if value="{{ effList }}" hint-placeholder-val="{{ true }}">
 <aside class="pane" style="flex: 0 0 320px; max-width: 320px; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D; background: #0E131D">
@@ -1472,7 +1486,7 @@ const aboutOn = !!cur0 && !st.aboutOff[aboutKey];
 const newChip = m === 'lead' && !aboutOn;
 const model = st.models[mk] || role.model;
 const think = st.think[mk] || 'medium';
-const full = st.mode === 'chat';
+const full = st.mode === 'chat', board = st.mode === 'board';
 const hasThread = !!cur0 && m === 'lead';
 const peopleIds = hasThread ? (cur0.id === 'C-1' ? ['lead', 'analyst'] : ['lead', 'analyst', 'builder']) : [];
 const mMatch = /(^|\s)@([\w-]*)$/.exec(st.post);
@@ -1746,12 +1760,14 @@ scaleHint: fac.fresh ? 'rig-roll starts and stops copies of Builder and Reviewer
 scaleBorder: fac.fresh ? 'rgba(74,222,128,.5)' : 'rgba(251,191,36,.5)', scaleColor: fac.fresh ? '#4ADE80' : '#FCD34D', scaleBg: fac.fresh ? 'rgba(74,222,128,.12)' : 'rgba(251,191,36,.12)',
 heldShown: !fac.fresh, heldText: '1 task held. Waiting for Reviewer: the team is at its cap of 6 copies. Raise it in Factory config, or it goes on when a copy is free.',
 spend: fac.fresh ? '$0.00' : '$1.84',
-effList: !full, showCentre: !full, effChat: true, chatFull: full,
+effList: !full && !board, showCentre: !full && !board, effChat: !board, chatFull: full,
 scaleShown: !fac.fresh, waitShown: !fac.fresh,
-tasksOn: !full, chatOn: full,
-tasksBg: full ? 'transparent' : '#1F2A3D', chatBg: full ? '#1F2A3D' : 'transparent',
-tasksColor: full ? '#9AA6BA' : '#E6EBF4', chatColor: full ? '#E6EBF4' : '#9AA6BA',
-tasksWeight: full ? '400' : '600', chatWeight: full ? '600' : '400',
+tasksOn: !full && !board, chatOn: full, boardOn: board,
+boardBg: board ? '#1F2A3D' : 'transparent', boardColor: board ? '#E6EBF4' : '#9AA6BA', boardWeight: board ? '600' : '400',
+showBoard: () => this.setState({ mode: 'board' }),
+tasksBg: full || board ? 'transparent' : '#1F2A3D', chatBg: full ? '#1F2A3D' : 'transparent',
+tasksColor: full || board ? '#9AA6BA' : '#E6EBF4', chatColor: full ? '#E6EBF4' : '#9AA6BA',
+tasksWeight: full || board ? '400' : '600', chatWeight: full ? '600' : '400',
 showTasks: () => this.setState({ mode: 'tasks' }), showChatView: () => this.setState({ mode: 'chat' }),
 fullWord: full ? 'Back to tasks' : 'Full screen', fullBtnBg: full ? '#1F2A3D' : '#0B0F17',
 toggleFull: () => this.setState((s) => ({ mode: s.mode === 'chat' ? 'tasks' : 'chat' })),

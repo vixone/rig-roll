@@ -547,6 +547,8 @@ There are two boxes (decision `.27`, changed by C-7).
 | `PUT /api/f/{id}/roles/{role}/scale` | `{pin: n|null, anyway, why}` or `{lowest, highest}`. A pin past highest without `anyway` answers 400 with `confirm`, the question the page asks |
 | `POST /api/f/{id}/waiting/{wait}/now` | `{copy}`: give an owner's message that waits for a free copy (W-n) to that copy at once |
 | `POST /api/f/{id}/export` | `{dir}` |
+| `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order with their names, and each task's lane, why, owner, time in the lane and the lanes a move by hand may take it to |
+| `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure` |
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 
@@ -555,8 +557,9 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 - Hub: top bar with counts, the "waiting for you" strip, factory cards with
   filters and the find box, the Templates column, New factory as the plain
   form (name, folder, template), home hotkeys `1`-`9`, `N`, `/`.
-- Factory page: top bar, member tabs, the three panes and their toggles, chat
-  full screen, the factory and member switcher, the "About" chip, Send, Steer
+- Factory page: top bar with the view switch Tasks | Board | Chat (the
+  Board is every task as a card in its lane, T-99), member tabs, the three
+  panes, chat full screen, the factory and member switcher, the "About" chip, Send, Steer
   and Stop, decision cards, all factory hotkeys.
 - Settings: Agent, Prompt, Tools and skills, Notes, Team models, Team size,
   Results, Factory config, Hotkeys and app.

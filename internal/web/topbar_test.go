@@ -25,13 +25,15 @@ func viewsJS(t *testing.T, src string) string {
 	return v + "\n" + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "viewSwitch") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "curOpenId")
 }
 
-// The switch beside the team's name has the words Tasks and Chat, marks the
-// chosen one, and a click on it changes the view and the address.
+// The switch beside the team's name has the words Tasks, Board and Chat,
+// Board in the middle, marks the chosen one, and a click on it changes the
+// view and the address.
 func TestTheViewSwitchHasWordsAndMarksTheView(t *testing.T) {
 	src := pageScript(t)
 	js := treeJS + viewsJS(t, src) + `
-let draws = 0, pushed = [];
+let draws = 0, pushed = [], boards = 0;
 function render() { draws++; }
+function loadBoard() { boards++; }
 const location = { pathname: '/f/team', search: '' };
 function syncAddress(push) { pushed.push(address() + (push ? ' push' : '')); }
 const S = { view: 'factory', fid: 'team', m: 'lead', open: { lead: 'T-3' }, mode: 'tasks' };
@@ -40,13 +42,16 @@ const sw = viewSwitch();
 console.log(sw.props.role + ' ' + sw.props['aria-label'] + ' | ' + marks());
 all(sw, (n) => n.tag === 'button' && text(n) === 'Chat')[0].props.onclick();
 console.log(S.mode + ' ' + draws + ' ' + pushed.join(';') + ' | ' + marks());
+all(viewSwitch(), (n) => n.tag === 'button' && text(n) === 'Board')[0].props.onclick();
+console.log(S.mode + ' ' + boards + ' ' + pushed[1] + ' | ' + marks());
 all(viewSwitch(), (n) => n.tag === 'button' && text(n) === 'Tasks')[0].props.onclick();
-console.log(S.mode + ' ' + pushed[1]);
+console.log(S.mode + ' ' + pushed[2]);
 `
 	got := strings.Split(node(t, js), "\n")
 	want := []string{
-		"group View | Tasks=true,Chat=false",
-		"chat 1 /f/team?m=lead&open=T-3&view=chat push | Tasks=false,Chat=true",
+		"group View | Tasks=true,Board=false,Chat=false",
+		"chat 1 /f/team?m=lead&open=T-3&view=chat push | Tasks=false,Board=false,Chat=true",
+		"board 1 /f/team?m=lead&open=T-3&view=board push | Tasks=false,Board=true,Chat=false",
 		"tasks /f/team?m=lead&open=T-3 push",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
@@ -62,12 +67,12 @@ func TestLoadingTheAddressOpensItsView(t *testing.T) {
 const location = { pathname: '/f/team', search: '' };
 const S = { view: 'home', fid: '', m: '', open: {}, mode: 'tasks' };
 const out = [];
-for (const q of ['?m=lead&view=chat', '?m=lead&open=T-3', '?view=nope', '?view=chat']) {
+for (const q of ['?m=lead&view=chat', '?m=lead&open=T-3', '?view=nope', '?view=chat', '?view=board']) {
   location.search = q; readAddress(); out.push(S.view + ':' + S.mode);
 }
 console.log(out.join(' '));
 `
-	if got := node(t, js); got != "factory:chat factory:tasks factory:tasks factory:chat" {
+	if got := node(t, js); got != "factory:chat factory:tasks factory:tasks factory:chat factory:board" {
 		t.Fatalf("views read from the address: %s", got)
 	}
 }

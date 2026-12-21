@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rig-roll · Board (mock 2)</title>
+<style>
+:root {
+  --bg: #0B0F17;
+  --bar: #0E131D;
+  --card: #121925;
+  --card-hi: #172030;
+  --line: #232C3D;
+  --line-hi: #334056;
+  --text: #E6EBF4;
+  --muted: #9AA6BA;
+  --blue: #7DB7FF;
+  --amber: #FBBF24;
+  --amber-soft: #FCD34D;
+  --green: #4ADE80;
+  --lead: #F87171;
+  --analyst: #F5C451;
+  --builder: #34D3A6;
+  --reviewer: #A78BFA;
+  --rig: #6B7890;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  scrollbar-color: var(--line-hi) transparent;
+}
+::selection { background: rgba(125,183,255,.3); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.mono { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
+
+/* top bar */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+.top h1 { margin: 0; font-size: 16px; font-weight: 600; }
+.top .team { color: var(--muted); font-weight: 400; }
+.top .hint { color: var(--muted); font-size: 13px; }
+.top .grow { flex: 1; }
+.btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line-hi);
+  background: #101622;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.btn:hover { background: var(--card-hi); }
+.you-count {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(251,191,36,.5);
+  background: rgba(251,191,36,.12);
+  color: var(--amber-soft);
+  font: inherit;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.you-count:hover { background: rgba(251,191,36,.2); }
+.you-count[hidden] { display: none; }
+
+/* board */
+.board {
+  position: relative;
+  overflow: auto;
+  padding: 16px 20px 20px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(188px, 1fr);
+  grid-template-columns: repeat(8, minmax(188px, 1fr)) auto auto;
+  gap: 12px;
+  align-items: start;
+}
+#links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+#links path { fill: none; stroke: var(--blue); stroke-width: 1.5; }
+#links circle { fill: var(--blue); }
+
+.lane {
+  min-height: calc(100vh - 150px);
+  border-radius: 10px;
+  padding: 0 4px 8px;
+  transition: opacity .18s ease-out, background-color .18s ease-out;
+}
+.lane > header {
+  position: sticky;
+  top: -16px;
+  z-index: 2;
+  background: var(--bg);
+  padding: 8px 4px 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.lane h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lane h2 .n, .lane .fold .n { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.lane .acts { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.lane .acts .mine { color: var(--amber-soft); }
+.lane[data-lane="owner"] h2 { color: var(--amber-soft); }
+.lane[data-lane="owner"] > header { border-bottom-color: rgba(251,191,36,.5); }
+.stack { display: flex; flex-direction: column; gap: 8px; min-height: 60px; }
+.empty { margin: 0; padding: 8px 4px; font-size: 12px; color: var(--muted); }
+.stack:has(.card) + .empty { display: none; }
+
+/* while a card is dragged */
+body.dragging .lane.no { opacity: .32; }
+body.dragging .lane.ok { background: rgba(125,183,255,.06); outline: 1px dashed rgba(125,183,255,.55); outline-offset: -1px; }
+body.dragging .lane.ok.over { background: rgba(125,183,255,.14); outline-style: solid; }
+
+/* cards */
+.card {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px 9px;
+  cursor: grab;
+  box-shadow: 0 1px 2px rgba(0,0,0,.35);
+  transition: border-color .15s ease-out, background-color .15s ease-out;
+}
+.card:hover, .card:focus-within { border-color: var(--line-hi); background: var(--card-hi); }
+/* a card that waits on you carries the same yellow in every lane */
+.card.foryou { border-color: rgba(251,191,36,.55); }
+.card.foryou:hover, .card.foryou:focus-within { border-color: var(--amber); }
+.card.lifting { opacity: .45; }
+.card.rel { border-color: var(--blue); }
+.card.landed { animation: land .5s cubic-bezier(.16,1,.3,1); }
+@keyframes land {
+  from { transform: translateY(-6px) scale(1.02); border-color: var(--blue); box-shadow: 0 10px 24px rgba(0,0,0,.5); }
+  to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card.landed { animation: none; }
+  .lane { transition: none; }
+}
+/* the top row is as tall as the Move to menu, so the menu takes the place
+   of the age and never lies over the card's text */
+.card .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.card .id { color: var(--text); font-weight: 500; }
+.card:hover .age, .card:focus-within .age { visibility: hidden; }
+.card h3 {
+  margin: 2px 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.card .who {
+  margin: 0;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dot { width: 8px; height: 8px; border-radius: 2px; background: var(--rig); flex: none; }
+.dot.analyst { background: var(--analyst); }
+.dot.builder { background: var(--builder); }
+.dot.reviewer { background: var(--reviewer); }
+.dot.lead { background: var(--lead); }
+.dot.you { background: var(--amber); border-radius: 50%; }
+.card .why { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+.card .needs {
+  margin: 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11px;
+}
+.card .needs span {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(125,183,255,.4);
+  color: var(--blue);
+  background: rgba(125,183,255,.08);
+}
+.card .ask {
+  margin: 8px 0 0;
+  display: flex;
+  gap: 6px;
+}
+.card .ask button {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line-hi);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.card .ask .yes { background: var(--green); border-color: var(--green); color: #06240F; font-weight: 600; }
+.moveto {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  max-width: 96px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--line-hi);
+  background: #101622;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  opacity: 0;
+}
+.card:hover .moveto, .card:focus-within .moveto { opacity: 1; }
+
+/* folded lanes: a narrow rail; opened, they look like every other lane */
+.lane.rail { min-width: 44px; width: 44px; padding: 0; }
+.lane.rail > header { padding: 0; border: 0; margin: 0; }
+.lane.rail .fold {
+  width: 44px;
+  min-height: 190px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bar);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  writing-mode: vertical-rl;
+  padding: 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lane.rail .fold:hover { color: var(--text); border-color: var(--line-hi); }
+.lane.rail .stack, .lane.rail .more, .lane.rail .acts { display: none; }
+.lane.rail.open { width: 200px; min-width: 200px; padding: 0 4px 8px; }
+.lane.rail.open > header { padding: 8px 4px 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.lane.rail.open .fold {
+  writing-mode: horizontal-tb;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+  line-height: inherit;
+  justify-content: space-between;
+}
+.lane.rail.open .acts { display: block; }
+.lane.rail.open .stack { display: flex; }
+.lane.rail.open .more { display: block; margin: 8px 4px 0; font-size: 12px; color: var(--muted); }
+
+/* moves */
+.moves {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 20px;
+  background: var(--bar);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 36px;
+}
+.moves strong { color: var(--text); font-weight: 500; }
+.moves ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 22px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.moves li:first-child { color: var(--text); }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>
+    <span class="team">rig-roll /</span>
+    Board
+  </h1>
+  <span class="hint">Example tasks. Drag a card to another lane to move it by hand; lanes it may not go to fade out.</span>
+  <span class="grow"></span>
+  <button class="you-count" id="you-count" type="button" title="Show the next card that waits on you">2 waiting on you</button>
+  <button class="btn" type="button">Back to the task list</button>
+</div>
+
+<main class="board" id="board">
+  <svg id="links" aria-hidden="true"></svg>
+
+  <section class="lane" data-lane="waiting">
+    <header>
+      <h2>
+        Waiting to start
+        <span class="n"></span>
+      </h2>
+      <p class="acts">rig-roll starts it</p>
+    </header>
+    <div class="stack">
+      <article class="card" draggable="true" tabindex="0" data-id="T-93">
+        <div class="row">
+          <span class="id mono">T-93</span>
+          <span class="age">6 min here</span>
+        </div>
+        <h3>Put back a retired seat</h3>
+        <p class="who">
+          <i class="dot"></i>
+          rig-roll
+        </p>
+        <p class="why">Waiting for a free Analyst</p>
+      </article>
+      <article class="card" draggable="true" tabindex="0" data-id="T-94">
+        <div class="row">
+          <span class="id mono">T-94</span>
+          <span class="age">4 min here</span>
+        </div>
+        <h3>A setting for how many tasks may be open</h3>
+        <p class="who">
+          <i class="dot"></i>
+          rig-roll
+        </p>
+        <p class="why">Held: 6 of 6 copies are running</p>
+      </article>
+    </div>
+    <p class="empty">Nothing waits to start.</p>
+  </section>
+
+  <section class="lane" data-lane="blocked">
+    <header>
+      <h2>
+        Blocked
+        <span class="n"></span>
+      </h2>
+      <p class="acts">rig-roll frees it after a merge</p>
+    </header>
+    <div class="stack">
+      <article class="card" draggable="true" tabindex="0" data-id="T-88" data-needs="T-87">
+        <div class="row">
+          <span class="id mono">T-88</span>
+          <span class="age">22 min here</span>
+        </div>
+        <h3>Lanes: one source for every list</h3>
+        <p class="who">
+          <i class="dot"></i>
+          rig-roll
+        </p>
+        <p class="needs">
+          <span>Needs T-87</span>
+        </p>
+      </article>
+      <article class="card" draggable="true" tabindex="0" data-id="T-89" data-needs="T-88">
+        <div class="row">
+          <span class="id mono">T-89</span>
+          <span class="age">22 min here</span>
+        </div>
+        <h3>Lanes: the watchdog for each lane</h3>
+        <p class="who">
+          <i class="dot"></i>
+          rig-roll
+        </p>
+        <p class="needs">
+          <span>Needs T-88</span>
+        </p>
+      </article>
+      <article class="card" draggable="true" tabindex="0" data-id="T-90" data-needs="T-87">
+        <div class="row">
+          <span class="id mono">T-90</span>
+          <span class="age">21 min here</span>
+        </div>
+        <h3>Lanes: a task can need another task</h3>
+        <p class="who">
+          <i class="dot"></i>
+          rig-roll
+        </p>
+        <p class="needs">
+          <span>Needs T-87</span>
+        </p>
+      </article>
+      <article class="card" draggable="true" tabindex="0" data-id="T-91" data-needs="T-89 T-90">
+        <div class="row">
+          <span class="id mono">T-91</span>
+          <span class="age">21 min here</span>
+        </div>
+        <h3>Lanes: this board</h3>
+        <p class="who">
+          <i class="dot"></i>
+          rig-roll
+        </p>
+        <p class="needs">
+          <span>Needs T-89</span>
+          <span>Needs T-90</span>
+        </p>
+      </article>
+    </div>
+    <p class="empty">Nothing is blocked.</p>
+  </section>
+
+  <section class="lane" data-lane="planning">
+    <header>
+      <h2>
+        Planning
+        <span class="n"></span>
+      </h2>
+      <p class="acts">The Analyst</p>
+    </header>
+    <div class="stack">
+      <article class="card" draggable="true" tabindex="0" data-id="T-87">
+        <div class="row">
+          <span class="id mono">T-87</span>
+          <span class="age">9 min here</span>
+        </div>
+        <h3>Lanes: the lane field and the one move</h3>
+        <p class="who">
+          <i class="dot analyst"></i>
+          Analyst-2
+        </p>
+        <p class="why">Writing the plan</p>
+      </article>
+      <article class="card" draggable="true" tabindex="0" data-id="T-84">
+        <div class="row">
+          <span class="id mono">T-84</span>
+          <span class="age">14 min here</span>
+        </div>
+        <h3>Update sign goes away as soon as the rebuilt hub is up</h3>
+        <p class="who">
+          <i class="dot analyst"></i>
+          Analyst-1
+        </p>
+        <p class="why">Writing the plan</p>
+      </article>
+    </div>
+    <p class="empty">Nothing is being planned.</p>
+  </section>
+
+  <section class="lane" data-lane="building">
+    <header>
+      <h2>
+        Building
+        <span class="n"></span>
+      </h2>
+      <p class="acts">The Builder</p>
+    </header>
+    <div class="stack">
+      <article class="card" draggable="true" tabindex="0" data-id="T-85">
+        <div class="row">
+          <span class="id mono">T-85</span>
+          <span class="age">11 min here</span>
+        </div>
+        <h3>The Lead's approve cards read as a plain question</h3>
+        <p class="who">
+          <i class="dot builder"></i>
+          Builder-2
+        </p>
+        <p class="why">Building</p>
+      </article>
+      <article class="card" draggable="true" tabindex="0" data-id="T-86">
+        <div class="row">
+          <span class="id mono">T-86</span>
+          <span class="age">3 min here</span>
+        </div>
+        <h3>A team's top bar shows when a card waits on you</h3>
+        <p class="who">
+          <i class="dot builder"></i>
+          Builder-1
+        </p>
+        <p class="why">Building</p>
+      </article>
+      <article class="card" draggable="true" tabindex="0" data-id="T-83">
+        <div class="row">
+          <span class="id mono">T-83</span>
+          <span class="age">1 min here</span>
+        </div>
+        <h3>The check says when a restart stopped it</h3>
+        <p class="who">
+          <i class="dot builder"></i>
+          Builder
+        </p>
+        <p class="why">Waiting for a free Builder. Fixing the merge clash</p>
+      </article>
+    </div>
+    <p class="empty">Nothing is being built.</p>
+  </section>
+
+  <section class="lane" data-lane="reviewing">
+    <header>
+      <h2>
+        Reviewing
+        <span class="n"></span>
+      </h2>
+      <p class="acts">The Reviewer</p>
+    </header>
+    <div class="stack">
+      <article class="card" draggable="true" tabindex="0" data-id="T-92">
+        <div class="row">
+          <span class="id mono">T-92</span>
+          <span class="age">7 min here</span>
+        </div>
+        <h3>A task is checked against its criteria at the end</h3>
+        <p class="who">
+          <i class="dot reviewer"></i>
+          Reviewer-1
+        </p>
+        <p class="why">Trying it in a browser</p>
+      </article>
+    </div>
+    <p class="empty">Nothing is in review.</p>
+  </section>
+
+  <section class="lane" data-lane="lead">
+    <header>
+      <h2>
+        Waiting on the Lead
+        <span class="n"></span>
+      </h2>
+      <p class="acts">The Lead</p>
+    </header>
+    <div class="stack">
+      <article class="card" draggable="true" tabindex="0" data-id="T-95">
+        <div class="row">
+          <span class="id mono">T-95</span>
+          <span class="age">1 min here</span>
+        </div>
+        <h3>Chat width: build the mock you picked</h3>
+        <p class="who">
+          <i class="dot lead"></i>
+          Lead
+        </p>
+        <p class="why">Size check, next in the Lead's mailbox</p>
+      </article>
+      <article class="card" draggable="true" tabindex="0" data-id="T-97">
+        <div class="row">
+          <span class="id mono">T-97</span>
+          <span class="age">2 min here</span>
+        </div>
+        <h3>The home page link opens the card it names</h3>
+        <p class="who">
+          <i class="dot lead"></i>
+          Lead
+        </p>
+        <p class="why">Card D-118 from Builder-2: "Keep the old link too?"</p>
+      </article>
+    </div>
+    <p class="empty">Nothing waits on the Lead.</p>
+  </section>
+
+  <section class="lane" data-lane="owner">
+    <header>
+      <h2>
+        Waiting on you
+        <span class="n"></span>
+      </h2>
+      <p class="acts">You</p>
+    </header>
+    <div class="stack">
+      <article class="card" draggable="true" tabindex="0" data-id="T-96">
+        <div class="row">
+          <span class="id mono">T-96</span>
+          <span class="age">38 min here</span>
+        </div>
+        <h3>rig-roll runs on Windows without WSL</h3>
+        <p class="who">
+          <i class="dot you"></i>
+          You
+        </p>
+        <p class="why">The Lead asks: do you have a Windows machine to try it on?</p>
+        <p class="ask">
+          <button type="button" class="yes">Yes</button>
+          <button type="button">No</button>
+          <button type="button">Other</button>
+        </p>
+      </article>
+    </div>
+    <p class="empty">Nothing waits on you.</p>
+  </section>
+
+  <section class="lane" data-lane="merging">
+    <header>
+      <h2>
+        Merging and check
+        <span class="n"></span>
+      </h2>
+      <p class="acts">rig-roll, then you</p>
+    </header>
+    <div class="stack">
+      <article class="card" draggable="true" tabindex="0" data-id="T-81">
+        <div class="row">
+          <span class="id mono">T-81</span>
+          <span class="age">5 min here</span>
+        </div>
+        <h3>Switch to another model near the usage limit</h3>
+        <p class="who">
+          <i class="dot you"></i>
+          You
+        </p>
+        <p class="why">The check passed. Waiting for your Yes to merge</p>
+        <p class="ask">
+          <button type="button" class="yes">Merge</button>
+          <button type="button">No</button>
+        </p>
+      </article>
+      <article class="card" draggable="true" tabindex="0" data-id="T-82">
+        <div class="row">
+          <span class="id mono">T-82</span>
+          <span class="age">2 min here</span>
+        </div>
+        <h3>A message reaches the copy on the task</h3>
+        <p class="who">
+          <i class="dot"></i>
+          rig-roll
+        </p>
+        <p class="why">The check is running. After T-81's merge</p>
+      </article>
+    </div>
+    <p class="empty">Nothing is merging.</p>
+  </section>
+
+  <section class="lane rail" data-lane="done">
+    <header>
+      <button class="fold" type="button" aria-expanded="false" title="Open or fold this lane">
+        <span>Done</span>
+        <span class="n" data-base="71"></span>
+      </button>
+      <p class="acts">Merged or closed. Click the name to fold</p>
+    </header>
+    <div class="stack">
+      <article class="card" draggable="true" tabindex="0" data-id="T-80">
+        <div class="row">
+          <span class="id mono">T-80</span>
+          <span class="age">1 h here</span>
+        </div>
+        <h3>The Rebuild button no longer waits for a check</h3>
+        <p class="who">
+          <i class="dot"></i>
+          Merged
+        </p>
+      </article>
+      <article class="card" draggable="true" tabindex="0" data-id="T-79">
+        <div class="row">
+          <span class="id mono">T-79</span>
+          <span class="age">2 h here</span>
+        </div>
+        <h3>Web search for every member</h3>
+        <p class="who">
+          <i class="dot"></i>
+          Merged
+        </p>
+      </article>
+    </div>
+    <p class="more">and 71 older ones</p>
+  </section>
+
+  <section class="lane rail" data-lane="stopped">
+    <header>
+      <button class="fold" type="button" aria-expanded="false" title="Open or fold this lane">
+        <span>Stopped</span>
+        <span class="n" data-base="2"></span>
+      </button>
+      <p class="acts">By you or the Lead. Click the name to fold</p>
+    </header>
+    <div class="stack">
+      <article class="card" draggable="true" tabindex="0" data-id="T-68" data-from="planning">
+        <div class="row">
+          <span class="id mono">T-68</span>
+          <span class="age">5 h here</span>
+        </div>
+        <h3>The page notices a rebuilt hub</h3>
+        <p class="who">
+          <i class="dot lead"></i>
+          Stopped by the Lead
+        </p>
+        <p class="why">The same as T-62. Stopped in Planning</p>
+      </article>
+    </div>
+    <p class="more">and 2 older ones</p>
+  </section>
+</main>
+
+<footer class="moves">
+  <strong>Last moves</strong>
+  <ol id="moves" class="mono">
+    <li>20:02 T-86 Waiting to start → Building · rig-roll · a Builder was free</li>
+    <li>20:01 T-83 Merging and check → Building · rig-roll · merge clash</li>
+    <li>19:58 T-81 Reviewing → Merging and check · rig-roll · the Reviewer said ready</li>
+  </ol>
+</footer>
+
+<script>
+const NAMES = { waiting: 'Waiting to start', blocked: 'Blocked', planning: 'Planning', building: 'Building', reviewing: 'Reviewing', lead: 'Waiting on the Lead', owner: 'Waiting on you', merging: 'Merging and check', done: 'Done', stopped: 'Stopped' };
+const WORK = ['planning', 'building', 'reviewing'];
+const ALLOW = {
+  waiting: ['blocked', ...WORK, 'lead', 'stopped'],
+  blocked: ['waiting', 'stopped'],
+  planning: [...WORK, 'lead', 'owner', 'merging', 'stopped'],
+  building: [...WORK, 'lead', 'owner', 'merging', 'stopped'],
+  reviewing: [...WORK, 'lead', 'owner', 'merging', 'stopped'],
+  lead: [...WORK, 'owner', 'merging', 'done', 'stopped'],
+  owner: [...WORK, 'lead', 'merging', 'waiting', 'stopped'],
+  merging: ['done', 'building', 'owner', 'stopped'],
+  stopped: ['waiting', 'blocked', 'done'],
+  done: ['waiting']
+};
+const AFTER = {
+  waiting: ['', 'rig-roll', 'Moved here by you. Starts when a copy is free'],
+  blocked: ['', 'rig-roll', 'Moved here by you'],
+  planning: ['analyst', 'Analyst', 'Moved here by you. The plan starts again'],
+  building: ['builder', 'Builder', 'Moved here by you. The build starts again'],
+  reviewing: ['reviewer', 'Reviewer', 'Moved here by you. The review starts again'],
+  lead: ['lead', 'Lead', 'Moved here by you. The Lead is asked what comes next'],
+  owner: ['you', 'You', 'Moved here by you'],
+  merging: ['', 'rig-roll', 'Moved here by you. The check runs first'],
+  done: ['', 'Closed by you', ''],
+  stopped: ['you', 'Stopped by you', '']
+};
+const board = document.getElementById('board');
+const links = document.getElementById('links');
+const lanes = [...document.querySelectorAll('.lane')];
+const laneOf = (card) => card.closest('.lane').dataset.lane;
+const cardOf = (id) => document.querySelector('.card[data-id="' + id + '"]');
+let held = null;
+let nextMine = 0;
+
+function allowed(card) {
+  const from = laneOf(card);
+  const list = ALLOW[from].slice();
+  if (from === 'stopped' && card.dataset.from) list.push(card.dataset.from);
+  return list.filter((l) => l !== from);
+}
+
+/* the cards that wait on you, in any lane: the yellow sign counts exactly these */
+function mine() {
+  return [...document.querySelectorAll('.card')].filter((c) => c.querySelector('.dot.you') && laneOf(c) !== 'stopped' && laneOf(c) !== 'done');
+}
+
+function count() {
+  const yours = mine();
+  document.querySelectorAll('.card').forEach((c) => c.classList.toggle('foryou', yours.includes(c)));
+  lanes.forEach((lane) => {
+    const n = lane.querySelectorAll('.card').length;
+    const out = lane.querySelector('.n');
+    out.textContent = String(n + Number(out.dataset.base || 0));
+    /* a lane that is not "Waiting on you" says so when one of its cards waits on you */
+    const acts = lane.querySelector('.acts');
+    let note = acts.querySelector('.mine');
+    const k = lane.dataset.lane === 'owner' ? 0 : yours.filter((c) => c.closest('.lane') === lane).length;
+    if (!k) { if (note) note.remove(); return; }
+    if (!note) {
+      note = document.createElement('span');
+      note.className = 'mine';
+      acts.append(note);
+    }
+    note.textContent = ' · ' + k + (k === 1 ? ' waits' : ' wait') + ' on you';
+  });
+  const sign = document.getElementById('you-count');
+  sign.textContent = yours.length + ' waiting on you';
+  sign.hidden = yours.length === 0;
+}
+
+/* the yellow sign: each click shows the next card that waits on you */
+document.getElementById('you-count').addEventListener('click', () => {
+  const yours = mine();
+  if (!yours.length) return;
+  const card = yours[nextMine % yours.length];
+  nextMine++;
+  card.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  card.focus({ preventScroll: true });
+  card.classList.remove('landed');
+  void card.offsetWidth;
+  card.classList.add('landed');
+});
+
+function move(card, to) {
+  const from = laneOf(card);
+  if (!allowed(card).includes(to)) return;
+  const [dot, who, why] = AFTER[to];
+  if (to === 'stopped') card.dataset.from = from;
+  card.querySelector('.age').textContent = 'just now';
+  card.querySelector('.who').innerHTML = '<i class="dot ' + dot + '"></i>';
+  card.querySelector('.who').append(who);
+  let line = card.querySelector('.why');
+  if (!line) {
+    line = document.createElement('p');
+    line.className = 'why';
+    card.querySelector('.who').after(line);
+  }
+  line.textContent = to === 'stopped' ? 'Stopped in ' + NAMES[from] : why;
+  line.hidden = !line.textContent;
+  const ask = card.querySelector('.ask');
+  if (ask) ask.remove();
+  document.querySelector('[data-lane="' + to + '"] .stack').prepend(card);
+  card.classList.remove('landed');
+  void card.offsetWidth;
+  card.classList.add('landed');
+  const now = new Date().toTimeString().slice(0, 5);
+  const li = document.createElement('li');
+  li.textContent = now + ' ' + card.dataset.id + ' ' + NAMES[from] + ' → ' + NAMES[to] + ' · you · moved by hand';
+  document.getElementById('moves').prepend(li);
+  count();
+  fillMenu(card);
+}
+
+function mark(card) {
+  const ok = card ? allowed(card) : [];
+  lanes.forEach((lane) => {
+    lane.classList.toggle('ok', ok.includes(lane.dataset.lane));
+    lane.classList.toggle('no', !!card && !ok.includes(lane.dataset.lane) && lane.dataset.lane !== laneOf(card));
+    lane.classList.remove('over');
+  });
+  document.body.classList.toggle('dragging', !!card);
+}
+
+board.addEventListener('dragstart', (e) => {
+  held = e.target.closest('.card');
+  if (!held) return;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', held.dataset.id);
+  held.classList.add('lifting');
+  clearLinks();
+  mark(held);
+});
+board.addEventListener('dragend', () => {
+  if (held) held.classList.remove('lifting');
+  held = null;
+  mark(null);
+});
+lanes.forEach((lane) => {
+  lane.addEventListener('dragover', (e) => {
+    if (!held || !lane.classList.contains('ok')) return;
+    e.preventDefault();
+    lane.classList.add('over');
+  });
+  lane.addEventListener('dragleave', (e) => {
+    if (!lane.contains(e.relatedTarget)) lane.classList.remove('over');
+  });
+  lane.addEventListener('drop', (e) => {
+    if (!held || !lane.classList.contains('ok')) return;
+    e.preventDefault();
+    const card = held;
+    card.classList.remove('lifting');
+    held = null;
+    mark(null);
+    move(card, lane.dataset.lane);
+  });
+});
+
+/* a menu on each card, for the keyboard and for those who do not drag */
+function fillMenu(card) {
+  let menu = card.querySelector('.moveto');
+  if (!menu) {
+    menu = document.createElement('select');
+    menu.className = 'moveto';
+    menu.setAttribute('aria-label', 'Move ' + card.dataset.id + ' to another lane');
+    menu.addEventListener('change', () => { if (menu.value) move(card, menu.value); });
+    card.append(menu);
+  }
+  menu.innerHTML = '';
+  menu.append(new Option('Move to', ''));
+  allowed(card).forEach((l) => menu.append(new Option(NAMES[l], l)));
+}
+document.querySelectorAll('.card').forEach(fillMenu);
+
+/* folded lanes */
+document.querySelectorAll('.fold').forEach((b) => b.addEventListener('click', () => {
+  const open = b.closest('.lane').classList.toggle('open');
+  b.setAttribute('aria-expanded', String(open));
+}));
+
+/* the lines of "needs": drawn for the card under the pointer or in focus */
+function clearLinks() {
+  links.innerHTML = '';
+  document.querySelectorAll('.card.rel').forEach((c) => c.classList.remove('rel'));
+}
+function spot(el) {
+  const r = el.getBoundingClientRect(), b = board.getBoundingClientRect();
+  return { l: r.left - b.left + board.scrollLeft, r: r.right - b.left + board.scrollLeft, y: r.top - b.top + board.scrollTop + r.height / 2 };
+}
+function line(need, card) {
+  if (!need || !need.offsetParent || !card.offsetParent) return;
+  const a = spot(need), z = spot(card);
+  let x1, x2, bend;
+  if (a.l > z.r) { x1 = a.l; x2 = z.r; bend = -40; }
+  else if (a.r < z.l) { x1 = a.r; x2 = z.l; bend = 40; }
+  else { x1 = a.l; x2 = z.l; bend = -22; }
+  const same = bend === -22;
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M' + x1 + ',' + a.y + ' C' + (x1 + bend) + ',' + a.y + ' ' + (x2 + (same ? bend : -bend)) + ',' + z.y + ' ' + x2 + ',' + z.y);
+  const end = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  end.setAttribute('cx', x2);
+  end.setAttribute('cy', z.y);
+  end.setAttribute('r', 3);
+  links.append(path, end);
+  need.classList.add('rel');
+  card.classList.add('rel');
+}
+function showLinks(card) {
+  clearLinks();
+  if (held) return;
+  links.setAttribute('width', board.scrollWidth);
+  links.setAttribute('height', board.scrollHeight);
+  (card.dataset.needs || '').split(' ').filter(Boolean).forEach((id) => line(cardOf(id), card));
+  document.querySelectorAll('.card[data-needs]').forEach((other) => {
+    if (other.dataset.needs.split(' ').includes(card.dataset.id)) line(card, other);
+  });
+}
+board.addEventListener('mouseover', (e) => { const c = e.target.closest('.card'); if (c) showLinks(c); });
+board.addEventListener('focusin', (e) => { const c = e.target.closest('.card'); if (c) showLinks(c); });
+board.addEventListener('mouseleave', clearLinks);
+
+count();
+</script>
+</body>
+</html>
