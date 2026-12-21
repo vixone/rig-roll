@@ -848,3 +848,156 @@ console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeat
 		}
 	}
 }
+
+// The message boxes start at two lines, grow with the text up to ten lines
+// or 40% of the window, whichever is smaller, and then scroll inside.
+func TestTheMessageBoxGrowsAsYouType(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "growTo") + `
+const r = [];
+r.push(JSON.stringify(growTo(10, 20, 22, 1000)));   // empty: the start height
+r.push(JSON.stringify(growTo(62, 20, 22, 1000)));   // two lines
+r.push(JSON.stringify(growTo(142, 20, 22, 1000)));  // six lines
+r.push(JSON.stringify(growTo(500, 20, 22, 1000)));  // past ten lines
+r.push(JSON.stringify(growTo(500, 20, 22, 400)));   // a short window: 40%
+r.push(JSON.stringify(growTo(500, 20, 22, 100)));   // never below the start height
+console.log(r.join(' '));
+`
+	want := `{"height":62,"scroll":false} {"height":62,"scroll":false} {"height":142,"scroll":false} {"height":222,"scroll":true} {"height":160,"scroll":true} {"height":62,"scroll":true}`
+	if got := node(t, js); got != want {
+		t.Fatalf("grow:\n got %s\nwant %s", got, want)
+	}
+	// Every chat box of this kind grows: the member chat, the reply box
+	// under a task or the Lead's new task, and the builder's chat.
+	for _, id := range []string{"say", "reply", "bd-say"} {
+		re := regexp.MustCompile(`h\('textarea', \{ id: '` + id + `'[^\n]*oninput: \(ev\) => \{[^}]*fitBox\(ev\.target\)`)
+		if !re.MatchString(src) {
+			t.Errorf("the %s box does not grow as you type", id)
+		}
+		if !strings.Contains(src, "'"+id+"'") || !regexp.MustCompile(`GROW_BOXES = \{[^}]*'?`+id+`'?:`).MatchString(src) {
+			t.Errorf("the %s box is not fitted after a draw", id)
+		}
+	}
+	// Full-screen chat is a 1000px column, wider than the 760px it was.
+	if !strings.Contains(src, "max(16px, calc(50% - 500px))") {
+		t.Error("full-screen chat is not 1000px wide")
+	}
+}
+
+// No number field shows the browser's grey spinner: the page hides it in
+// its style, and every number field is made by numField, which puts the
+// page's own minus and plus beside it.
+func TestNumberFieldsHaveNoBrowserSpinner(t *testing.T) {
+	css := regexp.MustCompile(`(?s)<style>(.*)</style>`).FindStringSubmatch(string(page))[1]
+	for _, want := range []string{
+		"input[type=number]{-moz-appearance:textfield;appearance:textfield}",
+		"input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("the style lacks %q", want)
+		}
+	}
+	src := pageScript(t)
+	if n := strings.Count(src, "type: 'number'"); n != 1 || !strings.Contains(fn(t, src, "numField"), "type: 'number'") {
+		t.Errorf("number fields made outside numField: %d", n)
+	}
+	if regexp.MustCompile(`type="number"|'type', 'number'`).MatchString(string(page)) {
+		t.Error("a number field is made by hand")
+	}
+	for _, want := range []string{
+		"const num = (k, label, min, on, max) => numField(",
+		"num('n', 'Fixed number of copies of ' + mem.displayName, '0', fixed, cap > 0 ? String(cap - 1) : null)",
+		"cfgInput('cfg-cap', String(f.teamCap || 6), 'cfgCap', '6', { label: 'Team cap', min: '1' })",
+		"'cfgIdle', '10', { label: 'Stop idle copies after (minutes)', min: '0', step: 'any' })",
+		"'cfgSlow', '80', { label: 'Slow down at (% of the daily limit)', min: '1', max: '100' })",
+		"'cfgLimit', '10', { label: 'Spend limit (USD per day)', min: '0', step: 'any' })",
+		"'cfgHandover', '175000', { label: 'Fresh start at (tokens)', min: '0', buttons: false })",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	if strings.Contains(src, "One copy fewer") {
+		t.Error("the fixed number still has its own minus and plus")
+	}
+}
+
+// numField's markup: minus, field, plus; the buttons have words a screen
+// reader reads, grey out at the field's limits and go off with the field.
+func TestTheNumberFieldHelper(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + fn(t, src, "stepTo") + fn(t, src, "stepEnds") + fn(t, src, "numField") + `
+const set = [];
+const f = (o) => numField(Object.assign({ id: 'x', label: 'Lowest for Builder', min: '0', max: '3', onSet: (v) => set.push(v) }, o));
+const out = [];
+out.push(f({ value: '1' }), f({ value: '0' }), f({ value: '3' }), f({ value: '1', on: false }), f({ value: '1', buttons: false }), f({ value: '', bad: true }));
+out.push([stepTo('1', 1, '0', '3'), stepTo('3', 1, '0', '3'), stepTo('0', -1, '0', null), stepTo('', 1, '1', null), stepTo('x', 1, null, null), stepTo('2.5', 1, '0', null), stepTo('9', -1, '0', '5'), stepTo('0.1', 1, null, null)].join(' '));
+console.log(out.join('\n'));
+`
+	got := strings.Split(node(t, js), "\n")
+	want := []string{
+		`<span><button type="button" aria-label="One fewer: Lowest for Builder" title="One fewer">−</button><input id="x" type="number" inputmode="numeric" min="0" max="3" step="1" value="1" aria-label="Lowest for Builder"></input><button type="button" aria-label="One more: Lowest for Builder" title="One more">+</button></span>`,
+		`<span><button type="button" disabled="true" aria-label="One fewer: Lowest for Builder" title="One fewer">−</button><input id="x" type="number" inputmode="numeric" min="0" max="3" step="1" value="0" aria-label="Lowest for Builder"></input><button type="button" aria-label="One more: Lowest for Builder" title="One more">+</button></span>`,
+		`<span><button type="button" aria-label="One fewer: Lowest for Builder" title="One fewer">−</button><input id="x" type="number" inputmode="numeric" min="0" max="3" step="1" value="3" aria-label="Lowest for Builder"></input><button type="button" disabled="true" aria-label="One more: Lowest for Builder" title="One more">+</button></span>`,
+		`<span><button type="button" disabled="true" aria-label="One fewer: Lowest for Builder" title="One fewer">−</button><input id="x" type="number" inputmode="numeric" min="0" max="3" step="1" value="1" disabled="true" aria-label="Lowest for Builder"></input><button type="button" disabled="true" aria-label="One more: Lowest for Builder" title="One more">+</button></span>`,
+		`<input id="x" type="number" inputmode="numeric" min="0" max="3" step="1" value="1" aria-label="Lowest for Builder"></input>`,
+		`<span><button type="button" disabled="true" aria-label="One fewer: Lowest for Builder" title="One fewer">−</button><input id="x" type="number" inputmode="numeric" min="0" max="3" step="1" value="" aria-label="Lowest for Builder" aria-invalid="true"></input><button type="button" aria-label="One more: Lowest for Builder" title="One more">+</button></span>`,
+		"2 3 0 1 0 3.5 5 1.1",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got\n%s", strings.Join(got, "\n"))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("line %d\n got %s\nwant %s", i, got[i], want[i])
+		}
+	}
+}
+
+// Save counts only the chosen side's errors: a bad range typed before
+// switching to Fixed number does not keep Save off, and is not sent. The
+// line at the top says what is saved and what is not saved yet.
+func TestTheScaleSaveRuleAndHeadline(t *testing.T) {
+	src := pageScript(t)
+	js := "const SCALE_DECIDES = 'rig-roll decides';\n" + fn(t, src, "scaleBase") + fn(t, src, "draftChanged") + fn(t, src, "scaleDraftOf") + fn(t, src, "scaleChecks") + fn(t, src, "scaleBody") + fn(t, src, "scaleBad") + fn(t, src, "scaleChoice") + fn(t, src, "scaleHeadline") + `
+const S = { scaleDraft: {} };
+const out = [];
+const mem = { name: 'builder', displayName: 'Builder', lowest: 1, highest: 3, pin: { n: 2, by: 'owner' }, copies: [{}, {}] };
+const d = scaleDraftOf(mem);
+out.push(scaleHeadline(mem, d), scaleHeadline(mem, undefined));
+d.mode = 'auto';
+out.push(scaleHeadline(mem, d));
+d.lo = '4';                                                        // a bad range while rig-roll decides
+out.push(String(scaleBad(d, scaleChecks(d, 6))));
+d.mode = 'fixed'; d.n = '3';                                       // then Fixed number
+out.push(String(scaleBad(d, scaleChecks(d, 6))), JSON.stringify(scaleBody(d)), scaleHeadline(mem, d));
+d.n = 'x'; out.push(String(scaleBad(d, scaleChecks(d, 6))));
+d.mode = 'auto'; d.lo = '0'; out.push(String(scaleBad(d, scaleChecks(d, 6))), JSON.stringify(scaleBody(d)));
+const free = { name: 'reviewer', lowest: 1, highest: 3, copies: [] };
+const e = scaleDraftOf(free); e.mode = 'fixed'; e.n = '2';
+out.push(scaleHeadline(free, e), scaleHeadline({ lead: true }, e));
+console.log(out.join('\n'));
+`
+	want := strings.Join([]string{
+		"Fixed at 2 by you",
+		"Fixed at 2 by you",
+		"Now: fixed at 2 by you. Not saved yet: rig-roll decides, 1 to 3.",
+		"true",
+		"false",
+		`{"lowest":1,"highest":3,"pin":3}`,
+		"Now: fixed at 2 by you. Not saved yet: fixed at 3.",
+		"true",
+		"false",
+		`{"lowest":0,"highest":3,"pin":null}`,
+		"Now: rig-roll decides, 1 to 3. Not saved yet: fixed at 2.",
+		"Always one",
+	}, "\n")
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+	for _, want := range []string{"const bad = scaleBad(d, chk)", "scaleHeadline(mem, d)),", "scaleHeadline(m, S.scaleDraft[m.name])", "auto ? errs('lo', 'hi') : null"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+}
