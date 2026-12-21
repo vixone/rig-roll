@@ -1201,6 +1201,10 @@ type Summary struct {
 	SlowAtPercent int     `json:"slowAtPercent"`
 	// Scaling is the top bar's sign of whether scaling is on.
 	Scaling ScalingSign `json:"scaling"`
+	// Mission is the project's mission id in the mission store (mx);
+	// MissionState is "on" or why it is off: "mx not found", "no mission set".
+	Mission      string `json:"mission"`
+	MissionState string `json:"missionState"`
 }
 
 // PillRun is one running task in the pill's list: "T-31 build".
@@ -1267,6 +1271,7 @@ func (f *Factory) Summary() Summary {
 	s.TeamCap, s.IdleMinutes, s.SlowAtPercent = c.teamCap(), c.idleWait().Minutes(), c.slowAt()
 	s.HeldLine, s.HeldItem = f.heldLine()
 	s.Scaling = f.scalingSign()
+	s.Mission, s.MissionState = f.missionLocked()
 	s.Runs = []PillRun{}
 	if s.LeadQueue == nil {
 		s.LeadQueue = []LeadTurnInfo{}

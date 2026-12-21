@@ -177,6 +177,9 @@ type Config struct {
 	// default which the owner lets the Lead do without asking ("The Lead
 	// may do without asking" in Settings), by action name.
 	LeadFree map[string]bool `json:"leadFree,omitempty"`
+	// Mission is the project's mission in the owner's mission store (mx),
+	// such as mission-vuhq; empty means none.
+	Mission string `json:"mission,omitempty"`
 }
 
 // DefaultSpendLimit is a factory's daily spend limit unless set.
