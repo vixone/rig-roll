@@ -15,8 +15,9 @@ import (
 // (<factory>-<role>-<task>), which any copy of the role can pick up; a copy
 // holds only its Pi process and the session it is on now.
 //
-// There is no scaling yet: every role runs at its lowest number of copies,
-// and at least one, whose Pi starts the first time it is needed.
+// A new role starts with its lowest number of copies; after that the
+// scaling loop (scale.go, scaling.go) alone starts and stops copies. A
+// copy's Pi starts the first time it is needed.
 
 // Role is one worker of the team and its copies.
 type Role struct {
@@ -26,6 +27,9 @@ type Role struct {
 	Lowest  int
 	Highest int
 	copies  []*Member // by number
+	// parked stands in for the role while it has no copy (lowest 0): for
+	// its chat, notes and settings. The next copy started takes it over.
+	parked *Member
 }
 
 // SessionState is what is kept about one session line across restarts:
@@ -119,40 +123,45 @@ func (f *Factory) buildRoles() []*Member {
 		}
 		r := old[n]
 		delete(old, n)
-		if r == nil {
+		fresh := r == nil
+		if fresh {
 			r = &Role{Name: n}
 		}
 		r.Kind, r.Index, r.Lowest, r.Highest = w.Role, i, w.Lowest, w.Highest
 		if n == f.def.Foreman || r.Highest < 1 {
 			r.Lowest, r.Highest = 1, 1
 		}
-		want := r.Lowest
-		if want < 1 {
-			// Without the scaling loop a role at lowest 0 still keeps one
-			// copy; its Pi starts only when work comes.
-			want = 1
-		}
-		for len(r.copies) > want {
-			last := r.copies[len(r.copies)-1]
-			if f.copyBusy(last) {
-				break // never stopped in the middle of work
+		if fresh || n == f.def.Foreman {
+			// A new role starts at its lowest, the Lead always at one; from
+			// then on only the scaling loop starts or stops a copy.
+			for len(r.copies) < r.Lowest {
+				f.addCopy(r)
 			}
-			r.copies = r.copies[:len(r.copies)-1]
-			dropped = append(dropped, last)
-		}
-		for len(r.copies) < want {
-			f.addCopy(r)
 		}
 		for _, m := range r.copies {
 			m.Kind, m.Index = r.Kind, i
+		}
+		if r.parked != nil {
+			r.parked.Kind, r.parked.Index = r.Kind, i
 		}
 		f.roles = append(f.roles, r)
 		f.members = append(f.members, r.copies...)
 	}
 	for _, r := range old {
 		dropped = append(dropped, r.copies...)
+		if r.parked != nil {
+			dropped = append(dropped, r.parked)
+		}
 	}
 	return dropped
+}
+
+// parked is the stand-in of a role with no copy. Call with f.mu held.
+func (f *Factory) parked(r *Role) *Member {
+	if r.parked == nil {
+		r.parked = &Member{f: f, Name: r.Name, Copy: f.copyName(r.Name, 1), N: 1, role: r, Kind: r.Kind, Index: r.Index, status: "idle", idle: closedChan()}
+	}
+	return r.parked
 }
 
 // addCopy starts a new copy of a role under the lowest free number. Its Pi
@@ -171,7 +180,13 @@ func (f *Factory) addCopy(r *Role) *Member {
 		}
 		n++
 	}
-	m := &Member{f: f, Name: r.Name, Copy: f.copyName(r.Name, n), N: n, role: r, Kind: r.Kind, Index: r.Index, status: "idle", idle: closedChan()}
+	m := r.parked
+	if m != nil && m.N == n {
+		r.parked = nil // the stand-in becomes the copy, with its Pi if it has one
+	} else {
+		m = &Member{f: f, Name: r.Name, Copy: f.copyName(r.Name, n), N: n, role: r, Kind: r.Kind, Index: r.Index, status: "idle", idle: closedChan()}
+	}
+	m.usedAt = time.Now()
 	r.copies = append(r.copies, m)
 	sort.Slice(r.copies, func(i, j int) bool { return r.copies[i].N < r.copies[j].N })
 	return m
@@ -303,10 +318,10 @@ type CopyInfo struct {
 	Session     string `json:"session"`
 }
 
-// StopCopy stops one copy of a role, as the scaling loop will: its Pi ends
-// and the copy is gone. Nothing of the role or of a task is lost. While the
-// role is below its lowest, a new copy takes the lowest free number; its Pi
-// starts when it is needed. A copy at work is not stopped.
+// StopCopy stops one idle copy of a role by hand: its Pi ends and the copy
+// is gone. Nothing of the role or of a task is lost. The scaling loop then
+// starts a new copy if the role is below its lowest. A copy at work is not
+// stopped.
 func (f *Factory) StopCopy(name string) error {
 	f.mu.Lock()
 	m := f.copyNamed(name)
@@ -326,30 +341,13 @@ func (f *Factory) StopCopy(name string) error {
 		f.mu.Unlock()
 		return fmt.Errorf("%s is working. It stops only when it is idle.", m.copyLabel())
 	}
-	r := m.role
-	var kept []*Member
-	for _, c := range r.copies {
-		if c != m {
-			kept = append(kept, c)
-		}
-	}
-	r.copies = kept
-	want := r.Lowest
-	if want < 1 {
-		want = 1
-	}
-	for len(r.copies) < want {
-		f.addCopy(r)
-	}
-	f.members = nil
-	for _, x := range f.roles {
-		f.members = append(f.members, x.copies...)
-	}
-	label := m.copyLabel()
+	f.dropCopy(m)
+	f.scaleNote(m.Name, fmt.Sprintf("Stopped %s, by you.", m.copyLabel()))
+	f.saveState()
 	f.mu.Unlock()
 	m.shutdown()
-	f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Stopped " + label + "."})
 	f.emitMember(m)
+	f.scaleOnce()
 	f.changed()
 	return nil
 }
@@ -386,12 +384,14 @@ func (f *Factory) routeCopy(r *Role, task string) *Member {
 	}
 	for _, m := range r.copies {
 		if f.busy[m.Copy] == "" && m.sessKey() == sess {
+			m.usedAt = time.Now()
 			return m
 		}
 	}
 	for _, m := range r.copies {
 		if !f.copyBusy(m) {
 			f.putOnSession(m, sess, work)
+			m.usedAt = time.Now()
 			return m
 		}
 	}
@@ -415,6 +415,11 @@ func (f *Factory) deliver(role, task, text, replyTo string, images []Image) (que
 		m.current = task
 		m.mu.Unlock()
 	}
+	if m == nil {
+		// It waits for a free copy, and counts as work waiting for the role.
+		f.msgWait[role]++
+		f.wakeScale()
+	}
 	f.mu.Unlock()
 	if m != nil {
 		return false, m.sayWith(text, replyTo, images)
@@ -425,6 +430,13 @@ func (f *Factory) deliver(role, task, text, replyTo string, images []Image) (que
 
 // deliverLater waits for a free copy of the role and gives it the message.
 func (f *Factory) deliverLater(role, task, text, replyTo string, images []Image) {
+	defer func() {
+		f.mu.Lock()
+		if f.msgWait[role]--; f.msgWait[role] <= 0 {
+			delete(f.msgWait, role)
+		}
+		f.mu.Unlock()
+	}()
 	for {
 		select {
 		case <-f.closed:

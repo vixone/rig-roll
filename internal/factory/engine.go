@@ -458,6 +458,12 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			return m, reply, aborted, err
 		}
 		name := f.memberName(m.Name)
+		if errors.Is(err, ErrEnded) && m.Name != lead {
+			// The copy's Pi ended mid-stage: the next try starts it again
+			// in the same session.
+			f.scaleNote(m.Name, fmt.Sprintf("Started %s again: %s ended unexpectedly.", m.copyLabel(), m.copyLabel()))
+			f.saveState()
+		}
 		it.Summary = fmt.Sprintf("%s did not answer. Trying again (%d of %d).", name, try+1, tries)
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s did not answer (%s). Trying again (%d of %d).", name, why, try+1, tries), At: now()})
 		f.saveItem(it)

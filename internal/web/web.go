@@ -91,6 +91,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("PATCH /api/f/{id}/members/{m}", s.patchMember)
 	m.HandleFunc("PUT /api/f/{id}/members-order", s.putOrder)
 	m.HandleFunc("PATCH /api/f/{id}/config", s.patchConfig)
+	m.HandleFunc("GET /api/f/{id}/scale", s.scale)
+	m.HandleFunc("PUT /api/f/{id}/roles/{role}/scale", s.putScale)
 	m.HandleFunc("POST /api/f/{id}/stages", s.addStage)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/compact", s.compact)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/fresh", s.fresh)
@@ -460,6 +462,64 @@ func (s *Server) patchConfig(w http.ResponseWriter, r *http.Request) {
 		s.Hub.Rename(f.ID, strings.TrimSpace(*in.Name))
 	}
 	reply(w, 200, map[string]string{})
+}
+
+// scale is the Team size list, with the roles, pins and holds.
+func (s *Server) scale(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	reply(w, 200, f.Scale())
+}
+
+// putScale pins a role ({pin: n}, or {pin: null} for Automatic; anyway to
+// go past its highest) or sets its bounds ({lowest, highest}).
+func (s *Server) putScale(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct {
+		Pin             json.RawMessage
+		Anyway          bool
+		Why             string
+		Lowest, Highest *int
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	role := r.PathValue("role")
+	switch {
+	case in.Lowest != nil || in.Highest != nil:
+		if in.Lowest == nil || in.Highest == nil {
+			fail(w, http.StatusBadRequest, errors.New("Give both lowest and highest."))
+			return
+		}
+		if err := f.SetBounds(role, *in.Lowest, *in.Highest); err != nil {
+			fail(w, http.StatusBadRequest, err)
+			return
+		}
+		reply(w, 200, map[string]string{})
+	case len(in.Pin) > 0:
+		var n *int
+		if string(in.Pin) != "null" {
+			var v int
+			if err := json.Unmarshal(in.Pin, &v); err != nil {
+				fail(w, http.StatusBadRequest, errors.New("A pin is a whole number of copies, or null for Automatic."))
+				return
+			}
+			n = &v
+		}
+		out, err := f.SetPin(role, n, "owner", in.Why, in.Anyway)
+		if err != nil {
+			fail(w, http.StatusBadRequest, err)
+			return
+		}
+		reply(w, 200, map[string]string{"result": out})
+	default:
+		fail(w, http.StatusBadRequest, errors.New("Send a pin (a number, or null for Automatic), or lowest and highest."))
+	}
 }
 
 func (s *Server) compact(w http.ResponseWriter, r *http.Request) {

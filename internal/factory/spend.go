@@ -49,5 +49,6 @@ func (f *Factory) AddSpend(v float64) {
 	f.mu.Lock()
 	f.st.Spend[today()] += v
 	f.saveState()
+	f.wakeScale()
 	f.mu.Unlock()
 }

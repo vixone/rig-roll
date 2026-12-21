@@ -174,13 +174,20 @@ func (f *Factory) leadLoop() {
 		lead := f.member(f.def.Foreman)
 		images := f.leadImgs[t.ID]
 		turn := *t
+		// A change in the team's size since the Lead's last turn is told
+		// at the start of this one, never in a turn of its own.
+		team := f.leadTeamLine()
+		if team != "" {
+			f.saveState()
+			team += "\n\n"
+		}
 		f.mu.Unlock()
 		f.changed()
 		var res leadResult
 		if lead == nil {
 			res.err = errors.New("this factory has no Lead")
 		} else {
-			res.reply, res.aborted, res.err = lead.askTurn(turnHeader(&turn)+turn.Prompt, images, turn.ReplyTo, turn.Task, activityOf(&turn))
+			res.reply, res.aborted, res.err = lead.askTurn(turnHeader(&turn)+team+turn.Prompt, images, turn.ReplyTo, turn.Task, activityOf(&turn))
 		}
 		if res.err == errClosed || f.isClosed() {
 			return // the turn stays in the queue and runs after the restart
