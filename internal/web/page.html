@@ -890,13 +890,16 @@ function attRow(atts, onRemove) {
         : h('span', { class: 'mono', style: 'display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' }, icon(I.file, 14, { stroke: '#9AA6BA' }), a.name, a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
       h('button', { class: 'hv', onclick: () => onRemove(i), 'aria-label': 'Remove attachment', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA' }, icon(I.x, 12, { sw: '2.4' })))));
 }
+// fileRow shows a file's path, with a button to show it in the file manager
+// when this computer has one (revealLabel is "" on a machine with no desktop).
 function fileRow(path) {
   const shown = S.revealed[path];
+  const label = S.fac && S.fac.revealLabel;
   return h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 6px 6px 10px; border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17' },
     icon(I.file, 14, { stroke: '#9AA6BA' }),
     h('span', { class: 'mono', title: path, style: 'font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap' }, path),
-    h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/reveal', { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px' },
-      (shown ? 'Shown in ' : 'Show in ') + (((S.fac && S.fac.revealLabel) || 'Show in Finder').replace(/^Show in /, ''))));
+    !label ? null : h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/reveal', { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px' },
+      (shown ? 'Shown in ' : 'Show in ') + label.replace(/^Show in /, '')));
 }
 // notesNewestFirst gives a copy of the notes with the newest first.
 function notesNewestFirst(list) {
