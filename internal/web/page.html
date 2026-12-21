@@ -933,6 +933,15 @@ function newConversation() {
 function showColumns() { S.chatFull = false; S.showList = true; S.showChat = true; }
 // openItem picks a member and opens one of their items in the three columns,
 // as if the owner had clicked them by hand.
+// ownerSign is the team's top-bar sign while a card waits on the owner:
+// "Waiting on you · 1 decision", and a click opens the first waiting item on
+// its member's tab. Only the waiting state shows: no "working" sign, and no
+// sign for a card the Lead holds (those never make the status "waiting").
+function ownerSign(f) {
+  if (!f || f.status !== 'waiting' || !f.pill || !f.pillItem) return null;
+  const who = f.pillMember || lead(), text = f.pill;
+  return h('button', { class: 'hv ellip', id: 'owner-sign', title: 'Open ' + f.pillItem, onclick: () => openItem(who, f.pillItem), style: 'max-width: 360px; height: 30px; padding: 0 12px; border: 1px solid rgba(251,191,36,.45); border-radius: 999px; font-size: 13px; font-weight: 600; color: #FBBF24; background: rgba(251,191,36,.12); font-family: inherit; cursor: pointer' }, text);
+}
 function openItem(member, item) { showColumns(); S.reveal = item; S.open[member] = item; pickMember(member); }
 function pickMember(name) { if (name !== S.m && promptKeep()) return; S.toBottom = true; S.m = name; S.filter = 'all'; S.otherOpen = false; S.edit = null; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(); render(); }
 function pickItem(id) { S.toBottom = true; S.open[S.m] = id; S.otherOpen = false; S.edit = null; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
@@ -1495,6 +1504,7 @@ function viewFactory() {
         f.name, icon(I.down, 14, { stroke: '#9AA6BA', sw: '2.2' })),
       h('span', { class: 'addr mono', style: 'font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px' }, location.host + address()),
       h('div', { style: 'flex: 1' }),
+      ownerSign(f),
       f.scaling ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: 'max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + signStyle(f.scaling.state) }, f.scaling.text) : null,
       f.missionSign ? h('button', { class: 'hv ellip', id: 'mission-sign', title: f.missionSign.hint, 'aria-label': f.missionSign.text + '. ' + f.missionSign.hint, onclick: openMission, style: 'flex: 100 1 0; min-width: 140px; max-width: fit-content; text-align: left; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + missionStyle(f.missionSign.state) },
         h('span', { class: 'ellip', style: 'display: block; max-width: 256px' }, f.missionSign.text)) : null,
