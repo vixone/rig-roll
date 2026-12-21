@@ -264,7 +264,7 @@ func TestDesignMakesAMockAndGetsThePick(t *testing.T) {
 		b, _ := io.ReadAll(res.Body)
 		return res.StatusCode, string(b)
 	}
-	if code, body := get("/index.html"); code != 200 || body != page {
+	if code, body := get("/index.html"); code != 200 || !strings.HasPrefix(body, page[:strings.Index(page, "</body>")]) || !strings.Contains(body, "rigroll-bar") {
 		t.Fatalf("the mock site: %d %s", code, body)
 	}
 	if code, _ := get("/.impeccable/live/server.json"); code != 404 {
@@ -366,4 +366,291 @@ func waitGone(t *testing.T, pid int) {
 	waitFor(t, "the helper stopped", func() bool {
 		return exec.Command("kill", "-0", strconv.Itoa(pid)).Run() != nil
 	})
+}
+
+// mockPost sends the bar's request to the mock site with the headers
+// given; empty values are left out.
+func mockPost(t *testing.T, site, path, method, host, origin, token, ctype, body string) int {
+	t.Helper()
+	req, err := http.NewRequest(method, site+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if host != "" {
+		req.Host = host
+	}
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+	}
+	if token != "" {
+		req.Header.Set("X-RigRoll-Token", token)
+	}
+	if ctype != "" {
+		req.Header.Set("Content-Type", ctype)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	return res.StatusCode
+}
+
+// ownerTurns are the owner's messages waiting in the Lead's queue or
+// running there.
+func ownerTurns(f *Factory) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for _, t := range f.st.LeadQueue {
+		if t.Owner && t.Kind == "owner" {
+			out = append(out, t.Prompt)
+		}
+	}
+	return out
+}
+
+// Every page the mock site serves carries the "Tell the Lead" bar, the
+// file on disk stays as the Lead wrote it, and what the owner sends there
+// waits in the Lead's queue as his own message naming the page, while the
+// Lead is in a turn; a pick names its choice.
+func TestTheMockBarReachesTheLead(t *testing.T) {
+	fakeImpeccable(t)
+	dir := designTeam(t)
+	log := pitest.Use(t, pitest.Rule{Match: "keep busy now", Reply: "Done being busy.", DelayMs: 3000})
+	f := openTeam(t, dir)
+	t.Cleanup(f.Close)
+	mocks := filepath.Join(dir, ".rig-roll", "mocks")
+	page := "<!doctype html>\n<html><body>\n<div data-pick=\"A\">One</div>\n<div data-pick=\"B\">Two</div>\n<div data-pick=\"A\">One again</div>\n</body></html>\n"
+	if _, err := f.Design("lead", "write", "board/x.html", page, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Design("lead", "start", "board/x.html", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	f.design.mu.Lock()
+	site, token := f.design.url, f.design.token
+	f.design.mu.Unlock()
+	if token == "" {
+		t.Fatal("the mock site has no token")
+	}
+	res, err := http.Get(site + "/board/x.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	served := string(b)
+	for _, want := range []string{"Tell the Lead", "Send", "Sent to the Lead", "Pick ", "[data-pick]", `"board/x.html"`, token, "/__rigroll/say"} {
+		if !strings.Contains(served, want) {
+			t.Fatalf("the served page lacks %q:\n%s", want, served)
+		}
+	}
+	if i, j := strings.Index(served, "rigroll-bar"), strings.LastIndex(served, "</body>"); i < 0 || i > j {
+		t.Fatal("the bar is not before </body>")
+	}
+	if res.Header.Get("Content-Length") != strconv.Itoa(len(served)) {
+		t.Fatalf("Content-Length %q for %d bytes", res.Header.Get("Content-Length"), len(served))
+	}
+	if disk, _ := os.ReadFile(filepath.Join(mocks, "board", "x.html")); string(disk) != page {
+		t.Fatalf("the file on disk changed: %q", disk)
+	}
+	// The script makes one button per distinct mark: two here.
+	if !strings.Contains(served, "new Set") && !strings.Contains(served, "seen[") {
+		t.Fatal("the bar does not drop repeated marks")
+	}
+	if res, err := http.Get(site + "/board/"); err == nil {
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if strings.Contains(string(b), "rigroll-bar") {
+			t.Fatal("a folder listing got the bar")
+		}
+	}
+
+	// The Lead is in a turn when the owner answers on the page.
+	f.Say("lead", "keep busy now", "")
+	waitFor(t, "the Lead busy", func() bool {
+		for _, q := range leadQueue(f) {
+			if q.Running {
+				return true
+			}
+		}
+		return false
+	})
+	origin := site
+	host := strings.TrimPrefix(site, "http://")
+	if c := mockPost(t, site, "/__rigroll/say", "POST", host, origin, token, "application/json", `{"page":"board/x.html","pick":"A"}`); c != 200 {
+		t.Fatalf("the pick: %d", c)
+	}
+	local := "http://localhost:" + strings.TrimPrefix(site, "http://127.0.0.1:")
+	if c := mockPost(t, site, "/__rigroll/say", "POST", strings.TrimPrefix(local, "http://"), local, token, "application/json; charset=utf-8", `{"page":"board/x.html","text":"  hi there  "}`); c != 200 {
+		t.Fatalf("the reply: %d", c)
+	}
+	got := ownerTurns(f)
+	if len(got) != 2 || got[0] != "Picked A on board/x.html" || got[1] != "On the mock board/x.html: hi there" {
+		t.Fatalf("the Lead's queue got %q", got)
+	}
+	waitFor(t, "the Lead read both", func() bool {
+		p, _ := leadPrompts(t, log)
+		return indexOf(p, "Picked A on board/x.html") >= 0 && indexOf(p, "On the mock board/x.html: hi there") >= 0
+	})
+	found := false
+	for _, e := range f.Since(0) {
+		if e.Kind == "you" && e.Text == "Picked A on board/x.html" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("the pick is not on the Lead's timeline as the owner's words")
+	}
+}
+
+// Only the mock's own page reaches the Lead: another host, another origin,
+// another port, no origin or a wrong token are refused, and so is anything
+// else sent to the bar's address.
+func TestTheMockBarRefusesOthers(t *testing.T) {
+	fakeImpeccable(t)
+	dir := designTeam(t)
+	pitest.Use(t)
+	f := openTeam(t, dir)
+	t.Cleanup(f.Close)
+	f.Design("lead", "write", "x.html", "<html><body>x</body></html>", nil)
+	if _, err := f.Design("lead", "open", "x.html", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	f.design.mu.Lock()
+	site, token := f.design.url, f.design.token
+	f.design.mu.Unlock()
+	host := strings.TrimPrefix(site, "http://")
+	port := host[strings.Index(host, ":")+1:]
+	other := "1"
+	if port == "1" {
+		other = "2"
+	}
+	good := `{"page":"x.html","text":"hi"}`
+	json := "application/json"
+	for _, c := range []struct {
+		what                                 string
+		path, method, host, origin, tok, typ string
+		body                                 string
+		want                                 int
+	}{
+		{"another host", "/__rigroll/say", "POST", "evil.example", site, token, json, good, 403},
+		{"another host on the port", "/__rigroll/say", "POST", "evil.example:" + port, site, token, json, good, 403},
+		{"another site", "/__rigroll/say", "POST", host, "http://evil.example", token, json, good, 403},
+		{"the hub's port", "/__rigroll/say", "POST", host, "http://127.0.0.1:4680", token, json, good, 403},
+		{"another port", "/__rigroll/say", "POST", host, "http://127.0.0.1:" + port + other, token, json, good, 403},
+		{"https", "/__rigroll/say", "POST", host, "https://127.0.0.1:" + port, token, json, good, 403},
+		{"no origin", "/__rigroll/say", "POST", host, "", token, json, good, 403},
+		{"a null origin", "/__rigroll/say", "POST", host, "null", token, json, good, 403},
+		{"no token", "/__rigroll/say", "POST", host, site, "", json, good, 403},
+		{"a wrong token", "/__rigroll/say", "POST", host, site, token + "x", json, good, 403},
+		{"GET", "/__rigroll/say", "GET", host, site, token, "", "", 405},
+		{"PUT", "/__rigroll/say", "PUT", host, site, token, json, good, 405},
+		{"another path", "/__rigroll/other", "POST", host, site, token, json, good, 404},
+		{"reading the bar's folder", "/__rigroll/", "GET", host, site, token, "", "", 404},
+		{"a form", "/__rigroll/say", "POST", host, site, token, "application/x-www-form-urlencoded", "text=hi", 415},
+		{"plain text", "/__rigroll/say", "POST", host, site, token, "text/plain", good, 415},
+		{"an empty body", "/__rigroll/say", "POST", host, site, token, json, "", 400},
+		{"empty words", "/__rigroll/say", "POST", host, site, token, json, `{"page":"x.html","text":"   "}`, 400},
+		{"too long", "/__rigroll/say", "POST", host, site, token, json, `{"page":"x.html","text":"` + strings.Repeat("a", 9000) + `"}`, 413},
+		{"a page outside", "/__rigroll/say", "POST", host, site, token, json, `{"page":"../x.html","text":"hi"}`, 400},
+		{"a hidden page", "/__rigroll/say", "POST", host, site, token, json, `{"page":".impeccable/x.html","text":"hi"}`, 400},
+		{"a page not there", "/__rigroll/say", "POST", host, site, token, json, `{"page":"nope.html","text":"hi"}`, 400},
+		{"a style file", "/__rigroll/say", "POST", host, site, token, json, `{"page":"x.css","text":"hi"}`, 400},
+		{"a long pick", "/__rigroll/say", "POST", host, site, token, json, `{"page":"x.html","pick":"` + strings.Repeat("A", 200) + `"}`, 400},
+	} {
+		if got := mockPost(t, site, c.path, c.method, c.host, c.origin, c.tok, c.typ, c.body); got != c.want {
+			t.Errorf("%s: %d, want %d", c.what, got, c.want)
+		}
+	}
+	if got := ownerTurns(f); len(got) != 0 {
+		t.Fatalf("a refused request reached the Lead: %q", got)
+	}
+	for _, e := range f.Since(0) {
+		if e.Kind == "you" {
+			t.Fatalf("a refused request is on the timeline: %q", e.Text)
+		}
+	}
+	if c := mockPost(t, site, "/__rigroll/say", "POST", host, site, token, json, good); c != 200 {
+		t.Fatalf("the right request: %d", c)
+	}
+}
+
+// design start on a page in a sub-folder sets up impeccable's
+// pick-on-page mode for every page in the folder, and keeps the pages an
+// earlier config listed.
+func TestDesignStartOnAPageInASubFolder(t *testing.T) {
+	fakeImpeccable(t)
+	dir := designTeam(t)
+	pitest.Use(t)
+	f := openTeam(t, dir)
+	t.Cleanup(f.Close)
+	mocks := filepath.Join(dir, ".rig-roll", "mocks")
+	cfg := filepath.Join(mocks, ".impeccable", "live", "config.json")
+	f.Design("lead", "write", "board/index.html", "<html><body>b</body></html>", nil)
+	if _, err := f.Design("lead", "start", "board/index.html", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(cfg)
+	if err != nil || !strings.Contains(string(b), `"**/*.html"`) || !strings.Contains(string(b), `"insertBefore":"</body>"`) || !strings.Contains(string(b), `"cspChecked":true`) {
+		t.Fatalf("the live config: %s %v", b, err)
+	}
+	calls, _ := os.ReadFile(filepath.Join(mocks, "calls.log"))
+	if !strings.Contains(string(calls), "live --allow-missing-context --dev-url --auto-config --target board/index.html") {
+		t.Fatalf("calls: %s", calls)
+	}
+	f.Design("lead", "stop", "", "", nil)
+	// impeccable's own auto-config names index.html only.
+	os.WriteFile(cfg, []byte(`{"files":["index.html"],"insertBefore":"</body>","commentSyntax":"html","cspChecked":true,"exclude":["old/*.html"]}`), 0o644)
+	if _, err := f.Design("lead", "start", "board/index.html", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(cfg)
+	if !strings.Contains(string(b), `"**/*.html"`) || !strings.Contains(string(b), `"index.html"`) || !strings.Contains(string(b), `"old/*.html"`) {
+		t.Fatalf("the live config after an index.html one: %s", b)
+	}
+	f.Design("lead", "stop", "", "", nil)
+	// A config rig-roll cannot read is left alone, and start says so.
+	os.WriteFile(cfg, []byte(`{not json`), 0o644)
+	out, err := f.Design("lead", "start", "board/index.html", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "impeccable's pick-on-page is on for index.html only; use the bar's buttons on this page.") {
+		t.Fatalf("start said: %s", out)
+	}
+	if b, _ := os.ReadFile(cfg); string(b) != `{not json` {
+		t.Fatalf("an unreadable config was changed: %s", b)
+	}
+}
+
+// The design tool's description, the Lead's prompt and the Lead's spec say
+// once how to mark choices and that replies come as the owner's messages.
+func TestTheLeadIsToldAboutTheMockBar(t *testing.T) {
+	fakeImpeccable(t)
+	dir := designTeam(t)
+	pitest.Use(t)
+	f := openTeam(t, dir)
+	t.Cleanup(f.Close)
+	f.mu.Lock()
+	prompt := f.composePrompt(f.member("lead"), f.work)
+	f.mu.Unlock()
+	read := func(p string) string {
+		b, err := os.ReadFile(filepath.Join("..", "..", p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	for _, c := range []struct{ name, text string }{
+		{"the Lead's prompt", prompt},
+		{"the design tool", read("internal/factory/rigroll-tools.ts")},
+		{"factory/workers/lead", read("factory/workers/lead/worker.md")},
+	} {
+		text := strings.ReplaceAll(c.text, `\"`, `"`)
+		if n := strings.Count(text, mockBarWords); n != 1 {
+			t.Errorf("%s says it %d times", c.name, n)
+		}
+	}
 }
