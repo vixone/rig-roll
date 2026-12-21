@@ -91,6 +91,10 @@ type State struct {
 	Order []string `json:"order,omitempty"`
 	// LeadQueue is the Lead's turns, waiting or running (leadq.go).
 	LeadQueue []*LeadTurn `json:"leadQueue,omitempty"`
+	// LeadCut are the turns the Lead was given and had not answered when
+	// the hub stopped: the next turn tells the Lead not to answer them
+	// there (leadq.go).
+	LeadCut []LeadCut `json:"leadCut,omitempty"`
 	// Sessions are the session lines of roles and tasks, by their root id
 	// (roles.go).
 	Sessions map[string]*SessionState `json:"sessions,omitempty"`
@@ -211,6 +215,10 @@ func (c Config) handoverAt() int {
 
 // Factory is one factory.
 type Factory struct {
+	// checkMu keeps one check at a time in the shared check worktree
+	// (.rig-roll/check), so a check never runs on files another check
+	// checked out under it.
+	checkMu           sync.Mutex
 	ID, Name, Project string
 	opt               Options
 	dir, work         string

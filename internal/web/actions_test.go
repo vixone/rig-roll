@@ -346,7 +346,7 @@ func TestApproveCards(t *testing.T) {
 		json.Unmarshal(b, &v)
 		return v.Ask
 	}
-	if l := list(); len(l) != 5 || l[0].Key != factory.ActMoney || l[0].Free {
+	if l := list(); len(l) != 6 || l[0].Key != factory.ActMoney || l[0].Free {
 		t.Fatalf("the list: %+v", l)
 	}
 	e.do("PATCH", "/api/f/"+e.id+"/config", e.origin(), map[string]any{"leadFree": map[string]bool{factory.ActMoney: true}}, nil)

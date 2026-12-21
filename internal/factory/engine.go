@@ -304,6 +304,10 @@ func (f *Factory) drive(id string) {
 			// owner kept it out of their checkout.
 			if f.opt.OnDone != nil && it.Summary != notMerged && !f.isClosed() {
 				done = &Done{ID: it.ID, Title: it.Title, Report: lastFrom(it, f.def.Foreman), Branch: it.Branch, MergeCommit: it.MergeCommit}
+				if done.Report == "(none)" && strings.TrimSpace(it.Run.Handover) != "" {
+					// rig-roll wrote the report: the last hand-over says more.
+					done.Report = it.Run.Handover
+				}
 				if done.Report == "(none)" {
 					done.Report = it.Summary
 				}
@@ -324,6 +328,9 @@ func (f *Factory) drive(id string) {
 				break
 			}
 		}
+		// A run that ended, paused or was closed leaves no turn of its own
+		// waiting for the Lead.
+		f.pruneLeadQueue()
 		f.saveState()
 		f.mu.Unlock()
 		f.changed()
@@ -880,6 +887,14 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return true, nil
 		}
+		if next, said := f.verdictRoute(it, from, edges); next != "" {
+			// Nothing to choose: the Reviewer's verdict names the one way.
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Routed to %s: the Reviewer's verdict is %s.", next, said), At: now()})
+			f.goTo(it, next)
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
 		prompt := f.routePrompt(it, from, edges)
 		f.mu.Unlock()
 		next, err := f.askLeadRoute(it.ID, prompt, edges, f.routeImages(r, from))
@@ -905,6 +920,15 @@ func (f *Factory) step(id string) (bool, error) {
 		return true, nil
 
 	case "report":
+		if text, sum := f.ownReport(it); text != "" {
+			// Nothing to judge: rig-roll writes the report itself.
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+			it.Summary = sum
+			r.Step = "merge"
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
 		prompt := f.reportPrompt(it)
 		f.mu.Unlock()
 		reply, aborted, err := f.leadTurn(id, "report", prompt, nil, false)
