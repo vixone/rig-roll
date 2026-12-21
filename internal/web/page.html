@@ -2058,6 +2058,7 @@ function chatPane(mem, lk, full) {
       h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Change model', style: 'display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 11px; color: #C3CCDA' },
         h('span', { style: 'white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis' }, shortModel(mem.model)), icon(I.down, 12, { sw: '2.2' }))),
     contextMeter(mem, pad),
+    mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid #232C3D; background: #1F1A0E; font-size: 12px; color: #F5D28A' }, mem.runsOn) : null,
     copyChips(mem, pad),
     scaleControl(mem, pad),
     h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 16px ' + pad + '; display: flex; flex-direction: column; gap: 10px; min-height: 160px' },
@@ -2427,7 +2428,44 @@ function setModels() {
           chips.map((c, ci) => { const on = c === m.model; return h('button', { class: 'hv', onclick: () => patchMember(m.name, { model: c }, m.displayName + ' is now on ' + chipText[ci] + '.'), title: c, 'aria-pressed': String(on), style: 'height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid ' + (on ? l.color : '#334056') + '; background: ' + (on ? l.tint : '#0B0F17') + '; color: ' + (on ? '#E6EBF4' : '#C3CCDA') + '; font-family: \'JetBrains Mono\', monospace; font-size: 12px' }, chipText[ci]); }),
           models && models.length ? h('button', { class: 'hv', onclick: () => { S.pickFor = S.pickFor === m.name ? '' : m.name; render(); }, 'aria-expanded': String(S.pickFor === m.name), 'aria-label': 'Another model for ' + m.displayName, style: 'display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, S.pickFor === m.name ? 'Close the list' : 'Other model…', icon(I.down, 12, { sw: '2.2' })) : null),
         S.pickFor === m.name && models && models.length ? h('div', { style: 'flex: 1 1 100%' }, modelPicker({ key: 'team:' + m.name, current: m.model, color: l.color, tint: l.tint, label: 'Search models for ' + m.displayName, onClose: () => { S.pickFor = ''; render(); }, onPick: (id) => { S.pickFor = ''; patchMember(m.name, { model: id }, m.displayName + ' is now on ' + shortModel(id) + '.'); } })) : null); })),
-    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, models === null ? 'Asking Pi which models it can reach…' : 'The list is whatever models Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.'));
+    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, models === null ? 'Asking Pi which models it can reach…' : 'The list is whatever models Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.'),
+    fallbackRows());
+}
+// fallbackUse is what rig-roll last learned of a model's own usage limit,
+// in words.
+function fallbackUse(r) {
+  if (!r || r.used == null || r.used < 0) return 'No reading yet: rig-roll learns it from the next answer on this model.';
+  return 'Now at ' + Math.floor(r.used) + '% of its own limit' + (r.resetAt ? ', resets ' + scaleTime(r.resetAt) : '') + '.';
+}
+// fallbackRows is Team models' "Near a usage limit": one row per rule, for
+// the Anthropic models with a usage limit of their own (Fable). Each field
+// saves on its own.
+function fallbackRows() {
+  const fb = (S.fac && S.fac.fallbacks) || [];
+  if (!fb.length) return null;
+  S.fbPct = S.fbPct || {};
+  const anth = (S.models || []).filter((mo) => mo.provider === 'anthropic').map((mo) => mo.provider + '/' + mo.id);
+  const save = (r, patch) => patchConfig({ modelFallback: Object.assign({ model: r.model }, patch) });
+  return card(h('span', { style: 'font-weight: 600' }, 'Near a usage limit'),
+    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Anthropic sets a usage limit of its own on some models. When one reaches the percent, its members take their next turn on the fallback, in the same session, and go back when the limit resets.'),
+    fb.map((r, i) => {
+      const to = anth.indexOf(r.fallback) < 0 ? [r.fallback].concat(anth) : anth;
+      const draft = S.fbPct[r.model], val = draft != null ? draft : String(r.percent);
+      const n = Number(val), bad = !(Number.isInteger(n) && n >= 1 && n <= 100);
+      return h('div', { class: 'fb-row', style: 'display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid #232C3D' },
+        h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: #C3CCDA' },
+          h('span', { class: 'mono', style: 'color: #E6EBF4' }, shortModel(r.model)),
+          h('label', { for: 'fb-to-' + i }, 'falls back to'),
+          h('select', { id: 'fb-to-' + i, disabled: !r.on, onchange: (ev) => save(r, { fallback: ev.target.value }), style: 'flex: none; width: 180px; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 12px' },
+            to.map((id) => h('option', { value: id, selected: id === r.fallback }, shortModel(id)))),
+          h('span', null, 'at'),
+          numField({ id: 'fb-pct-' + i, value: val, label: 'Percent of ' + shortModel(r.model) + '\'s limit', min: 1, max: 100, width: '56px', on: r.on, bad,
+            onSet: (v) => { S.fbPct[r.model] = v; render(); const k = Number(v); if (Number.isInteger(k) && k >= 1 && k <= 100) soon('fb-' + r.model, async () => { await save(r, { percent: k }); delete S.fbPct[r.model]; render(); }, 600); } }),
+          h('span', null, '%'),
+          h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; margin-left: auto; white-space: nowrap' },
+            h('input', { type: 'checkbox', id: 'fb-on-' + i, checked: !!r.on, onchange: (ev) => save(r, { on: ev.target.checked }) }), 'On')),
+        h('span', { class: 'fb-use', style: 'font-size: 12px; color: #9AA6BA' }, fallbackUse(r) + (r.fromSpec ? ' From the team\'s definition.' : '')));
+    }));
 }
 // scaleTime shows a Team size line's time in local time: today as 12:04,
 // another day with its date.

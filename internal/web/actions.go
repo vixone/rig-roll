@@ -177,6 +177,7 @@ func init() {
 		{Name: "member.send_file", Tool: "send_file", Member: true, Say: "show the owner a file"},
 		{Name: "member.item_update", Tool: "item_update", Member: true, Say: "change an item's summary"},
 		{Name: "member.tools", Tool: "tools", Member: true, Say: "tell rig-roll which tools a Pi has"},
+		{Name: "member.limit_seen", Tool: "limit_seen", Member: true, Say: "tell rig-roll how much of its model's usage limit is used"},
 		{Name: "mission.read", Tool: "mx_read", Member: true, Read: true, Say: "read and search the mission store (mx)"},
 		{Name: "mission.mx", Tool: "mx", Say: "read and write the mission store (mx): decisions, findings, work left, Context Snapshots"},
 
@@ -435,6 +436,17 @@ func init() {
 				return c.s.patchConfigFor(c.f, factory.ConfigPatch{LeadFree: c.a.LeadFree})
 			},
 			did: func(c *actCtx) string { return "changed what it may do without asking" }},
+		{Name: "settings.model_fallback", Tool: "team_settings", Verb: "model_fallback", Route: "PATCH /api/f/{id}/config",
+			Say: "set the fallback of an Anthropic model with a usage limit of its own (Fable): model, fallback, percent of its limit to switch at, on",
+			run: func(c *actCtx) (string, error) {
+				if c.a.ModelFallback == nil || strings.TrimSpace(c.a.ModelFallback.Model) == "" {
+					return "", errors.New("Give modelFallback with model (provider/id), and fallback, percent or on.")
+				}
+				return c.s.patchConfigFor(c.f, factory.ConfigPatch{ModelFallback: c.a.ModelFallback})
+			},
+			did: func(c *actCtx) string {
+				return "changed the model fallback (" + strings.Join(configFields(c.a.ConfigPatch), ", ") + ")"
+			}},
 		{Name: "settings.export", Tool: "team_settings", Verb: "export", Route: "POST /api/f/{id}/export", Say: "export the team's definition to a folder",
 			run: func(c *actCtx) (string, error) {
 				if err := exportTo(c.f, c.a.Dir); err != nil {
@@ -816,6 +828,21 @@ func configFields(p factory.ConfigPatch) []string {
 	if p.Mission != nil {
 		out = append(out, "mission in focus "+firstOf(strings.TrimSpace(*p.Mission), "none"))
 	}
+	if r := p.ModelFallback; r != nil {
+		s := "fallback for " + r.Model
+		if r.Fallback != nil {
+			s += " to " + *r.Fallback
+		}
+		if r.Percent != nil {
+			s += fmt.Sprintf(" at %d%%", *r.Percent)
+		}
+		if r.On != nil && !*r.On {
+			s += ", off"
+		} else if r.On != nil {
+			s += ", on"
+		}
+		out = append(out, s)
+	}
 	if p.SpendLimit != nil {
 		out = append(out, fmt.Sprintf("daily limit $%g", *p.SpendLimit))
 	}
@@ -889,7 +916,8 @@ func (s *Server) teamRead(f *factory.Factory, what string, limit int) (string, e
 	if want("settings") {
 		out["settings"] = map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
 			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "leadMayWithoutAsking": askList(f),
-			"mission": sum.Mission, "missionStore": sum.MissionState, "missionTitle": sum.MissionSign.Title, "missionSign": sum.MissionSign.Text}
+			"mission": sum.Mission, "missionStore": sum.MissionState, "missionTitle": sum.MissionSign.Title, "missionSign": sum.MissionSign.Text,
+			"modelFallbacks": sum.Fallbacks}
 	}
 	if want("results") {
 		out["results"] = f.ResultsPage(limit)

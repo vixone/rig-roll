@@ -60,6 +60,10 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Width, Height                                int
 		Full                                         bool
 		Args                                         []string
+		// limit_seen: one model response's rate-limit headers.
+		Provider, Model string
+		Status          int
+		Headers         map[string]string
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &in); err != nil {
@@ -93,6 +97,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		if err = f.RemoveNote(member, in.ID); err == nil {
 			out = "Removed " + in.ID + "."
 		}
+	case "limit_seen":
+		out, err = f.LimitSeen(copyName, factory.LimitHeaders{Provider: in.Provider, Model: in.Model, Status: in.Status, Headers: in.Headers})
 	case "testhub":
 		out, err = f.TestHub(copyName, in.Action)
 	case "browser":

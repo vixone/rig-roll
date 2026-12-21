@@ -63,7 +63,10 @@ type Member struct {
 	dir         string // the folder its Pi runs in
 	ctx         ContextUsage
 	liveModel   *ModelRef
-	images      bool // the model takes images
+	// fellBack is the fallback model this copy's Pi was put on while its
+	// own model is at its usage limit (fallback.go); nil on its own model.
+	fellBack *ModelRef
+	images   bool // the model takes images
 	// levels are the thinking levels the model offers, as Pi reported them;
 	// empty until its Pi has started. Guarded by the factory's mu.
 	levels []string
@@ -334,6 +337,7 @@ func (m *Member) start() error {
 	}
 	m.mu.Lock()
 	m.proc, m.closing, m.needRestart, m.status, m.tail, m.dir = p, false, false, "idle", nil, dir
+	m.fellBack = nil // a new Pi starts on the member's own model
 	if m.busy {
 		m.busy = false
 		close(m.idle)
@@ -551,6 +555,9 @@ func (m *Member) onEvent(e pirun.Event) {
 		m.mu.Unlock()
 		if msg.Message.StopReason == "error" {
 			f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The model call failed: " + msg.Message.ErrorMessage})
+			if isLimitError(msg.Message.ErrorMessage) {
+				f.limitHit(m)
+			}
 		}
 	case "tool_execution_start":
 		var t struct {
@@ -765,6 +772,7 @@ func (m *Member) askTurn(text string, images []Image, replyTo, task, activity st
 }
 
 func (m *Member) askLocked(text string, images []Image) (reply string, aborted bool, err error) {
+	limitRetried := false
 	for tries := 0; ; tries++ {
 		if err := m.ensure(); err != nil {
 			return "", false, err
@@ -790,6 +798,7 @@ func (m *Member) askLocked(text string, images []Image) (reply string, aborted b
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 		done := m.idle
 		m.mu.Unlock()
+		m.pickModel(p)
 		m.f.emitMember(m)
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		cmd := map[string]any{"type": "prompt", "message": text}
@@ -822,18 +831,25 @@ func (m *Member) askLocked(text string, images []Image) (reply string, aborted b
 			return "", false, errClosed
 		}
 		m.mu.Lock()
-		text, failed, aborted := m.lastText, m.lastErr, m.aborted
+		said, failed, aborted := m.lastText, m.lastErr, m.aborted
 		model := ""
 		if m.liveModel != nil {
 			model = " on " + m.liveModel.String()
 		}
 		m.mu.Unlock()
+		if failed != "" && !aborted && !limitRetried && isLimitError(failed) && m.onFallbackNext() {
+			// The model's usage limit: the same turn goes on, on the
+			// fallback (fallback.go). Pi skips the failed answer, so the
+			// message is still the last one it has.
+			limitRetried, text, images = true, limitGoOn, nil
+			continue
+		}
 		if failed != "" && !aborted {
 			// A turn that ended on a failed model call is no answer, even
 			// when something was said before it failed.
-			return text, false, fmt.Errorf("%s's model call%s failed: %s.", Title(m.Name), model, strings.TrimRight(failed, "."))
+			return said, false, fmt.Errorf("%s's model call%s failed: %s.", Title(m.Name), model, strings.TrimRight(failed, "."))
 		}
-		return text, aborted, nil
+		return said, aborted, nil
 	}
 }
 
@@ -876,6 +892,11 @@ func (m *Member) sayWith(text, replyTo string, images []Image) error {
 	if !working {
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 	}
+	m.mu.Unlock()
+	if !working {
+		m.pickModel(p)
+	}
+	m.mu.Lock()
 	if replyTo != "" {
 		m.replyTo = replyTo
 		m.replySide = working

@@ -78,10 +78,13 @@ type Handover struct {
 
 // State is state.json.
 type State struct {
-	Members  map[string]*MemberState `json:"members"`
-	Config   Config                  `json:"config"`
-	Counters map[string]int          `json:"counters"`
-	Queue    []string                `json:"queue"`
+	Members map[string]*MemberState `json:"members"`
+	// Limits is the last reading of each Anthropic model's own usage
+	// limit, by provider/id (fallback.go).
+	Limits   map[string]*LimitReading `json:"limits,omitempty"`
+	Config   Config                   `json:"config"`
+	Counters map[string]int           `json:"counters"`
+	Queue    []string                 `json:"queue"`
 	// Active are the tasks being driven now, side by side: at most one
 	// per member with the implement role.
 	Active []string `json:"active,omitempty"`
@@ -191,6 +194,9 @@ type Config struct {
 	// Mission is the project's mission in the owner's mission store (mx),
 	// such as mission-vuhq; empty means none.
 	Mission string `json:"mission,omitempty"`
+	// ModelFallbacks are the owner's rules for models with a usage limit
+	// of their own (fallback.go); the spec's apply to models not named here.
+	ModelFallbacks []ModelFallback `json:"modelFallbacks,omitempty"`
 }
 
 // DefaultSpendLimit is a factory's daily spend limit unless set.

@@ -44,7 +44,9 @@ type Rule struct {
 	Exit    bool             `json:"exit,omitempty"`
 	Once    bool             `json:"once,omitempty"`
 	// Fail ends the turn on a failed model call with this message.
-	Fail  string `json:"fail,omitempty"`
+	Fail string `json:"fail,omitempty"`
+	// Model, when set, is the only model (provider/id) the rule answers on.
+	Model string `json:"model,omitempty"`
 	Write *Write `json:"write,omitempty"`
 }
 

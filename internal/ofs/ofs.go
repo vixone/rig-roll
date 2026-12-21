@@ -49,7 +49,10 @@ type Factory struct {
 	// asked every route and writes every report, even when the Reviewer's
 	// verdict leaves nothing to choose.
 	AskLead bool
-	Raw     map[string]any
+	// ModelFallbacks are x-rig-roll.modelFallbacks: the model a member
+	// moves to when its Anthropic model nears its own usage limit.
+	ModelFallbacks []ModelFallback
+	Raw            map[string]any
 	// Warnings are things in the tree that were ignored, in plain words.
 	Warnings []string
 
