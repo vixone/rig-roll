@@ -364,7 +364,7 @@ const S = {
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   lk: { from: '', to: '', when: 'done', why: '', ask: true, error: '', busy: false },
   exportDir: '', cfgName: null, cfgHandover: null, saved: '',
-  atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleOpen: {}, scaleAsk: null, scale: null, runsOpen: false
+  atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleOpen: {}, scaleAsk: null, scale: null
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Tasks'],
@@ -506,6 +506,7 @@ function connectHub() {
   if (hubES) return;
   hubES = new EventSource('/api/events');
   hubES.onmessage = () => soon('hub', loadHub, 100);
+  hubES.onopen = loadApp; // after a restart too: the page may be the older one
 }
 function connectFactory() {
   if (facES && facES.__fid === S.fid) return;
@@ -513,6 +514,7 @@ function connectFactory() {
   S.feeds = {}; S.partial = {};
   facES = new EventSource('/api/f/' + encodeURIComponent(S.fid) + '/events');
   facES.__fid = S.fid;
+  facES.onopen = loadApp;
   facES.onmessage = (msg) => {
     let e; try { e = JSON.parse(msg.data); } catch (x) { return; }
     onFactoryEvent(e);
@@ -1189,14 +1191,7 @@ function viewFactory() {
   const mem = cur() || { name: '', displayName: '', role: '' };
   const lk = memberLook(mem);
   const full = S.chatFull, effList = S.showList && !full, showCentre = !full, effChat = S.showChat || full;
-  const pillColor = f.status === 'waiting' ? '#FBBF24' : f.status === 'working' ? '#4ADE80' : '#9AA6BA';
-  const pillBg = f.status === 'waiting' ? 'rgba(251,191,36,.12)' : f.status === 'working' ? 'rgba(74,222,128,.12)' : 'rgba(154,166,186,.12)';
   const tb = (on) => on ? '#1F2A3D' : '#101622';
-  // A working or waiting pill opens what it is about; its title says where it goes.
-  const pillWho = (f.members || []).find((x) => x.name === f.pillMember);
-  // With several tasks running, the pill opens a short list of them.
-  const runs = f.status === 'working' && (f.runs || []).length > 1 ? f.runs : null;
-  const pillGo = runs ? 'Show the running tasks' : !(f.pillMember && f.pillItem) || f.status === 'idle' ? '' : f.status === 'waiting' ? 'Open the decision' : 'Open ' + (pillWho && pillWho.displayName || f.pillMember) + "'s work";
   const heldWho = f.heldItem ? ((f.items || []).find((x) => x.id === f.heldItem) || {}).member || lead() : '';
   return h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
     h('header', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
@@ -1207,15 +1202,8 @@ function viewFactory() {
         f.name, icon(I.down, 14, { stroke: '#9AA6BA', sw: '2.2' })),
       h('span', { class: 'addr mono', style: 'font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px' }, location.host + address()),
       h('div', { style: 'flex: 1' }),
-      h('div', { style: 'position: relative; display: inline-flex; min-width: 0' },
-        h(pillGo ? 'button' : 'span', Object.assign({ style: 'display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: ' + pillColor + '; background: ' + pillBg + '; max-width: 420px' + (pillGo ? '; border: 0; cursor: pointer; font-family: inherit' : '') },
-          pillGo ? { class: 'hv', id: 'status-pill', onclick: runs ? () => { S.runsOpen = !S.runsOpen; render(); } : () => openItem(f.pillMember, f.pillItem), title: runs ? f.activity : pillGo, 'aria-label': pillGo, 'aria-expanded': runs ? String(!!S.runsOpen) : null } : {}),
-          h('span', { class: f.status === 'idle' ? '' : 'live', style: 'width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: ' + pillColor }), h('span', { class: 'ellip' }, f.pill)),
-        runs && S.runsOpen ? h('div', { id: 'runs-list', role: 'menu', style: 'position: absolute; top: 36px; left: 0; z-index: 20; min-width: 240px; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 10px; border: 1px solid #2B3548; background: #131A27; box-shadow: 0 8px 24px rgba(0,0,0,.4)' },
-          runs.map((r) => h('button', { class: 'hv', role: 'menuitem', onclick: () => { S.runsOpen = false; openItem(r.member, r.item); }, style: 'height: 32px; padding: 0 10px; text-align: left; border-radius: 6px; border: 1px solid transparent; background: #131A27; font-size: 13px; white-space: nowrap' }, r.text))) : null),
       f.scaling ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: 'max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + signStyle(f.scaling.state) }, f.scaling.text) : null,
       f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => openItem(heldWho, f.heldItem) : null, style: 'max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); font-family: inherit; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
-      f.leadLine ? h('span', { id: 'lead-line', class: 'ellip', title: f.leadLine, style: 'max-width: 360px; height: 30px; line-height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: #7DB7FF; background: rgba(125,183,255,.12)' }, f.leadLine) : null,
       h('button', { class: 'hv', id: 'auto-toggle', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked', style: 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (f.auto ? '#4ADE80' : '#334056') + '; color: ' + (f.auto ? '#4ADE80' : '#9AA6BA') + '; background: ' + (f.auto ? 'rgba(74,222,128,.12)' : '#101622') }, f.auto ? 'Auto: on' : 'Auto'),
       h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, money(f.spend) + ' today'),
       appButton(),
@@ -2348,7 +2336,33 @@ function setResults() {
 // ---------- build and restart ----------
 // The running build against rig-roll's checkout, and the button that builds
 // the checkout and restarts the server on it.
-async function loadApp() { try { S.app = await api('GET', '/api/app'); render(); rebuildNote(S.app.note); } catch (e) { /* the server is restarting */ } }
+async function loadApp() {
+  try { S.app = await api('GET', '/api/app'); } catch (e) { return; /* the server is restarting */ }
+  if (!S.pageV) S.pageV = S.app.page;
+  const next = pageNext(S.pageV, S.app.page, typedSomething());
+  if (next === 'reload') { location.reload(); return; }
+  S.stale = next === 'ask';
+  render(); rebuildNote(S.app.note);
+}
+// A page left open while the server was rebuilt is the older page: it has
+// none of the new build's changes. pageNext says what to do with it, given
+// the page it was loaded as, the page the server serves now, and whether
+// the owner has something typed that a reload would lose.
+function pageNext(mine, served, typed) {
+  if (!mine || !served || mine === served) return 'keep';
+  return typed ? 'ask' : 'reload';
+}
+function typedSomething() {
+  if (S.modal || S.settings || S.edit) return true;
+  for (const k in S.drafts) if (S.drafts[k]) return true;
+  for (const k in S.atts) if (S.atts[k] && S.atts[k].length) return true;
+  return Array.prototype.some.call(document.querySelectorAll('textarea'), (t) => t.value.trim() !== '');
+}
+function stalePage() {
+  return h('div', { id: 'stale-page', role: 'status', style: 'flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid #FBBF24; background: #2A2110; color: #FDE68A; font-size: 13px' },
+    h('span', { style: 'flex: 1' }, 'rig-roll was rebuilt, and this page is still the older one. Send or copy what you typed, then reload.'),
+    h('button', { class: 'hv', onclick: () => location.reload(), style: 'height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid #FBBF24; background: transparent; color: #FDE68A; font-weight: 600' }, 'Reload page'));
+}
 // The line about a rebuild a Lead asked for shows once as a toast.
 function rebuildNote(note) {
   if (!note) return;
@@ -2481,6 +2495,7 @@ function draw() {
   const ceOld = document.getElementById('centre-scroll');
   const centreStick = !!ceOld && ceOld.scrollHeight - ceOld.scrollTop - ceOld.clientHeight < 80;
   const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: 100vh; min-height: 640px; display: flex; flex-direction: column; background: #0B0F17; color: #E6EBF4; font-family: \'IBM Plex Sans\', system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
+    S.stale ? stalePage() : null,
     behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
     S.modal === 'link' ? viewLinkForm() : null,

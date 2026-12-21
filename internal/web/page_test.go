@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -280,8 +281,8 @@ console.log(sel.value);
 	}
 }
 
-// The status pill opens the member's item in the three columns.
-func TestPillOpensTheItem(t *testing.T) {
+// openItem (the held line, a card) opens the member's item in the three columns.
+func TestOpenItemShowsTheColumns(t *testing.T) {
 	src := pageScript(t)
 	js := `
 let picked = '';
@@ -292,10 +293,7 @@ openItem('reviewer', 'R-17');
 console.log([S.chatFull, S.showList, S.showChat].join() + ' | ' + picked + ' ' + S.open.reviewer + ' ' + S.reveal);
 `
 	if got := node(t, js); got != "false,true,true | reviewer R-17 R-17" {
-		t.Fatalf("after a click on the pill: %s", got)
-	}
-	if !strings.Contains(src, ": () => openItem(f.pillMember, f.pillItem)") {
-		t.Error("the pill does not open its item")
+		t.Fatalf("after openItem: %s", got)
 	}
 }
 
@@ -558,11 +556,11 @@ console.log([levels(a), levels(b), levels(c), /Pi tells which/.test(a), /nearest
 }
 
 // The Lead's queue shows on the page as text: the line of what waits on
-// the Lead in the top bar and on the hub card, and each task's own wait in
-// its line in the list.
+// the Lead on the hub card, and each task's own wait in its line in the
+// list. The top bar no longer shows it (T-69).
 func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
 	src := pageScript(t)
-	for _, want := range []string{"id: 'lead-line'", "}, f.leadLine) : null", "class: 'lead-wait'", "}, it.leadWait) : null"} {
+	for _, want := range []string{"}, f.leadLine) : null", "class: 'lead-wait'", "}, it.leadWait) : null"} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("the page script has no %q", want)
 		}
@@ -790,7 +788,7 @@ func TestThePageShowsScaling(t *testing.T) {
 	for _, want := range []string{
 		"scaleControl(mem, pad),", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
 		"['scale', 'Team size']", "case 'scale': return { body: setScale() };", "if (page === 'scale') loadScale();",
-		"id: 'runs-list'", "openItem(r.member, r.item)", "'/waiting/' + encodeURIComponent(wait) + '/now'",
+		"'/waiting/' + encodeURIComponent(wait) + '/now'",
 		"cfgCap: { teamCap:", "cfgIdle: { idleMinutes:", "cfgSlow: { slowAtPercent:",
 		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
 	} {
@@ -1044,5 +1042,80 @@ console.log(rows.map((r) => [r.turn, r.what, r.waited, r.note].join(' / ')).join
 	}
 	if !strings.Contains(src, "mem.lead && S.fac ? mailbox(S.fac) : null") {
 		t.Fatal("the mailbox is not on the Lead's tab")
+	}
+}
+
+// The owner took the working sign and the "waiting on Lead" sign out of the
+// top bar (T-60, T-69): no status pill, no list of running tasks, no Lead
+// line; the scaling sign, Auto, the money and the held line stay.
+func TestTheTopBarHasNoWorkingOrLeadSign(t *testing.T) {
+	src := pageScript(t)
+	for _, gone := range []string{"status-pill", "runs-list", "runsOpen", "pillGo", "f.pill)", "lead-line"} {
+		if strings.Contains(src, gone) {
+			t.Errorf("the page still has %q", gone)
+		}
+	}
+	for _, want := range []string{"id: 'scale-sign'", "id: 'auto-toggle'", "id: 'held-line'", "money(f.spend) + ' today'", "appButton(),"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the top bar lacks %q", want)
+		}
+	}
+}
+
+// The owner's tab kept the page from before a rebuild: the server came back
+// on a new build, but the page stayed the old one (no growing box, the old
+// 760px column). /api/app names the page the server serves now, and the
+// page reloads itself when that is not the one it is, or asks first when
+// something is typed.
+func TestAnOldPageReloadsAfterARebuild(t *testing.T) {
+	e := start(t)
+	_, b := e.do("GET", "/api/app", "", nil, nil)
+	var a struct {
+		Page string `json:"page"`
+	}
+	json.Unmarshal(b, &a)
+	if a.Page == "" || a.Page != pageVersion {
+		t.Fatalf("/api/app names page %q, want %q", a.Page, pageVersion)
+	}
+	src := pageScript(t)
+	js := fn(t, src, "pageNext") + `
+console.log([pageNext('', 'a', false), pageNext('a', 'a', false), pageNext('a', '', false), pageNext('a', 'b', false), pageNext('a', 'b', true)].join(' '));
+`
+	if got, want := node(t, js), "keep keep keep reload ask"; got != want {
+		t.Fatalf("pageNext: got %q, want %q", got, want)
+	}
+	// The page checks after the server comes back, not only once a minute.
+	for _, want := range []string{"hubES.onopen = loadApp", "facES.onopen = loadApp", "id: 'stale-page'"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+}
+
+// fitBox in a stand-in for the browser: each box grows with its text from
+// two lines to ten (or 40% of the window), then scrolls inside; it shrinks
+// when text goes; a redraw that wipes its style gets the height back; the
+// thread above stays at its bottom.
+func TestEachMessageBoxFitsItsText(t *testing.T) {
+	src := pageScript(t)
+	for _, id := range []string{"say", "reply", "bd-say"} {
+		js := fn(t, src, "growTo") + "const GROW_BOXES = " + regexp.MustCompile(`const GROW_BOXES = (\{[^}]*\});`).FindStringSubmatch(src)[1] + ";\n" + fn(t, src, "fitBox") + `
+const window = { innerHeight: 1000 };
+const thread = { scrollHeight: 2000, scrollTop: 1600, clientHeight: 400 };
+const box = { id: '` + id + `', value: '', clientWidth: 600, style: {},
+  get scrollHeight() { return this.style.height === 'auto' ? 20 + 20 * Math.max(1, this.value.split('\n').length) : parseFloat(this.style.height); } };
+const document = { getElementById: (x) => x === GROW_BOXES[box.id] ? thread : null };
+function getComputedStyle() { return { lineHeight: '20px', paddingTop: '10px', paddingBottom: '10px', borderTopWidth: '1px', borderBottomWidth: '1px' }; }
+const lines = (n) => Array.from({ length: n }, (_, i) => 'line ' + i).join('\n');
+const r = [];
+for (const n of [1, 5, 30, 0]) { box.value = n ? lines(n) : ''; fitBox(box); r.push(box.style.height + '/' + box.style.overflowY); }
+box.value = lines(5); fitBox(box); box.style = {}; fitBox(box); r.push('redraw ' + box.style.height);
+thread.scrollHeight = 2100; fitBox(box); r.push('bottom ' + (thread.scrollTop === 2100));
+console.log(r.join(' '));
+`
+		want := "62px/hidden 122px/hidden 222px/auto 62px/hidden redraw 122px bottom true"
+		if got := node(t, js); got != want {
+			t.Errorf("%s:\n got %s\nwant %s", id, got, want)
+		}
 	}
 }
