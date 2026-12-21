@@ -778,6 +778,7 @@ async function send(mode) {
   const mem = cur(); if (!mem || S.sending) return;
   const reply = mode === 'reply';
   const key = reply ? 'c:' + S.m : S.m;
+  syncBox(key);
   const text = (S.drafts[key] || '').trim();
   const atts = S.atts[key] || [];
   if (!text && !atts.length) return;
@@ -789,7 +790,7 @@ async function send(mode) {
   const toLead = !!(reply && S.toLead[key]);
   S.sending = true; render();
   try {
-    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, toLead, files: atts.map((a) => a.path) });
+    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, toLead, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
     S.drafts[key] = ''; S.atts[key] = []; S.toLead[key] = false;
     const el = document.getElementById(reply ? 'reply' : 'say'); if (el) { el.value = ''; }
     if (r && r.item) { S.open[S.m] = r.item; S.filter = 'all'; loadItem(r.item); syncAddress(); }
@@ -870,20 +871,109 @@ async function loadNotes() {
   try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
 }
 function uploadURL(path) { return '/api/f/' + encodeURIComponent(S.fid) + '/uploads/' + encodeURIComponent(path.split(/[\\/]/).pop()); }
-function addFiles(list, key) {
+// An image added to a message puts the marker [image-N] into its text, N
+// counting from 1 within the message. A paste puts it at the cursor; the
+// file button and a drop, which have no cursor, put it at the end. Marker
+// and image stay in step: syncMarks drops an image whose marker is gone,
+// and numbers the ones left from 1 in the order they stand in the text.
+function markerOf(n) { return '[image-' + n + ']'; }
+// putMarkers puts the markers of ns into text: in place of start..end, or
+// at the end (after a space) when start is null. It gives the new text and
+// the cursor just after the markers.
+function putMarkers(text, ns, start, end) {
+  const marks = ns.map(markerOf).join(' ');
+  if (start == null) {
+    const gap = text && !/\s$/.test(text) ? ' ' : '';
+    return { text: text + gap + marks, pos: (text + gap + marks).length };
+  }
+  return { text: text.slice(0, start) + marks + text.slice(end), pos: start + marks.length };
+}
+// syncMarks is pure. Given the text, the attachments and the cursor, with
+// gone the image whose ✕ was clicked (or that failed to upload), it gives
+// the text, attachments and cursor with markers and images in step: gone's
+// marker leaves the text, an image with no marker left goes, a marker seen
+// twice keeps only its first place, and the images are numbered again from
+// 1 in text order (images first in that order, then the other files).
+function syncMarks(text, atts, pos, gone) {
+  const before = text;
+  if (gone) {
+    atts = atts.filter((a) => a !== gone);
+    const t = gone.isImage && gone.n ? markerOf(gone.n) : '';
+    const i = t ? text.indexOf(t) : -1;
+    if (i >= 0) {
+      let from = i, to = i + t.length;
+      if (text[from - 1] === ' ' && (to === text.length || text[to] === ' ')) from--; // the space put with it
+      else if (from === 0 && text[to] === ' ') to++;
+      text = text.slice(0, from) + text.slice(to);
+      if (pos >= to) pos -= to - from; else if (pos > from) pos = from;
+    }
+  }
+  const images = atts.filter((a) => a.isImage && a.n);
+  const kept = [];
+  let out = '', last = 0, cur = pos, m;
+  const re = /\[image-(\d+)\]/g;
+  while ((m = re.exec(text))) {
+    const a = images.find((x) => x.n === Number(m[1]));
+    if (!a) continue; // words that only look like a marker
+    let put = '';
+    if (kept.indexOf(a) < 0) { kept.push(a); put = markerOf(kept.length); } // else a second copy: dropped
+    const end = m.index + m[0].length;
+    if (pos >= end) cur += put.length - m[0].length;
+    else if (pos > m.index) cur = out.length + (m.index - last) + put.length;
+    out += text.slice(last, m.index) + put; last = end;
+  }
+  out += text.slice(last);
+  kept.forEach((a, i) => { a.n = i + 1; });
+  const next = kept.concat(atts.filter((a) => !(a.isImage && a.n)));
+  return { text: out, atts: next, pos: Math.max(0, Math.min(cur, out.length)), changed: out !== before || kept.length !== images.length || !!gone };
+}
+function boxOf(key) { return document.getElementById(key.indexOf('c:') === 0 ? 'reply' : 'say'); }
+// syncBox brings one message box and its attachments in step (see syncMarks).
+function syncBox(key, gone) {
+  const el = boxOf(key);
+  const text = S.drafts[key] || '';
+  const pos = el && document.activeElement === el ? el.selectionStart : text.length;
+  const r = syncMarks(text, S.atts[key] || [], pos, gone);
+  S.atts[key] = r.atts;
+  if (r.text !== text) {
+    S.drafts[key] = r.text;
+    if (el) { el.value = r.text; if (document.activeElement === el) el.setSelectionRange(r.pos, r.pos); }
+  }
+  return r.changed;
+}
+function uploadURL(path) { return '/api/f/' + encodeURIComponent(S.fid) + '/uploads/' + encodeURIComponent(path.split(/[\\/]/).pop()); }
+// addFiles adds files to the message of box key. at is the box's selection
+// for a paste ({start, end}), or null for the file button and a drop.
+function addFiles(list, key, at) {
   const files = Array.prototype.slice.call(list || []);
   const fid = S.fid;
   key = key || S.m;
   const box = S.atts[key] || (S.atts[key] = []);
+  const ns = [];
   files.forEach((file) => {
     if (file.size > 20 * 1024 * 1024) { toast(file.name + ' is larger than 20 MB.'); return; }
     const a = { name: file.name || 'Pasted image', isImage: (file.type || '').indexOf('image/') === 0, path: '' };
+    if (a.isImage) { a.n = box.filter((x) => x.isImage && x.n).length + 1; ns.push(a.n); }
     box.push(a);
     fetch('/api/f/' + encodeURIComponent(fid) + '/uploads?name=' + encodeURIComponent(file.name || 'pasted.png'), { method: 'POST', body: file })
       .then((r) => r.json().then((d) => { if (!r.ok) throw new Error(d.error || 'The upload failed.'); a.path = d.path; render(); }))
-      .catch((e) => { const i = box.indexOf(a); if (i >= 0) box.splice(i, 1); toast(e.message); render(); });
+      .catch((e) => { if ((S.atts[key] || []).indexOf(a) >= 0) syncBox(key, a); toast(e.message); render(); });
   });
+  if (ns.length) {
+    const r = putMarkers(S.drafts[key] || '', ns, at ? at.start : null, at ? at.end : null);
+    S.drafts[key] = r.text;
+    const el = boxOf(key);
+    if (el) { el.value = r.text; if (at) { el.focus(); el.setSelectionRange(r.pos, r.pos); } fitBox(el); }
+  }
   render();
+}
+// pasteFiles is a box's onpaste: pictures and files go in with a marker at
+// the cursor; plain text pastes as usual.
+function pasteFiles(ev, key) {
+  const fl = ev.clipboardData && ev.clipboardData.files;
+  if (!fl || !fl.length) return;
+  ev.preventDefault();
+  addFiles(fl, key, { start: ev.target.selectionStart, end: ev.target.selectionEnd });
 }
 // attRow shows the files waiting to be sent above a message box. It is
 // always drawn, hidden when empty, so adding the first file does not shift
@@ -891,6 +981,7 @@ function addFiles(list, key) {
 function attRow(atts, onRemove) {
   return h('div', { style: 'display: ' + (atts.length ? 'flex' : 'none') + '; flex-wrap: wrap; gap: 8px' },
     atts.map((a, i) => h('div', { style: 'display: flex; align-items: flex-start; gap: 4px' },
+      a.isImage && a.n ? h('span', { class: 'mono att-mark', style: 'align-self: flex-end; font-size: 11px; color: #93C5FD' }, markerOf(a.n)) : null,
       a.isImage && a.path ? h('img', { src: uploadURL(a.path), alt: a.name, style: 'display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056' })
         : h('span', { class: 'mono', style: 'display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' }, icon(I.file, 14, { stroke: '#9AA6BA' }), a.name, a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
       h('button', { class: 'hv', onclick: () => onRemove(i), 'aria-label': 'Remove attachment', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA' }, icon(I.x, 12, { sw: '2.4' })))));
@@ -1713,11 +1804,11 @@ function replyBox(mem, lk, openId) {
   const target = openId && mem.lead ? replyTarget(S.items[openId], members()) : null;
   return h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files, key); }, style: 'flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid #232C3D; background: #0B0F17' },
     h('div', { style: 'max-width: 720px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 8px' },
-      attRow(atts, (i) => { S.atts[key].splice(i, 1); render(); }),
+      attRow(atts, (i) => { syncBox(key, S.atts[key][i]); render(); }),
       h('label', { for: 'reply', class: 'sr' }, 'Reply'),
-      h('textarea', { id: 'reply', rows: '2', value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; fitBox(ev.target); },
+      h('textarea', { id: 'reply', rows: '2', value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; if (syncBox(key)) render(); fitBox(ev.target); },
         onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send('reply'); } },
-        onpaste: (ev) => { const fl = ev.clipboardData && ev.clipboardData.files; if (fl && fl.length) { ev.preventDefault(); addFiles(fl, key); } },
+        onpaste: (ev) => pasteFiles(ev, key),
         placeholder: replyHint(openId, mem.lead, target && !S.toLead[key] ? target : null),
         style: 'width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0E131D; line-height: 1.45' }),
       h('div', { style: 'display: flex; align-items: center; gap: 8px' },
@@ -1785,8 +1876,27 @@ function feedEntry(e, lk) {
       h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border-top: 1px solid #232C3D; font-size: 11px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word' }, e.raw || '', e.out ? '\n\n→ ' + e.out : '')));
   if (e.k === 'you') return h('div', { style: 'display: flex; flex-direction: column' },
     h('div', { style: 'align-self: flex-end; max-width: 85%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px' },
-      h('p', { style: 'margin: 0; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere' }, (e.about ? '[' + e.about + '] ' : '') + e.text)));
+      h('p', { style: 'margin: 0; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere' }, e.about ? '[' + e.about + '] ' : '',
+        markedParts(e.text).map((p) => typeof p === 'string' ? p : h('a', { class: 'mono img-mark', href: uploadURL(p.path), target: '_blank', rel: 'noopener noreferrer', title: 'Open ' + p.mark, style: 'padding: 0 4px; border-radius: 4px; background: #13233D; color: #93C5FD; font-size: 0.92em; text-decoration: none' }, p.mark)))));
   return null;
+}
+// markedParts splits a sent message into plain text and its [image-N]
+// markers, each marker with the file the message lists beside it
+// ("- [image-2] /path"). A marker with no such line stays text.
+function markedParts(text) {
+  const paths = {};
+  (text || '').replace(/^- (\[image-\d+\]) (.+?)(?: \(shown to you as an image\))?$/gm, (_, mark, path) => { paths[mark] = path; return ''; });
+  const out = [];
+  let last = 0, m;
+  const re = /\[image-\d+\]/g;
+  while ((m = re.exec(text || ''))) {
+    if (!paths[m[0]]) continue;
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push({ mark: m[0], path: paths[m[0]] });
+    last = m.index + m[0].length;
+  }
+  if (last < (text || '').length) out.push(text.slice(last));
+  return out;
 }
 // A role's tab: its name, with the number of copies when it has several,
 // and "fixed" when its count is set by hand.
@@ -2122,11 +2232,11 @@ function chatPane(mem, lk, full) {
       partial ? h('div', { style: 'display: flex; flex-direction: column' }, h('div', { class: 'said md' }, md(partial))) : null,
       working ? h('span', { class: 'live mono', style: 'font-size: 12px; color: #4ADE80' }, mem.displayName + ' is working') : null),
     h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files); }, style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px ' + pad + '; border-top: 1px solid #232C3D' },
-      attRow(S.atts[S.m] || [], (i) => { S.atts[S.m].splice(i, 1); render(); }),
+      attRow(S.atts[S.m] || [], (i) => { syncBox(S.m, S.atts[S.m][i]); render(); }),
       h('label', { for: 'say', class: 'sr' }, 'Message'),
-      h('textarea', { id: 'say', rows: '2', value: S.drafts[S.m] || '', oninput: (ev) => { S.drafts[S.m] = ev.target.value; fitBox(ev.target); },
+      h('textarea', { id: 'say', rows: '2', value: S.drafts[S.m] || '', oninput: (ev) => { S.drafts[S.m] = ev.target.value; if (syncBox(S.m)) render(); fitBox(ev.target); },
         onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send('chat'); } },
-        onpaste: (ev) => { const fl = ev.clipboardData && ev.clipboardData.files; if (fl && fl.length) { ev.preventDefault(); addFiles(fl); } },
+        onpaste: (ev) => pasteFiles(ev, S.m),
         placeholder: working ? 'Steer the current run' : 'Message ' + mem.displayName + '.',
         style: 'width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (working ? lk.color : '#334056') + '; background: #0B0F17; line-height: 1.45' }),
       h('div', { style: 'display: flex; align-items: center; gap: 8px' },

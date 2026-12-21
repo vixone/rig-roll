@@ -1508,6 +1508,97 @@ console.log('|' + checkBox({ check: { ok: true, command: 'true', seconds: 1, com
 	}
 }
 
+// imageBoxJS sets up the page's message-box code with a fake box (#say)
+// whose text and cursor a test sets, and uploads that never finish.
+func imageBoxJS(t *testing.T) string {
+	src := pageScript(t)
+	return `
+const el = { id: 'say', value: '', selectionStart: 0, selectionEnd: 0, focus() { document.activeElement = el; }, setSelectionRange(a, b) { el.selectionStart = a; el.selectionEnd = b; } };
+const document = { activeElement: el, getElementById: (id) => (id === 'say' ? el : null) };
+const S = { m: 'builder', fid: 'f', drafts: {}, atts: {} };
+function render() {} function fitBox() {} function toast(m) { console.log('toast ' + m); }
+function fetch() { return new Promise(() => {}); }
+const png = (name) => ({ name, size: 10, type: 'image/png' });
+function type(text, pos) { el.value = text; S.drafts.builder = text; el.selectionStart = el.selectionEnd = pos === undefined ? text.length : pos; syncBox('builder'); }
+function paste(files, start, end) { el.selectionStart = start; el.selectionEnd = end === undefined ? start : end; pasteFiles({ clipboardData: { files }, target: el, preventDefault() {} }, 'builder'); }
+const show = () => console.log(JSON.stringify(S.drafts.builder) + ' | ' + S.atts.builder.map((a) => a.name + '=' + (a.n || 0)).join(',') + ' | cursor ' + el.selectionStart);
+` + fn(t, src, "markerOf") + fn(t, src, "putMarkers") + fn(t, src, "syncMarks") + fn(t, src, "boxOf") + fn(t, src, "syncBox") + fn(t, src, "addFiles") + fn(t, src, "pasteFiles")
+}
+
+func TestAPastedImagePutsItsMarkerAtTheCursor(t *testing.T) {
+	js := imageBoxJS(t) + `
+type('fix this and this');
+paste([png('a.png')], 4, 8); show();
+paste([png('b.png')], 18, 22); show();
+paste([{ name: 'notes.txt', size: 3, type: 'text/plain' }], 0); show();
+`
+	want := `"fix [image-1] and this" | a.png=1 | cursor 13
+"fix [image-1] and [image-2]" | a.png=1,b.png=2 | cursor 27
+"fix [image-1] and [image-2]" | a.png=1,b.png=2,notes.txt=0 | cursor 0`
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestAnImageFromTheFileButtonPutsItsMarkerAtTheEnd(t *testing.T) {
+	js := imageBoxJS(t) + `
+type('look', 1);
+addFiles([png('a.png'), png('b.png')], 'builder'); show();
+type('');
+S.atts.builder = [];
+addFiles([png('c.png')]); show();
+`
+	want := `"look [image-1] [image-2]" | a.png=1,b.png=2 | cursor 1
+"[image-1]" | c.png=1 | cursor 0`
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestMarkersAndImagesStayInStep(t *testing.T) {
+	js := imageBoxJS(t) + `
+type('fix ');
+paste([png('a.png')], 4); type(el.value + ' and ');
+paste([png('b.png')], el.value.length); type(el.value + ' then ');
+paste([png('c.png')], el.value.length); show();
+// Deleting the first marker by hand removes its image; the rest renumber.
+type('fix  and [image-2] then [image-3]', 4); show();
+// ✕ on an image removes its marker and renumbers the rest.
+syncBox('builder', S.atts.builder[0]); show();
+// A marker copied twice points at one file: the copy goes.
+type('then [image-1] and [image-1]'); show();
+// Half a marker deleted counts as deleting it.
+type('then [image-1'); show();
+`
+	want := `"fix [image-1] and [image-2] then [image-3]" | a.png=1,b.png=2,c.png=3 | cursor 42
+"fix  and [image-1] then [image-2]" | b.png=1,c.png=2 | cursor 4
+"fix  and then [image-1]" | c.png=1 | cursor 4
+"then [image-1] and " | c.png=1 | cursor 19
+"then [image-1" |  | cursor 13`
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestASentMessageMakesItsMarkersOpenTheirImages(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "markedParts") + `
+const text = 'Fix [image-1] and [image-2], not [image-9].\n\nThe owner attached:\n- [image-1] /p/up/1-a.png (shown to you as an image)\n- [image-2] /p/up/2-b.png\n- /p/up/notes.txt';
+console.log(JSON.stringify(markedParts(text).slice(0, 4)));
+console.log(JSON.stringify(markedParts('plain words')));
+`
+	want := `["Fix ",{"mark":"[image-1]","path":"/p/up/1-a.png"}," and ",{"mark":"[image-2]","path":"/p/up/2-b.png"}]
+["plain words"]`
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+	for _, s := range []string{"markedParts(e.text)", "href: uploadURL(p.path), target: '_blank'", "marks: atts.map(", "pasteFiles(ev, key)", "pasteFiles(ev, S.m)"} {
+		if !strings.Contains(src, s) {
+			t.Errorf("the page lacks %q", s)
+		}
+	}
+}
+
 // Items waiting on the owner come first in the list, above the line and
 // above newer open and done items; one waiting on the Lead is not lifted.
 func TestItemsWaitingOnYouComeFirst(t *testing.T) {
