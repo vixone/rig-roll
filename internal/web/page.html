@@ -811,12 +811,13 @@ async function moveItem(id, where, ref) {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id) + '/move', { where, ref }); loadItem(id); loadFactory(); } catch (e) { toast(e.message); }
 }
 // editItem opens the title and text of a waiting task for editing.
-function editItem(it) { S.edit = { id: it.id, title: it.title || '', text: (it.run && it.run.request) || '' }; focusAfterDraw('edit-title'); }
+// With titleOnly, as for a started task, only the title is open.
+function editItem(it, titleOnly) { S.edit = { id: it.id, title: it.title || '', text: (it.run && it.run.request) || '', titleOnly: !!titleOnly }; focusAfterDraw('edit-title'); }
 async function saveEdit() {
   const e = S.edit;
   if (!e) return;
-  if (!e.text.trim()) { toast('The text of a task cannot be empty.'); return; }
-  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(e.id) + '/edit', { title: e.title, text: e.text }); S.edit = null; loadItem(e.id); loadFactory(); }
+  if (!e.titleOnly && !e.text.trim()) { toast('The text of a task cannot be empty.'); return; }
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(e.id) + '/edit', e.titleOnly ? { title: e.title } : { title: e.title, text: e.text }); S.edit = null; loadItem(e.id); loadFactory(); }
   catch (err) { S.edit = null; toast(err.message); loadItem(e.id); }
 }
 async function setItemState(id, state) {
@@ -1473,6 +1474,11 @@ function canEditTask(it, sums) {
   const s = (sums || []).find((x) => x.id === it.id);
   return !!(s && s.queue > 0);
 }
+// canRenameTask says whether a task's title can still change: any task
+// that is not finished, even once it started and its text is locked.
+function canRenameTask(it) {
+  return !!(it && it.kind === 'conversation' && it.state !== 'done' && !(it.run && (it.run.step === 'done' || it.run.paused === 'closed')));
+}
 // waitedFor says how long a piece of the Lead's mail has waited: "just
 // now", "4 min", "2 h 5 min".
 function waitedFor(at, now) {
@@ -1622,7 +1628,8 @@ function centrePane(mem, lk) {
   const pendingDec = dec && !dec.answer && !dec.withdrawn;
   const moves = isConv ? lineMoves((S.fac && S.fac.items) || [], it.id) : {};
   const editable = canEditTask(it, (S.fac && S.fac.items) || []);
-  const editing = !!(S.edit && S.edit.id === it.id && editable);
+  const renamable = !editable && canRenameTask(it);
+  const editing = !!(S.edit && S.edit.id === it.id && (S.edit.titleOnly ? renamable : editable));
   const moveBtn = (label, title, where, ref) => h('button', { class: 'hv', title, onclick: () => moveItem(it.id, where, ref || ''), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, label);
   return h('section', { class: 'pane', style: 'flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D' },
     h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
@@ -1640,13 +1647,14 @@ function centrePane(mem, lk) {
               moves.down ? moveBtn('Move down', 'Put this task after ' + moves.down, 'after', moves.down) : null,
               isConv && it.stuck && it.state !== 'done' ? h('button', { class: 'hv', title: 'Put this task back in line', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Run it') : null,
               editable && !editing ? h('button', { class: 'hv', title: 'Change the title and text before the task starts', onclick: () => editItem(it), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Edit') : null,
+              renamable && !editing ? h('button', { class: 'hv', title: 'Change the title; the text stays as it is', onclick: () => editItem(it, true), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Rename') : null,
               isConv && it.run && it.run.paused === 'stopped' && it.state !== 'done' ? h('button', { class: 'hv', title: 'Go on where the run stopped', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Continue') : null,
               isConv ? h('button', { class: 'hv', onclick: () => { if (it.state === 'done') { setItemState(it.id, 'open'); return; } if (it.active === 'running' && !confirm('Stop ' + it.id + '? The work so far stays on its branch.')) return; setItemState(it.id, 'done'); }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, it.active ? 'Stop' : it.state === 'done' ? 'Reopen' : 'Close') : null),
             editing ? editForm() : h('h1', { style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em' }, it.title),
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Branch ' + it.branch) : null,
             it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory(it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),
           (it.blocks || []).map((b, i) => {
-            if (editing && i === 0 && b.who !== 'rig-roll') return null; // the form shows it
+            if (editing && !S.edit.titleOnly && i === 0 && b.who !== 'rig-roll') return null; // the form shows it
             const c = blockColor(b.who);
             return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
               h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: ' + c },
@@ -1688,13 +1696,13 @@ function editForm() {
   const btn = 'height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 600';
   return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
     h('label', { for: 'edit-title', style: 'font-size: 12px; color: #9AA6BA' }, 'Title'),
-    h('input', { id: 'edit-title', value: e.title, oninput: (ev) => { e.title = ev.target.value; }, style: 'height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 16px' }),
-    h('label', { for: 'edit-text', style: 'font-size: 12px; color: #9AA6BA' }, 'What you ask the team to do'),
-    h('textarea', { id: 'edit-text', rows: '8', value: e.text, oninput: (ev) => { e.text = ev.target.value; }, style: 'box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; resize: vertical' }),
+    h('input', { id: 'edit-title', value: e.title, oninput: (ev) => { e.title = ev.target.value; }, onkeydown: (ev) => { if (e.titleOnly && ev.key === 'Enter') { ev.preventDefault(); saveEdit(); } }, style: 'height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 16px' }),
+    e.titleOnly ? null : h('label', { for: 'edit-text', style: 'font-size: 12px; color: #9AA6BA' }, 'What you ask the team to do'),
+    e.titleOnly ? null : h('textarea', { id: 'edit-text', rows: '8', value: e.text, oninput: (ev) => { e.text = ev.target.value; }, style: 'box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; resize: vertical' }),
     h('div', { style: 'display: flex; gap: 8px; align-items: center; flex-wrap: wrap' },
       h('button', { class: 'pri', onclick: saveEdit, style: btn + '; border: none; background: #E6EBF4; color: #0B0F17' }, 'Save'),
       h('button', { class: 'hv', onclick: () => { S.edit = null; render(); }, style: btn + '; border: 1px solid #334056; background: #161D2B' }, 'Cancel'),
-      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'The task keeps its place in line. The earlier text is kept.')));
+      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, e.titleOnly ? 'The task has started, so only its title changes. The earlier title is kept.' : 'The task keeps its place in line. The earlier text is kept.')));
 }
 // replyBox is the box under the open item. What is typed here always goes to
 // the open item, so there is no doubt which conversation it answers. The Lead
