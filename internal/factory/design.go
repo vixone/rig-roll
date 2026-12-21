@@ -148,8 +148,11 @@ type designRun struct {
 	mu   sync.Mutex
 	site *http.Server
 	url  string // http://127.0.0.1:port
-	live bool   // the helper may run
-	by   string // the copy that started them
+	// token is the mock site's own secret: its bar sends it back with each
+	// message for the Lead.
+	token string
+	live  bool   // the helper may run
+	by    string // the copy that started them
 }
 
 // mocksDir is the team's mocks folder.
@@ -387,6 +390,9 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 		page := site + "/" + filepath.ToSlash(p)
 		said := ""
 		if action == "start" {
+			if err := liveConfig(dir); err != nil {
+				said = pickOnIndexOnly + "\n\n"
+			}
 			a := []string{"live", "--allow-missing-context", "--dev-url", "--auto-config"}
 			if filepath.ToSlash(p) != "index.html" {
 				a = append(a, "--target", filepath.ToSlash(p))
@@ -395,13 +401,13 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 			if err != nil {
 				return "", err
 			}
-			said = out + "\n\n"
+			said = out + "\n\n" + said
 		}
 		opened := "It opened in a new tab of the owner's browser."
 		if err := openInBrowser(page); err != nil {
 			opened = "It could not open the owner's browser (" + err.Error() + ")."
 		}
-		return said + "The mock is at " + page + " . " + opened + " Give the owner this address in your reply as well, as a link; it is on this computer only. Then wait for the owner's choice with action run and args [\"live-poll\"].", nil
+		return said + "The mock is at " + page + " . " + opened + " Give the owner this address in your reply as well, as a link; it is on this computer only. The owner can answer in the \"Tell the Lead\" bar at the bottom of the page; that comes to you as his message. To catch a pick made in impeccable's own controls, wait with action run and args [\"live-poll\"].", nil
 	case "run":
 		a, err := designArgs(dir, args)
 		if err != nil {
@@ -506,10 +512,19 @@ func (f *Factory) mockSite(copy, dir string) (string, error) {
 		return "", err
 	}
 	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+	token, err := newToken()
+	if err != nil {
+		ln.Close()
+		return "", err
+	}
 	files := http.FileServer(http.Dir(dir))
 	srv := &http.Server{ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != "127.0.0.1:"+port && r.Host != "localhost:"+port {
 			http.Error(w, "Not here.", http.StatusForbidden)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, mockRoute) {
+			f.mockSayHTTP(w, r, dir, port, token)
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -523,10 +538,13 @@ func (f *Factory) mockSite(copy, dir string) (string, error) {
 			}
 		}
 		w.Header().Set("Cache-Control", "no-store")
+		if servePage(w, r, dir, token) {
+			return
+		}
 		files.ServeHTTP(w, r)
 	})}
 	go srv.Serve(ln)
-	d.site, d.url, d.by = srv, "http://127.0.0.1:"+port, copy
+	d.site, d.url, d.by, d.token = srv, "http://127.0.0.1:"+port, copy, token
 	return d.url, nil
 }
 
@@ -540,7 +558,7 @@ func (f *Factory) stopDesign(copy string) string {
 		return ""
 	}
 	site, live := d.site, d.live
-	d.site, d.url, d.live, d.by = nil, "", false, ""
+	d.site, d.url, d.live, d.by, d.token = nil, "", false, "", ""
 	d.mu.Unlock()
 	if site != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
