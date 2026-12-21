@@ -41,24 +41,34 @@ Is this small? Small means one clear change in a place that is easy to find, tha
 
 Small work goes straight to %s (stage %s), then rig-roll's check and the merge card, with no plan and no review. Normal work runs the whole blueprint.
 
-When in doubt, it is normal. Answer in one or two sentences, and end with exactly one line: SIZE: small or SIZE: normal`,
-		it.ID, it.Title, strings.TrimSpace(it.Run.Request), f.memberName(st.Worker), f.memberName(st.Worker), st.Name)
+When in doubt, it is normal. Answer in one or two sentences.
+
+%s
+
+End with exactly these lines:
+
+CRITERIA:
+1. <criterion>
+2. <criterion>
+SIZE: small or SIZE: normal`,
+		it.ID, it.Title, strings.TrimSpace(it.Run.Request), f.memberName(st.Worker), f.memberName(st.Worker), st.Name, f.criteriaAsk())
 }
 
 var sizeLine = regexp.MustCompile(`(?i)SIZE:\s*\**\s*(small|normal)`)
 
 // askLeadSize asks the Lead for the size of a new conversation. Anything
-// but a clear "small" is normal.
-func (f *Factory) askLeadSize(task, prompt string, images []Image) (string, error) {
+// but a clear "small" is normal. The reply is returned too, for its
+// criteria.
+func (f *Factory) askLeadSize(task, prompt string, images []Image) (string, string, error) {
 	text, _, err := f.leadTurn(task, "size", prompt, images, false)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	all := sizeLine.FindAllStringSubmatch(text, -1)
 	if len(all) > 0 && strings.EqualFold(all[len(all)-1][1], "small") {
-		return "small", nil
+		return "small", text, nil
 	}
-	return "normal", nil
+	return "normal", text, nil
 }
 
 // keepHandover writes a stage's hand-over to the conversation's folder, for
@@ -82,6 +92,7 @@ func (f *Factory) handoverFiles(id string) []string {
 // caller holds f.mu.
 func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 	var b strings.Builder
+	b.WriteString(f.briefLine(it))
 	files := f.handoverFiles(it.ID)
 	if len(files) > 0 {
 		b.WriteString("## Every hand-over so far, as files\n\n")

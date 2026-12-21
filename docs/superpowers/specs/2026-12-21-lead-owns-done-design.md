@@ -97,6 +97,7 @@ between members; everyone reads the same files.
 | Normal task | size + routes + report | the same |
 | Small task | size + report | the same |
 | Team with routing off | report | + 1 brief turn |
+| Solo (one stage, no size turn) | report | + 1 brief turn |
 | Each send-back | – | + 1 stage, + its routes, + 1 report |
 
 - Output tokens: about 100–200 more in the size turn and 100–200 more in
@@ -160,3 +161,8 @@ between members; everyone reads the same files.
    the independent part; the Lead confirms this reading of .68.
 5. Does the brief also go to the mission store? **No**; the report's
    existing mission-stack keep lines are enough.
+
+Decided by the Lead for the owner in auto mode (T-73): 1 no, the owner does
+not edit criteria for now; 4 yes, Solo judges its own work with rig-roll's
+check as the independent part; 5 no, the brief is not written to the
+mission store.

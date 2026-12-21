@@ -49,6 +49,9 @@ type Run struct {
 	// builder-2), so a later stage of the role goes back to it when it is
 	// free.
 	Members map[string]string `json:"members,omitempty"`
+	// Criteria are the Lead's acceptance criteria, set when the task
+	// starts (brief.go).
+	Criteria []Criterion `json:"criteria,omitempty"`
 }
 
 // ConflictFix is a merge that was refused for a conflict and sent back to
@@ -550,7 +553,10 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Visits = map[string]int{}
 		r.Answers = nil
 		r.Declined = false
-		if r.Step == "start" && f.sizeAsked() {
+		if r.Step == "start" && !f.leadLike() {
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This team has no Lead, so no criteria were set.", At: now()})
+		}
+		if r.Step == "start" && (f.sizeAsked() || f.briefAsked()) {
 			r.Step = "size"
 			f.saveItem(it)
 			f.mu.Unlock()
@@ -767,9 +773,21 @@ func (f *Factory) step(id string) (bool, error) {
 		return f.conflictStep(it)
 
 	case "size":
-		prompt := f.sizePrompt(it)
+		brief := !f.sizeAsked() // no size turn: a brief turn of its own
+		var prompt string
+		if brief {
+			prompt = f.briefPrompt(it)
+		} else {
+			prompt = f.sizePrompt(it)
+		}
 		f.mu.Unlock()
-		route, err := f.askLeadSize(it.ID, prompt, f.leadImages(r.Images))
+		var route, reply string
+		var err error
+		if brief {
+			reply, err = f.askLeadBrief(it.ID, prompt, f.leadImages(r.Images))
+		} else {
+			route, reply, err = f.askLeadSize(it.ID, prompt, f.leadImages(r.Images))
+		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if stoppedByHand(it) {
@@ -778,6 +796,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if err != nil {
 			return false, err
 		}
+		f.setBrief(it, reply)
 		r.Route = route
 		if route == "small" {
 			st := f.implementStage()
