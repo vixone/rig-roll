@@ -97,7 +97,7 @@ func run() error {
 		if !*keep {
 			defer t.down(true)
 		}
-		if err := t.dev(); err != nil {
+		if err := t.dev(work); err != nil {
 			t.logs()
 			return fmt.Errorf("the development way: %w", err)
 		}
@@ -107,8 +107,8 @@ func run() error {
 
 // --- the user's way ---
 
-func (t *try) user(work string) error {
-	// Members run on a fake Pi, mounted from a folder of the test.
+// fake makes members run on a fake Pi, mounted from a folder of the test.
+func (t *try) fake(work string) error {
 	fake := filepath.Join(work, "fake")
 	os.MkdirAll(fake, 0o755)
 	arch, _ := sh("", "docker", "version", "-f", "{{.Server.Arch}}")
@@ -131,7 +131,42 @@ func (t *try) user(work string) error {
       - `+fake+`:/fake:ro
 `), 0o644)
 	t.files = append(t.files, override)
+	return nil
+}
 
+// demo makes a small git project in /projects and a team on it.
+func (t *try) demo() (string, error) {
+	if _, err := t.exec(`set -e; mkdir -p /projects/demo; cd /projects/demo; git init -q -b main; echo "A demo project." > README.md; git add README.md; git commit -q -m Start`); err != nil {
+		return "", err
+	}
+	var made struct{ ID string }
+	err := t.call("POST", "/api/factories", map[string]string{"name": "Demo", "project": "/projects/demo", "template": "starter"}, &made)
+	return made.ID, err
+}
+
+// tell says text to a member and waits for words in its answers.
+func (t *try) tell(fid, member, text, want string) error {
+	if err := t.call("POST", "/api/f/"+fid+"/say", map[string]any{"member": member, "text": text}, nil); err != nil {
+		return err
+	}
+	deadline := time.Now().Add(time.Minute)
+	var got json.RawMessage
+	for time.Now().Before(deadline) {
+		if err := t.call("GET", "/api/f/"+fid+"/members/"+member, nil, &got); err != nil {
+			return err
+		}
+		if bytes.Contains(got, []byte(want)) {
+			return nil
+		}
+		time.Sleep(time.Second)
+	}
+	return fmt.Errorf("%s never said %q: %.2000s", member, want, got)
+}
+
+func (t *try) user(work string) error {
+	if err := t.fake(work); err != nil {
+		return err
+	}
 	if err := t.up(true); err != nil {
 		return err
 	}
@@ -148,11 +183,8 @@ func (t *try) user(work string) error {
 	say("inside: %s", strings.ReplaceAll(tools, "\n", ", "))
 
 	// A small project in /projects, and a team on it with a check.
-	if _, err := t.exec(`set -e; mkdir -p /projects/demo; cd /projects/demo; git init -q -b main; echo "A demo project." > README.md; git add README.md; git commit -q -m Start`); err != nil {
-		return err
-	}
 	var made struct{ ID string }
-	if err := t.call("POST", "/api/factories", map[string]string{"name": "Demo", "project": "/projects/demo", "template": "starter"}, &made); err != nil {
+	if made.ID, err = t.demo(); err != nil {
 		return err
 	}
 	if err := t.call("PATCH", "/api/f/"+made.ID+"/config", map[string]string{"check": "test -f parser.txt && go version"}, nil); err != nil {
@@ -333,7 +365,10 @@ func (t *try) noSource(fid string) error {
 
 // --- the development way ---
 
-func (t *try) dev() error {
+func (t *try) dev(work string) error {
+	if err := t.fake(work); err != nil {
+		return err
+	}
 	if err := t.up(true); err != nil {
 		return err
 	}
@@ -350,6 +385,14 @@ func (t *try) dev() error {
 	}
 	if !a.Container || a.Source != "/rig-roll" || a.Error != "" {
 		return fmt.Errorf("/api/app: %+v", a)
+	}
+	// A member with a session of its own, to see it again after the restart.
+	fid, err := t.demo()
+	if err != nil {
+		return err
+	}
+	if err := t.tell(fid, "analyst", "Note the word kiwi", "Done: Note the word kiwi"); err != nil {
+		return err
 	}
 	id1, started1 := t.container()
 	mark := "rig-roll, rebuilt in Docker " + strconv.FormatInt(time.Now().Unix(), 36)
@@ -379,6 +422,10 @@ func (t *try) dev() error {
 		return fmt.Errorf("the container changed: %s (%s) then %s (%s)", id1, started1, id2, started2)
 	}
 	say("the new title is served after %s by the same container %.12s, started at %s", time.Since(start).Round(time.Second), id2, started2)
+	if err := t.tell(fid, "analyst", "what did you just do", "I last worked on: Note the word kiwi"); err != nil {
+		return fmt.Errorf("after the rebuild: %w", err)
+	}
+	say("after the rebuild the Analyst goes on in its session: \"I last worked on: Note the word kiwi\"")
 	if err := t.down(false); err != nil {
 		return err
 	}
