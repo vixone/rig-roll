@@ -2,6 +2,7 @@
 workerRole: spec
 x-rig-roll:
   tools: [read, grep, find, ls]
+  extras: [git]
   scale:
     lowest: 1
     highest: 1

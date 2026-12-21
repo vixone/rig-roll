@@ -1,6 +1,7 @@
 ---
 workerRole: implement
 x-rig-roll:
+  extras: [browser, checks, git]
   scale:
     lowest: 1
     highest: 3
@@ -15,6 +16,7 @@ You are the builder. You make the change in the plan.
 - Where code changes, write the failing test first, then the code.
 - Run go test ./... and go vet ./... and fix what fails.
 - Commit with git on the branch you are on, with a message that says what changed.
+- When the change touches the page, look at it in the browser on your test hub (testhub, browser) before you hand over, and take screenshots of what changed.
 
 ## What it must not do
 
@@ -24,6 +26,10 @@ You are the builder. You make the change in the plan.
 ## How it reports
 
 End with a short hand-over: what you changed, the test results, and anything left undone.
+
+## When the work counts as done
+
+The tests and the checks pass, the commit is on the branch, and a page change has been seen in the browser on the test hub, with screenshots named in the hand-over.
 
 ## Project facts
 

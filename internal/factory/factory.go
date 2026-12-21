@@ -15,6 +15,7 @@ import (
 
 	"rigroll/internal/ofs"
 	"rigroll/internal/store"
+	"rigroll/internal/testhub"
 	"rigroll/internal/worktree"
 )
 
@@ -23,6 +24,7 @@ type Options struct {
 	ID, Name, Project string
 	DefaultModel      string            // "provider/id" for members with none stored; empty means Pi's own default
 	AgentDir          string            // Pi's --agent-dir for members; empty means Pi's own
+	HubHome           string            // the hub's own data folder; a test hub may never use it
 	TierModels        map[string]string // model per x-rig-roll tier, for new members
 	TeamTools         bool              // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
 	// CanRebuild gives the Lead hub_rebuild: the factory works on
@@ -177,6 +179,9 @@ type Config struct {
 	// default which the owner lets the Lead do without asking ("The Lead
 	// may do without asking" in Settings), by action name.
 	LeadFree map[string]bool `json:"leadFree,omitempty"`
+	// BrowserAllow are the addresses on this computer, besides the test
+	// hub's, that a member's browser may open (http://localhost:3000).
+	BrowserAllow []string `json:"browserAllow,omitempty"`
 }
 
 // DefaultSpendLimit is a factory's daily spend limit unless set.
@@ -255,6 +260,8 @@ type Factory struct {
 	// lastQueue is the line as the page was last told it, so each task
 	// whose place changes gets a new "In line N" tag. Guarded by mu.
 	lastQueue []string
+	// tests are the members' test hubs (testtools.go).
+	tests testHubs
 }
 
 // Dir is the factory's state folder, <project>/.rig-roll.
@@ -277,7 +284,7 @@ func Open(opt Options) (*Factory, error) {
 		wake: make(chan struct{}, 1), closed: make(chan struct{}),
 		busy: map[string]string{}, lines: map[string][]string{},
 		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, fails: map[string]*startFail{},
-		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}}
+		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}, tests: testHubs{hubs: map[string]*testhub.Hub{}}}
 	f.free = sync.NewCond(&f.mu)
 	f.log.init()
 	def, err := ofs.Load(DefDir(opt.Project))
@@ -424,6 +431,7 @@ func (f *Factory) Close() {
 		go func() { defer wg.Done(); m.shutdown() }()
 	}
 	wg.Wait()
+	f.stopTestHubs()
 	f.engine.Wait()
 	f.mu.Lock()
 	f.saveState()

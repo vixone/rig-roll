@@ -178,6 +178,12 @@ func init() {
 		{Name: "member.item_update", Tool: "item_update", Member: true, Say: "change an item's summary"},
 		{Name: "member.tools", Tool: "tools", Member: true, Say: "tell rig-roll which tools a Pi has"},
 
+		// --- extra tools, only for roles whose spec asks (x-rig-roll extras) ---
+		{Name: "member.testhub", Tool: "testhub", Member: true, Say: "start or stop a test copy of rig-roll"},
+		{Name: "member.browser", Tool: "browser", Member: true, Say: "click through the test copy's page"},
+		{Name: "member.git_view", Tool: "git_view", Member: true, Say: "read git's log, diff and status"},
+		{Name: "member.run_checks", Tool: "run_checks", Member: true, Say: "run go vet and go test"},
+
 		// --- the Lead's older tools, kept as they are ---
 		{Name: "task.create_old", Tool: "task_create", Say: "start a new task"},
 		{Name: "task.edit_old", Tool: "task_edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started"},

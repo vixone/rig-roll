@@ -13,6 +13,7 @@ import (
 
 	"rigroll/internal/factory"
 	"rigroll/internal/platform"
+	"rigroll/internal/testhub"
 )
 
 // agent answers a tool call from a member's Pi. It is reached without the
@@ -54,6 +55,10 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Cancel                                                                                                bool
 		Role, Why                                                                                             string
 		Count                                                                                                 json.RawMessage
+		// The extra tools: testhub, browser and git_view.
+		Action, URL, Target, Key, Name, Code, Commit string
+		Width, Height                                int
+		Full                                         bool
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &in); err != nil {
@@ -87,6 +92,12 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		if err = f.RemoveNote(member, in.ID); err == nil {
 			out = "Removed " + in.ID + "."
 		}
+	case "testhub":
+		out, err = f.TestHub(copyName, in.Action)
+	case "browser":
+		out, err = f.Browser(copyName, testhub.Call{Action: in.Action, URL: in.URL, Target: in.Target, Text: in.Text, Key: in.Key, Name: in.Name, Code: in.Code, Width: in.Width, Height: in.Height, Full: in.Full})
+	case "git_view":
+		out, err = f.GitView(copyName, in.Action, in.Path, in.Commit)
 	case "send_file":
 		out, err = f.SendFile(copyName, in.Path, in.Caption)
 	case "item_update":

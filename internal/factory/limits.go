@@ -12,10 +12,37 @@ var TeamToolNames = []string{"message_member", "ask_owner", "note_add", "note_li
 // ReadOnlyTools is the allowlist of a member that reads and reports.
 var ReadOnlyTools = []string{"read", "grep", "find", "ls"}
 
+// ExtraTools are the tools a worker's spec can ask for by name in
+// x-rig-roll.extras; no member gets them unless its spec does. The names
+// on the right are the tools rig-roll's extension then registers.
+var ExtraTools = map[string][]string{
+	"browser": {"testhub", "browser"}, // a test copy of rig-roll and a browser on it
+	"checks":  {"run_checks"},         // go test and go vet in the member's folder
+	"git":     {"git_view"},           // git log, diff and status, read only
+}
+
+// extraOrder is the order extras are listed in, for stable arguments.
+var extraOrder = []string{"browser", "checks", "git"}
+
 // workerExt is a worker's x-rig-roll settings in its worker.md.
 type workerExt struct {
-	Tools []string // Pi's --tools allowlist; nil means all of Pi's tools
-	Tier  string   // strong | review: which of the hub's model choices it gets
+	Tools  []string // Pi's --tools allowlist; nil means all of Pi's tools
+	Tier   string   // strong | review: which of the hub's model choices it gets
+	Extras []string // known ExtraTools keys the spec asks for, in extraOrder
+}
+
+// extraToolNames are the tool names of a list of extras.
+func extraToolNames(extras []string) []string {
+	var out []string
+	for _, e := range extras {
+		out = append(out, ExtraTools[e]...)
+	}
+	return out
+}
+
+// hasExtraTool says whether a worker's spec gives it a tool from ExtraTools.
+func (e workerExt) hasExtraTool(tool string) bool {
+	return contains(extraToolNames(e.Extras), tool)
 }
 
 func extOf(w *ofs.Worker) workerExt {
@@ -33,6 +60,19 @@ func extOf(w *ofs.Worker) workerExt {
 		}
 	}
 	e.Tier, _ = raw["tier"].(string)
+	if list, ok := raw["extras"].([]any); ok {
+		asked := map[string]bool{}
+		for _, t := range list {
+			if s, ok := t.(string); ok {
+				asked[strings.TrimSpace(s)] = true
+			}
+		}
+		for _, k := range extraOrder {
+			if asked[k] {
+				e.Extras = append(e.Extras, k)
+			}
+		}
+	}
 	return e
 }
 

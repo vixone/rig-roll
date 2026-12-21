@@ -57,9 +57,18 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	} else {
 		fmt.Fprintf(&b, "Work in %s. It is not a git repository, so change only what your stage needs.\n\n", f.Project)
 	}
-	if !writes(extOf(w).Tools) {
-		b.WriteString("Your tools only read (" + strings.Join(extOf(w).Tools, ", ") + "): you cannot change files or run commands. Read, judge and report; another member of the team makes the changes. Do not ask for more tools.\n\n")
+	extras := []string(nil)
+	if f.opt.TeamTools {
+		extras = extOf(w).Extras
 	}
+	if !writes(extOf(w).Tools) {
+		if len(extras) == 0 {
+			b.WriteString("Your tools only read (" + strings.Join(extOf(w).Tools, ", ") + "): you cannot change files or run commands. Read, judge and report; another member of the team makes the changes. Do not ask for more tools.\n\n")
+		} else {
+			b.WriteString("Your tools only read (" + strings.Join(extOf(w).Tools, ", ") + ", and " + strings.Join(extraToolNames(extras), ", ") + "): you cannot change files, and you run only what those tools run. Read, check, judge and report; another member of the team makes the changes. Do not ask for more tools.\n\n")
+		}
+	}
+	b.WriteString(extrasText(extras))
 	if m.Name == f.def.Foreman {
 		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a task. Answer those in exactly the form asked.\n\n")
 		b.WriteString("Several tasks may run side by side, and you take their turns one at a time. Each message starts with a line like [T-3 · L-7 · route]: the task it is about, the turn's id, and what kind of turn it is. Answer only that task in that turn. Your session may start fresh between turns, so keep what you need in notes and in the task's files.\n\n")
@@ -385,4 +394,25 @@ func plural2(n int, one, many string) string {
 		return one
 	}
 	return many
+}
+
+// extrasText tells a member how to use the extra tools its spec gives it.
+func extrasText(extras []string) string {
+	var b strings.Builder
+	for _, e := range extras {
+		switch e {
+		case "browser":
+			b.WriteString("Seeing a page change. You have a browser on a test copy of rig-roll (testhub and browser). A page change is not done until it has been seen in the browser:\n")
+			b.WriteString("1. With the change in your worktree, call testhub with action start. It builds rig-roll from your worktree and starts it on its own free port, with its own data folder and a fake Pi, never the owner's hub or data. It has one team, Test team; the fake Pi answers every message with one fixed line.\n")
+			b.WriteString("2. Call browser with action open, then snapshot to see the page as text with element refs (e15). Click, fill and press through the change as the owner would, and snapshot again after each step.\n")
+			b.WriteString("3. Take a screenshot (browser, action screenshot, with a name such as settings-window) of each state that matters. It is saved in the task's folder; show the important ones to the owner with send_file and name them in your report.\n")
+			b.WriteString("4. Say in your report what you clicked, what you saw, and what did not work. After a new change, stop and start the test hub again so it runs the new build. Stop it with action stop when you are done.\n")
+			b.WriteString("The browser opens only the test hub (and addresses on this computer the owner allowed); it never opens the owner's own hub or another site.\n\n")
+		case "checks":
+			b.WriteString("run_checks runs go vet and go test in your folder and gives you the end of their output; the whole test run takes a few minutes, so give package and run to try one part first.\n\n")
+		case "git":
+			b.WriteString("git_view shows your branch's commits (log), its changes against the branch it started from (diff, stat), what is not committed (status) and one commit (show), without changing anything.\n\n")
+		}
+	}
+	return b.String()
 }
