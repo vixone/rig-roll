@@ -211,6 +211,10 @@ func (c Config) handoverAt() int {
 
 // Factory is one factory.
 type Factory struct {
+	// checkMu keeps one check at a time in the shared check worktree
+	// (.rig-roll/check), so a check never runs on files another check
+	// checked out under it.
+	checkMu           sync.Mutex
 	ID, Name, Project string
 	opt               Options
 	dir, work         string
