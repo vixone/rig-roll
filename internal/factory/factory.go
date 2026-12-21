@@ -268,6 +268,8 @@ type Factory struct {
 	lastQueue []string
 	// tests are the members' test hubs (testtools.go).
 	tests testHubs
+	// design is the team's mock site and impeccable's helper (design.go).
+	design designRun
 }
 
 // Dir is the factory's state folder, <project>/.rig-roll.

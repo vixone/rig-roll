@@ -185,6 +185,7 @@ func init() {
 		{Name: "member.browser", Tool: "browser", Member: true, Say: "click through the test copy's page"},
 		{Name: "member.git_view", Tool: "git_view", Member: true, Say: "read git's log, diff and status"},
 		{Name: "member.run_checks", Tool: "run_checks", Member: true, Say: "run go vet and go test"},
+		{Name: "member.design", Tool: "design", Member: true, Say: "make mock pages with impeccable and show them to the owner in a new browser tab"},
 
 		// --- the Lead's older tools, kept as they are ---
 		{Name: "task.create_old", Tool: "task_create", Say: "start a new task"},

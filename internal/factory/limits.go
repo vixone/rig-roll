@@ -23,10 +23,11 @@ var ExtraTools = map[string][]string{
 	"browser": {"testhub", "browser"}, // a test copy of rig-roll and a browser on it
 	"checks":  {"run_checks"},         // go test and go vet in the member's folder
 	"git":     {"git_view"},           // git log, diff and status, read only
+	"design":  {"design"},             // the owner's impeccable skill, for mocks the owner picks from
 }
 
 // extraOrder is the order extras are listed in, for stable arguments.
-var extraOrder = []string{"browser", "checks", "git"}
+var extraOrder = []string{"browser", "checks", "git", "design"}
 
 // workerExt is a worker's x-rig-roll settings in its worker.md.
 type workerExt struct {
