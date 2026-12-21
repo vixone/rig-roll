@@ -182,7 +182,7 @@ func TestMovingAWaitingTaskToTheFrontMakesItStartNext(t *testing.T) {
 	for _, s := range []string{"Make alpha", "Make beta", "Make gamma", "Make delta"} {
 		f.Say("lead", s, "")
 	}
-	waitFor(t, "T-1 running", func() bool { return f.BusyWith()["builder"] == "T-1" })
+	waitFor(t, "T-1 running", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	if got := queueOf(f); got != "T-2 T-3 T-4" {
 		t.Fatalf("queue %s", got)
 	}
@@ -208,7 +208,7 @@ func TestMovingAWaitingTaskToTheFrontMakesItStartNext(t *testing.T) {
 }
 
 func TestWithTwoBuildersTheOrderPicksWhatStarts(t *testing.T) {
-	dir := project(t, buildOnly, "builder:implement", "builder2:implement")
+	dir := project(t, buildOnly, "builder:implement:2")
 	slowBuild(t, 1200)
 	f := open(t, dir)
 	for _, s := range []string{"Make alpha", "Make beta", "Make gamma", "Make delta", "Make epsilon"} {

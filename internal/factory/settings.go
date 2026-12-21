@@ -51,7 +51,15 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if proc := m.running(); proc != nil {
+	f.mu.Lock()
+	copies := append([]*Member(nil), m.role.copies...)
+	f.mu.Unlock()
+	// The model and thinking belong to the role: every running copy takes them.
+	for _, c := range copies {
+		proc := c.running()
+		if proc == nil {
+			continue
+		}
 		if model != nil {
 			if _, err := proc.Call(ctx, map[string]any{"type": "set_model", "provider": model.Provider, "modelId": model.ID}); err != nil {
 				return err
@@ -68,15 +76,19 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	ms := m.state()
 	if model != nil {
 		ms.Model = model
-		m.levels = nil // not known for the new model until Pi says
+		for _, c := range copies {
+			c.levels = nil // not known for the new model until Pi says
+		}
 	}
 	if p.Thinking != nil {
 		ms.Thinking = *p.Thinking
 	}
 	f.mu.Unlock()
-	if proc := m.running(); proc != nil && (model != nil || p.Thinking != nil) {
-		// Pi lowers the level to what the model can do; keep what it is on.
-		f.readLevels(ctx, m, proc)
+	for _, c := range copies {
+		if proc := c.running(); proc != nil && (model != nil || p.Thinking != nil) {
+			// Pi lowers the level to what the model can do; keep what it is on.
+			f.readLevels(ctx, c, proc)
+		}
 	}
 	f.mu.Lock()
 	if p.DisplayName != nil {
@@ -235,15 +247,31 @@ func (f *Factory) Config() Config {
 	return c
 }
 
-// Stop ends a member's current turn. If it was working a stage, the run
-// pauses at that stage.
+// Stop ends the current turn of a role's copies, or of one copy named by
+// its own name. A stage it was working pauses at that stage.
 func (f *Factory) Stop(name string) error {
-	m := f.Member(name)
-	if m == nil {
+	f.mu.Lock()
+	var ms []*Member
+	if r := f.role(name); r != nil {
+		ms = append(ms, r.copies...)
+	} else if m := f.copyNamed(name); m != nil {
+		ms = append(ms, m)
+	}
+	f.mu.Unlock()
+	if len(ms) == 0 {
 		return fmt.Errorf("This factory has no member called %q.", name)
 	}
-	f.emit(Event{Kind: "note", Member: name, Text: "You stopped this member."})
-	return m.stop()
+	var first error
+	for _, m := range ms {
+		if m.running() == nil {
+			continue
+		}
+		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "You stopped this member."})
+		if err := m.stop(); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
 }
 
 // MemberNames lists the members in tab order.
@@ -251,8 +279,8 @@ func (f *Factory) MemberNames() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []string
-	for _, m := range f.members {
-		out = append(out, m.Name)
+	for _, r := range f.roles {
+		out = append(out, r.Name)
 	}
 	return out
 }
@@ -381,8 +409,8 @@ func yamlChild(n *yaml.Node, key string) *yaml.Node {
 func (f *Factory) SetOrder(names []string) error {
 	f.mu.Lock()
 	var have []string
-	for _, m := range f.members {
-		have = append(have, m.Name)
+	for _, r := range f.roles {
+		have = append(have, r.Name)
 	}
 	lead := f.def.Foreman
 	f.mu.Unlock()
@@ -398,7 +426,7 @@ func (f *Factory) SetOrder(names []string) error {
 	}
 	f.mu.Lock()
 	f.st.Order = append([]string{}, names...)
-	f.buildMembers()
+	f.buildRoles()
 	for _, o := range f.members {
 		o.mu.Lock()
 		o.needRestart = true // every member's prompt lists the others

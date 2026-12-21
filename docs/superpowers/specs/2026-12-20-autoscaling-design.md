@@ -564,6 +564,31 @@ Builder's prompt is kept and Builder2's is not: Builder2's drifted version
 is shorter and drops this team's rules (work only in the folder, never
 switch branches). That is open question 2.
 
+### As built (T-42, step 5 of section 17)
+
+- Bounds: `ofs.Worker.Lowest/Highest` from `x-rig-roll.scale`
+  (`internal/ofs/scale.go`, with `ofs.SetScale` for writing them back).
+  A scale on the Lead is ignored and listed under "Ignored" in Factory
+  config. `factory/` sets Builder to 1..2; every other worker is 1..1.
+- `internal/factory/roles.go`: `Role` (bounds, kind, copies); `Member` is
+  now one copy (`Name` is the role, `Copy` is `builder-2`; the Lead's copy
+  is `lead`). Every role runs `max(lowest, 1)` copies; a copy's Pi starts
+  when first needed. No scaling loop yet (T-35).
+- Sessions: `State.Sessions[root]` holds the session in use, fresh count,
+  handover note and folder; old `MemberState` fields are moved there on
+  load. A copy only knows which session line it is on.
+- One place picks the copy for a stage (`takeMember`/`freeCopy` in
+  `side.go`, `memberFor` in `engine.go`); `routeCopy`/`deliver` in
+  `roles.go` route messages, card answers and the owner's chat
+  (section 7). A message waiting for a free copy is polled, not counted as
+  demand yet. The page's "Send to Builder-1 now" button is left for T-36.
+- The Builder2 card is `fold.go`: a run-less item of kind `team` (C-n),
+  asked once (`State.Folds`). Yes raises the original's highest by one;
+  until the scaling loop exists, the role still runs at its lowest.
+- Copies get `RIGROLL_ROLE` and `RIGROLL_COPY`; the hub's
+  `RIGROLL_MEMBER` and token are the copy's name, resolved to its role by
+  the server.
+
 ## 15. T-28, T-29 and the tasks already made
 
 - **T-28 (a work folder per task)** is built and merged into `hub` (commit

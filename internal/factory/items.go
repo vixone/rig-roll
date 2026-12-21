@@ -62,7 +62,8 @@ type Block struct {
 type Decision struct {
 	ID         string   `json:"id"`
 	Kind       string   `json:"kind"`           // gate | merge | limit | route | ask | talk
-	From       string   `json:"from,omitempty"` // ask: the member who asked
+	From       string   `json:"from,omitempty"` // ask: the role whose copy asked; fold: the near-copy
+	Into       string   `json:"into,omitempty"` // fold: the role it would become a copy of
 	Gate       string   `json:"gate,omitempty"`
 	Question   string   `json:"question"`
 	Evidence   []string `json:"evidence"`
@@ -288,10 +289,21 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 	if text == "" && len(files) == 0 {
 		return "", errors.New("There is nothing to send.")
 	}
-	m := f.Member(member)
+	f.mu.Lock()
+	m := f.member(member)
+	var direct *Member // the owner wrote to one copy by its name
+	if m != nil && f.role(member) == nil {
+		direct = m
+	}
+	stopped := f.stoppedCopy(member)
+	f.mu.Unlock()
+	if stopped != nil {
+		return "", stopped
+	}
 	if m == nil {
 		return "", fmt.Errorf("This factory has no member called %q.", member)
 	}
+	member = m.Name
 	var images []Image
 	ownText := text
 	if len(files) > 0 {
@@ -318,7 +330,11 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 			f.queueLeadNote("", "owner", text, "", true, images)
 			return "", nil
 		}
-		return "", m.sayWith(text, "", images)
+		if direct != nil {
+			return "", direct.sayWith(text, "", images)
+		}
+		// The role's own chat, on a free copy.
+		return "", f.ownerDeliver(member, "", text, "", images)
 	}
 	f.mu.Lock()
 	it := f.items[about]
@@ -367,20 +383,43 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 	}
 	f.mu.Unlock()
 	f.wakeEngine()
-	if member != lead && !m.Busy() {
-		// A message about a conversation's work goes to that conversation's
-		// session, in that conversation's worktree.
-		m.useSession(f.ConversationSession(member, conv), convWork, fmt.Sprintf("Back in the session for %s.", conv))
-	}
-	m.mu.Lock()
-	m.current = conv
-	m.mu.Unlock()
 	f.emit(Event{Kind: "you", Member: member, Text: text, About: about})
 	if member == lead {
 		f.queueLeadNote(conv, "owner", "["+about+" "+title+"] "+text, replyTo, true, images)
 		return "", nil
 	}
-	return "", m.sayWith("["+about+" "+title+"] "+text, replyTo, images)
+	msg := "[" + about + " " + title + "] " + text
+	if direct != nil {
+		if !direct.Busy() {
+			// A message about a conversation's work goes to that
+			// conversation's session, in that conversation's worktree.
+			direct.useSession(f.ConversationSession(member, conv), convWork, fmt.Sprintf("Back in the session for %s.", conv))
+		}
+		direct.mu.Lock()
+		direct.current = conv
+		direct.mu.Unlock()
+		return "", direct.sayWith(msg, replyTo, images)
+	}
+	// The task's session of the role, on the copy on it or a free one.
+	return "", f.ownerDeliver(member, conv, msg, replyTo, images)
+}
+
+// ownerDeliver gives the owner's words to a role, about a task or in its
+// own chat. While every copy is busy the words wait for the first free one,
+// and the chat says so.
+func (f *Factory) ownerDeliver(role, task, text, replyTo string, images []Image) error {
+	queued, err := f.deliver(role, task, text, replyTo, images)
+	if err != nil || !queued {
+		return err
+	}
+	f.mu.Lock()
+	line := "Waiting for a free " + f.memberName(role) + "."
+	if r := f.role(role); r != nil {
+		line = "Waiting for a free " + f.busyLine(r) + ". Your message goes to the first copy that is free."
+	}
+	f.mu.Unlock()
+	f.emit(Event{Kind: "note", Member: role, Text: line})
+	return nil
 }
 
 // carryOn puts a stopped or declined task back in line, at the step it
@@ -617,11 +656,15 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: "The Lead passed this question on to you (" + d.ID + "): " + d.Question, At: now()})
 	it.Summary = d.Question
 	f.saveItem(it)
-	asker := f.member(d.From)
+	asker := f.roleOf(d.From)
 	about, id := it.ID, d.ID
+	task := ""
+	if c := f.conversationOf(it.ID); c != nil {
+		task = c.ID
+	}
 	f.mu.Unlock()
-	if asker != nil {
-		go asker.say("["+about+"] The Lead passed your question "+id+" on to the owner. Their answer comes to you as a message.", "")
+	if asker != "" {
+		go f.deliver(asker, task, "["+about+"] The Lead passed your question "+id+" on to the owner. Their answer comes to you as a message.", "", nil)
 	}
 	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "The Lead passed " + id + " on " + about + " to you."})
 	f.changed()
@@ -667,6 +710,14 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 			return ErrCheckFailed
 		}
 	}
+	var foldDo func()
+	if d.Kind == "fold" {
+		var err error
+		if foldDo, err = f.foldAnswer(it, d, answer); err != nil {
+			f.mu.Unlock()
+			return err
+		}
+	}
 	d.Answer, d.Text, d.AnsweredAt, d.By, d.To = answer, text, now(), by, ""
 	said := map[string]string{"yes": "Yes", "no": "No", "other": text}[answer]
 	to := f.def.Foreman
@@ -691,6 +742,9 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 	}
 	var deliver func()
 	switch d.Kind {
+	case "fold":
+		it.State = "done"
+		deliver = foldDo
 	case "link":
 		d.Used = true
 		if cb := f.opt.OnLinkAnswer; cb != nil {
@@ -699,16 +753,21 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 			deliver = func() { cb(f, about, copyD) }
 		}
 	case "ask":
-		// A member asked; the answer goes back to it, and the run is not touched.
-		asker := f.member(d.From)
+		// A member asked; the answer goes back to its role's session for
+		// the task, whichever copy is on it now, and the run is not touched.
+		asker := f.roleOf(d.From)
 		lead := f.member(f.def.Foreman)
 		msg := fmt.Sprintf("%s answered your question %s (%q): %s", whoName, d.ID, d.Question, said)
 		about, id := it.ID, d.ID
+		task := ""
+		if c := f.conversationOf(it.ID); c != nil {
+			task = c.ID
+		}
 		deliver = func() {
-			if asker != nil && lead != nil && asker == lead {
+			if asker != "" && asker == f.def.Foreman {
 				f.queueLeadNote(about, "note", "["+about+"] "+msg, "", true, nil)
-			} else if asker != nil {
-				asker.say("["+about+"] "+msg, "")
+			} else if asker != "" {
+				f.deliver(asker, task, "["+about+"] "+msg, "", nil)
 			}
 			if heldByLead && by != "lead" && lead != nil {
 				// The Lead was asked too: tell it the owner took the card.
@@ -830,6 +889,8 @@ func (f *Factory) waiting() []Waiting {
 				kind = "Spend limit"
 			case "link":
 				kind = "Pass work on"
+			case "fold":
+				kind = "Team change"
 			}
 			out = append(out, Waiting{it.ID, d.ID, kind, d.Question})
 		}
@@ -838,7 +899,7 @@ func (f *Factory) waiting() []Waiting {
 	return out
 }
 
-// MemberInfo is a member as the page shows it.
+// MemberInfo is a role as the page shows it, with its copies.
 type MemberInfo struct {
 	Name        string `json:"name"`
 	Role        string `json:"role"`
@@ -859,17 +920,83 @@ type MemberInfo struct {
 	Running        bool         `json:"running"`
 	Lead           bool         `json:"lead"`
 	Session        string       `json:"session"`
+	// Lowest and Highest are the role's bounds; Copies its copies now.
+	Lowest  int        `json:"lowest"`
+	Highest int        `json:"highest"`
+	Copies  []CopyInfo `json:"copies"`
+	// Working is how many copies are at work.
+	Working int `json:"working"`
 }
 
-func (f *Factory) memberInfo(m *Member) MemberInfo {
-	ms := m.state()
+// copyInfo describes one copy. Call with f.mu held.
+func (f *Factory) copyInfo(m *Member) CopyInfo {
 	m.mu.Lock()
-	info := MemberInfo{Name: m.Name, Role: m.Role, DisplayName: m.displayName(), Key: m.Index + 1, Status: m.status,
-		Context: m.ctx, Cost: ms.Cost, ToolsOff: append([]string{}, ms.ToolsOff...), Running: m.proc != nil,
-		Thinking: ms.Thinking, Lead: m.Name == f.def.Foreman, Session: ms.SessionID, Tools: ms.Tools,
-		ThinkingLevels: append([]string{}, m.levels...)}
+	c := CopyInfo{Name: m.Copy, Status: m.status, Running: m.proc != nil, Task: f.busy[m.Copy]}
 	activity := m.activity
 	m.mu.Unlock()
+	c.DisplayName = m.copyLabel()
+	c.Session = m.sess().ID
+	switch {
+	case c.Status == "ended":
+		c.StatusText = "Ended"
+	case c.Status == "working" && activity != "":
+		c.StatusText = activity
+	case c.Status == "working":
+		c.StatusText = "Working"
+	case c.Task != "":
+		c.StatusText = "Waiting to work on " + c.Task
+	case !c.Running:
+		c.StatusText = "Not started"
+	default:
+		c.StatusText = "Idle"
+	}
+	return c
+}
+
+// memberInfo describes a role and its copies. Call with f.mu held.
+func (f *Factory) memberInfo(r *Role) MemberInfo {
+	ms := f.st.Members[r.Name]
+	if ms == nil {
+		ms = &MemberState{}
+	}
+	info := MemberInfo{Name: r.Name, Role: r.Kind, Key: r.Index + 1, Status: "idle", Cost: ms.Cost,
+		ToolsOff: append([]string{}, ms.ToolsOff...), Thinking: ms.Thinking, Lead: r.Name == f.def.Foreman,
+		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{}}
+	info.DisplayName = Title(r.Name)
+	if ms.DisplayName != "" {
+		info.DisplayName = ms.DisplayName
+	}
+	if s := f.st.Sessions[info.Session]; s != nil {
+		info.Session = s.ID
+	}
+	activity, ended := "", false
+	for i, m := range r.copies {
+		c := f.copyInfo(m)
+		info.Copies = append(info.Copies, c)
+		m.mu.Lock()
+		if i == 0 || c.Status == "working" && info.Status != "working" {
+			// The page's context meter and thinking levels: the first copy,
+			// or the one at work.
+			info.Context = m.ctx
+			info.ThinkingLevels = append([]string{}, m.levels...)
+		}
+		if c.Status == "working" {
+			info.Working++
+			info.Status = "working"
+			if activity == "" {
+				activity = m.activity
+			}
+		}
+		m.mu.Unlock()
+		info.Running = info.Running || c.Running
+		ended = ended || c.Status == "ended"
+	}
+	if ended && info.Status != "working" {
+		info.Status = "ended"
+	}
+	if info.ThinkingLevels == nil {
+		info.ThinkingLevels = []string{}
+	}
 	if ms.Model != nil {
 		info.Model = ms.Model.String()
 	}
@@ -882,6 +1009,8 @@ func (f *Factory) memberInfo(m *Member) MemberInfo {
 		info.StatusText = "Ended"
 	case info.Lead && len(f.waiting()) > 0 && info.Status != "working":
 		info.StatusText = "Waiting on you"
+	case info.Working > 1:
+		info.StatusText = fmt.Sprintf("%d working", info.Working)
 	case info.Status == "working" && activity != "":
 		info.StatusText = activity
 	case info.Status == "working":
@@ -894,18 +1023,22 @@ func (f *Factory) memberInfo(m *Member) MemberInfo {
 
 func (f *Factory) emitMember(m *Member) {
 	f.mu.Lock()
-	info := f.memberInfo(m)
+	if m.role == nil {
+		f.mu.Unlock()
+		return
+	}
+	info := f.memberInfo(m.role)
 	f.mu.Unlock()
-	f.emit(Event{Kind: "member", Member: m.Name, Text: info.StatusText, Raw: info.Status})
+	f.emit(Event{Kind: "member", Member: m.Name, Copy: m.Copy, Text: info.StatusText, Raw: info.Status})
 }
 
-// Members describes every member.
+// Members describes every role and its copies.
 func (f *Factory) Members() []MemberInfo {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []MemberInfo
-	for _, m := range f.members {
-		out = append(out, f.memberInfo(m))
+	for _, r := range f.roles {
+		out = append(out, f.memberInfo(r))
 	}
 	return out
 }
@@ -941,6 +1074,9 @@ type Summary struct {
 	// says what waits on it: "3 waiting on Lead: T-41 gate, T-42 report, …".
 	LeadQueue []LeadTurnInfo `json:"leadQueue"`
 	LeadLine  string         `json:"leadLine,omitempty"`
+	// Warnings are settings in the team's spec file that were ignored,
+	// such as a scale written on the Lead.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // Summary describes the factory for the hub and the factory page's top bar.
@@ -954,12 +1090,13 @@ func (f *Factory) Summary() Summary {
 		s.Waiting = []Waiting{}
 	}
 	s.LeadQueue, s.LeadLine = f.leadQueueInfo()
+	s.Warnings = append([]string(nil), f.def.Warnings...)
 	if s.LeadQueue == nil {
 		s.LeadQueue = []LeadTurnInfo{}
 	}
 	working := false
-	for _, m := range f.members {
-		info := f.memberInfo(m)
+	for _, r := range f.roles {
+		info := f.memberInfo(r)
 		s.Members = append(s.Members, info)
 		if info.Status == "working" {
 			working = true

@@ -3,6 +3,9 @@ workerRole: review
 x-rig-roll:
   tools: [read, grep, find, ls]
   tier: review
+  scale:
+    lowest: 1
+    highest: 1
 ---
 ## Role
 

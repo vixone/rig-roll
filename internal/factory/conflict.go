@@ -67,7 +67,7 @@ func (f *Factory) sendBack(it *Item, ce *worktree.ConflictError) bool {
 // or nil. The caller holds f.mu.
 func (f *Factory) reviewStage() *ofs.Stage {
 	for _, s := range f.def.Blueprint.Root.Stages {
-		if m := f.member(s.Worker); m != nil && m.Role == "review" {
+		if m := f.member(s.Worker); m != nil && m.Kind == "review" {
 			return s
 		}
 	}

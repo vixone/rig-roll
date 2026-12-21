@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -85,27 +84,32 @@ type State struct {
 	Order []string `json:"order,omitempty"`
 	// LeadQueue is the Lead's turns, waiting or running (leadq.go).
 	LeadQueue []*LeadTurn `json:"leadQueue,omitempty"`
+	// Sessions are the session lines of roles and tasks, by their root id
+	// (roles.go).
+	Sessions map[string]*SessionState `json:"sessions,omitempty"`
+	// Folds are the near-copies (Builder2) the owner was asked about once,
+	// with the answer: asked, yes or no (fold.go).
+	Folds map[string]string `json:"folds,omitempty"`
 }
 
-// MemberState is what is kept about one member across restarts.
+// MemberState is what is kept about one role across restarts, for all its
+// copies.
 type MemberState struct {
 	Worker      string    `json:"worker"`
 	DisplayName string    `json:"displayName"`
 	Model       *ModelRef `json:"model,omitempty"`
 	Thinking    string    `json:"thinking,omitempty"`
 	ToolsOff    []string  `json:"toolsOff,omitempty"`
-	SessionID   string    `json:"sessionId"`
-	Cost        float64   `json:"cost"` // over all of the member's sessions
+	// SessionID, Handover, Fresh and Work are from older state.json files,
+	// read once and moved to State.Sessions.
+	SessionID string  `json:"sessionId,omitempty"`
+	Cost      float64 `json:"cost"` // over all of the role's sessions
 	// SessionCost is the cost Pi last reported for each session, so a
 	// session that is used again is not counted twice.
 	SessionCost map[string]float64 `json:"sessionCost,omitempty"`
-	// Handover is the note the member wrote for its next fresh session; it
-	// goes into the composed prompt until the next fresh start.
-	Handover string `json:"handover,omitempty"`
-	Fresh    int    `json:"fresh,omitempty"` // fresh starts within the current session line
-	// Work is the task worktree the current session was made in, relative
-	// to .rig-roll; empty for the shared worktree.
-	Work string `json:"work,omitempty"`
+	Handover    string             `json:"handover,omitempty"`
+	Fresh       int                `json:"fresh,omitempty"`
+	Work        string             `json:"work,omitempty"`
 	// Tools is every tool the member's Pi has, as rig-roll's extension
 	// reported it from pi.getAllTools().
 	Tools  []ToolInfo        `json:"tools,omitempty"`
@@ -179,16 +183,17 @@ type Factory struct {
 	notesMu sync.Mutex
 	def     *ofs.Factory
 	st      State
-	members []*Member
+	roles   []*Role
+	members []*Member // every copy of every role, in the roles' order
 	items   map[string]*Item
 	log     eventLog
 	wake    chan struct{}
 	closed  chan struct{}
-	// free is signalled, on mu, when a member is let go or a task stops
-	// waiting: the tasks waiting for a member look again.
+	// free is signalled, on mu, when a copy is let go or a task stops
+	// waiting: the tasks waiting for a copy look again.
 	free *sync.Cond
-	// busy is the task each member works a stage for now; lines are the
-	// tasks waiting for a member of a role, first come first served.
+	// busy is the task each copy works a stage for now, by copy name; lines
+	// are the tasks waiting for a copy of a role, first come first served.
 	busy  map[string]string
 	lines map[string][]string
 	// merges are the tasks in line for their merge card: one at a time.
@@ -257,7 +262,8 @@ func Open(opt Options) (*Factory, error) {
 		f.st.Spend = map[string]float64{}
 	}
 	f.startLead()
-	f.buildMembers()
+	f.migrateSessions()
+	f.buildRoles()
 	if err := f.loadItems(); err != nil {
 		return nil, err
 	}
@@ -265,6 +271,7 @@ func Open(opt Options) (*Factory, error) {
 	f.tidyWork()
 	f.resumeRuns()
 	f.dropOrphanTurns()
+	f.offerFolds()
 	f.saveState()
 	f.engine.Add(2)
 	go f.loop()
@@ -288,73 +295,10 @@ func checkRunnable(def *ofs.Factory) error {
 	return nil
 }
 
-// buildMembers lines the members up: the foreman first, then in the order
-// the owner put them (if they did), then in the order the blueprint uses
-// them, then the rest by name.
-func (f *Factory) buildMembers() {
-	var order []string
-	seen := map[string]bool{}
-	add := func(n string) {
-		if n != "" && !seen[n] && f.def.Workers[n] != nil {
-			seen[n] = true
-			order = append(order, n)
-		}
-	}
-	add(f.def.Foreman)
-	for _, n := range f.st.Order {
-		add(n)
-	}
-	if f.def.Blueprint != nil {
-		for _, s := range f.def.Blueprint.Root.Stages {
-			add(s.Worker)
-		}
-	}
-	var rest []string
-	for n := range f.def.Workers {
-		if !seen[n] {
-			rest = append(rest, n)
-		}
-	}
-	sort.Strings(rest)
-	for _, n := range rest {
-		add(n)
-	}
-	old := map[string]*Member{}
-	for _, m := range f.members {
-		old[m.Name] = m
-	}
-	f.members = nil
-	for i, n := range order {
-		ms := f.st.Members[n]
-		if ms == nil {
-			ms = &MemberState{Worker: n}
-			f.st.Members[n] = ms
-		}
-		if ms.SessionID == "" {
-			ms.SessionID = f.ID + "-" + n
-		}
-		if ms.Model == nil {
-			model := f.opt.DefaultModel
-			if t := f.opt.TierModels[extOf(f.def.Workers[n]).Tier]; t != "" {
-				model = t
-			}
-			if p, id, ok := strings.Cut(model, "/"); ok {
-				ms.Model = &ModelRef{p, id}
-			}
-		}
-		m := old[n]
-		if m == nil {
-			m = &Member{f: f, Name: n, status: "idle", idle: closedChan()}
-		}
-		m.Index = i
-		m.Role = f.def.Workers[n].Role
-		f.members = append(f.members, m)
-	}
-}
-
 func closedChan() chan struct{} { c := make(chan struct{}); close(c); return c }
 
-// Member returns the member with this name.
+// Member returns the member with this name: a copy by its own name
+// (builder-2), or a role's first copy by the role's name.
 func (f *Factory) Member(name string) *Member {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -362,12 +306,10 @@ func (f *Factory) Member(name string) *Member {
 }
 
 func (f *Factory) member(name string) *Member {
-	for _, m := range f.members {
-		if m.Name == name {
-			return m
-		}
+	if r := f.role(name); r != nil && len(r.copies) > 0 {
+		return r.copies[0]
 	}
-	return nil
+	return f.copyNamed(name)
 }
 
 // Lead is the member who leads: the factory's foreman.
@@ -440,7 +382,7 @@ func (f *Factory) Reload() error {
 	}
 	f.mu.Lock()
 	f.def = def
-	f.buildMembers()
+	dropped := f.buildRoles()
 	for _, m := range f.members {
 		m.mu.Lock()
 		m.needRestart = true
@@ -448,6 +390,9 @@ func (f *Factory) Reload() error {
 	}
 	f.saveState()
 	f.mu.Unlock()
+	for _, m := range dropped {
+		m.shutdown()
+	}
 	f.changed()
 	return nil
 }
@@ -464,9 +409,10 @@ func (f *Factory) Def() *ofs.Factory {
 // Event is one thing the page shows, in order.
 type Event struct {
 	Seq    int64        `json:"seq"`
-	Kind   string       `json:"kind"`           // delta text tool tool_end you error note item member msg file
-	From   string       `json:"from,omitempty"` // msg: the member who sent it
-	Member string       `json:"member,omitempty"`
+	Kind   string       `json:"kind"`             // delta text tool tool_end you error note item member msg file
+	From   string       `json:"from,omitempty"`   // msg: the member who sent it
+	Member string       `json:"member,omitempty"` // the role
+	Copy   string       `json:"copy,omitempty"`   // the copy of the role that said or did it
 	Text   string       `json:"text,omitempty"`
 	Tool   string       `json:"tool,omitempty"`
 	ID     string       `json:"id,omitempty"`
@@ -509,7 +455,7 @@ func (l *eventLog) add(e Event) Event {
 		// The finished text replaces the pieces streamed before it.
 		kept := l.events[:0]
 		for _, o := range l.events {
-			if !(o.Kind == "delta" && o.Member == e.Member) {
+			if !(o.Kind == "delta" && o.Member == e.Member && o.Copy == e.Copy) {
 				kept = append(kept, o)
 			}
 		}
@@ -561,8 +507,8 @@ func (f *Factory) emit(e Event) Event { return f.log.add(e) }
 func (f *Factory) loadEvents() {
 	dir := filepath.Join(f.dir, "agents")
 	var all []Event
-	for _, m := range f.members {
-		lines, _ := store.Tail(filepath.Join(dir, m.Name+".events.jsonl"), 2000)
+	for _, r := range f.roles {
+		lines, _ := store.Tail(filepath.Join(dir, r.Name+".events.jsonl"), 2000)
 		for _, line := range lines {
 			var e Event
 			if json.Unmarshal(line, &e) == nil {
@@ -582,10 +528,10 @@ func (f *Factory) loadEvents() {
 
 func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
 
-// ConversationSession is the session id a working member uses for one
-// conversation.
-func (f *Factory) ConversationSession(member, conv string) string {
-	return f.ID + "-" + member + "-" + conv
+// ConversationSession is the session a role uses for one conversation,
+// whichever of its copies works it.
+func (f *Factory) ConversationSession(role, conv string) string {
+	return f.ID + "-" + role + "-" + conv
 }
 
 // CheckRunnable reports why rig-roll could not run a definition, or nil.

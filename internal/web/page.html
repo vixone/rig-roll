@@ -361,7 +361,7 @@ const S = {
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   lk: { from: '', to: '', when: 'done', why: '', ask: true, error: '', busy: false },
   exportDir: '', cfgName: null, cfgHandover: null, saved: '',
-  atts: {}, notes: {}, revealed: {}
+  atts: {}, notes: {}, revealed: {}, copySel: {}
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Tasks'],
@@ -511,19 +511,19 @@ function feed(m) { return S.feeds[m] || (S.feeds[m] = []); }
 function onFactoryEvent(e) {
   switch (e.kind) {
     case 'reset': S.feeds = {}; S.partial = {}; break;
-    case 'delta': S.partial[e.member] = (S.partial[e.member] || '') + e.text; break;
-    case 'text': delete S.partial[e.member]; feed(e.member).push({ k: 'said', text: e.text }); break;
-    case 'tool': feed(e.member).push({ k: 'tool', tool: e.tool, text: e.text, raw: e.raw, id: e.id }); break;
+    case 'delta': { const pk = e.member + '\u0000' + (e.copy || ''); S.partial[pk] = (S.partial[pk] || '') + e.text; break; }
+    case 'text': delete S.partial[e.member + '\u0000' + (e.copy || '')]; feed(e.member).push({ k: 'said', text: e.text, copy: e.copy }); break;
+    case 'tool': feed(e.member).push({ k: 'tool', tool: e.tool, text: e.text, raw: e.raw, id: e.id, copy: e.copy }); break;
     case 'tool_end': {
       const f = feed(e.member);
       for (let i = f.length - 1; i >= 0; i--) if (f[i].k === 'tool' && f[i].id === e.id) { f[i].out = e.raw; f[i].bad = e.bad; f[i].done = true; break; }
       break;
     }
     case 'you': feed(e.member).push({ k: 'you', text: e.text, about: e.about }); break;
-    case 'note': feed(e.member).push({ k: 'note', text: e.text }); break;
+    case 'note': feed(e.member).push({ k: 'note', text: e.text, copy: e.copy }); break;
     case 'msg': feed(e.member).push({ k: 'msg', from: e.from, text: e.text, about: e.about }); break;
-    case 'file': feed(e.member).push({ k: 'said', text: e.text || 'A file for you.', files: [e.raw] }); break;
-    case 'error': if (e.member) feed(e.member).push({ k: 'error', text: e.text }); else toast(e.text); break;
+    case 'file': feed(e.member).push({ k: 'said', text: e.text || 'A file for you.', files: [e.raw], copy: e.copy }); break;
+    case 'error': if (e.member) feed(e.member).push({ k: 'error', text: e.text, copy: e.copy }); else toast(e.text); break;
     case 'member': soon('fac', loadFactory, 250); break;
     case 'item':
       if (e.item && S.items[e.item.id]) loadItem(e.item.id);
@@ -1150,8 +1150,8 @@ function viewFactory() {
           'aria-pressed': String(on), style: 'display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (on ? l.color : '#232C3D') + '; background: ' + (on ? l.tint : '#0E131D') },
           h('span', { class: m.status === 'working' ? 'live' : '', style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + l.color }),
           h('span', { style: 'display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2' },
-            h('span', { style: 'font-weight: 600; color: ' + (on ? l.color : '#E6EBF4') }, m.displayName),
-            h('span', { style: 'font-size: 12px; color: ' + (m.status === 'ended' ? '#FCA5A5' : '#9AA6BA') }, m.statusText)),
+            h('span', { style: 'font-weight: 600; color: ' + (on ? l.color : '#E6EBF4') }, roleTab(m)),
+            h('span', { style: 'font-size: 12px; color: ' + (m.status === 'ended' ? '#FCA5A5' : '#9AA6BA') }, roleStatus(m))),
           h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, String(m.key)));
       }),
       h('div', { style: 'flex: 1' }),
@@ -1341,6 +1341,32 @@ function feedEntry(e, lk) {
       h('p', { style: 'margin: 0; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere' }, (e.about ? '[' + e.about + '] ' : '') + e.text)));
   return null;
 }
+// A role's tab: its name, with the number of copies when it has several.
+function roleTab(m) {
+  const n = (m.copies || []).length;
+  return n > 1 ? m.displayName + ' ×' + n : m.displayName;
+}
+// The line under a role's tab: with several copies, how many work.
+function roleStatus(m) {
+  const n = (m.copies || []).length;
+  if (n < 2 || m.status === 'ended') return m.statusText;
+  return m.working ? m.working + ' working' : 'Idle';
+}
+// One copy's chip: "Builder-2 · T-31", or its state when it has no task.
+function copyChip(c) {
+  return c.displayName + ' · ' + (c.task || (c.status === 'working' ? 'working' : c.running ? 'idle' : 'not started'));
+}
+// The copies of a role as chips above its live pane; choosing one shows
+// only what that copy did. Nothing when the role has one copy.
+function copyChips(mem, pad) {
+  const cs = mem.copies || [];
+  if (cs.length < 2) return null;
+  const sel = S.copySel[mem.name] || '';
+  const chip = (name, text) => h('button', { class: 'hv', 'aria-pressed': String(sel === name), onclick: () => { S.copySel[mem.name] = name; render(); },
+    style: 'height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid ' + (sel === name ? '#93C5FD' : '#2B3548') + '; background: ' + (sel === name ? 'rgba(147,197,253,.12)' : '#0B0F17') + '; font-size: 12px; color: #C3CCDA; white-space: nowrap' }, text);
+  return h('div', { 'aria-label': 'Copies of ' + mem.displayName, style: 'display: flex; gap: 6px; flex-wrap: wrap; padding: 6px ' + pad + '; border-bottom: 1px solid #232C3D' },
+    chip('', 'All copies'), cs.map((c) => chip(c.name, copyChip(c))));
+}
 function ctxColor(mem) {
   const at = (S.fac && S.fac.handoverTokens) || 0, t = (mem.context && mem.context.tokens) || 0;
   if (at > 0 && t >= at) return '#F87171';
@@ -1378,8 +1404,9 @@ function chatPane(mem, lk, full) {
   const working = mem.status === 'working';
   const openId = curOpenId();
   const it = openId ? S.items[openId] : null;
-  const f = S.feeds[S.m] || [];
-  const partial = S.partial[S.m];
+  const sel = (mem.copies || []).length > 1 ? (S.copySel[S.m] || '') : '';
+  const f = (S.feeds[S.m] || []).filter((e) => !sel || !e.copy || e.copy === sel);
+  const partial = Object.keys(S.partial).filter((k) => k.startsWith(S.m + '\u0000') && (!sel || k === S.m + '\u0000' + sel)).map((k) => S.partial[k]).join('\n\n');
   const tail = f.length > 400 ? f.slice(-400) : f;
   return h('aside', { class: 'pane', style: 'flex: ' + (full ? '1 1 auto' : '0 0 400px') + '; max-width: ' + (full ? 'none' : '400px') + '; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: #0E131D' },
     h('div', { style: 'display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; row-gap: 8px; column-gap: 10px; padding: 12px ' + pad + '; border-bottom: 1px solid #232C3D' },
@@ -1389,6 +1416,7 @@ function chatPane(mem, lk, full) {
       h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Change model', style: 'display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 11px; color: #C3CCDA' },
         h('span', { style: 'white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis' }, shortModel(mem.model)), icon(I.down, 12, { sw: '2.2' }))),
     contextMeter(mem, pad),
+    copyChips(mem, pad),
     h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 16px ' + pad + '; display: flex; flex-direction: column; gap: 10px; min-height: 160px' },
       f.length > tail.length ? h('p', { style: 'margin: 0; font-size: 12px; color: #9AA6BA' }, (f.length - tail.length) + ' earlier entries are not shown.') : null,
       tail.length === 0 && !partial ? h('p', { style: 'margin: 0; color: #9AA6BA' }, mem.running ? 'Nothing said yet in this session.' : mem.displayName + "'s Pi starts when it is first needed. Say something to start it.") : null,
@@ -1772,7 +1800,8 @@ function setFactory(f) {
       row('Small route', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-route', checked: !!f.route, onchange: (ev) => patchConfig({ route: ev.target.checked }) }), 'The Lead may send small work straight to the builder and the check')),
       row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000')),
       row('Sessions', 'Working members start a new Pi session for each task; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. Below that, Pi summarises older messages on its own when the context is nearly full.'),
-      row('Agent runner', 'pi --mode rpc')),
+      row('Agent runner', 'pi --mode rpc'),
+      (f.warnings || []).length ? row('Ignored', h('span', { style: 'font-size: 13px; color: #FBBF24' }, f.warnings.join(' '))) : null),
     stageForm(f),
     card(h('span', { style: 'font-weight: 600' }, 'Export'),
       h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Write this factory\'s definition to a new folder as an Open Factory Spec folder.'),

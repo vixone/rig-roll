@@ -38,7 +38,9 @@ func (l *loader) loadCore() {
 		if role == "foreman" {
 			foremen = append(foremen, name)
 		}
-		f.Workers[name] = &Worker{Name: name, Role: role, Prompt: doc.body, Front: doc.raw, Ext: l.extension(file, doc.raw)}
+		w := &Worker{Name: name, Role: role, Prompt: doc.body, Front: doc.raw, Ext: l.extension(file, doc.raw)}
+		w.Lowest, w.Highest = l.scale(file, name, role, doc.raw)
+		f.Workers[name] = w
 	}
 	if len(f.Workers) == 0 {
 		l.problem("", "Add at least one workers/<name>/worker.md file.")

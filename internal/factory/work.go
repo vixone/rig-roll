@@ -98,8 +98,9 @@ func (f *Factory) dropWork(it *Item) {
 		}
 	}
 	for _, m := range f.members {
-		if ms := m.state(); ms != nil && ms.Work == it.Work {
-			ms.SessionID, ms.Work, ms.Fresh, ms.Handover = f.ID+"-"+m.Name, "", 0, ""
+		if m.sess().Work == it.Work {
+			// Back to its role's own chat; the task's session keeps its record.
+			f.backToChat(m)
 			m.mu.Lock()
 			m.needRestart = true
 			m.ctx = ContextUsage{}
@@ -142,24 +143,23 @@ func (f *Factory) tidyWork() {
 // worktree that was removed is made again from its branch. Call with f.mu
 // held.
 func (f *Factory) memberDir(m *Member) (string, error) {
-	ms := m.state()
-	if ms == nil || ms.Work == "" || !f.git {
+	s := m.sess()
+	if s.Work == "" || !f.git {
 		return f.work, nil
 	}
-	dir := filepath.Join(f.dir, ms.Work)
+	dir := filepath.Join(f.dir, s.Work)
 	if _, err := os.Stat(dir); err == nil {
 		return dir, nil
 	}
 	for _, it := range f.items {
-		if it.Kind == "conversation" && it.Work == ms.Work {
+		if it.Kind == "conversation" && it.Work == s.Work {
 			if err := f.prepareWork(it); err != nil {
 				return "", fmt.Errorf("could not make the worktree of %s again: %w", it.ID, err)
 			}
 			return dir, nil
 		}
 	}
-	// It belongs to no task any more: back to the member's own session.
-	ms.SessionID, ms.Work, ms.Fresh, ms.Handover = f.ID+"-"+m.Name, "", 0, ""
-	f.saveState()
+	// It belongs to no task any more: back to the role's own chat.
+	f.backToChat(m)
 	return f.work, nil
 }

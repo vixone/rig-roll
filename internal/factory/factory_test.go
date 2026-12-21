@@ -42,9 +42,17 @@ func project(t *testing.T, blueprint string, workers ...string) string {
 	os.MkdirAll(def, 0o755)
 	os.WriteFile(filepath.Join(def, "factory.yaml"), []byte("schemaVersion: \"0.1\"\nname: Test\nrepositories:\n  - owner: any\n    name: any\nworkerDefaults:\n  model: included\nblueprint:\n  worker: lead\n"+blueprint), 0o644)
 	for _, w := range append([]string{"lead:foreman"}, workers...) {
-		name, role, _ := strings.Cut(w, ":")
+		// name:role, or name:role:lowest or name:role:lowest:highest for a
+		// role with several copies.
+		parts := strings.Split(w, ":")
+		name, role := parts[0], parts[1]
+		front := "workerRole: " + role + "\n"
+		if len(parts) > 2 {
+			hi := parts[len(parts)-1]
+			front += "x-rig-roll:\n  scale:\n    lowest: " + parts[2] + "\n    highest: " + hi + "\n"
+		}
 		os.MkdirAll(filepath.Join(def, "workers", name), 0o755)
-		os.WriteFile(filepath.Join(def, "workers", name, "worker.md"), []byte("---\nworkerRole: "+role+"\n---\n## Role\n\nYou are "+name+".\n"), 0o644)
+		os.WriteFile(filepath.Join(def, "workers", name, "worker.md"), []byte("---\n"+front+"---\n## Role\n\nYou are "+name+".\n"), 0o644)
 	}
 	return dir
 }

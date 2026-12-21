@@ -60,15 +60,17 @@ func otherMerge(t *testing.T, f *Factory, a, b string) (string, string) {
 	return first, second
 }
 
+// A role at lowest 2 runs two copies; two tasks use one each, each in its
+// own folder.
 func TestTwoBuildersBuildTwoTasksAtOnce(t *testing.T) {
-	dir := project(t, buildOnly, "builder:implement", "builder2:implement")
+	dir := project(t, buildOnly, "builder:implement:2")
 	slowBuild(t, 1500)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
 	waitFor(t, "both builders at work", func() bool {
 		b := f.BusyWith()
-		return len(b) == 2 && b["builder"] != "" && b["builder2"] != "" && b["builder"] != b["builder2"]
+		return len(b) == 2 && b["builder-1"] != "" && b["builder-2"] != "" && b["builder-1"] != b["builder-2"]
 	})
 	busy := f.BusyWith()
 	if a := active(f); len(a) != 2 {
@@ -78,11 +80,18 @@ func TestTwoBuildersBuildTwoTasksAtOnce(t *testing.T) {
 		t.Fatalf("pill %q", s.Pill)
 	}
 	first, second := otherMerge(t, f, "T-1", "T-2")
-	// Each builder worked its task in the task's own folder.
+	// Each copy worked its task in the task's own folder, in the role's
+	// session for that task.
 	for who, task := range busy {
 		folder := real(t, filepath.Join(dir, ".rig-roll", "tasks", task))
-		if got := cwdOf(t, dir, "test-"+who+"-"+task); got != folder {
+		if got := cwdOf(t, dir, "test-builder-"+task); got != folder {
 			t.Fatalf("%s ran %s in %s, want %s", who, task, got, folder)
+		}
+	}
+	for _, task := range []string{"T-1", "T-2"} {
+		log := item(t, f, task).Run.Log
+		if len(log) != 1 || log[0].Member != "builder" || log[0].Copy != "builder-"+map[string]string{busy["builder-1"]: "1", busy["builder-2"]: "2"}[task] {
+			t.Fatalf("%s's stage log %+v (busy %v)", task, log, busy)
 		}
 	}
 	// The second merge card comes once the first is answered.
@@ -96,7 +105,7 @@ func TestOneBuilderTakesTasksOneAfterAnother(t *testing.T) {
 	slowBuild(t, 1000)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
-	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder"] == "T-1" })
+	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	f.Say("lead", "Make beta", "")
 	if s := item(t, f, "T-2").Summary; s != "Queued. Another task is running." {
 		t.Fatalf("T-2 summary %q", s)
@@ -106,7 +115,7 @@ func TestOneBuilderTakesTasksOneAfterAnother(t *testing.T) {
 	}
 	mergeCard(t, f, "T-1")
 	// T-1 waits for the owner; T-2 has the place now.
-	waitFor(t, "the builder on T-2", func() bool { return f.BusyWith()["builder"] == "T-2" })
+	waitFor(t, "the builder on T-2", func() bool { return f.BusyWith()["builder-1"] == "T-2" })
 	if s := item(t, f, "T-1"); pending(s) == nil {
 		t.Fatal("T-1's card went")
 	}
@@ -129,22 +138,22 @@ func reviewWait(t *testing.T, f *Factory) (waiting, busy string) {
 }
 
 func TestATaskWaitsForABusyReviewerAndSaysSo(t *testing.T) {
-	dir := project(t, buildReview, "builder:implement", "builder2:implement", "reviewer:review")
+	dir := project(t, buildReview, "builder:implement:2", "reviewer:review")
 	slowBuild(t, 300, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 1500})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
 	waiting, busy := reviewWait(t, f)
-	if f.BusyWith()["reviewer"] != busy {
-		t.Fatalf("the reviewer is on %q, want %s", f.BusyWith()["reviewer"], busy)
+	if f.BusyWith()["reviewer-1"] != busy {
+		t.Fatalf("the reviewer is on %q, want %s", f.BusyWith()["reviewer-1"], busy)
 	}
 	// When the Reviewer is free, the waiting task gets it.
-	waitFor(t, "the reviewer on "+waiting, func() bool { return f.BusyWith()["reviewer"] == waiting })
+	waitFor(t, "the reviewer on "+waiting, func() bool { return f.BusyWith()["reviewer-1"] == waiting })
 	otherMerge(t, f, "T-1", "T-2")
 }
 
 func TestClosingAWaitingTaskLetsGoOfItsPlace(t *testing.T) {
-	dir := project(t, buildReview, "builder:implement", "builder2:implement", "reviewer:review")
+	dir := project(t, buildReview, "builder:implement:2", "reviewer:review")
 	slowBuild(t, 300, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 1500})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
@@ -194,14 +203,14 @@ func plainProject(t *testing.T, blueprint string, workers ...string) string {
 }
 
 func TestWithoutGitTasksRunOneAfterAnother(t *testing.T) {
-	dir := plainProject(t, buildOnly, "builder:implement", "builder2:implement")
+	dir := plainProject(t, buildOnly, "builder:implement:2")
 	slowBuild(t, 1000)
 	f := open(t, dir)
 	if f.Git() {
 		t.Fatal("the project is a git repository")
 	}
 	f.Say("lead", "Make alpha", "")
-	waitFor(t, "a builder on T-1", func() bool { b := f.BusyWith(); return b["builder"] == "T-1" || b["builder2"] == "T-1" })
+	waitFor(t, "a builder on T-1", func() bool { b := f.BusyWith(); return b["builder-1"] == "T-1" || b["builder-2"] == "T-1" })
 	f.Say("lead", "Make beta", "")
 	if s := item(t, f, "T-2").Summary; s != "Queued. Another task is running." {
 		t.Fatalf("T-2 summary %q", s)
@@ -216,7 +225,7 @@ func TestWithoutGitTasksRunOneAfterAnother(t *testing.T) {
 // A task from before worktrees per task works in the shared worktree: it
 // runs alone.
 func TestATaskInTheSharedWorktreeRunsAlone(t *testing.T) {
-	dir := project(t, buildOnly, "builder:implement", "builder2:implement")
+	dir := project(t, buildOnly, "builder:implement:2")
 	pitest.Use(t)
 	f := open(t, dir)
 	f.mu.Lock()
@@ -288,25 +297,25 @@ func TestAStoppedTaskKeepsItsPlaceInLine(t *testing.T) {
 	}
 }
 
-// A try that failed is given again to the member the task already has.
+// A try that failed is given again to the copy the task already has.
 func TestATryAgainStaysWithTheTasksBuilder(t *testing.T) {
-	dir := project(t, buildOnly, "builder:implement", "builder2:implement")
+	dir := project(t, buildOnly, "builder:implement:2")
 	log := pitest.Use(t,
 		pitest.Rule{Match: "# T-2: Make beta\n\nStage \"build\"", Reply: "", Once: true},
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 800, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 	)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
-	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder"] == "T-1" })
+	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	f.Say("lead", "Make beta", "")
 	otherMerge(t, f, "T-1", "T-2")
 	if n := prompts(t, log, `# T-2: Make beta\n\nStage \"build\"`); n != 2 {
 		t.Fatalf("T-2's brief was sent %d times, want 2", n)
 	}
-	if w := workItems(f, "T-2", "builder"); len(w) != 0 {
-		t.Fatalf("the try again went to Builder: %+v", w[0])
+	if w := workItems(f, "T-2", "builder"); len(w) != 1 || w[0].State != "done" {
+		t.Fatalf("Builder's work on T-2: %+v", w)
 	}
-	if w := workItems(f, "T-2", "builder2"); len(w) != 1 || w[0].State != "done" {
-		t.Fatalf("Builder2's work on T-2: %+v", w)
+	if log := item(t, f, "T-2").Run.Log; len(log) != 1 || log[0].Copy != "builder-2" {
+		t.Fatalf("T-2's stage ran on %+v, want builder-2 for both tries", log)
 	}
 }

@@ -45,8 +45,9 @@ type Run struct {
 	// counts how often a merge was sent back for one in this task.
 	Conflict *ConflictFix `json:"conflict,omitempty"`
 	Fixes    int          `json:"fixes,omitempty"`
-	// Members is the member the task had for each role (see poolKey), so
-	// a later stage of the same role goes back to it when it is free.
+	// Members is the copy the task had for each role, by role (builder:
+	// builder-2), so a later stage of the role goes back to it when it is
+	// free.
 	Members map[string]string `json:"members,omitempty"`
 }
 
@@ -75,7 +76,8 @@ const ConflictRounds = 2
 // StageRun is one stage worked in a conversation.
 type StageRun struct {
 	Stage   string  `json:"stage"`
-	Member  string  `json:"member"`
+	Member  string  `json:"member"`         // the role
+	Copy    string  `json:"copy,omitempty"` // the copy of the role that worked it
 	Model   string  `json:"model"`
 	Seconds float64 `json:"seconds"`
 }
@@ -375,13 +377,13 @@ func times(n int) string {
 	return fmt.Sprintf("%d times", n)
 }
 
-// memberFor picks the member that runs one try of a stage: the one
-// takeMember gave the task for the stage's role (side.go), which stays the
-// task's for every try. Giving a try to another member of the same role is
-// a change here and in takeMember only. Call with f.mu held.
+// memberFor picks the copy that runs one try of a stage: the one
+// takeMember reserved for the task in the stage's role (side.go), which
+// stays the task's for every try. Giving a try to another copy of the role
+// is a change here and in takeMember only. Call with f.mu held.
 func (f *Factory) memberFor(it *Item, stage *ofs.Stage, try int) *Member {
 	if it.Run != nil && stage.Worker != f.def.Foreman {
-		if m := f.member(it.Run.Members[f.poolKey(stage.Worker)]); m != nil {
+		if m := f.copyNamed(it.Run.Members[stage.Worker]); m != nil && m.Name == stage.Worker && f.busy[m.Copy] == it.ID {
 			return m
 		}
 	}
@@ -416,7 +418,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 		if f.git {
 			work = it.Work
 		}
-		it.Summary = fmt.Sprintf("%s is on %s (%s).", f.memberName(m.Name), wi.ID, stage.Name)
+		it.Summary = fmt.Sprintf("%s is on %s (%s).", f.workerLabel(m), wi.ID, stage.Name)
 		f.saveItem(it)
 		f.saveState()
 		if m.Name != lead {
@@ -573,7 +575,7 @@ func (f *Factory) step(id string) (bool, error) {
 				r.Notes = append(r.Notes, "The owner said: "+d.Text)
 			}
 		}
-		if wm := f.member(stage.Worker); wm != nil && wm.Role == "review" && f.git && !r.Fresh {
+		if wm := f.member(stage.Worker); wm != nil && wm.Kind == "review" && f.git && !r.Fresh {
 			// The reviewer judges rig-roll's own check and the full diff.
 			f.mu.Unlock()
 			f.checkBranch(id)
@@ -595,15 +597,15 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		// A free member with the stage's role works it; while all are busy
 		// the task waits in line for one.
-		who, err := f.takeMember(it, stage)
-		if who == "" {
+		held, err := f.takeMember(it, stage)
+		if held == nil {
 			f.mu.Unlock()
 			return false, err
 		}
-		m := f.member(who)
+		who, m := held.Name, held
 		wi := f.items[r.WorkItem]
 		if wi == nil {
-			wid := f.nextID(prefix(who, m.Role))
+			wid := f.nextID(prefix(who, m.Kind))
 			wi = &Item{ID: wid, Kind: "work", Member: who, Title: workTitle(stage, it), State: "open", Parent: it.ID, Branch: it.Branch, Created: now(), Summary: "Working on it."}
 			f.items[wid] = wi
 			r.WorkItem = wid
@@ -621,7 +623,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, errClosed
 		}
 		defer f.mu.Unlock()
-		f.releaseMember(who, it.ID)
+		f.releaseMember(held.Copy, it.ID)
 		if m == nil {
 			return false, nil // the task was closed or paused between tries
 		}
@@ -664,7 +666,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		r.Fresh = false
 		r.Handover, r.From = reply, who
-		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Model: m.modelName(), Seconds: since(r.Started)})
+		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: since(r.Started)})
 		f.keepHandover(it, stage.Name, who, reply)
 		wi.State, wi.Summary = "done", firstLine(reply)
 		to := lead
