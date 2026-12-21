@@ -39,6 +39,11 @@ type Run struct {
 	Route string     `json:"route,omitempty"`
 	// Started is when the stage in flight was sent.
 	Started string `json:"started,omitempty"`
+	// MergeFrom is when the run reached its merge step; MergeWaited how
+	// many seconds it then waited for its merge card (another task's merge
+	// and rig-roll's check), for reviews of how the team scales.
+	MergeFrom   string  `json:"mergeFrom,omitempty"`
+	MergeWaited float64 `json:"mergeWaited,omitempty"`
 	// BaseCommit is the commit the branch started from.
 	BaseCommit string `json:"baseCommit,omitempty"`
 	// Conflict is a merge conflict being fixed in the worktree; Fixes
@@ -80,6 +85,9 @@ type StageRun struct {
 	Copy    string  `json:"copy,omitempty"` // the copy of the role that worked it
 	Model   string  `json:"model"`
 	Seconds float64 `json:"seconds"`
+	// Waited is how many seconds the stage waited for a free copy of its
+	// role before it was sent.
+	Waited float64 `json:"waited,omitempty"`
 }
 
 // VisitLimit is how often one stage may run in one conversation before the
@@ -620,7 +628,9 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		// A free member with the stage's role works it; while all are busy
 		// the task waits in line for one.
+		asked := time.Now()
 		held, err := f.takeMember(it, stage)
+		waited := time.Since(asked).Round(time.Second).Seconds()
 		if err == errDrain {
 			if counted {
 				r.Visits[stage.Name]--
@@ -697,7 +707,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		r.Fresh = false
 		r.Handover, r.From = reply, who
-		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: since(r.Started)})
+		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: since(r.Started), Waited: waited})
 		f.keepHandover(it, stage.Name, who, reply)
 		wi.State, wi.Summary = "done", firstLine(reply)
 		to := lead
@@ -910,6 +920,9 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return false, nil
 		}
+		if r.MergeFrom == "" {
+			r.MergeFrom = now()
+		}
 		// One merge at a time: a task that finished second waits for the
 		// first one's card to be answered and its merge to end.
 		if ahead := f.mergeAhead(it); ahead != "" {
@@ -1004,6 +1017,10 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		ev = conflictEvidence(r.Conflict, ev)
 		r.Conflict = nil
+		if r.MergeFrom != "" {
+			r.MergeWaited += since(r.MergeFrom)
+			r.MergeFrom = ""
+		}
 		f.raise(it, &Decision{Kind: "merge", Question: fmt.Sprintf("Merge %s into %s?", branch, base), Evidence: ev, Check: check, Files: changes})
 		return false, nil
 	}

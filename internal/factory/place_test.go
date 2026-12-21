@@ -1,14 +1,16 @@
 package factory
 
 import (
-	"time"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"rigroll/internal/pirun/pitest"
 )
 
-// conv is a task for the hand-made states below.
+// task71 is a task for the hand-made states below.
 func task71(id, step string) *Item {
 	return &Item{ID: id, Kind: "conversation", Member: "lead", Title: "Task " + id, State: "open", Summary: "Queued.",
 		Work: taskWork(id), Run: &Run{Step: step, Stage: "build", Visits: map[string]int{}}}
@@ -223,4 +225,37 @@ func TestTheHoldNamesTheNarrowSeat(t *testing.T) {
 	if h.Wait != want {
 		t.Fatalf("hold %q\nwant %q", h.Wait, want)
 	}
+}
+
+// Two Reviewers review two tasks side by side: each copy in its own task's
+// worktree and in the Reviewer's own session for that task (T-71, (c)).
+func TestTwoReviewersWorkSideBySideApart(t *testing.T) {
+	scalePass = Scale
+	dir := project(t, buildReview, "builder:implement:2", "reviewer:review:1:2")
+	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 1500})
+	f := open(t, dir)
+	f.Say("lead", "Make alpha", "")
+	f.Say("lead", "Make beta", "")
+	waitFor(t, "two reviewers at work", func() bool { return busyCount(f, "reviewer") == 2 })
+	busy := f.BusyWith()
+	if busy["reviewer-1"] == busy["reviewer-2"] {
+		t.Fatalf("both reviewers on %v", busy)
+	}
+	for _, task := range []string{"T-1", "T-2"} {
+		folder := real(t, filepath.Join(dir, ".rig-roll", "tasks", task))
+		waitFor(t, "the review of "+task+" started", func() bool {
+			_, err := os.Stat(filepath.Join(dir, ".rig-roll", "sessions", "fake_test-reviewer-"+task+".args.json"))
+			return err == nil
+		})
+		if got := cwdOf(t, dir, "test-reviewer-"+task); got != folder {
+			t.Fatalf("the review of %s ran in %s, want %s", task, got, folder)
+		}
+	}
+	f.mu.Lock()
+	s1, s2 := f.ConversationSession("reviewer", "T-1"), f.ConversationSession("reviewer", "T-2")
+	f.mu.Unlock()
+	if s1 == s2 {
+		t.Fatalf("one session for both reviews: %s", s1)
+	}
+	mergeAll(t, f, "T-1", "T-2")
 }

@@ -150,6 +150,11 @@ func TestATaskWaitsForABusyReviewerAndSaysSo(t *testing.T) {
 	// When the Reviewer is free, the waiting task gets it.
 	waitFor(t, "the reviewer on "+waiting, func() bool { return f.BusyWith()["reviewer-1"] == waiting })
 	otherMerge(t, f, "T-1", "T-2")
+	// The stage log says how long the review waited for the Reviewer.
+	log := item(t, f, waiting).Run.Log
+	if len(log) != 2 || log[1].Stage != "review" || log[1].Waited < 1 || log[0].Waited != 0 {
+		t.Fatalf("%s's stage log %+v", waiting, log)
+	}
 }
 
 func TestClosingAWaitingTaskLetsGoOfItsPlace(t *testing.T) {
