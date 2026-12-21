@@ -426,6 +426,21 @@ func (f *Factory) heldName(it *Item, s *ofs.Stage) string {
 	return f.memberName(s.Worker)
 }
 
+// WorkingMembers is how many of the team's members are in a turn now.
+func (f *Factory) WorkingMembers() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, m := range f.members {
+		m.mu.Lock()
+		if m.status == "working" {
+			n++
+		}
+		m.mu.Unlock()
+	}
+	return n
+}
+
 // Busy lists, in plain words, who in the factory is working now: members
 // in a turn, and tasks being driven that are not only waiting on a card or
 // on another task's merge. A restart while it is empty cuts nothing off.

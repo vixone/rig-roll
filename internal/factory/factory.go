@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"rigroll/internal/mission"
@@ -219,6 +220,7 @@ type Factory struct {
 	// (.rig-roll/check), so a check never runs on files another check
 	// checked out under it.
 	checkMu           sync.Mutex
+	checks            atomic.Int32 // checks running now, for the restart's words
 	ID, Name, Project string
 	opt               Options
 	dir, work         string

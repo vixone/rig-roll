@@ -334,10 +334,23 @@ func serve(args []string) error {
 	}
 	srv := &web.Server{Hub: h, Host: addr, Token: si.Token, Stop: stopNow}
 	// "Build and restart" on the page: the new binary replaces this one,
-	// then the server stops as with rig-roll stop and starts it again.
+	// then the server stops as with rig-roll stop and starts it again. The
+	// teams are stopped while the server still answers, so the page can
+	// show each step ("Stopping 3 members", then "Starting").
 	var restart atomic.Bool
 	exe, _ := os.Executable()
-	up := update.New(exe, mainFile, func() { restart.Store(true); stopNow() })
+	up := update.New(exe, mainFile, nil)
+	up.Restart = func() {
+		restart.Store(true)
+		words := h.StopWords()
+		up.SetStep(words)
+		fmt.Println(time.Now().Format(time.RFC3339), "restart:", words)
+		start := time.Now()
+		h.Close()
+		fmt.Println(time.Now().Format(time.RFC3339), "restart: every team stopped in", time.Since(start).Round(100*time.Millisecond))
+		up.SetStep("Starting")
+		stopNow()
+	}
 	srv.Update = up
 	// A rebuild a Lead asked for: tell that Lead, and the page, that this
 	// is the new build.
