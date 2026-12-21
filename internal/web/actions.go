@@ -95,7 +95,7 @@ type actArgs struct {
 	Sections                                map[string]string
 	Order                                   []string
 	Count                                   json.RawMessage
-	Anyway, Confirm                         bool
+	Anyway, Confirm, Prompts                bool
 	Lowest, Highest                         *int
 	After, Stage, Worker, Prompt, Dir, What string
 	From, To, When, Link                    string
@@ -442,6 +442,23 @@ func init() {
 				return "Exported the team to " + c.a.Dir + ".", nil
 			},
 			did: func(c *actCtx) string { return "exported the team to " + c.a.Dir }},
+		{Name: "settings.def_preview", Tool: "team_settings", Verb: "definition_preview", Route: "POST /api/f/{id}/definition/preview", Read: true,
+			Say: "show what updating the team's definition from its source folder would change",
+			run: func(c *actCtx) (string, error) { return c.f.DefinitionPreview(c.a.Dir, c.a.Prompts) }},
+		{Name: "settings.def_update", Tool: "team_settings", Verb: "definition_update", Route: "POST /api/f/{id}/definition/update",
+			Say: "update the team's definition from its source folder", Ask: "It changes what each member can do.",
+			Undo: "team_settings action definition_undo, or Undo the last update on Factory config",
+			run:  func(c *actCtx) (string, error) { return c.f.DefinitionUpdate(c.a.Dir, c.a.Prompts) },
+			did: func(c *actCtx) string {
+				if c.a.Prompts {
+					return "updated the team's definition from " + firstOf(c.a.Dir, "factory/") + ", prompts included"
+				}
+				return "updated the team's definition from " + firstOf(c.a.Dir, "factory/")
+			}},
+		{Name: "settings.def_undo", Tool: "team_settings", Verb: "definition_undo", Route: "POST /api/f/{id}/definition/undo",
+			Say: "undo the last update of the team's definition", Undo: "update the team's definition again",
+			run: func(c *actCtx) (string, error) { return c.f.DefinitionUndo() },
+			did: func(c *actCtx) string { return "undid the last update of the team's definition" }},
 		{Name: "team.delete", Tool: "team_settings", Verb: "delete_team", Route: "DELETE /api/f/{id}",
 			Say: "remove the whole team from rig-roll (its files stay)", Ask: "It ends the team, the Lead included.",
 			run: func(c *actCtx) (string, error) {
