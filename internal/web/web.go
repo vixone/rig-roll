@@ -93,6 +93,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("PATCH /api/f/{id}/config", s.patchConfig)
 	m.HandleFunc("GET /api/f/{id}/scale", s.scale)
 	m.HandleFunc("PUT /api/f/{id}/roles/{role}/scale", s.putScale)
+	m.HandleFunc("POST /api/f/{id}/waiting/{wait}/now", s.sendNow)
 	m.HandleFunc("POST /api/f/{id}/stages", s.addStage)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/compact", s.compact)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/fresh", s.fresh)
@@ -473,6 +474,24 @@ func (s *Server) scale(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, f.Scale())
 }
 
+// sendNow gives a message that waits for a free copy to the copy named in
+// the body ({copy}) at once: "Send to Builder-1 now".
+func (s *Server) sendNow(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ Copy string }
+	if !read(w, r, &in) {
+		return
+	}
+	if err := f.SendNow(r.PathValue("wait"), in.Copy); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
+}
+
 // putScale pins a role ({pin: n}, or {pin: null} for Automatic; anyway to
 // go past its highest) or sets its bounds ({lowest, highest}).
 func (s *Server) putScale(w http.ResponseWriter, r *http.Request) {
@@ -512,6 +531,12 @@ func (s *Server) putScale(w http.ResponseWriter, r *http.Request) {
 			n = &v
 		}
 		out, err := f.SetPin(role, n, "owner", in.Why, in.Anyway)
+		var past *factory.PastHighest
+		if errors.As(err, &past) {
+			// The page asks this and sends the pin again with anyway.
+			reply(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "confirm": past.Ask})
+			return
+		}
 		if err != nil {
 			fail(w, http.StatusBadRequest, err)
 			return

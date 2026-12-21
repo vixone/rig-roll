@@ -254,7 +254,7 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if queued {
+		if queued != "" {
 			f.changed()
 			return "Queued for " + dstName + ": all copies are busy. It is given to the first that is free.", nil
 		}

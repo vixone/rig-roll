@@ -76,7 +76,7 @@ func TestTwoBuildersBuildTwoTasksAtOnce(t *testing.T) {
 	if a := active(f); len(a) != 2 {
 		t.Fatalf("active %v", a)
 	}
-	if s := f.Summary(); s.Pill != "Working · 2 tasks" {
+	if s := f.Summary(); s.Pill != "2 working: T-1 build, T-2 build" {
 		t.Fatalf("pill %q", s.Pill)
 	}
 	first, second := otherMerge(t, f, "T-1", "T-2")

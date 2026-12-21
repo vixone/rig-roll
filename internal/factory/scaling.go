@@ -291,6 +291,14 @@ func (f *Factory) noteStart(m *Member, err error) {
 	f.wakeScale()
 }
 
+// PastHighest is the owner's pin past a role's highest, sent without
+// anyway: the page asks Ask and sends it again.
+type PastHighest struct{ Ask string }
+
+func (e *PastHighest) Error() string {
+	return e.Ask + " Send it again with anyway, or raise the highest."
+}
+
 // SetPin pins a role at n copies, or gives it back to the loop when n is
 // nil ("Automatic"). by is "owner" or "lead". The owner may pin past the
 // role's highest only with anyway, and never past the team cap. The Lead
@@ -329,7 +337,7 @@ func (f *Factory) SetPin(role string, n *int, by, why string, anyway bool) (stri
 				return "", fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be pinned at %d. Raise the cap in Factory config first.", c, label, *n)
 			}
 			if *n > r.Highest && !anyway {
-				return "", fmt.Errorf("%s's highest is %d. Pin at %d anyway? Send it again with anyway, or raise the highest.", label, r.Highest, *n)
+				return "", &PastHighest{Ask: fmt.Sprintf("%s's highest is %d. Pin at %d anyway?", label, r.Highest, *n)}
 			}
 		}
 	}
