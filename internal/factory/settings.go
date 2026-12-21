@@ -162,6 +162,9 @@ type ConfigPatch struct {
 	TeamCap       *int     `json:"teamCap"`
 	IdleMinutes   *float64 `json:"idleMinutes"`
 	SlowAtPercent *int     `json:"slowAtPercent"`
+	// LeadFree sets actions the Lead may do without asking (true) or
+	// must ask the owner for again (false); others are left as they are.
+	LeadFree map[string]bool `json:"leadFree"`
 }
 
 // PatchConfig changes the factory's name or its handover limit.
@@ -239,6 +242,16 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	if p.Route != nil {
 		f.st.Config.NoRoute = !*p.Route
 	}
+	for k, v := range p.LeadFree {
+		if f.st.Config.LeadFree == nil {
+			f.st.Config.LeadFree = map[string]bool{}
+		}
+		if v {
+			f.st.Config.LeadFree[k] = true
+		} else {
+			delete(f.st.Config.LeadFree, k)
+		}
+	}
 	if p.Scaling != nil && f.st.Config.NoScale == *p.Scaling {
 		f.st.Config.NoScale = !*p.Scaling
 		if *p.Scaling {
@@ -294,6 +307,10 @@ func (f *Factory) Config() Config {
 	if c.IdleSeconds != nil {
 		x := *c.IdleSeconds
 		c.IdleSeconds = &x
+	}
+	c.LeadFree = make(map[string]bool, len(f.st.Config.LeadFree))
+	for k, v := range f.st.Config.LeadFree {
+		c.LeadFree[k] = v
 	}
 	c.Raised = make(map[string]float64, len(f.st.Config.Raised))
 	for k, v := range f.st.Config.Raised {

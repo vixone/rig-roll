@@ -1,0 +1,877 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+
+	"rigroll/internal/factory"
+	"rigroll/internal/hub"
+)
+
+// Agentic access parity: anything the owner can do to a team on the page,
+// the Lead can do with a tool.
+//
+// actions is the one table of what can be done to a team. Every page route
+// that changes something (every non-GET route in web.go) stands in it,
+// either with the Lead tool that does the same, or with Why it has none;
+// every tool in rigroll-tools.ts stands in it too. TestEveryPageActionHasALeadTool
+// fails on a new route or tool that is not in the table, so the Lead keeps
+// up with the page by itself.
+//
+// Most actions the Lead does at once, with a reason the owner reads in the
+// team's activity. A few need the owner's approval (Ask): when the Lead
+// calls one, rig-roll puts it to the owner on an approve card, and does it
+// only on their Yes. Auto mode never answers those cards and neither does
+// the Lead. The owner can let the Lead do each of them without asking, one
+// setting each, under "The Lead may do without asking" in Settings
+// (Config.LeadFree). The ones that ask, and why:
+//
+//   - The daily limit and the slow-down point (settings.money), and spend
+//     cards: the money is the owner's hold on the team.
+//   - Auto mode on or off (settings.auto): it decides what the owner is
+//     asked at all.
+//   - Removing the whole team (team.delete), and links to other teams
+//     (hub.links) and their cards: they reach past this team.
+//   - Yes on a merge card (card.merge): a merge changes the owner's
+//     checkout. This is a setting only; the Lead's team_card answer checks
+//     it.
+//   - The list of what the Lead may do without asking (settings.lead_free),
+//     always.
+//
+// Merges keep going through rig-roll's merge card, which auto mode already
+// answers; pushing to a remote and merging by hand have no action at all.
+// Rebuilds stay as hub_rebuild is. The guards that protect the team from
+// a mistaken Lead refuse in plain words: the Lead cannot stop, scale or
+// fresh-start itself; nothing that breaks a running stage happens without
+// anyway; and a seat a stage of the blueprint needs cannot be fixed at 0.
+type action struct {
+	Name  string // e.g. "seat.fresh"; unique
+	Route string // the page's route for the same thing, "" when the page has none
+	Tool  string // the Lead's tool, or a member tool for every member
+	Verb  string // the tool's action field; "" for a tool of its own
+	Say   string // what it does, in the owner's words
+	// Ask is why it needs the owner's approval by default; empty means the
+	// Lead does it at once. Key is its setting in Config.LeadFree (Name
+	// when empty). Always asks even when set free.
+	Ask    string
+	Key    string
+	Always bool
+	// Why is why a page route has no Lead tool.
+	Why string
+	// Undo says how to undo it, for the activity line.
+	Undo string
+	// Member: any member may use the tool (not only the Lead). Read: it
+	// only reads, so it needs no reason and leaves no line.
+	Member, Read bool
+	// self, when set, refuses the Lead naming itself as the member to act
+	// on: "You are the Lead: you cannot <self>."
+	self string
+	// run does it; nil for a tool agent() handles itself. did is the
+	// activity line after "The Lead ", without the reason.
+	run func(c *actCtx) (string, error)
+	did func(c *actCtx) string
+}
+
+func (a *action) key() string {
+	if a.Key != "" {
+		return a.Key
+	}
+	return a.Name
+}
+
+// actArgs is every field a Lead's action may carry.
+type actArgs struct {
+	factory.ConfigPatch
+	Action, Reason, Why                     string
+	Member, Role, Copy                      string
+	ID, Card, Answer, Text, Title, Add      string
+	Where, Ref, About, Wait, Instructions   string
+	Model, Thinking, DisplayName            *string
+	ToolsOff                                *[]string
+	Sections                                map[string]string
+	Order                                   []string
+	Count                                   json.RawMessage
+	Anyway, Confirm                         bool
+	Lowest, Highest                         *int
+	After, Stage, Worker, Prompt, Dir, What string
+	From, To, When, Link                    string
+	Ask                                     *bool
+	Limit                                   int
+}
+
+// actCtx is one call of an action.
+type actCtx struct {
+	s *Server
+	f *factory.Factory
+	a *actArgs
+	// approved: the owner said Yes on its approve card.
+	approved bool
+}
+
+func (c *actCtx) lead() string { return c.f.Lead() }
+
+// target is the member the action names: member, role or copy.
+func (c *actCtx) target() string {
+	for _, v := range []string{c.a.Member, c.a.Role, c.a.Copy} {
+		if v = strings.TrimSpace(v); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func (c *actCtx) name() string { return c.f.MemberName(c.target()) }
+
+func (c *actCtx) reason() string {
+	r := strings.TrimSpace(c.a.Reason)
+	if r == "" {
+		r = strings.TrimSpace(c.a.Why)
+	}
+	return r
+}
+
+// needTarget refuses an action without a member that exists.
+func (c *actCtx) needTarget() error {
+	t := c.target()
+	if t == "" {
+		return errors.New("Name the member (member, for example builder).")
+	}
+	if c.f.RoleOf(t) == "" {
+		return fmt.Errorf("This team has no member called %q.", t)
+	}
+	return nil
+}
+
+// notWhileWorking is the guard that keeps the Lead from breaking a running
+// stage without saying so.
+func (c *actCtx) notWhileWorking(what string) error {
+	cp, task := c.f.WorkingOn(c.target())
+	if cp == "" || c.a.Anyway {
+		return nil
+	}
+	on := ""
+	if task != "" {
+		on = " on " + task
+	}
+	return fmt.Errorf("%s is working%s now, and %s would cut that work short. Send it again with anyway true only if you mean it, and tell the owner why.", cp, on, what)
+}
+
+func done(s string) func(*actCtx) (string, error) {
+	return func(*actCtx) (string, error) { return s, nil }
+}
+
+var actions []*action
+
+func init() {
+	actions = []*action{
+		// --- tools every member has ---
+		{Name: "member.message", Tool: "message_member", Route: "POST /api/f/{id}/say", Member: true, Say: "send a member a message"},
+		{Name: "member.ask", Tool: "ask_owner", Member: true, Say: "ask the owner on a card"},
+		{Name: "member.note_add", Tool: "note_add", Member: true, Say: "keep a note"},
+		{Name: "member.note_list", Tool: "note_list", Member: true, Say: "list your notes"},
+		{Name: "member.note_remove", Tool: "note_remove", Member: true, Say: "remove one of your notes"},
+		{Name: "member.send_file", Tool: "send_file", Member: true, Say: "show the owner a file"},
+		{Name: "member.item_update", Tool: "item_update", Member: true, Say: "change an item's summary"},
+		{Name: "member.tools", Tool: "tools", Member: true, Say: "tell rig-roll which tools a Pi has"},
+
+		// --- the Lead's older tools, kept as they are ---
+		{Name: "task.create_old", Tool: "task_create", Say: "start a new task"},
+		{Name: "task.edit_old", Tool: "task_edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started"},
+		{Name: "task.stop_old", Tool: "task_stop", Say: "stop a task"},
+		{Name: "task.move_old", Tool: "task_move", Route: "POST /api/f/{id}/items/{item}/move", Say: "move a task in line"},
+		{Name: "task.list_old", Tool: "task_list", Read: true, Say: "see the line of tasks"},
+		{Name: "seat.scale_old", Tool: "scale_role", Say: "pin a member within its lowest and highest"},
+		// T-55's Remove this seat; seat_remove checks the guards itself
+		// (not the Lead, not a seat a stage names, no copy at work).
+		{Name: "seat.remove", Tool: "seat_remove", Route: "DELETE /api/f/{id}/roles/{role}", Say: "remove a seat from the team"},
+		{Name: "card.answer_old", Tool: "card_answer", Say: "answer a member's question held for the Lead"},
+		{Name: "hub.rebuild", Tool: "hub_rebuild", Route: "POST /api/app/rebuild", Say: "rebuild and restart rig-roll"},
+		{Name: "hub.rebuild_cancel", Tool: "hub_rebuild", Route: "POST /api/app/rebuild/cancel", Say: "cancel a rebuild set for later"},
+
+		// --- seats ---
+		{Name: "seat.set", Tool: "team_seat", Verb: "set", Route: "PATCH /api/f/{id}/members/{m}",
+			Say: "change a member's settings: model, thinking, name, tools off, prompt sections",
+			run: func(c *actCtx) (string, error) {
+				if err := c.needTarget(); err != nil {
+					return "", err
+				}
+				if c.f.RoleOf(c.target()) == c.f.Lead() && (c.a.ToolsOff != nil || len(c.a.Sections) > 0) {
+					return "", errors.New("You are the Lead: you cannot change your own tools or prompt; the owner can, on your tab.")
+				}
+				p := factory.MemberPatch{DisplayName: c.a.DisplayName, Model: c.a.Model, Thinking: c.a.Thinking, ToolsOff: c.a.ToolsOff, Sections: c.a.Sections}
+				if len(patched(c.a)) == 0 {
+					return "", errors.New("Say what to change: model, thinking, displayName, toolsOff or sections.")
+				}
+				if err := c.f.PatchMember(c.f.RoleOf(c.target()), p); err != nil {
+					return "", err
+				}
+				return "Changed " + c.name() + "'s settings.", nil
+			},
+			did: func(c *actCtx) string {
+				return "changed " + c.name() + "'s settings (" + strings.Join(patched(c.a), ", ") + ")"
+			}},
+		{Name: "seat.order", Tool: "team_seat", Verb: "order", Route: "PUT /api/f/{id}/members-order", Say: "change the order of the members' tabs",
+			run: func(c *actCtx) (string, error) {
+				if err := c.f.SetOrder(c.a.Order); err != nil {
+					return "", err
+				}
+				return "The tabs are in the new order.", nil
+			},
+			did: func(c *actCtx) string { return "changed the order of the tabs" }},
+		{Name: "seat.stop", Tool: "team_seat", Verb: "stop", Route: "POST /api/f/{id}/stop", self: "stop yourself", Say: "stop a member's turn",
+			run: func(c *actCtx) (string, error) {
+				if err := c.needTarget(); err != nil {
+					return "", err
+				}
+				if err := c.notWhileWorking("stopping it"); err != nil {
+					return "", err
+				}
+				if err := c.f.StopBy(c.target(), "the Lead"); err != nil {
+					return "", err
+				}
+				return "Stopped " + c.name() + "'s turn. A stage it was on pauses there.", nil
+			},
+			did: func(c *actCtx) string { return "stopped " + c.name() + "'s turn" }, Undo: "Continue on the task goes on from there"},
+		{Name: "seat.fresh", Tool: "team_seat", Verb: "fresh", Route: "POST /api/f/{id}/members/{m}/fresh", self: "start yourself fresh from here; the owner can, on your tab", Say: "start a member's session fresh",
+			run: func(c *actCtx) (string, error) {
+				if err := c.needTarget(); err != nil {
+					return "", err
+				}
+				if err := c.f.FreshStartBy(c.target(), c.reason()); err != nil {
+					return "", err
+				}
+				return c.name() + " writes a handover note and starts a fresh session. You are told if that fails.", nil
+			},
+			did: func(c *actCtx) string { return "started " + c.name() + " fresh" }},
+		{Name: "seat.compact", Tool: "team_seat", Verb: "compact", Route: "POST /api/f/{id}/members/{m}/compact", self: "compact yourself from here; the owner can, on your tab", Say: "compact a member's context",
+			run: func(c *actCtx) (string, error) {
+				if err := c.needTarget(); err != nil {
+					return "", err
+				}
+				if err := c.f.Compact(c.target(), c.a.Instructions); err != nil {
+					return "", err
+				}
+				return "Compacted " + c.name() + "'s context.", nil
+			},
+			did: func(c *actCtx) string { return "compacted " + c.name() + "'s context" }},
+		{Name: "seat.scale", Tool: "team_seat", Verb: "scale", Route: "PUT /api/f/{id}/roles/{role}/scale", self: "scale yourself: the Lead always runs as exactly one",
+			Say: "fix how many copies a member runs, past its lowest and highest with anyway, or give it back to automatic",
+			run: func(c *actCtx) (string, error) {
+				if err := c.needTarget(); err != nil {
+					return "", err
+				}
+				n, err := countOf(c.a.Count)
+				if err != nil {
+					return "", err
+				}
+				return c.f.SetPin(c.f.RoleOf(c.target()), n, "lead", c.reason(), c.a.Anyway)
+			},
+			did: func(c *actCtx) string {
+				if n, _ := countOf(c.a.Count); n != nil {
+					return fmt.Sprintf("fixed %s at %d copies", c.name(), *n)
+				}
+				return "gave " + c.name() + " back to automatic"
+			}, Undo: "Automatic on its tab gives it back"},
+		{Name: "seat.bounds", Tool: "team_seat", Verb: "bounds", Route: "PUT /api/f/{id}/roles/{role}/scale", self: "scale yourself: the Lead always runs as exactly one",
+			Say: "set a member's lowest and highest number of copies",
+			run: func(c *actCtx) (string, error) {
+				if err := c.needTarget(); err != nil {
+					return "", err
+				}
+				if c.a.Lowest == nil || c.a.Highest == nil {
+					return "", errors.New("Give both lowest and highest.")
+				}
+				if err := c.f.SetBoundsBy(c.f.RoleOf(c.target()), *c.a.Lowest, *c.a.Highest, "the Lead: "+c.reason()); err != nil {
+					return "", err
+				}
+				return fmt.Sprintf("%s now runs between %d and %d copies.", c.name(), *c.a.Lowest, *c.a.Highest), nil
+			},
+			did: func(c *actCtx) string {
+				if c.a.Lowest == nil || c.a.Highest == nil {
+					return "changed " + c.name() + "'s lowest and highest"
+				}
+				return fmt.Sprintf("set %s's lowest to %d and highest to %d", c.name(), *c.a.Lowest, *c.a.Highest)
+			}, Undo: "Team size settings set them back"},
+		{Name: "seat.send_now", Tool: "team_seat", Verb: "send_now", Route: "POST /api/f/{id}/waiting/{wait}/now", Say: "give a waiting message to a copy now",
+			run: func(c *actCtx) (string, error) {
+				if err := c.f.SendNow(c.a.Wait, c.a.Copy); err != nil {
+					return "", err
+				}
+				return "Sent " + c.a.Wait + " to " + c.f.MemberName(c.a.Copy) + ".", nil
+			},
+			did: func(c *actCtx) string { return "sent " + c.a.Wait + " to " + c.f.MemberName(c.a.Copy) + " at once" }},
+		{Name: "seat.add_stage", Tool: "team_seat", Verb: "add_stage", Route: "POST /api/f/{id}/stages", Say: "add a stage to the blueprint",
+			run: func(c *actCtx) (string, error) {
+				if err := c.f.AddStage(c.a.After, c.a.Stage, c.a.Worker, c.a.Prompt); err != nil {
+					return "", err
+				}
+				return "Added the stage " + c.a.Stage + " after " + c.a.After + ".", nil
+			},
+			did: func(c *actCtx) string {
+				return "added the stage " + c.a.Stage + " after " + c.a.After + " to the blueprint"
+			}},
+
+		// --- tasks ---
+		{Name: "task.create", Tool: "team_task", Verb: "create", Say: "start a new task",
+			run: func(c *actCtx) (string, error) { return c.f.CreateTask(c.lead(), c.a.Title, c.a.Text, c.a.About) },
+			did: func(c *actCtx) string { return "started a new task: " + firstOf(c.a.Title, c.a.Text) }},
+		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started",
+			run: func(c *actCtx) (string, error) { return c.f.EditTask(c.lead(), c.a.ID, c.a.Title, c.a.Text, c.a.Add) },
+			did: func(c *actCtx) string { return "edited " + c.a.ID }},
+		{Name: "task.close", Tool: "team_task", Verb: "close", Route: "POST /api/f/{id}/items/{item}/state", Say: "close any task or item; a running task stops",
+			run: func(c *actCtx) (string, error) {
+				if err := c.f.SetItemStateBy(strings.TrimSpace(c.a.ID), "done", "the Lead", c.reason()); err != nil {
+					return "", err
+				}
+				return "Closed " + c.a.ID + ". Nothing was merged; its branch is kept.", nil
+			},
+			did: func(c *actCtx) string { return "closed " + c.a.ID }, Undo: "Reopen on the task puts it back in line"},
+		{Name: "task.reopen", Tool: "team_task", Verb: "reopen", Route: "POST /api/f/{id}/items/{item}/state", Say: "reopen a task and put it back in line",
+			run: func(c *actCtx) (string, error) {
+				if err := c.f.SetItemStateBy(strings.TrimSpace(c.a.ID), "open", "the Lead", c.reason()); err != nil {
+					return "", err
+				}
+				return "Reopened " + c.a.ID + ".", nil
+			},
+			did: func(c *actCtx) string { return "reopened " + c.a.ID }},
+		{Name: "task.stop", Tool: "team_task", Verb: "stop", Say: "stop a running or queued task",
+			run: func(c *actCtx) (string, error) { return c.f.StopTask(c.lead(), c.a.ID, c.reason()) },
+			did: func(c *actCtx) string { return "stopped " + c.a.ID }, Undo: "Reopen on the task goes on from where it stopped"},
+		{Name: "task.continue", Tool: "team_task", Verb: "continue", Route: "POST /api/f/{id}/items/{item}/continue", Say: "go on with a task that stopped",
+			run: func(c *actCtx) (string, error) {
+				if err := c.f.Continue(strings.TrimSpace(c.a.ID)); err != nil {
+					return "", err
+				}
+				return c.a.ID + " goes on.", nil
+			},
+			did: func(c *actCtx) string { return "let " + c.a.ID + " go on" }},
+		{Name: "task.move", Tool: "team_task", Verb: "move", Route: "POST /api/f/{id}/items/{item}/move", Say: "move a task in line",
+			run: func(c *actCtx) (string, error) { return c.f.MoveTask(c.lead(), c.a.ID, c.a.Where, c.a.Ref) },
+			did: func(c *actCtx) string {
+				return "moved " + c.a.ID + " " + strings.TrimSpace(c.a.Where+" "+c.a.Ref) + " in line"
+			}},
+		{Name: "task.recheck", Tool: "team_task", Verb: "recheck", Route: "POST /api/f/{id}/items/{item}/check", Say: "run the check on a task's branch again",
+			run: func(c *actCtx) (string, error) {
+				if err := c.f.Recheck(strings.TrimSpace(c.a.ID)); err != nil {
+					return "", err
+				}
+				return "The check runs again on " + c.a.ID + ".", nil
+			},
+			did: func(c *actCtx) string { return "ran the check again on " + c.a.ID }},
+
+		// --- cards ---
+		{Name: "card.answer", Tool: "team_card", Verb: "answer", Route: "POST /api/f/{id}/decisions/{d}", Say: "answer any open card, whoever raised it",
+			run: func(c *actCtx) (string, error) { return c.f.LeadAnswer(c.a.Card, c.a.Answer, c.a.Text, c.a.Confirm) },
+			did: func(c *actCtx) string { return "answered " + c.a.Card + ": " + firstOf(c.a.Text, c.a.Answer) }},
+		{Name: "card.pass", Tool: "team_card", Verb: "pass", Say: "pass a card on to the owner",
+			run: func(c *actCtx) (string, error) { return c.f.LeadPass(c.a.Card) },
+			did: func(c *actCtx) string { return "passed " + c.a.Card + " on to you" }},
+
+		// --- the team's settings ---
+		{Name: "settings.set", Tool: "team_settings", Verb: "set", Route: "PATCH /api/f/{id}/config",
+			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route",
+			run: func(c *actCtx) (string, error) {
+				p := c.a.ConfigPatch
+				if p.SpendLimit != nil || p.SlowAtPercent != nil {
+					return "", errors.New("The daily limit and the slow-down point are changed with action money.")
+				}
+				if p.Auto != nil {
+					return "", errors.New("Auto mode is switched with action auto.")
+				}
+				if p.LeadFree != nil {
+					return "", errors.New("What you may do without asking is changed with action lead_free.")
+				}
+				return c.s.patchConfigFor(c.f, p)
+			},
+			did: func(c *actCtx) string {
+				return "changed the team's settings (" + strings.Join(configFields(c.a.ConfigPatch), ", ") + ")"
+			}},
+		{Name: factory.ActMoney, Tool: "team_settings", Verb: "money", Route: "PATCH /api/f/{id}/config",
+			Say: "change the daily limit and the slow-down point", Ask: "The money is your hold on the team.",
+			run: func(c *actCtx) (string, error) {
+				if c.a.SpendLimit == nil && c.a.SlowAtPercent == nil {
+					return "", errors.New("Give spendLimit (USD a day, 0 for none) or slowAtPercent.")
+				}
+				return c.s.patchConfigFor(c.f, factory.ConfigPatch{SpendLimit: c.a.SpendLimit, SlowAtPercent: c.a.SlowAtPercent})
+			},
+			did: func(c *actCtx) string {
+				return "changed the money settings (" + strings.Join(configFields(c.a.ConfigPatch), ", ") + ")"
+			}},
+		{Name: "settings.auto", Tool: "team_settings", Verb: "auto", Route: "PATCH /api/f/{id}/config",
+			Say: "switch auto mode on or off", Ask: "Auto mode decides what you are asked at all.",
+			run: func(c *actCtx) (string, error) {
+				if c.a.Auto == nil {
+					return "", errors.New("Give auto, true or false.")
+				}
+				return c.s.patchConfigFor(c.f, factory.ConfigPatch{Auto: c.a.Auto})
+			},
+			did: func(c *actCtx) string {
+				if c.a.Auto != nil && *c.a.Auto {
+					return "switched auto mode on"
+				}
+				return "switched auto mode off"
+			}},
+		{Name: "settings.lead_free", Tool: "team_settings", Verb: "lead_free", Route: "PATCH /api/f/{id}/config", Always: true,
+			Say: "change what the Lead may do without asking", Ask: "It is your choice what the Lead does without you.",
+			run: func(c *actCtx) (string, error) {
+				for k := range c.a.LeadFree {
+					if a := askByKey(k); a == nil || a.Always {
+						return "", fmt.Errorf("%q is not something the Lead can be let do without asking.", k)
+					}
+				}
+				return c.s.patchConfigFor(c.f, factory.ConfigPatch{LeadFree: c.a.LeadFree})
+			},
+			did: func(c *actCtx) string { return "changed what it may do without asking" }},
+		{Name: "settings.export", Tool: "team_settings", Verb: "export", Route: "POST /api/f/{id}/export", Say: "export the team's definition to a folder",
+			run: func(c *actCtx) (string, error) {
+				if err := exportTo(c.f, c.a.Dir); err != nil {
+					return "", err
+				}
+				return "Exported the team to " + c.a.Dir + ".", nil
+			},
+			did: func(c *actCtx) string { return "exported the team to " + c.a.Dir }},
+		{Name: "team.delete", Tool: "team_settings", Verb: "delete_team", Route: "DELETE /api/f/{id}",
+			Say: "remove the whole team from rig-roll (its files stay)", Ask: "It ends the team, the Lead included.",
+			run: func(c *actCtx) (string, error) {
+				id := c.f.ID
+				go c.s.Hub.Remove(id)
+				return "The team is being removed from rig-roll. Its files stay in the project.", nil
+			},
+			did: func(c *actCtx) string { return "removed the team from rig-roll" }},
+
+		// --- links to other teams ---
+		{Name: "hub.links.add", Key: factory.ActLinks, Tool: "team_links", Verb: "add", Route: "POST /api/links",
+			Say: "links to other teams: add, change and remove them, and answer their cards", Ask: "It reaches past this team.",
+			run: func(c *actCtx) (string, error) {
+				from := firstOf(c.a.From, c.f.ID)
+				ask := c.a.Ask == nil || *c.a.Ask
+				l, err := c.s.Hub.AddLink(from, c.a.To, c.a.When, c.a.Why, ask)
+				if err != nil {
+					return "", err
+				}
+				return "Added the link " + l.ID + ".", nil
+			},
+			did: func(c *actCtx) string { return "linked " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To }},
+		{Name: "hub.links.ask", Key: factory.ActLinks, Tool: "team_links", Verb: "ask", Route: "PATCH /api/links/{link}",
+			Say: "say whether a link asks first", Ask: "It reaches past this team.",
+			run: func(c *actCtx) (string, error) {
+				if c.a.Ask == nil {
+					return "", errors.New("Say whether to ask first (ask, true or false).")
+				}
+				if err := c.s.Hub.SetLinkAsk(c.a.Link, *c.a.Ask); err != nil {
+					return "", err
+				}
+				return "Changed the link " + c.a.Link + ".", nil
+			},
+			did: func(c *actCtx) string { return "changed the link " + c.a.Link }},
+		{Name: "hub.links.remove", Key: factory.ActLinks, Tool: "team_links", Verb: "remove", Route: "DELETE /api/links/{link}",
+			Say: "remove a link", Ask: "It reaches past this team.",
+			run: func(c *actCtx) (string, error) {
+				if err := c.s.Hub.RemoveLink(c.a.Link); err != nil {
+					return "", err
+				}
+				return "Removed the link " + c.a.Link + ".", nil
+			},
+			did: func(c *actCtx) string { return "removed the link " + c.a.Link }},
+
+		// --- a setting only: Yes on a merge card (team_card answer) ---
+		{Name: factory.ActMerge, Say: "say Yes on merge cards", Ask: "A merge changes your checkout; auto mode already says Yes when the check passed and the branch does not go into main."},
+
+		// --- notes of any member ---
+		{Name: "notes.list", Tool: "team_notes", Verb: "list", Read: true, Say: "read any member's notes",
+			run: func(c *actCtx) (string, error) {
+				if err := c.needTarget(); err != nil {
+					return "", err
+				}
+				return notesText(c.f.Notes(c.f.RoleOf(c.target())), c.name()+" keeps no notes."), nil
+			}},
+		{Name: "notes.add", Tool: "team_notes", Verb: "add", Say: "add a note to any member",
+			run: func(c *actCtx) (string, error) {
+				if err := c.needTarget(); err != nil {
+					return "", err
+				}
+				n, err := c.f.AddNote(c.f.RoleOf(c.target()), c.a.Text)
+				if err != nil {
+					return "", err
+				}
+				return "Kept as " + n.ID + " in " + c.name() + "'s notes.", nil
+			},
+			did: func(c *actCtx) string { return "added a note for " + c.name() }},
+		{Name: "notes.remove", Tool: "team_notes", Verb: "remove", Route: "DELETE /api/f/{id}/members/{m}/notes/{n}", Say: "remove any member's note",
+			run: func(c *actCtx) (string, error) {
+				if err := c.needTarget(); err != nil {
+					return "", err
+				}
+				if err := c.f.RemoveNote(c.f.RoleOf(c.target()), c.a.ID); err != nil {
+					return "", err
+				}
+				return "Removed " + c.a.ID + " from " + c.name() + "'s notes.", nil
+			},
+			did: func(c *actCtx) string { return "removed " + c.a.ID + " from " + c.name() + "'s notes" }},
+
+		// --- what the owner sees ---
+		{Name: "team.read", Tool: "team_read", Read: true, Say: "see the team as the owner does: seats and copies, tasks, cards, holds, spend, results, settings",
+			run: func(c *actCtx) (string, error) { return c.s.teamRead(c.f, c.a.What, c.a.Limit) }},
+
+		// --- page routes with no Lead tool ---
+		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer, which the owner picks on the hub; it is not a change to this team."},
+		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
+		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},
+		{Name: "page.shutdown", Route: "POST /api/shutdown", Why: "The command line's stop, with its own token; it stops rig-roll for every team."},
+		{Name: "page.agent", Route: "POST /api/agent/{tool}", Why: "This is where the members' tools come in."},
+		{Name: "page.builder_open", Route: "POST /api/builder/chats", Why: "The hub's builder makes new teams in its own chat with the owner; it is not a part of this team."},
+		{Name: "page.builder_say", Route: "POST /api/builder/chats/{chat}/say", Why: "The hub's builder chat is the owner's own."},
+		{Name: "page.builder_confirm", Route: "POST /api/builder/chats/{chat}/confirm", Why: "The hub's builder chat is the owner's own."},
+		{Name: "page.builder_tool", Route: "POST /api/builder/tool/{tool}", Why: "This is where the hub builder's tools come in."},
+		{Name: "page.upload", Route: "POST /api/f/{id}/uploads", Why: "Attaches a file from the owner's computer; members reach the project's files already."},
+		{Name: "page.reveal", Route: "POST /api/f/{id}/reveal", Why: "Opens a window on the owner's screen; members show the owner a file with send_file."},
+	}
+}
+
+// actionFor is the row for a tool and its action field.
+func actionFor(tool, verb string) *action {
+	for _, a := range actions {
+		if a.Tool == tool && (a.Verb == "" || a.Verb == verb) {
+			return a
+		}
+	}
+	return nil
+}
+
+func actionNamed(name string) *action {
+	for _, a := range actions {
+		if a.Name == name {
+			return a
+		}
+	}
+	return nil
+}
+
+// askByKey is a row that asks the owner, by its setting.
+func askByKey(key string) *action {
+	for _, a := range actions {
+		if a.Ask != "" && a.key() == key {
+			return a
+		}
+	}
+	return nil
+}
+
+// groupTool says whether tool is one of the Lead's grouped tools, which
+// agent() hands to leadAct.
+func groupTool(tool string) bool {
+	for _, a := range actions {
+		if a.Tool == tool && a.run != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// verbsOf lists a grouped tool's actions.
+func verbsOf(tool string) []string {
+	var out []string
+	for _, a := range actions {
+		if a.Tool == tool && a.Verb != "" {
+			out = append(out, a.Verb)
+		}
+	}
+	return out
+}
+
+// leadAct runs one of the Lead's grouped tools: the Lead only, a reason for
+// every change, the guards, the approve card for what needs the owner's
+// Yes, and a line in the team's activity.
+func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (string, error) {
+	var in actArgs
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", errors.New("The call could not be read: " + err.Error())
+		}
+	}
+	if f.RoleOf(caller) != f.Lead() {
+		return "", fmt.Errorf("Only the Lead can use %s.", tool)
+	}
+	verb := strings.TrimSpace(in.Action)
+	a := actionFor(tool, verb)
+	if a == nil || a.run == nil || (a.Verb != "" && verb == "") {
+		return "", fmt.Errorf("%s needs an action: one of %s.", tool, strings.Join(verbsOf(tool), ", "))
+	}
+	c := &actCtx{s: s, f: f, a: &in}
+	if a.Read {
+		return a.run(c)
+	}
+	if c.reason() == "" {
+		return "", errors.New("Say why, in a few plain words (reason); the owner reads it in the team's activity.")
+	}
+	if a.self != "" && c.target() != "" && f.RoleOf(c.target()) == f.Lead() {
+		return "", fmt.Errorf("You are the Lead: you cannot %s.", a.self)
+	}
+	if a.Ask != "" && (a.Always || !f.LeadMay(a.key())) {
+		q := a.Say
+		if a.did != nil {
+			q = a.did(c)
+		}
+		ev := []string{"Why it asks you: " + a.Ask}
+		if !a.Always {
+			ev = append(ev, "To let the Lead do this without asking, turn on \""+capital(askByKey(a.key()).Say)+"\" under \"The Lead may do without asking\" in Settings.")
+		}
+		return f.AskApproval(a.Name, q, c.reason(), string(raw), ev)
+	}
+	return s.runAction(c, a)
+}
+
+// runAction does an action and puts its line in the team's activity.
+func (s *Server) runAction(c *actCtx, a *action) (string, error) {
+	out, err := a.run(c)
+	if err != nil {
+		return "", err
+	}
+	if a.Read {
+		return out, nil
+	}
+	did := a.Say
+	if a.did != nil {
+		did = a.did(c)
+	}
+	line := "The Lead " + did
+	if c.approved {
+		line = "On your Yes, the Lead " + did
+	}
+	line += ": " + strings.TrimRight(c.reason(), ".") + "."
+	if a.Undo != "" {
+		line += " To undo: " + a.Undo + "."
+	}
+	c.f.LeadDid(line)
+	return out, nil
+}
+
+// runApproved runs an action after the owner's Yes on its approve card.
+func (s *Server) runApproved(f *factory.Factory, name, args string) (string, error) {
+	a := actionNamed(name)
+	if a == nil || a.run == nil {
+		return "", fmt.Errorf("rig-roll has no action %q any more.", name)
+	}
+	var in actArgs
+	if err := json.Unmarshal([]byte(args), &in); err != nil {
+		return "", errors.New("The Lead's call could not be read again: " + err.Error())
+	}
+	return s.runAction(&actCtx{s: s, f: f, a: &in, approved: true}, a)
+}
+
+// ActionInfo is one action that asks the owner first, for the Settings
+// list "The Lead may do without asking".
+type ActionInfo struct {
+	Key  string `json:"key"`
+	Say  string `json:"say"`
+	Ask  string `json:"ask"`
+	Free bool   `json:"free"`
+}
+
+// leadActions is GET /api/f/{id}/actions.
+func (s *Server) leadActions(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	reply(w, 200, map[string]any{"ask": askList(f)})
+}
+
+func askList(f *factory.Factory) []ActionInfo {
+	free := f.Config().LeadFree
+	seen := map[string]bool{}
+	out := []ActionInfo{}
+	for _, a := range actions {
+		if a.Ask == "" || a.Always || seen[a.key()] {
+			continue
+		}
+		seen[a.key()] = true
+		out = append(out, ActionInfo{Key: a.key(), Say: capital(a.Say), Ask: a.Ask, Free: free[a.key()]})
+	}
+	return out
+}
+
+// patchConfigFor changes the team's settings as the page does.
+func (s *Server) patchConfigFor(f *factory.Factory, p factory.ConfigPatch) (string, error) {
+	if len(configFields(p)) == 0 && p.Auto == nil && p.LeadFree == nil {
+		return "", errors.New("Say which setting to change.")
+	}
+	if err := f.PatchConfig(p); err != nil {
+		return "", err
+	}
+	if p.Name != nil {
+		s.Hub.Rename(f.ID, strings.TrimSpace(*p.Name))
+	}
+	return "Changed.", nil
+}
+
+func exportTo(f *factory.Factory, dir string) error {
+	if strings.TrimSpace(dir) == "" {
+		return errors.New("Name the folder to export to.")
+	}
+	if strings.HasPrefix(dir, "~") {
+		if parent, err := hub.CheckDir("~"); err == nil {
+			dir = parent + dir[1:]
+		}
+	}
+	return hub.Export(f.Project, dir)
+}
+
+func countOf(raw json.RawMessage) (*int, error) {
+	var auto string
+	if json.Unmarshal(raw, &auto) == nil && strings.EqualFold(strings.TrimSpace(auto), "auto") {
+		return nil, nil
+	}
+	var v int
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, errors.New("count is a whole number of copies, or \"auto\".")
+	}
+	return &v, nil
+}
+
+func patched(a *actArgs) []string {
+	var out []string
+	if a.Model != nil {
+		out = append(out, "model "+*a.Model)
+	}
+	if a.Thinking != nil {
+		out = append(out, "thinking "+*a.Thinking)
+	}
+	if a.DisplayName != nil {
+		out = append(out, "name "+*a.DisplayName)
+	}
+	if a.ToolsOff != nil {
+		out = append(out, "tools off: "+firstOf(strings.Join(*a.ToolsOff, ", "), "none"))
+	}
+	if len(a.Sections) > 0 {
+		var ks []string
+		for k := range a.Sections {
+			ks = append(ks, k)
+		}
+		sort.Strings(ks)
+		out = append(out, "prompt "+strings.Join(ks, ", "))
+	}
+	return out
+}
+
+func configFields(p factory.ConfigPatch) []string {
+	var out []string
+	if p.Name != nil {
+		out = append(out, "name "+*p.Name)
+	}
+	if p.TeamCap != nil {
+		out = append(out, fmt.Sprintf("team cap %d", *p.TeamCap))
+	}
+	if p.IdleMinutes != nil {
+		out = append(out, fmt.Sprintf("idle wait %g minutes", *p.IdleMinutes))
+	}
+	if p.HandoverAt != nil {
+		out = append(out, fmt.Sprintf("handover at %d tokens", *p.HandoverAt))
+	}
+	if p.Check != nil {
+		out = append(out, "check "+firstOf(*p.Check, "none"))
+	}
+	if p.Route != nil {
+		out = append(out, fmt.Sprintf("small route %v", *p.Route))
+	}
+	if p.SpendLimit != nil {
+		out = append(out, fmt.Sprintf("daily limit $%g", *p.SpendLimit))
+	}
+	if p.SlowAtPercent != nil {
+		out = append(out, fmt.Sprintf("slow down at %d%%", *p.SlowAtPercent))
+	}
+	return out
+}
+
+func notesText(ns []factory.Note, none string) string {
+	if len(ns) == 0 {
+		return none
+	}
+	var b strings.Builder
+	for _, n := range ns {
+		fmt.Fprintf(&b, "%s: %s\n", n.ID, n.Text)
+	}
+	return b.String()
+}
+
+func firstOf(xs ...string) string {
+	for _, x := range xs {
+		if x = strings.TrimSpace(x); x != "" {
+			return x
+		}
+	}
+	return ""
+}
+
+func capital(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// teamRead is the team as the owner's page shows it, for the Lead.
+func (s *Server) teamRead(f *factory.Factory, what string, limit int) (string, error) {
+	what = strings.ToLower(strings.TrimSpace(what))
+	if what == "" {
+		what = "all"
+	}
+	if limit <= 0 {
+		limit = 10
+	}
+	sum := f.Summary()
+	out := map[string]any{}
+	want := func(k string) bool { return what == "all" || what == k }
+	if want("team") {
+		out["team"] = map[string]any{"name": sum.Name, "status": sum.Status, "activity": sum.Activity, "members": sum.Members,
+			"leadQueue": sum.LeadQueue, "runs": sum.Runs, "held": sum.HeldLine, "warnings": sum.Warnings}
+	}
+	if want("tasks") {
+		var open []*factory.ItemSummary
+		for _, it := range f.Items() {
+			if it.State != "done" {
+				open = append(open, it)
+			}
+		}
+		out["tasks"] = map[string]any{"line": f.QueueList(), "open": open}
+	}
+	if want("cards") {
+		out["cards"] = sum.Waiting
+	}
+	if want("scale") {
+		out["scale"] = f.Scale()
+	}
+	if want("money") || want("settings") {
+		out["money"] = map[string]any{"spentToday": sum.Spend, "dailyLimit": sum.SpendLimit, "setLimit": sum.BaseLimit, "slowAtPercent": sum.SlowAtPercent}
+	}
+	if want("settings") {
+		out["settings"] = map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
+			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "leadMayWithoutAsking": askList(f)}
+	}
+	if want("results") {
+		out["results"] = f.ResultsPage(limit)
+	}
+	if want("actions") {
+		var rows []map[string]string
+		for _, a := range actions {
+			if a.run == nil || a.Member {
+				continue
+			}
+			how := "do now"
+			if a.Ask != "" && (a.Always || !f.LeadMay(a.key())) {
+				how = "asks the owner"
+			}
+			rows = append(rows, map[string]string{"tool": a.Tool, "action": a.Verb, "does": a.Say, "how": how})
+		}
+		out["actions"] = rows
+	}
+	if len(out) == 0 {
+		return "", errors.New("what is one of all, team, tasks, cards, scale, money, settings, results, actions.")
+	}
+	b, err := json.Marshal(out)
+	return string(b), err
+}

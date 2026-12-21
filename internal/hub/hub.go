@@ -100,6 +100,29 @@ type Hub struct {
 
 	// rebuilt is the line about the last rebuild a Lead asked for.
 	rebuilt string
+
+	// approve runs an action the Lead asked for once the owner said Yes on
+	// its approve card; the server sets it (SetApprover).
+	amu     sync.Mutex
+	approve func(f *factory.Factory, action, args string) (string, error)
+}
+
+// SetApprover sets what runs a Lead's action after the owner's Yes on its
+// approve card.
+func (h *Hub) SetApprover(fn func(f *factory.Factory, action, args string) (string, error)) {
+	h.amu.Lock()
+	h.approve = fn
+	h.amu.Unlock()
+}
+
+func (h *Hub) onApprove(f *factory.Factory, action, args string) (string, error) {
+	h.amu.Lock()
+	fn := h.approve
+	h.amu.Unlock()
+	if fn == nil {
+		return "", errors.New("rig-roll cannot run this action here.")
+	}
+	return fn(f, action, args)
 }
 
 // Home is where rig-roll keeps its own files: RIGROLL_HOME or ~/.rig-roll.
@@ -224,6 +247,7 @@ func (h *Hub) open(e Entry) (*factory.Factory, error) {
 		OnChange:     func(*factory.Factory) { h.notify() },
 		OnDone:       h.onDone,
 		OnLinkAnswer: h.onLinkAnswer,
+		OnApprove:    h.onApprove,
 		TeamTools:    h.opt.URL != "" && len(h.opt.AgentKey) > 0,
 		CanRebuild:   h.opt.SelfSource != "" && same(e.Project, h.opt.SelfSource),
 		Env: func(m string) []string {

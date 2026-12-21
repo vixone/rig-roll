@@ -33,6 +33,20 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	// member is the copy that calls (builder-2); notes, tools and the
 	// Lead's rights belong to its role (builder).
 	copyName, member := member, f.RoleOf(member)
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
+	if err != nil {
+		fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
+		return
+	}
+	if tool := r.PathValue("tool"); groupTool(tool) {
+		out, err := s.leadAct(f, copyName, tool, raw)
+		if err != nil {
+			fail(w, http.StatusConflict, err)
+			return
+		}
+		reply(w, 200, map[string]any{"result": out})
+		return
+	}
 	var in struct {
 		To, Text, About, Question, ID, Path, Caption, State, Summary, Title, Card, Answer, Where, Ref, Reason, Add string
 		Evidence                                                                                              []string
@@ -41,11 +55,13 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Role, Why                                                                                             string
 		Count                                                                                                 json.RawMessage
 	}
-	if !read(w, r, &in) {
-		return
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &in); err != nil {
+			fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
+			return
+		}
 	}
 	var out any
-	var err error
 	switch r.PathValue("tool") {
 	case "message_member":
 		out, err = f.MessageMember(copyName, in.To, in.Text, in.About)

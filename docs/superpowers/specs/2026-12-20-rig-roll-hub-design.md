@@ -958,6 +958,60 @@ deleted by hand; two tasks in turn get their own folders; the check and
 task's folder; a task without `work` loads and continues in `.rig-roll/work`;
 the worktree is gone after the merge and the branch remains.
 
+### 8.8 The Lead can do what the owner can (T-56)
+
+Agentic access parity: whatever the owner can do to a team through the
+page, the Lead can do through a tool. One table of actions in
+`internal/web/actions.go` says, for every page route that changes
+something and for every member tool, which Lead tool does the same, or why
+there is none (uploads, Reveal, the hub's builder chat, Pi setup, new
+teams, the command line's stop). A test walks every non-GET route in the
+web package and every tool in `rigroll-tools.ts` and fails on one that is
+not in the table, so a new page action needs its Lead tool.
+
+The Lead's tools are grouped, each with an `action` field: `team_seat`
+(set, order, stop, fresh, compact, scale, bounds, send_now, add_stage),
+`team_task` (create, edit, close, reopen, stop, continue, move, recheck),
+`team_card` (answer, pass: any open card, whoever raised it, fold and
+conflict cards included), `team_settings` (set, money, auto, lead_free,
+export, delete_team), `team_links` (add, ask, remove), `team_notes` (list,
+add, remove) and `team_read`, which gives the page's picture: seats and
+copies with what each does, tasks and the line, open cards with who they
+wait on, holds, Team size, today's spend and the limits, settings, results
+and which actions ask first. The older tools (`task_*`, `scale_role`,
+`card_answer`, `hub_rebuild`) keep working. Every change needs a reason; it
+goes into the team's activity as "The Lead …: reason.", with how to undo
+it where it can be undone.
+
+**Needs the owner's approval.** These do not run when the Lead calls them.
+rig-roll raises an approve card (kind `approve`, with the action and the
+call) on a team item; Yes runs it and tells the Lead, No or Other runs
+nothing and tells the Lead, the same call while its card is open gives the
+same card, and neither auto mode nor the Lead answers it:
+
+- the daily limit and the slow-down point, and spend cards: the money is
+  the owner's hold on the team;
+- auto mode on or off: it decides what the owner is asked at all;
+- removing the whole team, and links to other teams and their cards: they
+  reach past this team;
+- Yes on a merge card (the Lead may say No or Other): a merge changes the
+  owner's checkout, and auto mode already says Yes when the check passed
+  and the branch does not go into main;
+- the list of what the Lead may do without asking, always.
+
+Merges keep going through the merge card;
+pushing and merging by hand have no action. Rebuilds stay as `hub_rebuild`.
+The owner can let the Lead do each approval item without asking, one
+setting each, under "The Lead may do without asking" in Factory config
+(`Config.LeadFree`, `GET /api/f/{id}/actions`).
+
+**Guards.** Refused in plain words: the Lead stopping, fresh-starting,
+compacting or scaling itself; stopping a copy at work unless the call says
+`anyway` (fresh start and compact already wait for an idle member); fixing
+a seat a stage of the blueprint needs at 0 copies. Past a seat's bounds or
+over the owner's pin the Lead goes only with `anyway`, and the owner sees
+the line.
+
 ## 9. The mission store: removed (decision `.49`)
 
 rig-roll has no link to missions or the `mx` command: no Mission field in

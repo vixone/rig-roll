@@ -70,7 +70,7 @@ type Block struct {
 // Decision is a card waiting for the owner's Yes, No or Other.
 type Decision struct {
 	ID         string   `json:"id"`
-	Kind       string   `json:"kind"`           // gate | merge | limit | route | ask | talk
+	Kind       string   `json:"kind"`           // gate | merge | limit | route | ask | talk | spend | link | fold | approve
 	From       string   `json:"from,omitempty"` // ask: the role whose copy asked; fold: the near-copy
 	Into       string   `json:"into,omitempty"` // fold: the role it would become a copy of
 	Gate       string   `json:"gate,omitempty"`
@@ -95,6 +95,13 @@ type Decision struct {
 	Files []worktree.FileChange `json:"files,omitempty"`
 	// Handover is what a link card sends on Yes.
 	Handover *Handover `json:"handover,omitempty"`
+	// Action and Args are what an approve card runs on the owner's Yes:
+	// an action the Lead asked for that needs the owner's approval
+	// (leadacts.go). Args is the Lead's call as JSON.
+	Action string `json:"action,omitempty"`
+	Args   string `json:"args,omitempty"`
+	// Result is what came of an approve card's Yes.
+	Result string `json:"result,omitempty"`
 }
 
 // ItemSummary is an item as its list shows it.
@@ -693,7 +700,7 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	}
 	if d.Kind != "ask" || d.To != "lead" {
 		f.mu.Unlock()
-		return "", errors.New("This card is not waiting on the Lead.")
+		return "", errors.New("This card is not waiting on the Lead. To answer or pass it on for the owner anyway, use team_card (action answer or pass, with a reason).")
 	}
 	d.To = ""
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: "The Lead passed this question on to you (" + d.ID + "): " + d.Question, At: now()})
@@ -717,6 +724,12 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 // answer records an answer on a card: by is "you" for the owner, "lead" for
 // the Lead answering a member's question in auto mode. The first answer wins.
 func (f *Factory) answer(by, decision, answer, text string, confirm bool) error {
+	return f.answerCard(by, false, decision, answer, text, confirm)
+}
+
+// answerCard is answer; any lets the Lead answer a card that waits on the
+// owner, as the owner could (team_card), within leadMayAnswer's rules.
+func (f *Factory) answerCard(by string, any bool, decision, answer, text string, confirm bool) error {
 	if answer != "yes" && answer != "no" && answer != "other" {
 		return errors.New("The answer is yes, no or other.")
 	}
@@ -738,9 +751,11 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 		f.mu.Unlock()
 		return errors.New("This card was closed when its task was stopped.")
 	}
-	if by == "lead" && (d.Kind != "ask" || d.To != "lead") {
-		f.mu.Unlock()
-		return errors.New("This card is not waiting on the Lead.")
+	if by == "lead" {
+		if err := f.leadMayAnswer(d, answer, any); err != nil {
+			f.mu.Unlock()
+			return err
+		}
 	}
 	heldByLead := d.To == "lead"
 	if d.Kind == "merge" && answer == "yes" && !confirm {
@@ -797,6 +812,10 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 	}
 	var deliver func()
 	switch d.Kind {
+	case "approve":
+		it.State = "done"
+		d.Used = true
+		deliver = f.approved(it.ID, d.ID, d.Action, d.Args, d.Question, answer, text)
 	case "fold":
 		it.State = "done"
 		deliver = foldDo
@@ -946,6 +965,8 @@ func (f *Factory) waiting() []Waiting {
 				kind = "Pass work on"
 			case "fold":
 				kind = "Team change"
+			case "approve":
+				kind = "The Lead asks"
 			}
 			out = append(out, Waiting{it.ID, d.ID, kind, d.Question})
 		}

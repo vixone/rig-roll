@@ -384,11 +384,24 @@ func (f *Factory) SetPin(role string, n *int, by, why string, anyway bool) (stri
 		if why == "" {
 			return "", errors.New("Say why, in a few plain words (why); the owner reads it in the Team size list.")
 		}
-		if old != nil && old.By == "owner" {
-			return "", fmt.Errorf("%s is pinned by the owner. Only the owner can change that.", label)
+		if n != nil && *n == 0 {
+			if st := f.stageFor(r.Name); st != "" {
+				return "", fmt.Errorf("%s works the %s stage of the blueprint, so the Lead cannot fix it at 0 copies: that stage would never run. The owner can, on the page.", label, st)
+			}
 		}
-		if n != nil && (*n < r.Lowest || *n > r.Highest) {
-			return "", fmt.Errorf("%s can be pinned between %d and %d copies, its lowest and highest. Only the owner can go past them.", label, r.Lowest, r.Highest)
+		if old != nil && old.By == "owner" && !anyway {
+			return "", fmt.Errorf("%s is pinned by the owner. Only the owner can change that, unless you use team_seat (action scale) with anyway true; the owner is told.", label)
+		}
+		if n != nil && (*n < r.Lowest || *n > r.Highest) && !anyway {
+			return "", fmt.Errorf("%s can be pinned between %d and %d copies, its lowest and highest. To go past them, use team_seat (action scale) with anyway true, or change them with action bounds; the owner is told.", label, r.Lowest, r.Highest)
+		}
+		if n != nil {
+			if *n < 0 {
+				return "", errors.New("A pin is a number of copies, 0 or more.")
+			}
+			if c := f.st.Config.teamCap(); c > 0 && *n+1 > c {
+				return "", fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be pinned at %d. Raise the cap first (team_settings, action set, teamCap).", c, label, *n)
+			}
 		}
 	} else {
 		by = "owner"
@@ -449,6 +462,10 @@ func (f *Factory) ScaleRole(from, role string, n *int, why string) (string, erro
 // worker.md and reads the definition again. On a problem the old bounds are
 // put back.
 func (f *Factory) SetBounds(role string, lowest, highest int) error {
+	return f.setBounds(role, lowest, highest, "you")
+}
+
+func (f *Factory) setBounds(role string, lowest, highest int, who string) error {
 	f.mu.Lock()
 	r := f.role(role)
 	if r == nil {
@@ -477,7 +494,7 @@ func (f *Factory) SetBounds(role string, lowest, highest int) error {
 		return err
 	}
 	f.mu.Lock()
-	f.scaleNote(r.Name, fmt.Sprintf("%s's lowest is now %d and its highest %d, by you.", label, lowest, highest))
+	f.scaleNote(r.Name, fmt.Sprintf("%s's lowest is now %d and its highest %d, by %s.", label, lowest, highest, strings.TrimSuffix(who, ".")))
 	f.saveState()
 	f.mu.Unlock()
 	f.wakeScale()

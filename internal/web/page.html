@@ -2016,12 +2016,26 @@ function setFactory(f) {
       row('Sessions', 'Working members start a new Pi session for each task; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. Below that, Pi summarises older messages on its own when the context is nearly full.'),
       row('Agent runner', 'pi --mode rpc'),
       (f.warnings || []).length ? row('Ignored', h('span', { style: 'font-size: 13px; color: #FBBF24' }, f.warnings.join(' '))) : null),
+    leadFreeCard(f),
     stageForm(f),
     card(h('span', { style: 'font-weight: 600' }, 'Export'),
       h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Write this factory\'s definition to a new folder as an Open Factory Spec folder.'),
       h('div', { style: 'display: flex; gap: 8px' },
         h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, placeholder: '~/factories/' + (S.fid || 'factory'), style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
         h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/export', { dir: S.exportDir }); S.saved = 'Exported.'; S.exportDir = ''; soon('saved', () => { S.saved = ''; render(); }, 3000); render(); } catch (e) { toast(e.message); } }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Export'))));
+}
+// leadFreeCard is "The Lead may do without asking": the Lead can do what you
+// can on this page, and these few ask you first on a card unless you tick
+// them here.
+function leadFreeCard(f) {
+  const list = f.leadAsk || [];
+  if (!list.length) return null;
+  return card(h('span', { style: 'font-weight: 600' }, 'The Lead may do without asking'),
+    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'The Lead can do what you can do on this page. These few ask you first, on a card, even in auto mode. Tick one to let the Lead do it without asking; you still see each one in the team\'s activity.'),
+    h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, list.map((a) =>
+      h('label', { style: 'display: flex; gap: 8px; align-items: flex-start; font-size: 13px' },
+        h('input', { type: 'checkbox', id: 'lead-free-' + a.key, checked: !!a.free, onchange: (ev) => patchConfig({ leadFree: { [a.key]: ev.target.checked } }) }),
+        h('span', null, a.say, h('span', { style: 'color: #9AA6BA' }, ' ' + a.ask))))));
 }
 function stageForm(f) {
   const st = f.stages || [], ms = members();
