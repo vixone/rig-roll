@@ -1,0 +1,41 @@
+# rig-roll in Docker: docker compose up --build, then open
+# http://127.0.0.1:4600. See the README, "With Docker".
+#
+# RIGROLL_PROJECTS  where the projects live, mounted at /projects: a folder
+#                   of your computer (C:\code, ~/code), or by default the
+#                   named volume "projects".
+# RIGROLL_PORT      the port on your computer (default 4600).
+services:
+  rig-roll:
+    build:
+      context: .
+      args:
+        UID: ${RIGROLL_UID:-1000}
+        GID: ${RIGROLL_GID:-1000}
+    image: rig-roll:local
+    # Only this computer reaches the page: the port is published on
+    # 127.0.0.1, and rig-roll answers only for that address.
+    ports:
+      - "127.0.0.1:${RIGROLL_PORT:-4600}:4600"
+    command: ["serve", "--listen", "0.0.0.0:4600", "--allow-host", "127.0.0.1:${RIGROLL_PORT:-4600}"]
+    environment:
+      # A provider key, if you sign in that way: set it in your shell or in
+      # a .env file beside this one; it is passed on, never written here.
+      - ANTHROPIC_API_KEY
+      - OPENAI_API_KEY
+      - GEMINI_API_KEY
+      - OPENROUTER_API_KEY
+      - RIGROLL_GIT_NAME
+      - RIGROLL_GIT_EMAIL
+    volumes:
+      - state:/home/rigroll/.rig-roll
+      - pi:/home/rigroll/.pi
+      - ${RIGROLL_PROJECTS:-projects}:/projects
+    # Stopping waits for the members to stop.
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+volumes:
+  state:
+  pi:
+  projects:

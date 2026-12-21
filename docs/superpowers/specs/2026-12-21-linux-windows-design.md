@@ -7,6 +7,12 @@ briefs in `docs/handover-to-factory.md`.
 The owner asked: "how do we make rig-roll work on linux and windows, do we
 make it work inside docker? or how?"
 
+**Changed Dec 21 (owner): Docker is now the Windows path; native Windows (tasks 5–8) is dropped.** rig-roll
+runs in a container with everything it needs, from the repository's
+`Dockerfile` and `compose.yaml` (T-94); the README's "With Docker" says how.
+Where the text below says WSL first and native Windows later, or Docker
+"not the main way", this replaces it.
+
 ## 1. The short answer
 
 - **Linux:** it works today. It builds, vets and passes `go test ./...` in a
@@ -147,6 +153,13 @@ so it cannot start that file (§3, gap W3).
   them with `FromSlash` and `EvalSymlinks`.
 
 ## 6. Docker
+
+**Changed Dec 21 (owner): Docker is now the Windows path; native Windows (tasks 5–8) is dropped.** Built in T-94: `serve
+--listen` and `--allow-host` (D1), the image, `compose.yaml` (port on the
+host's 127.0.0.1 only; volumes `state`, `pi`; projects at `/projects`, a
+host folder or a volume, so "same path inside" is dropped), and a
+development way (`compose.dev.yaml`) where Rebuild works in the container.
+What follows is the first reading, kept as it was.
 
 It is not the main path. Each thing the hub reaches becomes a mount, or
 something set inside the image:
@@ -300,7 +313,9 @@ Each is one task that can merge alone, with its tests. Linux comes first.
    systems.
 9. **CI (optional, if there is a remote).** A workflow on `ubuntu-latest`
    and `windows-latest`.
-10. **Docker (later, optional; D1, then brief X2).** First `--listen` and
+10. **Docker (T-94; D1, then brief X2).** **Changed Dec 21 (owner): Docker is now the Windows path; native Windows (tasks 5–8) is dropped.**
+    Built as the README's "With Docker"; projects live at `/projects`, not
+    at the same path. The first reading was: First `--listen` and
     `--allow-host` with Host and Origin tests. Then a `Dockerfile` (Pi's
     `containerization.md` image plus rig-roll) and the run command with
     `-p 127.0.0.1:4600:4600` and same-path mounts.

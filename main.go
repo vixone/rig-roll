@@ -59,6 +59,10 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
 
 Options for up and serve:
   --port N        the port on 127.0.0.1 (default 4600; 0 takes a free one)
+  --listen ADDR   listen on ADDR (host:port) instead, e.g. 0.0.0.0:4600 inside Docker;
+                  members still call back on 127.0.0.1
+  --allow-host H  also answer the browser at H (host:port), e.g. 127.0.0.1:4600 for a
+                  port Docker publishes; nothing else is answered
   --model P/ID    the model for members that have none set, e.g. anthropic/claude-haiku-4-5
                   (default: Pi's own default)
   --strong-model P/ID
@@ -103,6 +107,9 @@ func main() {
 		fmt.Print(usage)
 		os.Exit(2)
 	}
+	if errors.Is(err, errRestart) {
+		os.Exit(exitRestart)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -113,8 +120,19 @@ func main() {
 
 type serverInfo struct {
 	PID   int    `json:"pid"`
-	Addr  string `json:"addr"`
+	Addr  string `json:"addr"` // where the server is called on this machine
 	Token string `json:"token"`
+	// Allow is the address the browser uses, when it is not Addr
+	// (serve --allow-host).
+	Allow string `json:"allow,omitempty"`
+}
+
+// page is the address to open in a browser.
+func (si *serverInfo) page() string {
+	if si.Allow != "" {
+		return "http://" + si.Allow
+	}
+	return "http://" + si.Addr
 }
 
 func infoPath() string { return filepath.Join(hub.Home(), "server.json") }
@@ -172,6 +190,7 @@ func call(si *serverInfo, method, path string, body, out any) error {
 
 type serveFlags struct {
 	port           int
+	listen, allow  string
 	model          string
 	strong, review string
 	noOpen         bool
@@ -181,6 +200,8 @@ func parseServe(name string, args []string) (*serveFlags, error) {
 	fl := flag.NewFlagSet(name, flag.ContinueOnError)
 	sf := &serveFlags{}
 	fl.IntVar(&sf.port, "port", 4600, "")
+	fl.StringVar(&sf.listen, "listen", "", "")
+	fl.StringVar(&sf.allow, "allow-host", "", "")
 	fl.StringVar(&sf.model, "model", "", "")
 	fl.StringVar(&sf.strong, "strong-model", "", "")
 	fl.StringVar(&sf.review, "review-model", "", "")
@@ -193,6 +214,22 @@ func parseServe(name string, args []string) (*serveFlags, error) {
 	}
 	if fl.NArg() > 0 {
 		return nil, fmt.Errorf("rig-roll %s takes no task any more. Start the server, open a factory and tell its Lead what you want.", name)
+	}
+	portSet := false
+	fl.Visit(func(f *flag.Flag) { portSet = portSet || f.Name == "port" })
+	if portSet && sf.listen != "" {
+		return nil, errors.New("Give either --port or --listen, not both: --listen takes the address and the port together, e.g. --listen 0.0.0.0:4600.")
+	}
+	if sf.listen != "" {
+		if _, _, err := net.SplitHostPort(sf.listen); err != nil {
+			return nil, fmt.Errorf("--listen takes an address and a port, e.g. 0.0.0.0:4600, not %q.", sf.listen)
+		}
+	}
+	if sf.allow != "" {
+		host, port, err := net.SplitHostPort(sf.allow)
+		if _, perr := strconv.Atoi(port); err != nil || perr != nil || host == "" {
+			return nil, fmt.Errorf("--allow-host takes the address and the port the browser uses, e.g. 127.0.0.1:4600, not %q.", sf.allow)
+		}
 	}
 	for _, m := range []string{sf.model, sf.strong, sf.review} {
 		if m != "" && !strings.Contains(m, "/") {
@@ -208,9 +245,9 @@ func up(args []string) error {
 		return err
 	}
 	if si, ok := running(); ok {
-		fmt.Println("rig-roll is running at http://" + si.Addr)
+		fmt.Println("rig-roll is running at " + si.page())
 		if !sf.noOpen {
-			platform.OpenURL("http://" + si.Addr + "/")
+			platform.OpenURL(si.page() + "/")
 		}
 		return nil
 	}
@@ -227,6 +264,12 @@ func up(args []string) error {
 	}
 	defer logf.Close()
 	sargs := []string{"serve", "--port", strconv.Itoa(sf.port)}
+	if sf.listen != "" {
+		sargs = []string{"serve", "--listen", sf.listen}
+	}
+	if sf.allow != "" {
+		sargs = append(sargs, "--allow-host", sf.allow)
+	}
 	if sf.model != "" {
 		sargs = append(sargs, "--model", sf.model)
 	}
@@ -253,9 +296,9 @@ func up(args []string) error {
 		case <-time.After(150 * time.Millisecond):
 		}
 		if si, ok := running(); ok {
-			fmt.Println("rig-roll is running at http://" + si.Addr)
+			fmt.Println("rig-roll is running at " + si.page())
 			if !sf.noOpen {
-				platform.OpenURL("http://" + si.Addr + "/")
+				platform.OpenURL(si.page() + "/")
 			}
 			return nil
 		}
@@ -302,9 +345,9 @@ func serve(args []string) error {
 		return err
 	}
 	if si, ok := running(); ok {
-		return fmt.Errorf("rig-roll is already running at http://%s (process %d). Stop it with: rig-roll stop", si.Addr, si.PID)
+		return fmt.Errorf("rig-roll is already running at %s (process %d). Stop it with: rig-roll stop", si.page(), si.PID)
 	}
-	ln, addr, err := listen(sf.port)
+	ln, addr, err := listenAt(sf.listen, sf.port)
 	if err != nil {
 		return err
 	}
@@ -316,7 +359,8 @@ func serve(args []string) error {
 		return err
 	}
 	_, mainFile, _, _ := runtime.Caller(0)
-	h, err := newHubAt(sf.model, "http://"+addr, key, tiers, update.SourceDir(mainFile))
+	source := update.SourceFrom(os.Getenv("RIGROLL_SOURCE"), mainFile)
+	h, err := newHubAt(sf.model, "http://"+addr, key, tiers, source)
 	if err != nil {
 		ln.Close()
 		return err
@@ -324,7 +368,7 @@ func serve(args []string) error {
 	h.Start()
 	tok := make([]byte, 16)
 	rand.Read(tok)
-	si := serverInfo{PID: os.Getpid(), Addr: addr, Token: hex.EncodeToString(tok)}
+	si := serverInfo{PID: os.Getpid(), Addr: addr, Token: hex.EncodeToString(tok), Allow: sf.allow}
 	stopping := make(chan struct{}, 1)
 	stopNow := func() {
 		select {
@@ -332,7 +376,7 @@ func serve(args []string) error {
 		default:
 		}
 	}
-	srv := &web.Server{Hub: h, Host: addr, Token: si.Token, Stop: stopNow}
+	srv := &web.Server{Hub: h, Host: addr, AllowHost: sf.allow, Token: si.Token, Stop: stopNow, Container: inContainer()}
 	// "Build and restart" on the page: the new binary replaces this one,
 	// then the server stops as with rig-roll stop and starts it again. The
 	// teams are stopped while the server still answers, so the page can
@@ -340,6 +384,7 @@ func serve(args []string) error {
 	var restart atomic.Bool
 	exe, _ := os.Executable()
 	up := update.New(exe, mainFile, nil)
+	up.Source, up.Container = source, inContainer()
 	up.Restart = func() {
 		restart.Store(true)
 		words := h.StopWords()
@@ -380,7 +425,7 @@ func serve(args []string) error {
 		hs.Shutdown(ctx)
 		cancel()
 	}()
-	fmt.Println(time.Now().Format(time.RFC3339), "rig-roll is running at http://"+addr)
+	fmt.Println(time.Now().Format(time.RFC3339), "rig-roll is running at "+si.page())
 	err = hs.Serve(ln)
 	h.Close()
 	var now serverInfo
@@ -388,6 +433,12 @@ func serve(args []string) error {
 		os.Remove(infoPath())
 	}
 	fmt.Println(time.Now().Format(time.RFC3339), "stopped")
+	if restart.Load() && supervised() {
+		// In the Docker image the container's first process starts the
+		// new build: this one only ends, with the code that asks for it.
+		fmt.Println(time.Now().Format(time.RFC3339), "restarting on the new build")
+		return errRestart
+	}
 	if restart.Load() {
 		cmd := exec.Command(exe, os.Args[1:]...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
@@ -406,13 +457,46 @@ func serve(args []string) error {
 
 // listen opens the server's port on 127.0.0.1. Port 0 takes a free one
 // (the test hub does); addr is the address it really got.
-func listen(port int) (net.Listener, string, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
-	if err != nil {
-		return nil, "", fmt.Errorf("The port %d on 127.0.0.1 is taken by another program. Stop it, or choose another port with --port.", port)
+func listen(port int) (net.Listener, string, error) { return listenAt("", port) }
+
+// listenAt opens bind (host:port, from --listen), or the port on 127.0.0.1
+// when bind is "". addr is where the server is called on this machine:
+// for every address (0.0.0.0, ::, or none) that is 127.0.0.1, so the
+// members' tools and the command line call back inside.
+func listenAt(bind string, port int) (net.Listener, string, error) {
+	if bind == "" {
+		ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
+		if err != nil {
+			return nil, "", fmt.Errorf("The port %d on 127.0.0.1 is taken by another program. Stop it, or choose another port with --port.", port)
+		}
+		return ln, ln.Addr().String(), nil
 	}
-	return ln, ln.Addr().String(), nil
+	ln, err := net.Listen("tcp", bind)
+	if err != nil {
+		return nil, "", fmt.Errorf("rig-roll cannot listen on %s: %v. Choose another address with --listen.", bind, err)
+	}
+	host, _, _ := net.SplitHostPort(bind)
+	addr := ln.Addr().String()
+	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
+		addr = "127.0.0.1:" + strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+	}
+	return ln, addr, nil
 }
+
+// errRestart ends a supervised server with exitRestart, which tells the
+// process above it to start rig-roll again (the Docker image's entrypoint).
+var errRestart = errors.New("restart")
+
+const exitRestart = 75
+
+// supervised says a process above rig-roll starts it again when it ends
+// with exitRestart (RIGROLL_SUPERVISED=1, set by the Docker image's
+// entrypoint), so a restart must not leave a detached process of its own.
+func supervised() bool { return os.Getenv("RIGROLL_SUPERVISED") == "1" }
+
+// inContainer says rig-roll runs in its Docker image, which sets
+// RIGROLL_DOCKER=1.
+func inContainer() bool { return os.Getenv("RIGROLL_DOCKER") == "1" }
 
 func stop() error {
 	si, ok := running()
@@ -443,7 +527,7 @@ func openCmd(args []string) error {
 	if !ok {
 		return errors.New("rig-roll is not running. Start it with: rig-roll up")
 	}
-	u := "http://" + si.Addr + "/"
+	u := si.page() + "/"
 	if len(args) > 0 {
 		u += "f/" + args[0]
 	}

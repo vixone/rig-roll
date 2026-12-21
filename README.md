@@ -43,20 +43,20 @@ The team is an Open Factory Spec folder: `factory.yaml` and `workers/<name>/work
 ## What it does not do yet
 
 - One task runs at a time per factory.
-- Links between factories: the list in the hub and the marks on factory cards exist, but nothing is handed over yet and there is no link builder. Schedules, native Windows (it builds, but nobody has tried it), Docker, and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
+- Links between factories: the list in the hub and the marks on factory cards exist, but nothing is handed over yet and there is no link builder. Schedules and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
 - A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox.
 
 ## Install
 
-rig-roll runs on macOS, on Linux, and on Windows inside WSL (Windows Subsystem for Linux). Nothing is published yet: you build it from a clone of this repository.
+rig-roll runs on macOS, on Linux (also inside WSL on Windows), and in Docker on Windows, macOS and Linux (see *With Docker* below; this is the way for Windows). Nothing is published yet: you build it from a clone of this repository.
 
-| | macOS | Linux | Windows inside WSL | Windows (native) |
+| | macOS | Linux | Windows inside WSL | Docker (Windows, macOS, Linux) |
 |---|---|---|---|---|
-| The program | `~/.local/bin/rig-roll` | `~/.local/bin/rig-roll` | `~/.local/bin/rig-roll` in the Linux home | `%LOCALAPPDATA%\Programs\rig-roll\rig-roll.exe`, on PATH |
-| rig-roll's own data | `~/.rig-roll` | `~/.rig-roll` | `~/.rig-roll` in the Linux home | `%USERPROFILE%\.rig-roll` |
-| Pi and its sign-in | `~/.pi/agent` | `~/.pi/agent` | `~/.pi/agent` in the Linux home | `%USERPROFILE%\.pi\agent` |
-| In each project | `<project>/.rig-roll/` (the team and the task worktrees) | same | same; keep projects in the Linux home | same |
-| Also needed | git, Node 22.19 or newer, Pi | same | same as Linux, installed inside WSL | Git for Windows, Node, Pi |
+| The program | `~/.local/bin/rig-roll` | `~/.local/bin/rig-roll` | `~/.local/bin/rig-roll` in the Linux home | in the image |
+| rig-roll's own data | `~/.rig-roll` | `~/.rig-roll` | `~/.rig-roll` in the Linux home | the volume `state` |
+| Pi and its sign-in | `~/.pi/agent` | `~/.pi/agent` | `~/.pi/agent` in the Linux home | the volume `state` (`pi-agent`) |
+| In each project | `<project>/.rig-roll/` (the team and the task worktrees) | same | same; keep projects in the Linux home | same; projects are under `/projects` |
+| Also needed | git, Node 22.19 or newer, Pi | same | same as Linux, installed inside WSL | Docker, and git for the clone |
 
 **macOS and Linux.** Install git, Node and Pi, sign in to Pi once (`pi`, then `/login`), then in a clone:
 
@@ -66,7 +66,7 @@ rig-roll runs on macOS, on Linux, and on Windows inside WSL (Windows Subsystem f
 
 **Windows inside WSL.** Open your Linux shell (for example Ubuntu) and follow the Linux steps there, with git, Node and Pi installed inside WSL, not in Windows. Keep your projects in the Linux home (`~/…`), not under `/mnt/c`: there git is slow and loses track of which files may run. rig-roll opens the page in your Windows browser with `wslview` (from the `wslu` package) or with `explorer.exe`.
 
-**Windows (native).** It builds, but nobody has tried it yet; use WSL for now. If you try it anyway: a project with deep folders (such as `node_modules`) inside a task's worktree can pass Windows' 260-character limit on paths, so first run `git config --global core.longpaths true`.
+**Windows (native).** Not supported: use Docker (below). It builds, but nobody runs it.
 
 **Ready-made programs.** `scripts/release.sh` builds rig-roll for macOS, Linux and Windows, each for Intel and ARM, into `dist/` (with `SHA256SUMS`). Nothing is uploaded. Those programs do not know where their source is, so they have no *Build and restart*: replace the file and restart instead.
 
@@ -75,6 +75,44 @@ rig-roll runs on macOS, on Linux, and on Windows inside WSL (Windows Subsystem f
 **If rig-roll cannot use your Pi sign-in.** rig-roll links its own Pi folder's sign-in (`~/.rig-roll/pi-agent/auth.json`) to yours. Where that link cannot be made (on Windows, when the two folders are on different drives, or symbolic links are not allowed), the page says so; then sign in once for rig-roll alone:
 
     pi --agent-dir ~/.rig-roll/pi-agent     # then type /login
+
+### With Docker (Windows, macOS, Linux)
+
+Everything runs inside one container: rig-roll, Pi, Node, git, Go and a browser for the members' page checks. You need only **Docker** (Docker Desktop on Windows and macOS, Docker Engine with the compose plugin on Linux) and **git** to clone this repository. On Windows, clone with Git for Windows; the repository keeps LF line endings (`.gitattributes`), which the image needs.
+
+Start it from the clone's folder. In PowerShell:
+
+    $env:RIGROLL_PROJECTS="C:\code"; docker compose up --build -d
+
+In a Unix shell (macOS, Linux, WSL):
+
+    RIGROLL_PROJECTS=~/code docker compose up --build -d
+
+On Linux, add `RIGROLL_UID=$(id -u) RIGROLL_GID=$(id -g)` in front the first time, so the files the team makes in your folder are yours. Then open http://127.0.0.1:4600 in your browser. The port is published on your computer's 127.0.0.1 only, and rig-roll answers only for that address. Another port: set `RIGROLL_PORT` (for example `RIGROLL_PORT=4700`) the same way.
+
+**Projects.** Inside the container your projects are under `/projects`. With `RIGROLL_PROJECTS` set, that is a folder of your computer (`C:\code` above): `C:\code\my-app` is `/projects/my-app`, and that is the path you give a new factory. Without it, `/projects` is a Docker volume of its own (named `projects`): faster on Windows and macOS, and you clone into it from inside, `docker compose exec rig-roll git clone <url> /projects/my-app`. Keep projects in `/projects`; anything elsewhere in the container is lost when it is removed. What your own git sees of a project folder on your computer: the branches and commits the team makes, as usual. The task worktrees, though, are registered with their inside paths (`/projects/…`), so your git lists them as missing: **never run `git worktree prune` on your computer**, or the team loses them.
+
+**Sign-in.** Sign Pi in once, inside the container (the page shows this command too):
+
+    docker compose exec -it rig-roll pi --agent-dir /home/rigroll/.rig-roll/pi-agent
+
+then type `/login` and follow it. Where Pi offers a *device code* or a code to paste, take that: a sign-in that waits for your browser to come back to a port on your computer cannot reach the container. The sign-in is kept in the volume `state`, never in the image or in this folder. A provider key works instead: set `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) in your shell before `docker compose up`, or in a file `.env` beside `compose.yaml` (`ANTHROPIC_API_KEY=…`; git and Docker ignore it).
+
+**Where things live.** rig-roll's data (the teams, their state, the sign-in) is in the volume `state`, Pi's own folder in the volume `pi`, the projects in `/projects` as above. They all stay when the container stops or is removed.
+
+**Stop and start.** `docker compose stop` stops it, waiting for the members to stop; `docker compose start` starts it again. `docker compose down` removes the container and keeps the volumes; `docker compose down -v` deletes the volumes too, with the teams, the sign-in and the `projects` volume.
+
+**Update.** `git pull`, then `docker compose up --build -d` again (with the same `RIGROLL_PROJECTS`). The page shows *In Docker* where *Rebuild* would be, with that command.
+
+**What works another way inside.** rig-roll cannot open a browser or a folder on your computer from inside: open the page and the links members give you yourself, and open project files from your folder (*Show in folder* is not offered). A page a member serves on another port inside the container (a design mock, a test hub) does not reach your browser. The mission store (`mx`) is not in the image.
+
+**The development way: working on rig-roll itself.** To let a team work on rig-roll and *Rebuild* it from the page (or by its Lead's `hub_rebuild`), start it with the development file too:
+
+    docker compose -f compose.yaml -f compose.dev.yaml up --build -d
+
+This clone is then mounted at `/rig-roll` (make the factory on `/rig-roll` with the template *rig-roll's own team*). *Rebuild* runs `go build` there, inside the container, keeps the binary on the volume `bin`, and restarts only rig-roll: the container stays, and the members go on where they were. A rebuilt rig-roll is still the one that runs after `docker compose down` and `up`; `up --build` brings the image's own build again.
+
+**Checking the image.** `go run ./scripts/dockertest` builds the image from a fresh clone of the committed HEAD and tries both ways on port 4697: the page from this computer only, a team running a task through build and check, *Rebuild* in the same container, and everything still there after `down` and `up`. It removes what it made.
 
 ## Build
 

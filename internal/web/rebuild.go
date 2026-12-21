@@ -60,6 +60,12 @@ func (s *Server) takePending() *pendingRebuild {
 
 // hubRebuild is the Lead's hub_rebuild tool.
 func (s *Server) hubRebuild(f *factory.Factory, member string, cancel bool) (string, error) {
+	// In the image without a source no Lead can rebuild; say how instead.
+	if s.Container && s.Update != nil && !cancel {
+		if st := s.Update.Status(); st.Source == "" && st.Error != "" {
+			return "", errors.New(st.Error)
+		}
+	}
 	if member != f.Lead() || !f.CanRebuild() || s.Update == nil {
 		return "", errNotYours
 	}
