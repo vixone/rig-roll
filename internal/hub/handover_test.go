@@ -108,7 +108,7 @@ func said(it *factory.Item, text string) bool {
 
 func link(t *testing.T, h *Hub, from, to string, ask bool) {
 	t.Helper()
-	if _, err := h.AddLink(from, to, "done", "Write the docs for it.", ask); err != nil {
+	if _, err := h.AddLink(from, to, "Write the docs for it.", ask); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -161,7 +161,7 @@ func TestAskFirstWaitsForYes(t *testing.T) {
 		return false
 	})
 	it := item(t, a, "T-1")
-	if it.State != "done" || !strings.HasPrefix(it.Decisions[len(it.Decisions)-1].Question, "Send T-1's result to B's Lead? Write the docs") {
+	if it.State != "done" || !strings.HasPrefix(it.Decisions[len(it.Decisions)-1].Question, "Send T-1's result to B's Lead? Your instruction: Write the docs") {
 		t.Fatalf("A's task = %s %+v", it.State, it.Decisions)
 	}
 	if _, ok := b.Item("T-1"); ok {
@@ -231,9 +231,13 @@ func TestMissingFactoryDoesNotBlock(t *testing.T) {
 
 func TestOtherWhenDoesNothing(t *testing.T) {
 	h, a, b := twoFactories(t, false)
-	if _, err := h.AddLink("a", "b", "something else", "x", false); err != nil {
+	l, err := h.AddLink("a", "b", "x", false)
+	if err != nil {
 		t.Fatal(err)
 	}
+	h.mu.Lock()
+	h.links[h.linkIndexLocked(l.ID)].When = "something else" // from an older links.json
+	h.mu.Unlock()
 	a.Say("lead", "Build the parser", "")
 	waitFor(t, "done", func() bool { return item(t, a, "T-1").Result != nil })
 	time.Sleep(150 * time.Millisecond)
@@ -306,7 +310,7 @@ func linkCard(t *testing.T, h *Hub, f, it string) string {
 
 func TestARemovedLinkPassesNothing(t *testing.T) {
 	h, a, b := twoFactories(t, false)
-	l, err := h.AddLink("a", "b", "done", "x", false)
+	l, err := h.AddLink("a", "b", "x", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +327,7 @@ func TestARemovedLinkPassesNothing(t *testing.T) {
 
 func TestYesOnTheCardOfARemovedLinkSendsNothing(t *testing.T) {
 	h, a, b := twoFactories(t, false)
-	l, err := h.AddLink("a", "b", "done", "x", true)
+	l, err := h.AddLink("a", "b", "x", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +348,7 @@ func TestYesOnTheCardOfARemovedLinkSendsNothing(t *testing.T) {
 
 func TestSwitchingToAutomaticLeavesTheOpenCard(t *testing.T) {
 	h, a, b := twoFactories(t, false)
-	l, err := h.AddLink("a", "b", "done", "x", true)
+	l, err := h.AddLink("a", "b", "x", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,5 +400,56 @@ func TestNoLoopAroundThreeTeams(t *testing.T) {
 	time.Sleep(150 * time.Millisecond)
 	if _, ok := a.Item("T-2"); ok {
 		t.Fatal("the work came back to A")
+	}
+}
+
+// handoverRules are twoFactories' default script, with the log returned.
+func handoverRules(t *testing.T) string {
+	return pitest.Use(t,
+		pitest.Rule{Match: "Work came in from", Reply: "Took it on."},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it."},
+		pitest.Rule{Match: "Write a short report", Reply: "Report: the parser is done."},
+	)
+}
+
+func TestTheLinkedLeadsTurnCarriesTheOwnersPrompt(t *testing.T) {
+	h, a, b := twoFactories(t, false)
+	log := handoverRules(t)
+	if _, err := h.AddLink("a", "b", "When A finishes a report, turn it into tasks.", false); err != nil {
+		t.Fatal(err)
+	}
+	a.Say("lead", "Build the parser", "")
+	waitFor(t, "the handover", func() bool { return said(item(t, a, "T-1"), "Sent to B's Lead as T-1.") })
+	waitFor(t, "B's Lead's turn", func() bool {
+		raw, _ := os.ReadFile(log)
+		return strings.Contains(string(raw), "When A finishes a report, turn it into tasks.")
+	})
+	raw, _ := os.ReadFile(log)
+	for _, want := range []string{"The owner linked these two teams with this instruction:", "Do nothing if the instruction does not apply to it.", "Their project folder: " + a.Project} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("the Lead's turn lacks %q:\n%s", want, raw)
+		}
+	}
+	if first := item(t, b, "T-1").Blocks[0].Text; !strings.Contains(first, "When A finishes a report, turn it into tasks.") {
+		t.Fatalf("handover:\n%s", first)
+	}
+}
+
+func TestAChangedPromptGoesWithTheNextHandover(t *testing.T) {
+	h, a, b := twoFactories(t, false)
+	l, err := h.AddLink("a", "b", "First words.", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Say("lead", "Build the parser", "")
+	waitFor(t, "the first handover", func() bool { return said(item(t, a, "T-1"), "Sent to B's Lead as T-1.") })
+	if err := h.SetLinkPrompt(l.ID, "  Second words.  "); err != nil {
+		t.Fatal(err)
+	}
+	a.Say("lead", "Build the lexer", "")
+	waitFor(t, "the second handover", func() bool { return said(item(t, a, "T-2"), "Sent to B's Lead as T-2.") })
+	first, second := item(t, b, "T-1").Blocks[0].Text, item(t, b, "T-2").Blocks[0].Text
+	if !strings.Contains(first, "First words.") || !strings.Contains(second, "Second words.") || strings.Contains(second, "First words.") {
+		t.Fatalf("first:\n%s\nsecond:\n%s", first, second)
 	}
 }

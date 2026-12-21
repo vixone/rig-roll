@@ -227,34 +227,75 @@ console.log(kept + ' | ' + [S.chatFull, S.showList, S.showChat].join() + ' | ' +
 	}
 }
 
-func TestLinkFormChecksAndPlainWords(t *testing.T) {
+func TestLinkGroupsShareOneColour(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "linkProblem") + fn(t, src, "linkErrorText") + fn(t, src, "linkWhenText") + `
+	js := "const LINK_COLOURS = ['c1', 'c2'];\n" + fn(t, src, "linkGroups") + fn(t, src, "linkErrorText") + `
+const g = linkGroups(['a', 'b', 'c', 'd', 'e', 'f'], [{ from: 'a', to: 'b' }, { from: 'c', to: 'b' }, { from: 'e', to: 'd' }, { from: 'f', to: 'gone' }]);
 const dup = new Error('That link already exists.'); dup.status = 409;
-const bad = new Error('Pick two factories that exist.'); bad.status = 400;
-console.log(JSON.stringify([
-  linkProblem({ from: 'a', to: 'a' }), linkProblem({ from: '', to: 'b' }), linkProblem({ from: 'a', to: 'b' }),
-  linkErrorText(dup), linkErrorText(bad), linkErrorText(new Error('gone')),
-  linkWhenText('done'), linkWhenText('merged'), linkWhenText(''),
-]));
+console.log(JSON.stringify([g, linkErrorText(dup), linkErrorText(new Error('Say what should happen between these two.'))]));
 `
-	want := `["Pick two different factories.","Pick a factory on each side.","","These two factories are already linked.","Pick two factories that exist.","gone","When a task is done.","When merged.",""]`
+	want := `[{"a":"c1","b":"c1","c":"c1","d":"c2","e":"c2"},"These two factories are already linked.","Say what should happen between these two."]`
 	if got := node(t, js); got != want {
-		t.Fatalf("link form:\n got %s\nwant %s", got, want)
+		t.Fatalf("groups:\n got %s\nwant %s", got, want)
 	}
 }
 
-func TestLinksPaneOffersLinkTwo(t *testing.T) {
+func TestTheWireAndPopoverPlaces(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "wirePath") + fn(t, src, "popAt") + `
+console.log(JSON.stringify([wirePath(0, 0, 100, 50), wirePath(100, 0, 90, 10), popAt(100, 100, 300, 200, 1200, 800), popAt(1100, 700, 300, 200, 1200, 800)]));
+`
+	want := `["M0 0 C50 0, 50 50, 100 50","M100 0 C140 0, 50 10, 90 10",{"left":116,"top":76},{"left":784,"top":592}]`
+	if got := node(t, js); got != want {
+		t.Fatalf("places:\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestTheConnectorSaysWhatItDoes(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + "const CONN_ON = 'y';\n" + fn(t, src, "connector") + `
+function factoryName(id) { return id.toUpperCase(); }
+let links = [];
+function linksOf() { return links; }
+const S = { wire: null, tag: null, linkPop: null };
+const a = { id: 'a', name: 'A' };
+const out = [connector(a, '')];
+links = [{ id: 'l', from: 'a', to: 'b' }];
+out.push(connector(a, 'c1'));
+S.wire = { from: 'b', over: '' };
+out.push(connector(a, 'c1'));
+console.log(out.join('\n'));
+`
+	got := strings.Split(node(t, js), "\n")
+	for i, want := range []string{`aria-label="Link from A"`, `aria-label="Links of A"`, `aria-label="Link B to A"`} {
+		if !strings.Contains(got[i], want) || !strings.Contains(got[i], `data-conn="a"`) {
+			t.Fatalf("connector %d lacks %s: %s", i, want, got[i])
+		}
+	}
+	if !strings.Contains(got[1], `aria-haspopup="dialog"`) || strings.Contains(got[0], "aria-haspopup") {
+		t.Fatalf("only a linked connector opens a popover: %s", got)
+	}
+}
+
+// The Links panel and its form are gone: links are made on the cards'
+// connectors, with one question, and changed in the connector's popover.
+func TestLinkingIsOnTheCards(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
-		"'Link two'",
-		"No links yet. A link passes finished work from one factory to the Lead of another.",
-		"api('POST', '/api/links'",
-		"S.modal === 'link' ? viewLinkForm() : null",
-		"'Ask me first'",
+		"'What should happen between these two?'",
+		"api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true })",
+		"{ prompt: text }",
+		"'Ask me first'", "'Automatic'", "'Remove'",
+		"connector(f, colour)",
+		"viewLinking()",
 	} {
 		if !strings.Contains(src, want) {
-			t.Fatalf("the page lacks %q", want)
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	for _, gone := range []string{"'Link two'", "viewLinkForm", "linksPane", "S.lk", "'Why'", "lk-why", "lk-when"} {
+		if strings.Contains(src, gone) {
+			t.Errorf("the page still has %q", gone)
 		}
 	}
 }

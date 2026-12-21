@@ -475,7 +475,7 @@ func init() {
 			run: func(c *actCtx) (string, error) {
 				from := firstOf(c.a.From, c.f.ID)
 				ask := c.a.Ask == nil || *c.a.Ask
-				l, err := c.s.Hub.AddLink(from, c.a.To, c.a.When, c.a.Why, ask)
+				l, err := c.s.Hub.AddLink(from, c.a.To, firstOf(c.a.Prompt, c.a.Why), ask)
 				if err != nil {
 					return "", err
 				}
@@ -494,6 +494,15 @@ func init() {
 				return "Changed the link " + c.a.Link + ".", nil
 			},
 			did: func(c *actCtx) string { return "changed the link " + c.a.Link }},
+		{Name: "hub.links.prompt", Key: factory.ActLinks, Tool: "team_links", Verb: "prompt", Route: "PATCH /api/links/{link}",
+			Say: "change what a link tells the other team's Lead", Ask: "It reaches past this team.",
+			run: func(c *actCtx) (string, error) {
+				if err := c.s.Hub.SetLinkPrompt(c.a.Link, c.a.Prompt); err != nil {
+					return "", err
+				}
+				return "Changed the prompt of the link " + c.a.Link + ".", nil
+			},
+			did: func(c *actCtx) string { return "changed the prompt of the link " + c.a.Link }},
 		{Name: "hub.links.remove", Key: factory.ActLinks, Tool: "team_links", Verb: "remove", Route: "DELETE /api/links/{link}",
 			Say: "remove a link", Ask: "It reaches past this team.",
 			run: func(c *actCtx) (string, error) {

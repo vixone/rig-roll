@@ -28,10 +28,12 @@ button:disabled{cursor:default;opacity:.55}
 .hv{transition:background-color .15s ease,border-color .15s ease}
 .hv:hover{background-color:#1B2435 !important}
 .pri{transition:background-color .15s ease}
+.card:focus{outline:none}.card:focus-visible{outline:2px solid #7DB7FF;outline-offset:2px}
+.conn:hover>span{transform:scale(1.25)}.conn>span{transition:transform .12s ease}
 .pri:hover{background-color:#FFFFFF !important}
 .yes:hover{background-color:#6EE7A0 !important}
 .no:hover{background-color:rgba(248,113,113,.14) !important}
-button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid #7DB7FF;outline-offset:2px}
+button:focus-visible,.card:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid #7DB7FF;outline-offset:2px}
 ::placeholder{color:#7F8CA3;opacity:1}
 summary{cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
@@ -150,7 +152,7 @@ function onEvent(type) {
     }
   };
 }
-['click', 'input', 'keydown', 'paste', 'dragover', 'drop', 'change', 'toggle'].forEach((t) => document.addEventListener(t, onEvent(t), t === 'toggle'));
+['click', 'input', 'keydown', 'paste', 'dragover', 'drop', 'change', 'toggle', 'pointerdown'].forEach((t) => document.addEventListener(t, onEvent(t), t === 'toggle'));
 
 function morph(old, nu) {
   if (old.nodeType !== nu.nodeType || old.nodeName !== nu.nodeName) { old.parentNode.replaceChild(nu, old); applyValue(nu); return; }
@@ -362,7 +364,7 @@ const S = {
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
-  lk: { from: '', to: '', when: 'done', why: '', ask: true, error: '', busy: false },
+  wire: null, tag: null, linkPop: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleOpen: {}, scaleAsk: null, scale: null
 };
@@ -836,13 +838,19 @@ document.addEventListener('keydown', (ev) => {
   const tag = (ev.target && ev.target.tagName) || '';
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   if (ev.key === 'Escape') {
-    if (S.appOpen) { ev.preventDefault(); S.appOpen = false; render(); }
-    else if (S.settings || S.switcher || (S.modal && !S.nf.busy && !S.lk.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
+    if (S.tag || S.wire || S.linkPop) {
+      ev.preventDefault();
+      const back = (S.tag && S.tag.from) || (S.wire && S.wire.from) || (S.linkPop && S.linkPop.fid);
+      S.tag = null; S.wire = null; S.linkPop = null; render();
+      const c = back && connEl(back); if (c) c.focus();
+    }
+    else if (S.appOpen) { ev.preventDefault(); S.appOpen = false; render(); }
+    else if (S.settings || S.switcher || (S.modal && !S.nf.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
     else if (typing) ev.target.blur();
     return;
   }
   if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-  if (S.settings || S.switcher || S.modal) return;
+  if (S.settings || S.switcher || S.modal || S.wire || S.tag) return;
   const k = ev.key.toLowerCase();
   let hit = true;
   if (S.view === 'home') {
@@ -930,6 +938,7 @@ function homeShown() {
 function viewHome() {
   const all = homeAll(), shown = homeShown(), waiting = (S.hub && S.hub.waiting) || [], tpls = (S.hub && S.hub.templates) || [];
   const count = (k) => all.filter((f) => f.status === k).length;
+  const groups = linkGroups(all.map((f) => f.id), liveLinks());
   return h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
     h('header', { style: 'display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 20px; border-bottom: 1px solid #232C3D; background: #101622' },
       h('div', { style: 'display: flex; align-items: center; gap: 10px' }, icon(I.logo, 22, { stroke: '#4ADE80' }), h('span', { style: 'font-weight: 600; font-size: 15px; letter-spacing: 0.01em' }, 'rig-roll')),
@@ -969,15 +978,14 @@ function viewHome() {
             h('span', { 'aria-hidden': 'true', class: 'kbd' }, '/'))),
         h('div', { style: 'flex: 1; min-height: 0; overflow: auto; padding: 4px 24px 24px' },
           h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px' },
-            shown.map((f, i) => factoryCard(f, i)),
+            shown.map((f, i) => factoryCard(f, i, groups)),
             S.homeFilter === 'all' && !S.homeQuery.trim() ? h('button', { class: 'hv', onclick: () => openNewFactory(), style: 'display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; border-radius: 12px; border: 1px dashed #334056; background: transparent; color: #9AA6BA; min-height: 172px' },
               icon(I.plus, 22), h('span', { style: 'font-weight: 500; color: #E6EBF4' }, 'New factory'),
               h('span', { style: 'font-size: 12px; text-align: center; max-width: 220px' }, 'Pick a template and the folder it works in.')) : null),
           S.hub && shown.length === 0 && (S.homeFilter !== 'all' || S.homeQuery.trim()) ? h('p', { style: 'margin: 16px 0 0; color: #9AA6BA' }, 'No factory matches. ',
             h('button', { onclick: () => { S.homeFilter = 'all'; S.homeQuery = ''; render(); }, style: 'background: none; border: none; padding: 0; color: #7DB7FF; text-decoration: underline' }, 'Show all')) : null)),
       h('aside', { class: 'pane', style: 'flex: 0 0 372px; max-width: 372px; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid #232C3D; background: #0E131D' },
-        linksPane(),
-        h('section', { style: 'display: flex; flex-direction: column; flex: 1 1 45%; min-height: 0' },
+        h('section', { style: 'display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0' },
           h('div', { style: 'display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px' },
             h('h2', { style: 'margin: 0; font-size: 15px; font-weight: 600' }, 'Templates'),
             h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, String(tpls.length))),
@@ -1005,106 +1013,278 @@ function linkMarks(f) {
 async function changeLink(method, path, body) {
   try { await api(method, path, body); await loadHub(); } catch (e) { toast(e.message); }
 }
-// The link form (C-2): pick two factories, when it fires and why.
-function linkProblem(lk) {
-  if (!lk.from || !lk.to) return 'Pick a factory on each side.';
-  if (lk.from === lk.to) return 'Pick two different factories.';
-  return '';
-}
+// ---------- links: connectors on the cards (design 8.3) ----------
+// A link is made by dragging from one card's connector to another's, or by
+// clicking (or pressing Enter on) one and then the other. The direction is
+// from the card where it starts to the card where it ends. The drop opens
+// a tag asking for the owner's prompt; the prompt is the link.
 function linkErrorText(e) { return e.status === 409 ? 'These two factories are already linked.' : e.message; }
 // originText says where a task that came in through a link came from.
 function originText(o) { return o && o.task ? 'From ' + (o.factoryName || o.factory) + ' ' + o.task : ''; }
-function linkWhenText(w) { return w === 'done' ? 'When a task is done.' : w ? 'When ' + w + '.' : ''; }
-function openLinkForm() {
-  const all = homeAll();
-  if (all.length < 2) return;
-  S.lk = { from: all[0].id, to: all[1].id, when: 'done', why: '', ask: true, error: '', busy: false };
-  S.modal = 'link';
-  focusAfterDraw('lk-from');
+const LINK_COLOURS = ['#7DB7FF', '#B4A0FF', '#3DD6C3', '#F9A8D4', '#FF8A7A'];
+const CONN_ON = '#FBBF24';
+// linkGroups gives each factory in a linked group the group's outline
+// colour: factories joined by links, either way, are one group. Groups
+// take colours in the order their first factory shows on the page.
+function linkGroups(ids, links) {
+  const up = {};
+  const top = (x) => { while (up[x] !== x) x = up[x] = up[up[x]]; return x; };
+  ids.forEach((id) => { up[id] = id; });
+  links.forEach((l) => { if (l.from in up && l.to in up) up[top(l.from)] = top(l.to); });
+  const linked = new Set();
+  links.forEach((l) => { if (l.from in up && l.to in up) { linked.add(l.from); linked.add(l.to); } });
+  const colourOf = {}, out = {};
+  let n = 0;
+  ids.forEach((id) => {
+    if (!linked.has(id)) return;
+    const g = top(id);
+    if (!(g in colourOf)) colourOf[g] = LINK_COLOURS[n++ % LINK_COLOURS.length];
+    out[id] = colourOf[g];
+  });
+  return out;
 }
-async function saveLink() {
-  const lk = S.lk;
-  if (lk.busy) return;
-  lk.error = linkProblem(lk);
-  if (lk.error) { render(); return; }
-  lk.busy = true; render();
+function linksOf(fid) { return liveLinks().filter((l) => l.from === fid || l.to === fid); }
+// wirePath is the curve of the line from one connector to a point.
+function wirePath(x1, y1, x2, y2) {
+  const d = Math.max(40, Math.abs(x2 - x1) / 2);
+  return 'M' + x1 + ' ' + y1 + ' C' + (x1 + d) + ' ' + y1 + ', ' + (x2 - d) + ' ' + y2 + ', ' + x2 + ' ' + y2;
+}
+// popAt places a popover of width w next to a point, inside the window.
+function popAt(x, y, w, hgt, vw, vh) {
+  let left = x + 16, top = y - 24;
+  if (left + w > vw - 8) left = Math.max(8, x - 16 - w);
+  if (top + hgt > vh - 8) top = Math.max(8, vh - 8 - hgt);
+  return { left: Math.max(8, left), top: Math.max(8, top) };
+}
+function connEl(fid) { return document.querySelector('[data-conn="' + CSS.escape(fid) + '"]'); }
+function connMid(fid) {
+  const el = connEl(fid);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+}
+function connAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const c = el && el.closest && el.closest('[data-conn]');
+  return c ? c.getAttribute('data-conn') : '';
+}
+// wireEnd is where the line being drawn ends: the connector it is over,
+// the tag's other end, or the pointer.
+function wireEnd() {
+  const w = S.wire;
+  if (!w) return null;
+  const to = (S.tag && S.tag.to) || w.over;
+  if (to) return connMid(to);
+  return w.x !== undefined ? { x: w.x, y: w.y } : null;
+}
+function wireD() {
+  const a = S.wire && connMid(S.wire.from), b = wireEnd();
+  return a && b ? wirePath(a.x, a.y, b.x, b.y) : '';
+}
+function viewWire() {
+  const d = wireD();
+  if (!d) return null;
+  const s = document.createElementNS(SVGNS, 'svg');
+  s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('style', 'position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30');
+  const p = document.createElementNS(SVGNS, 'path');
+  p.setAttribute('id', 'wire-line'); p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', CONN_ON);
+  p.setAttribute('stroke-width', '2.5'); p.setAttribute('stroke-linecap', 'round');
+  if (!S.tag) p.setAttribute('stroke-dasharray', '6 5');
+  s.appendChild(p);
+  return s;
+}
+// moveWire redraws only the line, so a drag does not redraw the page.
+function moveWire() { const p = document.getElementById('wire-line'); const d = wireD(); if (p && d) p.setAttribute('d', d); else render(); }
+function armWire(fid, how) { S.linkPop = null; S.tag = null; S.wire = { from: fid, how, over: '' }; render(); }
+function dropWire() { S.wire = null; S.tag = null; render(); }
+function connDown(ev, fid) {
+  if (ev.button !== 0 || S.tag) return;
+  const x0 = ev.clientX, y0 = ev.clientY;
+  let dragging = false;
+  const move = (e) => {
+    if (dragging && !S.wire) return; // Escape dropped the line
+    if (!dragging) {
+      if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) < 6) return;
+      dragging = true; S.linkPop = null; S.wire = { from: fid, how: 'drag', over: '' };
+    }
+    e.preventDefault();
+    const over = connAt(e.clientX, e.clientY);
+    S.wire.x = e.clientX; S.wire.y = e.clientY;
+    const next = over && over !== fid ? over : '';
+    if (next !== S.wire.over) { S.wire.over = next; render(); } else moveWire();
+  };
+  const up = () => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    if (!dragging) return; // a click: connClick does it
+    // The click that ends a drag is not a click on what is under it.
+    const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
+    addEventListener('click', swallow, true);
+    setTimeout(() => removeEventListener('click', swallow, true), 0);
+    if (S.wire && S.wire.over) openTag(fid, S.wire.over); else dropWire();
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+function connClick(ev, fid) {
+  ev.stopPropagation();
+  if (S.tag) return;
+  const w = S.wire;
+  if (w && w.from === fid) { dropWire(); return; }
+  if (w) { openTag(w.from, fid); return; }
+  if (linksOf(fid).length) { S.linkPop = S.linkPop && S.linkPop.fid === fid ? null : { fid, drafts: {}, error: '' }; render(); return; }
+  armWire(fid, ev.detail === 0 ? 'key' : 'click'); // detail 0: Enter or Space
+}
+// connKey moves between connectors with the arrow keys while a line is
+// being drawn.
+function connKey(ev, fid) {
+  if (!S.wire || !['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(ev.key)) return;
+  ev.preventDefault();
+  const all = Array.from(document.querySelectorAll('[data-conn]'));
+  const i = all.findIndex((c) => c.getAttribute('data-conn') === fid);
+  const step = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : -1;
+  let j = i;
+  for (let n = 0; n < all.length; n++) {
+    j = (j + step + all.length) % all.length;
+    if (all[j].getAttribute('data-conn') !== S.wire.from) break;
+  }
+  if (all[j]) all[j].focus();
+}
+document.addEventListener('focusin', (ev) => {
+  if (!S.wire || S.tag || S.wire.how === 'drag' || !ev.target.getAttribute) return;
+  const c = ev.target.getAttribute('data-conn');
+  const over = c && c !== S.wire.from ? c : '';
+  if (over !== S.wire.over) { S.wire.over = over; render(); }
+});
+// After a click on one connector, the line follows the pointer to the next.
+addEventListener('pointermove', (ev) => {
+  const w = S.wire;
+  if (!w || S.tag || w.how === 'drag') return;
+  w.x = ev.clientX; w.y = ev.clientY;
+  const c = connAt(ev.clientX, ev.clientY), over = c && c !== w.from ? c : (w.how === 'key' ? w.over : '');
+  if (over !== w.over) { w.over = over; render(); } else moveWire();
+});
+// The tag after the drop: one question, one box, Link and Cancel.
+function openTag(from, to) {
+  S.linkPop = null;
+  S.wire = Object.assign(S.wire || { how: 'click' }, { from, over: to });
+  S.tag = { from, to, text: '', error: '', busy: false };
+  focusAfterDraw('lk-prompt');
+}
+function cancelTag() { const from = S.tag && S.tag.from; dropWire(); if (from) { const c = connEl(from); if (c) c.focus(); } }
+async function saveTag() {
+  const tg = S.tag;
+  if (!tg || tg.busy) return;
+  const prompt = tg.text.trim();
+  if (!prompt) { tg.error = 'Say what should happen between these two.'; render(); return; }
+  tg.busy = true; tg.error = ''; render();
   try {
-    await api('POST', '/api/links', { from: lk.from, to: lk.to, when: lk.when, why: lk.why.trim(), ask: lk.ask });
-    lk.busy = false; S.modal = null;
+    await api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true });
+    dropWire();
     await loadHub();
-    toast('Linked ' + factoryName(lk.from) + ' to ' + factoryName(lk.to) + '.', true);
-  } catch (e) { lk.busy = false; lk.error = linkErrorText(e); render(); }
+    toast('Linked ' + factoryName(tg.from) + ' to ' + factoryName(tg.to) + '.', true);
+  } catch (e) { tg.busy = false; tg.error = linkErrorText(e); render(); }
 }
-function viewLinkForm() {
-  const lk = S.lk, all = homeAll();
-  const sel = 'height: 44px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17';
-  const seg = (on) => 'height: 36px; padding: 0 14px; border: none; font-size: 13px; background: ' + (on ? '#E6EBF4' : '#161D2B') + '; color: ' + (on ? '#0B0F17' : '#C3CCDA');
-  const same = lk.from && lk.from === lk.to;
-  const close = () => { if (!lk.busy) { S.modal = null; render(); } };
-  const pick = (id, label, key) => h('div', { style: 'display: flex; flex-direction: column; gap: 6px; flex: 1 1 200px; min-width: 0' },
-    h('label', { for: id, style: 'font-size: 13px; font-weight: 500' }, label),
-    h('select', { id, value: lk[key], onchange: (ev) => { lk[key] = ev.target.value; lk.error = ''; render(); }, style: sel + (same ? '; border-color: #F87171' : '') },
-      all.map((f) => h('option', { value: f.id, selected: f.id === lk[key] }, f.name))));
-  return h('div', { style: 'position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; background: rgba(4, 7, 12, 0.72); overflow: auto' },
-    h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'lk-title', style: 'width: 100%; max-width: 560px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
-      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
-        h('h2', { id: 'lk-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'Link two factories'),
-        h('button', { class: 'hv', onclick: close, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
-      h('p', { style: 'margin: 0; font-size: 13px; color: #9AA6BA' }, 'A link passes finished work from one factory to the Lead of another.'),
-      h('div', { style: 'display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap' },
-        pick('lk-from', 'From', 'from'),
-        h('span', { style: 'display: inline-flex; align-items: center; height: 44px; color: #7DB7FF' }, icon('M4 12h15M13 6l6 6-6 6', 18, { sw: '2.2' })),
-        pick('lk-to', 'To', 'to')),
-      same ? h('span', { style: 'margin-top: -8px; font-size: 13px; color: #FCA5A5' }, 'Pick two different factories.') : null,
-      h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-        h('label', { for: 'lk-when', style: 'font-size: 13px; font-weight: 500' }, 'When'),
-        h('select', { id: 'lk-when', value: lk.when, onchange: (ev) => { lk.when = ev.target.value; }, style: sel },
-          h('option', { value: 'done', selected: lk.when === 'done' }, 'A task is done'))),
-      h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-        h('label', { for: 'lk-why', style: 'font-size: 13px; font-weight: 500' }, 'Why'),
-        h('input', { id: 'lk-why', value: lk.why, maxlength: '200', oninput: (ev) => { lk.why = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); saveLink(); } }, placeholder: 'What the other factory should do with it', style: sel + '; padding: 0 12px' })),
-      h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-        h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Before work is passed on'),
-        h('div', { role: 'group', 'aria-label': 'Before work is passed on', style: 'display: flex; align-self: flex-start; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
-          h('button', { onclick: () => { lk.ask = true; render(); }, 'aria-pressed': String(lk.ask), style: seg(lk.ask) }, 'Ask me first'),
-          h('button', { onclick: () => { lk.ask = false; render(); }, 'aria-pressed': String(!lk.ask), style: seg(!lk.ask) }, 'Automatic'))),
-      lk.error && lk.error !== 'Pick two different factories.' ? h('p', { role: 'alert', style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap' }, lk.error) : null,
-      h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' },
-        h('button', { class: 'hv', onclick: close, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
-        h('button', { class: 'pri', onclick: saveLink, disabled: lk.busy || !!same, style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' + (lk.busy || same ? '; opacity: 0.5' : '') }, lk.busy ? 'Linking…' : 'Link them'))));
+const popBox = 'position: fixed; z-index: 40; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid #2B3548; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45)';
+const popArea = 'width: 100%; box-sizing: border-box; min-height: 72px; resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px; line-height: 1.45';
+function viewTag() {
+  const tg = S.tag, end = connMid(tg.to);
+  if (!end) return null;
+  const at = popAt(end.x, end.y, 340, 230, innerWidth, innerHeight);
+  return h('div', { id: 'link-tag', role: 'dialog', 'aria-labelledby': 'lk-q', style: popBox + '; width: 340px; left: ' + at.left + 'px; top: ' + at.top + 'px' },
+    h('label', { id: 'lk-q', for: 'lk-prompt', style: 'font-size: 14px; font-weight: 600' }, 'What should happen between these two?'),
+    h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #9AA6BA' },
+      factoryName(tg.from), icon('M4 12h15M13 6l6 6-6 6', 13, { stroke: CONN_ON, sw: '2.2' }), factoryName(tg.to)),
+    h('textarea', { id: 'lk-prompt', value: tg.text, maxlength: '1000', rows: '3', 'aria-describedby': 'lk-help',
+      placeholder: 'e.g. when ' + factoryName(tg.from) + ' finishes a report, turn it into tasks',
+      oninput: (ev) => { tg.text = ev.target.value; if (tg.error) { tg.error = ''; render(); } },
+      onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); saveTag(); } }, style: popArea }),
+    h('span', { id: 'lk-help', style: 'font-size: 12px; color: #9AA6BA' }, 'Each finished task of ' + factoryName(tg.from) + ' goes to ' + factoryName(tg.to) + '\'s Lead with these words. You are asked before each one.'),
+    tg.error ? h('p', { role: 'alert', style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap' }, tg.error) : null,
+    h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' },
+      h('button', { class: 'hv', onclick: cancelTag, style: 'height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
+      h('button', { class: 'pri', onclick: saveTag, disabled: tg.busy, style: 'height: 34px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, tg.busy ? 'Linking…' : 'Link')));
 }
-function linksPane() {
-  const ls = liveLinks(), few = homeAll().length < 2;
+// The popover of a yellow connector: that factory's links, each with its
+// prompt (changeable), Ask me first / Automatic, and Remove.
+async function saveLinkPrompt(l) {
+  const lp = S.linkPop, text = ((lp.drafts[l.id] !== undefined ? lp.drafts[l.id] : l.prompt) || '').trim();
+  if (!text) { lp.error = 'Say what should happen between these two.'; render(); return; }
+  try { await api('PATCH', '/api/links/' + encodeURIComponent(l.id), { prompt: text }); delete lp.drafts[l.id]; lp.error = ''; await loadHub(); toast('Saved.', true); }
+  catch (e) { lp.error = e.message; render(); }
+}
+async function removeLink(l) {
+  await changeLink('DELETE', '/api/links/' + encodeURIComponent(l.id));
+  if (S.linkPop && !linksOf(S.linkPop.fid).length) { const c = connEl(S.linkPop.fid); S.linkPop = null; render(); if (c) c.focus(); }
+}
+function viewLinkPop() {
+  const lp = S.linkPop, mid = connMid(lp.fid), ls = linksOf(lp.fid);
+  if (!mid || !ls.length) return null;
+  const at = popAt(mid.x, mid.y, 360, 120 + ls.length * 190, innerWidth, innerHeight);
   const seg = (on) => 'height: 28px; padding: 0 10px; border: none; font-size: 12px; background: ' + (on ? '#E6EBF4' : '#161D2B') + '; color: ' + (on ? '#0B0F17' : '#C3CCDA');
-  return h('section', { style: 'display: flex; flex-direction: column; flex: 1 1 55%; min-height: 0; border-bottom: 1px solid #232C3D' },
-    h('div', { style: 'display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px' },
-      h('h2', { style: 'margin: 0; font-size: 15px; font-weight: 600' }, 'Links'),
-      h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, String(ls.length)),
-      h('span', { style: 'flex: 1' }),
-      h('button', { class: 'hv', onclick: openLinkForm, disabled: few, title: few ? 'You need two factories to link them.' : 'Pass finished work from one factory to another', style: 'display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500' + (few ? '; opacity: 0.5' : '') },
-        icon(I.plus, 14, { sw: '2.4' }), 'Link two')),
-    h('div', { style: 'flex: 1; min-height: 0; overflow: auto; padding: 0 18px 14px; display: flex; flex-direction: column; gap: 10px' },
-      ls.map((l) => {
-        const note = [linkWhenText(l.when), l.why].filter(Boolean).join(' ');
-        const url = '/api/links/' + encodeURIComponent(l.id);
-        return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
-          h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; font-size: 13px' },
-            h('span', null, factoryName(l.from)), icon('M4 12h15M13 6l6 6-6 6', 16, { stroke: '#7DB7FF' }), h('span', null, factoryName(l.to))),
-          note ? h('span', { title: note, style: 'font-size: 12px; color: #9AA6BA; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden' }, note) : null,
-          h('div', { style: 'display: flex; align-items: center; gap: 8px' },
-            h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden' },
-              h('button', { onclick: () => changeLink('PATCH', url, { ask: true }), 'aria-pressed': String(l.ask), style: seg(l.ask) }, 'Ask me first'),
-              h('button', { onclick: () => changeLink('PATCH', url, { ask: false }), 'aria-pressed': String(!l.ask), style: seg(!l.ask) }, 'Automatic')),
-            h('span', { style: 'flex: 1' }),
-            h('button', { class: 'hv', onclick: () => changeLink('DELETE', url), 'aria-label': 'Remove link', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 13))));
-      }),
-      ls.length ? null : h('p', { style: 'margin: 0; font-size: 13px; color: #9AA6BA' }, 'No links yet. A link passes finished work from one factory to the Lead of another.' + (few ? ' You need two factories first.' : ''))));
+  return h('div', { id: 'link-pop', role: 'dialog', 'aria-labelledby': 'lp-title', style: popBox + '; width: 360px; max-height: calc(100vh - 16px); overflow: auto; left: ' + at.left + 'px; top: ' + at.top + 'px' },
+    h('div', { style: 'display: flex; align-items: center; gap: 8px' },
+      h('h2', { id: 'lp-title', style: 'margin: 0; flex: 1; font-size: 14px; font-weight: 600' }, 'Links of ' + factoryName(lp.fid)),
+      h('button', { class: 'hv', onclick: () => { S.linkPop = null; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 14, { sw: '2.2' }))),
+    ls.map((l) => {
+      const url = '/api/links/' + encodeURIComponent(l.id), draft = lp.drafts[l.id], text = draft !== undefined ? draft : (l.prompt || '');
+      const changed = draft !== undefined && draft.trim() !== (l.prompt || '');
+      return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
+        h('div', { style: 'display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-weight: 600; font-size: 13px' },
+          h('span', null, factoryName(l.from)), icon('M4 12h15M13 6l6 6-6 6', 14, { stroke: CONN_ON, sw: '2.2' }), h('span', null, factoryName(l.to))),
+        h('label', { class: 'sr', for: 'lp-' + l.id }, 'What should happen between ' + factoryName(l.from) + ' and ' + factoryName(l.to)),
+        h('textarea', { id: 'lp-' + l.id, value: text, maxlength: '1000', rows: '3', oninput: (ev) => { lp.drafts[l.id] = ev.target.value; render(); }, style: popArea }),
+        h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
+          h('div', { role: 'group', 'aria-label': 'Before work is passed on', style: 'display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden' },
+            h('button', { onclick: () => changeLink('PATCH', url, { ask: true }), 'aria-pressed': String(l.ask), style: seg(l.ask) }, 'Ask me first'),
+            h('button', { onclick: () => changeLink('PATCH', url, { ask: false }), 'aria-pressed': String(!l.ask), style: seg(!l.ask) }, 'Automatic')),
+          h('span', { style: 'flex: 1' }),
+          changed ? h('button', { class: 'pri', onclick: () => saveLinkPrompt(l), style: 'height: 28px; padding: 0 12px; border-radius: 7px; border: none; background: #E6EBF4; color: #0B0F17; font-size: 12px; font-weight: 600' }, 'Save') : null,
+          h('button', { class: 'hv', onclick: () => removeLink(l), style: 'display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #232C3D; background: #101622; color: #C3CCDA; font-size: 12px' }, icon(I.trash, 13), 'Remove')));
+    }),
+    lp.error ? h('p', { role: 'alert', style: 'margin: 0; font-size: 13px; color: #FCA5A5' }, lp.error) : null,
+    homeAll().length > 1 ? h('button', { class: 'hv', onclick: () => { const c = connEl(lp.fid); armWire(lp.fid, 'click'); if (c) c.focus(); }, style: 'display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #334056; background: #161D2B; font-size: 13px' },
+      icon(I.plus, 13, { sw: '2.4' }), 'Link to another factory') : null);
+}
+// viewWireHint says what to do while a line waits for its other end.
+function viewWireHint() {
+  return h('div', { role: 'status', style: 'position: fixed; z-index: 35; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(251,191,36,.45); background: #131A27; font-size: 13px; color: #E6EBF4; box-shadow: 0 8px 24px rgba(0,0,0,.4)' },
+    'Linking from ' + factoryName(S.wire.from) + ': click the dot of the factory to pass work to, or move to it with Tab or the arrow keys and press Enter. Escape cancels.');
+}
+function viewLinking() {
+  if (S.view !== 'home') return null;
+  return [S.wire ? viewWire() : null, S.wire && !S.tag && S.wire.how !== 'drag' ? viewWireHint() : null, S.tag ? viewTag() : null, S.linkPop && !S.wire ? viewLinkPop() : null];
+}
+// A click outside the popover closes it.
+document.addEventListener('pointerdown', (ev) => {
+  if (!S.linkPop || (ev.target.closest && ev.target.closest('#link-pop,[data-conn]'))) return;
+  S.linkPop = null; render();
+}, true);
+// The popovers sit next to their connector: they follow it when the page scrolls or is resized.
+addEventListener('scroll', () => { if (S.wire || S.tag || S.linkPop) render(); }, true);
+addEventListener('resize', () => { if (S.wire || S.tag || S.linkPop) render(); });
+function connector(f, colour) {
+  const has = linksOf(f.id).length > 0, w = S.wire;
+  const src = w && w.from === f.id, over = w && (w.over === f.id || (S.tag && S.tag.to === f.id));
+  const label = w && !src ? 'Link ' + factoryName(w.from) + ' to ' + f.name : has ? 'Links of ' + f.name : 'Link from ' + f.name;
+  const fill = src || over || has ? CONN_ON : '#101622';
+  const ring = over ? '#E6EBF4' : src || has ? CONN_ON : '#5B6880';
+  return h('button', { class: 'conn', 'data-conn': f.id, 'aria-label': label, title: has && !w ? 'Links of ' + f.name + ' (drag to link again)' : 'Drag to another factory\'s dot to link them, or click here and then there',
+    'aria-pressed': src ? 'true' : null, 'aria-haspopup': has && !w ? 'dialog' : null, 'aria-expanded': has && !w ? String(!!(S.linkPop && S.linkPop.fid === f.id)) : null,
+    onpointerdown: (ev) => connDown(ev, f.id), onclick: (ev) => connClick(ev, f.id), onkeydown: (ev) => connKey(ev, f.id),
+    style: 'position: absolute; right: -11px; top: 50%; transform: translateY(-50%); z-index: 2; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; background: transparent; touch-action: none; cursor: crosshair' },
+    h('span', { 'aria-hidden': 'true', style: 'width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid ' + ring + '; background: ' + fill + (over ? '; box-shadow: 0 0 0 4px rgba(251,191,36,.3)' : '') + (colour && !src && !over ? '; box-shadow: 0 0 0 3px ' + colour + '33' : '') }));
 }
 function hubLead(fid) { const f = hubFactory(fid); const l = f && (f.members || []).find((m) => m.lead); return l ? l.name : ''; }
-function factoryCard(f, i) {
+function factoryCard(f, i, groups) {
   const st = statusOf(f);
   const counts = f.open + f.done === 0 ? (f.members || []).length + ' members' : f.open + ' open · ' + f.done + ' done';
-  return h('button', { class: 'hv', onclick: () => openFactory(f.id, '', ''), style: 'display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 16px; border-radius: 12px; border: 1px solid ' + (f.status === 'waiting' ? 'rgba(251,191,36,.35)' : f.error ? 'rgba(248,113,113,.45)' : '#232C3D') + '; background: #101622; min-height: 172px' },
+  // A card is a button in all but tag, so its connector can sit on its edge.
+  const open = () => openFactory(f.id, '', '');
+  const colour = groups && groups[f.id];
+  return h('div', { class: 'hv card', role: 'button', tabindex: '0', 'data-card': f.id, 'aria-label': f.name, onclick: open,
+    onkeydown: (ev) => { if (ev.target.getAttribute('data-card') === f.id && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); open(); } },
+    style: 'position: relative; cursor: pointer; display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 16px; border-radius: 12px; border: 1px solid ' + (f.status === 'waiting' ? 'rgba(251,191,36,.35)' : f.error ? 'rgba(248,113,113,.45)' : '#232C3D') + '; background: #101622; min-height: 172px' + (colour ? '; box-shadow: 0 0 0 2px ' + colour : '') },
+    connector(f, colour),
     h('div', { style: 'display: flex; align-items: flex-start; gap: 10px; width: 100%' },
       h('div', { style: 'display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0' },
         h('span', { class: 'ellip', style: 'font-size: 16px; font-weight: 600' }, f.name),
@@ -2529,7 +2709,7 @@ function draw() {
     S.stale ? stalePage() : null,
     behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
-    S.modal === 'link' ? viewLinkForm() : null,
+    viewLinking(),
     S.switcher ? viewSwitcher() : null,
     S.settings && S.view === 'factory' ? viewSettings() : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
