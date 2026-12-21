@@ -91,6 +91,10 @@ type State struct {
 	Order []string `json:"order,omitempty"`
 	// LeadQueue is the Lead's turns, waiting or running (leadq.go).
 	LeadQueue []*LeadTurn `json:"leadQueue,omitempty"`
+	// LeadCut are the turns the Lead was given and had not answered when
+	// the hub stopped: the next turn tells the Lead not to answer them
+	// there (leadq.go).
+	LeadCut []LeadCut `json:"leadCut,omitempty"`
 	// Sessions are the session lines of roles and tasks, by their root id
 	// (roles.go).
 	Sessions map[string]*SessionState `json:"sessions,omitempty"`
