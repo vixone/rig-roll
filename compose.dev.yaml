@@ -1,0 +1,20 @@
+# The development way: rig-roll's own checkout (this folder) is mounted at
+# /rig-roll, so Rebuild on the page and the Lead's hub_rebuild build it
+# inside the container and restart rig-roll there.
+#
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build
+services:
+  rig-roll:
+    environment:
+      RIGROLL_SOURCE: /rig-roll
+    volumes:
+      - .:/rig-roll
+      # The rebuilt binary and Go's caches outlive the container.
+      - bin:/home/rigroll/bin
+      - gocache:/home/rigroll/.cache
+      - gomod:/home/rigroll/go
+
+volumes:
+  bin:
+  gocache:
+  gomod:

@@ -3,3 +3,4 @@
 /fakepi
 .testhub/
 /dist/
+.env

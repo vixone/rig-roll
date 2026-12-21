@@ -1,0 +1,68 @@
+# rig-roll in a container, with everything its members need: Pi, Node, git,
+# Go (for check commands and for rebuilding rig-roll) and a browser for page
+# checks. Run it with docker compose (see the README, "With Docker").
+#
+# The secret that signs Pi in is never part of the image: it is made inside
+# the running container and kept in a named volume.
+
+ARG GO_VERSION=1.27
+
+# --- rig-roll, built from this source ---
+FROM golang:${GO_VERSION}-bookworm AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+# -trimpath: the image never takes its build folder for a checkout, so a
+# container without rig-roll's source mounted offers no Rebuild.
+RUN CGO_ENABLED=0 go build -trimpath -o /out/rig-roll .
+
+# --- the image ---
+FROM golang:${GO_VERSION}-bookworm
+ARG UID=1000
+ARG GID=1000
+ARG PI_VERSION=1.10.0
+ARG PLAYWRIGHT_CLI_VERSION=0.1.26
+
+COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends git tini ca-certificates less procps \
+ && rm -rf /var/lib/apt/lists/* \
+ && git config --system --add safe.directory '*'
+
+# Pi, and Playwright's command line with Chromium for the members' browser.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright PLAYWRIGHT_MCP_BROWSER=chromium
+RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent@${PI_VERSION} @playwright/cli@${PLAYWRIGHT_CLI_VERSION} \
+ && playwright-cli install-browser chromium --with-deps \
+ && rm -rf /var/lib/apt/lists/* /root/.npm \
+ && chmod -R a+rX /opt/playwright
+
+# A user of its own, so files rig-roll makes in a folder of the host are not
+# owned by root there. UID and GID can be set to the host user's.
+RUN groupadd -g ${GID} rigroll \
+ && useradd -m -u ${UID} -g ${GID} -s /bin/bash rigroll \
+ && mkdir -p /projects /home/rigroll/.rig-roll /home/rigroll/.pi /home/rigroll/bin /home/rigroll/go /home/rigroll/.cache \
+ && chown -R rigroll:rigroll /projects /home/rigroll
+
+COPY --from=build /out/rig-roll /usr/local/bin/rig-roll
+COPY docker/entrypoint.sh /usr/local/bin/rig-roll-docker
+RUN chmod 755 /usr/local/bin/rig-roll-docker
+
+USER rigroll
+ENV HOME=/home/rigroll \
+    RIGROLL_HOME=/home/rigroll/.rig-roll \
+    RIGROLL_DOCKER=1 \
+    GOPATH=/home/rigroll/go \
+    GOCACHE=/home/rigroll/.cache/go-build \
+    GOTOOLCHAIN=local \
+    PATH=/home/rigroll/go/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# The module cache the development way builds with starts filled.
+COPY --chown=rigroll:rigroll go.mod go.sum /tmp/mods/
+RUN cd /tmp/mods && go mod download && rm -rf /tmp/mods
+WORKDIR /projects
+EXPOSE 4600
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/rig-roll-docker"]
+CMD ["serve", "--listen", "0.0.0.0:4600", "--allow-host", "127.0.0.1:4600"]
