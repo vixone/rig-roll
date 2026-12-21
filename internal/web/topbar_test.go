@@ -133,7 +133,7 @@ func TestTheTopBarOrder(t *testing.T) {
 	if strings.Contains(hdr, "class: 'addr") || strings.Contains(hdr, "location.host") {
 		t.Error("the team's top bar still has the address pill")
 	}
-	order := []string{"f.name, icon(I.down", "viewSwitch()", "h('div', { style: 'flex: 1' })", "id: 'held-line'", "id: 'auto-toggle'", "money(f.spend) + ' today'", "appButton(),", "'aria-label': 'Settings'"}
+	order := []string{"f.name, icon(I.down", "viewSwitch()", "h('div', { style: 'flex: 1' })", "ownerSign(f),", "id: 'held-line'", "id: 'auto-toggle'", "money(f.spend) + ' today'", "appButton(),", "'aria-label': 'Settings'"}
 	at := -1
 	for _, w := range order {
 		i := strings.Index(hdr, w)
