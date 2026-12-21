@@ -156,7 +156,7 @@ func (f *Factory) missionSection(m *Member) string {
 	}
 	var b strings.Builder
 	b.WriteString("\n## The mission store\n\n")
-	fmt.Fprintf(&b, "The mission store is the owner's plan and memory for this project, kept with the command mx and shared across sessions and teams: decisions, findings, work left and questions. This project's mission is %s.\n\n", id)
+	fmt.Fprintf(&b, "The mission store is the owner's plan and memory for this project, kept with the command mx and shared across sessions and teams: decisions, findings, work left and questions. %s\n\n", focusLine(id, f.missionTitleLocked()))
 	fmt.Fprintf(&b, "Read it with %s (args as a list): [\"show\", %q] for the description and the latest Context Snapshot, [\"children\", %q] for decisions, work left and open questions, [\"search\", \"<words>\", \"--status\", \"all\"] to find an earlier decision, [\"history\", \"<id>\"] for what happened to one.\n\n", tool, id, id)
 	b.WriteString("When:\n")
 	b.WriteString("- Look before you plan or build anything that touches an earlier decision.\n")
@@ -180,6 +180,14 @@ func (f *Factory) missionSection(m *Member) string {
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// focusLine names the mission in focus in a member's prompt.
+func focusLine(id, title string) string {
+	if title == "" {
+		return "The mission in focus is " + id + "."
+	}
+	return "The mission in focus is " + id + ": " + title + "."
 }
 
 // stagePrompt is the brief rig-roll sends the member who works a stage.

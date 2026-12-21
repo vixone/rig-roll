@@ -160,6 +160,17 @@ func TestTaskListPageAndTeamSizeAgree(t *testing.T) {
 // a "Held" and "no longer held" pair each time; a real end writes one.
 func TestAHoldThatFlickersWritesOneLine(t *testing.T) {
 	f := handMade(t)
+	// The loop would call logHolds too, with no holds and the real clock,
+	// between the test's own calls: keep it out.
+	f.mu.Lock()
+	f.scaleQuiet = true
+	f.holdShown, f.holdGone = nil, map[string]time.Time{}
+	for i := len(f.st.ScaleLog) - 1; i >= 0; i-- {
+		if f.st.ScaleLog[i].Role == "builder" {
+			f.st.ScaleLog = append(f.st.ScaleLog[:i], f.st.ScaleLog[i+1:]...)
+		}
+	}
+	f.mu.Unlock()
 	h := ScaleHold{Role: "builder", Kind: "highest", Log: "Held Builder-3: 2 is Builder's highest."}
 	at := t0
 	lines := func() []string {
