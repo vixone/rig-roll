@@ -16,6 +16,9 @@ import (
 func (f *Factory) composePrompt(m *Member, dir string) string {
 	w := f.def.Workers[m.Name]
 	var b strings.Builder
+	if m.Name == f.def.Foreman {
+		b.WriteString(leadBlock)
+	}
 	b.WriteString(strings.TrimSpace(w.Prompt))
 	b.WriteString("\n\n## How this team works\n\n")
 	if f.workerLabel(m) != m.displayName() {

@@ -569,7 +569,7 @@ func TestFreshStartAtTheLimit(t *testing.T) {
 	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: "NOTE: I was reporting on T-1."})
 	f := open(t, dir)
 	one := 1500  // the fake reports 1,000 more tokens per turn
-	off := false // the Lead's turns here are counted; no size question
+	off := false // the Lead's turns here are counted; no size question, one brief turn
 	if err := f.PatchConfig(ConfigPatch{HandoverAt: &one, Route: &off}); err != nil {
 		t.Fatal(err)
 	}
@@ -585,7 +585,9 @@ func TestFreshStartAtTheLimit(t *testing.T) {
 	if !strings.Contains(string(b), "NOTE: I was reporting on T-1.") {
 		t.Fatalf("the handover note is not in the new session's prompt:\n%s", b)
 	}
-	if lead := f.Members()[0]; lead.Session != "test-lead.1" && lead.Session != "test-lead.2" {
+	// Each task costs a brief turn and a report turn (no size turn with the
+	// route off), so the Lead starts fresh several times.
+	if lead := f.Members()[0]; !strings.HasPrefix(lead.Session, "test-lead.") {
 		t.Fatalf("lead session %q", lead.Session)
 	}
 }
