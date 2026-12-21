@@ -202,6 +202,8 @@ func (f *Factory) queueList() string {
 	if len(out) == 0 && len(cards) == 0 {
 		b.WriteString("\nNo task is stuck and no card is waiting.")
 	}
+	// How many copies each role runs and its lowest to highest.
+	b.WriteString("\n" + f.teamLine(f.st.ScaleSeq))
 	return b.String()
 }
 

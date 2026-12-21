@@ -3,7 +3,7 @@ workerRole: implement
 x-rig-roll:
   scale:
     lowest: 1
-    highest: 2
+    highest: 3
 ---
 ## Role
 

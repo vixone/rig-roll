@@ -1214,8 +1214,8 @@ func (f *Factory) heldLine() (line, first string) {
 	var parts []string
 	for _, r := range f.roles {
 		h, ok := f.holds[r.Name]
-		if !ok {
-			continue
+		if !ok || h.Kind == "highest" {
+			continue // at its highest is said in Team size, not the top bar
 		}
 		n := len(f.lines[r.Name])
 		if n == 0 {
