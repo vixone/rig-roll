@@ -37,6 +37,10 @@ type Options struct {
 	// OnLinkAnswer is called, outside the lock, when the owner answers a
 	// card that asks whether to pass a task's result on (kind "link").
 	OnLinkAnswer func(f *Factory, item string, d Decision)
+	// OnApprove runs an action the Lead asked for once the owner says Yes
+	// on its approve card (kind "approve"), outside the lock. It returns
+	// what came of it for the card.
+	OnApprove func(f *Factory, action, args string) (string, error)
 }
 
 // Done is a task that ended as done, as a link passes it on.
@@ -166,6 +170,10 @@ type Config struct {
 	TeamCap       *int     `json:"teamCap,omitempty"`
 	IdleSeconds   *float64 `json:"idleSeconds,omitempty"`
 	SlowAtPercent *int     `json:"slowAtPercent,omitempty"`
+	// LeadFree lists the actions that need the owner's approval by
+	// default which the owner lets the Lead do without asking ("The Lead
+	// may do without asking" in Settings), by action name.
+	LeadFree map[string]bool `json:"leadFree,omitempty"`
 }
 
 // DefaultSpendLimit is a factory's daily spend limit unless set.

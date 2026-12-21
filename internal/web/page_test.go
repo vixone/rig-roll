@@ -635,3 +635,21 @@ func TestThePageShowsScaling(t *testing.T) {
 		t.Error("scaling text is put in as HTML")
 	}
 }
+
+// Factory config lists what the Lead asks first, with a tick each to let
+// it do that without asking; the words go in as text.
+func TestThePageListsWhatTheLeadMayDoWithoutAsking(t *testing.T) {
+	src := pageScript(t)
+	body := fn(t, src, "leadFreeCard")
+	for _, want := range []string{"'The Lead may do without asking'", "patchConfig({ leadFree: { [a.key]: ev.target.checked } })", "checked: !!a.free", "a.say", "a.ask"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("leadFreeCard lacks %q", want)
+		}
+	}
+	if strings.Contains(body, "innerHTML") {
+		t.Error("the list is put in as HTML")
+	}
+	if !strings.Contains(src, "    leadFreeCard(f),\n") {
+		t.Error("Factory config does not show the list")
+	}
+}

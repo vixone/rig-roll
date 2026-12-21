@@ -202,9 +202,12 @@ func (f *Factory) openCards() []openCard {
 func (f *Factory) cardsList() []string {
 	var out []string
 	for _, c := range f.openCards() {
-		on := "waits on the owner"
-		if c.d.To == "lead" {
+		on := "waits on the owner; you may answer it with team_card"
+		switch {
+		case c.d.To == "lead":
 			on = "waits on you: answer it with card_answer"
+		case c.d.Kind == "approve":
+			on = "waits on the owner's own Yes to something you asked; do not answer it"
 		}
 		out = append(out, fmt.Sprintf("%s on %s %q: %s (%s)", c.d.ID, c.item.ID, c.item.Title, c.d.Question, on))
 	}

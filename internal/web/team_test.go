@@ -331,7 +331,7 @@ func TestScaleRoleIsForTheLeadWithinHighest(t *testing.T) {
 	if c, b := call("builder-1", map[string]any{"role": "builder", "count": 1, "why": "x"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can change how many copies") {
 		t.Fatalf("builder: %d %s", c, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder", "count": 2, "why": "two tasks"}); c != http.StatusConflict || !strings.Contains(b, "Only the owner can go past them.") {
+	if c, b := call("lead", map[string]any{"role": "builder", "count": 2, "why": "two tasks"}); c != http.StatusConflict || !strings.Contains(b, "To go past them, use team_seat") {
 		t.Fatalf("above highest: %d %s", c, b)
 	}
 	if c, b := call("lead", map[string]any{"role": "builder", "count": 1, "why": "one is enough"}); c != 200 || !strings.Contains(b, "Builder is pinned at 1") {
@@ -343,7 +343,7 @@ func TestScaleRoleIsForTheLeadWithinHighest(t *testing.T) {
 	if resp, b := e.do("PUT", "/api/f/"+id+"/roles/builder/scale", e.origin(), map[string]any{"pin": 1}, nil); resp.StatusCode != 200 {
 		t.Fatalf("owner pin: %d %s", resp.StatusCode, b)
 	}
-	if c, b := call("lead", map[string]any{"role": "builder", "count": "auto", "why": "done"}); c != http.StatusConflict || !strings.Contains(b, "Builder is pinned by the owner. Only the owner can change that.") {
+	if c, b := call("lead", map[string]any{"role": "builder", "count": "auto", "why": "done"}); c != http.StatusConflict || !strings.Contains(b, "Builder is pinned by the owner. Only the owner can change that") {
 		t.Fatalf("over the owner's pin: %d %s", c, b)
 	}
 }

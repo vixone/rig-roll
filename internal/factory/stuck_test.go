@@ -92,7 +92,7 @@ func TestStuckTasksAreFoundOnStart(t *testing.T) {
 		`- T-6 "Task T-6" (stuck:`,
 		"Open cards:",
 		`on C-1 "Builder2 and Builder": Builder2 is never given work.`,
-		"(waits on the owner)",
+		"(waits on the owner; you may answer it with team_card)",
 	} {
 		if !strings.Contains(list, want) {
 			t.Fatalf("task_list has no %q:\n%s", want, list)

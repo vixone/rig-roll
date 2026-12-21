@@ -105,7 +105,7 @@ func TestAutoModeOffQuestionGoesToTheOwner(t *testing.T) {
 	if d.To != "" || !inWaiting(f, d.ID) {
 		t.Fatalf("card %+v", d)
 	}
-	if _, err := f.CardAnswer("lead", d.ID, "yes", ""); err == nil || err.Error() != "This card is not waiting on the Lead." {
+	if _, err := f.CardAnswer("lead", d.ID, "yes", ""); err == nil || !strings.HasPrefix(err.Error(), "This card is not waiting on the Lead.") {
 		t.Fatalf("Lead on an owner card: %v", err)
 	}
 }
