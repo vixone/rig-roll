@@ -848,3 +848,38 @@ console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeat
 		}
 	}
 }
+
+// The message boxes start at two lines, grow with the text up to ten lines
+// or 40% of the window, whichever is smaller, and then scroll inside.
+func TestTheMessageBoxGrowsAsYouType(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "growTo") + `
+const r = [];
+r.push(JSON.stringify(growTo(10, 20, 22, 1000)));   // empty: the start height
+r.push(JSON.stringify(growTo(62, 20, 22, 1000)));   // two lines
+r.push(JSON.stringify(growTo(142, 20, 22, 1000)));  // six lines
+r.push(JSON.stringify(growTo(500, 20, 22, 1000)));  // past ten lines
+r.push(JSON.stringify(growTo(500, 20, 22, 400)));   // a short window: 40%
+r.push(JSON.stringify(growTo(500, 20, 22, 100)));   // never below the start height
+console.log(r.join(' '));
+`
+	want := `{"height":62,"scroll":false} {"height":62,"scroll":false} {"height":142,"scroll":false} {"height":222,"scroll":true} {"height":160,"scroll":true} {"height":62,"scroll":true}`
+	if got := node(t, js); got != want {
+		t.Fatalf("grow:\n got %s\nwant %s", got, want)
+	}
+	// Every chat box of this kind grows: the member chat, the reply box
+	// under a task or the Lead's new task, and the builder's chat.
+	for _, id := range []string{"say", "reply", "bd-say"} {
+		re := regexp.MustCompile(`h\('textarea', \{ id: '` + id + `'[^\n]*oninput: \(ev\) => \{[^}]*fitBox\(ev\.target\)`)
+		if !re.MatchString(src) {
+			t.Errorf("the %s box does not grow as you type", id)
+		}
+		if !strings.Contains(src, "'"+id+"'") || !regexp.MustCompile(`GROW_BOXES = \{[^}]*'?`+id+`'?:`).MatchString(src) {
+			t.Errorf("the %s box is not fitted after a draw", id)
+		}
+	}
+	// Full-screen chat is a 1000px column, wider than the 760px it was.
+	if !strings.Contains(src, "max(16px, calc(50% - 500px))") {
+		t.Error("full-screen chat is not 1000px wide")
+	}
+}
