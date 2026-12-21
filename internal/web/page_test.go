@@ -357,6 +357,34 @@ console.log(cases.map((c) => slOf(c)[0] + (slOf(c)[1] === '#FBBF24' ? '!' : ''))
 	}
 }
 
+// Edit shows only on a task that waits in line and has not started, and
+// its form puts the words in as values, never as HTML.
+func TestEditShowsOnlyOnAWaitingTask(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "canEditTask") + tagJS + `
+function saveEdit() {}
+const S = { edit: { id: 'T-2', title: '<b>x</b>', text: '<img src=x onerror=alert(1)>' } };
+` + fn(t, src, "editForm") + `
+const sums = [{ id: 'T-2', queue: 1 }, { id: 'T-3' }];
+const run = { step: 'start' };
+const c = (it) => canEditTask(Object.assign({ id: 'T-2', kind: 'conversation', state: 'open', run }, it), sums);
+console.log([c({}), c({ active: 'running' }), c({ state: 'done' }), c({ branch: 'b' }), c({ run: { step: 'work' } }), c({ run: { step: 'start', paused: 'stopped' } }), c({ run: { step: 'start', log: [{}] } }), c({ id: 'T-3' }), c({ kind: 'work' })].join(' '));
+console.log(editForm());
+`
+	out := node(t, js)
+	if !strings.HasPrefix(out, "true false false false false false false false false\n") {
+		t.Fatalf("canEditTask: %s", out)
+	}
+	if !strings.Contains(out, `value="<b>x</b>"`) || !strings.Contains(out, ">Save<") || !strings.Contains(out, ">Cancel<") {
+		t.Fatalf("form: %s", out)
+	}
+	for _, s := range []string{"'Edit')", "/edit'", "editing ? editForm()"} {
+		if !strings.Contains(src, s) {
+			t.Errorf("the page has no %s", s)
+		}
+	}
+}
+
 // tagJS is an h() that prints tags and leaves out styles and handlers.
 const tagJS = `
 function h(tag, props, ...kids) {

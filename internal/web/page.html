@@ -357,7 +357,7 @@ const S = {
   hub: null, fac: null, items: {}, feeds: {}, partial: {}, models: null,
   homeFilter: 'all', homeQuery: '', filter: 'all', showList: true, showChat: true, chatFull: false,
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
-  otherOpen: false, otherText: '', toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
+  otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   lk: { from: '', to: '', when: 'done', why: '', ask: true, error: '', busy: false },
   exportDir: '', cfgName: null, cfgHandover: null, saved: '',
@@ -707,6 +707,15 @@ async function continueItem(id) {
 async function moveItem(id, where, ref) {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id) + '/move', { where, ref }); loadItem(id); loadFactory(); } catch (e) { toast(e.message); }
 }
+// editItem opens the title and text of a waiting task for editing.
+function editItem(it) { S.edit = { id: it.id, title: it.title || '', text: (it.run && it.run.request) || '' }; focusAfterDraw('edit-title'); }
+async function saveEdit() {
+  const e = S.edit;
+  if (!e) return;
+  if (!e.text.trim()) { toast('The text of a task cannot be empty.'); return; }
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(e.id) + '/edit', { title: e.title, text: e.text }); S.edit = null; loadItem(e.id); loadFactory(); }
+  catch (err) { S.edit = null; toast(err.message); loadItem(e.id); }
+}
 async function setItemState(id, state) {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id) + '/state', { state }); loadItem(id); loadFactory(); } catch (e) { toast(e.message); }
 }
@@ -818,8 +827,8 @@ function showColumns() { S.chatFull = false; S.showList = true; S.showChat = tru
 // openItem picks a member and opens one of their items in the three columns,
 // as if the owner had clicked them by hand.
 function openItem(member, item) { showColumns(); S.reveal = item; S.open[member] = item; pickMember(member); }
-function pickMember(name) { S.toBottom = true; S.m = name; S.filter = 'all'; S.otherOpen = false; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(); render(); }
-function pickItem(id) { S.toBottom = true; S.open[S.m] = id; S.otherOpen = false; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
+function pickMember(name) { S.toBottom = true; S.m = name; S.filter = 'all'; S.otherOpen = false; S.edit = null; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(); render(); }
+function pickItem(id) { S.toBottom = true; S.open[S.m] = id; S.otherOpen = false; S.edit = null; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
 
 // ---------- hotkeys ----------
 document.addEventListener('keydown', (ev) => {
@@ -1128,6 +1137,15 @@ function lineMoves(items, id) {
   if (i < q.length - 1) out.down = q[i + 1].id;
   return out;
 }
+// canEditTask says whether a task waits in line and has not started, so the
+// owner can still change its title and text. sums are the list's items.
+function canEditTask(it, sums) {
+  if (!it || it.kind !== 'conversation' || it.active || it.state === 'done' || it.branch) return false;
+  const r = it.run;
+  if (!r || r.step !== 'start' || r.paused || (r.log || []).length) return false;
+  const s = (sums || []).find((x) => x.id === it.id);
+  return !!(s && s.queue > 0);
+}
 function lineTag(it) { return !(it.queue > 0) ? '' : it.queue === 1 ? 'Next in line' : 'In line ' + it.queue; }
 function viewFactory() {
   const f = S.fac;
@@ -1245,6 +1263,8 @@ function centrePane(mem, lk) {
   const dec = decs.find((d) => !d.answer && !d.withdrawn) || (decs.length ? decs[decs.length - 1] : null);
   const pendingDec = dec && !dec.answer && !dec.withdrawn;
   const moves = isConv ? lineMoves((S.fac && S.fac.items) || [], it.id) : {};
+  const editable = canEditTask(it, (S.fac && S.fac.items) || []);
+  const editing = !!(S.edit && S.edit.id === it.id && editable);
   const moveBtn = (label, title, where, ref) => h('button', { class: 'hv', title, onclick: () => moveItem(it.id, where, ref || ''), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, label);
   return h('section', { class: 'pane', style: 'flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D' },
     h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
@@ -1261,12 +1281,14 @@ function centrePane(mem, lk) {
               moves.up ? moveBtn('Move up', 'Put this task before ' + moves.up, 'before', moves.up) : null,
               moves.down ? moveBtn('Move down', 'Put this task after ' + moves.down, 'after', moves.down) : null,
               isConv && it.stuck && it.state !== 'done' ? h('button', { class: 'hv', title: 'Put this task back in line', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Run it') : null,
+              editable && !editing ? h('button', { class: 'hv', title: 'Change the title and text before the task starts', onclick: () => editItem(it), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Edit') : null,
               isConv && it.run && it.run.paused === 'stopped' && it.state !== 'done' ? h('button', { class: 'hv', title: 'Go on where the run stopped', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Continue') : null,
               isConv ? h('button', { class: 'hv', onclick: () => { if (it.state === 'done') { setItemState(it.id, 'open'); return; } if (it.active === 'running' && !confirm('Stop ' + it.id + '? The work so far stays on its branch.')) return; setItemState(it.id, 'done'); }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, it.active ? 'Stop' : it.state === 'done' ? 'Reopen' : 'Close') : null),
-            h('h1', { style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em' }, it.title),
+            editing ? editForm() : h('h1', { style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em' }, it.title),
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Branch ' + it.branch) : null,
             it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory(it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),
-          (it.blocks || []).map((b) => {
+          (it.blocks || []).map((b, i) => {
+            if (editing && i === 0 && b.who !== 'rig-roll') return null; // the form shows it
             const c = blockColor(b.who);
             return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
               h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: ' + c },
@@ -1301,6 +1323,20 @@ function centrePane(mem, lk) {
               : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
                 h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'lead' ? 'Answered by the Lead: ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')),
                 dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: #93C5FD; font-weight: 500' }, it.summary) : null)) : null))), replyBox(mem, lk, openId));
+}
+// editForm is the title and text of a waiting task, open for editing.
+function editForm() {
+  const e = S.edit;
+  const btn = 'height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 600';
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
+    h('label', { for: 'edit-title', style: 'font-size: 12px; color: #9AA6BA' }, 'Title'),
+    h('input', { id: 'edit-title', value: e.title, oninput: (ev) => { e.title = ev.target.value; }, style: 'height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 16px' }),
+    h('label', { for: 'edit-text', style: 'font-size: 12px; color: #9AA6BA' }, 'What you ask the team to do'),
+    h('textarea', { id: 'edit-text', rows: '8', value: e.text, oninput: (ev) => { e.text = ev.target.value; }, style: 'box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; resize: vertical' }),
+    h('div', { style: 'display: flex; gap: 8px; align-items: center; flex-wrap: wrap' },
+      h('button', { class: 'pri', onclick: saveEdit, style: btn + '; border: none; background: #E6EBF4; color: #0B0F17' }, 'Save'),
+      h('button', { class: 'hv', onclick: () => { S.edit = null; render(); }, style: btn + '; border: 1px solid #334056; background: #161D2B' }, 'Cancel'),
+      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'The task keeps its place in line. The earlier text is kept.')));
 }
 // replyBox is the box under the open item. What is typed here always goes to
 // the open item, so there is no doubt which conversation it answers. The Lead
@@ -1825,7 +1861,7 @@ function promptSave(mem) {
 function setTools(mem) {
   const off = mem.toolsOff || [];
   const lk = memberLook(mem);
-  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_remove', 'send_file', 'item_update', 'task_create', 'task_move', 'task_list', 'card_answer', 'task_stop', 'hub_rebuild'];
+  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_remove', 'send_file', 'item_update', 'task_create', 'task_edit', 'task_move', 'task_list', 'card_answer', 'task_stop', 'hub_rebuild'];
   const rep = (mem.tools || []).filter((t) => t.active || off.indexOf(t.name) >= 0);
   const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && TEAM.indexOf(t.name) < 0).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));

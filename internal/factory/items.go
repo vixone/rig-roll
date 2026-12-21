@@ -53,6 +53,9 @@ type Item struct {
 	// Stuck is set only on the copy Item returns: the task is open, yet
 	// neither running, in line, stopped nor waiting on a card (stuck.go).
 	Stuck bool `json:"stuck,omitempty"`
+	// Edits are the earlier titles and requests of a task edited before
+	// it started, oldest first.
+	Edits []Edit `json:"edits,omitempty"`
 }
 
 // Block is one message in an item's read view.
@@ -205,6 +208,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 	c.Active = f.activeOf(it)
 	c.Stuck = f.stuckOf(it)
 	c.Blocks = append([]Block(nil), it.Blocks...)
+	c.Edits = append([]Edit(nil), it.Edits...)
 	c.Decisions = nil
 	for _, d := range it.Decisions {
 		dc := *d
@@ -546,11 +550,7 @@ func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handov
 }
 
 func (f *Factory) newConversationFrom(text, titleText, who string, pictures []string, origin *Origin) string {
-	title := strings.TrimSpace(strings.SplitN(titleText, "\n", 2)[0])
-	title = strings.TrimRight(title, ".!?")
-	if r := []rune(title); len(r) > 60 {
-		title = string(r[:57]) + "..."
-	}
+	title := titleOf(titleText)
 	f.mu.Lock()
 	id := f.nextID("T")
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, State: "open", Created: now(),

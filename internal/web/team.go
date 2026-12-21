@@ -34,7 +34,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	// Lead's rights belong to its role (builder).
 	copyName, member := member, f.RoleOf(member)
 	var in struct {
-		To, Text, About, Question, ID, Path, Caption, State, Summary, Title, Card, Answer, Where, Ref, Reason string
+		To, Text, About, Question, ID, Path, Caption, State, Summary, Title, Card, Answer, Where, Ref, Reason, Add string
 		Evidence                                                                                              []string
 		Tools                                                                                                 []factory.ToolInfo
 		Cancel                                                                                                bool
@@ -79,6 +79,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.CreateTask(member, in.Title, in.Text, in.About)
 	case "task_stop":
 		out, err = f.StopTask(member, in.ID, in.Reason)
+	case "task_edit":
+		out, err = f.EditTask(member, in.ID, in.Title, in.Text, in.Add)
 	case "task_move":
 		out, err = f.MoveTask(member, in.ID, in.Where, in.Ref)
 	case "task_list":
