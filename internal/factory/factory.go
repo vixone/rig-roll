@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"rigroll/internal/mission"
 	"rigroll/internal/ofs"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
@@ -238,6 +239,8 @@ type Factory struct {
 	// last time: a member's goroutine that finishes late writes nothing.
 	shut   bool
 	engine sync.WaitGroup
+	// mx is the team's link to the mission store.
+	mx     mission.Link
 	defErr string
 	// leadWait is the answer channel of each Lead turn a run waits for;
 	// leadImgs the pictures sent with a turn; leadWake starts the Lead's

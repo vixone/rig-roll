@@ -4,32 +4,25 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
-	"regexp"
 	"strings"
-	"time"
+
+	"rigroll/internal/mission"
 )
 
 // The mission store is the owner's own tool, mx: the plan and the memory of
 // a project, shared across sessions. The Lead reads and writes it with the
 // tool mx; every other member reads it with mx_read.
 
-// The states of the mission store a team can be in.
+// The states of the mission store a team can be in (package mission's).
 const (
-	MissionOn      = "on"
-	MissionNoMx    = "mx not found"
-	MissionNoID    = "no mission set"
-	MissionNoTools = "rig-roll's tools are off"
+	MissionOn      = mission.On
+	MissionNoMx    = mission.NoMx
+	MissionNoID    = mission.NoID
+	MissionNoTools = mission.NoTools
 )
 
 // MxReadOnlyText is the refusal a member gets for anything but a read.
 const MxReadOnlyText = "Only the Lead writes to the mission store. Put it in your hand-over under 'For the mission store:' and the Lead will record it."
-
-// mxTimeout and mxMaxOutput bound one call of mx.
-var (
-	mxTimeout   = 30 * time.Second
-	mxMaxOutput = 20000
-)
 
 // mxReads are the mx commands that only read, with the subcommands that
 // only read for the commands that have them (nil: the command itself reads).
@@ -48,22 +41,11 @@ var mxReadCmds = map[string][]string{
 	"knowledge": {"get", "resolve"},
 }
 
-var missionID = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
-
 // missionLocked is the team's mission id and the state of its mission
 // store. Call with f.mu held.
 func (f *Factory) missionLocked() (id, state string) {
 	id = f.st.Config.Mission
-	switch {
-	case !f.opt.TeamTools:
-		return id, MissionNoTools
-	case id == "":
-		return id, MissionNoID
-	}
-	if _, err := exec.LookPath("mx"); err != nil {
-		return id, MissionNoMx
-	}
-	return id, MissionOn
+	return id, f.mx.State(f.opt.TeamTools, id)
 }
 
 // Mission is the team's mission id and the state of its mission store.
@@ -128,31 +110,7 @@ func mxReads(args []string) bool {
 	return len(words) == 2 && contains(subs, words[1])
 }
 
-// runMx runs the mx binary itself, with no shell, in the project folder,
-// for at most mxTimeout, and returns its output cut at mxMaxOutput.
+// runMx runs mx in the project folder (see mission.Run).
 func (f *Factory) runMx(args []string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), mxTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "mx", args...)
-	cmd.Dir = f.Project
-	cmd.WaitDelay = 2 * time.Second
-	raw, err := cmd.CombinedOutput()
-	out := string(raw)
-	if len(out) > mxMaxOutput {
-		out = out[:mxMaxOutput] + "\n(cut: the output was longer than " + fmt.Sprint(mxMaxOutput) + " characters; ask for less, for example with --limit)"
-	}
-	if ctx.Err() == context.DeadlineExceeded {
-		return "", fmt.Errorf("mx took longer than %s and was stopped.\n%s", mxTimeout, out)
-	}
-	if err != nil {
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
-			return "", fmt.Errorf("mx failed (exit code %d):\n%s", ee.ExitCode(), out)
-		}
-		return "", fmt.Errorf("mx could not be run: %v", err)
-	}
-	if strings.TrimSpace(out) == "" {
-		out = "(mx printed nothing)"
-	}
-	return out, nil
+	return mission.Run(context.Background(), f.Project, args, "")
 }
