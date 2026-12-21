@@ -189,7 +189,7 @@ func TestABadTitleIsAskedForOnceMore(t *testing.T) {
 }
 
 // A started task's title changes through the Lead's task_edit and the
-// owner's Edit, with its open work items and brief.md; its text does not.
+// owner's Edit, with its work items and brief.md; its text does not.
 func TestAStartedTaskCanBeRenamed(t *testing.T) {
 	f, _ := heldQueue(t)
 	f.mu.Lock()
@@ -225,8 +225,8 @@ func TestAStartedTaskCanBeRenamed(t *testing.T) {
 	if w := item(t, f, "W-1"); w.Title != "Build for Tasks: alpha made" {
 		t.Fatalf("open work item %q", w.Title)
 	}
-	if w := item(t, f, "W-2"); w.Title != "Understand for Task T-1" {
-		t.Fatalf("a finished work item changed: %q", w.Title)
+	if w := item(t, f, "W-2"); w.Title != "Understand for Tasks: alpha made" {
+		t.Fatalf("finished work item %q", w.Title)
 	}
 	b, _ := os.ReadFile(f.briefPath("T-1"))
 	if !strings.HasPrefix(string(b), "# T-1: Tasks: alpha made, the brief\n") {

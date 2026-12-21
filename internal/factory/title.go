@@ -71,8 +71,9 @@ func titleRetry(it *Item, why error) string {
 	return fmt.Sprintf("# %s: %s\n\nrig-roll did not take the title you gave: %s\n\n%s\n\nAnswer with one line:\n\nTITLE: <title>", it.ID, it.Title, why.Error(), titleConvention)
 }
 
-// renameTask gives a task a new title, and with it its open work items and
-// brief.md; everything else reads the title live. The caller holds f.mu.
+// renameTask gives a task a new title, and with it its work items (open
+// and finished: the lists show them all) and brief.md; everything else
+// reads the title live. The caller holds f.mu.
 func (f *Factory) renameTask(it *Item, title, who string) {
 	old := it.Title
 	if title == old {
@@ -87,7 +88,7 @@ func (f *Factory) renameTask(it *Item, title, who string) {
 	}
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Title changed by %s at %s: it was %q.", by, time.Now().Format("15:04"), old), At: at})
 	for _, wi := range f.items {
-		if wi.Parent == it.ID && wi.Kind == "work" && wi.State == "open" && strings.Contains(wi.Title, old) {
+		if wi.Parent == it.ID && wi.Kind == "work" && strings.Contains(wi.Title, old) {
 			wi.Title = strings.Replace(wi.Title, old, title, 1)
 			f.saveItem(wi)
 		}
