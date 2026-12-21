@@ -61,7 +61,11 @@ func (f *Factory) editTask(who, id, title, text, add string) (string, error) {
 		return "", errors.New("Send either a new text for the whole request or a line to add, not both.")
 	}
 	f.mu.Lock()
-	if err := f.canEdit(id); err != nil {
+	if started, err := f.canEdit(id); err != nil {
+		if started && title != "" && !textSent && add == "" {
+			defer f.mu.Unlock()
+			return f.retitle(who, f.items[id], title)
+		}
 		f.mu.Unlock()
 		return "", err
 	}
@@ -109,22 +113,43 @@ func (f *Factory) editTask(who, id, title, text, add string) (string, error) {
 	return fmt.Sprintf("Edited %s: %s. It keeps its place in line, and its first stage gets the new words.", id, strings.Join(what, " and ")), nil
 }
 
-// canEdit says why a task cannot be edited, or nil. A task can be edited
-// while it waits in line and has not started: step start, not paused, no
-// stage run yet. The caller holds f.mu.
-func (f *Factory) canEdit(id string) error {
+// canEdit says why a task's text cannot be edited, or nil. A task can be
+// edited while it waits in line and has not started: step start, not
+// paused, no stage run yet. Every refusal but a finished or missing task
+// says started: its title can still change. The caller holds f.mu.
+func (f *Factory) canEdit(id string) (started bool, err error) {
 	it := f.items[id]
 	switch {
 	case it == nil || it.Kind != "conversation":
-		return fmt.Errorf("There is no task %s.", id)
+		return false, fmt.Errorf("There is no task %s.", id)
 	case it.State == "done" || it.Run == nil || it.Run.Step == "done" || it.Run.Paused == "closed":
-		return fmt.Errorf("%s is finished, so it cannot be edited.", id)
+		return false, fmt.Errorf("%s is finished, so it cannot be edited.", id)
 	case f.isActive(id) || it.Run.Step != "start" || len(it.Run.Log) > 0 || it.Branch != "":
-		return fmt.Errorf("%s has already started. Send the change to the member working on it, or stop it.", id)
+		return true, fmt.Errorf("%s has already started, so its text is locked. Its title can still be changed. Send the change to the member working on it, or stop it.", id)
 	case it.Run.Paused != "":
-		return fmt.Errorf("%s is stopped. Continue it first if it should run, or start a new task.", id)
+		return true, fmt.Errorf("%s is stopped. Continue it first if it should run, or start a new task. Its title can still be changed.", id)
 	case !inList(f.st.Queue, id):
-		return fmt.Errorf("%s is not waiting in line.", id)
+		return true, fmt.Errorf("%s is not waiting in line. Its title can still be changed.", id)
 	}
-	return nil
+	return false, nil
+}
+
+// retitle changes only the title of a task whose text is locked. The
+// Lead's title must follow the convention; the owner's may be anything.
+// The caller holds f.mu.
+func (f *Factory) retitle(who string, it *Item, title string) (string, error) {
+	var err error
+	if who == "you" {
+		title = titleOf(title)
+	} else if title, err = checkTitle(title); err != nil {
+		return "", errors.New(err.Error() + " " + titleConvention)
+	}
+	if title == "" {
+		return "", errors.New("The title cannot be empty.")
+	}
+	if title == it.Title {
+		return "Nothing changed: " + it.ID + " already has that title.", nil
+	}
+	f.renameTask(it, title, who)
+	return fmt.Sprintf("Renamed %s to %q. Its text stays as it was.", it.ID, title), nil
 }

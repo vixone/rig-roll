@@ -513,8 +513,18 @@ func TestTaskEditForTheLeadAndTheOwner(t *testing.T) {
 	if c, b := call("task_edit", "builder", map[string]string{"id": "T-2", "text": "Make zeta"}); c != http.StatusConflict || !strings.Contains(b, "Only the Lead can edit tasks.") {
 		t.Fatalf("builder: %d %s", c, b)
 	}
-	if c, b := call("task_edit", "lead", map[string]string{"id": "T-1", "text": "Make zeta"}); c != http.StatusConflict || !strings.Contains(b, "T-1 has already started. Send the change to the member working on it, or stop it.") {
+	if c, b := call("task_edit", "lead", map[string]string{"id": "T-1", "text": "Make zeta"}); c != http.StatusConflict || !strings.Contains(b, "T-1 has already started, so its text is locked. Its title can still be changed.") {
 		t.Fatalf("running: %d %s", c, b)
+	}
+	// The title of a started task still changes: task_edit, team_task edit.
+	if c, b := call("task_edit", "lead", map[string]string{"id": "T-1", "title": "Tasks: alpha is made"}); c != 200 || !strings.Contains(b, "Renamed T-1") {
+		t.Fatalf("lead rename: %d %s", c, b)
+	}
+	if c, b := call("team_task", "lead", map[string]string{"action": "edit", "id": "T-1", "title": "Tasks: alpha is made at last", "reason": "clearer"}); c != 200 {
+		t.Fatalf("team_task rename: %d %s", c, b)
+	}
+	if t1, _ := f.Item("T-1"); t1.Title != "Tasks: alpha is made at last" || t1.Run.Request != "Make alpha" {
+		t.Fatalf("T-1 %q %q", t1.Title, t1.Run.Request)
 	}
 	if c, b := call("task_edit", "lead", map[string]string{"id": "T-2", "add": "in blue"}); c != 200 || !strings.Contains(b, "Edited T-2") {
 		t.Fatalf("lead: %d %s", c, b)
@@ -534,8 +544,14 @@ func TestTaskEditForTheLeadAndTheOwner(t *testing.T) {
 	if it.Title != "Make zeta" || it.Run.Request != "Make zeta instead" || len(it.Edits) != 2 || it.Edits[1].By != "you" {
 		t.Fatalf("T-2 %q %q %+v", it.Title, it.Run.Request, it.Edits)
 	}
-	if resp, b := e.do("POST", "/api/f/"+id+"/items/T-1/edit", e.origin(), body, nil); resp.StatusCode != http.StatusConflict || !strings.Contains(string(b), "T-1 has already started.") {
+	if resp, b := e.do("POST", "/api/f/"+id+"/items/T-1/edit", e.origin(), body, nil); resp.StatusCode != http.StatusConflict || !strings.Contains(string(b), "T-1 has already started, so its text is locked.") {
 		t.Fatalf("owner on running: %d %s", resp.StatusCode, b)
+	}
+	if resp, b := e.do("POST", "/api/f/"+id+"/items/T-1/edit", e.origin(), map[string]string{"title": "alpha, my words"}, nil); resp.StatusCode != 200 {
+		t.Fatalf("owner rename: %d %s", resp.StatusCode, b)
+	}
+	if t1, _ := f.Item("T-1"); t1.Title != "alpha, my words" || t1.Run.Request != "Make alpha" {
+		t.Fatalf("T-1 after the owner's rename %q %q", t1.Title, t1.Run.Request)
 	}
 }
 

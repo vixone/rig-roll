@@ -62,12 +62,15 @@ func (f *Factory) briefPrompt(it *Item) string {
 
 %s
 
+%s
+
 End with exactly these lines:
 
 CRITERIA:
 1. <criterion>
-2. <criterion>`,
-		it.ID, it.Title, briefMark, strings.TrimSpace(it.Run.Request), f.criteriaAsk())
+2. <criterion>
+TITLE: <title>`,
+		it.ID, it.Title, briefMark, strings.TrimSpace(it.Run.Request), f.criteriaAsk(), titleAsk(it.Title))
 }
 
 // askLeadBrief asks the Lead for a task's criteria when no size turn is

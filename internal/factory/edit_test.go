@@ -94,9 +94,10 @@ func TestEditIsRefused(t *testing.T) {
 		who, id, title, text, add, want string
 	}{
 		{"builder", "T-4", "x", "", "", "Only the Lead can edit tasks."},
-		{"lead", "T-1", "x", "", "", "T-1 has already started. Send the change to the member working on it, or stop it."},
-		{"lead", "T-5", "x", "", "", "T-5 has already started."},
-		{"lead", "T-2", "x", "", "", "T-2 has already started."},
+		{"lead", "T-1", "", "x", "", "T-1 has already started, so its text is locked. Its title can still be changed. Send the change to the member working on it, or stop it."},
+		{"lead", "T-5", "", "x", "", "T-5 has already started,"},
+		{"lead", "T-2", "", "", "x", "T-2 has already started,"},
+		{"lead", "T-2", "x", "", "", "does not start with an area"},
 		{"lead", "T-6", "x", "", "", "T-6 is finished, so it cannot be edited."},
 		{"lead", "T-9", "x", "", "", "There is no task T-9."},
 		{"lead", "T-4", "", "", "", "Say what to change"},
@@ -113,7 +114,7 @@ func TestEditIsRefused(t *testing.T) {
 	f.mu.Lock()
 	f.st.Queue = []string{"T-2", "T-3", "T-5"}
 	f.mu.Unlock()
-	if _, err := f.EditTask("lead", "T-4", "x", "", ""); err == nil || err.Error() != "T-4 is not waiting in line." {
+	if _, err := f.EditTask("lead", "T-4", "", "x", ""); err == nil || err.Error() != "T-4 is not waiting in line. Its title can still be changed." {
 		t.Fatalf("out of line: %v", err)
 	}
 	if it := item(t, f, "T-4"); it.Title != "Task T-4" || len(it.Edits) != 0 || len(editLines(it)) != 0 {
@@ -212,7 +213,7 @@ func TestTheFirstBriefHasTheEditedRequest(t *testing.T) {
 	if it.Title != "Make zeta" || !strings.Contains(it.Branch, "make-zeta") {
 		t.Fatalf("title %q branch %q", it.Title, it.Branch)
 	}
-	if _, err := f.EditTask("lead", "T-2", "x", "", ""); err == nil || !strings.Contains(err.Error(), "has already started") {
+	if _, err := f.EditTask("lead", "T-2", "", "x", ""); err == nil || !strings.Contains(err.Error(), "has already started") {
 		t.Fatalf("edit of a running task: %v", err)
 	}
 }
