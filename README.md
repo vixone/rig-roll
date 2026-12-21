@@ -96,7 +96,7 @@ On Linux, add `RIGROLL_UID=$(id -u) RIGROLL_GID=$(id -g)` in front the first tim
 
     docker compose exec -it rig-roll pi --agent-dir /home/rigroll/.rig-roll/pi-agent
 
-then type `/login` and follow it. The sign-in is kept in the volume `state`, never in the image or in this folder. A provider key works instead: set `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) in your shell before `docker compose up`, or in a file `.env` beside `compose.yaml` (`ANTHROPIC_API_KEY=…`; git and Docker ignore it).
+then type `/login` and follow it. Where Pi offers a *device code* or a code to paste, take that: a sign-in that waits for your browser to come back to a port on your computer cannot reach the container. The sign-in is kept in the volume `state`, never in the image or in this folder. A provider key works instead: set `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) in your shell before `docker compose up`, or in a file `.env` beside `compose.yaml` (`ANTHROPIC_API_KEY=…`; git and Docker ignore it).
 
 **Where things live.** rig-roll's data (the teams, their state, the sign-in) is in the volume `state`, Pi's own folder in the volume `pi`, the projects in `/projects` as above. They all stay when the container stops or is removed.
 

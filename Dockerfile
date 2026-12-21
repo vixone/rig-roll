@@ -29,11 +29,13 @@ COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules/npm /usr/local/lib
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
  && apt-get update \
- && apt-get install -y --no-install-recommends git tini ca-certificates less procps \
+ && apt-get install -y --no-install-recommends git tini ca-certificates less procps ripgrep fd-find \
+ && ln -s /usr/bin/fdfind /usr/local/bin/fd \
  && rm -rf /var/lib/apt/lists/* \
  && git config --system --add safe.directory '*'
 
-# Pi, and Playwright's command line with Chromium for the members' browser.
+# Pi (it finds rg and fd above, so it downloads nothing at its first start),
+# and Playwright's command line with Chromium for the members' browser.
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright PLAYWRIGHT_MCP_BROWSER=chromium
 RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent@${PI_VERSION} @playwright/cli@${PLAYWRIGHT_CLI_VERSION} \
  && playwright-cli install-browser chromium --with-deps \
