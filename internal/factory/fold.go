@@ -88,10 +88,10 @@ func (f *Factory) offerFolds() {
 // the answer. On Yes it returns the work to do outside the lock.
 func (f *Factory) foldAnswer(it *Item, d *Decision, answer string) (func(), error) {
 	near, into := d.From, d.Into
+	if f.st.Folds == nil {
+		f.st.Folds = map[string]string{}
+	}
 	if answer != "yes" {
-		if f.st.Folds == nil {
-			f.st.Folds = map[string]string{}
-		}
 		f.st.Folds[near] = "no"
 		d.Used = true
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s stays its own member. You are not asked again.", f.memberName(near)), At: now()})

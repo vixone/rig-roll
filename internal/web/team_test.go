@@ -28,6 +28,17 @@ func TestAgentToolsNeedTheMembersOwnToken(t *testing.T) {
 	if resp.StatusCode != 200 || !strings.Contains(string(b), "N-1") {
 		t.Fatalf("own token: %d %s", resp.StatusCode, b)
 	}
+	// A copy calls with its own name and token; its note is the role's.
+	resp, b = call("builder-1", e.hub.AgentToken(id, "builder-1"))
+	if resp.StatusCode != 200 || !strings.Contains(string(b), "N-2") {
+		t.Fatalf("a copy's own token: %d %s", resp.StatusCode, b)
+	}
+	if resp, _ := call("builder-1", e.hub.AgentToken(id, "builder-2")); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("another copy's token: %d", resp.StatusCode)
+	}
+	if resp, _ := e.do("DELETE", "/api/f/"+id+"/members/builder/notes/N-2", e.origin(), nil, nil); resp.StatusCode != 200 {
+		t.Fatalf("removing the copy's note from the role: %d", resp.StatusCode)
+	}
 	// The page sees the note, and only the page can remove it.
 	resp, b = e.do("GET", "/api/f/"+id+"/members/builder/notes", "", nil, nil)
 	var notes []struct{ ID, Text string }

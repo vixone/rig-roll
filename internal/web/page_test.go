@@ -517,3 +517,21 @@ func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
 		t.Fatal("the Lead's queue is put in as HTML")
 	}
 }
+
+func TestARoleWithCopiesShowsItsCountAndChips(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "roleTab") + fn(t, src, "roleStatus") + fn(t, src, "copyChip") + `
+const one = { displayName: 'Reviewer', statusText: 'Working on R-1 for T-2', status: 'working', working: 1, copies: [{ name: 'reviewer-1' }] };
+const two = { displayName: 'Builder', statusText: 'Working on S-1 for T-1', status: 'working', working: 1, copies: [
+  { name: 'builder-1', displayName: 'Builder-1', task: 'T-31', status: 'working', running: true },
+  { name: 'builder-2', displayName: 'Builder-2', task: '', status: 'idle', running: true }] };
+console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two), copyChip(two.copies[0]), copyChip(two.copies[1])].join(' | '));
+`
+	want := "Reviewer | Working on R-1 for T-2 | Builder ×2 | 1 working | Builder-1 · T-31 | Builder-2 · idle"
+	if got := node(t, js); got != want {
+		t.Fatalf("got %s\nwant %s", got, want)
+	}
+	if !strings.Contains(src, "copyChips(mem, pad),") {
+		t.Fatal("the chips are not above the live pane")
+	}
+}

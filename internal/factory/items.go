@@ -1074,6 +1074,9 @@ type Summary struct {
 	// says what waits on it: "3 waiting on Lead: T-41 gate, T-42 report, …".
 	LeadQueue []LeadTurnInfo `json:"leadQueue"`
 	LeadLine  string         `json:"leadLine,omitempty"`
+	// Warnings are settings in the team's spec file that were ignored,
+	// such as a scale written on the Lead.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // Summary describes the factory for the hub and the factory page's top bar.
@@ -1087,6 +1090,7 @@ func (f *Factory) Summary() Summary {
 		s.Waiting = []Waiting{}
 	}
 	s.LeadQueue, s.LeadLine = f.leadQueueInfo()
+	s.Warnings = append([]string(nil), f.def.Warnings...)
 	if s.LeadQueue == nil {
 		s.LeadQueue = []LeadTurnInfo{}
 	}

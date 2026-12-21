@@ -107,9 +107,9 @@ type MemberState struct {
 	// SessionCost is the cost Pi last reported for each session, so a
 	// session that is used again is not counted twice.
 	SessionCost map[string]float64 `json:"sessionCost,omitempty"`
-	Handover string `json:"handover,omitempty"`
-	Fresh    int    `json:"fresh,omitempty"`
-	Work     string `json:"work,omitempty"`
+	Handover    string             `json:"handover,omitempty"`
+	Fresh       int                `json:"fresh,omitempty"`
+	Work        string             `json:"work,omitempty"`
 	// Tools is every tool the member's Pi has, as rig-roll's extension
 	// reported it from pi.getAllTools().
 	Tools  []ToolInfo        `json:"tools,omitempty"`
@@ -409,8 +409,8 @@ func (f *Factory) Def() *ofs.Factory {
 // Event is one thing the page shows, in order.
 type Event struct {
 	Seq    int64        `json:"seq"`
-	Kind   string       `json:"kind"`           // delta text tool tool_end you error note item member msg file
-	From   string       `json:"from,omitempty"` // msg: the member who sent it
+	Kind   string       `json:"kind"`             // delta text tool tool_end you error note item member msg file
+	From   string       `json:"from,omitempty"`   // msg: the member who sent it
 	Member string       `json:"member,omitempty"` // the role
 	Copy   string       `json:"copy,omitempty"`   // the copy of the role that said or did it
 	Text   string       `json:"text,omitempty"`

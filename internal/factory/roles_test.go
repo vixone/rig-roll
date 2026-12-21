@@ -179,7 +179,9 @@ func TestAMessageToARoleReachesTheCopyOnTheTask(t *testing.T) {
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
 	f.Say("lead", "Make gamma", "")
-	waitFor(t, "both copies at work", func() bool { return len(f.BusyWith()) == 2 && f.Member("builder-1").Busy() && f.Member("builder-2").Busy() })
+	waitFor(t, "both copies at work", func() bool {
+		return len(f.BusyWith()) == 2 && f.Member("builder-1").Busy() && f.Member("builder-2").Busy()
+	})
 	busy := f.BusyWith()
 	out, err := f.MessageMember("lead", "builder", "Mind the beta edge case.", "T-2")
 	if err != nil || out != "Delivered to Builder." {
@@ -374,5 +376,29 @@ func TestBuilder2StaysOnNoAndIsNotAskedAgain(t *testing.T) {
 	}
 	if n != 1 || len(g.Summary().Waiting) != 0 {
 		t.Fatalf("asked again: %d cards, waiting %+v", n, g.Summary().Waiting)
+	}
+}
+
+// A copy's prompt names it as a copy and lists the roles with their counts
+// and bounds.
+func TestACopysPromptNamesItAndTheRolesWithTheirCounts(t *testing.T) {
+	dir := project(t, buildReview, "builder:implement:2:3", "reviewer:review")
+	pitest.Use(t)
+	f := open(t, dir)
+	if _, err := f.Say("builder-2", "hello", ""); err != nil {
+		t.Fatal(err)
+	}
+	prompt := filepath.Join(f.dir, "run", "builder-2.prompt.md")
+	waitFor(t, "the prompt", func() bool { _, err := os.Stat(prompt); return err == nil })
+	b, _ := os.ReadFile(prompt)
+	for _, want := range []string{
+		"You are Builder-2, a copy of Builder, in the factory",
+		"- Builder (you): worker builder, implement, 2 copies now (builder-1, builder-2; lowest 2, highest 3)",
+		"- Reviewer: worker reviewer, review\n",
+		"a message to one copy by its name (builder-2) reaches only that copy",
+	} {
+		if !strings.Contains(string(b), want) {
+			t.Fatalf("the prompt lacks %q:\n%s", want, b)
+		}
 	}
 }

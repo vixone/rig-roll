@@ -46,9 +46,9 @@ func TestScaleIsRead(t *testing.T) {
 func TestBadScaleIsRefusedInPlainWords(t *testing.T) {
 	for front, want := range map[string]string{
 		"x-rig-roll:\n  scale:\n    lowest: 3\n    highest: 2\n": "Builder: highest must be at least lowest.",
-		"x-rig-roll:\n  scale:\n    lowest: -1\n":              "Builder: lowest must be 0 or more.",
-		"x-rig-roll:\n  scale:\n    highest: 0\n":              "Builder: highest must be at least 1.",
-		"x-rig-roll:\n  scale:\n    lowest: two\n":             "Builder: lowest must be a whole number.",
+		"x-rig-roll:\n  scale:\n    lowest: -1\n":                "Builder: lowest must be 0 or more.",
+		"x-rig-roll:\n  scale:\n    highest: 0\n":                "Builder: highest must be at least 1.",
+		"x-rig-roll:\n  scale:\n    lowest: two\n":               "Builder: lowest must be a whole number.",
 	} {
 		_, err := Load(tree(t, map[string]string{"builder": "workerRole: implement\n" + front}))
 		if err == nil || !strings.Contains(err.Error(), want) {
