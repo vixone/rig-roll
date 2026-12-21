@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,5 +55,31 @@ func TestServerInfoFollowsRigrollHome(t *testing.T) {
 	}
 	if _, ok := running(); ok {
 		t.Fatal("a server was found in an empty home")
+	}
+}
+
+// TestBuildsForEverySystem builds and vets rig-roll for Linux, Windows and
+// macOS on amd64 and arm64, so code that only builds on one system is
+// caught on any. Skipped with -short.
+func TestBuildsForEverySystem(t *testing.T) {
+	if testing.Short() {
+		t.Skip("-short: no cross-build")
+	}
+	goBin, err := exec.LookPath("go")
+	if err != nil {
+		t.Skip("go is not on PATH")
+	}
+	for _, goos := range []string{"linux", "windows", "darwin"} {
+		for _, arch := range []string{"amd64", "arm64"} {
+			t.Run(goos+"-"+arch, func(t *testing.T) {
+				for _, args := range [][]string{{"build", "./..."}, {"vet", "./..."}} {
+					cmd := exec.Command(goBin, args...)
+					cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+arch, "CGO_ENABLED=0")
+					if out, err := cmd.CombinedOutput(); err != nil {
+						t.Fatalf("go %s for %s/%s: %v\n%s", strings.Join(args, " "), goos, arch, err, out)
+					}
+				}
+			})
+		}
 	}
 }

@@ -81,6 +81,10 @@ rig-roll runs on macOS, on Linux, and on Windows inside WSL (Windows Subsystem f
     go test ./... && go vet ./...
     go build -o ~/.local/bin/rig-roll .
 
+`go test` also builds and vets rig-roll for Linux, Windows and macOS (amd64, arm64); `go test -short` skips that.
+
+`scripts/linux-test.sh` runs the tests in a Linux container with Node (needs Docker); any arguments go to `go test`.
+
 To see new work, build again, then run `rig-roll stop` and `rig-roll up`. The running server keeps using the old program until you restart it. Work done on a branch shows only after it is merged into the branch you build from.
 
 The design is in `docs/superpowers/specs/`; the agreed look is `docs/mockup/hub-and-factory.dc.html`.

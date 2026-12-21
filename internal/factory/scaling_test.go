@@ -48,6 +48,23 @@ func waitLine(t *testing.T, f *Factory, line string) {
 	}
 }
 
+// waitAnyLine waits for one of the lines and returns the one it found.
+func waitAnyLine(t *testing.T, f *Factory, lines ...string) string {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		for _, l := range lines {
+			if hasLine(f, l) {
+				return l
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("none of the Team size lines %q in %q", lines, sizeLog(f))
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
 func copiesOf(f *Factory, role string) string {
 	for _, r := range f.Scale().Roles {
 		if r.Name == role {
@@ -295,5 +312,15 @@ func TestALeadPinEndsByItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitLine(t, f, "Builder is back to rig-roll decides: the Lead's fixed number ended, as nothing waited for Builder for 0.1 seconds.")
-	waitLine(t, f, "Stopped Builder-2: idle for 0.1 seconds.")
+	// Either copy may be the one idle long enough first: Builder-2 starts
+	// a little later, and on a slow machine Builder-1 gets there first.
+	one, two := "Stopped Builder-1: idle for 0.1 seconds.", "Stopped Builder-2: idle for 0.1 seconds."
+	got := waitAnyLine(t, f, one, two)
+	other := two
+	if got == two {
+		other = one
+	}
+	if hasLine(f, other) {
+		t.Fatalf("both copies stopped, lowest is 1: %q", sizeLog(f))
+	}
 }
