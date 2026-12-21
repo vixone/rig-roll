@@ -39,8 +39,8 @@ const CSP = "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-i
 
 // Server answers the page.
 type Server struct {
-	Hub   *hub.Hub
-	Host  string // the address the page is reached at, e.g. 127.0.0.1:4600
+	Hub  *hub.Hub
+	Host string // the address the page is reached at, e.g. 127.0.0.1:4600
 	// AllowHost is the address the browser uses when it is not Host: in a
 	// container the server listens inside and the browser comes through a
 	// published port (serve --allow-host). Host stays served, for the
@@ -49,8 +49,8 @@ type Server struct {
 	// Container says the server runs inside Docker (RIGROLL_DOCKER=1): the
 	// page then says what works another way there.
 	Container bool
-	Token string // for the command line's stop
-	Stop  func() // called by POST /api/shutdown
+	Token     string // for the command line's stop
+	Stop      func() // called by POST /api/shutdown
 	// Builder is the hub's builder agent; its tools call back with
 	// BuilderToken.
 	Builder      *builder.Builder
