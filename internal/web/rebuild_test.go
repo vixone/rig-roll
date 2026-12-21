@@ -52,6 +52,8 @@ func (u *fakeUpdater) Status() update.Status {
 	return update.Status{State: st, Output: u.output, Newer: -1}
 }
 
+func (u *fakeUpdater) State() string { return u.Status().State }
+
 func (u *fakeUpdater) count() int { u.mu.Lock(); defer u.mu.Unlock(); return u.calls }
 
 // startSelf runs a server whose hub knows rig-roll's checkout, with the

@@ -74,6 +74,10 @@ type action struct {
 	// activity line after "The Lead ", without the reason.
 	run func(c *actCtx) (string, error)
 	did func(c *actCtx) string
+	// want is what the Lead asks for on the owner's approve card, in the
+	// present tense ("update the team's definition from factory/"); every
+	// action that can ask has one. did stays the past-tense activity line.
+	want func(c *actCtx) string
 }
 
 func (a *action) key() string {
@@ -410,6 +414,9 @@ func init() {
 			},
 			did: func(c *actCtx) string {
 				return "changed the money settings (" + strings.Join(configFields(c.a.ConfigPatch), ", ") + ")"
+			},
+			want: func(c *actCtx) string {
+				return "change the money settings (" + strings.Join(configFields(c.a.ConfigPatch), ", ") + ")"
 			}},
 		{Name: "settings.auto", Tool: "team_settings", Verb: "auto", Route: "PATCH /api/f/{id}/config",
 			Say: "switch auto mode on or off", Ask: "Auto mode decides what you are asked at all.",
@@ -424,6 +431,12 @@ func init() {
 					return "switched auto mode on"
 				}
 				return "switched auto mode off"
+			},
+			want: func(c *actCtx) string {
+				if c.a.Auto != nil && *c.a.Auto {
+					return "switch auto mode on"
+				}
+				return "switch auto mode off"
 			}},
 		{Name: "settings.lead_free", Tool: "team_settings", Verb: "lead_free", Route: "PATCH /api/f/{id}/config", Always: true,
 			Say: "change what the Lead may do without asking", Ask: "It is your choice what the Lead does without you.",
@@ -435,7 +448,8 @@ func init() {
 				}
 				return c.s.patchConfigFor(c.f, factory.ConfigPatch{LeadFree: c.a.LeadFree})
 			},
-			did: func(c *actCtx) string { return "changed what it may do without asking" }},
+			did:  func(c *actCtx) string { return "changed what it may do without asking" },
+			want: func(c *actCtx) string { return "change what the Lead may do without asking" }},
 		{Name: "settings.model_fallback", Tool: "team_settings", Verb: "model_fallback", Route: "PATCH /api/f/{id}/config",
 			Say: "set the fallback of an Anthropic model with a usage limit of its own (Fable): model, fallback, percent of its limit to switch at, on",
 			run: func(c *actCtx) (string, error) {
@@ -467,6 +481,12 @@ func init() {
 					return "updated the team's definition from " + firstOf(c.a.Dir, "factory/") + ", prompts included"
 				}
 				return "updated the team's definition from " + firstOf(c.a.Dir, "factory/")
+			},
+			want: func(c *actCtx) string {
+				if c.a.Prompts {
+					return "update the team's definition from " + firstOf(c.a.Dir, "factory/") + ", prompts included"
+				}
+				return "update the team's definition from " + firstOf(c.a.Dir, "factory/")
 			}},
 		{Name: "settings.def_undo", Tool: "team_settings", Verb: "definition_undo", Route: "POST /api/f/{id}/definition/undo",
 			Say: "undo the last update of the team's definition", Undo: "update the team's definition again",
@@ -479,7 +499,8 @@ func init() {
 				go c.s.Hub.Remove(id)
 				return "The team is being removed from rig-roll. Its files stay in the project.", nil
 			},
-			did: func(c *actCtx) string { return "removed the team from rig-roll" }},
+			did:  func(c *actCtx) string { return "removed the team from rig-roll" },
+			want: func(c *actCtx) string { return "remove the whole team from rig-roll (its files stay)" }},
 
 		// --- links to other teams ---
 		{Name: "hub.links.add", Key: factory.ActLinks, Tool: "team_links", Verb: "add", Route: "POST /api/links",
@@ -493,7 +514,8 @@ func init() {
 				}
 				return "Added the link " + l.ID + ".", nil
 			},
-			did: func(c *actCtx) string { return "linked " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To }},
+			did:  func(c *actCtx) string { return "linked " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To },
+			want: func(c *actCtx) string { return "link " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To }},
 		{Name: "hub.links.ask", Key: factory.ActLinks, Tool: "team_links", Verb: "ask", Route: "PATCH /api/links/{link}",
 			Say: "say whether a link asks first", Ask: "It reaches past this team.",
 			run: func(c *actCtx) (string, error) {
@@ -505,7 +527,13 @@ func init() {
 				}
 				return "Changed the link " + c.a.Link + ".", nil
 			},
-			did: func(c *actCtx) string { return "changed the link " + c.a.Link }},
+			did: func(c *actCtx) string { return "changed the link " + c.a.Link },
+			want: func(c *actCtx) string {
+				if c.a.Ask != nil && !*c.a.Ask {
+					return "let the link " + c.a.Link + " pass work on without asking first"
+				}
+				return "make the link " + c.a.Link + " ask first"
+			}},
 		{Name: "hub.links.prompt", Key: factory.ActLinks, Tool: "team_links", Verb: "prompt", Route: "PATCH /api/links/{link}",
 			Say: "change what a link tells the other team's Lead", Ask: "It reaches past this team.",
 			run: func(c *actCtx) (string, error) {
@@ -514,7 +542,8 @@ func init() {
 				}
 				return "Changed the prompt of the link " + c.a.Link + ".", nil
 			},
-			did: func(c *actCtx) string { return "changed the prompt of the link " + c.a.Link }},
+			did:  func(c *actCtx) string { return "changed the prompt of the link " + c.a.Link },
+			want: func(c *actCtx) string { return "change what the link " + c.a.Link + " tells the other team's Lead" }},
 		{Name: "hub.links.remove", Key: factory.ActLinks, Tool: "team_links", Verb: "remove", Route: "DELETE /api/links/{link}",
 			Say: "remove a link", Ask: "It reaches past this team.",
 			run: func(c *actCtx) (string, error) {
@@ -523,7 +552,8 @@ func init() {
 				}
 				return "Removed the link " + c.a.Link + ".", nil
 			},
-			did: func(c *actCtx) string { return "removed the link " + c.a.Link }},
+			did:  func(c *actCtx) string { return "removed the link " + c.a.Link },
+			want: func(c *actCtx) string { return "remove the link " + c.a.Link }},
 
 		// --- a setting only: Yes on a merge card (team_card answer) ---
 		{Name: factory.ActMerge, Say: "say Yes on merge cards", Ask: "A merge changes your checkout; auto mode already says Yes when the check passed and the branch does not go into main."},
@@ -660,16 +690,42 @@ func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (s
 	}
 	if a.Ask != "" && (a.Always || !f.LeadMay(a.key())) {
 		q := a.Say
-		if a.did != nil {
-			q = a.did(c)
+		if a.want != nil {
+			q = a.want(c)
 		}
 		ev := []string{"Why it asks you: " + a.Ask}
+		if a.Name == "settings.def_update" {
+			ev = append(ev, defEvidence(c)...)
+		}
 		if !a.Always {
 			ev = append(ev, "To let the Lead do this without asking, turn on \""+capital(askByKey(a.key()).Say)+"\" under \"The Lead may do without asking\" in Settings.")
 		}
 		return f.AskApproval(a.Name, q, c.reason(), string(raw), ev)
 	}
 	return s.runAction(c, a)
+}
+
+// defEvidence says on a definition update's approve card which files would
+// change. When the preview fails it says nothing: the update itself reports
+// the error after a Yes.
+func defEvidence(c *actCtx) []string {
+	files, err := c.f.DefinitionFiles(c.a.Dir, c.a.Prompts)
+	if err != nil {
+		return nil
+	}
+	if len(files) == 0 {
+		return []string{"Nothing would change."}
+	}
+	return append([]string{"These files would change:"}, capFiles(files)...)
+}
+
+// capFiles keeps at most five lines and says how many more there are.
+func capFiles(lines []string) []string {
+	const most = 5
+	if len(lines) <= most {
+		return lines
+	}
+	return append(append([]string{}, lines[:most]...), fmt.Sprintf("and %d more", len(lines)-most))
 }
 
 // runAction does an action and puts its line in the team's activity.

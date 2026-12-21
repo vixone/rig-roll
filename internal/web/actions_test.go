@@ -312,7 +312,7 @@ func TestApproveCards(t *testing.T) {
 	if again := e.lead("team_settings", reworded); !strings.Contains(again, "waits on the owner already, on card "+card) {
 		t.Fatalf("reworded call: %s", again)
 	}
-	e.activity("The Lead asks you to approve: changed the money settings (daily limit $25) (" + card + "). Reason: a long run today")
+	e.activity("The Lead asks you to approve: change the money settings (daily limit $25) (" + card + "). Reason: a long run today")
 	e.refused("team_card", map[string]any{"action": "answer", "card": card, "answer": "yes", "reason": "x"}, "Only the owner answers it")
 	e.refused("card_answer", map[string]any{"card": card, "answer": "yes"}, "Only the owner answers it")
 	// Auto mode leaves it for the owner.

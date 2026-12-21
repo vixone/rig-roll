@@ -45,6 +45,9 @@ func fn(t *testing.T, src, name string) string {
 	t.Helper()
 	i := strings.Index(src, "\nfunction "+name+"(")
 	if i < 0 {
+		i = strings.Index(src, "\nasync function "+name+"(")
+	}
+	if i < 0 {
 		t.Fatalf("no function %s", name)
 	}
 	first := src[i+1 : i+1+strings.Index(src[i+1:], "\n")]
@@ -353,7 +356,7 @@ console.log(JSON.stringify([originText({ factory: 'notes', factoryName: 'notes-r
 
 func TestTasksInLineComeFirstWithTheirMoves(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "lineOrder") + fn(t, src, "lineMoves") + fn(t, src, "lineTag") + `
+	js := "const SL = { open: ['Open'] };\nconst ENDED = {};\n" + fn(t, src, "slOf") + fn(t, src, "lineOrder") + fn(t, src, "lineMoves") + fn(t, src, "lineTag") + `
 const items = [{ id: 'T-6' }, { id: 'T-5', queue: 2 }, { id: 'T-4' }, { id: 'T-3', queue: 1 }, { id: 'T-2', queue: 3 }, { id: 'T-1' }];
 const order = lineOrder(items).map((it) => it.id).join(' ');
 const m = (id) => JSON.stringify(lineMoves(items, id));
@@ -1502,5 +1505,27 @@ console.log('|' + checkBox({ check: { ok: true, command: 'true', seconds: 1, com
 	}
 	if strings.Contains(parts[1], "stopped by a restart") {
 		t.Fatalf("a finished check shows the line: %s", parts[1])
+	}
+}
+
+// Items waiting on the owner come first in the list, above the line and
+// above newer open and done items; one waiting on the Lead is not lifted.
+func TestItemsWaitingOnYouComeFirst(t *testing.T) {
+	src := pageScript(t)
+	js := "const SL = { open: ['Open'], waiting: ['Waiting on you'], done: ['Done'] };\nconst ENDED = {};\n" +
+		fn(t, src, "slOf") + fn(t, src, "lineOrder") + `
+const items = [
+  { id: 'T-9', state: 'open' },
+  { id: 'T-8', state: 'done' },
+  { id: 'C-7', state: 'waiting', decisions: [{ to: 'lead' }] },
+  { id: 'T-6', state: 'open', queue: 1 },
+  { id: 'C-5', state: 'waiting', decisions: [{ to: 'you' }] },
+  { id: 'T-4', state: 'waiting' },
+];
+console.log(lineOrder(items).map((it) => it.id + ':' + slOf(it)[0]).join(', '));
+`
+	want := "C-5:Waiting on you, T-4:Waiting on you, T-6:Open, T-9:Open, T-8:Done, C-7:Waiting on the Lead"
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 }

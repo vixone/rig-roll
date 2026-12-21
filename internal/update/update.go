@@ -110,6 +110,13 @@ func isRigRoll(dir string) bool {
 	return strings.TrimSpace(first) == "module rigroll"
 }
 
+// State is idle, building, failed or restarting.
+func (u *Updater) State() string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.state
+}
+
 // Status reports the running build against the checkout.
 func (u *Updater) Status() Status {
 	u.mu.Lock()
