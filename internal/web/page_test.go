@@ -331,6 +331,32 @@ console.log(order + ' | ' + m('T-3') + ' ' + m('T-5') + ' ' + m('T-2') + ' ' + m
 	}
 }
 
+// A task that ended with nothing merged does not look like a merged one;
+// a card on the Lead reads so only when no card waits on the owner.
+func TestTheStatePillSaysHowATaskEnded(t *testing.T) {
+	src := pageScript(t)
+	js := "const SL = { open: ['Open'], waiting: ['Waiting on you'], done: ['Done'] };\n" + fn(t, src, "slOf") + `
+const cases = [
+  { state: 'done', ended: 'merged' }, { state: 'done', ended: 'refused' }, { state: 'done', ended: 'not-merged' },
+  { state: 'done', ended: 'nothing-built' }, { state: 'done', ended: 'stopped' }, { state: 'done', ended: 'closed' }, { state: 'done' },
+  { state: 'open', stuck: true }, { state: 'open' },
+  { state: 'waiting', decisions: [{ to: 'lead' }] }, { state: 'waiting', decisions: [{ to: 'lead' }, {}] }, { state: 'waiting', wait: 'lead' },
+];
+console.log(cases.map((c) => slOf(c)[0] + (slOf(c)[1] === '#FBBF24' ? '!' : '')).join(', '));
+`
+	if !strings.Contains(src, "const ENDED = ") {
+		t.Fatal("the page has no ENDED words")
+	}
+	js = "const ENDED = " + strings.SplitN(strings.SplitN(src, "const ENDED = ", 2)[1], "\n", 2)[0] + "\n" + js
+	want := "Merged, Not merged!, Not merged!, Nothing built!, Stopped!, Closed!, Done, Not in line!, Open, Waiting on the Lead, Waiting on you, Waiting on the Lead"
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	if !strings.Contains(src, "'Run it'") {
+		t.Fatal("the page has no Run it button")
+	}
+}
+
 // tagJS is an h() that prints tags and leaves out styles and handlers.
 const tagJS = `
 function h(tag, props, ...kids) {

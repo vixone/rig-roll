@@ -60,6 +60,9 @@ func TestStopQueuedTask(t *testing.T) {
 	if !hasBlock(c, "Stopped by you.") {
 		t.Fatal("no rig-roll line says who stopped it")
 	}
+	if c.Ended != EndStopped {
+		t.Fatalf("a stopped task ended %q", c.Ended)
+	}
 	f.Stop("analyst")
 }
 

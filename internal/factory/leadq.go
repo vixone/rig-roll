@@ -49,6 +49,9 @@ func driven(kind string) bool {
 	return false
 }
 
+// turnStep is the step of a run at which each kind of driven turn is asked.
+var turnStep = map[string]string{"size": "size", "gate": "gates", "route": "route", "report": "report", "stage": "work"}
+
 // kindWords names a kind of turn for the page.
 var kindWords = map[string]string{
 	"size": "size check", "gate": "gate question", "route": "route choice", "report": "report",
@@ -86,6 +89,11 @@ func (f *Factory) dropOrphanTurns() {
 	kept := f.st.LeadQueue[:0]
 	for _, t := range f.st.LeadQueue {
 		if driven(t.Kind) && !inList(f.st.Queue, t.Task) {
+			continue
+		}
+		if it := f.items[t.Task]; driven(t.Kind) && it != nil && it.Run != nil && turnStep[t.Kind] != it.Run.Step {
+			// The task goes on at another step, which asks the Lead
+			// something else: this turn would wait for ever.
 			continue
 		}
 		kept = append(kept, t)
@@ -177,6 +185,13 @@ func (f *Factory) leadLoop() {
 		// A change in the team's size since the Lead's last turn is told
 		// at the start of this one, never in a turn of its own.
 		team := f.leadTeamLine()
+		if cards := f.leadCardsLine(); cards != "" {
+			// A card on the owner is told once, in the next turn.
+			if team != "" {
+				team += "\n"
+			}
+			team += cards
+		}
 		if team != "" {
 			f.saveState()
 			team += "\n\n"

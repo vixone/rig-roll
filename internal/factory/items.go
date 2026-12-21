@@ -47,6 +47,12 @@ type Item struct {
 	Origin *Origin `json:"origin,omitempty"`
 	// MergeCommit is the owner's branch head right after rig-roll merged.
 	MergeCommit string `json:"mergeCommit,omitempty"`
+	// Ended is how a finished task ended (EndMerged, EndRefused, ...), so
+	// the page tells a merged task from one that ended with nothing merged.
+	Ended string `json:"ended,omitempty"`
+	// Stuck is set only on the copy Item returns: the task is open, yet
+	// neither running, in line, stopped nor waiting on a card (stuck.go).
+	Stuck bool `json:"stuck,omitempty"`
 }
 
 // Block is one message in an item's read view.
@@ -105,11 +111,16 @@ type ItemSummary struct {
 	// LeadWait says the task waits for a turn of the Lead, in plain words:
 	// "Waiting for the Lead: route choice (2 ahead)."
 	LeadWait string `json:"leadWait,omitempty"`
+	// Ended is how a finished task ended; Stuck that an open task is not in
+	// line and nothing will run it.
+	Ended string `json:"ended,omitempty"`
+	Stuck bool   `json:"stuck,omitempty"`
 }
 
 func (it *Item) summary() *ItemSummary {
-	s := &ItemSummary{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent, Updated: it.Updated}
-	if d := it.pending(); d != nil && d.To == "lead" {
+	s := &ItemSummary{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent, Updated: it.Updated, Ended: it.Ended}
+	if d := it.pending(); d != nil && d.To == "lead" && it.ownerPending() == nil {
+		// Only when no card waits on the owner: "Waiting on you" wins.
 		s.Wait = "lead"
 	}
 	return s
@@ -161,6 +172,9 @@ func (f *Factory) loadItems() error {
 			f.log.add(Event{Kind: "error", Text: "The item file " + e.Name() + " is damaged and was skipped: " + err.Error()})
 			continue
 		}
+		if it.Ended == "" {
+			it.Ended = endedOf(&it)
+		}
 		f.items[it.ID] = &it
 	}
 	return nil
@@ -189,6 +203,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 	}
 	c := *it
 	c.Active = f.activeOf(it)
+	c.Stuck = f.stuckOf(it)
 	c.Blocks = append([]Block(nil), it.Blocks...)
 	c.Decisions = nil
 	for _, d := range it.Decisions {
@@ -357,15 +372,23 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 				// A task stopped by hand goes on from where it stopped.
 				f.reopen(it, "The owner says:\n"+text)
 				it.Summary = "Continuing at " + where(r) + "."
+			case it.State == "done" && r.Step != "done":
+				// Closed part way: it goes on from where it was.
+				f.reopen(it, "The owner says:\n"+text)
+				it.Ended, it.Summary = "", "Continuing at "+where(r)+"."
 			case it.State == "done":
 				// A finished conversation reopens and runs again.
-				report := lastFrom(it, lead)
-				r.Notes = append(r.Notes, "This task was finished earlier. The Lead's report then:\n"+report, "The owner now says:\n"+text)
-				r.Step, r.Stage, r.Gate, r.WorkItem, r.Paused = "restart", "", 0, "", ""
-				it.Result, it.MergeCommit = nil, "" // a new record when it ends again
-				r.Visits = map[string]int{}
-				it.State, it.Summary = "open", "Reopened by you."
-				f.enqueue(it.ID)
+				f.restartRun(it, "The owner now says:\n"+text)
+				it.Summary = "Reopened by you."
+			case f.stuckOf(it):
+				// Open, but nothing would run it: the owner's words do.
+				r.Notes = append(r.Notes, "The owner says:\n"+text)
+				if r.Step == "done" {
+					f.restartRun(it)
+				} else {
+					f.reopen(it, "")
+				}
+				it.Summary = "Back in the queue."
 			case r.Paused == "stopped" || r.Paused == "declined":
 				r.Notes = append(r.Notes, "The owner says:\n"+text)
 				f.carryOn(it)
@@ -453,9 +476,19 @@ func (f *Factory) Continue(id string) error {
 		f.mu.Unlock()
 		return fmt.Errorf("There is no item %s.", id)
 	}
+	if f.stuckOf(it) {
+		// Run it, on a task that nothing would run.
+		err := f.backInLine(it, "Put back in line by you.")
+		f.mu.Unlock()
+		if err == nil {
+			f.wakeEngine()
+			f.changed()
+		}
+		return err
+	}
 	if it.Run == nil || (it.Run.Paused != "stopped" && it.Run.Paused != "declined") || it.State == "done" {
 		f.mu.Unlock()
-		return fmt.Errorf("%s has not stopped, so there is nothing to continue.", id)
+		return errNothingToRun(id)
 	}
 	f.carryOn(it)
 	f.saveItem(it)
@@ -552,20 +585,23 @@ func (f *Factory) SetItemState(id, state string) error {
 		f.mu.Lock()
 		return err
 	}
-	if state == "open" && it.Kind == "conversation" && it.Run != nil && it.Run.Step != "done" && it.State == "done" && (it.Run.Paused == "stopped" || it.Run.Paused == "closed") {
-		f.reopen(it, "The owner stopped this task earlier and has now reopened it. Go on from where the work stopped; what was done before is on the branch.")
-		it.Summary = "Reopened by you. Back in the queue."
-		if it.pending() != nil {
-			it.State = "waiting"
+	if state == "open" && it.Kind == "conversation" {
+		// Reopen always puts the task back in line: a task set open with
+		// nothing to run it would be stuck (stuck.go).
+		if it.State != "done" && !f.stuckOf(it) {
+			return fmt.Errorf("%s is open already.", id)
 		}
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Reopened by you. " + it.ID + " is back in the queue and goes on at " + where(it.Run) + ".", At: now()})
-		f.saveItem(it)
-		f.saveState()
+		if err := f.backInLine(it, "Reopened by you."); err != nil {
+			return err
+		}
 		defer f.wakeEngine()
 		return nil
 	}
 	if state == "done" {
 		it.State, it.Summary = "done", "Closed by you."
+		if it.Kind == "conversation" && it.Ended == "" {
+			it.Ended = EndClosed
+		}
 		if it.Run != nil && !f.isActive(id) {
 			f.dequeue(id)
 			it.Run.Paused = "closed"
@@ -723,6 +759,18 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 		if foldDo, err = f.foldAnswer(it, d, answer); err != nil {
 			f.mu.Unlock()
 			return err
+		}
+		if answer == "yes" {
+			// The change is made first; Yes is recorded only once it
+			// worked, so a change that failed is offered again.
+			f.mu.Unlock()
+			err := f.fold(d.From, d.Into)
+			f.mu.Lock()
+			if err = f.foldDone(it, d, err); err != nil {
+				f.mu.Unlock()
+				f.changed()
+				return err
+			}
 		}
 	}
 	d.Answer, d.Text, d.AnsweredAt, d.By, d.To = answer, text, now(), by, ""

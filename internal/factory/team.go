@@ -189,6 +189,16 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 		return "", err
 	}
 	conv := f.currentConversation(src, about)
+	skip := ""
+	if direct == nil && dstRole == src.role {
+		// To its own role: never to itself. The copy on the task is the
+		// sender, so there is no one else to give it to.
+		skip = src.Copy
+		if conv != nil && f.busy[src.Copy] == conv.ID {
+			f.mu.Unlock()
+			return "", errors.New("That is you.")
+		}
+	}
 	prefix := ""
 	if conv != nil {
 		if d := conv.pending(); d != nil && d.Kind == "talk" {
@@ -250,7 +260,7 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 			direct.mu.Unlock()
 		}
 	default:
-		queued, err := f.deliver(to, idOf(conv), msg, "", nil)
+		queued, err := f.deliverFrom(to, idOf(conv), msg, "", nil, skip)
 		if err != nil {
 			return "", err
 		}
@@ -422,7 +432,7 @@ func (f *Factory) UpdateItem(member, id, state, summary string) (string, error) 
 	case "":
 	case "open", "done":
 		if it.Kind == "conversation" {
-			return "", errors.New("Tasks are opened and closed by the owner and by rig-roll's run, not by tools.")
+			return "", errors.New("Tasks are opened and closed by the owner and by rig-roll's run, not by item_update. To close a task that is stuck out of line, use task_stop.")
 		}
 		it.State = state
 	default:

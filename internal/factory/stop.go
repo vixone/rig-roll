@@ -67,7 +67,7 @@ func (f *Factory) stopTask(id, who, reason string) error {
 	r := it.Run
 	f.dequeue(id)
 	r.Paused = "stopped"
-	it.State = "done"
+	it.State, it.Ended = "done", EndStopped
 	for _, d := range it.Decisions {
 		if d.Answer == "" && !d.Withdrawn {
 			d.Withdrawn = true
@@ -135,7 +135,7 @@ func (f *Factory) reopen(it *Item, note string) {
 	}
 	r.Paused = ""
 	f.st.Config.StoppedOn = ""
-	it.State = "open"
+	it.State, it.Ended = "open", ""
 	f.enqueue(it.ID)
 }
 
@@ -154,6 +154,18 @@ func (f *Factory) StopTask(member, id, reason string) (string, error) {
 	if it.Kind != "conversation" {
 		return "", fmt.Errorf("%s is a piece of work, not a task. Stop the task it belongs to.", id)
 	}
+	f.mu.Lock()
+	if !stoppable(it) && it.State != "done" && !f.isActive(id) {
+		// Open, but there is no run to stop: a stuck task. The Lead may
+		// close it; it still cannot merge.
+		f.closeTask(it, "the Lead", reason)
+		f.mu.Unlock()
+		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "The Lead closed " + id + "."})
+		f.wakeEngine()
+		f.changed()
+		return "Closed " + id + ". Nothing was merged; its branch is kept. The owner sees your reason.", nil
+	}
+	f.mu.Unlock()
 	if err := f.stopTask(id, "the Lead", reason); err != nil {
 		return "", err
 	}

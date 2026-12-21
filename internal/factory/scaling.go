@@ -95,6 +95,9 @@ func (f *Factory) scaleLoop() {
 	}
 }
 
+// scalePass is the loop's decision; a test may put another in its place.
+var scalePass = Scale
+
 // scaleOnce is one pass of the loop, carried out.
 func (f *Factory) scaleOnce() {
 	f.mu.Lock()
@@ -102,7 +105,7 @@ func (f *Factory) scaleOnce() {
 		f.mu.Unlock()
 		return
 	}
-	out := Scale(f.scaleInput(time.Now()))
+	out := scalePass(f.scaleInput(time.Now()))
 	changed := false
 	for _, u := range out.Unpins {
 		delete(f.st.Pins, u.Role)
@@ -112,8 +115,8 @@ func (f *Factory) scaleOnce() {
 	var gone []*Member
 	for _, s := range out.Stops {
 		m := f.copyNamed(s.Copy)
-		if m == nil || m.Name == f.def.Foreman || f.stageOrTurn(m) {
-			continue // it took work since the pass looked
+		if m == nil || m.Name == f.def.Foreman || f.stageOrTurn(m) || f.ownCardOpen(m) {
+			continue // it took work, or asked a question, since the pass looked
 		}
 		f.dropCopy(m)
 		gone = append(gone, m)
@@ -497,7 +500,12 @@ func (f *Factory) teamLine(since int) string {
 		}
 		if last != "" {
 			last = strings.TrimSuffix(strings.TrimSuffix(last, "."), " for "+label)
-			p += " (" + strings.ToLower(last[:1]) + last[1:] + ")"
+			if !strings.HasPrefix(last, label) {
+				// "Started Builder-2: ..." reads on as "started Builder-2";
+				// a line that starts with the role's name keeps it as written.
+				last = strings.ToLower(last[:1]) + last[1:]
+			}
+			p += " (" + last + ")"
 		}
 		parts = append(parts, p)
 	}
