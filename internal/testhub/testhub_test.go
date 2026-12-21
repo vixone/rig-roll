@@ -2,7 +2,9 @@ package testhub
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -127,8 +129,77 @@ func TestTheTestHubStartsOnAFreePortWithItsOwnData(t *testing.T) {
 	if !strings.Contains(string(b), "Test team") {
 		t.Fatalf("the test hub has no test team: %s", b)
 	}
+	// A new test hub starts with seed tasks and notes.
+	var fid struct {
+		Factories []struct{ ID string } `json:"factories"`
+	}
+	json.Unmarshal(b, &fid)
+	resp, err = http.Get(h.URL + "/api/hub")
+	if err == nil {
+		json.NewDecoder(resp.Body).Decode(&fid)
+		resp.Body.Close()
+	}
+	if len(fid.Factories) == 0 {
+		t.Fatal("no factory id")
+	}
+	body := func(path string) string {
+		resp, err := http.Get(h.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var buf strings.Builder
+		io.Copy(&buf, resp.Body)
+		return buf.String()
+	}
+	if got := body("/api/f/" + fid.Factories[0].ID); !strings.Contains(got, seedTasks[0]) || !strings.Contains(got, seedTasks[3]) {
+		t.Errorf("the seed tasks are missing: %.400s", got)
+	}
+	if got := body("/api/f/" + fid.Factories[0].ID + "/members/builder/notes"); !strings.Contains(got, "go vet") {
+		t.Errorf("the seed notes are missing: %s", got)
+	}
 	h.Stop()
 	if h.Alive() {
 		t.Fatal("the test hub did not stop")
+	}
+}
+
+// The seed tasks go in as the owner's page would send them: to the Lead, as
+// new tasks, with the page's Origin.
+func TestSeedTasksGoToTheLeadWithThePagesOrigin(t *testing.T) {
+	var got []string
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/hub" {
+			w.Write([]byte(`{"factories":[{"id":"f1"}]}`))
+			return
+		}
+		var in struct {
+			Member, Text string
+			New          bool
+		}
+		json.NewDecoder(r.Body).Decode(&in)
+		if r.URL.Path != "/api/f/f1/say" || r.Header.Get("Origin") != srv.URL || in.Member != "lead" || !in.New {
+			w.WriteHeader(403)
+			return
+		}
+		got = append(got, in.Text)
+		w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+	if err := seedTasksAt(srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(seedTasks) {
+		t.Fatalf("tasks %v", got)
+	}
+	dir := t.TempDir()
+	if err := writeNotes(dir); err != nil {
+		t.Fatal(err)
+	}
+	var ns []struct{ ID, Text string }
+	b, _ := os.ReadFile(filepath.Join(dir, ".rig-roll", "notes", "builder.json"))
+	if json.Unmarshal(b, &ns) != nil || len(ns) != 3 || ns[0].ID != "N-1" {
+		t.Fatalf("notes %s", b)
 	}
 }

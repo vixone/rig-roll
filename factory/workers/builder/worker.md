@@ -1,7 +1,7 @@
 ---
 workerRole: implement
 x-rig-roll:
-  extras: [browser, checks, git]
+  extras: [browser, checks, git, web]
   scale:
     lowest: 1
     highest: 3

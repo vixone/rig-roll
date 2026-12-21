@@ -24,10 +24,17 @@ var ExtraTools = map[string][]string{
 	"checks":  {"run_checks"},         // go test and go vet in the member's folder
 	"git":     {"git_view"},           // git log, diff and status, read only
 	"design":  {"design"},             // the owner's impeccable skill, for mocks the owner picks from
+	"writing": {},                     // the owner's writing-for-agents skill, no tool (webextras.go)
+	"web":     WebToolNames,           // the owner's pi-web-access package (webextras.go)
 }
 
+// WebToolNames are the tools pi-web-access registers that the extra "web"
+// gives: search, page fetch, stored results, and the loader that turns
+// them on when Pi starts them inactive. Its source_check is left out.
+var WebToolNames = []string{"web_search", "fetch_content", "get_search_content", "web_enable"}
+
 // extraOrder is the order extras are listed in, for stable arguments.
-var extraOrder = []string{"browser", "checks", "git", "design"}
+var extraOrder = []string{"browser", "checks", "git", "design", "writing", "web"}
 
 // workerExt is a worker's x-rig-roll settings in its worker.md.
 type workerExt struct {
