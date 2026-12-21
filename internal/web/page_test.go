@@ -1410,3 +1410,30 @@ console.log([dump(none), dump(mac), dump(shown), dump(noFac), asText].join(' | '
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 }
+
+// T-80: while it rebuilds, the window names the step it is on and how long
+// it has taken, so a slow step shows.
+func TestTheRebuildNamesItsStep(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "rebuildStep") + fn(t, src, "rebuildPhase") + `
+const at = (step, state, secs) => rebuildStep({ state: state, step: step }, secs);
+console.log([
+  at('Building', 'building', 0),
+  at('Building', 'building', 14),
+  at('', 'building', 3),
+  at('Stopping 3 members', 'restarting', 5),
+  at('', 'restarting', 1),
+  at('Starting', 'restarting', 2),
+  rebuildPhase('Building'), rebuildPhase('Stopping 1 member and 1 check'), rebuildPhase('Stopping'), rebuildPhase('Starting'),
+].join(' | '));`
+	got := node(t, js)
+	want := "Building… | Building… 14 s | Building… 3 s | Stopping 3 members… 5 s | Restarting… | Starting… 2 s | 0 | 1 | 1 | 2"
+	if got != want {
+		t.Fatalf("got  %q\nwant %q", got, want)
+	}
+	for _, s := range []string{"rebuildStep(a, stepSecs(", "'Starting'", "app-steps"} {
+		if !strings.Contains(src, s) {
+			t.Errorf("the page lacks %q", s)
+		}
+	}
+}

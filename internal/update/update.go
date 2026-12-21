@@ -41,7 +41,10 @@ type Status struct {
 	Newer int  `json:"newer"`
 	Dirty bool `json:"dirty,omitempty"` // the checkout has uncommitted changes
 	// State is idle, building, failed or restarting.
-	State  string `json:"state"`
+	State string `json:"state"`
+	// Step names, in plain words, what a rebuild is doing now: Building,
+	// then the restart's steps (Stopping 3 members, Starting).
+	Step   string `json:"step,omitempty"`
 	Output string `json:"output,omitempty"` // the end of a failed build's output
 	Error  string `json:"error,omitempty"`  // why updating is not possible
 }
@@ -55,7 +58,15 @@ type Updater struct {
 
 	mu     sync.Mutex
 	state  string
+	step   string
 	output string
+}
+
+// SetStep names the step a restart is on, for the page.
+func (u *Updater) SetStep(step string) {
+	u.mu.Lock()
+	u.step = step
+	u.mu.Unlock()
 }
 
 // New finds the running build and its checkout. sourceFile is a file of
@@ -102,7 +113,7 @@ func isRigRoll(dir string) bool {
 // Status reports the running build against the checkout.
 func (u *Updater) Status() Status {
 	u.mu.Lock()
-	st := Status{Running: u.Running, Source: u.Source, State: u.state, Output: u.output, Newer: -1}
+	st := Status{Running: u.Running, Source: u.Source, State: u.state, Step: u.step, Output: u.output, Newer: -1}
 	u.mu.Unlock()
 	if u.Source == "" {
 		st.Error = "rig-roll does not know where its source is. Build it once by hand from its checkout: go build -o " + u.Exe + " ."
@@ -152,7 +163,7 @@ func (u *Updater) Rebuild() error {
 		u.mu.Unlock()
 		return ErrBusy
 	}
-	u.state, u.output = "building", ""
+	u.state, u.step, u.output = "building", "Building", ""
 	u.mu.Unlock()
 	go u.build(goBin)
 	return nil
@@ -167,19 +178,23 @@ func (u *Updater) build(goBin string) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, goBin, "build", "-o", next, ".")
 	cmd.Dir = u.Source
+	start := time.Now()
 	out, err := cmd.CombinedOutput()
 	if err == nil {
 		err = u.swap(next)
+	}
+	if err == nil {
+		fmt.Println(time.Now().Format(time.RFC3339), "built in", time.Since(start).Round(100*time.Millisecond))
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if err != nil {
 		os.Remove(next)
-		u.state = "failed"
+		u.state, u.step = "failed", ""
 		u.output = tail(strings.TrimSpace(string(out))+"\n"+err.Error(), 4000)
 		return
 	}
-	u.state = "restarting"
+	u.state, u.step = "restarting", "Stopping"
 	if u.Restart != nil {
 		go u.Restart()
 	}
