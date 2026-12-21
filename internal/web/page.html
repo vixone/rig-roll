@@ -364,7 +364,7 @@ const S = {
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   lk: { from: '', to: '', when: 'done', why: '', ask: true, error: '', busy: false },
   exportDir: '', cfgName: null, cfgHandover: null, saved: '',
-  atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleOpen: {}, scaleAsk: null, scale: null, runsOpen: false
+  atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleOpen: {}, scaleAsk: null, scale: null
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Tasks'],
@@ -1157,14 +1157,7 @@ function viewFactory() {
   const mem = cur() || { name: '', displayName: '', role: '' };
   const lk = memberLook(mem);
   const full = S.chatFull, effList = S.showList && !full, showCentre = !full, effChat = S.showChat || full;
-  const pillColor = f.status === 'waiting' ? '#FBBF24' : f.status === 'working' ? '#4ADE80' : '#9AA6BA';
-  const pillBg = f.status === 'waiting' ? 'rgba(251,191,36,.12)' : f.status === 'working' ? 'rgba(74,222,128,.12)' : 'rgba(154,166,186,.12)';
   const tb = (on) => on ? '#1F2A3D' : '#101622';
-  // A working or waiting pill opens what it is about; its title says where it goes.
-  const pillWho = (f.members || []).find((x) => x.name === f.pillMember);
-  // With several tasks running, the pill opens a short list of them.
-  const runs = f.status === 'working' && (f.runs || []).length > 1 ? f.runs : null;
-  const pillGo = runs ? 'Show the running tasks' : !(f.pillMember && f.pillItem) || f.status === 'idle' ? '' : f.status === 'waiting' ? 'Open the decision' : 'Open ' + (pillWho && pillWho.displayName || f.pillMember) + "'s work";
   const heldWho = f.heldItem ? ((f.items || []).find((x) => x.id === f.heldItem) || {}).member || lead() : '';
   return h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
     h('header', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
@@ -1175,15 +1168,8 @@ function viewFactory() {
         f.name, icon(I.down, 14, { stroke: '#9AA6BA', sw: '2.2' })),
       h('span', { class: 'addr mono', style: 'font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px' }, location.host + address()),
       h('div', { style: 'flex: 1' }),
-      h('div', { style: 'position: relative; display: inline-flex; min-width: 0' },
-        h(pillGo ? 'button' : 'span', Object.assign({ style: 'display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: ' + pillColor + '; background: ' + pillBg + '; max-width: 420px' + (pillGo ? '; border: 0; cursor: pointer; font-family: inherit' : '') },
-          pillGo ? { class: 'hv', id: 'status-pill', onclick: runs ? () => { S.runsOpen = !S.runsOpen; render(); } : () => openItem(f.pillMember, f.pillItem), title: runs ? f.activity : pillGo, 'aria-label': pillGo, 'aria-expanded': runs ? String(!!S.runsOpen) : null } : {}),
-          h('span', { class: f.status === 'idle' ? '' : 'live', style: 'width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: ' + pillColor }), h('span', { class: 'ellip' }, f.pill)),
-        runs && S.runsOpen ? h('div', { id: 'runs-list', role: 'menu', style: 'position: absolute; top: 36px; left: 0; z-index: 20; min-width: 240px; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 10px; border: 1px solid #2B3548; background: #131A27; box-shadow: 0 8px 24px rgba(0,0,0,.4)' },
-          runs.map((r) => h('button', { class: 'hv', role: 'menuitem', onclick: () => { S.runsOpen = false; openItem(r.member, r.item); }, style: 'height: 32px; padding: 0 10px; text-align: left; border-radius: 6px; border: 1px solid transparent; background: #131A27; font-size: 13px; white-space: nowrap' }, r.text))) : null),
       f.scaling ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: 'max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + signStyle(f.scaling.state) }, f.scaling.text) : null,
       f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => openItem(heldWho, f.heldItem) : null, style: 'max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); font-family: inherit; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
-      f.leadLine ? h('span', { id: 'lead-line', class: 'ellip', title: f.leadLine, style: 'max-width: 360px; height: 30px; line-height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: #7DB7FF; background: rgba(125,183,255,.12)' }, f.leadLine) : null,
       h('button', { class: 'hv', id: 'auto-toggle', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked', style: 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (f.auto ? '#4ADE80' : '#334056') + '; color: ' + (f.auto ? '#4ADE80' : '#9AA6BA') + '; background: ' + (f.auto ? 'rgba(74,222,128,.12)' : '#101622') }, f.auto ? 'Auto: on' : 'Auto'),
       h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, money(f.spend) + ' today'),
       appButton(),

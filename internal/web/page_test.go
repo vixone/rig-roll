@@ -281,8 +281,8 @@ console.log(sel.value);
 	}
 }
 
-// The status pill opens the member's item in the three columns.
-func TestPillOpensTheItem(t *testing.T) {
+// openItem (the held line, a card) opens the member's item in the three columns.
+func TestOpenItemShowsTheColumns(t *testing.T) {
 	src := pageScript(t)
 	js := `
 let picked = '';
@@ -293,10 +293,7 @@ openItem('reviewer', 'R-17');
 console.log([S.chatFull, S.showList, S.showChat].join() + ' | ' + picked + ' ' + S.open.reviewer + ' ' + S.reveal);
 `
 	if got := node(t, js); got != "false,true,true | reviewer R-17 R-17" {
-		t.Fatalf("after a click on the pill: %s", got)
-	}
-	if !strings.Contains(src, ": () => openItem(f.pillMember, f.pillItem)") {
-		t.Error("the pill does not open its item")
+		t.Fatalf("after openItem: %s", got)
 	}
 }
 
@@ -559,11 +556,11 @@ console.log([levels(a), levels(b), levels(c), /Pi tells which/.test(a), /nearest
 }
 
 // The Lead's queue shows on the page as text: the line of what waits on
-// the Lead in the top bar and on the hub card, and each task's own wait in
-// its line in the list.
+// the Lead on the hub card, and each task's own wait in its line in the
+// list. The top bar no longer shows it (T-69).
 func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
 	src := pageScript(t)
-	for _, want := range []string{"id: 'lead-line'", "}, f.leadLine) : null", "class: 'lead-wait'", "}, it.leadWait) : null"} {
+	for _, want := range []string{"}, f.leadLine) : null", "class: 'lead-wait'", "}, it.leadWait) : null"} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("the page script has no %q", want)
 		}
@@ -791,7 +788,7 @@ func TestThePageShowsScaling(t *testing.T) {
 	for _, want := range []string{
 		"scaleControl(mem, pad),", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
 		"['scale', 'Team size']", "case 'scale': return { body: setScale() };", "if (page === 'scale') loadScale();",
-		"id: 'runs-list'", "openItem(r.member, r.item)", "'/waiting/' + encodeURIComponent(wait) + '/now'",
+		"'/waiting/' + encodeURIComponent(wait) + '/now'",
 		"cfgCap: { teamCap:", "cfgIdle: { idleMinutes:", "cfgSlow: { slowAtPercent:",
 		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
 	} {
@@ -1018,6 +1015,23 @@ console.log(out.join('\n'));
 	for _, want := range []string{"const bad = scaleBad(d, chk)", "scaleHeadline(mem, d)),", "scaleHeadline(m, S.scaleDraft[m.name])", "auto ? errs('lo', 'hi') : null"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
+		}
+	}
+}
+
+// The owner took the working sign and the "waiting on Lead" sign out of the
+// top bar (T-60, T-69): no status pill, no list of running tasks, no Lead
+// line; the scaling sign, Auto, the money and the held line stay.
+func TestTheTopBarHasNoWorkingOrLeadSign(t *testing.T) {
+	src := pageScript(t)
+	for _, gone := range []string{"status-pill", "runs-list", "runsOpen", "pillGo", "f.pill)", "lead-line"} {
+		if strings.Contains(src, gone) {
+			t.Errorf("the page still has %q", gone)
+		}
+	}
+	for _, want := range []string{"id: 'scale-sign'", "id: 'auto-toggle'", "id: 'held-line'", "money(f.spend) + ' today'", "appButton(),"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the top bar lacks %q", want)
 		}
 	}
 }

@@ -230,10 +230,7 @@ New factory
 </button>
 <span class="addr" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px">{{ address }}</span>
 <div style="flex: 1"></div>
-<span style="display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: {{ pillColor }}; background: {{ pillBg }}">
-<span class="live" style="width: 8px; height: 8px; border-radius: 50%; background: {{ pillColor }}"></span>
-{{ pillText }}
-</span>
+<!-- The working sign ("3 working: …", "Idle") was taken out of the top bar at the owner's word (T-60); the member tabs show who works. -->
 <!-- Scaling (T-44): when the scaling loop holds work back, a note in the same words as the held task's line; it opens the first held task. -->
 <!-- Scaling sign (T-46): always shown, worked out by the server; green on, yellow held, grey off. Opens Team size. -->
 <button class="hv" onClick="{{ openScale }}" title="{{ scaleHint }}" style="max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid {{ scaleBorder }}; color: {{ scaleColor }}; background: {{ scaleBg }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ scaleText }}</button>
@@ -1417,10 +1414,6 @@ const feed = baseChat.concat(st.extra[fac.id + ':' + m] || []).map((e) => ({ isS
 atts: (e.atts || []).map((a) => ({ name: a.name, url: a.url, isImage: a.isImage, isFile: !a.isImage })),
 files: (e.files || []).map((f) => ({ path: f, label: st.revealed[f] ? 'Shown in Finder' : 'Show in Finder', reveal: () => this.setState((s) => ({ revealed: Object.assign({}, s.revealed, { [f]: true }) })) })) }));
 
-let pillText = 'Idle', pillColor = '#9AA6BA', pillBg = 'rgba(154,166,186,.12)';
-if (st.replying) { pillText = 'Answering you'; pillColor = '#4ADE80'; pillBg = 'rgba(74,222,128,.12)'; }
-else if (pending) { pillText = 'Waiting on you · 1 decision'; pillColor = '#FBBF24'; pillBg = 'rgba(251,191,36,.12)'; }
-else if (!fac.fresh) { pillText = '3 working: T-4 build, T-5 review, T-6 plan'; pillColor = '#4ADE80'; pillBg = 'rgba(74,222,128,.12)'; }
 
 const mk = fac.id + ':' + m;
 const aboutKey = mk + ':' + (cur0 ? cur0.id : '');
@@ -1663,7 +1656,6 @@ goHome: () => this.setState({ view: 'home' }),
 
 factoryName: fac.name,
 address: '127.0.0.1:4600/f/' + fac.id + '?m=' + m + (cur0 ? '&open=' + cur0.id : ''),
-pillText, pillColor, pillBg,
 openScale: () => this.setState({ settings: 'scale' }),
 scaleText: fac.fresh ? 'Scaling: on · 2 of 6 copies' : 'Scaling: on, held by the team cap of 6 · 6 of 6 copies',
 scaleHint: fac.fresh ? 'rig-roll starts and stops copies of Builder and Reviewer by the work waiting, within each role\'s lowest and highest.' : 'Waiting for Reviewer: the team is at its cap of 6 copies. Raise it in Factory config, or it goes on when a copy is free.',
