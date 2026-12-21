@@ -157,6 +157,9 @@ func (f *Factory) Browser(copy string, c testhub.Call) (string, error) {
 		return "", err
 	}
 	if c.Action == "open" {
+		// A browser left open holds the settings it opened with, which may
+		// name an older test hub's port: open always starts it afresh.
+		f.closeBrowser(m, dir)
 		if err := testhub.WriteConfig(config, "out", allowed); err != nil {
 			return "", err
 		}

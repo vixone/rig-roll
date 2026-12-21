@@ -38,6 +38,9 @@ func TestBrowserArgs(t *testing.T) {
 	if err != nil || strings.Join(a, " ") != "-s=rr-x open http://127.0.0.1:5123/ --config=/c.json" {
 		t.Fatalf("open: %v %v", a, err)
 	}
+	if _, err := args(Call{Action: "fill", Target: "e5", Text: "- a list line"}); err != nil {
+		t.Fatalf("a list line was refused: %v", err)
+	}
 	a, err = args(Call{Action: "screenshot", Name: "settings"})
 	if err != nil || a[len(a)-1] != "--filename="+filepath.Join("/shots", "settings.png") {
 		t.Fatalf("screenshot: %v %v", a, err)
@@ -51,6 +54,7 @@ func TestBrowserArgs(t *testing.T) {
 		{Action: "eval", Code: "() => location.href = 'https://example.com'"},
 		{Action: "eval", Code: "() => window.open('http://x')"},
 		{Action: "click"},
+		{Action: "fill", Target: "e5", Text: "--config=/x"},
 	} {
 		if a, err := args(bad); err == nil {
 			t.Errorf("%+v was let through: %v", bad, a)

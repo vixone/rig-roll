@@ -82,6 +82,9 @@ func CheckURL(raw string, allowed []string) error {
 // leaving finds code in an eval that would take the page somewhere else.
 var leaving = regexp.MustCompile(`(?i)location|window\.open|\bopen\s*\(|https?:|//[a-z0-9.-]+[:/]|\bhref\b|navigate|document\.domain|<iframe|\bsrc\b`)
 
+// flagLike is text playwright-cli would read as an option, not a value.
+var flagLike = regexp.MustCompile(`^--?[A-Za-z]`)
+
 var fileName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$`)
 
 // Args is the playwright-cli command line for a call. session names the
@@ -95,8 +98,8 @@ func Args(session, config, shots string, c Call, allowed []string) ([]string, er
 		if strings.TrimSpace(s) == "" {
 			return fmt.Errorf("Say the %s for %s.", what, c.Action)
 		}
-		if strings.HasPrefix(s, "-") {
-			return fmt.Errorf("The %s may not start with a dash.", what)
+		if flagLike.MatchString(s) {
+			return fmt.Errorf("The %s may not start like an option (-x or --x).", what)
 		}
 		return nil
 	}
@@ -127,8 +130,8 @@ func Args(session, config, shots string, c Call, allowed []string) ([]string, er
 		if err := plain("target", c.Target); err != nil {
 			return nil, err
 		}
-		if strings.HasPrefix(c.Text, "-") {
-			return nil, errors.New("The text may not start with a dash.")
+		if flagLike.MatchString(c.Text) {
+			return nil, errors.New("The text may not start like an option (-x or --x).")
 		}
 		a = append(a, c.Action, c.Target, c.Text)
 	case "type":
