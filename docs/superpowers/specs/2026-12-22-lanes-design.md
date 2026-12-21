@@ -1,6 +1,6 @@
 # Lanes: every task sits in exactly one lane with one owner
 
-Date: 2026-12-22 · Task: T-76 · Status: design, no code yet
+Date: 2026-12-22 · Task: T-76 · Status: design; L1 built in T-89 (section 9 and 10 added then)
 
 The owner wants tasks to move like cards on a Jira board: a task is never
 "stuck", it always sits in exactly one lane, the lane says who must act next,
@@ -220,6 +220,219 @@ for each `Needs`, drag a card to a lane to move it by hand (only to lanes
 the table allows; others are greyed). Note for
 docs/mockup/hub-and-factory.dc.html: add a "Board" button next to the task
 list and a board screen as above; built only after L1–L4.
+
+## 9. Moves by hand
+
+The owner's condition (Dec 21): a move by hand, by the owner or the Lead,
+never breaks the flow of a running task, and every edge case is settled
+here before it is built. Each rule names the build that carries it. Every
+rule that lives in `f.move` is L1.
+
+A hand move is `f.moveByHand(who, id, to, HandMove{Seen, Stage, Need,
+Sure})`: the Lead's `task_move` with `lane` (L1), the owner's board (L5).
+It works under `f.mu`, checks everything first, and changes nothing when
+it refuses; a refusal is one line in moves.log and a plain error to the
+mover.
+
+**a. A copy is mid-stage on the task (L1).** The move first tells the
+mover what stops and changes nothing: "Moving T-5 stops Builder-1's stage
+build. Its work so far stays on the branch. Move it again with sure to go
+on." With `sure` the move ends that stage the way a stop does: the copy's
+turn is ended (`m.stop()` after the lock is let go), the copy and the
+role's wait are let go at once (`releaseTask`), the stage's work item says
+"Stopped.", and what the copy wrote stays in the task's worktree and is
+committed on the branch by the next check or stage. A task has one copy at
+most: `takeMember` gives a task one copy of the stage's role, and the
+move frees it before the task is seated anywhere else. A stage the Lead
+works itself is not cut (its one session is shared); its answer is dropped
+by rule b.
+
+**b. Late answers (L1).** Every move raises `Item.Gen`. The engine notes
+`Gen` before each wait without the lock (a stage's hand-over in
+`tryStage`, a Lead turn for size, brief, gate, route or report, the check,
+the merge, the clash check, the wait for a free copy) and compares after
+it (`f.moved`). An answer from an older count is dropped and logged in
+moves.log ("Dropped a late stage hand-over …", from = to), and the run
+does nothing with it. A run card (gate, limit, route, merge, spend, hand,
+lane) is stamped with the count it was raised at (`Decision.Gen`); an
+answer to a card from an older count is refused and logged. A Lead turn
+waited on by a task that left the `lead` lane is let go (its waiter gets
+`errLeadDropped`), so the Lead's answer reaches no run.
+
+**c. Leaving `owner`, `lead` or `merging` by hand (L1).** The open run card
+is closed with Answer other, text "Moved by hand", `Used` and `Withdrawn`
+(so no step ever acts on it), and the task's Lead turns of the driven
+kinds are dropped (a running one is let go as in b). A member's question
+card (`ask`) and a link card are not the run's: they stay.
+
+**d. The lane the mover saw (L1).** `seen` is required. When the task is
+no longer in it: "T-5 is now in Reviewing." Nothing changes. Two hand moves
+at once are ordered by `f.mu`; the second one fails on `seen`.
+
+**e. `merging` (L1).** While rig-roll merges the branch into the owner's
+checkout (`Item.Merging`, set around `worktree.Merge`, never saved) every
+move is refused: "T-5 is being merged now. Wait for it to end." A running
+check is stopped (each task's check has its own cancel), the task's
+`CheckStopped` is set, and the check runs again when the task comes back
+to `merging` or the review.
+
+**f. Skipping a stage by hand (L1).** A move from a work lane or `lead`
+straight to `merging` writes `Run.Skipped`: the stages the blueprint
+would still have run from where the task was and that did not run. The
+merge card's evidence starts with "Not reviewed: review (Reviewer) did not
+run; T-5 was moved to the merge by hand." (or "Not run: …" for a stage
+that is not a review). `Skipped` is cleared when the task is merged, or
+when it goes back to a work lane.
+
+**g. `done` by hand (L1; needs L4).** `done` by hand means closed, not
+merged: `Ended` closed, the branch kept, the worktree removed, open cards
+closed. A task that needs it stays blocked (§5, L4). Reopening a merged
+task (done → waiting, by hand, Reopen, or a message to it) starts a new run
+on a new branch from today's base (`freshStart`: a new branch name
+`rig-roll/T-5-2-…` when the old one is still there). Reopening a task that
+was not merged goes round the blueprint again on its own branch, as
+today.
+
+**h. `blocked` (L1 rule; L4 needs).** In by hand needs a named need: a
+task that exists, is open and is not the task itself (`need`), kept in
+`Item.Needs`; without one the move is refused ("Name the task T-5 waits
+for."). Out by hand to `waiting` is "start anyway": logged as such, with
+`Needs` kept and still shown. The watchdog moves a blocked task to
+`waiting` once every need is merged (the rule of §5, which L4 completes
+with the tool fields, cycles and the Edit form).
+
+**i. Into a work lane with no free copy or under a hold (L1).** The move
+only seats the task: `Run.Step` work at the stage, and the task in line.
+The engine then takes a copy with `takeMember` as for any stage, so the
+role's highest, the team cap, the spend limit (a spend card) and the
+drain all hold, and the task waits in its lane with the usual reason.
+
+**j. `Run.Step` follows the lane (L1).** One table in lanes.go
+(`seatRun`): a work lane is Step work at the named stage (or the first
+stage of that lane, the current one when it is of that lane), with a note
+"You were moved here by …" in the next prompt; `lead` keeps a Lead step
+(size, gates, route, report) or becomes route (the Lead chooses the next
+stage); `merging` is Step merge; `owner` is a run card of kind hand ("The
+Lead moved T-5 to you. Go on?") with the run paused; `waiting` is Step
+start for a task that has not started, else restart (round the blueprint
+again on its branch); `blocked` and `stopped` pause the run; `done` closes
+it. A task that has not started gets its branch and worktree first
+(`begin`), as the start step does; if that fails the move is refused.
+
+**k. Continue from `stopped` (L1).** `Item.LanePrev` is set on every move
+into `stopped`; the hand move "Continue" is stopped → `LanePrev`. When the
+run cannot go on there because its worktree or branch is gone
+(`prepareWork` fails), the task goes to `owner` with a card of kind lane:
+"T-5 cannot go on: <reason>. Start it again from today's base on a new
+branch?" Yes starts it fresh (rule g), No leaves it stopped.
+
+**l. Drain and crash (L1).** The saved `Lane` is the truth. A drain parks
+the task in its lane (the engine stops before a stage, the lane does not
+change). `move` writes the item (temp file and rename) before its line in
+moves.log, so a crash leaves the old lane or the new one, never half. On
+start every task is seated from its saved lane (resumeRuns puts the open
+ones in line), then one watchdog pass checks each lane's proof and
+repairs it (§4).
+
+**m. `Run.Paused` and `Item.State` (L1, then L2).** In L1 they are still
+written where they are written today, and `Lane` follows them: every
+`saveItem` of a task asks lanes.go which lane the run now means
+(`laneNow`) and, when it differs, moves the task there through the table
+(`track`). A hand move writes them from the lane it chose (`seatRun`), so
+the two never disagree; the random test checks `laneNow == Lane` after
+every step. L2 turns this round: `Lane` is the only store and `Paused`,
+`State`, `Queue` and `Active` are derived for old readers.
+
+**n. Cases found beyond a to m (L1).**
+- A move to the lane the task is in now is refused ("T-5 is in Building
+  already"). A move of a work item, or of a task with no run, is refused.
+- A task in the old shared worktree cannot be moved into a work lane while
+  another task runs (it runs alone, `f.shared`).
+- A hand move while a merge clash is being fixed (`Run.Conflict`) undoes
+  the half-made merge in the worktree and drops the clash, unless it goes
+  to `stopped` (kept, as a stop does today) or back to the Builder's own
+  stage.
+- Cards answered by auto mode go through the same path: the answer clears
+  the pause and the next save moves the task.
+- A spend card can be raised on a task that has not started, so
+  `waiting` → `owner` is allowed; the watchdog's last resort is a move to
+  `owner`, so `blocked` → `owner` and `stopped` → `owner` (rule k) are
+  allowed too.
+- A merge card answered with the owner's own words starts the run again
+  (restart, then the Lead's route), and a resolved clash goes on to the
+  review: `merging` → `lead`, `planning`, `reviewing` are allowed beside
+  `building`.
+- A stopped task goes on at whatever its run's step means: when the stop
+  closed a card, the step asks again (a gate card becomes a Lead turn), so
+  `stopped` → any open lane is allowed. A hand Continue goes to
+  `LanePrev`.
+- A stuck task closed by the Lead or the owner goes to `done` through
+  `stopped` (two lines in moves.log), since a work lane may not go to
+  `done` directly.
+- A Lead turn of the driven kinds that runs longer than `leadPatience`
+  (20 minutes) counts as no proof for the `lead` lane: after two passes the
+  task goes to `owner` (the T-62 replay).
+- A move by the engine that the table does not allow is refused like a
+  hand move, logged, and the task keeps its lane; the random test fails
+  on any such line.
+
+The table of §3 with these additions (a lane to itself is no move; the
+engine going from one stage to the next of the same lane keeps the lane):
+
+| From | To |
+|---|---|
+| waiting | blocked, planning, building, reviewing, lead, owner, stopped |
+| blocked | waiting, owner, stopped |
+| planning, building, reviewing | another work lane, lead, owner, merging, stopped |
+| lead | planning, building, reviewing, owner, merging, done, stopped |
+| owner | planning, building, reviewing, lead, merging, waiting, stopped |
+| merging | planning, building, reviewing, lead, owner, done, stopped |
+| stopped | waiting, blocked, planning, building, reviewing, lead, owner, merging, done |
+| done | waiting |
+
+## 10. Where the run's place changes today, and the move for each
+
+Every one of these goes through `track` in L1 (it is followed by a
+`saveItem`); the move it makes is named. Hand moves go through
+`moveByHand`.
+
+| Place (internal/factory) | What it sets | Move |
+|---|---|---|
+| engine.go `drive`: prepareWork fails | Paused stopped | → owner, card kind lane (rule k) |
+| engine.go `drive`: a step fails | Paused stopped | → stopped |
+| engine.go `step` start: size/brief asked | Step size | waiting → lead |
+| engine.go `step` start: one first stage | Step work | waiting → planning/building/reviewing |
+| engine.go `step` start: several | Step route | waiting → lead |
+| engine.go `step` work: limit No | Step report | work lane → lead |
+| engine.go `step` work: limit card (`raise`) | Paused decision | work lane → owner |
+| engine.go `step` work: stopped, every try failed | Paused stopped | work lane → stopped |
+| engine.go `step` work: hand-over | Step gates | work lane → lead (a gate is due) or stays (route decides) |
+| engine.go `step` gates: conflict | Step conflict | → merging |
+| engine.go `step` gates: done, No | Step route, report | → lead or stays |
+| engine.go `step` gates: gate card | Paused decision | lead → owner |
+| engine.go `step` size: small / normal | Step work / restart | lead → building / stays |
+| engine.go `step` route: `goTo` | Step work / report | → the stage's lane / lead |
+| engine.go `step` route: route card | Paused decision | lead → owner |
+| engine.go `step` report: own or Lead's report | Step merge | lead → merging |
+| engine.go `step` report: stopped | Paused stopped | lead → stopped |
+| engine.go `step` merge: no git | Step done, State done | merging → done |
+| engine.go `step` merge: Yes, No, refused, nothing built | Step done, State done | merging → done |
+| engine.go `step` merge: Other | Step restart | stays, then → lead |
+| engine.go `step` merge: card | Paused decision | stays merging |
+| engine.go `raise` / `autoAnswer` | Paused decision, State | → owner/merging, or stays |
+| conflict.go `sendBack`, `conflictStep`, `afterResolved` | Step work/merge | merging ↔ building, → reviewing |
+| clash.go `syncBase` | Step work | reviewing/merging → building |
+| stop.go `stopTask` | Paused stopped, State done | → stopped (LanePrev kept) |
+| stop.go `reopen`; items.go `carryOn`, `Continue` | Paused "" | stopped → the step's lane |
+| stuck.go `restartRun` | Step restart (fresh start when merged) | done/stopped → waiting |
+| stuck.go `closeTask`; items.go `SetItemState` done | Paused closed, State done | → stopped → done |
+| stuck.go `sweepStuck` | carryOn | → the step's lane |
+| items.go `answerCard` (default, spend, hand, lane) | Paused "" or stopped | owner/merging → the step's lane, or → stopped |
+| items.go `SayWith` on a stopped or done task | reopen, restartRun | stopped/done → the step's lane / waiting |
+| settings.go `PatchConfig` spend limit raised | Paused "" | owner → the step's lane |
+| team.go `raiseCard` (talk, ask), leadacts.go, fold.go | State waiting | no move: not a run card |
+| leadq.go `orphan` | drops turns | now: a driven turn is kept while its task is in the lane it fits |
+| lanes.go `watchOnce` | enqueue, card | repairs; → owner after two |
 
 ## Build order
 

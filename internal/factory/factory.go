@@ -300,7 +300,18 @@ type Factory struct {
 	// missionTitle is the title of the mission in focus as mx last gave
 	// it, for the mission missionTitleID (mx.go). Guarded by mu; never saved.
 	missionTitle, missionTitleID string
+	// ending are the copies whose stage a move by hand cut, by copy, until
+	// their turn has ended; checkStop stops a task's running check, by
+	// task; laneRefused are the engine's moves the table refused (lanes.go).
+	// Guarded by mu.
+	ending      map[string]string
+	checkStop   map[string]func()
+	laneRefused []MoveLine
 }
+
+// holdEngine, set by a test before Open, keeps the factory's loops idle:
+// the test moves the tasks itself.
+var holdEngine bool
 
 // Dir is the factory's state folder, <project>/.rig-roll.
 func (f *Factory) Dir() string { return f.dir }
@@ -320,7 +331,7 @@ func Open(opt Options) (*Factory, error) {
 	f := &Factory{ID: opt.ID, Name: opt.Name, Project: opt.Project, opt: opt,
 		dir: filepath.Join(opt.Project, ".rig-roll"), items: map[string]*Item{},
 		wake: make(chan struct{}, 1), closed: make(chan struct{}),
-		busy: map[string]string{}, lines: map[string][]string{},
+		busy: map[string]string{}, ending: map[string]string{}, checkStop: map[string]func(){}, lines: map[string][]string{},
 		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, holdGone: map[string]time.Time{}, fails: map[string]*startFail{},
 		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}, tests: testHubs{hubs: map[string]*testhub.Hub{}, starting: map[string]bool{}}}
 	f.free = sync.NewCond(&f.mu)
@@ -360,17 +371,23 @@ func Open(opt Options) (*Factory, error) {
 	if err := f.loadItems(); err != nil {
 		return nil, err
 	}
+	f.seatLanes()
 	f.loadEvents()
 	f.tidyWork()
 	f.resumeRuns()
 	f.sweepStuck()
 	f.dropOrphanTurns()
+	f.watchOnce()
 	f.offerFolds()
 	f.saveState()
-	f.engine.Add(3)
+	if holdEngine {
+		return f, nil
+	}
+	f.engine.Add(4)
 	go f.loop()
 	go f.leadLoop()
 	go f.scaleLoop()
+	go f.watchLoop()
 	f.wakeScale()
 	f.mu.Lock()
 	f.readMissionTitleLater()

@@ -89,16 +89,21 @@ func (f *Factory) stopTask(id, who, reason string) error {
 	// its answer is in.
 	var m *Member
 	if f.isActive(id) {
-		for name, t := range f.busy {
-			if t == id && name != f.def.Foreman {
-				m = f.member(name)
-			}
+		if m = f.holder(id); m != nil {
+			// The copy no longer holds the task; it is not given out
+			// again until its turn has ended.
+			f.ending[m.Copy] = id
 		}
+		f.releaseTask(id)
 		if wi := f.items[r.WorkItem]; r.Step == "work" && wi != nil && wi.State != "done" {
 			wi.Summary = "Stopped."
 			f.saveItem(wi)
 		}
 	} else {
+		if m = f.holder(id); m != nil {
+			f.ending[m.Copy] = id
+		}
+		f.releaseTask(id)
 		// No one works there: the task's own folder goes, as on a close.
 		// Uncommitted changes are saved on the branch, and Reopen makes
 		// the folder again from it.

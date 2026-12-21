@@ -521,8 +521,16 @@ func (f *Factory) Upload(name string, data []byte) (string, error) {
 }
 
 // attach checks the owner's attachments, names them in the message, and
-// reads the pictures for a model that takes images.
-func (f *Factory) attach(m *Member, text string, files []string) (string, []Image, error) {
+// reads the pictures for a model that takes images. marks, when given, has
+// one number per file: N for the picture the text calls [image-N], 0 for a
+// file with no marker. Marked files are listed first, in marker order (the
+// page numbers markers in the order they stand in the text), each beside
+// its marker; the rest follow as sent.
+func (f *Factory) attach(m *Member, text string, files []string, marks []int) (string, []Image, error) {
+	files, marks, err := byMarks(files, marks)
+	if err != nil {
+		return "", nil, err
+	}
 	var images []Image
 	var b strings.Builder
 	b.WriteString(text)
@@ -534,12 +542,16 @@ func (f *Factory) attach(m *Member, text string, files []string) (string, []Imag
 	m.mu.Lock()
 	takesImages := m.images
 	m.mu.Unlock()
-	for _, p := range files {
+	for i, p := range files {
 		abs, err := f.Inside(p)
 		if err != nil {
 			return "", nil, err
 		}
-		fmt.Fprintf(&b, "\n- %s", abs)
+		if marks[i] > 0 {
+			fmt.Fprintf(&b, "\n- [image-%d] %s", marks[i], abs)
+		} else {
+			fmt.Fprintf(&b, "\n- %s", abs)
+		}
 		mime := map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}[strings.ToLower(filepath.Ext(abs))]
 		if mime != "" && takesImages {
 			data, err := os.ReadFile(abs)
@@ -551,6 +563,39 @@ func (f *Factory) attach(m *Member, text string, files []string) (string, []Imag
 		}
 	}
 	return strings.TrimSpace(b.String()), images, nil
+}
+
+// byMarks checks the markers of the attached files and puts the marked
+// files first, in marker order. With no marks every file is unmarked.
+func byMarks(files []string, marks []int) ([]string, []int, error) {
+	if marks == nil {
+		return files, make([]int, len(files)), nil
+	}
+	if len(marks) != len(files) {
+		return nil, nil, errors.New("The page sent a marker list that does not match the attached files. Reload the page and try again.")
+	}
+	seen := map[int]bool{}
+	idx := make([]int, len(files))
+	for i, n := range marks {
+		if n < 0 || (n > 0 && seen[n]) {
+			return nil, nil, fmt.Errorf("The marker [image-%d] points at more than one file, or is not a number above 0. Reload the page and try again.", n)
+		}
+		seen[n] = true
+		idx[i] = i
+	}
+	sort.SliceStable(idx, func(x, y int) bool {
+		a, b := marks[idx[x]], marks[idx[y]]
+		if a == 0 || b == 0 {
+			return a != 0 && b == 0
+		}
+		return a < b
+	})
+	outF := make([]string, len(files))
+	outM := make([]int, len(files))
+	for i, j := range idx {
+		outF[i], outM[i] = files[j], marks[j]
+	}
+	return outF, outM, nil
 }
 
 // UploadPath is the path of an uploaded file by its name, or "" when there

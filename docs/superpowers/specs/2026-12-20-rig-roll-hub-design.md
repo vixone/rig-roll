@@ -165,6 +165,9 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `state.json`: per member `{worker, displayName, model:{provider,id},
   thinking, toolsOff, sessionId}`; factory config; counters for item ids.
 - `items/<id>.json`: one task or work item (see 5.2).
+- `moves.log`: one JSON line per move of a task from one lane to another,
+  or per move refused, late answer dropped and watchdog repair (lanes,
+  below).
 - `agents/<member>.events.jsonl`: every page event for that member, appended.
   The last 2,000 are loaded at start so the live session pane has history.
 - `agents/<member>.jsonl`, `<member>.stderr.log`: raw Pi output, as today.
@@ -180,6 +183,19 @@ adds it to `.git/info/exclude` when the project is a git repository):
 
 Every write of a state file goes to a temporary file and is renamed, so a
 crash never leaves half a file.
+
+**Lanes (T-89, build L1).** Every task sits in exactly one lane with one
+owner: `Item.Lane` (waiting, blocked, planning, building, reviewing, lead,
+owner, merging, done, stopped), with `LaneWhy` (plain words), `LaneOwner`
+(a copy, a role, the Lead, you or rig-roll), `LaneAt`, `LanePrev` (the lane
+it was stopped in) and `Gen` (raised by every move; an answer from before
+the last move is dropped). Only `internal/factory/lanes.go` sets them: the
+engine's steps through `track`, which every save of a task calls, and moves
+by hand (the Lead's `task_move` with `lane`, later the owner's board)
+through `moveByHand`. Both check one table of allowed moves and write a
+line to `moves.log`. A watchdog checks each lane's proof every 30 s. The
+table, the hand-move rules and the build order are in
+[the lanes spec](2026-12-22-lanes-design.md).
 
 ### 4.4 Code layout
 
@@ -466,6 +482,8 @@ Every member has a list in the left pane. In slice 1:
 
 States: `open`, `waiting` (a card needs the owner), `done`. Close and Reopen
 on a task set the state by hand.
+A task's place on the board is its lane (`lane`, `laneWhy`, `laneOwner`,
+`laneAt`, `lanePrev`, `gen`; see 4.3 and the lanes spec).
 
 ### 5.3 Talking to members
 

@@ -93,6 +93,8 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 		p.Phase, p.Short, p.Text = PhaseStopped, "Stuck", "Stuck: closed, but its run is still open."
 	case r.Paused == "stopped" || r.Paused == "declined":
 		p.Phase, p.Short = PhaseStopped, "Stopped"
+	case r.Paused == "blocked":
+		p.Phase, p.Short = PhaseStopped, "Blocked"
 	case r.Paused == "decision":
 		d := it.pending()
 		switch {

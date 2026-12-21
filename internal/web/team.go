@@ -58,8 +58,12 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		// The extra tools: testhub, browser, git_view and design.
 		Action, URL, Target, Key, Name, Code, Commit string
 		Width, Height                                int
-		Full                                         bool
-		Args                                         []string
+		// task_move by lane (lanes.go): the lane, the lane the Lead saw it
+		// in, the stage, the task it needs, and sure.
+		Lane, Seen, Stage, Need string
+		Sure                    bool
+		Full                    bool
+		Args                    []string
 		// limit_seen: one model response's rate-limit headers.
 		Provider, Model string
 		Status          int
@@ -121,7 +125,11 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "task_edit":
 		out, err = f.EditTask(member, in.ID, in.Title, in.Text, in.Add)
 	case "task_move":
-		out, err = f.MoveTask(member, in.ID, in.Where, in.Ref)
+		if strings.TrimSpace(in.Lane) != "" {
+			out, err = f.MoveLane(member, in.ID, in.Lane, factory.HandMove{Seen: in.Seen, Stage: in.Stage, Need: in.Need, Sure: in.Sure})
+		} else {
+			out, err = f.MoveTask(member, in.ID, in.Where, in.Ref)
+		}
 	case "task_list":
 		if member != f.Lead() {
 			err = errors.New("Only the Lead can see the line of tasks.")
