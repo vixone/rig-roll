@@ -1,0 +1,322 @@
+package factory
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"reflect"
+	"strings"
+)
+
+// Agentic access parity: whatever the owner can do to a team on the page,
+// the Lead can do with a tool. The table of actions is in
+// internal/web/actions.go; this file holds what the factory needs for it:
+// the approve card for actions that need the owner's Yes, the Lead's
+// answer on any card, and the Lead's versions of the owner's own changes,
+// which say "the Lead" instead of "you" and give the Lead's reason.
+
+// Action names the factory itself checks in Config.LeadFree. The web
+// table uses the same names.
+const (
+	ActMoney = "settings.money" // the daily limit and the slow-down point; spend cards
+	ActLinks = "hub.links"      // links to other teams; link cards
+	ActMerge = "card.merge"     // Yes on a merge card
+)
+
+// LeadMay says whether the owner lets the Lead do an action that needs
+// approval without asking ("The Lead may do without asking").
+func (f *Factory) LeadMay(action string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.st.Config.LeadFree[action]
+}
+
+// LeadDid puts one line in the team's activity about something the Lead
+// did, with its reason, for the owner to see.
+func (f *Factory) LeadDid(text string) {
+	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: text})
+	f.changed()
+}
+
+// leadMayAnswer says whether the Lead may answer card d. Without any, only
+// a member's question the Lead holds in auto mode (card_answer). With any
+// (team_card), every card the owner could answer, except an approve card,
+// which is the owner's own Yes on something the Lead asked, and, unless the
+// owner lets the Lead, cards about money or other teams and Yes on a merge.
+// Call with f.mu held.
+func (f *Factory) leadMayAnswer(d *Decision, answer string, any bool) error {
+	switch {
+	case d.Kind == "approve":
+		return errors.New("This card asks the owner to approve something you asked for. Only the owner answers it; you are told when they do.")
+	case !any:
+		if d.Kind != "ask" || d.To != "lead" {
+			return errors.New("This card is not waiting on the Lead. To answer it for the owner anyway, use team_card (action answer, with a reason).")
+		}
+	case d.Kind == "spend" && !f.st.Config.LeadFree[ActMoney]:
+		return errors.New("This card is about the daily spend limit, which stays the owner's: only the owner answers it. The owner can let you with \"Change the daily limit and the slow-down point\" under \"The Lead may do without asking\" in Settings.")
+	case d.Kind == "merge" && answer == "yes" && !f.st.Config.LeadFree[ActMerge]:
+		return errors.New("Yes on a merge card changes the owner's checkout, so it stays the owner's; auto mode says Yes by itself when the check passed and the branch does not go into main. You may say No or Other. The owner can let you with \"Say Yes on merge cards\" under \"The Lead may do without asking\" in Settings.")
+	case d.Kind == "link" && !f.st.Config.LeadFree[ActLinks]:
+		return errors.New("This card passes work on to another team, which stays the owner's: only the owner answers it. The owner can let you with \"Links to other teams\" under \"The Lead may do without asking\" in Settings.")
+	}
+	return nil
+}
+
+// LeadAnswer is the Lead's answer on any open card, as the owner could give
+// it on the page (team_card answer). confirm is the second Yes to a merge
+// whose check failed.
+func (f *Factory) LeadAnswer(card, answer, text string, confirm bool) (string, error) {
+	card = strings.TrimSpace(card)
+	answer = strings.ToLower(strings.TrimSpace(answer))
+	if err := f.answerCard("lead", true, card, answer, text, confirm); err != nil {
+		if errors.Is(err, ErrCheckFailed) {
+			return "", errors.New("The check on this branch failed. Answer again with confirm true to merge it anyway.")
+		}
+		return "", err
+	}
+	return "Answered " + card + ".", nil
+}
+
+// LeadPass passes a card on to the owner (team_card pass): a member's
+// question the Lead holds goes to the owner; any other card waits on the
+// owner already.
+func (f *Factory) LeadPass(card string) (string, error) {
+	card = strings.TrimSpace(card)
+	f.mu.Lock()
+	_, d := f.findDecision(card)
+	held := d != nil && d.Answer == "" && d.To == "lead"
+	f.mu.Unlock()
+	if d == nil {
+		return "", fmt.Errorf("There is no decision %s.", card)
+	}
+	if !held {
+		if d.Answer != "" || d.Withdrawn {
+			return "", errors.New("This card is not open any more.")
+		}
+		return card + " waits on the owner already.", nil
+	}
+	return f.CardAnswer(f.def.Foreman, card, "owner", "")
+}
+
+// AskApproval raises an approve card for an action the Lead asked for that
+// needs the owner's Yes. The same action with the same args while its card
+// is open gives back that card. On Yes rig-roll runs the action
+// (Options.OnApprove) and tells the Lead what came of it; on No or Other it
+// runs nothing and tells the Lead. Auto mode never answers these cards.
+func (f *Factory) AskApproval(action, question, reason, args string, evidence []string) (string, error) {
+	question, reason = strings.TrimSpace(question), strings.TrimSpace(reason)
+	f.mu.Lock()
+	for _, c := range f.openCards() {
+		if c.d.Kind == "approve" && c.d.Action == action && sameCall(c.d.Args, args) {
+			f.mu.Unlock()
+			return fmt.Sprintf("This waits on the owner already, on card %s (%s). Do not ask again; you are told when they answer.", c.d.ID, c.item.ID), nil
+		}
+	}
+	id := f.nextID("C")
+	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: question, State: "open", Created: now()}
+	ev := append([]string{"The Lead's reason: " + strings.TrimRight(reason, ".") + "."}, evidence...)
+	ev = append(ev, "Yes: rig-roll does it now and tells the Lead. No: nothing is done.")
+	d := &Decision{Kind: "approve", Action: action, Args: args, Question: "The Lead asks to: " + question, Evidence: ev}
+	f.items[id] = it
+	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: d.Question + " Reason: " + reason, At: now()})
+	f.raiseCard(it, d)
+	did := d.ID
+	f.mu.Unlock()
+	f.LeadDid("The Lead asks you to approve: " + question + " (" + did + "). Reason: " + reason)
+	return fmt.Sprintf("This needs the owner's Yes, so rig-roll put it to them on card %s (%s). Nothing is done until they answer; you are told then. Do not ask again, and do not answer that card.", did, id), nil
+}
+
+// sameCall says whether two calls ask for the same thing: the same
+// arguments, whatever reason the Lead gave.
+func sameCall(a, b string) bool {
+	if a == b {
+		return true
+	}
+	var x, y map[string]any
+	if json.Unmarshal([]byte(a), &x) != nil || json.Unmarshal([]byte(b), &y) != nil {
+		return false
+	}
+	delete(x, "reason")
+	delete(y, "reason")
+	return reflect.DeepEqual(x, y)
+}
+
+// approved is what an answer on an approve card does, outside the lock.
+func (f *Factory) approved(item, card, action, args, question, answer, text string) func() {
+	return func() {
+		var line string
+		switch answer {
+		case "yes":
+			var out string
+			err := errors.New("rig-roll cannot run this action here.")
+			if f.opt.OnApprove != nil {
+				out, err = f.opt.OnApprove(f, action, args)
+			}
+			if err != nil {
+				line = fmt.Sprintf("The owner said Yes to %s (%s), but it did not work: %s", card, question, err.Error())
+			} else {
+				line = fmt.Sprintf("The owner said Yes to %s (%s). Done: %s", card, question, out)
+			}
+		case "no":
+			line = fmt.Sprintf("The owner said No to %s (%s). Nothing was done.", card, question)
+		default:
+			line = fmt.Sprintf("The owner answered %s (%s) with: %s. Nothing was done.", card, question, text)
+		}
+		f.mu.Lock()
+		if it := f.items[item]; it != nil {
+			for _, d := range it.Decisions {
+				if d.ID == card {
+					d.Result = line
+				}
+			}
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: line, At: now()})
+			it.Summary = line
+			f.saveItem(it)
+		}
+		f.mu.Unlock()
+		f.TellLead("[" + item + "] " + line)
+		f.changed()
+	}
+}
+
+// WorkingOn says which copy of a role (or the copy named) is at work now
+// and on what, for the guard that keeps a Lead from breaking a running
+// stage without saying so. Empty when none is.
+func (f *Factory) WorkingOn(name string) (copy, task string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var ms []*Member
+	if r := f.role(name); r != nil {
+		ms = r.copies
+	} else if m := f.copyNamed(name); m != nil {
+		ms = []*Member{m}
+	}
+	for _, m := range ms {
+		if f.copyBusy(m) {
+			return m.displayName(), f.busy[m.Copy]
+		}
+	}
+	return "", ""
+}
+
+// StageFor names the first stage of the blueprint the role works, or "".
+func (f *Factory) StageFor(role string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.stageFor(role)
+}
+
+func (f *Factory) stageFor(role string) string {
+	if f.def.Blueprint == nil {
+		return ""
+	}
+	for _, s := range f.def.Blueprint.Root.Stages {
+		if s.Worker == role {
+			return s.Name
+		}
+	}
+	return ""
+}
+
+// StopBy ends the current turn of a member, as Stop does, with who in the
+// note ("the Lead").
+func (f *Factory) StopBy(name, who string) error {
+	f.mu.Lock()
+	var ms []*Member
+	if r := f.role(name); r != nil {
+		ms = append(ms, r.copies...)
+	} else if m := f.copyNamed(name); m != nil {
+		ms = append(ms, m)
+	}
+	f.mu.Unlock()
+	if len(ms) == 0 {
+		return fmt.Errorf("This factory has no member called %q.", name)
+	}
+	var first error
+	for _, m := range ms {
+		if m.running() == nil {
+			continue
+		}
+		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: Title(who) + " stopped this member."})
+		if err := m.stop(); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+// FreshStartBy starts a fresh session for a member the Lead names. The
+// handover note takes a turn of the member's own, so it runs on its own and
+// the Lead is told if it fails.
+func (f *Factory) FreshStartBy(name, why string) error {
+	m := f.Member(name)
+	if m == nil {
+		return fmt.Errorf("This factory has no member called %q.", name)
+	}
+	if m.Busy() {
+		return errors.New("This member is working. Stop it first, or wait until it is idle.")
+	}
+	go func() {
+		if err := m.Fresh("the Lead asked for it: " + strings.TrimRight(why, ".")); err != nil {
+			f.TellLead(m.displayName() + " could not start fresh: " + err.Error())
+		}
+	}()
+	return nil
+}
+
+// SetItemStateBy is SetItemState, with who ("you" or "the Lead") and the
+// reason in the lines the owner reads.
+func (f *Factory) SetItemStateBy(id, state, who, reason string) error {
+	if who == "you" || who == "" {
+		return f.SetItemState(id, state)
+	}
+	f.mu.Lock()
+	it := f.items[id]
+	if it == nil {
+		f.mu.Unlock()
+		return fmt.Errorf("There is no item %s.", id)
+	}
+	if state == "done" && it.Kind == "conversation" && it.State != "done" && !stoppable(it) && !f.isActive(id) {
+		f.closeTask(it, who, reason)
+		f.mu.Unlock()
+		f.wakeEngine()
+		f.changed()
+		return nil
+	}
+	if state == "open" && it.Kind == "conversation" {
+		defer f.mu.Unlock()
+		if it.State != "done" && !f.stuckOf(it) {
+			return fmt.Errorf("%s is open already.", id)
+		}
+		how := "Reopened by " + who
+		if r := strings.TrimRight(strings.TrimSpace(reason), "."); r != "" {
+			how += ": " + r
+		}
+		if err := f.backInLine(it, how+"."); err != nil {
+			return err
+		}
+		defer f.wakeEngine()
+		return nil
+	}
+	f.mu.Unlock()
+	if state == "done" && stoppable(it) {
+		return f.stopTask(id, who, reason)
+	}
+	return f.SetItemState(id, state)
+}
+
+// SetBoundsBy is SetBounds with who in the Team size note ("the Lead:
+// reason").
+func (f *Factory) SetBoundsBy(role string, lowest, highest int, who string) error {
+	return f.setBounds(role, lowest, highest, who)
+}
+
+// MemberName is a role's or copy's name as the page shows it.
+func (f *Factory) MemberName(name string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r := f.roleOf(name); r != "" && f.copyNamed(name) == nil {
+		return f.memberName(r)
+	}
+	return f.memberName(name)
+}

@@ -241,7 +241,7 @@ func TestPinsAndBounds(t *testing.T) {
 		}
 	}
 	_, err := f.ScaleRole("lead", "builder", ptr(3), "three tasks")
-	refused(err, "Builder can be fixed between 1 and 2 copies, its lowest and highest. Only the owner can go past them.")
+	refused(err, "Builder can be fixed between 1 and 2 copies, its lowest and highest. To go past them, use team_seat (action scale) with anyway true, or change them with action bounds; the owner is told.")
 	_, err = f.ScaleRole("lead", "builder", ptr(2), "")
 	refused(err, "Say why, in a few plain words (why); the owner reads it in the Team size list.")
 	_, err = f.ScaleRole("builder-1", "builder", ptr(2), "more")
@@ -263,7 +263,7 @@ func TestPinsAndBounds(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = f.ScaleRole("lead", "builder", nil, "back to normal")
-	refused(err, "Builder is fixed by the owner. Only the owner can change that.")
+	refused(err, "Builder is fixed by the owner. Only the owner can change that, unless you use team_seat (action scale) with anyway true; the owner is told.")
 	refused(f.SetBounds("builder", 3, 2), "Builder: highest must be at least lowest.")
 	refused(f.SetBounds("builder", -1, 2), "Builder: lowest must be 0 or more.")
 	refused(f.SetBounds("lead", 1, 2), "Lead leads the team and always runs as exactly one, so it has no lowest or highest.")

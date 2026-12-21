@@ -397,11 +397,24 @@ func (f *Factory) checkPin(r *Role, n *int, lowest, highest int, by, why string,
 		if why == "" {
 			return errors.New("Say why, in a few plain words (why); the owner reads it in the Team size list.")
 		}
-		if old != nil && old.By == "owner" {
-			return fmt.Errorf("%s is fixed by the owner. Only the owner can change that.", label)
+		if n != nil && *n == 0 {
+			if st := f.stageFor(r.Name); st != "" {
+				return fmt.Errorf("%s works the %s stage of the blueprint, so the Lead cannot fix it at 0 copies: that stage would never run. The owner can, on the page.", label, st)
+			}
 		}
-		if n != nil && (*n < lowest || *n > highest) {
-			return fmt.Errorf("%s can be fixed between %d and %d copies, its lowest and highest. Only the owner can go past them.", label, lowest, highest)
+		if old != nil && old.By == "owner" && !anyway {
+			return fmt.Errorf("%s is fixed by the owner. Only the owner can change that, unless you use team_seat (action scale) with anyway true; the owner is told.", label)
+		}
+		if n != nil && (*n < lowest || *n > highest) && !anyway {
+			return fmt.Errorf("%s can be fixed between %d and %d copies, its lowest and highest. To go past them, use team_seat (action scale) with anyway true, or change them with action bounds; the owner is told.", label, lowest, highest)
+		}
+		if n != nil {
+			if *n < 0 {
+				return errors.New("A fixed number is 0 or more.")
+			}
+			if c := f.st.Config.teamCap(); c > 0 && *n+1 > c {
+				return fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be fixed at %d. Raise the cap first (team_settings, action set, teamCap).", c, label, *n)
+			}
 		}
 		return nil
 	}
@@ -492,7 +505,7 @@ func (f *Factory) SetSize(role string, lowest, highest int, n *int, anyway bool)
 	var said []string
 	moved := lowest != oldLo || highest != oldHi
 	if moved {
-		if err := f.setBounds(role, lowest, highest, true); err != nil {
+		if err := f.setBounds(role, lowest, highest, "you"); err != nil {
 			return "", err
 		}
 		said = append(said, fmt.Sprintf("%s runs between %d and %d copies.", label, lowest, highest))
@@ -514,7 +527,7 @@ func (f *Factory) SetSize(role string, lowest, highest int, n *int, anyway bool)
 		}
 		if err != nil {
 			if moved {
-				f.setBounds(role, oldLo, oldHi, false)
+				f.setBounds(role, oldLo, oldHi, "")
 			}
 			return "", err
 		}
@@ -542,7 +555,7 @@ func (f *Factory) ScaleRole(from, role string, n *int, why string) (string, erro
 // worker.md and reads the definition again. On a problem the old bounds are
 // put back.
 func (f *Factory) SetBounds(role string, lowest, highest int) error {
-	return f.setBounds(role, lowest, highest, true)
+	return f.setBounds(role, lowest, highest, "you")
 }
 
 // boundsErr checks a range in plain words.
@@ -558,9 +571,10 @@ func boundsErr(label string, lowest, highest int) error {
 	return nil
 }
 
-// setBounds writes the range; note says it in the Team size list (a range
-// put back after a failed SetSize is not news).
-func (f *Factory) setBounds(role string, lowest, highest int, note bool) error {
+// setBounds writes the range; who ("you", or the Lead with its reason) is
+// said in the Team size list. An empty who writes no line: a range put
+// back after a failed SetSize is not news.
+func (f *Factory) setBounds(role string, lowest, highest int, who string) error {
 	f.mu.Lock()
 	r := f.role(role)
 	if r == nil {
@@ -585,8 +599,8 @@ func (f *Factory) setBounds(role string, lowest, highest int, note bool) error {
 		return err
 	}
 	f.mu.Lock()
-	if note {
-		f.scaleNote(r.Name, fmt.Sprintf("%s's lowest is now %d and its highest %d, by you.", label, lowest, highest))
+	if who != "" {
+		f.scaleNote(r.Name, fmt.Sprintf("%s's lowest is now %d and its highest %d, by %s.", label, lowest, highest, strings.TrimSuffix(who, ".")))
 	}
 	f.saveState()
 	f.mu.Unlock()

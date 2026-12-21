@@ -93,6 +93,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("PUT /api/f/{id}/members-order", s.putOrder)
 	m.HandleFunc("PATCH /api/f/{id}/config", s.patchConfig)
 	m.HandleFunc("GET /api/f/{id}/scale", s.scale)
+	m.HandleFunc("GET /api/f/{id}/actions", s.leadActions)
 	m.HandleFunc("PUT /api/f/{id}/roles/{role}/scale", s.putScale)
 	m.HandleFunc("DELETE /api/f/{id}/roles/{role}", s.removeSeat)
 	m.HandleFunc("POST /api/f/{id}/waiting/{wait}/now", s.sendNow)
@@ -123,6 +124,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/f/{id}/members/{m}/notes", s.notes)
 	m.HandleFunc("DELETE /api/f/{id}/members/{m}/notes/{n}", s.removeNote)
 	s.mux = m
+	if s.Hub != nil {
+		s.Hub.SetApprover(s.runApproved)
+	}
 	return http.HandlerFunc(s.guard)
 }
 
@@ -247,6 +251,9 @@ type FactoryView struct {
 	Stages      []string               `json:"stages"`
 	RevealLabel string                 `json:"revealLabel"`
 	Address     string                 `json:"address"`
+	// LeadAsk is what the Lead asks the owner for first, with whether the
+	// owner lets it do that without asking (Settings).
+	LeadAsk []ActionInfo `json:"leadAsk"`
 }
 
 func (s *Server) factory(w http.ResponseWriter, r *http.Request) {
@@ -255,7 +262,7 @@ func (s *Server) factory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := FactoryView{Summary: f.Summary(), Items: f.Items(), StateDir: f.Dir(),
-		RevealLabel: platform.RevealLabel(), Address: s.Host + "/f/" + f.ID}
+		RevealLabel: platform.RevealLabel(), Address: s.Host + "/f/" + f.ID, LeadAsk: askList(f)}
 	if v.Items == nil {
 		v.Items = []*factory.ItemSummary{}
 	}
@@ -628,13 +635,7 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, errors.New("Name the folder to export to."))
 		return
 	}
-	dir := in.Dir
-	if strings.HasPrefix(dir, "~") {
-		if parent, err := hub.CheckDir("~"); err == nil {
-			dir = parent + dir[1:]
-		}
-	}
-	if err := hub.Export(f.Project, dir); err != nil {
+	if err := exportTo(f, in.Dir); err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
 	}
