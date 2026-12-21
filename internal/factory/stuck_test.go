@@ -174,10 +174,10 @@ func TestReopenPutsAFinishedTaskBackInLine(t *testing.T) {
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	f.Answer(mergeCard(t, f, "T-1").ID, "yes", "")
-	waitFor(t, "T-1 merged", func() bool { return item(t, f, "T-1").State == "done" })
+	waitFor(t, "T-1 merged", func() bool { it := item(t, f, "T-1"); return it.State == "done" && it.Result != nil })
 	f.Say("lead", "Make beta", "")
 	f.Answer(mergeCard(t, f, "T-2").ID, "no", "")
-	waitFor(t, "T-2 not merged", func() bool { return item(t, f, "T-2").State == "done" })
+	waitFor(t, "T-2 not merged", func() bool { it := item(t, f, "T-2"); return it.State == "done" && it.Result != nil })
 	want := map[string]string{"T-1": EndMerged, "T-2": EndNotMerged}
 	for id, end := range want {
 		it := item(t, f, id)

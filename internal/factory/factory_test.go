@@ -167,7 +167,7 @@ func TestRefusedMergeChangesNothing(t *testing.T) {
 	git(t, dir, "commit", "-q", "-am", "owner")
 	head := git(t, dir, "rev-parse", "HEAD")
 	f.Answer(pending(item(t, f, "T-1")).ID, "yes", "")
-	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+	waitFor(t, "done", func() bool { it := item(t, f, "T-1"); return it.State == "done" && it.Result != nil })
 	c := item(t, f, "T-1")
 	if !strings.Contains(c.Summary, "Merge refused") || !strings.Contains(c.Blocks[len(c.Blocks)-1].Text, "nothing was changed") {
 		t.Fatalf("summary %q block %q", c.Summary, c.Blocks[len(c.Blocks)-1].Text)
