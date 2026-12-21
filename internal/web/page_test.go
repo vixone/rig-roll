@@ -1313,3 +1313,33 @@ console.log(dump(feedEntry({ k: 'answered', about: 'T-<i>62' }, {})));
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 }
+
+// On a computer with no desktop the server sends an empty revealLabel, and
+// a file's row shows only its path, with no button that cannot work. The
+// path goes in as text.
+func TestThePageHidesShowInFolderWithNoOpener(t *testing.T) {
+	src := pageScript(t)
+	js := `
+class Node {}
+class El extends Node { constructor(t) { super(); this.tag = t; this.attrs = {}; this.kids = []; } setAttribute(k, v) { this.attrs[k] = v; } appendChild(c) { this.kids.push(c); } }
+class Text extends Node { constructor(s) { super(); this.text = s; } }
+const document = { createElement: (t) => new El(t), createTextNode: (s) => new Text(s) };
+const dump = (n) => n instanceof Text ? n.text : '<' + n.tag + '>' + n.kids.map(dump).join('') + '</' + n.tag + '>';
+` + fn(t, src, "h") + fn(t, src, "add") + fn(t, src, "fileRow") + `
+const I = { file: 'f' }; function icon() { return null; } function api() {} function render() {} function toast() {}
+const S = { revealed: {}, fac: { revealLabel: '' } };
+const none = fileRow('/p/<b>a</b>.txt');
+S.fac.revealLabel = 'Show in Finder';
+const mac = fileRow('/p/a.txt');
+S.revealed['/p/a.txt'] = true;
+const shown = fileRow('/p/a.txt');
+S.fac = null;
+const noFac = fileRow('/p/a.txt');
+const asText = none.kids.filter((k) => k.tag === 'span')[0].kids[0] instanceof Text;
+console.log([dump(none), dump(mac), dump(shown), dump(noFac), asText].join(' | '));
+`
+	want := "<div><span>/p/<b>a</b>.txt</span></div> | <div><span>/p/a.txt</span><button>Show in Finder</button></div> | <div><span>/p/a.txt</span><button>Shown in Finder</button></div> | <div><span>/p/a.txt</span></div> | true"
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}

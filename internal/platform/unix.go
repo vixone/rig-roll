@@ -4,8 +4,6 @@ package platform
 
 import (
 	"os/exec"
-	"path/filepath"
-	"runtime"
 	"syscall"
 )
 
@@ -39,12 +37,4 @@ func Kill(cmd *exec.Cmd) error {
 // Alive reports whether a process with this id is running.
 func Alive(pid int) bool {
 	return pid > 0 && syscall.Kill(pid, 0) == nil
-}
-
-// Reveal shows a file in the system's file manager.
-func Reveal(path string) error {
-	if runtime.GOOS == "darwin" {
-		return exec.Command("open", "-R", path).Start()
-	}
-	return exec.Command("xdg-open", filepath.Dir(path)).Start()
 }

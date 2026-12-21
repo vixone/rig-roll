@@ -54,8 +54,3 @@ func containsInfo(out []byte) bool {
 	// tasklist answers "INFO: No tasks are running..." when nothing matches.
 	return len(out) >= 5 && string(out[:5]) == "INFO:"
 }
-
-// Reveal shows a file in Explorer.
-func Reveal(path string) error {
-	return exec.Command("explorer", "/select,", path).Start()
-}
