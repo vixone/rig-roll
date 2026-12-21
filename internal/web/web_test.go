@@ -325,3 +325,21 @@ func TestContinueIsOriginCheckedAndSaysWhatIsWrong(t *testing.T) {
 		t.Fatalf("unknown task: %d %s", resp.StatusCode, b)
 	}
 }
+
+// A reply in a task on the Lead's tab says who got it.
+func TestAReplyInATaskSaysWhoGotIt(t *testing.T) {
+	e := start(t)
+	id := e.create("Notes")
+	resp, b := e.do("POST", "/api/f/"+id+"/say", e.origin(), map[string]any{"member": "lead", "text": "Build the parser", "new": true}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("say: %d %s", resp.StatusCode, b)
+	}
+	var made struct{ Item string }
+	json.Unmarshal(b, &made)
+	resp, b = e.do("POST", "/api/f/"+id+"/say", e.origin(), map[string]any{"member": "lead", "text": "and the printer", "about": made.Item, "toLead": true}, nil)
+	var got struct{ Item, To string }
+	json.Unmarshal(b, &got)
+	if resp.StatusCode != 200 || got.To != "lead" {
+		t.Fatalf("reply: %d %s", resp.StatusCode, b)
+	}
+}
