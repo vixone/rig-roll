@@ -260,12 +260,18 @@ func (f *Factory) dropCopy(m *Member) {
 // scaleNote writes a line to the Team size list and the role's log. Call
 // with f.mu held.
 func (f *Factory) scaleNote(role, text string) {
+	f.scaleLogLine(role, text)
+	f.emit(Event{Kind: "note", Member: role, Text: text})
+}
+
+// scaleLogLine writes a line to the Team size list only. Call with f.mu
+// held.
+func (f *Factory) scaleLogLine(role, text string) {
 	f.st.ScaleSeq++
 	f.st.ScaleLog = append(f.st.ScaleLog, ScaleEntry{Seq: f.st.ScaleSeq, At: now(), Role: role, Text: text})
 	if n := len(f.st.ScaleLog); n > keepScaleLog {
 		f.st.ScaleLog = append([]ScaleEntry(nil), f.st.ScaleLog[n-keepScaleLog:]...)
 	}
-	f.emit(Event{Kind: "note", Member: role, Text: text})
 }
 
 // noteStart counts a copy's Pi that would not start, or clears the count

@@ -67,11 +67,11 @@ func (f *Factory) offerFolds() {
 		id := f.nextID("C")
 		it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: nn + " and " + in, State: "open", Created: now()}
 		d := &Decision{Kind: "fold", From: n, Into: into,
-			Question: fmt.Sprintf("%s is never given work. Make it a second copy of %s instead? %s's prompt is set aside, and its notes join %s's.", nn, in, nn, in),
+			Question: fmt.Sprintf("%s is never given work. Make it a second copy of %s instead?", nn, in),
 			Evidence: []string{
 				fmt.Sprintf("No stage of the blueprint names %s, and it does the same kind of work as %s (%s).", nn, in, f.def.Workers[n].Role),
-				fmt.Sprintf("Yes: %s may run up to %d copies. %s's folder, notes and log move to .rig-roll/retired/%s/. Nothing is deleted.", in, hi+1, nn, n),
-				fmt.Sprintf("No: %s stays as it is, and you are not asked again.", nn),
+				fmt.Sprintf("Yes: %s becomes a second copy of %s: its notes join %s's, its files move to .rig-roll/retired/%s/, and %s may run one more copy (up to %d). Nothing is deleted.", nn, in, in, n, in, hi+1),
+				fmt.Sprintf("No: %s stays as it is, and you are not asked again. You can still remove it later with Remove this seat on its tab.", nn),
 			}}
 		f.items[id] = it
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Question, At: now()})
@@ -120,32 +120,47 @@ func (f *Factory) foldAnswer(it *Item, d *Decision, answer string) (func(), erro
 	}, nil
 }
 
-// fold makes near another copy of into: its notes join into's, its folder,
-// notes, logs and state record move to .rig-roll/retired/<near>/, into's
-// highest goes up by one, and the definition is read again.
+// fold makes near another copy of into: its notes join into's, its files
+// move to .rig-roll/retired/<near>/, and into's highest goes up by one.
 func (f *Factory) fold(near, into string) error {
+	return f.retireSeat(near, into, true)
+}
+
+// retireSeat takes a seat out of the team, for the fold card and for
+// Remove this seat alike: its copies stop; when into is set its notes join
+// into's (and with raise into's highest goes up by one); its folder, notes,
+// logs and state record move to .rig-roll/retired/<name>/; its pin, holds
+// and counts leave the state; and the definition is read again, so the
+// blueprint and the Lead's member list no longer have it. Nothing is
+// deleted. The Team size log keeps its old lines with the name.
+func (f *Factory) retireSeat(name, into string, raise bool) error {
 	f.mu.Lock()
 	var stop []*Member
-	if r := f.role(near); r != nil {
+	if r := f.role(name); r != nil {
 		stop = append(stop, r.copies...)
+		if r.parked != nil {
+			stop = append(stop, r.parked)
+		}
 	}
 	hi, lo := 1, 1
-	if w := f.def.Workers[into]; w != nil {
+	if w := f.def.Workers[into]; into != "" && w != nil {
 		hi, lo = w.Highest, w.Lowest
 	}
 	f.mu.Unlock()
 	for _, m := range stop {
 		m.shutdown()
 	}
-	retired := filepath.Join(f.dir, "retired", near)
+	retired := filepath.Join(f.dir, "retired", name)
 	if _, err := os.Stat(retired); err == nil {
 		return fmt.Errorf("%s is already there; move it away first", retired)
 	}
 	if err := os.MkdirAll(filepath.Join(retired, "agents"), 0o755); err != nil {
 		return err
 	}
-	if err := f.joinNotes(near, into); err != nil {
-		return err
+	if into != "" {
+		if err := f.joinNotes(name, into); err != nil {
+			return err
+		}
 	}
 	move := func(from, to string) error {
 		if _, err := os.Stat(from); err != nil {
@@ -153,39 +168,62 @@ func (f *Factory) fold(near, into string) error {
 		}
 		return os.Rename(from, to)
 	}
-	if err := move(f.notesPath(near), filepath.Join(retired, "notes.json")); err != nil {
+	if err := move(f.notesPath(name), filepath.Join(retired, "notes.json")); err != nil {
 		return err
 	}
 	agents := filepath.Join(f.dir, "agents")
 	entries, _ := os.ReadDir(agents)
 	for _, e := range entries {
 		n := e.Name()
-		if strings.HasPrefix(n, near+".") || strings.HasPrefix(n, near+"-") && isCopyFile(n, near) {
+		if strings.HasPrefix(n, name+".") || strings.HasPrefix(n, name+"-") && isCopyFile(n, name) {
 			if err := move(filepath.Join(agents, n), filepath.Join(retired, "agents", n)); err != nil {
 				return err
 			}
 		}
 	}
 	f.mu.Lock()
-	if ms := f.st.Members[near]; ms != nil {
+	if ms := f.st.Members[name]; ms != nil {
 		store.WriteJSON(filepath.Join(retired, "state.json"), ms)
 	}
 	f.mu.Unlock()
-	if err := move(filepath.Join(DefDir(f.Project), "workers", near), filepath.Join(retired, "worker")); err != nil {
+	if err := move(filepath.Join(DefDir(f.Project), "workers", name), filepath.Join(retired, "worker")); err != nil {
 		return err
 	}
-	if err := ofs.SetScale(DefDir(f.Project), into, lo, hi+1); err != nil {
-		os.Rename(filepath.Join(retired, "worker"), filepath.Join(DefDir(f.Project), "workers", near))
-		return err
+	if into != "" && raise {
+		if err := ofs.SetScale(DefDir(f.Project), into, lo, hi+1); err != nil {
+			os.Rename(filepath.Join(retired, "worker"), filepath.Join(DefDir(f.Project), "workers", name))
+			return err
+		}
 	}
 	if err := f.Reload(); err != nil {
 		return err
 	}
 	f.mu.Lock()
-	delete(f.st.Members, near)
-	f.st.Order = removeName(f.st.Order, near)
+	delete(f.st.Members, name)
+	delete(f.st.Pins, name)
+	f.st.Order = removeName(f.st.Order, name)
+	if f.st.Folds == nil {
+		f.st.Folds = map[string]string{}
+	}
+	if f.st.Folds[name] != "yes" {
+		// Put back by hand, it is not asked about again.
+		f.st.Folds[name] = "removed"
+	}
+	delete(f.holds, name)
+	delete(f.fails, name)
+	delete(f.lastDemand, name)
+	delete(f.msgWait, name)
+	for k := range f.lineAt {
+		if strings.HasPrefix(k, name+"/") {
+			delete(f.lineAt, k)
+		}
+	}
+	for _, m := range stop {
+		delete(f.busy, m.Copy)
+	}
 	f.saveState()
 	f.mu.Unlock()
+	f.wakeScale()
 	return nil
 }
 
