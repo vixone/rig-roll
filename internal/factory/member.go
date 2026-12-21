@@ -33,6 +33,9 @@ type Member struct {
 	// session is the session line the copy is on (a key of State.Sessions);
 	// empty for its role's own chat. Guarded by the factory's mu.
 	session string
+	// usedAt is when the copy was last given work or let go of it; the
+	// scaling loop counts its idle time from then. Guarded by f.mu.
+	usedAt time.Time
 
 	askMu   sync.Mutex // the engine asks one thing at a time
 	startMu sync.Mutex
@@ -64,6 +67,10 @@ type Member struct {
 	// empty until its Pi has started. Guarded by the factory's mu.
 	levels []string
 	tail   []string // the last lines Pi wrote on stderr
+	// turnEnd is when its last turn ended; gone is set once the scaling
+	// loop took the copy out of the team, so its Pi never starts again.
+	turnEnd time.Time
+	gone    bool
 }
 
 // ContextUsage is how full a member's context is.
@@ -149,12 +156,16 @@ func (m *Member) setBusy(b bool) {
 		m.status = "working"
 	} else {
 		close(m.idle)
+		m.turnEnd = time.Now()
 		if m.proc != nil {
 			m.status = "idle"
 		}
 	}
 	m.mu.Unlock()
 	m.f.emitMember(m)
+	if !b {
+		m.f.wakeScale()
+	}
 }
 
 // ensure makes sure the member's Pi is running, starting it or restarting it
@@ -168,8 +179,11 @@ func (m *Member) ensure() error {
 	default:
 	}
 	m.mu.Lock()
-	p, restart, busy := m.proc, m.needRestart, m.busy
+	p, restart, busy, gone := m.proc, m.needRestart, m.busy, m.gone
 	m.mu.Unlock()
+	if gone {
+		return fmt.Errorf("%s has stopped.", m.Copy)
+	}
 	if p != nil && !(restart && !busy) {
 		return nil
 	}
@@ -179,7 +193,9 @@ func (m *Member) ensure() error {
 		m.mu.Unlock()
 		p.Stop(10 * time.Second)
 	}
-	return m.start()
+	err := m.start()
+	m.f.noteStart(m, err)
+	return err
 }
 
 func (m *Member) start() error {
@@ -386,6 +402,7 @@ func (m *Member) exited(p *pirun.Proc) {
 	}
 	closing := m.closing
 	m.proc = nil
+	m.turnEnd = time.Now()
 	if m.busy {
 		m.busy = false
 		close(m.idle)
@@ -400,6 +417,7 @@ func (m *Member) exited(p *pirun.Proc) {
 		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "This member's Pi ended unexpectedly. The next message starts it again with the same session. " + m.stderrTail()})
 	}
 	m.f.emitMember(m)
+	m.f.wakeScale()
 	m.f.changed()
 }
 
@@ -633,6 +651,7 @@ func (m *Member) refreshStats() {
 	sid := m.sess().ID
 	if d := s.Cost - ms.SessionCost[sid]; d > 0 {
 		f.st.Spend[today()] += d
+		f.wakeScale()
 		ms.Cost += d
 		// The cost goes to the task the member works for: the one task
 		// running, or with several side by side, the member's own.

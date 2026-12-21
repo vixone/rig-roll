@@ -156,6 +156,11 @@ type ConfigPatch struct {
 	SpendLimit *float64 `json:"spendLimit"`
 	Route      *bool    `json:"route"`
 	Auto       *bool    `json:"auto"`
+	// Scaling: the team cap in copies, the idle wait in minutes, and the
+	// slow-down point in percent of the daily limit.
+	TeamCap       *int     `json:"teamCap"`
+	IdleMinutes   *float64 `json:"idleMinutes"`
+	SlowAtPercent *int     `json:"slowAtPercent"`
 }
 
 // PatchConfig changes the factory's name or its handover limit.
@@ -168,6 +173,30 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 			return errors.New("Give the factory a name.")
 		}
 		f.Name = n
+	}
+	if p.TeamCap != nil && *p.TeamCap < 1 {
+		f.mu.Unlock()
+		return errors.New("The team cap is a number of copies, 1 or more; the Lead counts as one.")
+	}
+	if p.IdleMinutes != nil && *p.IdleMinutes < 0 {
+		f.mu.Unlock()
+		return errors.New("Stop idle copies after a number of minutes, 0 or more.")
+	}
+	if p.SlowAtPercent != nil && (*p.SlowAtPercent < 1 || *p.SlowAtPercent > 100) {
+		f.mu.Unlock()
+		return errors.New("Slow down at a percent of the daily limit, from 1 to 100.")
+	}
+	if p.TeamCap != nil {
+		v := *p.TeamCap
+		f.st.Config.TeamCap = &v
+	}
+	if p.IdleMinutes != nil {
+		v := *p.IdleMinutes * 60
+		f.st.Config.IdleSeconds = &v
+	}
+	if p.SlowAtPercent != nil {
+		v := *p.SlowAtPercent
+		f.st.Config.SlowAtPercent = &v
 	}
 	if p.Check != nil {
 		f.st.Config.Check = strings.TrimSpace(*p.Check)
@@ -229,6 +258,7 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		}
 	}
 	f.saveState()
+	f.wakeScale()
 	f.mu.Unlock()
 	f.changed()
 	f.wakeEngine()
@@ -240,6 +270,18 @@ func (f *Factory) Config() Config {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	c := f.st.Config
+	cp := func(v *int) *int {
+		if v == nil {
+			return nil
+		}
+		x := *v
+		return &x
+	}
+	c.TeamCap, c.SlowAtPercent = cp(c.TeamCap), cp(c.SlowAtPercent)
+	if c.IdleSeconds != nil {
+		x := *c.IdleSeconds
+		c.IdleSeconds = &x
+	}
 	c.Raised = make(map[string]float64, len(f.st.Config.Raised))
 	for k, v := range f.st.Config.Raised {
 		c.Raised[k] = v

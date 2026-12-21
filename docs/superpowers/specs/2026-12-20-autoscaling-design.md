@@ -282,6 +282,40 @@ kept per team in `state.json`. It keeps the last 200 lines and is readable at
 A hold is written once when it begins and once when it ends, not every 30
 seconds.
 
+### As built (T-43, step 6 of section 17)
+
+- The loop is `Scale(ScaleInput) ScaleOutput` in `internal/factory/scale.go`:
+  pure, no lock and no process; table tests in `scale_test.go`. The runner
+  is `internal/factory/scaling.go` (`scaleLoop`, `scaleOnce`), a third
+  engine goroutine woken by `wakeScale` on every change and by a 30-second
+  ticker (`scaleTick`). It is the only code that adds or drops a copy
+  (`addCopy`, `dropCopy`); `StopCopy` is a by-hand stop that then runs one
+  pass.
+- A copy is a `Member`; its Pi still starts when its first stage or
+  message is sent, so "start a copy" adds the copy and the waiting stage
+  takes it at once. Start failures are counted in `ensure` (`noteStart`)
+  and hold further starts of that role with the back-off.
+- A role with no copy (lowest 0, or pinned at 0) has a stand-in
+  (`Role.parked`) for its chat, notes and settings; the next copy started
+  takes it over.
+- Lowest starts and restarts ignore the cap and the slow-down point; those
+  only hold copies above lowest. A pin up also waits for the cap and the
+  spend. A pin down stops idle copies after the idle wait too.
+- A copy whose Pi ends mid-stage keeps its place: the next try starts its
+  Pi again in the task's session, and the list says "Started Builder-1
+  again: Builder-1 ended unexpectedly." An idle copy that ended is dropped,
+  and started again only below lowest.
+- Messages waiting for a free copy count as waiting work (`msgWait`).
+- `slots()` now counts each implement role's highest (or a higher pin), so
+  a second task starts and its stage waits in line as demand.
+- State: `pins`, `scaleLog` (200 lines), `scaleSeq`, `scaleTold`; Config:
+  `teamCap`, `idleSeconds`, `slowAtPercent` (patched as `teamCap`,
+  `idleMinutes`, `slowAtPercent`).
+- API: `GET /api/f/{id}/scale`, `PUT /api/f/{id}/roles/{role}/scale` with
+  `{pin, anyway, why}` or `{lowest, highest}`. The Lead's `scale_role`
+  (`Factory.ScaleRole`). The Lead's next prompt carries the team line
+  after its `[T-n · L-k · kind]` label, only when the list has new lines.
+
 ## 6. Scaling by hand
 
 The owner, on the page, per role:

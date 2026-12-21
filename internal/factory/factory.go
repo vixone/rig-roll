@@ -90,6 +90,13 @@ type State struct {
 	// Folds are the near-copies (Builder2) the owner was asked about once,
 	// with the answer: asked, yes or no (fold.go).
 	Folds map[string]string `json:"folds,omitempty"`
+	// Pins are the roles' counts set by hand, by role (scaling.go).
+	Pins map[string]*Pin `json:"pins,omitempty"`
+	// ScaleLog is the Team size list, the last 200 lines; ScaleSeq numbers
+	// its lines, and ScaleTold is the last one the Lead was told of.
+	ScaleLog  []ScaleEntry `json:"scaleLog,omitempty"`
+	ScaleSeq  int          `json:"scaleSeq,omitempty"`
+	ScaleTold int          `json:"scaleTold,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
@@ -149,6 +156,13 @@ type Config struct {
 	// Auto is auto mode: the run does not stop for the owner at its own
 	// cards, only at the ones that really need them.
 	Auto bool `json:"auto,omitempty"`
+	// TeamCap is the most copies the team may run, the Lead included (nil
+	// is DefaultTeamCap, 0 is none); IdleSeconds is how long a copy sits
+	// idle before it is stopped; SlowAtPercent is the share of the daily
+	// limit from which no copy above a role's lowest starts.
+	TeamCap       *int     `json:"teamCap,omitempty"`
+	IdleSeconds   *float64 `json:"idleSeconds,omitempty"`
+	SlowAtPercent *int     `json:"slowAtPercent,omitempty"`
 }
 
 // DefaultSpendLimit is a factory's daily spend limit unless set.
@@ -209,6 +223,17 @@ type Factory struct {
 	leadWait map[string]chan leadResult
 	leadImgs map[string][]Image
 	leadWake chan struct{}
+	// The scaling loop (scaling.go): scaleWake has it look again; holds
+	// are the roles it holds back now; fails the roles' start failures;
+	// lastDemand when something last waited for a role; lineAt when a task
+	// joined a role's line (role/task); msgWait the messages waiting for a
+	// free copy, by role. Guarded by mu.
+	scaleWake  chan struct{}
+	holds      map[string]ScaleHold
+	fails      map[string]*startFail
+	lastDemand map[string]time.Time
+	lineAt     map[string]time.Time
+	msgWait    map[string]int
 }
 
 // Dir is the factory's state folder, <project>/.rig-roll.
@@ -229,7 +254,9 @@ func Open(opt Options) (*Factory, error) {
 	f := &Factory{ID: opt.ID, Name: opt.Name, Project: opt.Project, opt: opt,
 		dir: filepath.Join(opt.Project, ".rig-roll"), items: map[string]*Item{},
 		wake: make(chan struct{}, 1), closed: make(chan struct{}),
-		busy: map[string]string{}, lines: map[string][]string{}}
+		busy: map[string]string{}, lines: map[string][]string{},
+		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, fails: map[string]*startFail{},
+		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}}
 	f.free = sync.NewCond(&f.mu)
 	f.log.init()
 	def, err := ofs.Load(DefDir(opt.Project))
@@ -273,9 +300,11 @@ func Open(opt Options) (*Factory, error) {
 	f.dropOrphanTurns()
 	f.offerFolds()
 	f.saveState()
-	f.engine.Add(2)
+	f.engine.Add(3)
 	go f.loop()
 	go f.leadLoop()
+	go f.scaleLoop()
+	f.wakeScale()
 	return f, nil
 }
 
@@ -306,8 +335,11 @@ func (f *Factory) Member(name string) *Member {
 }
 
 func (f *Factory) member(name string) *Member {
-	if r := f.role(name); r != nil && len(r.copies) > 0 {
-		return r.copies[0]
+	if r := f.role(name); r != nil {
+		if len(r.copies) > 0 {
+			return r.copies[0]
+		}
+		return f.parked(r)
 	}
 	return f.copyNamed(name)
 }
@@ -357,6 +389,11 @@ func (f *Factory) Close() {
 	f.mu.Lock()
 	f.free.Broadcast()
 	ms := append([]*Member(nil), f.members...)
+	for _, r := range f.roles {
+		if r.parked != nil {
+			ms = append(ms, r.parked)
+		}
+	}
 	f.mu.Unlock()
 	var wg sync.WaitGroup
 	for _, m := range ms {
@@ -389,6 +426,7 @@ func (f *Factory) Reload() error {
 		m.mu.Unlock()
 	}
 	f.saveState()
+	f.wakeScale()
 	f.mu.Unlock()
 	for _, m := range dropped {
 		m.shutdown()

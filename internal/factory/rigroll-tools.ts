@@ -162,6 +162,26 @@ export default function (pi: any) {
 	});
 
 	pi.registerTool({
+		name: "scale_role",
+		label: "Scale a member",
+		description:
+			"Lead only. Pin a member (a role such as builder) at a number of copies within its lowest and highest, or give it back to automatic scaling with count \"auto\". rig-roll starts and stops copies by itself as work waits; pin only when you know more work is coming. You cannot change a pin the owner set, and the Lead always runs as one. Your pin ends by itself once nothing has waited for that member for the idle wait. Say why: the owner reads it in the Team size list.",
+		promptSnippet: "Pin a member at a number of copies",
+		parameters: {
+			type: "object",
+			properties: {
+				role: str("The member, e.g. builder"),
+				count: { anyOf: [{ type: "integer", minimum: 0 }, { type: "string", enum: ["auto"] }], description: "How many copies, or \"auto\"" },
+				why: str("Why, in a few plain words; the owner reads it"),
+			},
+			required: ["role", "count", "why"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("scale_role", p));
+		},
+	});
+
+	pi.registerTool({
 		name: "task_move",
 		label: "Move a task in line",
 		description:

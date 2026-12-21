@@ -2,6 +2,7 @@ package web
 
 import (
 	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -37,6 +38,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Evidence                                                                                              []string
 		Tools                                                                                                 []factory.ToolInfo
 		Cancel                                                                                                bool
+		Role, Why                                                                                             string
+		Count                                                                                                 json.RawMessage
 	}
 	if !read(w, r, &in) {
 		return
@@ -84,6 +87,20 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		} else {
 			out = f.QueueList()
 		}
+	case "scale_role":
+		var n *int
+		var auto string
+		if json.Unmarshal(in.Count, &auto) == nil && strings.EqualFold(strings.TrimSpace(auto), "auto") {
+			n = nil
+		} else {
+			var v int
+			if err = json.Unmarshal(in.Count, &v); err != nil {
+				err = errors.New("count is a whole number of copies, or \"auto\".")
+				break
+			}
+			n = &v
+		}
+		out, err = f.ScaleRole(copyName, in.Role, n, in.Why)
 	case "card_answer":
 		out, err = f.CardAnswer(member, in.Card, in.Answer, in.Text)
 	case "hub_rebuild":

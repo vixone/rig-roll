@@ -1,0 +1,519 @@
+package factory
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"rigroll/internal/ofs"
+)
+
+// The runner of the scaling loop (scale.go): the only code that starts or
+// stops a copy. It runs on every change (a stage waiting or finishing, a
+// copy ending, a setting, a pin or the spend changing) and on a slow timer.
+// After a restart the same loop puts the team right: the tasks that were
+// running wait in line again, and the loop sees them as demand.
+
+// scaleTick is the loop's slow timer, for the idle wait.
+var scaleTick = 30 * time.Second
+
+// Defaults of the three Factory config fields for scaling.
+const (
+	DefaultTeamCap     = 6
+	DefaultIdleSeconds = 600.0
+	DefaultSlowAt      = 80
+	keepScaleLog       = 200
+)
+
+// Pin is a role's count set by hand, kept until it is cleared.
+type Pin struct {
+	N   int    `json:"n"`
+	By  string `json:"by"` // owner | lead
+	Why string `json:"why,omitempty"`
+	At  string `json:"at"`
+}
+
+// ScaleEntry is one line of the Team size list.
+type ScaleEntry struct {
+	Seq  int    `json:"seq"`
+	At   string `json:"at"`
+	Role string `json:"role,omitempty"`
+	Text string `json:"text"`
+}
+
+// startFail is a role's start failures in a row.
+type startFail struct {
+	n   int
+	at  time.Time
+	err string
+}
+
+func (c Config) teamCap() int {
+	if c.TeamCap == nil {
+		return DefaultTeamCap
+	}
+	return *c.TeamCap
+}
+
+func (c Config) idleWait() time.Duration {
+	s := DefaultIdleSeconds
+	if c.IdleSeconds != nil {
+		s = *c.IdleSeconds
+	}
+	return time.Duration(s * float64(time.Second))
+}
+
+func (c Config) slowAt() int {
+	if c.SlowAtPercent == nil {
+		return DefaultSlowAt
+	}
+	return *c.SlowAtPercent
+}
+
+// wakeScale has the loop look again soon. It never blocks, so it may be
+// called with f.mu held.
+func (f *Factory) wakeScale() {
+	select {
+	case f.scaleWake <- struct{}{}:
+	default:
+	}
+}
+
+func (f *Factory) scaleLoop() {
+	defer f.engine.Done()
+	t := time.NewTicker(scaleTick)
+	defer t.Stop()
+	for {
+		select {
+		case <-f.closed:
+			return
+		case <-f.scaleWake:
+		case <-t.C:
+		}
+		f.scaleOnce()
+	}
+}
+
+// scaleOnce is one pass of the loop, carried out.
+func (f *Factory) scaleOnce() {
+	f.mu.Lock()
+	if f.shut || f.isClosed() {
+		f.mu.Unlock()
+		return
+	}
+	out := Scale(f.scaleInput(time.Now()))
+	changed := false
+	for _, u := range out.Unpins {
+		delete(f.st.Pins, u.Role)
+		f.scaleNote(u.Role, u.Reason)
+		changed = true
+	}
+	var gone []*Member
+	for _, s := range out.Stops {
+		m := f.copyNamed(s.Copy)
+		if m == nil || m.Name == f.def.Foreman || f.stageOrTurn(m) {
+			continue // it took work since the pass looked
+		}
+		f.dropCopy(m)
+		gone = append(gone, m)
+		f.scaleNote(s.Role, s.Reason)
+		changed = true
+	}
+	var started []*Member
+	for _, s := range out.Starts {
+		r := f.role(s.Role)
+		if r == nil {
+			continue
+		}
+		m := f.addCopy(r)
+		f.members = f.allCopies()
+		started = append(started, m)
+		f.scaleNote(s.Role, s.Reason)
+		changed = true
+	}
+	holds := map[string]ScaleHold{}
+	for _, h := range out.Holds {
+		holds[h.Role] = h
+		if old, ok := f.holds[h.Role]; !ok || old.Kind != h.Kind {
+			f.scaleNote(h.Role, h.Log)
+			changed = true
+		}
+	}
+	for role := range f.holds {
+		if _, ok := holds[role]; !ok {
+			f.scaleNote(role, fmt.Sprintf("%s is no longer held.", f.memberName(role)))
+			changed = true
+		}
+	}
+	f.holds = holds
+	if changed {
+		f.saveState()
+	}
+	f.free.Broadcast()
+	f.mu.Unlock()
+	for _, m := range gone {
+		m.shutdown()
+	}
+	for _, m := range append(gone, started...) {
+		f.emitMember(m)
+	}
+	if changed {
+		f.changed()
+	}
+}
+
+// scaleInput is the factory as the loop sees it. Call with f.mu held.
+func (f *Factory) scaleInput(t time.Time) ScaleInput {
+	c := f.st.Config
+	in := ScaleInput{Now: t, TeamCap: c.teamCap(), IdleWait: c.idleWait(), Spend: f.st.Spend[today()], Limit: f.limitToday(), SlowAt: c.slowAt()}
+	for _, r := range f.roles {
+		sr := ScaleRole{Name: r.Name, Label: f.memberName(r.Name), Lead: r.Name == f.def.Foreman, Lowest: r.Lowest, Highest: r.Highest}
+		if p := f.st.Pins[r.Name]; p != nil && !sr.Lead {
+			at, _ := time.Parse(time.RFC3339, p.At)
+			sr.Pin = &ScalePin{N: p.N, By: p.By, At: at}
+		}
+		sr.Waiting = len(f.lines[r.Name]) + f.msgWait[r.Name]
+		for _, id := range f.lines[r.Name] {
+			if at := f.lineAt[r.Name+"/"+id]; !at.IsZero() && (sr.OldestWait.IsZero() || at.Before(sr.OldestWait)) {
+				sr.OldestWait = at
+			}
+		}
+		if sr.Waiting > 0 {
+			if sr.OldestWait.IsZero() {
+				sr.OldestWait = t
+			}
+			f.lastDemand[r.Name] = t
+		}
+		sr.LastDemand = f.lastDemand[r.Name]
+		for _, m := range r.copies {
+			working := f.stageOrTurn(m)
+			if working {
+				sr.Running++
+			}
+			m.mu.Lock()
+			ended := m.status == "ended" && m.proc == nil
+			idle := m.turnEnd
+			m.mu.Unlock()
+			if m.usedAt.After(idle) {
+				idle = m.usedAt
+			}
+			sr.Copies = append(sr.Copies, ScaleCopy{Name: m.Copy, Label: m.copyLabel(), N: m.N, Busy: working || f.ownCardOpen(m), Ended: ended, IdleSince: idle})
+		}
+		if fl := f.fails[r.Name]; fl != nil {
+			sr.Fails, sr.FailAt, sr.FailErr = fl.n, fl.at, fl.err
+		}
+		in.Roles = append(in.Roles, sr)
+	}
+	return in
+}
+
+// stageOrTurn says whether a copy is in a stage or in a turn of its Pi.
+// Call with f.mu held.
+func (f *Factory) stageOrTurn(m *Member) bool { return f.copyBusy(m) }
+
+// ownCardOpen says whether a copy asked a question that is still open, in
+// a task that is running: it is not stopped then. Call with f.mu held.
+func (f *Factory) ownCardOpen(m *Member) bool {
+	m.mu.Lock()
+	task := m.current
+	m.mu.Unlock()
+	it := f.items[task]
+	if it == nil || !f.isActive(task) {
+		return false
+	}
+	for _, d := range it.Decisions {
+		if d.Kind == "ask" && d.From == m.Name && d.Answer == "" && !d.Withdrawn {
+			return true
+		}
+	}
+	return false
+}
+
+// allCopies is every copy of every role, in the roles' order. Call with
+// f.mu held.
+func (f *Factory) allCopies() []*Member {
+	var out []*Member
+	for _, r := range f.roles {
+		out = append(out, r.copies...)
+	}
+	return out
+}
+
+// dropCopy takes a copy out of the team; the caller stops its Pi outside
+// the lock. Nothing of the role or of a task is lost. Call with f.mu held.
+func (f *Factory) dropCopy(m *Member) {
+	r := m.role
+	var kept []*Member
+	for _, c := range r.copies {
+		if c != m {
+			kept = append(kept, c)
+		}
+	}
+	r.copies = kept
+	f.members = f.allCopies()
+	m.mu.Lock()
+	m.gone = true
+	m.mu.Unlock()
+}
+
+// scaleNote writes a line to the Team size list and the role's log. Call
+// with f.mu held.
+func (f *Factory) scaleNote(role, text string) {
+	f.st.ScaleSeq++
+	f.st.ScaleLog = append(f.st.ScaleLog, ScaleEntry{Seq: f.st.ScaleSeq, At: now(), Role: role, Text: text})
+	if n := len(f.st.ScaleLog); n > keepScaleLog {
+		f.st.ScaleLog = append([]ScaleEntry(nil), f.st.ScaleLog[n-keepScaleLog:]...)
+	}
+	f.emit(Event{Kind: "note", Member: role, Text: text})
+}
+
+// noteStart counts a copy's Pi that would not start, or clears the count
+// once one did.
+func (f *Factory) noteStart(m *Member, err error) {
+	if errors.Is(err, errClosed) {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err == nil {
+		delete(f.fails, m.Name)
+		return
+	}
+	fl := f.fails[m.Name]
+	if fl == nil {
+		fl = &startFail{}
+		f.fails[m.Name] = fl
+	}
+	fl.n++
+	fl.at = time.Now()
+	fl.err = clip(firstLine(strings.TrimSpace(err.Error())), 200)
+	f.wakeScale()
+}
+
+// SetPin pins a role at n copies, or gives it back to the loop when n is
+// nil ("Automatic"). by is "owner" or "lead". The owner may pin past the
+// role's highest only with anyway, and never past the team cap. The Lead
+// pins within the role's lowest and highest, says why, and never changes
+// an owner's pin.
+func (f *Factory) SetPin(role string, n *int, by, why string, anyway bool) (string, error) {
+	why = strings.TrimSpace(why)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	r := f.role(role)
+	if r == nil {
+		return "", fmt.Errorf("There is no member %q.", role)
+	}
+	label := f.memberName(r.Name)
+	if r.Name == f.def.Foreman {
+		return "", fmt.Errorf("%s leads the team and always runs as exactly one, so it cannot be scaled.", label)
+	}
+	old := f.st.Pins[r.Name]
+	if by == "lead" {
+		if why == "" {
+			return "", errors.New("Say why, in a few plain words (why); the owner reads it in the Team size list.")
+		}
+		if old != nil && old.By == "owner" {
+			return "", fmt.Errorf("%s is pinned by the owner. Only the owner can change that.", label)
+		}
+		if n != nil && (*n < r.Lowest || *n > r.Highest) {
+			return "", fmt.Errorf("%s can be pinned between %d and %d copies, its lowest and highest. Only the owner can go past them.", label, r.Lowest, r.Highest)
+		}
+	} else {
+		by = "owner"
+		if n != nil {
+			if *n < 0 {
+				return "", errors.New("A pin is a number of copies, 0 or more.")
+			}
+			if c := f.st.Config.teamCap(); c > 0 && *n+1 > c {
+				return "", fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be pinned at %d. Raise the cap in Factory config first.", c, label, *n)
+			}
+			if *n > r.Highest && !anyway {
+				return "", fmt.Errorf("%s's highest is %d. Pin at %d anyway? Send it again with anyway, or raise the highest.", label, r.Highest, *n)
+			}
+		}
+	}
+	who := "by you"
+	if by == "lead" {
+		who = "by the Lead: " + strings.TrimSuffix(why, ".")
+	} else if why != "" {
+		who = "by you: " + strings.TrimSuffix(why, ".")
+	}
+	var text, result string
+	if n == nil {
+		if old == nil {
+			return fmt.Sprintf("%s is already automatic.", label), nil
+		}
+		delete(f.st.Pins, r.Name)
+		text = fmt.Sprintf("%s is automatic again, %s.", label, who)
+		result = fmt.Sprintf("%s is automatic again: rig-roll starts and stops its copies by the work waiting.", label)
+	} else {
+		if f.st.Pins == nil {
+			f.st.Pins = map[string]*Pin{}
+		}
+		f.st.Pins[r.Name] = &Pin{N: *n, By: by, Why: why, At: time.Now().UTC().Format(time.RFC3339Nano)}
+		text = fmt.Sprintf("Pinned %s at %d, %s.", label, *n, who)
+		result = fmt.Sprintf("%s is pinned at %d %s. Idle copies over that stop after the idle wait; busy ones finish first.", label, *n, plural2(*n, "copy", "copies"))
+	}
+	f.scaleNote(r.Name, text)
+	f.saveState()
+	f.wakeScale()
+	f.changed()
+	return result, nil
+}
+
+// ScaleRole is the Lead's scale_role tool: pin a role within its bounds,
+// or give it back to the loop with count "auto".
+func (f *Factory) ScaleRole(from, role string, n *int, why string) (string, error) {
+	if f.RoleOf(from) != f.Lead() {
+		return "", errors.New("Only the Lead can change how many copies a member runs.")
+	}
+	if f.RoleOf(role) != "" {
+		role = f.RoleOf(role)
+	}
+	return f.SetPin(role, n, "lead", why, false)
+}
+
+// SetBounds writes a role's lowest and highest number of copies into its
+// worker.md and reads the definition again. On a problem the old bounds are
+// put back.
+func (f *Factory) SetBounds(role string, lowest, highest int) error {
+	f.mu.Lock()
+	r := f.role(role)
+	if r == nil {
+		f.mu.Unlock()
+		return fmt.Errorf("There is no member %q.", role)
+	}
+	label, lead := f.memberName(r.Name), r.Name == f.def.Foreman
+	oldLo, oldHi := r.Lowest, r.Highest
+	f.mu.Unlock()
+	switch {
+	case lead:
+		return fmt.Errorf("%s leads the team and always runs as exactly one, so it has no lowest or highest.", label)
+	case lowest < 0:
+		return fmt.Errorf("%s: lowest must be 0 or more.", label)
+	case highest < 1:
+		return fmt.Errorf("%s: highest must be at least 1.", label)
+	case highest < lowest:
+		return fmt.Errorf("%s: highest must be at least lowest.", label)
+	}
+	if err := ofs.SetScale(DefDir(f.Project), r.Name, lowest, highest); err != nil {
+		return err
+	}
+	if err := f.Reload(); err != nil {
+		ofs.SetScale(DefDir(f.Project), r.Name, oldLo, oldHi)
+		f.Reload()
+		return err
+	}
+	f.mu.Lock()
+	f.scaleNote(r.Name, fmt.Sprintf("%s's lowest is now %d and its highest %d, by you.", label, lowest, highest))
+	f.saveState()
+	f.mu.Unlock()
+	f.wakeScale()
+	f.changed()
+	return nil
+}
+
+// ScaleView is the Team size list and what it stands on, for the API.
+type ScaleView struct {
+	Summary       string          `json:"summary"`
+	TeamCap       int             `json:"teamCap"`
+	IdleMinutes   float64         `json:"idleMinutes"`
+	SlowAtPercent int             `json:"slowAtPercent"`
+	Roles         []ScaleRoleView `json:"roles"`
+	Holds         []ScaleHold     `json:"holds"`
+	Entries       []ScaleEntry    `json:"entries"` // newest first
+	Pins          map[string]*Pin `json:"pins"`
+}
+
+// ScaleRoleView is one role's size.
+type ScaleRoleView struct {
+	Name        string   `json:"name"`
+	DisplayName string   `json:"displayName"`
+	Lead        bool     `json:"lead,omitempty"`
+	Copies      []string `json:"copies"`
+	Lowest      int      `json:"lowest"`
+	Highest     int      `json:"highest"`
+	Pin         *Pin     `json:"pin,omitempty"`
+	Waiting     int      `json:"waiting"`
+}
+
+// Scale returns the Team size list with the roles, pins and holds.
+func (f *Factory) Scale() ScaleView {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c := f.st.Config
+	v := ScaleView{Summary: f.teamLine(0), TeamCap: c.teamCap(), IdleMinutes: c.idleWait().Minutes(), SlowAtPercent: c.slowAt(),
+		Roles: []ScaleRoleView{}, Holds: []ScaleHold{}, Entries: []ScaleEntry{}, Pins: map[string]*Pin{}}
+	for _, r := range f.roles {
+		rv := ScaleRoleView{Name: r.Name, DisplayName: f.memberName(r.Name), Lead: r.Name == f.def.Foreman, Copies: []string{},
+			Lowest: r.Lowest, Highest: r.Highest, Waiting: len(f.lines[r.Name]) + f.msgWait[r.Name]}
+		for _, m := range r.copies {
+			rv.Copies = append(rv.Copies, m.Copy)
+		}
+		if p := f.st.Pins[r.Name]; p != nil {
+			cp := *p
+			rv.Pin = &cp
+			v.Pins[r.Name] = &cp
+		}
+		v.Roles = append(v.Roles, rv)
+		if h, ok := f.holds[r.Name]; ok {
+			v.Holds = append(v.Holds, h)
+		}
+	}
+	for i := len(f.st.ScaleLog) - 1; i >= 0; i-- {
+		v.Entries = append(v.Entries, f.st.ScaleLog[i])
+	}
+	return v
+}
+
+// teamLine is the one-line team summary (spec section 8): each role with
+// its count, what changed since the entry after seq, and the holds. Call
+// with f.mu held.
+func (f *Factory) teamLine(since int) string {
+	var parts []string
+	for _, r := range f.roles {
+		if r.Name == f.def.Foreman {
+			continue
+		}
+		label := f.memberName(r.Name)
+		p := fmt.Sprintf("%s ×%d", label, len(r.copies))
+		if pin := f.st.Pins[r.Name]; pin != nil {
+			p += " pinned"
+		}
+		var last string
+		for _, e := range f.st.ScaleLog {
+			if e.Seq > since && e.Role == r.Name {
+				last = e.Text
+			}
+		}
+		if last != "" {
+			last = strings.TrimSuffix(strings.TrimSuffix(last, "."), " for "+label)
+			p += " (" + strings.ToLower(last[:1]) + last[1:] + ")"
+		}
+		parts = append(parts, p)
+	}
+	line := "Team: " + strings.Join(parts, ", ") + "."
+	var held []string
+	for _, r := range f.roles {
+		if h, ok := f.holds[r.Name]; ok {
+			held = append(held, fmt.Sprintf("%s (%s)", f.memberName(r.Name), h.Short))
+		}
+	}
+	if len(held) > 0 {
+		line += " Held: " + strings.Join(held, ", ") + "."
+	}
+	return line
+}
+
+// leadTeamLine is the team line the Lead's next prompt starts with, when
+// the team's size changed since its last turn; it marks it told. A change
+// of size never makes a Lead turn of its own. Call with f.mu held.
+func (f *Factory) leadTeamLine() string {
+	if f.st.ScaleSeq <= f.st.ScaleTold {
+		return ""
+	}
+	line := f.teamLine(f.st.ScaleTold)
+	f.st.ScaleTold = f.st.ScaleSeq
+	return line
+}

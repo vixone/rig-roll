@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"rigroll/internal/ofs"
 )
 
-// Tasks run side by side: as many at once as the team has copies of the
-// roles with the implement role that the blueprint uses. Each task works in
+// Tasks run side by side: as many at once as the team may run copies of
+// the roles with the implement role that the blueprint uses (their highest,
+// or a higher pin). Each task works in
 // its own worktree. A stage goes to a free copy of the stage's own role;
 // while all of them are busy, the task waits in line for one, first come
 // first served. Merge cards come one at a time.
@@ -30,7 +32,14 @@ func (f *Factory) slots() int {
 	n := 0
 	for _, r := range f.roles {
 		if r.Kind == "implement" && r.Name != f.def.Foreman && used[r.Name] {
-			n += len(r.copies)
+			most := r.Highest
+			if p := f.st.Pins[r.Name]; p != nil && p.N > most {
+				most = p.N
+			}
+			if len(r.copies) > most {
+				most = len(r.copies)
+			}
+			n += most
 		}
 	}
 	if n < 1 {
@@ -123,6 +132,7 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 		if len(line) == 0 || line[0] == it.ID {
 			if m := f.freeCopy(it, r); m != nil {
 				f.busy[m.Copy] = it.ID
+				m.usedAt = time.Now()
 				if it.Run.Members == nil {
 					it.Run.Members = map[string]string{}
 				}
@@ -132,6 +142,8 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 		}
 		if !inList(line, it.ID) {
 			f.lines[key] = append(line, it.ID)
+			f.lineAt[key+"/"+it.ID] = time.Now()
+			f.wakeScale() // a stage waits: the loop may start a copy
 		}
 		if s := f.waitText(it.ID, r); it.Summary != s {
 			it.Summary = s
@@ -182,6 +194,12 @@ func (f *Factory) waitText(id string, r *Role) string {
 	if line := f.lines[r.Name]; !all && len(line) > 0 && line[0] != id {
 		return fmt.Sprintf("Waiting for %s: %s is first in line.", who, line[0])
 	}
+	if h, ok := f.holds[r.Name]; ok {
+		return h.Wait
+	}
+	if len(tasks) == 0 {
+		return fmt.Sprintf("Waiting for %s: a copy is starting.", who)
+	}
 	return fmt.Sprintf("Waiting for %s (busy with %s).", who, strings.Join(tasks, " and "))
 }
 
@@ -199,6 +217,7 @@ func (f *Factory) leaveLine(key, id string) {
 	} else {
 		f.lines[key] = out
 	}
+	delete(f.lineAt, key+"/"+id)
 	f.free.Broadcast()
 }
 
@@ -206,8 +225,12 @@ func (f *Factory) leaveLine(key, id string) {
 func (f *Factory) releaseMember(name, id string) {
 	if f.busy[name] == id {
 		delete(f.busy, name)
+		if m := f.copyNamed(name); m != nil {
+			m.usedAt = time.Now()
+		}
 	}
 	f.free.Broadcast()
+	f.wakeScale()
 }
 
 // releaseTask lets go of every member and every line a task still holds.
@@ -216,12 +239,16 @@ func (f *Factory) releaseTask(id string) {
 	for name, t := range f.busy {
 		if t == id {
 			delete(f.busy, name)
+			if m := f.copyNamed(name); m != nil {
+				m.usedAt = time.Now()
+			}
 		}
 	}
 	for key := range f.lines {
 		f.leaveLine(key, id)
 	}
 	f.free.Broadcast()
+	f.wakeScale()
 }
 
 // BusyWith is the task each copy works a stage for now, by copy name
