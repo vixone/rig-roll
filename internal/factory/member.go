@@ -891,10 +891,17 @@ func (f *Factory) putOnSession(m *Member, id, work string) bool {
 		s = &SessionState{ID: id}
 		f.st.Sessions[id] = s
 	}
-	if id != f.chatSession(m.Name) {
+	moved := false
+	if id != f.chatSession(m.Name) && s.Work != work {
 		s.Work = work
+		moved = true // its folder changed: a Pi on it starts again there
 	}
 	if m.sessKey() == id {
+		if moved {
+			m.mu.Lock()
+			m.needRestart = true
+			m.mu.Unlock()
+		}
 		return false
 	}
 	for _, o := range m.role.copies {
