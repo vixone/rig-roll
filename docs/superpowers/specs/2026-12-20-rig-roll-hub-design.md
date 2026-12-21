@@ -733,8 +733,9 @@ on the mission.
   and its own extension's `list_templates`, `inspect_project(dir)`,
   `propose_factory`. Pi's `--tools` is an allowlist that covers extension
   tools too, so all seven are named in it (finding .52). The new factory
-  skill ships in the binary and loads with `--skill`; the link skill and
-  `propose_link` come with links in slice 4. (An Add member dialog with
+  skill ships in the binary and loads with `--skill`. There is no link
+  skill and no `propose_link`: the "Link two" form says when and why, so
+  links need no chat (T-65). (An Add member dialog with
   `propose_member` was here until T-34 removed it.)
 - It cannot write files. Its tools call `POST /api/builder/tool/<tool>`
   with a token of its own (no Origin, still the Host check). A proposal is
@@ -778,6 +779,16 @@ on the mission.
   and merge commit; the receiving task shows "From <factory> <T-n>". The
   Lead is not asked whether "when" applies. A missing or broken receiving
   factory is said in the sending task and never blocks it.
+- Settled in T-65: links are made with the "Link two" form (From, To,
+  When, Why, Ask me first or Automatic), not a builder chat; the form holds
+  everything a link needs. The Lead does not judge the link or write the
+  handover; rig-roll writes it (decision .21). A removed link passes
+  nothing: an "Ask me first" card still open when its link is removed stays
+  open, and Yes on it says "Not sent to <factory>: the link was removed."
+  Switching a link to Automatic leaves an open card waiting for its answer.
+  Tested with two and three fake-Pi teams (A to B to C to A stops at C) in
+  `internal/hub/handover_test.go`, and through the page's routes in
+  `internal/web/links_test.go`.
 
 ### 8.4 Slice 5: schedules
 
