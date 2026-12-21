@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1017,6 +1018,64 @@ console.log(out.join('\n'));
 	for _, want := range []string{"const bad = scaleBad(d, chk)", "scaleHeadline(mem, d)),", "scaleHeadline(m, S.scaleDraft[m.name])", "auto ? errs('lo', 'hi') : null"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
+		}
+	}
+}
+
+// The owner's tab kept the page from before a rebuild: the server came back
+// on a new build, but the page stayed the old one (no growing box, the old
+// 760px column). /api/app names the page the server serves now, and the
+// page reloads itself when that is not the one it is, or asks first when
+// something is typed.
+func TestAnOldPageReloadsAfterARebuild(t *testing.T) {
+	e := start(t)
+	_, b := e.do("GET", "/api/app", "", nil, nil)
+	var a struct {
+		Page string `json:"page"`
+	}
+	json.Unmarshal(b, &a)
+	if a.Page == "" || a.Page != pageVersion {
+		t.Fatalf("/api/app names page %q, want %q", a.Page, pageVersion)
+	}
+	src := pageScript(t)
+	js := fn(t, src, "pageNext") + `
+console.log([pageNext('', 'a', false), pageNext('a', 'a', false), pageNext('a', '', false), pageNext('a', 'b', false), pageNext('a', 'b', true)].join(' '));
+`
+	if got, want := node(t, js), "keep keep keep reload ask"; got != want {
+		t.Fatalf("pageNext: got %q, want %q", got, want)
+	}
+	// The page checks after the server comes back, not only once a minute.
+	for _, want := range []string{"hubES.onopen = loadApp", "facES.onopen = loadApp", "id: 'stale-page'"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+}
+
+// fitBox in a stand-in for the browser: each box grows with its text from
+// two lines to ten (or 40% of the window), then scrolls inside; it shrinks
+// when text goes; a redraw that wipes its style gets the height back; the
+// thread above stays at its bottom.
+func TestEachMessageBoxFitsItsText(t *testing.T) {
+	src := pageScript(t)
+	for _, id := range []string{"say", "reply", "bd-say"} {
+		js := fn(t, src, "growTo") + "const GROW_BOXES = " + regexp.MustCompile(`const GROW_BOXES = (\{[^}]*\});`).FindStringSubmatch(src)[1] + ";\n" + fn(t, src, "fitBox") + `
+const window = { innerHeight: 1000 };
+const thread = { scrollHeight: 2000, scrollTop: 1600, clientHeight: 400 };
+const box = { id: '` + id + `', value: '', clientWidth: 600, style: {},
+  get scrollHeight() { return this.style.height === 'auto' ? 20 + 20 * Math.max(1, this.value.split('\n').length) : parseFloat(this.style.height); } };
+const document = { getElementById: (x) => x === GROW_BOXES[box.id] ? thread : null };
+function getComputedStyle() { return { lineHeight: '20px', paddingTop: '10px', paddingBottom: '10px', borderTopWidth: '1px', borderBottomWidth: '1px' }; }
+const lines = (n) => Array.from({ length: n }, (_, i) => 'line ' + i).join('\n');
+const r = [];
+for (const n of [1, 5, 30, 0]) { box.value = n ? lines(n) : ''; fitBox(box); r.push(box.style.height + '/' + box.style.overflowY); }
+box.value = lines(5); fitBox(box); box.style = {}; fitBox(box); r.push('redraw ' + box.style.height);
+thread.scrollHeight = 2100; fitBox(box); r.push('bottom ' + (thread.scrollTop === 2100));
+console.log(r.join(' '));
+`
+		want := "62px/hidden 122px/hidden 222px/auto 62px/hidden redraw 122px bottom true"
+		if got := node(t, js); got != want {
+			t.Errorf("%s:\n got %s\nwant %s", id, got, want)
 		}
 	}
 }
