@@ -178,11 +178,29 @@ func (f *Factory) queueList() string {
 	}
 	if len(f.st.Queue) == 0 {
 		b.WriteString("No tasks are waiting in line.")
-		return b.String()
+	} else {
+		b.WriteString("In line:")
+		for i, id := range f.st.Queue {
+			fmt.Fprintf(&b, "\n%d. %s (%s)", i+1, name(id), f.waitWord(f.items[id]))
+		}
 	}
-	b.WriteString("In line:")
-	for i, id := range f.st.Queue {
-		fmt.Fprintf(&b, "\n%d. %s (%s)", i+1, name(id), f.waitWord(f.items[id]))
+	// What the owner's page shows as open or waiting, so the Lead's view
+	// matches it.
+	out, cards := f.notInLine(), f.cardsList()
+	if len(out) > 0 {
+		b.WriteString("\nOpen, not in line:")
+		for _, l := range out {
+			b.WriteString("\n- " + l)
+		}
+	}
+	if len(cards) > 0 {
+		b.WriteString("\nOpen cards:")
+		for _, l := range cards {
+			b.WriteString("\n- " + l)
+		}
+	}
+	if len(out) == 0 && len(cards) == 0 {
+		b.WriteString("\nNo task is stuck and no card is waiting.")
 	}
 	return b.String()
 }
@@ -194,9 +212,14 @@ func (f *Factory) waitWord(it *Item) string {
 	}
 	switch it.Run.Paused {
 	case "decision":
+		if it.pending() == nil {
+			return "stuck: its card is gone"
+		}
 		return "waiting on a card"
 	case "stopped", "declined":
 		return "stopped"
+	case "closed":
+		return "stuck: closed but open"
 	}
 	if it.Run.Step == "merge" {
 		return "waiting to merge"
@@ -210,6 +233,7 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 	s := it.summary()
 	if it.Kind == "conversation" {
 		s.LeadWait = f.leadWaitOf(it.ID)
+		s.Stuck = f.stuckOf(it)
 	}
 	for i, q := range f.st.Queue {
 		if q == it.ID {
@@ -218,4 +242,30 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 		}
 	}
 	return s
+}
+
+// queueMoved tells the page about every task whose place in line changed
+// since it was last told, or that left the line, so no "In line N" tag
+// goes stale. saveState calls it; the caller holds f.mu.
+func (f *Factory) queueMoved() {
+	was := map[string]int{}
+	for i, id := range f.lastQueue {
+		was[id] = i + 1
+	}
+	var moved []string
+	for i, id := range f.st.Queue {
+		if was[id] != i+1 {
+			moved = append(moved, id)
+		}
+		delete(was, id)
+	}
+	for id := range was {
+		moved = append(moved, id) // it left the line
+	}
+	f.lastQueue = append(f.lastQueue[:0], f.st.Queue...)
+	for _, id := range moved {
+		if it := f.items[id]; it != nil {
+			f.log.add(Event{Kind: "item", Item: f.summaryOf(it)})
+		}
+	}
 }

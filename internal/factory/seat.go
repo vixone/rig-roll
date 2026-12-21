@@ -57,6 +57,13 @@ func (f *Factory) removable(r *Role) error {
 		}
 		return fmt.Errorf("%s is working. Wait until it is idle.", m.copyLabel())
 	}
+	for _, it := range f.items {
+		for _, d := range it.Decisions {
+			if d.Kind == "fold" && d.From == r.Name && d.Used && d.Answer == "" {
+				return fmt.Errorf("%s is being made a copy of %s now. Wait until that is done.", label, f.memberName(d.Into))
+			}
+		}
+	}
 	if len(f.waitsFor(r.Name)) > 0 {
 		return fmt.Errorf("%s has a message waiting. Let it finish first.", label)
 	}

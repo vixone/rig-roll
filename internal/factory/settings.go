@@ -166,13 +166,22 @@ type ConfigPatch struct {
 // PatchConfig changes the factory's name or its handover limit.
 func (f *Factory) PatchConfig(p ConfigPatch) error {
 	f.mu.Lock()
+	// Every field is checked before any is set, so a bad one changes
+	// nothing.
+	name := ""
 	if p.Name != nil {
-		n := strings.TrimSpace(*p.Name)
-		if n == "" {
+		if name = strings.TrimSpace(*p.Name); name == "" {
 			f.mu.Unlock()
 			return errors.New("Give the factory a name.")
 		}
-		f.Name = n
+	}
+	if p.SpendLimit != nil && *p.SpendLimit < 0 {
+		f.mu.Unlock()
+		return errors.New("The spend limit is an amount in USD, or 0 for none.")
+	}
+	if p.HandoverAt != nil && *p.HandoverAt < 0 {
+		f.mu.Unlock()
+		return errors.New("The handover limit is a number of tokens, or 0 for never.")
 	}
 	if p.TeamCap != nil && *p.TeamCap < 1 {
 		f.mu.Unlock()
@@ -185,6 +194,9 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	if p.SlowAtPercent != nil && (*p.SlowAtPercent < 1 || *p.SlowAtPercent > 100) {
 		f.mu.Unlock()
 		return errors.New("Slow down at a percent of the daily limit, from 1 to 100.")
+	}
+	if name != "" {
+		f.Name = name
 	}
 	if p.TeamCap != nil {
 		v := *p.TeamCap
@@ -202,10 +214,6 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		f.st.Config.Check = strings.TrimSpace(*p.Check)
 	}
 	if p.SpendLimit != nil {
-		if *p.SpendLimit < 0 {
-			f.mu.Unlock()
-			return errors.New("The spend limit is an amount in USD, or 0 for none.")
-		}
 		v := *p.SpendLimit
 		f.st.Config.SpendLimit = &v
 		f.st.Config.StoppedOn = ""
@@ -231,10 +239,6 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		f.st.Config.NoRoute = !*p.Route
 	}
 	if p.HandoverAt != nil {
-		if *p.HandoverAt < 0 {
-			f.mu.Unlock()
-			return errors.New("The handover limit is a number of tokens, or 0 for never.")
-		}
 		v := *p.HandoverAt
 		f.st.Config.HandoverAt = &v
 	}

@@ -171,7 +171,7 @@ export default function (pi: any) {
 	pi.registerTool({
 		name: "task_stop",
 		label: "Stop a task",
-		description: "Lead only. Stop a running or queued task (e.g. T-3): its member's turn ends, it leaves the queue, and the next task starts. Nothing is merged; the work stays on its branch, and the owner can reopen it. Stop a task only when the owner asks, or when the work is clearly pointless.",
+		description: "Lead only. Stop a running or queued task (e.g. T-3): its member's turn ends, it leaves the queue, and the next task starts. On an open task that is not in line (task_list shows it as stuck) it closes the task. Nothing is merged; the work stays on its branch, and the owner can reopen it. Stop a task only when the owner asks, or when the work is clearly pointless; give a reason, the owner sees it.",
 		parameters: {
 			type: "object",
 			properties: { id: str("The task, e.g. T-3"), reason: opt("Why, in a few plain words; the owner sees it (optional)") },
@@ -244,7 +244,7 @@ export default function (pi: any) {
 	pi.registerTool({
 		name: "task_list",
 		label: "See the line of tasks",
-		description: "Lead only. See the tasks running now and the tasks waiting in line, in the order they start, with each one's id, title and state.",
+		description: "Lead only. See the tasks running now and the tasks waiting in line, in the order they start, with each one's id, title and state; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting.",
 		promptSnippet: "See the line of tasks",
 		parameters: { type: "object", properties: {} },
 		async execute(_id: string, _p: any) {

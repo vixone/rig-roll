@@ -388,9 +388,16 @@ function memberLook(mem) { const l = look(mem.name, mem.role, mem.key); if (mem.
 const SL = { open: ['Open', '#7DB7FF', 'rgba(125,183,255,.14)'], waiting: ['Waiting on you', '#FBBF24', 'rgba(251,191,36,.14)'], done: ['Done', '#9AA6BA', 'rgba(154,166,186,.14)'] };
 // slOf is an item's state label: a member's question the Lead holds in auto
 // mode waits on the Lead, not on you.
+// A finished task says how it ended: only a merged one reads Merged, in
+// grey; one that ended with nothing merged reads so in amber. An open task
+// that nothing will run reads Not in line.
+const ENDED = { merged: 'Merged', refused: 'Not merged', 'not-merged': 'Not merged', 'nothing-built': 'Nothing built', stopped: 'Stopped', closed: 'Closed' };
 function slOf(it) {
-  const d = (it.decisions || []).find((x) => !x.answer);
-  if (it.state === 'waiting' && (it.wait === 'lead' || (d && d.to === 'lead'))) return ['Waiting on the Lead', '#7DB7FF', 'rgba(125,183,255,.14)'];
+  const open = (it.decisions || []).filter((x) => !x.answer && !x.withdrawn);
+  const onLead = open.length > 0 && open.every((x) => x.to === 'lead');
+  if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on the Lead', '#7DB7FF', 'rgba(125,183,255,.14)'];
+  if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' ? [ENDED[it.ended], '#9AA6BA', 'rgba(154,166,186,.14)'] : [ENDED[it.ended], '#FBBF24', 'rgba(251,191,36,.14)'];
+  if (it.state !== 'done' && it.stuck) return ['Not in line', '#FBBF24', 'rgba(251,191,36,.14)'];
   return SL[it.state] || SL.open;
 }
 const STATUS = { waiting: ['Waiting on you', '#FBBF24', 'rgba(251,191,36,.12)'], working: ['Working', '#4ADE80', 'rgba(74,222,128,.12)'], idle: ['Idle', '#9AA6BA', 'rgba(154,166,186,.12)'] };
@@ -1280,6 +1287,7 @@ function centrePane(mem, lk) {
               moves.first ? moveBtn('Run next', 'Put this task first in line', 'first') : null,
               moves.up ? moveBtn('Move up', 'Put this task before ' + moves.up, 'before', moves.up) : null,
               moves.down ? moveBtn('Move down', 'Put this task after ' + moves.down, 'after', moves.down) : null,
+              isConv && it.stuck && it.state !== 'done' ? h('button', { class: 'hv', title: 'Put this task back in line', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Run it') : null,
               editable && !editing ? h('button', { class: 'hv', title: 'Change the title and text before the task starts', onclick: () => editItem(it), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Edit') : null,
               isConv && it.run && it.run.paused === 'stopped' && it.state !== 'done' ? h('button', { class: 'hv', title: 'Go on where the run stopped', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Continue') : null,
               isConv ? h('button', { class: 'hv', onclick: () => { if (it.state === 'done') { setItemState(it.id, 'open'); return; } if (it.active === 'running' && !confirm('Stop ' + it.id + '? The work so far stays on its branch.')) return; setItemState(it.id, 'done'); }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, it.active ? 'Stop' : it.state === 'done' ? 'Reopen' : 'Close') : null),

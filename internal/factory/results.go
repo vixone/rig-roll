@@ -38,7 +38,7 @@ func (f *Factory) resultOf(it *Item) *Result {
 			r.Check = "passed"
 		}
 	}
-	r.Merged = strings.HasPrefix(it.Summary, "Merged into")
+	r.Merged = it.Ended == EndMerged || it.Ended == "" && strings.HasPrefix(it.Summary, "Merged into")
 	return r
 }
 

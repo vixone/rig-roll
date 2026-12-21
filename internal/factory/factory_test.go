@@ -167,13 +167,23 @@ func TestRefusedMergeChangesNothing(t *testing.T) {
 	git(t, dir, "commit", "-q", "-am", "owner")
 	head := git(t, dir, "rev-parse", "HEAD")
 	f.Answer(pending(item(t, f, "T-1")).ID, "yes", "")
-	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+	waitFor(t, "done", func() bool { it := item(t, f, "T-1"); return it.State == "done" && it.Result != nil })
 	c := item(t, f, "T-1")
 	if !strings.Contains(c.Summary, "Merge refused") || !strings.Contains(c.Blocks[len(c.Blocks)-1].Text, "nothing was changed") {
 		t.Fatalf("summary %q block %q", c.Summary, c.Blocks[len(c.Blocks)-1].Text)
 	}
 	if git(t, dir, "rev-parse", "HEAD") != head || git(t, dir, "status", "--porcelain") != "" {
 		t.Fatal("the checkout changed after a refused merge")
+	}
+	if c.Ended != EndRefused || c.Result == nil || c.Result.Merged {
+		t.Fatalf("a refused merge ended %q, result %+v", c.Ended, c.Result)
+	}
+	// Reopen puts it back in line, as a message would.
+	if err := f.SetItemState("T-1", "open"); err != nil {
+		t.Fatal(err)
+	}
+	if c := item(t, f, "T-1"); c.State == "done" || c.Ended != "" || c.Stuck {
+		t.Fatalf("after Reopen: %+v", c)
 	}
 }
 
