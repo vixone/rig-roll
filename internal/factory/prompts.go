@@ -181,6 +181,7 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	}
 	fmt.Fprintf(&b, "## What this stage does\n\n%s\n\n", strings.TrimSpace(s.Prompt))
 	fmt.Fprintf(&b, "## What the owner asked\n\n%s\n\n", strings.TrimSpace(r.Request))
+	b.WriteString(f.sideBySide(it))
 	if r.Handover != "" {
 		fmt.Fprintf(&b, "## Handed to you by %s\n\n%s\n\n", f.memberName(r.From), strings.TrimSpace(r.Handover))
 	}

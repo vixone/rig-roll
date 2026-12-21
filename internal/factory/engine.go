@@ -71,6 +71,12 @@ type ConflictFix struct {
 	Verdict string   `json:"verdict,omitempty"`  // the Reviewer's verdict line
 	Warning string   `json:"warning,omitempty"`  // put on the merge card
 	Solved  bool     `json:"resolved,omitempty"` // the merge is committed and checked
+	// When is set for a clash rig-roll found itself, before the owner's
+	// merge Yes (clash.go): "review" before the review stage, "card"
+	// before the merge card. Resume is the stage that comes after a clash
+	// found before the review.
+	When   string `json:"when,omitempty"`
+	Resume string `json:"resume,omitempty"`
 }
 
 // ConflictRounds is how often a conflict's resolution may go back to the
@@ -606,6 +612,13 @@ func (f *Factory) step(id string) (bool, error) {
 			}
 		}
 		if wm := f.member(stage.Worker); wm != nil && wm.Kind == "review" && f.git && !r.Fresh {
+			if f.syncBase(it, "review") {
+				// Work merged meanwhile clashes with this task's: back to
+				// the Builder before the review (clash.go).
+				f.saveItem(it)
+				f.mu.Unlock()
+				return true, nil
+			}
 			// The reviewer judges rig-roll's own check and the full diff.
 			f.mu.Unlock()
 			f.checkBranch(id)
@@ -709,6 +722,9 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Handover, r.From = reply, who
 		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: since(r.Started), Waited: waited})
 		f.keepHandover(it, stage.Name, who, reply)
+		if m.Kind == "implement" && f.git && r.Conflict == nil {
+			f.clashWarning(it)
+		}
 		wi.State, wi.Summary = "done", firstLine(reply)
 		to := lead
 		if who == lead {
@@ -974,6 +990,13 @@ func (f *Factory) step(id string) (bool, error) {
 				f.mu.Unlock()
 				return true, nil
 			}
+		}
+		if f.syncBase(it, "card") {
+			// Work merged meanwhile clashes with this task's: back to the
+			// Builder before the owner sees a merge card (clash.go).
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
 		}
 		branch, base, conv, baseCommit := it.Branch, r.Base, it.ID, r.BaseCommit
 		f.mu.Unlock()
