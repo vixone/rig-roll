@@ -958,6 +958,24 @@ decision.
      and a member with the role `implement`, the Lead is asked whether the
      request is small. Its answer ends with `SIZE: small` or
      `SIZE: normal`.
+   - The same turn titles the task. rig-roll shows the Lead the title
+     convention and the task's present title, and reads a `TITLE:` line
+     from the reply, beside `CRITERIA:` and `SIZE:`. The convention: the
+     form is `Area: what is different when it is done`; Area is the part
+     of rig-roll the owner would look at (Board, Lanes, Tasks, Cards, Chat,
+     Top bar, Settings, Scaling, Lead, Links, Mocks, Mission, Install, Hub,
+     Docs, or a new one when none fits); at most 50 characters, in plain
+     words, with task ids and build codes left to the text; a task that
+     only writes a design ends with "(design)". The task, its open work
+     items and brief.md take the new title. A reply without `TITLE:` keeps
+     the title. A title over 50 characters or without the `Area: ` start is
+     refused in plain words and asked for once more; then the present title
+     stays. The rule's text lives once in the code, in
+     `internal/factory/title.go`. When there is no size turn, the brief
+     turn asks for the title the same way.
+   - A started task's text is locked, but its title can still be changed
+     by the owner (Rename on the page) and by the Lead (`task_edit`,
+     `team_task` edit, with the title only).
    - Small work goes straight to the implement stage, then the check and
      the merge card. The task says so in a rig-roll line.
    - A switch in Factory config turns this off.

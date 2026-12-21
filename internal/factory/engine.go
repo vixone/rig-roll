@@ -848,6 +848,9 @@ func (f *Factory) step(id string) (bool, error) {
 		if err != nil {
 			return false, err
 		}
+		if !f.titleFromReply(it, reply) {
+			return false, nil
+		}
 		f.setBrief(it, reply)
 		r.Route = route
 		if route == "small" {

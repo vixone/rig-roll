@@ -194,7 +194,7 @@ func init() {
 
 		// --- the Lead's older tools, kept as they are ---
 		{Name: "task.create_old", Tool: "task_create", Say: "start a new task"},
-		{Name: "task.edit_old", Tool: "task_edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started"},
+		{Name: "task.edit_old", Tool: "task_edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started, or the title of a started one"},
 		{Name: "task.stop_old", Tool: "task_stop", Say: "stop a task"},
 		{Name: "task.move_old", Tool: "task_move", Route: "POST /api/f/{id}/items/{item}/move", Say: "move a task in line"},
 		{Name: "task.list_old", Tool: "task_list", Read: true, Say: "see the line of tasks"},
@@ -333,7 +333,7 @@ func init() {
 		{Name: "task.create", Tool: "team_task", Verb: "create", Say: "start a new task",
 			run: func(c *actCtx) (string, error) { return c.f.CreateTask(c.lead(), c.a.Title, c.a.Text, c.a.About) },
 			did: func(c *actCtx) string { return "started a new task: " + firstOf(c.a.Title, c.a.Text) }},
-		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started",
+		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started, or the title of a started one",
 			run: func(c *actCtx) (string, error) { return c.f.EditTask(c.lead(), c.a.ID, c.a.Title, c.a.Text, c.a.Add) },
 			did: func(c *actCtx) string { return "edited " + c.a.ID }},
 		{Name: "task.close", Tool: "team_task", Verb: "close", Route: "POST /api/f/{id}/items/{item}/state", Say: "close any task or item; a running task stops",
