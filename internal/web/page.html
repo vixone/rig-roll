@@ -1345,7 +1345,7 @@ function replyBox(mem, lk, openId) {
     h('div', { style: 'max-width: 720px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 8px' },
       attRow(atts, (i) => { S.atts[key].splice(i, 1); render(); }),
       h('label', { for: 'reply', class: 'sr' }, 'Reply'),
-      h('textarea', { id: 'reply', rows: '2', value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; },
+      h('textarea', { id: 'reply', rows: '2', value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; fitBox(ev.target); },
         onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send('reply'); } },
         onpaste: (ev) => { const fl = ev.clipboardData && ev.clipboardData.files; if (fl && fl.length) { ev.preventDefault(); addFiles(fl, key); } },
         placeholder: openId ? 'Reply in ' + openId : 'Say what you want done.',
@@ -1659,7 +1659,8 @@ async function memberAction(what, busyText) {
   S.saved = ''; loadFactory();
 }
 function chatPane(mem, lk, full) {
-  const pad = full ? 'max(16px, calc(50% - 380px))' : '16px';
+  // Full screen, the messages and the box keep to a 1000px column.
+  const pad = full ? 'max(16px, calc(50% - 500px))' : '16px';
   const working = mem.status === 'working';
   const openId = curOpenId();
   const it = openId ? S.items[openId] : null;
@@ -1686,7 +1687,7 @@ function chatPane(mem, lk, full) {
     h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files); }, style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px ' + pad + '; border-top: 1px solid #232C3D' },
       attRow(S.atts[S.m] || [], (i) => { S.atts[S.m].splice(i, 1); render(); }),
       h('label', { for: 'say', class: 'sr' }, 'Message'),
-      h('textarea', { id: 'say', rows: '2', value: S.drafts[S.m] || '', oninput: (ev) => { S.drafts[S.m] = ev.target.value; },
+      h('textarea', { id: 'say', rows: '2', value: S.drafts[S.m] || '', oninput: (ev) => { S.drafts[S.m] = ev.target.value; fitBox(ev.target); },
         onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send('chat'); } },
         onpaste: (ev) => { const fl = ev.clipboardData && ev.clipboardData.files; if (fl && fl.length) { ev.preventDefault(); addFiles(fl); } },
         placeholder: working ? 'Steer the current run' : 'Message ' + mem.displayName + '.',
@@ -1758,7 +1759,7 @@ function builderChat(agent, intro, placeholder, working) {
     bd.error ? h('p', { style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap' }, bd.error) : null,
     h('div', { style: 'display: flex; gap: 8px; align-items: flex-end' },
       h('label', { for: 'bd-say', class: 'sr' }, 'Describe what you want'),
-      h('textarea', { id: 'bd-say', rows: '2', value: bd.draft || '', oninput: (ev) => { bd.draft = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); bdSend(); } },
+      h('textarea', { id: 'bd-say', rows: '2', value: bd.draft || '', oninput: (ev) => { bd.draft = ev.target.value; fitBox(ev.target); }, onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); bdSend(); } },
         placeholder: p ? 'Say what to change, or launch it' : placeholder,
         style: 'flex: 1; min-width: 0; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; line-height: 1.45' }),
       h('button', { class: 'hv', onclick: bdSend, disabled: !!c.thinking, style: fbtn }, 'Send')));
@@ -2334,6 +2335,41 @@ function keyRows() {
       h('span', { style: 'flex: 1; min-width: 0' }, r[1]))));
 }
 
+// ---------- message boxes that grow as you type ----------
+// growTo is the height of a message box for text that needs `content` pixels
+// (padding and border included): at least two lines, at most ten lines or 40%
+// of the window, whichever is smaller. Past that the box scrolls inside.
+function growTo(content, line, pad, win) {
+  const least = 2 * line + pad;
+  const most = Math.max(least, Math.min(10 * line + pad, Math.floor(win * 0.4)));
+  return { height: Math.min(Math.max(content, least), most), scroll: content > most };
+}
+// GROW_BOXES names each growing box and the thread above it, which stays at
+// its bottom when the box grows, if it was there.
+const GROW_BOXES = { say: 'feed', reply: 'centre-scroll', 'bd-say': 'bd-feed' };
+function fitBox(el) {
+  if (!el || !GROW_BOXES[el.id]) return;
+  const sc = document.getElementById(GROW_BOXES[el.id]);
+  const atEnd = !!sc && sc.scrollHeight - sc.scrollTop - sc.clientHeight < 4;
+  const key = el.value + '\u0000' + el.clientWidth + '\u0000' + window.innerHeight;
+  let g = el.__fit && el.__fit.key === key ? el.__fit.g : null;
+  if (!g) {
+    const cs = getComputedStyle(el);
+    const px = (v) => parseFloat(v) || 0;
+    const line = px(cs.lineHeight) || 20;
+    const pad = px(cs.paddingTop) + px(cs.paddingBottom);
+    const border = px(cs.borderTopWidth) + px(cs.borderBottomWidth);
+    el.style.height = 'auto'; // measure the text, not the box
+    g = growTo(el.scrollHeight + border, line, pad + border, window.innerHeight);
+    el.__fit = { key, g };
+  }
+  el.style.height = g.height + 'px';
+  el.style.overflowY = g.scroll ? 'auto' : 'hidden';
+  if (atEnd) sc.scrollTop = sc.scrollHeight;
+}
+function fitBoxes() { for (const id in GROW_BOXES) fitBox(document.getElementById(id)); }
+addEventListener('resize', fitBoxes);
+
 // ---------- rendering ----------
 let queued = false;
 function render() { if (queued) return; queued = true; requestAnimationFrame(draw); }
@@ -2352,6 +2388,7 @@ function draw() {
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');
   keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); });
+  fitBoxes();
   const fe = document.getElementById('feed');
   if (fe && stick) fe.scrollTop = fe.scrollHeight;
   // An item opens at its latest point (its decision card, when it has one)
