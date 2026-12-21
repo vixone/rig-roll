@@ -73,6 +73,15 @@ func (l *loader) loadCore() {
 	if raw := object(f.Raw["blueprint"]); raw != nil {
 		l.loadBlueprint(raw, child(doc.node, "blueprint"))
 	}
+	if v, ok := object(f.Raw["x-rig-roll"])["leadRoutes"]; ok {
+		switch text(v) {
+		case "ask":
+			f.AskLead = true
+		case "rig-roll":
+		default:
+			l.problem(manifest, "Set x-rig-roll.leadRoutes to ask (the Lead routes every task and writes every report) or rig-roll (rig-roll routes by the Reviewer's verdict).")
+		}
+	}
 }
 
 func (l *loader) paths(kind string) []string {
