@@ -244,13 +244,17 @@ func TestTwoTasksAddATestAtTheSamePlace(t *testing.T) {
 	f.Answer(pending(item(t, f, "T-1")).ID, "yes", "")
 	waitFor(t, "A merged", func() bool { return item(t, f, "T-1").State == "done" })
 	head := git(t, dir, "rev-parse", "HEAD")
+	// rig-roll finds the clash itself before B's merge card (T-71): the
+	// Builder resolves it first, and the only card says so.
 	waitFor(t, "card B", func() bool { d := pending(item(t, f, "T-2")); return d != nil && d.Kind == "merge" })
-
-	first := pending(item(t, f, "T-2"))
-	f.Answer(first.ID, "yes", "")
-	waitFor(t, "a new card for B", func() bool { d := pending(item(t, f, "T-2")); return d != nil && d.ID != first.ID })
 	d := pending(item(t, f, "T-2"))
 	unchanged(t, dir, head)
+	if c := mergeCards(item(t, f, "T-2")); c != 1 {
+		t.Fatalf("%d merge cards for B", c)
+	}
+	if !strings.Contains(lastClash(item(t, f, "T-2")), "Sending it back to Builder to resolve before the merge card") {
+		t.Fatalf("no clash line: %+v", item(t, f, "T-2").Blocks)
+	}
 	if !strings.Contains(d.Evidence[0], "was resolved in: auto_test.go") {
 		t.Fatalf("evidence %v", d.Evidence)
 	}
@@ -277,4 +281,23 @@ func TestADirtyCheckoutStillRefuses(t *testing.T) {
 	if !strings.Contains(c.Summary, "Merge refused") || count(t, log, fixBrief) != 0 {
 		t.Fatalf("summary %q", c.Summary)
 	}
+}
+
+func mergeCards(it *Item) int {
+	n := 0
+	for _, d := range it.Decisions {
+		if d.Kind == "merge" {
+			n++
+		}
+	}
+	return n
+}
+
+func lastClash(it *Item) string {
+	for i := len(it.Blocks) - 1; i >= 0; i-- {
+		if strings.HasPrefix(it.Blocks[i].Text, "Clash with work merged meanwhile") {
+			return it.Blocks[i].Text
+		}
+	}
+	return ""
 }

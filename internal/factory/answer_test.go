@@ -47,7 +47,7 @@ func TestOwnWordsOnAMergeCardGoBackToTheTeamNow(t *testing.T) {
 	waitFor(t, "the team at work again", func() bool { return strings.Contains(item(t, f, "T-1").Summary, " is on F-") })
 }
 
-func TestOwnWordsOnAMergeCardSayWhatTheTaskIsQueuedBehind(t *testing.T) {
+func TestOwnWordsOnAMergeCardSendTheTaskBackAtOnce(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	pitest.Use(t,
 		pitest.Rule{Match: "# T-2", Reply: "slow", DelayMs: 1500},
@@ -61,28 +61,30 @@ func TestOwnWordsOnAMergeCardSayWhatTheTaskIsQueuedBehind(t *testing.T) {
 	if err := f.AnswerWith(pending(item(t, f, "T-1")).ID, "other", "checks are still failing, fix them", false); err != nil {
 		t.Fatal(err)
 	}
+	// T-1 has started, so it goes back to the team at once, beside T-2: a
+	// started task never queues behind a newer one (T-71).
 	it := item(t, f, "T-1")
-	want := "Queued behind T-2. Going back to the team with your answer."
-	if it.Summary != want {
+	want := "Going back to the team now."
+	if it.Summary != want && !strings.Contains(it.Summary, " is on ") {
 		t.Fatalf("summary %q, want %q", it.Summary, want)
 	}
-	if b := lastBlock(it); b.Who != "rig-roll" || b.Text != want {
-		t.Fatalf("last block %+v", b)
+	if b := findBlock(it, want); b == nil {
+		t.Fatalf("no line %q", want)
 	}
-	f.mu.Lock()
-	queued := false
-	for _, q := range f.st.Queue {
-		queued = queued || q == "T-1"
-	}
-	f.mu.Unlock()
-	if !queued {
-		t.Fatal("T-1 is not in the queue")
-	}
-	// When T-2 is done, T-1 starts again and the summary moves on.
-	waitFor(t, "T-1 at work again", func() bool {
-		s := item(t, f, "T-1").Summary
-		return s == "Starting." || strings.Contains(s, " is on F-")
+	waitFor(t, "T-1 at work again while T-2 runs", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.isActive("T-1") && f.isActive("T-2")
 	})
+}
+
+func findBlock(it *Item, text string) *Block {
+	for i := range it.Blocks {
+		if it.Blocks[i].Who == "rig-roll" && it.Blocks[i].Text == text {
+			return &it.Blocks[i]
+		}
+	}
+	return nil
 }
 
 func TestYesAndNoStillSayTheAnswer(t *testing.T) {

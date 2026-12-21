@@ -55,7 +55,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Cancel                                                                                                     bool
 		Role, Why                                                                                                  string
 		Count                                                                                                      json.RawMessage
-		// The extra tools: testhub, browser and git_view.
+		// The extra tools: testhub, browser, git_view and design.
 		Action, URL, Target, Key, Name, Code, Commit string
 		Width, Height                                int
 		Full                                         bool
@@ -99,6 +99,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.Browser(copyName, testhub.Call{Action: in.Action, URL: in.URL, Target: in.Target, Text: in.Text, Key: in.Key, Name: in.Name, Code: in.Code, Width: in.Width, Height: in.Height, Full: in.Full})
 	case "git_view":
 		out, err = f.GitView(copyName, in.Action, in.Path, in.Commit)
+	case "design":
+		out, err = f.Design(copyName, in.Action, in.Path, in.Text, in.Args)
 	case "send_file":
 		out, err = f.SendFile(copyName, in.Path, in.Caption)
 	case "item_update":

@@ -16,6 +16,9 @@ import (
 func (f *Factory) composePrompt(m *Member, dir string) string {
 	w := f.def.Workers[m.Name]
 	var b strings.Builder
+	if m.Name == f.def.Foreman {
+		b.WriteString(leadBlock)
+	}
 	b.WriteString(strings.TrimSpace(w.Prompt))
 	b.WriteString("\n\n## How this team works\n\n")
 	if f.workerLabel(m) != m.displayName() {
@@ -69,9 +72,17 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		}
 	}
 	b.WriteString(extrasText(extras))
+	if contains(extras, "design") {
+		if _, err := findImpeccable(); err != nil {
+			b.WriteString("Right now design cannot run: " + err.Error() + " Tell the owner so if a mock is asked for.\n\n")
+		}
+	}
 	if m.Name == f.def.Foreman {
 		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a task. Answer those in exactly the form asked.\n\n")
-		b.WriteString("Several tasks may run side by side, and you take their turns one at a time. Each message starts with a line like [T-3 · L-7 · route]: the task it is about, the turn's id, and what kind of turn it is. Answer only that task in that turn. Your session may start fresh between turns, so keep what you need in notes and in the task's files.\n\n")
+		if !f.def.AskLead {
+			b.WriteString("When the Reviewer's verdict leaves only one way (ready to the end, changes needed back to the build), rig-roll takes it and writes the report itself, without a turn of yours; you are asked only when there is something to judge.\n\n")
+		}
+		b.WriteString("Several tasks may run side by side, and you take their turns one at a time. Each message starts with a line like [T-3 · L-7 · route]: the task it is about, the turn's id, and what kind of turn it is. Answer only that turn, even when an earlier message in your session has no answer: rig-roll gives that one to you again if it is still needed. Your session may start fresh between turns, so keep what you need in notes and in the task's files.\n\n")
 	}
 	if f.st.Config.Auto {
 		if m.Name == f.def.Foreman {
@@ -95,8 +106,8 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			b.WriteString("- task_create: start a new task (title, text, and about for the task it comes from). If the owner asked for several separate things in one message, create one task for each, give each its full context, and say in your reply which tasks you made.\n")
 			b.WriteString("- task_edit: change a task that waits in line and has not started (id, and title, text for the whole request, or add for a small dated correction). When the owner changes a request that has not started, edit the task with task_edit; do not stop it and file a new one. For a task that has started, message the member working on it instead.\n")
 			b.WriteString("- task_stop: stop a running or queued task, or close an open task that is stuck out of line (id, and a short reason the owner sees). Nothing is merged and its branch is kept. Use it only when the owner asks, or when the work is clearly pointless.\n")
-			b.WriteString("- task_list: the tasks running and in line, the open tasks not in line, and every open card with who it waits on. Look at it before you say that nothing is waiting.\n")
-			b.WriteString("- task_move: change the order of tasks that are still waiting (first, last, before or after another task). Use it when the owner asks for something sooner, or when a task needs another one merged first. A running task is never moved.\n")
+			b.WriteString("- task_list: the tasks running, the started tasks and what each waits for, the tasks not started yet in line, the open tasks not in line, and every open card with who it waits on. Look at it before you say that nothing is waiting.\n")
+			b.WriteString("- task_move: change the order of tasks that have not started yet (first, last, before or after another task). Use it when the owner asks for something sooner, or when a task needs another one merged first. A started task always goes before them and is never moved.\n")
 			b.WriteString("- scale_role: pin a member at a number of copies within its lowest and highest (role, count, and why, which the owner reads), or give it back with count \"auto\". rig-roll starts and stops copies by itself as work waits, so pin only when you know more is coming. To go past the bounds or change a pin the owner set, use team_seat (action scale, anyway true); you yourself always run as one. A pin of yours ends by itself once nothing has waited for that member for a while.\n")
 			b.WriteString("- seat_remove: take a seat out of the team (role, and why, which the owner reads), only when the owner asks. Its files move to .rig-roll/retired/ and nothing is deleted. rig-roll refuses you yourself, a seat a stage of the blueprint names, and a seat with a copy at work.\n")
 			b.WriteString("- team_read: the team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, Team size, today's spend and the limits, the settings and the results (what: all, team, tasks, cards, scale, money, settings, results, actions). Read it instead of the files in .rig-roll.\n")
@@ -184,6 +195,7 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	}
 	fmt.Fprintf(&b, "## What this stage does\n\n%s\n\n", strings.TrimSpace(s.Prompt))
 	fmt.Fprintf(&b, "## What the owner asked\n\n%s\n\n", strings.TrimSpace(r.Request))
+	b.WriteString(f.sideBySide(it))
 	if r.Handover != "" {
 		fmt.Fprintf(&b, "## Handed to you by %s\n\n%s\n\n", f.memberName(r.From), strings.TrimSpace(r.Handover))
 	}
@@ -457,6 +469,13 @@ func extrasText(extras []string) string {
 			b.WriteString("run_checks runs go vet and go test in your folder and gives you the end of their output; the whole test run takes a few minutes, so give package and run to try one part first.\n\n")
 		case "git":
 			b.WriteString("git_view shows your branch's commits (log), its changes against the branch it started from (diff, stat), what is not committed (status) and one commit (show), without changing anything.\n\n")
+		case "design":
+			b.WriteString("Mocks for the owner. You have impeccable, the owner's design skill (the skill impeccable; read its SKILL.md and reference files with read), and the tool design, which does for you what the skill runs in a terminal. Use it for mocks and design choices the owner will look at, never for backend work. design works only in the team's mocks folder (.rig-roll/mocks), never in the project's files:\n")
+			b.WriteString("1. design write (file, text) writes a page there, e.g. index.html with its style inside. Put each element on lines of its own.\n")
+			b.WriteString("2. design start shows it: it starts impeccable's live mode and opens the page in a new tab of the owner's browser at an address on this computer (http://127.0.0.1:…). Give the owner that address as a link in your reply too.\n")
+			b.WriteString("3. Where the skill or impeccable's output says to run `impeccable <verb> <arguments>` (or .pi/skills/impeccable/scripts/impeccable), call design with action run and args [verb, arguments…], e.g. [\"live-poll\"] or [\"live-generate\", \"--selector\", \".hero\", \"--action\", \"bolder\", \"--count\", \"3\", \"--boot\", \"--wait-for-browser\", \"60000\"]. Where it says to edit the page, read the file and write it whole with design write. Skip the skill's context step; nothing else is to be run.\n")
+			b.WriteString("4. The owner clicks an element on the page, says what to change and presses Go, or cycles your variants and presses Accept. live-poll waits up to four minutes for that and gives the event: generate (write the variants, then reply), accept (variantId is the one the owner picked) or timeout (poll again; after three, tell the owner the page stays open and end your turn). Tell the owner and the team which variant was picked.\n")
+			b.WriteString("5. design stop when you are done; the mock stops by itself when your Pi ends or the team closes.\n\n")
 		}
 	}
 	return b.String()

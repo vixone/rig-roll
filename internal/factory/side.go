@@ -83,13 +83,16 @@ func (f *Factory) dropActive(id string) {
 func (f *Factory) queuedText() string {
 	ahead := 0
 	for _, q := range f.st.Queue {
-		if it := f.items[q]; it != nil && it.Run != nil && it.Run.Paused == "" && it.Run.Step != "merge" && it.State != "done" {
+		if it := f.items[q]; openTask(it) && !started(it) && it.Run.Paused == "" && !f.isActive(q) {
 			ahead++
 		}
 	}
-	n := len(f.st.Active)
-	if n+ahead < f.slots() && !f.sharedActive() {
+	n := f.openTasks()
+	if n+ahead < f.slots() && !f.sharedActive() && !f.drain {
 		return ""
+	}
+	if f.drain {
+		return "Queued: " + drainWait + " no new task starts until rig-roll has restarted."
 	}
 	if !f.git {
 		return "Queued: " + noGitWhy
@@ -200,6 +203,9 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 		}
 		if it.State == "done" || it.Run == nil || it.Run.Paused != "" {
 			return nil, nil
+		}
+		if f.drain {
+			return nil, errDrain
 		}
 		r := f.role(key)
 		if r == nil {

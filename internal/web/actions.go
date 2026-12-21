@@ -95,7 +95,7 @@ type actArgs struct {
 	Sections                                map[string]string
 	Order                                   []string
 	Count                                   json.RawMessage
-	Anyway, Confirm                         bool
+	Anyway, Confirm, Prompts                bool
 	Lowest, Highest                         *int
 	After, Stage, Worker, Prompt, Dir, What string
 	From, To, When, Link                    string
@@ -185,6 +185,7 @@ func init() {
 		{Name: "member.browser", Tool: "browser", Member: true, Say: "click through the test copy's page"},
 		{Name: "member.git_view", Tool: "git_view", Member: true, Say: "read git's log, diff and status"},
 		{Name: "member.run_checks", Tool: "run_checks", Member: true, Say: "run go vet and go test"},
+		{Name: "member.design", Tool: "design", Member: true, Say: "make mock pages with impeccable and show them to the owner in a new browser tab"},
 
 		// --- the Lead's older tools, kept as they are ---
 		{Name: "task.create_old", Tool: "task_create", Say: "start a new task"},
@@ -442,6 +443,23 @@ func init() {
 				return "Exported the team to " + c.a.Dir + ".", nil
 			},
 			did: func(c *actCtx) string { return "exported the team to " + c.a.Dir }},
+		{Name: "settings.def_preview", Tool: "team_settings", Verb: "definition_preview", Route: "POST /api/f/{id}/definition/preview", Read: true,
+			Say: "show what updating the team's definition from its source folder would change",
+			run: func(c *actCtx) (string, error) { return c.f.DefinitionPreview(c.a.Dir, c.a.Prompts) }},
+		{Name: "settings.def_update", Tool: "team_settings", Verb: "definition_update", Route: "POST /api/f/{id}/definition/update",
+			Say: "update the team's definition from its source folder", Ask: "It changes what each member can do.",
+			Undo: "team_settings action definition_undo, or Undo the last update on Factory config",
+			run:  func(c *actCtx) (string, error) { return c.f.DefinitionUpdate(c.a.Dir, c.a.Prompts) },
+			did: func(c *actCtx) string {
+				if c.a.Prompts {
+					return "updated the team's definition from " + firstOf(c.a.Dir, "factory/") + ", prompts included"
+				}
+				return "updated the team's definition from " + firstOf(c.a.Dir, "factory/")
+			}},
+		{Name: "settings.def_undo", Tool: "team_settings", Verb: "definition_undo", Route: "POST /api/f/{id}/definition/undo",
+			Say: "undo the last update of the team's definition", Undo: "update the team's definition again",
+			run: func(c *actCtx) (string, error) { return c.f.DefinitionUndo() },
+			did: func(c *actCtx) string { return "undid the last update of the team's definition" }},
 		{Name: "team.delete", Tool: "team_settings", Verb: "delete_team", Route: "DELETE /api/f/{id}",
 			Say: "remove the whole team from rig-roll (its files stay)", Ask: "It ends the team, the Lead included.",
 			run: func(c *actCtx) (string, error) {
@@ -457,7 +475,7 @@ func init() {
 			run: func(c *actCtx) (string, error) {
 				from := firstOf(c.a.From, c.f.ID)
 				ask := c.a.Ask == nil || *c.a.Ask
-				l, err := c.s.Hub.AddLink(from, c.a.To, c.a.When, c.a.Why, ask)
+				l, err := c.s.Hub.AddLink(from, c.a.To, firstOf(c.a.Prompt, c.a.Why), ask)
 				if err != nil {
 					return "", err
 				}
@@ -476,6 +494,15 @@ func init() {
 				return "Changed the link " + c.a.Link + ".", nil
 			},
 			did: func(c *actCtx) string { return "changed the link " + c.a.Link }},
+		{Name: "hub.links.prompt", Key: factory.ActLinks, Tool: "team_links", Verb: "prompt", Route: "PATCH /api/links/{link}",
+			Say: "change what a link tells the other team's Lead", Ask: "It reaches past this team.",
+			run: func(c *actCtx) (string, error) {
+				if err := c.s.Hub.SetLinkPrompt(c.a.Link, c.a.Prompt); err != nil {
+					return "", err
+				}
+				return "Changed the prompt of the link " + c.a.Link + ".", nil
+			},
+			did: func(c *actCtx) string { return "changed the prompt of the link " + c.a.Link }},
 		{Name: "hub.links.remove", Key: factory.ActLinks, Tool: "team_links", Verb: "remove", Route: "DELETE /api/links/{link}",
 			Say: "remove a link", Ask: "It reaches past this team.",
 			run: func(c *actCtx) (string, error) {

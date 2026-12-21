@@ -225,7 +225,7 @@ export default function (pi: any) {
 		name: "task_move",
 		label: "Move a task in line",
 		description:
-			"Lead only. Change the order of tasks that are still waiting in line: put one first, last, or before or after another waiting task. A running task is never moved. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order.",
+			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order.",
 		promptSnippet: "Change the order of waiting tasks",
 		parameters: {
 			type: "object",
@@ -244,7 +244,7 @@ export default function (pi: any) {
 	pi.registerTool({
 		name: "task_list",
 		label: "See the line of tasks",
-		description: "Lead only. See the tasks running now and the tasks waiting in line, in the order they start, with each one's id, title and state; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting.",
+		description: "Lead only. See the tasks running now, the started tasks and what each waits for (a member, the Lead, the merge or the owner; they go before any new task), and the tasks not started yet, in the order they start; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting.",
 		promptSnippet: "See the line of tasks",
 		parameters: { type: "object", properties: {} },
 		async execute(_id: string, _p: any) {
@@ -354,8 +354,8 @@ export default function (pi: any) {
 	group(
 		"team_settings",
 		"Change the team's settings",
-		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route, mission (the id of the mission in focus in the mission store, empty for none; members get it at their next turn). export: the team's definition to dir. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
-		["set", "money", "auto", "lead_free", "export", "delete_team"],
+		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route, mission (the id of the mission in focus in the mission store, empty for none; members get it at their next turn). export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
+		["set", "money", "auto", "lead_free", "export", "definition_preview", "definition_update", "definition_undo", "delete_team"],
 		{
 			name: opt("set: the team's name"),
 			teamCap: num("set: the most copies the team runs, the Lead included"),
@@ -368,21 +368,21 @@ export default function (pi: any) {
 			slowAtPercent: num("money: percent of the daily limit to slow down at"),
 			auto: bool("auto: auto mode on or off"),
 			leadFree: { type: "object", additionalProperties: { type: "boolean" }, description: "lead_free: action → true to do it without asking" },
-			dir: opt("export: the folder"),
+			dir: opt("export: the folder; definition_*: the source folder (empty for the project's factory/)"),
+			prompts: bool("definition_preview, definition_update: take the source's prompt text too (by default each member's own is kept)"),
 		},
 	);
 
 	group(
 		"team_links",
 		"Change links to other teams",
-		"Lead only. Links pass a team's finished work on to another team. add (to, from, when, why, ask), ask (link, ask true or false), remove (link). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
-		["add", "ask", "remove"],
+		"Lead only. Links pass a team's finished work on to another team. add (to, from, prompt, ask): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), remove (link). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
+		["add", "ask", "prompt", "remove"],
 		{
-			link: opt("ask, remove: the link's id"),
+			link: opt("ask, prompt, remove: the link's id"),
 			from: opt("add: the team it passes from (this one by default)"),
 			to: opt("add: the team it passes to"),
-			when: opt("add: when it passes work on"),
-			why: opt("add: what the link is for"),
+			prompt: opt("add, prompt: what should happen with the work passed on, in plain words"),
 			ask: bool("add, ask: ask the owner before passing work on"),
 		},
 	);
@@ -413,7 +413,7 @@ export default function (pi: any) {
 			name: "hub_rebuild",
 			label: "Rebuild rig-roll",
 			description:
-				"Lead only. Rebuild rig-roll from its checkout and restart it, as the owner's Rebuild button does. Use it only after merged work that changes rig-roll itself, never in the middle of a task. It does not build at once: it waits until no member of any team is working (your own turn counts, so finish your reply), then builds and restarts once. You get one line when rig-roll runs on the new build, or the build error if it fails. Call it with cancel true to stop a rebuild set for later.",
+				"Lead only. Rebuild rig-roll from its checkout and restart it, as the owner's Rebuild button does. Use it only after merged work that changes rig-roll itself, never in the middle of a task. It does not build at once: from the moment you call it no new stage starts in any team, the running stages finish, and once no member is working (your own turn counts, so finish your reply) it builds and restarts once; the line then goes on by itself. You get one line when rig-roll runs on the new build, or the build error if it fails. Call it with cancel true to stop a rebuild set for later; the line goes on at once.",
 			promptSnippet: "Rebuild and restart rig-roll when the team is idle",
 			parameters: {
 				type: "object",
@@ -516,6 +516,28 @@ export default function (pi: any) {
 					out.push(`go ${args.join(" ")} ${how}.${cut ? "\n" + cut : ""}`);
 				}
 				return text(out.join("\n\n"));
+			},
+		});
+	}
+	if (EXTRAS.has("design")) {
+		pi.registerTool({
+			name: "design",
+			label: "Design mocks (impeccable)",
+			description:
+				"Mocks with the owner's impeccable skill, in the team's mocks folder only (.rig-roll/mocks). write: write a page file there (path, text; .html, .css, .js, .svg, .json or .md). start: show a page (path, default index.html): starts impeccable's live mode and opens the page in a new tab of the owner's browser at an address on this computer. open: open that page again. run: run impeccable with args [verb, arguments...], e.g. [\"live-poll\"] to wait up to four minutes for the owner's pick, or [\"live-poll\", \"--reply\", \"ID\", \"done\", \"--file\", \"index.html\"]. status, stop: see or stop the mock.",
+			promptSnippet: "Make mock pages with impeccable and let the owner pick a variant",
+			parameters: {
+				type: "object",
+				properties: {
+					action: str("write, start, open, run, status or stop"),
+					path: opt("write, start, open: a file in the mocks folder, e.g. index.html"),
+					text: opt("write: the file's whole text"),
+					args: { type: "array", items: { type: "string" }, description: "run: impeccable's verb and arguments, one per item" },
+				},
+				required: ["action"],
+			},
+			async execute(_id: string, p: any) {
+				return text(await call("design", p));
 			},
 		});
 	}

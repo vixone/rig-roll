@@ -100,6 +100,9 @@ type Hub struct {
 
 	// rebuilt is the line about the last rebuild a Lead asked for.
 	rebuilt string
+	// drain is set while a rebuild waits: every team, and each one opened
+	// meanwhile, starts no new stage (rebuild.go). Guarded by mu.
+	drain bool
 
 	// approve runs an action the Lead asked for once the owner said Yes on
 	// its approve card; the server sets it (SetApprover).
@@ -274,6 +277,9 @@ func (h *Hub) open(e Entry) (*factory.Factory, error) {
 	}
 	delete(h.broken, e.ID)
 	h.factories[e.ID] = f
+	if h.drain {
+		go f.SetDrain(true)
+	}
 	return f, nil
 }
 

@@ -49,7 +49,7 @@ func (f *Factory) moveTask(who, id, where, ref string) (string, error) {
 			f.mu.Unlock()
 			return "", fmt.Errorf("There is no task %s.", ref)
 		}
-		if !inList(f.st.Queue, ref) {
+		if !inList(f.st.Queue, ref) || started(f.items[ref]) {
 			f.mu.Unlock()
 			return "", fmt.Errorf("Put it %s a task that is waiting in line.", where)
 		}
@@ -114,10 +114,12 @@ func (f *Factory) canMove(id string) error {
 	switch {
 	case it == nil || it.Kind != "conversation":
 		return fmt.Errorf("There is no task %s.", id)
-	case f.isActive(id):
-		return fmt.Errorf("%s is running now. Only waiting tasks can be moved.", id)
 	case it.State == "done" || it.Run == nil || it.Run.Step == "done" || it.Run.Paused == "closed":
 		return fmt.Errorf("%s is finished, so it cannot be moved.", id)
+	case f.isActive(id):
+		return fmt.Errorf("%s is running now. Only waiting tasks can be moved.", id)
+	case started(it):
+		return fmt.Errorf("%s has started, so it has no place in line: it goes on before every task that has not started. Only tasks that have not started can be moved.", id)
 	case !inList(f.st.Queue, id):
 		return fmt.Errorf("%s is not waiting in line.", id)
 	}
@@ -161,27 +163,41 @@ func (f *Factory) QueueList() string {
 
 func (f *Factory) queueList() string {
 	var b strings.Builder
-	name := func(id string) string {
-		if it := f.items[id]; it != nil {
-			return fmt.Sprintf("%s %q", id, it.Title)
+	var run, wait, line []TaskPlace
+	for _, p := range f.places() {
+		switch p.Phase {
+		case PhaseRunning:
+			run = append(run, p)
+		case PhaseNotStarted:
+			line = append(line, p)
+		case PhaseStopped:
+			// Said under "Open, not in line" with what to do.
+		default:
+			wait = append(wait, p)
 		}
-		return id
 	}
-	if len(f.st.Active) == 0 {
+	if len(run) == 0 {
 		b.WriteString("Running: nothing.\n")
 	} else {
 		var names []string
-		for _, id := range f.st.Active {
-			names = append(names, name(id))
+		for _, p := range run {
+			names = append(names, fmt.Sprintf("%s %q (%s)", p.ID, p.Title, strings.TrimPrefix(p.Short, "Running: ")))
 		}
 		b.WriteString("Running: " + strings.Join(names, ", ") + ".\n")
 	}
-	if len(f.st.Queue) == 0 {
+	if len(wait) > 0 {
+		b.WriteString("Started, waiting (these go before any task that has not started):")
+		for _, p := range wait {
+			fmt.Fprintf(&b, "\n- %s %q: %s", p.ID, p.Title, p.Text)
+		}
+		b.WriteString("\n")
+	}
+	if len(line) == 0 {
 		b.WriteString("No tasks are waiting in line.")
 	} else {
-		b.WriteString("In line:")
-		for i, id := range f.st.Queue {
-			fmt.Fprintf(&b, "\n%d. %s (%s)", i+1, name(id), f.waitWord(f.items[id]))
+		b.WriteString("In line, not started yet:")
+		for _, p := range line {
+			fmt.Fprintf(&b, "\n%d. %s %q (%s)", p.Line, p.ID, p.Title, "waiting")
 		}
 	}
 	// What the owner's page shows as open or waiting, so the Lead's view
@@ -207,28 +223,6 @@ func (f *Factory) queueList() string {
 	return b.String()
 }
 
-// waitWord says in plain words why a task in line waits.
-func (f *Factory) waitWord(it *Item) string {
-	if it == nil || it.Run == nil {
-		return "waiting"
-	}
-	switch it.Run.Paused {
-	case "decision":
-		if it.pending() == nil {
-			return "stuck: its card is gone"
-		}
-		return "waiting on a card"
-	case "stopped", "declined":
-		return "stopped"
-	case "closed":
-		return "stuck: closed but open"
-	}
-	if it.Run.Step == "merge" {
-		return "waiting to merge"
-	}
-	return "waiting"
-}
-
 // summaryOf is an item's line for the page, with its place in line. The
 // caller holds f.mu.
 func (f *Factory) summaryOf(it *Item) *ItemSummary {
@@ -237,11 +231,29 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 		s.LeadWait = f.leadWaitOf(it.ID)
 		s.Stuck = f.stuckOf(it)
 	}
-	for i, q := range f.st.Queue {
-		if q == it.ID {
-			s.Queue = i + 1
-			break
+	if openTask(it) {
+		// The same words as task_list and Team size (place.go). Only a
+		// task that has not started has a place in line.
+		line := 0
+		if !started(it) && it.Run.Paused == "" && !f.isActive(it.ID) {
+			for _, q := range f.st.Queue {
+				if qi := f.items[q]; openTask(qi) && !started(qi) && qi.Run.Paused == "" && !f.isActive(q) {
+					line++
+				}
+				if q == it.ID {
+					break
+				}
+			}
+			if !inList(f.st.Queue, it.ID) {
+				line = 0
+			}
 		}
+		p := f.taskPlace(it, line)
+		if p.Phase == PhaseNotStarted && line == 0 {
+			p.Phase, p.Short = PhaseStopped, "Stuck"
+		}
+		s.Phase, s.Place, s.PlaceText = p.Phase, p.Short, p.Text
+		s.Queue = p.Line
 	}
 	return s
 }

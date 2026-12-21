@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -226,34 +227,75 @@ console.log(kept + ' | ' + [S.chatFull, S.showList, S.showChat].join() + ' | ' +
 	}
 }
 
-func TestLinkFormChecksAndPlainWords(t *testing.T) {
+func TestLinkGroupsShareOneColour(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "linkProblem") + fn(t, src, "linkErrorText") + fn(t, src, "linkWhenText") + `
+	js := "const LINK_COLOURS = ['c1', 'c2'];\n" + fn(t, src, "linkGroups") + fn(t, src, "linkErrorText") + `
+const g = linkGroups(['a', 'b', 'c', 'd', 'e', 'f'], [{ from: 'a', to: 'b' }, { from: 'c', to: 'b' }, { from: 'e', to: 'd' }, { from: 'f', to: 'gone' }]);
 const dup = new Error('That link already exists.'); dup.status = 409;
-const bad = new Error('Pick two factories that exist.'); bad.status = 400;
-console.log(JSON.stringify([
-  linkProblem({ from: 'a', to: 'a' }), linkProblem({ from: '', to: 'b' }), linkProblem({ from: 'a', to: 'b' }),
-  linkErrorText(dup), linkErrorText(bad), linkErrorText(new Error('gone')),
-  linkWhenText('done'), linkWhenText('merged'), linkWhenText(''),
-]));
+console.log(JSON.stringify([g, linkErrorText(dup), linkErrorText(new Error('Say what should happen between these two.'))]));
 `
-	want := `["Pick two different factories.","Pick a factory on each side.","","These two factories are already linked.","Pick two factories that exist.","gone","When a task is done.","When merged.",""]`
+	want := `[{"a":"c1","b":"c1","c":"c1","d":"c2","e":"c2"},"These two factories are already linked.","Say what should happen between these two."]`
 	if got := node(t, js); got != want {
-		t.Fatalf("link form:\n got %s\nwant %s", got, want)
+		t.Fatalf("groups:\n got %s\nwant %s", got, want)
 	}
 }
 
-func TestLinksPaneOffersLinkTwo(t *testing.T) {
+func TestTheWireAndPopoverPlaces(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "wirePath") + fn(t, src, "popAt") + `
+console.log(JSON.stringify([wirePath(0, 0, 100, 50), wirePath(100, 0, 90, 10), popAt(100, 100, 300, 200, 1200, 800), popAt(1100, 700, 300, 200, 1200, 800)]));
+`
+	want := `["M0 0 C50 0, 50 50, 100 50","M100 0 C140 0, 50 10, 90 10",{"left":116,"top":76},{"left":784,"top":592}]`
+	if got := node(t, js); got != want {
+		t.Fatalf("places:\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestTheConnectorSaysWhatItDoes(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + "const CONN_ON = 'y';\n" + fn(t, src, "connector") + `
+function factoryName(id) { return id.toUpperCase(); }
+let links = [];
+function linksOf() { return links; }
+const S = { wire: null, tag: null, linkPop: null };
+const a = { id: 'a', name: 'A' };
+const out = [connector(a, '')];
+links = [{ id: 'l', from: 'a', to: 'b' }];
+out.push(connector(a, 'c1'));
+S.wire = { from: 'b', over: '' };
+out.push(connector(a, 'c1'));
+console.log(out.join('\n'));
+`
+	got := strings.Split(node(t, js), "\n")
+	for i, want := range []string{`aria-label="Link from A"`, `aria-label="Links of A"`, `aria-label="Link B to A"`} {
+		if !strings.Contains(got[i], want) || !strings.Contains(got[i], `data-conn="a"`) {
+			t.Fatalf("connector %d lacks %s: %s", i, want, got[i])
+		}
+	}
+	if !strings.Contains(got[1], `aria-haspopup="dialog"`) || strings.Contains(got[0], "aria-haspopup") {
+		t.Fatalf("only a linked connector opens a popover: %s", got)
+	}
+}
+
+// The Links panel and its form are gone: links are made on the cards'
+// connectors, with one question, and changed in the connector's popover.
+func TestLinkingIsOnTheCards(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
-		"'Link two'",
-		"No links yet. A link passes finished work from one factory to the Lead of another.",
-		"api('POST', '/api/links'",
-		"S.modal === 'link' ? viewLinkForm() : null",
-		"'Ask me first'",
+		"'What should happen between these two?'",
+		"api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true })",
+		"{ prompt: text }",
+		"'Ask me first'", "'Automatic'", "'Remove'",
+		"connector(f, colour)",
+		"viewLinking()",
 	} {
 		if !strings.Contains(src, want) {
-			t.Fatalf("the page lacks %q", want)
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	for _, gone := range []string{"'Link two'", "viewLinkForm", "linksPane", "S.lk", "'Why'", "lk-why", "lk-when"} {
+		if strings.Contains(src, gone) {
+			t.Errorf("the page still has %q", gone)
 		}
 	}
 }
@@ -280,8 +322,8 @@ console.log(sel.value);
 	}
 }
 
-// The status pill opens the member's item in the three columns.
-func TestPillOpensTheItem(t *testing.T) {
+// openItem (the held line, a card) opens the member's item in the three columns.
+func TestOpenItemShowsTheColumns(t *testing.T) {
 	src := pageScript(t)
 	js := `
 let picked = '';
@@ -292,10 +334,7 @@ openItem('reviewer', 'R-17');
 console.log([S.chatFull, S.showList, S.showChat].join() + ' | ' + picked + ' ' + S.open.reviewer + ' ' + S.reveal);
 `
 	if got := node(t, js); got != "false,true,true | reviewer R-17 R-17" {
-		t.Fatalf("after a click on the pill: %s", got)
-	}
-	if !strings.Contains(src, ": () => openItem(f.pillMember, f.pillItem)") {
-		t.Error("the pill does not open its item")
+		t.Fatalf("after openItem: %s", got)
 	}
 }
 
@@ -325,6 +364,29 @@ console.log(order + ' | ' + m('T-3') + ' ' + m('T-5') + ' ' + m('T-2') + ' ' + m
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 	for _, s := range []string{"'Run next'", "'Move up'", "'Move down'", "/move'"} {
+		if !strings.Contains(src, s) {
+			t.Errorf("the page has no %s", s)
+		}
+	}
+}
+
+// A started task shows what it waits for, never a place in line; the
+// rebuild in the top bar says how many stages it waits for (T-71).
+func TestAStartedTaskShowsWhatItWaitsFor(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "lineTag") + fn(t, src, "rebuildWaits") + `
+console.log(JSON.stringify([
+  lineTag({ phase: 'waits-role', place: 'Waits for Reviewer' }),
+  lineTag({ phase: 'waits-owner', place: 'Waits for your merge' }),
+  lineTag({ phase: 'running', place: 'Running: build' }),
+  lineTag({ phase: 'not-started', queue: 2, place: 'In line 2' }),
+  rebuildWaits({ waitingStages: 3 }), rebuildWaits({ waitingStages: 1 }), rebuildWaits({})]));
+`
+	want := `["Waits for Reviewer","Waits for your merge","","In line 2","Rebuild waits for 3 stages","Rebuild waits for 1 stage","Rebuild starts soon"]`
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	for _, s := range []string{"'Tasks now'", "v.tasks.map", "id: 'app-waits'", "No new stage starts until rig-roll has restarted"} {
 		if !strings.Contains(src, s) {
 			t.Errorf("the page has no %s", s)
 		}
@@ -558,11 +620,11 @@ console.log([levels(a), levels(b), levels(c), /Pi tells which/.test(a), /nearest
 }
 
 // The Lead's queue shows on the page as text: the line of what waits on
-// the Lead in the top bar and on the hub card, and each task's own wait in
-// its line in the list.
+// the Lead on the hub card, and each task's own wait in its line in the
+// list. The top bar no longer shows it (T-69).
 func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
 	src := pageScript(t)
-	for _, want := range []string{"id: 'lead-line'", "}, f.leadLine) : null", "class: 'lead-wait'", "}, it.leadWait) : null"} {
+	for _, want := range []string{"}, f.leadLine) : null", "class: 'lead-wait'", "}, it.leadWait) : null"} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("the page script has no %q", want)
 		}
@@ -790,7 +852,7 @@ func TestThePageShowsScaling(t *testing.T) {
 	for _, want := range []string{
 		"scaleControl(mem, pad),", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
 		"['scale', 'Team size']", "case 'scale': return { body: setScale() };", "if (page === 'scale') loadScale();",
-		"id: 'runs-list'", "openItem(r.member, r.item)", "'/waiting/' + encodeURIComponent(wait) + '/now'",
+		"'/waiting/' + encodeURIComponent(wait) + '/now'",
 		"cfgCap: { teamCap:", "cfgIdle: { idleMinutes:", "cfgSlow: { slowAtPercent:",
 		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
 	} {
@@ -1018,5 +1080,191 @@ console.log(out.join('\n'));
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
+	}
+}
+
+// The Lead's mailbox on its tab: each piece in the Lead's order, what it
+// is, how long it has waited, and a word on its state.
+func TestTheLeadsMailboxRows(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "waitedFor") + fn(t, src, "mailRows") + `
+const now = Date.parse('2026-12-21T18:00:00Z');
+const rows = mailRows([
+  { turn: 'L-1', task: 'T-1', kind: 'size', words: 'size check', running: true, at: '2026-12-21T17:59:40Z' },
+  { turn: 'L-2', kind: 'owner', words: 'your message', owner: true, images: true, at: '2026-12-21T17:56:00Z' },
+  { turn: 'L-3', task: 'T-2', kind: 'report', words: 'report', held: true, at: '2026-12-21T15:55:00Z' },
+  { turn: 'L-4', task: 'T-3', kind: 'card', words: 'question card', cut: true },
+], now);
+console.log(rows.map((r) => [r.turn, r.what, r.waited, r.note].join(' / ')).join(' | '));
+`
+	want := "L-1 / T-1 size check / came in just now / The Lead is on it now | " +
+		"L-2 / your message, with pictures / waited 4 min / Yours: it goes ahead of the tasks | " +
+		"L-3 / T-2 report / waited 2 h 5 min / Waits for T-2 to come back to this step | " +
+		"L-4 / T-3 question card /  / Cut by a restart; it comes again first"
+	if got := node(t, js); got != want {
+		t.Fatalf("rows:\n got %s\nwant %s", got, want)
+	}
+	if !strings.Contains(src, "mem.lead && S.fac ? mailbox(S.fac) : null") {
+		t.Fatal("the mailbox is not on the Lead's tab")
+	}
+}
+
+// The owner took the working sign and the "waiting on Lead" sign out of the
+// top bar (T-60, T-69): no status pill, no list of running tasks, no Lead
+// line; the scaling sign, Auto, the money and the held line stay.
+func TestTheTopBarHasNoWorkingOrLeadSign(t *testing.T) {
+	src := pageScript(t)
+	for _, gone := range []string{"status-pill", "runs-list", "runsOpen", "pillGo", "f.pill)", "lead-line"} {
+		if strings.Contains(src, gone) {
+			t.Errorf("the page still has %q", gone)
+		}
+	}
+	for _, want := range []string{"id: 'scale-sign'", "id: 'auto-toggle'", "id: 'held-line'", "money(f.spend) + ' today'", "appButton(),"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the top bar lacks %q", want)
+		}
+	}
+}
+
+// The owner's tab kept the page from before a rebuild: the server came back
+// on a new build, but the page stayed the old one (no growing box, the old
+// 760px column). /api/app names the page the server serves now, and the
+// page reloads itself when that is not the one it is, or asks first when
+// something is typed.
+func TestAnOldPageReloadsAfterARebuild(t *testing.T) {
+	e := start(t)
+	_, b := e.do("GET", "/api/app", "", nil, nil)
+	var a struct {
+		Page string `json:"page"`
+	}
+	json.Unmarshal(b, &a)
+	if a.Page == "" || a.Page != pageVersion {
+		t.Fatalf("/api/app names page %q, want %q", a.Page, pageVersion)
+	}
+	src := pageScript(t)
+	js := fn(t, src, "pageNext") + `
+console.log([pageNext('', 'a', false), pageNext('a', 'a', false), pageNext('a', '', false), pageNext('a', 'b', false), pageNext('a', 'b', true)].join(' '));
+`
+	if got, want := node(t, js), "keep keep keep reload ask"; got != want {
+		t.Fatalf("pageNext: got %q, want %q", got, want)
+	}
+	// The page checks after the server comes back, not only once a minute.
+	for _, want := range []string{"hubES.onopen = loadApp", "facES.onopen = loadApp", "id: 'stale-page'"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+}
+
+// fitBox in a stand-in for the browser: each box grows with its text from
+// two lines to ten (or 40% of the window), then scrolls inside; it shrinks
+// when text goes; a redraw that wipes its style gets the height back; the
+// thread above stays at its bottom.
+func TestEachMessageBoxFitsItsText(t *testing.T) {
+	src := pageScript(t)
+	for _, id := range []string{"say", "reply", "bd-say"} {
+		js := fn(t, src, "growTo") + "const GROW_BOXES = " + regexp.MustCompile(`const GROW_BOXES = (\{[^}]*\});`).FindStringSubmatch(src)[1] + ";\n" + fn(t, src, "fitBox") + `
+const window = { innerHeight: 1000 };
+const thread = { scrollHeight: 2000, scrollTop: 1600, clientHeight: 400 };
+const box = { id: '` + id + `', value: '', clientWidth: 600, style: {},
+  get scrollHeight() { return this.style.height === 'auto' ? 20 + 20 * Math.max(1, this.value.split('\n').length) : parseFloat(this.style.height); } };
+const document = { getElementById: (x) => x === GROW_BOXES[box.id] ? thread : null };
+function getComputedStyle() { return { lineHeight: '20px', paddingTop: '10px', paddingBottom: '10px', borderTopWidth: '1px', borderBottomWidth: '1px' }; }
+const lines = (n) => Array.from({ length: n }, (_, i) => 'line ' + i).join('\n');
+const r = [];
+for (const n of [1, 5, 30, 0]) { box.value = n ? lines(n) : ''; fitBox(box); r.push(box.style.height + '/' + box.style.overflowY); }
+box.value = lines(5); fitBox(box); box.style = {}; fitBox(box); r.push('redraw ' + box.style.height);
+thread.scrollHeight = 2100; fitBox(box); r.push('bottom ' + (thread.scrollTop === 2100));
+console.log(r.join(' '));
+`
+		want := "62px/hidden 122px/hidden 222px/auto 62px/hidden redraw 122px bottom true"
+		if got := node(t, js); got != want {
+			t.Errorf("%s:\n got %s\nwant %s", id, got, want)
+		}
+	}
+}
+
+// T-74: the reply box says who gets a reply in a task, and it follows the
+// task as its stages change.
+func TestTheReplyBoxSaysWhoGetsIt(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "replyTarget") + fn(t, src, "replyHint") + `
+const lead = { name: 'lead', lead: true, displayName: 'Lead', copies: [{ name: 'lead', task: 'T-62', status: 'working', displayName: 'Lead' }] };
+const one = { name: 'reviewer', displayName: 'Reviewer', highest: 1, copies: [{ name: 'reviewer-1', displayName: 'Reviewer-1', status: 'idle' }] };
+const two = { name: 'builder', displayName: 'Builder', highest: 3, copies: [{ name: 'builder-1', displayName: 'Builder-1', status: 'working', task: 'T-9' }, { name: 'builder-2', displayName: 'Builder-2', status: 'idle' }] };
+const it = { id: 'T-62', decisions: [] };
+const say = (sub) => replyHint('T-62', true, replyTarget(sub || it, [lead, one, two]));
+const out = [];
+out.push(say());                                   // nobody works on it
+two.copies[1].task = 'T-62'; two.copies[1].status = 'working';
+out.push(say());                                   // Builder-2 builds it
+out.push(say({ id: 'S-3', parent: 'T-62' }));      // a part of the task open
+two.copies[1].status = 'idle';
+out.push(say());                                   // held, not working
+two.copies[1].status = 'working';
+out.push(say({ id: 'T-62', decisions: [{ id: 'D-1' }] })); // a card waits on the owner
+out.push(say({ id: 'T-62', decisions: [{ id: 'D-1', to: 'lead' }] })); // a card on the Lead
+two.copies[1].task = ''; one.copies[0].task = 'T-62'; one.copies[0].status = 'working';
+out.push(say());                                   // on to the review
+out.push(replyHint('T-62', false, null), replyHint('', true, null));
+console.log(out.join(' | '));
+`
+	want := "Reply in T-62 · goes to the Lead | Reply in T-62 · goes to Builder-2 | Reply in T-62 · goes to Builder-2 | Reply in T-62 · goes to the Lead | Reply in T-62 · goes to the Lead | Reply in T-62 · goes to Builder-2 | Reply in T-62 · goes to Reviewer | Reply in T-62 | Say what you want done."
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// The switch next to Send shows only while a member is the target, and the
+// placeholder then says the Lead.
+func TestTheReplySwitchShowsOnlyForAMember(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + fn(t, src, "replyTarget") + fn(t, src, "replyHint") + fn(t, src, "replyBox") + `
+const S = { m: 'lead', atts: {}, drafts: {}, toLead: {}, items: { 'T-62': { id: 'T-62' } }, sending: false };
+let mems = [{ name: 'lead', lead: true, copies: [] }];
+function members() { return mems; }
+function attRow() { return ''; } function icon() { return ''; } function addFiles() {} function fitBox() {} function send() {} function render() {}
+const I = {};
+const box = () => replyBox({ lead: true }, {}, 'T-62');
+const a = box();
+mems.push({ name: 'builder', displayName: 'Builder', highest: 1, copies: [{ name: 'builder-1', displayName: 'Builder-1', status: 'working', task: 'T-62' }] });
+const b = box();
+S.toLead['c:lead'] = true;
+const c = box();
+const ph = (x) => /placeholder="([^"]*)"/.exec(x)[1];
+console.log([ph(a), a.includes('To the Lead instead'), ph(b), b.includes('To the Lead instead'), ph(c), c.includes('To the Lead instead')].join(' | '));
+`
+	want := "Reply in T-62 · goes to the Lead | false | Reply in T-62 · goes to Builder | true | Reply in T-62 · goes to the Lead | true"
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// The Lead's answer to a reply in a task is drawn once, in the task: its
+// own chat gets one short line, and nothing goes in as HTML.
+func TestTheLeadsAnswerInATaskIsNotDrawnTwice(t *testing.T) {
+	src := pageScript(t)
+	js := `
+class Node {}
+class El extends Node { constructor(t) { super(); this.tag = t; this.attrs = {}; this.kids = []; } setAttribute(k, v) { this.attrs[k] = v; } appendChild(c) { this.kids.push(c); } }
+class Text extends Node { constructor(s) { super(); this.text = s; } }
+const document = { createElement: (t) => new El(t), createTextNode: (s) => new Text(s) };
+const dump = (n) => n instanceof Text ? n.text : '<' + n.tag + '>' + n.kids.map(dump).join('') + '</' + n.tag + '>';
+` + fn(t, src, "h") + fn(t, src, "add") + fn(t, src, "feed") + fn(t, src, "feedText") + fn(t, src, "onFactoryEvent") + `
+const S = { feeds: {}, partial: {} };
+function render() {} function soon() {} function toast() {} function loadItem() {} function loadFactory() {} function pickItem() {}
+onFactoryEvent({ kind: 'delta', member: 'lead', copy: 'lead', text: 'Zeb', about: 'T-62' });
+onFactoryEvent({ kind: 'text', member: 'lead', copy: 'lead', text: 'Zebra <b>answer</b>', about: 'T-62' });
+onFactoryEvent({ kind: 'text', member: 'lead', copy: 'lead', text: 'More on it', about: 'T-62' });
+onFactoryEvent({ kind: 'text', member: 'lead', copy: 'lead', text: 'Plain words' });
+const f = S.feeds.lead;
+console.log(JSON.stringify(S.partial), f.length, f[0].k, f[0].about, f[0].text === undefined, f[1].k);
+` + fn(t, src, "feedEntry") + `
+const md = (s) => s; function fileRow() { return null; } function blockColor() { return ''; } function nameOf(x) { return x; } function cur() { return {}; } function sendNowLabel() { return ''; }
+console.log(dump(feedEntry({ k: 'answered', about: 'T-<i>62' }, {})));
+`
+	want := "{} 2 answered T-62 true said\n<p>Answered in <button>T-<i>62</button></p>"
+	if got := node(t, js); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 }

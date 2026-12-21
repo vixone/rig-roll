@@ -113,7 +113,7 @@ func TestHubRebuildIsOnlyForTheLeadOfRigRoll(t *testing.T) {
 		t.Fatalf("other Lead: %d %s", code, msg)
 	}
 	code, msg := e.tool("self", "lead", "hub_rebuild", map[string]any{})
-	if code != 200 || !strings.Contains(msg, "set for when the team is idle") {
+	if code != 200 || !strings.Contains(msg, "Rebuild is set") || !strings.Contains(msg, "No new stage starts") {
 		t.Fatalf("lead: %d %s", code, msg)
 	}
 	wait(t, "the rebuild", func() bool { return u.count() == 1 })
@@ -211,3 +211,38 @@ var errNoGo = errorString("Go is not installed, or not on the server's PATH, so 
 type errorString string
 
 func (e errorString) Error() string { return string(e) }
+
+// A rebuild set by the Lead drains every team: no new stage starts while
+// it waits. Cancelled, or not started, the line goes on at once.
+func TestARebuildDrainsTheTeamsAndACancelEndsIt(t *testing.T) {
+	u := &fakeUpdater{state: "restarting", err: errNoGo}
+	e := startSelf(t, u, pitest.Rule{Match: "slow", Reply: "ok", DelayMs: 1000})
+	other := e.hub.Factory("other")
+	other.SayWith("builder", "slow", "", nil, false)
+	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
+	code, msg := e.tool("self", "lead", "hub_rebuild", map[string]any{})
+	if code != 200 || !strings.Contains(msg, "No new stage starts in any team") {
+		t.Fatalf("lead: %d %s", code, msg)
+	}
+	for _, id := range []string{"self", "other"} {
+		if !e.hub.Factory(id).Draining() {
+			t.Fatalf("%s is not drained", id)
+		}
+	}
+	_, b := e.do("GET", "/api/app", "", nil, nil)
+	if !strings.Contains(string(b), `"waitingStages":`) || !strings.Contains(string(b), `"waits":"Rebuild`) {
+		t.Fatalf("app: %s", b)
+	}
+	if e.tool("self", "lead", "hub_rebuild", map[string]bool{"cancel": true}); other.Draining() || e.hub.Draining() {
+		t.Fatal("the drain outlived the cancel")
+	}
+	// A rebuild that cannot start ends the drain too.
+	e.tool("self", "lead", "hub_rebuild", map[string]any{})
+	wait(t, "the Lead was told", func() bool {
+		b, _ := os.ReadFile(e.log)
+		return strings.Contains(string(b), "Go is not installed")
+	})
+	if other.Draining() || e.hub.Draining() {
+		t.Fatal("the drain outlived a rebuild that did not start")
+	}
+}

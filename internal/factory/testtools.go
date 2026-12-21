@@ -253,10 +253,12 @@ func (f *Factory) stopTestHub(m *Member) {
 		f.closeBrowser(m, filepath.Dir(h.Dir))
 		h.Stop()
 	}
+	f.stopDesign(m.Copy)
 }
 
 // stopTestHubs stops every test hub of the team, when it closes.
 func (f *Factory) stopTestHubs() {
+	f.stopDesign("")
 	f.tests.mu.Lock()
 	hubs := f.tests.hubs
 	f.tests.hubs = map[string]*testhub.Hub{}

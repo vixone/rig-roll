@@ -118,6 +118,12 @@ type ItemSummary struct {
 	Wait string `json:"wait,omitempty"`
 	// Queue is the task's place in line, from 1; 0 when it is not waiting.
 	Queue int `json:"queue,omitempty"`
+	// Phase, Place and PlaceText say where an open task stands, in the
+	// same words as task_list and Team size: Phase is one of the Phase*
+	// names, Place a few words for a tag, PlaceText the full line.
+	Phase     string `json:"phase,omitempty"`
+	Place     string `json:"place,omitempty"`
+	PlaceText string `json:"placeText,omitempty"`
 	// LeadWait says the task waits for a turn of the Lead, in plain words:
 	// "Waiting for the Lead: route choice (2 ahead)."
 	LeadWait string `json:"leadWait,omitempty"`
@@ -305,6 +311,60 @@ func (f *Factory) Say(member, text, about string) (string, error) {
 	return f.SayWith(member, text, about, nil, about == "" && member == f.Lead())
 }
 
+// Reply is what the owner types in a task's reply box on the Lead's tab.
+// While a member's copy works a stage of the task, the words go to that
+// copy as a steer; else (between stages, waiting on a card, the Lead or the
+// merge, stopped, finished) they go to the Lead through its queue. toLead
+// sends them to the Lead in any case. It gives the name of who got them:
+// the copy (builder-2) or the Lead.
+func (f *Factory) Reply(about, text string, files []string, toLead bool) (string, error) {
+	if !toLead {
+		f.mu.Lock()
+		m := f.replyCopy(about)
+		f.mu.Unlock()
+		if m != nil {
+			_, err := f.SayWith(m.Copy, text, about, files, false)
+			return m.Copy, err
+		}
+	}
+	lead := f.Lead()
+	_, err := f.SayWith(lead, text, about, files, false)
+	return lead, err
+}
+
+// ReplyTo names who a reply in a task would go to now: the copy at work on
+// it, or the Lead.
+func (f *Factory) ReplyTo(about string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if m := f.replyCopy(about); m != nil {
+		return m.Copy
+	}
+	return f.Lead()
+}
+
+// replyCopy is the copy working a stage of the task about is part of right
+// now, or nil. The Lead is never one. While a card of the task waits on
+// the owner, the reply goes to the Lead as before. Call with f.mu held.
+func (f *Factory) replyCopy(about string) *Member {
+	c := f.conversationOf(about)
+	if c == nil || c.ownerPending() != nil {
+		return nil
+	}
+	if it := f.items[about]; it != nil && it.ownerPending() != nil {
+		return nil
+	}
+	for _, m := range f.members {
+		if m.Name == f.def.Foreman || f.busy[m.Copy] != c.ID {
+			continue
+		}
+		if m.Busy() {
+			return m
+		}
+	}
+	return nil
+}
+
 // SayWith is Say with files the owner attached (uploads in the factory's
 // folder). Each file is named in the message by its path; pictures also go
 // to the member as images when its model takes them. With no about, newConv
@@ -330,6 +390,12 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 		return "", fmt.Errorf("This factory has no member called %q.", member)
 	}
 	member = m.Name
+	to := member
+	if direct != nil {
+		f.mu.Lock()
+		to = f.workerLabel(direct) // "You to Builder-2"
+		f.mu.Unlock()
+	}
 	var images []Image
 	ownText := text
 	if len(files) > 0 {
@@ -375,7 +441,7 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 		f.saveItem(c)
 	}
 	if isConv {
-		it.Blocks = append(it.Blocks, Block{Who: "you", To: member, Text: text, At: now()})
+		it.Blocks = append(it.Blocks, Block{Who: "you", To: to, Text: text, At: now()})
 		replyTo = it.ID
 		if r := it.Run; r != nil {
 			switch {
@@ -906,32 +972,26 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	return nil
 }
 
-// aheadOf names the task that runs just before id: the last task that can run
-// in line before it, or else the one running now. It is empty when id is next.
+// aheadOf names what an answered task waits for before it goes on, or ""
+// when it goes on at once. A task that has started goes before every task
+// that has not (nextRunnable), so only a task in the shared worktree, or
+// a drain for a rebuild, holds it back.
 func (f *Factory) aheadOf(id string) string {
 	if f.isActive(id) {
-		// Still winding down; it keeps its place at the front.
+		// Still winding down; it goes on at once.
 		return ""
 	}
-	last := ""
-	if n := len(f.st.Active); n > 0 {
-		last = f.st.Active[n-1]
+	if f.drain {
+		return "the rebuild"
 	}
-	free := f.slots() - len(f.st.Active)
-	ahead, n := last, 0
-	for _, q := range f.st.Queue {
-		if q == id {
-			if n < free {
-				return "" // a place is free for it
+	if f.sharedActive() {
+		for _, a := range f.st.Active {
+			if a != id {
+				return a
 			}
-			return ahead
-		}
-		if qi := f.items[q]; qi != nil && qi.Run != nil && qi.Run.Paused == "" && qi.State != "done" {
-			ahead = q
-			n++
 		}
 	}
-	return last
+	return ""
 }
 
 // Waiting lists the decisions that wait for the owner. A member's question

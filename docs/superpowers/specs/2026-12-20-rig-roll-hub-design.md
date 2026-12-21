@@ -584,7 +584,7 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   while scrolling.
 
 Left out of slice 1 and added by later slices, with no placeholder buttons:
-the Links column and `L` hotkey (4), Attach, paste and drop, file references
+the connectors that link factories on the home page (4), Attach, paste and drop, file references
 (2), the Notes page (2), the builder chat (3).
 
 ### 6.4 The prompt editor and `worker.md`
@@ -734,8 +734,9 @@ on the mission.
   `propose_factory`. Pi's `--tools` is an allowlist that covers extension
   tools too, so all seven are named in it (finding .52). The new factory
   skill ships in the binary and loads with `--skill`. There is no link
-  skill and no `propose_link`: the "Link two" form says when and why, so
-  links need no chat (T-65). (An Add member dialog with
+  skill and no `propose_link`: a link is drawn between two cards'
+  connectors and holds the owner's own prompt, so links need no chat
+  (T-65, T-72). (An Add member dialog with
   `propose_member` was here until T-34 removed it.)
 - It cannot write files. Its tools call `POST /api/builder/tool/<tool>`
   with a token of its own (no Origin, still the Host check). A proposal is
@@ -760,35 +761,72 @@ on the mission.
 
 ### 8.3 Slice 4: links
 
-- `~/.rig-roll/links.json`: `{id, from, to, when, why, ask}`.
-- The hub's Links column, the "Sends to / Receives from" marks on factory
-  cards, and the link builder (pick two factory chips, describe when and
-  why) from the mockup.
-- **[default, question .21]** A link is considered when a task in the
-  sending factory is closed as done. Its Lead is asked whether the link's
-  "when" applies and to write the handover. With "Ask me first" the owner gets
-  a card (it also shows in the hub's waiting strip); on Yes, or at once when
-  "Automatic", a task is opened in the receiving factory with the
-  handover and a reference to where it came from, and runs like any other.
+A link passes each finished task of one factory to the Lead of another,
+with the owner's own words. It is one-way: from the card where the owner
+starts to the card where he ends.
+
+- `~/.rig-roll/links.json`: `{id, from, to, when, prompt, ask}`. `when` is
+  always "done". A file from before T-72 with `why` and no `prompt` is read
+  with the why as the prompt, and an empty `when` as "done".
+- **Making a link (T-72).** Every factory card on the home page has a
+  connector, a dot on its right edge. The owner drags a line from one
+  connector to another, as nodes are wired in a flowchart, or clicks one
+  connector and then the other. By keyboard: Enter on a connector starts
+  the line, Tab or the arrow keys move to another card's connector, Enter
+  picks it, Escape cancels. When the line lands, a small tag opens at its
+  end with one question, "What should happen between these two?", one text
+  box and Link / Cancel. No other field: no When, no Why, no drop-downs.
+  Cancel or Escape drops the line and makes no link. An empty prompt is
+  refused with "Say what should happen between these two."; a prompt is at
+  most 1000 characters; a second link between the same two in the same
+  direction is refused as "These two factories are already linked."
+- **The prompt is the link.** It is kept with the link and read each time
+  work is passed on, so a changed prompt goes with the next piece of work.
+  The receiving Lead's task starts with a short fixed frame from rig-roll
+  (`handoverFrame` in `internal/hub/handover.go`): which factory and task
+  finished, then "The owner linked these two teams with this instruction:
+  <prompt>. Decide what, if anything, your team should do with this work.
+  Do nothing if the instruction does not apply to it.", then the report,
+  the sending project's folder, the branch and the merge commit. The Lead,
+  not a fixed rule, decides whether the instruction applies. The prompt
+  goes into the page and into prompts as text only.
+- **Ask me first** stays, as a switch on each link, on by default and not
+  asked while linking: each piece of work waits on a card for the owner
+  ("Send T-n's result to B's Lead? Your instruction: …") before it crosses
+  teams. Automatic passes it on at once.
+- **The linked look.** Factories joined by links, either way, form a group;
+  every card in a group has the group's outline colour (one of five from
+  the page's palette, in the order the groups first show on the page). The
+  connector of a factory with any link is yellow (`#FBBF24`). The "Sends to
+  / Receives from" marks stay at the foot of the cards. No line is drawn
+  between linked cards: the cards wrap, and the outline says it tidily.
+- **The connector's popover.** A click on a yellow connector opens a small
+  popover with that factory's links, each as "A → B" with its prompt in a
+  text box (Save), Ask me first / Automatic, and Remove; "Link to another
+  factory" starts a new line from it (a drag from a yellow connector
+  always works too). Escape or a click outside closes it. There is no
+  Links panel and no link form.
+- Routes: `POST /api/links {from, to, prompt, ask}` (ask defaults to true;
+  `why` is still read as the prompt; `when` is ignored), `PATCH
+  /api/links/{id} {ask?, prompt?}` (400 when neither is given),
+  `DELETE /api/links/{id}`. The Lead's `team_links` has add (with prompt),
+  ask, prompt and remove.
 - A handover carries the chain of factories it has passed through and is not
   delivered to a factory already in that chain.
-- As built (T-27): a link with When "done" fires when a task's run ends as
-  done (merged, no git, no commits, or the merge refused), not when the owner
-  said No to the merge or closed the task by hand. The new task carries the
-  link's Why, the task's id and title, the Lead's last report, and its branch
-  and merge commit; the receiving task shows "From <factory> <T-n>". The
-  Lead is not asked whether "when" applies. A missing or broken receiving
-  factory is said in the sending task and never blocks it.
-- Settled in T-65: links are made with the "Link two" form (From, To,
-  When, Why, Ask me first or Automatic), not a builder chat; the form holds
-  everything a link needs. The Lead does not judge the link or write the
-  handover; rig-roll writes it (decision .21). A removed link passes
-  nothing: an "Ask me first" card still open when its link is removed stays
-  open, and Yes on it says "Not sent to <factory>: the link was removed."
-  Switching a link to Automatic leaves an open card waiting for its answer.
-  Tested with two and three fake-Pi teams (A to B to C to A stops at C) in
-  `internal/hub/handover_test.go`, and through the page's routes in
-  `internal/web/links_test.go`.
+- As built (T-27): a link fires when a task's run ends as done (merged, no
+  git, no commits, or the merge refused), not when the owner said No to the
+  merge or closed the task by hand. The receiving task shows "From
+  <factory> <T-n>". A missing or broken receiving factory is said in the
+  sending task and never blocks it.
+- Settled in T-65 and kept: rig-roll writes the handover (decision .21). A
+  removed link passes nothing: an "Ask me first" card still open when its
+  link is removed stays open, and Yes on it says "Not sent to <factory>: the
+  link was removed." Switching a link to Automatic leaves an open card
+  waiting for its answer. Tested with two and three fake-Pi teams (A to B
+  to C to A stops at C) in `internal/hub/handover_test.go`, and through the
+  page's routes in `internal/web/links_test.go`; the prompt in the Lead's
+  turn and a changed prompt in `TestTheLinkedLeadsTurnCarriesTheOwnersPrompt`
+  and `TestAChangedPromptGoesWithTheNextHandover`.
 
 ### 8.4 Slice 5: schedules
 
@@ -988,7 +1026,8 @@ The Lead's tools are grouped, each with an `action` field: `team_seat`
 `team_task` (create, edit, close, reopen, stop, continue, move, recheck),
 `team_card` (answer, pass: any open card, whoever raised it, fold and
 conflict cards included), `team_settings` (set, money, auto, lead_free,
-export, delete_team), `team_links` (add, ask, remove), `team_notes` (list,
+export, delete_team), `team_links` (add with a prompt, ask, prompt,
+remove), `team_notes` (list,
 add, remove) and `team_read`, which gives the page's picture: seats and
 copies with what each does, tasks and the line, open cards with who they
 wait on, holds, Team size, today's spend and the limits, settings, results

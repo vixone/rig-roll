@@ -108,7 +108,10 @@ New factory
 <div style="flex: 1; min-height: 0; overflow: auto; padding: 4px 24px 24px">
 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px">
 <sc-for list="{{ factories }}" as="f" hint-placeholder-count="3">
-<button class="hv" onClick="{{ f.open }}" style="display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 16px; border-radius: 12px; border: 1px solid {{ f.border }}; background: #101622; min-height: 172px">
+<div class="hv" role="button" tabindex="0" onClick="{{ f.open }}" style="position: relative; cursor: pointer; display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 16px; border-radius: 12px; border: 1px solid {{ f.border }}; box-shadow: {{ f.ring }}; background: #101622; min-height: 172px">
+<!-- The connector: drag from it to another card's connector, or click one and then the other (Enter on each by keyboard). Yellow when the factory has a link; a click then opens its popover. -->
+<button onClick="{{ f.conn }}" aria-label="{{ f.connLabel }}" title="Drag to another factory's dot to link them, or click here and then there" style="position: absolute; right: -11px; top: 50%; transform: translateY(-50%); z-index: 2; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; background: transparent; cursor: crosshair">
+<span aria-hidden="true" style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid {{ f.connRing }}; background: {{ f.connFill }}"></span></button>
 <div style="display: flex; align-items: flex-start; gap: 10px; width: 100%">
 <div style="display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0">
 <span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ f.name }}</span>
@@ -135,7 +138,7 @@ New factory
 <span aria-hidden="true" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056">{{ f.key }}</span>
 </sc-if>
 </div>
-</button>
+</div>
 </sc-for>
 <sc-if value="{{ showNewCard }}" hint-placeholder-val="{{ true }}">
 <button class="hv" onClick="{{ openModal }}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; border-radius: 12px; border: 1px dashed #334056; background: transparent; color: #9AA6BA; min-height: 172px">
@@ -153,42 +156,7 @@ New factory
 
 <aside class="pane" style="flex: 0 0 372px; max-width: 372px; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid #232C3D; background: #0E131D">
 
-<section style="display: flex; flex-direction: column; flex: 1 1 55%; min-height: 0; border-bottom: 1px solid #232C3D">
-<div style="display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px">
-<h2 style="margin: 0; font-size: 15px; font-weight: 600">Links</h2>
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA">{{ linkCount }}</span>
-<span style="flex: 1"></span>
-<button class="hv" onClick="{{ openLinkBuilder }}" style="display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500">Link two
-<span aria-hidden="true" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; padding: 0 5px; border-radius: 4px; border: 1px solid #334056">L</span></button>
-</div>
-<div style="flex: 1; min-height: 0; overflow: auto; padding: 0 18px 14px; display: flex; flex-direction: column; gap: 10px">
-<sc-for list="{{ links }}" as="lk" hint-placeholder-count="1">
-<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #232C3D; border-radius: 10px; background: #101622">
-<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; font-size: 13px">
-<span>{{ lk.from }}</span>
-<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7DB7FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"></path></svg>
-<span>{{ lk.to }}</span>
-</div>
-<span title="{{ lk.note }}" style="font-size: 12px; color: #9AA6BA; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">{{ lk.note }}</span>
-<div style="display: flex; align-items: center; gap: 8px">
-<div style="display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden">
-<button onClick="{{ lk.setAsk }}" aria-pressed="{{ lk.ask }}" style="height: 28px; padding: 0 10px; border: none; font-size: 12px; background: {{ lk.askBg }}; color: {{ lk.askColor }}">Ask me first</button>
-<button onClick="{{ lk.setAuto }}" aria-pressed="{{ lk.auto }}" style="height: 28px; padding: 0 10px; border: none; font-size: 12px; background: {{ lk.autoBg }}; color: {{ lk.autoColor }}">Automatic</button>
-</div>
-<span style="flex: 1"></span>
-<button class="hv" onClick="{{ lk.remove }}" aria-label="Remove link" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA">
-<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
-</button>
-</div>
-</div>
-</sc-for>
-<sc-if value="{{ linksEmpty }}" hint-placeholder-val="{{ false }}">
-<p style="margin: 0; font-size: 13px; color: #9AA6BA">No links yet. A link passes finished work from one factory to the Lead of another.</p>
-</sc-if>
-</div>
-</section>
-
-<section style="display: flex; flex-direction: column; flex: 1 1 45%; min-height: 0">
+<section style="display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0">
 <div style="display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px">
 <h2 style="margin: 0; font-size: 15px; font-weight: 600">Templates</h2>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA">{{ templateCount }}</span>
@@ -212,6 +180,50 @@ New factory
 
 </aside>
 </div>
+
+<sc-if value="{{ armed }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: fixed; z-index: 35; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(251,191,36,.45); background: #131A27; font-size: 13px; color: #E6EBF4">{{ armedLine }}</div>
+</sc-if>
+
+<!-- The tag after the drop: one question, one box, Link and Cancel. It opens at the end of the line. -->
+<sc-if value="{{ tagOpen }}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-labelledby="lk-q" style="position: fixed; z-index: 40; right: 410px; top: 170px; width: 340px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid #2B3548; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45)">
+<label id="lk-q" for="lk-prompt" style="font-size: 14px; font-weight: 600">What should happen between these two?</label>
+<span style="font-size: 12px; color: #9AA6BA">{{ tagFrom }} → {{ tagTo }}</span>
+<textarea id="lk-prompt" rows="3" value="{{ tagText }}" onChange="{{ onTagText }}" placeholder="e.g. when {{ tagFrom }} finishes a report, turn it into tasks" style="width: 100%; box-sizing: border-box; min-height: 72px; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px"></textarea>
+<span style="font-size: 12px; color: #9AA6BA">Each finished task of {{ tagFrom }} goes to {{ tagTo }}'s Lead with these words. You are asked before each one.</span>
+<sc-if value="{{ tagError }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; font-size: 13px; color: #FCA5A5">{{ tagError }}</p></sc-if>
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<button class="hv" onClick="{{ tagCancel }}" style="height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Cancel</button>
+<button class="pri" onClick="{{ tagLink }}" style="height: 34px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">Link</button>
+</div>
+</div>
+</sc-if>
+
+<!-- The popover of a yellow connector: that factory's links, each with its prompt, Ask me first / Automatic and Remove. -->
+<sc-if value="{{ popOpen }}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-labelledby="lp-title" style="position: fixed; z-index: 40; right: 410px; top: 170px; width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid #2B3548; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45)">
+<div style="display: flex; align-items: center; gap: 8px">
+<h2 id="lp-title" style="margin: 0; flex: 1; font-size: 14px; font-weight: 600">Links of {{ popName }}</h2>
+<button class="hv" onClick="{{ popClose }}" aria-label="Close" style="width: 28px; height: 28px; border-radius: 7px; border: 1px solid #232C3D; background: #131A27">×</button>
+</div>
+<sc-for list="{{ popLinks }}" as="lk" hint-placeholder-count="1">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #232C3D; border-radius: 10px; background: #101622">
+<div style="font-weight: 600; font-size: 13px">{{ lk.from }} <span style="color: #FBBF24">→</span> {{ lk.to }}</div>
+<textarea rows="3" aria-label="What should happen between {{ lk.from }} and {{ lk.to }}" value="{{ lk.prompt }}" onChange="{{ lk.onPrompt }}" style="width: 100%; box-sizing: border-box; min-height: 72px; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px"></textarea>
+<div style="display: flex; align-items: center; gap: 8px">
+<div role="group" aria-label="Before work is passed on" style="display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden">
+<button onClick="{{ lk.setAsk }}" aria-pressed="{{ lk.ask }}" style="height: 28px; padding: 0 10px; border: none; font-size: 12px; background: {{ lk.askBg }}; color: {{ lk.askColor }}">Ask me first</button>
+<button onClick="{{ lk.setAuto }}" aria-pressed="{{ lk.auto }}" style="height: 28px; padding: 0 10px; border: none; font-size: 12px; background: {{ lk.autoBg }}; color: {{ lk.autoColor }}">Automatic</button>
+</div>
+<span style="flex: 1"></span>
+<button class="hv" onClick="{{ lk.remove }}" style="height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #232C3D; background: #101622; color: #C3CCDA; font-size: 12px">Remove</button>
+</div>
+</div>
+</sc-for>
+<button class="hv" onClick="{{ popLinkMore }}" style="align-self: flex-start; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #334056; background: #161D2B; font-size: 13px">+ Link to another factory</button>
+</div>
+</sc-if>
 </div>
 </sc-if>
 
@@ -230,10 +242,7 @@ New factory
 </button>
 <span class="addr" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px">{{ address }}</span>
 <div style="flex: 1"></div>
-<span style="display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: {{ pillColor }}; background: {{ pillBg }}">
-<span class="live" style="width: 8px; height: 8px; border-radius: 50%; background: {{ pillColor }}"></span>
-{{ pillText }}
-</span>
+<!-- The working sign ("3 working: …", "Idle") was taken out of the top bar at the owner's word (T-60); the member tabs show who works. -->
 <!-- Scaling (T-44): when the scaling loop holds work back, a note in the same words as the held task's line; it opens the first held task. -->
 <!-- Scaling sign (T-46): always shown, worked out by the server; green on, yellow held, grey off. Opens Team size. -->
 <button class="hv" onClick="{{ openScale }}" title="{{ scaleHint }}" style="max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid {{ scaleBorder }}; color: {{ scaleColor }}; background: {{ scaleBg }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ scaleText }}</button>
@@ -1110,7 +1119,7 @@ made: [], showList: true, showChat: true, chatFull: false,
 settings: null, switcher: false, swFid: null,
 names: {}, models: {}, think: {}, prompts: {}, toolsOff: {},
 threadExtra: {}, closed: {}, post: '', notesGone: {}, toolView: 'names', mentionIdx: 0, mentionHide: false, atts: [], revealed: {}, secs: {},
-links: [{ from: 'notes-research', to: 'notes-factory', ask: true, when: 'a research conversation is closed as done', why: 'Turn what the research found into build work.' }], bd: null, added: {}, linkForm: false, lfFrom: 'notes-research', lfTo: 'rig-roll-site', lfError: '',
+links: [{ from: 'notes-research', to: 'notes-factory', ask: true, prompt: 'When Notes Research finishes a report, have Notes Factory turn it into tasks.' }], lkFrom: null, lkTag: null, lkPop: null, bd: null, added: {}, linkForm: false, lfFrom: 'notes-research', lfTo: 'rig-roll-site', lfError: '',
 nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, homeFilter: 'all', homeQuery: '', aboutOff: {}, convs: {}, composing: false
 };
 
@@ -1418,10 +1427,6 @@ const feed = baseChat.concat(st.extra[fac.id + ':' + m] || []).map((e) => ({ isS
 atts: (e.atts || []).map((a) => ({ name: a.name, url: a.url, isImage: a.isImage, isFile: !a.isImage })),
 files: (e.files || []).map((f) => ({ path: f, label: st.revealed[f] ? 'Shown in Finder' : 'Show in Finder', reveal: () => this.setState((s) => ({ revealed: Object.assign({}, s.revealed, { [f]: true }) })) })) }));
 
-let pillText = 'Idle', pillColor = '#9AA6BA', pillBg = 'rgba(154,166,186,.12)';
-if (st.replying) { pillText = 'Answering you'; pillColor = '#4ADE80'; pillBg = 'rgba(74,222,128,.12)'; }
-else if (pending) { pillText = 'Waiting on you · 1 decision'; pillColor = '#FBBF24'; pillBg = 'rgba(251,191,36,.12)'; }
-else if (!fac.fresh) { pillText = '3 working: T-4 build, T-5 review, T-6 plan'; pillColor = '#4ADE80'; pillBg = 'rgba(74,222,128,.12)'; }
 
 const mk = fac.id + ':' + m;
 const aboutKey = mk + ':' + (cur0 ? cur0.id : '');
@@ -1485,6 +1490,13 @@ builder: [{ id: 'note-1', title: 'Before handing off', lines: ['Run go test ./..
 const notes = (NOTES[m] || []).filter((n) => !st.notesGone[mk + ':' + n.id]);
 const nameOf = (id) => (factories.find((f) => f.id === id) || { name: id }).name;
 const liveLinks = st.links.filter((l) => factories.some((f) => f.id === l.from) && factories.some((f) => f.id === l.to));
+// One outline colour per linked group of factories.
+const groupOf = {};
+{ const up = {}; const top = (x) => { while (up[x] !== x) x = up[x]; return x; };
+factories.forEach((f) => { up[f.id] = f.id; });
+liveLinks.forEach((l) => { up[top(l.from)] = top(l.to); });
+const COL = ['#7DB7FF', '#B4A0FF', '#3DD6C3', '#F9A8D4', '#FF8A7A'], seen = {}; let n = 0;
+factories.forEach((f) => { if (!liveLinks.some((l) => l.from === f.id || l.to === f.id)) return; const g = top(f.id); if (!(g in seen)) seen[g] = COL[n++ % COL.length]; groupOf[f.id] = seen[g]; }); }
 const WHAT = { lead: 'Plans the work and talks to you', analyst: 'Reads the project and explains how it works', builder: 'Makes the changes', reviewer: 'Checks each change before it counts as done', investigator: 'Reproduces the bug and finds the cause', fixer: 'Fixes the cause and adds a test', researcher: 'Gathers sources and facts, with links', writer: 'Turns the findings into a report you can read', tester: 'Writes and runs tests for each change, and reports what fails', designer: 'Proposes how screens should look and work before they are built' };
 const openFac = (id, extra) => this.setState(Object.assign({ view: 'factory', fid: id, m: 'lead', filter: 'all', otherOpen: false, draft: '' }, extra || {}));
 const homeAll = factories.map((f) => {
@@ -1504,6 +1516,18 @@ border: wait ? 'rgba(251,191,36,.35)' : '#232C3D',
 activity: kind === 'idle' ? 'No conversations yet. Open it and tell the Lead what you want.' : (wait ? 'Lead has a plan for "Add tags to notes" and needs your go-ahead. Builder is on T-4 meanwhile.' : 'Builder is on T-4: keep a search index that updates when a note is saved.'),
 counts: kind === 'idle' ? ids.length + ' members' : '2 open · 1 done',
 linkChips: outs.concat(ins), noLinks: outs.length + ins.length === 0,
+ring: groupOf[f.id] ? '0 0 0 2px ' + groupOf[f.id] : 'none',
+connFill: outs.length + ins.length || st.lkFrom === f.id ? '#FBBF24' : '#101622',
+connRing: outs.length + ins.length || st.lkFrom === f.id ? '#FBBF24' : '#5B6880',
+connLabel: st.lkFrom && st.lkFrom !== f.id ? 'Link ' + nameOf(st.lkFrom) + ' to ' + f.name : (outs.length + ins.length ? 'Links of ' + f.name : 'Link from ' + f.name),
+conn: (ev) => {
+if (ev) ev.stopPropagation();
+const from = this.state.lkFrom;
+if (from === f.id) this.setState({ lkFrom: null });
+else if (from) this.setState({ lkFrom: null, lkTag: { from, to: f.id, text: '', error: '' } });
+else if (outs.length + ins.length) this.setState({ lkPop: f.id });
+else this.setState({ lkFrom: f.id, lkPop: null });
+},
 open: () => openFac(f.id)
 };
 });
@@ -1526,7 +1550,8 @@ onRootKey: (ev) => {
 const tag = (ev.target && ev.target.tagName) || '';
 const typing = tag === 'INPUT' || tag === 'TEXTAREA';
 if (ev.key === 'Escape') {
-if (st.settings || st.switcher || (st.modal && st.step < 0)) { ev.preventDefault(); this.setState({ settings: null, switcher: false, modal: false }); }
+if (st.lkFrom || st.lkTag || st.lkPop) { ev.preventDefault(); this.setState({ lkFrom: null, lkTag: null, lkPop: null }); }
+else if (st.settings || st.switcher || (st.modal && st.step < 0)) { ev.preventDefault(); this.setState({ settings: null, switcher: false, modal: false }); }
 else if (typing) ev.target.blur();
 return;
 }
@@ -1537,7 +1562,6 @@ const hk = ev.key.toLowerCase();
 const cards = this.homeCards || [];
 let hhit = true;
 if (hk === 'n') this.setState({ modal: true, step: -1, nameError: false, nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, newName: '', newFolder: '~/code/' });
-else if (hk === 'l') this.setState({ bd: { kind: 'link', picks: [], chat: [], draft: '', thinking: false, prop: null } });
 else if (hk === '/') { const el = document.getElementById('home-find'); if (el) el.focus(); }
 else if (hk >= '1' && hk <= '9' && cards[Number(hk) - 1]) this.setState({ view: 'factory', fid: cards[Number(hk) - 1], m: 'lead', filter: 'all', otherOpen: false, draft: '' });
 else hhit = false;
@@ -1588,15 +1612,28 @@ name: t.name, blurb: t.blurb,
 roles: t.roles.map((r) => ({ name: r, color: R[r].color, tint: R[r].tint })),
 use: () => this.setState({ modal: true, nfMode: 'form', tpl: t.id, step: -1, nameError: false })
 })),
-links: liveLinks.map((l) => {
+armed: !!st.lkFrom, armedLine: st.lkFrom ? 'Linking from ' + nameOf(st.lkFrom) + ': click the dot of the factory to pass work to, or move to it with Tab or the arrow keys and press Enter. Escape cancels.' : '',
+tagOpen: !!st.lkTag, tagFrom: st.lkTag ? nameOf(st.lkTag.from) : '', tagTo: st.lkTag ? nameOf(st.lkTag.to) : '',
+tagText: st.lkTag ? st.lkTag.text : '', tagError: st.lkTag ? st.lkTag.error : '',
+onTagText: (ev) => this.setState((s) => ({ lkTag: Object.assign({}, s.lkTag, { text: ev.target.value, error: '' }) })),
+tagCancel: () => this.setState({ lkTag: null }),
+tagLink: () => {
+const t = this.state.lkTag;
+if (!t.text.trim()) { this.setState({ lkTag: Object.assign({}, t, { error: 'Say what should happen between these two.' }) }); return; }
+if (this.state.links.some((x) => x.from === t.from && x.to === t.to)) { this.setState({ lkTag: Object.assign({}, t, { error: 'These two factories are already linked.' }) }); return; }
+this.setState((s) => ({ links: s.links.concat([{ from: t.from, to: t.to, ask: true, prompt: t.text.trim() }]), lkTag: null }));
+},
+popOpen: !!st.lkPop, popName: st.lkPop ? nameOf(st.lkPop) : '', popClose: () => this.setState({ lkPop: null }),
+popLinkMore: () => this.setState((s) => ({ lkFrom: s.lkPop, lkPop: null })),
+popLinks: liveLinks.filter((l) => l.from === st.lkPop || l.to === st.lkPop).map((l) => {
 const same = (x) => x.from === l.from && x.to === l.to;
 const setAsk = (v) => this.setState((s) => ({ links: s.links.map((x) => (same(x) ? Object.assign({}, x, { ask: v }) : x)) }));
-return { from: nameOf(l.from), to: nameOf(l.to), ask: l.ask, auto: !l.ask, note: 'When ' + l.when + '. ' + l.why,
+return { from: nameOf(l.from), to: nameOf(l.to), ask: l.ask, auto: !l.ask, prompt: l.prompt,
+onPrompt: (ev) => this.setState((s) => ({ links: s.links.map((x) => (same(x) ? Object.assign({}, x, { prompt: ev.target.value }) : x)) })),
 askBg: l.ask ? '#E6EBF4' : '#0B0F17', askColor: l.ask ? '#0B0F17' : '#C3CCDA', autoBg: l.ask ? '#0B0F17' : '#E6EBF4', autoColor: l.ask ? '#C3CCDA' : '#0B0F17',
 setAsk: () => setAsk(true), setAuto: () => setAsk(false),
 remove: () => this.setState((s) => ({ links: s.links.filter((x) => !same(x)) })) };
 }),
-linksEmpty: liveLinks.length === 0,
 linkForm: st.linkForm, toggleLinkForm: () => this.setState((s) => ({ linkForm: !s.linkForm, lfError: '' })),
 lfFromList: factories.map((f) => ({ name: f.name, active: f.id === st.lfFrom, dot: f.id === st.lfFrom ? '#7DB7FF' : '#4A5870',
 border: f.id === st.lfFrom ? '#7DB7FF' : '#334056', bg: f.id === st.lfFrom ? 'rgba(125,183,255,.10)' : '#0B0F17', color: '#E6EBF4',
@@ -1612,7 +1649,6 @@ if (!b || a === b) { this.setState({ lfError: 'Pick where the result should go.'
 if (this.state.links.some((x) => x.from === a && x.to === b)) { this.setState({ lfError: 'That link already exists.' }); return; }
 this.setState((s) => ({ links: s.links.concat([{ from: a, to: b, ask: true }]), linkForm: false, lfError: '' }));
 },
-openLinkBuilder: () => this.setState({ bd: { kind: 'link', picks: [], chat: [], draft: '', thinking: false, prop: null } }),
 bdOpen: !!bd, bdClose: () => this.setState({ bd: null }),
 bdTitle: 'Link two factories',
 bdAgent: 'Link builder',
@@ -1664,7 +1700,6 @@ goHome: () => this.setState({ view: 'home' }),
 
 factoryName: fac.name,
 address: '127.0.0.1:4600/f/' + fac.id + '?m=' + m + (cur0 ? '&open=' + cur0.id : ''),
-pillText, pillColor, pillBg,
 openScale: () => this.setState({ settings: 'scale' }),
 openMission: () => this.setState({ settings: 'factory' }),
 missionText: 'Mission: rig-roll hub (mission-vuhq)',

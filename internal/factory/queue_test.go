@@ -70,13 +70,13 @@ func TestMoveTaskBeforeAfterFirstLast(t *testing.T) {
 		if got := queueOf(f); got != s.want {
 			t.Fatalf("%v: queue %s", s, got)
 		}
-		if !strings.Contains(out, "In line:") || !strings.Contains(out, `T-1 "Task T-1"`) {
+		if !strings.Contains(out, "In line, not started yet:") || !strings.Contains(out, `T-1 "Task T-1"`) {
 			t.Fatalf("answer without the line:\n%s", out)
 		}
 	}
 	// The answer lists the line in its new order.
 	out, _ := f.MoveTask("lead", "T-2", "first", "")
-	if !strings.Contains(out, "Running: T-1 \"Task T-1\"") || !strings.Contains(out, "1. T-2 \"Task T-2\" (waiting)\n2. T-3") {
+	if !strings.Contains(out, "Running: T-1 \"Task T-1\" (starting)") || !strings.Contains(out, "1. T-2 \"Task T-2\" (waiting)\n2. T-3") {
 		t.Fatalf("answer:\n%s", out)
 	}
 	if got := movedLines(item(t, f, "T-2")); len(got) != 2 || got[1] != "The Lead moved this to the front of the queue." {
