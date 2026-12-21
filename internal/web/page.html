@@ -616,6 +616,29 @@ function cur() { return curMember(); }
 function itemsOf(m) { return ((S.fac && S.fac.items) || []).filter((it) => it.member === m); }
 function nameOf(member) { const x = members().find((y) => y.name === member); return x ? x.displayName : (member === 'you' ? 'You' : member === 'rig-roll' ? 'rig-roll' : member); }
 function shortModel(m) { return (m || 'Pi default').replace(/^[^/]+\//, ''); }
+// modelLabels names each of a list of provider/id models by its id alone,
+// or with its provider where two would otherwise read the same.
+function modelLabels(ids) {
+  const short = ids.map(shortModel);
+  return ids.map((c, i) => short.filter((s) => s === short[i]).length > 1 ? (c || 'Pi default') : short[i]);
+}
+// tokensText is a token count in a few letters: 200k, 1M, 1.5M.
+function tokensText(n) {
+  n = n || 0;
+  return Math.round(n / 1000) >= 1000 ? +((n / 1e6).toFixed(1)) + 'M' : Math.round(n / 1000) + 'k';
+}
+// modelDetails is the line after a model in the list: the name, the context
+// size and whether it reads images, with a dot only between the parts there
+// are. name may be marked-up pieces (markMatch).
+function modelDetails(name, mo) {
+  const parts = [];
+  if (name && (!Array.isArray(name) || name.length)) parts.push(name);
+  if (mo.contextWindow) parts.push(tokensText(mo.contextWindow));
+  if ((mo.input || []).indexOf('image') >= 0) parts.push('images');
+  const out = [];
+  parts.forEach((p, i) => { if (i) out.push(' · '); out.push(p); });
+  return out;
+}
 // ---------- fuzzy search for the model lists: pure, no DOM ----------
 // fuzzyStart says whether text[j] starts a word: the first letter, one after
 // / - . _ : or a space, a digit after a letter, or a capital after a small one.
@@ -628,7 +651,9 @@ function fuzzyStart(t, j) {
 // sensitive; spaces in q are ignored. It gives null when they are not all
 // there, else {score, idx}: higher is better (word starts and unbroken runs
 // count more, gaps a little less), idx the matched positions in text.
-function fuzzyScore(q, text) {
+// strict: each run of matched letters must begin where a word begins, so
+// letters scattered inside words do not count.
+function fuzzyScore(q, text, strict) {
   const p = String(q || '').toLowerCase().replace(/\s+/g, ''), t = String(text || ''), low = t.toLowerCase();
   const m = p.length, n = t.length, NO = -Infinity, START = 8, RUN = 6, GAP = 0.3;
   if (!m) return { score: 0, idx: [] };
@@ -641,11 +666,11 @@ function fuzzyScore(q, text) {
     for (let j = 0; j < n; j++) {
       if (i > 0 && j >= 2 && prev[j - 2] > NO && prev[j - 2] + GAP * (j - 2) > best) { best = prev[j - 2] + GAP * (j - 2); bestAt = j - 2; }
       if (low[j] !== p[i]) continue;
-      const own = 1 + (fuzzyStart(t, j) ? START : 0);
-      if (i === 0) { row[j] = own - 0.01 * j; continue; }
+      const ws = fuzzyStart(t, j), own = 1 + (ws ? START : 0);
+      if (i === 0) { if (!strict || ws) row[j] = own - 0.01 * j; continue; }
       let s = NO, f = -1;
       if (j >= 1 && prev[j - 1] > NO) { s = prev[j - 1] + RUN; f = j - 1; }
-      if (bestAt >= 0 && best - GAP * (j - 1) > s) { s = best - GAP * (j - 1); f = bestAt; }
+      if ((!strict || ws) && bestAt >= 0 && best - GAP * (j - 1) > s) { s = best - GAP * (j - 1); f = bestAt; }
       if (f >= 0) { row[j] = s + own; from[j] = f; }
     }
     back.push(from); prev = row;
@@ -657,19 +682,54 @@ function fuzzyScore(q, text) {
   for (let i = m - 1, j = end; i >= 0; j = back[i][j], i--) idx.unshift(j);
   return { score: prev[end], idx };
 }
+// oneSlip says whether a and b differ by at most one letter: one missing,
+// one extra, one wrong or two side by side swapped.
+function oneSlip(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const ra = a.slice(i), rb = b.slice(i);
+  return ra.slice(1) === rb.slice(1) || ra.slice(1) === rb || ra === rb.slice(1) ||
+    (ra.length >= 2 && ra[0] === rb[1] && ra[1] === rb[0] && ra.slice(2) === rb.slice(2));
+}
+// slipMatch says whether a search word of 4 or more letters is one slip
+// from the start of a word in text ("opsu" finds opus).
+function slipMatch(w, text) {
+  if (w.length < 4) return false;
+  return String(text || '').toLowerCase().split(/[^a-z0-9]+/).some((word) =>
+    [w.length - 1, w.length, w.length + 1].some((n) => n <= word.length && oneSlip(w, word.slice(0, n))));
+}
+// spansOf marks where each word sits in text, for the bold letters.
+function spansOf(words, text) {
+  const low = String(text || '').toLowerCase(), idx = [];
+  words.forEach((w) => { const at = low.indexOf(w); if (at >= 0) for (let k = 0; k < w.length; k++) if (idx.indexOf(at + k) < 0) idx.push(at + k); });
+  return idx.sort((a, b) => a - b);
+}
 // rankModels filters and orders models for a search over provider/id and the
-// display name, best first; ties and an empty search keep the list's order.
+// display name, best first. Tiers: the whole search inside the id or the
+// name; every word of it inside; its letters in order where each run starts
+// a word; each word one slip off a word's start. Within a tier the better
+// fuzzy score first; ties and an empty search keep the list's order.
 function rankModels(models, q) {
-  const out = [];
+  const out = [], whole = String(q || '').trim().toLowerCase(), words = whole.split(/\s+/).filter(Boolean);
   (models || []).forEach((mo, i) => {
-    const id = mo.provider + '/' + mo.id;
-    if (!String(q || '').trim()) { out.push({ mo, id, i, score: 0, idIdx: [], nameIdx: [] }); return; }
-    const a = fuzzyScore(q, id), b = fuzzyScore(q, mo.name || '');
-    if (!a && !b) return;
-    const sa = a ? a.score : -Infinity, sb = b ? b.score : -Infinity;
-    out.push({ mo, id, i, score: Math.max(sa, sb), idIdx: a ? a.idx : [], nameIdx: b ? b.idx : [] });
+    const id = mo.provider + '/' + mo.id, name = mo.name || '';
+    if (!whole) { out.push({ mo, id, i, tier: 0, score: 0, idIdx: [], nameIdx: [] }); return; }
+    const lid = id.toLowerCase(), lname = name.toLowerCase();
+    const a = fuzzyScore(q, id, true), b = fuzzyScore(q, name, true);
+    const score = Math.max(a ? a.score : -Infinity, b ? b.score : -Infinity, 0);
+    const has = (w) => lid.indexOf(w) >= 0 || lname.indexOf(w) >= 0;
+    let tier = 0;
+    if (lid.indexOf(whole) >= 0 || lname.indexOf(whole) >= 0) tier = 4;
+    else if (words.every(has)) tier = 3;
+    else if (a || b) tier = 2;
+    else if (words.every((w) => has(w) || slipMatch(w, id) || slipMatch(w, name))) tier = 1;
+    if (!tier) return;
+    const sub = tier >= 3;
+    out.push({ mo, id, i, tier, score, idIdx: sub ? spansOf(tier === 4 ? [whole] : words, id) : a ? a.idx : [], nameIdx: sub ? spansOf(tier === 4 ? [whole] : words, name) : b ? b.idx : [] });
   });
-  return out.sort((x, y) => y.score - x.score || x.i - y.i);
+  return out.sort((x, y) => y.tier - x.tier || y.score - x.score || x.i - y.i);
 }
 function money(v) { return '$' + (v || 0).toFixed(2); }
 function hubFactory(id) { return ((S.hub && S.hub.factories) || []).find((f) => f.id === id); }
@@ -1830,7 +1890,12 @@ function scaleEditor(mem, where) {
   return h('div', { class: 'scale-ctl', style: 'display: flex; flex-direction: column; gap: 8px' },
     h('div', { role: 'radiogroup', 'aria-label': 'Who decides how many copies of ' + mem.displayName + ' run', style: 'display: flex; gap: 8px; flex-wrap: wrap' },
       choice('auto', SCALE_DECIDES,
-        h('span', { style: 'font-size: 13px; line-height: 2.2; color: #C3CCDA' }, 'Runs between ', field('lo', 'Lowest', '0', auto), ' and ', field('hi', 'Highest', '1', auto), ' copies, depending on how much work waits.'),
+        h('div', { class: 'scale-range', style: 'display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #C3CCDA' },
+          h('div', { style: 'display: flex; align-items: flex-start; flex-wrap: wrap; column-gap: 8px; row-gap: 4px' },
+            h('span', { style: 'line-height: 28px; white-space: nowrap' }, 'Runs between'),
+            h('span', { style: 'display: inline-flex; align-items: flex-start; gap: 8px; white-space: nowrap' }, field('lo', 'Lowest', '0', auto), h('span', { style: 'line-height: 28px' }, 'and')),
+            h('span', { style: 'display: inline-flex; align-items: flex-start; gap: 8px; white-space: nowrap' }, field('hi', 'Highest', '1', auto), h('span', { style: 'line-height: 28px' }, 'copies,'))),
+          h('span', null, 'depending on how much work waits.')),
         h('span', { style: dim }, 'Lowest copies stay up even when idle. Highest is the most rig-roll will start.'),
         auto ? errs('lo', 'hi') : null, auto && chk.note ? h('span', { style: dim }, chk.note) : null),
       choice('fixed', SCALE_FIXED,
@@ -1891,7 +1956,7 @@ function contextMeter(mem, pad) {
   if (!c.window) return null;
   const p = Math.min(100, c.percent || 0), col = ctxColor(mem);
   const at = (S.fac && S.fac.handoverTokens) || 0;
-  const k = (n) => (n || 0) >= 1e6 ? +((n / 1e6).toFixed(1)) + 'M' : Math.round((n || 0) / 1000) + 'k';
+  const k = tokensText;
   const label = 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? '; fresh start at ' + k(at) : '');
   const off = mem.status === 'working';
   const act = (txt, title, fn) => h('button', { class: 'hv', disabled: off, onclick: fn, title, style: 'height: 22px; padding: 0 6px; border: none; border-radius: 5px; background: transparent; font-size: 11px; color: ' + (off ? '#5B6678' : '#9AA6BA') + '; white-space: nowrap' }, txt);
@@ -2143,7 +2208,7 @@ function pageBody(page, mem, f) {
 function card(...kids) { return h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' }, kids); }
 function setAgent(mem) {
   const lk = memberLook(mem), ctx = mem.context || {};
-  const ctxText = ctx.window ? Math.round((ctx.tokens || 0) / 1000) + 'k of ' + Math.round(ctx.window / 1000) + 'k tokens' : 'Not known until the member has worked';
+  const ctxText = ctx.window ? tokensText(ctx.tokens) + ' of ' + tokensText(ctx.window) + ' tokens' : 'Not known until the member has worked';
   const think = mem.thinking || 'medium';
   const models = S.models;
   const known = (mem.thinkingLevels || []).length > 0;
@@ -2197,7 +2262,7 @@ function modelPicker(o) {
     h('span', { class: 'mono', style: 'font-size: 13px; overflow-wrap: anywhere; color: #C3CCDA' }, markMatch(r.id, r.idIdx)),
     h('span', { style: 'margin-left: auto; font-size: 12px; color: #9AA6BA; text-align: right' },
       isCur ? h('span', { style: 'color: #E6EBF4; font-weight: 600' }, r.miss ? 'Current, not in this search · ' : 'Current · ') : null,
-      markMatch(r.mo.name || '', r.nameIdx), (r.mo.contextWindow ? ' · ' + Math.round(r.mo.contextWindow / 1000) + 'k' : '') + ((r.mo.input || []).indexOf('image') >= 0 ? ' · images' : '')));
+      modelDetails(markMatch(r.mo.name || '', r.nameIdx), r.mo)));
   const onkey = (ev) => {
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); S.modelSel = !lit ? 0 : Math.max(0, Math.min(rows.length - 1, sel + (ev.key === 'ArrowDown' ? 1 : -1))); S.modelArrow = true; S.modelScroll = true; render(); }
     else if (ev.key === 'Enter') { ev.preventDefault(); if (lit && rows[sel]) pick(rows[sel]); }
@@ -2281,7 +2346,7 @@ function setModels() {
   const models = S.models;
   const used = []; ms.forEach((m) => { if (m.model && used.indexOf(m.model) < 0) used.push(m.model); });
   const extra = (models || []).filter((mo) => mo.provider === 'anthropic').map((mo) => mo.provider + '/' + mo.id).slice(0, 6);
-  const chips = used.concat(extra.filter((x) => used.indexOf(x) < 0)).slice(0, 8);
+  const chips = used.concat(extra.filter((x) => used.indexOf(x) < 0)).slice(0, 8), chipText = modelLabels(chips);
   const prov = (m) => (m.model || '').split('/')[0];
   const builders = ms.filter((m) => m.role === 'implement'), same = ms.filter((m) => m.role === 'review' && builders.some((b) => prov(b) && prov(b) === prov(m)));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
@@ -2291,7 +2356,7 @@ function setModels() {
       ms.map((m) => { const l = memberLook(m); return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
         h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; flex: 0 0 120px; font-weight: 600' }, h('span', { style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + l.color }), m.displayName),
         h('div', { style: 'display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 320px' },
-          chips.map((c) => { const on = c === m.model; return h('button', { class: 'hv', onclick: () => patchMember(m.name, { model: c }, m.displayName + ' is now on ' + shortModel(c) + '.'), 'aria-pressed': String(on), style: 'height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid ' + (on ? l.color : '#334056') + '; background: ' + (on ? l.tint : '#0B0F17') + '; color: ' + (on ? '#E6EBF4' : '#C3CCDA') + '; font-family: \'JetBrains Mono\', monospace; font-size: 12px' }, shortModel(c)); }),
+          chips.map((c, ci) => { const on = c === m.model; return h('button', { class: 'hv', onclick: () => patchMember(m.name, { model: c }, m.displayName + ' is now on ' + chipText[ci] + '.'), title: c, 'aria-pressed': String(on), style: 'height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid ' + (on ? l.color : '#334056') + '; background: ' + (on ? l.tint : '#0B0F17') + '; color: ' + (on ? '#E6EBF4' : '#C3CCDA') + '; font-family: \'JetBrains Mono\', monospace; font-size: 12px' }, chipText[ci]); }),
           models && models.length ? h('button', { class: 'hv', onclick: () => { S.pickFor = S.pickFor === m.name ? '' : m.name; render(); }, 'aria-expanded': String(S.pickFor === m.name), 'aria-label': 'Another model for ' + m.displayName, style: 'display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, S.pickFor === m.name ? 'Close the list' : 'Other model…', icon(I.down, 12, { sw: '2.2' })) : null),
         S.pickFor === m.name && models && models.length ? h('div', { style: 'flex: 1 1 100%' }, modelPicker({ key: 'team:' + m.name, current: m.model, color: l.color, tint: l.tint, label: 'Search models for ' + m.displayName, onClose: () => { S.pickFor = ''; render(); }, onPick: (id) => { S.pickFor = ''; patchMember(m.name, { model: id }, m.displayName + ' is now on ' + shortModel(id) + '.'); } })) : null); })),
     h('span', { style: 'font-size: 13px; color: #9AA6BA' }, models === null ? 'Asking Pi which models it can reach…' : 'The list is whatever models Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.'));
