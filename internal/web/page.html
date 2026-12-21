@@ -365,7 +365,7 @@ const S = {
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null,
-  exportDir: '', cfgName: null, cfgHandover: null, saved: '',
+  exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleOpen: {}, scaleAsk: null, scale: null
 };
 const ROLES = {
@@ -1327,6 +1327,40 @@ function canEditTask(it, sums) {
   const s = (sums || []).find((x) => x.id === it.id);
   return !!(s && s.queue > 0);
 }
+// waitedFor says how long a piece of the Lead's mail has waited: "just
+// now", "4 min", "2 h 5 min".
+function waitedFor(at, now) {
+  const t = Date.parse(at || '');
+  if (!(t > 0)) return '';
+  const min = Math.floor(Math.max(0, now - t) / 60000);
+  if (min < 1) return 'just now';
+  if (min < 60) return min + ' min';
+  const hr = Math.floor(min / 60), rest = min % 60;
+  return hr + ' h' + (rest ? ' ' + rest + ' min' : '');
+}
+// mailRows is the Lead's mailbox, in the order the Lead takes it: what
+// each piece is, how long it has waited, and a word on its state.
+function mailRows(queue, now) {
+  return (queue || []).map((t) => {
+    const what = (t.task ? t.task + ' ' : '') + (t.words || t.kind) + (t.images ? ', with pictures' : '');
+    const note = t.running ? 'The Lead is on it now' : t.held ? 'Waits for ' + t.task + ' to come back to this step' : t.cut ? 'Cut by a restart; it comes again first' : t.owner ? 'Yours: it goes ahead of the tasks' : '';
+    const w = waitedFor(t.at, now);
+    return { turn: t.turn, what, waited: w ? (w === 'just now' ? 'came in just now' : 'waited ' + w) : '', note };
+  });
+}
+function mailbox(f) {
+  const rows = mailRows(f.leadQueue, Date.now());
+  return h('div', { id: 'lead-mail', style: 'flex: 0 0 auto; max-height: 40%; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 12px; border-top: 1px solid #232C3D' },
+    h('div', { style: 'display: flex; align-items: baseline; justify-content: space-between' },
+      h('h2', { style: 'margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #7DB7FF' }, 'Mailbox'),
+      h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, String(rows.length))),
+    rows.length === 0 ? h('p', { style: 'margin: 0; font-size: 12px; color: #9AA6BA' }, 'Empty. The Lead takes each piece the moment it is free, one per turn, yours first.') : null,
+    rows.map((r) => h('div', { 'data-turn': r.turn, style: 'display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 6px; background: #131A27' },
+      h('span', { style: 'display: flex; justify-content: space-between; gap: 8px; font-size: 12px' },
+        h('span', { class: 'ellip', style: 'color: #E6EBF4' }, r.what),
+        h('span', { class: 'mono', style: 'flex: 0 0 auto; color: #9AA6BA' }, r.turn)),
+      r.waited || r.note ? h('span', { style: 'font-size: 11px; color: #9AA6BA' }, [r.waited, r.note].filter(Boolean).join(' · ')) : null)));
+}
 function lineTag(it) { return !(it.queue > 0) ? '' : it.queue === 1 ? 'Next in line' : 'In line ' + it.queue; }
 function viewFactory() {
   const f = S.fac;
@@ -1407,7 +1441,8 @@ function listPane(mem, lk) {
           h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, it.summary),
           it.leadWait ? h('span', { class: 'lead-wait', style: 'font-size: 12px; color: #7DB7FF; overflow-wrap: anywhere' }, it.leadWait) : null);
       }),
-      shown.length === 0 ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, 'Nothing here yet. Ask ' + mem.displayName + ' for something in the box in the middle.') : null));
+      shown.length === 0 ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, 'Nothing here yet. Ask ' + mem.displayName + ' for something in the box in the middle.') : null),
+    mem.lead && S.fac ? mailbox(S.fac) : null);
 }
 function blockTo(b) { if (!b.to) return ''; if (b.to === 'you') return 'to you'; return 'to ' + nameOf(b.to); }
 function blockColor(who) { if (who === 'you' || who === 'rig-roll') return who === 'rig-roll' ? '#9AA6BA' : '#E6EBF4'; const m = members().find((x) => x.name === who); return m ? memberLook(m).color : '#E6EBF4'; }
@@ -2386,7 +2421,38 @@ function setFactory(f) {
       h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Write this factory\'s definition to a new folder as an Open Factory Spec folder.'),
       h('div', { style: 'display: flex; gap: 8px' },
         h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, placeholder: '~/factories/' + (S.fid || 'factory'), style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
-        h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/export', { dir: S.exportDir }); S.saved = 'Exported.'; S.exportDir = ''; soon('saved', () => { S.saved = ''; render(); }, 3000); render(); } catch (e) { toast(e.message); } }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Export'))));
+        h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/export', { dir: S.exportDir }); S.saved = 'Exported.'; S.exportDir = ''; soon('saved', () => { S.saved = ''; render(); }, 3000); render(); } catch (e) { toast(e.message); } }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Export'))),
+    defCard(f));
+}
+// defCard is "Update the team's definition": bring the team's live
+// definition up to date from the folder it came from. It shows what would
+// change first; Update is offered only for the preview on screen. The
+// server's text goes in as text.
+function defCard(f) {
+  const d = S.def && S.def.fid === S.fid ? S.def : (S.def = { fid: S.fid, dir: f.project ? f.project + '/factory' : '', prompts: false, text: '', shown: false, busy: false });
+  const btn = (label, id, onclick, dis) => h('button', { class: 'hv', id: id, onclick: onclick, disabled: dis || d.busy, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' + (dis || d.busy ? '; opacity: 0.5' : '') }, label);
+  return card(h('span', { style: 'font-weight: 600' }, 'Update the team\'s definition'),
+    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Bring each member\'s worker.md up to date from the folder the team came from, such as factory/ in the project. Your bounds and each member\'s prompt are kept; models, thinking and switched-off tools are not in these files. Members get new tools at their next start; nothing that is working is restarted. The old files are kept, so you can undo it.'),
+    h('div', { style: 'display: flex; gap: 8px' },
+      h('input', { id: 'def-dir', value: d.dir, oninput: (ev) => { d.dir = ev.target.value; d.shown = false; d.text = ''; render(); }, placeholder: 'the project\'s factory/ folder', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' })),
+    h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'def-prompts', checked: d.prompts, onchange: (ev) => { d.prompts = ev.target.checked; d.shown = false; d.text = ''; render(); } }), 'Take the folder\'s prompt text too (replaces each member\'s own)'),
+    h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+      btn('Show what would change', 'def-preview', () => defDo('preview')),
+      btn('Update', 'def-update', () => defDo('update'), !d.shown || /^Already up to date/.test(d.text)),
+      btn('Undo the last update', 'def-undo', () => defDo('undo'))),
+    d.text ? h('pre', { id: 'def-text', class: 'mono', style: 'margin: 0; white-space: pre-wrap; font-size: 12px; color: #C9D2E0; max-height: 320px; overflow: auto' }, d.text) : null);
+}
+async function defDo(what) {
+  const d = S.def;
+  d.busy = true; render();
+  try {
+    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/definition/' + what, { dir: d.dir.trim(), prompts: d.prompts });
+    d.text = r.text || '';
+    d.shown = what === 'preview';
+  } catch (e) {
+    d.text = e.message; d.shown = false;
+  }
+  d.busy = false; render();
 }
 // leadFreeCard is "The Lead may do without asking": the Lead can do what you
 // can on this page, and these few ask you first on a card unless you tick

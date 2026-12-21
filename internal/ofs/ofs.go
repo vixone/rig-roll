@@ -45,7 +45,11 @@ type Factory struct {
 	Workers       map[string]*Worker
 	Foreman       string
 	Blueprint     *Blueprint
-	Raw           map[string]any
+	// AskLead is x-rig-roll.leadRoutes: ask in factory.yaml: the Lead is
+	// asked every route and writes every report, even when the Reviewer's
+	// verdict leaves nothing to choose.
+	AskLead bool
+	Raw     map[string]any
 	// Warnings are things in the tree that were ignored, in plain words.
 	Warnings []string
 

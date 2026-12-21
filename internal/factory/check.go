@@ -51,6 +51,8 @@ func shell(line string) (string, []string) {
 func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 	r := &CheckResult{Command: command, Commit: commit, At: now()}
 	dir := filepath.Join(f.dir, "check")
+	f.checkMu.Lock()
+	defer f.checkMu.Unlock()
 	start := time.Now()
 	if err := worktree.CheckOut(f.Project, dir, commit); err != nil {
 		r.Error = "rig-roll could not check out the branch for the check: " + err.Error()

@@ -354,8 +354,8 @@ export default function (pi: any) {
 	group(
 		"team_settings",
 		"Change the team's settings",
-		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route, mission (the mission store id, empty for none). export: the team's definition to dir. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
-		["set", "money", "auto", "lead_free", "export", "delete_team"],
+		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route, mission (the mission store id, empty for none). export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
+		["set", "money", "auto", "lead_free", "export", "definition_preview", "definition_update", "definition_undo", "delete_team"],
 		{
 			name: opt("set: the team's name"),
 			teamCap: num("set: the most copies the team runs, the Lead included"),
@@ -368,7 +368,8 @@ export default function (pi: any) {
 			slowAtPercent: num("money: percent of the daily limit to slow down at"),
 			auto: bool("auto: auto mode on or off"),
 			leadFree: { type: "object", additionalProperties: { type: "boolean" }, description: "lead_free: action → true to do it without asking" },
-			dir: opt("export: the folder"),
+			dir: opt("export: the folder; definition_*: the source folder (empty for the project's factory/)"),
+			prompts: bool("definition_preview, definition_update: take the source's prompt text too (by default each member's own is kept)"),
 		},
 	);
 
