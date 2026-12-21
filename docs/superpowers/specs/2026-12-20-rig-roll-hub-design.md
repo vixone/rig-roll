@@ -165,6 +165,9 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `state.json`: per member `{worker, displayName, model:{provider,id},
   thinking, toolsOff, sessionId}`; factory config; counters for item ids.
 - `items/<id>.json`: one task or work item (see 5.2).
+- `moves.log`: one JSON line per move of a task from one lane to another,
+  or per move refused, late answer dropped and watchdog repair (lanes,
+  below).
 - `agents/<member>.events.jsonl`: every page event for that member, appended.
   The last 2,000 are loaded at start so the live session pane has history.
 - `agents/<member>.jsonl`, `<member>.stderr.log`: raw Pi output, as today.
@@ -175,9 +178,24 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `work/`: the one shared worktree used before T-18; only old tasks still
   use it (see 4.6).
 - `uploads/`, `notes/` (slice 2).
+- `decisions.jsonl`: the team's decisions log, entries `E-n`, appended only
+  (see 9, "The decisions log").
 
 Every write of a state file goes to a temporary file and is renamed, so a
 crash never leaves half a file.
+
+**Lanes (T-89, build L1).** Every task sits in exactly one lane with one
+owner: `Item.Lane` (waiting, blocked, planning, building, reviewing, lead,
+owner, merging, done, stopped), with `LaneWhy` (plain words), `LaneOwner`
+(a copy, a role, the Lead, you or rig-roll), `LaneAt`, `LanePrev` (the lane
+it was stopped in) and `Gen` (raised by every move; an answer from before
+the last move is dropped). Only `internal/factory/lanes.go` sets them: the
+engine's steps through `track`, which every save of a task calls, and moves
+by hand (the Lead's `task_move` with `lane`, later the owner's board)
+through `moveByHand`. Both check one table of allowed moves and write a
+line to `moves.log`. A watchdog checks each lane's proof every 30 s. The
+table, the hand-move rules and the build order are in
+[the lanes spec](2026-12-22-lanes-design.md).
 
 ### 4.4 Code layout
 
@@ -464,6 +482,8 @@ Every member has a list in the left pane. In slice 1:
 
 States: `open`, `waiting` (a card needs the owner), `done`. Close and Reopen
 on a task set the state by hand.
+A task's place on the board is its lane (`lane`, `laneWhy`, `laneOwner`,
+`laneAt`, `lanePrev`, `gen`; see 4.3 and the lanes spec).
 
 ### 5.3 Talking to members
 
@@ -1137,6 +1157,58 @@ mission in focus, and the top bar shows it.
   at its next turn so the new prompt reaches it.
 - `team_read` (settings) returns the mission, the store's state, the title
   and the sign.
+
+### The decisions log (T-96)
+
+The owner decided on Dec 21 that the team's memory lives in rig-roll, as
+its tasks do, and that rig-roll stops using mx. The log is the part of mx
+the team uses every day: one log per team of decisions and findings.
+
+- **Where it is kept.** `<project>/.rig-roll/decisions.jsonl`: one JSON
+  object per line, appended only, so a person can read it with any editor.
+  It belongs to the team, not to a member or a task; worktrees do not hold
+  it. An entry has `id`, `kind` (`decision` or `finding`), `at` (RFC 3339,
+  UTC), `title` (one line, at most 160 characters), `why` (the reason or
+  evidence, at most 4,000 characters), and optionally `task` (T-n), `by`
+  (a member, `owner` or `import`), `replaces` (an earlier id) and `source`
+  (`mx:<id>` for an imported entry). A line is never edited: an entry is
+  *replaced* when a later one names it in `replaces`, worked out on read.
+- **The id.** `E-n` (D, T, N, C, L, W and F are taken). n is the highest n
+  in the file plus 1.
+- **The tools.** `log_search` for every member: `words` (all must match,
+  case-insensitive, in id, title, why and task), optional `kind`, `task`,
+  `limit` (20, at most 100), newest first; with `id` it gives that one
+  entry in full. `log_add` for the Lead (kind, title, why, task, replaces);
+  any other member is refused in plain words and told to put it under "For
+  the decisions log:" in the hand-over. `log_import` for the Lead copies the
+  closed `[decision]` and `[finding]` children of the mission in focus,
+  oldest first, with their own dates (closed_at, else created_at) and
+  `source` `mx:<id>`; an mx id already in the log is skipped, so a second
+  run adds none. All three are rows of the action table (actions.go); the
+  owner's add is `POST /api/f/{id}/log`, the read `GET /api/f/{id}/log`.
+- **Where the owner reads it.** Settings, a page of its own: "Decisions
+  log" under Factory. A search box, an "Add an entry" form, and the entries
+  newest first, 20 at a time with "Show 20 more"; a replaced entry says
+  "Replaced by E-n". Entry text goes in as text and wraps in the window.
+- **The prompt.** Every member's prompt has a section "The decisions log":
+  look before planning or building anything an earlier decision touches,
+  and before asking something that may be decided. The Lead writes each
+  decision when it is made and each finding at the end of a task; the
+  others mark them under "For the decisions log:" in their hand-overs.
+  While a mission is set, its section keeps its reading lines and names the
+  log as the one place to write decisions and findings.
+- **An empty log.** No file is a log with no entries: the page says
+  "Nothing is in the log yet.", `log_search` "The log is empty."
+- **1,000 entries.** About 1 MB. Each read parses the whole file for that
+  one call; search runs on the server and only `limit` entries go back,
+  with the total.
+- **Two writers at once.** One lock per team covers reading the next id and
+  appending; the line goes out in one write to a file opened for appending.
+  Both entries land, each with its own id.
+- **A restart in the middle of a write.** A last line without its newline
+  is a cut write: the reader skips it, and the next add first ends that
+  line. A line that does not parse is skipped, never fatal. Nothing written
+  earlier is lost.
 
 ## 10. Testing
 

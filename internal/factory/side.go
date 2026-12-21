@@ -197,11 +197,13 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 	}
 	key := stage.Worker
 	defer f.leaveLine(key, it.ID)
+	gen := it.Gen
 	for {
 		if f.isClosed() {
 			return nil, errClosed
 		}
-		if it.State == "done" || it.Run == nil || it.Run.Paused != "" {
+		if it.State == "done" || it.Run == nil || it.Run.Paused != "" || it.Gen != gen {
+			// Moved meanwhile (by hand): this wait is not its any more.
 			return nil, nil
 		}
 		if f.drain {
@@ -240,22 +242,23 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 // had before, then one already on the task's session, then the first one
 // not in a turn, then any not in a stage. Call with f.mu held.
 func (f *Factory) freeCopy(it *Item, r *Role) *Member {
-	if held := f.copyNamed(it.Run.Members[r.Name]); held != nil && held.role == r && f.busy[held.Copy] == "" {
+	free := func(m *Member) bool { return f.busy[m.Copy] == "" && f.ending[m.Copy] == "" }
+	if held := f.copyNamed(it.Run.Members[r.Name]); held != nil && held.role == r && free(held) {
 		return held
 	}
 	sess := f.ConversationSession(r.Name, it.ID)
 	for _, m := range r.copies {
-		if f.busy[m.Copy] == "" && m.sessKey() == sess {
+		if free(m) && m.sessKey() == sess {
 			return m
 		}
 	}
 	for _, m := range r.copies {
-		if !f.copyBusy(m) {
+		if !f.copyBusy(m) && free(m) {
 			return m
 		}
 	}
 	for _, m := range r.copies {
-		if f.busy[m.Copy] == "" {
+		if free(m) {
 			return m
 		}
 	}
@@ -316,6 +319,9 @@ func (f *Factory) leaveLine(key, id string) {
 
 // releaseMember lets a copy go after its stage. The caller holds f.mu.
 func (f *Factory) releaseMember(name, id string) {
+	if f.ending[name] == id {
+		delete(f.ending, name) // its cut stage has ended
+	}
 	if f.busy[name] == id {
 		delete(f.busy, name)
 		if m := f.copyNamed(name); m != nil {
@@ -329,6 +335,7 @@ func (f *Factory) releaseMember(name, id string) {
 // releaseTask lets go of every member and every line a task still holds.
 // The caller holds f.mu.
 func (f *Factory) releaseTask(id string) {
+	f.endTask(id)
 	for name, t := range f.busy {
 		if t == id {
 			delete(f.busy, name)
@@ -497,3 +504,16 @@ func (f *Factory) TellLead(text string) {
 
 // CanRebuild says whether the factory's Lead may rebuild rig-roll.
 func (f *Factory) CanRebuild() bool { return f.opt.CanRebuild }
+
+// endTask forgets the copies whose stage of a task a move cut once the
+// task's run has let go of them. The caller holds f.mu.
+func (f *Factory) endTask(id string) {
+	if f.isActive(id) {
+		return // the run still waits for the copy's turn to end
+	}
+	for name, t := range f.ending {
+		if t == id {
+			delete(f.ending, name)
+		}
+	}
+}

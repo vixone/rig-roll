@@ -29,6 +29,8 @@ func (f *Factory) stuckOf(it *Item) bool {
 		switch r.Paused {
 		case "stopped", "declined":
 			return false // it has its Continue button
+		case "blocked":
+			return false // it waits for the tasks it needs
 		case "":
 			if inList(f.st.Queue, it.ID) {
 				return false
@@ -77,6 +79,11 @@ func (f *Factory) sweepStuck() {
 // Lead, with notes for its next prompt. The caller holds f.mu and saves.
 func (f *Factory) restartRun(it *Item, notes ...string) {
 	r := it.Run
+	if it.Ended == EndMerged {
+		// Its work is in the owner's branch: a new run on a new branch.
+		f.freshStart(it, strings.Join(append([]string{"This task was reopened after its merge."}, notes...), "\n"))
+		return
+	}
 	report := lastFrom(it, f.def.Foreman)
 	r.Notes = append(r.Notes, "This task was finished earlier. The Lead's report then:\n"+report)
 	r.Notes = append(r.Notes, notes...)
