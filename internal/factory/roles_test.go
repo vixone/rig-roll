@@ -218,6 +218,30 @@ func TestAMessageToARoleReachesTheCopyOnTheTask(t *testing.T) {
 	})
 }
 
+// A copy has just been given a task's stage but is not on the task's
+// session yet (the stage puts it there a moment later): a message about the
+// task given to it then goes to the task's session, not the one it was on.
+func TestAMessageReachesTheTasksSessionBeforeItsStageMovesThere(t *testing.T) {
+	dir := project(t, buildOnly, "builder:implement:2")
+	log := pitest.Use(t)
+	f := open(t, dir)
+	f.mu.Lock()
+	b1 := f.copyNamed("builder-1")
+	f.putOnSession(b1, f.ConversationSession("builder", "T-1"), "")
+	f.busy["builder-1"] = "T-3"
+	f.mu.Unlock()
+	if _, err := f.deliver("builder", "T-3", "Gamma waits for you.", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the message given", func() bool { return len(sentTo(t, log, "Gamma waits for you.")) > 0 })
+	if got := sentTo(t, log, "Gamma waits for you."); len(got) != 1 || got[0] != "test-builder-T-3" {
+		t.Fatalf("it went to %v, want T-3's session", got)
+	}
+	f.mu.Lock()
+	f.releaseMember("builder-1", "T-3")
+	f.mu.Unlock()
+}
+
 // The answer to a question card goes to the role's session for the task,
 // even when the copy that asked has stopped.
 func TestACardAnswerReachesTheTasksSessionAfterTheAskerStopped(t *testing.T) {
