@@ -21,7 +21,8 @@ func withSource(t *testing.T, f *factory.Factory) {
 	}
 	p := filepath.Join(src, "workers", "builder", "worker.md")
 	b, _ := os.ReadFile(p)
-	os.WriteFile(p, []byte(strings.Replace(string(b), "x-rig-roll:\n", "x-rig-roll:\n  extras: [browser, checks, git]\n", 1)), 0o644)
+	s := regexp.MustCompile(`(?m)^  extras: \[.*\]\n`).ReplaceAllString(string(b), "")
+	os.WriteFile(p, []byte(strings.Replace(s, "x-rig-roll:\n", "x-rig-roll:\n  extras: [browser, checks, git]\n", 1)), 0o644)
 }
 
 func builderFile(f *factory.Factory) string {
@@ -41,7 +42,7 @@ func TestTheLeadUpdatesTheDefinitionOnTheOwnersYes(t *testing.T) {
 	e.refused("team_settings", map[string]any{"action": "definition_update"}, "Say why")
 	out := e.lead("team_settings", map[string]any{"action": "definition_update", "reason": "give the team its browser"})
 	card := regexp.MustCompile(`card (D-\d+)`).FindStringSubmatch(out)
-	if card == nil || strings.Contains(builderFile(e.f()), "extras") {
+	if card == nil || strings.Contains(builderFile(e.f()), "browser") {
 		t.Fatalf("not asked first: %s", out)
 	}
 	if resp, b := e.do("POST", "/api/f/"+e.id+"/decisions/"+card[1], e.origin(), map[string]string{"answer": "yes"}, nil); resp.StatusCode != 200 {
@@ -50,7 +51,7 @@ func TestTheLeadUpdatesTheDefinitionOnTheOwnersYes(t *testing.T) {
 	e.activity("On your Yes, the Lead updated the team's definition from factory/: give the team its browser.")
 	waitFor(t, func() bool { return strings.Contains(builderFile(e.f()), "extras: [browser, checks, git]") })
 	undo := e.lead("team_settings", map[string]any{"action": "definition_undo", "reason": "try it later"})
-	if !strings.Contains(undo, "Put back workers/builder/worker.md") || strings.Contains(builderFile(e.f()), "extras") {
+	if !strings.Contains(undo, "Put back workers/builder/worker.md") || strings.Contains(builderFile(e.f()), "browser") {
 		t.Fatalf("undo: %s", undo)
 	}
 	e.activity("The Lead undid the last update of the team's definition: try it later.")
@@ -73,10 +74,10 @@ func TestTheOwnerUpdatesTheDefinition(t *testing.T) {
 	if c, s := post("update", map[string]any{"dir": "nowhere"}); c != 400 || !strings.Contains(s, "Nothing was changed.") {
 		t.Fatalf("bad folder: %d %s", c, s)
 	}
-	if c, s := post("update", map[string]any{}); c != 200 || !strings.Contains(s, "Updated Builder") || !strings.Contains(builderFile(f), "extras") {
+	if c, s := post("update", map[string]any{}); c != 200 || !strings.Contains(s, "Updated Builder") || !strings.Contains(builderFile(f), "browser") {
 		t.Fatalf("update: %d %s", c, s)
 	}
-	if c, s := post("undo", map[string]any{}); c != 200 || strings.Contains(builderFile(f), "extras") {
+	if c, s := post("undo", map[string]any{}); c != 200 || strings.Contains(builderFile(f), "browser") {
 		t.Fatalf("undo: %d %s", c, s)
 	}
 	if c, s := post("undo", map[string]any{}); c != 400 || !strings.Contains(s, "no update to undo") {

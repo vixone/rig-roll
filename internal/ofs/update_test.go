@@ -49,7 +49,7 @@ func TestAnUpdateAddsTheExtrasAndKeepsTheOwnersChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := p.Text()
-	for _, want := range []string{"+   extras: [browser, checks, git]", "Builder (workers/builder/worker.md)", "yours is kept"} {
+	for _, want := range []string{"+   extras: [browser, checks, git, web]", "Builder (workers/builder/worker.md)", "yours is kept"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("preview lacks %q:\n%s", want, text)
 		}
@@ -68,13 +68,13 @@ func TestAnUpdateAddsTheExtrasAndKeepsTheOwnersChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := read(t, live, "workers/builder/worker.md")
-	for _, want := range []string{"extras: [browser, checks, git]", "lowest: 2", "highest: 4", "My own builder words."} {
+	for _, want := range []string{"extras: [browser, checks, git, web]", "lowest: 2", "highest: 4", "My own builder words."} {
 		if !strings.Contains(got, want) {
 			t.Errorf("builder lacks %q:\n%s", want, got)
 		}
 	}
-	if !strings.Contains(read(t, live, "workers/analyst/worker.md"), "extras: [git]") {
-		t.Error("analyst did not get git")
+	if !strings.Contains(read(t, live, "workers/analyst/worker.md"), "extras: [git, web]") {
+		t.Error("analyst did not get git and web")
 	}
 	def, err := Load(live)
 	if err != nil {

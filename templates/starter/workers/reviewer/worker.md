@@ -2,7 +2,7 @@
 workerRole: review
 x-rig-roll:
   tools: [read, grep, find, ls]
-  extras: [git]
+  extras: [git, web]
   tier: review
   scale:
     lowest: 1
