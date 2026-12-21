@@ -363,7 +363,7 @@ const S = {
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   lk: { from: '', to: '', when: 'done', why: '', ask: true, error: '', busy: false },
-  exportDir: '', cfgName: null, cfgHandover: null, saved: '',
+  exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleOpen: {}, scaleAsk: null, scale: null
 };
 const ROLES = {
@@ -2241,7 +2241,38 @@ function setFactory(f) {
       h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Write this factory\'s definition to a new folder as an Open Factory Spec folder.'),
       h('div', { style: 'display: flex; gap: 8px' },
         h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, placeholder: '~/factories/' + (S.fid || 'factory'), style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
-        h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/export', { dir: S.exportDir }); S.saved = 'Exported.'; S.exportDir = ''; soon('saved', () => { S.saved = ''; render(); }, 3000); render(); } catch (e) { toast(e.message); } }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Export'))));
+        h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/export', { dir: S.exportDir }); S.saved = 'Exported.'; S.exportDir = ''; soon('saved', () => { S.saved = ''; render(); }, 3000); render(); } catch (e) { toast(e.message); } }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Export'))),
+    defCard(f));
+}
+// defCard is "Update the team's definition": bring the team's live
+// definition up to date from the folder it came from. It shows what would
+// change first; Update is offered only for the preview on screen. The
+// server's text goes in as text.
+function defCard(f) {
+  const d = S.def && S.def.fid === S.fid ? S.def : (S.def = { fid: S.fid, dir: f.project ? f.project + '/factory' : '', prompts: false, text: '', shown: false, busy: false });
+  const btn = (label, id, onclick, dis) => h('button', { class: 'hv', id: id, onclick: onclick, disabled: dis || d.busy, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' + (dis || d.busy ? '; opacity: 0.5' : '') }, label);
+  return card(h('span', { style: 'font-weight: 600' }, 'Update the team\'s definition'),
+    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Bring each member\'s worker.md up to date from the folder the team came from, such as factory/ in the project. Your bounds and each member\'s prompt are kept; models, thinking and switched-off tools are not in these files. Members get new tools at their next start; nothing that is working is restarted. The old files are kept, so you can undo it.'),
+    h('div', { style: 'display: flex; gap: 8px' },
+      h('input', { id: 'def-dir', value: d.dir, oninput: (ev) => { d.dir = ev.target.value; d.shown = false; d.text = ''; render(); }, placeholder: 'the project\'s factory/ folder', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' })),
+    h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'def-prompts', checked: d.prompts, onchange: (ev) => { d.prompts = ev.target.checked; d.shown = false; d.text = ''; render(); } }), 'Take the folder\'s prompt text too (replaces each member\'s own)'),
+    h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+      btn('Show what would change', 'def-preview', () => defDo('preview')),
+      btn('Update', 'def-update', () => defDo('update'), !d.shown || /^Already up to date/.test(d.text)),
+      btn('Undo the last update', 'def-undo', () => defDo('undo'))),
+    d.text ? h('pre', { id: 'def-text', class: 'mono', style: 'margin: 0; white-space: pre-wrap; font-size: 12px; color: #C9D2E0; max-height: 320px; overflow: auto' }, d.text) : null);
+}
+async function defDo(what) {
+  const d = S.def;
+  d.busy = true; render();
+  try {
+    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/definition/' + what, { dir: d.dir.trim(), prompts: d.prompts });
+    d.text = r.text || '';
+    d.shown = what === 'preview';
+  } catch (e) {
+    d.text = e.message; d.shown = false;
+  }
+  d.busy = false; render();
 }
 // leadFreeCard is "The Lead may do without asking": the Lead can do what you
 // can on this page, and these few ask you first on a card unless you tick
