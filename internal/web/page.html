@@ -360,7 +360,7 @@ function applyValue(n) {
 const S = {
   view: 'home', fid: '', m: '', open: {},
   hub: null, fac: null, items: {}, feeds: {}, partial: {}, models: null,
-  homeFilter: 'all', homeQuery: '', filter: 'all', showList: true, showChat: true, chatFull: false,
+  homeFilter: 'all', homeQuery: '', filter: 'all', mode: 'tasks',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {}, toLead: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
@@ -591,6 +591,7 @@ function readAddress() {
     if (fid !== S.fid) { S.fac = null; S.items = {}; S.open = {}; }
     S.fid = fid; S.m = q.get('m') || S.m;
     if (q.get('open')) { S.open[S.m] = q.get('open'); }
+    S.mode = viewOf(q.get('view'));
   } else { S.view = 'home'; }
 }
 function address() {
@@ -599,6 +600,7 @@ function address() {
   if (S.m) q.set('m', S.m);
   const o = curOpenId();
   if (o) q.set('open', o);
+  if (S.mode && S.mode !== 'tasks') q.set('view', S.mode);
   const s = q.toString();
   return '/f/' + encodeURIComponent(S.fid) + (s ? '?' + s : '');
 }
@@ -928,9 +930,37 @@ function newConversation() {
   const lead = members().find((x) => x.lead); if (!lead) return;
   S.m = lead.name; S.open[lead.name] = ''; S.otherOpen = false; syncAddress(); render(); focusAfterDraw('reply');
 }
-// showColumns leaves full-screen chat and shows the list and the chat, so an
-// opened item and its card can be seen.
-function showColumns() { S.chatFull = false; S.showList = true; S.showChat = true; }
+// showColumns leaves the Chat view for Tasks (the list, the centre and the
+// chat), so an opened item and its card can be seen.
+function showColumns() { S.mode = 'tasks'; }
+// VIEWS are the entries of the top bar's switch, in order. A third view
+// (the board) is one more row here and one more case in viewFactory.
+const VIEWS = [['tasks', 'Tasks'], ['chat', 'Chat']];
+// viewOf reads the view from the address: an unknown name is Tasks.
+function viewOf(name) { return VIEWS.some((v) => v[0] === name) ? name : 'tasks'; }
+// setMode changes the view, puts it in the address and draws the page. The
+// typed text stays: it lives in S.drafts, not in the box.
+function setMode(mode) { S.mode = viewOf(mode); syncAddress(true); render(); }
+// viewSwitch is the switch beside the team's name, the chosen view marked.
+function viewSwitch() {
+  return h('div', { id: 'view-switch', role: 'group', 'aria-label': 'View', style: 'display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid #232C3D; background: #0B0F17' },
+    VIEWS.map(([id, word]) => {
+      const on = S.mode === id;
+      return h('button', { class: 'hv', 'data-view': id, 'aria-pressed': String(on), onclick: () => setMode(id), style: 'height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-family: inherit; font-size: 13px; cursor: pointer; background: ' + (on ? '#1F2A3D' : 'transparent') + '; color: ' + (on ? '#E6EBF4' : '#9AA6BA') + '; font-weight: ' + (on ? '600' : '400') }, word);
+    }));
+}
+// fullButton sits in the chat panel's own header: full screen from Tasks,
+// back to Tasks from Chat. It is the same view as the switch.
+function fullButton(full) {
+  const word = full ? 'Back to tasks' : 'Full screen';
+  return h('button', { class: 'hv', id: 'chat-full', title: word, 'aria-label': word, 'aria-pressed': String(full), onclick: () => setMode(full ? 'tasks' : 'chat'), style: 'display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2B3548; background: ' + (full ? '#1F2A3D' : '#0B0F17') }, icon(I.full, 14));
+}
+// SIGN_FLEX lets a long sign in the top bar shrink to its first words
+// before the bar breaks onto a second line.
+const SIGN_FLEX = 'flex: 100 1 0; min-width: 120px; max-width: fit-content; text-align: left; ';
+// scaleShown says whether the top bar shows the scaling sign: only while
+// scaling holds work back or is switched off. Team size shows it always.
+function scaleShown(sc) { return !!sc && (sc.state === 'held' || sc.state === 'off'); }
 // openItem picks a member and opens one of their items in the three columns,
 // as if the owner had clicked them by hand.
 // ownerSign is the team's top-bar sign while a card waits on the owner:
@@ -986,9 +1016,9 @@ document.addEventListener('keydown', (ev) => {
     const next = shown[Math.max(0, Math.min(shown.length - 1, at + (k === 'j' ? 1 : -1)))];
     pickItem(next.id);
   }
-  else if (k === '/') { if (!S.showChat && !S.chatFull) S.showChat = true; render(); focusSay(); }
+  else if (k === '/') { render(); focusSay(); }
   else if (k === 't') newConversation();
-  else if (k === 'f') { S.chatFull = !S.chatFull; render(); }
+  else if (k === 'f') setMode(S.mode === 'chat' ? 'tasks' : 'chat');
   else if (k === ',') openSettings('agent');
   else if (k === 'g') S.gAt = Date.now();
   else if (k === 'h' && wasG) goHome();
@@ -1492,8 +1522,7 @@ function viewFactory() {
     h('button', { class: 'hv', onclick: goHome, style: 'height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B' }, 'All factories'));
   const mem = cur() || { name: '', displayName: '', role: '' };
   const lk = memberLook(mem);
-  const full = S.chatFull, effList = S.showList && !full, showCentre = !full, effChat = S.showChat || full;
-  const tb = (on) => on ? '#1F2A3D' : '#101622';
+  const full = S.mode === 'chat', effList = !full, showCentre = !full, effChat = true;
   const heldWho = f.heldItem ? ((f.items || []).find((x) => x.id === f.heldItem) || {}).member || lead() : '';
   return h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
     h('header', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
@@ -1502,21 +1531,22 @@ function viewFactory() {
       h('span', { style: 'color: #5E6B82' }, '/'),
       h('button', { class: 'hv', onclick: () => { S.switcher = true; S.swFid = S.fid; render(); }, 'aria-label': 'Switch factory or member', style: 'display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; font-weight: 600; font-size: 15px' },
         f.name, icon(I.down, 14, { stroke: '#9AA6BA', sw: '2.2' })),
-      h('span', { class: 'addr mono', style: 'font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px' }, location.host + address()),
+      viewSwitch(),
       h('div', { style: 'flex: 1' }),
+      // The right side keeps what needs the owner or costs him: the waiting
+      // sign (T-86) first, then the held line, Auto, the money, Update
+      // and Settings.
       ownerSign(f),
-      f.scaling ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: 'max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + signStyle(f.scaling.state) }, f.scaling.text) : null,
+      scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN_FLEX + 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + signStyle(f.scaling.state) },
+        h('span', { class: 'ellip', style: 'display: block; max-width: 336px' }, f.scaling.text)) : null,
       f.missionSign ? h('button', { class: 'hv ellip', id: 'mission-sign', title: f.missionSign.hint, 'aria-label': f.missionSign.text + '. ' + f.missionSign.hint, onclick: openMission, style: 'flex: 100 1 0; min-width: 140px; max-width: fit-content; text-align: left; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + missionStyle(f.missionSign.state) },
         h('span', { class: 'ellip', style: 'display: block; max-width: 256px' }, f.missionSign.text)) : null,
-      f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => openItem(heldWho, f.heldItem) : null, style: 'max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); font-family: inherit; cursor: ' + (f.heldItem ? 'pointer' : 'default') }, f.heldLine) : null,
+      f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => openItem(heldWho, f.heldItem) : null, style: SIGN_FLEX + 'height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); font-family: inherit; cursor: ' + (f.heldItem ? 'pointer' : 'default') },
+        h('span', { class: 'ellip', style: 'display: block; max-width: 336px' }, f.heldLine)) : null,
       h('button', { class: 'hv', id: 'auto-toggle', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked', style: 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (f.auto ? '#4ADE80' : '#334056') + '; color: ' + (f.auto ? '#4ADE80' : '#9AA6BA') + '; background: ' + (f.auto ? 'rgba(74,222,128,.12)' : '#101622') }, f.auto ? 'Auto: on' : 'Auto'),
       h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, money(f.spend) + ' today'),
       appButton(),
-      h('div', { style: 'display: flex; gap: 4px' },
-        h('button', { class: 'hv', onclick: () => { S.showList = S.chatFull ? true : !S.showList; S.chatFull = false; render(); }, 'aria-label': 'Show or hide the list', 'aria-pressed': String(S.showList), style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: ' + tb(effList) }, icon(I.list, 16)),
-        h('button', { class: 'hv', onclick: () => { S.showChat = S.chatFull ? true : !S.showChat; S.chatFull = false; render(); }, 'aria-label': 'Show or hide the chat', 'aria-pressed': String(S.showChat), style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: ' + tb(S.showChat && !full) }, icon(I.chat, 16)),
-        h('button', { class: 'hv', onclick: () => { S.chatFull = !S.chatFull; render(); }, 'aria-label': 'Chat full screen', 'aria-pressed': String(full), style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: ' + tb(full) }, icon(I.full, 16)),
-        h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Settings', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: 8px; border-radius: 8px; border: 1px solid #232C3D; background: #101622' }, icon(I.sliders, 16)))),
+      h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Settings', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622' }, icon(I.sliders, 16))),
     h('div', { 'aria-live': 'polite', class: 'sr-only', style: 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)' }, S.orderNote || ''),
     h('nav', { 'aria-label': 'Team members', style: 'display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #0E131D' },
       members().map((m) => {
@@ -2069,8 +2099,10 @@ function chatPane(mem, lk, full) {
       h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-weight: 600; flex: 0 0 auto; white-space: nowrap' },
         h('span', { style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + lk.color }), mem.displayName,
         h('span', { style: 'font-weight: 400; font-size: 12px; color: #9AA6BA' }, 'live session')),
+      h('span', { style: 'display: inline-flex; align-items: center; gap: 6px' },
       h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Change model', style: 'display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 11px; color: #C3CCDA' },
-        h('span', { style: 'white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis' }, shortModel(mem.model)), icon(I.down, 12, { sw: '2.2' }))),
+        h('span', { style: 'white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis' }, shortModel(mem.model)), icon(I.down, 12, { sw: '2.2' })),
+      fullButton(full))),
     contextMeter(mem, pad),
     mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid #232C3D; background: #1F1A0E; font-size: 12px; color: #F5D28A' }, mem.runsOn) : null,
     copyChips(mem, pad),
@@ -2924,7 +2956,7 @@ function setKeys() {
     keyRows());
 }
 function keyRows() {
-  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new task with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Chat full screen'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
+  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new task with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Switch between Tasks and Chat'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
   return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
     rows.map((r) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #232C3D' },
       h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 12px; border: 1px solid #334056; border-radius: 5px; padding: 2px 8px; background: #0B0F17' }, r[0])),
