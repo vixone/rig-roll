@@ -123,7 +123,7 @@ function h(tag, props, ...kids) {
   const flat = (x) => Array.isArray(x) ? x.map(flat).join('') : x == null || x === false ? '' : String(x);
   return '<' + tag + a + '>' + flat(kids) + '</' + tag + '>';
 }
-` + fn(t, src, "mdInline") + fn(t, src, "mdLines") + fn(t, src, "mdList") + fn(t, src, "mdHeading") + fn(t, src, "md") + `
+` + fn(t, src, "linkAt") + fn(t, src, "linkOf") + fn(t, src, "linkify") + fn(t, src, "mdInline") + fn(t, src, "mdLines") + fn(t, src, "mdList") + fn(t, src, "mdHeading") + fn(t, src, "md") + `
 const flat = (x) => Array.isArray(x) ? x.map(flat).join('') : String(x);
 `
 }
@@ -1667,5 +1667,85 @@ console.log(lineOrder(items).map((it) => it.id + ':' + slOf(it)[0]).join(', '));
 	want := "C-5:Waiting on you, T-4:Waiting on you, T-6:Open, T-9:Open, T-8:Done, C-7:Waiting on the Lead"
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// TestAddressesBecomeLinks: one rule turns web addresses into links, in a
+// member's Markdown and in every plain chat line, and only http(s) ones.
+func TestAddressesBecomeLinks(t *testing.T) {
+	js := mdJS(t) + `
+const cases = {
+  mid: 'see https://github.com/warpdotdev/open-factory-spec for it',
+  stop: 'Open https://x.y/z.',
+  brackets: 'the spec (https://x.y/spec) says',
+  query: 'go to https://x.y/p?a=1&b=2#x now',
+  local: 'open 127.0.0.1:4600/f/x?m=lead please',
+  host: 'at localhost:4600, then',
+  js: 'javascript:alert(1)',
+  file: 'file:///etc/passwd',
+  data: 'data:text/html,x',
+  glued: 'x127.0.0.1:1 and 127.0.0.1.evil.com',
+  tick: 'run \x60https://x.y/z\x60 now',
+  tickText: 'run \x60a b https://x.y\x60 now',
+};
+const out = {};
+for (const k in cases) out[k] = { plain: flat(linkify(cases[k])), md: flat(mdInline(cases[k])) };
+console.log(JSON.stringify(out));
+`
+	var got map[string]struct{ Plain, Md string }
+	if err := json.Unmarshal([]byte(node(t, js)), &got); err != nil {
+		t.Fatal(err)
+	}
+	a := func(href, text string) string {
+		return `<a href="` + href + `" target="_blank" rel="noopener noreferrer">` + text + `</a>`
+	}
+	want := map[string]string{
+		"mid":      "see " + a("https://github.com/warpdotdev/open-factory-spec", "https://github.com/warpdotdev/open-factory-spec") + " for it",
+		"stop":     "Open " + a("https://x.y/z", "https://x.y/z") + ".",
+		"brackets": "the spec (" + a("https://x.y/spec", "https://x.y/spec") + ") says",
+		"query":    "go to " + a("https://x.y/p?a=1&b=2#x", "https://x.y/p?a=1&b=2#x") + " now",
+		"local":    "open " + a("http://127.0.0.1:4600/f/x?m=lead", "127.0.0.1:4600/f/x?m=lead") + " please",
+		"host":     "at " + a("http://localhost:4600", "localhost:4600") + ", then",
+		"js":       "javascript:alert(1)",
+		"file":     "file:///etc/passwd",
+		"data":     "data:text/html,x",
+		"glued":    "x127.0.0.1:1 and 127.0.0.1.evil.com",
+	}
+	for k, w := range want {
+		if got[k].Plain != w {
+			t.Errorf("linkify %s:\n got %s\nwant %s", k, got[k].Plain, w)
+		}
+		if got[k].Md != w {
+			t.Errorf("mdInline %s:\n got %s\nwant %s", k, got[k].Md, w)
+		}
+	}
+	if w := "run <code>" + a("https://x.y/z", "https://x.y/z") + "</code> now"; got["tick"].Md != w {
+		t.Errorf("a backticked address:\n got %s\nwant %s", got["tick"].Md, w)
+	}
+	if w := "run <code>a b https://x.y</code> now"; got["tickText"].Md != w {
+		t.Errorf("code with more than an address:\n got %s\nwant %s", got["tickText"].Md, w)
+	}
+}
+
+// TestChatTextLinksItsAddresses: the owner's bubble, notes, errors and a
+// card's question and evidence all go through linkify; tool output does not.
+func TestChatTextLinksItsAddresses(t *testing.T) {
+	src := pageScript(t)
+	for _, want := range []string{
+		"typeof p === 'string' ? linkify(p) :",
+		"color: #9AA6BA' }, linkify(e.text))",
+		"border-radius: 8px' }, linkify(e.text)));",
+		"font-weight: 600' }, linkify(dec.question))",
+		"'overflow-wrap: anywhere' }, linkify(t))",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	if !strings.Contains(string(page), ".md a,a.lk{color:#93C5FD;overflow-wrap:anywhere}") {
+		t.Error("a link outside Markdown must wrap and keep the link colour")
+	}
+	if strings.Contains(src, "linkify(e.raw") || strings.Contains(src, "linkify(e.out") {
+		t.Error("tool output must stay plain text")
 	}
 }
