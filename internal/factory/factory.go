@@ -190,6 +190,10 @@ type Config struct {
 	// BrowserAllow are the addresses on this computer, besides the test
 	// hub's, that a member's browser may open (http://localhost:3000).
 	BrowserAllow []string `json:"browserAllow,omitempty"`
+	// PageFiles are the files whose change changes how a page looks
+	// (shots.go): nil is DefaultPageFiles, an empty list switches the
+	// screenshot rule off. An entry ending in "/" is a folder.
+	PageFiles *[]string `json:"pageFiles,omitempty"`
 	// ModelFallbacks are the owner's rules for models with a usage limit
 	// of their own (fallback.go); the spec's apply to models not named here.
 	ModelFallbacks []ModelFallback `json:"modelFallbacks,omitempty"`

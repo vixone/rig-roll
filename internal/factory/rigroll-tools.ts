@@ -3,6 +3,8 @@
 // tool calls back into the rig-roll server on 127.0.0.1 with the member's
 // own token; nothing else is reached.
 
+import { readFileSync, statSync } from "node:fs";
+
 const URL = process.env.RIGROLL_URL ?? "";
 const TOKEN = process.env.RIGROLL_TOKEN ?? "";
 const FACTORY = process.env.RIGROLL_FACTORY ?? "";
@@ -26,6 +28,30 @@ async function call(tool: string, body: unknown): Promise<string> {
 }
 
 const text = (s: string) => ({ content: [{ type: "text" as const, text: s }], details: {} });
+
+// The biggest screenshot handed back as a picture; a bigger one is named only.
+const SHOT_MAX = 3_500_000;
+
+// shot gives the member the screenshot it just took, in the same answer, so
+// that it sees the page and not only the page's text. When the file is too
+// big or cannot be read, the answer says to open it with read.
+function shot(answer: string) {
+	const m = answer.match(/Saved the screenshot as (.+?\.png)/);
+	if (!m) return text(answer);
+	try {
+		if (statSync(m[1]).size > SHOT_MAX) throw new Error("too big");
+		const data = readFileSync(m[1]).toString("base64");
+		return {
+			content: [
+				{ type: "text" as const, text: answer + " The picture follows: look at it now." },
+				{ type: "image" as const, data, mimeType: "image/png" },
+			],
+			details: {},
+		};
+	} catch {
+		return text(answer + " The picture could not be shown here: open " + m[1] + " with read and look at it.");
+	}
+}
 
 const str = (description: string) => ({ type: "string", description });
 const opt = (description: string) => ({ type: "string", description });
@@ -507,7 +533,7 @@ export default function (pi: any) {
 			name: "browser",
 			label: "Browser",
 			description:
-				"A browser on your test hub's page (Playwright, no window, a fresh profile). It opens only the test hub and addresses on this computer the owner allowed. Actions: open (url optional: the test hub), goto (url), snapshot (the page as text with element refs such as e15), click, hover, check, uncheck (target: a ref or a selector), fill and select (target, text), type (text), press (key, e.g. Enter, Escape), screenshot (name; target for one element; full for the whole page), eval (code: a function that reads the page, e.g. () => document.title), resize (width, height), reload, back, console, close. A screenshot is saved in your task's folder; show it to the owner with send_file.",
+				"A browser on your test hub's page (Playwright, no window, a fresh profile). It opens only the test hub and addresses on this computer the owner allowed. Actions: open (url optional: the test hub), goto (url), snapshot (the page as text with element refs such as e15), click, hover, check, uncheck (target: a ref or a selector), fill and select (target, text), type (text), press (key, e.g. Enter, Escape), screenshot (name; target for one element; full for the whole page), eval (code: a function that reads the page, e.g. () => document.title), resize (width, height), reload, back, console, close. A screenshot is saved in your task's folder and comes back in the answer as a picture: look at it.",
 			promptSnippet: "Click through the test hub's page and take screenshots",
 			parameters: {
 				type: "object",
@@ -526,7 +552,8 @@ export default function (pi: any) {
 				required: ["action"],
 			},
 			async execute(_id: string, p: any) {
-				return text(await call("browser", p));
+				const answer = await call("browser", p);
+				return p?.action === "screenshot" ? shot(answer) : text(answer);
 			},
 		});
 	}

@@ -364,6 +364,28 @@ func Ahead(repo, branch, base string) (int, []string, error) {
 	return n, files, nil
 }
 
+// Uncommitted lists the files changed in work and not yet committed,
+// untracked files included.
+func Uncommitted(work string) ([]string, error) {
+	out, err := git(work, "status", "--porcelain", "-z", "--untracked-files=all")
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	parts := strings.Split(out, "\x00")
+	for i := 0; i < len(parts); i++ {
+		e := parts[i]
+		if len(e) < 4 {
+			continue
+		}
+		files = append(files, e[3:])
+		if e[0] == 'R' || e[0] == 'C' {
+			i++ // a rename's or copy's old name follows
+		}
+	}
+	return files, nil
+}
+
 // Merge merges branch into the branch checked out at project, always with a
 // merge commit. When git refuses or the merge conflicts, the merge is aborted
 // so the checkout is exactly as it was, and the error says why.

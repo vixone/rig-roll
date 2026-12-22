@@ -285,6 +285,9 @@ func (f *Factory) reportPrompt(it *Item) string {
 	if f.git {
 		fmt.Fprintf(&b, "The changes are on the branch %s. rig-roll asks the owner whether to merge it, on a merge card; the merge is theirs.\n\n", it.Branch)
 	}
+	if shots := f.shotsLine(it); shots != "" {
+		b.WriteString(shots + "List these paths in your report so the owner can open them, and open them yourself with read before you call a page change done.\n\n")
+	}
 	if f.st.Config.Auto {
 		b.WriteString("Auto mode is on, so the owner was not asked at the gates. State plainly the assumptions the team made.\n\n")
 	}
@@ -451,12 +454,13 @@ func extrasText(extras []string) string {
 	for _, e := range extras {
 		switch e {
 		case "browser":
-			b.WriteString("Seeing a page change. You have a browser on a test copy of rig-roll (testhub and browser). A page change is not done until it has been seen in the browser:\n")
-			b.WriteString("1. With the change in your worktree, call testhub with action start. It builds rig-roll from your worktree and starts it on its own free port, with its own data folder and a fake Pi, never the owner's hub or data. It has one team, Test team; the fake Pi answers every message with one fixed line.\n")
-			b.WriteString("2. Call browser with action open, then snapshot to see the page as text with element refs (e15). Click, fill and press through the change as the owner would, and snapshot again after each step.\n")
-			b.WriteString("3. Take a screenshot (browser, action screenshot, with a name such as settings-window) of each state that matters. It is saved in the task's folder; show the important ones to the owner with send_file and name them in your report.\n")
-			b.WriteString("4. Say in your report what you clicked, what you saw, and what did not work. After a new change, stop and start the test hub again so it runs the new build. Stop it with action stop when you are done.\n")
-			b.WriteString("The browser opens only the test hub (and addresses on this computer the owner allowed); it never opens the owner's own hub or another site.\n\n")
+			b.WriteString("Seeing a page change: the tools testhub and browser. Your role's file says when a page change needs pictures and what counts as a fault; this is how to take and look at them.\n")
+			b.WriteString("1. testhub start builds rig-roll from your worktree and starts it on a free port with its own data and a fake Pi (one team, Test team; every message gets one fixed line). After each new change, stop and start it again.\n")
+			b.WriteString("2. browser open, then snapshot: the page as text with refs (e15) to click, fill and press through the change as the owner would.\n")
+			b.WriteString("3. At each state the change reaches, resize to width 1440 and screenshot (name it, e.g. settings-window); then resize to the narrowest width where the changed part shows and screenshot again.\n")
+			b.WriteString("4. Look at each picture before the next step: the screenshot answer carries it, or names a file to open with read. Snapshot text holds no clipping, overlap or spacing; only the picture does.\n")
+			b.WriteString("5. In your hand-over, list every screenshot by path with one line of what it shows and either \"no fault\" or the fault and what you did. Show the owner the important ones with send_file. Stop the test hub when you are done.\n")
+			b.WriteString("The browser opens only the test hub and the addresses on this computer the owner allowed.\n\n")
 		case "checks":
 			b.WriteString("run_checks runs go vet and go test in your folder and gives you the end of their output; the whole test run takes a few minutes, so give package and run to try one part first.\n\n")
 		case "git":

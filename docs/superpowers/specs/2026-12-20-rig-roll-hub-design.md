@@ -1106,6 +1106,49 @@ a seat a stage of the blueprint needs at 0 copies. Past a seat's bounds or
 over the owner's pin the Lead goes only with `anyway`, and the owner sees
 the line.
 
+### 8.9 The test hub, the browser, and seeing page changes (T-47, T-106)
+
+The extra `browser` gives a role two tools: `testhub` (a copy of rig-roll
+built from the task's worktree, own port, own data, fake Pi) and `browser`
+(playwright-cli on that page only). Screenshots go to
+`.rig-roll/conversations/T-n/shots/`. Every change to how a page looks is
+seen as a picture by the member who made it and by one other member before
+the merge card:
+
+1. **The member sees its screenshot.** The `browser` tool's answer to a
+   screenshot carries the PNG as an image block (Pi tools may return
+   `{type: "image", data, mimeType}`), so the model sees it in the same turn.
+   A file over 3.5 MB, or one that cannot be read, comes back as a line
+   telling the member to open it with read.
+2. **What to look for.** The Builder's and the Reviewer's worker files say
+   when a picture is needed and what a fault is: an element cut off or
+   covered, text running out of its box, uneven spacing or alignment, a
+   sideways scrollbar, a sign or button the task removed still showing; at
+   1440 pixels wide and at the narrowest width where the changed part shows.
+   The extra's prompt text (`extrasText`, under 15 lines) says only how to
+   use the tools, and asks the hand-over to list every screenshot with "no
+   fault" or the fault and what was done.
+3. **The review looks too.** When the task's branch changes a page file, the
+   Reviewer's brief asks for its own screenshots of the changed part,
+   compared with the task's mock or mockup, listed in the verdict.
+4. **A page change without a picture goes back.** When a build stage hands
+   over on a task whose branch (or uncommitted worktree) changes a page
+   file, and the shots folder has no PNG from the stage's start on, the
+   stage goes back to the same Builder once with "A screenshot of the page
+   change is missing." (`Run.ShotAsked`; the send-back is not a visit). A
+   second hand-over without one goes on, and the merge card carries the
+   sentence (`Run.ShotMissing`). Page files are the team setting
+   `Config.PageFiles` (`pageFiles`): unset means `internal/web/page.html`
+   and `docs/mockup/`, an entry ending in `/` is a folder, an empty list
+   switches the rule off.
+5. **Small tasks and the Lead.** The size turn says a page change is normal,
+   never small, so a Reviewer always sees it. The end report (rig-roll's own
+   and the Lead's) lists the task's screenshots by path. The Lead has no
+   browser (`redef.go` says why); it opens the pictures with read.
+
+The Builder's Pi loads the hub's own `rigroll-tools.ts`, so a change to the
+tools takes effect only after the hub is rebuilt and members restart.
+
 ## 9. The mission store (removed by T-110) and the decisions log
 
 **Removed by T-110.** The owner dropped mx on Dec 21 (decisions log E-81):
