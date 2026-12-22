@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -34,6 +35,14 @@ type CheckResult struct {
 	Output  string  `json:"output"` // the end of it
 	At      string  `json:"at"`
 	Error   string  `json:"error,omitempty"` // it could not be run at all
+	// Together names the tasks of a shared check, in the order they merge
+	// (together.go). The check then ran on Commit, the base with all of
+	// their branches merged in; Head is the commit of this task's branch it
+	// counts for, and BaseTree the tree the base must have when this task
+	// merges for real.
+	Together []string `json:"together,omitempty"`
+	Head     string   `json:"head,omitempty"`
+	BaseTree string   `json:"baseTree,omitempty"`
 }
 
 // FirstEnv marks a test run as a check's. firstEnv in
@@ -57,11 +66,26 @@ func shell(line string) (string, []string) {
 // called without f.mu held. When the factory closes meanwhile (a restart)
 // the check is stopped, with whatever it started, and runCheck returns nil:
 // the check did not end, so no result is kept and it runs again after the
-// restart.
-func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
-	r := &CheckResult{Command: command, Commit: commit, At: now()}
+// restart. merge says the check is for a merge card: it goes before the
+// checks for reviews that wait for the check worktree too.
+func (f *Factory) runCheck(conv, command, commit string, merge bool) *CheckResult {
+	return f.runCheckOn(conv, command, merge, func(dir string) (string, []string, error) {
+		if err := worktree.CheckOut(f.Project, dir, commit); err != nil {
+			return commit, nil, fmt.Errorf("rig-roll could not check out the branch for the check: %w", err)
+		}
+		return commit, []string{conv}, nil
+	})
+}
+
+// runCheckOn takes the check worktree, lets prepare make it ready (it
+// returns the commit made ready and the conversations whose folders get the
+// output), and runs the check command there once. conv is the task whose
+// move by hand stops the check. Called without f.mu held; nil when a
+// restart or a move stopped it.
+func (f *Factory) runCheckOn(conv, command string, merge bool, prepare func(dir string) (string, []string, error)) *CheckResult {
+	r := &CheckResult{Command: command, At: now()}
 	dir := filepath.Join(f.dir, "check")
-	f.checkMu.Lock()
+	f.checkMu.Lock(merge)
 	defer f.checkMu.Unlock()
 	if f.isClosed() {
 		return nil
@@ -69,8 +93,10 @@ func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 	f.checks.Add(1)
 	defer f.checks.Add(-1)
 	start := time.Now()
-	if err := worktree.CheckOut(f.Project, dir, commit); err != nil {
-		r.Error = "rig-roll could not check out the branch for the check: " + err.Error()
+	commit, convs, err := prepare(dir)
+	r.Commit = commit
+	if err != nil {
+		r.Error = err.Error()
 		r.Code = -1
 		return r
 	}
@@ -106,7 +132,7 @@ func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 	cmd.WaitDelay = 2 * time.Second
 	var out tailBuffer
 	cmd.Stdout, cmd.Stderr = &out, &out
-	err := cmd.Run()
+	err = cmd.Run()
 	if f.isClosed() || cut.Load() {
 		return nil // stopped: it runs again
 	}
@@ -125,12 +151,18 @@ func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 		r.Code = -1
 		r.Error = "The check could not be started: " + err.Error()
 	}
-	os.MkdirAll(f.convDir(conv), 0o755)
 	status := "passed"
 	if !r.OK {
 		status = fmt.Sprintf("FAILED (exit %d)", r.Code)
 	}
-	store.WriteFile(filepath.Join(f.convDir(conv), "check.txt"), []byte(fmt.Sprintf("$ %s\n# on %s, %s, %.1fs\n%s\n%s", command, commit, status, r.Seconds, r.Error, r.Output)))
+	together := ""
+	if len(convs) > 1 {
+		together = "# checked together: " + strings.Join(convs, ", ") + "\n"
+	}
+	for _, c := range convs {
+		os.MkdirAll(f.convDir(c), 0o755)
+		store.WriteFile(filepath.Join(f.convDir(c), "check.txt"), []byte(fmt.Sprintf("$ %s\n# on %s, %s, %.1fs\n%s%s\n%s", command, commit, status, r.Seconds, together, r.Error, r.Output)))
+	}
 	if len(r.Output) > 4000 {
 		r.Output = "…" + r.Output[len(r.Output)-4000:]
 	}
@@ -191,7 +223,7 @@ func (f *Factory) checkWords(it *Item, before string) {
 // checkBranch brings a conversation's check up to date with its branch: it
 // commits what the team left, writes the diff, and runs the check when one
 // is set and the branch moved since the last run. Called without f.mu.
-func (f *Factory) checkBranch(id string) *CheckResult {
+func (f *Factory) checkBranch(id string, merge bool) *CheckResult {
 	f.checkJobs.Add(1)
 	defer f.checkJobs.Add(-1)
 	f.mu.Lock()
@@ -215,7 +247,7 @@ func (f *Factory) checkBranch(id string) *CheckResult {
 	if last != nil && last.Commit == head && last.Command == command {
 		return last
 	}
-	r := f.runCheck(id, command, head)
+	r := f.runCheck(id, command, head, merge)
 	if r == nil {
 		return nil // stopped by a restart: it runs again after it
 	}
@@ -246,6 +278,7 @@ func (f *Factory) Recheck(id string) error {
 		return errors.New("The check is already running.")
 	}
 	it.Checking, it.Check, it.CheckStopped = true, nil, false
+	it.Run.Together = nil // checked on its own from now on
 	// The card loses its old result while the new check runs, so a check a
 	// restart cuts short leaves no stale result behind.
 	if d := it.pending(); d != nil && d.Kind == "merge" {
@@ -254,7 +287,7 @@ func (f *Factory) Recheck(id string) error {
 	f.saveItem(it)
 	f.mu.Unlock()
 	f.changed()
-	go func() { f.finishRecheck(id, f.checkBranch(id), false) }()
+	go func() { f.finishRecheck(id, f.checkBranch(id, true), false) }()
 	return nil
 }
 
@@ -294,7 +327,7 @@ func (f *Factory) recheckAfterRestart() {
 	go func() {
 		defer f.engine.Done()
 		for _, id := range ids {
-			f.finishRecheck(id, f.checkBranch(id), true)
+			f.finishRecheck(id, f.checkBranch(id, true), true)
 		}
 	}()
 }

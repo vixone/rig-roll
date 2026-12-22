@@ -109,7 +109,7 @@ func (f *Factory) staleWait(it *Item) bool {
 	switch s := it.Summary; {
 	case drainWords(s):
 		return !f.drain
-	case strings.HasPrefix(s, "Waiting for the merge of"):
+	case strings.HasPrefix(s, "Waiting for the merge of"), strings.HasPrefix(s, togetherPrefix):
 		return f.mergeAhead(it) == ""
 	}
 	return false
