@@ -2730,7 +2730,7 @@ function viewSettings() {
     notes: [mem.displayName + ' notes', 'Short notes this member keeps for itself. They are in every session it starts, so they carry over between tasks.'],
     factory: ['Factory config', 'Set when the factory was launched.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
-    scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and every start, stop, fixed number and hold with its reason, newest first.'],
+    scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
     log: ['Decisions log', 'What the team decided and found, newest first, with the reason and the task. The Lead writes each decision when it is made and each finding at the end of a task; every member reads it.'],
     results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
@@ -3130,11 +3130,12 @@ function scaleTime(at) {
 }
 // setScale is Settings → Scaling: what holds for the whole team. The
 // Scaling switch beside the sign, the team cap and the idle stop, what
-// holds work back now, the list of changes, newest first, and a short How
-// this works. A seat's own copies are on Members.
+// holds work back now, and a short How this works. A seat's own copies
+// are on Members. The log of every start and stop is not on the page: the
+// Lead reads it with team_read.
 function setScale() {
   const v = S.scale, f = S.fac || {};
-  if (!v) return h('span', { style: 'color: #9AA6BA' }, 'Reading the scaling list…');
+  if (!v) return h('span', { style: 'color: #9AA6BA' }, 'Reading the scaling state…');
   const cell = (txt, extra) => h('span', { style: 'font-size: 13px; color: #C3CCDA; ' + (extra || '') }, txt);
   const sg = f.scaling, idle = f.idleMinutes === undefined ? 10 : f.idleMinutes;
   const link = (txt, page) => h('button', { class: 'hv', type: 'button', onclick: () => openSettings(page), style: 'padding: 0; border: 0; border-radius: 4px; background: transparent; font-size: 13px; color: #7DB7FF; text-decoration: underline; text-underline-offset: 2px' }, txt);
@@ -3159,11 +3160,6 @@ function setScale() {
     v.holds.length ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
       setHead('Held now'),
       list(v.holds.map((x) => h('div', { style: 'padding: 8px 16px' }, cell(x.wait, 'color: ' + (x.kind === 'failing' ? '#FCA5A5' : '#FCD34D')))))) : null,
-    h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      setHead('What changed, newest first'),
-      list(v.entries.length ? v.entries.map((e) => h('div', { class: 'scale-entry', style: 'display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 8px 16px' },
-        h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, scaleTime(e.at)), cell(e.text, 'min-width: 0; overflow-wrap: anywhere')))
-        : h('span', { style: 'padding: 12px 16px; font-size: 13px; color: #9AA6BA' }, 'Nothing has started or stopped yet.'))),
     h('details', { id: 'scale-help', style: 'padding: 10px 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; font-size: 13px; color: #C3CCDA' },
       h('summary', { style: 'cursor: pointer; font-weight: 600' }, 'How this works'),
       h('ul', { style: 'margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px' }, scaleHelp(f).map((x) => h('li', null, x)))));

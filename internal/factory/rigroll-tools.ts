@@ -212,7 +212,7 @@ export default function (pi: any) {
 		name: "scale_role",
 		label: "Scale a member",
 		description:
-			"Lead only. Fix a member (a role such as builder) at a number of copies within its lowest and highest, or give it back to automatic scaling with count \"auto\". rig-roll starts and stops copies by itself as work waits; fix a number only when you know more work is coming. You cannot change a number the owner fixed, and the Lead always runs as one. A number you fix ends by itself once nothing has waited for that member for the idle wait. Say why: the owner reads it in the Scaling list.",
+			"Lead only. Fix a member (a role such as builder) at a number of copies within its lowest and highest, or give it back to automatic scaling with count \"auto\". rig-roll starts and stops copies by itself as work waits; fix a number only when you know more work is coming. You cannot change a number the owner fixed, and the Lead always runs as one. A number you fix ends by itself once nothing has waited for that member for the idle wait. Say why: it is kept in the Scaling log.",
 		promptSnippet: "Fix a member at a number of copies",
 		parameters: {
 			type: "object",
