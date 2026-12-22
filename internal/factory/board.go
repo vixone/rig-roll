@@ -3,6 +3,7 @@ package factory
 import (
 	"sort"
 	"strings"
+	"time"
 )
 
 // The owner's board (lanes spec §8, build L5): one read of every task in
@@ -16,6 +17,9 @@ type BoardLane struct {
 	Name string `json:"name"`
 	// Acts is who moves a task on from this lane, in a few words.
 	Acts string `json:"acts,omitempty"`
+	// Late is the age in minutes past which a card's age turns amber
+	// (Merging: mergeLimits.InLane); 0 for none.
+	Late int `json:"late,omitempty"`
 }
 
 // BoardCard is one task on the board.
@@ -63,7 +67,11 @@ func (f *Factory) Board() Board {
 	defer f.mu.Unlock()
 	b := Board{Tasks: []*BoardCard{}}
 	for _, l := range Lanes {
-		b.Lanes = append(b.Lanes, BoardLane{ID: l, Name: BoardName(l), Acts: f.laneActs(l)})
+		bl := BoardLane{ID: l, Name: BoardName(l), Acts: f.laneActs(l)}
+		if l == LaneMerging {
+			bl.Late = int(mergeLimits.InLane / time.Minute)
+		}
+		b.Lanes = append(b.Lanes, bl)
 	}
 	for _, it := range f.items {
 		if it.Kind != "conversation" || it.Lane == "" {
@@ -125,6 +133,10 @@ func (f *Factory) laneActs(l string) string {
 			return "The " + m.displayName()
 		}
 		return "The Lead"
+	}
+	if l == LaneMerging && f.st.Config.Auto {
+		// In auto mode a merge that stops moving is the Lead's (T-127).
+		return "rig-roll, then the Lead"
 	}
 	if !workLane(l) {
 		return laneActs[l]
