@@ -389,7 +389,7 @@ export default function (pi: any) {
 	group(
 		"team_settings",
 		"Change the team's settings",
-		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route, mission (the id of the mission in focus in the mission store, empty for none; members get it at their next turn). export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. model_fallback (modelFallback: model, fallback, percent, on): when an Anthropic model with a usage limit of its own, such as Fable, reaches percent of that limit, its members run on the fallback model until it resets. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
+		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route. export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. model_fallback (modelFallback: model, fallback, percent, on): when an Anthropic model with a usage limit of its own, such as Fable, reaches percent of that limit, its members run on the fallback model until it resets. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
 		["set", "money", "auto", "lead_free", "model_fallback", "export", "definition_preview", "definition_update", "definition_undo", "delete_team"],
 		{
 			name: opt("set: the team's name"),
@@ -398,7 +398,6 @@ export default function (pi: any) {
 			handoverTokens: num("set: context tokens before a fresh start, 0 for never"),
 			check: opt("set: the check command, empty for none"),
 			route: bool("set: the small route on or off"),
-			mission: opt("set: the mission in focus, its id in the mission store, e.g. mission-abcd; empty for none"),
 			spendLimit: num("money: USD a day, 0 for none"),
 			slowAtPercent: num("money: percent of the daily limit to slow down at"),
 			auto: bool("auto: auto mode on or off"),
@@ -501,18 +500,6 @@ export default function (pi: any) {
 		},
 		async execute(_id: string, p: any) {
 			return text(await call("log_add", p));
-		},
-	});
-
-	pi.registerTool({
-		name: "log_import",
-		label: "Import the mission's decisions",
-		description:
-			"Lead only. Copy the closed [decision] and [finding] children of the mission in focus (mx) into the decisions log, oldest first, each with its own date and its mx id. Ones already in the log are skipped, so running it again adds none.",
-		promptSnippet: "Import the mission's decisions and findings into the log",
-		parameters: { type: "object", properties: {} },
-		async execute() {
-			return text(await call("log_import", {}));
 		},
 	});
 
@@ -648,41 +635,6 @@ export default function (pi: any) {
 			},
 			async execute(_id: string, p: any) {
 				return text(await call("design", p));
-			},
-		});
-	}
-	// The mission store (mx), when the team has a mission and mx is
-	// installed: the Lead gets mx, every other member mx_read.
-	const mxArgs = {
-		type: "object",
-		properties: {
-			args: { type: "array", items: { type: "string" }, description: "mx's arguments, one per item, e.g. [\"show\", \"mission-abcd\"] or [\"search\", \"scaling\", \"--status\", \"all\"]" },
-		},
-		required: ["args"],
-	};
-	if (process.env.RIGROLL_MX === "mx") {
-		pi.registerTool({
-			name: "mx",
-			label: "Use the mission store",
-			description:
-				"Lead only. Run the mission store command mx with the arguments given, in the project folder, and get its output. Every mx command: show, children, search, list, ready, history, create, update, note, comment, close, reopen, dep, link, remember, recall and the rest (args [\"--help\"] lists them). Always pass the mission id where a command takes one. No secrets.",
-			promptSnippet: "Read and write the mission store (mx)",
-			parameters: mxArgs,
-			async execute(_id: string, p: any) {
-				return text(await call("mx", { args: p.args ?? [] }));
-			},
-		});
-	}
-	if (process.env.RIGROLL_MX === "mx_read") {
-		pi.registerTool({
-			name: "mx_read",
-			label: "Read the mission store",
-			description:
-				"Read and search the mission store with mx: show, children, list, ready, search, history, memories, recall, memory lookup, knowledge get. Only the Lead writes to it; any other command is refused.",
-			promptSnippet: "Read and search the mission store (mx)",
-			parameters: mxArgs,
-			async execute(_id: string, p: any) {
-				return text(await call("mx_read", { args: p.args ?? [] }));
 			},
 		});
 	}

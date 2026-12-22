@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -177,80 +178,9 @@ func TestOnlyTheLeadAddsWithTheTool(t *testing.T) {
 	if _, err := f.LogAddTool("builder-1", LogIn{Kind: "decision", Title: "x"}); err == nil || err.Error() != LogLeadOnlyText {
 		t.Fatalf("builder: %v", err)
 	}
-	if _, err := f.LogImport("builder"); err == nil || !strings.Contains(err.Error(), "Only the Lead") {
-		t.Fatalf("builder import: %v", err)
-	}
 	out, err := f.LogAddTool("lead", LogIn{Kind: "decision", Title: "x"})
 	if err != nil || out != "Added E-1 to the decisions log." {
 		t.Fatalf("lead: %q %v", out, err)
-	}
-}
-
-// fakeMxChildren puts a fake mx in MX_BIN whose children --json is kids.
-func fakeMxChildren(t *testing.T, kids string) {
-	t.Helper()
-	fakeMx(t, true)
-	dir := t.TempDir()
-	js := filepath.Join(dir, "kids.json")
-	os.WriteFile(js, []byte(kids), 0o644)
-	script := "#!/bin/sh\nif [ \"$1\" = children ]; then cat '" + js + "'; exit 0; fi\nif [ \"$1\" = show ]; then echo \"○ $2 · Test mission   [● P2 · OPEN]\"; fi\n"
-	bin := filepath.Join(dir, "mx")
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("MX_BIN", bin)
-}
-
-func TestTheImportTakesTheMissionsDecisionsAndFindings(t *testing.T) {
-	kid := func(n int, title, status, closed string) string {
-		return fmt.Sprintf(`{"id":"mission-test.%d","title":%q,"description":"why %d","status":%q,"issue_type":"task","created_at":"2026-12-01T09:00:00Z","closed_at":%q}`, n, title, n, status, closed)
-	}
-	fakeMxChildren(t, "["+strings.Join([]string{
-		kid(1, "[decision] Third", "closed", "2026-12-20T10:00:00Z"),
-		kid(2, "[finding] First", "closed", "2026-12-18T10:00:00Z"),
-		kid(3, "[action] Left out", "closed", "2026-12-18T11:00:00Z"),
-		kid(4, "[question] Left out too", "closed", "2026-12-18T12:00:00Z"),
-		kid(5, "[decision] Second", "closed", "2026-12-19T10:00:00Z"),
-		kid(6, "[decision] Still open", "open", ""),
-		kid(7, "[Finding] Fifth", "closed", "2026-12-22T10:00:00Z"),
-		kid(8, "[decision] Fourth", "closed", "2026-12-21T10:00:00Z"),
-	}, ",")+"]")
-	f := openTools(t, project(t, linear, "analyst:spec", "builder:implement"))
-	if _, err := f.LogImport("lead"); err == nil || !strings.Contains(err.Error(), "No mission is in focus") {
-		t.Fatalf("no mission: %v", err)
-	}
-	if err := setMission(t, f, "mission-test"); err != nil {
-		t.Fatal(err)
-	}
-	out, err := f.LogImport("lead")
-	if err != nil || out != "Imported 5 entries from mission-test, skipped 0 already in the log." {
-		t.Fatalf("%q %v", out, err)
-	}
-	p, _ := f.LogSearch(LogQuery{})
-	var got []string
-	for i := len(p.Entries) - 1; i >= 0; i-- {
-		e := p.Entries[i]
-		got = append(got, e.ID+" "+e.Kind+" "+e.At[:10]+" "+e.Title+" "+e.Source+" "+e.By)
-	}
-	want := []string{
-		"E-1 finding 2026-12-18 First mx:mission-test.2 import",
-		"E-2 decision 2026-12-19 Second mx:mission-test.5 import",
-		"E-3 decision 2026-12-20 Third mx:mission-test.1 import",
-		"E-4 decision 2026-12-21 Fourth mx:mission-test.8 import",
-		"E-5 finding 2026-12-22 Fifth mx:mission-test.7 import",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("got:\n%s", strings.Join(got, "\n"))
-	}
-	if p.Entries[0].Why != "why 7" {
-		t.Fatalf("why: %q", p.Entries[0].Why)
-	}
-	out, err = f.LogImport("lead")
-	if err != nil || out != "Imported 0 entries from mission-test, skipped 5 already in the log." {
-		t.Fatalf("again: %q %v", out, err)
-	}
-	if p, _ := f.LogSearch(LogQuery{}); p.All != 5 {
-		t.Fatalf("after the second run: %d", p.All)
 	}
 }
 
@@ -272,29 +202,45 @@ func TestThePromptHasTheDecisionsLog(t *testing.T) {
 			t.Fatalf("lead lacks %q", w)
 		}
 	}
-	if strings.Contains(lead, "log_import") {
-		t.Fatal("log_import without a mission")
+	for name, p := range map[string]string{"lead": lead, "builder": builder} {
+		if strings.Contains(p, "log_import") || strings.Contains(strings.ToLower(p), "mission") {
+			t.Fatalf("%s's prompt still names the mission store:\n%s", name, p)
+		}
 	}
 	if strings.Contains(builder, "with log_add") || !strings.Contains(builder, `under "For the decisions log:"`) {
 		t.Fatalf("builder:\n%s", builder)
 	}
 }
 
-// Hand-overs name the decisions log, not the mission store, in the team
-// that works on rig-roll and in the templates.
-func TestNoHandOverSaysForTheMissionStore(t *testing.T) {
+// The team that works on rig-roll, the templates and the project's own
+// instructions name the decisions log; the mission store is gone (T-110).
+func TestNoTeamFileNamesTheMissionStore(t *testing.T) {
+	gone := regexp.MustCompile(`(?i)\bmx\b|mission store`)
+	look := func(p string) {
+		if b, _ := os.ReadFile(p); gone.Match(b) {
+			t.Errorf("%s still names the mission store: %q", p, gone.Find(b))
+		}
+	}
 	for _, root := range []string{"../../factory", "../../templates"} {
 		filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
 			}
-			if b, _ := os.ReadFile(p); strings.Contains(string(b), "For the mission store") {
-				t.Errorf("%s says \"For the mission store\"", p)
-			}
+			look(p)
 			return nil
 		})
 	}
-	if strings.Contains(MxReadOnlyText, "For the mission store") {
-		t.Error("MxReadOnlyText")
+	look("../../AGENTS.md")
+	look("../../README.md")
+}
+
+// openTools opens a team with rig-roll's tools on, as the hub does.
+func openTools(t *testing.T, dir string) *Factory {
+	t.Helper()
+	f, err := Open(Options{ID: "test", Name: "Test", Project: dir, TeamTools: true, Env: func(string) []string { return nil }})
+	if err != nil {
+		t.Fatal(err)
 	}
+	t.Cleanup(f.Close)
+	return f
 }

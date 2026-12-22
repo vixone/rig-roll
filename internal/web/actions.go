@@ -182,14 +182,10 @@ func init() {
 		{Name: "member.item_update", Tool: "item_update", Member: true, Say: "change an item's summary"},
 		{Name: "member.tools", Tool: "tools", Member: true, Say: "tell rig-roll which tools a Pi has"},
 		{Name: "member.limit_seen", Tool: "limit_seen", Member: true, Say: "tell rig-roll how much of its model's usage limit is used"},
-		{Name: "mission.read", Tool: "mx_read", Member: true, Read: true, Say: "read and search the mission store (mx)"},
 		// The decisions log: every member searches it, the Lead and the
-		// owner add; the import is a one-off for the Lead.
+		// owner add.
 		{Name: "log.search", Tool: "log_search", Member: true, Read: true, Say: "search the team's decisions log"},
 		{Name: "log.add", Tool: "log_add", Route: "POST /api/f/{id}/log", Say: "add a decision or a finding to the team's decisions log"},
-		{Name: "log.import", Tool: "log_import", Say: "copy the mission's decisions and findings into the decisions log",
-			Why: "the owner does not need a button: a one-off for the Lead, once per team"},
-		{Name: "mission.mx", Tool: "mx", Say: "read and write the mission store (mx): decisions, findings, work left, Context Snapshots"},
 
 		// --- extra tools, only for roles whose spec asks (x-rig-roll extras) ---
 		{Name: "member.testhub", Tool: "testhub", Member: true, Say: "start or stop a test copy of rig-roll"},
@@ -396,7 +392,7 @@ func init() {
 
 		// --- the team's settings ---
 		{Name: "settings.set", Tool: "team_settings", Verb: "set", Route: "PATCH /api/f/{id}/config",
-			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route, mission in focus",
+			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route",
 			run: func(c *actCtx) (string, error) {
 				p := c.a.ConfigPatch
 				if p.SpendLimit != nil || p.SlowAtPercent != nil {
@@ -890,9 +886,6 @@ func configFields(p factory.ConfigPatch) []string {
 	if p.Route != nil {
 		out = append(out, fmt.Sprintf("small route %v", *p.Route))
 	}
-	if p.Mission != nil {
-		out = append(out, "mission in focus "+firstOf(strings.TrimSpace(*p.Mission), "none"))
-	}
 	if r := p.ModelFallback; r != nil {
 		s := "fallback for " + r.Model
 		if r.Fallback != nil {
@@ -1146,7 +1139,6 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int) (s
 	if want("settings") {
 		out["settings"] = map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
 			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "leadMayWithoutAsking": askList(f),
-			"mission": sum.Mission, "missionStore": sum.MissionState, "missionTitle": sum.MissionSign.Title, "missionSign": sum.MissionSign.Text,
 			"modelFallbacks": sum.Fallbacks}
 	}
 	if want("results") {
