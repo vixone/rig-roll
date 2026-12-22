@@ -934,6 +934,10 @@ decision.
   - when the run reaches its end, unless the branch has not moved since the
     last check;
   - when the owner presses "Run the check again" on the card.
+  - when the team opens after a restart that cut a check on an open merge
+    card short: it runs again by itself, one at a time, the card says
+    "Running the check again after the restart." meanwhile, and its result
+    is handled as on a new merge card, so auto mode answers a pass.
 - The result goes on the merge card: passed or failed, the exit code, the
   time taken and the end of the output.
 - The card lists the changed files, with added and removed line counts. Each

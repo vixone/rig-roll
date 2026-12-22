@@ -379,6 +379,7 @@ func Open(opt Options) (*Factory, error) {
 	if holdEngine {
 		return f, nil
 	}
+	f.recheckAfterRestart()
 	f.engine.Add(4)
 	go f.loop()
 	go f.leadLoop()
