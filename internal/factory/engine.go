@@ -598,6 +598,9 @@ func (f *Factory) step(id string) (bool, error) {
 		f.mu.Unlock()
 		return false, nil
 	}
+	if f.staleWait(it) {
+		f.goOnWords(it) // a wait that ended before this step (drain.go)
+	}
 	lead := f.def.Foreman
 	// The daily spend limit: nothing new is sent to a member past it.
 	if r.Step != "merge" && f.overLimit() {
@@ -1147,6 +1150,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		branch, base, conv, baseCommit := it.Branch, r.Base, it.ID, r.BaseCommit
+		f.checkWords(it, "merge card")
 		gen := it.Gen
 		f.mu.Unlock()
 		rewritten := baseCommit != "" && !worktree.Contains(f.Project, branch, baseCommit)
