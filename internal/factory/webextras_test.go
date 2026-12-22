@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -147,7 +148,7 @@ func TestWebToolsFollowTheExtra(t *testing.T) {
 	f.Say("builder", "hello", "")
 	f.Say("analyst", "hello", "")
 	lead := piArgs(t, dir, "lead")
-	if !strings.Contains(lead, `"-e","`+pkg+`"`) || !strings.Contains(lead, ",web_search,fetch_content,get_search_content,web_enable") {
+	if !strings.Contains(lead, `"-e","`+pkg+`"`) || !strings.Contains(lead, ",web_search,source_check,fetch_content,get_search_content,web_enable") {
 		t.Fatalf("the Lead's args: %s", lead)
 	}
 	if a := piArgs(t, dir, "builder"); !strings.Contains(a, `"-e","`+pkg+`"`) || strings.Contains(a, "--tools") {
@@ -189,7 +190,7 @@ func TestAMissingWebPackageIsSaidPlainly(t *testing.T) {
 	t.Cleanup(f.Close)
 	f.Say("lead", "hello", "")
 	f.Say("builder", "hello", "")
-	if a := piArgs(t, dir, "lead"); strings.Contains(a, "web_") || strings.Contains(a, "pi-web-access") || !strings.Contains(a, "--tools") {
+	if a := piArgs(t, dir, "lead"); strings.Contains(a, "web_") || strings.Contains(a, "source_check") || strings.Contains(a, "pi-web-access") || !strings.Contains(a, "--tools") {
 		t.Fatalf("the Lead's args: %s", a)
 	}
 	if a := piArgs(t, dir, "builder"); strings.Contains(a, "pi-web-access") {
@@ -204,5 +205,42 @@ func TestAMissingWebPackageIsSaidPlainly(t *testing.T) {
 	f.mu.Unlock()
 	if !strings.Contains(p, "web_search and fetch_content cannot run: web search is not installed") {
 		t.Fatalf("the prompt:\n%s", p)
+	}
+}
+
+// web_enable in pi-web-access turns on all of the package's tools or none:
+// if one is not in the member's --tools it fails with "Cannot enable
+// unavailable tools: source_check." and search and fetch never come (Dec 22,
+// T-107). A member with an allowlist and the extra web is allowed every tool
+// web_enable asks for (as in pi-web-access 0.49.0), the loader too.
+func TestWebEnableFindsEveryToolItTurnsOn(t *testing.T) {
+	_, pkg := fakeOwnerPi(t, true, true)
+	dir := webTeam(t)
+	pitest.Use(t)
+	f := openTeam(t, dir)
+	t.Cleanup(f.Close)
+	f.Say("lead", "hello", "")
+	var rec struct{ Args []string }
+	if err := json.Unmarshal([]byte(piArgs(t, dir, "lead")), &rec); err != nil {
+		t.Fatal(err)
+	}
+	args := rec.Args
+	var allow []string
+	loaded := false
+	for i := 0; i+1 < len(args); i++ {
+		switch args[i] {
+		case "--tools":
+			allow = strings.Split(args[i+1], ",")
+		case "-e":
+			loaded = loaded || args[i+1] == pkg
+		}
+	}
+	if !loaded {
+		t.Fatalf("pi-web-access is not loaded: %v", args)
+	}
+	for _, want := range []string{"web_enable", "web_search", "source_check", "fetch_content", "get_search_content"} {
+		if !contains(allow, want) {
+			t.Errorf("the Lead's --tools lacks %s, so web_enable cannot turn the web tools on: %v", want, allow)
+		}
 	}
 }
