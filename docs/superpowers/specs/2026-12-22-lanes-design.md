@@ -252,8 +252,14 @@ What was built:
   the task, else the Lead's with the task open. Its header has the task's
   title, "Show in Tasks", Close (or Escape), and the chat's own full-screen
   button, which goes to the Chat view.
-- **Not built.** Drag and drop (the menu does the same, by mouse and by
-  keyboard), and the marks and lines for `Needs`: they wait for the build
+- **Moving cards.** Cards move by the Move to menu or by the Lead
+  (`task_move`). Drag and drop was dropped by the owner on Dec 22 (E-84).
+  Blocked in the menu asks "Which task does it wait for?" and sends that
+  id as `need`.
+- **An empty board.** When every open column is empty, one line stands in
+  their place with the counts of the folded columns: "No task is open.
+  97 done, 3 stopped: click a column on the right to open it."
+- **Not built.** The marks and lines for `Needs`: they wait for the build
   that lets a task need another (L4).
 
 ## 9. Moves by hand
