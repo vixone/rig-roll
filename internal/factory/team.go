@@ -302,7 +302,11 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 			ev = append(ev, e)
 		}
 	}
-	d := &Decision{Kind: "ask", From: member, Question: question, Evidence: ev}
+	d := &Decision{Kind: "ask", From: member, Question: question, Evidence: ev, Stage: f.askStage(target, m)}
+	comes := "comes to you as a message"
+	if d.Stage != "" {
+		comes = "starts your next turn in this stage, which waits for it"
+	}
 	if f.st.Config.Auto && member != f.def.Foreman && f.member(f.def.Foreman) != nil {
 		d.To = "lead"
 	}
@@ -324,13 +328,13 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 		f.mu.Unlock()
 		f.emit(Event{Kind: "msg", Member: f.def.Foreman, From: member, Text: "Question (" + d.ID + "): " + question, About: about})
 		f.queueLeadNote(about, "card", msg, "", false, nil)
-		return fmt.Sprintf("The Lead has been asked (%s on %s): auto mode is on, so it decides for the owner. The answer comes to you as a message and counts as the owner's. If your next step depends on it, end your turn now and wait; do only work that is independent of the answer.", d.ID, target.ID), nil
+		return fmt.Sprintf("The Lead has been asked (%s on %s): auto mode is on, so it decides for the owner. The answer %s, and counts as the owner's. If your next step depends on it, end your turn now and wait; do only work that is independent of the answer.", d.ID, target.ID, comes), nil
 	}
 	target.Blocks = append(target.Blocks, Block{Who: member, To: "you", Text: "Question for you (" + d.ID + "): " + question, At: now()})
 	f.saveItem(target)
 	f.mu.Unlock()
 	f.changed()
-	return fmt.Sprintf("The owner has been asked (%s on %s). Their answer comes to you as a message. If your next step depends on it (and anything you were told to do only after asking does), end your turn now and wait; do only work that is independent of the answer.", d.ID, target.ID), nil
+	return fmt.Sprintf("The owner has been asked (%s on %s). Their answer %s. If your next step depends on it (and anything you were told to do only after asking does), end your turn now and wait; do only work that is independent of the answer.", d.ID, target.ID, comes), nil
 }
 
 // FileRef is a file a member points the owner to.

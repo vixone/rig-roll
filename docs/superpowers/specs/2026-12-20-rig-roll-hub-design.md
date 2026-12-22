@@ -741,7 +741,8 @@ on the mission.
   so there is no MCP fallback.
 - Tools: `message_member(to, text, about)`, `ask_owner(question, evidence,
   about)` which makes a decision card ("Question from <member>") whose
-  answer goes back to that member as a message and does not touch the run,
+  answer goes back to that member as a message and does not touch the run
+  (a question asked inside a stage is different, see the next point),
   `note_add`, `note_list`, `note_remove`, `send_file(path, caption)`,
   `item_update(id, state, summary)`, and for the Lead only
   `task_create(text, title, about)`, which starts a new task,
@@ -749,6 +750,21 @@ on the mission.
   changes the order of waiting tasks, `task_list()`, `task_stop(id,
   reason)`, `scale_role(role, count, why)` and `hub_rebuild()`. The Lead
   cannot merge.
+- A stage waits for its question's answer (T-136). When the copy that
+  works a stage asks a question on that task and its turn ends, the words
+  it ended with are not the hand-over: the task stays in its stage and its
+  lane, and the copy stays with the task. Once none of the stage's
+  questions is open, rig-roll gives the answers as the stage's next turn,
+  in the same session; the last message of the turn that leaves no question
+  behind is the hand-over. An answer that comes while the asking turn still
+  runs waits for that turn to end; it is never steered in. A card closed
+  without an answer is told as such, and the stage goes on. Meanwhile the
+  task's line reads "Waiting for the Lead's answer on D-4." or "Waiting for
+  your answer on D-4.", and the wait is not counted in the stage's seconds.
+  Stopping the task or moving it by hand ends the wait and lets the copy
+  go; an answer the member has not had goes into the stage's next brief. A
+  restart keeps the wait without holding a copy and sends no second brief,
+  and a rebuild does not wait for it.
 - `task_list` shows what the owner's page shows: the tasks running, the
   line, the open tasks that are not in line (stopped, needing the owner's
   Continue, or stuck), and every open card with who it waits on, the

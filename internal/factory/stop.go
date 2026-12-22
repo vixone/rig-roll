@@ -67,6 +67,7 @@ func (f *Factory) stopTask(id, who, reason string) error {
 	r := it.Run
 	f.dequeue(id)
 	r.Paused = "stopped"
+	r.noAsk()
 	it.State, it.Ended = "done", EndStopped
 	for _, d := range it.Decisions {
 		if d.Answer == "" && !d.Withdrawn {

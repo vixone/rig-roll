@@ -92,7 +92,11 @@ func (f *Factory) parkForDrain(it *Item) bool {
 		// rig-roll's own steps go on: they start no member.
 		return false
 	}
-	it.Summary = drainWait + " no new stage starts."
+	if s, _ := askWait(it); s != "" {
+		it.Summary = s // it waits for an answer, with the drain or without
+	} else {
+		it.Summary = drainWait + " no new stage starts."
+	}
 	f.saveItem(it)
 	return true
 }

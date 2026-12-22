@@ -110,7 +110,10 @@ type Decision struct {
 	Text       string   `json:"text,omitempty"`
 	AnsweredAt string   `json:"answeredAt"`
 	Used       bool     `json:"used,omitempty"` // the run has acted on the answer
-	Auto       bool     `json:"auto,omitempty"` // auto mode answered it
+	// Stage is the stage a member asked a question in; that stage waits
+	// for the answer (asking.go). Empty for a question outside a stage.
+	Stage string `json:"stage,omitempty"`
+	Auto  bool   `json:"auto,omitempty"` // auto mode answered it
 	// Withdrawn: the task was stopped and the card closed, not answered.
 	Withdrawn bool `json:"withdrawn,omitempty"`
 	// Failed marks a merge card opened because git refused the merge
@@ -302,6 +305,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		}
 		r.Notes = append([]string(nil), it.Run.Notes...)
 		r.Answers = append([]string(nil), it.Run.Answers...)
+		r.Told = append([]string(nil), it.Run.Told...)
 		r.Log = append([]StageRun(nil), it.Run.Log...)
 		c.Run = &r
 	}
@@ -875,6 +879,10 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	if c := f.conversationOf(it.ID); c != nil {
 		task = c.ID
 	}
+	if stageTakes(it, d) {
+		asker = "" // its stage waits and brings the answer (asking.go)
+	}
+	f.free.Broadcast() // the waiting stage says who must answer now
 	f.mu.Unlock()
 	if asker != "" {
 		go f.deliver(asker, task, "["+about+"] The Lead passed your question "+id+" on to the owner. Their answer comes to you as a message.", "", nil)
@@ -1006,6 +1014,14 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		task := ""
 		if c := f.conversationOf(it.ID); c != nil {
 			task = c.ID
+		}
+		if stageTakes(it, d) {
+			// The stage it was asked in gives the answer as its next turn
+			// (asking.go).
+			asker = ""
+			f.free.Broadcast()
+		} else {
+			d.Used = true
 		}
 		deliver = func() {
 			if asker != "" && asker == f.def.Foreman {
@@ -1215,8 +1231,10 @@ type MemberInfo struct {
 func (f *Factory) copyInfo(m *Member) CopyInfo {
 	m.mu.Lock()
 	c := CopyInfo{Name: m.Copy, Status: m.status, Running: m.proc != nil, Task: f.busy[m.Copy]}
+	asks := ""
 	if it := f.items[c.Task]; it != nil && it.Run != nil {
 		c.Stage = it.Run.Stage
+		asks, _ = askWait(it)
 	}
 	activity := m.activity
 	m.mu.Unlock()
@@ -1229,6 +1247,8 @@ func (f *Factory) copyInfo(m *Member) CopyInfo {
 		c.StatusText = activity
 	case c.Status == "working":
 		c.StatusText = "Working"
+	case asks != "":
+		c.StatusText = c.Task + ": " + asks
 	case c.Task != "":
 		c.StatusText = "Waiting to work on " + c.Task
 	case !c.Running:
@@ -1554,7 +1574,8 @@ func (f *Factory) Summary() Summary {
 			}
 			s.Activity = strings.Join(parts, " ")
 		} else if run != nil {
-			if wi := f.items[run.Run.WorkItem]; wi != nil && run.Run.Step == "work" {
+			asks, _ := askWait(run) // its stage waits for an answer
+			if wi := f.items[run.Run.WorkItem]; wi != nil && run.Run.Step == "work" && asks == "" {
 				s.Pill = "Working · " + run.ID + " " + run.Title
 				s.PillMember, s.PillItem = wi.Member, wi.ID
 				s.Activity = fmt.Sprintf("%s is working on %s %q.", f.memberName(wi.Member), run.ID, run.Title)
