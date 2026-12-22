@@ -1184,29 +1184,36 @@ console.log(out.join('\n'));
 	}
 }
 
-// The Lead's mailbox on its tab: each piece in the Lead's order, what it
-// is, how long it has waited, and a word on its state.
-func TestTheLeadsMailboxRows(t *testing.T) {
+// The owner took the Lead's Mailbox panel off its tab (T-117): the queue
+// stays behind it, but the tab draws no panel, empty or full, and the task
+// list is the last thing in the list pane.
+func TestTheLeadsTabHasNoMailbox(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "waitedFor") + fn(t, src, "mailRows") + `
-const now = Date.parse('2026-12-21T18:00:00Z');
-const rows = mailRows([
-  { turn: 'L-1', task: 'T-1', kind: 'size', words: 'size check', running: true, at: '2026-12-21T17:59:40Z' },
-  { turn: 'L-2', kind: 'owner', words: 'your message', owner: true, images: true, at: '2026-12-21T17:56:00Z' },
-  { turn: 'L-3', task: 'T-2', kind: 'report', words: 'report', held: true, at: '2026-12-21T15:55:00Z' },
-  { turn: 'L-4', task: 'T-3', kind: 'card', words: 'question card', cut: true },
-], now);
-console.log(rows.map((r) => [r.turn, r.what, r.waited, r.note].join(' / ')).join(' | '));
-`
-	want := "L-1 / T-1 size check / came in just now / The Lead is on it now | " +
-		"L-2 / your message, with pictures / waited 4 min / Yours: it goes ahead of the tasks | " +
-		"L-3 / T-2 report / waited 2 h 5 min / Waits for T-2 to come back to this step | " +
-		"L-4 / T-3 question card /  / Cut by a restart; it comes again first"
-	if got := node(t, js); got != want {
-		t.Fatalf("rows:\n got %s\nwant %s", got, want)
+	for _, gone := range []string{"lead-mail", "mailRows", "mailbox", "Mailbox", "waitedFor"} {
+		if strings.Contains(src, gone) {
+			t.Errorf("the page still has %q", gone)
+		}
 	}
-	if !strings.Contains(src, "mem.lead && S.fac ? mailbox(S.fac) : null") {
-		t.Fatal("the mailbox is not on the Lead's tab")
+	js := wrapJS + fn(t, src, "listPane") + fn(t, src, "lineTag") + `
+const item = { id: 'T-9', title: 'A task', summary: 'short', state: 'open' };
+const shownItems = () => [item], curOpenId = () => '', slOf = () => ['Open', '#fff', '#000'];
+const newConversation = () => {}, pickItem = () => {};
+const S = { filter: 'all', fac: { leadQueue: [] } };
+const queues = [[], [
+  { turn: 'L-1', task: 'T-1', kind: 'size', words: 'size check', running: true, at: '2026-12-21T17:59:40Z' },
+  { turn: 'L-2', kind: 'owner', words: 'your message', owner: true, at: '2026-12-21T17:56:00Z' },
+  { turn: 'L-3', task: 'T-2', kind: 'report', words: 'report', at: '2026-12-21T15:55:00Z' },
+]];
+for (const q of queues) {
+  S.fac.leadQueue = q;
+  const pane = listPane({ lead: true, displayName: 'Lead' }, { color: '#fff', list: 'Tasks' });
+  const mail = find(pane, (n) => n.attrs && n.attrs.id === 'lead-mail');
+  const last = pane.kids[pane.kids.length - 1];
+  console.log(q.length, mail === null, last.attrs.id);
+}
+`
+	if got := node(t, js); got != "0 true task-list\n3 true task-list" {
+		t.Errorf("got %q", got)
 	}
 }
 
