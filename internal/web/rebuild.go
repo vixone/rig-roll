@@ -19,9 +19,12 @@ import (
 // when the rebuild is cancelled or does not start.
 
 type pendingRebuild struct {
-	factory string // the factory whose Lead asked
-	by      string // "the Lead of <name>", for the page
+	factory string // the factory whose Lead asked, or the self-updating one
+	by      string // "the Lead of <name>" or "auto mode", for the page
 	cancel  chan struct{}
+	// auto marks a self-update of auto mode, bringing newer commits.
+	auto  bool
+	newer int
 }
 
 var errNotYours = errors.New("Only the Lead of the team that works on rig-roll itself can rebuild it.")
@@ -70,9 +73,11 @@ func (s *Server) hubRebuild(f *factory.Factory, member string, cancel bool) (str
 		return "", errNotYours
 	}
 	if cancel {
-		if s.takePending() == nil {
+		p := s.takePending()
+		if p == nil {
 			return "No rebuild was set, so there is nothing to cancel.", nil
 		}
+		s.cancelled(p)
 		s.Hub.SetDrain(false)
 		return "The rebuild set for later is cancelled. rig-roll keeps running as it is.", nil
 	}
@@ -83,21 +88,31 @@ func (s *Server) hubRebuild(f *factory.Factory, member string, cancel bool) (str
 	if st.Error != "" {
 		return "", errors.New(st.Error)
 	}
-	s.rmu.Lock()
-	if s.pending != nil {
-		s.rmu.Unlock()
+	if s.setRebuild(f.ID, "the Lead of "+f.Name, false, 0) == nil {
 		return "A rebuild is already set for when the team is idle. hub_rebuild with cancel stops it.", nil
 	}
-	p := &pendingRebuild{factory: f.ID, by: "the Lead of " + f.Name, cancel: make(chan struct{})}
-	s.pending = p
-	s.rmu.Unlock()
-	s.Hub.SetDrain(true)
-	go s.watch(p)
 	msg := waitsFor(s.Hub.DrainStages()) + " No new stage starts in any team until then; the stages running now finish first. It starts once no member of any team has worked for a few seconds, and rig-roll then restarts once and the line goes on by itself. Finish your reply now: your own turn counts as working. You get one line when rig-roll runs on the new build, or the build error if it fails. hub_rebuild with cancel stops it, and the line goes on at once."
 	if busy := s.Hub.Busy(); len(busy) > 0 {
 		msg += "\nWorking now: " + strings.Join(busy, "; ") + "."
 	}
 	return msg, nil
+}
+
+// setRebuild sets a rebuild for later, drains the teams and watches for
+// the moment to start it. It returns nil, and does nothing, when a rebuild
+// is already set.
+func (s *Server) setRebuild(fid, by string, auto bool, newer int) *pendingRebuild {
+	s.rmu.Lock()
+	if s.pending != nil {
+		s.rmu.Unlock()
+		return nil
+	}
+	p := &pendingRebuild{factory: fid, by: by, cancel: make(chan struct{}), auto: auto, newer: newer}
+	s.pending = p
+	s.rmu.Unlock()
+	s.Hub.SetDrain(true)
+	go s.watch(p)
+	return p
 }
 
 // watch starts the rebuild once every team has been idle long enough.
@@ -114,6 +129,15 @@ func (s *Server) watch(p *pendingRebuild) {
 		case <-wake:
 		case <-tick.C:
 		}
+		if p.auto && !s.selfAuto() {
+			// Auto mode was switched off: its self-update goes, quietly.
+			if s.dropPending(p) {
+				s.Hub.SetDrain(false)
+				s.Hub.Notify()
+			}
+			return
+		}
+		// Busy counts every check and merge too, so a rebuild cuts none.
 		if len(s.Hub.Busy()) > 0 {
 			idle = time.Time{}
 			continue
@@ -132,14 +156,26 @@ func (s *Server) watch(p *pendingRebuild) {
 		}
 		s.pending = nil
 		s.rmu.Unlock()
-		s.start(p.factory)
+		s.start(p)
 		return
 	}
 }
 
+// dropPending forgets p if it is still the rebuild set for later.
+func (s *Server) dropPending(p *pendingRebuild) bool {
+	s.rmu.Lock()
+	defer s.rmu.Unlock()
+	if s.pending != p {
+		return false
+	}
+	s.pending = nil
+	return true
+}
+
 // start leaves the note for after the restart and starts the build.
-func (s *Server) start(fid string) {
-	s.Hub.SaveRebuildNote(fid)
+func (s *Server) start(p *pendingRebuild) {
+	fid := p.factory
+	s.saveNote(p)
 	if err := s.Update.Rebuild(); err != nil {
 		s.Hub.DropRebuildNote()
 		s.Hub.SetDrain(false)
@@ -147,17 +183,32 @@ func (s *Server) start(fid string) {
 		if errors.Is(err, update.ErrBusy) {
 			why = "rig-roll was already being built, started from the page."
 		}
-		s.tell(fid, "The rebuild you set did not start: "+why+" The running rig-roll is unchanged.")
+		if p.auto {
+			s.tell(fid, "Auto mode's update of rig-roll did not start: "+why+" The running rig-roll is unchanged.")
+		} else {
+			s.tell(fid, "The rebuild you set did not start: "+why+" The running rig-roll is unchanged.")
+		}
 		s.Hub.Notify()
 		return
 	}
 	s.Hub.Notify()
-	s.follow(fid)
+	s.follow(p)
+}
+
+// saveNote leaves the note the new server reads after the restart.
+func (s *Server) saveNote(p *pendingRebuild) {
+	if p.auto {
+		s.Hub.SaveSelfNote(p.factory, p.newer)
+	} else {
+		s.Hub.SaveRebuildNote(p.factory)
+	}
 }
 
 // follow waits for the build. On success the server restarts and the new
-// one tells the Lead; on failure the Lead is told here.
-func (s *Server) follow(fid string) {
+// one tells the Lead, or for a self-update writes one line in the team's
+// activity; on failure the Lead is told here, once, and auto mode does not
+// try that checkout's head again.
+func (s *Server) follow(p *pendingRebuild) {
 	for {
 		st := s.Update.Status()
 		switch st.State {
@@ -165,9 +216,16 @@ func (s *Server) follow(fid string) {
 			time.Sleep(s.poll())
 			continue
 		case "failed":
+			s.rmu.Lock()
+			s.skipHead = st.Head
+			s.rmu.Unlock()
 			s.Hub.DropRebuildNote()
 			s.Hub.SetDrain(false)
-			s.tell(fid, "The rebuild failed; the running rig-roll is unchanged. The end of the build's output:\n"+lastLines(st.Output, 15, 1500))
+			what := "The rebuild failed"
+			if p.auto {
+				what = "Auto mode's update of rig-roll failed, and it is not tried again until the checkout's head changes"
+			}
+			s.tell(p.factory, what+"; the running rig-roll is unchanged. The end of the build's output:\n"+lastLines(st.Output, 15, 1500))
 			s.Hub.Notify()
 		}
 		return

@@ -62,11 +62,19 @@ type Server struct {
 	// Lead asked for starts; RebuildPoll is how often that is looked at.
 	// Zero means 5 seconds and 1 second.
 	RebuildSettle, RebuildPoll time.Duration
-	epoch                      string
-	mux                        *http.ServeMux
+	// SelfPoll is how often auto mode looks whether rig-roll should update
+	// itself (selfupdate.go); zero means 10 seconds. Now is the clock of
+	// its 30-minute gap; nil means time.Now.
+	SelfPoll time.Duration
+	Now      func() time.Time
+	epoch    string
+	mux      *http.ServeMux
 
 	rmu     sync.Mutex
 	pending *pendingRebuild
+	// skipHead is the checkout's head whose build failed, or whose
+	// self-update was cancelled: auto mode does not try it again.
+	skipHead string
 }
 
 // Updater is what the server needs of update.Updater.
@@ -1005,7 +1013,7 @@ func (s *Server) appRebuild(w http.ResponseWriter, r *http.Request) {
 		// The page's rebuild starts now and takes the Lead's place; if it
 		// does not happen, the line goes on.
 		s.Hub.SetDrain(false)
-		s.Hub.SaveRebuildNote(p.factory)
+		s.saveNote(p)
 	}
 	if err := s.Update.Rebuild(); err != nil {
 		if p != nil {
@@ -1015,7 +1023,7 @@ func (s *Server) appRebuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if p != nil {
-		go s.follow(p.factory)
+		go s.follow(p)
 	}
 	reply(w, 200, s.app())
 }
@@ -1027,8 +1035,9 @@ func (s *Server) appRebuildCancel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, errors.New("No rebuild is set for later."))
 		return
 	}
+	s.cancelled(p)
 	s.Hub.SetDrain(false)
-	if f := s.Hub.Factory(p.factory); f != nil {
+	if f := s.Hub.Factory(p.factory); f != nil && !p.auto {
 		f.TellLead("The owner cancelled the rebuild of rig-roll you set for later. The line goes on.")
 	}
 	reply(w, 200, s.app())

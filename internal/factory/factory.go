@@ -225,9 +225,12 @@ type Factory struct {
 	// checkMu keeps one check at a time in the shared check worktree
 	// (.rig-roll/check), so a check never runs on files another check
 	// checked out under it.
-	checkMu           sync.Mutex
-	checks            atomic.Int32 // checks running now, for the restart's words
-	logMu             sync.Mutex   // the decisions log: next id and append (declog.go)
+	checkMu sync.Mutex
+	checks  atomic.Int32 // checks running now, for the restart's words
+	// checkJobs counts checkBranch calls under way, the wait for checkMu
+	// included: a rebuild waits for them (selfupdate.go).
+	checkJobs         atomic.Int32
+	logMu             sync.Mutex // the decisions log: next id and append (declog.go)
 	ID, Name, Project string
 	opt               Options
 	dir, work         string
