@@ -102,7 +102,7 @@ type actArgs struct {
 	Anyway, Confirm, Prompts                bool
 	Lowest, Highest                         *int
 	After, Stage, Worker, Prompt, Dir, What string
-	From, To, When, Link                    string
+	From, To, When, Link, Into, Lane        string
 	Ask                                     *bool
 	Limit                                   int
 	Period                                  string
@@ -340,8 +340,15 @@ func init() {
 
 		// --- tasks ---
 		{Name: "task.create", Tool: "team_task", Verb: "create", Say: "start a new task",
-			run: func(c *actCtx) (string, error) { return c.f.CreateTask(c.lead(), c.a.Title, c.a.Text, c.a.About) },
-			did: func(c *actCtx) string { return "started a new task: " + firstOf(c.a.Title, c.a.Text) }},
+			run: func(c *actCtx) (string, error) {
+				return c.f.CreateTaskIn(c.lead(), c.a.Title, c.a.Text, c.a.About, c.a.Lane)
+			},
+			did: func(c *actCtx) string {
+				if strings.EqualFold(strings.TrimSpace(c.a.Lane), factory.LaneBacklog) {
+					return "put a task in the Backlog: " + firstOf(c.a.Title, c.a.Text)
+				}
+				return "started a new task: " + firstOf(c.a.Title, c.a.Text)
+			}},
 		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started, or the title of a started one",
 			run: func(c *actCtx) (string, error) { return c.f.EditTask(c.lead(), c.a.ID, c.a.Title, c.a.Text, c.a.Add) },
 			did: func(c *actCtx) string { return "edited " + c.a.ID }},
@@ -526,7 +533,7 @@ func init() {
 			run: func(c *actCtx) (string, error) {
 				from := firstOf(c.a.From, c.f.ID)
 				ask := c.a.Ask == nil || *c.a.Ask
-				l, err := c.s.Hub.AddLink(from, c.a.To, firstOf(c.a.Prompt, c.a.Why), ask)
+				l, err := c.s.Hub.AddLinkInto(from, c.a.To, firstOf(c.a.Prompt, c.a.Why), ask, c.a.Into)
 				if err != nil {
 					return "", err
 				}
@@ -562,6 +569,19 @@ func init() {
 			},
 			did:  func(c *actCtx) string { return "changed the prompt of the link " + c.a.Link },
 			want: func(c *actCtx) string { return "change what the link " + c.a.Link + " tells the other team's Lead" }},
+		{Name: "hub.links.into", Key: factory.ActLinks, Tool: "team_links", Verb: "into", Route: "PATCH /api/links/{link}",
+			Say: "say which lane a link's work goes into", Ask: "It reaches past this team.",
+			run: func(c *actCtx) (string, error) {
+				if strings.TrimSpace(c.a.Into) == "" {
+					return "", errors.New("Say which lane the work goes into (into, waiting or backlog).")
+				}
+				if err := c.s.Hub.SetLinkInto(c.a.Link, c.a.Into); err != nil {
+					return "", err
+				}
+				return "Work over the link " + c.a.Link + " goes into " + c.a.Into + " now.", nil
+			},
+			did:  func(c *actCtx) string { return "set the link " + c.a.Link + " to put work into " + c.a.Into },
+			want: func(c *actCtx) string { return "put the work of the link " + c.a.Link + " into " + c.a.Into }},
 		{Name: "hub.links.remove", Key: factory.ActLinks, Tool: "team_links", Verb: "remove", Route: "DELETE /api/links/{link}",
 			Say: "remove a link", Ask: "It reaches past this team.",
 			run: func(c *actCtx) (string, error) {
@@ -1082,8 +1102,8 @@ func shortTasks(f *factory.Factory) map[string]any {
 	open := []task{}
 	more := 0
 	for _, it := range f.Items() {
-		if it.State == "done" {
-			continue
+		if it.State == "done" || it.Phase == factory.PhaseBacklog {
+			continue // the line counts the Backlog
 		}
 		if len(open) == readOpen {
 			more++

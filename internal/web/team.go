@@ -61,6 +61,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		// in, the stage, the task it needs, and sure.
 		Lane, Seen, Stage, Need string
 		Sure                    bool
+		Backlog                 bool // task_list: name the tasks in the Backlog too
 		Full                    bool
 		Args                    []string
 		// limit_seen: one model response's rate-limit headers.
@@ -122,7 +123,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "item_update":
 		out, err = f.UpdateItem(member, in.ID, in.State, in.Summary)
 	case "task_create":
-		out, err = f.CreateTask(member, in.Title, in.Text, in.About)
+		out, err = f.CreateTaskIn(member, in.Title, in.Text, in.About, in.Lane)
 	case "task_stop":
 		out, err = f.StopTask(member, in.ID, in.Reason)
 	case "task_edit":
@@ -137,7 +138,9 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		if member != f.Lead() {
 			err = errors.New("Only the Lead can see the line of tasks.")
 		} else {
-			out = f.QueueList()
+			if out = f.QueueList(); in.Backlog {
+				out = f.QueueListBacklog()
+			}
 		}
 	case "scale_role":
 		var n *int

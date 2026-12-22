@@ -23,7 +23,8 @@ type Result struct {
 func (f *Factory) resultOf(it *Item) *Result {
 	r := &Result{Ended: now(), Cost: it.Cost, Visits: map[string]int{}, Check: "none", Outcome: it.Summary}
 	if t, err := time.Parse(time.RFC3339, it.Created); err == nil {
-		r.Seconds = time.Since(t).Round(time.Second).Seconds()
+		// The time it was kept for later in the Backlog is not work time.
+		r.Seconds = max(0, time.Since(t).Round(time.Second).Seconds()-it.Parked)
 	}
 	if it.Run != nil {
 		r.Route = it.Run.Route

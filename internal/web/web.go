@@ -354,11 +354,18 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request) {
 		Files               []string
 		Marks               []int // [image-N] per file, 0 for none; nil from an older page
 		New                 bool
+		Later               bool // a new task goes to the Backlog, not in line
 	}
 	if !read(w, r, &in) {
 		return
 	}
-	id, err := f.SayWithMarks(in.Member, in.Text, in.About, in.Files, in.Marks, in.New)
+	var id string
+	var err error
+	if in.Later && in.New && in.About == "" && in.Member == f.Lead() {
+		id, err = f.SayForLater(in.Text, in.Files, in.Marks)
+	} else {
+		id, err = f.SayWithMarks(in.Member, in.Text, in.About, in.Files, in.Marks, in.New)
+	}
 	if err != nil {
 		fail(w, http.StatusConflict, err)
 		return
@@ -899,12 +906,13 @@ func (s *Server) addLink(w http.ResponseWriter, r *http.Request) {
 		From, To, Prompt string
 		Why              string // the old name of prompt
 		Ask              *bool
+		Into             string // waiting (or empty) or backlog
 	}
 	if !read(w, r, &in) {
 		return
 	}
 	ask := in.Ask == nil || *in.Ask
-	l, err := s.Hub.AddLink(in.From, in.To, firstOf(in.Prompt, in.Why), ask)
+	l, err := s.Hub.AddLinkInto(in.From, in.To, firstOf(in.Prompt, in.Why), ask, in.Into)
 	if err != nil {
 		linkFail(w, err)
 		return
@@ -916,15 +924,22 @@ func (s *Server) patchLink(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Ask    *bool
 		Prompt *string
+		Into   *string
 	}
 	if !read(w, r, &in) {
 		return
 	}
-	if in.Ask == nil && in.Prompt == nil {
-		fail(w, http.StatusBadRequest, errors.New("Say whether to ask first, or give the link's new prompt."))
+	if in.Ask == nil && in.Prompt == nil && in.Into == nil {
+		fail(w, http.StatusBadRequest, errors.New("Say whether to ask first, give the link's new prompt, or say which lane the work goes into."))
 		return
 	}
 	id := r.PathValue("link")
+	if in.Into != nil {
+		if err := s.Hub.SetLinkInto(id, *in.Into); err != nil {
+			linkFail(w, err)
+			return
+		}
+	}
 	if in.Prompt != nil {
 		if err := s.Hub.SetLinkPrompt(id, *in.Prompt); err != nil {
 			linkFail(w, err)

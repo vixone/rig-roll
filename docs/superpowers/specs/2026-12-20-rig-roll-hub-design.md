@@ -185,7 +185,7 @@ Every write of a state file goes to a temporary file and is renamed, so a
 crash never leaves half a file.
 
 **Lanes (T-89, build L1).** Every task sits in exactly one lane with one
-owner: `Item.Lane` (waiting, blocked, planning, building, reviewing, lead,
+owner: `Item.Lane` (backlog, waiting, blocked, planning, building, reviewing, lead,
 owner, merging, done, stopped), with `LaneWhy` (plain words), `LaneOwner`
 (a copy, a role, the Lead, you or rig-roll), `LaneAt`, `LanePrev` (the lane
 it was stopped in) and `Gen` (raised by every move; an answer from before
@@ -196,6 +196,21 @@ through `moveByHand`. Both check one table of allowed moves and write a
 line to `moves.log`. A watchdog checks each lane's proof every 30 s. The
 table, the hand-move rules and the build order are in
 [the lanes spec](2026-12-22-lanes-design.md).
+
+**Backlog (T-147, flow design §6; `internal/factory/backlog.go`).** The
+lane before Waiting, for work that should not start yet. A task there has
+its title and its text: no branch, no seat, no cost, no place in line. Its
+run is paused as `backlog`, so nothing starts it, also after a restart, and
+it is left out of the open counts, the watchdog, the scaling and the Flow
+page's lanes; its time there (`Item.Parked`) is not counted in how long the
+task took. rig-roll never moves a task in or out: only the owner (Move to
+on the board, "Move to Waiting" on the task, Close) or the Lead
+(`task_move`) does. The moves are backlog to waiting, waiting to backlog
+while nothing has started, stopped to backlog (the branch is kept and the
+task goes on from it later; refused while a member's turn is still ending)
+and backlog to done (closed, nothing merged). Every other move, Continue,
+Reopen and a move in line are refused in plain words. Its title and text
+can be edited at any time.
 
 ### 4.4 Code layout
 
@@ -628,7 +643,7 @@ under an open task.
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
 | `GET /api/f/{id}/items/{item}` | One item in full |
 | `GET /api/f/{id}/events` | SSE for one factory, resumable with `Last-Event-ID`: member state, text deltas, finished text, tool start and end, item changes |
-| `POST /api/f/{id}/say` | `{member, text, about}` |
+| `POST /api/f/{id}/say` | `{member, text, about}`; with `new` and `later` the new task goes to the Backlog |
 | `POST /api/f/{id}/stop` | `{member}` |
 | `POST /api/f/{id}/decisions/{d}` | `{answer: "yes"|"no"|"other", text}` |
 | `POST /api/f/{id}/items/{item}/state` | `{state: "done"|"open"}` |
@@ -650,7 +665,8 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   filters and the find box, the Templates column, New factory as the plain
   form (name, folder, template), home hotkeys `1`-`9`, `N`, `/`.
 - Factory page: top bar with the view switch Tasks | Board | Chat (the
-  Board is every task as a card in its lane, T-99), member tabs, the three
+  Board is every task as a card in its lane, T-99; Backlog is its first
+  column, folded until clicked, as Done and Stopped are at the right), member tabs, the three
   panes, chat full screen, the factory and member switcher, the "About" chip, Send, Steer
   and Stop, decision cards, all factory hotkeys.
 - Settings: Agent, Prompt, Tools and skills, Notes, Team models, Team size,
@@ -783,15 +799,17 @@ on the mission.
   answer goes back to that member as a message and does not touch the run,
   `note_add`, `note_list`, `note_remove`, `send_file(path, caption)`,
   `item_update(id, state, summary)`, and for the Lead only
-  `task_create(text, title, about)`, which starts a new task,
+  `task_create(text, title, about, lane)`, which starts a new task, or
+  keeps it for later with `lane: backlog` (default waiting),
   `card_answer(card, answer, text)`, `task_move(id, where, ref)`, which
-  changes the order of waiting tasks, `task_list()`, `task_stop(id,
+  changes the order of waiting tasks, `task_list(backlog)`, `task_stop(id,
   reason)`, `scale_role(role, count, why)` and `hub_rebuild()`. The Lead
   cannot merge.
 - `task_list` shows what the owner's page shows: the tasks running, the
   line, the open tasks that are not in line (stopped, needing the owner's
   Continue, or stuck), and every open card with who it waits on, the
-  owner or the Lead. With nothing open it says "No task is stuck and no
+  owner or the Lead. The Backlog is one line, "Backlog: 7 tasks, the
+  oldest 3 days"; `backlog: true` names its tasks. With nothing open it says "No task is stuck and no
   card is waiting."
 - `task_stop` stops a running or queued task. On an open task with no run
   left to stop (a stuck task) it closes the task instead: "Closed by the
@@ -946,6 +964,11 @@ starts to the card where he ends.
   asked while linking: each piece of work waits on a card for the owner
   ("Send T-n's result to B's Lead? Your instruction: …") before it crosses
   teams. Automatic passes it on at once.
+- **Into** (T-147): the lane of the other team the work lands in, Waiting
+  (the default: it joins the line and its Lead takes it up) or Backlog (it
+  is kept for later and starts nothing). It is picked in the tag after the
+  drop and changed in the popover; the lane set when the work is passed on
+  counts. The sending task then says "Put in <factory>'s Backlog as T-n."
 - **The linked look.** Factories joined by links, either way, form a group;
   every card in a group has the group's outline colour (one of five from
   the page's palette, in the order the groups first show on the page). The
@@ -954,15 +977,16 @@ starts to the card where he ends.
   between linked cards: the cards wrap, and the outline says it tidily.
 - **The connector's popover.** A click on a yellow connector opens a small
   popover with that factory's links, each as "A → B" with its prompt in a
-  text box (Save), Ask me first / Automatic, and Remove; "Link to another
+  text box (Save), Into: Waiting / Backlog, Ask me first / Automatic, and Remove; "Link to another
   factory" starts a new line from it (a drag from a yellow connector
   always works too). Escape or a click outside closes it. There is no
   Links panel and no link form.
-- Routes: `POST /api/links {from, to, prompt, ask}` (ask defaults to true;
+- Routes: `POST /api/links {from, to, prompt, ask, into}` (ask defaults to true,
+  into to waiting;
   `why` is still read as the prompt; `when` is ignored), `PATCH
-  /api/links/{id} {ask?, prompt?}` (400 when neither is given),
-  `DELETE /api/links/{id}`. The Lead's `team_links` has add (with prompt),
-  ask, prompt and remove.
+  /api/links/{id} {ask?, prompt?, into?}` (400 when none is given),
+  `DELETE /api/links/{id}`. The Lead's `team_links` has add (with prompt
+  and into), ask, prompt, into and remove.
 - A handover carries the chain of factories it has passed through and is not
   delivered to a factory already in that chain.
 - As built (T-27): a link fires when a task's run ends as done (merged, no
