@@ -1,4 +1,7 @@
-// Package ofs loads OFS 0.1 factories and plans work for Workmill's command runtime.
+// Package ofs is rig-roll's reader and writer for team folders in the Open
+// Factory Spec (OFS 0.1): it reads a team folder, checks it against the
+// spec's schemas and rules, imports a folder as a team, and writes a team
+// back out as a folder.
 package ofs
 
 import (
@@ -58,7 +61,9 @@ type Factory struct {
 
 	Runners, Automations, Scorers, Webhooks, Benchmarks []string
 
-	advisories []Unsupported
+	// Advisories are parts of the tree that are read and checked but not
+	// acted on, sorted by where they are.
+	Advisories []Advisory
 }
 
 // Worker is a path-named worker and its Markdown instructions.
@@ -67,20 +72,9 @@ type Worker struct {
 	Role   string
 	Prompt string
 	Front  map[string]any
-	Ext    Ext
 	// Lowest and Highest are how few and how many copies of the worker
 	// may run at once, from x-rig-roll.scale; both 1 when it is not set.
 	Lowest, Highest int
-}
-
-// Ext contains the worker's optional x-workmill settings.
-type Ext struct {
-	Command    []string
-	RPCCommand []string
-	PriceItem  string
-	Actions    []string
-	CapCents   int64
-	CapSet     bool // capCents was written, so a cap of zero means no spending at all
 }
 
 // Blueprint is a workflow driven by the foreman.
@@ -101,6 +95,10 @@ type Stage struct {
 	To                   []Edge
 	Gates                []Gate
 	Nested               *Scope
+
+	// DisplayName, Description, Inputs and Outputs are the blueprint's own
+	// words for the stage; the stage brief names each one that is set.
+	DisplayName, Description, Inputs, Outputs string
 }
 
 // Edge targets a sibling or the end of the scope.

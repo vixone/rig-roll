@@ -786,9 +786,9 @@ func (f *Factory) step(id string) (bool, error) {
 			r.Fresh = false
 			r.Paused = "stopped"
 			name := f.memberName(m.Name)
-			text := fmt.Sprintf("%s could not answer %s: %s. Fix the model in Team models, then press Continue.", name, times(stageTries()), why)
+			text := fmt.Sprintf("%s could not answer %s: %s. Fix the model in Settings, Members, then press Continue.", name, times(stageTries()), why)
 			if err == nil {
-				text = fmt.Sprintf("%s sent back an empty answer %s. Fix the model in Team models, then press Continue.", name, times(stageTries()))
+				text = fmt.Sprintf("%s sent back an empty answer %s. Fix the model in Settings, Members, then press Continue.", name, times(stageTries()))
 			}
 			it.Summary = text
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
@@ -1109,12 +1109,8 @@ func (f *Factory) step(id string) (bool, error) {
 				if err != nil {
 					// Not a No and not a clash fixed by the team: the task
 					// stays in Merging with a card (mergefail.go).
-					note := f.mergeFailed(it, err)
-					id := it.ID
+					f.mergeFailed(it, err)
 					f.mu.Unlock()
-					if note != "" {
-						f.queueLeadNote(id, "card", note, "", false, nil)
-					}
 					return false, nil
 				}
 				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
@@ -1142,7 +1138,11 @@ func (f *Factory) step(id string) (bool, error) {
 					f.mu.Unlock()
 					return true, nil
 				}
-				r.Notes = append(r.Notes, "The owner did not merge and said instead:\n"+d.Text)
+				who := "The owner"
+				if d.By == "lead" {
+					who = "The Lead"
+				}
+				r.Notes = append(r.Notes, who+" did not merge and said instead:\n"+d.Text)
 				r.Step, r.Stage, r.WorkItem = "restart", "", ""
 				f.saveItem(it)
 				f.mu.Unlock()
@@ -1347,6 +1347,7 @@ func (f *Factory) raise(it *Item, d *Decision) {
 	it.State = "waiting"
 	it.Summary = d.Question
 	it.Run.Paused = "decision"
+	f.holdForLead(it, d) // auto mode: the Lead settles it if it may
 	f.saveItem(it)
 	f.saveState()
 }
@@ -1467,6 +1468,9 @@ func parseGate(reply string, g ofs.Gate) (string, []string, bool, error) {
 	}
 	if len(ev) > 6 {
 		ev = ev[:6]
+	}
+	if v := strings.TrimSpace(g.Outputs); v != "" {
+		ev = append(ev, "The answer should be: "+v)
 	}
 	return q, ev, ask, nil
 }

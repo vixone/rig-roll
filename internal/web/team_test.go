@@ -282,7 +282,7 @@ func TestResultsComeWithTotalsAndALimit(t *testing.T) {
 }
 
 // The owner pins and bounds a role over the page's API, Origin checked and
-// refused in plain words; the Team size list reads them back.
+// refused in plain words; the Scaling list reads them back.
 func TestScaleRouteIsOriginCheckedAndPlain(t *testing.T) {
 	e := start(t)
 	id := e.create("Scale")
@@ -465,7 +465,7 @@ func TestTheScalingSwitchRoundTrips(t *testing.T) {
 	if resp, b := e.do("PATCH", "/api/f/"+id+"/config", e.origin(), map[string]any{"scaling": false}, nil); resp.StatusCode != 200 {
 		t.Fatalf("patch: %d %s", resp.StatusCode, b)
 	}
-	if v := read(); v.Scaling.Enabled || v.Scaling.State != "off" || !strings.HasPrefix(v.Scaling.Text, "Scaling: off · switched off in Factory config") {
+	if v := read(); v.Scaling.Enabled || v.Scaling.State != "off" || !strings.HasPrefix(v.Scaling.Text, "Scaling: off · switched off in Settings · ") {
 		t.Fatalf("switched off: %+v", v.Scaling)
 	}
 }

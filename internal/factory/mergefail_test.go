@@ -149,7 +149,7 @@ func TestAFailedMergeCardGoesToTheLeadInAutoMode(t *testing.T) {
 	}
 	waitFor(t, "the Lead's turn", func() bool {
 		p, _ := leadPrompts(t, log)
-		return countIn(p, "Git refused the merge (card "+d.ID+")") == 1
+		return countIn(p, "Card "+d.ID+" waits on you") == 1 && countIn(p, "Git refused the merge, so nothing was merged") == 1
 	})
 	if c := item(t, f, "T-1"); c.Lane != LaneMerging {
 		t.Fatalf("lane %q", c.Lane)

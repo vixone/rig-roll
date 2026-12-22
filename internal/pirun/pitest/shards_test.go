@@ -3,6 +3,7 @@ package pitest
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestArgsWithoutRunDropsBothForms(t *testing.T) {
@@ -33,4 +34,26 @@ func TestProcsReadsTheEnvironment(t *testing.T) {
 	if procs() < 1 {
 		t.Fatal("procs() must be at least 1")
 	}
+}
+
+// No more copies run at once than there are places, whoever asks.
+func TestSlotsHoldBackWhatIsOverTheNumber(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv(slotsEnv, "2")
+	a, b := takeSlot(), takeSlot()
+	got := make(chan func(), 1)
+	go func() { got <- takeSlot() }()
+	select {
+	case <-got:
+		t.Fatal("a third place was given while two were held")
+	case <-time.After(300 * time.Millisecond):
+	}
+	a()
+	select {
+	case c := <-got:
+		c()
+	case <-time.After(5 * time.Second):
+		t.Fatal("the freed place was not given")
+	}
+	b()
 }

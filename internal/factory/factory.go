@@ -106,7 +106,7 @@ type State struct {
 	Folds map[string]string `json:"folds,omitempty"`
 	// Pins are the roles' counts set by hand, by role (scaling.go).
 	Pins map[string]*Pin `json:"pins,omitempty"`
-	// ScaleLog is the Team size list, the last 200 lines; ScaleSeq numbers
+	// ScaleLog is the Scaling list, the last 200 lines; ScaleSeq numbers
 	// its lines, and ScaleTold is the last one the Lead was told of.
 	ScaleLog  []ScaleEntry `json:"scaleLog,omitempty"`
 	ScaleSeq  int          `json:"scaleSeq,omitempty"`
@@ -291,7 +291,7 @@ type Factory struct {
 	// whose place changes gets a new "In line N" tag. Guarded by mu.
 	lastQueue []string
 	// drain is set while a rebuild waits: no new stage starts (drain.go).
-	// holdShown are the holds the Team size list says now; holdGone when
+	// holdShown are the holds the Scaling list says now; holdGone when
 	// each went missing, so a hold that flickers between two stages writes
 	// no line (scaling.go). Guarded by mu.
 	drain     bool
@@ -385,6 +385,7 @@ func Open(opt Options) (*Factory, error) {
 	if holdEngine {
 		return f, nil
 	}
+	f.recheckAfterRestart()
 	f.engine.Add(4)
 	go f.loop()
 	go f.leadLoop()

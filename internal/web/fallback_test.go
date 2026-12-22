@@ -32,13 +32,15 @@ func TestTheLeadSetsTheModelFallback(t *testing.T) {
 	}
 }
 
-// Settings > Team models shows one row per rule, with the fallback, the
-// percent, the switch and the last reading; no rule, no row.
+// Settings > Members shows one row per rule, with the fallback in the
+// page's own picker, the percent, the switch and the last reading; no
+// rule, no row.
 func TestTheTeamModelsPageShowsTheFallbackRow(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "scaleTime") + fn(t, src, "stepEnds") + fn(t, src, "numField") + fn(t, src, "card") + fn(t, src, "fallbackUse") + fn(t, src, "fallbackRows") + `
-function patchConfig() {} function render() {} function soon() {}
-const S = { fac: { fallbacks: [] }, models: [{ provider: 'anthropic', id: 'claude-fable-5-2' }, { provider: 'anthropic', id: 'claude-opus-5-5' }, { provider: 'openai', id: 'gpt-5' }] };
+	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "scaleTime") + fn(t, src, "stepEnds") + fn(t, src, "numField") + fn(t, src, "setHead") + fn(t, src, "setRow") + fn(t, src, "setSwitch") + fn(t, src, "setPicker") + fn(t, src, "fallbackUse") + fn(t, src, "fallbackRows") + `
+function patchConfig() {} function render() {} function soon() {} function icon() { return ''; } function pickKey() {}
+const SET_HELP = '', I = {};
+const S = { pick: 'fb-to-0', fac: { fallbacks: [] }, models: [{ provider: 'anthropic', id: 'claude-fable-5-2' }, { provider: 'anthropic', id: 'claude-opus-5-5' }, { provider: 'openai', id: 'gpt-5' }] };
 console.log(String(fallbackRows()));
 S.fac.fallbacks = [{ model: 'anthropic/claude-fable-5-2', fallback: 'anthropic/claude-opus-5-5', percent: 95, on: true, fromSpec: true, used: 58.4, resetAt: '' }];
 console.log(fallbackRows());
@@ -48,16 +50,19 @@ console.log(fallbackRows());
 	if first != "null" {
 		t.Fatalf("a row with no rule: %s", first)
 	}
-	for _, want := range []string{"Near a usage limit", "claude-fable-5-2", `<option value="anthropic/claude-opus-5-5" selected="true">claude-opus-5-5</option>`,
-		`id="fb-pct-0"`, `value="95"`, `id="fb-on-0" checked="true"`, "Now at 58% of its own limit.", "From the team's definition."} {
+	for _, want := range []string{"Near a usage limit", "claude-fable-5-2", `aria-label="Fallback for claude-fable-5-2: claude-opus-5-5"`, `role="option" tabindex="-1" aria-selected="true"`, `role="option" tabindex="-1" aria-selected="false"`,
+		`id="fb-pct-0"`, `value="95"`, `id="fb-on-0" role="switch" aria-checked="true"`, "Now at 58% of its own limit.", "From the team's definition."} {
 		if !strings.Contains(rest, want) {
 			t.Errorf("the row lacks %q:\n%s", want, rest)
 		}
+	}
+	if strings.Contains(rest, "<select") {
+		t.Error("the fallback is a native select")
 	}
 	if strings.Contains(rest, "gpt-5") {
 		t.Error("an OpenAI model is offered as a fallback")
 	}
 	if !strings.Contains(src, "mem.runsOn ? h('div', { class: 'runs-on'") || !strings.Contains(src, "fallbackRows());") {
-		t.Fatal("the tab line or the Team models block is not on the page")
+		t.Fatal("the tab line or the Members block is not on the page")
 	}
 }

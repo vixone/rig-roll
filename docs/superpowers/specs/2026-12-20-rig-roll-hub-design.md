@@ -342,9 +342,10 @@ order).
   it is not; with `core.bare = true` the card says "The project folder's
   git setting core.bare is true, so git cannot merge. Set it back with:
   git config core.bare false". Auto mode never answers a failed card: it
-  waits on the Lead (left out of the owner's list, the Lead gets a turn
-  with git's words) and the Lead answers with `card_answer` — its Yes only
-  tries again a merge already approved — or passes it to the owner. Why:
+  is held for the Lead as T-124's cards are (left out of the owner's
+  list; a card turn with git's words), and the Lead answers it with
+  `team_card` — its Yes only tries again a merge already approved — or
+  passes it to the owner. Why:
   on Dec 22 five reviewed tasks went to Done as "Merge refused" because
   the checkout had `core.bare = true`, and nobody was told. rig-roll's own
   `git init` calls (the mocks folder, the test hub, test helpers) run
@@ -452,13 +453,18 @@ about an existing item. The engine then walks the factory's blueprint:
 1. Take the start edge to the first stage.
 2. Send that stage's worker a `prompt`: the task id and title, the
    stage's own text from `factory.yaml`, the owner's request, the hand-over
-   from the previous stage, and the branch name.
+   from the previous stage, and the branch name. When the blueprint sets
+   them, it also names the stage's `displayName` and `description`, what
+   the stage takes in (`inputs`) and what its hand-over must contain
+   (`outputs`); a stage that sets none gets the brief without them.
 3. Wait for `agent_settled`. The member's last message is the hand-over.
 4. Gates of the stage, in order: the Lead is asked to write the question for
    the owner from the gate's text and the hand-over, ending with the line
    `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a
    decision card is created, the task becomes "Waiting on you" and the
    run pauses on disk. The owner's answer (Yes, No, or other text) resumes it.
+   A gate's `outputs`, the form of the answer, go into the Lead's question
+   prompt and onto the card as its last line ("The answer should be: …").
 5. Next stage: one unconditional edge is taken directly. Otherwise the Lead
    gets the hand-over, the gate answers and the edges with their conditions,
    and must end its reply with `NEXT: <stage>`. An unusable reply is asked for
@@ -770,11 +776,20 @@ on the mission.
 - Cards rig-roll makes itself, in auto mode: gates are skipped, route
   cards are answered by auto mode, visit-limit and talk cards too up to
   its limit, and a merge card only when its check passed and the owner's
-  checkout is on the task's own base, not main; past that they wait on
-  the owner. A failed merge card (git refused the merge, 4.6) waits on
-  the Lead. A member's question goes to the Lead first. Fold (team
-  change), spend and link cards always wait on the owner. The Lead is told of
-  each card that waits on the owner once, in a line at the start of its
+  checkout is on the task's own base, not main; past that they go to
+  the Lead. A member's question goes to the Lead first. A card past what
+  auto mode answers that the Lead may answer (a merge card with a failed
+  or missing check or a warning, a limit or talk card past auto mode's
+  count) gets a Lead turn of its own at once (kind `card`), and its task
+  sits in the Lead's lane as "Waiting for the Lead"; the Lead settles it
+  (recheck, send back in its own words, No) or hands it to the owner with
+  `team_card pass` and a reason, which the card then shows (T-124). A
+  failed merge card (git refused the merge, 4.6) is held for the Lead
+  the same way; its Yes tries the merge again.
+  Fold (team change), link and approve cards wait on the owner, and spend
+  cards too unless the owner lets the Lead answer them. The Lead is
+  told of each card that waits on the owner, owner-only or handed on,
+  once, in a line at the start of its
   next turn ("Waiting on the owner, not on you: C-12 "Builder2 and
   Builder" (D-58). Until the owner answers, do not say that nothing is
   waiting."). "Waiting on you" on the page only ever means the owner; a
@@ -963,6 +978,10 @@ decision.
   - when the run reaches its end, unless the branch has not moved since the
     last check;
   - when the owner presses "Run the check again" on the card.
+  - when the team opens after a restart that cut a check on an open merge
+    card short: it runs again by itself, one at a time, the card says
+    "Running the check again after the restart." meanwhile, and its result
+    is handled as on a new merge card, so auto mode answers a pass.
 - The result goes on the merge card: passed or failed, the exit code, the
   time taken and the end of the output.
 - The card lists the changed files, with added and removed line counts. Each
