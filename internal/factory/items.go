@@ -1483,7 +1483,12 @@ func (f *Factory) Summary() Summary {
 		}
 		w := f.items[s.Waiting[0].Item]
 		s.PillMember, s.PillItem = w.Member, w.ID
-		s.Activity = fmt.Sprintf("%s: %q needs your answer: %s", w.ID, w.Title, s.Waiting[0].Question)
+		// The owner reads the task's id, never a work item's (T-112).
+		task := w
+		if p := f.items[w.Parent]; w.Parent != "" && p != nil {
+			task = p
+		}
+		s.Activity = fmt.Sprintf("%s: %q needs your answer: %s", task.ID, task.Title, s.Waiting[0].Question)
 	case working:
 		s.Status = "working"
 		s.Pill = "Working"
@@ -1507,9 +1512,9 @@ func (f *Factory) Summary() Summary {
 			s.Activity = strings.Join(parts, " ")
 		} else if run != nil {
 			if wi := f.items[run.Run.WorkItem]; wi != nil && run.Run.Step == "work" {
-				s.Pill = "Working · " + wi.ID + " " + wi.Title
+				s.Pill = "Working · " + run.ID + " " + run.Title
 				s.PillMember, s.PillItem = wi.Member, wi.ID
-				s.Activity = fmt.Sprintf("%s is on %s for %s %q.", f.memberName(wi.Member), wi.ID, run.ID, run.Title)
+				s.Activity = fmt.Sprintf("%s is working on %s %q.", f.memberName(wi.Member), run.ID, run.Title)
 			} else {
 				s.Pill = "Working · " + run.ID + " " + run.Title
 				s.PillMember, s.PillItem = run.Member, run.ID
