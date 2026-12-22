@@ -99,19 +99,45 @@ console.log([missionText({ mission: 'mission-vuhq', missionState: 'on' }), missi
 	}
 }
 
-// The mission sign sits in the top bar, worded by the server, and opens the
-// field of the mission in focus in Factory config.
-func TestThePageShowsTheMissionSign(t *testing.T) {
+// The top bar has no Mission sign (T-104: the owner dropped the mission
+// store); the Mission row in Factory config stays until mx goes.
+func TestTheTopBarHasNoMissionSign(t *testing.T) {
 	src := pageScript(t)
-	for _, want := range []string{"id: 'mission-sign'", "f.missionSign.text", "f.missionSign.hint", "onclick: openMission", "openSettings('factory')", "S.revealNext = 'cfg-mission'", "row('Mission in focus', input('cfg-mission'"} {
+	for _, gone := range []string{"id: 'mission-sign'", "missionStyle", "openMission", "f.missionSign.text", "f.missionSign.hint"} {
+		if strings.Contains(src, gone) {
+			t.Errorf("the page still has %q", gone)
+		}
+	}
+	for _, want := range []string{"row('Mission in focus', input('cfg-mission'", "cfgMission: { mission: v }", "id: 'cfg-mission-state'"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
 	}
-	js := fn(t, src, "signStyle") + fn(t, src, "missionStyle") + `
-console.log(['on', 'none', 'off'].map((s) => missionStyle(s).match(/color: (#[0-9A-F]+)/)[1]).join(' '));`
-	if got := node(t, js); got != "#4ADE80 #9AA6BA #FCD34D" {
-		t.Fatalf("colours: %q", got)
+	// Draw the top bar for a team with the sign in each of its states.
+	vf := fn(t, src, "viewFactory")
+	hdr := vf[strings.Index(vf, "h('header'"):strings.Index(vf, "h('div', { 'aria-live'")]
+	hdr = strings.TrimRight(strings.TrimSpace(hdr), ",")
+	js := treeJS + `
+const S = {}, SIGN_FLEX = '', heldWho = '';
+function goHome() {} function render() {} function viewSwitch() { return h('span', {}, 'Tasks Board Chat'); }
+function ownerSign() { return null; } function scaleShown() { return false; } function signStyle() { return ''; }
+function openItem() {} function patchConfig() {} function money(n) { return '$' + n; } function appButton() { return null; } function openSettings() {}
+const signs = [
+  { state: 'on', text: 'Mission: Small workshop (mission-vuhq)', hint: 'Open Factory config' },
+  { state: 'none', text: 'No mission in focus', hint: 'Pick one in Factory config' },
+  { state: 'off', text: 'Mission: off (mx not found)', hint: 'Install mx' },
+];
+const out = signs.map((sign) => {
+  const f = { name: 'Test team', auto: false, spend: 0, mission: 'mission-vuhq', missionSign: sign };
+  const bar = ` + hdr + `;
+  const ids = all(bar, (n) => n.props.id === 'mission-sign').length;
+  const words = all(bar, (n) => n.kids.some((k) => typeof k === 'string' && /^(Mission:|No mission)/.test(k))).length;
+  return sign.state + '=' + ids + '/' + words + (text(bar).includes('Test team') ? ' drawn' : ' empty');
+});
+console.log(out.join(' '));
+`
+	if got := node(t, js); got != "on=0/0 drawn none=0/0 drawn off=0/0 drawn" {
+		t.Fatalf("got %q", got)
 	}
 	js = fn(t, src, "missionText") + `
 console.log(missionText({ mission: 'mission-vuhq', missionState: 'on', missionSign: { title: 'A hub' } }));`

@@ -257,7 +257,6 @@ New factory
 <sc-if value="{{ scaleShown }}" hint-placeholder-val="{{ true }}">
 <button class="hv" onClick="{{ openScale }}" title="{{ scaleHint }}" style="max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid {{ scaleBorder }}; color: {{ scaleColor }}; background: {{ scaleBg }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ scaleText }}</button>
 </sc-if>
-<button class="hv" onClick="{{ openMission }}" title="{{ missionHint }}" style="max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid rgba(74,222,128,.5); color: #4ADE80; background: rgba(74,222,128,.12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ missionText }}</button>
 <sc-if value="{{ heldShown }}" hint-placeholder-val="{{ true }}">
 <button class="hv" title="{{ heldText }}" style="max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ heldText }}</button>
 </sc-if>
@@ -530,23 +529,26 @@ pi · {{ memberModel }}
 </div>
 <div onDragOver="{{ onDragOver }}" onDrop="{{ onDrop }}" style="display: flex; flex-direction: column; gap: 8px; padding: 12px {{ chatPad }}; border-top: 1px solid #232C3D">
 <sc-if value="{{ hasAtts }}" hint-placeholder-val="{{ false }}">
-<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<div style="display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: flex-start; gap: 8px">
 <sc-for list="{{ atts }}" as="a" hint-placeholder-count="1">
-<div style="display: flex; align-items: flex-start; gap: 4px">
 <sc-if value="{{ a.isImage }}" hint-placeholder-val="{{ false }}">
-<span style="align-self: flex-end; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #93C5FD">{{ a.mark }}</span>
-<img src="{{ a.url }}" alt="{{ a.name }}" style="display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056">
-</sc-if>
-<sc-if value="{{ a.isFile }}" hint-placeholder-val="{{ true }}">
-<span style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 12px">
-<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path></svg>
-{{ a.name }}
-</span>
-</sc-if>
-<button class="hv" onClick="{{ a.remove }}" aria-label="Remove attachment" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA">
-<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+<div title="{{ a.name }}" style="position: relative; flex: 0 0 auto; box-sizing: border-box; height: 56px; min-width: 72px; max-width: 96px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; overflow: hidden; display: flex; align-items: center; justify-content: center">
+<img src="{{ a.url }}" alt="{{ a.name }}" style="display: block; height: 54px; width: auto; min-width: 70px; max-width: 94px; object-fit: cover">
+<span style="position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 6px; background: rgba(11,15,23,.85); color: #E6EBF4; font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ a.mark }}</span>
+<button class="hv" onClick="{{ a.remove }}" aria-label="Remove attachment" style="position: absolute; top: 3px; right: 3px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid #334056; background: rgba(11,15,23,.85); color: #E6EBF4">
+<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
 </button>
 </div>
+</sc-if>
+<sc-if value="{{ a.isFile }}" hint-placeholder-val="{{ true }}">
+<div title="{{ a.name }}" style="display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 100%; box-sizing: border-box; align-items: center; gap: 8px; height: 32px; padding: 0 5px 0 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path></svg>
+<span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ a.name }}</span>
+<button class="hv" onClick="{{ a.remove }}" aria-label="Remove attachment" style="flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid #232C3D; background: #161D2B; color: #9AA6BA">
+<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</div>
+</sc-if>
 </sc-for>
 </div>
 </sc-if>
@@ -1752,9 +1754,6 @@ goHome: () => this.setState({ view: 'home' }),
 
 factoryName: fac.name,
 openScale: () => this.setState({ settings: 'scale' }),
-openMission: () => this.setState({ settings: 'factory' }),
-missionText: 'Mission: rig-roll hub (mission-vuhq)',
-missionHint: 'The mission in focus is mission-vuhq: rig-roll hub. Every member reads it in the mission store. Click to change it in Settings. With none set the sign reads "No mission in focus" (grey); without mx, "Mission: off (mx not found)" (amber).',
 scaleText: fac.fresh ? 'Scaling: on · 2 of 6 copies' : 'Scaling: on, held by the team cap of 6 · 6 of 6 copies',
 scaleHint: fac.fresh ? 'rig-roll starts and stops copies of Builder and Reviewer by the work waiting, within each role\'s lowest and highest.' : 'Waiting for Reviewer: the team is at its cap of 6 copies. Raise it in Factory config, or it goes on when a copy is free.',
 scaleBorder: fac.fresh ? 'rgba(74,222,128,.5)' : 'rgba(251,191,36,.5)', scaleColor: fac.fresh ? '#4ADE80' : '#FCD34D', scaleBg: fac.fresh ? 'rgba(74,222,128,.12)' : 'rgba(251,191,36,.12)',
