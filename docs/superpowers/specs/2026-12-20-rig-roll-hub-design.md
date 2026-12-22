@@ -747,10 +747,18 @@ on the mission.
 - Cards rig-roll makes itself, in auto mode: gates are skipped, route
   cards are answered by auto mode, visit-limit and talk cards too up to
   its limit, and a merge card only when its check passed and the owner's
-  checkout is on the task's own base, not main; past that they wait on
-  the owner. A member's question goes to the Lead first. Fold (team
-  change), spend and link cards always wait on the owner. The Lead is told of
-  each card that waits on the owner once, in a line at the start of its
+  checkout is on the task's own base, not main; past that they go to
+  the Lead. A member's question goes to the Lead first. A card past what
+  auto mode answers that the Lead may answer (a merge card with a failed
+  or missing check or a warning, a limit or talk card past auto mode's
+  count) gets a Lead turn of its own at once (kind `card`), and its task
+  sits in the Lead's lane as "Waiting for the Lead"; the Lead settles it
+  (recheck, send back in its own words, No) or hands it to the owner with
+  `team_card pass` and a reason, which the card then shows (T-124).
+  Fold (team change), link and approve cards wait on the owner, and spend
+  cards too unless the owner lets the Lead answer them. The Lead is
+  told of each card that waits on the owner, owner-only or handed on,
+  once, in a line at the start of its
   next turn ("Waiting on the owner, not on you: C-12 "Builder2 and
   Builder" (D-58). Until the owner answers, do not say that nothing is
   waiting."). "Waiting on you" on the page only ever means the owner; a

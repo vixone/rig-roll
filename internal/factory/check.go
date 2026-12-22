@@ -241,6 +241,11 @@ func (f *Factory) Recheck(id string) error {
 			}
 			if d := it.pending(); d != nil && d.Kind == "merge" {
 				d.Check = r
+				if d.To == "lead" {
+					// The Lead asked for it: the new result is a turn
+					// of its own, so the card does not sit unsettled.
+					f.queueCardTurn(it, d)
+				}
 			}
 			f.saveItem(it)
 		}

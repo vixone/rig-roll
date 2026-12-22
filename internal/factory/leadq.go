@@ -49,6 +49,10 @@ type LeadTurn struct {
 	Images bool `json:"images,omitempty"`
 	// Began is when the Lead was given the turn.
 	Began string `json:"began,omitempty"`
+	// Card is the card a turn of kind card is about, when rig-roll holds
+	// it for the Lead in auto mode (cardturn.go): the turn goes once the
+	// card is answered or handed on.
+	Card string `json:"card,omitempty"`
 }
 
 // LeadCut is a piece the Lead had been given and not answered when the
@@ -192,6 +196,9 @@ func (f *Factory) pruneLeadQueue() {
 func (f *Factory) orphan(t *LeadTurn) bool {
 	it := f.items[t.Task]
 	if !driven(t.Kind) {
+		if t.Card != "" && !f.cardHeld(t.Card) {
+			return true
+		}
 		return t.Task != "" && it != nil && closed(it)
 	}
 	if it == nil || it.Run == nil || it.State == "done" || it.Run.Paused != "" {
