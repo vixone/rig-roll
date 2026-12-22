@@ -1213,13 +1213,16 @@ decision.
   - cost (spend reported while it was the running task);
   - visits per stage, and the member and model of each stage;
   - the check result, and whether it was merged;
+  - how many criteria were met, and how often it was sent back (T-140);
   - whether the Lead sent it the small route.
 - A *Results* settings page per factory lists these records with totals and
   averages, so a team and Solo can be compared on real work. The six tiles
   count every task. The table shows one line per task, newest first (task,
-  route, time, cost, check, merged), 20 at a time with a "Show 20 more"
+  route, time, cost, check, criteria met, sent back, merged), 20 at a time with a "Show 20 more"
   button, and its header row stays in view while scrolling. A click on a task
-  opens its stages (stage, member, model, time) under it. The page asks
+  opens its stages (stage, member, model, time) under it. A window under
+  1040 px hides *Criteria met* and *Sent back*; the opened task repeats
+  them. The page asks
   `GET /api/f/{id}/results?limit=N`, which answers
   `{rows, total, totals{tasks, merged, checked, passed, seconds, cost}}`;
   without a limit it gives every row.
@@ -1292,6 +1295,9 @@ decision.
    - The merge card starts with "Met 2 of 3" and names the rest. A send-back
      rig-roll refused puts a warning there, so auto mode does not merge it by
      itself. The rules are in `2026-12-21-lead-owns-done-design.md`, §3.
+   - The task lists its criteria under the request, and the merge card
+     repeats the list, each with ● met, ○ not met or ? could not verify
+     (T-140; §6 there).
 
 ### 8.7 Task worktrees and the conflict fixer (T-17, T-18)
 
