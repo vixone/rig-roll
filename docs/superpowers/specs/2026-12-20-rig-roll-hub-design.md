@@ -543,12 +543,13 @@ A task's place on the board is its lane (`lane`, `laneWhy`, `laneOwner`,
 There are two boxes (decision `.27`, changed by C-7), and neither sits
 under an open task.
 
-- An open task, in the Tasks view and in the Board's task panel, is a read
-  view: the title, the blocks, the card with its Yes / No / Other buttons
+- An open task in the Tasks view is a read view: the title, the blocks, the card with its Yes / No / Other buttons
   and the Other answer field, and the files. It has no box. The owner talks
   to the team through the Lead's chat and answers cards with their buttons
   (T-134, replacing T-74's box under an open task, E-67; the second time
   after E-14).
+- The Board's task panel is not that read view: it is the live chat of the
+  copy on the task (T-112, E-89), with that chat's own message box.
 - The chat in the live session pane is for talking to a member directly:
   general words, compact, fresh start, model. It never makes an item and has
   no "About" chip.
