@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -242,7 +243,7 @@ func (m *Member) start() error {
 		}
 	}
 	run := filepath.Join(f.dir, "run")
-	agents := filepath.Join(f.dir, "agents")
+	agents := agentLogs(f.dir)
 	for _, d := range []string{run, agents, filepath.Join(f.dir, "sessions")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return err
@@ -330,11 +331,11 @@ func (m *Member) start() error {
 		args = append(args, f.opt.ExtraArgs(m.Copy)...)
 	}
 	env := f.memberEnv(m)
-	raw, err := os.OpenFile(filepath.Join(agents, m.Copy+".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	raw, err := openMonthFile(agents, m.Copy, ".jsonl")
 	if err != nil {
 		return err
 	}
-	errLog, err := os.OpenFile(filepath.Join(agents, m.Copy+".stderr.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	errLog, err := openMonthFile(agents, m.Copy, ".stderr.log")
 	if err != nil {
 		raw.Close()
 		return err
@@ -420,7 +421,7 @@ func (m *Member) start() error {
 }
 
 type tailWriter struct {
-	w *os.File
+	w io.Writer
 	m *Member
 }
 

@@ -16,6 +16,8 @@ import (
 // Item is one conversation (on the Lead's list) or one piece of work (on
 // another member's list).
 type Item struct {
+	// Format is the number of the saved files' format (format.go).
+	Format  int    `json:"format,omitempty"`
 	ID      string `json:"id"`
 	Kind    string `json:"kind"` // conversation | work
 	Member  string `json:"member"`
@@ -101,9 +103,10 @@ type Block struct {
 // Decision is a card waiting for the owner's Yes, No or Other.
 type Decision struct {
 	ID         string   `json:"id"`
-	Kind       string   `json:"kind"`           // gate | merge | limit | route | ask | talk | spend | link | fold | approve
-	From       string   `json:"from,omitempty"` // ask: the role whose copy asked; fold: the near-copy
-	Into       string   `json:"into,omitempty"` // fold: the role it would become a copy of
+	Kind       string   `json:"kind"`             // gate | merge | limit | route | ask | talk | spend | link | fold | approve | damaged
+	From       string   `json:"from,omitempty"`   // ask: the role whose copy asked; fold: the near-copy
+	Into       string   `json:"into,omitempty"`   // fold: the role it would become a copy of
+	Listed     []string `json:"listed,omitempty"` // damaged: the files in items/damaged/ it is about
 	Gate       string   `json:"gate,omitempty"`
 	Question   string   `json:"question"`
 	Evidence   []string `json:"evidence"`
@@ -221,32 +224,36 @@ func (it *Item) ownerPending() *Decision {
 func (f *Factory) itemPath(id string) string { return filepath.Join(f.dir, "items", id+".json") }
 
 func (f *Factory) loadItems() error {
-	entries, err := os.ReadDir(filepath.Join(f.dir, "items"))
-	if err != nil && !os.IsNotExist(err) {
+	names, err := itemFiles(f.dir)
+	if err != nil {
 		return err
 	}
-	for _, e := range entries {
-		if !strings.HasSuffix(e.Name(), ".json") {
-			continue
+	for _, name := range names {
+		b, err := os.ReadFile(filepath.Join(f.dir, "items", name))
+		if err != nil {
+			return err // it may be whole: the team does not open without it
 		}
-		var it Item
-		if _, err := store.ReadJSON(filepath.Join(f.dir, "items", e.Name()), &it); err != nil {
-			f.log.add(Event{Kind: "error", Text: "The item file " + e.Name() + " is damaged and was skipped: " + err.Error()})
-			continue
+		it, err := parseItem(b)
+		if err != nil {
+			if err := f.setDamagedAside(name); err != nil {
+				return fmt.Errorf("The damaged file items/%s could not be moved to items/damaged/: %w", name, err)
+			}
+			continue // the owner gets a card (offerDamaged)
 		}
 		if it.Ended == "" {
-			it.Ended = endedOf(&it)
+			it.Ended = endedOf(it)
 		}
 		if it.Checking {
 			// Nothing runs while the team opens: the hub stopped before the
 			// recheck could clear its flag. Mark the card and save it, so a
 			// second restart does not bring the flag back.
 			it.Checking, it.CheckStopped = false, true
-			if err := store.WriteJSON(filepath.Join(f.dir, "items", e.Name()), &it); err != nil {
+			it.Format = FileFormat
+			if err := store.WriteJSON(filepath.Join(f.dir, "items", name), it); err != nil {
 				f.log.add(Event{Kind: "error", Text: "Item " + it.ID + " could not be saved: " + err.Error()})
 			}
 		}
-		f.items[it.ID] = &it
+		f.items[it.ID] = it
 	}
 	return nil
 }
@@ -254,6 +261,7 @@ func (f *Factory) loadItems() error {
 // saveItem writes one item and tells the page. Call with f.mu held.
 func (f *Factory) saveItem(it *Item) {
 	it.Updated = now()
+	it.Format = FileFormat
 	f.track(it)
 	if f.shut {
 		return // closed: the factory's files are no longer written
@@ -968,6 +976,9 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	case "fold":
 		it.State = "done"
 		deliver = foldDo
+	case "damaged":
+		it.State = "done" // any answer closes it (damaged.go)
+		d.Used = true
 	case "link":
 		d.Used = true
 		if cb := f.opt.OnLinkAnswer; cb != nil {
@@ -1132,6 +1143,8 @@ func (f *Factory) waiting() []Waiting {
 				kind = "Pass work on"
 			case "fold":
 				kind = "Team change"
+			case "damaged":
+				kind = "Damaged files"
 			case "approve":
 				kind = "The Lead asks"
 			}

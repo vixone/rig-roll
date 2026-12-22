@@ -50,7 +50,7 @@ func TestTheShellExtraGivesBash(t *testing.T) {
 		t.Fatalf("the Lead's env: %s", env)
 	}
 	waitFor(t, "the command in the Lead's chat", func() bool {
-		b, _ := os.ReadFile(filepath.Join(dir, ".rig-roll", "agents", "lead.events.jsonl"))
+		b, _ := os.ReadFile(filepath.Join(dir, ".rig-roll", "logs", "agents", eventsName("lead", monthOf(""))))
 		return strings.Contains(string(b), `"tool":"bash"`) && strings.Contains(string(b), "git clone https://example.com/x.git")
 	})
 }

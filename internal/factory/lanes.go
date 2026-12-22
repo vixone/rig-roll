@@ -3,7 +3,6 @@ package factory
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -17,7 +16,8 @@ import (
 // only code that sets Lane: the engine's own moves come through track,
 // which every saveItem of a task calls, and the moves by hand, by the owner
 // or the Lead, through moveByHand. Both check the pair against one table,
-// raise Item.Gen, and write one line to .rig-roll/moves.log.
+// raise Item.Gen, and write one line to the moves log,
+// .rig-roll/logs/moves-<month>.jsonl.
 //
 // In L1 the run's own fields (Run.Step, Run.Paused, Item.State) are still
 // written where they were; track moves the task to the lane they mean
@@ -269,7 +269,7 @@ func (f *Factory) ownerOf(it *Item, lane string) string {
 	return "rig-roll"
 }
 
-// MoveLine is one line of .rig-roll/moves.log.
+// MoveLine is one line of the moves log (logs.go).
 type MoveLine struct {
 	At      string `json:"at"`
 	Task    string `json:"task"`
@@ -281,9 +281,7 @@ type MoveLine struct {
 	Refused bool   `json:"refused,omitempty"`
 }
 
-func (f *Factory) movesPath() string { return filepath.Join(f.dir, "moves.log") }
-
-// logMove appends one line to moves.log. Call with f.mu held.
+// logMove appends one line to the moves log of its month. Call with f.mu held.
 func (f *Factory) logMove(l MoveLine) {
 	if l.At == "" {
 		l.At = now()
@@ -294,8 +292,8 @@ func (f *Factory) logMove(l MoveLine) {
 	if f.shut || f.dir == "" {
 		return
 	}
-	if err := store.Append(f.movesPath(), l); err != nil {
-		f.log.add(Event{Kind: "error", Text: "moves.log could not be written: " + err.Error()})
+	if err := store.Append(f.movesPath(l.At), l); err != nil {
+		f.log.add(Event{Kind: "error", Text: "The moves log could not be written: " + err.Error()})
 	}
 }
 

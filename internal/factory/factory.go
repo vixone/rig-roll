@@ -23,11 +23,13 @@ import (
 // Options are what a factory is opened with.
 type Options struct {
 	ID, Name, Project string
-	DefaultModel      string            // "provider/id" for members with none stored; empty means Pi's own default
-	AgentDir          string            // Pi's --agent-dir for members; empty means Pi's own
-	HubHome           string            // the hub's own data folder; a test hub may never use it
-	TierModels        map[string]string // model per x-rig-roll tier, for new members
-	TeamTools         bool              // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
+	// URL is the running server's address, kept in the team's hub.lock.
+	URL          string
+	DefaultModel string            // "provider/id" for members with none stored; empty means Pi's own default
+	AgentDir     string            // Pi's --agent-dir for members; empty means Pi's own
+	HubHome      string            // the hub's own data folder; a test hub may never use it
+	TierModels   map[string]string // model per x-rig-roll tier, for new members
+	TeamTools    bool              // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
 	// CanRebuild gives the Lead hub_rebuild: the factory works on
 	// rig-roll's own checkout, and the server can build it.
 	CanRebuild bool
@@ -77,6 +79,8 @@ type Handover struct {
 
 // State is state.json.
 type State struct {
+	// Format is the number of the saved files' format (format.go).
+	Format  int                     `json:"format"`
 	Members map[string]*MemberState `json:"members"`
 	// Limits is the last reading of each Anthropic model's own usage
 	// limit, by provider/id (fallback.go).
@@ -120,6 +124,9 @@ type State struct {
 	// Clashes are the pairs of open tasks the Lead was told change the
 	// same files, by "T-1 T-2" (older first), with the files told (clash.go).
 	Clashes map[string][]string `json:"clashes,omitempty"`
+	// Damaged are the files in items/damaged/ the owner was told of on a
+	// card (damaged.go).
+	Damaged []string `json:"damaged,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
@@ -239,6 +246,7 @@ type Factory struct {
 	logMu             sync.Mutex // the decisions log: next id and append (declog.go)
 	ID, Name, Project string
 	opt               Options
+	lock              *hubLock // the folder's hub.lock (lock.go)
 	dir, work         string
 	git               bool
 
@@ -334,7 +342,7 @@ func DefDir(project string) string { return filepath.Join(project, ".rig-roll", 
 
 // Open loads a factory from its project folder and starts its engine. No
 // member's Pi is started until it is needed.
-func Open(opt Options) (*Factory, error) {
+func Open(opt Options) (_ *Factory, err error) {
 	f := &Factory{ID: opt.ID, Name: opt.Name, Project: opt.Project, opt: opt,
 		dir: filepath.Join(opt.Project, ".rig-roll"), items: map[string]*Item{},
 		wake: make(chan struct{}, 1), closed: make(chan struct{}),
@@ -351,6 +359,21 @@ func Open(opt Options) (*Factory, error) {
 		return nil, err
 	}
 	f.def = def
+	// Files from a newer rig-roll: nothing is written, not even the lock.
+	if _, err := readFormat(f.dir); err != nil {
+		return nil, err
+	}
+	if f.lock, err = takeLock(f.dir, opt.URL); err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			f.lock.release(f.dir)
+		}
+	}()
+	if err := (&upgrade{dir: f.dir}).run(); err != nil {
+		return nil, err
+	}
 	f.git = worktree.IsRepo(opt.Project)
 	f.work = opt.Project
 	if f.git {
@@ -388,6 +411,7 @@ func Open(opt Options) (*Factory, error) {
 	f.dropOrphanTurns()
 	f.watchOnce()
 	f.offerFolds()
+	f.offerDamaged()
 	f.saveState()
 	if holdEngine {
 		return f, nil
@@ -446,6 +470,7 @@ func (f *Factory) saveState() {
 		return
 	}
 	f.queueMoved()
+	f.st.Format = FileFormat
 	if err := store.WriteJSON(filepath.Join(f.dir, "state.json"), f.st); err != nil {
 		f.log.add(Event{Kind: "error", Text: "State could not be saved: " + err.Error()})
 	}
@@ -502,6 +527,7 @@ func (f *Factory) Close() {
 	f.saveState()
 	f.shut = true
 	f.mu.Unlock()
+	f.lock.release(f.dir)
 }
 
 // Reload reads the factory's definition again after a settings edit.
@@ -608,7 +634,7 @@ func (l *eventLog) add(e Event) Event {
 	dir := l.dir
 	l.mu.Unlock()
 	if e.kept() && dir != "" {
-		store.Append(filepath.Join(dir, e.Member+".events.jsonl"), e)
+		store.Append(filepath.Join(dir, eventsName(e.Member, monthOf(e.At))), e)
 	}
 	return e
 }
@@ -639,11 +665,10 @@ func (f *Factory) emit(e Event) Event { return f.log.add(e) }
 // loadEvents reads the last 2,000 events of every member so the live
 // session pane has its history after a restart.
 func (f *Factory) loadEvents() {
-	dir := filepath.Join(f.dir, "agents")
+	dir := agentLogs(f.dir)
 	var all []Event
 	for _, r := range f.roles {
-		lines, _ := store.Tail(filepath.Join(dir, r.Name+".events.jsonl"), 2000)
-		for _, line := range lines {
+		for _, line := range tailEvents(dir, r.Name, 2000) {
 			var e Event
 			if json.Unmarshal(line, &e) == nil {
 				all = append(all, e)
