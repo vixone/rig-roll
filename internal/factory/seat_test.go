@@ -110,6 +110,39 @@ func TestASeatWithARefusedFoldCanBeRemoved(t *testing.T) {
 	}
 }
 
+// An event of a removed seat that comes after its files moved (the scaling
+// loop's "Stopped Builder2-1" in the check that failed) goes to the moved
+// file and does not make the seat's file in agents/ again.
+func TestALateEventOfARemovedSeatFollowsItsFiles(t *testing.T) {
+	dir := builder2Team(t)
+	f := open(t, dir)
+	f.emit(Event{Kind: "note", Member: "builder2", Text: "before the move"})
+	if _, err := f.RemoveSeat("owner", "builder2", ""); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	f.scaleNote("builder2", "after the move")
+	f.mu.Unlock()
+	file := filepath.Join(dir, ".rig-roll", "agents", "builder2.events.jsonl")
+	gone(t, file)
+	b, err := os.ReadFile(filepath.Join(dir, ".rig-roll", "retired", "builder2", "agents", "builder2.events.jsonl"))
+	if err != nil || !strings.Contains(string(b), "before the move") || !strings.Contains(string(b), "after the move") {
+		t.Fatalf("the moved file: %v\n%s", err, b)
+	}
+
+	// Put back by hand, the seat writes to its own file again.
+	if err := os.Rename(filepath.Join(dir, ".rig-roll", "retired", "builder2", "worker"), filepath.Join(DefDir(dir), "workers", "builder2")); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	f.emit(Event{Kind: "note", Member: "builder2", Text: "back again"})
+	if b, _ := os.ReadFile(file); !strings.Contains(string(b), "back again") {
+		t.Fatalf("after it was put back: %q", b)
+	}
+}
+
 // A seat that is no near-copy keeps its notes in the retired folder.
 func TestRemoveASeatThatIsNoNearCopy(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement", "helper:verify")

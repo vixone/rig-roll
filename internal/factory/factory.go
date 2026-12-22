@@ -259,12 +259,7 @@ type Factory struct {
 	// scaleQuiet, set with mu held, makes the scaling loop skip its
 	// passes; a test that drives logHolds by hand sets it.
 	scaleQuiet bool
-	// scaleMu is held through a whole pass of the scaling loop, the
-	// stopping of copies included, and while a seat is retired: a copy
-	// the loop stops is done with (its last events written) before the
-	// seat's files move away.
-	scaleMu sync.Mutex
-	defErr  string
+	defErr     string
 	// leadWait is the answer channel of each Lead turn a run waits for;
 	// leadImgs the pictures sent with a turn; leadWake starts the Lead's
 	// queue (leadq.go). Guarded by mu.
@@ -507,6 +502,9 @@ func (f *Factory) Reload() error {
 	f.mu.Lock()
 	f.def = def
 	dropped := f.buildRoles()
+	for _, r := range f.roles {
+		f.log.restore(r.Name)
+	}
 	for _, m := range f.members {
 		m.mu.Lock()
 		m.needRestart = true
@@ -563,6 +561,37 @@ type eventLog struct {
 	events []Event
 	subs   map[chan struct{}]struct{}
 	dir    string
+
+	// fileMu is held while an event is written to its member's file and
+	// while a retired seat's files move. retired gives, by member, the
+	// folder a retired seat's files moved to: an event that comes late (the
+	// scaling loop's note, a stopped copy's last words) goes there and does
+	// not make the seat's file in agents/ again.
+	fileMu  sync.Mutex
+	retired map[string]string
+}
+
+// retire runs move, which moves a member's files into dir, while no event is
+// written, and sends the member's later events to dir.
+func (l *eventLog) retire(member, dir string, move func() error) error {
+	l.fileMu.Lock()
+	defer l.fileMu.Unlock()
+	if err := move(); err != nil {
+		return err
+	}
+	if l.retired == nil {
+		l.retired = map[string]string{}
+	}
+	l.retired[member] = dir
+	return nil
+}
+
+// restore sends a member's events to its file in agents/ again: the seat is
+// in the team (put back by hand, or its removal failed).
+func (l *eventLog) restore(member string) {
+	l.fileMu.Lock()
+	delete(l.retired, member)
+	l.fileMu.Unlock()
 }
 
 const keepEvents = 6000
@@ -599,7 +628,12 @@ func (l *eventLog) add(e Event) Event {
 	dir := l.dir
 	l.mu.Unlock()
 	if e.kept() && dir != "" {
+		l.fileMu.Lock()
+		if to := l.retired[e.Member]; to != "" {
+			dir = to
+		}
 		store.Append(filepath.Join(dir, e.Member+".events.jsonl"), e)
+		l.fileMu.Unlock()
 	}
 	return e
 }

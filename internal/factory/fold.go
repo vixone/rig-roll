@@ -154,9 +154,7 @@ func (f *Factory) fold(near, into string) error {
 // and counts leave the state; and the definition is read again, so the
 // blueprint and the Lead's member list no longer have it. Nothing is
 // deleted. The Team size log keeps its old lines with the name.
-func (f *Factory) retireSeat(name, into string, raise bool) error {
-	f.scaleMu.Lock() // a pass stopping one of its copies finishes first
-	defer f.scaleMu.Unlock()
+func (f *Factory) retireSeat(name, into string, raise bool) (err error) {
 	f.mu.Lock()
 	var stop []*Member
 	if r := f.role(name); r != nil {
@@ -195,15 +193,25 @@ func (f *Factory) retireSeat(name, into string, raise bool) error {
 		return err
 	}
 	agents := filepath.Join(f.dir, "agents")
-	entries, _ := os.ReadDir(agents)
-	for _, e := range entries {
-		n := e.Name()
-		if strings.HasPrefix(n, name+".") || strings.HasPrefix(n, name+"-") && isCopyFile(n, name) {
-			if err := move(filepath.Join(agents, n), filepath.Join(retired, "agents", n)); err != nil {
-				return err
+	if err := f.log.retire(name, filepath.Join(retired, "agents"), func() error {
+		entries, _ := os.ReadDir(agents)
+		for _, e := range entries {
+			n := e.Name()
+			if strings.HasPrefix(n, name+".") || strings.HasPrefix(n, name+"-") && isCopyFile(n, name) {
+				if err := move(filepath.Join(agents, n), filepath.Join(retired, "agents", n)); err != nil {
+					return err
+				}
 			}
 		}
+		return nil
+	}); err != nil {
+		return err
 	}
+	defer func() {
+		if err != nil {
+			f.log.restore(name) // the seat stays
+		}
+	}()
 	f.mu.Lock()
 	if ms := f.st.Members[name]; ms != nil {
 		store.WriteJSON(filepath.Join(retired, "state.json"), ms)

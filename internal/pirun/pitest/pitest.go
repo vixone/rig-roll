@@ -67,6 +67,9 @@ type Rule struct {
 	// Model, when set, is the only model (provider/id) the rule answers on.
 	Model string `json:"model,omitempty"`
 	Write *Write `json:"write,omitempty"`
+	// LingerMs holds the moment at a turn's end in which Pi refuses a steer
+	// ("not running") and a prompt ("already") alike.
+	LingerMs int `json:"lingerMs,omitempty"`
 }
 
 // Write makes the fake write a file during its turn.

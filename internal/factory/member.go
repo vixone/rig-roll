@@ -957,7 +957,7 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 	}
 	// A turn ends in Pi a moment after its last event: a steer can find the
 	// turn over ("not running") and a prompt the turn still on ("already").
-	// Each refusal sends the other kind, a few times at most.
+	// Each refusal sends the other kind, for a second at most.
 	typ := "prompt"
 	if working {
 		typ = "steer"
@@ -966,7 +966,7 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 	var err error
 	for flips := 0; ; flips++ {
 		resp, err = p.Call(ctx, cmd(typ))
-		if err == nil || flips >= 6 {
+		if err == nil || flips >= 100 {
 			break
 		}
 		if typ == "steer" && strings.Contains(err.Error(), "not running") {
@@ -981,7 +981,9 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 		} else {
 			break
 		}
-		time.Sleep(time.Duration(flips) * 10 * time.Millisecond)
+		if flips > 0 {
+			time.Sleep(10 * time.Millisecond)
+		}
 	}
 	if err != nil {
 		if typ == "prompt" || !working {
