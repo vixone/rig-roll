@@ -125,9 +125,12 @@ func TestRuleAOnTheBoardAMoveThatStopsAStageAsksFirst(t *testing.T) {
 	if code != 200 || !strings.Contains(out["result"].(string), "was stopped") {
 		t.Fatalf("%d %v", code, out)
 	}
-	for _, task := range f.BusyWith() {
-		if task == "T-1" {
-			t.Fatal("the copy still holds the task")
+	// The Lead may send the task on at once, and a copy then takes it for
+	// its next stage: only a copy that holds it while it still waits on
+	// the Lead was not let go.
+	for who, task := range f.BusyWith() {
+		if task == "T-1" && laneOnBoard(t, e, fid, "T-1") == factory.LaneLead {
+			t.Fatalf("%s still holds the task", who)
 		}
 	}
 }

@@ -308,6 +308,10 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 		from = "old"
 	}
 	f.logMove(MoveLine{Task: it.ID, From: from, To: to, Who: who, Why: it.LaneWhy, Gen: it.Gen})
+	if to == LaneDone {
+		// Notes that waited for this task end with it.
+		go f.notesEnded(it.ID)
+	}
 }
 
 // stampCard notes on the run's open card the count it belongs to, so an
