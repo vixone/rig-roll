@@ -29,9 +29,12 @@ var ExtraTools = map[string][]string{
 }
 
 // WebToolNames are the tools pi-web-access registers that the extra "web"
-// gives: search, page fetch, stored results, and the loader that turns
-// them on when Pi starts them inactive. Its source_check is left out.
-var WebToolNames = []string{"web_search", "fetch_content", "get_search_content", "web_enable"}
+// gives: search, source check, page fetch, stored results, and the loader
+// that turns them on when Pi starts them inactive. The loader turns on all
+// of the package's tools or none: one left out of a member's --tools makes
+// it fail with "Cannot enable unavailable tools", so every one is listed
+// (T-107). A name a version of the package lacks does no harm in --tools.
+var WebToolNames = []string{"web_search", "source_check", "fetch_content", "get_search_content", "web_enable"}
 
 // extraOrder is the order extras are listed in, for stable arguments.
 var extraOrder = []string{"browser", "checks", "git", "design", "writing", "web"}
