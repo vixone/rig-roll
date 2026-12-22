@@ -113,6 +113,9 @@ type Decision struct {
 	Auto       bool     `json:"auto,omitempty"` // auto mode answered it
 	// Withdrawn: the task was stopped and the card closed, not answered.
 	Withdrawn bool `json:"withdrawn,omitempty"`
+	// Failed marks a merge card opened because git refused the merge
+	// (mergefail.go): Yes tries again, Other sends it back to the Builder.
+	Failed bool `json:"failed,omitempty"`
 	// To is "lead" while the Lead holds a member's question in auto mode;
 	// empty when the card waits on the owner.
 	To string `json:"to,omitempty"`
@@ -834,7 +837,7 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 		f.mu.Unlock()
 		return "", answeredBy(d, "lead")
 	}
-	if d.Kind != "ask" || d.To != "lead" {
+	if d.Kind != "ask" && !(d.Kind == "merge" && d.Failed) || d.To != "lead" {
 		f.mu.Unlock()
 		return "", errors.New("This card is not waiting on the Lead. To answer or pass it on for the owner anyway, use team_card (action answer or pass, with a reason).")
 	}
@@ -1110,6 +1113,9 @@ func (f *Factory) waiting() []Waiting {
 			switch d.Kind {
 			case "merge":
 				kind = "Merge"
+				if d.Failed {
+					kind = "Merge failed"
+				}
 			case "ask":
 				kind = "Question from " + f.memberName(d.From)
 			case "talk":

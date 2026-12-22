@@ -19,6 +19,7 @@ import (
 
 	"rigroll/internal/hub"
 	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/worktree"
 )
 
 func TestMain(m *testing.M) { pitest.Main(m) }
@@ -26,7 +27,7 @@ func TestMain(m *testing.M) { pitest.Main(m) }
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
-	cmd.Dir = dir
+	cmd.Dir, cmd.Env = dir, worktree.Env()
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
