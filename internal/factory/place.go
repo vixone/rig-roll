@@ -7,7 +7,7 @@ import (
 )
 
 // Where each open task stands, in one place: the Lead's task_list, the
-// page's list of tasks and the Team size list all read it, so the three
+// page's list of tasks and the Scaling list all read it, so the three
 // always say the same thing (T-71).
 //
 // A task has started once its run left the "start" step. A started task is

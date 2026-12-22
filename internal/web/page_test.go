@@ -91,10 +91,10 @@ func jsString(s string) string {
 	return "`" + r.Replace(s) + "`"
 }
 
-func TestTeamModelsWarnsWhenReviewAndBuildShareAProvider(t *testing.T) {
+func TestMembersWarnsWhenReviewAndBuildShareAProvider(t *testing.T) {
 	src := pageScript(t)
 	if !strings.Contains(src, "reviews on the same provider") {
-		t.Fatal("the warning is gone from Team models")
+		t.Fatal("the warning is gone from Members")
 	}
 }
 
@@ -563,7 +563,7 @@ console.log(notesNewestFirst(list).map((n) => n.id).join(' ') + ' | ' + list.map
 
 func TestSettingsWindowScrollsInside(t *testing.T) {
 	src := pageScript(t)
-	for _, want := range []string{"id: 'set-body'", "height: min(760px, 90vh)", "S.settingsTop = true", "document.documentElement.style.overflow"} {
+	for _, want := range []string{"id: 'set-body'", "width: min(1120px, 100%); height: min(820px, 100%)", "S.settingsTop = true", "document.documentElement.style.overflow"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
@@ -637,11 +637,10 @@ console.log([ids('opus'), ids('opsu'), ids('Opus 4.5'), ids('sonet'), ids('cs45'
 }
 
 // T-75: a model's details have a dot only between the parts there are, the
-// context reads 1M or 1.5M rather than 1000k, and Team models' quick buttons
-// show the provider only where two would read the same.
+// context reads 1M or 1.5M rather than 1000k.
 func TestModelDetailsSizesAndLabels(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "shortModel") + fn(t, src, "modelLabels") + fn(t, src, "tokensText") + fn(t, src, "modelDetails") + `
+	js := fn(t, src, "shortModel") + fn(t, src, "tokensText") + fn(t, src, "modelDetails") + `
 const d = (name, mo) => modelDetails(name, mo).flat().join('');
 console.log([
   d('', { contextWindow: 200000, input: ['text', 'image'] }),
@@ -649,14 +648,13 @@ console.log([
   d('Claude Opus 5', { contextWindow: 1000000 }),
   d(['Claude ', 'Opus'], { input: ['image'] }),
   tokensText(1000000), tokensText(1500000), tokensText(200000), tokensText(999999), tokensText(0),
-  modelLabels(['anthropic/claude-opus-4', 'bedrock/claude-opus-4', 'openai/gpt-5', '']).join(','),
 ].join(' | '));
 `
-	want := "200k · images |  | Claude Opus 5 · 1M | Claude Opus · images | 1M | 1.5M | 200k | 1M | 0k | anthropic/claude-opus-4,bedrock/claude-opus-4,gpt-5,Pi default"
+	want := "200k · images |  | Claude Opus 5 · 1M | Claude Opus · images | 1M | 1.5M | 200k | 1M | 0k"
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
-	for _, want := range []string{"modelDetails(markMatch(r.mo.name || '', r.nameIdx), r.mo)", "chipText = modelLabels(chips)", "}, chipText[ci]); })"} {
+	for _, want := range []string{"modelDetails(markMatch(r.mo.name || '', r.nameIdx), r.mo)"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
@@ -810,7 +808,7 @@ console.log(cases.map((m) => scaleStatus(m)).concat([scaleStatus(cases[1], true)
 		"No copy is running. One starts when work comes. rig-roll is deciding. Held by the team cap: 6 of 6 copies run.",
 		"No copy is running. One starts when work comes. rig-roll is deciding, but Lowest and Highest are both 1, so it stays at 1. Raise Highest to let it scale.",
 		"The Lead always runs as one.",
-		"No copy is running. One starts when work comes. Scaling is switched off for the team, so it stays at Lowest (0). The Scaling switch is at the top of Settings, Team size.",
+		"No copy is running. One starts when work comes. Scaling is switched off for the team, so it stays at Lowest (0). The Scaling switch is at the top of Settings, Scaling.",
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -851,7 +849,7 @@ console.log(out.join('\n'));
 		`{"hi":"Highest must be at least 1."}`,
 		`{"hi":"Highest must be at least Lowest."}`,
 		`{"hi":"Type a whole number."}`,
-		`{"n":"The team cap is 6 copies, the Lead included, so at most 5 here. Raise the team cap in Settings, Team size."}`,
+		`{"n":"The team cap is 6 copies, the Lead included, so at most 5 here. Raise the team cap in Settings, Scaling."}`,
 		`{"n":"A fixed number is 0 or more."}`,
 		`{"n":"Type a whole number."}`,
 		`{"note":"The team cap allows at most 5 here, so Highest 9 is never reached."}`,
@@ -870,9 +868,10 @@ console.log(out.join('\n'));
 	}
 }
 
-// The scale control's markup and words: two choices in a radio group, one
-// Save for the whole control, the Lead's one line, and Team size with the
-// switch, the limits and How this works. Its text goes in as text.
+// The scale control's markup and words: two choices in a radio group, no
+// Save button (a change is sent a moment after the last one), the Lead's
+// one line, and Scaling with the switch, the team cap, the idle stop and
+// How this works. Its text goes in as text.
 func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
@@ -883,17 +882,23 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 		"h('span', null, 'depending on how much work waits.')",
 		"'Lowest copies stay up even when idle. Highest is the most rig-roll will start.'",
 		"'Always run',", "'copies until you switch back to ' + SCALE_DECIDES + '.'",
-		"btn('Save', 'Save how many copies of ' + mem.displayName + ' run', () => saveScale(mem), !changed || bad, true)",
-		"'Undo changes'", "'Not saved yet.'", "'Last change: ' + mem.scaleWhy",
+		"soon('scale-' + mem.name, () => {", "&& !scaleBad(now, scaleChecks(now, (S.fac || {}).teamCap || 0))) saveScale(mem); }, 600);",
+		"'Not saved: it is sent once the field above is right.'", "btn('Take it back', 'Take the change back', () => undoScale(mem))",
+		"btn('No', 'No, keep it as it is', () => undoScale(mem))", "'Last change: ' + mem.scaleWhy",
 		"if (e.data && e.data.confirm) S.scaleAsk", "btn('Yes', 'Yes, fix it past Highest', () => saveScale(mem, true))",
 		"'The Lead always runs as one.'", "if (mem.lead) return h('span', { class: 'scale-status'",
-		"board ? null : copyChips(mem, pad),", "openTeamSize(mem.name)", "scaleEditor(m, 'size')",
-		"id: 'scale-switch', checked: !!sg.enabled, onchange: (ev) => patchConfig({ scaling: ev.target.checked })",
+		"board ? null : copyChips(mem, pad),", "openSeatCopies(mem.name)", "scaleEditor(m, 'size')",
+		"setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) })",
 		"'How this works'", "h('details', { id: 'scale-help'", "limitFields(f).map(",
-		"cfgInput('cfg-cap'", "cfgInput('cfg-idle'", "cfgInput('cfg-slow'", "cfgInput('cfg-limit'",
+		"cfgStep({ id: 'cfg-cap'", "cfgStep({ id: 'cfg-idle'", "cfgInput('cfg-slow'", "cfgInput('cfg-limit'",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
+		}
+	}
+	for _, gone := range []string{"btn('Save', 'Save how many copies", "'Undo changes'", "'Not saved yet.'"} {
+		if strings.Contains(src, gone) {
+			t.Errorf("the scale control still has %q", gone)
 		}
 	}
 	if regexp.MustCompile(`innerHTML[^;\n]*(scaleStatus|scaleChoice|scaleWhy|hold\.wait|ask\.text|d\.err|chk\[)`).MatchString(src) {
@@ -930,17 +935,20 @@ func TestThePageNeverSaysPin(t *testing.T) {
 	}
 }
 
-// The top bar's scaling sign opens Team size, Factory config and Team size
-// have the switch, and the sign's words go in as text.
+// The top bar's scaling sign opens Scaling, which has the one switch, and
+// the sign's words go in as text.
 func TestThePageShowsTheScalingSign(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
 		"id: 'scale-sign'", "onclick: () => openSettings('scale')", "f.scaling.text)", "title: f.scaling.hint",
-		"id: 'cfg-scaling'", "patchConfig({ scaling: ev.target.checked })", "id: 'scale-state'", "id: 'scale-switch'",
+		"patchConfig({ scaling: on })", "id: 'scale-state'", "id: 'scale-switch'",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
+	}
+	if strings.Contains(src, "cfg-scaling") || strings.Count(src, "patchConfig({ scaling:") != 1 {
+		t.Error("the Scaling switch is on more than one page")
 	}
 	if regexp.MustCompile(`innerHTML[^;\n]*(scaling\.text|scaling\.hint|sg\.text|sg\.hint)`).MatchString(src) {
 		t.Error("the scaling sign is put in as HTML")
@@ -953,9 +961,9 @@ func TestThePageShowsScaling(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
 		"board ? null : copyChips(mem, pad),", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
-		"['scale', 'Team size']", "case 'scale': return { body: setScale() };", "if (page === 'scale') loadScale();",
+		"['scale', 'Scaling']", "['members', 'Members']", "case 'scale': return { body: setScale() };", "case 'members': return { body: setMembers() };", "if (S.settings === 'scale' || S.settings === 'members') loadScale();",
 		"'/waiting/' + encodeURIComponent(wait) + '/now'",
-		"cfgCap: { teamCap:", "cfgIdle: { idleMinutes:", "cfgSlow: { slowAtPercent:",
+		"patch: (n) => ({ teamCap: n })", "patch: (n) => ({ idleMinutes: n })", "cfgSlow: { slowAtPercent:",
 		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
 	} {
 		if !strings.Contains(src, want) {
@@ -1089,8 +1097,8 @@ func TestNumberFieldsHaveNoBrowserSpinner(t *testing.T) {
 	for _, want := range []string{
 		"const num = (k, label, min, on, max) => numField(",
 		"num('n', 'Fixed number of copies of ' + mem.displayName, '0', fixed, cap > 0 ? String(cap - 1) : null)",
-		"cfgInput('cfg-cap', String(f.teamCap || 6), 'cfgCap', '6', { label: 'Team cap', min: '1' })",
-		"'cfgIdle', '10', { label: 'Stop idle copies after (minutes)', min: '0', step: 'any' })",
+		"cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap || 6, label: 'Team cap', unit: 'copies', min: 1,",
+		"cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: idle, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true,",
 		"'cfgSlow', '80', { label: 'Slow down at (% of the daily limit)', min: '1', max: '100' })",
 		"'cfgLimit', '10', { label: 'Spend limit (USD per day)', min: '0', step: 'any' })",
 		"'cfgHandover', '175000', { label: 'Fresh start at (tokens)', min: '0', buttons: false })",
@@ -1480,9 +1488,15 @@ func TestFactoryConfigFieldsHaveLabels(t *testing.T) {
 			t.Errorf("setFactory lacks %q", want)
 		}
 	}
-	for _, id := range []string{"cfg-cap", "cfg-idle", "cfg-slow", "cfg-limit"} {
+	for _, id := range []string{"cfg-slow", "cfg-limit"} {
 		if !strings.Contains(fn(t, src, "limitFields"), "['"+id+"',") {
 			t.Errorf("limitFields lacks %s", id)
+		}
+	}
+	// The team cap and the idle stop are on Scaling, each named by its row's label.
+	for _, id := range []string{"cfg-cap", "cfg-idle"} {
+		if !strings.Contains(fn(t, src, "setScale"), "forId: '"+id+"'") {
+			t.Errorf("setScale has no labelled row for %s", id)
 		}
 	}
 }
@@ -1551,15 +1565,20 @@ func TestTheMergeCardSaysARestartStoppedTheCheck(t *testing.T) {
 const S = { fac: { check: 'go test ./...' }, fid: 'f' };
 console.log(checkBox({}, { id: 'T-1', checkStopped: true }, true));
 console.log('|' + checkBox({ check: { ok: true, command: 'true', seconds: 1, commit: 'abc' } }, { id: 'T-1' }, true));
+console.log('|' + checkBox({}, { id: 'T-1', checking: true, checkStopped: true }, true));
 `
 	out := node(t, js)
-	parts := strings.SplitN(out, "|", 2)
+	parts := strings.SplitN(out, "|", 3)
 	want := "The check was stopped by a restart. Press Run the check again to run it again."
 	if !strings.Contains(parts[0], want) {
 		t.Fatalf("the stopped card lacks the line: %s", parts[0])
 	}
 	if strings.Contains(parts[1], "stopped by a restart") {
 		t.Fatalf("a finished check shows the line: %s", parts[1])
+	}
+	// T-123: while the second run after a restart runs, the card says so.
+	if !strings.Contains(parts[2], "Running the check again after the restart.") || strings.Contains(parts[2], "stopped by a restart") {
+		t.Fatalf("the second run's card: %s", parts[2])
 	}
 }
 

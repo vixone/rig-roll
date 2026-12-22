@@ -327,6 +327,8 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		branches = append(branches, s.branch)
 	}
 	var c *worktree.Candidate
+	f.checkJobs.Add(1) // a rebuild waits for the shared check too
+	defer f.checkJobs.Add(-1)
 	r := f.runCheckOn(it.ID, command, true, func(dir string) (string, []string, error) {
 		var err error
 		if c, err = worktree.BuildCandidate(f.Project, dir, base, branches); err != nil {

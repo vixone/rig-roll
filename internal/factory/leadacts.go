@@ -77,10 +77,10 @@ func (f *Factory) LeadAnswer(card, answer, text string, confirm bool) (string, e
 	return "Answered " + card + ".", nil
 }
 
-// LeadPass passes a card on to the owner (team_card pass): a member's
-// question the Lead holds goes to the owner; any other card waits on the
-// owner already.
-func (f *Factory) LeadPass(card string) (string, error) {
+// LeadPass passes a card on to the owner (team_card pass): a card the Lead
+// holds in auto mode goes to the owner with the Lead's reason; any other
+// card waits on the owner already.
+func (f *Factory) LeadPass(card, reason string) (string, error) {
 	card = strings.TrimSpace(card)
 	f.mu.Lock()
 	_, d := f.findDecision(card)
@@ -95,7 +95,10 @@ func (f *Factory) LeadPass(card string) (string, error) {
 		}
 		return card + " waits on the owner already.", nil
 	}
-	return f.CardAnswer(f.def.Foreman, card, "owner", "")
+	if strings.TrimSpace(reason) == "" {
+		return "", errors.New("Say why the owner must decide this: hand a card on only with a reason.")
+	}
+	return f.CardAnswer(f.def.Foreman, card, "owner", reason)
 }
 
 // AskApproval raises an approve card for an action the Lead asked for that
@@ -309,7 +312,7 @@ func (f *Factory) SetItemStateBy(id, state, who, reason string) error {
 	return f.SetItemState(id, state)
 }
 
-// SetBoundsBy is SetBounds with who in the Team size note ("the Lead:
+// SetBoundsBy is SetBounds with who in the Scaling note ("the Lead:
 // reason").
 func (f *Factory) SetBoundsBy(role string, lowest, highest int, who string) error {
 	return f.setBounds(role, lowest, highest, who)
