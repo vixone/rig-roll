@@ -17,6 +17,10 @@ const idleFailWords = "The handover note failed, so the session was kept. It is 
 // an idle fresh start is sent.
 var beforeIdleNote = func(m *Member) {}
 
+// afterIdleStats is a test seam: called after an idle fresh start read the
+// context size, before it decides on a note.
+var afterIdleStats = func(m *Member) {}
+
 // idleFresh reads the context size after a turn and, when the copy is on
 // its role's own chat session and at or past the limit, starts it fresh
 // now. It does nothing while the team is held by the daily limit, once a
@@ -37,22 +41,24 @@ func (m *Member) idleFresh() {
 		return
 	}
 	defer m.askMu.Unlock()
-	// The copy counts as working from here, so a rebuild never cuts the
-	// note (Busy, drainStages).
-	m.mu.Lock()
-	m.idleNote = true
-	m.mu.Unlock()
+	m.refreshStats()
+	afterIdleStats(m)
+	if m.Busy() || !m.overThreshold() {
+		return
+	}
+	// Only a note that will be written counts as working (Busy,
+	// drainStages): reading the context size is no stage, and a rebuild
+	// must not wait for it. The claim and the look at the drain happen
+	// under f.mu, so a drain either counts the note or stops it here.
+	if !m.claimIdleNote() {
+		return
+	}
 	defer func() {
 		m.mu.Lock()
 		m.idleNote = false
 		m.mu.Unlock()
 		f.changed()
 	}()
-	m.refreshStats()
-	// Looked at again: the drain or a close may have begun meanwhile.
-	if !m.idleScope() || m.Busy() || !m.overThreshold() {
-		return
-	}
 	beforeIdleNote(m)
 	if err := m.freshSaying(idleFreshWords); err != nil {
 		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: idleFailWords + ". " + err.Error()})
@@ -67,8 +73,34 @@ func (m *Member) idleScope() bool {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	return m.idleScopeLocked()
+}
+
+// idleScopeLocked is idleScope's rule. Call with f.mu held.
+func (m *Member) idleScopeLocked() bool {
+	f := m.f
 	return !f.shut && !f.drain && !f.overLimit() && f.st.Config.handoverAt() > 0 &&
 		m.sessKey() == f.chatSession(m.Name)
+}
+
+// claimIdleNote marks the copy as writing its idle handover note, when
+// an idle fresh start may still happen (idleScope), in one step under
+// f.mu with drainStages and Busy. It reports whether it did.
+func (m *Member) claimIdleNote() bool {
+	f := m.f
+	if f.isClosed() {
+		return false
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !m.idleScopeLocked() {
+		return false
+	}
+	m.mu.Lock()
+	m.idleNote = true
+	m.mu.Unlock()
+	f.changed()
+	return true
 }
 
 // idleNoting says whether the copy writes a handover note in idle time.
