@@ -253,8 +253,8 @@ type Factory struct {
 	dir, work         string
 	git               bool
 
-	// yamlMu keeps two edits of factory.yaml from overwriting each other;
-	// it is taken before mu.
+	// yamlMu keeps two edits of the definition (factory.yaml, a worker.md)
+	// from overwriting each other; it is taken before mu.
 	yamlMu  sync.Mutex
 	mu      sync.Mutex
 	notesMu sync.Mutex
