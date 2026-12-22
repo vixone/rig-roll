@@ -350,7 +350,11 @@ func (f *Factory) leadLoop() {
 		if lead == nil {
 			res.err = errors.New("this factory has no Lead")
 		} else {
-			res.reply, res.aborted, res.err = lead.askTurn(turnHeader(&turn)+team+turn.Prompt+line, images, turn.ReplyTo, turn.Task, activityOf(&turn))
+			stage := ""
+			if turn.Kind == "stage" {
+				stage = turn.Task
+			}
+			res.reply, res.aborted, res.err = lead.askTurn(turnHeader(&turn)+team+turn.Prompt+line, images, turn.ReplyTo, turn.Task, stage, activityOf(&turn))
 		}
 		if res.err == errClosed || f.isClosed() {
 			return // the turn stays in the queue and runs after the restart

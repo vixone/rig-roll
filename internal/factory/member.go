@@ -80,6 +80,9 @@ type Member struct {
 	// loop took the copy out of the team, so its Pi never starts again.
 	turnEnd time.Time
 	gone    bool
+	// cut is set when the copy's Pi ended in the middle of a turn, until the
+	// next request (askLocked).
+	cut bool
 	// noting is set while the copy writes a handover note (freshLocked);
 	// idleNote while it starts fresh in idle time, so a rebuild waits.
 	// Guarded by mu.
@@ -457,7 +460,7 @@ func (m *Member) exited(p *pirun.Proc) {
 	m.proc = nil
 	m.turnEnd = time.Now()
 	if m.busy {
-		m.busy = false
+		m.busy, m.cut = false, true
 		close(m.idle)
 	}
 	if closing {
@@ -755,11 +758,12 @@ func (m *Member) refreshStats() {
 // ask sends the member one request from the engine and waits until it has
 // finished. It returns the member's last message.
 func (m *Member) ask(text string) (reply string, aborted bool, err error) {
-	return m.askWith(text, nil)
+	return m.askWith(text, nil, "")
 }
 
-// askWith is ask with pictures sent along in the same prompt.
-func (m *Member) askWith(text string, images []Image) (reply string, aborted bool, err error) {
+// askWith is ask with pictures sent along in the same prompt. stage is the
+// task whose stage's turn this is, or "" (askLocked).
+func (m *Member) askWith(text string, images []Image, stage string) (reply string, aborted bool, err error) {
 	m.askMu.Lock()
 	defer m.askMu.Unlock()
 	if m.overThreshold() {
@@ -767,13 +771,14 @@ func (m *Member) askWith(text string, images []Image) (reply string, aborted boo
 			return "", false, err
 		}
 	}
-	return m.askLocked(text, images)
+	return m.askLocked(text, images, stage)
 }
 
 // askTurn is one turn of the Lead's queue (leadq.go). A fresh start, when
 // the context is too full, comes before the turn, never inside it. task is
-// the task the turn is for; replyTo the task its answer is shown in.
-func (m *Member) askTurn(text string, images []Image, replyTo, task, activity string) (reply string, aborted bool, err error) {
+// the task the turn is for; replyTo the task its answer is shown in; stage
+// the task again when the turn works its stage, else "".
+func (m *Member) askTurn(text string, images []Image, replyTo, task, stage, activity string) (reply string, aborted bool, err error) {
 	m.askMu.Lock()
 	defer m.askMu.Unlock()
 	// The context size as it is after the last turn, not as last read.
@@ -790,10 +795,13 @@ func (m *Member) askTurn(text string, images []Image, replyTo, task, activity st
 	}
 	m.mu.Unlock()
 	defer func() { m.mu.Lock(); m.activity = ""; m.mu.Unlock() }()
-	return m.askLocked(text, images)
+	return m.askLocked(text, images, stage)
 }
 
-func (m *Member) askLocked(text string, images []Image) (reply string, aborted bool, err error) {
+// askLocked sends one prompt and waits for its answer. For a stage's turn
+// (stage is its task) the prompt gets the stage's brief when the session it
+// goes to does not have it: any fresh start has happened by now (asking.go).
+func (m *Member) askLocked(text string, images []Image, stage string) (reply string, aborted bool, err error) {
 	limitRetried := false
 	for tries := 0; ; tries++ {
 		if err := m.ensure(); err != nil {
@@ -818,12 +826,13 @@ func (m *Member) askLocked(text string, images []Image) (reply string, aborted b
 			continue
 		}
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
+		m.cut = false
 		done := m.idle
 		m.mu.Unlock()
 		m.pickModel(p)
 		m.f.emitMember(m)
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		cmd := map[string]any{"type": "prompt", "message": text}
+		cmd := map[string]any{"type": "prompt", "message": m.f.withBrief(m, stage, text)}
 		if len(images) > 0 {
 			cmd["images"] = images
 		}
@@ -837,6 +846,7 @@ func (m *Member) askLocked(text string, images []Image) (reply string, aborted b
 			}
 			return "", false, err
 		}
+		m.f.briefGiven(m, stage)
 		var d struct{ Disposition string }
 		json.Unmarshal(resp.Data, &d)
 		if d.Disposition == "handled" {
@@ -853,6 +863,12 @@ func (m *Member) askLocked(text string, images []Image) (reply string, aborted b
 			return "", false, errClosed
 		}
 		m.mu.Lock()
+		if m.cut {
+			// Its Pi ended in the turn: that also closes done, so the select
+			// above may see either first.
+			m.mu.Unlock()
+			return "", false, ErrEnded
+		}
 		said, failed, aborted := m.lastText, m.lastErr, m.aborted
 		model := ""
 		if m.liveModel != nil {
@@ -1092,7 +1108,7 @@ func (m *Member) freshSaying(say string) error {
 		m.mu.Lock()
 		m.noting = true
 		m.mu.Unlock()
-		reply, aborted, err := m.askLocked(HandoverPrompt, nil)
+		reply, aborted, err := m.askLocked(HandoverPrompt, nil, "")
 		m.mu.Lock()
 		m.noting = false
 		m.mu.Unlock()

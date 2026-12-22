@@ -780,7 +780,9 @@ on the mission.
   lane, and the copy stays with the task. Once none of the stage's
   questions is open, rig-roll gives the answers as the stage's next turn,
   in the same session; the last message of the turn that leaves no question
-  behind is the hand-over. An answer that comes while the asking turn still
+  behind is the hand-over. When a fresh start came between, the new session
+  has only a handover note, so that turn also brings the stage's brief, word
+  for word as it was sent. An answer that comes while the asking turn still
   runs waits for that turn to end; it is never steered in. A card closed
   without an answer is told as such, and the stage goes on. Meanwhile the
   task's line reads "Waiting for the Lead's answer on D-4." or "Waiting for

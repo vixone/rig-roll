@@ -772,8 +772,15 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 		if answer != "yes" && answer != "no" && answer != "other" {
 			return "", errors.New("The answer is yes, no, other (with your own words in text), or owner to pass the question on to the owner.")
 		}
+		f.mu.Lock()
+		it, d := f.findDecision(card)
+		inStage := d != nil && stageTakes(it, d)
+		f.mu.Unlock()
 		if err := f.answer("lead", card, answer, text, false); err != nil {
 			return "", err
+		}
+		if inStage {
+			return "Answered " + card + ". Your answer starts the next turn of the stage it was asked in.", nil
 		}
 		return "Answered " + card + ". The member who asked gets your answer as a message.", nil
 	}

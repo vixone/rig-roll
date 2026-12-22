@@ -81,9 +81,43 @@ func stageTakes(it *Item, d *Decision) bool {
 	return d.Stage != "" && r != nil && r.Step == "work" && r.Stage == d.Stage && it.State != "done" && r.Paused != "closed"
 }
 
-// noAsk ends a stage's wait: it was stopped, moved or starts again. The
-// answers it has not had go into its next brief.
-func (r *Run) noAsk() { r.Asking, r.Told = false, nil }
+// noAsk ends a stage's wait: it was stopped, moved, handed over or starts
+// again. The answers it has not had go into its next brief.
+func (r *Run) noAsk() { r.Asking, r.Told, r.Brief, r.BriefIn = false, nil, "", "" }
+
+// withBrief is a prompt for m as it is sent: the turn that brings a stage's
+// answers also brings the stage's brief when m's session does not have it,
+// since a fresh start keeps only a short handover note. Every other prompt
+// stays as it is.
+func (f *Factory) withBrief(m *Member, task, text string) string {
+	if task == "" {
+		return text
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	it := f.items[task]
+	if it == nil || it.Run == nil || !it.Run.Asking || it.Run.Brief == "" || it.Run.BriefIn == m.sess().ID {
+		return text
+	}
+	return text + "\n\nYou are in a fresh session that does not have the stage's brief, so here it is again as it was sent. Do not start over: go on from your handover note and from what is in the folder.\n\n" + it.Run.Brief
+}
+
+// briefGiven notes that m's session has the brief of the task's stage now:
+// Pi took a prompt of the stage, which was the brief, brought it along or
+// went to a session that has it.
+func (f *Factory) briefGiven(m *Member, task string) {
+	if task == "" {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	it := f.items[task]
+	if it == nil || it.Run == nil || !it.Run.Fresh || it.Run.BriefIn == m.sess().ID {
+		return
+	}
+	it.Run.BriefIn = m.sess().ID
+	f.saveItem(it)
+}
 
 // askWait says what a stage waits for between two turns, in the words of
 // the task's line, and who must answer: "lead", or "you" when a question
@@ -202,7 +236,8 @@ func toldAnswers(it *Item) {
 }
 
 // answersPrompt is the next turn of a stage that waited for its questions.
-// The member has the stage's brief in the same session. Call with f.mu held.
+// withBrief adds the stage's brief when the member's session lacks it. Call
+// with f.mu held.
 func (f *Factory) answersPrompt(it *Item, s *ofs.Stage, wi *Item, answers []string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s: %s\n\nThe stage %q (%s) waited for your question and goes on now.\n\n", it.ID, it.Title, s.Name, wi.ID)

@@ -43,6 +43,11 @@ type Run struct {
 	// the questions whose answers the turn in flight was given (asking.go).
 	Asking bool     `json:"asking,omitempty"`
 	Told   []string `json:"told,omitempty"`
+	// Brief is the brief of the stage in flight as it was sent, and BriefIn
+	// the session that has it: an answer that goes to another session (a
+	// fresh start came between) brings the brief along.
+	Brief   string `json:"brief,omitempty"`
+	BriefIn string `json:"briefIn,omitempty"`
 	// Started is when the stage in flight was sent. Worked is how many
 	// seconds its member's turns took so far, without the waits for an
 	// answer between them; Waited how many it waited for a free copy.
@@ -548,7 +553,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			// other tasks' turns.
 			reply, aborted, err = f.leadTurn(it.ID, "stage", prompt, nil, false)
 		} else {
-			reply, aborted, err = m.ask(prompt)
+			reply, aborted, err = m.askWith(prompt, nil, it.ID)
 			m.mu.Lock()
 			m.activity = ""
 			m.mu.Unlock()
@@ -802,6 +807,7 @@ func (f *Factory) step(id string) (bool, error) {
 			// Answers that came after the stage was cut go in its brief.
 			r.Notes = append(r.Notes, answers...)
 			prompt = f.stagePrompt(it, stage, wi)
+			r.Brief, r.BriefIn = prompt, ""
 			r.Started, r.Worked, r.Waited = now(), 0, 0
 		}
 		r.Waited += waited

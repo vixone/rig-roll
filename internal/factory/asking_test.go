@@ -415,3 +415,125 @@ func TestALeadsStageWaitsForItsQuestion(t *testing.T) {
 	}
 	waitFor(t, "the hand-over", func() bool { return item(t, f, "T-1").Run.Handover == "Decided after the answer." })
 }
+
+// freshAnswer checks that the answers went to a fresh session of the line
+// and that only the first of them brought the stage's brief, as it was sent.
+func freshAnswer(t *testing.T, log, line, brief string) {
+	t.Helper()
+	list, _ := promptsOn(t, log, line)
+	first, again := "", 0
+	for _, p := range list {
+		switch {
+		case strings.Contains(p.text, "waited for your question"):
+			if p.sess == line {
+				t.Fatalf("the answer went to the old session %s", p.sess)
+			}
+			if strings.Contains(p.text, "You are in a fresh session") {
+				again++
+				if !strings.Contains(p.text, first) {
+					t.Fatalf("the brief is not as it was sent:\n%s", p.text)
+				}
+			}
+		case strings.Contains(p.text, brief):
+			first = p.text
+		}
+	}
+	if first == "" || again != 1 {
+		t.Fatalf("brief sent %v, brought along %d times, want 1", first != "", again)
+	}
+}
+
+// The context passes the limit in the asking turn: the answer starts a
+// fresh session, which gets the stage's brief along. A second answer in the
+// same session does not bring it again.
+func TestAnAnswerInAFreshSessionBringsTheBrief(t *testing.T) {
+	f, log, _ := askRig(t, 200, pitest.Rule{Match: "One.", Reply: "Waiting again.", DelayMs: 500})
+	d := buildAsks(t, f, log)
+	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
+	m := f.Member(item(t, f, "T-1").Run.Members["builder"])
+	setHandover(t, f, 1500)
+	waitFor(t, "a full context", m.overThreshold)
+	if out, err := f.CardAnswer("lead", d, "other", "One."); err != nil || !strings.Contains(out, "next turn of the stage") {
+		t.Fatalf("%q %v", out, err)
+	}
+	waitFor(t, "the second turn", func() bool { return promptsWith(t, log, "waited for your question", "One.") == 1 })
+	setHandover(t, f, 0) // the next answer stays in this session
+	d2 := ask(t, f, "And which size?")
+	waitsOn(t, f, "Waiting for the Lead's answer on "+d2+".")
+	f.CardAnswer("lead", d2, "other", "Small.")
+	waitFor(t, "the merge", func() bool { return item(t, f, "T-1").Run.Step == "merge" || item(t, f, "T-1").State == "done" })
+	freshAnswer(t, log, "test-builder-T-1", `Stage "build" of the blueprint`)
+	if r := item(t, f, "T-1").Run; r.Brief != "" || r.BriefIn != "" {
+		t.Fatal("the brief is kept after the hand-over")
+	}
+}
+
+// The owner starts the waiting member fresh by hand.
+func TestAMemberStartedFreshWhileItWaitsGetsTheBrief(t *testing.T) {
+	f, log, _ := askRig(t, 200)
+	d := buildAsks(t, f, log)
+	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
+	if err := f.Member(item(t, f, "T-1").Run.Members["builder"]).Fresh("you asked for it"); err != nil {
+		t.Fatal(err)
+	}
+	f.CardAnswer("lead", d, "yes", "")
+	waitFor(t, "the merge", func() bool { return item(t, f, "T-1").Run.Step == "merge" || item(t, f, "T-1").State == "done" })
+	freshAnswer(t, log, "test-builder-T-1", `Stage "build" of the blueprint`)
+}
+
+// The Lead's session starts fresh in idle time while its stage waits.
+func TestTheLeadStartedFreshWhileItsStageWaitsGetsTheBrief(t *testing.T) {
+	dir := project(t, "  start:\n    to: decide\n  stages:\n    decide:\n      worker: lead\n      prompt: Decide it.\n      to: end\n")
+	log := pitest.Use(t,
+		pitest.Rule{Match: "waited for your question", Reply: "Decided after the answer."},
+		pitest.Rule{Match: `Stage "decide"`, Reply: "Asked.", DelayMs: 500})
+	f := open(t, dir)
+	setHandover(t, f, 1500)
+	f.Say("lead", "Make alpha", "")
+	waitFor(t, "the stage's turn", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.askStage(f.items["T-1"], f.member("lead")) == "decide"
+	})
+	if _, err := f.AskOwner("lead", "Which?", nil, "T-1"); err != nil {
+		t.Fatal(err)
+	}
+	d := askCard(t, f, "T-1").ID
+	waitsOn(t, f, "Waiting for your answer on "+d+".")
+	before := item(t, f, "T-1").Run.BriefIn
+	waitFor(t, "a fresh session", func() bool { return before != "" && sessionOf(f, "lead") != before })
+	if err := f.Answer(d, "yes", ""); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the hand-over", func() bool { return item(t, f, "T-1").Run.Handover == "Decided after the answer." })
+	n := 0
+	list, _ := promptsOn(t, log, "test-lead")
+	for _, p := range list {
+		if strings.Contains(p.text, "waited for your question") && strings.Contains(p.text, `Stage "decide" of the blueprint`) {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("the brief came along %d times, want 1", n)
+	}
+}
+
+// Auto mode is switched off while a stage waits: the line names the card
+// and the owner at once.
+func TestAutoModeOffWhileAStageWaitsForTheLead(t *testing.T) {
+	f, log, _ := askRig(t, 200)
+	d := buildAsks(t, f, log)
+	waitsOn(t, f, "Waiting for the Lead's answer on "+d+".")
+	off := false
+	if err := f.PatchConfig(ConfigPatch{Auto: &off}); err != nil {
+		t.Fatal(err)
+	}
+	want := "Waiting for your answer on " + d + "."
+	if it := item(t, f, "T-1"); it.Summary != want || it.LaneOwner != "you" {
+		t.Fatalf("summary %q, owner %s", it.Summary, it.LaneOwner)
+	}
+	if err := f.Answer(d, "yes", ""); err != nil {
+		t.Fatal(err)
+	}
+	builtOnce(t, f, log, 1)
+}
