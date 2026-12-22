@@ -3,6 +3,7 @@ package factory
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // A rebuild of rig-roll waits until no member works. With a full line that
@@ -32,17 +33,8 @@ func (f *Factory) SetDrain(on bool) {
 	} else {
 		f.scaleLogLine("", "The rebuild no longer waits: the line goes on.")
 		for _, id := range f.st.Queue {
-			it := f.items[id]
-			if it == nil || it.Run == nil {
-				continue
-			}
-			if s := it.Summary; len(s) >= len(drainWait) && s[:len(drainWait)] == drainWait || s == "Queued: "+drainWait+" no new task starts until rig-roll has restarted." {
-				if started(it) {
-					it.Summary = "Going on."
-				} else if it.Summary = f.queuedText(); it.Summary == "" {
-					it.Summary = "Starting."
-				}
-				f.saveItem(it)
+			if it := f.items[id]; it != nil && it.Run != nil && drainWords(it.Summary) {
+				f.goOnWords(it)
 			}
 		}
 	}
@@ -103,4 +95,47 @@ func (f *Factory) parkForDrain(it *Item) bool {
 	it.Summary = drainWait + " no new stage starts."
 	f.saveItem(it)
 	return true
+}
+
+// drainWords says whether a task's line says it waits for a rebuild.
+func drainWords(s string) bool {
+	return strings.HasPrefix(s, drainWait) || s == "Queued: "+drainWait+" no new task starts until rig-roll has restarted."
+}
+
+// staleWait says whether a task's line names a wait that is over: the
+// rebuild's (no drain is on), or another task's merge that has ended.
+// Call with f.mu held.
+func (f *Factory) staleWait(it *Item) bool {
+	switch s := it.Summary; {
+	case drainWords(s):
+		return !f.drain
+	case strings.HasPrefix(s, "Waiting for the merge of"):
+		return f.mergeAhead(it) == ""
+	}
+	return false
+}
+
+// goOnWords gives a task whose wait is over the words that are true now:
+// "Going on." once it has started, else its place in line. Its lane reason
+// follows (track). Call with f.mu held.
+func (f *Factory) goOnWords(it *Item) {
+	if started(it) {
+		it.Summary = "Going on."
+	} else if it.Summary = f.queuedText(); it.Summary == "" {
+		it.Summary = "Starting."
+	}
+	f.saveItem(it)
+}
+
+// freshenWaits runs at team open. The drain is not saved, so a restart
+// begins with it off and nothing else would end the words of a task parked
+// for the rebuild; a task that waited for a merge finished before the
+// restart reads stale words too. Both get the words that are true now; the
+// engine drives them on as soon as a copy is free. Call with f.mu held.
+func (f *Factory) freshenWaits() {
+	for _, id := range f.st.Queue {
+		if it := f.items[id]; openTask(it) && f.staleWait(it) {
+			f.goOnWords(it)
+		}
+	}
 }
