@@ -169,7 +169,7 @@ func TestASwitchedOffExtraStaysOffAfterARestart(t *testing.T) {
 // The browser extra says how to take and look at pictures, in under 15
 // lines; the role files say when a picture is needed and what a fault is.
 func TestThePictureRulesLiveInOnePlaceEach(t *testing.T) {
-	how := extrasText([]string{"browser"})
+	how := extrasText([]string{"browser"}, "")
 	if n := strings.Count(strings.TrimSpace(how), "\n") + 1; n >= 15 {
 		t.Fatalf("the browser text has %d lines", n)
 	}
