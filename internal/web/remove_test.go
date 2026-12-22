@@ -158,15 +158,15 @@ func TestTheRemoveWindowsWords(t *testing.T) {
 		}
 	}
 	want("OFF", "Remove One?", "/p/one<", "This task is running and will be stopped:", "T-3 Build the parser", "One → Two", "Also delete the team's files (tasks, chats, notes)",
-		"stay in /p/one/.rig-roll", "make a new factory on the same project folder", ">Remove factory<", ">Cancel<", "uncommitted changes. They stay")
+		"stay in /p/one/.rig-roll", "make a new factory on the same project folder", ">Remove factory<", ">Cancel<", "Uncommitted changes stay in the worktree of:")
 	never("OFF", "cannot be undone", "checked", "Remove and delete files")
 	want("FOCUS", "rm-cancel")
-	want("ON", "This deletes /p/one/.rig-roll", "cannot be undone", "cannot come back", "git branches stay", ">Remove and delete files<", "Uncommitted changes in these worktrees will be lost:", `checked="true"`)
+	want("ON", "This deletes /p/one/.rig-roll", "cannot be undone", "cannot come back", "git branches stay", ">Remove and delete files<", "Uncommitted changes will be lost in:", `checked="true"`)
 	never("ON", ">Remove factory<", "make a new factory")
 	want("CANCEL", "null null rm-card-one GET /api/f/one/removal")
 	never("CANCEL", "DELETE")
 	want("AGAIN", "false ", "No task is running now.")
-	never("AGAIN", "checked", "uncommitted")
+	never("AGAIN", "checked", "Uncommitted")
 	want("LINK", "The files cannot be deleted here. /p/one/.rig-roll is a link", `id="rm-files" disabled="true"`)
 }
 

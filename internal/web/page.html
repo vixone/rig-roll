@@ -1656,11 +1656,11 @@ function factoryCard(f, i, groups) {
     f.leadLine ? h('span', { class: 'ellip', style: 'font-size: 12px; color: #7DB7FF' }, f.leadLine) : null,
     h('div', { style: 'display: flex; flex-wrap: wrap; gap: 5px' }, (f.members || []).map((m) => { const l = memberLook(m); return h('span', { style: 'display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 7px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, h('span', { style: 'width: 6px; height: 6px; border-radius: 2px; background: ' + l.color }), m.displayName); })),
     h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; margin-top: auto; padding-top: 10px; border-top: 1px solid #232C3D; font-size: 12px; color: #9AA6BA' },
-      linkMarks(f), h('span', { style: 'flex: 1' }), h('span', null, counts),
+      linkMarks(f), h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; margin-left: auto' }, h('span', null, counts),
       i < 9 ? h('span', { 'aria-hidden': 'true', class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056' }, String(i + 1)) : null,
       // The nearest handler takes a click, so this never opens the card.
       h('button', { class: 'no', id: 'rm-card-' + f.id, 'aria-label': 'Remove ' + f.name, title: 'Remove this factory', onclick: () => openRemove(f, 'rm-card-' + f.id),
-        style: 'display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border-radius: 7px; border: 1px solid #334056; background: transparent; color: #C3CCDA; font-size: 12px' }, icon(I.trash, 13), 'Remove')));
+        style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 28px; height: 28px; padding: 0; border-radius: 7px; border: 1px solid #334056; background: transparent; color: #C3CCDA' }, icon(I.trash, 14)))));
 }
 
 // ---------- removing a factory ----------
@@ -1724,7 +1724,7 @@ function removeWords(files, folder) {
 }
 function viewRemove() {
   const rm = S.rm, r = rm.info, folder = (r && r.folder) || rm.project + '/.rig-roll';
-  const task = (t) => t.id ? t.id + (t.title ? ' ' + t.title : '') : 'the worktree older tasks share';
+  const task = (t) => t.id ? t.id + (t.title ? ' ' + t.title : '') : 'older tasks (they share one worktree)';
   const box = (title, items, warn) => h('div', { style: 'display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (warn ? 'rgba(251,191,36,.45)' : '#232C3D') + '; background: #101622; font-size: 13px' },
     h('span', { style: 'color: ' + (warn ? '#FCD34D' : '#C3CCDA') }, title),
     items.length ? h('ul', { style: 'margin: 0; padding-left: 18px; max-height: 132px; overflow-y: auto; overflow-wrap: anywhere' }, items.map((t) => h('li', null, t))) : null);
@@ -1739,7 +1739,7 @@ function viewRemove() {
         !r ? (rm.error ? null : para('Looking at what this factory is doing…')) : [
           r.running.length ? box(r.running.length === 1 ? 'This task is running and will be stopped:' : 'These ' + r.running.length + ' tasks are running and will be stopped:', r.running.map(task), true) : box('No task is running now.', []),
           r.links.length ? box(r.links.length === 1 ? 'This link to another factory goes too:' : 'These ' + r.links.length + ' links to other factories go too:', r.links.map((l) => l.from + ' → ' + l.to)) : null,
-          r.unsaved.length ? box(rm.files ? 'Uncommitted changes in these worktrees will be lost:' : 'These worktrees have uncommitted changes. They stay:', r.unsaved.map(task), rm.files) : null],
+          r.unsaved.length ? box(rm.files ? 'Uncommitted changes will be lost in:' : 'Uncommitted changes stay in the worktree of:', r.unsaved.map(task), rm.files) : null],
         h('label', { style: 'display: flex; gap: 9px; align-items: flex-start; font-weight: 500' + (off ? '; color: #9AA6BA' : '') },
           h('input', { type: 'checkbox', id: 'rm-files', checked: rm.files, disabled: off, onchange: (ev) => { rm.files = ev.target.checked; render(); }, style: 'margin: 3px 0 0' }),
           'Also delete the team\'s files (tasks, chats, notes)'),

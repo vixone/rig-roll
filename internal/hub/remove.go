@@ -67,7 +67,7 @@ func (e *LeftError) Error() string {
 	if e.Folder == "" {
 		return "The factory was removed, but not everything was cleaned up: " + e.Err.Error()
 	}
-	return "The factory was removed, but its files could not all be deleted. What is left is in " + e.Folder + ". " + e.Err.Error()
+	return "The factory was removed, but its files could not all be deleted. What is left is in " + e.Folder + ". The reason: " + e.Err.Error()
 }
 
 func (e *LeftError) Unwrap() error { return e.Err }
