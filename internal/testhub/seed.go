@@ -25,7 +25,7 @@ const longText = "rig-roll keeps notes per role, so every copy of a role reads t
 var seedTasks = []string{
 	"Make the settings window remember its last page",
 	"Add a search box to the model list",
-	"Show why a role does not grow on Team size",
+	"Show why a role does not grow on Scaling",
 	"Write the README section about the test hub",
 }
 

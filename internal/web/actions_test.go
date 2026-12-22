@@ -232,7 +232,7 @@ func TestTheLeadCanDoWhatTheOwnerCan(t *testing.T) {
 	e.lead("team_seat", map[string]any{"action": "set", "member": "builder", "thinking": "high", "reason": "harder work"})
 	e.activity("The Lead changed Builder's settings (thinking high): harder work.")
 	e.lead("team_seat", map[string]any{"action": "bounds", "member": "builder", "lowest": 1, "highest": 3, "reason": "three tasks wait"})
-	e.activity("The Lead set Builder's lowest to 1 and highest to 3: three tasks wait. To undo: Team size settings set them back.")
+	e.activity("The Lead set Builder's lowest to 1 and highest to 3: three tasks wait. To undo: Settings, Members sets them back.")
 	e.lead("team_seat", map[string]any{"action": "scale", "member": "builder", "count": 4, "anyway": true, "reason": "a big day"})
 	e.activity("The Lead fixed Builder at 4 copies: a big day. To undo: Automatic on its tab gives it back.")
 	if p := e.f().Scale().Pins["builder"]; p == nil || p.N != 4 || p.By != "lead" {

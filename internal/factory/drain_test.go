@@ -39,11 +39,11 @@ func TestADrainLetsRunningStagesFinishAndStartsNothing(t *testing.T) {
 		t.Fatalf("drain waits for %d stages, want 0", n)
 	}
 	if !hasLinePrefix(f, "A rebuild of rig-roll waits") {
-		t.Fatalf("the Team size list: %v", sizeLog(f))
+		t.Fatalf("the Scaling list: %v", sizeLog(f))
 	}
 	f.SetDrain(false)
 	if !hasLinePrefix(f, "The rebuild no longer waits") {
-		t.Fatalf("the Team size list: %v", sizeLog(f))
+		t.Fatalf("the Scaling list: %v", sizeLog(f))
 	}
 	mergeAll(t, f, "T-1", "T-2")
 	if log := item(t, f, "T-1").Run.Log; len(log) != 2 || log[1].Stage != "review" {

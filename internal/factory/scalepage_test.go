@@ -47,7 +47,7 @@ func TestAHeldTaskAndTheTopBarSayTheSame(t *testing.T) {
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	f.Say("lead", "Make beta", "")
-	want := "Waiting for Builder: the team is at its cap of 3 copies. Raise it in Factory config, or it goes on when a copy is free."
+	want := "Waiting for Builder: the team is at its cap of 3 copies. Raise it in Settings, Scaling, or it goes on when a copy is free."
 	waitFor(t, "T-2 held by the cap", func() bool { return item(t, f, "T-2").Summary == want })
 	s := f.Summary()
 	if s.HeldLine != "1 task held. "+want || s.HeldItem != "T-2" {
@@ -159,7 +159,7 @@ func TestAWaitingMessageCanBeSentNow(t *testing.T) {
 }
 
 // A fixed number the team cap does not let run says why, on the role and in
-// Team size, though no work waits (T-60).
+// Scaling, though no work waits (T-60).
 func TestAFixedNumberPastTheCapSaysWhy(t *testing.T) {
 	scalePass = Scale
 	dir := project(t, buildOnly, "analyst:spec", "builder:implement:1:3", "reviewer:review")
@@ -173,7 +173,7 @@ func TestAFixedNumberPastTheCapSaysWhy(t *testing.T) {
 	}
 	waitLine(t, f, "Held Builder-3: the team is at its cap of 5.")
 	b := roleInfo(t, f, "builder")
-	if len(b.Copies) != 2 || b.Hold == nil || b.Hold.Wait != "Builder is fixed at 4 but only 2 run: the team is at its cap of 5 copies. Raise the team cap in Team size." {
+	if len(b.Copies) != 2 || b.Hold == nil || b.Hold.Wait != "Builder is fixed at 4 but only 2 run: the team is at its cap of 5 copies. Raise the team cap in Settings, Scaling." {
 		t.Fatalf("builder %+v hold %+v", b.Copies, b.Hold)
 	}
 	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(7)}); err != nil {
