@@ -2,7 +2,10 @@ package factory
 
 import (
 	"fmt"
+	"sort"
 	"strings"
+
+	"rigroll/internal/worktree"
 )
 
 // A merge git refuses (T-130). Only a No on the merge card ends a task
@@ -57,4 +60,59 @@ func (f *Factory) failedOther(it *Item, d *Decision) bool {
 	r.Stage, r.Step, r.Gate, r.WorkItem = s.Name, "work", 0, ""
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Sent back to " + f.heldName(it, s) + " after the merge failed.", At: now()})
 	return true
+}
+
+// mendRefused reads again the tasks that ended "refused" before T-130 (a
+// merge git refused ended the task then). One whose branch tip is in its
+// base branch by now (merged through another task) becomes merged: its
+// end is EndMerged and its summary names the task that brought it in, the
+// earliest merged task whose branch holds the tip. Everything else stays.
+// A branch that is gone or not in the base keeps the old label. Called in
+// Open, before the loops; a second open finds nothing to change.
+func (f *Factory) mendRefused() {
+	if !f.git {
+		return
+	}
+	var merged []*Item
+	for _, x := range f.items {
+		if x.Kind == "conversation" && x.Ended == EndMerged && x.Branch != "" {
+			merged = append(merged, x)
+		}
+	}
+	// Earliest merged first: by the time it reached Done, then by number.
+	sort.Slice(merged, func(i, j int) bool {
+		a, b := merged[i], merged[j]
+		if a.LaneAt != b.LaneAt && a.LaneAt != "" && b.LaneAt != "" {
+			return a.LaneAt < b.LaneAt
+		}
+		return idNum(a.ID) < idNum(b.ID)
+	})
+	for _, it := range f.items {
+		if it.Kind != "conversation" || it.State != "done" || it.Ended != EndRefused || it.Branch == "" || it.Run == nil || it.Run.Base == "" {
+			continue
+		}
+		tip, err := worktree.Head(f.Project, it.Branch)
+		if err != nil || tip == "" || !worktree.Contains(f.Project, it.Run.Base, tip) {
+			continue
+		}
+		by := ""
+		for _, x := range merged {
+			if x.ID == it.ID {
+				continue
+			}
+			if worktree.Contains(f.Project, x.Branch, tip) {
+				by = x.ID
+				break
+			}
+		}
+		it.Ended = EndMerged
+		it.Summary = "Merged into " + it.Run.Base + "."
+		if by != "" {
+			it.Summary = "Merged into " + it.Run.Base + " (by " + by + ")."
+		}
+		if it.Result != nil {
+			it.Result.Merged = true
+		}
+		f.saveItem(it)
+	}
 }

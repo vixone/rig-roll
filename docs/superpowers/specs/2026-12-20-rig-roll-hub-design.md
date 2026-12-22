@@ -345,7 +345,14 @@ order).
   is held for the Lead as T-124's cards are (left out of the owner's
   list; a card turn with git's words), and the Lead answers it with
   `team_card` — its Yes only tries again a merge already approved — or
-  passes it to the owner. Why:
+  passes it to the owner.
+- Old refused tasks (owner, Dec 22). When a team opens, a done task whose
+  end is `refused` and whose branch tip is in its base by now
+  (`git merge-base --is-ancestor`) becomes merged: its end is `merged`
+  and its summary "Merged into <base> (by T-n)." names the earliest merged
+  task whose branch holds that tip, or "Merged into <base>." when none
+  does. Lane, blocks, cards and cost stay. A branch that is gone or not in
+  the base keeps the old label; a second open changes nothing. Why:
   on Dec 22 five reviewed tasks went to Done as "Merge refused" because
   the checkout had `core.bare = true`, and nobody was told. rig-roll's own
   `git init` calls (the mocks folder, the test hub, test helpers) run
