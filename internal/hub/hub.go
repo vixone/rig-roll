@@ -548,7 +548,7 @@ func Export(project, dir string) error {
 	if _, err := os.Stat(dst); err == nil {
 		return fmt.Errorf("%s already exists. Name a new folder.", dst)
 	}
-	_, err = ofs.Write(factory.DefDir(project), dst, def.Revision, nil)
+	_, err = ofs.Write(factory.DefDir(project), dst, def.Revision)
 	return err
 }
 

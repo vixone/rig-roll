@@ -104,7 +104,7 @@ func Import(src, dst string) (*ImportReport, error) {
 	// A 0.1 folder that already loads is copied as it is.
 	if version == Dialect01 {
 		if f, err := Load(src); err == nil {
-			if _, err := WriteAt(src, parent, name, f.Revision, nil); err != nil {
+			if _, err := WriteAt(src, parent, name, f.Revision); err != nil {
 				return nil, fmt.Errorf("Cannot copy the factory to %s: %v.", dstAbs, plainErr(err))
 			}
 			return &ImportReport{Dialect: Dialect01}, nil
