@@ -15,3 +15,10 @@ blueprint:
       worker: solo
       prompt: Do what the owner asked, from reading the project to a tested change. Commit your work on the branch you are on, then report.
       to: end
+x-rig-roll:
+  # rig-roll routes by the Reviewer's verdict; ask has the Lead do it.
+  leadRoutes: rig-roll
+  # The Lead may send small work straight to the builder and the check.
+  smallRoute: true
+  # Auto mode: the team goes on without asking, except when really blocked.
+  auto: false
