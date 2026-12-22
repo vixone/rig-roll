@@ -28,6 +28,10 @@ import (
 const (
 	procsEnv = "RIGROLL_TEST_PROCS"
 	slotsEnv = "RIGROLL_TEST_SLOTS"
+	// firstEnv marks a run rig-roll started as a check: its copies get the
+	// places before any other run's (slots_unix.go). FirstEnv in
+	// internal/factory/check.go is the same name.
+	firstEnv = "RIGROLL_TEST_FIRST"
 	shardEnv = "RIGROLL_TEST_SHARD" // "list", or the number of a copy
 	fakeEnv  = "RIGROLL_TEST_FAKEPI"
 
