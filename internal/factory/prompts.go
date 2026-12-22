@@ -111,7 +111,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	if f.opt.TeamTools {
 		b.WriteString("\n## Working with the team\n\nrig-roll gives you tools for teamwork:\n")
 		b.WriteString("- message_member: send another member a message (they answer the same way). Use it when you need something from them; the stage hand-over still goes in your last message.\n")
-		b.WriteString("- ask_owner: put a question only the owner can decide on a decision card. The answer comes back to you as a message.\n")
+		b.WriteString("- ask_owner: put a question only the owner can decide on a decision card. The answer comes back to you as a message. Asked in a stage, end your turn when your next step needs the answer: the stage waits for it, the answer starts your next turn, and that turn's last message is the hand-over.\n")
 		b.WriteString("- note_add, note_list, note_search, note_remove: your notes. Every task starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project. Keep each note short, and remove a note that is no longer true. A note that holds only until a task is merged takes until (the task, e.g. T-9): rig-roll removes it then. A standing rule of the owner's takes rule true: the owner decides whether it becomes a rule, and it is then in every session in full. Your newest notes are in your prompt in full; older ones are named by their first words.\n")
 		b.WriteString("- send_file: show the owner a file in the project, such as a screenshot or a report.\n")
 		b.WriteString("- item_update: change the summary of one of your items.\n")

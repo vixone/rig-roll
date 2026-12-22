@@ -96,6 +96,7 @@ func (f *Factory) restartRun(it *Item, notes ...string) {
 	r.Step, r.Stage, r.Gate, r.WorkItem, r.Paused = "restart", "", 0, "", ""
 	it.Result, it.MergeCommit, it.Ended = nil, "", "" // a new record when it ends again
 	r.Visits = map[string]int{}
+	r.noAsk()
 	it.State = "open"
 	f.st.Config.StoppedOn = ""
 	f.enqueue(it.ID)
@@ -139,6 +140,7 @@ func (f *Factory) closeTask(it *Item, who, reason string) {
 	it.State, it.Ended = "done", EndClosed
 	if it.Run != nil {
 		it.Run.Paused = "closed"
+		it.Run.noAsk()
 	}
 	for _, d := range it.Decisions {
 		if d.Answer == "" && !d.Withdrawn {
