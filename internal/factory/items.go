@@ -488,6 +488,11 @@ func (f *Factory) SayWithMarks(member, text, about string, files []string, marks
 		c.Talk = 0 // the owner has written in this conversation
 		f.saveItem(c)
 	}
+	if isConv && it.Lane == LaneDone {
+		// Done is final: the words would start it again.
+		f.mu.Unlock()
+		return "", errDone(it.ID)
+	}
 	if isConv {
 		it.Blocks = append(it.Blocks, Block{Who: "you", To: to, Text: text, At: now()})
 		replyTo = it.ID
@@ -601,6 +606,10 @@ func (f *Factory) Continue(id string) error {
 		f.mu.Unlock()
 		return fmt.Errorf("There is no item %s.", id)
 	}
+	if it.Kind == "conversation" && it.Lane == LaneDone {
+		f.mu.Unlock()
+		return errDone(id)
+	}
 	if f.stuckOf(it) {
 		// Run it, on a task that nothing would run.
 		err := f.backInLine(it, "Put back in line by you.")
@@ -705,6 +714,9 @@ func (f *Factory) SetItemState(id, state string) error {
 		err := f.stopTask(id, "you", "")
 		f.mu.Lock()
 		return err
+	}
+	if state == "open" && it.Kind == "conversation" && it.Lane == LaneDone {
+		return errDone(id)
 	}
 	if state == "open" && it.Kind == "conversation" {
 		// Reopen always puts the task back in line: a task set open with

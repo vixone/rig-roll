@@ -98,12 +98,10 @@ func TestStuckTasksAreFoundOnStart(t *testing.T) {
 			t.Fatalf("task_list has no %q:\n%s", want, list)
 		}
 	}
-	// Run it: a finished run starts again; one with nothing to run says so.
-	if err := g.Continue("T-1"); err != nil {
-		t.Fatal(err)
-	}
-	if it := item(t, g, "T-1"); it.Stuck || it.State == "done" || !inLine(g, "T-1") && it.Run.Step == "done" {
-		t.Fatalf("T-1 after Run it: %+v %+v", it, it.Run)
+	// Run it: a finished run sits in Done, which is final (T-100); one
+	// with nothing to run says so.
+	if err := g.Continue("T-1"); err == nil || err.Error() != "T-1 is done. File a new task for more work." {
+		t.Fatalf("Run it on a finished run: %v", err)
 	}
 	if err := g.Continue("T-6"); err == nil || err.Error() != "T-6 has nothing to run. Close it." {
 		t.Fatalf("Run it with no run: %v", err)
@@ -163,9 +161,9 @@ func TestTaskListSaysWhenNothingWaits(t *testing.T) {
 	}
 }
 
-// Reopen on a finished task puts it back in line, however it ended, and
-// the page tells how each one ended.
-func TestReopenPutsAFinishedTaskBackInLine(t *testing.T) {
+// Reopen on a finished task is refused, however it ended: Done is final
+// and more work is a new task (T-100). The page tells how each one ended.
+func TestReopenLeavesAFinishedTaskDone(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
 	pitest.Use(t,
 		pitest.Rule{Match: "Make beta", Reply: "Built beta.", Write: &pitest.Write{Path: "beta.txt", Text: "beta\n"}},
@@ -189,24 +187,13 @@ func TestReopenPutsAFinishedTaskBackInLine(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"T-1", "T-2"} {
-		if err := f.SetItemState(id, "open"); err != nil {
-			t.Fatal(err)
+		if err := f.SetItemState(id, "open"); err == nil || err.Error() != id+" is done. File a new task for more work." {
+			t.Fatalf("%s Reopen: %v", id, err)
 		}
-		it := item(t, f, id)
-		if it.State == "done" || it.Ended != "" || it.Stuck || !inLine(f, id) && it.Run.Step == "done" || !hasBlock(it, "Reopened by you. "+id+" is back in the queue") {
+		if it := item(t, f, id); it.State != "done" || it.Lane != LaneDone || inLine(f, id) {
 			t.Fatalf("%s after Reopen: %+v %+v", id, it, it.Run)
 		}
 	}
-	// It runs again, to its end: the same file again is nothing new. Both
-	// reopened tasks have started, so both go on at once (T-71); T-2's
-	// merge card may come first and is answered No again.
-	waitFor(t, "T-1 ran again", func() bool {
-		if d := pending(item(t, f, "T-2")); d != nil && d.Kind == "merge" {
-			f.Answer(d.ID, "no", "")
-		}
-		it := item(t, f, "T-1")
-		return it.State == "done" && it.Ended == EndNothingBuilt
-	})
 }
 
 func TestATaskThatBuiltNothingSaysSo(t *testing.T) {
@@ -218,11 +205,8 @@ func TestATaskThatBuiltNothingSaysSo(t *testing.T) {
 	if it := item(t, f, "T-1"); it.Ended != EndNothingBuilt {
 		t.Fatalf("ended %q", it.Ended)
 	}
-	if err := f.SetItemState("T-1", "open"); err != nil {
-		t.Fatal(err)
-	}
-	if it := item(t, f, "T-1"); it.State == "done" || it.Stuck {
-		t.Fatalf("after Reopen: %+v", it)
+	if err := f.SetItemState("T-1", "open"); err == nil || err.Error() != "T-1 is done. File a new task for more work." {
+		t.Fatalf("Reopen: %v", err)
 	}
 }
 

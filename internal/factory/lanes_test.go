@@ -524,9 +524,9 @@ func TestSkippingTheReviewByHandSaysNotReviewed(t *testing.T) {
 	}
 }
 
-// Rule g: done by hand is closed, not merged; a merged task reopened starts
-// a new run on a new branch.
-func TestDoneByHandClosesAndAMergedTaskReopensOnANewBranch(t *testing.T) {
+// Rule g: done by hand is closed, not merged. Done is final (T-100): a
+// task in Done goes nowhere, merged or closed.
+func TestDoneByHandClosesAndStaysDone(t *testing.T) {
 	f, _ := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
 	id := newTask(f, "Close me")
 	hand(t, f, id, LaneLead, HandMove{})
@@ -535,25 +535,8 @@ func TestDoneByHandClosesAndAMergedTaskReopensOnANewBranch(t *testing.T) {
 	if it.Ended != EndClosed || it.State != "done" {
 		t.Fatalf("ended %q state %q", it.Ended, it.State)
 	}
-	m := newTask(f, "Merged")
-	hand(t, f, m, LaneBuilding, HandMove{})
-	f.mu.Lock()
-	x := f.items[m]
-	first := x.Branch
-	x.Run.Step, x.State, x.Ended = "done", "done", EndMerged
-	f.dropWork(x)
-	f.saveItem(x)
-	f.mu.Unlock()
-	if laneOfTask(f, m) != LaneDone {
-		t.Fatalf("merged task in %s", laneOfTask(f, m))
-	}
-	hand(t, f, m, LaneWaiting, HandMove{})
-	if x := item(t, f, m); x.Branch != "" || x.Run.Step != "start" || x.Ended != "" {
-		t.Fatalf("reopened: branch %q step %q ended %q", x.Branch, x.Run.Step, x.Ended)
-	}
-	hand(t, f, m, LaneBuilding, HandMove{})
-	if b := item(t, f, m).Branch; b == first || !strings.Contains(b, m+"-2-") {
-		t.Fatalf("new branch %q, first %q", b, first)
+	if _, err := f.MoveLaneByOwner(id, LaneWaiting, HandMove{Seen: LaneDone}); err == nil || err.Error() != id+" is done. File a new task for more work." {
+		t.Fatalf("Done → Waiting: %v", err)
 	}
 }
 

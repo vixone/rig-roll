@@ -17,7 +17,7 @@ import (
 // several tasks. The engine's own part is played by the test with the
 // engine's own calls (takeMember's hold, releaseMember, f.moved, raise,
 // saveItem), so every move goes through lanes.go. After every step the
-// five invariants of the task hold.
+// five invariants of the task hold, and a task in Done stays there.
 
 // simStage is a stage a copy works for a task, noted at the count (gen)
 // the engine saw when it sent it.
@@ -38,6 +38,7 @@ type laneSim struct {
 	dir    string
 	rnd    *rand.Rand
 	tasks  []string
+	done   []string // tasks that reached Done: final, so they stay there
 	stages []simStage
 	turns  []simTurn
 	step   int
@@ -102,7 +103,14 @@ func (s *laneSim) pick() string {
 	return ops[s.rnd.Intn(len(ops))]
 }
 
-func (s *laneSim) any() string { return s.tasks[s.rnd.Intn(len(s.tasks))] }
+// any is a task of the run: one still going, or now and then one in Done,
+// to try to move it out.
+func (s *laneSim) any() string {
+	if len(s.done) > 0 && s.rnd.Intn(5) == 0 {
+		return s.done[s.rnd.Intn(len(s.done))]
+	}
+	return s.tasks[s.rnd.Intn(len(s.tasks))]
+}
 
 func (s *laneSim) lane(id string) string { return laneOfTask(s.f, id) }
 
@@ -277,14 +285,44 @@ func (s *laneSim) same(before string, err error) {
 	}
 }
 
-// check holds the five invariants after every step.
+// check holds the five invariants after every step, and that Done is
+// final (T-100). A task that reaches Done is set aside and a new one takes
+// its place, so the run keeps tasks to move.
 func (s *laneSim) check(op string) {
+	s.invariants(op)
+	f := s.f
+	f.mu.Lock()
+	var kept, fresh []string
+	for _, id := range s.tasks {
+		if f.items[id].Lane == LaneDone {
+			s.done = append(s.done, id)
+			fresh = append(fresh, f.items[id].Title)
+			continue
+		}
+		kept = append(kept, id)
+	}
+	f.mu.Unlock()
+	s.tasks = kept
+	for _, title := range fresh {
+		s.tasks = append(s.tasks, newTask(f, title+" again"))
+	}
+}
+
+func (s *laneSim) invariants(op string) {
 	f, t := s.f, s.t
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	where := fmt.Sprintf("step %d (%s)", s.step, op)
+	// 6. Done is final: a task that reached Done is in Done at every later
+	// step.
+	for _, id := range s.done {
+		if l := f.items[id].Lane; l != LaneDone {
+			t.Fatalf("%s: %s reached Done earlier and is now in %s", where, id, l)
+		}
+	}
+	all := append(append([]string(nil), s.tasks...), s.done...)
 	// 1. Each task has exactly one lane: a lane, and the one its run means.
-	for _, id := range s.tasks {
+	for _, id := range all {
 		it := f.items[id]
 		if !isLane(it.Lane) {
 			t.Fatalf("%s: %s has no lane", where, id)
@@ -311,7 +349,7 @@ func (s *laneSim) check(op string) {
 	}
 	// 3. Every open run card and every queued run turn sits with a task in
 	// the matching lane.
-	for _, id := range s.tasks {
+	for _, id := range all {
 		it := f.items[id]
 		for _, d := range it.Decisions {
 			if !runKinds[d.Kind] || d.Answer != "" || d.Withdrawn {
@@ -335,7 +373,7 @@ func (s *laneSim) check(op string) {
 	}
 	// 5. One watchdog pass leaves every task with its lane's proof.
 	f.watchOnce()
-	ids := append([]string(nil), s.tasks...)
+	ids := append([]string(nil), all...)
 	sort.Strings(ids)
 	for _, id := range ids {
 		if ok, what := f.proofOf(f.items[id]); !ok {
@@ -343,7 +381,7 @@ func (s *laneSim) check(op string) {
 		}
 	}
 	// The watchdog's own moves keep invariant 1.
-	for _, id := range s.tasks {
+	for _, id := range all {
 		it := f.items[id]
 		if now := f.laneNow(it); now != it.Lane {
 			t.Fatalf("%s: after the watchdog %s is in %s, its run says %s", where, id, it.Lane, now)
