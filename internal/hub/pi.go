@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -198,8 +197,7 @@ func sameFile(a, b string) bool {
 
 // LinkLogin makes rig-roll's members use the owner's own Pi login. The file
 // is linked, not copied, so tokens live in one place; Pi locks the resolved
-// file, so refreshes from both directories are safe. Where symlinks are not
-// allowed (Windows without developer mode) a hard link is tried.
+// file, so refreshes from both directories are safe.
 func (h *Hub) LinkLogin() error {
 	src := ownerAuth()
 	if _, err := os.Stat(src); err != nil {
@@ -215,11 +213,8 @@ func (h *Hub) LinkLogin() error {
 		}
 		os.Remove(dst)
 	}
-	err := os.Symlink(src, dst)
-	if err != nil {
-		if err2 := os.Link(src, dst); err2 != nil {
-			return fmt.Errorf("The login could not be linked (%v; %v). Sign in for rig-roll instead: %s", err, err2, h.CheckSetup().SignIn)
-		}
+	if err := os.Symlink(src, dst); err != nil {
+		return fmt.Errorf("The login could not be linked (%v). Sign in for rig-roll instead: %s", err, h.CheckSetup().SignIn)
 	}
 	return nil
 }
@@ -245,7 +240,7 @@ func (h *Hub) InstallPi() error {
 		}
 		if err != nil {
 			text += "\n\nThe install failed: " + err.Error()
-			if runtime.GOOS != "windows" && strings.Contains(text, "EACCES") {
+			if strings.Contains(text, "EACCES") {
 				text += "\nnpm may need a folder you can write to; see https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally"
 			}
 		}

@@ -3,7 +3,6 @@ package factory
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -28,9 +27,6 @@ func hasBlock(it *Item, part string) bool {
 }
 
 func TestAutoModeSkipsGateAndMerges(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the check command is for sh")
-	}
 	dir := project(t, gated, "analyst:spec", "builder:implement")
 	git(t, dir, "checkout", "-q", "-b", "work") // auto mode never merges into main
 	pitest.Use(t,
@@ -149,9 +145,6 @@ func TestAutoModeIsSaved(t *testing.T) {
 // On main, auto mode still asks before merging: the owner's Yes is needed
 // to merge into main.
 func TestAutoModeNeverMergesIntoMain(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the check command is for sh")
-	}
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	pitest.Use(t,
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
