@@ -83,6 +83,7 @@ func (l *loader) loadCore() {
 			l.problem(manifest, "Set x-rig-roll.leadRoutes to ask (the Lead routes every task and writes every report) or rig-roll (rig-roll routes by the Reviewer's verdict).")
 		}
 	}
+	l.loadSwitches(f)
 	l.loadFallbacks(f)
 }
 

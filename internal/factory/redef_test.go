@@ -167,3 +167,35 @@ func TestAnUpdateMovesTheTeamToTheNewSpecVersion(t *testing.T) {
 		t.Errorf("undo left %q:\n%s", f.Def().SchemaVersion, now)
 	}
 }
+
+// Auto mode and the small route live in factory.yaml, which an update to a
+// new spec version writes and Undo puts back. What the owner switched since
+// then stays.
+func TestAnUndoKeepsTheSwitchesAsTheyAreNow(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement:1:2")
+	pitest.Use(t)
+	src := sourceDef(t, dir)
+	yaml := filepath.Join(src, "factory.yaml")
+	os.WriteFile(yaml, []byte(strings.Replace(readFile(t, yaml), `"0.1"`, `"0.2.0"`, 1)), 0o644)
+	f := open(t, dir)
+	yes, no := true, false
+	if err := f.PatchConfig(ConfigPatch{Auto: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.DefinitionUpdate("", false); err != nil {
+		t.Fatal(err)
+	}
+	if def := folder(t, dir); def.SchemaVersion != "0.2.0" || !def.Auto || !f.Summary().Auto {
+		t.Fatalf("the update: version %q, auto %v", def.SchemaVersion, def.Auto)
+	}
+	if err := f.PatchConfig(ConfigPatch{Auto: &no, Route: &no}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.DefinitionUndo(); err != nil {
+		t.Fatal(err)
+	}
+	def, sum := folder(t, dir), f.Summary()
+	if def.SchemaVersion != "0.1" || def.Auto || def.SmallRoute || sum.Auto || sum.Route {
+		t.Fatalf("the undo: version %q, folder auto %v route %v, page auto %v route %v", def.SchemaVersion, def.Auto, def.SmallRoute, sum.Auto, sum.Route)
+	}
+}

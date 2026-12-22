@@ -106,14 +106,18 @@ the new-factory dialog and import, with `repositories: []` and
 - A team whose folder says `"0.1"` opens as before and nothing converts it
   by itself. A definition update from a `"0.2.0"` folder changes the version
   and the two placeholders in its `factory.yaml` and nothing else there; Undo
-  brings the `"0.1"` file back.
+  brings the `"0.1"` file back, with the small route and auto mode as they
+  are at that moment.
 
 **[default]** A folder that loads is copied as it is. For any other folder
 there is a tolerant **import**: it reads what rig-roll
 uses (name, description, workers and their prompts, the foreman, the
 blueprint with stages, gates and edges) and lists everything it leaves out
 (integrations, secrets, runners, automations, webhooks, scorers, imports) so
-the owner sees what was dropped. Import writes a clean `"0.2.0"` folder.
+the owner sees what was dropped. Import writes a clean `"0.2.0"` folder. It
+keeps rig-roll's own `x-rig-roll` settings, the small route, auto mode and
+`leadRoutes` among them. A new team whose folder has auto mode on says so when
+it is made, and how to switch it off.
 Acceptance: the examples `blueprint-linear`, `blueprint-human-gate` and
 `blueprint-revision-loop` import and run.
 
@@ -174,10 +178,22 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `factory/`: the factory's definition, an Open Factory Spec folder
   (`factory.yaml`, `workers/<name>/worker.md`). Copied from the template at
   creation. Settings edits change these files. `export` copies them out.
+  `factory.yaml` holds three of the team's settings under `x-rig-roll`, and
+  is their only stored copy (T-143): `smallRoute` (true or false; true when
+  absent), `auto` (auto mode, true or false; false when absent) and
+  `leadRoutes` (`rig-roll`: rig-roll routes by the Reviewer's verdict, also
+  when absent; `ask`: the Lead does). The templates and `factory/` write all
+  three out. The page's two switches and the Lead's `team_settings` write
+  the folder at once, without restarting a member; a hand edit counts from
+  the next time the definition is loaded.
   A new role gets into a team only through a template, or by adding a
   `workers/<name>/` folder here; the team reads it when it starts.
 - `state.json`: per member `{worker, displayName, model:{provider,id},
-  thinking, toolsOff, sessionId}`; factory config; counters for item ids.
+  thinking, toolsOff, sessionId}`; factory config, without the small route
+  and auto mode; counters for item ids. A state.json from before T-143 still
+  holds those two: at the team's first open they are written into
+  `factory.yaml`, over what it says, because the team ran on them. The mark
+  `switchesInFolder` then keeps it from happening again.
 - `items/<id>.json`: one task or work item (see 5.2).
 - `moves.log`: one JSON line per move of a task from one lane to another,
   or per move refused, late answer dropped and watchdog repair (lanes,
@@ -840,6 +856,8 @@ on the mission.
   from before T-130, when a merge git refused ended the task). The page's pill reads
   Merged in grey, and Not merged, Nothing built, Stopped or Closed in
   amber.
+- Auto mode is `x-rig-roll.auto` in the team's `factory.yaml` (4.3), so an
+  exported team keeps it.
 - In auto mode, a member's `ask_owner` (any member but the Lead) goes to
   the Lead first: the card shows "waiting on the Lead", is left out of the
   owner's waiting list, and the Lead gets the question and its facts as a
@@ -1172,6 +1190,11 @@ decision.
    - The Team models page warns when the reviewer is on the same provider
      as the member who builds.
 2. *Routing by size.*
+   - The small route is on unless `x-rig-roll.smallRoute` in the team's
+     `factory.yaml` is false (the Small route switch in Factory config). After
+     the review stage rig-roll follows the Reviewer's verdict itself;
+     `x-rig-roll.leadRoutes: ask` gives that choice to the Lead. A definition
+     update leaves `factory.yaml` alone, so a team keeps its own values.
    - When a task starts, and the factory has more than one stage
      and a member with the role `implement`, the Lead is asked whether the
      request is small. Its answer ends with `SIZE: small` or

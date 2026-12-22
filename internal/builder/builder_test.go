@@ -65,11 +65,11 @@ func TestCustomFactoryIsCheckedAndLaunched(t *testing.T) {
 	if got.Proposal == nil || !got.Proposal.Custom || !got.Proposal.NewFolder || len(got.Proposal.Members) != 3 {
 		t.Fatalf("proposal: %+v", got.Proposal)
 	}
-	id, err := b.Confirm(c.ID, "Notes research", "")
+	made, err := b.Confirm(c.ID, "Notes research", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := h.Factory(id)
+	f := h.Factory(made.ID)
 	if f == nil {
 		t.Fatal("no factory launched")
 	}

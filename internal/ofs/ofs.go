@@ -61,6 +61,9 @@ type Factory struct {
 	// asked every route and writes every report, even when the Reviewer's
 	// verdict leaves nothing to choose.
 	AskLead bool
+	// SmallRoute and Auto are x-rig-roll.smallRoute (true when not set) and
+	// x-rig-roll.auto (false when not set) in factory.yaml (switches.go).
+	SmallRoute, Auto bool
 	// ModelFallbacks are x-rig-roll.modelFallbacks: the model a member
 	// moves to when its Anthropic model nears its own usage limit.
 	ModelFallbacks []ModelFallback
