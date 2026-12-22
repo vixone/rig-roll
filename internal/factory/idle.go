@@ -37,8 +37,14 @@ func (m *Member) idleFresh() {
 		return
 	}
 	defer m.askMu.Unlock()
+	m.refreshStats()
+	if !m.idleScope() || m.Busy() || !m.overThreshold() {
+		f.changed()
+		return
+	}
 	// The copy counts as working from here, so a rebuild never cuts the
-	// note (Busy, drainStages).
+	// note (Busy, drainStages). Not earlier: a copy under the limit writes
+	// no note, and must not count as working while its size is read.
 	m.mu.Lock()
 	m.idleNote = true
 	m.mu.Unlock()
@@ -48,9 +54,9 @@ func (m *Member) idleFresh() {
 		m.mu.Unlock()
 		f.changed()
 	}()
-	m.refreshStats()
-	// Looked at again: the drain or a close may have begun meanwhile.
-	if !m.idleScope() || m.Busy() || !m.overThreshold() {
+	// Looked at again: the drain or a close may have begun meanwhile, and
+	// it has either seen the mark above or is seen here.
+	if !m.idleScope() {
 		return
 	}
 	beforeIdleNote(m)

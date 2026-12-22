@@ -184,6 +184,8 @@ func (f *Factory) checkWords(it *Item, before string) {
 // commits what the team left, writes the diff, and runs the check when one
 // is set and the branch moved since the last run. Called without f.mu.
 func (f *Factory) checkBranch(id string) *CheckResult {
+	f.checkJobs.Add(1)
+	defer f.checkJobs.Add(-1)
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil || it.Run == nil || !f.git || it.Branch == "" {

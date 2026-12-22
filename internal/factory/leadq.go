@@ -87,13 +87,13 @@ var turnStep = map[string]string{"size": "size", "brief": "size", "gate": "gates
 var kindWords = map[string]string{
 	"size": "size check", "brief": "brief", "gate": "gate question", "route": "route choice", "report": "report",
 	"stage": "stage", "card": "question card", "member": "message from a member", "note": "note from rig-roll",
-	"owner": "your message",
+	"owner": "your message", "stuck": "stuck task",
 }
 
 // kindShort is the shorter word for the line "3 waiting on Lead: ...".
 var kindShort = map[string]string{
 	"size": "size", "brief": "brief", "gate": "gate", "route": "route", "report": "report", "stage": "stage",
-	"card": "question", "member": "message", "note": "note", "owner": "your message",
+	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck",
 }
 
 func turnWords(kind string) string {

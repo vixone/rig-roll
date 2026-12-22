@@ -14,7 +14,20 @@ var bin string
 
 // Main builds the fake Pi, runs the package's tests and removes it again.
 // Call it from TestMain.
+//
+// A package with many tests is run by several copies of the test program
+// side by side, each with its own share of the tests: see shards.go.
 func Main(m *testing.M) {
+	if os.Getenv(shardEnv) == "list" {
+		// A copy that only names the tests needs no fake Pi.
+		os.Exit(m.Run())
+	}
+	if b := os.Getenv(fakeEnv); b != "" {
+		// A copy started by Main below: the fake Pi is built already, and
+		// the one who built it removes it.
+		bin = b
+		os.Exit(m.Run())
+	}
 	dir, err := os.MkdirTemp("", "rigroll-fakepi-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -30,7 +43,13 @@ func Main(m *testing.M) {
 		// No test reads the owner's own Pi folder (his skills and packages).
 		os.Setenv("RIGROLL_OWNER_PI", filepath.Join(dir, "no-owner-pi"))
 	}
-	code := m.Run()
+	// Saves skip the flush to disk in tests: see store.NoSyncEnv. The copies
+	// started below and any hub a test starts inherit it.
+	os.Setenv(noSyncEnv, "1")
+	code, split := runSplit(bin)
+	if !split {
+		code = m.Run()
+	}
 	os.RemoveAll(dir)
 	os.Exit(code)
 }
