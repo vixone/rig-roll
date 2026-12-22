@@ -14,7 +14,7 @@ import (
 //     is the skill's row (skill:writing-for-agents) in Settings.
 //   - "web": the package npm:pi-web-access, whose extension folder is given
 //     to the member's Pi with -e. Members run with rig-roll's own Pi folder,
-//     which loads none of the owner's packages (mission-vuhq.41, .42).
+//     which loads none of the owner's packages.
 
 const (
 	writingSkillName = "writing-for-agents"

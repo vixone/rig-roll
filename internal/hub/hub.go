@@ -416,6 +416,11 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 				return nil, fmt.Errorf("There is no template %q.", id)
 			}
 		}
+		// A definition rig-roll cannot run is refused before anything is
+		// written into the project or a team is registered.
+		if err := checkImport(src); err != nil {
+			return nil, err
+		}
 		if err := os.MkdirAll(filepath.Dir(def), 0o755); err != nil {
 			return nil, err
 		}
@@ -444,6 +449,25 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 	}
 	h.notify()
 	return out, nil
+}
+
+// checkImport converts src into a scratch folder and runs the check that
+// opening a team runs, so a team that could never start is not made.
+func checkImport(src string) error {
+	tmp, err := os.MkdirTemp("", "rigroll-import-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	dir := filepath.Join(tmp, "factory")
+	if _, err := ofs.Import(src, dir); err != nil {
+		return fmt.Errorf("The factory's definition could not be made from %s: %w", src, err)
+	}
+	d, err := ofs.Load(dir)
+	if err != nil {
+		return fmt.Errorf("The factory's definition could not be made from %s: %w", src, err)
+	}
+	return factory.CheckRunnable(d)
 }
 
 func (h *Hub) taken(id string) bool {

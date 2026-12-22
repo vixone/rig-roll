@@ -343,3 +343,23 @@ func TestAReplyInATaskSaysWhoGotIt(t *testing.T) {
 		t.Fatalf("reply: %d %s", resp.StatusCode, b)
 	}
 }
+
+// A spec folder that could never start is refused with the sentence the
+// new-team window shows (launch() puts the 400's error in nf.error).
+func TestCreateRefusesASpecThatCannotStart(t *testing.T) {
+	e := start(t)
+	dir := e.project()
+	spec := t.TempDir()
+	os.WriteFile(filepath.Join(spec, "factory.yaml"), []byte("schemaVersion: \"0.1\"\nname: Spec\nrepositories:\n  - owner: any\n    name: any\nworkerDefaults:\n  model: included\n"), 0o644)
+	os.MkdirAll(filepath.Join(spec, "workers", "lead"), 0o755)
+	os.WriteFile(filepath.Join(spec, "workers", "lead", "worker.md"), []byte("---\nworkerRole: foreman\n---\n## Role\n\nYou lead.\n"), 0o644)
+	resp, b := e.do("POST", "/api/factories", e.origin(), map[string]string{"name": "Warp", "project": dir, "specDir": spec}, nil)
+	var got struct{ Error string }
+	json.Unmarshal(b, &got)
+	if resp.StatusCode != 400 || got.Error != "The factory has no blueprint with a start, so rig-roll does not know who goes first." {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".rig-roll")); !os.IsNotExist(err) {
+		t.Fatal("the project was written to")
+	}
+}
