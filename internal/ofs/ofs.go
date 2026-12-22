@@ -95,6 +95,10 @@ type Stage struct {
 	To                   []Edge
 	Gates                []Gate
 	Nested               *Scope
+
+	// DisplayName, Description, Inputs and Outputs are the blueprint's own
+	// words for the stage; the stage brief names each one that is set.
+	DisplayName, Description, Inputs, Outputs string
 }
 
 // Edge targets a sibling or the end of the scope.
