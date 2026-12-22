@@ -60,7 +60,7 @@ type Member struct {
 	runErr      string        // the model error the current run's last message ended on
 	lastErr     string        // the same for the last finished run
 	aborted     bool
-	activity    string // what the engine has it on, e.g. "Working on S-4 for T-2"
+	activity    string // what the engine has it on, e.g. "Working on T-2 (build)"
 	replyTo     string // a conversation the member's next answer belongs to
 	replySide   bool   // replyTo came in as a steer: only the reply to it is its answer
 	current     string // the conversation or item the member last worked for

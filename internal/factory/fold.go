@@ -71,7 +71,7 @@ func (f *Factory) offerFolds() {
 			Evidence: []string{
 				fmt.Sprintf("No stage of the blueprint names %s, and it does the same kind of work as %s (%s).", nn, in, f.def.Workers[n].Role),
 				fmt.Sprintf("Yes: %s becomes a second copy of %s: its notes join %s's, its files move to .rig-roll/retired/%s/, and %s may run one more copy (up to %d). Nothing is deleted.", nn, in, in, n, in, hi+1),
-				fmt.Sprintf("No: %s stays as it is, and you are not asked again. You can still remove it later with Remove this seat on its tab.", nn),
+				fmt.Sprintf("No: %s stays as it is, and you are not asked again. You can still remove it later with Remove this seat in Settings, Team size.", nn),
 			}}
 		f.items[id] = it
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Question, At: now()})
