@@ -105,7 +105,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .mrow{display:grid;grid-template-columns:120px minmax(0,1fr) 118px 300px;align-items:center;gap:8px 16px;padding:10px 16px}
 .mcell{min-width:0}.mcap{display:none;margin-bottom:4px;font-size:12px;color:#9AA6BA}
-.num-box:focus-within{outline:2px solid #7DB7FF;outline-offset:2px}
 .set-navtoggle{display:none}
 @media (max-width: 760px){
 .setwin{flex-direction:column !important}
@@ -2320,19 +2319,14 @@ function stepEnds(v, min, max) {
 // field and buttons), bad (red border), size (28 or 36 px), width,
 // buttons (false for a field where stepping makes no sense), onSet(value).
 // Typing and the arrow keys still work; the buttons send the next value.
-// unit puts a word inside the box after the number ("6 copies"): width is
-// then the whole box and unitWidth the word's share, so the fields of one
-// group line up. onStep(value) takes the buttons instead of onSet, and
-// onCommit(value) hears Enter and the cursor leaving a changed field.
+// onStep(value) takes the buttons instead of onSet, and onCommit(value)
+// hears Enter and the cursor leaving a changed field.
 function numField(o) {
   const on = o.on !== false, sz = o.size || 28, r = sz > 30 ? 8 : 6, ends = stepEnds(o.value, o.min, o.max);
   const line = '1px solid ' + (o.bad ? '#F87171' : '#334056');
-  let input = h('input', { id: o.id, class: o.unit ? 'mono' : null, type: 'number', inputmode: o.step === 'any' ? 'decimal' : 'numeric', min: o.min, max: o.max, step: o.step || '1', value: o.value, disabled: !on, placeholder: o.placeholder,
+  const input = h('input', { id: o.id, type: 'number', inputmode: o.step === 'any' ? 'decimal' : 'numeric', min: o.min, max: o.max, step: o.step || '1', value: o.value, disabled: !on, placeholder: o.placeholder,
     'aria-label': o.label, 'aria-invalid': o.bad ? 'true' : null, oninput: (ev) => o.onSet(ev.target.value), onchange: o.onCommit ? (ev) => o.onCommit(ev.target.value) : null,
-    style: o.unit ? 'flex: 1 1 0; width: 0; min-width: 0; height: 100%; box-sizing: border-box; padding: 0; border: 0; outline: none; background: transparent; text-align: right; font-size: 13px'
-      : (o.width ? 'width: ' + o.width : 'flex: 1; min-width: 0') + '; height: ' + sz + 'px; box-sizing: border-box; padding: 0 ' + (o.width ? '6px' : '10px') + '; border-radius: ' + r + 'px; text-align: ' + (o.width ? 'center' : 'left') + '; border: ' + line + '; background: #0B0F17; font-size: 13px' });
-  if (o.unit) input = h('label', { class: 'num-box', for: o.id, style: 'display: inline-flex; align-items: center; gap: 6px; flex: none; width: ' + o.width + '; height: ' + sz + 'px; box-sizing: border-box; padding: 0 10px; border-radius: ' + r + 'px; border: ' + line + '; background: #0B0F17; cursor: text; opacity: ' + (on ? '1' : '.55') },
-    input, h('span', { style: 'flex: 0 0 ' + (o.unitWidth || 'auto') + '; font-size: 13px; color: #9AA6BA' }, o.unit));
+    style: (o.width ? 'width: ' + o.width : 'flex: 1; min-width: 0') + '; height: ' + sz + 'px; box-sizing: border-box; padding: 0 ' + (o.width ? '6px' : '10px') + '; border-radius: ' + r + 'px; text-align: ' + (o.width ? 'center' : 'left') + '; border: ' + line + '; background: #0B0F17; font-size: 13px' });
   if (o.buttons === false) return input;
   const step = (txt, words, dir, ok) => h('button', { type: 'button', class: 'hv num-step', disabled: !on || !ok, 'aria-label': words + ': ' + o.label, title: words,
     onclick: () => (o.onStep || o.onSet)(stepTo(o.value, dir, o.min, o.max)),
@@ -2894,8 +2888,12 @@ function cfgStep(o) {
       else soon('drop-' + o.key, () => { S[o.key] = null; render(); }, 3000);
     }, 400);
   };
-  return numField({ id: o.id, value: S[o.key] != null ? S[o.key] : saved, label: o.label, unit: o.unit, unitWidth: o.unitWidth || '56px', width: o.width || '132px', size: 36, min: o.min, max: o.max, step: o.any ? 'any' : '1',
-    onSet: (v) => { S[o.key] = v; render(); }, onStep: send, onCommit: send });
+  // The unit stands after the field in a slot of one width, so the fields
+  // of a group line up whatever their units are.
+  return h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' },
+    numField({ id: o.id, value: S[o.key] != null ? S[o.key] : saved, label: o.label, width: '64px', size: 36, min: o.min, max: o.max, step: o.any ? 'any' : '1',
+      onSet: (v) => { S[o.key] = v; render(); }, onStep: send, onCommit: send }),
+    h('span', { style: 'flex: 0 0 ' + (o.unitWidth || '52px') + '; font-size: 13px; color: #9AA6BA' }, o.unit));
 }
 function setAgent(mem) {
   const lk = memberLook(mem), ctx = mem.context || {};
@@ -3116,8 +3114,9 @@ function fallbackRows() {
         ctl: [word('falls back to'),
           setPicker({ id: 'fb-to-' + i, value: r.fallback, options: to.map((id) => [id, shortModel(id)]), label: 'Fallback for ' + shortModel(r.model), width: '190px', mono: true, disabled: !r.on, onPick: (id) => save(r, { fallback: id }) }),
           word('at'),
-          numField({ id: 'fb-pct-' + i, value: val, label: 'Percent of ' + shortModel(r.model) + '\'s limit', min: 1, max: 100, size: 36, unit: '%', unitWidth: '12px', width: '72px', on: r.on, bad,
+          numField({ id: 'fb-pct-' + i, value: val, label: 'Percent of ' + shortModel(r.model) + '\'s limit', min: 1, max: 100, size: 36, width: '56px', on: r.on, bad,
             onSet: (v) => { S.fbPct[r.model] = v; render(); const k = Number(v); if (Number.isInteger(k) && k >= 1 && k <= 100) soon('fb-' + r.model, async () => { await save(r, { percent: k }); delete S.fbPct[r.model]; render(); }, 600); } }),
+          word('%'),
           setSwitch({ id: 'fb-on-' + i, on: !!r.on, label: 'Fall back near ' + shortModel(r.model) + '\'s limit', onSet: (on) => save(r, { on }) })] });
     })));
 }
