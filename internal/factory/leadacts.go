@@ -41,13 +41,16 @@ func (f *Factory) LeadDid(text string) {
 // leadMayAnswer says whether the Lead may answer card d. Without any, only
 // a member's question the Lead holds in auto mode (card_answer). With any
 // (team_card), every card the owner could answer, except an approve card,
-// which is the owner's own Yes on something the Lead asked, and, unless the
+// which is the owner's own Yes on something the Lead asked, a proposal of
+// the Lead's own retro, and, unless the
 // owner lets the Lead, cards about money or other teams and Yes on a merge.
 // Call with f.mu held.
 func (f *Factory) leadMayAnswer(d *Decision, answer string, any bool) error {
 	switch {
 	case d.Kind == "approve":
 		return errors.New("This card asks the owner to approve something you asked for. Only the owner answers it; you are told when they do.")
+	case d.Kind == "retro":
+		return errors.New("This card is a proposal of your own retro. Only the owner answers it, in auto mode too.")
 	case !any:
 		if d.Kind != "ask" && !(d.Kind == "merge" && d.Failed) || d.To != "lead" {
 			return errors.New("This card is not waiting on the Lead. To answer it for the owner anyway, use team_card (action answer, with a reason).")
@@ -281,6 +284,10 @@ func (f *Factory) SetItemStateBy(id, state, who, reason string) error {
 	if it == nil {
 		f.mu.Unlock()
 		return fmt.Errorf("There is no item %s.", id)
+	}
+	if err := retroCard(it); err != nil {
+		f.mu.Unlock()
+		return err
 	}
 	if state == "done" && it.Kind == "conversation" && it.State != "done" && !stoppable(it) && !f.isActive(id) {
 		f.closeTask(it, who, reason)

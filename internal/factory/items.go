@@ -101,7 +101,7 @@ type Block struct {
 // Decision is a card waiting for the owner's Yes, No or Other.
 type Decision struct {
 	ID         string   `json:"id"`
-	Kind       string   `json:"kind"`           // gate | merge | limit | route | ask | talk | spend | link | fold | approve
+	Kind       string   `json:"kind"`           // gate | merge | limit | route | ask | talk | spend | link | fold | approve | retro
 	From       string   `json:"from,omitempty"` // ask: the role whose copy asked; fold: the near-copy
 	Into       string   `json:"into,omitempty"` // fold: the role it would become a copy of
 	Gate       string   `json:"gate,omitempty"`
@@ -141,6 +141,9 @@ type Decision struct {
 	Args   string `json:"args,omitempty"`
 	// Result is what came of an approve card's Yes.
 	Result string `json:"result,omitempty"`
+	// doing is set while the owner's answer to a retro proposal is being
+	// carried out, so a second answer does not do it twice.
+	doing bool
 	// Gen is the task's move count the card was raised at (lanes.go): an
 	// answer after a later move is dropped. Resume "start" makes Yes on a
 	// card of kind lane start the task again on a new branch.
@@ -937,8 +940,34 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			}
 		}
 	}
+	if d.Kind == "retro" {
+		// As for a fold: the change first, then the answer (retro.go).
+		if answer == "other" {
+			f.mu.Unlock()
+			return errors.New("Answer a retro proposal with Yes or No; with No you can give your reason.")
+		}
+		if d.doing {
+			f.mu.Unlock()
+			return errors.New("Your answer to this card is being carried out now.")
+		}
+		d.doing = true
+		f.mu.Unlock()
+		out, err := f.retroDo(d.ID, d.Args, answer, text)
+		f.mu.Lock()
+		d.doing = false
+		if err != nil {
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This did not work: " + sentence(err.Error()) + " The card stays open.", At: now()})
+			f.saveItem(it)
+			f.mu.Unlock()
+			return errors.New(sentence(err.Error()) + " The card stays open.")
+		}
+		d.Result = out
+	}
 	d.Answer, d.Text, d.AnsweredAt, d.By, d.To = answer, text, now(), by, ""
 	said := map[string]string{"yes": "Yes", "no": "No", "other": text}[answer]
+	if d.Kind == "retro" && answer == "no" && text != "" {
+		said = "No. " + text
+	}
 	to := f.def.Foreman
 	if d.Kind == "ask" && d.From != "" {
 		to = d.From
@@ -968,6 +997,11 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	case "fold":
 		it.State = "done"
 		deliver = foldDo
+	case "retro":
+		it.State = "done"
+		d.Used = true
+		it.Summary = d.Result
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Result, At: now()})
 	case "link":
 		d.Used = true
 		if cb := f.opt.OnLinkAnswer; cb != nil {
@@ -1134,6 +1168,8 @@ func (f *Factory) waiting() []Waiting {
 				kind = "Team change"
 			case "approve":
 				kind = "The Lead asks"
+			case "retro":
+				kind = "Retro proposal"
 			}
 			out = append(out, Waiting{it.ID, d.ID, kind, d.Question})
 		}
@@ -1383,6 +1419,8 @@ type Summary struct {
 	Scaling ScalingSign `json:"scaling"`
 	// Fallbacks are the model fallback rules, for Settings > Members.
 	Fallbacks []FallbackInfo `json:"fallbacks"`
+	// RetroEvery is how many merged tasks a retro comes after; 0 is off.
+	RetroEvery int `json:"retroEvery"`
 }
 
 // PillRun is one running task in the pill's list: "T-31 build".
@@ -1447,6 +1485,7 @@ func (f *Factory) Summary() Summary {
 	s.Warnings = append([]string(nil), f.def.Warnings...)
 	c := f.st.Config
 	s.TeamCap, s.IdleMinutes, s.SlowAtPercent = c.teamCap(), c.idleWait().Minutes(), c.slowAt()
+	s.RetroEvery = c.retroEvery()
 	s.HeldLine, s.HeldItem = f.heldLine()
 	s.Scaling = f.scalingSign()
 	s.Fallbacks = f.fallbackRulesLocked()

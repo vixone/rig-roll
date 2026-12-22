@@ -664,7 +664,8 @@ under an open task.
 | `POST /api/f/{id}/items/{item}/state` | `{state: "done"|"open"}` |
 | `GET /api/models` | From `get_available_models`, cached for the life of the server; refreshed on request |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
-| `PATCH /api/f/{id}/config` | Name, handover limit, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent` |
+| `PATCH /api/f/{id}/config` | Name, handover limit, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery` |
+| `POST /api/f/{id}/retro` | Retro now: the Lead's next retro at once (8.10); 409 while one is with the Lead |
 | `GET /api/f/{id}/scale` | The Team size list: roles with copies, bounds, pins and waiting work; holds; changes newest first |
 | `PUT /api/f/{id}/roles/{role}/scale` | `{pin: n|null, anyway, why}` or `{lowest, highest}`. A pin past highest without `anyway` answers 400 with `confirm`, the question the page asks |
 | `POST /api/f/{id}/waiting/{wait}/now` | `{copy}`: give an owner's message that waits for a free copy (W-n) to that copy at once |
@@ -1281,7 +1282,7 @@ The Lead's tools are grouped, each with an `action` field: `team_seat`
 (set, order, stop, fresh, compact, scale, bounds, send_now, add_stage),
 `team_task` (create, edit, close, reopen, stop, continue, move, recheck),
 `team_card` (answer, pass: any open card, whoever raised it, fold and
-conflict cards included), `team_settings` (set, money, auto, lead_free,
+conflict cards included), `team_settings` (set, retro, money, auto, lead_free,
 export, delete_team), `team_links` (add with a prompt, ask, prompt,
 remove), `team_notes` (list,
 add, remove) and `team_read`, which gives the page's picture: seats and
@@ -1364,6 +1365,49 @@ the merge card:
 The Builder's Pi loads the hub's own `rigroll-tools.ts`, so a change to the
 tools takes effect only after the hub is rebuilt and members restart.
 
+### 8.10 The retro (T-149, flow design §7)
+
+After a batch of merges the Lead looks back and proposes at most three
+changes; the owner answers each. The code is `internal/factory/retro.go`.
+
+- **When.** After every 20 merged tasks (`Config.RetroEvery`, "Retro after"
+  in Factory config; 0 is never by itself), and on "Retro now" on the Flow
+  page (`POST /api/f/{id}/retro`; the Lead's `team_settings` action `retro`
+  when the owner asks for one), which works at 0 too. One retro at a time.
+  `state.json` keeps, under `retro`, how many tasks were merged when the
+  last one was asked for. That is saved together with the Lead's turn, so a
+  restart neither loses a retro nor asks twice; a team from before retros
+  starts counting at its first open. Retro now starts the count again.
+- **The turn.** A Lead turn of kind `retro`. It goes last in the Lead's
+  queue, whatever came after it, also when a restart cut it. It gets: the
+  Flow figures since the last retro and for the period before (the first
+  retro has one period, all time); the tasks sent back in the period whose
+  send-backs so far are more than one; the last retro's proposals, each with
+  its figure and the owner's answer; what the owner refused in any earlier
+  retro; and each seat's size and model and the check command.
+- **The answer.** One json block: `{"proposals": [{"shows", "change",
+  "figure"}], "last"}`. A change has a `type`: `task` (title, text),
+  `setting` (`team_size` with role, lowest, highest; `model` with role,
+  model; `check` with command) or `rule` (member, text). The first three
+  count and a fourth is dropped; no proposal is a valid answer. A proposal
+  that cannot be read makes no card and the entry says why. An answer with
+  no readable block, or with none of its proposals readable, makes no card,
+  says so in the activity, and leaves its period and the earlier proposals
+  to the next retro.
+- **The cards.** Kind `retro`, on a team item, with three lines: what the
+  figures show, the change in full with what is there now, and the figure
+  that should move. They wait on the owner in auto mode too, and hold up no
+  task: neither auto mode nor the Lead answers them, and the Lead cannot
+  close their item. Yes carries the change out first (a task in the Backlog,
+  the setting, or a rule in the member's notes) and is recorded only when
+  that worked; otherwise the card stays open and says why. No changes
+  nothing; it becomes a decision in the log, "No to a retro proposal: …",
+  with the owner's reason. There is no Other.
+- **The log.** rig-roll writes one entry of kind `retro` per retro that
+  ended: its proposals with their cards, and the Lead's words on whether the
+  last proposals moved their figure. The Lead judges that from the figures;
+  rig-roll does not work it out.
+
 ## 9. The mission store (removed by T-110) and the decisions log
 
 **Removed by T-110.** The owner dropped mx on Dec 21 (decisions log E-81):
@@ -1387,10 +1431,10 @@ team of decisions and findings.
 - **Where it is kept.** `<project>/.rig-roll/decisions.jsonl`: one JSON
   object per line, appended only, so a person can read it with any editor.
   It belongs to the team, not to a member or a task; worktrees do not hold
-  it. An entry has `id`, `kind` (`decision` or `finding`), `at` (RFC 3339,
+  it. An entry has `id`, `kind` (`decision`, `finding`, or `retro`, which only rig-roll writes, see 8.10), `at` (RFC 3339,
   UTC), `title` (one line, at most 160 characters), `why` (the reason or
   evidence, at most 4,000 characters), and optionally `task` (T-n), `by`
-  (a member, `owner` or `import`), `replaces` (an earlier id) and `source`
+  (a member, `owner`, `rig-roll` or `import`), `replaces` (an earlier id) and `source`
   (`mx:<id>` for an entry imported from the mission store before T-110; the
 page shows it as "from <id>"). A line is never edited: an entry is
   *replaced* when a later one names it in `replaces`, worked out on read.

@@ -41,10 +41,10 @@ func (f *Factory) holdForLead(it *Item, d *Decision) bool {
 // whatever the Lead may answer: the owner's own Yes on something the Lead
 // asked (approve), a member's question (AskOwner holds it for the Lead
 // itself), a task moved to the owner by hand or by the watchdog (hand,
-// lane), and a change to the team (fold).
+// lane), a change to the team (fold), and a retro's proposal (retro).
 func ownerKeeps(kind string) bool {
 	switch kind {
-	case "approve", "ask", "hand", "lane", "fold":
+	case "approve", "ask", "hand", "lane", "fold", "retro":
 		return true
 	}
 	return false

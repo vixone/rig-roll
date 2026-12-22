@@ -353,8 +353,10 @@ func (f *Factory) drive(id string) {
 		}
 		// A conversation that ran to its end leaves a record for Results.
 		var done *Done
+		merged := false
 		if it := f.items[id]; it != nil && it.State == "done" && it.Run != nil && it.Run.Step == "done" && it.Result == nil {
 			it.Result = f.resultOf(it)
+			merged = it.Result.Merged
 			f.saveItem(it)
 			// Finished work goes on along the factory's links, unless the
 			// owner kept it out of their checkout.
@@ -392,6 +394,9 @@ func (f *Factory) drive(id string) {
 		f.changed()
 		if done != nil {
 			go f.opt.OnDone(f, *done)
+		}
+		if merged {
+			go f.retroDue()
 		}
 	}()
 	// The task's worktree may have been removed (a reopened task, or a

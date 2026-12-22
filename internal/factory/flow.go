@@ -141,27 +141,13 @@ type flowStay struct {
 func (f *Factory) Flow(period string) FlowPage {
 	period = FlowPeriod(period)
 	at := flowNow()
-	moves := f.readMoves()
-	f.mu.Lock()
-	var tasks []flowTask
-	for _, it := range f.items {
-		if it.Kind != "conversation" {
-			continue
-		}
-		t := flowTask{id: it.ID, title: it.Title, lane: it.Lane, laneAt: it.LaneAt}
-		if it.Result != nil {
-			t.ended, t.seconds, t.cost, t.merged = it.Result.Ended, it.Result.Seconds, it.Result.Cost, it.Result.Merged
-		}
-		if it.Check != nil {
-			t.checked, t.checkOK, t.checkAt = true, it.Check.OK, it.Check.At
-		}
-		tasks = append(tasks, t)
-	}
+	moves, tasks := f.flowInputs()
 	type seat struct {
 		role, name string
 		cost       float64
 	}
 	var seats []seat
+	f.mu.Lock()
 	for name, ms := range f.st.Members {
 		if ms != nil && ms.Cost > 0 {
 			seats = append(seats, seat{name, f.memberName(name), ms.Cost})
@@ -183,6 +169,29 @@ func (f *Factory) Flow(period string) FlowPage {
 		return p.Seats[i].Seat < p.Seats[j].Seat
 	})
 	return p
+}
+
+// flowInputs is what the figures are worked out from: the moves, and what
+// is needed of each task.
+func (f *Factory) flowInputs() ([]MoveLine, []flowTask) {
+	moves := f.readMoves()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var tasks []flowTask
+	for _, it := range f.items {
+		if it.Kind != "conversation" {
+			continue
+		}
+		t := flowTask{id: it.ID, title: it.Title, lane: it.Lane, laneAt: it.LaneAt}
+		if it.Result != nil {
+			t.ended, t.seconds, t.cost, t.merged = it.Result.Ended, it.Result.Seconds, it.Result.Cost, it.Result.Merged
+		}
+		if it.Check != nil {
+			t.checked, t.checkOK, t.checkAt = true, it.Check.OK, it.Check.At
+		}
+		tasks = append(tasks, t)
+	}
+	return moves, tasks
 }
 
 // readMoves reads every move of moves.log that happened (refused ones and
@@ -208,12 +217,21 @@ func (f *Factory) readMoves() []MoveLine {
 
 // flowOf is the pure part of Flow: every figure but the seats' names.
 func flowOf(period string, at time.Time, moves []MoveLine, tasks []flowTask) FlowPage {
-	since := flowSince(period, at)
+	p := flowBetween(flowSince(period, at), at, moves, tasks)
+	p.Period = period
+	return p
+}
+
+// flowBetween is flowOf for any window, since (zero: the beginning) to at.
+// Moves after its end are left out, so a window that is over reads as it did
+// then; only where the tasks stand (Now, Oldest, Longest) is always as it is
+// now.
+func flowBetween(since, at time.Time, moves []MoveLine, tasks []flowTask) FlowPage {
 	in := func(s string) bool {
 		t, err := time.Parse(time.RFC3339, s)
 		return err == nil && !t.Before(since) && !t.After(at)
 	}
-	p := FlowPage{Period: period, SeatsPeriod: "all time", SentBack: []FlowBack{}, Seats: []FlowSeat{}, Longest: []FlowStand{}}
+	p := FlowPage{SeatsPeriod: "all time", SentBack: []FlowBack{}, Seats: []FlowSeat{}, Longest: []FlowStand{}}
 	if !since.IsZero() {
 		p.Since = since.UTC().Format(time.RFC3339)
 	}
@@ -227,6 +245,9 @@ func flowOf(period string, at time.Time, moves []MoveLine, tasks []flowTask) Flo
 	perTask := map[string][]MoveLine{}
 	var order []string
 	for _, l := range moves {
+		if t, err := time.Parse(time.RFC3339, l.At); err == nil && t.After(at) {
+			continue
+		}
 		if _, ok := perTask[l.Task]; !ok {
 			order = append(order, l.Task)
 		}

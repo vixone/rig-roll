@@ -59,7 +59,7 @@ func TestTheLeadReadsTheFlow(t *testing.T) {
 func flowJS(t *testing.T) string {
 	src := pageScript(t)
 	js := tagJS + "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];\n"
-	for _, name := range []string{"money", "dur", "stat", "loadFlow", "flowTime", "flowShare", "openFlowTask", "flowTask", "flowSwitch", "setFlow"} {
+	for _, name := range []string{"money", "dur", "stat", "loadFlow", "flowTime", "flowShare", "openFlowTask", "flowTask", "flowSwitch", "retroRow", "setFlow"} {
 		js += fn(t, src, name)
 	}
 	if !strings.Contains(src, "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];") {
@@ -69,6 +69,7 @@ func flowJS(t *testing.T) string {
 const calls = [], opened = [];
 let answer = new Promise(() => {});
 function api(m, p) { calls.push(p); return answer; }
+function retroNow() {}
 function render() {} function toast() {} function promptKeep() { return false; }
 function lead() { return 'lead'; } function openItem(m, id) { opened.push(m + ' ' + id); }
 `
@@ -107,6 +108,7 @@ console.log(calls.join(',') + '\n' + out);
 	out := lines[1]
 	for _, want := range []string{
 		`id="flow-7d" aria-pressed="true"`, `id="flow-all" aria-pressed="false"`, ">Today<", ">7 days<", ">All<",
+		`id="retro-now">Retro now<`, "after every 20 merged tasks",
 		"Merged tasks", ">41<", "38m 0s", "27 %", "$4.30", // tiles
 		"<th>Now</th>", "<th>Oldest</th>", "<th>Median</th>", "<th>9 in 10 under</th>", "<th>Total</th>",
 		"Waiting to start", ">T-131<", "52m 0s", "39m 0s", "2h 10m", "19h 0m",

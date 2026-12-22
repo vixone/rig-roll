@@ -415,6 +415,9 @@ func (f *Factory) UpdateItem(member, id, state, summary string) (string, error) 
 		if it.Kind == "conversation" {
 			return "", errors.New("Tasks are opened and closed by the owner and by rig-roll's run, not by item_update. To close a task that is stuck out of line, use task_stop.")
 		}
+		if err := retroCard(it); err != nil {
+			return "", err
+		}
 		it.State = state
 	default:
 		return "", errors.New("The state is open or done.")
