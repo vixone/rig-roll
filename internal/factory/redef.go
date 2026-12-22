@@ -25,7 +25,8 @@ import (
 // Lead has no task folder of its own, a test hub does not start from the
 // owner's checkout, and the browser only opens a test hub, so a browser
 // would give the Lead nothing. It sees pages in the screenshots the
-// Builder and the Reviewer send.
+// Builder and the Reviewer send. The extra "shell" (bash) needs no task
+// folder: it works in .rig-roll/lead-scratch (scratchOf), so the Lead has it.
 
 // redefMu keeps two updates or undos from running at once.
 var redefMu sync.Mutex

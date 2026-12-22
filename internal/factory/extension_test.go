@@ -110,3 +110,12 @@ console.log(JSON.stringify(r.content));`
 		t.Fatalf("snapshot: %v", got)
 	}
 }
+
+// team_read's schema offers the two detail parameters, each with a line.
+func TestTeamReadOffersMemberAndLimit(t *testing.T) {
+	got := extRun(t, "", `const p = tools.team_read.parameters.properties;
+console.log(Object.keys(p).join(",") + "|" + p.member.description + "|" + p.limit.description + "|" + p.limit.type);`)
+	if got != "what,member,limit|team: one seat or copy in full, e.g. builder: its prompt sections, tools and notes count|scale: how many Team size lines (10); results: how many rows (10)|number" {
+		t.Fatalf("team_read parameters: %s", got)
+	}
+}

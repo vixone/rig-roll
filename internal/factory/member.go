@@ -39,6 +39,11 @@ type Member struct {
 
 	askMu   sync.Mutex // the engine asks one thing at a time
 	startMu sync.Mutex
+	// idleMu is held while the copy starts fresh in idle time (idle.go),
+	// and while an owner's message is given to it: a message that comes
+	// in meanwhile waits for the new session instead of going into the
+	// handover note.
+	idleMu sync.Mutex
 
 	mu          sync.Mutex
 	proc        *pirun.Proc
@@ -75,6 +80,11 @@ type Member struct {
 	// loop took the copy out of the team, so its Pi never starts again.
 	turnEnd time.Time
 	gone    bool
+	// noting is set while the copy writes a handover note (freshLocked);
+	// idleNote while it starts fresh in idle time, so a rebuild waits.
+	// Guarded by mu.
+	noting   bool
+	idleNote bool
 }
 
 // ContextUsage is how full a member's context is.
@@ -220,7 +230,17 @@ func (m *Member) start() error {
 	ms := *m.state()
 	ms.ToolsOff = append([]string(nil), ms.ToolsOff...)
 	sessionID := m.sess().ID
+	var scratch string
+	if f.opt.TeamTools && contains(extOf(f.def.Workers[m.Name]).Extras, "shell") {
+		scratch = f.scratchOf(m)
+	}
 	f.mu.Unlock()
+	if scratch != "" {
+		// The shell's clones and downloads land here, outside every checkout.
+		if err := os.MkdirAll(scratch, 0o755); err != nil {
+			return err
+		}
+	}
 	run := filepath.Join(f.dir, "run")
 	agents := filepath.Join(f.dir, "agents")
 	for _, d := range []string{run, agents, filepath.Join(f.dir, "sessions")} {
@@ -601,8 +621,19 @@ func (m *Member) onEvent(e pirun.Event) {
 		if replyTo != "" && text != "" {
 			f.addBlock(replyTo, Block{Who: m.Name, To: "you", Text: text})
 		}
+		m.mu.Lock()
+		noting := m.noting
+		m.mu.Unlock()
 		m.setBusy(false)
-		go m.refreshStats()
+		if m.Name != f.def.Foreman && !noting {
+			// A member's own chat starts fresh in idle time once past the
+			// limit (idle.go); the Lead's queue does it after the turn's
+			// answer is handed over (leadq.go). The note's own turn never
+			// starts another.
+			go m.idleFresh()
+		} else {
+			go m.refreshStats()
+		}
 		f.changed()
 	case "extension_error":
 		var x struct{ Error string }
@@ -869,6 +900,24 @@ type Image struct {
 }
 
 func (m *Member) sayWith(text, replyTo string, images []Image) error {
+	if !m.idleMu.TryLock() {
+		// The copy writes its handover note in idle time: the message
+		// waits for the fresh session, and is never steered into the note.
+		m.f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Writing its handover note first; the message follows on the fresh session."})
+		go func() {
+			m.idleMu.Lock()
+			defer m.idleMu.Unlock()
+			if err := m.sayLocked(text, replyTo, images); err != nil {
+				m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given: " + err.Error()})
+			}
+		}()
+		return nil
+	}
+	defer m.idleMu.Unlock()
+	return m.sayLocked(text, replyTo, images)
+}
+
+func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 	if err := m.ensure(); err != nil {
 		return err
 	}
@@ -1028,11 +1077,25 @@ func (m *Member) Fresh(why string) error {
 }
 
 func (m *Member) freshLocked(why string) error {
+	return m.freshSaying("Starting a fresh session because " + why + ". Asking for a handover note first.")
+}
+
+// freshSaying is freshLocked with its own first line in the chat.
+func (m *Member) freshSaying(say string) error {
 	f := m.f
 	note := ""
+	f.mu.Lock()
+	key := m.sessKey() // the session the note is for, even if the copy moves meanwhile
+	f.mu.Unlock()
 	if m.running() != nil {
-		m.f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Starting a fresh session because " + why + ". Asking for a handover note first."})
+		m.f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: say})
+		m.mu.Lock()
+		m.noting = true
+		m.mu.Unlock()
 		reply, aborted, err := m.askLocked(HandoverPrompt, nil)
+		m.mu.Lock()
+		m.noting = false
+		m.mu.Unlock()
 		if err != nil {
 			return err
 		}
@@ -1042,9 +1105,13 @@ func (m *Member) freshLocked(why string) error {
 		note = strings.TrimSpace(reply)
 	}
 	f.mu.Lock()
-	s := m.sess()
+	s := f.st.Sessions[key]
+	if s == nil {
+		s = m.sess()
+		key = m.sessKey()
+	}
 	s.Fresh++
-	id := fmt.Sprintf("%s.%d", m.sessKey(), s.Fresh)
+	id := fmt.Sprintf("%s.%d", key, s.Fresh)
 	s.ID = id
 	s.Handover = note
 	f.saveState()

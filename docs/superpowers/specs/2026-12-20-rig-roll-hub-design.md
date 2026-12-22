@@ -352,7 +352,13 @@ mission-vuhq.40.
    limit, the member is asked for a handover note (under 400 words, files
    named not pasted), then Pi is started again with the session id
    `<id>.<n>` and the note is added to its composed prompt under "Your
-   handover note from your previous session". Pi's own auto-compaction stays
+   handover note from your previous session". An idle member past the
+   limit starts fresh by itself: when a turn of the Lead's session or of a
+   member's own chat ends at or over the limit, the note is written right
+   then, in idle time, so the next turn starts at once on a small context
+   (a copy's session for one task still starts fresh before its next
+   request; none while the daily limit holds or a rebuild or close has
+   begun; a turn that comes in meanwhile waits for the new session). Pi's own auto-compaction stays
    on as the safety net; for a model whose window is at or below the limit,
    compaction is what applies.
    *Not `new_session`:* the check in .40 showed that `new_session`, like the
@@ -964,6 +970,11 @@ decision.
   `read, grep, find, ls` (no `bash`, `edit` or `write`): the Lead, Analyst,
   Reviewer, Investigator and rig-roll's own Lead, Analyst and Reviewer. Only
   the Builder (or Fixer) writes.
+- The extra `shell` (`x-rig-roll.extras`) adds Pi's `bash` for looking
+  things up, fetching and running checks, started from the scratch folder
+  `.rig-roll/lead-scratch` (made at start). Every Lead file has it (rig-roll's
+  own and both templates'); its one rule sentence (`ShellRule`, limits.go)
+  keeps changes to the project's files in a task.
 - Every prompt states the worktree boundary: work only inside the worktree,
   read the project elsewhere if needed, and change nothing outside it.
   Members without write tools are told they read and report, and that
