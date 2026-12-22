@@ -1,11 +1,8 @@
-schemaVersion: "0.1"
+schemaVersion: "0.2.0"
 name: Solo
 description: One strong agent with all the tools. The same check and merge card as a team, to compare the two on real work.
-repositories:
-  - owner: any
-    name: any
-workerDefaults:
-  model: included
+repositories: []
+workerDefaults: {}
 blueprint:
   worker: solo
   start:

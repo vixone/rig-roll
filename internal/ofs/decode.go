@@ -14,7 +14,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-//go:embed schemas/*.schema.json schemas/LICENSE
+//go:embed schemas/*.schema.json schemas/LICENSE schemas/0.2.0/*.schema.json schemas/0.2.0/LICENSE
 var schemaFiles embed.FS
 
 type schemaSet map[string]*jsonschema.Schema
@@ -25,10 +25,17 @@ func (offlineLoader) Load(url string) (any, error) {
 	return nil, fmt.Errorf("schema %q is not embedded", url)
 }
 
-var compiledSchemas = sync.OnceValues(func() (schemaSet, error) {
+// schemaSets holds the schemas of every version Load reads. A folder is
+// checked only against those of the version it declares.
+var schemaSets = map[string]func() (schemaSet, error){
+	Dialect01:  sync.OnceValues(func() (schemaSet, error) { return compileSchemas("schemas") }),
+	Dialect020: sync.OnceValues(func() (schemaSet, error) { return compileSchemas("schemas/0.2.0") }),
+}
+
+func compileSchemas(dir string) (schemaSet, error) {
 	c := jsonschema.NewCompiler()
 	c.UseLoader(offlineLoader{})
-	files, err := schemaFiles.ReadDir("schemas")
+	files, err := schemaFiles.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +44,7 @@ var compiledSchemas = sync.OnceValues(func() (schemaSet, error) {
 		if !strings.HasSuffix(file.Name(), ".schema.json") {
 			continue
 		}
-		data, err := schemaFiles.ReadFile("schemas/" + file.Name())
+		data, err := schemaFiles.ReadFile(dir + "/" + file.Name())
 		if err != nil {
 			return nil, err
 		}
@@ -60,7 +67,7 @@ var compiledSchemas = sync.OnceValues(func() (schemaSet, error) {
 		}
 	}
 	return out, nil
-})
+}
 
 type document struct {
 	raw  map[string]any

@@ -1,11 +1,8 @@
-schemaVersion: "0.1"
+schemaVersion: "0.2.0"
 name: Debug and fix
 description: A Lead, an Investigator who finds the cause, and a Fixer who fixes it with a test.
-repositories:
-  - owner: any
-    name: any
-workerDefaults:
-  model: included
+repositories: []
+workerDefaults: {}
 blueprint:
   worker: lead
   start:

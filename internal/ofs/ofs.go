@@ -1,5 +1,5 @@
 // Package ofs is rig-roll's reader and writer for team folders in the Open
-// Factory Spec (OFS 0.1): it reads a team folder, checks it against the
+// Factory Spec (OFS 0.1 and 0.2.0): it reads a team folder, checks it against the
 // spec's schemas and rules, imports a folder as a team, and writes a team
 // back out as a folder.
 package ofs
@@ -24,11 +24,20 @@ type Problem struct {
 }
 
 // InvalidError lists the problems that prevented loading a factory.
-type InvalidError struct{ Problems []Problem }
+type InvalidError struct {
+	Problems []Problem
+	// Unsupported: the folder follows the spec, but asks for hooks or
+	// shared parts, which rig-roll cannot honour. Problems names each one.
+	Unsupported bool
+}
 
 func (e *InvalidError) Error() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "invalid OFS factory (%d problems)", len(e.Problems))
+	if e.Unsupported {
+		b.WriteString("This folder asks for things rig-roll cannot do, so it was not loaded. Take these out first:")
+	} else {
+		fmt.Fprintf(&b, "invalid OFS factory (%d problems)", len(e.Problems))
+	}
 	for _, p := range e.Problems {
 		b.WriteString("\n")
 		if p.File != "" {
@@ -39,7 +48,7 @@ func (e *InvalidError) Error() string {
 	return b.String()
 }
 
-// Factory is a validated OFS 0.1 tree.
+// Factory is a validated OFS tree.
 type Factory struct {
 	Root          string
 	Name          string
@@ -123,10 +132,6 @@ type loader struct {
 // Load reads and validates the factory rooted at root. Invalid trees return an
 // InvalidError with all problems found; no partial factory is returned.
 func Load(root string) (*Factory, error) {
-	schemas, err := compiledSchemas()
-	if err != nil {
-		return nil, err
-	}
 	l := loader{
 		f:     &Factory{Root: root, Workers: make(map[string]*Worker)},
 		files: make(map[string]fs.FileInfo), docs: make(map[string]document),
@@ -134,19 +139,35 @@ func Load(root string) (*Factory, error) {
 	}
 	// Use a directory handle so reads cannot escape the root, even if a path changes.
 	if root == "" {
-		return nil, &InvalidError{[]Problem{{Message: "Provide a factory root directory."}}}
+		return nil, &InvalidError{Problems: []Problem{{Message: "Provide a factory root directory."}}}
 	}
 	root = filepath.Clean(root)
 	if info, err := os.Lstat(root); err != nil || !info.IsDir() {
 		l.problem("", "The factory root must be a readable directory, not a symlink.")
-		return nil, &InvalidError{l.problems}
+		return nil, &InvalidError{Problems: l.problems}
 	}
+	var err error
 	l.tree, err = os.OpenRoot(root)
 	if err != nil {
 		l.problem("", "Cannot open the factory root: %v.", err)
-		return nil, &InvalidError{l.problems}
+		return nil, &InvalidError{Problems: l.problems}
 	}
 	defer l.tree.Close()
+	version := declaredVersion(l.tree)
+	if version == Dialect020 {
+		// Alone: other problems would only be what follows from these.
+		if found := unsupported(l.tree); len(found) != 0 {
+			return nil, &InvalidError{Problems: found, Unsupported: true}
+		}
+	}
+	compiled := schemaSets[version]
+	if compiled == nil {
+		compiled = schemaSets[Dialect020] // loadCore refuses the version.
+	}
+	schemas, err := compiled()
+	if err != nil {
+		return nil, err
+	}
 	l.scan(schemas)
 	if _, ok := l.files["factory.yaml"]; !ok {
 		l.problem("factory.yaml", "Add a regular factory.yaml file at the factory root.")
@@ -162,9 +183,24 @@ func Load(root string) (*Factory, error) {
 			}
 			return a.Message < b.Message
 		})
-		return nil, &InvalidError{l.problems}
+		return nil, &InvalidError{Problems: l.problems}
 	}
 	return l.f, nil
+}
+
+// declaredVersion is the schemaVersion factory.yaml names, "" when it cannot
+// be read. It only picks the schemas; the checks themselves come after.
+func declaredVersion(tree *os.Root) string {
+	data, err := importRead(tree, manifest)
+	if err != nil {
+		return ""
+	}
+	doc, err := parseMapping(data)
+	if err != nil {
+		return ""
+	}
+	version, _ := scalar(get(doc, "schemaVersion"))
+	return version
 }
 
 func (l *loader) problem(file, format string, args ...any) {

@@ -1,11 +1,8 @@
-schemaVersion: "0.1"
+schemaVersion: "0.2.0"
 name: Starter team
 description: A Lead, an Analyst, a Builder and a Reviewer. You approve the plan before anything is built.
-repositories:
-  - owner: any
-    name: any
-workerDefaults:
-  model: included
+repositories: []
+workerDefaults: {}
 blueprint:
   worker: lead
   start:

@@ -14,7 +14,7 @@ import (
 
 // Bringing the team's live definition (.rig-roll/factory) up to date from
 // the folder it came from, such as factory/ in rig-roll's own checkout.
-// The merge rules are in ofs (update.go): shared workers only, the owner's
+// The merge rules are in ofs (update.go): shared workers and factory.yaml's spec version only, the owner's
 // bounds kept, the owner's prompt kept unless prompts is asked for. Models,
 // thinking, names and switched-off tools live in state.json and are never
 // touched. After the files are written the definition is loaded again;
@@ -139,6 +139,10 @@ func (f *Factory) DefinitionUpdate(dir string, prompts bool) (string, error) {
 	}
 	var names []string
 	for _, fu := range p.Files {
+		if fu.Worker == "" {
+			names = append(names, fu.Path)
+			continue
+		}
 		names = append(names, f.MemberName(fu.Worker))
 	}
 	var b strings.Builder

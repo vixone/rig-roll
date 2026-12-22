@@ -9,11 +9,11 @@ import (
 	"testing"
 )
 
-// ownFolder is a folder that goes through the converter (it is "0.2.0" and
-// has hooks), with rig-roll's own settings on the factory and on workers.
+// ownFolder is a folder that goes through the converter (it is
+// "v1alpha1"), with rig-roll's own settings on the factory and on workers.
 func ownFolder(leadRoutes, scale string) map[string]string {
 	return map[string]string{
-		"factory.yaml": "schemaVersion: \"0.2.0\"\nname: own\nrepositories: []\nworkerDefaults:\n  model: m\n" +
+		"factory.yaml": "schemaVersion: v1alpha1\nname: own\nrepositories: []\nworkerDefaults:\n  model: m\n" +
 			"hooks:\n  - name: h\n" +
 			"blueprint:\n  worker: lead\n  start:\n    to: build\n  stages:\n    build:\n      worker: builder\n      prompt: p\n      to: end\n" +
 			"x-rig-roll:\n  leadRoutes: " + leadRoutes + "\n  modelFallbacks:\n    - model: anthropic/a\n      fallback: anthropic/b\n      percent: 90\n" +
@@ -32,7 +32,7 @@ func TestImportKeepsRigRollsOwnSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Dialect != Dialect020 {
+	if r.Dialect != DialectV1Alpha1 {
 		t.Fatalf("dialect %q", r.Dialect)
 	}
 	f, err := Load(dst)
@@ -109,7 +109,7 @@ func TestImportStopsOnAnOwnSettingLoadRefuses(t *testing.T) {
 			// Load's own sentence, from the same settings in a 0.1 folder.
 			plain := map[string]string{}
 			for k, v := range folder {
-				v = strings.Replace(v, "schemaVersion: \"0.2.0\"", "schemaVersion: \"0.1\"", 1)
+				v = strings.Replace(v, "schemaVersion: v1alpha1", "schemaVersion: \"0.1\"", 1)
 				v = strings.Replace(v, "hooks:\n  - name: h\n", "", 1)
 				v = strings.Replace(v, "repositories: []", "repositories:\n  - owner: any\n    name: any", 1)
 				v = strings.Replace(v, "hooks: []\n", "", 1)

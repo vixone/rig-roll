@@ -16,7 +16,7 @@ import (
 	"rigroll/internal/ofs"
 )
 
-// Roles are the worker roles of the Open Factory Spec 0.1.
+// Roles are the worker roles of the Open Factory Spec.
 var Roles = []string{"foreman", "triage", "spec", "implement", "review", "verify", "custom"}
 
 // MemberSpec is one member the builder proposes.
@@ -323,10 +323,6 @@ func writeCustom(dir string, p Proposal) error {
 		stageMap.Content = append(stageMap.Content, &k, &v)
 	}
 	// A struct keeps the fields in the order people expect to read them.
-	type repo struct {
-		Owner string `yaml:"owner"`
-		Name  string `yaml:"name"`
-	}
 	type start struct {
 		To string `yaml:"to"`
 	}
@@ -339,10 +335,10 @@ func writeCustom(dir string, p Proposal) error {
 		SchemaVersion  string            `yaml:"schemaVersion"`
 		Name           string            `yaml:"name"`
 		Description    string            `yaml:"description,omitempty"`
-		Repositories   []repo            `yaml:"repositories"`
+		Repositories   []string          `yaml:"repositories"`
 		WorkerDefaults map[string]string `yaml:"workerDefaults"`
 		Blueprint      blueprint         `yaml:"blueprint"`
-	}{"0.1", p.Name, strings.TrimSpace(p.Description), []repo{{"any", "any"}}, map[string]string{"model": "included"},
+	}{ofs.Dialect020, p.Name, strings.TrimSpace(p.Description), []string{}, map[string]string{},
 		blueprint{foreman, start{p.Stages[0].Name}, &stageMap}}
 	data, err := yaml.Marshal(doc)
 	if err != nil {

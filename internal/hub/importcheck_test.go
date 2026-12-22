@@ -54,6 +54,23 @@ func TestImportRefusesATeamThatCannotStart(t *testing.T) {
 		})
 	}
 
+	t.Run("hooks and shared parts", func(t *testing.T) {
+		shared, _ := filepath.Abs(filepath.Join("..", "ofs", "testdata", "import", "v020"))
+		project := t.TempDir()
+		_, err := h.Create(CreateRequest{Name: "Hooks", Project: project, SpecDir: shared})
+		if err == nil {
+			t.Fatal("the team was made")
+		}
+		for _, want := range []string{"/etc/factory/hooks", "acme/checker", "imports/acme.yaml", "acme/reviewer"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("%q is not named: %v", want, err)
+			}
+		}
+		if left, _ := os.ReadDir(project); len(left) != 0 || len(h.Entries()) != 0 {
+			t.Fatalf("the project holds %v, %d teams registered", left, len(h.Entries()))
+		}
+	})
+
 	// A folder that can start imports as it does today.
 	project := t.TempDir()
 	out, err := h.Create(CreateRequest{Name: "Good", Project: project, SpecDir: specFolder(t, "blueprint:\n  worker: lead\n"+oneStage)})
