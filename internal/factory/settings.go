@@ -15,6 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"rigroll/internal/ofs"
 	"rigroll/internal/pirun"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
@@ -182,6 +183,10 @@ type ConfigPatch struct {
 
 // PatchConfig changes the factory's name or its handover limit.
 func (f *Factory) PatchConfig(p ConfigPatch) error {
+	if p.Route != nil || p.Auto != nil {
+		f.yamlMu.Lock()
+		defer f.yamlMu.Unlock()
+	}
 	f.mu.Lock()
 	// Every field is checked before any is set, so a bad one changes
 	// nothing.
@@ -244,6 +249,15 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 		if fallbacks, err = f.patchFallbackLocked(*p.ModelFallback); err != nil {
 			f.mu.Unlock()
 			return err
+		}
+	}
+	// The small route and auto mode are kept in the folder only. The
+	// members' Pis do not restart for them, so the definition is not
+	// loaded again.
+	if p.Route != nil || p.Auto != nil {
+		if err := ofs.SetSwitches(DefDir(f.Project), p.Route, p.Auto); err != nil {
+			f.mu.Unlock()
+			return fmt.Errorf("The team's factory.yaml could not take the change, so nothing was changed: %w", err)
 		}
 	}
 	if name != "" {
@@ -469,6 +483,8 @@ func (f *Factory) AddStage(after, name, worker, prompt string) error {
 	if def.Workers[worker] == nil {
 		return fmt.Errorf("There is no member %q.", worker)
 	}
+	f.yamlMu.Lock()
+	defer f.yamlMu.Unlock()
 	path := filepath.Join(DefDir(f.Project), "factory.yaml")
 	old, err := os.ReadFile(path)
 	if err != nil {
