@@ -26,6 +26,10 @@ type fakeUpdater struct {
 	state  string // the state Rebuild moves to
 	now    string
 	output string
+	// newer, head and errStr are the checkout's status (T-125).
+	newer  int
+	head   string
+	errStr string
 }
 
 func (u *fakeUpdater) Rebuild() error {
@@ -49,7 +53,7 @@ func (u *fakeUpdater) Status() update.Status {
 	if st == "" {
 		st = "idle"
 	}
-	return update.Status{State: st, Output: u.output, Newer: -1}
+	return update.Status{State: st, Output: u.output, Newer: u.newer, Head: u.head, Error: u.errStr}
 }
 
 func (u *fakeUpdater) State() string { return u.Status().State }

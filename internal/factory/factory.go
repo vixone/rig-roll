@@ -114,6 +114,9 @@ type State struct {
 	// Told are the cards waiting on the owner that the Lead was told of,
 	// by card id (stuck.go, leadCardsLine).
 	Told map[string]bool `json:"told,omitempty"`
+	// Clashes are the pairs of open tasks the Lead was told change the
+	// same files, by "T-1 T-2" (older first), with the files told (clash.go).
+	Clashes map[string][]string `json:"clashes,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
@@ -225,9 +228,12 @@ type Factory struct {
 	// checkMu keeps one check at a time in the shared check worktree
 	// (.rig-roll/check), so a check never runs on files another check
 	// checked out under it.
-	checkMu           sync.Mutex
-	checks            atomic.Int32 // checks running now, for the restart's words
-	logMu             sync.Mutex   // the decisions log: next id and append (declog.go)
+	checkMu sync.Mutex
+	checks  atomic.Int32 // checks running now, for the restart's words
+	// checkJobs counts checkBranch calls under way, the wait for checkMu
+	// included: a rebuild waits for them (selfupdate.go).
+	checkJobs         atomic.Int32
+	logMu             sync.Mutex // the decisions log: next id and append (declog.go)
 	ID, Name, Project string
 	opt               Options
 	dir, work         string
