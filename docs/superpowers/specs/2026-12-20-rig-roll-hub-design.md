@@ -424,13 +424,18 @@ about an existing item. The engine then walks the factory's blueprint:
 1. Take the start edge to the first stage.
 2. Send that stage's worker a `prompt`: the task id and title, the
    stage's own text from `factory.yaml`, the owner's request, the hand-over
-   from the previous stage, and the branch name.
+   from the previous stage, and the branch name. When the blueprint sets
+   them, it also names the stage's `displayName` and `description`, what
+   the stage takes in (`inputs`) and what its hand-over must contain
+   (`outputs`); a stage that sets none gets the brief without them.
 3. Wait for `agent_settled`. The member's last message is the hand-over.
 4. Gates of the stage, in order: the Lead is asked to write the question for
    the owner from the gate's text and the hand-over, ending with the line
    `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a
    decision card is created, the task becomes "Waiting on you" and the
    run pauses on disk. The owner's answer (Yes, No, or other text) resumes it.
+   A gate's `outputs`, the form of the answer, go into the Lead's question
+   prompt and onto the card as its last line ("The answer should be: …").
 5. Next stage: one unconditional edge is taken directly. Otherwise the Lead
    gets the hand-over, the gate answers and the edges with their conditions,
    and must end its reply with `NEXT: <stage>`. An unusable reply is asked for

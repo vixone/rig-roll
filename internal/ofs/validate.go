@@ -282,6 +282,10 @@ func (l *loader) loadScope(raw map[string]any, node *yaml.Node, worker, where st
 		if p := text(object(m["prompt"])["file"]); p != "" {
 			stage.Prompt = l.stagePrompt(name, p)
 		}
+		stage.DisplayName = text(m["displayName"])
+		stage.Description = text(m["description"])
+		stage.Inputs = text(m["inputs"])
+		stage.Outputs = text(m["outputs"])
 		gateNode := entries(child(items[i+1], "gates"))
 		gates := object(m["gates"])
 		seen := make(map[string]bool)

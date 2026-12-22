@@ -232,7 +232,16 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	} else {
 		fmt.Fprintf(&b, "Work in %s.\n\n", f.work)
 	}
+	if v := strings.TrimSpace(s.DisplayName); v != "" {
+		fmt.Fprintf(&b, "The blueprint calls this stage: %s\n\n", v)
+	}
+	if v := strings.TrimSpace(s.Description); v != "" {
+		fmt.Fprintf(&b, "%s\n\n", v)
+	}
 	fmt.Fprintf(&b, "## What this stage does\n\n%s\n\n", strings.TrimSpace(s.Prompt))
+	if v := strings.TrimSpace(s.Inputs); v != "" {
+		fmt.Fprintf(&b, "## What this stage takes in\n\n%s\n\n", v)
+	}
 	fmt.Fprintf(&b, "## What the owner asked\n\n%s\n\n", strings.TrimSpace(r.Request))
 	b.WriteString(f.sideBySide(it))
 	if r.Handover != "" {
@@ -259,6 +268,9 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 			b.WriteString("Auto mode is on: decide yourself and state your assumptions in the hand-over; use ask_owner only when truly blocked.\n\n")
 		}
 	}
+	if v := strings.TrimSpace(s.Outputs); v != "" {
+		fmt.Fprintf(&b, "## What your hand-over must contain\n\n%s\n\n", v)
+	}
 	b.WriteString("The stage is done when everything under \"What this stage does\" is done and checked. Then end your turn with the hand-over as your last message, under about 400 words: name files and commits instead of pasting them.")
 	return b.String()
 }
@@ -269,6 +281,10 @@ func (f *Factory) gatePrompt(it *Item, s *ofs.Stage, g ofs.Gate) string {
 	if when == "" {
 		when = "always, once the stage's work is done"
 	}
+	form := ""
+	if v := strings.TrimSpace(g.Outputs); v != "" {
+		form = "\nThe form of the owner's answer: " + v + "\nKeep the question answerable in that form as well as with Yes or No."
+	}
 	return fmt.Sprintf(`# %s: %s
 
 The stage %q, worked by %s, has finished. Its hand-over:
@@ -277,7 +293,7 @@ The stage %q, worked by %s, has finished. Its hand-over:
 
 The blueprint has a gate here, %q, before the run goes on.
 What the gate is for: %s
-When it applies: %s
+When it applies: %s%s
 What the owner asked for in the first place: %s
 
 Write the question for the owner, in plain words, answerable with Yes or No. Use exactly this form and nothing else:
@@ -287,7 +303,7 @@ QUESTION: <one line>
 ASK: yes
 
 When the gate does not apply to this task (see "When it applies"), end with ASK: no instead.`,
-		it.ID, it.Title, s.Name, f.memberName(s.Worker), strings.TrimSpace(r.Handover), g.Name, strings.TrimSpace(g.Prompt), when, strings.TrimSpace(r.Request))
+		it.ID, it.Title, s.Name, f.memberName(s.Worker), strings.TrimSpace(r.Handover), g.Name, strings.TrimSpace(g.Prompt), when, form, strings.TrimSpace(r.Request))
 }
 
 func (f *Factory) routePrompt(it *Item, from string, edges []ofs.Edge) string {

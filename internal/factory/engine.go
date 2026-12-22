@@ -1450,6 +1450,9 @@ func parseGate(reply string, g ofs.Gate) (string, []string, bool, error) {
 	if len(ev) > 6 {
 		ev = ev[:6]
 	}
+	if v := strings.TrimSpace(g.Outputs); v != "" {
+		ev = append(ev, "The answer should be: "+v)
+	}
 	return q, ev, ask, nil
 }
 
