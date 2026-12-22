@@ -4,7 +4,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -71,6 +70,10 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		// The decisions log.
 		Kind, Task, Replaces, Words string
 		Limit                       int
+		// note_add: the task whose merge ends the note; a rule proposed
+		// to the owner.
+		Until string
+		Rule  bool
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &in); err != nil {
@@ -86,20 +89,20 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.AskOwner(copyName, in.Question, in.Evidence, in.About)
 	case "note_add":
 		var n factory.Note
-		if n, err = f.AddNote(member, in.Text); err == nil {
-			out = "Kept as " + n.ID + ". You will have it in every later session."
+		if n, err = f.AddNoteWith(member, in.Text, in.Until, in.Rule); err == nil {
+			switch {
+			case n.Proposed:
+				out = "Kept as " + n.ID + " and proposed to the owner as a rule. It is a plain note until the owner makes it a rule."
+			case n.Until != "":
+				out = "Kept as " + n.ID + " until " + n.Until + " is merged; rig-roll removes it then."
+			default:
+				out = "Kept as " + n.ID + ". You will have it in later sessions."
+			}
 		}
 	case "note_list":
-		ns := f.Notes(member)
-		if len(ns) == 0 {
-			out = "You keep no notes yet."
-		} else {
-			var b strings.Builder
-			for _, n := range ns {
-				fmt.Fprintf(&b, "%s: %s\n", n.ID, n.Text)
-			}
-			out = b.String()
-		}
+		out = notesText(f.Notes(member), "You keep no notes yet.")
+	case "note_search":
+		out = notesText(f.SearchNotes(member, in.Words), "None of your notes holds all of these words.")
 	case "note_remove":
 		if err = f.RemoveNote(member, in.ID); err == nil {
 			out = "Removed " + in.ID + "."
@@ -222,6 +225,41 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, 200, f.Notes(r.PathValue("m")))
+}
+
+// addRule keeps a rule the owner wrote for a member.
+func (s *Server) addRule(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ Text string }
+	if !read(w, r, &in) {
+		return
+	}
+	n, err := f.AddRule(r.PathValue("m"), in.Text)
+	if err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, n)
+}
+
+// ruleNote makes a note a rule, or a plain note again.
+func (s *Server) ruleNote(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	var in struct{ On bool }
+	if !read(w, r, &in) {
+		return
+	}
+	if err := f.RuleNote(r.PathValue("m"), r.PathValue("n"), in.On); err != nil {
+		fail(w, http.StatusNotFound, err)
+		return
+	}
+	reply(w, 200, map[string]string{})
 }
 
 func (s *Server) removeNote(w http.ResponseWriter, r *http.Request) {

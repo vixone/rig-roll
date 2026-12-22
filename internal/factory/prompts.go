@@ -111,7 +111,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		b.WriteString("\n## Working with the team\n\nrig-roll gives you tools for teamwork:\n")
 		b.WriteString("- message_member: send another member a message (they answer the same way). Use it when you need something from them; the stage hand-over still goes in your last message.\n")
 		b.WriteString("- ask_owner: put a question only the owner can decide on a decision card. The answer comes back to you as a message.\n")
-		b.WriteString("- note_add, note_list, note_remove: your notes. Every task starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project, the owner's preferences. Keep each note short.\n")
+		b.WriteString("- note_add, note_list, note_search, note_remove: your notes. Every task starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project. Keep each note short, and remove a note that is no longer true. A note that holds only until a task is merged takes until (the task, e.g. T-9): rig-roll removes it then. A standing rule of the owner's takes rule true: the owner decides whether it becomes a rule, and it is then in every session in full. Your newest notes are in your prompt in full; older ones are named by their first words.\n")
 		b.WriteString("- send_file: show the owner a file in the project, such as a screenshot or a report.\n")
 		b.WriteString("- item_update: change the summary of one of your items.\n")
 		if m.Name == f.def.Foreman {
@@ -138,12 +138,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		b.WriteString("These need the owner's approval, even in auto mode: the daily limit and the slow-down point, auto mode on or off, removing the whole team, links to other teams, and what you may do without asking. Calling one puts an approve card to the owner; rig-roll does it on their Yes and tells you. Do not ask twice, and do not answer those cards. Merges go through rig-roll's merge card, and Yes on a merge card is the owner's too (you may say No or Other): never push to a remote or merge by hand.\n\n")
 		b.WriteString("rig-roll refuses, in plain words: stopping, fresh-starting, compacting or scaling yourself; work that would cut a running stage short, unless you send anyway true and tell the owner; fixing a seat a stage of the blueprint needs at 0 copies. Say \"I can't\" only for these, and then say what would allow it; for an action that asks first, name its setting under \"The Lead may do without asking\" in Settings.\n")
 	}
-	if notes := f.notesLocked(m.Name); len(notes) > 0 {
-		b.WriteString("\n## Your notes\n\n")
-		for _, n := range notes {
-			fmt.Fprintf(&b, "- (%s) %s\n", n.ID, strings.ReplaceAll(strings.TrimSpace(n.Text), "\n", "\n  "))
-		}
-	}
+	writeNotes(&b, f.notesLocked(m.Name))
 	if note := m.sess().Handover; note != "" {
 		fmt.Fprintf(&b, "\n## Your handover note from your previous session\n\n%s\n", strings.TrimSpace(note))
 	}

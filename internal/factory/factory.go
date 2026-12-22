@@ -111,6 +111,9 @@ type State struct {
 	ScaleLog  []ScaleEntry `json:"scaleLog,omitempty"`
 	ScaleSeq  int          `json:"scaleSeq,omitempty"`
 	ScaleTold int          `json:"scaleTold,omitempty"`
+	// NotesTold are lines about the Lead's notes that ended, told at the
+	// start of its next turn (memory.go).
+	NotesTold []string `json:"notesTold,omitempty"`
 	// Told are the cards waiting on the owner that the Lead was told of,
 	// by card id (stuck.go, leadCardsLine).
 	Told map[string]bool `json:"told,omitempty"`
@@ -241,14 +244,17 @@ type Factory struct {
 
 	mu      sync.Mutex
 	notesMu sync.Mutex
-	def     *ofs.Factory
-	st      State
-	roles   []*Role
-	members []*Member // every copy of every role, in the roles' order
-	items   map[string]*Item
-	log     eventLog
-	wake    chan struct{}
-	closed  chan struct{}
+	// leadLineKey is the line as the Lead was last told it, with the
+	// session it was told in (memory.go).
+	leadLineKey string
+	def         *ofs.Factory
+	st          State
+	roles       []*Role
+	members     []*Member // every copy of every role, in the roles' order
+	items       map[string]*Item
+	log         eventLog
+	wake        chan struct{}
+	closed      chan struct{}
 	// free is signalled, on mu, when a copy is let go or a task stops
 	// waiting: the tasks waiting for a copy look again.
 	free *sync.Cond
