@@ -184,10 +184,10 @@ func (f *Factory) laneNow(it *Item) string {
 				return cur
 			}
 			return LaneOwner
+		case c.To == "lead":
+			return LaneLead // held for the Lead in auto mode (cardturn.go)
 		case c.Kind == "merge":
 			return LaneMerging
-		case c.To == "lead":
-			return LaneLead
 		}
 		return LaneOwner
 	}

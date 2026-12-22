@@ -113,9 +113,14 @@ type Decision struct {
 	Auto       bool     `json:"auto,omitempty"` // auto mode answered it
 	// Withdrawn: the task was stopped and the card closed, not answered.
 	Withdrawn bool `json:"withdrawn,omitempty"`
-	// To is "lead" while the Lead holds a member's question in auto mode;
-	// empty when the card waits on the owner.
+	// To is "lead" while the Lead holds a card in auto mode: a member's
+	// question, or a card rig-roll could not answer by itself that the Lead
+	// may (cardturn.go); empty when the card waits on the owner.
 	To string `json:"to,omitempty"`
+	// Passed: the Lead handed the card on to the owner, with Reason. It is
+	// never held for the Lead again.
+	Passed bool   `json:"passed,omitempty"`
+	Reason string `json:"reason,omitempty"`
 	// By is who answered: "you" (the owner), "lead" or "auto".
 	By string `json:"by,omitempty"`
 	// Check is rig-roll's own check of the branch, on a merge card.
@@ -834,14 +839,33 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 		f.mu.Unlock()
 		return "", answeredBy(d, "lead")
 	}
-	if d.Kind != "ask" || d.To != "lead" {
+	if d.To != "lead" {
 		f.mu.Unlock()
 		return "", errors.New("This card is not waiting on the Lead. To answer or pass it on for the owner anyway, use team_card (action answer or pass, with a reason).")
 	}
-	d.To = ""
-	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: "The Lead passed this question on to you (" + d.ID + "): " + d.Question, At: now()})
+	reason := strings.TrimRight(strings.TrimSpace(text), ".")
+	if d.Kind != "ask" && reason == "" {
+		f.mu.Unlock()
+		return "", errors.New("Say why the owner must decide this: hand a card on only with a reason.")
+	}
+	d.To, d.Passed, d.Reason = "", true, reason
+	said := "The Lead passed this question on to you (" + d.ID + "): " + d.Question
+	if reason != "" {
+		d.Evidence = append([]string{"The Lead handed this to you: " + reason + "."}, d.Evidence...)
+		said = "The Lead handed " + d.ID + " to you: " + reason + "."
+	}
+	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: said, At: now()})
 	it.Summary = d.Question
 	f.saveItem(it)
+	f.pruneLeadQueue()
+	f.saveState()
+	if d.Kind != "ask" {
+		about, id := it.ID, d.ID
+		f.mu.Unlock()
+		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "The Lead handed " + id + " on " + about + " to you: " + reason + "."})
+		f.changed()
+		return "Handed " + id + " to the owner with your reason. It waits on them now.", nil
+	}
 	asker := f.roleOf(d.From)
 	about, id := it.ID, d.ID
 	task := ""
@@ -1053,6 +1077,9 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 	}
 	f.saveItem(it)
+	if heldByLead {
+		f.pruneLeadQueue() // its card turn, if it has not run yet
+	}
 	f.saveState()
 	f.mu.Unlock()
 	if deliver != nil {

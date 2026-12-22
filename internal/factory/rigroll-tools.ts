@@ -376,7 +376,7 @@ export default function (pi: any) {
 	group(
 		"team_card",
 		"Answer a card",
-		"Lead only. Answer any open card as the owner could, whoever raised it: members' questions, merge, gate, team change (fold) and conflict cards (answer yes, no or other with text; confirm true merges although the check failed). pass hands a card you hold to the owner. Cards asking the owner to approve something you asked for are theirs alone; spend and link cards need the owner's leave in Settings.",
+		"Lead only. Answer any open card as the owner could, whoever raised it: members' questions, merge, gate, team change (fold) and conflict cards (answer yes, no or other with text; confirm true merges although the check failed). pass hands a card you hold to the owner, with reason saying why only the owner can decide it. Cards asking the owner to approve something you asked for are theirs alone; spend and link cards need the owner's leave in Settings.",
 		["answer", "pass"],
 		{
 			card: str("The card, e.g. D-12"),

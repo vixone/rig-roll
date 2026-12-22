@@ -1565,15 +1565,20 @@ func TestTheMergeCardSaysARestartStoppedTheCheck(t *testing.T) {
 const S = { fac: { check: 'go test ./...' }, fid: 'f' };
 console.log(checkBox({}, { id: 'T-1', checkStopped: true }, true));
 console.log('|' + checkBox({ check: { ok: true, command: 'true', seconds: 1, commit: 'abc' } }, { id: 'T-1' }, true));
+console.log('|' + checkBox({}, { id: 'T-1', checking: true, checkStopped: true }, true));
 `
 	out := node(t, js)
-	parts := strings.SplitN(out, "|", 2)
+	parts := strings.SplitN(out, "|", 3)
 	want := "The check was stopped by a restart. Press Run the check again to run it again."
 	if !strings.Contains(parts[0], want) {
 		t.Fatalf("the stopped card lacks the line: %s", parts[0])
 	}
 	if strings.Contains(parts[1], "stopped by a restart") {
 		t.Fatalf("a finished check shows the line: %s", parts[1])
+	}
+	// T-123: while the second run after a restart runs, the card says so.
+	if !strings.Contains(parts[2], "Running the check again after the restart.") || strings.Contains(parts[2], "stopped by a restart") {
+		t.Fatalf("the second run's card: %s", parts[2])
 	}
 }
 
