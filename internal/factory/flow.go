@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
 	"sort"
 	"time"
 )
 
 // The Flow page (T-132, slice F1 of the flow design, §4): where tasks
 // stand, for how long, and what each seat costs. Everything is computed on
-// each read from moves.log and the task files; nothing new is stored.
+// each read from the moves log and the task files; nothing new is stored.
 
 // Flow periods.
 const (
@@ -168,6 +169,9 @@ func (f *Factory) Flow(period string) FlowPage {
 		}
 	}
 	f.mu.Unlock()
+	// One order each time: of two tasks as old as each other, the page names
+	// the same one on every look.
+	sort.Slice(tasks, func(i, j int) bool { return idNum(tasks[i].id) < idNum(tasks[j].id) })
 	p := flowOf(period, at, moves, tasks)
 	for _, s := range seats {
 		row := FlowSeat{Seat: s.role, Name: s.name, Cost: round2(s.cost)}
@@ -185,13 +189,22 @@ func (f *Factory) Flow(period string) FlowPage {
 	return p
 }
 
-// readMoves reads every move of moves.log that happened (refused ones and
-// lines that do not parse, such as a cut last line, are left out).
+// readMoves reads every move that happened, from every month of the moves
+// log, oldest first.
 func (f *Factory) readMoves() []MoveLine {
-	b, err := os.ReadFile(f.movesPath())
-	if err != nil {
-		return nil
+	files, _ := monthFiles(filepath.Join(f.dir, "logs"), "moves-", ".jsonl")
+	var out []MoveLine
+	for _, p := range files {
+		if b, err := os.ReadFile(p); err == nil {
+			out = append(out, parseMoves(b)...)
+		}
 	}
+	return out
+}
+
+// parseMoves reads the moves in one file of the moves log; refused ones and
+// lines that do not parse, such as a cut last line, are left out.
+func parseMoves(b []byte) []MoveLine {
 	var out []MoveLine
 	for _, line := range bytes.Split(b, []byte("\n")) {
 		if len(bytes.TrimSpace(line)) == 0 {

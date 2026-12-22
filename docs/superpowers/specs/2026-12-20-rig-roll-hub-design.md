@@ -183,7 +183,8 @@ worktrees with uncommitted changes; Cancel has the focus.
   then `Hub.Create` refuses that project folder.
 - It is not deleted, and nothing changes, when `.rig-roll` is a symlink or no
   folder, or holds rig-roll's own home (a factory on the home folder) or
-  another factory's project. The window says which.
+  another factory's project, or when another rig-roll has the team open
+  (`hub.lock`, 4.3). The window says which.
 - Only git's records of the deleted worktrees are dropped, not with
   `git worktree prune`: that would also forget a worktree of the owner's on
   a disk that is not mounted.
@@ -216,19 +217,23 @@ adds it to `.git/info/exclude` when the project is a git repository):
   the next time the definition is loaded.
   A new role gets into a team only through a template, or by adding a
   `workers/<name>/` folder here; the team reads it when it starts.
-- `state.json`: per member `{worker, displayName, model:{provider,id},
-  thinking, toolsOff, sessionId}`; factory config, without the small route
-  and auto mode; counters for item ids. A state.json from before T-143 still
-  holds those two: at the team's first open they are written into
+- `state.json`: the files' format number (below); per member `{worker,
+  displayName, model:{provider,id}, thinking, toolsOff, sessionId}`; factory
+  config, without the small route and auto mode; counters for item ids. A
+  state.json from before T-143 still holds those two: at the team's first open they are written into
   `factory.yaml`, over what it says, because the team ran on them. The mark
   `switchesInFolder` then keeps it from happening again.
-- `items/<id>.json`: one task or work item (see 5.2).
-- `moves.log`: one JSON line per move of a task from one lane to another,
-  or per move refused, late answer dropped and watchdog repair (lanes,
-  below).
-- `agents/<member>.events.jsonl`: every page event for that member, appended.
-  The last 2,000 are loaded at start so the live session pane has history.
-- `agents/<member>.jsonl`, `<member>.stderr.log`: raw Pi output, as today.
+- `items/<id>.json`: one task or work item (see 5.2), with the format
+  number. `items/damaged/`: item files that could not be read (below).
+- `logs/moves-<year>-<month>.jsonl`: one JSON line per move of a task from
+  one lane to another, or per move refused, late answer dropped and watchdog
+  repair (lanes, below). This is "the moves log".
+- `logs/agents/<role>.events-<year>-<month>.jsonl`: every page event for
+  that role, appended. The last 2,000 are loaded at start, from as many
+  months as that takes, so the live session pane has history.
+- `logs/agents/<copy>-<year>-<month>.jsonl`, `….stderr.log`: raw Pi output.
+- `hub.lock`: the rig-roll that has the team open (below).
+- `backups/format-<n>-<UTC time>/`: the files before an upgrade (below).
 - `sessions/`: Pi's `--session-dir`. Session id is `<factory-id>-<member>`.
 - `run/<member>.prompt.md`: the composed text passed to Pi (see 4.5).
 - `tasks/<item-id>/`: the git worktree of one task, removed when the task is
@@ -242,6 +247,64 @@ adds it to `.git/info/exclude` when the project is a git repository):
 Every write of a state file goes to a temporary file and is renamed, so a
 crash never leaves half a file.
 
+**The files' format (T-142, build F1; `internal/factory/format.go`).** Item
+files and state.json carry `"format": 2`; a file without a number is format
+1. When a team opens, before anything else is written:
+
+1. A file with a higher number than this rig-roll knows stops the open. The
+   page says "This team's files are from a newer rig-roll (format 3; this one
+   reads up to 2). Update rig-roll." Nothing is written, not even the lock.
+2. The lock is taken.
+3. With a lower number in any file, items/ (not its archive), state.json and
+   the moves logs are copied to `backups/format-<n>-<UTC time>/`. A backup
+   that fails stops the open and leaves every file as it was. The agents'
+   logs are moved, not copied: they are hundreds of MB.
+4. Each step takes the files one number up, state.json last. After a crash
+   the next start goes on: what is done is passed over, and the file
+   `backups/upgrading` names the backup already made, so the one of the
+   untouched files is kept. Step 1 to 2 splits `moves.log` by month, moves
+   each file of `agents/` whole into the month it was last written in, and
+   writes the number into each item, with every field kept.
+
+The Flow figures are the same before and after. serve.log has one line with
+the time it took and the backup's folder.
+
+*To go back* to a rig-roll from before formats: stop rig-roll and start the
+old one. It reads items/ and state.json as they are; only the moves and the
+chats' history are not found until the logs are put back: join
+`logs/moves-*.jsonl` into `moves.log` and move `logs/agents/*` to `agents/`
+without the month in their names. Remove `backups/upgrading` too, which an
+upgrade that stopped midway leaves: with it there, the next upgrade reuses that
+backup and makes no fresh one. A rig-roll from before T-143 also keeps the
+small route and auto mode in state.json, where they are not any more: set both
+again in its Settings. To go back to the files as they were (everything since
+the upgrade is lost): stop rig-roll, put `items/`, `state.json` and `moves.log`
+of the backup in place of the ones there, remove `logs/moves-*` and
+`backups/upgrading`, and move `logs/agents/*` back in the same way. The next
+start of a newer rig-roll upgrades again; it adds to the months that are there
+and writes over none.
+
+**Damaged item files** (`damaged.go`). An item file that does not parse is
+moved to `items/damaged/` and never written over. The other tasks open, and
+the task's branch and folder are kept. The owner gets one card, "Damaged
+files", that lists them with the reason; more files join the open card, and
+an answered one does not come back (`State.Damaged`). The card stays the
+owner's in auto mode. A file that cannot be read at all (no permission, a
+disk error) may be whole, so it stops the open instead. So does a damaged
+state.json.
+
+**One rig-roll per folder** (`lock.go`). `hub.lock` holds the process and the
+address of the hub that has the team open; closing the team removes it. A
+second hub is refused with "This team is open in another rig-roll at port
+4600." while that process is alive and its address answers as a rig-roll, or
+takes the call and does not answer within 2 seconds, as a hub does while it
+opens its teams. Any other lock is stale: it is taken over, with a line in
+serve.log. So is one with this hub's own address: this hub listens there, so
+the one that wrote it is gone (a container's processes get the same numbers
+at each start). A rebuild closes its teams, and with them the locks, before
+the new build starts. A hub in a container and one outside it do not see
+each other's processes, so the lock does not tell them apart.
+
 **Lanes (T-89, build L1).** Every task sits in exactly one lane with one
 owner: `Item.Lane` (backlog, waiting, blocked, planning, building, reviewing, lead,
 owner, merging, done, stopped), with `LaneWhy` (plain words), `LaneOwner`
@@ -251,7 +314,7 @@ the last move is dropped). Only `internal/factory/lanes.go` sets them: the
 engine's steps through `track`, which every save of a task calls, and moves
 by hand (the Lead's `task_move` with `lane`, later the owner's board)
 through `moveByHand`. Both check one table of allowed moves and write a
-line to `moves.log`. A watchdog checks each lane's proof every 30 s. The
+line to the moves log. A watchdog checks each lane's proof every 30 s. The
 table, the hand-move rules and the build order are in
 [the lanes spec](2026-12-22-lanes-design.md).
 
@@ -1153,7 +1216,7 @@ decision.
   of it in the merge line, or its merge runs. On the watchdog's 30-second
   pass (`internal/factory/mergewatch.go`, limits in `mergeLimits` in
   lanes.go): not moving for **2 minutes** with no card open, rig-roll runs
-  its check again once, as Recheck does, with one line in moves.log
+  its check again once, as Recheck does, with one line in the moves log
   ("T-n stood in Merging; check started again."). Still not moving
   **10 minutes** after that, or a merge card unanswered for 10 minutes in
   auto mode, or **45 minutes** in the lane in all: one Lead turn of kind
@@ -1402,12 +1465,14 @@ reason and only when the owner asks; `team_read` lists the folders under
 `removed`.
 
 Put back moves the files back and reads the definition again: the seat has
-its notes, prompt, model, bounds, chat and logs, and is idle. The blueprint
-does not change, and the page says so: no stage names the seat, so it works
-only when someone writes to it. A count fixed by hand before the removal is
-not restored. Notes that had joined another seat's stay there too, and do
-not join twice if the seat is removed again; after a fold the other seat
-also keeps its raised highest.
+its notes, prompt, model, bounds, chat and logs, and is idle. Logs go back to
+`logs/agents/`; those of a seat removed before logs were kept by month get the
+month they were last written in, with a number when that name is taken. The
+blueprint does not change, and the page says so: no stage names the seat, so it
+works only when someone writes to it. A count fixed by hand before the removal
+is not restored. Notes that had joined another seat's stay there too, and do
+not join twice if the seat is removed again; after a fold the other seat also
+keeps its raised highest.
 
 It is refused in plain words, with nothing moved, when the team has a seat
 of that name, when `worker/worker.md`, `state.json` or a file in

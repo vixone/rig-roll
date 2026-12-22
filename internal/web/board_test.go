@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"rigroll/internal/factory"
 	"rigroll/internal/pirun/pitest"
@@ -156,7 +157,7 @@ func TestRuleDOnTheBoardAStaleSeenChangesNothing(t *testing.T) {
 }
 
 // Rule l on the board: the move is saved with the task before its line in
-// moves.log, and the line names the owner as the mover.
+// the moves log, and the line names the owner as the mover.
 func TestRuleLOnTheBoardTheMoveIsSavedThenLoggedWithTheOwner(t *testing.T) {
 	e, fid, f := planningTask(t)
 	if code, out := moveOnBoard(e, fid, "T-1", map[string]any{"lane": "stopped", "seen": "planning", "sure": true}); code != 200 {
@@ -167,7 +168,7 @@ func TestRuleLOnTheBoardTheMoveIsSavedThenLoggedWithTheOwner(t *testing.T) {
 	if err != nil || json.Unmarshal(b, &saved) != nil || saved.Lane != factory.LaneStopped {
 		t.Fatalf("the saved task: %v %s", err, saved.Lane)
 	}
-	log, _ := os.ReadFile(filepath.Join(f.Dir(), "moves.log"))
+	log, _ := os.ReadFile(filepath.Join(f.Dir(), "logs", "moves-"+time.Now().UTC().Format("2006-01")+".jsonl"))
 	var last factory.MoveLine
 	for _, l := range strings.Split(strings.TrimSpace(string(log)), "\n") {
 		var m factory.MoveLine
