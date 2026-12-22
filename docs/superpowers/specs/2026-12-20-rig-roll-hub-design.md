@@ -956,6 +956,20 @@ decision.
   branch started from. The merge card warns when the branch no longer
   contains it, which means a member rewrote its history. The members' prompt
   forbids reset, rebase and history rewrites.
+- *A task standing in Merging (T-127).* The lane's owner line reads
+  "rig-roll, then the Lead" in auto mode and "rig-roll, then you" with it
+  off. A task there is moving while a check runs for it or for a task ahead
+  of it in the merge line, or its merge runs. On the watchdog's 30-second
+  pass (`internal/factory/mergewatch.go`, limits in `mergeLimits` in
+  lanes.go): not moving for **2 minutes** with no card open, rig-roll runs
+  its check again once, as Recheck does, with one line in moves.log
+  ("T-n stood in Merging; check started again."). Still not moving
+  **10 minutes** after that, or a merge card unanswered for 10 minutes in
+  auto mode, or **45 minutes** in the lane in all: one Lead turn of kind
+  `stuck` with the task, how long it stood, the last check and what
+  rig-roll tried; once per stay (`Item.AgeTold`). With auto mode off no
+  turn is made; the card waits on the owner as before. A card past 45
+  minutes shows its age in amber on the board.
 
 **Daily spend limit (`.53` point 2).**
 - Factory config has a limit in USD per day: 10 by default, 0 for none.

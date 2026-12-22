@@ -74,6 +74,14 @@ type Item struct {
 	Gen       int      `json:"gen,omitempty"`
 	Repairs   int      `json:"repairs,omitempty"`
 	Needs     []string `json:"needs,omitempty"`
+	// The Merging lane's watchdog (mergewatch.go), all cleared on every
+	// move: AgeTold is the LaneAt the Lead was told for (once per stay),
+	// MergeIdle when the task was first seen not moving, MergeRepaired when
+	// rig-roll ran its check again, MergeTried what came of that.
+	AgeTold       string `json:"ageTold,omitempty"`
+	MergeIdle     string `json:"mergeIdle,omitempty"`
+	MergeRepaired string `json:"mergeRepaired,omitempty"`
+	MergeTried    string `json:"mergeTried,omitempty"`
 	// Merging is set, never saved, while rig-roll merges the branch into
 	// the owner's checkout: no move is made meanwhile.
 	Merging bool `json:"-"`
@@ -133,6 +141,8 @@ type Decision struct {
 	// card of kind lane start the task again on a new branch.
 	Gen    int    `json:"gen,omitempty"`
 	Resume string `json:"resume,omitempty"`
+	// Asked is when the card was raised (RFC 3339); older cards have none.
+	Asked string `json:"asked,omitempty"`
 }
 
 // ItemSummary is an item as its list shows it.

@@ -91,7 +91,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .bwhy{margin:3px 0 0;font-size:12px;color:#9AA6BA;overflow-wrap:anywhere}
 .bcard select.moveto{position:absolute;right:8px;top:8px;max-width:calc(100% - 64px);height:22px;padding:0 4px;border-radius:6px;border:1px solid #334056;background:#101622;color:#9AA6BA;font-size:11px;opacity:0}
 .bcard:hover select.moveto,.bcard:focus-within select.moveto{opacity:1}
-@media (hover: none){.bcard select.moveto{opacity:1}.bcard .bage{visibility:hidden}}
+@media (hover: none){.bcard select.moveto{opacity:1}.bcard .bage{visibility:hidden}.bcard .blate{display:block}}
+.bage.late{color:#FBBF24;font-weight:500}
+.blate{display:none;margin:4px 0 0;font-size:12px;color:#FBBF24}
 .blane>header{position:sticky;top:-16px;z-index:2;background:#0B0F17;padding:8px 4px 10px;margin-bottom:10px;border-bottom:1px solid #232C3D}
 .bfold{writing-mode:vertical-rl;width:44px;min-height:190px;border:1px solid #232C3D;border-radius:8px;background:#0E131D;color:#9AA6BA;font-size:13px;padding:12px 0;display:flex;align-items:center;gap:8px}
 .bfold:hover{color:#E6EBF4;border-color:#334056}
@@ -1733,7 +1735,7 @@ function ageText(since, now) {
 // boardColumns puts the cards in the server's lanes, in its order; a card
 // in a lane the list lacks gets a column of its own at the end.
 function boardColumns(b) {
-  const cols = ((b && b.lanes) || []).map((l) => ({ id: l.id, name: l.name || l.id, acts: l.acts || '', cards: [] }));
+  const cols = ((b && b.lanes) || []).map((l) => ({ id: l.id, name: l.name || l.id, acts: l.acts || '', late: l.late || 0, cards: [] }));
   const at = {}; cols.forEach((c) => { at[c.id] = c; });
   for (const t of (b && b.tasks) || []) {
     if (!at[t.lane]) { at[t.lane] = { id: t.lane, name: t.lane, acts: '', cards: [] }; cols.push(at[t.lane]); }
@@ -1781,18 +1783,27 @@ function moveMenu(c) {
     h('option', { value: '' }, 'Move to'),
     (c.mayGo || []).map((l) => h('option', { value: l }, laneWord(l))));
 }
-function boardCard(c, now) {
+// pastLate says whether a card has stood in its lane past the lane's late
+// mark in minutes (the server's, Merging's 45; 0 for none): its age turns
+// amber.
+function pastLate(since, now, late) {
+  const t = Date.parse(since || '');
+  return late > 0 && !isNaN(t) && now - t >= late * 60000;
+}
+function boardCard(c, now, late) {
   const waits = boardWaits(c);
+  const amber = pastLate(c.since, now, late);
   const open = () => openBoardChat(c);
   return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : ''), tabindex: '0', 'data-card': c.id, 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
     onclick: open, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target === ev.currentTarget) { ev.preventDefault(); open(); } } },
     h('div', { class: 'brow' },
       h('span', { class: 'mono', style: 'color: #E6EBF4; font-weight: 500' }, c.id),
-      h('span', { class: 'bage' }, ageText(c.since, now))),
+      h('span', { class: 'bage' + (amber ? ' late' : ''), title: amber ? 'Past ' + late + ' min in this lane' : null }, ageText(c.since, now))),
     (c.mayGo || []).length ? moveMenu(c) : null,
     h('h3', { class: 'btitle' }, c.title),
     h('p', { class: 'bwho' }, h('i', { class: 'bdot', style: 'background: ' + ownerColor(c.ownerRole) + (c.ownerRole === 'you' ? '; border-radius: 50%' : '') }), c.owner),
-    c.why ? h('p', { class: 'bwhy' }, c.why) : null);
+    c.why ? h('p', { class: 'bwhy' }, c.why) : null,
+    amber ? h('p', { class: 'blate' }, ageText(c.since, now) + ', past ' + late + ' min') : null);
 }
 function boardLane(col, now) {
   const rail = BOARD_RAILS.indexOf(col.id) >= 0, open = !rail || !!S.boardUnfold[col.id];
@@ -1810,7 +1821,7 @@ function boardLane(col, now) {
       col.acts || mine ? h('p', { style: 'margin: 2px 0 0; font-size: 12px; color: #9AA6BA' }, col.acts,
         mine ? h('span', { class: 'lane-mine', style: 'color: #FCD34D' }, (col.acts ? ' · ' : '') + mine + (mine === 1 ? ' waits' : ' wait') + ' on you') : null) : null),
     h('div', { style: 'display: flex; flex-direction: column; gap: 8px; min-height: 60px' },
-      shown.map((c) => boardCard(c, now)),
+      shown.map((c) => boardCard(c, now, col.late)),
       col.cards.length === 0 ? h('p', { style: 'margin: 0; padding: 8px 4px; font-size: 12px; color: #9AA6BA' }, 'Nothing here.') : null,
       col.cards.length > shown.length ? h('p', { style: 'margin: 8px 4px 0; font-size: 12px; color: #9AA6BA' }, 'and ' + (col.cards.length - shown.length) + ' older ones') : null));
 }

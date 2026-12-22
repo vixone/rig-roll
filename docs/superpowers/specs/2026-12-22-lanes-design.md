@@ -75,7 +75,7 @@ source for the page, `task_list`, `team_read` and Team size.
 | `reviewing` Reviewing | the Reviewer copy | the stage hands over |
 | `lead` Waiting on the Lead | the Lead | the size, route, gate or report turn answers, or the Lead answers its card |
 | `owner` Waiting on the owner | the owner | the card (any kind but merge) is answered |
-| `merging` Merging and check | rig-roll, then the owner | merged, the owner says No, or a clash goes back to Building |
+| `merging` Merging and check | rig-roll, then the Lead in auto mode, the owner with it off (T-127) | merged, the owner says No, or a clash goes back to Building |
 | `done` Done | nobody | nobody: Done is final; more work is a new task (T-100) |
 | `stopped` Stopped | the owner or the Lead | Continue or close |
 
