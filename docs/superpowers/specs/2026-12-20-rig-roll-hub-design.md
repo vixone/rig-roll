@@ -138,7 +138,9 @@ rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME]
 rig-roll import DIR --project DIR     import an example in another dialect
 rig-roll export ID DIR      write the factory's definition as a spec folder
 rig-roll list               factories and their state
-rig-roll remove ID          forget a factory; its files stay
+rig-roll remove ID [--delete-files]
+                            stop and forget a factory; its files stay, or with
+                            --delete-files its .rig-roll folder goes too
 ```
 
 `up` and `serve` take `--port N` and `--model provider/id`, the model for
@@ -148,6 +150,32 @@ server is running, `new`, `import`, `list` and `remove` go through it, so
 the registry has one writer.
 
 The old `rig-roll up "task"` form is removed. The README is rewritten.
+
+**Removing a factory (T-150).** On the page: the bin (Remove) on its card on the hub
+(one that shows "Cannot start" has it too), or Remove factory at the bottom
+of Settings > Factory config. Both open one confirm window. It names the
+factory, its folder, the tasks running now, the links that go and the
+worktrees with uncommitted changes; Cancel has the focus.
+
+| Choice | Goes | Stays |
+|---|---|---|
+| Remove (the default) | the registry entry, the links, the members' processes | the project and its `.rig-roll` folder. New factory on the same folder brings the team back with its tasks |
+| Remove and delete files (the box, off each time; `--delete-files`) | also `.rig-roll`: definition, tasks, chats, notes, worktrees with what is not committed in them, and git's records of those worktrees. It cannot be undone | the project's own files and its git branches |
+
+- The Lead's delete_team is the first choice, always.
+- The folder comes from the registry, never from the request. It is deleted
+  only after `Factory.Close` has ended every member, check and merge. Until
+  then `Hub.Create` refuses that project folder.
+- It is not deleted, and nothing changes, when `.rig-roll` is a symlink or no
+  folder, or holds rig-roll's own home (a factory on the home folder) or
+  another factory's project. The window says which.
+- Only git's records of the deleted worktrees are dropped, not with
+  `git worktree prune`: that would also forget a worktree of the owner's on
+  a disk that is not mounted.
+- When not everything could be deleted, the factory is still removed and the
+  error names the folder that is left.
+- Every open tab drops the card through the hub's stream; a tab on the
+  removed factory goes to the hub page and says it was removed.
 
 ### 4.3 Files
 
@@ -669,6 +697,8 @@ under an open task.
 | `PUT /api/f/{id}/roles/{role}/scale` | `{pin: n|null, anyway, why}` or `{lowest, highest}`. A pin past highest without `anyway` answers 400 with `confirm`, the question the page asks |
 | `POST /api/f/{id}/waiting/{wait}/now` | `{copy}`: give an owner's message that waits for a free copy (W-n) to that copy at once |
 | `POST /api/f/{id}/export` | `{dir}` |
+| `GET /api/f/{id}/removal` | What removing the factory stops and takes along: `{name, project, folder, running, links, unsaved, refused}`; works for one that cannot start |
+| `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
 | `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order with their names, and each task's lane, why, owner, time in the lane and the lanes a move by hand may take it to |
 | `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure` |
 
@@ -1284,7 +1314,8 @@ web package and every tool in `rigroll-tools.ts` and fails on one that is
 not in the table, so a new page action needs its Lead tool.
 
 The Lead's tools are grouped, each with an `action` field: `team_seat`
-(set, order, stop, fresh, compact, scale, bounds, send_now, add_stage),
+(set, order, stop, fresh, compact, scale, bounds, send_now, add_stage,
+put_back),
 `team_task` (create, edit, close, reopen, stop, continue, move, recheck),
 `team_card` (answer, pass: any open card, whoever raised it, fold and
 conflict cards included), `team_settings` (set, money, auto, lead_free,
@@ -1326,6 +1357,31 @@ compacting or scaling itself; stopping a copy at work unless the call says
 a seat a stage of the blueprint needs at 0 copies. Past a seat's bounds or
 over the owner's pin the Lead goes only with `anyway`, and the owner sees
 the line.
+
+**A removed seat can be put back (T-146).** Remove this seat, `seat_remove`
+and Yes on a fold card move a seat's folder, notes, logs and state record to
+`.rig-roll/retired/<name>/` with `removed.json`, which lists the files moved
+and when. A second removal under the same name goes to `<name>~2`, and so on.
+Settings, Members lists these seats under "Removed seats", each with its
+date and Put back (`POST /api/f/{id}/retired/{folder}`); without any, the
+part is not there. The Lead has `team_seat` with action `put_back`, with a
+reason and only when the owner asks; `team_read` lists the folders under
+`removed`.
+
+Put back moves the files back and reads the definition again: the seat has
+its notes, prompt, model, bounds, chat and logs, and is idle. The blueprint
+does not change, and the page says so: no stage names the seat, so it works
+only when someone writes to it. A count fixed by hand before the removal is
+not restored. Notes that had joined another seat's stay there too, and do
+not join twice if the seat is removed again; after a fold the other seat
+also keeps its raised highest.
+
+It is refused in plain words, with nothing moved, when the team has a seat
+of that name, when `worker/worker.md`, `state.json` or a file in
+`removed.json` is missing (named in the message; seats removed before T-146
+have no `removed.json`, so only the first two are checked), or when a file
+is already where one would go. When a move or reading the definition fails
+midway, every file goes back to the retired folder.
 
 ### 8.9 The test hub, the browser, and seeing page changes (T-47, T-106)
 
