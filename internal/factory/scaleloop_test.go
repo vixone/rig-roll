@@ -10,9 +10,9 @@ import (
 // These drive the real scaling loop (scaleLoop with scalePass = Scale) and
 // the fake Pi: tasks in line make copies start, each task in its own
 // worktree, and idle copies stop again. Every reason for not scaling is in
-// the task's line and the Team size list.
+// the task's line and the Scaling list.
 
-// hasLinePrefix says whether a Team size line starts with prefix.
+// hasLinePrefix says whether a Scaling line starts with prefix.
 func hasLinePrefix(f *Factory, prefix string) bool {
 	for _, l := range sizeLog(f) {
 		if strings.HasPrefix(l, prefix) {
@@ -87,7 +87,7 @@ func TestFourTasksRunThreeAtOnceAndTheCopiesStopAfter(t *testing.T) {
 		t.Fatalf("T-4 summary %q", s)
 	}
 	if !hasLinePrefix(f, "Started Builder-2: ") || !hasLinePrefix(f, "Started Builder-3: ") {
-		t.Fatalf("the Team size list: %v", sizeLog(f))
+		t.Fatalf("the Scaling list: %v", sizeLog(f))
 	}
 	waitLine(t, f, "Held Builder-4: 3 is Builder's highest, so new tasks wait in line.")
 	if line := f.QueueList(); !strings.HasSuffix(line, "Team: Builder ×3 (1 to 3). Held: Builder (at its highest).") {
@@ -114,7 +114,7 @@ func TestTwoReviewsBringUpASecondReviewer(t *testing.T) {
 	waitFor(t, "one reviewer after the idle wait", func() bool { return strings.Count(copiesOf(f, "reviewer"), "reviewer-") == 1 })
 }
 
-// At its highest a role says so, in the task's line and the Team size
+// At its highest a role says so, in the task's line and the Scaling
 // list; the task goes on when the copy is free.
 func TestAtItsHighestAWaitingStageSaysSo(t *testing.T) {
 	scalePass = Scale
@@ -194,7 +194,7 @@ func TestScalingOffStartsNoSecondCopy(t *testing.T) {
 	var waiting string
 	waitFor(t, "a task waiting for the Reviewer", func() bool {
 		for _, id := range []string{"T-1", "T-2"} {
-			if strings.HasSuffix(item(t, f, id).Summary, "and scaling is switched off in Factory config. It goes on when one is free.") {
+			if strings.HasSuffix(item(t, f, id).Summary, "and scaling is switched off in Settings, Scaling. It goes on when one is free.") {
 				waiting = id
 				return true
 			}
@@ -211,7 +211,7 @@ func TestScalingOffStartsNoSecondCopy(t *testing.T) {
 	otherMerge(t, f, "T-1", "T-2")
 }
 
-// Without git the Team size list says once why tasks run one at a time.
+// Without git the Scaling list says once why tasks run one at a time.
 func TestWithoutGitTheTeamSizeListSaysWhy(t *testing.T) {
 	scalePass = Scale
 	dir := plainProject(t, buildOnly, "builder:implement:1:3")

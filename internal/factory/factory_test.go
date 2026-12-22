@@ -217,8 +217,11 @@ func TestGatePausesAndResumesAcrossRestart(t *testing.T) {
 	f.Say("lead", "Do the thing", "")
 	waitFor(t, "gate card", func() bool { return pending(item(t, f, "T-1")) != nil })
 	d := pending(item(t, f, "T-1"))
-	if d.Kind != "gate" || d.Question != "Start building?" || len(d.Evidence) != 2 {
+	if d.Kind != "gate" || d.Question != "Start building?" || len(d.Evidence) != 3 || d.Evidence[2] != "The answer should be: approved or rejected" {
 		t.Fatalf("decision %+v", d)
+	}
+	if b, _ := os.ReadFile(log); !strings.Contains(string(b), "The form of the owner's answer: approved or rejected") {
+		t.Fatal("the Lead's gate prompt does not name the gate's outputs")
 	}
 	if s := f.Summary(); s.Status != "waiting" || len(s.Waiting) != 1 {
 		t.Fatalf("summary %+v", s)

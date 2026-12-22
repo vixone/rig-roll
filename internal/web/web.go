@@ -592,7 +592,7 @@ func (s *Server) patchConfig(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]string{})
 }
 
-// scale is the Team size list, with the roles, pins and holds.
+// scale is the Scaling list, with the roles, pins and holds.
 func (s *Server) scale(w http.ResponseWriter, r *http.Request) {
 	f := s.fac(w, r)
 	if f == nil {

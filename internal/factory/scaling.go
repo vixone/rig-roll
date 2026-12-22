@@ -34,7 +34,7 @@ type Pin struct {
 	At  string `json:"at"`
 }
 
-// ScaleEntry is one line of the Team size list.
+// ScaleEntry is one line of the Scaling list.
 type ScaleEntry struct {
 	Seq  int    `json:"seq"`
 	At   string `json:"at"`
@@ -167,7 +167,7 @@ func (f *Factory) scaleOnce() {
 	}
 }
 
-// holdSettle is how long a hold must stay away before the Team size list
+// holdSettle is how long a hold must stay away before the Scaling list
 // says it ended. A copy is let go and taken again between two stages of
 // the same task; without it the list would flap "Held" and "no longer
 // held" in the same second.
@@ -176,7 +176,7 @@ var holdSettle = 15 * time.Second
 // scaleNow is the loop's clock; a test may put another in its place.
 var scaleNow = time.Now
 
-// logHolds writes a line to the Team size list only where a hold really
+// logHolds writes a line to the Scaling list only where a hold really
 // changed: a new hold, or one whose reason changed, says so once; a hold
 // that ended says so once it has stayed away for holdSettle, and one that
 // comes back before that writes nothing. It reports whether it wrote. Call
@@ -484,14 +484,14 @@ func (f *Factory) dropCopy(m *Member) {
 	m.mu.Unlock()
 }
 
-// scaleNote writes a line to the Team size list and the role's log. Call
+// scaleNote writes a line to the Scaling list and the role's log. Call
 // with f.mu held.
 func (f *Factory) scaleNote(role, text string) {
 	f.scaleLogLine(role, text)
 	f.emit(Event{Kind: "note", Member: role, Text: text})
 }
 
-// scaleLogLine writes a line to the Team size list only. Call with f.mu
+// scaleLogLine writes a line to the Scaling list only. Call with f.mu
 // held.
 func (f *Factory) scaleLogLine(role, text string) {
 	f.st.ScaleSeq++
@@ -565,7 +565,7 @@ func (f *Factory) checkPin(r *Role, n *int, lowest, highest int, by, why string,
 	old := f.st.Pins[r.Name]
 	if by == "lead" {
 		if why == "" {
-			return errors.New("Say why, in a few plain words (why); the owner reads it in the Team size list.")
+			return errors.New("Say why, in a few plain words (why); it is kept in the Scaling log.")
 		}
 		if n != nil && *n == 0 {
 			if st := f.stageFor(r.Name); st != "" {
@@ -595,7 +595,7 @@ func (f *Factory) checkPin(r *Role, n *int, lowest, highest int, by, why string,
 		return errors.New("A fixed number is 0 or more.")
 	}
 	if c := f.st.Config.teamCap(); c > 0 && *n+1 > c {
-		return fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be fixed at %d. Raise the team cap in Team size first.", c, label, *n)
+		return fmt.Errorf("The team cap is %d copies, the Lead included, so %s cannot be fixed at %d. Raise the team cap in Settings, Scaling first.", c, label, *n)
 	}
 	if *n > highest && !anyway {
 		return &PastHighest{Ask: fmt.Sprintf("%s's highest is %d. Fix it at %d anyway?", label, highest, *n)}
@@ -604,7 +604,7 @@ func (f *Factory) checkPin(r *Role, n *int, lowest, highest int, by, why string,
 }
 
 // pinLocked writes a checked fixed number (or takes it away) and says so
-// in the Team size list. Call with f.mu held.
+// in the Scaling list. Call with f.mu held.
 func (f *Factory) pinLocked(r *Role, n *int, by, why string) string {
 	label := f.memberName(r.Name)
 	old := f.st.Pins[r.Name]
@@ -646,7 +646,7 @@ var sizePinFails func() error
 // rig-roll decides. Everything is checked first, against the new range,
 // so a refusal changes nothing; a fixed number past the new highest needs
 // anyway. If the second step still fails, the old range is put back. Only
-// what changed goes into the Team size list.
+// what changed goes into the Scaling list.
 func (f *Factory) SetSize(role string, lowest, highest int, n *int, anyway bool) (string, error) {
 	f.mu.Lock()
 	r := f.role(role)
@@ -742,7 +742,7 @@ func boundsErr(label string, lowest, highest int) error {
 }
 
 // setBounds writes the range; who ("you", or the Lead with its reason) is
-// said in the Team size list. An empty who writes no line: a range put
+// said in the Scaling list. An empty who writes no line: a range put
 // back after a failed SetSize is not news.
 func (f *Factory) setBounds(role string, lowest, highest int, who string) error {
 	f.mu.Lock()
@@ -779,7 +779,7 @@ func (f *Factory) setBounds(role string, lowest, highest int, who string) error 
 	return nil
 }
 
-// ScaleView is the Team size list and what it stands on, for the API.
+// ScaleView is the Scaling list and what it stands on, for the API.
 type ScaleView struct {
 	Summary       string          `json:"summary"`
 	TeamCap       int             `json:"teamCap"`
@@ -809,7 +809,7 @@ type ScaleRoleView struct {
 	Waiting     int      `json:"waiting"`
 }
 
-// Scale returns the Team size list with the roles, pins and holds.
+// Scale returns the Scaling list with the roles, pins and holds.
 func (f *Factory) Scale() ScaleView {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -971,14 +971,14 @@ func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, tea
 	switch {
 	case !enabled:
 		s.State = "off"
-		s.Text = "Scaling: off · switched off in Factory config · " + count
-		s.Hint = "Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Team size or Factory config to let rig-roll add copies when work waits."
+		s.Text = "Scaling: off · switched off in Settings · " + count
+		s.Hint = "Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Settings, Scaling to let rig-roll add copies when work waits."
 	case len(room) == 0:
 		s.State = "noroom"
 		s.Text = "Scaling: on · no role has room to grow: each has the same lowest and highest"
-		s.Hint = "Raise Highest for a role in Team size."
+		s.Hint = "Raise Highest for a role in Settings, Members."
 		if len(pinned) > 0 {
-			s.Hint = "Raise Highest for a role in Team size, and choose “" + wordDecides + "” for " +
+			s.Hint = "Raise Highest for a role in Settings, Members, and choose “" + wordDecides + "” for " +
 				labels(pinned, func(r signRole) string { return r.Label + " (" + fixed(r) + ")" }) + "."
 		}
 	case len(free) == 0:
@@ -988,7 +988,7 @@ func scalingState(enabled bool, roles []signRole, holds []ScaleHold, copies, tea
 			parts = append(parts, r.Label+" is "+fixed(r))
 		}
 		s.Text = "Scaling: on · " + strings.Join(parts, ", ") + " · no other role has room to grow"
-		s.Hint = "Open Team size and choose “" + wordDecides + "” instead of “" + wordFixed + "” for " + labels(room, func(r signRole) string { return r.Label }) + "."
+		s.Hint = "Open Settings, Members and choose “" + wordDecides + "” instead of “" + wordFixed + "” for " + labels(room, func(r signRole) string { return r.Label }) + "."
 	default:
 		for _, h := range holds {
 			if h.Kind == "failing" || h.Kind == "highest" {

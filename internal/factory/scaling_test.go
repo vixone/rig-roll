@@ -18,7 +18,7 @@ func quickIdle(t *testing.T, f *Factory) {
 	}
 }
 
-// sizeLog is the Team size list, oldest first.
+// sizeLog is the Scaling list, oldest first.
 func sizeLog(f *Factory) []string {
 	var out []string
 	es := f.Scale().Entries
@@ -42,7 +42,7 @@ func waitLine(t *testing.T, f *Factory, line string) {
 	deadline := time.Now().Add(10 * time.Second)
 	for !hasLine(f, line) {
 		if time.Now().After(deadline) {
-			t.Fatalf("no Team size line %q in %q", line, sizeLog(f))
+			t.Fatalf("no Scaling line %q in %q", line, sizeLog(f))
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -59,7 +59,7 @@ func waitAnyLine(t *testing.T, f *Factory, lines ...string) string {
 			}
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("none of the Team size lines %q in %q", lines, sizeLog(f))
+			t.Fatalf("none of the Scaling lines %q in %q", lines, sizeLog(f))
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -165,7 +165,7 @@ func TestACopyThatEndsMidStageIsReplaced(t *testing.T) {
 }
 
 // A hub restart with two stages running: both briefs are given again, the
-// copies come back, and the pin and the Team size list are kept.
+// copies come back, and the pin and the Scaling list are kept.
 func TestARestartWithTwoStagesRunning(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:1:2")
 	log := pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 1500, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
@@ -218,7 +218,7 @@ func TestTheTeamCapHoldsAStage(t *testing.T) {
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	f.Say("lead", "Make beta", "")
-	want := "Waiting for Builder: the team is at its cap of 3 copies. Raise it in Factory config, or it goes on when a copy is free."
+	want := "Waiting for Builder: the team is at its cap of 3 copies. Raise it in Settings, Scaling, or it goes on when a copy is free."
 	waitFor(t, "T-2 held by the cap", func() bool { return item(t, f, "T-2").Summary == want })
 	waitLine(t, f, "Held Builder-2: the team is at its cap of 3.")
 	waitFor(t, "T-2 built on Builder-1", func() bool { return f.BusyWith()["builder-1"] == "T-2" })
@@ -260,7 +260,7 @@ func TestPinsAndBounds(t *testing.T) {
 	_, err := f.ScaleRole("lead", "builder", ptr(3), "three tasks")
 	refused(err, "Builder can be fixed between 1 and 2 copies, its lowest and highest. To go past them, use team_seat (action scale) with anyway true, or change them with action bounds; the owner is told.")
 	_, err = f.ScaleRole("lead", "builder", ptr(2), "")
-	refused(err, "Say why, in a few plain words (why); the owner reads it in the Team size list.")
+	refused(err, "Say why, in a few plain words (why); it is kept in the Scaling log.")
 	_, err = f.ScaleRole("builder-1", "builder", ptr(2), "more")
 	refused(err, "Only the Lead can change how many copies a member runs.")
 	_, err = f.ScaleRole("lead", "lead", ptr(1), "me")
@@ -275,7 +275,7 @@ func TestPinsAndBounds(t *testing.T) {
 	_, err = f.SetPin("builder", ptr(3), "owner", "", false)
 	refused(err, "Builder's highest is 2. Fix it at 3 anyway? Send it again with anyway, or raise the highest.")
 	_, err = f.SetPin("builder", ptr(6), "owner", "", true)
-	refused(err, "The team cap is 6 copies, the Lead included, so Builder cannot be fixed at 6. Raise the team cap in Team size first.")
+	refused(err, "The team cap is 6 copies, the Lead included, so Builder cannot be fixed at 6. Raise the team cap in Settings, Scaling first.")
 	if _, err := f.SetPin("builder", ptr(3), "owner", "", true); err != nil {
 		t.Fatal(err)
 	}

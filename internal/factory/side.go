@@ -108,7 +108,7 @@ func (f *Factory) queuedText() string {
 // noGitWhy is why tasks in a folder without git run one at a time.
 const noGitWhy = "this folder has no git, so tasks cannot run side by side."
 
-// noGitNote is the Team size list's standing note for such a folder.
+// noGitNote is the Scaling list's standing note for such a folder.
 const noGitNote = "Tasks run one at a time: " + noGitWhy
 
 // slotsRoles are the roles whose copies set how many tasks run at once:
@@ -184,7 +184,7 @@ func (f *Factory) limitWhy(r *Role) string {
 		if n < r.Lowest {
 			return ""
 		}
-		return "scaling is switched off in Factory config"
+		return "scaling is switched off in Settings, Scaling"
 	}
 	if n < r.Highest {
 		return ""

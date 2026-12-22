@@ -267,6 +267,7 @@ func (f *Factory) raiseCard(it *Item, d *Decision) {
 	it.Decisions = append(it.Decisions, d)
 	it.State = "waiting"
 	it.Summary = d.Question
+	f.holdForLead(it, d) // auto mode: the Lead settles it if it may
 	f.saveItem(it)
 	f.saveState()
 }
