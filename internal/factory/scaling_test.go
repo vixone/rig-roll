@@ -260,7 +260,7 @@ func TestPinsAndBounds(t *testing.T) {
 	_, err := f.ScaleRole("lead", "builder", ptr(3), "three tasks")
 	refused(err, "Builder can be fixed between 1 and 2 copies, its lowest and highest. To go past them, use team_seat (action scale) with anyway true, or change them with action bounds; the owner is told.")
 	_, err = f.ScaleRole("lead", "builder", ptr(2), "")
-	refused(err, "Say why, in a few plain words (why); the owner reads it in the Scaling list.")
+	refused(err, "Say why, in a few plain words (why); it is kept in the Scaling log.")
 	_, err = f.ScaleRole("builder-1", "builder", ptr(2), "more")
 	refused(err, "Only the Lead can change how many copies a member runs.")
 	_, err = f.ScaleRole("lead", "lead", ptr(1), "me")
