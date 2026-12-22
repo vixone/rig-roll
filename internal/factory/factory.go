@@ -277,6 +277,8 @@ type Factory struct {
 	// last time: a member's goroutine that finishes late writes nothing.
 	shut   bool
 	engine sync.WaitGroup
+	// closeOnce makes every caller of Close wait for the one that closes.
+	closeOnce sync.Once
 	// scaleQuiet, set with mu held, makes the scaling loop skip its
 	// passes; a test that drives logHolds by hand sets it.
 	scaleQuiet bool
@@ -337,6 +339,9 @@ func (f *Factory) WorkDir() string { return f.work }
 
 // Git reports whether the project is a git repository.
 func (f *Factory) Git() bool { return f.git }
+
+// StateDir is where a project's factory keeps everything of its own.
+func StateDir(project string) string { return filepath.Join(project, ".rig-roll") }
 
 // DefDir is the factory's definition, an Open Factory Spec folder.
 func DefDir(project string) string { return filepath.Join(project, ".rig-roll", "factory") }
@@ -520,8 +525,11 @@ func now() string { return time.Now().UTC().Format(time.RFC3339) }
 
 func today() string { return time.Now().Format("2006-01-02") }
 
-// Close stops the engine and every member, in order.
-func (f *Factory) Close() {
+// Close stops the engine and every member, in order. A second caller
+// waits until the first has stopped everything.
+func (f *Factory) Close() { f.closeOnce.Do(f.close) }
+
+func (f *Factory) close() {
 	select {
 	case <-f.closed:
 		return
@@ -549,6 +557,10 @@ func (f *Factory) Close() {
 	f.saveState()
 	f.shut = true
 	f.mu.Unlock()
+	// A late event is still shown, but no longer written.
+	f.log.mu.Lock()
+	f.log.dir = ""
+	f.log.mu.Unlock()
 }
 
 // Reload reads the factory's definition again after a settings edit.

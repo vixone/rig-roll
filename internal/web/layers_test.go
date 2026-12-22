@@ -35,7 +35,7 @@ func TestWindowsLieAboveThePage(t *testing.T) {
 	// The backdrop is the first element each window returns.
 	script := pageScript(t)
 	backdrop := regexp.MustCompile(`return h\('div', \{ style: '([^']*inset: 0;[^']*)'`)
-	for _, name := range []string{"viewSettings", "viewSwitcher", "viewNewFactory"} {
+	for _, name := range []string{"viewSettings", "viewSwitcher", "viewNewFactory", "viewRemove"} {
 		m := backdrop.FindStringSubmatch(fn(t, script, name))
 		if m == nil {
 			t.Errorf("%s has no backdrop", name)

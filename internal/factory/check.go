@@ -268,6 +268,10 @@ func (f *Factory) Recheck(id string) (back bool, err error) {
 		f.mu.Unlock()
 		return false, errors.New("The check is already running.")
 	}
+	if f.isClosed() {
+		f.mu.Unlock()
+		return false, errors.New("This team is stopping, so no check starts now.")
+	}
 	if f.syncOpenCard(it) {
 		f.mu.Unlock()
 		f.changed()
@@ -282,9 +286,9 @@ func (f *Factory) Recheck(id string) (back bool, err error) {
 		d.Check = nil
 	}
 	f.saveItem(it)
+	f.job(func() { f.finishRecheck(id, f.checkBranch(id, true), false) })
 	f.mu.Unlock()
 	f.changed()
-	go func() { f.finishRecheck(id, f.checkBranch(id, true), false) }()
 	return false, nil
 }
 

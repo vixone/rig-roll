@@ -132,6 +132,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/definition/update", s.definition("update"))
 	m.HandleFunc("POST /api/f/{id}/definition/undo", s.definition("undo"))
 	m.HandleFunc("DELETE /api/f/{id}", s.remove)
+	m.HandleFunc("GET /api/f/{id}/removal", s.removal)
 	m.HandleFunc("POST /api/links", s.addLink)
 	m.HandleFunc("PATCH /api/links/{link}", s.patchLink)
 	m.HandleFunc("DELETE /api/links/{link}", s.removeLink)
@@ -771,12 +772,47 @@ func definitionDo(f *factory.Factory, what, dir string, prompts bool) (string, e
 	return f.DefinitionUndo()
 }
 
-func (s *Server) remove(w http.ResponseWriter, r *http.Request) {
-	if err := s.Hub.Remove(r.PathValue("id")); err != nil {
+// removal says what removing the factory would stop and take along, for the
+// confirm window. It changes nothing.
+func (s *Server) removal(w http.ResponseWriter, r *http.Request) {
+	p, err := s.Hub.RemovalPreview(r.PathValue("id"))
+	if err != nil {
 		fail(w, http.StatusNotFound, err)
 		return
 	}
-	reply(w, 200, map[string]string{})
+	reply(w, 200, p)
+}
+
+// remove forgets a factory; with ?files=delete the team's own folder is
+// deleted too, and the answer says so. An error with removed set means the
+// factory is gone, but not all that was to go with it.
+func (s *Server) remove(w http.ResponseWriter, r *http.Request) {
+	id, files := r.PathValue("id"), false
+	do := s.Hub.Remove
+	switch r.URL.Query().Get("files") {
+	case "", "keep":
+	case "delete":
+		files, do = true, s.Hub.RemoveWithFiles
+	default:
+		fail(w, http.StatusBadRequest, errors.New("files is keep or delete."))
+		return
+	}
+	err := do(id)
+	var left *hub.LeftError
+	var refused *hub.RefusedError
+	var none *hub.NoFactoryError
+	switch {
+	case err == nil:
+		reply(w, 200, map[string]bool{"deleted": files})
+	case errors.As(err, &left):
+		reply(w, http.StatusInternalServerError, map[string]any{"error": err.Error(), "removed": true})
+	case errors.As(err, &none):
+		fail(w, http.StatusNotFound, err)
+	case errors.As(err, &refused):
+		fail(w, http.StatusConflict, err)
+	default:
+		fail(w, http.StatusInternalServerError, err)
+	}
 }
 
 func (s *Server) shutdown(w http.ResponseWriter, r *http.Request) {
