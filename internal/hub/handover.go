@@ -69,7 +69,8 @@ func (h *Hub) onLinkAnswer(from *factory.Factory, item string, d factory.Decisio
 // says in the sending task what happened.
 func (h *Hub) deliver(from *factory.Factory, item string, ho factory.Handover, note string) {
 	name := h.nameOf(ho.To, ho.ToName)
-	if ho.Link != "" && !h.linkLive(ho.Link) {
+	into, live := h.linkInto(ho.Link)
+	if ho.Link != "" && !live {
 		from.Note(item, "Not sent to "+name+": the link was removed.")
 		return
 	}
@@ -108,21 +109,36 @@ func (h *Hub) deliver(from *factory.Factory, item string, ho factory.Handover, n
 	if note != "" {
 		text += "\n\nThe owner adds: " + note
 	}
-	id, err := to.OpenLinked(text, ho.Title, factory.Origin{Factory: from.ID, FactoryName: h.nameOf(from.ID, from.Name), Task: item, Chain: ho.Chain})
+	id, err := to.OpenLinked(text, ho.Title, factory.Origin{Factory: from.ID, FactoryName: h.nameOf(from.ID, from.Name), Task: item, Chain: ho.Chain}, into)
 	if err != nil {
 		from.Note(item, "Could not send this to "+name+": "+err.Error())
 		return
 	}
-	from.Note(item, "Sent to "+name+"'s Lead as "+id+".")
+	if into == factory.LaneBacklog {
+		from.Note(item, "Put in "+name+"'s Backlog as "+id+".")
+	} else {
+		from.Note(item, "Sent to "+name+"'s Lead as "+id+".")
+	}
 	h.notify()
 }
 
 // linkLive says whether the link is still there; a removed link passes
 // nothing, even on a card raised before it was removed.
 func (h *Hub) linkLive(id string) bool {
+	_, live := h.linkInto(id)
+	return live
+}
+
+// linkInto is the lane a link's work lands in now ("" is Waiting), and
+// whether the link is still there.
+func (h *Hub) linkInto(id string) (string, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.linkIndexLocked(id) >= 0
+	i := h.linkIndexLocked(id)
+	if i < 0 {
+		return "", false
+	}
+	return h.links[i].Into, true
 }
 
 // handoverFrame is rig-roll's fixed words around the owner's prompt in the
