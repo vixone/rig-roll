@@ -890,9 +890,10 @@ async function saveEdit() {
 async function setItemState(id, state) {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id) + '/state', { state }); loadItem(id); loadFactory(); } catch (e) { toast(e.message); }
 }
+// patchMember says whether the change was made; a refusal shows as a toast.
 async function patchMember(name, patch, okText) {
-  try { await api('PATCH', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(name), patch); if (okText) { S.saved = okText; soon('saved', () => { S.saved = ''; render(); }, 3000); } loadFactory(); }
-  catch (e) { toast(e.message); }
+  try { await api('PATCH', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(name), patch); if (okText) { S.saved = okText; soon('saved', () => { S.saved = ''; render(); }, 3000); } loadFactory(); return true; }
+  catch (e) { toast(e.message); return false; }
 }
 async function patchConfig(patch) {
   try { await api('PATCH', '/api/f/' + encodeURIComponent(S.fid) + '/config', patch); S.saved = 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 3000); loadFactory(); loadHub(); return true; }
@@ -3188,7 +3189,7 @@ function promptSave(mem) {
   return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
       S.promptLeave && S.prompt.dirty ? h('span', { id: 'prompt-leave', role: 'alert', style: 'flex: 1 1 100%; font-size: 13px; color: #FCD34D' }, PROMPT_LEAVE) : null,
       h('span', { style: 'font-size: 12px; color: #9AA6BA; flex: 1' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
-      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { await patchMember(mem.name, { sections: sec }, 'Prompt saved. It applies from the next message.'); S.prompt.dirty = false; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
+      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { if (!await patchMember(mem.name, { sections: sec }, 'Prompt saved. It applies from the next message.')) return; S.prompt.dirty = false; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
 }
 function setTools(mem) {
   const off = mem.toolsOff || [];
