@@ -601,7 +601,7 @@ func init() {
 
 		// --- what the owner sees ---
 		{Name: "team.read", Tool: "team_read", Read: true, Say: "see the team as the owner does: seats and copies, tasks, cards, holds, spend, results, settings",
-			run: func(c *actCtx) (string, error) { return c.s.teamRead(c.f, c.a.What, c.a.Limit) }},
+			run: func(c *actCtx) (string, error) { return c.s.teamRead(c.f, c.a.What, c.target(), c.a.Limit) }},
 
 		// --- page routes with no Lead tool ---
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer, which the owner picks on the hub; it is not a change to this team."},
@@ -944,36 +944,201 @@ func capital(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// teamRead is the team as the owner's page shows it, for the Lead.
-func (s *Server) teamRead(f *factory.Factory, what string, limit int) (string, error) {
+// readLimit is the most lines or rows one team_read gives: the Team size
+// log keeps no more than that.
+const readLimit = 200
+
+// readOpen is the most open tasks team_read lists one by one.
+const readOpen = 30
+
+// readSeat is one seat in team_read's short answer: what the page shows at
+// a glance, without its prompt, tools or tool texts.
+type readSeat struct {
+	Name        string               `json:"name"`
+	DisplayName string               `json:"displayName"`
+	Lead        bool                 `json:"lead,omitempty"`
+	Model       string               `json:"model"`
+	Thinking    string               `json:"thinking"`
+	Status      string               `json:"status"`
+	StatusText  string               `json:"statusText"`
+	Context     factory.ContextUsage `json:"context"`
+	RunsOn      string               `json:"runsOn,omitempty"`
+	Hold        string               `json:"hold,omitempty"`
+	Missing     []string             `json:"missing,omitempty"`
+	Copies      []readCopy           `json:"copies"`
+}
+
+// readCopy is one copy in team_read's short answer.
+type readCopy struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
+	Task   string `json:"task,omitempty"`
+	Stage  string `json:"stage,omitempty"`
+}
+
+// shortTeam is the team part of team_read: one entry per seat and copy.
+func shortTeam(sum factory.Summary) map[string]any {
+	seats := []readSeat{}
+	for _, m := range sum.Members {
+		st := readSeat{Name: m.Name, DisplayName: m.DisplayName, Lead: m.Lead, Model: m.Model, Thinking: m.Thinking,
+			Status: m.Status, StatusText: m.StatusText, Context: m.Context, RunsOn: m.RunsOn, Missing: m.Missing, Copies: []readCopy{}}
+		if m.Hold != nil {
+			st.Hold = m.Hold.Short
+		}
+		for _, c := range m.Copies {
+			st.Copies = append(st.Copies, readCopy{Name: c.Name, Status: c.Status, Task: c.Task, Stage: c.Stage})
+		}
+		seats = append(seats, st)
+	}
+	type turn struct {
+		Kind string `json:"kind"`
+		Task string `json:"task,omitempty"`
+	}
+	queue := []turn{}
+	for _, t := range sum.LeadQueue {
+		queue = append(queue, turn{t.Kind, t.Task})
+	}
+	return map[string]any{"name": sum.Name, "status": sum.Status, "activity": sum.Activity, "members": seats,
+		"leadQueue": queue, "leadLine": sum.LeadLine, "held": sum.HeldLine, "warnings": sum.Warnings}
+}
+
+// seatInFull is one seat with what the short team part leaves out: its
+// prompt sections, its tools and the ones switched off, and its notes.
+func seatInFull(f *factory.Factory, member string) (map[string]any, error) {
+	role := f.RoleOf(member)
+	if role == "" {
+		return nil, fmt.Errorf("This team has no seat or copy called %q. Its seats: %s.", member, strings.Join(f.MemberNames(), ", "))
+	}
+	var info *factory.MemberInfo
+	for _, m := range f.Members() {
+		if m.Name == role {
+			info = &m
+			break
+		}
+	}
+	if info == nil {
+		return nil, fmt.Errorf("This team has no seat called %q.", role)
+	}
+	sections, _, err := f.PromptSections(role)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"seat": info, "promptSections": sections, "notes": len(f.Notes(role))}, nil
+}
+
+// shortScale is the scale part of team_read: per seat its size and what
+// holds it, then the newest limit lines of the Team size log.
+func shortScale(v factory.ScaleView, limit int) map[string]any {
+	holds := map[string]factory.ScaleHold{}
+	for _, h := range v.Holds {
+		holds[h.Role] = h
+	}
+	type seat struct {
+		Name    string       `json:"name"`
+		Copies  int          `json:"copies"`
+		Lowest  int          `json:"lowest"`
+		Highest int          `json:"highest"`
+		Fixed   *factory.Pin `json:"fixed,omitempty"`
+		Hold    string       `json:"hold,omitempty"`
+		Waiting int          `json:"waiting"`
+	}
+	seats := []seat{}
+	for _, r := range v.Roles {
+		s := seat{Name: r.Name, Copies: len(r.Copies), Lowest: r.Lowest, Highest: r.Highest, Fixed: r.Pin, Waiting: r.Waiting}
+		if h, ok := holds[r.Name]; ok {
+			s.Hold = h.Log
+		}
+		seats = append(seats, s)
+	}
+	log := v.Entries
+	if len(log) > limit {
+		log = log[:limit]
+	}
+	return map[string]any{"summary": v.Summary, "teamCap": v.TeamCap, "idleMinutes": v.IdleMinutes, "slowAtPercent": v.SlowAtPercent,
+		"seats": seats, "notes": v.Notes, "log": log, "logLines": len(v.Entries)}
+}
+
+// shortTasks is the tasks part of team_read: the line, then each open task
+// in a few fields, the newest readOpen of them.
+func shortTasks(f *factory.Factory) map[string]any {
+	type task struct {
+		ID       string `json:"id"`
+		Kind     string `json:"kind,omitempty"`
+		Title    string `json:"title"`
+		State    string `json:"state"`
+		Place    string `json:"place,omitempty"`
+		Wait     string `json:"wait,omitempty"`
+		LeadWait string `json:"leadWait,omitempty"`
+		Stuck    bool   `json:"stuck,omitempty"`
+	}
+	open := []task{}
+	more := 0
+	for _, it := range f.Items() {
+		if it.State == "done" {
+			continue
+		}
+		if len(open) == readOpen {
+			more++
+			continue
+		}
+		t := task{ID: it.ID, Title: it.Title, State: it.State, Place: it.PlaceText, Wait: it.Wait, LeadWait: it.LeadWait, Stuck: it.Stuck}
+		if t.Place == "" {
+			t.Place = it.Summary
+		}
+		if it.Kind != "conversation" {
+			t.Kind = it.Kind
+		}
+		open = append(open, t)
+	}
+	out := map[string]any{"line": f.QueueList(), "open": open}
+	if more > 0 {
+		out["moreOpen"] = more
+	}
+	return out
+}
+
+// teamRead is the team as the owner's page shows it at a glance, for the
+// Lead: every part short. member with what team gives one seat in full,
+// limit more Team size lines or results rows.
+func (s *Server) teamRead(f *factory.Factory, what, member string, limit int) (string, error) {
 	what = strings.ToLower(strings.TrimSpace(what))
+	if what == "" && member != "" {
+		what = "team"
+	}
 	if what == "" {
 		what = "all"
 	}
 	if limit <= 0 {
 		limit = 10
 	}
+	if limit > readLimit {
+		limit = readLimit
+	}
+	if member != "" {
+		if what != "team" {
+			return "", errors.New("member works with what team: it gives that one seat in full.")
+		}
+		seat, err := seatInFull(f, member)
+		if err != nil {
+			return "", err
+		}
+		b, err := json.Marshal(map[string]any{"team": seat})
+		return string(b), err
+	}
 	sum := f.Summary()
 	out := map[string]any{}
 	want := func(k string) bool { return what == "all" || what == k }
 	if want("team") {
-		out["team"] = map[string]any{"name": sum.Name, "status": sum.Status, "activity": sum.Activity, "members": sum.Members,
-			"leadQueue": sum.LeadQueue, "runs": sum.Runs, "held": sum.HeldLine, "warnings": sum.Warnings}
+		out["team"] = shortTeam(sum)
 	}
 	if want("tasks") {
-		var open []*factory.ItemSummary
-		for _, it := range f.Items() {
-			if it.State != "done" {
-				open = append(open, it)
-			}
-		}
-		out["tasks"] = map[string]any{"line": f.QueueList(), "open": open}
+		out["tasks"] = shortTasks(f)
 	}
 	if want("cards") {
 		out["cards"] = sum.Waiting
 	}
 	if want("scale") {
-		out["scale"] = f.Scale()
+		out["scale"] = shortScale(f.Scale(), limit)
 	}
 	if want("money") || want("settings") {
 		out["money"] = map[string]any{"spentToday": sum.Spend, "dailyLimit": sum.SpendLimit, "setLimit": sum.BaseLimit, "slowAtPercent": sum.SlowAtPercent}
