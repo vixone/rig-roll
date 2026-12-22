@@ -429,7 +429,7 @@ const S = {
   view: 'home', fid: '', m: '', open: {},
   hub: null, fac: null, items: {}, feeds: {}, partial: {}, models: null,
   homeFilter: 'all', homeQuery: '', filter: 'all', mode: 'tasks',
-  modal: null, settings: null, switcher: false, swFid: '', drafts: {}, toLead: {},
+  modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null,
@@ -603,28 +603,6 @@ function feedText(f, e) {
   const last = f[f.length - 1];
   if (last && last.k === 'answered' && last.about === e.about) return;
   f.push({ k: 'answered', about: e.about, copy: e.copy });
-}
-// replyTarget is who a reply typed in the open task goes to now: the copy
-// at work on a stage of it ({name, label}), or null for the Lead. While a
-// card of the task waits on the owner it is the Lead, as before.
-function replyTarget(it, mems) {
-  if (!it) return null;
-  const decs = it.decisions || [];
-  if (decs.some((d) => !d.answer && !d.withdrawn && d.to !== 'lead')) return null;
-  const conv = it.parent || it.id;
-  for (const m of mems || []) {
-    if (m.lead) continue;
-    const cs = m.copies || [];
-    for (const c of cs) if (c.task === conv && c.status === 'working') return { name: c.name, label: cs.length > 1 || m.highest > 1 ? c.displayName : m.displayName };
-  }
-  return null;
-}
-// replyHint is the reply box's placeholder: which task, and on the Lead's
-// tab who gets it.
-function replyHint(openId, lead, target) {
-  if (!openId) return 'Say what you want done.';
-  if (!lead) return 'Reply in ' + openId;
-  return 'Reply in ' + openId + ' · goes to ' + (target ? target.label : 'the Lead');
 }
 function onFactoryEvent(e) {
   switch (e.kind) {
@@ -836,8 +814,9 @@ function statusOf(f) { return STATUS[f.status] || STATUS.idle; }
 
 // ---------- actions ----------
 // send posts the draft of one box. The chat on the right (mode 'chat') talks
-// to the member and makes no item. The reply box in the middle (mode 'reply')
-// answers the open item, or starts a conversation when the Lead has none open.
+// to the member and makes no item. The box in the middle (mode 'reply') shows
+// only on the Lead's tab with nothing open, and starts a new task. An open
+// task has no box (T-134): the owner talks through the Lead's chat.
 async function send(mode) {
   const mem = cur(); if (!mem || S.sending) return;
   const reply = mode === 'reply';
@@ -851,11 +830,10 @@ async function send(mode) {
   const about = reply ? openId : '';
   const isNew = reply && !openId && mem.lead;
   if (reply && !openId && !mem.lead) return;
-  const toLead = !!(reply && S.toLead[key]);
   S.sending = true; render();
   try {
-    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, toLead, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
-    S.drafts[key] = ''; S.atts[key] = []; S.toLead[key] = false;
+    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
+    S.drafts[key] = ''; S.atts[key] = [];
     const el = document.getElementById(reply ? 'reply' : 'say'); if (el) { el.value = ''; }
     if (r && r.item) { S.open[S.m] = r.item; S.filter = 'all'; loadItem(r.item); syncAddress(); }
     loadFactory();
@@ -2033,7 +2011,7 @@ function centrePane(mem, lk) {
         h('span', { style: 'width: 14px; height: 14px; border-radius: 4px; background: ' + lk.color }),
         h('h1', { style: 'margin: 0; font-size: 20px; font-weight: 600' }, openId ? 'Loading ' + openId + '…' : lead ? 'New task' : mem.displayName + ' has nothing open'),
         openId ? null : h('p', { style: 'margin: 0; color: #9AA6BA' }, lead ? 'A task is one thing you ask the team to do. Say what you want in the box below. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.')),
-      !openId && lead ? replyBox(mem, lk, '') : null);
+      !openId && lead ? replyBox() : null);
   }
   const sl = slOf(it);
   const isConv = it.kind === 'conversation';
@@ -2104,7 +2082,7 @@ function centrePane(mem, lk) {
               : dec.withdrawn ? h('span', { style: 'font-weight: 500; color: #C3CCDA' }, 'Closed, not answered: the task was stopped.')
               : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
                 h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'lead' ? 'Answered by the Lead: ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')),
-                dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: #93C5FD; font-weight: 500' }, it.summary) : null)) : null))), replyBox(mem, lk, openId));
+                dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: #93C5FD; font-weight: 500' }, it.summary) : null)) : null))));
 }
 // editForm is the title and text of a waiting task, open for editing.
 function editForm() {
@@ -2120,13 +2098,12 @@ function editForm() {
       h('button', { class: 'hv', onclick: () => { S.edit = null; render(); }, style: btn + '; border: 1px solid #334056; background: #161D2B' }, 'Cancel'),
       h('span', { style: 'font-size: 12px; color: #9AA6BA' }, e.titleOnly ? 'The task has started, so only its title changes. The earlier title is kept.' : 'The task keeps its place in line. The earlier text is kept.')));
 }
-// replyBox is the box under the open item. What is typed here always goes to
-// the open item, so there is no doubt which conversation it answers. The Lead
-// with nothing open starts a new conversation from it.
-function replyBox(mem, lk, openId) {
+// replyBox is the Lead's new-task box, shown only with nothing open: what is
+// typed here starts a new task. An open task is a read view with no box
+// (T-134, twice asked by the owner: E-14, then again over E-67).
+function replyBox() {
   const key = 'c:' + S.m;
   const atts = S.atts[key] || [];
-  const target = openId && mem.lead ? replyTarget(S.items[openId], members()) : null;
   return h('div', { ondragover: (ev) => { ev.preventDefault(); }, ondrop: (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer && ev.dataTransfer.files, key); }, style: 'flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid #232C3D; background: #0B0F17' },
     h('div', { style: 'max-width: 720px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 8px' },
       attRow(atts, (i) => { syncBox(key, S.atts[key][i]); render(); }),
@@ -2134,15 +2111,13 @@ function replyBox(mem, lk, openId) {
       h('textarea', { id: 'reply', rows: '2', value: S.drafts[key] || '', oninput: (ev) => { S.drafts[key] = ev.target.value; if (syncBox(key)) render(); fitBox(ev.target); },
         onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send('reply'); } },
         onpaste: (ev) => pasteFiles(ev, key),
-        placeholder: replyHint(openId, mem.lead, target && !S.toLead[key] ? target : null),
+        placeholder: 'Say what you want done.',
         style: 'width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0E131D; line-height: 1.45' }),
       h('div', { style: 'display: flex; align-items: center; gap: 8px' },
         h('label', { class: 'hv', style: 'position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0B0F17; font-size: 13px; color: #9AA6BA; cursor: pointer' },
           icon(I.clip, 14), 'Attach',
           h('input', { type: 'file', multiple: true, onchange: (ev) => { addFiles(ev.target.files, key); ev.target.value = ''; }, class: 'sr' })),
         h('div', { style: 'flex: 1' }),
-        target ? h('label', { id: 'reply-lead', title: target.label + ' is working on ' + openId + ' now. Tick this to send your reply to the Lead instead.', style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #9AA6BA; cursor: pointer' },
-          h('input', { type: 'checkbox', checked: !!S.toLead[key], onchange: (ev) => { S.toLead[key] = ev.target.checked; render(); } }), 'To the Lead instead') : null,
         h('button', { class: 'pri', onclick: () => send('reply'), disabled: S.sending, style: 'display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, icon(I.send, 14, { sw: '2.4' }), 'Send'))));
 }
 function checkBox(dec, it, pending) {
