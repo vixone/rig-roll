@@ -565,7 +565,7 @@ func (f *Factory) checkPin(r *Role, n *int, lowest, highest int, by, why string,
 	old := f.st.Pins[r.Name]
 	if by == "lead" {
 		if why == "" {
-			return errors.New("Say why, in a few plain words (why); the owner reads it in the Scaling list.")
+			return errors.New("Say why, in a few plain words (why); it is kept in the Scaling log.")
 		}
 		if n != nil && *n == 0 {
 			if st := f.stageFor(r.Name); st != "" {
