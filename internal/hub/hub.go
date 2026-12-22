@@ -369,6 +369,8 @@ type Created struct {
 	ID      string   `json:"id"`
 	Dropped []string `json:"dropped,omitempty"`
 	Reused  bool     `json:"reused,omitempty"`
+	// Notes are what the owner should know about the new team at once.
+	Notes []string `json:"notes,omitempty"`
 }
 
 // Create makes a factory on a project folder from a template or a spec
@@ -448,9 +450,13 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 		return nil, err
 	}
 	out.ID = id
-	if _, err := h.open(e); err != nil {
+	f, err := h.open(e)
+	if err != nil {
 		h.notify()
 		return out, fmt.Errorf("The factory was registered, but it cannot start: %w", err)
+	}
+	if f.Config().Auto {
+		out.Notes = append(out.Notes, "Auto mode is on, as the team's folder says: the team goes on without asking, except when really blocked. Switch it off with the Auto button on the team's page or in Factory config.")
 	}
 	h.notify()
 	return out, nil

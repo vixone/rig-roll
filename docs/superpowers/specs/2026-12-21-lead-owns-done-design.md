@@ -55,29 +55,52 @@ between members; everyone reads the same files.
 
 ## 3. Acceptance at the end
 
-- **In the existing report turn**, so there is no extra turn. Before it,
-  the engine runs `checkBranch` (it reuses the result when the commit has
-  not changed) so the turn has the check and `diff.patch`.
-- The report prompt adds the criteria, the hand-over files, the check line
-  and the diff path, and asks for one line per criterion, then a verdict:
+*Built by T-141 (`internal/factory/accept.go`). The first design had the
+Lead judge every task in its report turn. Since T-70 rig-roll writes the
+report itself after a clear "ready", so the Reviewer now judges first and the
+Lead only what is left (decisions log E-106).*
+
+- **The Reviewer judges first.** Its brief lists the criteria and asks for
+  one line per criterion right before its VERDICT line. The review of a
+  merge conflict's resolution does not ask, and keeps the marks there are.
 
       1: met – <why>
       2: not met – <why>
       3: could not verify – <why>
-      VERDICT: accept
-   or VERDICT: back <stage> – <criterion number>
+      VERDICT: ready
 
+- **All met**, verdict ready and no failed check: rig-roll records the marks,
+  writes the report and goes on to the merge card, with no Lead turn. A
+  team with no check command, or no git, has no check that can fail.
+- **Changes needed** goes back to the build stage, as before.
+- **Anything else** at the end of a run (a criterion not met, not verified
+  or without a line, a failed check, a small task or a team with no review,
+  `leadRoutes: ask`) gives the Lead one acceptance turn: the report turn with
+  the criteria, the hand-over files, the check's result and the path of
+  `diff.patch` added. Before it the engine runs `checkBranch`, which reuses
+  the result when the commit has not changed. A run the owner ended with No
+  at a gate gets the plain report turn.
+- The Lead writes its report, then the criterion lines, then a verdict:
+  `VERDICT: accept`, or `VERDICT: back <stage> – <criterion number>`. A
+  criterion without a line reads "could not verify".
 - `<stage>` must be a stage this run has already been through (the
-  blueprint allowed it then). Anything else is refused and read as accept
-  with the criterion marked "not met".
+  blueprint allowed it then).
 - **Send-back**: the engine adds a note to `Run.Notes` ("The Lead sent this
   back: criterion 2 was not met: <why>"), then `goTo(stage)`. The run goes
-  on along the blueprint's own routes and comes back to the report turn.
-- Limits: at most **2 send-backs per task**; after that the verdict stands
-  and the merge card says which criteria are not met. `VisitLimit` (5) and
-  its card still apply.
+  on along the blueprint's own routes and is judged again at its end. A new
+  hand-over clears the marks.
+- Limits: at most **2 send-backs per task** (`Run.SentBack`). `VisitLimit`
+  (5) and its card still apply.
+- **A refused send-back** (the third, or a stage not yet run) is read as
+  accept with the criterion marked "not met". The merge card carries a
+  warning (`Run.Refused`), so auto mode does not say Yes by itself and the
+  Lead settles the card. A task the Lead accepts with a criterion not met
+  merges as usual.
 - A reply the parser cannot read never blocks: every criterion is marked
   "could not verify" and the run goes on to the merge card.
+- **The merge card** starts with one line, such as "Met 2 of 3. Not met: 2
+  (the readme names it). Sent back 1." A task moved to the merge by hand
+  before it was judged has no such line.
 
 ## 4. Fixed text and what a team's spec may change
 
@@ -92,19 +115,23 @@ between members; everyone reads the same files.
 
 ## 5. Cost
 
-| | Lead turns today | With this |
+| | Lead turns before | With this |
 |---|---|---|
-| Normal task | size + routes + report | the same |
-| Small task | size + report | the same |
-| Team with routing off | report | + 1 brief turn |
+| Normal task, every criterion met | size + routes | the same |
+| Normal task, a criterion not clearly met | size + routes | + 1 report |
+| Small task | size | + 1 report |
+| Team with routing off | routes | + 1 brief turn, + 1 report when not all met |
 | Solo (one stage, no size turn) | report | + 1 brief turn |
-| Each send-back | – | + 1 stage, + its routes, + 1 report |
+| Each send-back | – | + 1 stage, + its routes, + 1 report when not all met |
+
+A route the Reviewer's verdict decides costs no turn (T-70).
 
 - Output tokens: about 100–200 more in the size turn and 100–200 more in
-  the report. Input: a few hundred (criteria, check line, file paths). The
-  hand-overs and the diff are named as files, not pasted, so the Lead's
-  session stays small (`askTurn` already fresh-starts it).
-- **Small tasks stay cheap**: 1 to 3 criteria, one-line verdicts, and a
+  the report, and as many in the review. Input: a few hundred (criteria,
+  check line, file paths). The hand-overs and the diff are named as files,
+  not pasted, so the Lead's session stays small (`askTurn` already fresh-starts it).
+- **Small tasks stay cheap**: one report turn more, since no one else
+  judged the work; 1 to 3 criteria, one-line verdicts, and a
   send-back only to the implement stage.
 
 ## 6. What the owner sees

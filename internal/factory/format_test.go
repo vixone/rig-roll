@@ -430,6 +430,39 @@ func TestAnOldTeamOpensWithItsTasksItsChatAndTheSameFlow(t *testing.T) {
 	}
 }
 
+// One start both upgrades the files and moves the small route and auto mode
+// from state.json to the folder (T-143). A start that is refused moves
+// neither.
+func TestTheUpgradeAndTheSwitchesMoveInOneStart(t *testing.T) {
+	pitest.Use(t)
+	dir := oldTeam(t, 6)
+	rr := filepath.Join(dir, ".rig-roll")
+	state := `{"members": {}, "config": {"noRoute": true, "auto": true}, "counters": {}, "queue": []}`
+	os.WriteFile(filepath.Join(rr, "state.json"), []byte(state), 0o644)
+	yaml := filepath.Join(DefDir(dir), "factory.yaml")
+	old, _ := os.ReadFile(yaml)
+	os.WriteFile(filepath.Join(rr, "backups"), []byte("in the way"), 0o644)
+	if _, err := Open(Options{ID: "test", Name: "Test", Project: dir}); err == nil {
+		t.Fatal("opened without a backup")
+	}
+	if b, _ := os.ReadFile(yaml); string(b) != string(old) {
+		t.Fatal("a refused start changed factory.yaml")
+	}
+	os.Remove(filepath.Join(rr, "backups"))
+	f := heldOpen(t, dir)
+	if s := f.Summary(); s.Route || !s.Auto {
+		t.Fatalf("small route %v, auto %v", s.Route, s.Auto)
+	}
+	if d := f.Def(); d.SmallRoute || !d.Auto {
+		t.Fatalf("the folder: small route %v, auto %v", d.SmallRoute, d.Auto)
+	}
+	for name, b := range backupsOf(tree(t, rr)) {
+		if b["state.json"] != state {
+			t.Errorf("%s: state.json is %s", name, b["state.json"])
+		}
+	}
+}
+
 // Moves written by an older rig-roll after going back join the months that
 // are there.
 func TestALaterMovesLogJoinsItsMonth(t *testing.T) {

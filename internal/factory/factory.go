@@ -127,6 +127,10 @@ type State struct {
 	// Damaged are the files in items/damaged/ the owner was told of on a
 	// card (damaged.go).
 	Damaged []string `json:"damaged,omitempty"`
+	// SwitchesInFolder: the small route and auto mode are read from the
+	// folder. A state.json without it is from before they moved there, and
+	// its own values are written to the folder once (folderSwitches).
+	SwitchesInFolder bool `json:"switchesInFolder,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
@@ -181,14 +185,16 @@ type Config struct {
 	SpendLimit *float64           `json:"spendLimit,omitempty"`
 	Raised     map[string]float64 `json:"raised,omitempty"`
 	StoppedOn  string             `json:"stoppedOn,omitempty"` // the day the owner said No at the limit
-	// NoRoute turns off the Lead's small route (8.6, team quality 2).
-	NoRoute bool `json:"noRoute,omitempty"`
+	// NoRoute turns off the Lead's small route (8.6, team quality 2). It is
+	// a copy of x-rig-roll.smallRoute in factory.yaml, the one stored value.
+	NoRoute bool `json:"-"`
 	// NoScale switches scaling off for the whole team: every role stays at
 	// its lowest (or its pin); a copy that ends is still replaced.
 	NoScale bool `json:"noScale,omitempty"`
 	// Auto is auto mode: the run does not stop for the owner at its own
-	// cards, only at the ones that really need them.
-	Auto bool `json:"auto,omitempty"`
+	// cards, only at the ones that really need them. It is a copy of
+	// x-rig-roll.auto in factory.yaml, the one stored value.
+	Auto bool `json:"-"`
 	// TeamCap is the most copies the team may run, the Lead included (nil
 	// is DefaultTeamCap; 0 means no cap); IdleSeconds is how long a copy sits
 	// idle before it is stopped; SlowAtPercent is the share of the daily
@@ -250,6 +256,9 @@ type Factory struct {
 	dir, work         string
 	git               bool
 
+	// yamlMu keeps two edits of factory.yaml from overwriting each other;
+	// it is taken before mu.
+	yamlMu  sync.Mutex
 	mu      sync.Mutex
 	notesMu sync.Mutex
 	// leadLineKey is the line as the Lead was last told it, with the
@@ -383,8 +392,12 @@ func Open(opt Options) (_ *Factory, err error) {
 			return nil, err
 		}
 	}
-	if _, err := store.ReadJSON(filepath.Join(f.dir, "state.json"), &f.st); err != nil {
+	old, err := store.ReadJSON(filepath.Join(f.dir, "state.json"), &f.st)
+	if err != nil {
 		return nil, fmt.Errorf("%s is damaged: %w", filepath.Join(f.dir, "state.json"), err)
+	}
+	if err := f.folderSwitches(old); err != nil {
+		return nil, err
 	}
 	if f.st.Members == nil {
 		f.st.Members = map[string]*MemberState{}
@@ -424,6 +437,40 @@ func Open(opt Options) (_ *Factory, err error) {
 	go f.watchLoop()
 	f.wakeScale()
 	return f, nil
+}
+
+// folderSwitches takes the small route and auto mode from the folder. A
+// team whose state.json (old) still holds them itself has them written to
+// its folder first, once: they are what the team ran on until now.
+func (f *Factory) folderSwitches(old bool) error {
+	if old && !f.st.SwitchesInFolder {
+		var was struct {
+			Config struct {
+				NoRoute bool `json:"noRoute"`
+				Auto    bool `json:"auto"`
+			} `json:"config"`
+		}
+		if _, err := store.ReadJSON(filepath.Join(f.dir, "state.json"), &was); err != nil {
+			return err
+		}
+		route := !was.Config.NoRoute
+		if err := ofs.SetSwitches(DefDir(f.Project), &route, &was.Config.Auto); err != nil {
+			return fmt.Errorf("The team's small route and auto mode could not be moved into its factory.yaml:\n%w", err)
+		}
+		def, err := ofs.Load(DefDir(f.Project))
+		if err != nil {
+			return err
+		}
+		f.def = def
+	}
+	f.st.SwitchesInFolder = true
+	f.copySwitches()
+	return nil
+}
+
+// copySwitches fills the config's copies from the definition; f.mu is held.
+func (f *Factory) copySwitches() {
+	f.st.Config.NoRoute, f.st.Config.Auto = !f.def.SmallRoute, f.def.Auto
 }
 
 // checkRunnable refuses what the engine cannot run, in plain words.
@@ -532,15 +579,19 @@ func (f *Factory) Close() {
 
 // Reload reads the factory's definition again after a settings edit.
 func (f *Factory) Reload() error {
-	def, err := ofs.Load(DefDir(f.Project))
-	if err != nil {
-		return err
-	}
-	if err := checkRunnable(def); err != nil {
-		return err
-	}
+	// Read under the lock, so a switch flipped meanwhile is not undone by
+	// an older reading of factory.yaml.
 	f.mu.Lock()
+	def, err := ofs.Load(DefDir(f.Project))
+	if err == nil {
+		err = checkRunnable(def)
+	}
+	if err != nil {
+		f.mu.Unlock()
+		return err
+	}
 	f.def = def
+	f.copySwitches()
 	dropped := f.buildRoles()
 	for _, m := range f.members {
 		m.mu.Lock()

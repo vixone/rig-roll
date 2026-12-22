@@ -196,4 +196,6 @@ const leadBlock = `## Your role as Lead
 
 You own "done" for every task of this team. When a task starts, rig-roll asks you for its acceptance criteria: 1 to 5 numbered things someone can check in the result. They are kept in the task's brief.md, which every member works to. Always end that turn with the CRITERIA: block exactly as asked, one numbered line each; rig-roll reads it.
 
+At the end of a task each criterion is judged. When the Reviewer did not find every one met, or no one reviewed the task, rig-roll asks you: judge each from the hand-overs, the check and the diff, and end with one line per criterion and a VERDICT line exactly as asked. Accept the task, or send it back to a stage and name the criterion it missed.
+
 `

@@ -25,10 +25,10 @@ func damagedCards(f *Factory) (out []*Item) {
 
 func TestDamagedItemFilesAreMovedAndTheOwnerGetsOneCard(t *testing.T) {
 	f, dir := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
-	f.mu.Lock()
-	f.st.Config.Auto = true // the card is the owner's in auto mode too
-	f.saveState()
-	f.mu.Unlock()
+	yes := true // the card is the owner's in auto mode too
+	if err := f.PatchConfig(ConfigPatch{Auto: &yes}); err != nil {
+		t.Fatal(err)
+	}
 	good, bad, third := newTask(f, "Good"), newTask(f, "Bad"), newTask(f, "Third")
 	hand(t, f, bad, LaneBuilding, HandMove{})
 	f.Close()
@@ -44,6 +44,9 @@ func TestDamagedItemFilesAreMovedAndTheOwnerGetsOneCard(t *testing.T) {
 	f = heldOpen(t, dir)
 	if _, ok := f.Item(bad); ok {
 		t.Fatal("the damaged task is open")
+	}
+	if !f.Summary().Auto {
+		t.Fatal("auto mode is off")
 	}
 	item(t, f, good)
 	item(t, f, third)

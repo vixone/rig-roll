@@ -99,7 +99,10 @@ and gains a tolerant **import** for the other two: it reads what rig-roll
 uses (name, description, workers and their prompts, the foreman, the
 blueprint with stages, gates and edges) and lists everything it leaves out
 (integrations, secrets, runners, automations, webhooks, scorers, imports) so
-the owner sees what was dropped. Import writes a clean `"0.1"` folder.
+the owner sees what was dropped. Import writes a clean `"0.1"` folder. It
+keeps rig-roll's own `x-rig-roll` settings, the small route, auto mode and
+`leadRoutes` among them. A new team whose folder has auto mode on says so when
+it is made, and how to switch it off.
 Acceptance: the examples `blueprint-linear`, `blueprint-human-gate` and
 `blueprint-revision-loop` import and run.
 
@@ -160,10 +163,22 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `factory/`: the factory's definition, an Open Factory Spec folder
   (`factory.yaml`, `workers/<name>/worker.md`). Copied from the template at
   creation. Settings edits change these files. `export` copies them out.
+  `factory.yaml` holds three of the team's settings under `x-rig-roll`, and
+  is their only stored copy (T-143): `smallRoute` (true or false; true when
+  absent), `auto` (auto mode, true or false; false when absent) and
+  `leadRoutes` (`rig-roll`: rig-roll routes by the Reviewer's verdict, also
+  when absent; `ask`: the Lead does). The templates and `factory/` write all
+  three out. The page's two switches and the Lead's `team_settings` write
+  the folder at once, without restarting a member; a hand edit counts from
+  the next time the definition is loaded.
   A new role gets into a team only through a template, or by adding a
   `workers/<name>/` folder here; the team reads it when it starts.
-- `state.json`: the files' format number (below); per member `{worker, displayName, model:{provider,id},
-  thinking, toolsOff, sessionId}`; factory config; counters for item ids.
+- `state.json`: the files' format number (below); per member `{worker,
+  displayName, model:{provider,id}, thinking, toolsOff, sessionId}`; factory
+  config, without the small route and auto mode; counters for item ids. A
+  state.json from before T-143 still holds those two: at the team's first open they are written into
+  `factory.yaml`, over what it says, because the team ran on them. The mark
+  `switchesInFolder` then keeps it from happening again.
 - `items/<id>.json`: one task or work item (see 5.2), with the format
   number. `items/damaged/`: item files that could not be read (below).
 - `logs/moves-<year>-<month>.jsonl`: one JSON line per move of a task from
@@ -214,7 +229,9 @@ the time it took and the backup's folder.
 old one. It reads items/ and state.json as they are; only the moves and the
 chats' history are not found until the logs are put back: join
 `logs/moves-*.jsonl` into `moves.log` and move `logs/agents/*` to `agents/`
-without the month in their names. To go back to the files as they were
+without the month in their names. A rig-roll from before T-143 also keeps the
+small route and auto mode in state.json, where they are not any more: set both
+again in its Settings. To go back to the files as they were
 (everything since the upgrade is lost): stop rig-roll, put `items/`,
 `state.json` and `moves.log` of the backup in place of the ones there, remove
 `logs/moves-*` and `backups/upgrading`, and move `logs/agents/*` back in the
@@ -884,6 +901,8 @@ on the mission.
   from before T-130, when a merge git refused ended the task). The page's pill reads
   Merged in grey, and Not merged, Nothing built, Stopped or Closed in
   amber.
+- Auto mode is `x-rig-roll.auto` in the team's `factory.yaml` (4.3), so an
+  exported team keeps it.
 - In auto mode, a member's `ask_owner` (any member but the Lead) goes to
   the Lead first: the card shows "waiting on the Lead", is left out of the
   owner's waiting list, and the Lead gets the question and its facts as a
@@ -1216,6 +1235,11 @@ decision.
    - The Team models page warns when the reviewer is on the same provider
      as the member who builds.
 2. *Routing by size.*
+   - The small route is on unless `x-rig-roll.smallRoute` in the team's
+     `factory.yaml` is false (the Small route switch in Factory config). After
+     the review stage rig-roll follows the Reviewer's verdict itself;
+     `x-rig-roll.leadRoutes: ask` gives that choice to the Lead. A definition
+     update leaves `factory.yaml` alone, so a team keeps its own values.
    - When a task starts, and the factory has more than one stage
      and a member with the role `implement`, the Lead is asked whether the
      request is small. Its answer ends with `SIZE: small` or
@@ -1256,6 +1280,18 @@ decision.
    - A new member gets its tier's model when one is set, and otherwise the
      default `--model`.
    - Results shows the model of each stage, so the mix can be judged.
+5. *Each criterion judged (T-141).*
+   - The Reviewer ends its hand-over with one line per criterion of the
+     brief (met, not met, could not verify) and its verdict. All met, ready
+     and no failed check: rig-roll records the marks and goes on to the merge
+     card.
+   - Otherwise, and for a small task, the Lead judges them in its report
+     turn, and accepts the task or sends it back to a stage it has been
+     through, at most twice. The next member is told which criterion was
+     missed.
+   - The merge card starts with "Met 2 of 3" and names the rest. A send-back
+     rig-roll refused puts a warning there, so auto mode does not merge it by
+     itself. The rules are in `2026-12-21-lead-owns-done-design.md`, §3.
 
 ### 8.7 Task worktrees and the conflict fixer (T-17, T-18)
 
