@@ -154,16 +154,10 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.SeatRemoveTool(copyName, in.Role, in.Why)
 	case "card_answer":
 		out, err = f.CardAnswer(member, in.Card, in.Answer, in.Text)
-	case "mx":
-		out, err = f.MxTool(member, in.Args, true)
-	case "mx_read":
-		out, err = f.MxTool(member, in.Args, false)
 	case "log_search":
 		out, err = f.LogSearchTool(factory.LogQuery{Words: in.Words, Kind: in.Kind, Task: in.Task, ID: in.ID, Limit: in.Limit})
 	case "log_add":
 		out, err = f.LogAddTool(copyName, factory.LogIn{Kind: in.Kind, Title: in.Title, Why: in.Why, Task: in.Task, Replaces: in.Replaces})
-	case "log_import":
-		out, err = f.LogImport(copyName)
 	case "hub_rebuild":
 		out, err = s.hubRebuild(f, member, in.Cancel)
 	case "tools":

@@ -1,3 +1,5 @@
+> Dropped by the owner on Dec 21, never built past M1, removed by T-110.
+
 # rig-roll and mission-stack: the mission store as the team's memory
 
 Status: design for the owner to read (T-48). Nothing here is built yet.

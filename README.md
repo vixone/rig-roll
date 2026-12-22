@@ -104,7 +104,7 @@ then type `/login` and follow it. Where Pi offers a *device code* or a code to p
 
 **Update.** `git pull`, then `docker compose up --build -d` again (with the same `RIGROLL_PROJECTS`). The page shows *In Docker* where *Rebuild* would be, with that command.
 
-**What works another way inside.** rig-roll cannot open a browser or a folder on your computer from inside: open the page and the links members give you yourself, and open project files from your folder (*Show in folder* is not offered). A page a member serves on another port inside the container (a design mock, a test hub) does not reach your browser. The mission store (`mx`) is not in the image.
+**What works another way inside.** rig-roll cannot open a browser or a folder on your computer from inside: open the page and the links members give you yourself, and open project files from your folder (*Show in folder* is not offered). A page a member serves on another port inside the container (a design mock, a test hub) does not reach your browser.
 
 **The development way: working on rig-roll itself.** To let a team work on rig-roll and *Rebuild* it from the page (or by its Lead's `hub_rebuild`), start it with the development file too:
 
