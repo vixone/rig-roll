@@ -33,10 +33,12 @@ const (
 const importFileLimit = 4 << 20
 
 // Import reads a factory folder written in any of the three dialects and writes a
-// clean "0.1" folder to dst (dst must not exist yet; its parent must). It keeps what
-// rig-roll uses: the factory name and description, the workers with their prompts
+// clean folder to dst (dst must not exist yet; its parent must). A "0.1" or "0.2.0"
+// folder that loads is copied as it is. A "0.2.0" folder with hooks or shared parts is
+// refused with an InvalidError that names each one. Any other folder is converted to
+// "0.2.0". The conversion keeps what rig-roll uses: the factory name and description, the workers with their prompts
 // (front matter reduced to the description, the workerRole lower-cased and mapped
-// onto the 0.1 enum, and the model when it is a plain string), the foreman, and the
+// onto the spec's roles, and the model when it is a plain string), the foreman, and the
 // blueprint with its stages, stage prompts (prompt files are inlined), gates and
 // edges, and rig-roll's own x-rig-roll settings on the factory and on every
 // worker, unchanged. Everything else is left out and listed in Dropped. The
@@ -104,13 +106,21 @@ func Import(src, dst string) (*ImportReport, error) {
 	defer parent.Close()
 	name := filepath.Base(dstAbs)
 
-	// A 0.1 folder that already loads is copied as it is.
-	if version == Dialect01 {
+	// Hooks and shared parts are never left out of a "0.2.0" folder: a team
+	// must not run without a guard its folder asks for.
+	if version == Dialect020 {
+		if found := unsupported(root); len(found) != 0 {
+			return nil, &InvalidError{Problems: found, Unsupported: true}
+		}
+	}
+
+	// A folder that already loads is copied as it is.
+	if version != DialectV1Alpha1 {
 		if f, err := Load(src); err == nil {
 			if _, err := WriteAt(src, parent, name, f.Revision); err != nil {
 				return nil, fmt.Errorf("Cannot copy the factory to %s: %v.", dstAbs, plainErr(err))
 			}
-			return &ImportReport{Dialect: Dialect01}, nil
+			return &ImportReport{Dialect: version}, nil
 		}
 	}
 
@@ -124,7 +134,7 @@ func Import(src, dst string) (*ImportReport, error) {
 	}
 	if _, err := Load(dstAbs); err != nil {
 		removeImport(parent, name)
-		return nil, fmt.Errorf("The imported factory does not pass the 0.1 checks, so nothing was written: %v", err)
+		return nil, fmt.Errorf("The imported factory does not pass the 0.2.0 checks, so nothing was written: %v", err)
 	}
 	return im.report, nil
 }
@@ -208,12 +218,12 @@ func (im *importer) drop(format string, args ...any) {
 	im.report.Dropped = append(im.report.Dropped, fmt.Sprintf(format, args...))
 }
 
-// build turns the source into the files of a 0.1 factory, keyed by slash path.
+// build turns the source into the files of a 0.2.0 factory, keyed by slash path.
 func (im *importer) build(doc *yaml.Node, folder string) (map[string][]byte, error) {
 	im.readWorkers()
 
 	out := &yaml.Node{Kind: yaml.MappingNode}
-	put(out, "schemaVersion", str("0.1"))
+	put(out, "schemaVersion", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: Dialect020, Style: yaml.DoubleQuotedStyle})
 	name, _ := scalar(get(doc, "name"))
 	if strings.TrimSpace(name) == "" {
 		name = folder
@@ -323,7 +333,7 @@ func (im *importer) readWorkers() {
 				if mapped, ok := importRoles[strings.ToLower(role)]; ok {
 					w.role = mapped
 				} else {
-					im.drop("Worker %q has role %q, which 0.1 does not know, so it is now a custom worker.", name, role)
+					im.drop("Worker %q has role %q, which the spec does not know, so it is now a custom worker.", name, role)
 				}
 			case "model":
 				if m, ok := scalar(kv.value); ok && strings.TrimSpace(m) != "" {
@@ -378,11 +388,8 @@ func (im *importer) repositories(n *yaml.Node) *yaml.Node {
 		im.drop("Repository details other than owner and name (such as codeForge) were left out.")
 	}
 	if len(list.Content) == 0 {
-		// 0.1 requires the list; rig-roll works on the project folder it is given.
-		repo := &yaml.Node{Kind: yaml.MappingNode}
-		put(repo, "owner", str("any"))
-		put(repo, "name", str("any"))
-		list.Content = append(list.Content, repo)
+		// The spec requires the list; rig-roll works on the project folder it is given.
+		list.Style = yaml.FlowStyle
 	}
 	return list
 }
@@ -403,14 +410,15 @@ func (im *importer) workerDefaults(doc *yaml.Node) *yaml.Node {
 		}
 		left = append(left, kv.key)
 	}
-	if model == "" {
-		model = "included"
-	}
 	if len(left) > 0 {
 		im.drop("Worker defaults %s were left out; only a plain model name is kept.", quoteList(left))
 	}
 	out := &yaml.Node{Kind: yaml.MappingNode}
-	put(out, "model", str(model))
+	if model == "" {
+		out.Style = yaml.FlowStyle
+	} else {
+		put(out, "model", str(model))
+	}
 	return out
 }
 
@@ -725,7 +733,7 @@ func (im *importer) chooseForeman(src, blueprint *yaml.Node) {
 		for _, f := range foremen {
 			if f != im.foreman {
 				im.workers[f].role = "custom"
-				im.drop("Worker %q was also marked foreman; 0.1 allows one foreman, so it is now a custom worker.", f)
+				im.drop("Worker %q was also marked foreman; the spec allows one foreman, so it is now a custom worker.", f)
 			}
 		}
 	default:
@@ -746,7 +754,7 @@ func (im *importer) chooseForeman(src, blueprint *yaml.Node) {
 		}
 		blueprint.Content[1] = str(im.foreman)
 	}
-	// 0.1 forbids a blueprint together with spawnableBy, and the foreman
+	// The spec forbids a blueprint together with spawnableBy, and the foreman
 	// may not staff a nested scope; both are the loader's job to report.
 }
 

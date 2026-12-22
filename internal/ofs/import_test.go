@@ -10,8 +10,13 @@ import (
 
 func importFixture(t *testing.T, name string) (*ImportReport, *Factory, string) {
 	t.Helper()
+	return importFolder(t, filepath.Join("testdata", "import", name))
+}
+
+func importFolder(t *testing.T, name string) (*ImportReport, *Factory, string) {
+	t.Helper()
 	dst := filepath.Join(t.TempDir(), "out")
-	report, err := Import(filepath.Join("testdata", "import", name), dst)
+	report, err := Import(name, dst)
 	if err != nil {
 		t.Fatalf("Import(%s): %v", name, err)
 	}
@@ -82,10 +87,17 @@ func TestImport01CopiesAsIs(t *testing.T) {
 	}
 }
 
-func TestImport020(t *testing.T) {
-	r, f, _ := importFixture(t, "v020")
-	if r.Dialect != "0.2.0" {
-		t.Fatalf("dialect %q", r.Dialect)
+// The parts a "0.2.0" folder is refused for are left out, and named, when
+// the folder is written in another dialect.
+func TestImportLeavesOutWhatItCannotUse(t *testing.T) {
+	src := t.TempDir()
+	if err := os.CopyFS(src, os.DirFS(filepath.Join("testdata", "import", "v020"))); err != nil {
+		t.Fatal(err)
+	}
+	write(t, src, "factory.yaml", strings.Replace(read(t, src, "factory.yaml"), `"0.2.0"`, "v1alpha1", 1))
+	r, f, _ := importFolder(t, src)
+	if r.Dialect != "v1alpha1" || f.SchemaVersion != "0.2.0" {
+		t.Fatalf("dialect %q, written as %q", r.Dialect, f.SchemaVersion)
 	}
 	if f.Name != "Release notes" || text(f.Raw["description"]) == "" {
 		t.Fatalf("name %q description %v", f.Name, f.Raw["description"])
@@ -203,9 +215,8 @@ func TestImportAddsForeman(t *testing.T) {
 	if strings.TrimSpace(f.Workers["lead"].Prompt) == "" {
 		t.Fatal("the added foreman has no prompt")
 	}
-	// The repository placeholder from the starter team is written.
-	if repos := array(f.Raw["repositories"]); len(repos) != 1 || object(repos[0])["owner"] != "any" {
-		t.Fatalf("repositories %v", repos)
+	if repos, ok := f.Raw["repositories"].([]any); !ok || len(repos) != 0 {
+		t.Fatalf("repositories %v", f.Raw["repositories"])
 	}
 	wantDropped(t, r, `foreman worker "lead" was added`, `driven by "builder"`)
 }
@@ -221,7 +232,7 @@ func TestImportLoose01IsConverted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f, err := Load(dst); err != nil || f.Foreman != "boss" || r.Dialect != "0.1" {
+	if f, err := Load(dst); err != nil || f.Foreman != "boss" || f.SchemaVersion != "0.2.0" || r.Dialect != "0.1" {
 		t.Fatalf("load %v, report %+v", err, r)
 	}
 }

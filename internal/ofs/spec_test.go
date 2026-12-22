@@ -12,21 +12,18 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"go.yaml.in/yaml/v3"
 
-	"rigroll/internal/factory"
 	"rigroll/internal/hub"
+	"rigroll/internal/ofs"
+	"rigroll/internal/pirun/pitest"
 )
 
-// specVersions maps a declared schemaVersion to the folder of schemas
-// rig-roll carries for it.
-var specVersions = map[string]string{
-	"0.1":   "schemas",
-	"0.2.0": "schemas/0.2.0",
-}
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 // TestTeamFoldersFollowTheSpec holds rig-roll's own team folders (the
-// templates, factory/ and a folder written by hub.Export) to the Open
-// Factory Spec: every resource file against the schema of the version the
-// folder declares, and against 0.2.0 with only the version line changed.
+// templates, factory/ and a new team written out by hub.Export) to the Open
+// Factory Spec 0.2.0: each loads, declares "0.2.0" with nothing in the two
+// fields rig-roll does not read, and every resource file passes upstream's
+// schemas unchanged.
 func TestTeamFoldersFollowTheSpec(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
@@ -42,9 +39,17 @@ func TestTeamFoldersFollowTheSpec(t *testing.T) {
 		folders["templates/"+filepath.Base(dir)] = dir
 	}
 
-	// What `rig-roll export` writes: a project's team folder exported.
+	// What `rig-roll export` writes: a new team, made as the hub makes it
+	// and exported. factory/ has x-rig-roll extras on the factory and on
+	// its workers.
+	pitest.Use(t)
+	h, err := hub.New(hub.Options{Home: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.Close)
 	project := t.TempDir()
-	if err := os.CopyFS(factory.DefDir(project), os.DirFS(folders["factory"])); err != nil {
+	if _, err := h.Create(hub.CreateRequest{Name: "New", Project: project, SpecDir: folders["factory"]}); err != nil {
 		t.Fatal(err)
 	}
 	exported := filepath.Join(t.TempDir(), "exported")
@@ -52,11 +57,11 @@ func TestTeamFoldersFollowTheSpec(t *testing.T) {
 		t.Fatal(err)
 	}
 	folders["export"] = exported
-
-	schemas := make(map[string]map[string]*jsonschema.Schema)
-	for version, dir := range specVersions {
-		schemas[version] = compileSchemas(t, dir)
+	if def, err := ofs.Load(exported); err != nil || def.Raw["x-rig-roll"] == nil || def.Workers["builder"].Front["x-rig-roll"] == nil {
+		t.Fatalf("the exported team lost its x-rig-roll settings: %v", err)
 	}
+
+	schemas := compileSchemas(t, "schemas/0.2.0")
 
 	names := make([]string, 0, len(folders))
 	for name := range folders {
@@ -78,16 +83,18 @@ func TestTeamFoldersFollowTheSpec(t *testing.T) {
 			if workers == 0 {
 				t.Fatalf("%s: no workers/<name>/worker.md read", name)
 			}
-			declared, _ := docs["factory.yaml"]["schemaVersion"].(string)
-			if schemas[declared] == nil {
-				t.Fatalf("%s/factory.yaml declares schemaVersion %q; rig-roll carries no schemas for it", name, declared)
+			top := docs["factory.yaml"]
+			repos, isList := top["repositories"].([]any)
+			defaults, isMap := top["workerDefaults"].(map[string]any)
+			if top["schemaVersion"] != "0.2.0" || !isList || len(repos) != 0 || !isMap || len(defaults) != 0 {
+				t.Errorf("%s/factory.yaml: schemaVersion %v, repositories %v, workerDefaults %v", name, top["schemaVersion"], top["repositories"], top["workerDefaults"])
 			}
-			checkAll(t, name, docs, schemas[declared], declared)
-
-			// Only the version line changes; factory.yaml is the only file
-			// that carries it.
-			docs["factory.yaml"]["schemaVersion"] = "0.2.0"
-			checkAll(t, name, docs, schemas["0.2.0"], "0.2.0")
+			if def, err := ofs.Load(folders[name]); err != nil {
+				t.Error(err)
+			} else if def.SchemaVersion != "0.2.0" {
+				t.Errorf("%s loads as %q", name, def.SchemaVersion)
+			}
+			checkAll(t, name, docs, schemas, "0.2.0")
 		})
 	}
 }
@@ -105,8 +112,6 @@ func checkAll(t *testing.T, folder string, docs map[string]map[string]any, set m
 			t.Errorf("%s/%s: the %s schemas have no %s schema", folder, file, version, specKind(file))
 			continue
 		}
-		// Validate a deep copy: the schemaVersion change above must not
-		// leak between versions through shared maps.
 		if err := schema.Validate(roundTrip(t, docs[file])); err != nil {
 			failure, ok := err.(*jsonschema.ValidationError)
 			if !ok {

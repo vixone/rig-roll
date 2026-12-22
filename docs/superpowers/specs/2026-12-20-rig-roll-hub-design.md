@@ -77,9 +77,10 @@ Checked on this machine with Pi 1.10.0. Pi's own documentation is installed at
 
 ### 3.1 Three dialects of the spec
 
-- rig-roll's reader `internal/ofs` is pinned to Open Factory Spec `"0.1"`
-  (schemas vendored from spec commit `a2e08ab`).
-- The spec repository is now at `"0.2.0"` and rejects any other version.
+- rig-roll's reader `internal/ofs` reads Open Factory Spec `"0.2.0"` (schemas
+  vendored from spec commit `131a6e0`) and `"0.1"` (commit `a2e08ab`), each
+  folder checked against the schemas of the version it declares.
+- The spec repository is at `"0.2.0"` and rejects any other version.
 - The example factories declare `schemaVersion: v1alpha1`, Warp's own dialect.
   Their README says it is not interchangeable with `0.1`: for instance
   `workerRole: FOREMAN` instead of `foreman`, plus `alias` on workers, which
@@ -90,16 +91,30 @@ Checked on this machine with Pi 1.10.0. Pi's own documentation is installed at
   three examples named below, only `schemaVersion` and `FOREMAN` stand in the
   way. The spec repository is `github.com/warpdotdev/open-factory-spec`
   (checked at commit `131a6e0`, version `0.2.0`). `0.2.0` adds `extends`,
-  `imports`, `staffing`, `params`, `hooks` and `agentDefaults`; a blueprint
-  built with `extends` cannot be imported and is listed as dropped. All 22
+  `imports`, `staffing`, `params`, `hooks` and `agentDefaults`. All 22
   Warp examples import and load.
 
-**[default]** rig-roll keeps writing and reading `"0.1"` for its own factories
-and gains a tolerant **import** for the other two: it reads what rig-roll
+**Versions (T-145).** rig-roll writes `"0.2.0"`: the templates, `factory/`,
+the new-factory dialog and import, with `repositories: []` and
+`workerDefaults: {}` when there is nothing to say. It reads `"0.2.0"` and
+`"0.1"`. Its own settings stay under `x-rig-roll`.
+
+- A `"0.2.0"` folder with an effective hook, `extends`, a file in `imports/`
+  or a shared reference (`<alias>/<name>`, `router:`) is refused, at load and
+  at import, and the message names each one. rig-roll runs no hooks and
+  fetches no shared parts, and a team must not run without them unnoticed.
+- A team whose folder says `"0.1"` opens as before and nothing converts it
+  by itself. A definition update from a `"0.2.0"` folder changes the version
+  and the two placeholders in its `factory.yaml` and nothing else there; Undo
+  brings the `"0.1"` file back, with the small route and auto mode as they
+  are at that moment.
+
+**[default]** A folder that loads is copied as it is. For any other folder
+there is a tolerant **import**: it reads what rig-roll
 uses (name, description, workers and their prompts, the foreman, the
 blueprint with stages, gates and edges) and lists everything it leaves out
 (integrations, secrets, runners, automations, webhooks, scorers, imports) so
-the owner sees what was dropped. Import writes a clean `"0.1"` folder. It
+the owner sees what was dropped. Import writes a clean `"0.2.0"` folder. It
 keeps rig-roll's own `x-rig-roll` settings, the small route, auto mode and
 `leadRoutes` among them. A new team whose folder has auto mode on says so when
 it is made, and how to switch it off.
