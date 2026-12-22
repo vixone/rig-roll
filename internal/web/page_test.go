@@ -887,7 +887,7 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 		"'Undo changes'", "'Not saved yet.'", "'Last change: ' + mem.scaleWhy",
 		"if (e.data && e.data.confirm) S.scaleAsk", "btn('Yes', 'Yes, fix it past Highest', () => saveScale(mem, true))",
 		"'The Lead always runs as one.'", "if (mem.lead) return h('span', { class: 'scale-status'",
-		"scaleControl(mem, pad),", "scaleEditor(mem, 'tab')", "scaleEditor(m, 'size')",
+		"board ? null : copyChips(mem, pad),", "openTeamSize(mem.name)", "scaleEditor(m, 'size')",
 		"id: 'scale-switch', checked: !!sg.enabled, onchange: (ev) => patchConfig({ scaling: ev.target.checked })",
 		"'How this works'", "h('details', { id: 'scale-help'", "limitFields(f).map(",
 		"cfgInput('cfg-cap'", "cfgInput('cfg-idle'", "cfgInput('cfg-slow'", "cfgInput('cfg-limit'",
@@ -952,7 +952,7 @@ func TestThePageShowsTheScalingSign(t *testing.T) {
 func TestThePageShowsScaling(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
-		"scaleControl(mem, pad),", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
+		"board ? null : copyChips(mem, pad),", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
 		"['scale', 'Team size']", "case 'scale': return { body: setScale() };", "if (page === 'scale') loadScale();",
 		"'/waiting/' + encodeURIComponent(wait) + '/now'",
 		"cfgCap: { teamCap:", "cfgIdle: { idleMinutes:", "cfgSlow: { slowAtPercent:",
@@ -1003,7 +1003,6 @@ console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeat
 	}
 	for _, want := range []string{
 		"isOff(mem) ? offText(mem) + '. No work goes to this seat.'",
-		"mem.removable ? h('button', { class: 'hv', onclick: () => removeSeat(mem), 'aria-label': 'Remove ' + mem.displayName + ' from the team'",
 		"m.removable ? h('button', { class: 'hv', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team'",
 		"api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name))",
 	} {
@@ -1178,7 +1177,7 @@ console.log(out.join('\n'));
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	for _, want := range []string{"const bad = scaleBad(d, chk)", "scaleHeadline(mem, d)),", "scaleHeadline(m, S.scaleDraft[m.name])", "auto ? errs('lo', 'hi') : null"} {
+	for _, want := range []string{"const bad = scaleBad(d, chk)", "scaleHeadline(m, S.scaleDraft[m.name])", "auto ? errs('lo', 'hi') : null"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
