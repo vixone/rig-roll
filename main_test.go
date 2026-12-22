@@ -1,11 +1,17 @@
 package main
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"rigroll/internal/hub"
+	"rigroll/internal/store"
 )
 
 // TestTemplatesLoad checks that every template built into the binary is a
@@ -134,5 +140,91 @@ func TestServeFlagsForDocker(t *testing.T) {
 	si = serverInfo{Addr: "127.0.0.1:4600", Allow: "127.0.0.1:8080"}
 	if si.page() != "http://127.0.0.1:8080" {
 		t.Error(si.page())
+	}
+}
+
+// removeEnv makes a home with one factory on a plain folder, no server.
+func removeEnv(t *testing.T) (project string) {
+	t.Helper()
+	t.Setenv("RIGROLL_HOME", t.TempDir())
+	project = t.TempDir()
+	h, err := newHub("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	if _, err := h.Create(hub.CreateRequest{Name: "Team", Project: project}); err != nil {
+		t.Fatal(err)
+	}
+	return project
+}
+
+func left(t *testing.T, project string) (registered, files bool) {
+	t.Helper()
+	h, err := newHub("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = os.Stat(filepath.Join(project, ".rig-roll"))
+	return len(h.Entries()) > 0, err == nil
+}
+
+func TestRemoveOnTheCommandLine(t *testing.T) {
+	for _, c := range []struct {
+		args  []string
+		files bool // stay
+	}{{[]string{"team"}, true}, {[]string{"team", "--delete-files"}, false}, {[]string{"--delete-files", "team"}, false}} {
+		project := removeEnv(t)
+		if err := remove(c.args); err != nil {
+			t.Fatalf("%v: %v", c.args, err)
+		}
+		if reg, files := left(t, project); reg || files != c.files {
+			t.Errorf("%v: registered %v, files there %v", c.args, reg, files)
+		}
+	}
+	project := removeEnv(t)
+	for _, args := range [][]string{nil, {"--delete-files"}, {"team", "other"}, {"team", "--delete-file"}, {"nobody", "--delete-files"}} {
+		if err := remove(args); err == nil {
+			t.Errorf("%v: no error", args)
+		}
+	}
+	// A server that runs but does not answer may have members in there.
+	store.WriteJSON(infoPath(), serverInfo{PID: os.Getpid(), Addr: "127.0.0.1:1"})
+	if err := remove([]string{"team", "--delete-files"}); err == nil || !strings.Contains(err.Error(), "does not answer") {
+		t.Errorf("under a silent server: %v", err)
+	}
+	if reg, files := left(t, project); !reg || !files {
+		t.Error("a refused command changed something")
+	}
+}
+
+func TestRemoveThroughTheRunningServer(t *testing.T) {
+	t.Setenv("RIGROLL_HOME", t.TempDir())
+	var asked []string
+	old := false
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "DELETE" {
+			asked = append(asked, r.URL.RequestURI())
+			if !old && r.URL.Query().Get("files") == "delete" {
+				fmt.Fprint(w, `{"deleted":true}`)
+				return
+			}
+		}
+		fmt.Fprint(w, `{}`)
+	}))
+	defer ts.Close()
+	store.WriteJSON(infoPath(), serverInfo{PID: os.Getpid(), Addr: strings.TrimPrefix(ts.URL, "http://")})
+	if err := remove([]string{"team"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := remove([]string{"team", "--delete-files"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(asked, " "); got != "/api/f/team /api/f/team?files=delete" {
+		t.Errorf("asked %s", got)
+	}
+	old = true
+	if err := remove([]string{"team", "--delete-files"}); err == nil || !strings.Contains(err.Error(), "older build") {
+		t.Errorf("an older server: %v", err)
 	}
 }

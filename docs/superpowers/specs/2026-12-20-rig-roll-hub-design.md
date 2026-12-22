@@ -138,7 +138,9 @@ rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME]
 rig-roll import DIR --project DIR     import an example in another dialect
 rig-roll export ID DIR      write the factory's definition as a spec folder
 rig-roll list               factories and their state
-rig-roll remove ID          forget a factory; its files stay
+rig-roll remove ID [--delete-files]
+                            stop and forget a factory; its files stay, or with
+                            --delete-files its .rig-roll folder goes too
 ```
 
 `up` and `serve` take `--port N` and `--model provider/id`, the model for
@@ -148,6 +150,32 @@ server is running, `new`, `import`, `list` and `remove` go through it, so
 the registry has one writer.
 
 The old `rig-roll up "task"` form is removed. The README is rewritten.
+
+**Removing a factory (T-150).** On the page: the bin (Remove) on its card on the hub
+(one that shows "Cannot start" has it too), or Remove factory at the bottom
+of Settings > Factory config. Both open one confirm window. It names the
+factory, its folder, the tasks running now, the links that go and the
+worktrees with uncommitted changes; Cancel has the focus.
+
+| Choice | Goes | Stays |
+|---|---|---|
+| Remove (the default) | the registry entry, the links, the members' processes | the project and its `.rig-roll` folder. New factory on the same folder brings the team back with its tasks |
+| Remove and delete files (the box, off each time; `--delete-files`) | also `.rig-roll`: definition, tasks, chats, notes, worktrees with what is not committed in them, and git's records of those worktrees. It cannot be undone | the project's own files and its git branches |
+
+- The Lead's delete_team is the first choice, always.
+- The folder comes from the registry, never from the request. It is deleted
+  only after `Factory.Close` has ended every member, check and merge. Until
+  then `Hub.Create` refuses that project folder.
+- It is not deleted, and nothing changes, when `.rig-roll` is a symlink or no
+  folder, or holds rig-roll's own home (a factory on the home folder) or
+  another factory's project. The window says which.
+- Only git's records of the deleted worktrees are dropped, not with
+  `git worktree prune`: that would also forget a worktree of the owner's on
+  a disk that is not mounted.
+- When not everything could be deleted, the factory is still removed and the
+  error names the folder that is left.
+- Every open tab drops the card through the hub's stream; a tab on the
+  removed factory goes to the hub page and says it was removed.
 
 ### 4.3 Files
 
@@ -669,6 +697,8 @@ under an open task.
 | `PUT /api/f/{id}/roles/{role}/scale` | `{pin: n|null, anyway, why}` or `{lowest, highest}`. A pin past highest without `anyway` answers 400 with `confirm`, the question the page asks |
 | `POST /api/f/{id}/waiting/{wait}/now` | `{copy}`: give an owner's message that waits for a free copy (W-n) to that copy at once |
 | `POST /api/f/{id}/export` | `{dir}` |
+| `GET /api/f/{id}/removal` | What removing the factory stops and takes along: `{name, project, folder, running, links, unsaved, refused}`; works for one that cannot start |
+| `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
 | `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order with their names, and each task's lane, why, owner, time in the lane and the lanes a move by hand may take it to |
 | `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure` |
 
