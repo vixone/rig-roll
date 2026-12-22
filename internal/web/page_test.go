@@ -510,7 +510,8 @@ function h(tag, props, ...kids) {
 
 func TestResultsShowOneLinePerTaskAndOpenOnClick(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
+	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "resCols") + fn(t, src, "setResults") + `
+const matchMedia = () => ({ matches: false });
 const calls = [];
 function api(m, p) { calls.push(p); return new Promise(() => {}); }
 function render() {} function toast() {} function icon() { return ""; } const I = {};
@@ -575,7 +576,8 @@ func TestSettingsWindowScrollsInside(t *testing.T) {
 
 func TestFailedResultsAreNotAskedForAgainOnEachDraw(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
+	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "resCols") + fn(t, src, "setResults") + `
+const matchMedia = () => ({ matches: false });
 const calls = [], toasts = [];
 let draws = 0;
 function api(m, p) { calls.push(p); return Promise.reject(new Error('The hub is not answering.')); }
@@ -1763,7 +1765,7 @@ func TestChatTextLinksItsAddresses(t *testing.T) {
 		"typeof p === 'string' ? linkify(p) :",
 		"color: #9AA6BA' }, linkify(e.text))",
 		"border-radius: 8px' }, linkify(e.text)));",
-		"font-weight: 600' }, linkify(dec.question))",
+		"font-weight: 600' }, linkify(dec.question)",
 		"'overflow-wrap: anywhere' }, linkify(t))",
 	} {
 		if !strings.Contains(src, want) {
