@@ -1099,27 +1099,29 @@ func (f *Factory) step(id string) (bool, error) {
 				f.mu.Unlock()
 				err := worktree.Merge(f.Project, it.Branch)
 				f.mu.Lock()
-				defer f.mu.Unlock()
 				it.Merging = false
 				var ce *worktree.ConflictError
 				if errors.As(err, &ce) && f.sendBack(it, ce) {
 					f.saveItem(it)
+					f.mu.Unlock()
 					return true, nil
 				}
 				if err != nil {
-					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The merge did not happen and nothing was changed. " + err.Error(), At: now()})
-					it.Summary = "Merge refused; the branch " + it.Branch + " is kept."
-					it.Ended = EndRefused
-				} else {
-					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
-					it.Summary = "Merged into " + r.Base + "."
-					r.Skipped = nil
-					it.Ended = EndMerged
-					it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
+					// Not a No and not a clash fixed by the team: the task
+					// stays in Merging with a card (mergefail.go).
+					f.mergeFailed(it, err)
+					f.mu.Unlock()
+					return false, nil
 				}
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
+				it.Summary = "Merged into " + r.Base + "."
+				r.Skipped = nil
+				it.Ended = EndMerged
+				it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
 				r.Step, it.State = "done", "done"
 				f.dropWork(it)
 				f.saveItem(it)
+				f.mu.Unlock()
 				return false, nil
 			case "no":
 				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Not merged. The branch " + it.Branch + " is kept.", At: now()})
@@ -1131,7 +1133,16 @@ func (f *Factory) step(id string) (bool, error) {
 				f.mu.Unlock()
 				return false, nil
 			default:
-				r.Notes = append(r.Notes, "The owner did not merge and said instead:\n"+d.Text)
+				if d.Failed && f.failedOther(it, d) {
+					f.saveItem(it)
+					f.mu.Unlock()
+					return true, nil
+				}
+				who := "The owner"
+				if d.By == "lead" {
+					who = "The Lead"
+				}
+				r.Notes = append(r.Notes, who+" did not merge and said instead:\n"+d.Text)
 				r.Step, r.Stage, r.WorkItem = "restart", "", ""
 				f.saveItem(it)
 				f.mu.Unlock()
@@ -1216,7 +1227,7 @@ const noCommits = "The run made no commits, so there is nothing to merge."
 // there is nothing to merge, has none.
 const (
 	EndMerged       = "merged"        // merged into the owner's checkout
-	EndRefused      = "refused"       // the merge was tried and did not happen
+	EndRefused      = "refused"       // older tasks only: a merge git refused now stays in Merging with a card (mergefail.go)
 	EndNotMerged    = "not-merged"    // the owner said No to the merge
 	EndNothingBuilt = "nothing-built" // the run made no commits
 	EndStopped      = "stopped"       // stopped by the owner or the Lead
@@ -1336,6 +1347,7 @@ func (f *Factory) raise(it *Item, d *Decision) {
 	it.State = "waiting"
 	it.Summary = d.Question
 	it.Run.Paused = "decision"
+	f.holdForLead(it, d) // auto mode: the Lead settles it if it may
 	f.saveItem(it)
 	f.saveState()
 }
@@ -1368,8 +1380,8 @@ func (f *Factory) autoAnswer(it *Item, d *Decision) bool {
 		}
 	case "route":
 	case "merge":
-		if d.Check == nil || !d.Check.OK {
-			return false
+		if d.Failed || d.Check == nil || !d.Check.OK {
+			return false // a merge git refused waits on the Lead or the owner
 		}
 		// Never merge into main without the owner, and never into a
 		// branch the task did not start from: the merge goes into whatever
@@ -1456,6 +1468,9 @@ func parseGate(reply string, g ofs.Gate) (string, []string, bool, error) {
 	}
 	if len(ev) > 6 {
 		ev = ev[:6]
+	}
+	if v := strings.TrimSpace(g.Outputs); v != "" {
+		ev = append(ev, "The answer should be: "+v)
 	}
 	return q, ev, ask, nil
 }

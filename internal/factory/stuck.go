@@ -218,8 +218,12 @@ func (f *Factory) cardsList() []string {
 	for _, c := range f.openCards() {
 		on := "waits on the owner; you may answer it with team_card"
 		switch {
-		case c.d.To == "lead":
+		case c.d.To == "lead" && c.d.Kind == "ask":
 			on = "waits on you: answer it with card_answer"
+		case c.d.To == "lead":
+			on = "waits on you: settle it with team_card, or pass it to the owner with a reason"
+		case c.d.Passed:
+			on = "you handed it to the owner: " + c.d.Reason
 		case c.d.Kind == "approve":
 			on = "waits on the owner's own Yes to something you asked; do not answer it"
 		}
@@ -231,13 +235,15 @@ func (f *Factory) cardsList() []string {
 // leadCardsLine names the cards that wait on the owner and the Lead has not
 // been told of; it marks them told. It goes at the start of the Lead's next
 // turn, so the Lead never says nothing waits while the page shows a card.
-// Call with f.mu held.
+// A card the Lead holds, or may answer in auto mode, is left out: it comes
+// to the Lead as a turn of its own (cardturn.go). Only cards the Lead may
+// not answer, and cards it handed on, are named. Call with f.mu held.
 func (f *Factory) leadCardsLine() string {
 	open := map[string]bool{}
 	var names []string
 	for _, c := range f.openCards() {
 		open[c.d.ID] = true
-		if c.d.To != "" || f.st.Told[c.d.ID] {
+		if c.d.To != "" || f.st.Told[c.d.ID] || f.leadSettles(c.d) {
 			continue
 		}
 		if f.st.Told == nil {
@@ -261,4 +267,14 @@ func (f *Factory) leadCardsLine() string {
 // with.
 func errNothingToRun(id string) error {
 	return errors.New(id + " has not stopped, so there is nothing to continue.")
+}
+
+// leadSettles says whether an open card waiting on the owner is the Lead's
+// to settle in auto mode: one it may answer and has not handed on. Call
+// with f.mu held.
+func (f *Factory) leadSettles(d *Decision) bool {
+	if !f.st.Config.Auto || d.Passed {
+		return false
+	}
+	return !ownerKeeps(d.Kind) && f.leadMayAnswer(d, "no", true) == nil
 }

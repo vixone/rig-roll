@@ -38,7 +38,10 @@ const importFileLimit = 4 << 20
 // (front matter reduced to the description, the workerRole lower-cased and mapped
 // onto the 0.1 enum, and the model when it is a plain string), the foreman, and the
 // blueprint with its stages, stage prompts (prompt files are inlined), gates and
-// edges. Everything else is left out and listed in Dropped. The result passes Load.
+// edges, and rig-roll's own x-rig-roll settings on the factory and on every
+// worker, unchanged. Everything else is left out and listed in Dropped. The
+// result passes Load: an x-rig-roll value Load refuses stops the import with
+// Load's own sentence.
 // On any error nothing is left at dst.
 func Import(src, dst string) (*ImportReport, error) {
 	if src == "" || dst == "" {
@@ -104,7 +107,7 @@ func Import(src, dst string) (*ImportReport, error) {
 	// A 0.1 folder that already loads is copied as it is.
 	if version == Dialect01 {
 		if f, err := Load(src); err == nil {
-			if _, err := WriteAt(src, parent, name, f.Revision, nil); err != nil {
+			if _, err := WriteAt(src, parent, name, f.Revision); err != nil {
 				return nil, fmt.Errorf("Cannot copy the factory to %s: %v.", dstAbs, plainErr(err))
 			}
 			return &ImportReport{Dialect: Dialect01}, nil
@@ -128,7 +131,68 @@ func Import(src, dst string) (*ImportReport, error) {
 
 type importWorker struct {
 	name, role, model, description, body string
+	own                                  *yaml.Node // x-rig-roll, kept as it is
 	standIn                              bool
+}
+
+// ownKey holds rig-roll's own settings in factory.yaml and in a worker's
+// front matter (copies per role, leadRoutes, extras and the rest). It is not
+// foreign: the import keeps it unchanged and Load checks it.
+const ownKey = "x-rig-roll"
+
+// ownNodesMost bounds the nodes copied from one x-rig-roll value, so aliases
+// cannot blow a small file up into a huge one.
+const ownNodesMost = 10000
+
+// own copies an x-rig-roll value for the new folder, with aliases written
+// out. Null or empty values are dropped without a word; one too large to
+// copy is left out and reported.
+func (im *importer) own(where string, n *yaml.Node) *yaml.Node {
+	if isNull(n) {
+		return nil
+	}
+	left := ownNodesMost
+	out := plainCopy(n, &left)
+	if out == nil {
+		im.drop("rig-roll's own settings (%s) in %s are too large to copy and were left out.", ownKey, where)
+	}
+	return out
+}
+
+// plainCopy copies a YAML value with its aliases resolved and anchors and
+// merge keys left out. It returns nil when more than *left nodes are needed.
+func plainCopy(n *yaml.Node, left *int) *yaml.Node {
+	n = resolve(n)
+	if n == nil {
+		return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null", Value: "null"}
+	}
+	if *left--; *left < 0 {
+		return nil
+	}
+	switch n.Kind {
+	case yaml.MappingNode:
+		out := &yaml.Node{Kind: yaml.MappingNode, Style: n.Style &^ yaml.FlowStyle}
+		for _, kv := range pairs(n) {
+			v := plainCopy(kv.value, left)
+			if v == nil {
+				return nil
+			}
+			put(out, kv.key, v)
+		}
+		return out
+	case yaml.SequenceNode:
+		out := &yaml.Node{Kind: yaml.SequenceNode}
+		for _, c := range n.Content {
+			v := plainCopy(c, left)
+			if v == nil {
+				return nil
+			}
+			out.Content = append(out.Content, v)
+		}
+		return out
+	default:
+		return &yaml.Node{Kind: yaml.ScalarNode, Tag: n.Tag, Value: n.Value, Style: n.Style}
+	}
 }
 
 type importer struct {
@@ -173,10 +237,13 @@ func (im *importer) build(doc *yaml.Node, folder string) (map[string][]byte, err
 	if blueprint != nil {
 		put(out, "blueprint", blueprint)
 	}
+	if ext := im.own("factory.yaml", get(doc, ownKey)); ext != nil {
+		put(out, ownKey, ext)
+	}
 
 	for _, kv := range pairs(doc) {
 		switch kv.key {
-		case "schemaVersion", "name", "description", "repositories", "workerDefaults", "agentDefaults", "blueprint":
+		case "schemaVersion", "name", "description", "repositories", "workerDefaults", "agentDefaults", "blueprint", ownKey:
 			continue
 		}
 		im.dropField(kv.key, kv.value)
@@ -202,6 +269,9 @@ func (im *importer) build(doc *yaml.Node, folder string) (map[string][]byte, err
 		put(front, "workerRole", str(w.role))
 		if w.model != "" {
 			put(front, "model", str(w.model))
+		}
+		if w.own != nil {
+			put(front, ownKey, w.own)
 		}
 		fm, err := marshal(front)
 		if err != nil {
@@ -265,6 +335,8 @@ func (im *importer) readWorkers() {
 				if d, ok := scalar(kv.value); ok {
 					w.description = d
 				}
+			case ownKey:
+				w.own = im.own(fmt.Sprintf("worker %q", name), kv.value)
 			case "extends":
 				ref, _ := scalar(kv.value)
 				im.drop("Worker %q extends the shared worker %s, which rig-roll cannot fetch; only its local prompt and settings were kept.", name, orUnnamed(ref))

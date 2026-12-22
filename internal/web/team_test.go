@@ -640,3 +640,51 @@ func TestTheOwnerRemovesASeat(t *testing.T) {
 		t.Fatal("Builder2 is still there")
 	}
 }
+
+// A member keeps a note with an end and proposes a rule; only the page
+// makes a note a rule, and the member finds notes by their words.
+func TestNotesHaveRulesAnEndAndASearch(t *testing.T) {
+	e := start(t)
+	id := e.create("Memory")
+	tool := func(name string, body map[string]any) string {
+		t.Helper()
+		resp, b := e.do("POST", "/api/agent/"+name, "", body,
+			map[string]string{"Authorization": "Bearer " + e.hub.AgentToken(id, "builder"), "X-Rigroll-Factory": id, "X-Rigroll-Member": "builder"})
+		if resp.StatusCode != 200 {
+			return "refused: " + string(b)
+		}
+		return string(b)
+	}
+	if out := tool("note_add", map[string]any{"text": "x", "until": "T-9"}); !strings.Contains(out, "There is no task T-9.") {
+		t.Fatalf("an unknown task: %s", out)
+	}
+	if out := tool("note_add", map[string]any{"text": "A changed behaviour has a test.", "rule": true}); !strings.Contains(out, "Kept as N-1 and proposed to the owner as a rule.") {
+		t.Fatalf("proposing: %s", out)
+	}
+	tool("note_add", map[string]any{"text": "Build with make."})
+	page := func(method, path string, body any) int {
+		resp, _ := e.do(method, "/api/f/"+id+"/members/builder"+path, e.origin(), body, nil)
+		return resp.StatusCode
+	}
+	if code := page("POST", "/notes/N-1/rule", map[string]any{"on": true}); code != 200 {
+		t.Fatalf("making a rule: %d", code)
+	}
+	if code := page("POST", "/rules", map[string]any{"text": "Never push."}); code != 200 {
+		t.Fatalf("adding a rule: %d", code)
+	}
+	if code := page("POST", "/notes/N-7/rule", map[string]any{"on": true}); code != 404 {
+		t.Fatalf("a note that is not there: %d", code)
+	}
+	list := tool("note_list", nil)
+	for _, want := range []string{"N-1 (the owner's rule): A changed behaviour has a test.", "N-2: Build with make.", "N-3 (the owner's rule): Never push."} {
+		if !strings.Contains(list, want) {
+			t.Fatalf("no %q in %s", want, list)
+		}
+	}
+	if out := tool("note_search", map[string]any{"words": "build MAKE"}); !strings.Contains(out, "N-2: Build with make.") || strings.Contains(out, "N-1") {
+		t.Fatalf("search: %s", out)
+	}
+	if out := tool("note_search", map[string]any{"words": "nothing like this"}); !strings.Contains(out, "None of your notes holds all of these words.") {
+		t.Fatalf("search with no match: %s", out)
+	}
+}

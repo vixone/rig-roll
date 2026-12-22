@@ -422,3 +422,52 @@ func TestALeadTurnAtAnotherStepIsDropped(t *testing.T) {
 		t.Fatalf("kept %s", got)
 	}
 }
+
+// T-124: in auto mode a card the Lead may answer is the Lead's to settle,
+// so the line at the start of its turn leaves it out; with auto mode off
+// the same card waits on the owner and is named.
+func TestTheCardsLineLeavesOutACardTheLeadMayAnswer(t *testing.T) {
+	f, _ := held(t, linear, "analyst:spec", "builder:implement")
+	_, card := cardTask(t, f, "Add a file") // raised with auto mode off: on the owner
+	autoOn(t, f)
+	f.mu.Lock()
+	line := f.leadCardsLine()
+	f.mu.Unlock()
+	if line != "" {
+		t.Fatalf("auto on: the line names a card the Lead may answer: %q", line)
+	}
+	off := false
+	f.PatchConfig(ConfigPatch{Auto: &off})
+	f.mu.Lock()
+	line = f.leadCardsLine()
+	f.mu.Unlock()
+	if !strings.Contains(line, card) {
+		t.Fatalf("auto off: the line %q does not name %s", line, card)
+	}
+}
+
+// The Lead's prompt in auto mode and its worker file say, in one
+// sentence, that a card which reaches it is its to settle, and that it
+// hands a card on only with a reason.
+func TestTheLeadIsToldACardIsItsToSettle(t *testing.T) {
+	f, _ := held(t, linear, "analyst:spec", "builder:implement")
+	autoOn(t, f)
+	f.mu.Lock()
+	lead, builder := f.composePrompt(f.member("lead"), f.work), f.composePrompt(f.member("builder"), f.work)
+	f.mu.Unlock()
+	if !strings.Contains(lead, CardSettleRule) || strings.Contains(builder, CardSettleRule) {
+		t.Fatalf("the rule is in the Lead's prompt %v, in the Builder's %v", strings.Contains(lead, CardSettleRule), strings.Contains(builder, CardSettleRule))
+	}
+	for _, w := range []string{"yours to settle", "only with a reason"} {
+		if !strings.Contains(CardSettleRule, w) {
+			t.Errorf("the rule lacks %q", w)
+		}
+	}
+	b, err := os.ReadFile(filepath.Join("..", "..", "factory", "workers", "lead", "worker.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), CardSettleRule) {
+		t.Error("factory/workers/lead/worker.md lacks the rule")
+	}
+}

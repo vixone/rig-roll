@@ -177,6 +177,7 @@ func init() {
 		{Name: "member.ask", Tool: "ask_owner", Member: true, Say: "ask the owner on a card"},
 		{Name: "member.note_add", Tool: "note_add", Member: true, Say: "keep a note"},
 		{Name: "member.note_list", Tool: "note_list", Member: true, Say: "list your notes"},
+		{Name: "member.note_search", Tool: "note_search", Member: true, Read: true, Say: "find notes of yours by their words"},
 		{Name: "member.note_remove", Tool: "note_remove", Member: true, Say: "remove one of your notes"},
 		{Name: "member.send_file", Tool: "send_file", Member: true, Say: "show the owner a file"},
 		{Name: "member.item_update", Tool: "item_update", Member: true, Say: "change an item's summary"},
@@ -387,7 +388,7 @@ func init() {
 			run: func(c *actCtx) (string, error) { return c.f.LeadAnswer(c.a.Card, c.a.Answer, c.a.Text, c.a.Confirm) },
 			did: func(c *actCtx) string { return "answered " + c.a.Card + ": " + firstOf(c.a.Text, c.a.Answer) }},
 		{Name: "card.pass", Tool: "team_card", Verb: "pass", Say: "pass a card on to the owner",
-			run: func(c *actCtx) (string, error) { return c.f.LeadPass(c.a.Card) },
+			run: func(c *actCtx) (string, error) { return c.f.LeadPass(c.a.Card, c.reason()) },
 			did: func(c *actCtx) string { return "passed " + c.a.Card + " on to you" }},
 
 		// --- the team's settings ---
@@ -600,6 +601,8 @@ func init() {
 			run: func(c *actCtx) (string, error) { return c.s.teamRead(c.f, c.a.What, c.target(), c.a.Limit) }},
 
 		// --- page routes with no Lead tool ---
+		{Name: "page.rule_add", Route: "POST /api/f/{id}/members/{m}/rules", Why: "A rule is the owner's own voice in every session; a member proposes one with note_add, rule true, and the owner makes it a rule."},
+		{Name: "page.rule_set", Route: "POST /api/f/{id}/members/{m}/notes/{n}/rule", Why: "Only the owner makes a note a rule, or a plain note again."},
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer, which the owner picks on the hub; it is not a change to this team."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},
@@ -916,7 +919,7 @@ func notesText(ns []factory.Note, none string) string {
 	}
 	var b strings.Builder
 	for _, n := range ns {
-		fmt.Fprintf(&b, "%s: %s\n", n.ID, n.Text)
+		b.WriteString(factory.NoteLine(n) + "\n")
 	}
 	return b.String()
 }

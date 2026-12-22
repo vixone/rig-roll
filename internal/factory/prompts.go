@@ -101,7 +101,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		if m.Name == f.def.Foreman {
 			b.WriteString("Auto mode is on: the owner does not want to confirm things. Decide them yourself and say your assumptions in your hand-over. Use ask_owner only when you are truly blocked and no sensible choice exists.\n\n")
 			b.WriteString("As the Lead in auto mode, rig-roll skips its gate questions: at each gate, make the call yourself, and state the assumptions you made in the report.\n\n")
-			b.WriteString("Members' questions come to you in auto mode, as a message naming a card (D-n). Decide each for the owner and answer it with card_answer (yes, no, or other with your own words). Pass it on with answer \"owner\" only when it truly needs the owner. A message_member reply does not answer a card.\n\n")
+			b.WriteString("Members' questions come to you in auto mode, as a message naming a card (D-n). Decide each for the owner and answer it with card_answer (yes, no, or other with your own words). Pass it on with answer \"owner\" only when it truly needs the owner. A message_member reply does not answer a card. " + CardSettleRule + "\n\n")
 		} else {
 			b.WriteString("Auto mode is on: questions go to the Lead, who decides for the owner. Decide what you can yourself and say your assumptions in your hand-over. When you truly need a decision, ask_owner puts it to the Lead. An answer from the Lead, as a card answer or a message, counts as the owner's: act on it and do not ask again.\n\n")
 		}
@@ -111,7 +111,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		b.WriteString("\n## Working with the team\n\nrig-roll gives you tools for teamwork:\n")
 		b.WriteString("- message_member: send another member a message (they answer the same way). Use it when you need something from them; the stage hand-over still goes in your last message.\n")
 		b.WriteString("- ask_owner: put a question only the owner can decide on a decision card. The answer comes back to you as a message.\n")
-		b.WriteString("- note_add, note_list, note_remove: your notes. Every task starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project, the owner's preferences. Keep each note short.\n")
+		b.WriteString("- note_add, note_list, note_search, note_remove: your notes. Every task starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project. Keep each note short, and remove a note that is no longer true. A note that holds only until a task is merged takes until (the task, e.g. T-9): rig-roll removes it then. A standing rule of the owner's takes rule true: the owner decides whether it becomes a rule, and it is then in every session in full. Your newest notes are in your prompt in full; older ones are named by their first words.\n")
 		b.WriteString("- send_file: show the owner a file in the project, such as a screenshot or a report.\n")
 		b.WriteString("- item_update: change the summary of one of your items.\n")
 		if m.Name == f.def.Foreman {
@@ -138,12 +138,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		b.WriteString("These need the owner's approval, even in auto mode: the daily limit and the slow-down point, auto mode on or off, removing the whole team, links to other teams, and what you may do without asking. Calling one puts an approve card to the owner; rig-roll does it on their Yes and tells you. Do not ask twice, and do not answer those cards. Merges go through rig-roll's merge card, and Yes on a merge card is the owner's too (you may say No or Other): never push to a remote or merge by hand.\n\n")
 		b.WriteString("rig-roll refuses, in plain words: stopping, fresh-starting, compacting or scaling yourself; work that would cut a running stage short, unless you send anyway true and tell the owner; fixing a seat a stage of the blueprint needs at 0 copies. Say \"I can't\" only for these, and then say what would allow it; for an action that asks first, name its setting under \"The Lead may do without asking\" in Settings.\n")
 	}
-	if notes := f.notesLocked(m.Name); len(notes) > 0 {
-		b.WriteString("\n## Your notes\n\n")
-		for _, n := range notes {
-			fmt.Fprintf(&b, "- (%s) %s\n", n.ID, strings.ReplaceAll(strings.TrimSpace(n.Text), "\n", "\n  "))
-		}
-	}
+	writeNotes(&b, f.notesLocked(m.Name))
 	if note := m.sess().Handover; note != "" {
 		fmt.Fprintf(&b, "\n## Your handover note from your previous session\n\n%s\n", strings.TrimSpace(note))
 	}
@@ -188,7 +183,16 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	} else {
 		fmt.Fprintf(&b, "Work in %s.\n\n", f.work)
 	}
+	if v := strings.TrimSpace(s.DisplayName); v != "" {
+		fmt.Fprintf(&b, "The blueprint calls this stage: %s\n\n", v)
+	}
+	if v := strings.TrimSpace(s.Description); v != "" {
+		fmt.Fprintf(&b, "%s\n\n", v)
+	}
 	fmt.Fprintf(&b, "## What this stage does\n\n%s\n\n", strings.TrimSpace(s.Prompt))
+	if v := strings.TrimSpace(s.Inputs); v != "" {
+		fmt.Fprintf(&b, "## What this stage takes in\n\n%s\n\n", v)
+	}
 	fmt.Fprintf(&b, "## What the owner asked\n\n%s\n\n", strings.TrimSpace(r.Request))
 	b.WriteString(f.sideBySide(it))
 	if r.Handover != "" {
@@ -215,6 +219,9 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 			b.WriteString("Auto mode is on: decide yourself and state your assumptions in the hand-over; use ask_owner only when truly blocked.\n\n")
 		}
 	}
+	if v := strings.TrimSpace(s.Outputs); v != "" {
+		fmt.Fprintf(&b, "## What your hand-over must contain\n\n%s\n\n", v)
+	}
 	b.WriteString("The stage is done when everything under \"What this stage does\" is done and checked. Then end your turn with the hand-over as your last message, under about 400 words: name files and commits instead of pasting them.")
 	return b.String()
 }
@@ -225,6 +232,10 @@ func (f *Factory) gatePrompt(it *Item, s *ofs.Stage, g ofs.Gate) string {
 	if when == "" {
 		when = "always, once the stage's work is done"
 	}
+	form := ""
+	if v := strings.TrimSpace(g.Outputs); v != "" {
+		form = "\nThe form of the owner's answer: " + v + "\nKeep the question answerable in that form as well as with Yes or No."
+	}
 	return fmt.Sprintf(`# %s: %s
 
 The stage %q, worked by %s, has finished. Its hand-over:
@@ -233,7 +244,7 @@ The stage %q, worked by %s, has finished. Its hand-over:
 
 The blueprint has a gate here, %q, before the run goes on.
 What the gate is for: %s
-When it applies: %s
+When it applies: %s%s
 What the owner asked for in the first place: %s
 
 Write the question for the owner, in plain words, answerable with Yes or No. Use exactly this form and nothing else:
@@ -243,7 +254,7 @@ QUESTION: <one line>
 ASK: yes
 
 When the gate does not apply to this task (see "When it applies"), end with ASK: no instead.`,
-		it.ID, it.Title, s.Name, f.memberName(s.Worker), strings.TrimSpace(r.Handover), g.Name, strings.TrimSpace(g.Prompt), when, strings.TrimSpace(r.Request))
+		it.ID, it.Title, s.Name, f.memberName(s.Worker), strings.TrimSpace(r.Handover), g.Name, strings.TrimSpace(g.Prompt), when, form, strings.TrimSpace(r.Request))
 }
 
 func (f *Factory) routePrompt(it *Item, from string, edges []ofs.Edge) string {
@@ -487,3 +498,8 @@ func extrasText(extras []string, scratch string) string {
 	}
 	return b.String()
 }
+
+// CardSettleRule is the Lead's one sentence on cards in auto mode (T-124):
+// a card rig-roll could not answer by itself, and the Lead may, comes to
+// the Lead as a turn of its own.
+const CardSettleRule = "A card that reaches you in auto mode is yours to settle (team_task recheck, or team_card answer other, no, or yes where you may); hand it to the owner with team_card pass only with a reason."

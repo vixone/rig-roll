@@ -184,10 +184,12 @@ func (f *Factory) laneNow(it *Item) string {
 				return cur
 			}
 			return LaneOwner
+		case c.Failed:
+			return LaneMerging // git refused the merge: it stays in Merging, whoever holds the card (mergefail.go)
+		case c.To == "lead":
+			return LaneLead // held for the Lead in auto mode (cardturn.go)
 		case c.Kind == "merge":
 			return LaneMerging
-		case c.To == "lead":
-			return LaneLead
 		}
 		return LaneOwner
 	}
@@ -308,6 +310,10 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 		from = "old"
 	}
 	f.logMove(MoveLine{Task: it.ID, From: from, To: to, Who: who, Why: it.LaneWhy, Gen: it.Gen})
+	if to == LaneDone {
+		// Notes that waited for this task end with it.
+		go f.notesEnded(it.ID)
+	}
 }
 
 // stampCard notes on the run's open card the count it belongs to, so an

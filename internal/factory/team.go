@@ -22,6 +22,12 @@ type Note struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
 	At   string `json:"at"`
+	// Rule: the owner made it a rule; it is in every prompt in full.
+	// Proposed: the member asks the owner to make it one. Until: the task whose merge ends
+	// the note (memory.go).
+	Rule     bool   `json:"rule,omitempty"`
+	Proposed bool   `json:"proposed,omitempty"`
+	Until    string `json:"until,omitempty"`
 }
 
 // ToolInfo is one tool a member's Pi has, as the member's Pi reported it.
@@ -47,35 +53,9 @@ func (f *Factory) Notes(member string) []Note {
 	return ns
 }
 
-// AddNote keeps a note for a member.
+// AddNote keeps a plain note for a member.
 func (f *Factory) AddNote(member, text string) (Note, error) {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return Note{}, errors.New("The note is empty.")
-	}
-	if len(text) > 4000 {
-		return Note{}, errors.New("A note is at most 4,000 characters. Keep notes short; name files instead of pasting them.")
-	}
-	f.notesMu.Lock()
-	defer f.notesMu.Unlock()
-	ns := f.Notes(member)
-	if len(ns) >= 100 {
-		return Note{}, errors.New("This member already has 100 notes. Remove some with note_remove first.")
-	}
-	n := 1
-	for _, x := range ns {
-		if k := idNum(x.ID); k >= n {
-			n = k + 1
-		}
-	}
-	note := Note{ID: fmt.Sprintf("N-%d", n), Text: text, At: now()}
-	ns = append(ns, note)
-	if err := store.WriteJSON(f.notesPath(member), ns); err != nil {
-		return Note{}, err
-	}
-	f.emit(Event{Kind: "note", Member: member, Text: "Kept a note (" + note.ID + "): " + clip(text, 300)})
-	f.restartWhenIdle(member)
-	return note, nil
+	return f.addNote(member, Note{Text: text})
 }
 
 // RemoveNote drops one of a member's notes.
@@ -287,6 +267,7 @@ func (f *Factory) raiseCard(it *Item, d *Decision) {
 	it.Decisions = append(it.Decisions, d)
 	it.State = "waiting"
 	it.Summary = d.Question
+	f.holdForLead(it, d) // auto mode: the Lead settles it if it may
 	f.saveItem(it)
 	f.saveState()
 }

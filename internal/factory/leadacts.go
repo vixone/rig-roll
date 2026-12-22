@@ -49,12 +49,14 @@ func (f *Factory) leadMayAnswer(d *Decision, answer string, any bool) error {
 	case d.Kind == "approve":
 		return errors.New("This card asks the owner to approve something you asked for. Only the owner answers it; you are told when they do.")
 	case !any:
-		if d.Kind != "ask" || d.To != "lead" {
+		if d.Kind != "ask" && !(d.Kind == "merge" && d.Failed) || d.To != "lead" {
 			return errors.New("This card is not waiting on the Lead. To answer it for the owner anyway, use team_card (action answer, with a reason).")
 		}
 	case d.Kind == "spend" && !f.st.Config.LeadFree[ActMoney]:
 		return errors.New("This card is about the daily spend limit, which stays the owner's: only the owner answers it. The owner can let you with \"Change the daily limit and the slow-down point\" under \"The Lead may do without asking\" in Settings.")
-	case d.Kind == "merge" && answer == "yes" && !f.st.Config.LeadFree[ActMerge]:
+	case d.Kind == "merge" && answer == "yes" && !d.Failed && !f.st.Config.LeadFree[ActMerge]:
+		// Yes on a failed merge card only tries again a merge already
+		// approved.
 		return errors.New("Yes on a merge card changes the owner's checkout, so it stays the owner's; auto mode says Yes by itself when the check passed and the branch does not go into main. You may say No or Other. The owner can let you with \"Say Yes on merge cards\" under \"The Lead may do without asking\" in Settings.")
 	case d.Kind == "link" && !f.st.Config.LeadFree[ActLinks]:
 		return errors.New("This card passes work on to another team, which stays the owner's: only the owner answers it. The owner can let you with \"Links to other teams\" under \"The Lead may do without asking\" in Settings.")
@@ -77,10 +79,10 @@ func (f *Factory) LeadAnswer(card, answer, text string, confirm bool) (string, e
 	return "Answered " + card + ".", nil
 }
 
-// LeadPass passes a card on to the owner (team_card pass): a member's
-// question the Lead holds goes to the owner; any other card waits on the
-// owner already.
-func (f *Factory) LeadPass(card string) (string, error) {
+// LeadPass passes a card on to the owner (team_card pass): a card the Lead
+// holds in auto mode goes to the owner with the Lead's reason; any other
+// card waits on the owner already.
+func (f *Factory) LeadPass(card, reason string) (string, error) {
 	card = strings.TrimSpace(card)
 	f.mu.Lock()
 	_, d := f.findDecision(card)
@@ -95,7 +97,10 @@ func (f *Factory) LeadPass(card string) (string, error) {
 		}
 		return card + " waits on the owner already.", nil
 	}
-	return f.CardAnswer(f.def.Foreman, card, "owner", "")
+	if strings.TrimSpace(reason) == "" {
+		return "", errors.New("Say why the owner must decide this: hand a card on only with a reason.")
+	}
+	return f.CardAnswer(f.def.Foreman, card, "owner", reason)
 }
 
 // AskApproval raises an approve card for an action the Lead asked for that
