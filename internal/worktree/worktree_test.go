@@ -495,6 +495,71 @@ func TestSlug(t *testing.T) {
 	}
 }
 
+// A candidate merges each branch in turn; a branch that conflicts with
+// the ones before it is left out, and the base and branches stay as they
+// were. The tree before each step is what the real merge must start from.
+func TestACandidateMergesTheBranchesInTurn(t *testing.T) {
+	dir := t.TempDir()
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := git(dir, args...)
+		if err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+		return trim(out)
+	}
+	run("init", "-q", "-b", "main")
+	run("config", "user.name", "t")
+	run("config", "user.email", "t@t")
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644)
+	run("add", ".")
+	run("commit", "-q", "-m", "first")
+	branch := func(name, file, text string) {
+		run("checkout", "-q", "-b", name, "main")
+		os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644)
+		run("add", ".")
+		run("commit", "-q", "-m", name)
+		run("checkout", "-q", "main")
+	}
+	branch("one", "one.txt", "1\n")
+	branch("two", "same.txt", "two\n")
+	branch("three", "same.txt", "three\n")
+	branch("four", "four.txt", "4\n")
+	baseTree := run("rev-parse", "main^{tree}")
+	check := filepath.Join(t.TempDir(), "check")
+	c, err := BuildCandidate(dir, check, "main", []string{"one", "two", "three", "four"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Clashed) != 1 || c.Clashed[0] != "three" || len(c.Steps) != 3 {
+		t.Fatalf("clashed %v, steps %+v", c.Clashed, c.Steps)
+	}
+	if c.Steps[0].TreeBefore != baseTree {
+		t.Fatalf("the first step starts from %s, want the base's tree %s", c.Steps[0].TreeBefore, baseTree)
+	}
+	for _, f := range []string{"one.txt", "same.txt", "four.txt"} {
+		if _, err := os.Stat(filepath.Join(check, f)); err != nil {
+			t.Fatalf("the candidate lacks %s", f)
+		}
+	}
+	if got, _ := os.ReadFile(filepath.Join(check, "same.txt")); string(got) != "two\n" {
+		t.Fatalf("same.txt = %q", got)
+	}
+	// Merged for real in the same order, each step starts from the tree
+	// the candidate recorded.
+	for _, s := range c.Steps {
+		if tr, _ := Tree(dir, "HEAD"); tr != s.TreeBefore {
+			t.Fatalf("before %s the base's tree is %s, want %s", s.Branch, tr, s.TreeBefore)
+		}
+		if err := Merge(dir, s.Branch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if tr, _ := Tree(dir, "HEAD"); tr != run("rev-parse", c.Commit+"^{tree}") {
+		t.Fatal("the real merges give another tree than the candidate")
+	}
+}
+
 // A checkout that is not a working tree is named before any merge: with
 // core.bare = true the words say how to set it back, and HEAD stays.
 func TestCheckoutErrorCatchesABareCheckout(t *testing.T) {
