@@ -52,8 +52,9 @@ func (f *Factory) Draining() bool {
 	return f.drain
 }
 
-// DrainStages is how many stages still run: copies in a stage, and the
-// tasks' turns of the Lead, running or waiting. A rebuild waits for them.
+// DrainStages is how many stages still run: copies in a stage, the
+// tasks' turns of the Lead, running or waiting, and handover notes
+// written in idle time. A rebuild waits for them.
 func (f *Factory) DrainStages() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -62,6 +63,11 @@ func (f *Factory) DrainStages() int {
 
 func (f *Factory) drainStages() int {
 	n := len(f.busy) + len(f.ending)
+	for _, m := range f.members {
+		if m.idleNoting() {
+			n++ // a handover note in idle time (idle.go)
+		}
+	}
 	for _, t := range f.st.LeadQueue {
 		if t.Task != "" {
 			n++

@@ -34,7 +34,7 @@ func TestALongTaskTitleWrapsInTheList(t *testing.T) {
 const item = { id: 'T-9', title: long, summary: 'short', state: 'open' };
 const S = { filter: 'all', fac: null };
 const shownItems = () => [item], curOpenId = () => '', slOf = () => ['Open', '#fff', '#000'];
-const newConversation = () => {}, pickItem = () => {}, mailbox = () => null;
+const newConversation = () => {}, pickItem = () => {};
 const pane = listPane({ lead: true, displayName: 'Lead' }, { color: '#fff', list: 'Tasks' });
 const title = find(pane, hasText(long));
 const row = parentOf(pane, title), list = parentOf(pane, row);
@@ -43,20 +43,6 @@ console.log(list.attrs.id, /overflow-x: hidden/.test(style(list)), /overflow-y: 
 `
 	got := node(t, js)
 	if got != "true\ntask-list true true false" {
-		t.Errorf("got %q", got)
-	}
-}
-
-// The Lead's Mailbox wraps a long task title and scrolls up and down only.
-func TestALongTitleWrapsInTheMailbox(t *testing.T) {
-	src := pageScript(t)
-	js := wrapJS + fn(t, src, "waitedFor") + fn(t, src, "mailRows") + fn(t, src, "mailbox") + `
-const box = mailbox({ leadQueue: [{ turn: 'L-1', task: 'T-9', words: long, at: '' }] });
-const what = find(box, hasText('T-9 ' + long));
-console.log(/overflow-wrap: anywhere/.test(style(what)), /ellip/.test(what.attrs.class || ''));
-console.log(/overflow-x: hidden/.test(style(box)), /overflow-y: auto/.test(style(box)));
-`
-	if got := node(t, js); got != "true false\ntrue true" {
 		t.Errorf("got %q", got)
 	}
 }

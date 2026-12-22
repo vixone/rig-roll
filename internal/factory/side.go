@@ -465,10 +465,12 @@ func (f *Factory) Busy() []string {
 	var out []string
 	for _, m := range f.members {
 		m.mu.Lock()
-		working := m.status == "working"
+		working, noting := m.status == "working", m.idleNote
 		m.mu.Unlock()
 		if working {
 			out = append(out, f.workerLabel(m)+" is working")
+		} else if noting {
+			out = append(out, f.workerLabel(m)+" is writing its handover note")
 		}
 	}
 	openCard := func(x *Item) bool {
