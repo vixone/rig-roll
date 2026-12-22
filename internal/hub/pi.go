@@ -27,7 +27,7 @@ const PiPackage = "@earendil-works/pi-coding-agent"
 
 // AgentDir is the Pi agent directory rig-roll owns. Members run with it
 // (--agent-dir), so nothing rig-roll needs depends on the owner's own Pi
-// settings, extensions or packages (mission-vuhq.41, .42).
+// settings, extensions or packages.
 func (h *Hub) AgentDir() string { return filepath.Join(h.opt.Home, "pi-agent") }
 
 // cleanSettings is what rig-roll writes as the agent directory's

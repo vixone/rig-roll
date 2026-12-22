@@ -4,17 +4,13 @@ A local hub for software factories: standing teams of Pi agents, each working
 on one project folder, watched and steered from one browser page. Go, one
 binary, no build step for the page.
 
-## The plan lives in the mission store
+## The team's memory is the decisions log
 
-Mission: **`mission-vuhq`**. Before doing anything here:
-
-```bash
-mx show mission-vuhq        # description and the latest Context Snapshot
-mx children mission-vuhq    # decisions (closed), work left and open questions
-```
-
-Follow `~/Missions.md`. Record new decisions, findings and remaining work
-there, and add a Context Snapshot before you stop.
+Decisions and findings live in rig-roll's own decisions log
+(`.rig-roll/decisions.jsonl`, newest first in Settings > Decisions log).
+Before you plan or ask, search it with `log_search`. The Lead records new
+entries with `log_add`; members put what is worth keeping in their
+hand-over under "For the decisions log:".
 
 ## Where things are
 
