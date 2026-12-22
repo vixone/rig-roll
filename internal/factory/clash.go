@@ -182,11 +182,17 @@ func hasBlockText(it *Item, text string) bool {
 
 // syncBase merges the branch the task merges into into the task's branch
 // when that branch changed files this task changes too since the task
-// branched or last merged it. when is "review" or "card": what comes next.
+// branched or last merged it. when is "review" or "card": what comes next,
+// or "recheck": a second check at the merge, which brings the branch in
+// whichever files it changed, so the result is about its newest commit.
 // It reports true when the task goes back to its Builder with a conflict;
 // the caller then saves and goes on with the run. The caller holds f.mu.
 func (f *Factory) syncBase(it *Item, when string) bool {
 	r := it.Run
+	always := when == "recheck"
+	if always {
+		when = "card" // a clash is fixed as one found before a new card
+	}
 	impl := f.implementStage()
 	if !f.git || impl == nil || r.Base == "" || it.Branch == "" || r.Conflict != nil || r.Fixes >= ConflictRounds {
 		return false
@@ -202,7 +208,7 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	// What the team left uncommitted counts too, as checkBranch does.
 	worktree.CommitAll(work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", it.ID, it.Title))
 	both := overlap(f.branchFiles(it), moved)
-	if len(both) == 0 {
+	if len(both) == 0 && !always {
 		return false // the merge will be clean; nothing to do now
 	}
 	before, err := worktree.Head(work, "HEAD")
@@ -213,19 +219,26 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	if when == "card" {
 		next = "the merge card"
 	}
+	if always {
+		next = "the check runs again"
+	}
+	did := "changed " + fileList(both) + " meanwhile, as this task does"
+	if len(both) == 0 {
+		did = "moved on meanwhile"
+	}
 	files, err := worktree.BeginMerge(work, r.Base)
 	if err != nil {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s changed %s meanwhile, as this task does. rig-roll could not merge it into the task's branch before %s: %s", r.Base, fileList(both), next, err.Error()), At: now()})
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s %s. rig-roll could not merge it into the task's branch before %s: %s", r.Base, did, next, err.Error()), At: now()})
 		return false
 	}
 	if len(files) == 0 {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s changed %s meanwhile, as this task does. rig-roll merged %s into the task's branch before %s, with no conflict. Nothing was changed in your checkout.", r.Base, fileList(both), r.Base, next), At: now()})
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s %s. rig-roll merged %s into the task's branch before %s, with no conflict. Nothing was changed in your checkout.", r.Base, did, r.Base, next), At: now()})
 		return false
 	}
 	r.Fixes++
 	r.Conflict = &ConflictFix{Target: r.Base, Files: files, Before: before, Phase: "build", When: when, Resume: r.Stage}
 	who := f.heldName(it, impl)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Clash with work merged meanwhile: %s changed %s, as this task does, and merging it into the task's branch conflicts in %s. Sending it back to %s to resolve before %s, so the clash does not reach your merge. Nothing was changed in your checkout.", r.Base, fileList(both), fileList(files), who, next), At: now()})
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Clash with work merged meanwhile: %s %s, and merging it into the task's branch conflicts in %s. Sending it back to %s to resolve before %s, so the clash does not reach your merge. Nothing was changed in your checkout.", r.Base, did, fileList(files), who, next), At: now()})
 	r.Stage, r.Step, r.Gate, r.WorkItem = impl.Name, "work", 0, ""
 	it.Summary = "Fixing a clash with " + r.Base + " in " + fileList(files) + "."
 	return true

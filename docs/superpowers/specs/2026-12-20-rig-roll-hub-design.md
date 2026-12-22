@@ -348,6 +348,18 @@ order).
   - Reason: on Dec 22 four finished tasks took a check of about 5.5 minutes
     each, one after another; now N tasks cost one check (measured with a
     10 s check: 44 s before, 13 s after).
+- **[default]** A second check at the merge uses the newest base (T-135).
+  It runs when the owner or the Lead asks for it on an open merge card,
+  after a restart that cut the card's check short, and when the watchdog
+  repairs a task standing in Merging. rig-roll first merges the base into
+  the task's branch, whichever files the base changed.
+  - No clash: the check runs on the result, and the card names that commit.
+  - A clash: the task goes back to its Builder with the conflicting files
+    named, as before a new card. The old card is closed unanswered, and no
+    check runs.
+  - A base that moves after a task's own check does not start another one:
+    a Yes merges, and the merged result is not checked. A shared check that
+    no longer fits the base is replaced before the merge, as above.
 - A merge git refuses (T-130). A conflict goes back to the team (8.7), as
   before. Any other refusal (a git error, dirty files in the way, a lock,
   a checkout that is not a working tree) changes nothing and ends
@@ -1006,7 +1018,8 @@ decision.
   - when the run reaches its end, unless the branch has not moved since the
     last check; tasks waiting to merge together share one check on the base
     with all their branches merged in (4.6, T-126);
-  - when the owner presses "Run the check again" on the card.
+  - when the owner presses "Run the check again" on the card. This check
+    and the next one bring the base into the branch first (4.6, T-135);
   - when the team opens after a restart that cut a check on an open merge
     card short: it runs again by itself, one at a time, the card says
     "Running the check again after the restart." meanwhile, and its result
