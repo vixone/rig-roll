@@ -13,6 +13,15 @@ import (
 	"path/filepath"
 )
 
+// NoSyncEnv, when set, makes WriteFile skip the flush to disk. Tests set
+// it (pitest.Main): on macOS a flush empties the whole drive's cache and
+// only one runs at a time, so hundreds of saves per test queue up behind
+// each other. A hub that runs for real never sets it: a save must survive
+// a power cut.
+const NoSyncEnv = "RIGROLL_NO_SYNC"
+
+var noSync = os.Getenv(NoSyncEnv) != ""
+
 // WriteJSON writes v as indented JSON to path, atomically.
 func WriteJSON(path string, v any) error {
 	b, err := json.MarshalIndent(v, "", "  ")
@@ -34,7 +43,7 @@ func WriteFile(path string, data []byte) error {
 	}
 	name := tmp.Name()
 	_, err = tmp.Write(data)
-	if err == nil {
+	if err == nil && !noSync {
 		err = tmp.Sync()
 	}
 	if cerr := tmp.Close(); err == nil {

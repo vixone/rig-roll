@@ -23,7 +23,17 @@ func TestSetSizeSavesTheRangeAndTheChoiceTogether(t *testing.T) {
 		return -1, -1
 	}
 	pin := func() *Pin { return f.Scale().Pins["builder"] }
-	lines := func() int { return len(f.Scale().Entries) }
+	// The owner's lines only: "Started Builder-2: ..." comes from the scale
+	// pass, in its own time, and may land between two looks.
+	lines := func() int {
+		n := 0
+		for _, e := range f.Scale().Entries {
+			if !strings.HasPrefix(e.Text, "Started ") {
+				n++
+			}
+		}
+		return n
+	}
 
 	// The range and a fixed number in one call.
 	out, err := f.SetSize("builder", 1, 3, ptr(2), false)
