@@ -11,7 +11,7 @@ func panelJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	code := boardJS(t)
-	for _, name := range []string{"chatPane", "copyChips", "copyChip", "contextMeter", "scaleChoice", "isOff", "offText", "openTeamSize"} {
+	for _, name := range []string{"chatPane", "copyChips", "copyChip", "contextMeter", "scaleChoice", "isOff", "offText", "openSeatCopies"} {
 		code += fn(t, src, name)
 	}
 	return code + `
@@ -139,19 +139,25 @@ console.log([key('ArrowDown'), key('ArrowDown'), key('ArrowDown'), key('ArrowUp'
 	}
 }
 
-// The scale control lives in Settings, Team size only: one editor per seat
-// there, none in any chat pane. A seat's chat keeps one row: its chips, the
-// saved choice and Change, which opens Team size on that seat's card; a
-// hold adds one line. The Lead has no such row.
-func TestTheScaleControlLivesOnlyInTeamSize(t *testing.T) {
+// The scale control lives in Settings, Members only: a seat's row opens
+// its editor under it, one at a time, and no chat pane has one. A seat's
+// chat keeps one row: its chips, the saved choice and Change, which opens
+// Members with that seat's editor open; a hold adds one line. The Lead has
+// no such row and no editor.
+func TestTheScaleControlLivesOnlyInMembers(t *testing.T) {
 	src := pageScript(t)
-	js := panelJS(t) + fn(t, src, "cardWith") + fn(t, src, "card") + fn(t, src, "setScale") + fn(t, src, "scaleHeadline") + fn(t, src, "draftChanged") + `
-function limitFields() { return []; } function scaleHelp() { return []; } function removeSeat() {} function signStyle() { return ''; } function scaleTime(x) { return x; } function patchConfig() {}
-S.scale = { roles: [], notes: [], tasks: [], holds: [], entries: [] };
+	js := panelJS(t) + fn(t, src, "setPicker") + fn(t, src, "setMembers") + fn(t, src, "scaleHeadline") + fn(t, src, "draftChanged") + `
+const SET_HELP = '', THINK_ALL = ['low', 'high'];
+function fallbackRows() { return null; } function removeSeat() {} function patchMember() {} function modelPicker() { return h('div', { class: 'model-pick' }); } function pickKey() {}
+S.scale = { roles: [{ name: 'builder', waiting: 2 }], notes: [], tasks: [], holds: [], entries: [] };
+S.models = [{ provider: 'anthropic', id: 'claude-opus-5-5' }];
 const REVIEWER = { name: 'reviewer', displayName: 'Reviewer', lowest: 1, highest: 2, copies: [], context: {} };
 MEMBERS.push(REVIEWER);
-const team = setScale();
-console.log(all(team, (n) => n.props.class === 'seat-card').map((c) => c.props.id + ':' + all(c, (n) => n.props.class === 'scale-ctl').length).join(' '));
+const editors = () => all(setMembers(), (n) => n.props.class === 'seat-card').map((c) => c.props.id + ':' + all(c, (n) => n.props.class === 'scale-ctl').length).join(' ');
+console.log(editors());
+S.sizeFor = 'builder'; console.log(editors() + ' | ' + text(find(setMembers(), (n) => n.props.class === 'seat-now')));
+S.sizeFor = 'lead'; console.log(editors());
+S.sizeFor = '';
 const LEAD = MEMBERS[0];
 S.m = 'builder'; S.mode = 'tasks';
 for (const [mem, full] of [[BUILDER, false], [BUILDER, true], [LEAD, false]]) {
@@ -161,7 +167,7 @@ for (const [mem, full] of [[BUILDER, false], [BUILDER, true], [LEAD, false]]) {
 const row = copyChips(BUILDER, '16px');
 console.log(text(find(row, (n) => n.props.class === 'copies-row')) + ' | ' + all(row, (n) => n.props.class === 'seat-hold').length);
 find(row, (n) => /scale-change/.test(n.props.class || '')).props.onclick();
-console.log(settings.join(',') + ' ' + S.settings + ' ' + S.seatNext);
+console.log(settings.join(',') + ' ' + S.settings + ' ' + S.sizeFor + ' ' + S.seatNext);
 BUILDER.pin = { n: 3, by: 'owner' };
 console.log(text(find(copyChips(BUILDER, '16px'), (n) => n.props.class === 'scale-choice')));
 BUILDER.hold = { wait: 'Held: 3 is Builder\'s highest.', kind: 'highest' };
@@ -171,12 +177,14 @@ BUILDER.hold.kind = 'failing';
 hold = find(copyChips(BUILDER, '16px'), (n) => n.props.class === 'seat-hold');
 console.log(hold.props.style.includes('#FCA5A5') + ' ' + String(copyChips(LEAD, '16px')));
 `
-	want := "seat-builder:1 seat-reviewer:1\n" +
+	want := "seat-lead:0 seat-builder:0 seat-reviewer:0\n" +
+		"seat-lead:0 seat-builder:1 seat-reviewer:0 | 4 copies now · 2 stages wait\n" +
+		"seat-lead:0 seat-builder:0 seat-reviewer:0\n" +
 		"builder false: 0 1\n" +
 		"builder true: 0 1\n" +
 		"lead false: 0 0\n" +
 		"All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 buildBuilder-3 · idleBuilder-4 · idlerig-roll decides, 2 to 4Change | 0\n" +
-		"scale scale builder\n" +
+		"members members builder builder\n" +
 		"Fixed at 3 by you\n" +
 		"Held: 3 is Builder's highest. true\n" +
 		"true null"
@@ -188,10 +196,10 @@ console.log(hold.props.style.includes('#FCA5A5') + ' ' + String(copyChips(LEAD, 
 			t.Errorf("the page still has %q", gone)
 		}
 	}
-	if strings.Count(src, "scaleEditor(") != 3 { // the definition, the Lead's card and each seat's card
+	if strings.Count(src, "scaleEditor(") != 2 { // the definition and the editor under a seat's row
 		t.Errorf("scaleEditor is used %d times", strings.Count(src, "scaleEditor("))
 	}
-	if !strings.Contains(src, "if (S.seatNext && S.settings === 'scale') { const el = document.getElementById('seat-' + S.seatNext); if (el) { el.scrollIntoView(") {
-		t.Error("Team size does not bring the seat's card into view")
+	if !strings.Contains(src, "if (S.seatNext && S.settings === 'members') { const el = document.getElementById('seat-' + S.seatNext); if (el) { el.scrollIntoView(") {
+		t.Error("Members does not bring the seat's row into view")
 	}
 }

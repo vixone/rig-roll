@@ -232,7 +232,7 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 		s.Stuck = f.stuckOf(it)
 	}
 	if openTask(it) {
-		// The same words as task_list and Team size (place.go). Only a
+		// The same words as task_list and Scaling (place.go). Only a
 		// task that has not started has a place in line.
 		line := 0
 		if !started(it) && it.Run.Paused == "" && !f.isActive(it.ID) {
