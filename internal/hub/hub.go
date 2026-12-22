@@ -416,11 +416,16 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 				return nil, fmt.Errorf("There is no template %q.", id)
 			}
 		}
-		if err := os.MkdirAll(filepath.Dir(def), 0o755); err != nil {
+		home := filepath.Dir(def)
+		_, statErr := os.Stat(home)
+		if err := os.MkdirAll(home, 0o755); err != nil {
 			return nil, err
 		}
 		rep, err := ofs.Import(src, def)
 		if err != nil {
+			if os.IsNotExist(statErr) {
+				os.Remove(home) // Leave the project as it was; Remove keeps a folder that is not empty.
+			}
 			return nil, fmt.Errorf("The factory's definition could not be made from %s: %w", src, err)
 		}
 		out.Dropped = rep.Dropped
