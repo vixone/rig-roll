@@ -24,7 +24,7 @@ func TestATaskParkedForARebuildGoesOnAfterTheRestart(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement:1:2", "reviewer:review")
 	slowBuild(t, 400, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right."})
 	f := open(t, dir)
-	check := "sleep 2"
+	gate, check := gateCheck(t)
 	f.PatchConfig(ConfigPatch{Check: &check})
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
@@ -41,8 +41,12 @@ func TestATaskParkedForARebuildGoesOnAfterTheRestart(t *testing.T) {
 	}
 	waitFor(t, "T-1's check before the review", func() bool {
 		it := item(t, f, "T-1")
-		return it.Summary == "Running rig-roll's check before the review." && it.LaneWhy == it.Summary
+		return it.Summary == "rig-roll is checking the work before the review." && it.LaneWhy == it.Summary
 	})
+	if b := f.BusyWith()["reviewer-1"]; b != "" {
+		t.Fatalf("the reviewer is on %q before the check ended", b)
+	}
+	openGate(t, gate)
 	waitFor(t, "the reviewer on T-1", func() bool { return f.BusyWith()["reviewer-1"] == "T-1" })
 	mergeAll(t, f, "T-1")
 	if log := item(t, f, "T-1").Run.Log; len(log) != 2 || log[1].Stage != "review" {
@@ -65,11 +69,13 @@ func TestAMergeWaitEndsWithTheMerge(t *testing.T) {
 	first, second := otherMerge(t, f, "T-1", "T-2")
 	stale := mergeWait(first)
 
-	check := "sleep 2"
+	gate, check := gateCheck(t)
 	f.PatchConfig(ConfigPatch{Check: &check})
 	f.Answer(pending(item(t, f, first)).ID, "yes", "")
 	waitFor(t, first+" merged", func() bool { return item(t, f, first).State == "done" })
-	waitFor(t, second+" past its wait", func() bool { return item(t, f, second).Summary != stale })
+	waitFor(t, second+" past its wait", func() bool {
+		return item(t, f, second).Summary == "Running rig-roll's check before the merge card."
+	})
 	if it := item(t, f, second); pending(it) != nil || it.Summary != "Running rig-roll's check before the merge card." {
 		t.Fatalf("%s says %q (card %v) once %s merged", second, it.Summary, pending(it), first)
 	}
@@ -95,8 +101,23 @@ func TestAMergeWaitEndsWithTheMerge(t *testing.T) {
 	if it := item(t, f, second); it.Summary == stale || it.LaneWhy == stale {
 		t.Fatalf("%s at open still says %q / %q", second, it.Summary, it.LaneWhy)
 	}
+	openGate(t, gate)
 	mergeAll(t, f, second)
 	if it := item(t, f, second); it.Ended != EndMerged {
 		t.Fatalf("%s ended %q: %s", second, it.Ended, it.Summary)
+	}
+}
+
+// gateCheck is a check command that runs until the test opens its gate, so
+// words that stand while a check runs are read by order, not by timing.
+func gateCheck(t *testing.T) (gate, command string) {
+	gate = filepath.Join(t.TempDir(), "go")
+	return gate, "while [ ! -f '" + gate + "' ]; do sleep 0.1; done"
+}
+
+func openGate(t *testing.T, gate string) {
+	t.Helper()
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

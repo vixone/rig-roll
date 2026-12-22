@@ -693,7 +693,6 @@ func (f *Factory) step(id string) (bool, error) {
 				return true, nil
 			}
 			// The reviewer judges rig-roll's own check and the full diff.
-			f.checkWords(it, "review")
 			g := it.Gen
 			it.Summary = "rig-roll is checking the work before the review."
 			f.saveItem(it)
