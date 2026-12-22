@@ -19,7 +19,7 @@ The list on the left has four groups.
 
 - The Member group starts with a member picker. Keys 1 to 9 pick a member while the window is open.
 - Members is one table, one row per member: Member, Model, Thinking, Copies. It replaces Team models and the seat cards of Team size. A row opens one editor under it, either the model list or the seat's scale control.
-- Scaling holds what applies to the whole team: the Scaling switch, the team cap, the idle stop, Tasks now, Held now, What changed and How this works.
+- Scaling holds what applies to the whole team: the Scaling switch, the team cap, the idle stop, Tasks now, Held now and How this works. The log of every start and stop is not on the page (the owner's choice, 2026-12-22): the Lead reads it with team_read, so the owner asks the Lead.
 - Factory config splits into Spend (today's spend, the spend limit, the slow-down mark), How work runs (stages, check command, small route, auto mode, fresh start, what the Lead may do without asking) and Definition (name, launch facts, export, update).
 - Opened from the hub page, the window shows the App group only.
 
@@ -32,7 +32,7 @@ The list on the left has four groups.
 5. Alignment:
    - A page is a stack of groups. A group is a bordered panel of rows.
    - A row has its label and help on the left and its control at the right edge, so the right edges of all controls on a page form one line.
-   - A number field carries its unit inside its box (`6 copies`, `10 minutes`). All number fields in one group have the same width, so their minus buttons, numbers, units and plus buttons line up.
+   - A number field is a compact minus, number and plus, with its unit after it (`6 copies`, `10 minutes`). The fields in one group have the same width and the units stand in a slot of one width, so the controls line up.
    - A table has fixed column widths. A cell's control fills its column.
 6. The window is `min(1120px, 100%)` wide and `min(820px, 100%)` high. The list is 228px wide.
 7. Under 760px the window is one column. The list becomes one button that names the group and the page and opens the list. Rows stack, and a row with only a switch keeps the switch at the right.
@@ -59,5 +59,6 @@ The owner uses each slice before the next one is built.
 
 - Decision: the settings window follows structure B. One Members table (model, thinking, copies) replaces Team models and the seat cards of Team size, and a Scaling page holds the team-wide scaling settings. Replaces the Team models page of E-4 and "Settings, Team size" in E-89. Chosen by the owner on a mock, 2026-12-22.
 - Decision: in settings, switches, pickers and minus and plus apply at once, typed fields save on Enter or on leaving the field, and only Prompt keeps Save.
-- Decision: a number field carries its unit inside its box and number fields in a group share one width, so controls line up. Asked for by the owner, 2026-12-22.
+- Decision: a number field is a compact minus, number and plus with its unit after it in a slot of one width, so the fields of a group line up. The owner asked for the alignment and turned down a wide box with the unit inside, 2026-12-22.
+- Decision: the log of every start and stop ("What changed") is not shown in the settings window. It was long and is a record, not a setting. The Lead still reads it with team_read. Chosen by the owner over a Scaling log page under Records and over a short list with Show all, 2026-12-22.
 - Decision: Results and Decisions log stay in the settings window for now, under Records.

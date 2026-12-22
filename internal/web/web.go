@@ -155,6 +155,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/reveal", s.reveal)
 	m.HandleFunc("GET /api/f/{id}/members/{m}/notes", s.notes)
 	m.HandleFunc("DELETE /api/f/{id}/members/{m}/notes/{n}", s.removeNote)
+	m.HandleFunc("POST /api/f/{id}/members/{m}/rules", s.addRule)
+	m.HandleFunc("POST /api/f/{id}/members/{m}/notes/{n}/rule", s.ruleNote)
 	s.mux = m
 	if s.Hub != nil {
 		s.Hub.SetApprover(s.runApproved)
