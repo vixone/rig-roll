@@ -44,6 +44,7 @@ func (m *Member) idleFresh() {
 	m.refreshStats()
 	afterIdleStats(m)
 	if m.Busy() || !m.overThreshold() {
+		f.changed()
 		return
 	}
 	// Only a note that will be written counts as working (Busy,
@@ -51,6 +52,7 @@ func (m *Member) idleFresh() {
 	// must not wait for it. The claim and the look at the drain happen
 	// under f.mu, so a drain either counts the note or stops it here.
 	if !m.claimIdleNote() {
+		f.changed()
 		return
 	}
 	defer func() {

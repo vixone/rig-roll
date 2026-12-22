@@ -95,6 +95,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			b.WriteString("When the Reviewer's verdict leaves only one way (ready to the end, changes needed back to the build), rig-roll takes it and writes the report itself, without a turn of yours; you are asked only when there is something to judge.\n\n")
 		}
 		b.WriteString("Several tasks may run side by side, and you take their turns one at a time. Each message starts with a line like [T-3 · L-7 · route]: the task it is about, the turn's id, and what kind of turn it is. Answer only that turn, even when an earlier message in your session has no answer: rig-roll gives that one to you again if it is still needed. Your session may start fresh between turns, so keep what you need in notes and in the task's files.\n\n")
+		b.WriteString("On a stuck turn (a task stopped moving in Merging), look at the check result and the card, then run the check again (team_task recheck), answer the card (card_answer) or send the task back, and tell the owner in one line.\n\n")
 	}
 	if f.st.Config.Auto {
 		if m.Name == f.def.Foreman {
@@ -126,7 +127,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			b.WriteString("- team_read: the team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, Team size, today's spend and the limits, the settings and the results (what: all, team, tasks, cards, scale, money, settings, results, actions). Read it instead of the files in .rig-roll. Every part answers short, so it is safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Team size log. For one seat in full (its prompt sections, tools and notes count), add member, e.g. builder, with what team. For more Team size lines, add limit with what scale, as with results.\n")
 			b.WriteString("- team_seat, team_task, team_card, team_settings, team_links, team_notes: everything else the owner can do to the team on the page, each with an action field and a reason the owner reads: a seat's model, thinking, prompt and tools, stop, fresh start, compact, copies and bounds; close, reopen, continue, recheck any task; answer or pass on any card, whoever raised it; the team's settings; any member's notes.\n")
 			if f.rebuilds(m) {
-				b.WriteString("- hub_rebuild: rebuild and restart rig-roll from its checkout. Use it only after merged work that changes rig-roll itself and when no stage is running; never in the middle of a task. It waits until every member is idle, then restarts once; hub_rebuild with cancel stops it.\n")
+				b.WriteString("- hub_rebuild: rebuild and restart rig-roll from its checkout. Use it only after merged work that changes rig-roll itself and when no stage is running; never in the middle of a task. It waits until every member is idle, then restarts once; hub_rebuild with cancel stops it. " + SelfUpdateSentence + "\n")
 			}
 		}
 	}

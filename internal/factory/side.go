@@ -493,12 +493,17 @@ func (f *Factory) Busy() []string {
 		if it == nil || it.Run == nil || it.Run.Paused != "" || it.State == "done" {
 			continue
 		}
+		if it.Merging {
+			continue // said below
+		}
 		if openCard(it) || openCard(f.items[it.Run.WorkItem]) || strings.HasPrefix(it.Summary, "Waiting for the merge of") {
 			continue
 		}
 		out = append(out, fmt.Sprintf("%s %q is running", it.ID, it.Title))
 	}
-	return out
+	// A check or a merge counts whatever the task's cards and words say:
+	// a rebuild must not cut them (T-125).
+	return append(out, f.checksAndMerges()...)
 }
 
 // TellLead gives the Lead a line from rig-roll itself, outside any task,

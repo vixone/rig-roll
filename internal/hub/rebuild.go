@@ -19,6 +19,11 @@ type rebuildNote struct {
 	Factory string `json:"factory"`
 	By      string `json:"by"`
 	At      string `json:"at"`
+	// Auto marks a self-update of auto mode (T-125): after the restart the
+	// team's activity gets one line and the Lead no turn. Newer is how
+	// many commits it brought.
+	Auto  bool `json:"auto,omitempty"`
+	Newer int  `json:"newer,omitempty"`
 }
 
 // noteFresh is how old a note may be and still be told: a build is
@@ -35,6 +40,12 @@ func (h *Hub) SaveRebuildNote(factory string) error {
 		by = f.Lead()
 	}
 	return store.WriteJSON(h.notePath(), rebuildNote{Factory: factory, By: by, At: time.Now().UTC().Format(time.RFC3339)})
+}
+
+// SaveSelfNote says auto mode set the rebuild about to start, for the
+// team of factory, bringing newer commits.
+func (h *Hub) SaveSelfNote(factory string, newer int) error {
+	return store.WriteJSON(h.notePath(), rebuildNote{Factory: factory, By: "auto mode", At: time.Now().UTC().Format(time.RFC3339), Auto: true, Newer: newer})
 }
 
 // DropRebuildNote forgets the note, when the build did not start or failed.
@@ -58,8 +69,20 @@ func (h *Hub) AfterRestart(commit string) {
 	if commit == "" {
 		commit = "an unknown commit"
 	}
-	line := "rig-roll was rebuilt and restarted at " + time.Now().Format("2006-01-02 15:04") + ", now at " + commit + "."
 	f := h.Factory(n.Factory)
+	if n.Auto {
+		line := selfLine(n.Newer, commit)
+		h.mu.Lock()
+		h.rebuilt = line
+		h.mu.Unlock()
+		if f != nil {
+			f.ActivityNote(line)
+		}
+		h.notify()
+		return
+	}
+	line := "rig-roll was rebuilt and restarted at " + time.Now().Format("2006-01-02 15:04") + ", now at " + commit + "."
+
 	name := n.Factory
 	if f != nil {
 		name = f.Name
@@ -71,6 +94,79 @@ func (h *Hub) AfterRestart(commit string) {
 		f.TellLead(line)
 	}
 	h.notify()
+}
+
+// selfLine is the activity's line after a self-update: "rig-roll updated
+// itself: 3 new commits, now at 0123456."
+func selfLine(newer int, commit string) string {
+	n := "1 new commit"
+	if newer != 1 {
+		n = strconv.Itoa(newer) + " new commits"
+	}
+	return "rig-roll updated itself: " + n + ", now at " + commit + "."
+}
+
+// selfUpdate is selfupdate.json: when auto mode last set a self-update. It
+// outlives the restart the self-update makes.
+type selfUpdate struct {
+	At time.Time `json:"at"`
+}
+
+func (h *Hub) selfPath() string { return filepath.Join(h.opt.Home, "selfupdate.json") }
+
+// LastSelfUpdate is when auto mode last set a self-update, or zero.
+func (h *Hub) LastSelfUpdate() time.Time {
+	var s selfUpdate
+	if ok, err := store.ReadJSON(h.selfPath(), &s); !ok || err != nil {
+		return time.Time{}
+	}
+	return s.At
+}
+
+// SaveSelfUpdate keeps when auto mode set a self-update.
+func (h *Hub) SaveSelfUpdate(at time.Time) error {
+	return store.WriteJSON(h.selfPath(), selfUpdate{At: at.UTC()})
+}
+
+// SelfFactory is the team that works on rig-roll's own checkout, or nil.
+func (h *Hub) SelfFactory() *factory.Factory {
+	for _, f := range h.allFactories() {
+		if f.CanRebuild() {
+			return f
+		}
+	}
+	return nil
+}
+
+// Quiet says whether nothing runs or waits to run in any team.
+func (h *Hub) Quiet() bool {
+	for _, f := range h.allFactories() {
+		if !f.Quiet() {
+			return false
+		}
+	}
+	return true
+}
+
+// MergeWaiting says whether a check or a merge runs or waits to run in any
+// team.
+func (h *Hub) MergeWaiting() bool {
+	for _, f := range h.allFactories() {
+		if f.MergeWaiting() {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *Hub) allFactories() []*factory.Factory {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	fs := make([]*factory.Factory, 0, len(h.factories))
+	for _, f := range h.factories {
+		fs = append(fs, f)
+	}
+	return fs
 }
 
 // RebuildNote is the line about the last rebuild a Lead asked for, or "".
