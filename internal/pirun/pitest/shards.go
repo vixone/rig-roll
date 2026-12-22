@@ -20,9 +20,14 @@ import (
 //
 // RIGROLL_TEST_PROCS sets the number of copies; 1 switches the split off.
 // Without it, half the processors are used, at most 8.
+//
+// Every copy takes one of the machine's test places first (slots_unix.go),
+// so several runs at once queue instead of overloading the machine.
+// RIGROLL_TEST_SLOTS sets the number of places; without it, as above.
 
 const (
 	procsEnv = "RIGROLL_TEST_PROCS"
+	slotsEnv = "RIGROLL_TEST_SLOTS"
 	shardEnv = "RIGROLL_TEST_SHARD" // "list", or the number of a copy
 	fakeEnv  = "RIGROLL_TEST_FAKEPI"
 
@@ -35,8 +40,14 @@ const (
 )
 
 // procs is the number of copies to run.
-func procs() int {
-	if v := os.Getenv(procsEnv); v != "" {
+func procs() int { return countFrom(procsEnv) }
+
+// slots is the number of test copies the machine runs at once, over every
+// run on it.
+func slots() int { return countFrom(slotsEnv) }
+
+func countFrom(env string) int {
+	if v := os.Getenv(env); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 1 {
 			return n
 		}
@@ -115,7 +126,9 @@ func runSplit(fake string) (code int, split bool) {
 			cmd.Env = append(os.Environ(), shardEnv+"="+strconv.Itoa(i+1), fakeEnv+"="+fake)
 			var out bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &out, &out
+			release := takeSlot()
 			err := cmd.Run()
+			release()
 			mu.Lock()
 			defer mu.Unlock()
 			os.Stdout.Write(withoutVerdict(out.Bytes()))
