@@ -488,6 +488,7 @@ func (f *Factory) Close() {
 	f.saveState()
 	f.shut = true
 	f.mu.Unlock()
+	f.log.close()
 }
 
 // Reload reads the factory's definition again after a settings edit.
@@ -569,6 +570,15 @@ type eventLog struct {
 	// not make the seat's file in agents/ again.
 	fileMu  sync.Mutex
 	retired map[string]string
+	shut    bool // the factory has closed: its files are no longer written
+}
+
+// close ends the writing of events to files: a goroutine that finishes after
+// Close writes nothing.
+func (l *eventLog) close() {
+	l.fileMu.Lock()
+	l.shut = true
+	l.fileMu.Unlock()
 }
 
 // retire runs move, which moves a member's files into dir, while no event is
@@ -632,7 +642,9 @@ func (l *eventLog) add(e Event) Event {
 		if to := l.retired[e.Member]; to != "" {
 			dir = to
 		}
-		store.Append(filepath.Join(dir, e.Member+".events.jsonl"), e)
+		if !l.shut {
+			store.Append(filepath.Join(dir, e.Member+".events.jsonl"), e)
+		}
 		l.fileMu.Unlock()
 	}
 	return e

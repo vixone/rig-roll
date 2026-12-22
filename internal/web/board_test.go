@@ -49,10 +49,10 @@ func laneOnBoard(t *testing.T, e *env, fid, id string) string {
 // planningTask starts a team whose Analyst takes long over the plan, and
 // says a task: it waits until the Analyst's copy is at work on it, in
 // Planning.
-func planningTask(t *testing.T, more ...pitest.Rule) (*env, string, *factory.Factory) {
+func planningTask(t *testing.T) (*env, string, *factory.Factory) {
 	t.Helper()
 	e := start(t)
-	pitest.Use(t, append([]pitest.Rule{{Match: `Stage "understand"`, Reply: "The plan.", DelayMs: 15000}}, more...)...)
+	pitest.Use(t, pitest.Rule{Match: `Stage "understand"`, Reply: "The plan.", DelayMs: 15000})
 	fid := e.create("Board")
 	if resp, b := e.do("POST", "/api/f/"+fid+"/say", e.origin(), map[string]any{"member": "lead", "text": "Build the parser", "new": true}, nil); resp.StatusCode != 200 {
 		t.Fatalf("say: %d %s", resp.StatusCode, b)
@@ -106,10 +106,7 @@ func TestTheBoardReadHasTheLanesInOrder(t *testing.T) {
 // Rule a on the board: a move that would stop a copy's stage is refused
 // with its own sentence (stops) and changes nothing; with sure it goes.
 func TestRuleAOnTheBoardAMoveThatStopsAStageAsksFirst(t *testing.T) {
-	// The Lead takes its time to route the task on after the move: else,
-	// on a slow machine, the next stage could take a copy for T-1 again
-	// before the test looks.
-	e, fid, f := planningTask(t, pitest.Rule{Match: "Choose where the run goes next", Reply: "NEXT: end", DelayMs: 15000})
+	e, fid, f := planningTask(t)
 	code, out := moveOnBoard(e, fid, "T-1", map[string]any{"lane": "lead", "seen": "planning"})
 	if code != 409 || out["stops"] != true || !strings.Contains(out["error"].(string), "stops Analyst") || !strings.HasSuffix(out["question"].(string), "Move it to Waiting on the Lead anyway?") {
 		t.Fatalf("%d %v", code, out)
@@ -117,21 +114,23 @@ func TestRuleAOnTheBoardAMoveThatStopsAStageAsksFirst(t *testing.T) {
 	if laneOnBoard(t, e, fid, "T-1") != factory.LanePlanning {
 		t.Fatal("the refused move changed the lane")
 	}
-	busy := false
-	for _, task := range f.BusyWith() {
-		busy = busy || task == "T-1"
+	holder := ""
+	for copy, task := range f.BusyWith() {
+		if task == "T-1" {
+			holder = copy
+		}
 	}
-	if !busy {
+	if holder == "" {
 		t.Fatal("the refused move let the copy go")
 	}
 	code, out = moveOnBoard(e, fid, "T-1", map[string]any{"lane": "lead", "seen": "planning", "sure": true})
 	if code != 200 || !strings.Contains(out["result"].(string), "was stopped") {
 		t.Fatalf("%d %v", code, out)
 	}
-	for _, task := range f.BusyWith() {
-		if task == "T-1" {
-			t.Fatal("the copy still holds the task")
-		}
+	// Only the Analyst's copy: understand has one way on, so the run may
+	// have gone on to build already, with the Builder on T-1.
+	if f.BusyWith()[holder] == "T-1" {
+		t.Fatal("the copy still holds the task")
 	}
 }
 

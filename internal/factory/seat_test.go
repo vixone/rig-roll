@@ -143,6 +143,22 @@ func TestALateEventOfARemovedSeatFollowsItsFiles(t *testing.T) {
 	}
 }
 
+// An event that comes after Close writes nothing, as state and items do not.
+func TestAnEventAfterCloseIsNotWritten(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	pitest.Use(t)
+	f := open(t, dir)
+	f.emit(Event{Kind: "note", Member: "builder", Text: "while open"})
+	f.Close()
+	file := filepath.Join(dir, ".rig-roll", "agents", "builder.events.jsonl")
+	if b, _ := os.ReadFile(file); !strings.Contains(string(b), "while open") {
+		t.Fatalf("before Close: %q", b)
+	}
+	os.Remove(file)
+	f.emit(Event{Kind: "note", Member: "builder", Text: "late"})
+	gone(t, file)
+}
+
 // A seat that is no near-copy keeps its notes in the retired folder.
 func TestRemoveASeatThatIsNoNearCopy(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement", "helper:verify")
