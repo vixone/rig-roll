@@ -235,8 +235,11 @@ func (f *Factory) loop() {
 // nextRunnable picks the next conversation to work on. A task that has
 // started goes first, whatever its place: it needs no free place, so work
 // begun is finished before more is begun. A task that has not started
-// begins only while fewer tasks are open than may run side by side
-// (openTasks, slots), in the order of the line. Neither starts while a
+// begins only while fewer tasks have not got past the limit seat than its
+// highest, and no later seat has more than twice its highest waiting for
+// it (newTaskHold, place.go: an idle Builder takes the next task, but
+// begun work does not pile up in front of the Reviewer), in the order of
+// the line. Neither starts while a
 // rebuild drains the factory, or past today's spend limit.
 func (f *Factory) nextRunnable() string {
 	f.mu.Lock()
@@ -254,7 +257,8 @@ func (f *Factory) nextRunnable() string {
 		}
 		return ""
 	}
-	room := f.openTasks() < f.slots()
+	_, _, held := f.newTaskHold(0)
+	room := !held
 	for _, begun := range []bool{true, false} {
 		if !begun && !room {
 			return ""
