@@ -329,6 +329,30 @@ body.dragging .lane.ok.over { background: rgba(125,183,255,.14); outline-style: 
 <main class="board" id="board">
   <svg id="links" aria-hidden="true"></svg>
 
+  <section class="lane rail" data-lane="backlog">
+    <header>
+      <button class="fold" type="button" aria-expanded="false" title="Open or fold this lane">
+        <span>Backlog</span>
+        <span class="n"></span>
+      </button>
+      <p class="acts">You or the Lead. Click the name to fold</p>
+    </header>
+    <div class="stack">
+      <article class="card" draggable="true" tabindex="0" data-id="T-90">
+        <div class="row">
+          <span class="id mono">T-90</span>
+          <span class="age">3 days here</span>
+        </div>
+        <h3>Board: a filter by member</h3>
+        <p class="who">
+          <i class="dot"></i>
+          You or the Lead
+        </p>
+        <p class="why">In the Backlog, kept for later. Move it to Waiting to start it.</p>
+      </article>
+    </div>
+  </section>
+
   <section class="lane" data-lane="waiting">
     <header>
       <h2>
@@ -726,10 +750,11 @@ body.dragging .lane.ok.over { background: rgba(125,183,255,.14); outline-style: 
 </footer>
 
 <script>
-const NAMES = { waiting: 'Waiting to start', blocked: 'Blocked', planning: 'Planning', building: 'Building', reviewing: 'Reviewing', lead: 'Waiting on the Lead', owner: 'Waiting on you', merging: 'Merging and check', done: 'Done', stopped: 'Stopped' };
+const NAMES = { backlog: 'Backlog', waiting: 'Waiting to start', blocked: 'Blocked', planning: 'Planning', building: 'Building', reviewing: 'Reviewing', lead: 'Waiting on the Lead', owner: 'Waiting on you', merging: 'Merging and check', done: 'Done', stopped: 'Stopped' };
 const WORK = ['planning', 'building', 'reviewing'];
 const ALLOW = {
-  waiting: ['blocked', ...WORK, 'lead', 'stopped'],
+  backlog: ['waiting', 'done'],
+  waiting: ['backlog', 'blocked', ...WORK, 'lead', 'stopped'],
   blocked: ['waiting', 'stopped'],
   planning: [...WORK, 'lead', 'owner', 'merging', 'stopped'],
   building: [...WORK, 'lead', 'owner', 'merging', 'stopped'],
@@ -737,10 +762,11 @@ const ALLOW = {
   lead: [...WORK, 'owner', 'merging', 'done', 'stopped'],
   owner: [...WORK, 'lead', 'merging', 'waiting', 'stopped'],
   merging: ['done', 'building', 'owner', 'stopped'],
-  stopped: ['waiting', 'blocked', 'done'],
+  stopped: ['backlog', 'waiting', 'blocked', 'done'],
   done: ['waiting']
 };
 const AFTER = {
+  backlog: ['', 'You or the Lead', 'Moved here by you. Kept for later'],
   waiting: ['', 'rig-roll', 'Moved here by you. Starts when a copy is free'],
   blocked: ['', 'rig-roll', 'Moved here by you'],
   planning: ['analyst', 'Analyst', 'Moved here by you. The plan starts again'],

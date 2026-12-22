@@ -26,6 +26,7 @@ import (
 
 // The lanes, in the board's order.
 const (
+	LaneBacklog   = "backlog"
 	LaneWaiting   = "waiting"
 	LaneBlocked   = "blocked"
 	LanePlanning  = "planning"
@@ -39,10 +40,10 @@ const (
 )
 
 // Lanes are every lane, in the board's order.
-var Lanes = []string{LaneWaiting, LaneBlocked, LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneMerging, LaneDone, LaneStopped}
+var Lanes = []string{LaneBacklog, LaneWaiting, LaneBlocked, LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneMerging, LaneDone, LaneStopped}
 
 var laneNames = map[string]string{
-	LaneWaiting: "Waiting to start", LaneBlocked: "Blocked by another task", LanePlanning: "Planning",
+	LaneBacklog: "Backlog", LaneWaiting: "Waiting to start", LaneBlocked: "Blocked by another task", LanePlanning: "Planning",
 	LaneBuilding: "Building", LaneReviewing: "Reviewing", LaneLead: "Waiting on the Lead",
 	LaneOwner: "Waiting on the owner", LaneMerging: "Merging and check", LaneDone: "Done", LaneStopped: "Stopped",
 }
@@ -59,9 +60,12 @@ var workLanes = []string{LanePlanning, LaneBuilding, LaneReviewing}
 
 // laneMoves is the table of allowed moves (§3, with the additions of §9 n).
 // Done has none: a finished task stays finished, and more work on it is a
-// new task (T-100). Stopped may still go back to Waiting.
+// new task (T-100). Stopped may still go back to Waiting. Backlog (T-147,
+// flow design §6) is only entered and left by hand: from Waiting while
+// nothing has started (handMove), and from Stopped.
 var laneMoves = map[string][]string{
-	LaneWaiting:   {LaneBlocked, LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneStopped},
+	LaneBacklog:   {LaneWaiting, LaneDone},
+	LaneWaiting:   {LaneBacklog, LaneBlocked, LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneStopped},
 	LaneBlocked:   {LaneWaiting, LaneOwner, LaneStopped},
 	LanePlanning:  {LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneMerging, LaneStopped},
 	LaneBuilding:  {LanePlanning, LaneReviewing, LaneLead, LaneOwner, LaneMerging, LaneStopped},
@@ -69,7 +73,7 @@ var laneMoves = map[string][]string{
 	LaneLead:      {LanePlanning, LaneBuilding, LaneReviewing, LaneOwner, LaneMerging, LaneDone, LaneStopped},
 	LaneOwner:     {LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneMerging, LaneWaiting, LaneStopped},
 	LaneMerging:   {LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneDone, LaneStopped},
-	LaneStopped:   {LaneWaiting, LaneBlocked, LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneMerging, LaneDone},
+	LaneStopped:   {LaneBacklog, LaneWaiting, LaneBlocked, LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneMerging, LaneDone},
 	LaneDone:      {},
 }
 
@@ -160,6 +164,8 @@ func (f *Factory) laneNow(it *Item) string {
 		return def
 	}
 	switch {
+	case inBacklog(it):
+		return LaneBacklog
 	case r.Paused == "blocked":
 		return LaneBlocked
 	case r.Paused == "stopped" || r.Paused == "declined":
@@ -257,7 +263,7 @@ func (f *Factory) ownerOf(it *Item, lane string) string {
 		return f.def.Foreman
 	case LaneOwner, LaneStopped:
 		return "you"
-	case LaneDone:
+	case LaneDone, LaneBacklog:
 		return ""
 	}
 	return "rig-roll"
@@ -297,6 +303,9 @@ func (f *Factory) logMove(l MoveLine) {
 // has checked the table, holds f.mu and saves the item.
 func (f *Factory) shift(it *Item, to, who, why string) {
 	from := it.Lane
+	if from == LaneBacklog {
+		it.Parked += ageOf(it.LaneAt, time.Now())
+	}
 	it.Lane, it.LaneWhy, it.LaneAt = to, clip(why, 300), now()
 	it.LaneOwner = f.ownerOf(it, to)
 	it.Gen++
@@ -579,6 +588,14 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 		}
 		return "", nil, fmt.Errorf("%s cannot go from %s to %s. From %s it can go to: %s.", id, LaneName(from), LaneName(to), LaneName(from), strings.Join(can, ", "))
 	}
+	if to == LaneBacklog {
+		switch {
+		case from == LaneWaiting && !unstarted(it) || f.isActive(id) && from != LaneStopped:
+			return "", nil, fmt.Errorf("%s has started, so it cannot go to the Backlog. Stop it first: a stopped task can go there, and its branch is kept.", id)
+		case f.isActive(id) || f.stopping(id):
+			return "", nil, fmt.Errorf("%s is still stopping. Move it to the Backlog when that has ended.", id)
+		}
+	}
 	stage := ""
 	if workLane(to) {
 		var err error
@@ -720,12 +737,12 @@ func (f *Factory) leaveLane(it *Item, from, to, who, stage string) []*Member {
 	if to != LaneStopped {
 		r.WorkItem = ""
 	}
-	if from == LaneOwner || from == LaneLead || from == LaneMerging || to == LaneStopped || to == LaneDone {
+	if from == LaneOwner || from == LaneLead || from == LaneMerging || to == LaneStopped || to == LaneDone || to == LaneBacklog {
 		for _, d := range it.Decisions {
 			if d.Answer != "" || d.Withdrawn {
 				continue
 			}
-			if runKinds[d.Kind] || (to == LaneStopped || to == LaneDone) && d.Kind != "link" {
+			if runKinds[d.Kind] || (to == LaneStopped || to == LaneDone || to == LaneBacklog) && d.Kind != "link" {
 				d.Answer, d.Text, d.By, d.AnsweredAt = "other", "Moved by hand", who, now()
 				d.Used, d.Withdrawn = true, true
 			}
@@ -787,6 +804,15 @@ func (f *Factory) seatRun(it *Item, from, to, who, stage, need string) {
 	}
 	note := fmt.Sprintf("You were moved here by %s.", map[string]string{"owner": "the owner", "lead": "the Lead"}[who])
 	switch to {
+	case LaneBacklog:
+		r.Paused = "backlog"
+		it.State, it.Ended = "open", ""
+		it.Summary = backlogText
+		if it.Branch != "" {
+			it.Summary += " Its work so far stays on the branch " + it.Branch + "."
+		}
+		f.dequeue(it.ID)
+		f.dropWork(it)
 	case LaneWaiting:
 		open()
 		switch {
@@ -798,6 +824,12 @@ func (f *Factory) seatRun(it *Item, from, to, who, stage, need string) {
 			r.Notes = append(r.Notes, "This task was moved back to the start by "+by+". Go on from what is on the branch.")
 		}
 		it.Summary = "Moved to the start by " + by + "."
+		if from == LaneBacklog && !started(it) {
+			// A new task like any other: the line says when it starts.
+			if it.Summary = f.queuedText(); it.Summary == "" {
+				it.Summary = "Starting."
+			}
+		}
 		f.enqueue(it.ID)
 	case LaneBlocked:
 		open()
@@ -1102,7 +1134,7 @@ func (f *Factory) leadStale(task string) string {
 func (f *Factory) watchOnce() {
 	var ids []string
 	for id, it := range f.items {
-		if it.Kind == "conversation" && it.Run != nil && it.Lane != "" && it.Lane != LaneDone && it.Lane != LaneStopped {
+		if it.Kind == "conversation" && it.Run != nil && it.Lane != "" && it.Lane != LaneDone && it.Lane != LaneStopped && it.Lane != LaneBacklog {
 			ids = append(ids, id)
 		}
 	}
