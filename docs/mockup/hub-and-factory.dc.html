@@ -257,7 +257,6 @@ New factory
 <sc-if value="{{ scaleShown }}" hint-placeholder-val="{{ true }}">
 <button class="hv" onClick="{{ openScale }}" title="{{ scaleHint }}" style="max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid {{ scaleBorder }}; color: {{ scaleColor }}; background: {{ scaleBg }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ scaleText }}</button>
 </sc-if>
-<button class="hv" onClick="{{ openMission }}" title="{{ missionHint }}" style="max-width: 360px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; border: 1px solid rgba(74,222,128,.5); color: #4ADE80; background: rgba(74,222,128,.12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ missionText }}</button>
 <sc-if value="{{ heldShown }}" hint-placeholder-val="{{ true }}">
 <button class="hv" title="{{ heldText }}" style="max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ heldText }}</button>
 </sc-if>
@@ -1752,9 +1751,6 @@ goHome: () => this.setState({ view: 'home' }),
 
 factoryName: fac.name,
 openScale: () => this.setState({ settings: 'scale' }),
-openMission: () => this.setState({ settings: 'factory' }),
-missionText: 'Mission: rig-roll hub (mission-vuhq)',
-missionHint: 'The mission in focus is mission-vuhq: rig-roll hub. Every member reads it in the mission store. Click to change it in Settings. With none set the sign reads "No mission in focus" (grey); without mx, "Mission: off (mx not found)" (amber).',
 scaleText: fac.fresh ? 'Scaling: on · 2 of 6 copies' : 'Scaling: on, held by the team cap of 6 · 6 of 6 copies',
 scaleHint: fac.fresh ? 'rig-roll starts and stops copies of Builder and Reviewer by the work waiting, within each role\'s lowest and highest.' : 'Waiting for Reviewer: the team is at its cap of 6 copies. Raise it in Factory config, or it goes on when a copy is free.',
 scaleBorder: fac.fresh ? 'rgba(74,222,128,.5)' : 'rgba(251,191,36,.5)', scaleColor: fac.fresh ? '#4ADE80' : '#FCD34D', scaleBg: fac.fresh ? 'rgba(74,222,128,.12)' : 'rgba(251,191,36,.12)',
