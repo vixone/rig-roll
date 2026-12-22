@@ -92,7 +92,7 @@ func TestTheBoardReadHasTheLanesInOrder(t *testing.T) {
 		t.Fatalf("tasks %+v", b.Tasks)
 	}
 	c := b.Tasks[0]
-	if b.Lanes[2].Acts != "The Analyst" || b.Lanes[3].Acts != "The Builder" || b.Lanes[4].Acts != "The Reviewer" {
+	if b.Lanes[0].Acts != "You or the Lead" || b.Lanes[3].Acts != "The Analyst" || b.Lanes[4].Acts != "The Builder" || b.Lanes[5].Acts != "The Reviewer" {
 		t.Fatalf("who acts: %+v", b.Lanes)
 	}
 	if c.ID != "T-1" || c.Title == "" || c.Why == "" || c.Since == "" || !strings.HasPrefix(c.Owner, "Analyst") {
@@ -203,5 +203,42 @@ func TestTheBoardMoveNeedsThePagesOrigin(t *testing.T) {
 	}
 	if laneOnBoard(t, e, fid, "T-1") != factory.LanePlanning {
 		t.Fatal("a refused request moved the task")
+	}
+}
+
+// A task goes to the Backlog from the Lead's tools and from the page's
+// new-task box; the owner's move on the board brings it out.
+func TestATaskIsCreatedInTheBacklogFromTheToolAndThePage(t *testing.T) {
+	e := startLead(t)
+	if out := e.lead("task_create", map[string]any{"text": "An idea.", "lane": "backlog"}); !strings.Contains(out, "In the Backlog") {
+		t.Fatalf("task_create: %s", out)
+	}
+	e.lead("team_task", map[string]any{"action": "create", "text": "Another idea.", "lane": "backlog", "reason": "later"})
+	resp, b := e.do("POST", "/api/f/"+e.id+"/say", e.origin(), map[string]any{"member": "lead", "text": "From the page", "new": true, "later": true}, nil)
+	if resp.StatusCode != 200 || !strings.Contains(string(b), "T-3") {
+		t.Fatalf("say: %d %s", resp.StatusCode, b)
+	}
+	for _, id := range []string{"T-1", "T-2", "T-3"} {
+		if l := laneOnBoard(t, e.env, e.id, id); l != factory.LaneBacklog {
+			t.Fatalf("%s is in %q", id, l)
+		}
+	}
+	if out := e.lead("task_list", map[string]any{}); !strings.Contains(out, "Backlog: 3 tasks, the oldest less than a day") || strings.Contains(out, "Another idea") {
+		t.Fatalf("task_list: %s", out)
+	}
+	if out := e.lead("task_list", map[string]any{"backlog": true}); !strings.Contains(out, "Another idea") {
+		t.Fatalf("task_list with backlog: %s", out)
+	}
+	if out := e.lead("team_read", map[string]any{"what": "tasks"}); strings.Contains(out, "Another idea") || !strings.Contains(out, "Backlog: 3 tasks") {
+		t.Fatalf("team_read: %s", out)
+	}
+	if code, out := moveOnBoard(e.env, e.id, "T-3", map[string]any{"lane": "building", "seen": "backlog"}); code != 409 {
+		t.Fatalf("to building: %d %v", code, out)
+	}
+	if code, out := moveOnBoard(e.env, e.id, "T-3", map[string]any{"lane": "waiting", "seen": "backlog"}); code != 200 {
+		t.Fatalf("to waiting: %d %v", code, out)
+	}
+	if l := laneOnBoard(t, e.env, e.id, "T-1"); l != factory.LaneBacklog {
+		t.Fatalf("T-1 left the Backlog: %s", l)
 	}
 }

@@ -24,6 +24,7 @@ const (
 	PhaseGoesOn     = "goes-on"     // started and ready: it goes on before any new task
 	PhaseNotStarted = "not-started" // waiting in line to begin
 	PhaseStopped    = "stopped"     // stopped, or stuck; nothing runs it by itself
+	PhaseBacklog    = "backlog"     // kept for later; not open, not in line
 )
 
 // TaskPlace is where one open task stands.
@@ -41,9 +42,10 @@ func started(it *Item) bool {
 	return it != nil && it.Run != nil && it.Run.Step != "start"
 }
 
-// openTask says whether a task is a conversation that is not finished.
+// openTask says whether a task is a conversation that is not finished. One
+// in the Backlog is not open yet.
 func openTask(it *Item) bool {
-	return it != nil && it.Kind == "conversation" && it.Run != nil && it.State != "done" && it.Run.Step != "done"
+	return it != nil && it.Kind == "conversation" && it.Run != nil && it.State != "done" && it.Run.Step != "done" && !inBacklog(it)
 }
 
 // teamOwes says whether a started task that is not being driven waits for

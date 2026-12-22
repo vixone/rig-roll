@@ -3,7 +3,6 @@ package factory
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -19,9 +18,6 @@ import (
 // caller sets the check and answers T-1's card.
 func waitingMerges(t *testing.T, words []string, files map[string][2]string) (*Factory, string) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the check commands here are for sh")
-	}
 	// One Builder: the tasks reach the merge, and the line, in their order.
 	dir := project(t, buildOnly, "builder:implement")
 	git(t, dir, "checkout", "-q", "-b", "work") // auto mode never merges into main

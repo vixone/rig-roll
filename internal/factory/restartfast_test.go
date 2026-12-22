@@ -3,7 +3,6 @@ package factory
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -15,9 +14,6 @@ import (
 // held Close until it finished. Close now stops the check at once, keeps no
 // result for it, and the check runs again after the restart.
 func TestCloseStopsARunningCheckAndItRunsAgainAfterTheRestart(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the check command here is for sh")
-	}
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	pitest.Use(t,
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},

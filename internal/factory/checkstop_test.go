@@ -3,7 +3,6 @@ package factory
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"rigroll/internal/pirun/pitest"
@@ -28,7 +27,7 @@ func TestASavedCheckingFlagDoesNotOutliveARestart(t *testing.T) {
 	if got := item(t, f, "T-1"); got.Checking {
 		t.Fatal("Checking is still set after the restart")
 	}
-	if err := f.Recheck("T-1"); err != nil {
+	if _, err := f.Recheck("T-1"); err != nil {
 		t.Fatalf("recheck after the restart: %v", err)
 	}
 	waitFor(t, "the check result", func() bool {
@@ -50,7 +49,7 @@ func TestARecheckCutShortByARestartIsMarked(t *testing.T) {
 		t.Fatalf("a finished check: stopped %v, card check %+v", it.CheckStopped, pending(it).Check)
 	}
 	os.WriteFile(mark, nil, 0o644)
-	if err := f.Recheck("T-1"); err != nil {
+	if _, err := f.Recheck("T-1"); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the recheck to run", func() bool { return f.ChecksRunning() == 1 })
@@ -82,9 +81,6 @@ func TestARecheckCutShortByARestartIsMarked(t *testing.T) {
 // main.
 func cutCheck(t *testing.T, auto, failing bool) *Factory {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the check commands here are for sh")
-	}
 	marks := t.TempDir()
 	hang, fail := filepath.Join(marks, "hang"), filepath.Join(marks, "fail")
 	check := "if [ -f " + hang + " ]; then sleep 60; fi; test ! -f " + fail + " && echo all good"
@@ -103,7 +99,7 @@ func cutCheck(t *testing.T, auto, failing bool) *Factory {
 		autoOn(t, f)
 	}
 	os.WriteFile(hang, nil, 0o644)
-	if err := f.Recheck("T-1"); err != nil {
+	if _, err := f.Recheck("T-1"); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the recheck to run", func() bool { return f.ChecksRunning() == 1 })
@@ -168,14 +164,11 @@ func TestACheckCutByARestartRunsAgain(t *testing.T) {
 
 // While the second run waits or runs, the task's place says so.
 func TestTheSecondRunSaysSo(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the check commands here are for sh")
-	}
 	mark := filepath.Join(t.TempDir(), "hang")
 	check := "if [ -f " + mark + " ]; then sleep 60; fi; echo done"
 	f, dir := checked(t, check)
 	os.WriteFile(mark, nil, 0o644)
-	if err := f.Recheck("T-1"); err != nil {
+	if _, err := f.Recheck("T-1"); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the recheck to run", func() bool { return f.ChecksRunning() == 1 })

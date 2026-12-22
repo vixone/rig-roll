@@ -133,30 +133,36 @@ func TestConflictGoesBackToTheBuilderThenTheReviewer(t *testing.T) {
 	}
 }
 
+// An unclear verdict is not an approval either.
 func TestReviewerRefusesTheResolution(t *testing.T) {
-	f, dir, log, head, _ := conflictRun(t, reviewed, []string{"analyst:spec", "builder:implement", "reviewer:review"}, func(work string) []pitest.Rule {
-		return []pitest.Rule{fixes(work), {Match: reviewBrief, Reply: "The team's line should come first.\nVERDICT: changes needed"}}
-	})
-	d := secondCard(t, f)
-	unchanged(t, dir, head)
-	if n := count(t, log, fixBrief); n != 3 {
-		t.Fatalf("the Builder had %d conflict briefs, want 3", n)
-	}
-	if n := count(t, log, reviewBrief); n != 3 {
-		t.Fatalf("the Reviewer had %d conflict briefs, want 3", n)
-	}
-	b, _ := os.ReadFile(log)
-	if !strings.Contains(string(b), "The team's line should come first.") {
-		t.Fatal("the Builder was not given the Reviewer's words")
-	}
-	warned := false
-	for _, e := range d.Evidence {
-		if strings.HasPrefix(e, "Warning:") && strings.Contains(e, "did not approve") {
-			warned = true
-		}
-	}
-	if !warned {
-		t.Fatalf("no warning on the card: %v", d.Evidence)
+	const words = "The team's line should come first."
+	for _, line := range []string{"VERDICT: changes needed", "VERDICT: ready once T-126 is merged"} {
+		t.Run(line, func(t *testing.T) {
+			f, dir, log, head, _ := conflictRun(t, reviewed, []string{"analyst:spec", "builder:implement", "reviewer:review"}, func(work string) []pitest.Rule {
+				return []pitest.Rule{fixes(work), {Match: reviewBrief, Reply: words + "\n" + line}}
+			})
+			d := secondCard(t, f)
+			unchanged(t, dir, head)
+			if n := count(t, log, fixBrief); n != 3 {
+				t.Fatalf("the Builder had %d conflict briefs, want 3", n)
+			}
+			if n := count(t, log, reviewBrief); n != 3 {
+				t.Fatalf("the Reviewer had %d conflict briefs, want 3", n)
+			}
+			b, _ := os.ReadFile(log)
+			if !strings.Contains(string(b), words) {
+				t.Fatal("the Builder was not given the Reviewer's words")
+			}
+			warned := false
+			for _, e := range d.Evidence {
+				if strings.HasPrefix(e, "Warning:") && strings.Contains(e, "did not approve") {
+					warned = true
+				}
+			}
+			if !warned {
+				t.Fatalf("no warning on the card: %v", d.Evidence)
+			}
+		})
 	}
 }
 

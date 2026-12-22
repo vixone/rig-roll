@@ -335,7 +335,7 @@ func TestLinkingIsOnTheCards(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
 		"'What should happen between these two?'",
-		"api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true })",
+		"api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true, into: tg.into })",
 		"{ prompt: text }",
 		"'Ask me first'", "'Automatic'", "'Remove'",
 		"connector(f, colour)",
@@ -453,7 +453,7 @@ func TestTheStatePillSaysHowATaskEnded(t *testing.T) {
 const cases = [
   { state: 'done', ended: 'merged' }, { state: 'done', ended: 'refused' }, { state: 'done', ended: 'not-merged' },
   { state: 'done', ended: 'nothing-built' }, { state: 'done', ended: 'stopped' }, { state: 'done', ended: 'closed' }, { state: 'done' },
-  { state: 'open', stuck: true }, { state: 'open' },
+  { state: 'open', stuck: true }, { state: 'open' }, { state: 'open', phase: 'backlog' }, { state: 'open', lane: 'backlog' },
   { state: 'waiting', decisions: [{ to: 'lead' }] }, { state: 'waiting', decisions: [{ to: 'lead' }, {}] }, { state: 'waiting', wait: 'lead' },
 ];
 console.log(cases.map((c) => slOf(c)[0] + (slOf(c)[1] === '#FBBF24' ? '!' : '')).join(', '));
@@ -462,7 +462,7 @@ console.log(cases.map((c) => slOf(c)[0] + (slOf(c)[1] === '#FBBF24' ? '!' : ''))
 		t.Fatal("the page has no ENDED words")
 	}
 	js = "const ENDED = " + strings.SplitN(strings.SplitN(src, "const ENDED = ", 2)[1], "\n", 2)[0] + "\n" + js
-	want := "Merged, Not merged!, Not merged!, Nothing built!, Stopped!, Closed!, Done, Not in line!, Open, Waiting on the Lead, Waiting on you, Waiting on the Lead"
+	want := "Merged, Not merged!, Not merged!, Nothing built!, Stopped!, Closed!, Done, Not in line!, Open, Backlog, Backlog, Waiting on the Lead, Waiting on you, Waiting on the Lead"
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
@@ -482,11 +482,11 @@ const S = { edit: { id: 'T-2', title: '<b>x</b>', text: '<img src=x onerror=aler
 const sums = [{ id: 'T-2', queue: 1 }, { id: 'T-3' }];
 const run = { step: 'start' };
 const c = (it) => canEditTask(Object.assign({ id: 'T-2', kind: 'conversation', state: 'open', run }, it), sums);
-console.log([c({}), c({ active: 'running' }), c({ state: 'done' }), c({ branch: 'b' }), c({ run: { step: 'work' } }), c({ run: { step: 'start', paused: 'stopped' } }), c({ run: { step: 'start', log: [{}] } }), c({ id: 'T-3' }), c({ kind: 'work' })].join(' '));
+console.log([c({}), c({ active: 'running' }), c({ state: 'done' }), c({ branch: 'b' }), c({ run: { step: 'work' } }), c({ run: { step: 'start', paused: 'stopped' } }), c({ run: { step: 'start', log: [{}] } }), c({ id: 'T-3' }), c({ kind: 'work' }), c({ id: 'T-3', lane: 'backlog', run: { step: 'start', paused: 'backlog' } }), c({ branch: 'b', lane: 'backlog', run: { step: 'work', paused: 'backlog' } })].join(' '));
 console.log(editForm());
 `
 	out := node(t, js)
-	if !strings.HasPrefix(out, "true false false false false false false false false\n") {
+	if !strings.HasPrefix(out, "true false false false false false false false false true true\n") {
 		t.Fatalf("canEditTask: %s", out)
 	}
 	if !strings.Contains(out, `value="<b>x</b>"`) || !strings.Contains(out, ">Save<") || !strings.Contains(out, ">Cancel<") {

@@ -3,7 +3,6 @@ package factory
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -12,9 +11,6 @@ import (
 
 func checked(t *testing.T, command string) (*Factory, string) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the check commands here are for sh")
-	}
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	pitest.Use(t,
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\nline\n"}},
@@ -71,7 +67,7 @@ func TestFailedCheckNeedsASecondYes(t *testing.T) {
 	// Fix the check and run it again from the card.
 	ok := "true"
 	f.PatchConfig(ConfigPatch{Check: &ok})
-	if err := f.Recheck("T-1"); err != nil {
+	if _, err := f.Recheck("T-1"); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the new check", func() bool { d := pending(item(t, f, "T-1")); return d.Check != nil && d.Check.OK })
@@ -119,9 +115,6 @@ func TestSoloTemplateRuns(t *testing.T) {
 }
 
 func TestMergeCardWarnsWhenTheBranchWasRewritten(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("sh")
-	}
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "second")
 	work := filepath.Join(dir, ".rig-roll", "tasks", "T-1")

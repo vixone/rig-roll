@@ -6,7 +6,7 @@
 // the branch their own checkout is on. rig-roll never pushes.
 //
 // Everything goes through the git command line, without a shell, so it works
-// the same on macOS, Linux and Windows.
+// the same on macOS and Linux.
 package worktree
 
 import (

@@ -403,7 +403,7 @@ func (f *Factory) mergeAhead(it *Item) string {
 	for id, x := range f.items {
 		if holds(x) && !inList(line, id) {
 			for _, d := range x.Decisions {
-				if d.Kind == "merge" && d.Answer == "" {
+				if d.Kind == "merge" && d.Answer == "" && !d.Withdrawn {
 					open = append(open, id)
 					break
 				}

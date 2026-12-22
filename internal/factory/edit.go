@@ -97,6 +97,10 @@ func (f *Factory) editTask(who, id, title, text, add string) (string, error) {
 		f.mu.Unlock()
 		return "Nothing changed: " + id + " already says that.", nil
 	}
+	if inBacklog(it) && started(it) && request != it.Run.Request {
+		// Parked part way: its brief and hand-overs were made from the old words.
+		it.Run.Notes = append(it.Run.Notes, "The request of this task was changed while it was in the Backlog. Where the brief or an earlier hand-over says something else, follow the request.")
+	}
 	it.Edits = append(it.Edits, old)
 	it.Title = newTitle
 	it.Run.Request = request
@@ -108,14 +112,19 @@ func (f *Factory) editTask(who, id, title, text, add string) (string, error) {
 		by = "you"
 	}
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Edited by %s at %s: %s.", by, time.Now().Format("15:04"), strings.Join(what, " and ")), At: at})
+	keeps := "It keeps its place in line"
+	if inBacklog(it) {
+		keeps = "It stays in the Backlog"
+	}
 	f.saveItem(it) // tells the page at once
 	f.mu.Unlock()
-	return fmt.Sprintf("Edited %s: %s. It keeps its place in line, and its first stage gets the new words.", id, strings.Join(what, " and ")), nil
+	return fmt.Sprintf("Edited %s: %s. %s, and its first stage gets the new words.", id, strings.Join(what, " and "), keeps), nil
 }
 
 // canEdit says why a task's text cannot be edited, or nil. A task can be
 // edited while it waits in line and has not started: step start, not
-// paused, no stage run yet. Every refusal but a finished or missing task
+// paused, no stage run yet. Any task in the Backlog can be edited too, one
+// parked there part way as well: nobody works on it. Every refusal but a finished or missing task
 // says started: its title can still change. The caller holds f.mu.
 func (f *Factory) canEdit(id string) (started bool, err error) {
 	it := f.items[id]
@@ -124,6 +133,8 @@ func (f *Factory) canEdit(id string) (started bool, err error) {
 		return false, fmt.Errorf("There is no task %s.", id)
 	case it.State == "done" || it.Run == nil || it.Run.Step == "done" || it.Run.Paused == "closed":
 		return false, fmt.Errorf("%s is finished, so it cannot be edited.", id)
+	case inBacklog(it):
+		return false, nil
 	case f.isActive(id) || it.Run.Step != "start" || len(it.Run.Log) > 0 || it.Branch != "":
 		return true, fmt.Errorf("%s has already started, so its text is locked. Its title can still be changed. Send the change to the member working on it, or stop it.", id)
 	case it.Run.Paused != "":

@@ -31,6 +31,8 @@ func (f *Factory) stuckOf(it *Item) bool {
 			return false // it has its Continue button
 		case "blocked":
 			return false // it waits for the tasks it needs
+		case "backlog":
+			return false // it waits for someone to move it to Waiting
 		case "":
 			if inList(f.st.Queue, it.ID) {
 				return false
@@ -155,7 +157,10 @@ func (f *Factory) closeTask(it *Item, who, reason string) {
 	if it.Branch != "" {
 		kept += " The branch " + it.Branch + " is kept."
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept + " Reopen it to put it back in line.", At: now()})
+	if it.Lane != LaneBacklog { // from there it goes to Done, which is final
+		kept += " Reopen it to put it back in line."
+	}
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept, At: now()})
 	f.dropWork(it)
 	f.dropLeadTurns(it.ID, true)
 	f.free.Broadcast()
@@ -168,7 +173,7 @@ func (f *Factory) closeTask(it *Item, who, reason string) {
 func (f *Factory) notInLine() []string {
 	var ids []string
 	for id, it := range f.items {
-		if it.Kind != "conversation" || it.State == "done" || f.isActive(id) {
+		if it.Kind != "conversation" || it.State == "done" || f.isActive(id) || inBacklog(it) {
 			continue
 		}
 		if inList(f.st.Queue, id) && !f.stuckOf(it) {

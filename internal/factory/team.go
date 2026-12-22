@@ -435,8 +435,18 @@ func (f *Factory) UpdateItem(member, id, state, summary string) (string, error) 
 // CreateTask lets the Lead start a new task, for example to split one
 // message from the owner into several.
 func (f *Factory) CreateTask(member, title, text, about string) (string, error) {
+	return f.CreateTaskIn(member, title, text, about, "")
+}
+
+// CreateTaskIn is CreateTask into a lane: waiting (or "") puts the task in
+// line, backlog keeps it for later.
+func (f *Factory) CreateTaskIn(member, title, text, about, lane string) (string, error) {
 	if member != f.def.Foreman {
 		return "", errors.New("Only the Lead can create tasks.")
+	}
+	lane, err := newTaskLane(lane)
+	if err != nil {
+		return "", err
 	}
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -452,7 +462,7 @@ func (f *Factory) CreateTask(member, title, text, about string) (string, error) 
 			title = strings.SplitN(text, "\n\n", 2)[1]
 		}
 	}
-	id := f.newConversation(text, title, member, nil)
+	id := f.newConversationIn(lane, text, title, member, nil, nil)
 	it, _ := f.Item(id)
 	sum := ""
 	if it != nil {

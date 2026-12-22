@@ -27,7 +27,7 @@ type Run struct {
 	Handover string         `json:"handover,omitempty"`
 	From     string         `json:"from,omitempty"`
 	Visits   map[string]int `json:"visits"`
-	Paused   string         `json:"paused,omitempty"` // decision stopped declined closed
+	Paused   string         `json:"paused,omitempty"` // decision stopped declined closed blocked backlog
 	WorkItem string         `json:"workItem,omitempty"`
 	Notes    []string       `json:"notes,omitempty"` // what the owner said since, for the next prompt
 	Answers  []string       `json:"answers,omitempty"`
@@ -165,6 +165,9 @@ func waitingToStart(s string) bool {
 }
 
 func (f *Factory) enqueue(id string) {
+	if inBacklog(f.items[id]) {
+		return // it waits until someone moves it to Waiting
+	}
 	for _, q := range f.st.Queue {
 		if q == id {
 			return
@@ -226,7 +229,7 @@ func (f *Factory) resumeRuns() {
 	// after those already waiting, even if the queue was not saved in time.
 	var rest []string
 	for id, it := range f.items {
-		if it.Kind == "conversation" && it.Run != nil && it.Run.Step != "done" && it.State != "done" && it.Run.Paused != "closed" {
+		if it.Kind == "conversation" && it.Run != nil && it.Run.Step != "done" && it.State != "done" && it.Run.Paused != "closed" && !inBacklog(it) {
 			rest = append(rest, id)
 		}
 	}
@@ -235,7 +238,7 @@ func (f *Factory) resumeRuns() {
 	q := []string{}
 	for _, id := range append(append([]string{}, f.st.Queue...), rest...) {
 		it := f.items[id]
-		if seen[id] || it == nil || it.Run == nil || it.Run.Step == "done" || it.State == "done" && it.Run.Step != "restart" {
+		if seen[id] || it == nil || it.Run == nil || it.Run.Step == "done" || it.State == "done" && it.Run.Step != "restart" || inBacklog(it) {
 			continue
 		}
 		seen[id] = true

@@ -12,9 +12,10 @@ import (
 // a message about it) goes on from the stage it stopped at.
 
 // stoppable says whether a task can be stopped: a task whose run is not
-// finished. The caller holds f.mu.
+// finished. One in the Backlog has nothing to stop: it is closed. The
+// caller holds f.mu.
 func stoppable(it *Item) bool {
-	return it.Kind == "conversation" && it.Run != nil && it.Run.Step != "done" && it.State != "done"
+	return it.Kind == "conversation" && it.Run != nil && it.Run.Step != "done" && it.State != "done" && !inBacklog(it)
 }
 
 // stoppedByHand says whether the owner or the Lead stopped this task. The

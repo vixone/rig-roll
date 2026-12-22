@@ -454,3 +454,22 @@ func TestAChangedPromptGoesWithTheNextHandover(t *testing.T) {
 		t.Fatalf("first:\n%s\nsecond:\n%s", first, second)
 	}
 }
+
+// Work passed on over a link into the Backlog lands there and is not taken
+// up by the other team.
+func TestALinkIntoTheBacklogKeepsTheWorkForLater(t *testing.T) {
+	h, a, b := twoFactories(t, false)
+	if _, err := h.AddLinkInto("a", "b", "x", false, "later"); err == nil {
+		t.Fatal("a link into later was made")
+	}
+	if _, err := h.AddLinkInto("a", "b", "Write the docs for it.", false, "backlog"); err != nil {
+		t.Fatal(err)
+	}
+	a.Say("lead", "Build the parser", "")
+	waitFor(t, "the handover", func() bool { return said(item(t, a, "T-1"), "Put in B's Backlog as T-1.") })
+	time.Sleep(300 * time.Millisecond)
+	got := item(t, b, "T-1")
+	if got.Lane != factory.LaneBacklog || got.Active != "" || got.Run.Step != "start" || got.Origin == nil {
+		t.Fatalf("lane %s, active %q, step %s", got.Lane, got.Active, got.Run.Step)
+	}
+}
