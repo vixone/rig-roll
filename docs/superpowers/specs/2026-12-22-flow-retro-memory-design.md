@@ -111,6 +111,15 @@ Flow                                   [ Today | 7 days | All ]
   with `team_read`, what `flow`.
 - Before stage times are shown, one known fault is checked: Results shows
   most reviews as under 30 seconds, which is probably a clock fault.
+- Built in T-132 (F1). Cost by seat is over all time whatever the period:
+  spend is kept per seat only as one running total. Median and 9 in 10 are
+  over the stays that ended in the period; Total counts every stay's time
+  inside the period, open ones up to now. Lane time starts at a task's
+  first line in `moves.log`, so tasks from before the log are left out.
+- The clock was checked (T-132): no fault. A review stage really takes
+  10 to 30 seconds (T-127: work item made 18:02:18, hand-over 18:02:32).
+  The Reviewing lane is longer because it also holds rig-roll's check
+  before the review (T-127: 484 s). The page shows lane times only.
 
 ## 5. The Lead's memory: four homes
 
