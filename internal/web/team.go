@@ -327,6 +327,16 @@ func (s *Server) results(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, f.ResultsPage(limit))
 }
 
+// flow is the Flow page: ?period=today, 7d or all (none or a bad value:
+// all), computed on each read from moves.log and the task files.
+func (s *Server) flow(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	reply(w, 200, f.Flow(r.URL.Query().Get("period")))
+}
+
 // decisionLog is the team's decisions log for the page: ?q= words, ?limit=
 // the newest N matches (none or 0: all), with the totals.
 func (s *Server) decisionLog(w http.ResponseWriter, r *http.Request) {
