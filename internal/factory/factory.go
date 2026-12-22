@@ -661,8 +661,30 @@ func (l *eventLog) retire(member, dir string, move func() error) error {
 	return nil
 }
 
+// putBack runs move, which moves a retired member's files back to agents/,
+// while no event is written, and sends the member's later events there too.
+// The undo it returns takes both back.
+func (l *eventLog) putBack(member string, move func() (undo func() error, err error)) (func() error, error) {
+	l.fileMu.Lock()
+	defer l.fileMu.Unlock()
+	undo, err := move()
+	if err != nil {
+		return nil, err
+	}
+	was, had := l.retired[member]
+	delete(l.retired, member)
+	return func() error {
+		l.fileMu.Lock()
+		defer l.fileMu.Unlock()
+		if had {
+			l.retired[member] = was
+		}
+		return undo()
+	}, nil
+}
+
 // restore sends a member's events to its file in agents/ again: the seat is
-// in the team (put back by hand, or its removal failed).
+// in the team (its folder put back by hand, or its removal failed).
 func (l *eventLog) restore(member string) {
 	l.fileMu.Lock()
 	delete(l.retired, member)

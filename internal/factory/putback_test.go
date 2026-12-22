@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"rigroll/internal/pirun/pitest"
 	"rigroll/internal/store"
@@ -403,5 +404,59 @@ func TestTwoRemovalsUnderOneName(t *testing.T) {
 	}
 	if r := roleInfo(t, f, "helper"); r.DisplayName != "Handy" || len(f.Notes("helper")) != 1 {
 		t.Fatalf("the first one: %+v", r)
+	}
+}
+
+// An event that comes while the files move back goes to the seat's log in
+// agents/, not to the retired folder they have just left.
+func TestALateEventDuringAPutBackIsKept(t *testing.T) {
+	dir, f, _ := helperTeam(t)
+	removeSeat(t, f, "helper")
+	t.Cleanup(func() { renameSeat = os.Rename })
+	done := make(chan struct{})
+	renameSeat = func(from, to string) error {
+		err := os.Rename(from, to)
+		if filepath.Base(from) == "worker" { // the last move: the log has left already
+			go func() {
+				defer close(done)
+				f.emit(Event{Kind: "note", Member: "helper", Text: "late words"})
+			}()
+			select {
+			case <-done:
+			case <-time.After(200 * time.Millisecond): // it waits for the moves
+			}
+		}
+		return err
+	}
+	if _, err := f.PutBackSeat("owner", "helper", ""); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+	if n := strings.Count(read(t, filepath.Join(dir, ".rig-roll", "agents", "helper.events.jsonl")), "late words"); n != 1 {
+		t.Fatalf("the seat's log has the late words %d times", n)
+	}
+	gone(t, filepath.Join(dir, ".rig-roll", "retired", "helper"))
+}
+
+// When the put back fails after the moves, late events go to the retired
+// folder again and do not make the seat's file in agents/.
+func TestAnUndonePutBackSendsLateEventsToTheRetiredFolder(t *testing.T) {
+	dir, f, _ := helperTeam(t)
+	removeSeat(t, f, "helper")
+	yaml := filepath.Join(DefDir(dir), "factory.yaml")
+	good := read(t, yaml)
+	if err := os.WriteFile(yaml, []byte("not a factory"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.PutBackSeat("owner", "helper", ""); err == nil {
+		t.Fatal("a put back with a broken factory.yaml went through")
+	}
+	if err := os.WriteFile(yaml, []byte(good), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.emit(Event{Kind: "note", Member: "helper", Text: "late words"})
+	gone(t, filepath.Join(dir, ".rig-roll", "agents", "helper.events.jsonl"))
+	if !strings.Contains(read(t, filepath.Join(dir, ".rig-roll", "retired", "helper", "agents", "helper.events.jsonl")), "late words") {
+		t.Fatal("the late words are lost")
 	}
 }
