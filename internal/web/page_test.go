@@ -510,7 +510,8 @@ function h(tag, props, ...kids) {
 
 func TestResultsShowOneLinePerTaskAndOpenOnClick(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
+	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "resCols") + fn(t, src, "setResults") + `
+const matchMedia = () => ({ matches: false });
 const calls = [];
 function api(m, p) { calls.push(p); return new Promise(() => {}); }
 function render() {} function toast() {} function icon() { return ""; } const I = {};
@@ -575,7 +576,8 @@ func TestSettingsWindowScrollsInside(t *testing.T) {
 
 func TestFailedResultsAreNotAskedForAgainOnEachDraw(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
+	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "resCols") + fn(t, src, "setResults") + `
+const matchMedia = () => ({ matches: false });
 const calls = [], toasts = [];
 let draws = 0;
 function api(m, p) { calls.push(p); return Promise.reject(new Error('The hub is not answering.')); }
@@ -1004,8 +1006,8 @@ const other = { name: 'helper', displayName: 'Helper', statusText: 'Idle', copie
 console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeatText(other)].join(' | '));
 `
 	want := "Off: fixed at 0 copies by you | starts when needed | " +
-		"Remove Builder2? Its copies stop and its tab goes away. Its notes are added to Builder's notes. Its files move to .rig-roll/retired/builder2/; you can put it back from there by hand. | " +
-		"Remove Helper? Its copies stop and its tab goes away. Its notes are kept in the retired folder. Its files move to .rig-roll/retired/helper/; you can put it back from there by hand."
+		"Remove Builder2? Its copies stop and its tab goes away. Its notes are added to Builder's notes. Its files move to .rig-roll/retired/builder2/; you can put it back under Removed seats, here in Members. | " +
+		"Remove Helper? Its copies stop and its tab goes away. Its notes are kept in the retired folder. Its files move to .rig-roll/retired/helper/; you can put it back under Removed seats, here in Members."
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
@@ -1763,7 +1765,7 @@ func TestChatTextLinksItsAddresses(t *testing.T) {
 		"typeof p === 'string' ? linkify(p) :",
 		"color: #9AA6BA' }, linkify(e.text))",
 		"border-radius: 8px' }, linkify(e.text)));",
-		"font-weight: 600' }, linkify(dec.question))",
+		"font-weight: 600' }, linkify(dec.question)",
 		"'overflow-wrap: anywhere' }, linkify(t))",
 	} {
 		if !strings.Contains(src, want) {

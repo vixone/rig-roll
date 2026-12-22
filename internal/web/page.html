@@ -117,6 +117,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .mrow{display:grid;grid-template-columns:120px minmax(0,1fr) 118px 300px;align-items:center;gap:8px 16px;padding:10px 16px}
 .mcell{min-width:0}.mcap{display:none;margin-bottom:4px;font-size:12px;color:#9AA6BA}
+/* Results: a narrower window keeps the room for the task's title. */
+@media (max-width: 1040px){.rs-crit{display:none}}
 .set-navtoggle{display:none}
 @media (max-width: 760px){
 .setwin{flex-direction:column !important}
@@ -445,7 +447,7 @@ const S = {
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
-  atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
+  atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false
 };
 const ROLES = {
@@ -902,6 +904,10 @@ async function removeSeat(mem) {
   if (!confirm(removeSeatText(mem))) return;
   try { const out = await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name)); toast((out && out.result) || (mem.displayName + ' is removed.'), true); loadFactory(); if (S.scale) loadScale(); }
   catch (e) { toast(e.message); }
+}
+async function putBackSeat(r) {
+  try { const out = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/retired/' + encodeURIComponent(r.folder)); toast((out && out.result) || (r.displayName + ' is back.'), true); loadFactory(); if (S.scale) loadScale(); }
+  catch (e) { toast(e.message); loadFactory(); }
 }
 async function sendNow(wait, copy) {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/waiting/' + encodeURIComponent(wait) + '/now', { copy }); loadFactory(); }
@@ -2176,6 +2182,10 @@ function centrePane(mem, lk) {
   const decs = it.decisions || [];
   const dec = decs.find((d) => !d.answer && !d.withdrawn) || (decs.length ? decs[decs.length - 1] : null);
   const pendingDec = dec && !dec.answer && !dec.withdrawn;
+  const r = it.run || {};
+  // Marks show once the run is judged: before that they are of earlier work.
+  const judged = r.step === 'merge' || r.step === 'done';
+  const met = dec && dec.kind === 'merge' ? metWords(dec.criteria) : '';
   const moves = isConv ? lineMoves((S.fac && S.fac.items) || [], it.id) : {};
   const editable = canEditTask(it, (S.fac && S.fac.items) || []);
   const renamable = !editable && canRenameTask(it);
@@ -2205,20 +2215,22 @@ function centrePane(mem, lk) {
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Branch ' + it.branch) : null,
             it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory(it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),
           (it.blocks || []).map((b, i) => {
+            const crit = i === 0 && r.criteria ? criteriaBox(it.id, r.criteria, judged) : null; // under the request
             if (editing && !S.edit.titleOnly && i === 0 && b.who !== 'rig-roll') return null; // the form shows it
             const c = blockColor(b.who);
-            return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+            return [h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
               h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: ' + c },
                 h('span', { style: 'width: 8px; height: 8px; border-radius: 2px; background: ' + c }), nameOf(b.who),
                 h('span', { style: 'font-weight: 400; color: #9AA6BA' }, blockTo(b))),
               b.text ? h('div', { class: 'prose md', style: b.who === 'rig-roll' ? 'font-size: 14px; color: #9AA6BA' : '' }, md(b.text)) : null,
-              (b.files || []).map(fileRow));
+              (b.files || []).map(fileRow)), crit];
           }),
           dec ? h('div', { id: pendingDec ? 'decision-card' : null, style: 'display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 12px; border: 1px solid ' + (pendingDec ? 'rgba(251,191,36,.45)' : '#232C3D') + '; background: #131A27' },
             h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
               h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, decHead(dec, pendingDec, nameOf)),
-              h('h2', { style: 'margin: 0; font-size: 18px; font-weight: 600' }, linkify(dec.question)),
+              h('h2', { style: 'margin: 0; font-size: 18px; font-weight: 600' }, linkify(dec.question), met ? ' ' + met : null),
               pendingDec && dec.to === 'lead' ? h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Auto mode is on, so the Lead decides this for you. You can still answer it yourself.') : null),
+            dec.kind === 'merge' ? criteriaBox(dec.id, dec.criteria, true) : null,
             (dec.evidence || []).length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px' },
               dec.evidence.map((t) => h('li', { style: 'display: flex; gap: 10px; align-items: flex-start; color: #C3CCDA' }, icon(I.check, 16, { stroke: '#9AA6BA', style: 'flex: 0 0 auto; margin-top: 3px' }), h('span', { style: 'overflow-wrap: anywhere' }, linkify(t))))) : null,
             dec.kind === 'merge' ? checkBox(dec, it, pendingDec) : null,
@@ -2240,6 +2252,35 @@ function centrePane(mem, lk) {
               : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
                 h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'lead' ? 'Answered by the Lead: ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')),
                 dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: #93C5FD; font-weight: 500' }, it.summary) : null)) : null))));
+}
+// The marks of a criterion: the glyph, its words for a screen reader and its
+// colour.
+const MARKS = { met: ['●', 'Met', '#4ADE80'], 'not met': ['○', 'Not met', '#F87171'], 'could not verify': ['?', 'Could not verify', '#FBBF24'] };
+// metWords is "Met 2 of 3", or nothing when no criterion was judged.
+function metWords(cs) {
+  cs = cs || [];
+  return cs.some((c) => c.mark) ? 'Met ' + cs.filter((c) => c.mark === 'met').length + ' of ' + cs.length : '';
+}
+// criteriaBox lists a task's criteria, numbered as the Lead names them, each
+// with its mark when marks is true. The reason shows on hover, and under the
+// text once its line is clicked. key keeps two lists of one page apart.
+function criteriaBox(key, cs, marks) {
+  if (!(cs || []).length) return null;
+  const row = 'display: flex; gap: 10px; align-items: flex-start; width: 100%; box-sizing: border-box; padding: 5px 0; border: none; background: transparent; text-align: left; font-size: 14px; line-height: 1.5; color: #D5DCE8';
+  return h('section', { 'aria-label': 'Criteria', style: 'display: flex; flex-direction: column; gap: 4px; min-width: 0' },
+    h('span', { style: 'font-size: 12px; font-weight: 600; color: #9AA6BA' }, 'Criteria'),
+    h('ol', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column' }, cs.map((c, i) => {
+      const m = marks ? MARKS[c.mark] : null, why = m && c.why ? c.why : '';
+      const id = 'crit-' + key + '-' + (i + 1), on = !!(why && S.critOpen[id]);
+      const line = [
+        m ? h('span', { style: 'position: relative; flex: 0 0 14px; text-align: center; font-weight: 600; color: ' + m[2] }, h('span', { 'aria-hidden': 'true' }, m[0]), h('span', { class: 'sr' }, m[1] + ': ')) : null,
+        h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px; line-height: 21px; color: #9AA6BA' }, (i + 1) + '.'),
+        h('span', { style: 'flex: 1; min-width: 0; overflow-wrap: anywhere' }, c.text)];
+      return h('li', { style: 'min-width: 0' },
+        why ? h('button', { id, class: 'hv', title: why, 'aria-expanded': String(on), onclick: () => { S.critOpen[id] = !on; render(); }, style: row + '; border-radius: 6px' }, line, icon(on ? I.down : I.chev, 12, { stroke: '#9AA6BA', style: 'flex: 0 0 auto; margin-top: 5px' }))
+          : h('div', { style: row }, line),
+        on ? h('p', { style: 'margin: 0 0 6px; padding-left: 48px; font-size: 13px; line-height: 1.5; color: #9AA6BA; overflow-wrap: anywhere' }, why) : null);
+    })));
 }
 // decHead is the small heading of a card: who asks, and who it waits on.
 // In auto mode a card the Lead holds waits on the Lead (T-124); one the
@@ -2399,7 +2440,7 @@ function offText(m) { return 'Off: fixed at 0 copies by ' + (m.pin && m.pin.by =
 function removeSeatText(m) {
   return 'Remove ' + m.displayName + '? Its copies stop and its tab goes away. ' +
     (m.nearOf ? 'Its notes are added to ' + m.nearOf + "'s notes. " : 'Its notes are kept in the retired folder. ') +
-    'Its files move to .rig-roll/retired/' + m.name + '/; you can put it back from there by hand.';
+    'Its files move to .rig-roll/retired/' + m.name + '/; you can put it back under Removed seats, here in Members.';
 }
 // One copy's chip: "Builder-2 · T-31 build", or its state when it has no
 // task. A copy rig-roll started is ready even before its Pi runs (Pi starts
@@ -2878,7 +2919,7 @@ function viewSettings() {
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
     log: ['Decisions log', 'What the team decided and found, newest first, with the reason and the task. The Lead writes each decision when it is made and each finding at the end of a task; every member reads it.'],
-    results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
+    results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check, the criteria met, how often it was sent back and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
     flow: ['Flow', 'Where tasks stand and for how long, what comes back, and what each seat costs. Read only; worked out from the moves log and the task files each time you look.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
   }[page] || ['', ''];
@@ -3233,7 +3274,19 @@ function setMembers() {
         h('div', { class: 'mrow mhead', style: 'padding-top: 8px; padding-bottom: 8px; font-size: 12px; color: #9AA6BA' }, ['Member', 'Model', 'Thinking', 'Copies'].map((x) => h('span', null, x))),
         ms.map(row)),
       h('span', { style: SET_HELP }, models === null ? 'Asking Pi which models it can reach…' : 'The models are the ones Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.')),
+    removedSeats(),
     fallbackRows());
+}
+// removedSeats is Members' list of the seats taken out of the team, each
+// with Put back; there is no such part when none was removed.
+function removedSeats() {
+  const rs = (S.fac && S.fac.removed) || [];
+  if (!rs.length) return null;
+  return h('div', { id: 'removed-seats', style: 'display: flex; flex-direction: column; gap: 8px' },
+    setHead('Removed seats', 'Put back brings a seat back as it was, with its notes, logs, model and bounds. It gets no stage in the blueprint, so it has work only when someone writes to it, until a stage names it.'),
+    h('div', { class: 'sgrp' }, rs.map((r) => setRow({ cls: 'removed-row', label: r.displayName,
+      help: (r.at ? 'Removed ' + new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' · ' : '') + '.rig-roll/retired/' + r.folder + '/',
+      ctl: h('button', { class: 'hv', type: 'button', onclick: () => putBackSeat(r), 'aria-label': 'Put ' + r.displayName + ' (' + r.folder + ') back in the team', style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; white-space: nowrap' }, 'Put back') }))));
 }
 // fallbackUse is what rig-roll last learned of a model's own usage limit,
 // in words.
@@ -3461,6 +3514,11 @@ function loadResults(limit) {
   api('GET', '/api/f/' + encodeURIComponent(fid) + '/results?limit=' + limit).then((p) => { S.results = { fid, limit, rows: p.rows || [], total: p.total || 0, totals: p.totals || {} }; S.resultsLoading = false; render(); }, (e) => { S.resultsLoading = false; S.resultsFailed = true; toast(e.message); render(); });
 }
 function moreLabel(left) { return left > 20 ? 'Show 20 more (' + left + ' left)' : 'Show the last ' + left; }
+// resCols is how many columns of Results show at this width (.rs-crit and
+// .rs-opt hide the others): an opened row that spans more would add empty
+// ones and squeeze the title.
+function resCols() { return matchMedia('(max-width: 760px)').matches ? 4 : matchMedia('(max-width: 1040px)').matches ? 6 : 8; }
+['(max-width: 760px)', '(max-width: 1040px)'].forEach((q) => matchMedia(q).addEventListener('change', () => render()));
 function setResults() {
   const R = S.results;
   // A failed load waits for the owner to try again, so a hub that keeps
@@ -3484,7 +3542,7 @@ function setResults() {
       stat('Average time', dur(n ? T.seconds / n : 0)), stat('Average cost', money(n ? T.cost / n : 0)), stat('Total cost', money(T.cost))),
     h('div', { style: 'border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
       h('table', { style: 'width: 100%; table-layout: fixed; border-collapse: collapse' },
-        h('thead', null, h('tr', null, th('Task', 'auto', null, 'left'), th('Route', '64px', 'rs-opt'), th('Time', '76px', 'rs-opt'), th('Cost', '70px'), th('Check', '70px'), th('Merged', '66px', null, 'right'))),
+        h('thead', null, h('tr', null, th('Task', 'auto', null, 'left'), th('Route', '46px', 'rs-opt'), th('Time', '56px', 'rs-opt'), th('Cost', '52px'), th('Check', '46px'), th('Criteria met', '72px', 'rs-crit'), th('Sent back', '58px', 'rs-crit'), th('Merged', '48px', null, 'right'))),
         h('tbody', null, rows.map((r) => {
           const x = r.result || {}, on = !!open[r.id];
           const line = h('tr', { class: 'hv', onclick: () => { open[r.id] = !open[r.id]; render(); }, style: 'cursor: pointer' + (on ? '; background: #161D2B' : '') },
@@ -3493,12 +3551,14 @@ function setResults() {
                 icon(on ? I.down : I.chev, 12, { stroke: '#9AA6BA', style: 'flex: 0 0 auto' }),
                 h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA' }, r.id),
                 h('span', { class: 'ellip', style: 'min-width: 0' }, r.title))),
-            td(x.route || 'full', 'rs-opt'), td(dur(x.seconds), 'rs-opt'), td(money(x.cost)), td(chk(x.check)), td(x.merged ? 'yes' : 'no'));
+            td(x.route || 'full', 'rs-opt'), td(dur(x.seconds), 'rs-opt'), td(money(x.cost)), td(chk(x.check)), td(x.criteria || '', 'rs-crit'), td(x.sentBack === undefined ? '' : String(x.sentBack), 'rs-crit'), td(x.merged ? 'yes' : 'no'));
           if (!on) return line;
           const st = x.stages || [];
-          return [line, h('tr', null, h('td', { colspan: '6', style: 'padding: 8px 10px 12px 30px; border-bottom: 1px solid #232C3D; background: #0E131D' },
+          return [line, h('tr', null, h('td', { colspan: String(resCols()), style: 'padding: 8px 10px 12px 30px; border-bottom: 1px solid #232C3D; background: #0E131D' },
             h('div', { style: 'display: flex; flex-direction: column; gap: 4px; font-size: 13px' },
               h('span', { style: 'color: #D5DCE8; overflow-wrap: anywhere' }, r.title),
+              // The two columns a narrow window hides.
+              x.sentBack === undefined ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, (x.criteria ? 'Criteria met ' + x.criteria + ' · ' : '') + 'Sent back ' + x.sentBack),
               st.length ? st.map((s) => h('span', { class: 'mono', style: 'font-size: 12px; color: #C3CCDA; overflow-wrap: anywhere' }, s.stage + ' · ' + s.member + ' · ' + shortModel(s.model) + ' · ' + dur(s.seconds)))
                 : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'No stages were recorded.'))))];
         })))),
