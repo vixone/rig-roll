@@ -77,7 +77,7 @@ func TestRemoveANearCopySeat(t *testing.T) {
 	if len(f.Summary().Waiting) != 0 {
 		t.Fatalf("waiting %+v", f.Summary().Waiting)
 	}
-	gone(t, filepath.Join(dir, ".rig-roll", "agents", "builder2.events.jsonl"))
+	gone(t, filepath.Join(dir, ".rig-roll", "logs", "agents", eventsName("builder2", monthOf(""))))
 
 	// A build stage still goes to Builder.
 	f.Say("lead", "Make alpha", "")

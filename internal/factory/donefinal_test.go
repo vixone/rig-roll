@@ -2,7 +2,6 @@ package factory
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -34,7 +33,7 @@ func doneTasks(t *testing.T, f *Factory) (closed, merged string) {
 }
 
 // keepsDone reads what a refusal must leave alone: the task's file and
-// moves.log.
+// the moves log.
 func keepsDone(t *testing.T, f *Factory, id string) func(what string) {
 	t.Helper()
 	read := func() (string, string) {
@@ -42,8 +41,7 @@ func keepsDone(t *testing.T, f *Factory, id string) func(what string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, _ := os.ReadFile(filepath.Join(f.Dir(), "moves.log"))
-		return string(a), string(b)
+		return string(a), movesText(t, f)
 	}
 	file, log := read()
 	snap := snapshot(f)
@@ -54,7 +52,7 @@ func keepsDone(t *testing.T, f *Factory, id string) func(what string) {
 			t.Errorf("%s: %s's file changed", what, id)
 		}
 		if b != log {
-			t.Errorf("%s: moves.log changed", what)
+			t.Errorf("%s: the moves log changed", what)
 		}
 		if snapshot(f) != snap {
 			t.Errorf("%s: the factory's state changed", what)

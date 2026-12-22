@@ -1,7 +1,6 @@
 package factory
 
 import (
-	"bufio"
 	"encoding/json"
 	"errors"
 	"os"
@@ -59,21 +58,32 @@ func hand(t *testing.T, f *Factory, id, to string, o HandMove) {
 
 func moveLines(t *testing.T, f *Factory) []MoveLine {
 	t.Helper()
-	fh, err := os.Open(filepath.Join(f.Dir(), "moves.log"))
-	if err != nil {
-		return nil
-	}
-	defer fh.Close()
 	var out []MoveLine
-	sc := bufio.NewScanner(fh)
-	sc.Buffer(make([]byte, 1<<20), 1<<20)
-	for sc.Scan() {
+	for _, line := range strings.Split(movesText(t, f), "\n") {
 		var l MoveLine
-		if json.Unmarshal(sc.Bytes(), &l) == nil {
+		if json.Unmarshal([]byte(line), &l) == nil {
 			out = append(out, l)
 		}
 	}
 	return out
+}
+
+// movesText is every month of the moves log, one after the other.
+func movesText(t *testing.T, f *Factory) string {
+	t.Helper()
+	files, err := monthFiles(filepath.Join(f.Dir(), "logs"), "moves-", ".jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	for _, p := range files {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out.Write(b)
+	}
+	return out.String()
 }
 
 func movesHave(t *testing.T, f *Factory, part string) bool {
@@ -297,7 +307,7 @@ func TestT62ReplayOneWatchPassAsksAgain(t *testing.T) {
 		t.Fatalf("after one pass: %v %s, lane %s", ok, what, it.Lane)
 	}
 	if !movesHave(t, f, "Repair 1 of 2: no turn of the Lead was asked") {
-		t.Fatal("the repair is not in moves.log")
+		t.Fatal("the repair is not in the moves log")
 	}
 }
 
