@@ -259,7 +259,12 @@ type Factory struct {
 	// scaleQuiet, set with mu held, makes the scaling loop skip its
 	// passes; a test that drives logHolds by hand sets it.
 	scaleQuiet bool
-	defErr     string
+	// scaleMu is held through a whole pass of the scaling loop, the
+	// stopping of copies included, and while a seat is retired: a copy
+	// the loop stops is done with (its last events written) before the
+	// seat's files move away.
+	scaleMu sync.Mutex
+	defErr  string
 	// leadWait is the answer channel of each Lead turn a run waits for;
 	// leadImgs the pictures sent with a turn; leadWake starts the Lead's
 	// queue (leadq.go). Guarded by mu.

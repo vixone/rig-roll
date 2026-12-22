@@ -955,25 +955,42 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 		}
 		return c
 	}
+	// A turn ends in Pi a moment after its last event: a steer can find the
+	// turn over ("not running") and a prompt the turn still on ("already").
+	// Each refusal sends the other kind, a few times at most.
+	typ := "prompt"
 	if working {
-		_, err := p.Call(ctx, cmd("steer"))
-		if err == nil || !strings.Contains(err.Error(), "not running") {
-			return err
-		}
-		// Its turn ended just before the steer arrived: a new prompt then.
-		m.mu.Lock()
-		m.replySide = false
-		m.mu.Unlock()
+		typ = "steer"
 	}
-	resp, err := p.Call(ctx, cmd("prompt"))
-	if err != nil && strings.Contains(err.Error(), "already") {
-		// It started working in the meantime: steer instead.
-		_, err = p.Call(ctx, cmd("steer"))
-		return err
+	var resp pirun.Response
+	var err error
+	for flips := 0; ; flips++ {
+		resp, err = p.Call(ctx, cmd(typ))
+		if err == nil || flips >= 6 {
+			break
+		}
+		if typ == "steer" && strings.Contains(err.Error(), "not running") {
+			// Its turn ended just before the steer arrived: a new prompt then.
+			m.mu.Lock()
+			m.replySide = false
+			m.mu.Unlock()
+			typ = "prompt"
+		} else if typ == "prompt" && strings.Contains(err.Error(), "already") {
+			// It started working in the meantime: steer instead.
+			typ = "steer"
+		} else {
+			break
+		}
+		time.Sleep(time.Duration(flips) * 10 * time.Millisecond)
 	}
 	if err != nil {
-		m.setBusy(false)
+		if typ == "prompt" || !working {
+			m.setBusy(false)
+		}
 		return err
+	}
+	if typ == "steer" {
+		return nil
 	}
 	var d struct{ Disposition string }
 	json.Unmarshal(resp.Data, &d)

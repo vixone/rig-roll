@@ -155,6 +155,8 @@ func (f *Factory) fold(near, into string) error {
 // blueprint and the Lead's member list no longer have it. Nothing is
 // deleted. The Team size log keeps its old lines with the name.
 func (f *Factory) retireSeat(name, into string, raise bool) error {
+	f.scaleMu.Lock() // a pass stopping one of its copies finishes first
+	defer f.scaleMu.Unlock()
 	f.mu.Lock()
 	var stop []*Member
 	if r := f.role(name); r != nil {
