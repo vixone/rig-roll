@@ -7,7 +7,7 @@ import (
 )
 
 // Where each open task stands, in one place: the Lead's task_list, the
-// page's list of tasks and the Team size list all read it, so the three
+// page's list of tasks and the Scaling list all read it, so the three
 // always say the same thing (T-71).
 //
 // A task has started once its run left the "start" step. A started task is
@@ -24,6 +24,7 @@ const (
 	PhaseGoesOn     = "goes-on"     // started and ready: it goes on before any new task
 	PhaseNotStarted = "not-started" // waiting in line to begin
 	PhaseStopped    = "stopped"     // stopped, or stuck; nothing runs it by itself
+	PhaseBacklog    = "backlog"     // kept for later; not open, not in line
 )
 
 // TaskPlace is where one open task stands.
@@ -41,9 +42,10 @@ func started(it *Item) bool {
 	return it != nil && it.Run != nil && it.Run.Step != "start"
 }
 
-// openTask says whether a task is a conversation that is not finished.
+// openTask says whether a task is a conversation that is not finished. One
+// in the Backlog is not open yet.
 func openTask(it *Item) bool {
-	return it != nil && it.Kind == "conversation" && it.Run != nil && it.State != "done" && it.Run.Step != "done"
+	return it != nil && it.Kind == "conversation" && it.Run != nil && it.State != "done" && it.Run.Step != "done" && !inBacklog(it)
 }
 
 // teamOwes says whether a started task that is not being driven waits for
@@ -300,7 +302,10 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 		}
 	case r.Step == "merge" && f.mergeAhead(it) != "":
 		ahead := f.mergeAhead(it)
-		p.Phase, p.Short, p.Text = PhaseWaitsMerge, "Waits for the merge of "+ahead, mergeWait(ahead)
+		p.Phase, p.Short, p.Text = PhaseWaitsMerge, "Waits for the merge of "+ahead, mergeWaitWords(it, ahead)
+		if strings.HasPrefix(p.Text, togetherPrefix) {
+			p.Short = "Checked together"
+		}
 	default:
 		p.Phase, p.Short = PhaseGoesOn, "Goes on next"
 		switch {

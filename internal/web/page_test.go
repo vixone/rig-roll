@@ -91,10 +91,10 @@ func jsString(s string) string {
 	return "`" + r.Replace(s) + "`"
 }
 
-func TestTeamModelsWarnsWhenReviewAndBuildShareAProvider(t *testing.T) {
+func TestMembersWarnsWhenReviewAndBuildShareAProvider(t *testing.T) {
 	src := pageScript(t)
 	if !strings.Contains(src, "reviews on the same provider") {
-		t.Fatal("the warning is gone from Team models")
+		t.Fatal("the warning is gone from Members")
 	}
 }
 
@@ -335,7 +335,7 @@ func TestLinkingIsOnTheCards(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
 		"'What should happen between these two?'",
-		"api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true })",
+		"api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true, into: tg.into })",
 		"{ prompt: text }",
 		"'Ask me first'", "'Automatic'", "'Remove'",
 		"connector(f, colour)",
@@ -453,7 +453,7 @@ func TestTheStatePillSaysHowATaskEnded(t *testing.T) {
 const cases = [
   { state: 'done', ended: 'merged' }, { state: 'done', ended: 'refused' }, { state: 'done', ended: 'not-merged' },
   { state: 'done', ended: 'nothing-built' }, { state: 'done', ended: 'stopped' }, { state: 'done', ended: 'closed' }, { state: 'done' },
-  { state: 'open', stuck: true }, { state: 'open' },
+  { state: 'open', stuck: true }, { state: 'open' }, { state: 'open', phase: 'backlog' }, { state: 'open', lane: 'backlog' },
   { state: 'waiting', decisions: [{ to: 'lead' }] }, { state: 'waiting', decisions: [{ to: 'lead' }, {}] }, { state: 'waiting', wait: 'lead' },
 ];
 console.log(cases.map((c) => slOf(c)[0] + (slOf(c)[1] === '#FBBF24' ? '!' : '')).join(', '));
@@ -462,7 +462,7 @@ console.log(cases.map((c) => slOf(c)[0] + (slOf(c)[1] === '#FBBF24' ? '!' : ''))
 		t.Fatal("the page has no ENDED words")
 	}
 	js = "const ENDED = " + strings.SplitN(strings.SplitN(src, "const ENDED = ", 2)[1], "\n", 2)[0] + "\n" + js
-	want := "Merged, Not merged!, Not merged!, Nothing built!, Stopped!, Closed!, Done, Not in line!, Open, Waiting on the Lead, Waiting on you, Waiting on the Lead"
+	want := "Merged, Not merged!, Not merged!, Nothing built!, Stopped!, Closed!, Done, Not in line!, Open, Backlog, Backlog, Waiting on the Lead, Waiting on you, Waiting on the Lead"
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
@@ -482,11 +482,11 @@ const S = { edit: { id: 'T-2', title: '<b>x</b>', text: '<img src=x onerror=aler
 const sums = [{ id: 'T-2', queue: 1 }, { id: 'T-3' }];
 const run = { step: 'start' };
 const c = (it) => canEditTask(Object.assign({ id: 'T-2', kind: 'conversation', state: 'open', run }, it), sums);
-console.log([c({}), c({ active: 'running' }), c({ state: 'done' }), c({ branch: 'b' }), c({ run: { step: 'work' } }), c({ run: { step: 'start', paused: 'stopped' } }), c({ run: { step: 'start', log: [{}] } }), c({ id: 'T-3' }), c({ kind: 'work' })].join(' '));
+console.log([c({}), c({ active: 'running' }), c({ state: 'done' }), c({ branch: 'b' }), c({ run: { step: 'work' } }), c({ run: { step: 'start', paused: 'stopped' } }), c({ run: { step: 'start', log: [{}] } }), c({ id: 'T-3' }), c({ kind: 'work' }), c({ id: 'T-3', lane: 'backlog', run: { step: 'start', paused: 'backlog' } }), c({ branch: 'b', lane: 'backlog', run: { step: 'work', paused: 'backlog' } })].join(' '));
 console.log(editForm());
 `
 	out := node(t, js)
-	if !strings.HasPrefix(out, "true false false false false false false false false\n") {
+	if !strings.HasPrefix(out, "true false false false false false false false false true true\n") {
 		t.Fatalf("canEditTask: %s", out)
 	}
 	if !strings.Contains(out, `value="<b>x</b>"`) || !strings.Contains(out, ">Save<") || !strings.Contains(out, ">Cancel<") {
@@ -510,7 +510,7 @@ function h(tag, props, ...kids) {
 
 func TestResultsShowOneLinePerTaskAndOpenOnClick(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
+	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
 const calls = [];
 function api(m, p) { calls.push(p); return new Promise(() => {}); }
 function render() {} function toast() {} function icon() { return ""; } const I = {};
@@ -563,7 +563,7 @@ console.log(notesNewestFirst(list).map((n) => n.id).join(' ') + ' | ' + list.map
 
 func TestSettingsWindowScrollsInside(t *testing.T) {
 	src := pageScript(t)
-	for _, want := range []string{"id: 'set-body'", "height: min(760px, 90vh)", "S.settingsTop = true", "document.documentElement.style.overflow"} {
+	for _, want := range []string{"id: 'set-body'", "width: min(1120px, 100%); height: min(820px, 100%)", "S.settingsTop = true", "document.documentElement.style.overflow"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
@@ -575,7 +575,7 @@ func TestSettingsWindowScrollsInside(t *testing.T) {
 
 func TestFailedResultsAreNotAskedForAgainOnEachDraw(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
+	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
 const calls = [], toasts = [];
 let draws = 0;
 function api(m, p) { calls.push(p); return Promise.reject(new Error('The hub is not answering.')); }
@@ -637,11 +637,10 @@ console.log([ids('opus'), ids('opsu'), ids('Opus 4.5'), ids('sonet'), ids('cs45'
 }
 
 // T-75: a model's details have a dot only between the parts there are, the
-// context reads 1M or 1.5M rather than 1000k, and Team models' quick buttons
-// show the provider only where two would read the same.
+// context reads 1M or 1.5M rather than 1000k.
 func TestModelDetailsSizesAndLabels(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "shortModel") + fn(t, src, "modelLabels") + fn(t, src, "tokensText") + fn(t, src, "modelDetails") + `
+	js := fn(t, src, "shortModel") + fn(t, src, "tokensText") + fn(t, src, "modelDetails") + `
 const d = (name, mo) => modelDetails(name, mo).flat().join('');
 console.log([
   d('', { contextWindow: 200000, input: ['text', 'image'] }),
@@ -649,14 +648,13 @@ console.log([
   d('Claude Opus 5', { contextWindow: 1000000 }),
   d(['Claude ', 'Opus'], { input: ['image'] }),
   tokensText(1000000), tokensText(1500000), tokensText(200000), tokensText(999999), tokensText(0),
-  modelLabels(['anthropic/claude-opus-4', 'bedrock/claude-opus-4', 'openai/gpt-5', '']).join(','),
 ].join(' | '));
 `
-	want := "200k · images |  | Claude Opus 5 · 1M | Claude Opus · images | 1M | 1.5M | 200k | 1M | 0k | anthropic/claude-opus-4,bedrock/claude-opus-4,gpt-5,Pi default"
+	want := "200k · images |  | Claude Opus 5 · 1M | Claude Opus · images | 1M | 1.5M | 200k | 1M | 0k"
 	if got := node(t, js); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
-	for _, want := range []string{"modelDetails(markMatch(r.mo.name || '', r.nameIdx), r.mo)", "chipText = modelLabels(chips)", "}, chipText[ci]); })"} {
+	for _, want := range []string{"modelDetails(markMatch(r.mo.name || '', r.nameIdx), r.mo)"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
@@ -810,7 +808,7 @@ console.log(cases.map((m) => scaleStatus(m)).concat([scaleStatus(cases[1], true)
 		"No copy is running. One starts when work comes. rig-roll is deciding. Held by the team cap: 6 of 6 copies run.",
 		"No copy is running. One starts when work comes. rig-roll is deciding, but Lowest and Highest are both 1, so it stays at 1. Raise Highest to let it scale.",
 		"The Lead always runs as one.",
-		"No copy is running. One starts when work comes. Scaling is switched off for the team, so it stays at Lowest (0). The Scaling switch is at the top of Settings, Team size.",
+		"No copy is running. One starts when work comes. Scaling is switched off for the team, so it stays at Lowest (0). The Scaling switch is at the top of Settings, Scaling.",
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -851,7 +849,7 @@ console.log(out.join('\n'));
 		`{"hi":"Highest must be at least 1."}`,
 		`{"hi":"Highest must be at least Lowest."}`,
 		`{"hi":"Type a whole number."}`,
-		`{"n":"The team cap is 6 copies, the Lead included, so at most 5 here. Raise the team cap in Settings, Team size."}`,
+		`{"n":"The team cap is 6 copies, the Lead included, so at most 5 here. Raise the team cap in Settings, Scaling."}`,
 		`{"n":"A fixed number is 0 or more."}`,
 		`{"n":"Type a whole number."}`,
 		`{"note":"The team cap allows at most 5 here, so Highest 9 is never reached."}`,
@@ -870,9 +868,10 @@ console.log(out.join('\n'));
 	}
 }
 
-// The scale control's markup and words: two choices in a radio group, one
-// Save for the whole control, the Lead's one line, and Team size with the
-// switch, the limits and How this works. Its text goes in as text.
+// The scale control's markup and words: two choices in a radio group, no
+// Save button (a change is sent a moment after the last one), the Lead's
+// one line, and Scaling with the switch, the team cap, the idle stop and
+// How this works. Its text goes in as text.
 func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
@@ -883,17 +882,23 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 		"h('span', null, 'depending on how much work waits.')",
 		"'Lowest copies stay up even when idle. Highest is the most rig-roll will start.'",
 		"'Always run',", "'copies until you switch back to ' + SCALE_DECIDES + '.'",
-		"btn('Save', 'Save how many copies of ' + mem.displayName + ' run', () => saveScale(mem), !changed || bad, true)",
-		"'Undo changes'", "'Not saved yet.'", "'Last change: ' + mem.scaleWhy",
+		"soon('scale-' + mem.name, () => {", "&& !scaleBad(now, scaleChecks(now, (S.fac || {}).teamCap || 0))) saveScale(mem); }, 600);",
+		"'Not saved: it is sent once the field above is right.'", "btn('Take it back', 'Take the change back', () => undoScale(mem))",
+		"btn('No', 'No, keep it as it is', () => undoScale(mem))", "'Last change: ' + mem.scaleWhy",
 		"if (e.data && e.data.confirm) S.scaleAsk", "btn('Yes', 'Yes, fix it past Highest', () => saveScale(mem, true))",
 		"'The Lead always runs as one.'", "if (mem.lead) return h('span', { class: 'scale-status'",
-		"board ? null : copyChips(mem, pad),", "openTeamSize(mem.name)", "scaleEditor(m, 'size')",
-		"id: 'scale-switch', checked: !!sg.enabled, onchange: (ev) => patchConfig({ scaling: ev.target.checked })",
+		"board ? null : copyChips(mem, pad),", "openSeatCopies(mem.name)", "scaleEditor(m, 'size')",
+		"setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) })",
 		"'How this works'", "h('details', { id: 'scale-help'", "limitFields(f).map(",
-		"cfgInput('cfg-cap'", "cfgInput('cfg-idle'", "cfgInput('cfg-slow'", "cfgInput('cfg-limit'",
+		"cfgStep({ id: 'cfg-cap'", "cfgStep({ id: 'cfg-idle'", "cfgInput('cfg-slow'", "cfgInput('cfg-limit'",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
+		}
+	}
+	for _, gone := range []string{"btn('Save', 'Save how many copies", "'Undo changes'", "'Not saved yet.'"} {
+		if strings.Contains(src, gone) {
+			t.Errorf("the scale control still has %q", gone)
 		}
 	}
 	if regexp.MustCompile(`innerHTML[^;\n]*(scaleStatus|scaleChoice|scaleWhy|hold\.wait|ask\.text|d\.err|chk\[)`).MatchString(src) {
@@ -930,17 +935,20 @@ func TestThePageNeverSaysPin(t *testing.T) {
 	}
 }
 
-// The top bar's scaling sign opens Team size, Factory config and Team size
-// have the switch, and the sign's words go in as text.
+// The top bar's scaling sign opens Scaling, which has the one switch, and
+// the sign's words go in as text.
 func TestThePageShowsTheScalingSign(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
 		"id: 'scale-sign'", "onclick: () => openSettings('scale')", "f.scaling.text)", "title: f.scaling.hint",
-		"id: 'cfg-scaling'", "patchConfig({ scaling: ev.target.checked })", "id: 'scale-state'", "id: 'scale-switch'",
+		"patchConfig({ scaling: on })", "id: 'scale-state'", "id: 'scale-switch'",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
+	}
+	if strings.Contains(src, "cfg-scaling") || strings.Count(src, "patchConfig({ scaling:") != 1 {
+		t.Error("the Scaling switch is on more than one page")
 	}
 	if regexp.MustCompile(`innerHTML[^;\n]*(scaling\.text|scaling\.hint|sg\.text|sg\.hint)`).MatchString(src) {
 		t.Error("the scaling sign is put in as HTML")
@@ -953,9 +961,9 @@ func TestThePageShowsScaling(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
 		"board ? null : copyChips(mem, pad),", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
-		"['scale', 'Team size']", "case 'scale': return { body: setScale() };", "if (page === 'scale') loadScale();",
+		"['scale', 'Scaling']", "['members', 'Members']", "case 'scale': return { body: setScale() };", "case 'members': return { body: setMembers() };", "if (S.settings === 'scale' || S.settings === 'members') loadScale();",
 		"'/waiting/' + encodeURIComponent(wait) + '/now'",
-		"cfgCap: { teamCap:", "cfgIdle: { idleMinutes:", "cfgSlow: { slowAtPercent:",
+		"patch: (n) => ({ teamCap: n })", "patch: (n) => ({ idleMinutes: n })", "cfgSlow: { slowAtPercent:",
 		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
 	} {
 		if !strings.Contains(src, want) {
@@ -1089,8 +1097,8 @@ func TestNumberFieldsHaveNoBrowserSpinner(t *testing.T) {
 	for _, want := range []string{
 		"const num = (k, label, min, on, max) => numField(",
 		"num('n', 'Fixed number of copies of ' + mem.displayName, '0', fixed, cap > 0 ? String(cap - 1) : null)",
-		"cfgInput('cfg-cap', String(f.teamCap || 6), 'cfgCap', '6', { label: 'Team cap', min: '1' })",
-		"'cfgIdle', '10', { label: 'Stop idle copies after (minutes)', min: '0', step: 'any' })",
+		"cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap || 6, label: 'Team cap', unit: 'copies', min: 1,",
+		"cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: idle, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true,",
 		"'cfgSlow', '80', { label: 'Slow down at (% of the daily limit)', min: '1', max: '100' })",
 		"'cfgLimit', '10', { label: 'Spend limit (USD per day)', min: '0', step: 'any' })",
 		"'cfgHandover', '175000', { label: 'Fresh start at (tokens)', min: '0', buttons: false })",
@@ -1340,59 +1348,62 @@ console.log(r.join(' '));
 	}
 }
 
-// T-74: the reply box says who gets a reply in a task, and it follows the
-// task as its stages change.
-func TestTheReplyBoxSaysWhoGetsIt(t *testing.T) {
+// An open task is a read view (T-134, over T-74's box): under every tab no
+// textarea, Attach, tick box or Send shows below it, while its card keeps
+// Yes / No / Other and the Other field. The Lead with nothing open keeps the
+// new-task box, and send() posts no toLead.
+func TestAnOpenTaskHasNoReplyBox(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "replyTarget") + fn(t, src, "replyHint") + `
-const lead = { name: 'lead', lead: true, displayName: 'Lead', copies: [{ name: 'lead', task: 'T-62', status: 'working', displayName: 'Lead' }] };
-const one = { name: 'reviewer', displayName: 'Reviewer', highest: 1, copies: [{ name: 'reviewer-1', displayName: 'Reviewer-1', status: 'idle' }] };
-const two = { name: 'builder', displayName: 'Builder', highest: 3, copies: [{ name: 'builder-1', displayName: 'Builder-1', status: 'working', task: 'T-9' }, { name: 'builder-2', displayName: 'Builder-2', status: 'idle' }] };
-const it = { id: 'T-62', decisions: [] };
-const say = (sub) => replyHint('T-62', true, replyTarget(sub || it, [lead, one, two]));
-const out = [];
-out.push(say());                                   // nobody works on it
-two.copies[1].task = 'T-62'; two.copies[1].status = 'working';
-out.push(say());                                   // Builder-2 builds it
-out.push(say({ id: 'S-3', parent: 'T-62' }));      // a part of the task open
-two.copies[1].status = 'idle';
-out.push(say());                                   // held, not working
-two.copies[1].status = 'working';
-out.push(say({ id: 'T-62', decisions: [{ id: 'D-1' }] })); // a card waits on the owner
-out.push(say({ id: 'T-62', decisions: [{ id: 'D-1', to: 'lead' }] })); // a card on the Lead
-two.copies[1].task = ''; one.copies[0].task = 'T-62'; one.copies[0].status = 'working';
-out.push(say());                                   // on to the review
-out.push(replyHint('T-62', false, null), replyHint('', true, null));
-console.log(out.join(' | '));
-`
-	want := "Reply in T-62 · goes to the Lead | Reply in T-62 · goes to Builder-2 | Reply in T-62 · goes to Builder-2 | Reply in T-62 · goes to the Lead | Reply in T-62 · goes to the Lead | Reply in T-62 · goes to Builder-2 | Reply in T-62 · goes to Reviewer | Reply in T-62 | Say what you want done."
-	if got := node(t, js); got != want {
-		t.Fatalf("got  %s\nwant %s", got, want)
-	}
-}
-
-// The switch next to Send shows only while a member is the target, and the
-// placeholder then says the Lead.
-func TestTheReplySwitchShowsOnlyForAMember(t *testing.T) {
-	src := pageScript(t)
-	js := tagJS + fn(t, src, "replyTarget") + fn(t, src, "replyHint") + fn(t, src, "replyBox") + `
-const S = { m: 'lead', atts: {}, drafts: {}, toLead: {}, items: { 'T-62': { id: 'T-62' } }, sending: false };
-let mems = [{ name: 'lead', lead: true, copies: [] }];
-function members() { return mems; }
-function attRow() { return ''; } function icon() { return ''; } function addFiles() {} function fitBox() {} function send() {} function render() {}
+	js := tagJS + fn(t, src, "centrePane") + fn(t, src, "decHead") + fn(t, src, "replyBox") + fn(t, src, "send") + `
 const I = {};
-const box = () => replyBox({ lead: true }, {}, 'T-62');
-const a = box();
-mems.push({ name: 'builder', displayName: 'Builder', highest: 1, copies: [{ name: 'builder-1', displayName: 'Builder-1', status: 'working', task: 'T-62' }] });
-const b = box();
-S.toLead['c:lead'] = true;
-const c = box();
-const ph = (x) => /placeholder="([^"]*)"/.exec(x)[1];
-console.log([ph(a), a.includes('To the Lead instead'), ph(b), b.includes('To the Lead instead'), ph(c), c.includes('To the Lead instead')].join(' | '));
+const lead = { name: 'lead', lead: true, displayName: 'Lead', copies: [] };
+const builder = { name: 'builder', displayName: 'Builder', highest: 2, copies: [{ name: 'builder-1', displayName: 'Builder-1', status: 'working', task: 'T-62' }] };
+const S = { m: 'lead', atts: {}, drafts: {}, items: {}, sending: false, otherOpen: true, otherText: '', fac: { items: [] } };
+let openId = '';
+function curOpenId() { return openId; } function members() { return [lead, builder]; }
+function slOf() { return ['Building', '', '']; } function memberLook() { return { color: '', tint: '' }; }
+function blockColor() { return ''; } function blockTo() { return ''; } function nameOf(x) { return x; } function originText() { return ''; }
+function canEditTask() { return false; } function canRenameTask() { return false; } function lineMoves() { return {}; } function stateButton() { return ''; }
+function doneForGood() { return false; } function editForm() { return ''; } function checkBox() { return null; } function filesBox() { return '<files>'; }
+function linkify(x) { return x; } function md(x) { return x; } function icon() { return ''; } function attRow() { return ""; } function fileRow() { return ""; }
+const box = (x) => /<textarea|Attach|type="checkbox"|>Send</.test(x);
+const out = [];
+out.push('nothing open: ' + box(centrePane(lead, { color: '' })));
+S.items['T-62'] = { id: 'T-62', kind: 'conversation', member: 'lead', title: 'Fix it', state: 'open',
+  blocks: [{ who: 'you', text: 'Fix the page' }, { who: 'builder-1', text: 'On it' }],
+  decisions: [{ id: 'D-1', kind: 'approve', question: 'Merge?', files: [{ path: 'a.go', added: 1, removed: 0 }] }] };
+openId = 'T-62';
+for (const m of [lead, builder]) {
+  const v = centrePane(m, { color: '' });
+  out.push(m.name + ' open: ' + box(v) + ' other=' + v.includes('id="other-answer"') + ' yes=' + />Yes</.test(v));
+}
+openId = '';
+const r = replyBox();
+out.push('new box: ' + /placeholder="Say what you want done."/.test(r) + ' ' + r.includes('<textarea') + ' ' + r.includes('Attach') + ' ' + />Send</.test(r) + ' ' + r.includes('To the Lead ' + 'instead'));
+const posts = [];
+function cur() { return lead; } function syncBox() {} function render() {} function toast() {} function loadFactory() {} function loadItem() {} function syncAddress() {}
+const document = { getElementById: () => null };
+async function api(m, p, b) { posts.push(JSON.stringify(b)); return { item: 'T-63' }; }
+S.fid = 'f'; S.open = {}; S.drafts['c:lead'] = 'Build the printer';
+send('reply').then(() => { out.push('posted: ' + posts.join(',')); console.log(out.join('\n')); });
 `
-	want := "Reply in T-62 · goes to the Lead | false | Reply in T-62 · goes to Builder | true | Reply in T-62 · goes to the Lead | true"
+	want := strings.Join([]string{
+		"nothing open: true",
+		"lead open: false other=true yes=true",
+		"builder open: false other=true yes=true",
+		"new box: true true true true false",
+		`posted: {"member":"lead","text":"Build the printer","about":"","new":true,"files":[],"marks":[]}`,
+	}, "\n")
 	if got := node(t, js); got != want {
-		t.Fatalf("got  %s\nwant %s", got, want)
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+	for _, gone := range []string{"replyTarget", "replyHint", "toLead", "reply-lead", "To the Lead " + "instead", "' · goes to '"} {
+		if strings.Contains(src, gone) {
+			t.Errorf("the page still has %s", gone)
+		}
+	}
+	if n := strings.Count(src, "replyBox("); n != 2 || !strings.Contains(src, "!openId && lead ? replyBox() : null") {
+		t.Errorf("replyBox( shows %d times; want its definition and the Lead's call with nothing open", n)
 	}
 }
 
@@ -1480,9 +1491,15 @@ func TestFactoryConfigFieldsHaveLabels(t *testing.T) {
 			t.Errorf("setFactory lacks %q", want)
 		}
 	}
-	for _, id := range []string{"cfg-cap", "cfg-idle", "cfg-slow", "cfg-limit"} {
+	for _, id := range []string{"cfg-slow", "cfg-limit"} {
 		if !strings.Contains(fn(t, src, "limitFields"), "['"+id+"',") {
 			t.Errorf("limitFields lacks %s", id)
+		}
+	}
+	// The team cap and the idle stop are on Scaling, each named by its row's label.
+	for _, id := range []string{"cfg-cap", "cfg-idle"} {
+		if !strings.Contains(fn(t, src, "setScale"), "forId: '"+id+"'") {
+			t.Errorf("setScale has no labelled row for %s", id)
 		}
 	}
 }
@@ -1551,15 +1568,20 @@ func TestTheMergeCardSaysARestartStoppedTheCheck(t *testing.T) {
 const S = { fac: { check: 'go test ./...' }, fid: 'f' };
 console.log(checkBox({}, { id: 'T-1', checkStopped: true }, true));
 console.log('|' + checkBox({ check: { ok: true, command: 'true', seconds: 1, commit: 'abc' } }, { id: 'T-1' }, true));
+console.log('|' + checkBox({}, { id: 'T-1', checking: true, checkStopped: true }, true));
 `
 	out := node(t, js)
-	parts := strings.SplitN(out, "|", 2)
+	parts := strings.SplitN(out, "|", 3)
 	want := "The check was stopped by a restart. Press Run the check again to run it again."
 	if !strings.Contains(parts[0], want) {
 		t.Fatalf("the stopped card lacks the line: %s", parts[0])
 	}
 	if strings.Contains(parts[1], "stopped by a restart") {
 		t.Fatalf("a finished check shows the line: %s", parts[1])
+	}
+	// T-123: while the second run after a restart runs, the card says so.
+	if !strings.Contains(parts[2], "Running the check again after the restart.") || strings.Contains(parts[2], "stopped by a restart") {
+		t.Fatalf("the second run's card: %s", parts[2])
 	}
 }
 

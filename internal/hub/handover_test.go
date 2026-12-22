@@ -10,6 +10,7 @@ import (
 
 	"rigroll/internal/factory"
 	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/worktree"
 )
 
 func TestMain(m *testing.M) { pitest.Main(m) }
@@ -35,7 +36,7 @@ func defined(t *testing.T, withGit bool) string {
 		t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 		for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "."}, {"commit", "-q", "--allow-empty", "-m", "first"}} {
 			cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
-			cmd.Dir = dir
+			cmd.Dir, cmd.Env = dir, worktree.Env()
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("git %v: %v\n%s", args, err, out)
 			}
@@ -451,5 +452,24 @@ func TestAChangedPromptGoesWithTheNextHandover(t *testing.T) {
 	first, second := item(t, b, "T-1").Blocks[0].Text, item(t, b, "T-2").Blocks[0].Text
 	if !strings.Contains(first, "First words.") || !strings.Contains(second, "Second words.") || strings.Contains(second, "First words.") {
 		t.Fatalf("first:\n%s\nsecond:\n%s", first, second)
+	}
+}
+
+// Work passed on over a link into the Backlog lands there and is not taken
+// up by the other team.
+func TestALinkIntoTheBacklogKeepsTheWorkForLater(t *testing.T) {
+	h, a, b := twoFactories(t, false)
+	if _, err := h.AddLinkInto("a", "b", "x", false, "later"); err == nil {
+		t.Fatal("a link into later was made")
+	}
+	if _, err := h.AddLinkInto("a", "b", "Write the docs for it.", false, "backlog"); err != nil {
+		t.Fatal(err)
+	}
+	a.Say("lead", "Build the parser", "")
+	waitFor(t, "the handover", func() bool { return said(item(t, a, "T-1"), "Put in B's Backlog as T-1.") })
+	time.Sleep(300 * time.Millisecond)
+	got := item(t, b, "T-1")
+	if got.Lane != factory.LaneBacklog || got.Active != "" || got.Run.Step != "start" || got.Origin == nil {
+		t.Fatalf("lane %s, active %q, step %s", got.Lane, got.Active, got.Run.Step)
 	}
 }

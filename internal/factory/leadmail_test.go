@@ -114,10 +114,60 @@ func TestChangesNeededGoesBackToBuild(t *testing.T) {
 	}
 }
 
+// A verdict counts only when it stands alone on its line, and the last
+// VERDICT line decides, also when it is unclear.
+func TestAVerdictCountsOnlyAsAWholeLine(t *testing.T) {
+	for _, c := range []struct{ text, want string }{
+		{"VERDICT: ready", "ready"},
+		{"VERDICT: changes needed", "changes needed"},
+		{"VERDICT: ready.", "ready"},
+		{"VERDICT: changes needed.", "changes needed"},
+		{"Verdict: Ready", "ready"},
+		{"verdict: CHANGES NEEDED", "changes needed"},
+		{"**VERDICT:** ready", "ready"},
+		{"**VERDICT**: changes needed", "changes needed"},
+		{"**VERDICT: ready**", "ready"},
+		{"**VERDICT: changes needed.**", "changes needed"},
+		{"VERDICT: **ready**.", "ready"},
+		{"VERDICT: **changes needed**", "changes needed"},
+		{"__VERDICT: ready__", "ready"},
+		{"`VERDICT: ready`", "ready"},
+		{"`VERDICT: changes needed`.", "changes needed"},
+		{"Fine.\r\n\r\n  VERDICT: ready  \r\n", "ready"},
+		{"VERDICT: ready\n\nThe shots are in the folder.", "ready"},
+
+		{"VERDICT: ready once T-126 is merged", ""},
+		{"VERDICT: ready, but a test is missing", ""},
+		{"**VERDICT:** ready, but a test is missing", ""},
+		{"VERDICT: ready. One small thing is left.", ""},
+		{"VERDICT: changes needed: a test is missing", ""},
+		{"VERDICT: not ready", ""},
+		{"VERDICT: readying", ""},
+		{"VERDICT:", ""},
+		{"VERDICT:\nready", ""},
+		{"My VERDICT: ready", ""},
+		{"VERDICT: ready or VERDICT: changes needed", ""},
+
+		{"", ""},
+		{"Looks fine to me.", ""},
+		{"It is ready", ""},
+
+		{"VERDICT: ready\nVERDICT: ready once T-126 is merged", ""},
+		{"VERDICT: changes needed\n\nVERDICT: ready, but look again", ""},
+		{"VERDICT: ready once T-126 is merged\n\nVERDICT: ready", "ready"},
+		{"VERDICT: ready, but look again\nVERDICT: changes needed", "changes needed"},
+		{"VERDICT: ready\nVERDICT: changes needed", "changes needed"},
+	} {
+		if got := verdict(c.text); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.text, got, c.want)
+		}
+	}
+}
+
 // A missing or unclear verdict leaves the choice to the Lead, and the
 // report too.
 func TestAnUnclearVerdictAsksTheLead(t *testing.T) {
-	for _, reply := range []string{"Looks fine to me.", "VERDICT: maybe later"} {
+	for _, reply := range []string{"Looks fine to me.", "VERDICT: maybe later", "VERDICT: ready once T-126 is merged"} {
 		t.Run(reply, func(t *testing.T) {
 			dir := project(t, verdictWays, "builder:implement", "reviewer:review")
 			log := pitest.Use(t, verdictRules(pitest.Rule{Match: `Stage "review"`, Reply: reply})...)
@@ -127,7 +177,7 @@ func TestAnUnclearVerdictAsksTheLead(t *testing.T) {
 			if k := leadKinds(t, log); k["route"] != 1 || k["report"] != 1 {
 				t.Fatalf("Lead turns %v", k)
 			}
-			if !blockBy(it, "lead", "The Lead's report.") || hasBlock(it, "Routed to") {
+			if !blockBy(it, "lead", "The Lead's report.") || hasBlock(it, "Routed to") || hasBlock(it, "Done: ") {
 				t.Fatalf("blocks %+v", it.Blocks)
 			}
 		})

@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -60,9 +59,6 @@ esac
 // the npm package, and gives the skill's folder.
 func fakeImpeccable(t *testing.T) string {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the fake launcher is a shell script")
-	}
 	pi := t.TempDir()
 	old := testPiDir
 	testPiDir = pi

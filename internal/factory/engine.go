@@ -26,7 +26,7 @@ type Run struct {
 	Handover string         `json:"handover,omitempty"`
 	From     string         `json:"from,omitempty"`
 	Visits   map[string]int `json:"visits"`
-	Paused   string         `json:"paused,omitempty"` // decision stopped declined closed
+	Paused   string         `json:"paused,omitempty"` // decision stopped declined closed blocked backlog
 	WorkItem string         `json:"workItem,omitempty"`
 	Notes    []string       `json:"notes,omitempty"` // what the owner said since, for the next prompt
 	Answers  []string       `json:"answers,omitempty"`
@@ -57,6 +57,11 @@ type Run struct {
 	// Criteria are the Lead's acceptance criteria, set when the task
 	// starts (brief.go).
 	Criteria []Criterion `json:"criteria,omitempty"`
+	// SentBack counts how often the Lead sent the task back at its end;
+	// Refused is the merge card's warning when it asked to and rig-roll did
+	// not (accept.go).
+	SentBack int    `json:"sentBack,omitempty"`
+	Refused  string `json:"refused,omitempty"`
 	// Skipped are the stages a move by hand to the merge skipped; the merge
 	// card names them (lanes.go).
 	Skipped []string `json:"skipped,omitempty"`
@@ -65,6 +70,13 @@ type Run struct {
 	// stage still handed over without one, for the merge card (shots.go).
 	ShotAsked   bool `json:"shotAsked,omitempty"`
 	ShotMissing bool `json:"shotMissing,omitempty"`
+	// Together is the tasks whose branches are checked with this one's in
+	// one shared check before their merge cards, in the order they merge;
+	// Solo is the branch's commit for which the task is checked on its own
+	// (its branch clashed in the candidate, or the shared check failed).
+	// See together.go.
+	Together []string `json:"together,omitempty"`
+	Solo     string   `json:"solo,omitempty"`
 }
 
 // ConflictFix is a merge that was refused for a conflict and sent back to
@@ -143,6 +155,9 @@ func waitingToStart(s string) bool {
 }
 
 func (f *Factory) enqueue(id string) {
+	if inBacklog(f.items[id]) {
+		return // it waits until someone moves it to Waiting
+	}
 	for _, q := range f.st.Queue {
 		if q == id {
 			return
@@ -204,7 +219,7 @@ func (f *Factory) resumeRuns() {
 	// after those already waiting, even if the queue was not saved in time.
 	var rest []string
 	for id, it := range f.items {
-		if it.Kind == "conversation" && it.Run != nil && it.Run.Step != "done" && it.State != "done" && it.Run.Paused != "closed" {
+		if it.Kind == "conversation" && it.Run != nil && it.Run.Step != "done" && it.State != "done" && it.Run.Paused != "closed" && !inBacklog(it) {
 			rest = append(rest, id)
 		}
 	}
@@ -213,7 +228,7 @@ func (f *Factory) resumeRuns() {
 	q := []string{}
 	for _, id := range append(append([]string{}, f.st.Queue...), rest...) {
 		it := f.items[id]
-		if seen[id] || it == nil || it.Run == nil || it.Run.Step == "done" || it.State == "done" && it.Run.Step != "restart" {
+		if seen[id] || it == nil || it.Run == nil || it.Run.Step == "done" || it.State == "done" && it.Run.Step != "restart" || inBacklog(it) {
 			continue
 		}
 		seen[id] = true
@@ -299,7 +314,7 @@ func (f *Factory) nextRunnable() string {
 				continue
 			}
 			if ahead := f.mergeAhead(it); ahead != "" {
-				if s := mergeWait(ahead); it.Summary != s {
+				if s := mergeWaitWords(it, ahead); it.Summary != s {
 					it.Summary = s
 					f.saveItem(it)
 				}
@@ -698,7 +713,7 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(it)
 			f.mu.Unlock()
 			f.changed()
-			f.checkBranch(id)
+			f.checkBranch(id, false)
 			f.mu.Lock()
 			if stoppedByHand(it) || f.isClosed() || f.moved(it, g, "check before the review") {
 				// Closed meanwhile (a restart): the check was stopped and
@@ -786,9 +801,9 @@ func (f *Factory) step(id string) (bool, error) {
 			r.Fresh = false
 			r.Paused = "stopped"
 			name := f.memberName(m.Name)
-			text := fmt.Sprintf("%s could not answer %s: %s. Fix the model in Team models, then press Continue.", name, times(stageTries()), why)
+			text := fmt.Sprintf("%s could not answer %s: %s. Fix the model in Settings, Members, then press Continue.", name, times(stageTries()), why)
 			if err == nil {
-				text = fmt.Sprintf("%s sent back an empty answer %s. Fix the model in Team models, then press Continue.", name, times(stageTries()))
+				text = fmt.Sprintf("%s sent back an empty answer %s. Fix the model in Settings, Members, then press Continue.", name, times(stageTries()))
 			}
 			it.Summary = text
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
@@ -816,6 +831,9 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		r.Handover, r.From = reply, who
+		if r.Conflict == nil {
+			r.clearMarks() // they judged the work before this hand-over
+		}
 		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: since(r.Started), Waited: waited})
 		f.keepHandover(it, stage.Name, who, reply)
 		if m.Kind == "implement" && f.git && r.Conflict == nil {
@@ -1039,7 +1057,30 @@ func (f *Factory) step(id string) (bool, error) {
 		return true, nil
 
 	case "report":
-		if text, sum := f.ownReport(it); text != "" {
+		judge := f.judged(it)
+		if judge && f.git {
+			// The criteria are judged with rig-roll's check and the diff; a
+			// check of the same commit is not run again.
+			g := it.Gen
+			f.checkWords(it, "report")
+			f.mu.Unlock()
+			f.checkBranch(id, false)
+			f.mu.Lock()
+			if stoppedByHand(it) || f.isClosed() || f.moved(it, g, "check before the report") {
+				f.mu.Unlock()
+				return false, nil
+			}
+		}
+		text, sum := f.ownReport(it)
+		if judge && text != "" {
+			if marks, all := f.reviewMet(it); all {
+				r.Criteria = marks
+				text += fmt.Sprintf("\n\nCriteria met, by the Reviewer's judgement: %d of %d.", len(marks), len(marks))
+			} else {
+				text = "" // the Lead judges
+			}
+		}
+		if text != "" {
 			// Nothing to judge: rig-roll writes the report itself.
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
 			it.Summary = sum
@@ -1050,6 +1091,10 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		prompt := f.reportPrompt(it)
 		gen := it.Gen
+		if judge {
+			it.Summary = "The Lead is checking the criteria."
+			f.saveItem(it)
+		}
 		f.mu.Unlock()
 		reply, aborted, err := f.leadTurn(id, "report", prompt, nil, false)
 		f.mu.Lock()
@@ -1069,6 +1114,9 @@ func (f *Factory) step(id string) (bool, error) {
 		it.Blocks = append(it.Blocks, Block{Who: lead, To: "you", Text: reply, At: now()})
 		it.Summary = firstLine(reply)
 		r.Step = "merge"
+		if judge {
+			f.accept(it, reply)
+		}
 		f.saveItem(it)
 		return true, nil
 
@@ -1086,7 +1134,7 @@ func (f *Factory) step(id string) (bool, error) {
 		// One merge at a time: a task that finished second waits for the
 		// first one's card to be answered and its merge to end.
 		if ahead := f.mergeAhead(it); ahead != "" {
-			it.Summary = mergeWait(ahead)
+			it.Summary = mergeWaitWords(it, ahead)
 			f.saveItem(it)
 			f.mu.Unlock()
 			return false, nil
@@ -1095,31 +1143,42 @@ func (f *Factory) step(id string) (bool, error) {
 			d.Used = true
 			switch d.Answer {
 			case "yes":
+				if why := f.sharedGone(it); why != "" {
+					// The Yes was for a check that no longer holds: a new
+					// card with this task's own check (together.go).
+					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: why, At: now()})
+					f.goSolo(it)
+					f.saveItem(it)
+					f.mu.Unlock()
+					return true, nil
+				}
 				it.Merging = true // no move while the merge runs (rule e)
 				f.mu.Unlock()
 				err := worktree.Merge(f.Project, it.Branch)
 				f.mu.Lock()
-				defer f.mu.Unlock()
 				it.Merging = false
 				var ce *worktree.ConflictError
 				if errors.As(err, &ce) && f.sendBack(it, ce) {
 					f.saveItem(it)
+					f.mu.Unlock()
 					return true, nil
 				}
 				if err != nil {
-					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The merge did not happen and nothing was changed. " + err.Error(), At: now()})
-					it.Summary = "Merge refused; the branch " + it.Branch + " is kept."
-					it.Ended = EndRefused
-				} else {
-					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
-					it.Summary = "Merged into " + r.Base + "."
-					r.Skipped = nil
-					it.Ended = EndMerged
-					it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
+					// Not a No and not a clash fixed by the team: the task
+					// stays in Merging with a card (mergefail.go).
+					f.mergeFailed(it, err)
+					f.mu.Unlock()
+					return false, nil
 				}
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
+				it.Summary = "Merged into " + r.Base + "."
+				r.Skipped = nil
+				it.Ended = EndMerged
+				it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
 				r.Step, it.State = "done", "done"
 				f.dropWork(it)
 				f.saveItem(it)
+				f.mu.Unlock()
 				return false, nil
 			case "no":
 				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Not merged. The branch " + it.Branch + " is kept.", At: now()})
@@ -1131,26 +1190,60 @@ func (f *Factory) step(id string) (bool, error) {
 				f.mu.Unlock()
 				return false, nil
 			default:
-				r.Notes = append(r.Notes, "The owner did not merge and said instead:\n"+d.Text)
+				if d.Failed && f.failedOther(it, d) {
+					f.saveItem(it)
+					f.mu.Unlock()
+					return true, nil
+				}
+				who := "The owner"
+				if d.By == "lead" {
+					who = "The Lead"
+				}
+				r.Notes = append(r.Notes, who+" did not merge and said instead:\n"+d.Text)
 				r.Step, r.Stage, r.WorkItem = "restart", "", ""
 				f.saveItem(it)
 				f.mu.Unlock()
 				return true, nil
 			}
 		}
-		if f.syncBase(it, "card") {
-			// Work merged meanwhile clashes with this task's: back to the
-			// Builder before the owner sees a merge card (clash.go).
-			f.saveItem(it)
-			f.mu.Unlock()
-			return true, nil
+		// A task of a shared check that passed has its result already: its
+		// branch was merged with the base in the candidate (together.go).
+		shared := f.sharedResult(it)
+		if shared == nil {
+			if len(r.Together) > 0 {
+				r.Together = nil
+				if it.Check != nil && len(it.Check.Together) > 0 {
+					it.Check = nil
+				}
+			}
+			if f.syncBase(it, "card") {
+				// Work merged meanwhile clashes with this task's: back to the
+				// Builder before the owner sees a merge card (clash.go).
+				f.saveItem(it)
+				f.mu.Unlock()
+				return true, nil
+			}
+			// Tasks waiting behind this one share one check (together.go).
+			if ran, goOn := f.checkTogether(it); ran {
+				if goOn {
+					f.saveItem(it)
+				}
+				f.mu.Unlock()
+				f.changed()
+				return goOn, nil
+			}
 		}
 		branch, base, conv, baseCommit := it.Branch, r.Base, it.ID, r.BaseCommit
-		f.checkWords(it, "merge card")
+		if shared == nil {
+			f.checkWords(it, "merge card")
+		}
 		gen := it.Gen
 		f.mu.Unlock()
 		rewritten := baseCommit != "" && !worktree.Contains(f.Project, branch, baseCommit)
-		check := f.checkBranch(conv)
+		check := shared
+		if check == nil {
+			check = f.checkBranch(conv, true)
+		}
 		n, files, err := worktree.Ahead(f.Project, branch, base)
 		changes, _ := worktree.Numstat(f.Project, base, branch)
 		f.mu.Lock()
@@ -1189,11 +1282,15 @@ func (f *Factory) step(id string) (bool, error) {
 		if check == nil && f.st.Config.Check == "" {
 			ev = append(ev, "No check command is set for this factory, so nothing was run.")
 		}
+		if check != nil && len(check.Together) > 1 {
+			ev = append(ev, fmt.Sprintf("%s rig-roll's check ran once on %s with %s merged in, in that order.", togetherWords(it), base, strings.Join(check.Together, ", ")))
+		}
 		if r.ShotMissing {
 			ev = append(ev, shotMissing+" The Builder handed over a page change twice without one.")
 		}
 		ev = conflictEvidence(r.Conflict, ev)
 		ev = append(f.skippedEvidence(it), ev...)
+		ev = append(criteriaEvidence(r), ev...)
 		r.Conflict = nil
 		if r.MergeFrom != "" {
 			r.MergeWaited += since(r.MergeFrom)
@@ -1216,7 +1313,7 @@ const noCommits = "The run made no commits, so there is nothing to merge."
 // there is nothing to merge, has none.
 const (
 	EndMerged       = "merged"        // merged into the owner's checkout
-	EndRefused      = "refused"       // the merge was tried and did not happen
+	EndRefused      = "refused"       // older tasks only: a merge git refused now stays in Merging with a card (mergefail.go)
 	EndNotMerged    = "not-merged"    // the owner said No to the merge
 	EndNothingBuilt = "nothing-built" // the run made no commits
 	EndStopped      = "stopped"       // stopped by the owner or the Lead
@@ -1336,6 +1433,7 @@ func (f *Factory) raise(it *Item, d *Decision) {
 	it.State = "waiting"
 	it.Summary = d.Question
 	it.Run.Paused = "decision"
+	f.holdForLead(it, d) // auto mode: the Lead settles it if it may
 	f.saveItem(it)
 	f.saveState()
 }
@@ -1368,8 +1466,8 @@ func (f *Factory) autoAnswer(it *Item, d *Decision) bool {
 		}
 	case "route":
 	case "merge":
-		if d.Check == nil || !d.Check.OK {
-			return false
+		if d.Failed || d.Check == nil || !d.Check.OK {
+			return false // a merge git refused waits on the Lead or the owner
 		}
 		// Never merge into main without the owner, and never into a
 		// branch the task did not start from: the merge goes into whatever
@@ -1456,6 +1554,9 @@ func parseGate(reply string, g ofs.Gate) (string, []string, bool, error) {
 	}
 	if len(ev) > 6 {
 		ev = ev[:6]
+	}
+	if v := strings.TrimSpace(g.Outputs); v != "" {
+		ev = append(ev, "The answer should be: "+v)
 	}
 	return q, ev, ask, nil
 }

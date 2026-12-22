@@ -6,19 +6,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
-// WorkerPromptEdit replaces the Markdown body of one worker, leaving its
-// frontmatter and every other file alone. An empty prompt clears the body.
-type WorkerPromptEdit struct {
-	Worker string `json:"worker"`
-	Prompt string `json:"prompt"`
-}
-
-// Write copies an immutable OFS revision to a fresh directory, optionally
-// editing a worker prompt in the copy. The result is validated as OFS 0.1.
-func Write(src, dst, revision string, edit *WorkerPromptEdit) (*Factory, error) {
+// Write copies an immutable OFS revision to a fresh directory. The result is
+// validated as OFS 0.1.
+func Write(src, dst, revision string) (*Factory, error) {
 	if dst == "" {
 		return nil, fmt.Errorf("provide a destination directory")
 	}
@@ -35,12 +27,12 @@ func Write(src, dst, revision string, edit *WorkerPromptEdit) (*Factory, error) 
 		return nil, err
 	}
 	defer parent.Close()
-	return WriteAt(src, parent, filepath.Base(dst), revision, edit)
+	return WriteAt(src, parent, filepath.Base(dst), revision)
 }
 
 // WriteAt is Write with a destination parent already opened by the caller.
 // Writes and cleanup stay under that directory even if its path moves.
-func WriteAt(src string, parent *os.Root, name, revision string, edit *WorkerPromptEdit) (*Factory, error) {
+func WriteAt(src string, parent *os.Root, name, revision string) (*Factory, error) {
 	if name != filepath.Base(name) || name == "." || name == ".." || !filepath.IsLocal(name) {
 		return nil, fmt.Errorf("provide a single export directory name")
 	}
@@ -105,18 +97,6 @@ func WriteAt(src string, parent *os.Root, name, revision string, edit *WorkerPro
 	if f.Revision != revision {
 		return nil, fmt.Errorf("the copy does not match the registered revision")
 	}
-	if edit != nil {
-		if f.Workers[edit.Worker] == nil {
-			return nil, fmt.Errorf("unknown worker %q", edit.Worker)
-		}
-		if err := writeWorkerPrompt(dest, *edit); err != nil {
-			return nil, err
-		}
-		f, err = readBack()
-		if err != nil {
-			return nil, err
-		}
-	}
 	keep = true
 	return f, nil
 }
@@ -159,36 +139,4 @@ func copyTree(src fs.FS, dst *os.Root) error {
 		}
 		return closeErr
 	})
-}
-
-func writeWorkerPrompt(root *os.Root, edit WorkerPromptEdit) error {
-	file := filepath.FromSlash(workerFile(edit.Worker))
-	data, err := root.ReadFile(file)
-	if err != nil {
-		return err
-	}
-	// The loader already validated the fences. Find the end of the second
-	// one without normalizing the original YAML or its line endings.
-	source := string(data)
-	for start := 0; start < len(source); {
-		end := start + strings.IndexAny(source[start:], "\r\n")
-		if end < start {
-			end = len(source)
-		}
-		next := end
-		if strings.HasPrefix(source[end:], "\r\n") {
-			next += 2
-		} else if end < len(source) {
-			next++
-		}
-		if start > 0 && source[start:end] == "---" {
-			prefix := source[:next]
-			if end == next && edit.Prompt != "" {
-				prefix += "\n"
-			}
-			return root.WriteFile(file, []byte(prefix+edit.Prompt), 0o600)
-		}
-		start = next
-	}
-	return fmt.Errorf("worker %q has no closing frontmatter fence", edit.Worker)
 }

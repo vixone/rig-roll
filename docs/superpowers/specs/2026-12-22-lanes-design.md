@@ -68,6 +68,7 @@ source for the page, `task_list`, `team_read` and Team size.
 
 | Lane | Owner | Moves out when |
 |---|---|---|
+| `backlog` Backlog (T-147) | the owner or the Lead | one of them moves it to Waiting, or closes it; rig-roll never does |
 | `waiting` Waiting to start | rig-roll | a slot and a copy of the first stage's role are free |
 | `blocked` Blocked by another task | rig-roll | every task it needs is merged |
 | `planning` Planning | the Analyst copy | the stage hands over |
@@ -112,13 +113,14 @@ whoever asked. No other code sets `Lane`; a test greps the package for
 
 Allowed moves (`who`: rig-roll, a copy, lead, owner):
 
-- waiting → blocked, planning, building, reviewing, lead (size or brief turn), stopped
+- backlog → waiting, done (closed, nothing merged) (T-147)
+- waiting → backlog (by hand, while nothing has started), blocked, planning, building, reviewing, lead (size or brief turn), stopped
 - blocked → waiting, stopped
 - planning, building, reviewing → any work lane, lead, owner (a member's card), merging (blueprint ends), stopped
 - lead → any work lane, owner (the Lead passes a card on), merging, done (Lead closes as not needed), stopped
 - owner → any work lane, lead, merging, waiting, stopped
 - merging → done, building (clash fix), owner (No to merge, failed check kept), stopped
-- stopped → waiting, blocked, the lane it stopped in (Continue), done (close)
+- stopped → backlog (by hand; the branch is kept), waiting, blocked, the lane it stopped in (Continue), done (close)
 - done → nothing. Done is final: no move, Reopen, Continue or message takes a task out of it; each is answered "T-5 is done. File a new task for more work." (T-100)
 
 By hand: the owner (page) and the Lead (`task_move` gains `lane`) may make
@@ -194,9 +196,8 @@ nothing is done twice.
   clash.go stay; they call `move` instead of setting steps.
 - T-73 (the brief, step size, kind "brief"): builds on unchanged; the
   brief turn is the first `lead` move from `waiting`.
-- T-74 (`Reply`/`replyCopy`): changes a little: `replyCopy` reads
-  `LaneOwner` (the copy in a work lane, else the Lead) instead of the busy
-  map.
+- T-74 (`Reply`/`replyCopy`): removed by T-134 with the box under an open
+  task.
 
 ## 7. Moving the live team over
 
@@ -222,9 +223,10 @@ What was built:
 
 - **The view.** Board is the middle entry of the factory's top-bar switch,
   Tasks | Board | Chat, kept in the address as `?view=board`. It takes the
-  full width: one column per lane, in the order of §2, with Done and
-  Stopped folded at the right as narrow rails that open on a click (an
-  opened rail draws its 30 newest cards and says "and N older ones").
+  full width: one column per lane, in the order of §2, with Backlog folded
+  at the left (T-147) and Done and Stopped at the right as narrow rails
+  that open on a click (an opened Done or Stopped draws its 30 newest cards
+  and says "and N older ones"; Backlog draws all of its cards).
 - **One read.** `GET /api/f/{id}/board` (`Factory.Board`, board.go) gives
   the lanes in order with their names and who acts in each ("The Analyst",
   "rig-roll starts it"), and every task with its lane, `LaneWhy`, who acts
@@ -232,8 +234,8 @@ What was built:
   the time it came into the lane, the lanes a move by hand may take it to
   (`laneMoves`, so the page keeps no copy of the table) and whether a card
   of it waits on the owner. The page draws whatever lanes it is given: a
-  lane id it has never seen is a column like any other, for the Backlog
-  lane and the lanes named after a blueprint's stages that come later. On
+  lane id it has never seen is a column like any other, for the
+  lanes named after a blueprint's stages that come later. On
   the board the owner's lane reads "Waiting on you" and Blocked reads
   "Blocked"; the Lead's tools keep `LaneName`.
 - **Cards.** Id, age in the lane, title (wrapped), who acts next with that
@@ -262,7 +264,8 @@ What was built:
   id as `need`.
 - **An empty board.** When every open column is empty, one line stands in
   their place with the counts of the folded columns: "No task is open.
-  97 done, 3 stopped: click a column on the right to open it."
+  97 done, 3 stopped: click a folded column to open it." The Backlog is
+  counted there when it holds a task.
 - **Not built.** The marks and lines for `Needs`: they wait for the build
   that lets a task need another (L4).
 
@@ -425,13 +428,14 @@ engine going from one stage to the next of the same lane keeps the lane):
 
 | From | To |
 |---|---|
-| waiting | blocked, planning, building, reviewing, lead, owner, stopped |
+| backlog | waiting, done |
+| waiting | backlog, blocked, planning, building, reviewing, lead, owner, stopped |
 | blocked | waiting, owner, stopped |
 | planning, building, reviewing | another work lane, lead, owner, merging, stopped |
 | lead | planning, building, reviewing, owner, merging, done, stopped |
 | owner | planning, building, reviewing, lead, merging, waiting, stopped |
 | merging | planning, building, reviewing, lead, owner, done, stopped |
-| stopped | waiting, blocked, planning, building, reviewing, lead, owner, merging, done |
+| stopped | backlog, waiting, blocked, planning, building, reviewing, lead, owner, merging, done |
 | done | (none: Done is final, T-100) |
 
 ## 10. Where the run's place changes today, and the move for each

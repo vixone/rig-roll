@@ -86,15 +86,28 @@ func (f *Factory) afterResolved(it *Item) {
 	r.Step = "merge"
 }
 
-var verdictRE = regexp.MustCompile(`(?im)VERDICT:\s*\**\s*(ready|changes needed)`)
+// verdictLineRE finds a VERDICT line; verdictRE is one that counts: the
+// verdict stands alone on it, with nothing but bold marks or backticks
+// around it and a full stop.
+var (
+	verdictLineRE = regexp.MustCompile("(?i)verdict[*_`]*:")
+	verdictRE     = regexp.MustCompile("(?i)^[\\s*_`]*verdict[*_`]*:[\\s*_`]*(ready|changes needed)[\\s*_`]*\\.?[\\s*_`]*$")
+)
 
-// verdict is the last VERDICT line of a review, or "" when there is none.
+// verdict is what the last VERDICT line of a review says, or "" when there
+// is no such line or it holds other words too ("ready once T-1 is merged").
 func verdict(text string) string {
-	mm := verdictRE.FindAllStringSubmatch(text, -1)
-	if len(mm) == 0 {
-		return ""
+	said := ""
+	for _, line := range strings.Split(text, "\n") {
+		if !verdictLineRE.MatchString(line) {
+			continue
+		}
+		said = ""
+		if m := verdictRE.FindStringSubmatch(line); m != nil {
+			said = strings.ToLower(m[1])
+		}
 	}
-	return strings.ToLower(mm[len(mm)-1][1])
+	return said
 }
 
 // conflictStep acts on the Builder's or the Reviewer's turn on a conflict.

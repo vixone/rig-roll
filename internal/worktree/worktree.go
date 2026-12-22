@@ -6,7 +6,7 @@
 // the branch their own checkout is on. rig-roll never pushes.
 //
 // Everything goes through the git command line, without a shell, so it works
-// the same on macOS, Linux and Windows.
+// the same on macOS and Linux.
 package worktree
 
 import (
@@ -95,6 +95,44 @@ func gitEnv() []string {
 }
 
 func trim(s string) string { return strings.TrimSpace(s) }
+
+// Env is the environment rig-roll runs git with: none of the variables
+// that point git at another repository. Code outside this package that
+// runs git itself uses it, so a GIT_DIR left in the environment (a git
+// hook, a worktree's shell) cannot make git write to another repository's
+// config: `git init` with GIT_DIR set to a worktree's git folder sets
+// core.bare = true in the shared .git/config.
+func Env() []string { return gitEnv() }
+
+// Init makes dir a git repository of its own, with git's environment
+// cleaned (Env).
+func Init(dir string) error {
+	_, err := git(dir, "init", "-q")
+	return err
+}
+
+// BareSaid is what rig-roll says when the owner's checkout has
+// core.bare = true: git refuses every merge there.
+const BareSaid = "The project folder's git setting core.bare is true, so git cannot merge. Set it back with: git config core.bare false"
+
+// CheckoutError says in plain words why git cannot merge in project, or
+// nil when project is a working tree (git rev-parse --is-inside-work-tree
+// says true). Merge asks it first, so nothing is tried in a checkout
+// that cannot take a merge.
+func CheckoutError(project string) error {
+	out, errOut, err := gitRaw(project, "rev-parse", "--is-inside-work-tree")
+	if err == nil && trim(out) == "true" {
+		return nil
+	}
+	if b, _, _ := gitRaw(project, "config", "--bool", "--get", "core.bare"); trim(b) == "true" {
+		return errors.New(BareSaid)
+	}
+	said := trim(errOut)
+	if said == "" {
+		said = "is-inside-work-tree is " + trim(out)
+	}
+	return fmt.Errorf("The project folder %s is not a git working tree, so git cannot merge. Git said: %s", project, said)
+}
 
 // IsRepo reports whether dir is inside a git work tree.
 func IsRepo(dir string) bool {
@@ -390,6 +428,9 @@ func Uncommitted(work string) ([]string, error) {
 // merge commit. When git refuses or the merge conflicts, the merge is aborted
 // so the checkout is exactly as it was, and the error says why.
 func Merge(project, branch string) error {
+	if err := CheckoutError(project); err != nil {
+		return err
+	}
 	if err := checkBranch(project, branch); err != nil {
 		return err
 	}
@@ -646,4 +687,68 @@ func CheckOut(project, dir, commit string) error {
 func Contains(repo, branch, commit string) bool {
 	_, err := git(repo, "merge-base", "--is-ancestor", commit, branch)
 	return err == nil
+}
+
+// Tree returns the tree a commit or branch points at: two merges that give
+// the same files give the same tree, whatever their commits are called.
+func Tree(repo, rev string) (string, error) {
+	out, err := git(repo, "rev-parse", "--verify", rev+"^{tree}")
+	return trim(out), err
+}
+
+// CandidateStep is one branch of a candidate: the commit its branch was at
+// when it was merged in, and the tree of the candidate just before it, which
+// is what the base must hold when this branch is merged for real.
+type CandidateStep struct {
+	Branch     string `json:"branch"`
+	Head       string `json:"head"`
+	TreeBefore string `json:"treeBefore"`
+}
+
+// Candidate is the base with several branches merged into it, one after
+// another, as they would be merged for real.
+type Candidate struct {
+	Commit  string          // the candidate's commit, to check
+	Base    string          // the base commit it started from
+	Steps   []CandidateStep // the branches merged in, in order
+	Clashed []string        // the branches left out: they conflicted
+}
+
+// BuildCandidate makes dir (a worktree of project, as CheckOut makes it)
+// the base's head with each branch merged in turn, always with a merge
+// commit, as Merge does into the owner's checkout. A branch that conflicts
+// with what is in the candidate so far is left out and named in Clashed.
+// History of the branches is never changed: dir is detached.
+func BuildCandidate(project, dir, base string, branches []string) (*Candidate, error) {
+	head, err := Head(project, base)
+	if err != nil {
+		return nil, fmt.Errorf("could not read the head of %s: %w", base, err)
+	}
+	if err := CheckOut(project, dir, head); err != nil {
+		return nil, err
+	}
+	c := &Candidate{Base: head, Commit: head}
+	for _, b := range branches {
+		at, err := Head(project, b)
+		if err != nil {
+			c.Clashed = append(c.Clashed, b)
+			continue
+		}
+		before, err := Tree(dir, "HEAD")
+		if err != nil {
+			return nil, err
+		}
+		args := append(identity(dir), "merge", "--no-ff", "--no-edit", at)
+		if _, _, err := gitRaw(dir, args...); err != nil {
+			git(dir, "merge", "--abort")
+			git(dir, "reset", "--hard", "--quiet", "HEAD")
+			c.Clashed = append(c.Clashed, b)
+			continue
+		}
+		c.Steps = append(c.Steps, CandidateStep{Branch: b, Head: at, TreeBefore: before})
+	}
+	if c.Commit, err = Head(dir, "HEAD"); err != nil {
+		return nil, err
+	}
+	return c, nil
 }

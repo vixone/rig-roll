@@ -106,14 +106,20 @@ type State struct {
 	Folds map[string]string `json:"folds,omitempty"`
 	// Pins are the roles' counts set by hand, by role (scaling.go).
 	Pins map[string]*Pin `json:"pins,omitempty"`
-	// ScaleLog is the Team size list, the last 200 lines; ScaleSeq numbers
+	// ScaleLog is the Scaling list, the last 200 lines; ScaleSeq numbers
 	// its lines, and ScaleTold is the last one the Lead was told of.
 	ScaleLog  []ScaleEntry `json:"scaleLog,omitempty"`
 	ScaleSeq  int          `json:"scaleSeq,omitempty"`
 	ScaleTold int          `json:"scaleTold,omitempty"`
+	// NotesTold are lines about the Lead's notes that ended, told at the
+	// start of its next turn (memory.go).
+	NotesTold []string `json:"notesTold,omitempty"`
 	// Told are the cards waiting on the owner that the Lead was told of,
 	// by card id (stuck.go, leadCardsLine).
 	Told map[string]bool `json:"told,omitempty"`
+	// Clashes are the pairs of open tasks the Lead was told change the
+	// same files, by "T-1 T-2" (older first), with the files told (clash.go).
+	Clashes map[string][]string `json:"clashes,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
@@ -224,10 +230,13 @@ func (c Config) handoverAt() int {
 type Factory struct {
 	// checkMu keeps one check at a time in the shared check worktree
 	// (.rig-roll/check), so a check never runs on files another check
-	// checked out under it.
-	checkMu           sync.Mutex
-	checks            atomic.Int32 // checks running now, for the restart's words
-	logMu             sync.Mutex   // the decisions log: next id and append (declog.go)
+	// checked out under it. A merge's check goes before a review's.
+	checkMu checkLock
+	checks  atomic.Int32 // checks running now, for the restart's words
+	// checkJobs counts checkBranch calls and shared merge checks under way,
+	// the wait for checkMu included: a rebuild waits for them (selfupdate.go).
+	checkJobs         atomic.Int32
+	logMu             sync.Mutex // the decisions log: next id and append (declog.go)
 	ID, Name, Project string
 	opt               Options
 	dir, work         string
@@ -235,14 +244,17 @@ type Factory struct {
 
 	mu      sync.Mutex
 	notesMu sync.Mutex
-	def     *ofs.Factory
-	st      State
-	roles   []*Role
-	members []*Member // every copy of every role, in the roles' order
-	items   map[string]*Item
-	log     eventLog
-	wake    chan struct{}
-	closed  chan struct{}
+	// leadLineKey is the line as the Lead was last told it, with the
+	// session it was told in (memory.go).
+	leadLineKey string
+	def         *ofs.Factory
+	st          State
+	roles       []*Role
+	members     []*Member // every copy of every role, in the roles' order
+	items       map[string]*Item
+	log         eventLog
+	wake        chan struct{}
+	closed      chan struct{}
 	// free is signalled, on mu, when a copy is let go or a task stops
 	// waiting: the tasks waiting for a copy look again.
 	free *sync.Cond
@@ -285,7 +297,7 @@ type Factory struct {
 	// whose place changes gets a new "In line N" tag. Guarded by mu.
 	lastQueue []string
 	// drain is set while a rebuild waits: no new stage starts (drain.go).
-	// holdShown are the holds the Team size list says now; holdGone when
+	// holdShown are the holds the Scaling list says now; holdGone when
 	// each went missing, so a hold that flickers between two stages writes
 	// no line (scaling.go). Guarded by mu.
 	drain     bool
@@ -367,6 +379,7 @@ func Open(opt Options) (*Factory, error) {
 		return nil, err
 	}
 	f.seatLanes()
+	f.mendRefused()
 	f.loadEvents()
 	f.tidyWork()
 	f.resumeRuns()
@@ -379,6 +392,7 @@ func Open(opt Options) (*Factory, error) {
 	if holdEngine {
 		return f, nil
 	}
+	f.recheckAfterRestart()
 	f.engine.Add(4)
 	go f.loop()
 	go f.leadLoop()

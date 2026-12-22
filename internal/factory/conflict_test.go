@@ -133,30 +133,36 @@ func TestConflictGoesBackToTheBuilderThenTheReviewer(t *testing.T) {
 	}
 }
 
+// An unclear verdict is not an approval either.
 func TestReviewerRefusesTheResolution(t *testing.T) {
-	f, dir, log, head, _ := conflictRun(t, reviewed, []string{"analyst:spec", "builder:implement", "reviewer:review"}, func(work string) []pitest.Rule {
-		return []pitest.Rule{fixes(work), {Match: reviewBrief, Reply: "The team's line should come first.\nVERDICT: changes needed"}}
-	})
-	d := secondCard(t, f)
-	unchanged(t, dir, head)
-	if n := count(t, log, fixBrief); n != 3 {
-		t.Fatalf("the Builder had %d conflict briefs, want 3", n)
-	}
-	if n := count(t, log, reviewBrief); n != 3 {
-		t.Fatalf("the Reviewer had %d conflict briefs, want 3", n)
-	}
-	b, _ := os.ReadFile(log)
-	if !strings.Contains(string(b), "The team's line should come first.") {
-		t.Fatal("the Builder was not given the Reviewer's words")
-	}
-	warned := false
-	for _, e := range d.Evidence {
-		if strings.HasPrefix(e, "Warning:") && strings.Contains(e, "did not approve") {
-			warned = true
-		}
-	}
-	if !warned {
-		t.Fatalf("no warning on the card: %v", d.Evidence)
+	const words = "The team's line should come first."
+	for _, line := range []string{"VERDICT: changes needed", "VERDICT: ready once T-126 is merged"} {
+		t.Run(line, func(t *testing.T) {
+			f, dir, log, head, _ := conflictRun(t, reviewed, []string{"analyst:spec", "builder:implement", "reviewer:review"}, func(work string) []pitest.Rule {
+				return []pitest.Rule{fixes(work), {Match: reviewBrief, Reply: words + "\n" + line}}
+			})
+			d := secondCard(t, f)
+			unchanged(t, dir, head)
+			if n := count(t, log, fixBrief); n != 3 {
+				t.Fatalf("the Builder had %d conflict briefs, want 3", n)
+			}
+			if n := count(t, log, reviewBrief); n != 3 {
+				t.Fatalf("the Reviewer had %d conflict briefs, want 3", n)
+			}
+			b, _ := os.ReadFile(log)
+			if !strings.Contains(string(b), words) {
+				t.Fatal("the Builder was not given the Reviewer's words")
+			}
+			warned := false
+			for _, e := range d.Evidence {
+				if strings.HasPrefix(e, "Warning:") && strings.Contains(e, "did not approve") {
+					warned = true
+				}
+			}
+			if !warned {
+				t.Fatalf("no warning on the card: %v", d.Evidence)
+			}
+		})
 	}
 }
 
@@ -265,7 +271,9 @@ func TestTwoTasksAddATestAtTheSamePlace(t *testing.T) {
 	}
 }
 
-// A merge refused for another reason than a conflict ends as before.
+// A merge refused for another reason than a conflict stays in Merging with
+// a card (T-130); no fix brief goes out, and Yes merges once the checkout
+// is clean again.
 func TestADirtyCheckoutStillRefuses(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	log := pitest.Use(t,
@@ -276,10 +284,22 @@ func TestADirtyCheckoutStillRefuses(t *testing.T) {
 	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	os.WriteFile(filepath.Join(dir, "README.md"), []byte("not committed\n"), 0o644)
 	f.Answer(pending(item(t, f, "T-1")).ID, "yes", "")
-	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+	waitFor(t, "failed card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Failed })
 	c := item(t, f, "T-1")
-	if !strings.Contains(c.Summary, "Merge refused") || count(t, log, fixBrief) != 0 {
-		t.Fatalf("summary %q", c.Summary)
+	if c.State == "done" || c.Lane != LaneMerging || count(t, log, fixBrief) != 0 {
+		t.Fatalf("state %q lane %q", c.State, c.Lane)
+	}
+	if !strings.Contains(pending(c).Evidence[0], "uncommitted changes in your checkout are in the way") {
+		t.Fatalf("card %v", pending(c).Evidence)
+	}
+	git(t, dir, "checkout", "README.md")
+	f.Answer(pending(c).ID, "yes", "")
+	waitFor(t, "merged", func() bool { return item(t, f, "T-1").State == "done" })
+	if c := item(t, f, "T-1"); c.Ended != EndMerged {
+		t.Fatalf("ended %q: %s", c.Ended, c.Summary)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, "README.md")); string(got) != "from the team\n" {
+		t.Fatalf("README.md = %q", got)
 	}
 }
 

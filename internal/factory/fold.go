@@ -71,7 +71,7 @@ func (f *Factory) offerFolds() {
 			Evidence: []string{
 				fmt.Sprintf("No stage of the blueprint names %s, and it does the same kind of work as %s (%s).", nn, in, f.def.Workers[n].Role),
 				fmt.Sprintf("Yes: %s becomes a second copy of %s: its notes join %s's, its files move to .rig-roll/retired/%s/, and %s may run one more copy (up to %d). Nothing is deleted.", nn, in, in, n, in, hi+1),
-				fmt.Sprintf("No: %s stays as it is, and you are not asked again. You can still remove it later with Remove this seat in Settings, Team size.", nn),
+				fmt.Sprintf("No: %s stays as it is, and you are not asked again. You can still remove it later with Remove this seat in Settings, Members.", nn),
 			}}
 		f.items[id] = it
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Question, At: now()})
@@ -153,7 +153,7 @@ func (f *Factory) fold(near, into string) error {
 // logs and state record move to .rig-roll/retired/<name>/; its pin, holds
 // and counts leave the state; and the definition is read again, so the
 // blueprint and the Lead's member list no longer have it. Nothing is
-// deleted. The Team size log keeps its old lines with the name.
+// deleted. The Scaling log keeps its old lines with the name.
 func (f *Factory) retireSeat(name, into string, raise bool) (err error) {
 	f.mu.Lock()
 	var stop []*Member

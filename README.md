@@ -42,21 +42,21 @@ The team is an Open Factory Spec folder: `factory.yaml` and `workers/<name>/work
 
 ## What it does not do yet
 
-- One task runs at a time per factory.
+- In a project folder without git, one task runs at a time. With git, each Builder copy builds its own task (Settings > Scaling sets how many copies).
 - Links between factories: the list in the hub and the marks on factory cards exist, but nothing is handed over yet and there is no link builder. Schedules and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
 - A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox.
 
 ## Install
 
-rig-roll runs on macOS, on Linux (also inside WSL on Windows), and in Docker on Windows, macOS and Linux (see *With Docker* below; this is the way for Windows). Nothing is published yet: you build it from a clone of this repository.
+rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see *With Docker* below; this is the way for Windows). Nothing is published yet: you build it from a clone of this repository.
 
-| | macOS | Linux | Windows inside WSL | Docker (Windows, macOS, Linux) |
-|---|---|---|---|---|
-| The program | `~/.local/bin/rig-roll` | `~/.local/bin/rig-roll` | `~/.local/bin/rig-roll` in the Linux home | in the image |
-| rig-roll's own data | `~/.rig-roll` | `~/.rig-roll` | `~/.rig-roll` in the Linux home | the volume `state` |
-| Pi and its sign-in | `~/.pi/agent` | `~/.pi/agent` | `~/.pi/agent` in the Linux home | the volume `state` (`pi-agent`) |
-| In each project | `<project>/.rig-roll/` (the team and the task worktrees) | same | same; keep projects in the Linux home | same; projects are under `/projects` |
-| Also needed | git, Node 22.19 or newer, Pi | same | same as Linux, installed inside WSL | Docker, and git for the clone |
+| | macOS | Linux | Docker (Windows, macOS, Linux) |
+|---|---|---|---|
+| The program | `~/.local/bin/rig-roll` | `~/.local/bin/rig-roll` | in the image |
+| rig-roll's own data | `~/.rig-roll` | `~/.rig-roll` | the volume `state` |
+| Pi and its sign-in | `~/.pi/agent` | `~/.pi/agent` | the volume `state` (`pi-agent`) |
+| In each project | `<project>/.rig-roll/` (the team and the task worktrees) | same | same; projects are under `/projects` |
+| Also needed | git, Node 22.19 or newer, Pi | same | Docker, and git for the clone |
 
 **macOS and Linux.** Install git, Node and Pi, sign in to Pi once (`pi`, then `/login`), then in a clone:
 
@@ -64,15 +64,13 @@ rig-roll runs on macOS, on Linux (also inside WSL on Windows), and in Docker on 
 
 `go install .` puts the program in `$(go env GOPATH)/bin` instead. Either way the program knows its source folder, so *Build and restart* on the page works.
 
-**Windows inside WSL.** Open your Linux shell (for example Ubuntu) and follow the Linux steps there, with git, Node and Pi installed inside WSL, not in Windows. Keep your projects in the Linux home (`~/…`), not under `/mnt/c`: there git is slow and loses track of which files may run. rig-roll opens the page in your Windows browser with `wslview` (from the `wslu` package) or with `explorer.exe`.
+**Windows.** Use Docker (below): there is no Windows build.
 
-**Windows (native).** Not supported: use Docker (below). It builds, but nobody runs it.
-
-**Ready-made programs.** `scripts/release.sh` builds rig-roll for macOS, Linux and Windows, each for Intel and ARM, into `dist/` (with `SHA256SUMS`). Nothing is uploaded. Those programs do not know where their source is, so they have no *Build and restart*: replace the file and restart instead.
+**Ready-made programs.** `scripts/release.sh` builds rig-roll for macOS and Linux, each for Intel and ARM, into `dist/` (with `SHA256SUMS`). Nothing is uploaded. Those programs do not know where their source is, so they have no *Build and restart*: replace the file and restart instead.
 
 **A computer with no desktop** (a server over SSH). `rig-roll up` prints the address; open it yourself in a browser, for example through a tunnel from your own computer: `ssh -L 4600:127.0.0.1:4600 <server>`, then http://127.0.0.1:4600. The *Show in folder* buttons are hidden when nothing there can show a folder. A server that has `xdg-open` but no screen may still do nothing when rig-roll tries to open a page.
 
-**If rig-roll cannot use your Pi sign-in.** rig-roll links its own Pi folder's sign-in (`~/.rig-roll/pi-agent/auth.json`) to yours. Where that link cannot be made (on Windows, when the two folders are on different drives, or symbolic links are not allowed), the page says so; then sign in once for rig-roll alone:
+**If rig-roll cannot use your Pi sign-in.** rig-roll links its own Pi folder's sign-in (`~/.rig-roll/pi-agent/auth.json`) to yours. Where that link cannot be made, the page says so; then sign in once for rig-roll alone:
 
     pi --agent-dir ~/.rig-roll/pi-agent     # then type /login
 
@@ -84,7 +82,7 @@ Start it from the clone's folder. In PowerShell:
 
     $env:RIGROLL_PROJECTS="C:\code"; docker compose up --build -d
 
-In a Unix shell (macOS, Linux, WSL):
+In a Unix shell (macOS, Linux):
 
     RIGROLL_PROJECTS=~/code docker compose up --build -d
 
@@ -119,9 +117,9 @@ This clone is then mounted at `/rig-roll` (make the factory on `/rig-roll` with 
     go test ./... && go vet ./...
     go build -o ~/.local/bin/rig-roll .
 
-`go test` also builds and vets rig-roll for Linux, Windows and macOS (amd64, arm64); `go test -short` skips that.
+`go test` also vets rig-roll for Linux and macOS; `go test -short` skips that.
 
-A package with many tests runs them in several copies of its test program side by side (half your processors, at most 8). `RIGROLL_TEST_PROCS=1 go test ./...` runs them one after another, and another number sets the copies. Tests also skip the flush to disk on every save (`RIGROLL_NO_SYNC`); a hub that runs for real never does.
+A package with many tests runs them in several copies of its test program side by side (half your processors, at most 8). `RIGROLL_TEST_PROCS=1 go test ./...` runs them one after another, and another number sets the copies. Runs on one machine share its test places: over all runs at once, no more copies run than `RIGROLL_TEST_SLOTS` (the same default), and the rest wait. A run that rig-roll starts as a check gets the places first, so a task waiting in Merging is not held up by a Builder's own run. Tests also skip the flush to disk on every save (`RIGROLL_NO_SYNC`); a hub that runs for real never does.
 
 `scripts/linux-test.sh` runs the tests in a Linux container with Node (needs Docker); any arguments go to `go test`.
 

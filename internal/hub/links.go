@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"rigroll/internal/factory"
 	"rigroll/internal/store"
 )
 
@@ -23,6 +24,8 @@ type Link struct {
 	When   string `json:"when"`   // always "done" for links made now
 	Prompt string `json:"prompt"` // the owner's words: what should happen
 	Ask    bool   `json:"ask"`    // ask the owner before each handover
+	// Into is the lane the work lands in: "" for Waiting, or "backlog".
+	Into string `json:"into,omitempty"`
 	// Why is the old name of Prompt; a links.json from before is read
 	// with it moved into Prompt.
 	Why string `json:"why,omitempty"`
@@ -41,6 +44,17 @@ func cleanPrompt(p string) (string, error) {
 		return "", fmt.Errorf("Keep it under %d characters.", MaxLinkPrompt)
 	}
 	return p, nil
+}
+
+// cleanInto checks a link's lane: waiting (or "") and backlog.
+func cleanInto(into string) (string, error) {
+	switch into = strings.ToLower(strings.TrimSpace(into)); into {
+	case "", factory.LaneWaiting:
+		return "", nil
+	case factory.LaneBacklog:
+		return into, nil
+	}
+	return "", errors.New("Work passed on goes into waiting or backlog.")
 }
 
 func (h *Hub) linksPath() string { return filepath.Join(h.opt.Home, "links.json") }
@@ -88,11 +102,21 @@ func (h *Hub) knownLocked(id string) bool {
 // AddLink makes a link between two factories, from the one whose work is
 // passed on to the one whose Lead gets it, with the owner's prompt.
 func (h *Hub) AddLink(from, to, prompt string, ask bool) (Link, error) {
+	return h.AddLinkInto(from, to, prompt, ask, "")
+}
+
+// AddLinkInto is AddLink with the lane the work lands in: waiting (or "")
+// or backlog.
+func (h *Hub) AddLinkInto(from, to, prompt string, ask bool, into string) (Link, error) {
+	into, err := cleanInto(into)
+	if err != nil {
+		return Link{}, err
+	}
 	p, err := cleanPrompt(prompt)
 	if err != nil {
 		return Link{}, err
 	}
-	l := Link{From: from, To: to, When: "done", Prompt: p, Ask: ask}
+	l := Link{From: from, To: to, When: "done", Prompt: p, Ask: ask, Into: into}
 	h.mu.Lock()
 	if !h.knownLocked(from) || !h.knownLocked(to) {
 		h.mu.Unlock()
@@ -155,6 +179,15 @@ func (h *Hub) SetLinkPrompt(id, prompt string) error {
 		return err
 	}
 	return h.changeLink(id, func(l *Link) { l.Prompt = p })
+}
+
+// SetLinkInto changes the lane a link's work lands in.
+func (h *Hub) SetLinkInto(id, into string) error {
+	into, err := cleanInto(into)
+	if err != nil {
+		return err
+	}
+	return h.changeLink(id, func(l *Link) { l.Into = into })
 }
 
 func (h *Hub) changeLink(id string, change func(*Link)) error {

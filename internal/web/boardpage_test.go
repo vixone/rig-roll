@@ -44,7 +44,7 @@ async function api(method, path, body) {
   return a || BOARD;
 }
 const BOARD = {
-  lanes: [{ id: 'waiting', name: 'Waiting to start', acts: 'rig-roll starts it' }, { id: 'backlog', name: 'Backlog' }, { id: 'building', name: 'Building', acts: 'The Builder' },
+  lanes: [{ id: 'backlog', name: 'Backlog', acts: 'You or the Lead' }, { id: 'waiting', name: 'Waiting to start', acts: 'rig-roll starts it' }, { id: 'building', name: 'Building', acts: 'The Builder' },
     { id: 'owner', name: 'Waiting on you', acts: 'You' }, { id: 'done', name: 'Done' }, { id: 'stopped', name: 'Stopped' }],
   tasks: [
     { id: 'T-5', title: 'Make the parser <b>fast</b>', lane: 'building', why: 'Moved by you from Waiting to start to Building.', owner: 'Builder-1', ownerRole: 'builder', since: '2026-12-22T10:00:00Z', mayGo: ['planning', 'owner', 'stopped'], forYou: true },
@@ -69,7 +69,7 @@ const v = boardView({ name: 'lead' }, {});
 console.log(all(v, (n) => n.tag === 'section').map((s) => s.props['data-lane'] + '=' + s.props['aria-label']).join(' '));
 console.log(all(byData(v, 'lane', 'backlog'), (n) => n.tag === 'article').length + ' ' + text(byData(v, 'lane', 'triage')).includes('T-8'));
 `
-	want := "waiting=Waiting to start backlog=Backlog building=Building owner=Waiting on you done=Done stopped=Stopped triage=triage\n0 true"
+	want := "backlog=Backlog waiting=Waiting to start building=Building owner=Waiting on you done=Done stopped=Stopped triage=triage\n0 true"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -252,9 +252,32 @@ console.log(text(line));
 console.log(all(v, (n) => n.tag === 'section').map((s) => s.props['data-lane']).join(' '));
 S.board = { lanes: BOARD.lanes, tasks: closed.tasks.concat([{ id: 'T-4', title: 'd', lane: 'backlog', owner: 'You', since: '', mayGo: [] }]) };
 v = boardView({ name: 'lead' }, {});
+console.log(text(find(v, (n) => n.props.id === 'board-empty')));
+S.board = { lanes: BOARD.lanes, tasks: closed.tasks.concat([{ id: 'T-4', title: 'd', lane: 'building', owner: 'Builder', since: '', mayGo: [] }]) };
+v = boardView({ name: 'lead' }, {});
 console.log(String(find(v, (n) => n.props.id === 'board-empty')) + ' ' + all(v, (n) => n.tag === 'section').length);
 `
-	want := "No task is open. 2 done, 1 stopped: click a column on the right to open it.\ndone stopped\nundefined 6"
+	want := "No task is open. 2 done, 1 stopped: click a folded column to open it.\nbacklog done stopped\nNo task is open. 1 backlog, 2 done, 1 stopped: click a folded column to open it.\nundefined 6"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Backlog is the first column, folded at first; opened, it draws every
+// card (Done and Stopped only the newest), and a card there that waits on
+// the owner is marked.
+func TestTheBacklogIsTheFirstColumnFoldedAndShowsEveryCard(t *testing.T) {
+	js := boardJS(t) + `
+const many = [];
+for (let i = 1; i <= 40; i++) many.push({ id: 'T-' + i, title: 'Later ' + i, lane: 'backlog', owner: 'You or the Lead', since: '', mayGo: ['waiting', 'done'], forYou: i === 1 });
+S.board = { lanes: BOARD.lanes, tasks: many };
+const col = () => all(boardView({ name: 'lead' }, {}), (n) => n.tag === 'section')[0];
+console.log(col().props['data-lane'] + ' ' + text(col()) + ' ' + all(col(), (n) => n.tag === 'article').length);
+find(col(), (n) => n.tag === 'button').props.onclick();
+console.log(all(col(), (n) => n.tag === 'article').length + ' ' + byData(col(), 'card', 'T-1').props.class);
+console.log(all(byData(col(), 'card', 'T-2'), (n) => n.tag === 'option').map(text).join(', '));
+`
+	want := "backlog Backlog40 0\n40 bcard foryou\nMove to, Waiting to start, Done"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

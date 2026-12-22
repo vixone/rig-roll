@@ -1,42 +1,54 @@
-// Package pitest builds the fake Pi for tests and points rig-roll at it.
+// Package pitest runs the test program itself as the fake Pi and points rig-roll at it.
 package pitest
 
 import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"rigroll/internal/pirun/fakepi/fake"
 )
 
 var bin string
 
-// Main builds the fake Pi, runs the package's tests and removes it again.
+// fakeArg, first on a test program's command line, makes it run as the fake
+// Pi instead of running tests. RIGROLL_PI is the test program and this word.
+const fakeArg = "-rigroll-fake-pi"
+
+// Main runs the package's tests with the test program itself as the fake Pi.
 // Call it from TestMain.
+//
+// The fake is package fake, part of the test program, so a change to it
+// reruns the tests (Go's test cache knows it), and no fake is built while
+// the tests run.
 //
 // A package with many tests is run by several copies of the test program
 // side by side, each with its own share of the tests: see shards.go.
 func Main(m *testing.M) {
-	if os.Getenv(shardEnv) == "list" {
-		// A copy that only names the tests needs no fake Pi.
-		os.Exit(m.Run())
+	if len(os.Args) > 1 && os.Args[1] == fakeArg {
+		fake.Main(os.Args[2:])
+		os.Exit(0)
 	}
-	if b := os.Getenv(fakeEnv); b != "" {
-		// A copy started by Main below: the fake Pi is built already, and
-		// the one who built it removes it.
-		bin = b
-		os.Exit(m.Run())
+	exe, err := os.Executable()
+	if err == nil && strings.ContainsAny(exe, " \t") {
+		err = fmt.Errorf("the test program's path %q has a space: RIGROLL_PI cannot name it", exe)
 	}
-	dir, err := os.MkdirTemp("", "rigroll-fakepi-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	bin = filepath.Join(dir, "fakepi")
-	if out, err := exec.Command("go", "build", "-o", bin, "rigroll/internal/pirun/fakepi").CombinedOutput(); err != nil {
-		fmt.Fprintf(os.Stderr, "building the fake Pi failed: %v\n%s", err, out)
-		os.RemoveAll(dir)
+	bin = exe + " " + fakeArg
+	if os.Getenv(shardEnv) != "" {
+		// A copy started by runSplit below, or one that only names the
+		// tests: what Main sets is in its environment already.
+		os.Exit(m.Run())
+	}
+	dir, err := os.MkdirTemp("", "rigroll-test-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 	if os.Getenv("RIGROLL_OWNER_PI") == "" {
@@ -46,9 +58,11 @@ func Main(m *testing.M) {
 	// Saves skip the flush to disk in tests: see store.NoSyncEnv. The copies
 	// started below and any hub a test starts inherit it.
 	os.Setenv(noSyncEnv, "1")
-	code, split := runSplit(bin)
+	code, split := runSplit()
 	if !split {
+		release := takeSlot()
 		code = m.Run()
+		release()
 	}
 	os.RemoveAll(dir)
 	os.Exit(code)

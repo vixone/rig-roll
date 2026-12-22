@@ -49,6 +49,10 @@ type LeadTurn struct {
 	Images bool `json:"images,omitempty"`
 	// Began is when the Lead was given the turn.
 	Began string `json:"began,omitempty"`
+	// Card is the card a turn of kind card is about, when rig-roll holds
+	// it for the Lead in auto mode (cardturn.go): the turn goes once the
+	// card is answered or handed on.
+	Card string `json:"card,omitempty"`
 }
 
 // LeadCut is a piece the Lead had been given and not answered when the
@@ -192,6 +196,9 @@ func (f *Factory) pruneLeadQueue() {
 func (f *Factory) orphan(t *LeadTurn) bool {
 	it := f.items[t.Task]
 	if !driven(t.Kind) {
+		if t.Card != "" && !f.cardHeld(t.Card) {
+			return true
+		}
 		return t.Task != "" && it != nil && closed(it)
 	}
 	if it == nil || it.Run == nil || it.State == "done" || it.Run.Paused != "" {
@@ -314,6 +321,17 @@ func (f *Factory) leadLoop() {
 			}
 			team += cards
 		}
+		if ended := f.leadNotesLine(); ended != "" {
+			if team != "" {
+				team += "\n"
+			}
+			team += ended
+		}
+		// Where the tasks stand goes after the turn's own words.
+		line := f.leadLineNow(lead)
+		if line != "" {
+			line = "\n\n" + line
+		}
 		if cut := cutText(t, f.st.LeadCut); cut != "" {
 			// Told once: the Lead's session has the cut prompt only once.
 			if team != "" {
@@ -332,7 +350,7 @@ func (f *Factory) leadLoop() {
 		if lead == nil {
 			res.err = errors.New("this factory has no Lead")
 		} else {
-			res.reply, res.aborted, res.err = lead.askTurn(turnHeader(&turn)+team+turn.Prompt, images, turn.ReplyTo, turn.Task, activityOf(&turn))
+			res.reply, res.aborted, res.err = lead.askTurn(turnHeader(&turn)+team+turn.Prompt+line, images, turn.ReplyTo, turn.Task, activityOf(&turn))
 		}
 		if res.err == errClosed || f.isClosed() {
 			return // the turn stays in the queue and runs after the restart

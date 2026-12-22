@@ -74,6 +74,8 @@ type Item struct {
 	Gen       int      `json:"gen,omitempty"`
 	Repairs   int      `json:"repairs,omitempty"`
 	Needs     []string `json:"needs,omitempty"`
+	// Parked is how many seconds it was in the Backlog, over its past stays.
+	Parked float64 `json:"parked,omitempty"`
 	// The Merging lane's watchdog (mergewatch.go), all cleared on every
 	// move: AgeTold is the LaneAt the Lead was told for (once per stay),
 	// MergeIdle when the task was first seen not moving, MergeRepaired when
@@ -113,9 +115,17 @@ type Decision struct {
 	Auto       bool     `json:"auto,omitempty"` // auto mode answered it
 	// Withdrawn: the task was stopped and the card closed, not answered.
 	Withdrawn bool `json:"withdrawn,omitempty"`
-	// To is "lead" while the Lead holds a member's question in auto mode;
-	// empty when the card waits on the owner.
+	// Failed marks a merge card opened because git refused the merge
+	// (mergefail.go): Yes tries again, Other sends it back to the Builder.
+	Failed bool `json:"failed,omitempty"`
+	// To is "lead" while the Lead holds a card in auto mode: a member's
+	// question, or a card rig-roll could not answer by itself that the Lead
+	// may (cardturn.go); empty when the card waits on the owner.
 	To string `json:"to,omitempty"`
+	// Passed: the Lead handed the card on to the owner, with Reason. It is
+	// never held for the Lead again.
+	Passed bool   `json:"passed,omitempty"`
+	Reason string `json:"reason,omitempty"`
 	// By is who answered: "you" (the owner), "lead" or "auto".
 	By string `json:"by,omitempty"`
 	// Check is rig-roll's own check of the branch, on a merge card.
@@ -155,7 +165,7 @@ type ItemSummary struct {
 	// Queue is the task's place in line, from 1; 0 when it is not waiting.
 	Queue int `json:"queue,omitempty"`
 	// Phase, Place and PlaceText say where an open task stands, in the
-	// same words as task_list and Team size: Phase is one of the Phase*
+	// same words as task_list and Scaling: Phase is one of the Phase*
 	// names, Place a few words for a tag, PlaceText the full line.
 	Phase     string `json:"phase,omitempty"`
 	Place     string `json:"place,omitempty"`
@@ -358,65 +368,6 @@ func (f *Factory) Say(member, text, about string) (string, error) {
 	return f.SayWith(member, text, about, nil, about == "" && member == f.Lead())
 }
 
-// Reply is what the owner types in a task's reply box on the Lead's tab.
-// While a member's copy works a stage of the task, the words go to that
-// copy as a steer; else (between stages, waiting on a card, the Lead or the
-// merge, stopped, finished) they go to the Lead through its queue. toLead
-// sends them to the Lead in any case. It gives the name of who got them:
-// the copy (builder-2) or the Lead.
-func (f *Factory) Reply(about, text string, files []string, toLead bool) (string, error) {
-	return f.ReplyMarked(about, text, files, nil, toLead)
-}
-
-// ReplyMarked is Reply with the [image-N] markers of the files (see attach).
-func (f *Factory) ReplyMarked(about, text string, files []string, marks []int, toLead bool) (string, error) {
-	if !toLead {
-		f.mu.Lock()
-		m := f.replyCopy(about)
-		f.mu.Unlock()
-		if m != nil {
-			_, err := f.SayWithMarks(m.Copy, text, about, files, marks, false)
-			return m.Copy, err
-		}
-	}
-	lead := f.Lead()
-	_, err := f.SayWithMarks(lead, text, about, files, marks, false)
-	return lead, err
-}
-
-// ReplyTo names who a reply in a task would go to now: the copy at work on
-// it, or the Lead.
-func (f *Factory) ReplyTo(about string) string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if m := f.replyCopy(about); m != nil {
-		return m.Copy
-	}
-	return f.Lead()
-}
-
-// replyCopy is the copy working a stage of the task about is part of right
-// now, or nil. The Lead is never one. While a card of the task waits on
-// the owner, the reply goes to the Lead as before. Call with f.mu held.
-func (f *Factory) replyCopy(about string) *Member {
-	c := f.conversationOf(about)
-	if c == nil || c.ownerPending() != nil {
-		return nil
-	}
-	if it := f.items[about]; it != nil && it.ownerPending() != nil {
-		return nil
-	}
-	for _, m := range f.members {
-		if m.Name == f.def.Foreman || f.busy[m.Copy] != c.ID {
-			continue
-		}
-		if m.Busy() {
-			return m
-		}
-	}
-	return nil
-}
-
 // SayWith is Say with files the owner attached (uploads in the factory's
 // folder). Each file is named in the message by its path; pictures also go
 // to the member as images when its model takes them. With no about, newConv
@@ -429,6 +380,17 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 // SayWithMarks is SayWith with the [image-N] markers of the files: one
 // number per file, 0 for a file the text does not mark (see attach).
 func (f *Factory) SayWithMarks(member, text, about string, files []string, marks []int, newConv bool) (string, error) {
+	return f.sayIn(LaneWaiting, member, text, about, files, marks, newConv)
+}
+
+// SayForLater opens a new task in the Backlog from the owner's words, as
+// the new-task box does with "Later (Backlog)" ticked. No one gets it yet.
+func (f *Factory) SayForLater(text string, files []string, marks []int) (string, error) {
+	return f.sayIn(LaneBacklog, f.Lead(), text, "", files, marks, true)
+}
+
+// sayIn is SayWithMarks; a new task it opens goes to lane.
+func (f *Factory) sayIn(lane, member, text, about string, files []string, marks []int, newConv bool) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" && len(files) == 0 {
 		return "", errors.New("There is nothing to send.")
@@ -468,8 +430,10 @@ func (f *Factory) SayWithMarks(member, text, about string, files []string, marks
 		if title == "" {
 			title = "Pictures from you"
 		}
-		id := f.newConversation(text, title, "you", files)
-		f.emit(Event{Kind: "you", Member: member, Text: text, About: id})
+		id := f.newConversationIn(lane, text, title, "you", files, nil)
+		if lane != LaneBacklog { // the Lead is not told of work kept for later
+			f.emit(Event{Kind: "you", Member: member, Text: text, About: id})
+		}
 		return id, nil
 	}
 	if about == "" {
@@ -620,6 +584,10 @@ func (f *Factory) Continue(id string) error {
 		f.mu.Unlock()
 		return errDone(id)
 	}
+	if inBacklog(it) {
+		f.mu.Unlock()
+		return errBacklog(id)
+	}
 	if f.stuckOf(it) {
 		// Run it, on a task that nothing would run.
 		err := f.backInLine(it, "Put back in line by you.")
@@ -656,15 +624,20 @@ func (f *Factory) newConversation(text, titleText, who string, pictures []string
 	return f.newConversationFrom(text, titleText, who, pictures, nil)
 }
 
-// OpenLinked opens a task for the Lead with work another factory passed on.
-func (f *Factory) OpenLinked(text, title string, o Origin) (string, error) {
+// OpenLinked opens a task for the Lead with work another factory passed on,
+// in lane: waiting (or "") or backlog.
+func (f *Factory) OpenLinked(text, title string, o Origin, lane string) (string, error) {
+	lane, err := newTaskLane(lane)
+	if err != nil {
+		return "", err
+	}
 	select {
 	case <-f.closed:
 		return "", errors.New("the factory is stopping")
 	default:
 	}
 	o.Chain = append([]string(nil), o.Chain...)
-	return f.newConversationFrom(text, title, "rig-roll", nil, &o), nil
+	return f.newConversationIn(lane, text, title, "rig-roll", nil, &o), nil
 }
 
 // Note adds a line from rig-roll to an item, for the owner.
@@ -690,13 +663,21 @@ func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handov
 }
 
 func (f *Factory) newConversationFrom(text, titleText, who string, pictures []string, origin *Origin) string {
+	return f.newConversationIn(LaneWaiting, text, titleText, who, pictures, origin)
+}
+
+// newConversationIn opens a task in line, or in the Backlog, where nothing
+// starts it.
+func (f *Factory) newConversationIn(lane, text, titleText, who string, pictures []string, origin *Origin) string {
 	title := titleOf(titleText)
 	f.mu.Lock()
 	id := f.nextID("T")
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, State: "open", Created: now(),
 		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
 		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin}
-	if it.Summary = f.queuedText(); it.Summary == "" {
+	if lane == LaneBacklog {
+		it.Run.Paused, it.Summary = "backlog", backlogText
+	} else if it.Summary = f.queuedText(); it.Summary == "" {
 		it.Summary = "Starting."
 	}
 	f.items[id] = it
@@ -729,6 +710,9 @@ func (f *Factory) SetItemState(id, state string) error {
 		return errDone(id)
 	}
 	if state == "open" && it.Kind == "conversation" {
+		if inBacklog(it) {
+			return errBacklog(id)
+		}
 		// Reopen always puts the task back in line: a task set open with
 		// nothing to run it would be stuck (stuck.go).
 		if it.State != "done" && !f.stuckOf(it) {
@@ -834,14 +818,33 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 		f.mu.Unlock()
 		return "", answeredBy(d, "lead")
 	}
-	if d.Kind != "ask" || d.To != "lead" {
+	if d.To != "lead" {
 		f.mu.Unlock()
 		return "", errors.New("This card is not waiting on the Lead. To answer or pass it on for the owner anyway, use team_card (action answer or pass, with a reason).")
 	}
-	d.To = ""
-	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: "The Lead passed this question on to you (" + d.ID + "): " + d.Question, At: now()})
+	reason := strings.TrimRight(strings.TrimSpace(text), ".")
+	if d.Kind != "ask" && reason == "" {
+		f.mu.Unlock()
+		return "", errors.New("Say why the owner must decide this: hand a card on only with a reason.")
+	}
+	d.To, d.Passed, d.Reason = "", true, reason
+	said := "The Lead passed this question on to you (" + d.ID + "): " + d.Question
+	if reason != "" {
+		d.Evidence = append([]string{"The Lead handed this to you: " + reason + "."}, d.Evidence...)
+		said = "The Lead handed " + d.ID + " to you: " + reason + "."
+	}
+	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: said, At: now()})
 	it.Summary = d.Question
 	f.saveItem(it)
+	f.pruneLeadQueue()
+	f.saveState()
+	if d.Kind != "ask" {
+		about, id := it.ID, d.ID
+		f.mu.Unlock()
+		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "The Lead handed " + id + " on " + about + " to you: " + reason + "."})
+		f.changed()
+		return "Handed " + id + " to the owner with your reason. It waits on them now.", nil
+	}
 	asker := f.roleOf(d.From)
 	about, id := it.ID, d.ID
 	task := ""
@@ -885,6 +888,9 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	}
 	if d.Withdrawn {
 		f.mu.Unlock()
+		if d.By == "rig-roll" && d.Text != "" {
+			return errors.New("This card was closed: " + d.Text + ".")
+		}
 		return errors.New("This card was closed when its task was stopped.")
 	}
 	if runKinds[d.Kind] && d.Gen != 0 && it.Kind == "conversation" && d.Gen != it.Gen {
@@ -1053,6 +1059,9 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 	}
 	f.saveItem(it)
+	if heldByLead {
+		f.pruneLeadQueue() // its card turn, if it has not run yet
+	}
 	f.saveState()
 	f.mu.Unlock()
 	if deliver != nil {
@@ -1110,6 +1119,9 @@ func (f *Factory) waiting() []Waiting {
 			switch d.Kind {
 			case "merge":
 				kind = "Merge"
+				if d.Failed {
+					kind = "Merge failed"
+				}
 			case "ask":
 				kind = "Question from " + f.memberName(d.From)
 			case "talk":
@@ -1369,7 +1381,7 @@ type Summary struct {
 	SlowAtPercent int     `json:"slowAtPercent"`
 	// Scaling is the top bar's sign of whether scaling is on.
 	Scaling ScalingSign `json:"scaling"`
-	// Fallbacks are the model fallback rules, for Settings > Team models.
+	// Fallbacks are the model fallback rules, for Settings > Members.
 	Fallbacks []FallbackInfo `json:"fallbacks"`
 }
 
@@ -1406,7 +1418,7 @@ func (f *Factory) heldLine() (line, first string) {
 	for _, r := range f.roles {
 		h, ok := f.holds[r.Name]
 		if !ok || h.Kind == "highest" {
-			continue // at its highest is said in Team size, not the top bar
+			continue // at its highest is said in Scaling, not the top bar
 		}
 		n := len(f.lines[r.Name])
 		if n == 0 {
@@ -1461,7 +1473,7 @@ func (f *Factory) Summary() Summary {
 		convs++
 		if it.State == "done" {
 			s.Done++
-		} else {
+		} else if !inBacklog(it) {
 			s.Open++
 		}
 	}

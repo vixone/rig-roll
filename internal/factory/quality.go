@@ -124,13 +124,14 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 		}
 		diff := filepath.Join(f.convDir(it.ID), "diff.patch")
 		if st, err := os.Stat(diff); err == nil && st.Size() == 0 {
-			b.WriteString("The branch has no changes against the branch it merges into: there is nothing new to review. Say so plainly, and end with VERDICT: ready only if nothing was asked to change.\n\n")
+			b.WriteString("The branch has no changes against the branch it merges into: there is nothing new to review. Say so plainly, and end with the line VERDICT: ready only if nothing was asked to change.\n\n")
 		} else {
 			fmt.Fprintf(&b, "The branch's whole change against where it started is in %s. Read all of it.\n\n", diff)
 		}
 		b.WriteString(f.reviewShots(it))
-		b.WriteString("Judge the diff and the check, not the builder's account of them. End your hand-over with one line: VERDICT: ready, or VERDICT: changes needed.\n\n")
+		b.WriteString("Judge the diff and the check, not the builder's account of them. End your hand-over with one line that stands alone, with nothing else on it: VERDICT: ready, or VERDICT: changes needed. With any other words on that line the verdict does not count; put them above it.\n\n")
 	}
+	b.WriteString(f.criteriaAsked(it, s))
 	return b.String()
 }
 

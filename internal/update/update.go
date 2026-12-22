@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -203,9 +202,6 @@ func (u *Updater) Rebuild() error {
 
 func (u *Updater) build(goBin string) {
 	next := u.Exe + ".next"
-	if runtime.GOOS == "windows" {
-		next = strings.TrimSuffix(u.Exe, ".exe") + ".next.exe"
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), BuildTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, goBin, "build", "-o", next, ".")
@@ -236,13 +232,6 @@ func (u *Updater) build(goBin string) {
 func (u *Updater) swap(next string) error {
 	if err := copyFile(u.Exe, u.Exe+".prev"); err != nil {
 		return fmt.Errorf("Could not keep the previous binary: %v", err)
-	}
-	if runtime.GOOS == "windows" {
-		// A running program cannot be replaced there, only renamed.
-		os.Remove(u.Exe + ".old")
-		if err := os.Rename(u.Exe, u.Exe+".old"); err != nil {
-			return err
-		}
 	}
 	return os.Rename(next, u.Exe)
 }

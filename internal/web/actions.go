@@ -102,9 +102,10 @@ type actArgs struct {
 	Anyway, Confirm, Prompts                bool
 	Lowest, Highest                         *int
 	After, Stage, Worker, Prompt, Dir, What string
-	From, To, When, Link                    string
+	From, To, When, Link, Into, Lane        string
 	Ask                                     *bool
 	Limit                                   int
+	Period                                  string
 }
 
 // actCtx is one call of an action.
@@ -114,6 +115,8 @@ type actCtx struct {
 	a *actArgs
 	// approved: the owner said Yes on its approve card.
 	approved bool
+	// back: the check asked for did not run; the task went back to its Builder.
+	back bool
 }
 
 func (c *actCtx) lead() string { return c.f.Lead() }
@@ -177,6 +180,7 @@ func init() {
 		{Name: "member.ask", Tool: "ask_owner", Member: true, Say: "ask the owner on a card"},
 		{Name: "member.note_add", Tool: "note_add", Member: true, Say: "keep a note"},
 		{Name: "member.note_list", Tool: "note_list", Member: true, Say: "list your notes"},
+		{Name: "member.note_search", Tool: "note_search", Member: true, Read: true, Say: "find notes of yours by their words"},
 		{Name: "member.note_remove", Tool: "note_remove", Member: true, Say: "remove one of your notes"},
 		{Name: "member.send_file", Tool: "send_file", Member: true, Say: "show the owner a file"},
 		{Name: "member.item_update", Tool: "item_update", Member: true, Say: "change an item's summary"},
@@ -314,7 +318,7 @@ func init() {
 					return "changed " + c.name() + "'s lowest and highest"
 				}
 				return fmt.Sprintf("set %s's lowest to %d and highest to %d", c.name(), *c.a.Lowest, *c.a.Highest)
-			}, Undo: "Team size settings set them back"},
+			}, Undo: "Settings, Members sets them back"},
 		{Name: "seat.send_now", Tool: "team_seat", Verb: "send_now", Route: "POST /api/f/{id}/waiting/{wait}/now", Say: "give a waiting message to a copy now",
 			run: func(c *actCtx) (string, error) {
 				if err := c.f.SendNow(c.a.Wait, c.a.Copy); err != nil {
@@ -336,8 +340,15 @@ func init() {
 
 		// --- tasks ---
 		{Name: "task.create", Tool: "team_task", Verb: "create", Say: "start a new task",
-			run: func(c *actCtx) (string, error) { return c.f.CreateTask(c.lead(), c.a.Title, c.a.Text, c.a.About) },
-			did: func(c *actCtx) string { return "started a new task: " + firstOf(c.a.Title, c.a.Text) }},
+			run: func(c *actCtx) (string, error) {
+				return c.f.CreateTaskIn(c.lead(), c.a.Title, c.a.Text, c.a.About, c.a.Lane)
+			},
+			did: func(c *actCtx) string {
+				if strings.EqualFold(strings.TrimSpace(c.a.Lane), factory.LaneBacklog) {
+					return "put a task in the Backlog: " + firstOf(c.a.Title, c.a.Text)
+				}
+				return "started a new task: " + firstOf(c.a.Title, c.a.Text)
+			}},
 		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started, or the title of a started one",
 			run: func(c *actCtx) (string, error) { return c.f.EditTask(c.lead(), c.a.ID, c.a.Title, c.a.Text, c.a.Add) },
 			did: func(c *actCtx) string { return "edited " + c.a.ID }},
@@ -375,19 +386,28 @@ func init() {
 			}},
 		{Name: "task.recheck", Tool: "team_task", Verb: "recheck", Route: "POST /api/f/{id}/items/{item}/check", Say: "run the check on a task's branch again",
 			run: func(c *actCtx) (string, error) {
-				if err := c.f.Recheck(strings.TrimSpace(c.a.ID)); err != nil {
+				var err error
+				if c.back, err = c.f.Recheck(strings.TrimSpace(c.a.ID)); err != nil {
 					return "", err
+				}
+				if c.back {
+					return "No check ran: the branch " + c.a.ID + " merges into moved on and clashes with it. " + c.a.ID + " went back to its Builder, and its merge card is closed.", nil
 				}
 				return "The check runs again on " + c.a.ID + ".", nil
 			},
-			did: func(c *actCtx) string { return "ran the check again on " + c.a.ID }},
+			did: func(c *actCtx) string {
+				if c.back {
+					return "asked for the check again on " + c.a.ID + ", which clashes with newer work and went back to its Builder"
+				}
+				return "ran the check again on " + c.a.ID
+			}},
 
 		// --- cards ---
 		{Name: "card.answer", Tool: "team_card", Verb: "answer", Route: "POST /api/f/{id}/decisions/{d}", Say: "answer any open card, whoever raised it",
 			run: func(c *actCtx) (string, error) { return c.f.LeadAnswer(c.a.Card, c.a.Answer, c.a.Text, c.a.Confirm) },
 			did: func(c *actCtx) string { return "answered " + c.a.Card + ": " + firstOf(c.a.Text, c.a.Answer) }},
 		{Name: "card.pass", Tool: "team_card", Verb: "pass", Say: "pass a card on to the owner",
-			run: func(c *actCtx) (string, error) { return c.f.LeadPass(c.a.Card) },
+			run: func(c *actCtx) (string, error) { return c.f.LeadPass(c.a.Card, c.reason()) },
 			did: func(c *actCtx) string { return "passed " + c.a.Card + " on to you" }},
 
 		// --- the team's settings ---
@@ -513,7 +533,7 @@ func init() {
 			run: func(c *actCtx) (string, error) {
 				from := firstOf(c.a.From, c.f.ID)
 				ask := c.a.Ask == nil || *c.a.Ask
-				l, err := c.s.Hub.AddLink(from, c.a.To, firstOf(c.a.Prompt, c.a.Why), ask)
+				l, err := c.s.Hub.AddLinkInto(from, c.a.To, firstOf(c.a.Prompt, c.a.Why), ask, c.a.Into)
 				if err != nil {
 					return "", err
 				}
@@ -549,6 +569,19 @@ func init() {
 			},
 			did:  func(c *actCtx) string { return "changed the prompt of the link " + c.a.Link },
 			want: func(c *actCtx) string { return "change what the link " + c.a.Link + " tells the other team's Lead" }},
+		{Name: "hub.links.into", Key: factory.ActLinks, Tool: "team_links", Verb: "into", Route: "PATCH /api/links/{link}",
+			Say: "say which lane a link's work goes into", Ask: "It reaches past this team.",
+			run: func(c *actCtx) (string, error) {
+				if strings.TrimSpace(c.a.Into) == "" {
+					return "", errors.New("Say which lane the work goes into (into, waiting or backlog).")
+				}
+				if err := c.s.Hub.SetLinkInto(c.a.Link, c.a.Into); err != nil {
+					return "", err
+				}
+				return "Work over the link " + c.a.Link + " goes into " + c.a.Into + " now.", nil
+			},
+			did:  func(c *actCtx) string { return "set the link " + c.a.Link + " to put work into " + c.a.Into },
+			want: func(c *actCtx) string { return "put the work of the link " + c.a.Link + " into " + c.a.Into }},
 		{Name: "hub.links.remove", Key: factory.ActLinks, Tool: "team_links", Verb: "remove", Route: "DELETE /api/links/{link}",
 			Say: "remove a link", Ask: "It reaches past this team.",
 			run: func(c *actCtx) (string, error) {
@@ -596,10 +629,12 @@ func init() {
 			did: func(c *actCtx) string { return "removed " + c.a.ID + " from " + c.name() + "'s notes" }},
 
 		// --- what the owner sees ---
-		{Name: "team.read", Tool: "team_read", Read: true, Say: "see the team as the owner does: seats and copies, tasks, cards, holds, spend, results, settings",
-			run: func(c *actCtx) (string, error) { return c.s.teamRead(c.f, c.a.What, c.target(), c.a.Limit) }},
+		{Name: "team.read", Tool: "team_read", Read: true, Say: "see the team as the owner does: seats and copies, tasks, cards, holds, spend, results, flow, settings",
+			run: func(c *actCtx) (string, error) { return c.s.teamRead(c.f, c.a.What, c.target(), c.a.Limit, c.a.Period) }},
 
 		// --- page routes with no Lead tool ---
+		{Name: "page.rule_add", Route: "POST /api/f/{id}/members/{m}/rules", Why: "A rule is the owner's own voice in every session; a member proposes one with note_add, rule true, and the owner makes it a rule."},
+		{Name: "page.rule_set", Route: "POST /api/f/{id}/members/{m}/notes/{n}/rule", Why: "Only the owner makes a note a rule, or a plain note again."},
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer, which the owner picks on the hub; it is not a change to this team."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},
@@ -916,7 +951,7 @@ func notesText(ns []factory.Note, none string) string {
 	}
 	var b strings.Builder
 	for _, n := range ns {
-		fmt.Fprintf(&b, "%s: %s\n", n.ID, n.Text)
+		b.WriteString(factory.NoteLine(n) + "\n")
 	}
 	return b.String()
 }
@@ -937,7 +972,7 @@ func capital(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// readLimit is the most lines or rows one team_read gives: the Team size
+// readLimit is the most lines or rows one team_read gives: the Scaling
 // log keeps no more than that.
 const readLimit = 200
 
@@ -1020,7 +1055,7 @@ func seatInFull(f *factory.Factory, member string) (map[string]any, error) {
 }
 
 // shortScale is the scale part of team_read: per seat its size and what
-// holds it, then the newest limit lines of the Team size log.
+// holds it, then the newest limit lines of the Scaling log.
 func shortScale(v factory.ScaleView, limit int) map[string]any {
 	holds := map[string]factory.ScaleHold{}
 	for _, h := range v.Holds {
@@ -1067,8 +1102,8 @@ func shortTasks(f *factory.Factory) map[string]any {
 	open := []task{}
 	more := 0
 	for _, it := range f.Items() {
-		if it.State == "done" {
-			continue
+		if it.State == "done" || it.Phase == factory.PhaseBacklog {
+			continue // the line counts the Backlog
 		}
 		if len(open) == readOpen {
 			more++
@@ -1092,8 +1127,9 @@ func shortTasks(f *factory.Factory) map[string]any {
 
 // teamRead is the team as the owner's page shows it at a glance, for the
 // Lead: every part short. member with what team gives one seat in full,
-// limit more Team size lines or results rows.
-func (s *Server) teamRead(f *factory.Factory, what, member string, limit int) (string, error) {
+// limit more Scaling lines or results rows; period the Flow page's
+// period (today, 7d or all) with what flow.
+func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, period string) (string, error) {
 	what = strings.ToLower(strings.TrimSpace(what))
 	if what == "" && member != "" {
 		what = "team"
@@ -1144,6 +1180,10 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int) (s
 	if want("results") {
 		out["results"] = f.ResultsPage(limit)
 	}
+	// The Flow page's figures; not in all, which stays short.
+	if what == "flow" {
+		out["flow"] = f.Flow(period)
+	}
 	if want("actions") {
 		var rows []map[string]string
 		for _, a := range actions {
@@ -1159,7 +1199,7 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int) (s
 		out["actions"] = rows
 	}
 	if len(out) == 0 {
-		return "", errors.New("what is one of all, team, tasks, cards, scale, money, settings, results, actions.")
+		return "", errors.New("what is one of all, team, tasks, cards, scale, money, settings, results, flow, actions.")
 	}
 	b, err := json.Marshal(out)
 	return string(b), err

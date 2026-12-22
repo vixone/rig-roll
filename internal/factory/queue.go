@@ -116,6 +116,8 @@ func (f *Factory) canMove(id string) error {
 		return fmt.Errorf("There is no task %s.", id)
 	case it.State == "done" || it.Run == nil || it.Run.Step == "done" || it.Run.Paused == "closed":
 		return fmt.Errorf("%s is finished, so it cannot be moved.", id)
+	case inBacklog(it):
+		return errBacklog(id)
 	case f.isActive(id):
 		return fmt.Errorf("%s is running now. Only waiting tasks can be moved.", id)
 	case started(it):
@@ -161,6 +163,14 @@ func (f *Factory) QueueList() string {
 	return f.queueList()
 }
 
+// QueueListBacklog is task_list with backlog true: the same, and every
+// task in the Backlog.
+func (f *Factory) QueueListBacklog() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.queueList() + "\n\n" + f.backlogList()
+}
+
 func (f *Factory) queueList() string {
 	var b strings.Builder
 	var run, wait, line []TaskPlace
@@ -200,6 +210,9 @@ func (f *Factory) queueList() string {
 			fmt.Fprintf(&b, "\n%d. %s %q (%s)", p.Line, p.ID, p.Title, "waiting")
 		}
 	}
+	if l := f.backlogLine(); l != "" {
+		b.WriteString("\n" + l)
+	}
 	// What the owner's page shows as open or waiting, so the Lead's view
 	// matches it.
 	out, cards := f.notInLine(), f.cardsList()
@@ -231,8 +244,11 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 		s.LeadWait = f.leadWaitOf(it.ID)
 		s.Stuck = f.stuckOf(it)
 	}
+	if inBacklog(it) {
+		s.Phase, s.Place, s.PlaceText = PhaseBacklog, LaneName(LaneBacklog), it.Summary
+	}
 	if openTask(it) {
-		// The same words as task_list and Team size (place.go). Only a
+		// The same words as task_list and Scaling (place.go). Only a
 		// task that has not started has a place in line.
 		line := 0
 		if !started(it) && it.Run.Paused == "" && !f.isActive(it.ID) {

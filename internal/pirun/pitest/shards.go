@@ -20,11 +20,19 @@ import (
 //
 // RIGROLL_TEST_PROCS sets the number of copies; 1 switches the split off.
 // Without it, half the processors are used, at most 8.
+//
+// Every copy takes one of the machine's test places first (slots.go),
+// so several runs at once queue instead of overloading the machine.
+// RIGROLL_TEST_SLOTS sets the number of places; without it, as above.
 
 const (
 	procsEnv = "RIGROLL_TEST_PROCS"
+	slotsEnv = "RIGROLL_TEST_SLOTS"
+	// firstEnv marks a run rig-roll started as a check: its copies get the
+	// places before any other run's (slots.go). FirstEnv in
+	// internal/factory/check.go is the same name.
+	firstEnv = "RIGROLL_TEST_FIRST"
 	shardEnv = "RIGROLL_TEST_SHARD" // "list", or the number of a copy
-	fakeEnv  = "RIGROLL_TEST_FAKEPI"
 
 	// noSyncEnv is store.NoSyncEnv, repeated here so that the store's own
 	// tests need not depend on this package's.
@@ -35,8 +43,14 @@ const (
 )
 
 // procs is the number of copies to run.
-func procs() int {
-	if v := os.Getenv(procsEnv); v != "" {
+func procs() int { return countFrom(procsEnv) }
+
+// slots is the number of test copies the machine runs at once, over every
+// run on it.
+func slots() int { return countFrom(slotsEnv) }
+
+func countFrom(env string) int {
+	if v := os.Getenv(env); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 1 {
 			return n
 		}
@@ -63,7 +77,7 @@ var soloFlags = []string{
 // runSplit runs the tests in several copies of this program and returns
 // the exit code. split is false when it did not: the caller then runs them
 // itself.
-func runSplit(fake string) (code int, split bool) {
+func runSplit() (code int, split bool) {
 	n := procs()
 	if n < 2 || os.Getenv(shardEnv) != "" {
 		return 0, false
@@ -112,10 +126,12 @@ func runSplit(fake string) (code int, split bool) {
 			defer wg.Done()
 			pattern := "^(" + strings.Join(share, "|") + ")$" + rest
 			cmd := exec.Command(os.Args[0], append(args[:len(args):len(args)], "-test.run="+pattern)...)
-			cmd.Env = append(os.Environ(), shardEnv+"="+strconv.Itoa(i+1), fakeEnv+"="+fake)
+			cmd.Env = append(os.Environ(), shardEnv+"="+strconv.Itoa(i+1))
 			var out bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &out, &out
+			release := takeSlot()
 			err := cmd.Run()
+			release()
 			mu.Lock()
 			defer mu.Unlock()
 			os.Stdout.Write(withoutVerdict(out.Bytes()))

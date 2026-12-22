@@ -19,6 +19,7 @@ import (
 
 	"rigroll/internal/hub"
 	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/worktree"
 )
 
 func TestMain(m *testing.M) { pitest.Main(m) }
@@ -26,7 +27,7 @@ func TestMain(m *testing.M) { pitest.Main(m) }
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
-	cmd.Dir = dir
+	cmd.Dir, cmd.Env = dir, worktree.Env()
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
@@ -326,8 +327,10 @@ func TestContinueIsOriginCheckedAndSaysWhatIsWrong(t *testing.T) {
 	}
 }
 
-// A reply in a task on the Lead's tab says who got it.
-func TestAReplyInATaskSaysWhoGotIt(t *testing.T) {
+// /say with about still reaches the Lead (its tools and older pages may
+// send it), and no longer names a copy: the box under an open task is gone
+// (T-134), so nothing picks who gets a reply in a task.
+func TestSayInATaskStillWorks(t *testing.T) {
 	e := start(t)
 	id := e.create("Notes")
 	resp, b := e.do("POST", "/api/f/"+id+"/say", e.origin(), map[string]any{"member": "lead", "text": "Build the parser", "new": true}, nil)
@@ -336,11 +339,14 @@ func TestAReplyInATaskSaysWhoGotIt(t *testing.T) {
 	}
 	var made struct{ Item string }
 	json.Unmarshal(b, &made)
+	if made.Item == "" {
+		t.Fatalf("no item made: %s", b)
+	}
 	resp, b = e.do("POST", "/api/f/"+id+"/say", e.origin(), map[string]any{"member": "lead", "text": "and the printer", "about": made.Item, "toLead": true}, nil)
-	var got struct{ Item, To string }
+	var got map[string]any
 	json.Unmarshal(b, &got)
-	if resp.StatusCode != 200 || got.To != "lead" {
-		t.Fatalf("reply: %d %s", resp.StatusCode, b)
+	if _, has := got["to"]; resp.StatusCode != 200 || has {
+		t.Fatalf("say in a task: %d %s", resp.StatusCode, b)
 	}
 }
 

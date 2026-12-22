@@ -191,7 +191,8 @@ New factory
 <label id="lk-q" for="lk-prompt" style="font-size: 14px; font-weight: 600">What should happen between these two?</label>
 <span style="font-size: 12px; color: #9AA6BA">{{ tagFrom }} → {{ tagTo }}</span>
 <textarea id="lk-prompt" rows="3" value="{{ tagText }}" onChange="{{ onTagText }}" placeholder="e.g. when {{ tagFrom }} finishes a report, turn it into tasks" style="width: 100%; box-sizing: border-box; min-height: 72px; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px"></textarea>
-<span style="font-size: 12px; color: #9AA6BA">Each finished task of {{ tagFrom }} goes to {{ tagTo }}'s Lead with these words. You are asked before each one.</span>
+<span style="font-size: 12px; color: #9AA6BA">Each finished task of {{ tagFrom }} goes to {{ tagTo }}'s {{ tagPlace }} with these words. You are asked before each one.</span>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9AA6BA"><span aria-hidden="true">Into:</span><div role="group" aria-label="Which lane of {{ tagTo }} the work goes into" style="display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden"><button onClick="{{ tag_setWaiting }}" aria-pressed="{{ tag_intoWaiting }}" style="height: 28px; padding: 0 10px; border: none; font-size: 12px; background: {{ tag_waitBg }}; color: {{ tag_waitColor }}">Waiting</button><button onClick="{{ tag_setBacklog }}" aria-pressed="{{ tag_intoBacklog }}" style="height: 28px; padding: 0 10px; border: none; font-size: 12px; background: {{ tag_backBg }}; color: {{ tag_backColor }}">Backlog</button></div></div>
 <sc-if value="{{ tagError }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; font-size: 13px; color: #FCA5A5">{{ tagError }}</p></sc-if>
 <div style="display: flex; justify-content: flex-end; gap: 8px">
 <button class="hv" onClick="{{ tagCancel }}" style="height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Cancel</button>
@@ -211,6 +212,7 @@ New factory
 <div style="display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #232C3D; border-radius: 10px; background: #101622">
 <div style="font-weight: 600; font-size: 13px">{{ lk.from }} <span style="color: #FBBF24">→</span> {{ lk.to }}</div>
 <textarea rows="3" aria-label="What should happen between {{ lk.from }} and {{ lk.to }}" value="{{ lk.prompt }}" onChange="{{ lk.onPrompt }}" style="width: 100%; box-sizing: border-box; min-height: 72px; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px"></textarea>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9AA6BA"><span aria-hidden="true">Into:</span><div role="group" aria-label="Which lane of {{ lk.to }} the work goes into" style="display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden"><button onClick="{{ lk.setWaiting }}" aria-pressed="{{ lk.intoWaiting }}" style="height: 28px; padding: 0 10px; border: none; font-size: 12px; background: {{ lk.waitBg }}; color: {{ lk.waitColor }}">Waiting</button><button onClick="{{ lk.setBacklog }}" aria-pressed="{{ lk.intoBacklog }}" style="height: 28px; padding: 0 10px; border: none; font-size: 12px; background: {{ lk.backBg }}; color: {{ lk.backColor }}">Backlog</button></div></div>
 <div style="display: flex; align-items: center; gap: 8px">
 <div role="group" aria-label="Before work is passed on" style="display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden">
 <button onClick="{{ lk.setAsk }}" aria-pressed="{{ lk.ask }}" style="height: 28px; padding: 0 10px; border: none; font-size: 12px; background: {{ lk.askBg }}; color: {{ lk.askColor }}">Ask me first</button>
@@ -290,14 +292,20 @@ Models
 
 <div class="panes" style="position: relative; display: flex; flex: 1; min-height: 0">
 
-<!-- The board (T-99, lanes L5; the full look is docs/mockup/board.html): one column per lane the server lists, in its order and with its names; Done and Stopped folded at the right. A card shows its id, age in the lane, title, who acts next and why; one that waits on the owner has a yellow edge. Move to, in the card's top row, lists only the lanes a move by hand may take it to; a move that stops a member's stage asks first. A click on a card opens its chat as a panel on the right, with the full-screen button in its header. -->
+<!-- The board (T-99, lanes L5; the full look is docs/mockup/board.html): one column per lane the server lists, in its order and with its names; Backlog folded at the left (T-147: work for later; nothing there starts by itself), Done and Stopped folded at the right. A card shows its id, age in the lane, title, who acts next and why; one that waits on the owner has a yellow edge. Move to, in the card's top row, lists only the lanes a move by hand may take it to; a move that stops a member's stage asks first. A click on a card opens its chat as a panel on the right, with the full-screen button in its header. -->
 <sc-if value="{{ boardOn }}" hint-placeholder-val="{{ false }}">
 <main aria-label="Board" style="flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px">
-<section style="flex: 1 1 150px; min-width: 150px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between">Waiting to start <span style="color: #9AA6BA; font-weight: 400">1</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">rig-roll starts it</p>
+<section style="flex: 0 0 44px"><button style="writing-mode: vertical-rl; width: 44px; min-height: 190px; border: 1px solid #232C3D; border-radius: 8px; background: #0E131D; color: #9AA6BA">Backlog 7</button></section>
+<section style="flex: 1 1 140px; min-width: 140px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between">Waiting to start <span style="color: #9AA6BA; font-weight: 400">1</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">rig-roll starts it</p>
 <article style="background: #121925; border: 1px solid #232C3D; border-radius: 8px; padding: 8px 10px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-12</span><span>4 min here</span></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">A setting for how many tasks may be open</h3><p style="margin: 0; font-size: 12px">rig-roll</p><p style="margin: 3px 0 0; font-size: 12px; color: #9AA6BA">Waiting for a free Analyst</p></article></section>
-<section style="flex: 1 1 150px; min-width: 150px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between">Building <span style="color: #9AA6BA; font-weight: 400">1</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">The Builder <span style="color: #FCD34D">· 1 waits on you</span></p>
+<section style="flex: 1 1 140px; min-width: 140px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between">Building <span style="color: #9AA6BA; font-weight: 400">1</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">The Builder <span style="color: #FCD34D">· 1 waits on you</span></p>
 <article style="background: #121925; border: 1px solid rgba(251,191,36,.55); border-radius: 8px; padding: 8px 10px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-14</span><select aria-label="Move T-14 to another lane" style="height: 22px; font-size: 11px"><option>Move to</option><option>Planning</option><option>Reviewing</option><option>Waiting on the Lead</option><option>Waiting on you</option><option>Merging and check</option><option>Stopped</option></select></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">Hello command</h3><p style="margin: 0; font-size: 12px">Builder-1</p><p style="margin: 3px 0 0; font-size: 12px; color: #9AA6BA">Builder-1 asks: which flag name?</p></article></section>
-<section style="flex: 1 1 150px; min-width: 150px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between; color: #FCD34D">Waiting on you <span style="color: #9AA6BA; font-weight: 400">0</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">You</p><p style="font-size: 12px; color: #9AA6BA">Nothing here.</p></section>
+<!-- Merging (T-126): tasks waiting to merge are checked together, once, on the base with all their branches merged in, in the line's order. Each card reads "Checked together with T-a, T-b." while that check runs; then each gets its own merge card with the shared result and they merge in the line's order. A branch that clashes in the candidate leaves it and goes on alone after the others; a red shared check makes each go on its own, one at a time. -->
+<section style="flex: 1 1 140px; min-width: 140px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between">Merging and check <span style="color: #9AA6BA; font-weight: 400">3</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">rig-roll</p>
+<article style="background: #121925; border: 1px solid #232C3D; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-15</span><span>2 min here</span></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">Board: drag a card to another lane</h3><p style="margin: 0; font-size: 12px">rig-roll</p><p style="margin: 3px 0 0; font-size: 12px; color: #9AA6BA">Checked together with T-16, T-17.</p></article>
+<article style="background: #121925; border: 1px solid #232C3D; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-16</span><span>2 min here</span></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">Hub: a check cut by a restart runs again</h3><p style="margin: 0; font-size: 12px">rig-roll</p><p style="margin: 3px 0 0; font-size: 12px; color: #9AA6BA">Checked together with T-15, T-17.</p></article>
+<article style="background: #121925; border: 1px solid #232C3D; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-17</span><span>2 min here</span></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">Chat: links open in a new tab</h3><p style="margin: 0; font-size: 12px">rig-roll</p><p style="margin: 3px 0 0; font-size: 12px; color: #9AA6BA">Checked together with T-15, T-16.</p></article></section>
+<section style="flex: 1 1 140px; min-width: 140px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between; color: #FCD34D">Waiting on you <span style="color: #9AA6BA; font-weight: 400">0</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">You</p><p style="font-size: 12px; color: #9AA6BA">Nothing here.</p></section>
 <section style="flex: 0 0 44px"><button style="writing-mode: vertical-rl; width: 44px; min-height: 190px; border: 1px solid #232C3D; border-radius: 8px; background: #0E131D; color: #9AA6BA">Done 23</button></section>
 <section style="flex: 0 0 44px"><button style="writing-mode: vertical-rl; width: 44px; min-height: 190px; border: 1px solid #232C3D; border-radius: 8px; background: #0E131D; color: #9AA6BA">Stopped 2</button></section>
 </main>
@@ -392,6 +400,7 @@ Models
 <h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em">{{ cur.title }}</h1>
 </div>
 
+<!-- An open task is a read view (T-134): the title, the blocks, the card with Yes / No / Other and the Other field, the files. No box under it: the owner talks to the team in the Lead's chat and answers cards with their buttons. -->
 <sc-for list="{{ blocks }}" as="b" hint-placeholder-count="2">
 <div style="display: flex; flex-direction: column; gap: 6px">
 <span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: {{ b.color }}">
@@ -593,6 +602,10 @@ Attach
 <input type="file" multiple onChange="{{ onPickFiles }}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">
 </label>
 <div style="flex: 1"></div>
+<!-- The new-task box only (T-147): ticked, the task goes to the Backlog and does not start until you or the Lead move it to Waiting. -->
+<sc-if value="{{ newChip }}" hint-placeholder-val="{{ false }}">
+<label title="Keep this task for later: it does not start until you or the Lead move it to Waiting" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #9AA6BA; cursor: pointer"><input type="checkbox" checked="{{ laterOn }}" onChange="{{ onLater }}">Later (Backlog)</label>
+</sc-if>
 <sc-if value="{{ replying }}" hint-placeholder-val="{{ false }}">
 <button class="no" onClick="{{ stop }}" style="display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600">
 <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"></rect></svg>
@@ -1256,6 +1269,12 @@ return [
 
 slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 
+// intoVals are the values of the Into: Waiting / Backlog pair of a link.
+intoVals(p, l, set) {
+const back = !!l && l.into === 'backlog', on = '#E6EBF4', off = '#0B0F17';
+return { [p + 'intoWaiting']: !back, [p + 'intoBacklog']: back, [p + 'setWaiting']: () => set('waiting'), [p + 'setBacklog']: () => set('backlog'),
+[p + 'waitBg']: back ? off : on, [p + 'waitColor']: back ? '#C3CCDA' : off, [p + 'backBg']: back ? on : off, [p + 'backColor']: back ? off : '#C3CCDA' };
+}
 addChat(fid, m, entries) {
 this.setState((st) => {
 const key = fid + ':' + m;
@@ -1281,8 +1300,8 @@ if (fresh && text) {
 const n = (this.allFactories().find((f) => f.id === fid) || {}).fresh ? 0 : 3;
 made = 'C-' + (n + (this.state.convs[fid] || []).length + 1);
 const title = text.split('\n')[0].replace(/[.!?]+$/, '');
-const conv = { id: made, title: title.length > 60 ? title.slice(0, 57) + '...' : title, state: 'open', summary: 'Lead is planning it.', blocks: [{ who: 'You', text }] };
-this.setState((s) => ({ convs: Object.assign({}, s.convs, { [fid]: [conv].concat(s.convs[fid] || []) }), open: Object.assign({}, s.open, { lead: made }), composing: false, filter: 'all' }));
+const conv = { id: made, title: title.length > 60 ? title.slice(0, 57) + '...' : title, state: 'open', summary: this.state.later ? 'In the Backlog, kept for later. Move it to Waiting to start it.' : 'Lead is planning it.', blocks: [{ who: 'You', text }] };
+this.setState((s) => ({ convs: Object.assign({}, s.convs, { [fid]: [conv].concat(s.convs[fid] || []) }), open: Object.assign({}, s.open, { lead: made }), composing: false, later: false, filter: 'all' }));
 about = made; inThread = false;
 }
 this.addChat(fid, m, [{ k: 'you', text: (about ? '[' + about + '] ' : '') + text, atts }]);
@@ -1680,12 +1699,13 @@ armed: !!st.lkFrom, armedLine: st.lkFrom ? 'Linking from ' + nameOf(st.lkFrom) +
 tagOpen: !!st.lkTag, tagFrom: st.lkTag ? nameOf(st.lkTag.from) : '', tagTo: st.lkTag ? nameOf(st.lkTag.to) : '',
 tagText: st.lkTag ? st.lkTag.text : '', tagError: st.lkTag ? st.lkTag.error : '',
 onTagText: (ev) => this.setState((s) => ({ lkTag: Object.assign({}, s.lkTag, { text: ev.target.value, error: '' }) })),
+tagPlace: st.lkTag && st.lkTag.into === 'backlog' ? 'Backlog' : 'Lead', ...this.intoVals('tag_', st.lkTag, (v) => this.setState((s) => ({ lkTag: Object.assign({}, s.lkTag, { into: v }) }))),
 tagCancel: () => this.setState({ lkTag: null }),
 tagLink: () => {
 const t = this.state.lkTag;
 if (!t.text.trim()) { this.setState({ lkTag: Object.assign({}, t, { error: 'Say what should happen between these two.' }) }); return; }
 if (this.state.links.some((x) => x.from === t.from && x.to === t.to)) { this.setState({ lkTag: Object.assign({}, t, { error: 'These two factories are already linked.' }) }); return; }
-this.setState((s) => ({ links: s.links.concat([{ from: t.from, to: t.to, ask: true, prompt: t.text.trim() }]), lkTag: null }));
+this.setState((s) => ({ links: s.links.concat([{ from: t.from, to: t.to, ask: true, into: t.into || 'waiting', prompt: t.text.trim() }]), lkTag: null }));
 },
 popOpen: !!st.lkPop, popName: st.lkPop ? nameOf(st.lkPop) : '', popClose: () => this.setState({ lkPop: null }),
 popLinkMore: () => this.setState((s) => ({ lkFrom: s.lkPop, lkPop: null })),
@@ -1695,6 +1715,7 @@ const setAsk = (v) => this.setState((s) => ({ links: s.links.map((x) => (same(x)
 return { from: nameOf(l.from), to: nameOf(l.to), ask: l.ask, auto: !l.ask, prompt: l.prompt,
 onPrompt: (ev) => this.setState((s) => ({ links: s.links.map((x) => (same(x) ? Object.assign({}, x, { prompt: ev.target.value }) : x)) })),
 askBg: l.ask ? '#E6EBF4' : '#0B0F17', askColor: l.ask ? '#0B0F17' : '#C3CCDA', autoBg: l.ask ? '#0B0F17' : '#E6EBF4', autoColor: l.ask ? '#C3CCDA' : '#0B0F17',
+...this.intoVals('', l, (v) => this.setState((s) => ({ links: s.links.map((y) => (same(y) ? Object.assign({}, y, { into: v }) : y)) }))),
 setAsk: () => setAsk(true), setAuto: () => setAsk(false),
 remove: () => this.setState((s) => ({ links: s.links.filter((x) => !same(x)) })) };
 }),
@@ -1920,6 +1941,7 @@ onDraft: (ev) => this.setState({ draft: ev.target.value }),
 onDraftKey: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); this.send(aboutOn ? cur0.id : null, hasThread, newChip); } },
 send: () => this.send(aboutOn ? cur0.id : null, hasThread, newChip),
 isLead: m === 'lead', composing, newChip, newConvBorder: composing ? role.color : '#334056',
+laterOn: !!st.later, onLater: (ev) => this.setState({ later: ev.target.checked }),
 newConv: () => this.setState({ composing: true, otherOpen: false }, () => { const el = document.getElementById('say'); if (el) el.focus(); }),
 emptyTitle: m === 'lead' ? 'New conversation' : role.name + ' has nothing open',
 emptyText: m === 'lead' ? 'A conversation is one thing you ask the team to do. Say what you want in the chat box. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + role.name + ' a part of a conversation. You can still message ' + role.name + ' directly in the chat.',

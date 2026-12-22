@@ -28,15 +28,15 @@ func newMergeRig(t *testing.T, auto bool) *mergeRig {
 	f.mu.Unlock()
 	oldNow, oldRepair := mergeNow, mergeRepair
 	t.Cleanup(func() { mergeNow, mergeRepair = oldNow, oldRepair })
-	mergeRepair = func(f *Factory, id string) error {
+	mergeRepair = func(f *Factory, id string) (bool, error) {
 		r.repairs = append(r.repairs, id)
 		if !r.moves {
-			return errors.New("This factory has no check command. Set one in Factory config.")
+			return false, errors.New("This factory has no check command. Set one in Factory config.")
 		}
 		f.mu.Lock()
 		f.items[id].Checking = true
 		f.mu.Unlock()
-		return nil
+		return false, nil
 	}
 	return r
 }
@@ -85,10 +85,14 @@ func (r *mergeRig) set(id string, do func(it *Item)) {
 }
 
 // openCard raises a merge card on the task, asked at t0.
+// In auto mode a merge card goes to the Lead first (T-124) and leaves
+// Merging; it stays there only once the Lead passed it to the owner, so
+// the card here is a passed one.
 func (r *mergeRig) openCard(id string) {
 	r.f.mu.Lock()
 	it := r.f.items[id]
-	r.f.raise(it, &Decision{Kind: "merge", Question: "Merge it?", Asked: r.t0.Format(time.RFC3339)})
+	r.f.raise(it, &Decision{Kind: "merge", Question: "Merge it?", Asked: r.t0.Format(time.RFC3339),
+		Passed: true, Reason: "The owner decides this one."})
 	it.LaneAt = r.t0.Format(time.RFC3339)
 	r.f.mu.Unlock()
 }

@@ -8,7 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
+	"sort"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -33,30 +34,49 @@ type CheckResult struct {
 	Output  string  `json:"output"` // the end of it
 	At      string  `json:"at"`
 	Error   string  `json:"error,omitempty"` // it could not be run at all
+	// Together names the tasks of a shared check, in the order they merge
+	// (together.go). The check then ran on Commit, the base with all of
+	// their branches merged in; Head is the commit of this task's branch it
+	// counts for, and BaseTree the tree the base must have when this task
+	// merges for real.
+	Together []string `json:"together,omitempty"`
+	Head     string   `json:"head,omitempty"`
+	BaseTree string   `json:"baseTree,omitempty"`
 }
+
+// FirstEnv marks a test run as a check's. firstEnv in
+// internal/pirun/pitest/shards.go is the same name.
+const FirstEnv = "RIGROLL_TEST_FIRST"
 
 // convDir is the folder of a conversation's files: hand-overs, the diff and
 // the check's output.
 func (f *Factory) convDir(id string) string { return filepath.Join(f.dir, "conversations", id) }
-
-// shell runs a command line through the system's shell.
-func shell(line string) (string, []string) {
-	if runtime.GOOS == "windows" {
-		return "cmd", []string{"/C", line}
-	}
-	return "sh", []string{"-c", line}
-}
 
 // runCheck runs the check command on a commit, in rig-roll's own check
 // worktree, and writes its output to the conversation's folder. It is
 // called without f.mu held. When the factory closes meanwhile (a restart)
 // the check is stopped, with whatever it started, and runCheck returns nil:
 // the check did not end, so no result is kept and it runs again after the
-// restart.
-func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
-	r := &CheckResult{Command: command, Commit: commit, At: now()}
+// restart. merge says the check is for a merge card: it goes before the
+// checks for reviews that wait for the check worktree too.
+func (f *Factory) runCheck(conv, command, commit string, merge bool) *CheckResult {
+	return f.runCheckOn(conv, command, merge, func(dir string) (string, []string, error) {
+		if err := worktree.CheckOut(f.Project, dir, commit); err != nil {
+			return commit, nil, fmt.Errorf("rig-roll could not check out the branch for the check: %w", err)
+		}
+		return commit, []string{conv}, nil
+	})
+}
+
+// runCheckOn takes the check worktree, lets prepare make it ready (it
+// returns the commit made ready and the conversations whose folders get the
+// output), and runs the check command there once. conv is the task whose
+// move by hand stops the check. Called without f.mu held; nil when a
+// restart or a move stopped it.
+func (f *Factory) runCheckOn(conv, command string, merge bool, prepare func(dir string) (string, []string, error)) *CheckResult {
+	r := &CheckResult{Command: command, At: now()}
 	dir := filepath.Join(f.dir, "check")
-	f.checkMu.Lock()
+	f.checkMu.Lock(merge)
 	defer f.checkMu.Unlock()
 	if f.isClosed() {
 		return nil
@@ -64,8 +84,10 @@ func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 	f.checks.Add(1)
 	defer f.checks.Add(-1)
 	start := time.Now()
-	if err := worktree.CheckOut(f.Project, dir, commit); err != nil {
-		r.Error = "rig-roll could not check out the branch for the check: " + err.Error()
+	commit, convs, err := prepare(dir)
+	r.Commit = commit
+	if err != nil {
+		r.Error = err.Error()
 		r.Code = -1
 		return r
 	}
@@ -88,9 +110,11 @@ func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 		case <-ctx.Done():
 		}
 	}()
-	name, args := shell(command)
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := exec.CommandContext(ctx, "sh", "-c", command)
 	cmd.Dir = dir
+	// The check's test run goes before the Builders' own runs for the
+	// machine's test places (internal/pirun/pitest/slots.go).
+	cmd.Env = append(os.Environ(), FirstEnv+"=1")
 	// The check's own children (go test starts many) are stopped with it,
 	// and a child that keeps the output open cannot hold the check.
 	platform.Group(cmd)
@@ -98,7 +122,7 @@ func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 	cmd.WaitDelay = 2 * time.Second
 	var out tailBuffer
 	cmd.Stdout, cmd.Stderr = &out, &out
-	err := cmd.Run()
+	err = cmd.Run()
 	if f.isClosed() || cut.Load() {
 		return nil // stopped: it runs again
 	}
@@ -117,12 +141,18 @@ func (f *Factory) runCheck(conv, command, commit string) *CheckResult {
 		r.Code = -1
 		r.Error = "The check could not be started: " + err.Error()
 	}
-	os.MkdirAll(f.convDir(conv), 0o755)
 	status := "passed"
 	if !r.OK {
 		status = fmt.Sprintf("FAILED (exit %d)", r.Code)
 	}
-	store.WriteFile(filepath.Join(f.convDir(conv), "check.txt"), []byte(fmt.Sprintf("$ %s\n# on %s, %s, %.1fs\n%s\n%s", command, commit, status, r.Seconds, r.Error, r.Output)))
+	together := ""
+	if len(convs) > 1 {
+		together = "# checked together: " + strings.Join(convs, ", ") + "\n"
+	}
+	for _, c := range convs {
+		os.MkdirAll(f.convDir(c), 0o755)
+		store.WriteFile(filepath.Join(f.convDir(c), "check.txt"), []byte(fmt.Sprintf("$ %s\n# on %s, %s, %.1fs\n%s%s\n%s", command, commit, status, r.Seconds, together, r.Error, r.Output)))
+	}
 	if len(r.Output) > 4000 {
 		r.Output = "…" + r.Output[len(r.Output)-4000:]
 	}
@@ -183,7 +213,9 @@ func (f *Factory) checkWords(it *Item, before string) {
 // checkBranch brings a conversation's check up to date with its branch: it
 // commits what the team left, writes the diff, and runs the check when one
 // is set and the branch moved since the last run. Called without f.mu.
-func (f *Factory) checkBranch(id string) *CheckResult {
+func (f *Factory) checkBranch(id string, merge bool) *CheckResult {
+	f.checkJobs.Add(1)
+	defer f.checkJobs.Add(-1)
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil || it.Run == nil || !f.git || it.Branch == "" {
@@ -205,7 +237,7 @@ func (f *Factory) checkBranch(id string) *CheckResult {
 	if last != nil && last.Commit == head && last.Command == command {
 		return last
 	}
-	r := f.runCheck(id, command, head)
+	r := f.runCheck(id, command, head, merge)
 	if r == nil {
 		return nil // stopped by a restart: it runs again after it
 	}
@@ -219,23 +251,31 @@ func (f *Factory) checkBranch(id string) *CheckResult {
 }
 
 // Recheck runs the check again on a conversation's branch and puts the
-// result on its open merge card.
-func (f *Factory) Recheck(id string) error {
+// result on its open merge card. back is true when no check runs, since the
+// base clashes with the branch and the task went back to its Builder.
+func (f *Factory) Recheck(id string) (back bool, err error) {
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil || it.Run == nil || it.Branch == "" {
 		f.mu.Unlock()
-		return fmt.Errorf("%s has no branch to check.", id)
+		return false, fmt.Errorf("%s has no branch to check.", id)
 	}
 	if f.st.Config.Check == "" {
 		f.mu.Unlock()
-		return errors.New("This factory has no check command. Set one in Factory config.")
+		return false, errors.New("This factory has no check command. Set one in Factory config.")
 	}
 	if it.Checking {
 		f.mu.Unlock()
-		return errors.New("The check is already running.")
+		return false, errors.New("The check is already running.")
+	}
+	if f.syncOpenCard(it) {
+		f.mu.Unlock()
+		f.changed()
+		f.wakeEngine()
+		return true, nil
 	}
 	it.Checking, it.Check, it.CheckStopped = true, nil, false
+	it.Run.Together = nil // checked on its own from now on
 	// The card loses its old result while the new check runs, so a check a
 	// restart cuts short leaves no stale result behind.
 	if d := it.pending(); d != nil && d.Kind == "merge" {
@@ -244,23 +284,146 @@ func (f *Factory) Recheck(id string) error {
 	f.saveItem(it)
 	f.mu.Unlock()
 	f.changed()
-	go func() {
-		r := f.checkBranch(id)
-		f.mu.Lock()
-		if it := f.items[id]; it != nil {
-			it.Checking = false
-			if r == nil && (f.isClosed() || it.CheckStopped) {
-				it.CheckStopped = true // stopped by a restart
-			}
-			if d := it.pending(); d != nil && d.Kind == "merge" {
-				d.Check = r
-			}
-			f.saveItem(it)
+	go func() { f.finishRecheck(id, f.checkBranch(id, true), false) }()
+	return false, nil
+}
+
+// syncOpenCard brings the base in before a second check on a task at its
+// merge: one with an open merge card (the page's button, team_task
+// recheck, the restart) or one in Merging that the watchdog repairs. A
+// clean merge moves the branch, so the check then runs on a commit that
+// holds the base's newest one. A clash is handled as before a new card
+// (syncBase, clash.go): the task goes back to its Builder with the
+// conflict, its open merge card is withdrawn, and no check runs; it reports
+// true then. Call with f.mu held.
+func (f *Factory) syncOpenCard(it *Item) bool {
+	d := openMergeCard(it)
+	if d == nil {
+		// No card: only a task that stands still at its merge step.
+		if it.Run.Step != "merge" || it.Lane != LaneMerging || f.isActive(it.ID) {
+			return false
 		}
-		f.mu.Unlock()
-		f.changed()
+		if last := lastKind(it, "merge"); last != nil && last.Answer != "" && !last.Used {
+			return false // just answered: the run takes the answer up
+		}
+	}
+	if !f.syncBase(it, "recheck") {
+		return false
+	}
+	if d != nil {
+		d.Text, d.By = it.Run.Base+" moved on and clashes with this task, so the task went back to its Builder", "rig-roll"
+		d.Used, d.Withdrawn = true, true
+	}
+	it.Checking, it.Check, it.CheckStopped = false, nil, false
+	it.Run.Together, it.Run.Solo = nil, ""
+	if it.Run.Paused == "decision" {
+		it.Run.Paused = ""
+	}
+	it.State = "open"
+	f.pruneLeadQueue() // the Lead's turn on the card
+	f.saveItem(it)
+	f.enqueue(it.ID)
+	f.saveState()
+	return true
+}
+
+// againWords is what the card and the task's place say while a check a
+// restart cut short waits for its second run and while it runs.
+const againWords = "Running the check again after the restart."
+
+// recheckAfterRestart starts the check again on every open merge card whose
+// check a restart cut short (loadItems marks them CheckStopped), one task at
+// a time in task order. Each card says so until its result is on it; then
+// the card is handled as a new merge card with that result, so auto mode
+// answers a pass. Called in Open with f.mu held, once the engine runs.
+func (f *Factory) recheckAfterRestart() {
+	if !f.git || f.st.Config.Check == "" {
+		return
+	}
+	var ids []string
+	for id, it := range f.items {
+		if !it.CheckStopped || it.Checking || it.Run == nil || it.Branch == "" {
+			continue
+		}
+		d := it.pending()
+		if d == nil || d.Kind != "merge" || d.Check != nil {
+			continue
+		}
+		it.Checking, it.Check = true, nil // CheckStopped stays: the page tells the second run apart
+		it.Summary = againWords
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "A restart cut the check on this merge card short. " + againWords, At: now()})
+		f.saveItem(it)
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return
+	}
+	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
+	f.engine.Add(1)
+	go func() {
+		defer f.engine.Done()
+		for _, id := range ids {
+			// Only now, as a card before this one may have merged meanwhile.
+			f.mu.Lock()
+			it := f.items[id]
+			back := it != nil && it.Run != nil && !f.isClosed() && f.syncOpenCard(it)
+			f.mu.Unlock()
+			if back {
+				f.changed()
+				f.wakeEngine()
+				continue // back to its Builder: no check now
+			}
+			f.finishRecheck(id, f.checkBranch(id, true), true)
+		}
 	}()
-	return nil
+}
+
+// finishRecheck puts a recheck's result on the task's open merge card. A
+// nil result is a check that did not end: it stays marked as stopped. After
+// a restart (again) the card is handled as a new merge card: auto mode may
+// answer it, and the run goes on when it does.
+func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
+	f.mu.Lock()
+	it := f.items[id]
+	if it == nil {
+		f.mu.Unlock()
+		return
+	}
+	it.Checking = false
+	if r == nil {
+		if f.isClosed() || it.CheckStopped {
+			it.CheckStopped = true // stopped by a restart
+		}
+	} else {
+		it.CheckStopped = false
+	}
+	d := it.pending()
+	if d != nil && d.Kind == "merge" {
+		d.Check = r
+	}
+	if again && r != nil && d != nil && d.Kind == "merge" && !d.Withdrawn && d.Answer == "" &&
+		(d.Gen == 0 || d.Gen == it.Gen) {
+		if f.autoAnswer(it, d) {
+			if it.Run != nil && it.Run.Paused == "decision" {
+				it.Run.Paused = ""
+				f.enqueue(id)
+			}
+		} else if it.Summary == againWords {
+			it.Summary = d.Question
+		}
+		f.saveState()
+	} else if again && it.Summary == againWords && d != nil {
+		it.Summary = d.Question
+	}
+	if d != nil && d.Kind == "merge" && d.To == "lead" && !d.Withdrawn && d.Answer == "" {
+		// The Lead asked for it: the new result is a turn of its own,
+		// so the card does not sit unsettled.
+		f.queueCardTurn(it, d)
+	}
+	f.saveItem(it)
+	f.mu.Unlock()
+	f.changed()
+	f.wakeEngine()
 }
 
 // ItemDiff lists a conversation's changed files with their diffs.

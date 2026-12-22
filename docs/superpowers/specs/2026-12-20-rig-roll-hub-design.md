@@ -185,7 +185,7 @@ Every write of a state file goes to a temporary file and is renamed, so a
 crash never leaves half a file.
 
 **Lanes (T-89, build L1).** Every task sits in exactly one lane with one
-owner: `Item.Lane` (waiting, blocked, planning, building, reviewing, lead,
+owner: `Item.Lane` (backlog, waiting, blocked, planning, building, reviewing, lead,
 owner, merging, done, stopped), with `LaneWhy` (plain words), `LaneOwner`
 (a copy, a role, the Lead, you or rig-roll), `LaneAt`, `LanePrev` (the lane
 it was stopped in) and `Gen` (raised by every move; an answer from before
@@ -196,6 +196,21 @@ through `moveByHand`. Both check one table of allowed moves and write a
 line to `moves.log`. A watchdog checks each lane's proof every 30 s. The
 table, the hand-move rules and the build order are in
 [the lanes spec](2026-12-22-lanes-design.md).
+
+**Backlog (T-147, flow design §6; `internal/factory/backlog.go`).** The
+lane before Waiting, for work that should not start yet. A task there has
+its title and its text: no branch, no seat, no cost, no place in line. Its
+run is paused as `backlog`, so nothing starts it, also after a restart, and
+it is left out of the open counts, the watchdog, the scaling and the Flow
+page's lanes; its time there (`Item.Parked`) is not counted in how long the
+task took. rig-roll never moves a task in or out: only the owner (Move to
+on the board, "Move to Waiting" on the task, Close) or the Lead
+(`task_move`) does. The moves are backlog to waiting, waiting to backlog
+while nothing has started, stopped to backlog (the branch is kept and the
+task goes on from it later; refused while a member's turn is still ending)
+and backlog to done (closed, nothing merged). Every other move, Continue,
+Reopen and a move in line are refused in plain words. Its title and text
+can be edited at any time.
 
 ### 4.4 Code layout
 
@@ -323,12 +338,78 @@ order).
   line). Without git every open task counts, as tasks share one folder.
 - When a run ends with commits on its branch, rig-roll itself raises a
   decision card: "Merge `<branch>` into `<current branch>`?" with the commit
-  count and changed files. Yes: rig-roll merges in the owner's checkout; if
-  git refuses (conflict, dirty files in the way) nothing is changed and the
-  task says why (and a conflict goes back to the team, 8.7). No: the branch
-  is kept. Other: the text goes back to the Lead and the blueprint runs
-  again on the same branch. rig-roll never pushes, rebases or rewrites a
-  branch's history.
+  count and changed files. Yes: rig-roll merges in the owner's checkout.
+  No: the branch is kept and the task ends unmerged. Other: the text goes
+  back to the Lead and the blueprint runs again on the same branch.
+  rig-roll never pushes, rebases or rewrites a branch's history.
+- **[default]** Merges go one at a time, in the line's order, and waiting
+  merges are checked together (T-126). When a task's turn to merge comes
+  and other tasks wait behind it at the merge step, rig-roll builds one
+  candidate in the check worktree, the base with each waiting branch
+  merged in, in the line's order, and runs the check once on it. Their
+  cards on the board read "Checked together with T-a, T-b." meanwhile.
+  - Green: every task in it gets its own merge card with that result, which
+    names the shared check; auto mode answers them as before. They merge
+    in the line's order with no other check. A task whose base or branch is
+    no longer what the candidate held when its Yes comes is checked on its
+    own first and gets a new card.
+  - A branch that conflicts in the candidate is left out and goes on its own
+    after the others: once they merged, the sync before its card finds the
+    clash and sends it back to its Builder.
+  - Red: each task goes on its own, one at a time as before, so the failing
+    one is found and the others still merge.
+  - A single waiting task is checked alone, as before. Nothing is saved
+    before the shared check ends, so a restart in the middle runs it again.
+  - Reason: on Dec 22 four finished tasks took a check of about 5.5 minutes
+    each, one after another; now N tasks cost one check (measured with a
+    10 s check: 44 s before, 13 s after).
+- **[default]** A second check at the merge uses the newest base (T-135).
+  It runs when the owner or the Lead asks for it on an open merge card,
+  after a restart that cut the card's check short, and when the watchdog
+  repairs a task standing in Merging. rig-roll first merges the base into
+  the task's branch, whichever files the base changed.
+  - No clash: the check runs on the result, and the card names that commit.
+  - A clash: the task goes back to its Builder with the conflicting files
+    named, as before a new card. The old card is closed unanswered, and no
+    check runs. Who asked for the check is told so.
+  - A clash when the task's tries to fix one are used up: rig-roll undoes
+    the merge, the check runs on the branch as it is, and the task says that
+    the result does not cover the newest base.
+  - A base that moves after a task's own check does not start another one:
+    a Yes merges, and the merged result is not checked. A shared check that
+    no longer fits the base is replaced before the merge, as above.
+- A merge git refuses (T-130). A conflict goes back to the team (8.7), as
+  before. Any other refusal (a git error, dirty files in the way, a lock,
+  a checkout that is not a working tree) changes nothing and ends
+  nothing: the task stays in Merging with its branch, the task says what
+  git said, and a merge card marked failed (`Decision.failed`, "Merge
+  failed" in the waiting list) carries git's words as its first fact. Yes
+  tries the merge again; No ends the task unmerged (`not-merged`); Other
+  sends it back to the Builder with the words given (the blueprint runs
+  again from the Lead when there is no Builder's stage). Only a No, the
+  owner's or the Lead's, moves a task from Merging to Done unmerged.
+  Before every merge rig-roll checks that the checkout is a working tree
+  (`git rev-parse --is-inside-work-tree` says true) and tries nothing when
+  it is not; with `core.bare = true` the card says "The project folder's
+  git setting core.bare is true, so git cannot merge. Set it back with:
+  git config core.bare false". Auto mode never answers a failed card: it
+  is held for the Lead as T-124's cards are (left out of the owner's
+  list; a card turn with git's words), and the Lead answers it with
+  `team_card` — its Yes only tries again a merge already approved — or
+  passes it to the owner.
+- Old refused tasks (owner, Dec 22). When a team opens, a done task whose
+  end is `refused` and whose branch tip is in its base by now
+  (`git merge-base --is-ancestor`) becomes merged: its end is `merged`
+  and its summary "Merged into <base> (by T-n)." names the earliest merged
+  task whose branch holds that tip, or "Merged into <base>." when none
+  does. Lane, blocks, cards and cost stay. A branch that is gone or not in
+  the base keeps the old label; a second open changes nothing. Why:
+  on Dec 22 five reviewed tasks went to Done as "Merge refused" because
+  the checkout had `core.bare = true`, and nobody was told. rig-roll's own
+  `git init` calls (the mocks folder, the test hub, test helpers) run
+  without `GIT_DIR` and the like (`worktree.Env`): `git init` with
+  `GIT_DIR` set to a worktree's git folder sets `core.bare = true` in the
+  shared `.git/config`.
 
 ### 4.7 Keeping context small (decision `.38`)
 
@@ -430,13 +511,18 @@ about an existing item. The engine then walks the factory's blueprint:
 1. Take the start edge to the first stage.
 2. Send that stage's worker a `prompt`: the task id and title, the
    stage's own text from `factory.yaml`, the owner's request, the hand-over
-   from the previous stage, and the branch name.
+   from the previous stage, and the branch name. When the blueprint sets
+   them, it also names the stage's `displayName` and `description`, what
+   the stage takes in (`inputs`) and what its hand-over must contain
+   (`outputs`); a stage that sets none gets the brief without them.
 3. Wait for `agent_settled`. The member's last message is the hand-over.
 4. Gates of the stage, in order: the Lead is asked to write the question for
    the owner from the gate's text and the hand-over, ending with the line
    `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a
    decision card is created, the task becomes "Waiting on you" and the
    run pauses on disk. The owner's answer (Yes, No, or other text) resumes it.
+   A gate's `outputs`, the form of the answer, go into the Lead's question
+   prompt and onto the card as its last line ("The answer should be: …").
 5. Next stage: one unconditional edge is taken directly. Otherwise the Lead
    gets the hand-over, the gate answers and the edges with their conditions,
    and must end its reply with `NEXT: <stage>`. An unusable reply is asked for
@@ -505,25 +591,28 @@ A task's place on the board is its lane (`lane`, `laneWhy`, `laneOwner`,
 
 ### 5.3 Talking to members
 
-There are two boxes (decision `.27`, changed by C-7).
+There are two boxes (decision `.27`, changed by C-7), and neither sits
+under an open task.
 
-- The reply box sits under the open item in the middle pane. What is typed
-  there always goes to the open item, so the owner never works out which
-  task it answers. The placeholder is "Reply in T-3".
+- An open task in the Tasks view is a read view: the title, the blocks, the card with its Yes / No / Other buttons
+  and the Other answer field, and the files. It has no box. The owner talks
+  to the team through the Lead's chat and answers cards with their buttons
+  (T-134, replacing T-74's box under an open task, E-67; the second time
+  after E-14).
+- The Board's task panel is not that read view: it is the live chat of the
+  copy on the task (T-112, E-89), with that chat's own message box.
 - The chat in the live session pane is for talking to a member directly:
   general words, compact, fresh start, model. It never makes an item and has
   no "About" chip.
-- A task is one thing the owner asks the team to do. The Lead's reply
-  box with nothing open says "Say what you want done." and a message there
-  starts a task. Its title is the first line of the message, cut to
-  60 characters. The "New task" button in the Lead's list (hotkey `T`)
-  only clears the open item so that box shows.
-- A reply to a task is sent to that member (as `steer` when it is
-  running, as `prompt` when idle) with the item's id and title in front, and
-  recorded in the task's blocks. If the task's run was
-  stopped, the message continues it. If the task was done, it reopens
-  and the blueprint runs again with the earlier report and the new message.
-- A reply under a work item goes to the member that holds it, about that item.
+- A task is one thing the owner asks the team to do. The Lead's box in the
+  middle pane shows only with nothing open, says "Say what you want done."
+  and a message there starts a task. Its title is the first line of the
+  message, cut to 60 characters. The "New task" button in the Lead's list
+  (hotkey `T`) only clears the open item so that box shows.
+- `POST /say` with `about` (no longer sent by the page's boxes) still puts
+  the words in that task for the member named, with the item's id and title
+  in front, and records them in the task's blocks. If the task's run was
+  stopped, the message continues it; a done task stays done.
 - A chat message to any member, the Lead included, goes to that member
   directly and creates no item.
 
@@ -554,7 +643,7 @@ There are two boxes (decision `.27`, changed by C-7).
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
 | `GET /api/f/{id}/items/{item}` | One item in full |
 | `GET /api/f/{id}/events` | SSE for one factory, resumable with `Last-Event-ID`: member state, text deltas, finished text, tool start and end, item changes |
-| `POST /api/f/{id}/say` | `{member, text, about}` |
+| `POST /api/f/{id}/say` | `{member, text, about}`; with `new` and `later` the new task goes to the Backlog |
 | `POST /api/f/{id}/stop` | `{member}` |
 | `POST /api/f/{id}/decisions/{d}` | `{answer: "yes"|"no"|"other", text}` |
 | `POST /api/f/{id}/items/{item}/state` | `{state: "done"|"open"}` |
@@ -576,7 +665,8 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   filters and the find box, the Templates column, New factory as the plain
   form (name, folder, template), home hotkeys `1`-`9`, `N`, `/`.
 - Factory page: top bar with the view switch Tasks | Board | Chat (the
-  Board is every task as a card in its lane, T-99), member tabs, the three
+  Board is every task as a card in its lane, T-99; Backlog is its first
+  column, folded until clicked, as Done and Stopped are at the right), member tabs, the three
   panes, chat full screen, the factory and member switcher, the "About" chip, Send, Steer
   and Stop, decision cards, all factory hotkeys.
 - Settings: Agent, Prompt, Tools and skills, Notes, Team models, Team size,
@@ -709,15 +799,17 @@ on the mission.
   answer goes back to that member as a message and does not touch the run,
   `note_add`, `note_list`, `note_remove`, `send_file(path, caption)`,
   `item_update(id, state, summary)`, and for the Lead only
-  `task_create(text, title, about)`, which starts a new task,
+  `task_create(text, title, about, lane)`, which starts a new task, or
+  keeps it for later with `lane: backlog` (default waiting),
   `card_answer(card, answer, text)`, `task_move(id, where, ref)`, which
-  changes the order of waiting tasks, `task_list()`, `task_stop(id,
+  changes the order of waiting tasks, `task_list(backlog)`, `task_stop(id,
   reason)`, `scale_role(role, count, why)` and `hub_rebuild()`. The Lead
   cannot merge.
 - `task_list` shows what the owner's page shows: the tasks running, the
   line, the open tasks that are not in line (stopped, needing the owner's
   Continue, or stuck), and every open card with who it waits on, the
-  owner or the Lead. With nothing open it says "No task is stuck and no
+  owner or the Lead. The Backlog is one line, "Backlog: 7 tasks, the
+  oldest 3 days"; `backlog: true` names its tasks. With nothing open it says "No task is stuck and no
   card is waiting."
 - `task_stop` stops a running or queued task. On an open task with no run
   left to stop (a stuck task) it closes the task instead: "Closed by the
@@ -729,8 +821,9 @@ on the mission.
   more. On start rig-roll mends older ones (a waiting task with no card
   goes back to open; a task whose card went goes on) and marks the rest
   "Not in line. Run it or close it.", with Run it and Close on the page.
-- A finished task records how it ended (`Item.ended`: merged, refused,
-  not-merged, nothing-built, stopped, closed). The page's pill reads
+- A finished task records how it ended (`Item.ended`: merged,
+  not-merged, nothing-built, stopped, closed; `refused` only on tasks
+  from before T-130, when a merge git refused ended the task). The page's pill reads
   Merged in grey, and Not merged, Nothing built, Stopped or Closed in
   amber.
 - In auto mode, a member's `ask_owner` (any member but the Lead) goes to
@@ -747,15 +840,35 @@ on the mission.
 - Cards rig-roll makes itself, in auto mode: gates are skipped, route
   cards are answered by auto mode, visit-limit and talk cards too up to
   its limit, and a merge card only when its check passed and the owner's
-  checkout is on the task's own base, not main; past that they wait on
-  the owner. A member's question goes to the Lead first. Fold (team
-  change), spend and link cards always wait on the owner. The Lead is told of
-  each card that waits on the owner once, in a line at the start of its
+  checkout is on the task's own base, not main; past that they go to
+  the Lead. A member's question goes to the Lead first. A card past what
+  auto mode answers that the Lead may answer (a merge card with a failed
+  or missing check or a warning, a limit or talk card past auto mode's
+  count) gets a Lead turn of its own at once (kind `card`), and its task
+  sits in the Lead's lane as "Waiting for the Lead"; the Lead settles it
+  (recheck, send back in its own words, No) or hands it to the owner with
+  `team_card pass` and a reason, which the card then shows (T-124). A
+  failed merge card (git refused the merge, 4.6) is held for the Lead
+  the same way; its Yes tries the merge again.
+  Fold (team change), link and approve cards wait on the owner, and spend
+  cards too unless the owner lets the Lead answer them. The Lead is
+  told of each card that waits on the owner, owner-only or handed on,
+  once, in a line at the start of its
   next turn ("Waiting on the owner, not on you: C-12 "Builder2 and
   Builder" (D-58). Until the owner answers, do not say that nothing is
   waiting."). "Waiting on you" on the page only ever means the owner; a
   task whose only open cards wait on the Lead reads "Waiting on the
   Lead".
+- Self-update, in auto mode (T-125): while the team on rig-roll's own
+  checkout has auto mode on and the checkout has commits the running
+  binary lacks, rig-roll sets a rebuild itself through the path of
+  `hub_rebuild` (the drain, then the wait for every team to be idle): at
+  once when no stage, check or merge runs or waits in any team; while
+  teams work, only once no check or merge runs or waits, and at most one
+  in 30 minutes (`SelfUpdateGap`). Any waiting rebuild, the Lead's too,
+  starts only when no check and no merge runs in any team; success is one
+  line in the team's activity, and a failed build is told to the Lead
+  once and not tried again for the same head.
 - Messages between members arrive as `prompt` or `steer` with "From
   <member>:" in front and are recorded in the task. After 20 such
   messages in one task without a word from the owner, delivery pauses
@@ -851,6 +964,11 @@ starts to the card where he ends.
   asked while linking: each piece of work waits on a card for the owner
   ("Send T-n's result to B's Lead? Your instruction: …") before it crosses
   teams. Automatic passes it on at once.
+- **Into** (T-147): the lane of the other team the work lands in, Waiting
+  (the default: it joins the line and its Lead takes it up) or Backlog (it
+  is kept for later and starts nothing). It is picked in the tag after the
+  drop and changed in the popover; the lane set when the work is passed on
+  counts. The sending task then says "Put in <factory>'s Backlog as T-n."
 - **The linked look.** Factories joined by links, either way, form a group;
   every card in a group has the group's outline colour (one of five from
   the page's palette, in the order the groups first show on the page). The
@@ -859,19 +977,20 @@ starts to the card where he ends.
   between linked cards: the cards wrap, and the outline says it tidily.
 - **The connector's popover.** A click on a yellow connector opens a small
   popover with that factory's links, each as "A → B" with its prompt in a
-  text box (Save), Ask me first / Automatic, and Remove; "Link to another
+  text box (Save), Into: Waiting / Backlog, Ask me first / Automatic, and Remove; "Link to another
   factory" starts a new line from it (a drag from a yellow connector
   always works too). Escape or a click outside closes it. There is no
   Links panel and no link form.
-- Routes: `POST /api/links {from, to, prompt, ask}` (ask defaults to true;
+- Routes: `POST /api/links {from, to, prompt, ask, into}` (ask defaults to true,
+  into to waiting;
   `why` is still read as the prompt; `when` is ignored), `PATCH
-  /api/links/{id} {ask?, prompt?}` (400 when neither is given),
-  `DELETE /api/links/{id}`. The Lead's `team_links` has add (with prompt),
-  ask, prompt and remove.
+  /api/links/{id} {ask?, prompt?, into?}` (400 when none is given),
+  `DELETE /api/links/{id}`. The Lead's `team_links` has add (with prompt
+  and into), ask, prompt, into and remove.
 - A handover carries the chain of factories it has passed through and is not
   delivered to a factory already in that chain.
 - As built (T-27): a link fires when a task's run ends as done (merged, no
-  git, no commits, or the merge refused), not when the owner said No to the
+  git, or no commits; a merge git refuses no longer ends the task, T-130), not when the owner said No to the
   merge or closed the task by hand. The receiving task shows "From
   <factory> <T-n>". A missing or broken receiving factory is said in the
   sending task and never blocks it.
@@ -927,8 +1046,17 @@ decision.
   - before a stage whose worker has the role `review`, so the reviewer
     judges it;
   - when the run reaches its end, unless the branch has not moved since the
-    last check;
-  - when the owner presses "Run the check again" on the card.
+    last check; tasks waiting to merge together share one check on the base
+    with all their branches merged in (4.6, T-126);
+  - when the owner presses "Run the check again" on the card. This check
+    and the next one bring the base into the branch first (4.6, T-135);
+  - when the team opens after a restart that cut a check on an open merge
+    card short: it runs again by itself, one at a time, the card says
+    "Running the check again after the restart." meanwhile, and its result
+    is handled as on a new merge card, so auto mode answers a pass.
+- One check runs at a time in the check worktree. When a merge's check
+  and a review's check both wait for it, the merge's goes first: a merge
+  frees the tasks behind it (T-126).
 - The result goes on the merge card: passed or failed, the exit code, the
   time taken and the end of the output.
 - The card lists the changed files, with added and removed line counts. Each
@@ -1070,6 +1198,18 @@ decision.
    - A new member gets its tier's model when one is set, and otherwise the
      default `--model`.
    - Results shows the model of each stage, so the mix can be judged.
+5. *Each criterion judged (T-141).*
+   - The Reviewer ends its hand-over with one line per criterion of the
+     brief (met, not met, could not verify) and its verdict. All met, ready
+     and no failed check: rig-roll records the marks and goes on to the merge
+     card.
+   - Otherwise, and for a small task, the Lead judges them in its report
+     turn, and accepts the task or sends it back to a stage it has been
+     through, at most twice. The next member is told which criterion was
+     missed.
+   - The merge card starts with "Met 2 of 3" and names the rest. A send-back
+     rig-roll refused puts a warning there, so auto mode does not merge it by
+     itself. The rules are in `2026-12-21-lead-owns-done-design.md`, §3.
 
 ### 8.7 Task worktrees and the conflict fixer (T-17, T-18)
 

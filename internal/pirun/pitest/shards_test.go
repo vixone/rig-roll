@@ -3,6 +3,7 @@ package pitest
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestArgsWithoutRunDropsBothForms(t *testing.T) {
@@ -33,4 +34,66 @@ func TestProcsReadsTheEnvironment(t *testing.T) {
 	if procs() < 1 {
 		t.Fatal("procs() must be at least 1")
 	}
+}
+
+// No more copies run at once than there are places, whoever asks.
+func TestSlotsHoldBackWhatIsOverTheNumber(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv(slotsEnv, "2")
+	a, b := takeSlot(), takeSlot()
+	got := make(chan func(), 1)
+	go func() { got <- takeSlot() }()
+	select {
+	case <-got:
+		t.Fatal("a third place was given while two were held")
+	case <-time.After(300 * time.Millisecond):
+	}
+	a()
+	select {
+	case c := <-got:
+		c()
+	case <-time.After(5 * time.Second):
+		t.Fatal("the freed place was not given")
+	}
+	b()
+}
+
+// A check's copy gets the place that comes free, though another run asked
+// for it earlier.
+func TestACheckGetsTheFreedPlaceFirst(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv(slotsEnv, "1")
+	held := takeSlot()
+	other := make(chan func(), 1)
+	go func() { other <- takeSlotAs(false) }()
+	time.Sleep(300 * time.Millisecond)
+	check := make(chan func(), 1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		check <- takeSlotAs(true)
+	}()
+	time.Sleep(300 * time.Millisecond)
+	held()
+	select {
+	case c := <-check:
+		select {
+		case <-other:
+			t.Fatal("the other run got a place while the check held the only one")
+		case <-time.After(300 * time.Millisecond):
+		}
+		c()
+	case o := <-other:
+		o()
+		t.Fatal("the other run got the freed place before the check")
+	case <-time.After(5 * time.Second):
+		t.Fatal("the freed place was not given")
+	}
+	select {
+	case o := <-other:
+		o()
+	case <-time.After(5 * time.Second):
+		t.Fatal("the other run never got the place after the check")
+	}
+	<-done
 }

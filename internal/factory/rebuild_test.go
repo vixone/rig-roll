@@ -54,6 +54,9 @@ func TestOnlyTheLeadOfRigRollGetsHubRebuild(t *testing.T) {
 		if !strings.Contains(pl, "never in the middle of a task") && can {
 			t.Fatal("the prompt does not say when to use it")
 		}
+		if strings.Contains(pl, SelfUpdateSentence) != can {
+			t.Fatalf("can=%v: the prompt does not say auto mode updates rig-roll", can)
+		}
 	}
 }
 
@@ -97,5 +100,16 @@ func TestToolsExtensionGatesHubRebuild(t *testing.T) {
 	gate, tool := strings.Index(s, `process.env.RIGROLL_CAN_REBUILD === "1"`), strings.Index(s, `name: "hub_rebuild"`)
 	if gate < 0 || tool < gate {
 		t.Fatal("hub_rebuild is not behind RIGROLL_CAN_REBUILD")
+	}
+}
+
+// T-125: the Lead file of the team on rig-roll itself says it too.
+func TestTheLeadFileSaysAutoModeUpdatesRigRoll(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "factory", "workers", "lead", "worker.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), SelfUpdateSentence) {
+		t.Fatal("factory/workers/lead/worker.md lacks the self-update sentence")
 	}
 }

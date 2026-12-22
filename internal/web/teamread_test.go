@@ -10,10 +10,10 @@ import (
 )
 
 // teamReadParts are the parts of team_read, all first.
-var teamReadParts = []string{"all", "team", "tasks", "cards", "scale", "money", "settings", "results", "actions"}
+var teamReadParts = []string{"all", "team", "tasks", "cards", "scale", "money", "settings", "results", "flow", "actions"}
 
 // seededTeam is the team team_read is measured on: the starter's four
-// seats, each with a Pi's worth of tools, ten tasks and a Team size log
+// seats, each with a Pi's worth of tools, ten tasks and a Scaling log
 // of at least 100 lines.
 func seededTeam(t *testing.T) *leadEnv {
 	t.Helper()
@@ -37,10 +37,10 @@ func seededTeam(t *testing.T) *leadEnv {
 	}
 	for i := 0; i < 100; i++ {
 		e.lead("team_seat", map[string]any{"action": "bounds", "member": "reviewer", "lowest": 1, "highest": 2 + i%2,
-			"reason": fmt.Sprintf("seeding the Team size log, line %d", i)})
+			"reason": fmt.Sprintf("seeding the Scaling log, line %d", i)})
 	}
 	if n := len(f.Scale().Entries); n < 100 {
-		t.Fatalf("the Team size log has %d lines, want 100", n)
+		t.Fatalf("the Scaling log has %d lines, want 100", n)
 	}
 	return e
 }
@@ -86,7 +86,7 @@ func teamReadPartsStayShort(t *testing.T, e *leadEnv) {
 	}
 }
 
-// team and scale leave out prompts, tool texts and the old Team size lines.
+// team and scale leave out prompts, tool texts and the old Scaling lines.
 func teamReadLeavesTheDetailOut(t *testing.T, e *leadEnv) {
 	team := e.lead("team_read", map[string]any{"what": "team"})
 	for _, no := range []string{"What the tool does", "tool_00", "promptSections", "## "} {
@@ -104,7 +104,7 @@ func teamReadLeavesTheDetailOut(t *testing.T, e *leadEnv) {
 	}
 }
 
-// scaleLog is how many Team size lines team_read scale gives with limit.
+// scaleLog is how many Scaling lines team_read scale gives with limit.
 func scaleLog(t *testing.T, e *leadEnv, limit any) int {
 	t.Helper()
 	body := map[string]any{"what": "scale"}
@@ -132,7 +132,7 @@ func scaleLog(t *testing.T, e *leadEnv, limit any) int {
 	return len(v.Scale.Log)
 }
 
-// limit gives more Team size lines, one slice at a time.
+// limit gives more Scaling lines, one slice at a time.
 func teamReadScaleLimit(t *testing.T, e *leadEnv) {
 	for _, c := range []struct {
 		limit any
