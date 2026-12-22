@@ -167,6 +167,10 @@ has, the proof, the age limit and the home board. This is a change to rule
 
 ### 2.3 Backlog
 
+Built in T-147 on the lanes of L1, before L2 and L6; what was built is in
+the hub design, §4.3. Not built: backlog → blocked, how old a text is (S7)
+and the weekly look (S5).
+
 - A task in `backlog` never starts by itself. Only the owner (page) or the
   Lead (`task_move` with a lane, the weekly look of §5) moves it to
   `waiting`; rig-roll never moves into or out of it.

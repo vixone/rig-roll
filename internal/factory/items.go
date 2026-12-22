@@ -74,6 +74,8 @@ type Item struct {
 	Gen       int      `json:"gen,omitempty"`
 	Repairs   int      `json:"repairs,omitempty"`
 	Needs     []string `json:"needs,omitempty"`
+	// Parked is how many seconds it was in the Backlog, over its past stays.
+	Parked float64 `json:"parked,omitempty"`
 	// The Merging lane's watchdog (mergewatch.go), all cleared on every
 	// move: AgeTold is the LaneAt the Lead was told for (once per stay),
 	// MergeIdle when the task was first seen not moving, MergeRepaired when
@@ -378,6 +380,17 @@ func (f *Factory) SayWith(member, text, about string, files []string, newConv bo
 // SayWithMarks is SayWith with the [image-N] markers of the files: one
 // number per file, 0 for a file the text does not mark (see attach).
 func (f *Factory) SayWithMarks(member, text, about string, files []string, marks []int, newConv bool) (string, error) {
+	return f.sayIn(LaneWaiting, member, text, about, files, marks, newConv)
+}
+
+// SayForLater opens a new task in the Backlog from the owner's words, as
+// the new-task box does with "Later (Backlog)" ticked. No one gets it yet.
+func (f *Factory) SayForLater(text string, files []string, marks []int) (string, error) {
+	return f.sayIn(LaneBacklog, f.Lead(), text, "", files, marks, true)
+}
+
+// sayIn is SayWithMarks; a new task it opens goes to lane.
+func (f *Factory) sayIn(lane, member, text, about string, files []string, marks []int, newConv bool) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" && len(files) == 0 {
 		return "", errors.New("There is nothing to send.")
@@ -417,8 +430,10 @@ func (f *Factory) SayWithMarks(member, text, about string, files []string, marks
 		if title == "" {
 			title = "Pictures from you"
 		}
-		id := f.newConversation(text, title, "you", files)
-		f.emit(Event{Kind: "you", Member: member, Text: text, About: id})
+		id := f.newConversationIn(lane, text, title, "you", files, nil)
+		if lane != LaneBacklog { // the Lead is not told of work kept for later
+			f.emit(Event{Kind: "you", Member: member, Text: text, About: id})
+		}
 		return id, nil
 	}
 	if about == "" {
@@ -569,6 +584,10 @@ func (f *Factory) Continue(id string) error {
 		f.mu.Unlock()
 		return errDone(id)
 	}
+	if inBacklog(it) {
+		f.mu.Unlock()
+		return errBacklog(id)
+	}
 	if f.stuckOf(it) {
 		// Run it, on a task that nothing would run.
 		err := f.backInLine(it, "Put back in line by you.")
@@ -605,15 +624,20 @@ func (f *Factory) newConversation(text, titleText, who string, pictures []string
 	return f.newConversationFrom(text, titleText, who, pictures, nil)
 }
 
-// OpenLinked opens a task for the Lead with work another factory passed on.
-func (f *Factory) OpenLinked(text, title string, o Origin) (string, error) {
+// OpenLinked opens a task for the Lead with work another factory passed on,
+// in lane: waiting (or "") or backlog.
+func (f *Factory) OpenLinked(text, title string, o Origin, lane string) (string, error) {
+	lane, err := newTaskLane(lane)
+	if err != nil {
+		return "", err
+	}
 	select {
 	case <-f.closed:
 		return "", errors.New("the factory is stopping")
 	default:
 	}
 	o.Chain = append([]string(nil), o.Chain...)
-	return f.newConversationFrom(text, title, "rig-roll", nil, &o), nil
+	return f.newConversationIn(lane, text, title, "rig-roll", nil, &o), nil
 }
 
 // Note adds a line from rig-roll to an item, for the owner.
@@ -639,13 +663,21 @@ func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handov
 }
 
 func (f *Factory) newConversationFrom(text, titleText, who string, pictures []string, origin *Origin) string {
+	return f.newConversationIn(LaneWaiting, text, titleText, who, pictures, origin)
+}
+
+// newConversationIn opens a task in line, or in the Backlog, where nothing
+// starts it.
+func (f *Factory) newConversationIn(lane, text, titleText, who string, pictures []string, origin *Origin) string {
 	title := titleOf(titleText)
 	f.mu.Lock()
 	id := f.nextID("T")
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, State: "open", Created: now(),
 		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
 		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin}
-	if it.Summary = f.queuedText(); it.Summary == "" {
+	if lane == LaneBacklog {
+		it.Run.Paused, it.Summary = "backlog", backlogText
+	} else if it.Summary = f.queuedText(); it.Summary == "" {
 		it.Summary = "Starting."
 	}
 	f.items[id] = it
@@ -678,6 +710,9 @@ func (f *Factory) SetItemState(id, state string) error {
 		return errDone(id)
 	}
 	if state == "open" && it.Kind == "conversation" {
+		if inBacklog(it) {
+			return errBacklog(id)
+		}
 		// Reopen always puts the task back in line: a task set open with
 		// nothing to run it would be stuck (stuck.go).
 		if it.State != "done" && !f.stuckOf(it) {
@@ -853,6 +888,9 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	}
 	if d.Withdrawn {
 		f.mu.Unlock()
+		if d.By == "rig-roll" && d.Text != "" {
+			return errors.New("This card was closed: " + d.Text + ".")
+		}
 		return errors.New("This card was closed when its task was stopped.")
 	}
 	if runKinds[d.Kind] && d.Gen != 0 && it.Kind == "conversation" && d.Gen != it.Gen {
@@ -1435,7 +1473,7 @@ func (f *Factory) Summary() Summary {
 		convs++
 		if it.State == "done" {
 			s.Done++
-		} else {
+		} else if !inBacklog(it) {
 			s.Open++
 		}
 	}

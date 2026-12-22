@@ -273,3 +273,31 @@ func TestTheLeadsLinkToolTakesAPrompt(t *testing.T) {
 		t.Fatalf("links = %v", ls)
 	}
 }
+
+// A link says which lane its work goes into: waiting by default, backlog
+// when the owner or the Lead picks it.
+func TestALinksIntoFromThePageAndTheTool(t *testing.T) {
+	e := startLead(t)
+	other := e.create("Other")
+	id := addLink(t, e.env, e.id, other)
+	into := func() any { return hubLinks(t, e.env)[0]["into"] }
+	if into() != nil {
+		t.Fatalf("a new link goes into %v", into())
+	}
+	if resp, b := e.do("PATCH", "/api/links/"+id, e.origin(), map[string]any{"into": "backlog"}, nil); resp.StatusCode != 200 || into() != "backlog" {
+		t.Fatalf("patch: %d %s, into %v", resp.StatusCode, b, into())
+	}
+	if resp, _ := e.do("PATCH", "/api/links/"+id, e.origin(), map[string]any{"into": "done"}, nil); resp.StatusCode != 400 || into() != "backlog" {
+		t.Fatalf("into done: %d, into %v", resp.StatusCode, into())
+	}
+	e.do("PATCH", "/api/f/"+e.id+"/config", e.origin(), map[string]any{"leadFree": map[string]bool{factory.ActLinks: true}}, nil)
+	e.lead("team_links", map[string]any{"action": "into", "link": id, "into": "waiting", "reason": "the owner asked"})
+	if into() != nil {
+		t.Fatalf("into %v, want waiting", into())
+	}
+	e.do("DELETE", "/api/links/"+id, e.origin(), nil, nil)
+	e.lead("team_links", map[string]any{"action": "add", "to": other, "prompt": "Keep it.", "into": "backlog", "reason": "the owner asked"})
+	if into() != "backlog" {
+		t.Fatalf("into %v", into())
+	}
+}

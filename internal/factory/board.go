@@ -79,7 +79,12 @@ func (f *Factory) Board() Board {
 		}
 		c := &BoardCard{ID: it.ID, Title: it.Title, LaneID: it.Lane, Why: it.LaneWhy, Since: it.LaneAt, MayGo: []string{}}
 		c.Owner, c.OwnerRole = f.boardOwner(it)
-		c.MayGo = append(c.MayGo, laneMoves[it.Lane]...)
+		for _, l := range laneMoves[it.Lane] {
+			if l == LaneBacklog && it.Lane == LaneWaiting && (!unstarted(it) || f.isActive(it.ID)) {
+				continue // handMove refuses a task that has started
+			}
+			c.MayGo = append(c.MayGo, l)
+		}
 		c.ForYou = it.Lane != LaneDone && it.Lane != LaneStopped && it.ownerPending() != nil
 		b.Tasks = append(b.Tasks, c)
 	}
@@ -96,6 +101,9 @@ func (f *Factory) Board() Board {
 // boardOwner is who acts next on a task, in words, and whose colour it
 // is. Call with f.mu held.
 func (f *Factory) boardOwner(it *Item) (string, string) {
+	if it.Lane == LaneBacklog {
+		return laneActs[LaneBacklog], ""
+	}
 	o := f.ownerOf(it, it.Lane)
 	switch o {
 	case "":
@@ -121,6 +129,7 @@ func (f *Factory) boardOwner(it *Item) (string, string) {
 }
 
 var laneActs = map[string]string{
+	LaneBacklog: "You or the Lead",
 	LaneWaiting: "rig-roll starts it", LaneBlocked: "rig-roll frees it after a merge", LaneOwner: "You",
 	LaneMerging: "rig-roll, then you", LaneDone: "Merged or closed", LaneStopped: "By you or the Lead",
 }
