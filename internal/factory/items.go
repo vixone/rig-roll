@@ -370,65 +370,6 @@ func (f *Factory) Say(member, text, about string) (string, error) {
 	return f.SayWith(member, text, about, nil, about == "" && member == f.Lead())
 }
 
-// Reply is what the owner types in a task's reply box on the Lead's tab.
-// While a member's copy works a stage of the task, the words go to that
-// copy as a steer; else (between stages, waiting on a card, the Lead or the
-// merge, stopped, finished) they go to the Lead through its queue. toLead
-// sends them to the Lead in any case. It gives the name of who got them:
-// the copy (builder-2) or the Lead.
-func (f *Factory) Reply(about, text string, files []string, toLead bool) (string, error) {
-	return f.ReplyMarked(about, text, files, nil, toLead)
-}
-
-// ReplyMarked is Reply with the [image-N] markers of the files (see attach).
-func (f *Factory) ReplyMarked(about, text string, files []string, marks []int, toLead bool) (string, error) {
-	if !toLead {
-		f.mu.Lock()
-		m := f.replyCopy(about)
-		f.mu.Unlock()
-		if m != nil {
-			_, err := f.SayWithMarks(m.Copy, text, about, files, marks, false)
-			return m.Copy, err
-		}
-	}
-	lead := f.Lead()
-	_, err := f.SayWithMarks(lead, text, about, files, marks, false)
-	return lead, err
-}
-
-// ReplyTo names who a reply in a task would go to now: the copy at work on
-// it, or the Lead.
-func (f *Factory) ReplyTo(about string) string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if m := f.replyCopy(about); m != nil {
-		return m.Copy
-	}
-	return f.Lead()
-}
-
-// replyCopy is the copy working a stage of the task about is part of right
-// now, or nil. The Lead is never one. While a card of the task waits on
-// the owner, the reply goes to the Lead as before. Call with f.mu held.
-func (f *Factory) replyCopy(about string) *Member {
-	c := f.conversationOf(about)
-	if c == nil || c.ownerPending() != nil {
-		return nil
-	}
-	if it := f.items[about]; it != nil && it.ownerPending() != nil {
-		return nil
-	}
-	for _, m := range f.members {
-		if m.Name == f.def.Foreman || f.busy[m.Copy] != c.ID {
-			continue
-		}
-		if m.Busy() {
-			return m
-		}
-	}
-	return nil
-}
-
 // SayWith is Say with files the owner attached (uploads in the factory's
 // folder). Each file is named in the message by its path; pictures also go
 // to the member as images when its model takes them. With no about, newConv

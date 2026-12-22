@@ -327,6 +327,27 @@ order).
   No: the branch is kept and the task ends unmerged. Other: the text goes
   back to the Lead and the blueprint runs again on the same branch.
   rig-roll never pushes, rebases or rewrites a branch's history.
+- **[default]** Merges go one at a time, in the line's order, and waiting
+  merges are checked together (T-126). When a task's turn to merge comes
+  and other tasks wait behind it at the merge step, rig-roll builds one
+  candidate in the check worktree, the base with each waiting branch
+  merged in, in the line's order, and runs the check once on it. Their
+  cards on the board read "Checked together with T-a, T-b." meanwhile.
+  - Green: every task in it gets its own merge card with that result, which
+    names the shared check; auto mode answers them as before. They merge
+    in the line's order with no other check. A task whose base or branch is
+    no longer what the candidate held when its Yes comes is checked on its
+    own first and gets a new card.
+  - A branch that conflicts in the candidate is left out and goes on its own
+    after the others: once they merged, the sync before its card finds the
+    clash and sends it back to its Builder.
+  - Red: each task goes on its own, one at a time as before, so the failing
+    one is found and the others still merge.
+  - A single waiting task is checked alone, as before. Nothing is saved
+    before the shared check ends, so a restart in the middle runs it again.
+  - Reason: on Dec 22 four finished tasks took a check of about 5.5 minutes
+    each, one after another; now N tasks cost one check (measured with a
+    10 s check: 44 s before, 13 s after).
 - A merge git refuses (T-130). A conflict goes back to the team (8.7), as
   before. Any other refusal (a git error, dirty files in the way, a lock,
   a checkout that is not a working tree) changes nothing and ends
@@ -540,25 +561,28 @@ A task's place on the board is its lane (`lane`, `laneWhy`, `laneOwner`,
 
 ### 5.3 Talking to members
 
-There are two boxes (decision `.27`, changed by C-7).
+There are two boxes (decision `.27`, changed by C-7), and neither sits
+under an open task.
 
-- The reply box sits under the open item in the middle pane. What is typed
-  there always goes to the open item, so the owner never works out which
-  task it answers. The placeholder is "Reply in T-3".
+- An open task in the Tasks view is a read view: the title, the blocks, the card with its Yes / No / Other buttons
+  and the Other answer field, and the files. It has no box. The owner talks
+  to the team through the Lead's chat and answers cards with their buttons
+  (T-134, replacing T-74's box under an open task, E-67; the second time
+  after E-14).
+- The Board's task panel is not that read view: it is the live chat of the
+  copy on the task (T-112, E-89), with that chat's own message box.
 - The chat in the live session pane is for talking to a member directly:
   general words, compact, fresh start, model. It never makes an item and has
   no "About" chip.
-- A task is one thing the owner asks the team to do. The Lead's reply
-  box with nothing open says "Say what you want done." and a message there
-  starts a task. Its title is the first line of the message, cut to
-  60 characters. The "New task" button in the Lead's list (hotkey `T`)
-  only clears the open item so that box shows.
-- A reply to a task is sent to that member (as `steer` when it is
-  running, as `prompt` when idle) with the item's id and title in front, and
-  recorded in the task's blocks. If the task's run was
-  stopped, the message continues it. If the task was done, it reopens
-  and the blueprint runs again with the earlier report and the new message.
-- A reply under a work item goes to the member that holds it, about that item.
+- A task is one thing the owner asks the team to do. The Lead's box in the
+  middle pane shows only with nothing open, says "Say what you want done."
+  and a message there starts a task. Its title is the first line of the
+  message, cut to 60 characters. The "New task" button in the Lead's list
+  (hotkey `T`) only clears the open item so that box shows.
+- `POST /say` with `about` (no longer sent by the page's boxes) still puts
+  the words in that task for the member named, with the item's id and title
+  in front, and records them in the task's blocks. If the task's run was
+  stopped, the message continues it; a done task stays done.
 - A chat message to any member, the Lead included, goes to that member
   directly and creates no item.
 
@@ -999,12 +1023,16 @@ decision.
   - before a stage whose worker has the role `review`, so the reviewer
     judges it;
   - when the run reaches its end, unless the branch has not moved since the
-    last check;
+    last check; tasks waiting to merge together share one check on the base
+    with all their branches merged in (4.6, T-126);
   - when the owner presses "Run the check again" on the card.
   - when the team opens after a restart that cut a check on an open merge
     card short: it runs again by itself, one at a time, the card says
     "Running the check again after the restart." meanwhile, and its result
     is handled as on a new merge card, so auto mode answers a pass.
+- One check runs at a time in the check worktree. When a merge's check
+  and a review's check both wait for it, the merge's goes first: a merge
+  frees the tasks behind it (T-126).
 - The result goes on the merge card: passed or failed, the exit code, the
   time taken and the end of the output.
 - The card lists the changed files, with added and removed line counts. Each

@@ -75,6 +75,13 @@ type Run struct {
 	// stage still handed over without one, for the merge card (shots.go).
 	ShotAsked   bool `json:"shotAsked,omitempty"`
 	ShotMissing bool `json:"shotMissing,omitempty"`
+	// Together is the tasks whose branches are checked with this one's in
+	// one shared check before their merge cards, in the order they merge;
+	// Solo is the branch's commit for which the task is checked on its own
+	// (its branch clashed in the candidate, or the shared check failed).
+	// See together.go.
+	Together []string `json:"together,omitempty"`
+	Solo     string   `json:"solo,omitempty"`
 }
 
 // ConflictFix is a merge that was refused for a conflict and sent back to
@@ -311,7 +318,7 @@ func (f *Factory) nextRunnable() string {
 				continue
 			}
 			if ahead := f.mergeAhead(it); ahead != "" {
-				if s := mergeWait(ahead); it.Summary != s {
+				if s := mergeWaitWords(it, ahead); it.Summary != s {
 					it.Summary = s
 					f.saveItem(it)
 				}
@@ -713,7 +720,7 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(it)
 			f.mu.Unlock()
 			f.changed()
-			f.checkBranch(id)
+			f.checkBranch(id, false)
 			f.mu.Lock()
 			if stoppedByHand(it) || f.isClosed() || f.moved(it, g, "check before the review") {
 				// Closed meanwhile (a restart): the check was stopped and
@@ -1167,7 +1174,7 @@ func (f *Factory) step(id string) (bool, error) {
 		// One merge at a time: a task that finished second waits for the
 		// first one's card to be answered and its merge to end.
 		if ahead := f.mergeAhead(it); ahead != "" {
-			it.Summary = mergeWait(ahead)
+			it.Summary = mergeWaitWords(it, ahead)
 			f.saveItem(it)
 			f.mu.Unlock()
 			return false, nil
@@ -1176,6 +1183,15 @@ func (f *Factory) step(id string) (bool, error) {
 			d.Used = true
 			switch d.Answer {
 			case "yes":
+				if why := f.sharedGone(it); why != "" {
+					// The Yes was for a check that no longer holds: a new
+					// card with this task's own check (together.go).
+					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: why, At: now()})
+					f.goSolo(it)
+					f.saveItem(it)
+					f.mu.Unlock()
+					return true, nil
+				}
 				it.Merging = true // no move while the merge runs (rule e)
 				f.mu.Unlock()
 				err := worktree.Merge(f.Project, it.Branch)
@@ -1230,19 +1246,44 @@ func (f *Factory) step(id string) (bool, error) {
 				return true, nil
 			}
 		}
-		if f.syncBase(it, "card") {
-			// Work merged meanwhile clashes with this task's: back to the
-			// Builder before the owner sees a merge card (clash.go).
-			f.saveItem(it)
-			f.mu.Unlock()
-			return true, nil
+		// A task of a shared check that passed has its result already: its
+		// branch was merged with the base in the candidate (together.go).
+		shared := f.sharedResult(it)
+		if shared == nil {
+			if len(r.Together) > 0 {
+				r.Together = nil
+				if it.Check != nil && len(it.Check.Together) > 0 {
+					it.Check = nil
+				}
+			}
+			if f.syncBase(it, "card") {
+				// Work merged meanwhile clashes with this task's: back to the
+				// Builder before the owner sees a merge card (clash.go).
+				f.saveItem(it)
+				f.mu.Unlock()
+				return true, nil
+			}
+			// Tasks waiting behind this one share one check (together.go).
+			if ran, goOn := f.checkTogether(it); ran {
+				if goOn {
+					f.saveItem(it)
+				}
+				f.mu.Unlock()
+				f.changed()
+				return goOn, nil
+			}
 		}
 		branch, base, conv, baseCommit := it.Branch, r.Base, it.ID, r.BaseCommit
-		f.checkWords(it, "merge card")
+		if shared == nil {
+			f.checkWords(it, "merge card")
+		}
 		gen := it.Gen
 		f.mu.Unlock()
 		rewritten := baseCommit != "" && !worktree.Contains(f.Project, branch, baseCommit)
-		check := f.checkBranch(conv)
+		check := shared
+		if check == nil {
+			check = f.checkBranch(conv, true)
+		}
 		n, files, err := worktree.Ahead(f.Project, branch, base)
 		changes, _ := worktree.Numstat(f.Project, base, branch)
 		f.mu.Lock()
@@ -1280,6 +1321,9 @@ func (f *Factory) step(id string) (bool, error) {
 		// "Run the check again" keeps it current.
 		if check == nil && f.st.Config.Check == "" {
 			ev = append(ev, "No check command is set for this factory, so nothing was run.")
+		}
+		if check != nil && len(check.Together) > 1 {
+			ev = append(ev, fmt.Sprintf("%s rig-roll's check ran once on %s with %s merged in, in that order.", togetherWords(it), base, strings.Join(check.Together, ", ")))
 		}
 		if r.ShotMissing {
 			ev = append(ev, shotMissing+" The Builder handed over a page change twice without one.")
