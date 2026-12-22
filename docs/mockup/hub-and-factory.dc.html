@@ -410,6 +410,22 @@ Models
 </span>
 <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #D5DCE8">{{ b.text }}</p>
 </div>
+<!-- Criteria (T-140): under the request, numbered. Each has its mark once the run is judged: ● met, ○ not met, ? could not verify, with words for a screen reader; none while the task runs. The reason shows on hover and when the line is opened. -->
+<sc-if value="{{ b.hasCriteria }}" hint-placeholder-val="{{ false }}">
+<section aria-label="Criteria" style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span style="font-size: 12px; font-weight: 600; color: #9AA6BA">Criteria</span>
+<sc-for list="{{ b.criteria }}" as="cr" hint-placeholder-count="3">
+<details title="{{ cr.why }}" style="font-size: 14px; line-height: 1.5; color: #D5DCE8">
+<summary style="display: flex; gap: 10px; align-items: flex-start; padding: 5px 0">
+<span style="position: relative; flex: 0 0 {{ cr.markWidth }}; text-align: center; font-weight: 600; color: {{ cr.color }}"><span aria-hidden="true">{{ cr.glyph }}</span><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">{{ cr.words }}</span></span>
+<span style="flex: 0 0 auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 21px; color: #9AA6BA">{{ cr.n }}</span>
+<span style="flex: 1; min-width: 0; overflow-wrap: anywhere">{{ cr.text }}</span>
+</summary>
+<p style="margin: 0 0 6px; padding-left: 48px; font-size: 13px; color: #9AA6BA; overflow-wrap: anywhere">{{ cr.why }}</p>
+</details>
+</sc-for>
+</section>
+</sc-if>
 </sc-for>
 
 <sc-if value="{{ hasDecision }}" hint-placeholder-val="{{ true }}">
@@ -418,6 +434,22 @@ Models
 <span style="font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24">Decision for you</span>
 <h2 style="margin: 0; font-size: 18px; font-weight: 600">{{ decision.question }}</h2>
 </div>
+<!-- The merge card says "Met 2 of 3" in its headline and repeats the list (T-140). -->
+<sc-if value="{{ hasDecCriteria }}" hint-placeholder-val="{{ false }}">
+<section aria-label="Criteria" style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span style="font-size: 12px; font-weight: 600; color: #9AA6BA">Criteria</span>
+<sc-for list="{{ decCriteria }}" as="cr" hint-placeholder-count="3">
+<details title="{{ cr.why }}" style="font-size: 14px; line-height: 1.5; color: #D5DCE8">
+<summary style="display: flex; gap: 10px; align-items: flex-start; padding: 5px 0">
+<span style="position: relative; flex: 0 0 {{ cr.markWidth }}; text-align: center; font-weight: 600; color: {{ cr.color }}"><span aria-hidden="true">{{ cr.glyph }}</span><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">{{ cr.words }}</span></span>
+<span style="flex: 0 0 auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 21px; color: #9AA6BA">{{ cr.n }}</span>
+<span style="flex: 1; min-width: 0; overflow-wrap: anywhere">{{ cr.text }}</span>
+</summary>
+<p style="margin: 0 0 6px; padding-left: 48px; font-size: 13px; color: #9AA6BA; overflow-wrap: anywhere">{{ cr.why }}</p>
+</details>
+</sc-for>
+</section>
+</sc-if>
 <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px">
 <sc-for list="{{ evidence }}" as="ev" hint-placeholder-count="3">
 <li style="display: flex; gap: 10px; align-items: flex-start; color: #C3CCDA">
@@ -1096,7 +1128,7 @@ Stop
 </sc-if>
 
 <sc-if value="{{ setResults }}" hint-placeholder-val="{{ false }}">
-<!-- Six tiles over every task, then one line per task, newest first, 20 at a time. The header row stays while the content scrolls; a click opens a task's stages. -->
+<!-- Six tiles over every task, then one line per task, newest first, 20 at a time. The header row stays while the content scrolls; a click opens a task's stages. Criteria met and Sent back (T-140) are empty for a task from before them; a window under 1040 px hides the two, and the opened task repeats them. -->
 <div style="display: flex; flex-direction: column; gap: 14px">
 <div style="display: flex; gap: 10px; flex-wrap: wrap">
 <div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Tasks</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">23</span></div>
@@ -1110,16 +1142,18 @@ Stop
 <table style="width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px">
 <thead><tr>
 <th style="position: sticky; top: 0; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; border-top-left-radius: 9px">Task</th>
-<th style="position: sticky; top: 0; width: 64px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Route</th>
-<th style="position: sticky; top: 0; width: 76px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Time</th>
-<th style="position: sticky; top: 0; width: 70px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Cost</th>
-<th style="position: sticky; top: 0; width: 70px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Check</th>
-<th style="position: sticky; top: 0; width: 66px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; border-top-right-radius: 9px">Merged</th>
+<th style="position: sticky; top: 0; width: 46px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Route</th>
+<th style="position: sticky; top: 0; width: 56px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Time</th>
+<th style="position: sticky; top: 0; width: 52px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Cost</th>
+<th style="position: sticky; top: 0; width: 46px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Check</th>
+<th style="position: sticky; top: 0; width: 72px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap">Criteria met</th>
+<th style="position: sticky; top: 0; width: 58px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap">Sent back</th>
+<th style="position: sticky; top: 0; width: 48px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; border-top-right-radius: 9px">Merged</th>
 </tr></thead>
 <tbody style="font-family: 'JetBrains Mono', monospace">
-<tr style="background: #161D2B"><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9AA6BA">T-23</span> <span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px">Settings window: fixed size, scroll inside</span></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">full</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">41m 3s</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">$2.10</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; color: #4ADE80">passed</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">yes</td></tr>
-<tr><td colspan="6" style="padding: 8px 10px 12px 30px; border-bottom: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; line-height: 1.6">understand · analyst · opus · 6m 2s<br>build · builder · opus · 28m 40s<br>review · reviewer · gpt-5 · 6m 21s</td></tr>
-<tr><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9AA6BA">T-22</span> <span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px">Let the Lead reorder the queue of tasks</span></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">full</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">55m 9s</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">$2.64</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; color: #4ADE80">passed</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">yes</td></tr>
+<tr style="background: #161D2B"><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9AA6BA">T-23</span> <span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px">Settings window: fixed size, scroll inside</span></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">full</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">41m 3s</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">$2.10</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; color: #4ADE80">passed</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">3/3</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">1</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">yes</td></tr>
+<tr><td colspan="8" style="padding: 8px 10px 12px 30px; border-bottom: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; line-height: 1.6">Criteria met 3/3 · Sent back 1<br>understand · analyst · opus · 6m 2s<br>build · builder · opus · 28m 40s<br>review · reviewer · gpt-5 · 6m 21s</td></tr>
+<tr><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9AA6BA">T-22</span> <span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px">Let the Lead reorder the queue of tasks</span></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">full</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">55m 9s</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">$2.64</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; color: #4ADE80">passed</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D"></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D"></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">yes</td></tr>
 </tbody>
 </table>
 </div>
@@ -1198,6 +1232,12 @@ return [
 seed() {
 return {
 lead: [
+{ id: 'C-4', title: 'Notes: show a word count', state: 'done', summary: 'Merged into main.',
+blocks: [
+{ who: 'You', text: 'Show how many words a note has.', criteria: [{ text: 'The count stands under each note and follows every key press', mark: 'met', why: 'Seen in the diff; the test covers typing and deleting.' }, { text: 'Text in code blocks is not counted', mark: 'not met', why: 'Fenced blocks are left out, but indented ones are still counted.' }, { text: 'The label can be read in the light theme', mark: 'could not verify', why: 'No screenshot of the light theme was handed over.' }] },
+{ who: 'rig-roll', text: 'Lead sent it back to Builder (build): criterion 1 not met: the count only changes on save.' }
+],
+decision: { question: 'Merge rig-roll/C-4-word-count into main? Met 1 of 3', answered: 'Yes', criteria: [{ text: 'The count stands under each note and follows every key press', mark: 'met', why: 'Seen in the diff; the test covers typing and deleting.' }, { text: 'Text in code blocks is not counted', mark: 'not met', why: 'Fenced blocks are left out, but indented ones are still counted.' }, { text: 'The label can be read in the light theme', mark: 'could not verify', why: 'No screenshot of the light theme was handed over.' }], evidence: ['Met 1 of 3. Not met: 2 (Text in code blocks is not counted). Could not verify: 3 (The label can be read in the light theme). Sent back 1.', '3 commits on rig-roll/C-4-word-count'] } },
 { id: 'C-3', title: 'Add tags to notes', state: 'waiting', summary: 'Plan ready. Needs your go-ahead.',
 blocks: [
 { who: 'You', text: 'I want tags on notes, with a filter in the sidebar.' },
@@ -1206,7 +1246,7 @@ blocks: [
 decision: { question: 'Start building tags?', evidence: ['No change to how notes are stored', 'Three tasks for Builder; Reviewer checks each one', 'Touches notes/parse.go and ui/sidebar.js'] } },
 { id: 'C-2', title: 'Search is slow on large vaults', state: 'open', summary: 'Builder is on T-4.',
 blocks: [
-{ who: 'You', text: 'Search takes seconds once I have a few thousand notes.' },
+{ who: 'You', text: 'Search takes seconds once I have a few thousand notes.', criteria: [{ text: 'A search over 4,000 notes answers within 200 ms' }, { text: 'A note saved a moment ago is found' }] },
 { who: 'Lead', role: 'lead', text: 'Analyst found the cause (F-2): every key press scans every file. Two fixes are agreed. Wait for a pause in typing before searching (T-3, done, in review as R-1), and keep an index that updates when a note is saved (T-4, in progress).' }
 ] },
 { id: 'C-1', title: 'Set up the team', state: 'done', summary: 'Four members up, project mapped.',
@@ -1297,7 +1337,7 @@ if (!text && !atts.length) return;
 const fid = this.state.fid, m = this.state.m;
 let made = null;
 if (fresh && text) {
-const n = (this.allFactories().find((f) => f.id === fid) || {}).fresh ? 0 : 3;
+const n = (this.allFactories().find((f) => f.id === fid) || {}).fresh ? 0 : 4;
 made = 'C-' + (n + (this.state.convs[fid] || []).length + 1);
 const title = text.split('\n')[0].replace(/[.!?]+$/, '');
 const conv = { id: made, title: title.length > 60 ? title.slice(0, 57) + '...' : title, state: 'open', summary: this.state.later ? 'In the Backlog, kept for later. Move it to Waiting to start it.' : 'Lead is planning it.', blocks: [{ who: 'You', text }] };
@@ -1483,9 +1523,11 @@ bg: it.id === openId ? '#161D2B' : 'transparent',
 pick: () => this.setState((s) => ({ open: Object.assign({}, s.open, { [m]: it.id }), otherOpen: false, composing: false }))
 }));
 const cur = cur0 ? deco(cur0) : { id: '', title: '', stateLabel: '', stateColor: '#9AA6BA', stateBg: 'transparent' };
-const blocks = cur0 ? cur0.blocks.concat(st.threadExtra[cur0.id] || []).map((b) => ({ who: b.who, to: b.to || (m === 'lead' ? (b.who === 'You' ? 'to Lead' : 'to you') : ''), text: b.text, color: b.role ? R[b.role].color : '#E6EBF4' })) : [];
+const MARKS = { met: ['●', 'Met: ', '#4ADE80'], 'not met': ['○', 'Not met: ', '#F87171'], 'could not verify': ['?', 'Could not verify: ', '#FBBF24'] };
+const critRows = (cs) => (cs || []).map((c, i) => { const mk = MARKS[c.mark] || ['', '', 'transparent']; return { n: (i + 1) + '.', text: c.text, why: c.why || '', glyph: mk[0], words: mk[1], color: mk[2], markWidth: c.mark ? '14px' : '0px' }; });
+const blocks = cur0 ? cur0.blocks.concat(st.threadExtra[cur0.id] || []).map((b) => ({ who: b.who, to: b.to || (m === 'lead' ? (b.who === 'You' ? 'to Lead' : 'to you') : ''), text: b.text, criteria: critRows(b.criteria), hasCriteria: !!(b.criteria || []).length, color: b.role ? R[b.role].color : b.who === 'rig-roll' ? '#9AA6BA' : '#E6EBF4' })) : [];
 const dec = cur0 && cur0.decision ? cur0.decision : null;
-const ans = dec ? st.answers[cur0.id] : undefined;
+const ans = dec ? (st.answers[cur0.id] || dec.answered) : undefined;
 
 const statusFor = (f, id) => {
 if (f.fresh) return 'Idle';
@@ -1924,6 +1966,7 @@ items,
 hasOpen: !!cur0, noOpen: !cur0, cur, blocks,
 hasDecision: !!dec, decision: dec || { question: '' },
 evidence: dec ? dec.evidence.map((t) => ({ text: t })) : [],
+decCriteria: critRows(dec && dec.criteria), hasDecCriteria: !!(dec && dec.criteria),
 decPending: !!dec && ans === undefined, decAnswered: !!dec && ans !== undefined,
 decBorder: dec && ans === undefined ? 'rgba(251,191,36,.45)' : '#232C3D',
 answerText: ans || '',

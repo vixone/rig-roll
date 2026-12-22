@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -229,8 +230,18 @@ func TestTheLeadSendsAMissedCriterionBack(t *testing.T) {
 			if k := leadKinds(t, log); k["report"] != c.reports {
 				t.Fatalf("Lead turns %v", k)
 			}
-			if !hasBlock(it, "The Lead sent it back to Builder (build): criterion 2 not met: the readme is as before.") {
+			if !hasBlock(it, "Lead sent it back to Builder (build): criterion 2 not met: the readme is as before.") {
 				t.Fatalf("no line on the send-back: %+v", it.Blocks)
+			}
+			f.mu.Lock()
+			res := f.resultOf(f.items["T-1"])
+			f.mu.Unlock()
+			if res.Criteria != "3/3" || res.SentBack == nil || *res.SentBack != 1 {
+				t.Fatalf("result %q %v", res.Criteria, res.SentBack)
+			}
+			d := pending(it)
+			if len(d.Criteria) != 3 || d.Criteria[1].Text != "the readme names it" || d.Criteria[1].Mark != MarkMet {
+				t.Fatalf("the card's criteria %+v", d.Criteria)
 			}
 		})
 	}
@@ -368,5 +379,44 @@ func TestMarksAreClearedByNewWorkOnly(t *testing.T) {
 	}
 	if len(criteriaEvidence(live.Run)) != 0 {
 		t.Error("a card line with nothing judged")
+	}
+}
+
+// "Sent back" in Results counts every run of the same or an earlier stage,
+// whoever sent the task there; a task without criteria has only the count,
+// and a record from before has neither.
+func TestResultsCountEverySendBack(t *testing.T) {
+	f, _ := acceptRig(t, pitest.Rule{Match: `Stage "review"`, Reply: "1: met\n2: not met – no\n3: met\nVERDICT: changes needed", Once: true},
+		pitest.Rule{Match: "Choose where the run goes next", Reply: "Again.\nNEXT: build", Once: true})
+	f.Say("lead", "Make it", "")
+	it := mergeCardOf(t, f, "T-1")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r := f.resultOf(it); stagesOf(it) != "build review build review" || *r.SentBack != 1 || it.Run.SentBack != 0 {
+		t.Fatalf("the Reviewer's send-back: %q %d", stagesOf(it), *r.SentBack)
+	}
+	for _, c := range []struct {
+		stages string
+		want   int
+	}{{"", 0}, {"build review", 0}, {"review", 0}, {"build build", 1}, {"build review build build review", 2}, {"build gone review", 0}} {
+		var log []StageRun
+		for _, s := range strings.Fields(c.stages) {
+			log = append(log, StageRun{Stage: s})
+		}
+		if n := f.sentBack(log); n != c.want {
+			t.Errorf("%q: %d, want %d", c.stages, n, c.want)
+		}
+	}
+	it.Run.Criteria = []Criterion{{Text: "a"}}
+	b, _ := json.Marshal(f.resultOf(it))
+	if strings.Contains(string(b), `"criteria"`) || !strings.Contains(string(b), `"sentBack":1`) {
+		t.Errorf("a result with nothing judged: %s", b)
+	}
+	if b, _ := json.Marshal(Result{}); strings.Contains(string(b), "criteria") || strings.Contains(string(b), "sentBack") {
+		t.Errorf("an old result: %s", b)
+	}
+	d := f.failedCard(&Item{Branch: "x", Run: &Run{Base: "main", Criteria: []Criterion{{Text: "a", Mark: MarkMet}}}}, "no")
+	if len(d.Criteria) != 1 {
+		t.Errorf("the card of a refused merge has no criteria: %+v", d)
 	}
 }
