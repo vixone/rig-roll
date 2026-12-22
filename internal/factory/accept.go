@@ -260,30 +260,39 @@ func (f *Factory) accept(it *Item, reply string) {
 	}
 	r.Notes = append(r.Notes, note)
 	r.clearMarks()
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The Lead sent it back to %s (%s): criterion %d not met: %s.", f.memberName(to.Worker), to.Name, n, why), At: now()})
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Lead sent it back to %s (%s): criterion %d not met: %s.", f.memberName(to.Worker), to.Name, n, why), At: now()})
 	it.Summary = fmt.Sprintf("Sent back to %s: criterion %d was not met.", to.Name, n)
 	f.goTo(it, to.Name)
+}
+
+// metCount says how many criteria are met, and whether any was judged.
+func metCount(cs []Criterion) (met int, judged bool) {
+	for _, c := range cs {
+		judged = judged || c.Mark != ""
+		if c.Mark == MarkMet {
+			met++
+		}
+	}
+	return met, judged
 }
 
 // criteriaEvidence is the merge card's line on the criteria, and the
 // warning when a send-back was refused. Empty when nothing was judged.
 func criteriaEvidence(r *Run) []string {
-	met, judged := 0, false
+	met, judged := metCount(r.Criteria)
+	if !judged {
+		return nil
+	}
 	var missed, open []string
 	for i, c := range r.Criteria {
-		judged = judged || c.Mark != ""
 		name := fmt.Sprintf("%d (%s)", i+1, clip(c.Text, 140))
 		switch c.Mark {
 		case MarkMet:
-			met++
 		case MarkNotMet:
 			missed = append(missed, name)
 		default:
 			open = append(open, name)
 		}
-	}
-	if !judged {
-		return nil
 	}
 	line := fmt.Sprintf("Met %d of %d.", met, len(r.Criteria))
 	if len(missed) > 0 {

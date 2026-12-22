@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -17,6 +18,11 @@ type Result struct {
 	Merged  bool           `json:"merged"`
 	Outcome string         `json:"outcome"` // the conversation's last summary
 	Route   string         `json:"route,omitempty"`
+	// Criteria is how many criteria were met, such as "2/3"; empty when
+	// none was judged. SentBack is how often the task went back to a stage;
+	// records from before T-140 have none.
+	Criteria string `json:"criteria,omitempty"`
+	SentBack *int   `json:"sentBack,omitempty"`
 }
 
 // resultOf makes a finished conversation's record. The caller holds f.mu.
@@ -32,6 +38,11 @@ func (f *Factory) resultOf(it *Item) *Result {
 		for _, s := range it.Run.Log {
 			r.Visits[s.Stage]++
 		}
+		back := f.sentBack(it.Run.Log)
+		r.SentBack = &back
+		if met, judged := metCount(it.Run.Criteria); judged {
+			r.Criteria = fmt.Sprintf("%d/%d", met, len(it.Run.Criteria))
+		}
 	}
 	if it.Check != nil {
 		r.Check = "failed"
@@ -41,6 +52,29 @@ func (f *Factory) resultOf(it *Item) *Result {
 	}
 	r.Merged = it.Ended == EndMerged || it.Ended == "" && strings.HasPrefix(it.Summary, "Merged into")
 	return r
+}
+
+// sentBack counts the stage runs that went back: to the same stage as the
+// run before, or to an earlier one of the blueprint, whoever caused it (the
+// Reviewer, the Lead, the owner's Other, a conflict, a move by hand). A
+// stage the blueprint no longer has does not count. The caller holds f.mu.
+func (f *Factory) sentBack(log []StageRun) int {
+	at := map[string]int{}
+	for i, s := range f.def.Blueprint.Root.Stages {
+		at[s.Name] = i
+	}
+	n, last := 0, -1
+	for _, s := range log {
+		i, ok := at[s.Stage]
+		if !ok {
+			continue
+		}
+		if i <= last {
+			n++
+		}
+		last = i
+	}
+	return n
 }
 
 // ResultRow is one finished conversation in Results.
