@@ -16,7 +16,7 @@ func boardJS(t *testing.T) string {
 		t.Fatalf("the board's constants: %v", consts)
 	}
 	code := strings.Join(consts, "\n") + "\n"
-	for _, name := range []string{"ageText", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "boardCard", "boardLane", "boardLanes", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton",
+	for _, name := range []string{"ageText", "pastLate", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "boardCard", "boardLane", "boardLanes", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton",
 		"panelTask", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "moreMenu", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor"} {
 		code += fn(t, src, name)
 	}
@@ -293,6 +293,29 @@ Which task does it wait for? | input Task it waits for, for example T-12
 0 null
 POST /api/f/team/items/T-5/lane {"lane":"blocked","seen":"building","sure":false,"need":"T-9"} null
 POST /api/f/team/items/T-5/lane {"lane":"blocked","seen":"building","sure":false,"need":"T-99"} | T-99 is not a task of this team. null`
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A card in Merging past the lane's late mark (the server's, 45 minutes)
+// shows its age in amber; one inside it, and a lane with no mark, do not.
+func TestAMergingCardPastItsLimitShowsItsAgeInAmber(t *testing.T) {
+	js := boardJS(t) + `
+const B = { lanes: [{ id: 'merging', name: 'Merging and check', acts: 'rig-roll, then the Lead', late: 45 }, { id: 'building', name: 'Building' }],
+  tasks: [{ id: 'T-1', title: 'Old', lane: 'merging', owner: 'rig-roll', since: '2026-12-22T11:10:00Z', mayGo: [] },
+    { id: 'T-2', title: 'New', lane: 'merging', owner: 'rig-roll', since: '2026-12-22T11:20:00Z', mayGo: [] },
+    { id: 'T-3', title: 'Long', lane: 'building', owner: 'rig-roll', since: '2026-12-20T11:20:00Z', mayGo: [] }] };
+const cols = boardColumns(B);
+for (const col of cols) for (const c of col.cards) {
+  const card = boardCard(c, NOW, col.late);
+  const age = find(card, (n) => /bage/.test(n.props.class || ''));
+  const line = find(card, (n) => n.props.class === 'blate');
+  console.log(c.id + ' ' + age.props.class + ' ' + (line ? text(line) : '-'));
+}
+console.log(text(boardLane(cols[0], NOW)).includes('rig-roll, then the Lead'));
+`
+	want := "T-1 bage late 50 min here, past 45 min\nT-2 bage -\nT-3 bage -\ntrue"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

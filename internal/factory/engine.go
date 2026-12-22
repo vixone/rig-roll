@@ -1323,6 +1323,9 @@ func (f *Factory) goTo(it *Item, next string) {
 // raise puts a card in front of the owner and pauses the run. Call with f.mu held.
 func (f *Factory) raise(it *Item, d *Decision) {
 	d.ID = f.nextID("D")
+	if d.Asked == "" {
+		d.Asked = now()
+	}
 	it.Decisions = append(it.Decisions, d)
 	if f.autoAnswer(it, d) {
 		// The run is not paused; the engine goes on with it.
