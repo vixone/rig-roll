@@ -148,7 +148,7 @@ func TestTheScaleControlLivesOnlyInMembers(t *testing.T) {
 	src := pageScript(t)
 	js := panelJS(t) + fn(t, src, "setPicker") + fn(t, src, "setMembers") + fn(t, src, "scaleHeadline") + fn(t, src, "draftChanged") + `
 const SET_HELP = '', THINK_ALL = ['low', 'high'];
-function fallbackRows() { return null; } function removeSeat() {} function patchMember() {} function modelPicker() { return h('div', { class: 'model-pick' }); } function pickKey() {}
+function fallbackRows() { return null; } function removeSeat() {} function removedSeats() { return null; } function patchMember() {} function modelPicker() { return h('div', { class: 'model-pick' }); } function pickKey() {}
 S.scale = { roles: [{ name: 'builder', waiting: 2 }], notes: [], tasks: [], holds: [], entries: [] };
 S.models = [{ provider: 'anthropic', id: 'claude-opus-5-5' }];
 const REVIEWER = { name: 'reviewer', displayName: 'Reviewer', lowest: 1, highest: 2, copies: [], context: {} };

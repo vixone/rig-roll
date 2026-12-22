@@ -60,7 +60,7 @@ func (f *Factory) removable(r *Role) error {
 	}
 	for _, it := range f.items {
 		for _, d := range it.Decisions {
-			if d.Kind == "fold" && d.From == r.Name && d.Used && d.Answer == "" {
+			if d.Kind == "fold" && d.From == r.Name && d.Used && d.Answer == "" && !d.Withdrawn {
 				return fmt.Errorf("%s is being made a copy of %s now. Wait until that is done.", label, f.memberName(d.Into))
 			}
 		}
@@ -74,7 +74,7 @@ func (f *Factory) removable(r *Role) error {
 // RemoveSeat takes a seat out of the team. by is "owner" or "lead"; the
 // Lead says why. When the seat is a near-copy of another (Builder2 beside
 // Builder), its notes join that seat's; otherwise they are kept in the
-// retired folder with its files.
+// retired folder with its files. PutBackSeat brings it back.
 func (f *Factory) RemoveSeat(by, role, why string) (string, error) {
 	why = strings.TrimSpace(why)
 	if by != "lead" {
@@ -102,11 +102,12 @@ func (f *Factory) RemoveSeat(by, role, why string) (string, error) {
 	}
 	f.mu.Unlock()
 
-	if err := f.retireSeat(name, into, false); err != nil {
+	folder, err := f.retireSeat(name, into, false)
+	if err != nil {
 		return "", fmt.Errorf("%s could not be removed: %s", label, err.Error())
 	}
 
-	where := ".rig-roll/retired/" + name + "/"
+	where := ".rig-roll/retired/" + folder + "/"
 	text := "You removed " + label + "."
 	if by == "lead" {
 		text = fmt.Sprintf("The Lead removed %s: %s", label, strings.TrimSuffix(why, ".")+".")

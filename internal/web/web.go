@@ -123,6 +123,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/f/{id}/actions", s.leadActions)
 	m.HandleFunc("PUT /api/f/{id}/roles/{role}/scale", s.putScale)
 	m.HandleFunc("DELETE /api/f/{id}/roles/{role}", s.removeSeat)
+	m.HandleFunc("POST /api/f/{id}/retired/{folder}", s.putBackSeat)
 	m.HandleFunc("POST /api/f/{id}/waiting/{wait}/now", s.sendNow)
 	m.HandleFunc("POST /api/f/{id}/stages", s.addStage)
 	m.HandleFunc("POST /api/f/{id}/members/{m}/compact", s.compact)
@@ -623,6 +624,21 @@ func (s *Server) removeSeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := f.RemoveSeat("owner", r.PathValue("role"), "")
+	if err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{"result": out})
+}
+
+// putBackSeat is the owner's Put back on a removed seat, by its folder in
+// .rig-roll/retired/.
+func (s *Server) putBackSeat(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	out, err := f.PutBackSeat("owner", r.PathValue("folder"), "")
 	if err != nil {
 		fail(w, http.StatusConflict, err)
 		return

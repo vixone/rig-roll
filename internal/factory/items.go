@@ -1386,6 +1386,9 @@ type Summary struct {
 	Scaling ScalingSign `json:"scaling"`
 	// Fallbacks are the model fallback rules, for Settings > Members.
 	Fallbacks []FallbackInfo `json:"fallbacks"`
+	// Removed are the seats taken out of the team that can be put back
+	// (putback.go), for Settings > Members.
+	Removed []RemovedSeat `json:"removed,omitempty"`
 }
 
 // PillRun is one running task in the pill's list: "T-31 build".
@@ -1452,6 +1455,7 @@ func (f *Factory) Summary() Summary {
 	s.TeamCap, s.IdleMinutes, s.SlowAtPercent = c.teamCap(), c.idleWait().Minutes(), c.slowAt()
 	s.HeldLine, s.HeldItem = f.heldLine()
 	s.Scaling = f.scalingSign()
+	s.Removed = f.removedSeats()
 	s.Fallbacks = f.fallbackRulesLocked()
 	if s.Fallbacks == nil {
 		s.Fallbacks = []FallbackInfo{}
