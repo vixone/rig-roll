@@ -21,7 +21,7 @@ import (
 // RIGROLL_TEST_PROCS sets the number of copies; 1 switches the split off.
 // Without it, half the processors are used, at most 8.
 //
-// Every copy takes one of the machine's test places first (slots_unix.go),
+// Every copy takes one of the machine's test places first (slots.go),
 // so several runs at once queue instead of overloading the machine.
 // RIGROLL_TEST_SLOTS sets the number of places; without it, as above.
 
@@ -29,7 +29,7 @@ const (
 	procsEnv = "RIGROLL_TEST_PROCS"
 	slotsEnv = "RIGROLL_TEST_SLOTS"
 	// firstEnv marks a run rig-roll started as a check: its copies get the
-	// places before any other run's (slots_unix.go). FirstEnv in
+	// places before any other run's (slots.go). FirstEnv in
 	// internal/factory/check.go is the same name.
 	firstEnv = "RIGROLL_TEST_FIRST"
 	shardEnv = "RIGROLL_TEST_SHARD" // "list", or the number of a copy
