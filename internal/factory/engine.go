@@ -112,6 +112,32 @@ type StageRun struct {
 const VisitLimit = 5
 
 // waitingToStart tells a summary that only says a task waits in line.
+// stageDoing is what a member does in a stage, in plain words: build is
+// "building", review "reviewing"; a stage without a word of its own is
+// "working on <stage>".
+func stageDoing(stage string) string {
+	switch strings.ToLower(stage) {
+	case "build", "implement", "fix":
+		return "building"
+	case "review":
+		return "reviewing"
+	case "understand", "plan", "spec", "design":
+		return "planning"
+	case "test", "check":
+		return "testing"
+	}
+	return "working on " + stage
+}
+
+// stageDone is a task's summary right after a stage's hand-over: the stage
+// is over and no member of it has the task any more.
+func stageDone(stage string) string {
+	if stage == "" {
+		return "The stage is done."
+	}
+	return strings.ToUpper(stage[:1]) + stage[1:] + " is done."
+}
+
 func waitingToStart(s string) bool {
 	return strings.HasPrefix(s, "Queued") || s == "Starting." || strings.HasPrefix(s, "Going back to the team")
 }
@@ -474,14 +500,16 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 		if f.git {
 			work = it.Work
 		}
-		it.Summary = fmt.Sprintf("%s is on %s (%s).", f.workerLabel(m), wi.ID, stage.Name)
+		// Who has the task now, in the owner's words: the copy and what it
+		// does, never rig-roll's own work-item id (T-112).
+		it.Summary = fmt.Sprintf("%s is %s.", f.workerLabel(m), stageDoing(stage.Name))
 		f.saveItem(it)
 		f.saveState()
 		g := it.Gen
 		if m.Name != lead {
 			// The Lead's turn sets these when it runs (leadq.go).
 			m.mu.Lock()
-			m.activity = "Working on " + wi.ID + " for " + it.ID
+			m.activity = "Working on " + it.ID + " (" + stage.Name + ")"
 			m.current = it.ID
 			m.mu.Unlock()
 		}
@@ -667,7 +695,10 @@ func (f *Factory) step(id string) (bool, error) {
 			// The reviewer judges rig-roll's own check and the full diff.
 			f.checkWords(it, "review")
 			g := it.Gen
+			it.Summary = "rig-roll is checking the work before the review."
+			f.saveItem(it)
 			f.mu.Unlock()
+			f.changed()
 			f.checkBranch(id)
 			f.mu.Lock()
 			if stoppedByHand(it) || f.isClosed() || f.moved(it, g, "check before the review") {
@@ -792,6 +823,9 @@ func (f *Factory) step(id string) (bool, error) {
 			f.clashWarning(it)
 		}
 		wi.State, wi.Summary = "done", firstLine(reply)
+		// The stage is over: its member no longer has the task. The next
+		// step (gates, route, the next stage's wait) says who has it.
+		it.Summary = stageDone(stage.Name)
 		to := lead
 		if who == lead {
 			to = "" // the Lead worked this stage itself
@@ -854,7 +888,10 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		prompt := f.gatePrompt(it, stage, g)
 		gen := it.Gen
+		it.Summary = "The Lead is looking at " + g.Name + "."
+		f.saveItem(it)
 		f.mu.Unlock()
+		f.changed()
 		q, ev, ask, err := f.askLeadGate(it.ID, prompt, g)
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -974,7 +1011,12 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		prompt := f.routePrompt(it, from, edges)
 		gen := it.Gen
+		if from != "start" {
+			it.Summary = "The Lead is choosing what comes after " + from + "."
+			f.saveItem(it)
+		}
 		f.mu.Unlock()
+		f.changed()
 		next, err := f.askLeadRoute(it.ID, prompt, edges, f.routeImages(r, from))
 		f.mu.Lock()
 		defer f.mu.Unlock()

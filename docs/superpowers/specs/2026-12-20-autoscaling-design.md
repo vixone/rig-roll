@@ -408,7 +408,8 @@ waits, and the answer still lands where the question was asked.
 
 ## 8. The Lead
 
-- The Lead is one copy and never scales. Its tab shows no scale control.
+- The Lead is one copy and never scales. Its tab shows no copies row, and
+  its card on Settings → Team size has no scale control.
 - **Turns in order** (T-32). Gate, route, size and report questions from
   tasks running side by side go into one queue for the Lead, in the order
   they arrive, each starting with its task id. An answer is tied to the turn
@@ -555,8 +556,9 @@ pin is now **fixed**: no text the owner reads says "pin" (a page test checks
 the page's strings). The JSON field `pin`, the Go names and the Lead's
 `scale_role` tool keep their names.
 
-- One control, `scaleEditor(mem, where)`, sits on the seat's tab (behind
-  "Change") and on Settings → Team size, so the two never disagree.
+- One control, `scaleEditor(mem, where)`, sits on Settings → Team size,
+  one per seat, and only there (T-112). A seat's chat shows the saved
+  choice and "Change", which opens Team size on that seat's card.
 - Two choices side by side in a radio group: **rig-roll decides** — "Runs
   between [1] and [3] copies, depending on how much work waits." with
   "Lowest copies stay up even when idle. Highest is the most rig-roll will
@@ -832,7 +834,9 @@ you. Choose “rig-roll decides” to give it back to rig-roll.", "rig-roll
 decides: 1 to 3 copies, by the work waiting.", "rig-roll decides, but Lowest
 and Highest are both 1, …", or, switched off, "Scaling is switched off for
 the team, so this role stays at its lowest." The scale control's button is
-"rig-roll decides" (was Automatic).
+"rig-roll decides" (was Automatic). Since T-112 the role's tab shows only
+the saved choice in a few words and "Change"; these sentences stay on the
+seat's card in Settings → Team size, where the scale control is.
 
 ## 18b. Why nothing scaled, in plain words (T-52)
 
