@@ -208,3 +208,27 @@ func TestAutoOffHandsAHeldCardToTheOwner(t *testing.T) {
 		t.Fatalf("turns %d, waiting %v, lane %s", n, inWaiting(f, card), laneOfTask(f, id))
 	}
 }
+
+// T-129 (merge of T-123 and T-124): a recheck's result on a card held for
+// the Lead gives the Lead a turn of its own with the new result, now that
+// the recheck ends in finishRecheck; an answered card gets none.
+func TestARecheckOnAHeldCardGivesTheLeadATurn(t *testing.T) {
+	f, _ := held(t, linear, "analyst:spec", "builder:implement")
+	autoOn(t, f)
+	id, card := cardTask(t, f, "Add a file")
+	f.mu.Lock()
+	f.st.LeadQueue = nil
+	f.mu.Unlock()
+	f.finishRecheck(id, &CheckResult{Command: "go test ./...", Code: 1, Output: "--- FAIL: TestTheSecondRun"}, false)
+	turns := cardTurns(f)
+	if len(turns) != 1 || turns[0].Card != card || !strings.Contains(turns[0].Prompt, "TestTheSecondRun") {
+		t.Fatalf("turns after the recheck: %+v", turns)
+	}
+	if _, err := f.LeadAnswer(card, "no", "", false); err != nil {
+		t.Fatal(err)
+	}
+	f.finishRecheck(id, &CheckResult{Command: "go test ./...", Code: 1, Output: "late"}, false)
+	if n := len(cardTurns(f)); n != 0 {
+		t.Fatalf("%d card turns for an answered card", n)
+	}
+}
