@@ -1081,21 +1081,41 @@ function fileRow(path) {
 function notesNewestFirst(list) {
   return list.map((n, i) => [n, i]).sort((a, b) => (b[0].at || '').localeCompare(a[0].at || '') || b[1] - a[1]).map((x) => x[0]);
 }
-// setNotes shows one line per note; a click opens the whole text.
+// setNotes shows the owner's rules first, then one line per note; a click
+// opens the whole text. The button beside a note makes it a rule, in every
+// session in full, or a plain note again.
 function setNotes(mem) {
   const list = S.notes[mem.name];
   if (!list) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…');
-  if (!list.length) return h('p', { style: 'margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA' }, 'No notes yet. ' + mem.displayName + ' writes one when it learns something worth keeping.');
+  const base = '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name);
+  const addRule = async () => {
+    const text = (S.ruleDraft || '').trim(); if (!text) return;
+    try { await api('POST', base + '/rules', { text }); S.ruleDraft = ''; loadNotes(); } catch (e) { toast(e.message); }
+  };
+  const add = h('div', { style: 'display: flex; gap: 8px; align-items: flex-start' },
+    h('textarea', { id: 'rule-new', value: S.ruleDraft || '', 'aria-label': 'A rule for ' + mem.displayName, rows: '2', placeholder: 'A rule for ' + mem.displayName + ', in your words. It is in every session in full.', oninput: (e) => { S.ruleDraft = e.target.value; }, style: 'flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #2B3548; border-radius: 8px; background: #101622; color: #D5DCE8; font: inherit; resize: vertical' }),
+    h('button', { class: 'hv', onclick: addRule, style: 'flex: 0 0 auto; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #172033; color: #D5DCE8' }, 'Add rule'));
   const open = S.noteOpen || (S.noteOpen = {});
-  return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; background: #101622; overflow: hidden' },
-    notesNewestFirst(list).map((nt) => { const on = !!open[nt.id]; return h('div', { style: 'display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px 4px 0; border-bottom: 1px solid #232C3D' },
-      h('button', { class: 'hv', 'aria-expanded': String(on), onclick: () => { open[nt.id] = !open[nt.id]; render(); }, style: 'flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: none; border-radius: 8px; background: #101622; text-align: left' },
-        h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, nt.id),
-        h('span', { style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px' },
-          h('span', { class: on ? null : 'ellip', style: 'color: #D5DCE8' + (on ? '; white-space: pre-wrap; overflow-wrap: anywhere' : '') }, nt.text),
-          on ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Kept ' + new Date(nt.at).toLocaleString()) : null),
-        on ? null : h('span', { style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA' }, new Date(nt.at).toLocaleDateString())),
-      h('button', { class: 'hv', 'aria-label': 'Delete note ' + nt.id, onclick: async () => { try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/notes/' + encodeURIComponent(nt.id)); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 15))); }));
+  const badge = (text, color) => h('span', { style: 'flex: 0 0 auto; font-size: 11px; color: ' + color + '; border: 1px solid ' + color + '; border-radius: 4px; padding: 1px 6px' }, text);
+  const row = (nt) => { const on = !!open[nt.id]; return h('div', { style: 'display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px 4px 0; border-bottom: 1px solid #232C3D' },
+    h('button', { class: 'hv', 'aria-expanded': String(on), onclick: () => { open[nt.id] = !open[nt.id]; render(); }, style: 'flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: none; border-radius: 8px; background: #101622; text-align: left' },
+      h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, nt.id),
+      nt.rule ? badge('Rule', '#FCD34D') : null,
+      nt.proposed ? badge('Proposed as a rule', '#7DD3FC') : null,
+      nt.until ? badge('Until ' + nt.until, '#9AA6BA') : null,
+      h('span', { style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px' },
+        h('span', { class: on ? null : 'ellip', style: 'color: #D5DCE8' + (on ? '; white-space: pre-wrap; overflow-wrap: anywhere' : '') }, nt.text),
+        on ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Kept ' + new Date(nt.at).toLocaleString()) : null),
+      on ? null : h('span', { style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA' }, new Date(nt.at).toLocaleDateString())),
+    h('button', { class: 'hv', 'aria-pressed': String(!!nt.rule), 'aria-label': (nt.rule ? 'Make a plain note again: rule ' : 'Make a rule: note ') + nt.id, title: nt.rule ? 'A rule: in every session in full. Click to make it a plain note.' : 'Make it a rule: in every session in full', onclick: async () => { try { await api('POST', base + '/notes/' + encodeURIComponent(nt.id) + '/rule', { on: !nt.rule }); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 84px; height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid ' + (nt.rule ? '#FCD34D' : '#232C3D') + '; background: #101622; color: ' + (nt.rule ? '#FCD34D' : '#9AA6BA') + '; font-size: 12px' }, nt.rule ? 'Plain note' : 'Make rule'),
+    h('button', { class: 'hv', 'aria-label': 'Delete note ' + nt.id, onclick: async () => { try { await api('DELETE', base + '/notes/' + encodeURIComponent(nt.id)); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 15))); };
+  const sorted = notesNewestFirst(list);
+  const rules = sorted.filter((n) => n.rule), rest = sorted.filter((n) => !n.rule);
+  const box = (rows) => h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; background: #101622; overflow: hidden' }, rows.map(row));
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    add,
+    rules.length ? box(rules) : null,
+    rest.length ? box(rest) : h('p', { style: 'margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA' }, 'No notes yet. ' + mem.displayName + ' writes one when it learns something worth keeping.'));
 }
 function focusSay() { focusAfterDraw('say'); }
 function newConversation() {
@@ -2738,7 +2758,7 @@ function viewSettings() {
     agent: [mem.displayName + ' settings', 'What this member runs on. Model and thinking apply at once; a new name applies from its next message.'],
     prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
-    notes: [mem.displayName + ' notes', 'Short notes this member keeps for itself. They are in every session it starts, so they carry over between tasks.'],
+    notes: [mem.displayName + ' notes', 'Your rules for this member are in every session it starts, in full. Its own notes carry over between tasks: the newest in full, older ones by their first words. A note marked Until ends when that task is merged.'],
     factory: ['Factory config', 'Set when the factory was launched.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
@@ -3015,7 +3035,7 @@ function promptSave(mem) {
 function setTools(mem) {
   const off = mem.toolsOff || [];
   const lk = memberLook(mem);
-  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_remove', 'send_file', 'item_update', 'task_create', 'task_edit', 'task_move', 'task_list', 'card_answer', 'task_stop', 'hub_rebuild'];
+  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_search', 'note_remove', 'send_file', 'item_update', 'task_create', 'task_edit', 'task_move', 'task_list', 'card_answer', 'task_stop', 'hub_rebuild'];
   const rep = (mem.tools || []).filter((t) => t.active || off.indexOf(t.name) >= 0);
   const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
   // The extra tools a role's spec asks for (x-rig-roll extras), with what each does in plain words.
