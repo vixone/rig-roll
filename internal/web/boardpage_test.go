@@ -16,7 +16,7 @@ func boardJS(t *testing.T) string {
 		t.Fatalf("the board's constants: %v", consts)
 	}
 	code := strings.Join(consts, "\n") + "\n"
-	for _, name := range []string{"ageText", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "boardCard", "boardLane", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton"} {
+	for _, name := range []string{"ageText", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "boardCard", "boardLane", "boardLanes", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton"} {
 		code += fn(t, src, name)
 	}
 	return treeJS + code + `
@@ -189,5 +189,67 @@ func TestTheBoardSetsTextAsText(t *testing.T) {
 		if b := fn(t, src, name); strings.Contains(b, "innerHTML") || strings.Contains(b, "javascript:") {
 			t.Errorf("%s writes HTML", name)
 		}
+	}
+}
+
+// When every open column is empty, the board says so in their place, with
+// the counts of the folded columns; once one open column holds a card, the
+// line is gone.
+func TestAnEmptyBoardSaysSoWithTheFoldedCounts(t *testing.T) {
+	js := boardJS(t) + `
+const closed = { lanes: BOARD.lanes, tasks: [
+  { id: 'T-1', title: 'a', lane: 'done', owner: 'Merged', since: '', mayGo: [] },
+  { id: 'T-2', title: 'b', lane: 'done', owner: 'Merged', since: '', mayGo: [] },
+  { id: 'T-3', title: 'c', lane: 'stopped', owner: 'Stopped', since: '', mayGo: [] }] };
+S.board = closed;
+let v = boardView({ name: 'lead' }, {});
+const line = find(v, (n) => n.props.id === 'board-empty');
+console.log(text(line));
+console.log(all(v, (n) => n.tag === 'section').map((s) => s.props['data-lane']).join(' '));
+S.board = { lanes: BOARD.lanes, tasks: closed.tasks.concat([{ id: 'T-4', title: 'd', lane: 'backlog', owner: 'You', since: '', mayGo: [] }]) };
+v = boardView({ name: 'lead' }, {});
+console.log(String(find(v, (n) => n.props.id === 'board-empty')) + ' ' + all(v, (n) => n.tag === 'section').length);
+`
+	want := "No task is open. 2 done, 1 stopped: click a column on the right to open it.\ndone stopped\nundefined 6"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Choosing Blocked asks which task it waits for; Move it sends that id as
+// need, Cancel sends nothing, and a refusal is a toast with its plain error.
+func TestABlockedMoveAsksWhichTaskItWaitsFor(t *testing.T) {
+	js := boardJS(t) + `
+(async () => {
+  const card = BOARD.tasks[0];
+  const sel = find(boardCard(card, NOW), (n) => n.tag === 'select');
+  await sel.props.onchange({ target: { value: 'blocked' } });
+  console.log(calls.length + ' ' + focused);
+  let box = boardAskBox();
+  const input = find(box, (n) => n.props.id === 'board-need');
+  console.log(text(find(box, (n) => n.props.id === 'board-ask-text')) + ' | ' + input.tag + ' ' + input.props['aria-label']);
+  find(box, (n) => text(n) === 'Cancel' && n.tag === 'button').props.onclick();
+  console.log(calls.length + ' ' + S.boardAsk);
+  await sel.props.onchange({ target: { value: 'blocked' } });
+  box = boardAskBox();
+  find(box, (n) => n.props.id === 'board-need').props.oninput({ target: { value: ' T-9 ' } });
+  answers = [{ result: 'Moved.' }];
+  await find(boardAskBox(), (n) => n.props.id === 'board-ask-yes').props.onclick();
+  console.log(calls[0] + ' ' + S.boardAsk);
+  calls = [];
+  await sel.props.onchange({ target: { value: 'blocked' } });
+  find(boardAskBox(), (n) => n.props.id === 'board-need').props.oninput({ target: { value: 'T-99' } });
+  answers = [{ error: 'T-99 is not a task of this team.' }];
+  await find(boardAskBox(), (n) => n.props.id === 'board-need').props.onkeydown({ key: 'Enter', preventDefault() {} });
+  console.log(calls[0] + ' | ' + toasts.join() + ' ' + S.boardAsk);
+})();
+`
+	want := `0 board-need
+Which task does it wait for? | input Task it waits for, for example T-12
+0 null
+POST /api/f/team/items/T-5/lane {"lane":"blocked","seen":"building","sure":false,"need":"T-9"} null
+POST /api/f/team/items/T-5/lane {"lane":"blocked","seen":"building","sure":false,"need":"T-99"} | T-99 is not a task of this team. null`
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }

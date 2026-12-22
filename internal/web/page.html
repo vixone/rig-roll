@@ -1735,13 +1735,18 @@ function ownerColor(role) {
   const m = members().find((x) => x.name === role);
   return m ? memberLook(m).color : '#6B7890';
 }
-async function boardMove(c, to, sure) {
+// boardMove sends a card to another lane. Into Blocked it first asks which
+// task the card waits for and sends that id as need.
+async function boardMove(c, to, sure, need) {
   if (!to) return;
+  if (to === 'blocked' && need === undefined) { S.boardAsk = { card: c, to, text: 'Which task does it wait for?', need: '', asksNeed: true }; render(); focusAfterDraw('board-need'); return; }
   S.boardAsk = null;
+  const body = { lane: to, seen: c.lane, sure: !!sure };
+  if (need !== undefined) body.need = need;
   try {
-    await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(c.id) + '/lane', { lane: to, seen: c.lane, sure: !!sure });
+    await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(c.id) + '/lane', body);
   } catch (e) {
-    if (e.data && e.data.stops) { S.boardAsk = { card: c, to, text: e.data.question || e.message }; render(); focusAfterDraw('board-ask-yes'); return; }
+    if (e.data && e.data.stops) { S.boardAsk = { card: c, to, text: e.data.question || e.message, need }; render(); focusAfterDraw('board-ask-yes'); return; }
     toast(e.message);
   }
   loadBoard();
@@ -1799,20 +1804,44 @@ function closeBoardChat() {
   const id = S.boardOpen; S.boardOpen = ''; render();
   const el = id && document.querySelector('[data-card="' + id + '"]'); if (el) el.focus();
 }
+// boardAskBox asks before a move: which task a card into Blocked waits for,
+// or whether to stop a member's stage.
 function boardAskBox() {
   const a = S.boardAsk;
-  return h('div', { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'board-ask-text', id: 'board-ask', style: 'position: absolute; left: 50%; top: 72px; transform: translateX(-50%); z-index: 20; width: min(460px, calc(100% - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 12px; border: 1px solid rgba(251,191,36,.5); background: #131A27; box-shadow: 0 16px 40px rgba(0,0,0,.55)' },
+  const go = () => {
+    if (!a.asksNeed) return boardMove(a.card, a.to, true, a.need);
+    const need = (a.need || '').trim();
+    if (!need) { focusAfterDraw('board-need'); return; }
+    return boardMove(a.card, a.to, false, need);
+  };
+  return h('div', { role: a.asksNeed ? 'dialog' : 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'board-ask-text', id: 'board-ask', style: 'position: absolute; left: 50%; top: 72px; transform: translateX(-50%); z-index: 20; width: min(460px, calc(100% - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 12px; border: 1px solid ' + (a.asksNeed ? '#334056' : 'rgba(251,191,36,.5)') + '; background: #131A27; box-shadow: 0 16px 40px rgba(0,0,0,.55)' },
     h('p', { id: 'board-ask-text', style: 'margin: 0; line-height: 1.5; overflow-wrap: anywhere' }, a.text),
+    a.asksNeed ? h('input', { id: 'board-need', class: 'mono', type: 'text', value: a.need || '', placeholder: 'T-12', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Task it waits for, for example T-12',
+      oninput: (ev) => { a.need = ev.target.value; },
+      onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); return go(); } },
+      style: 'height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; color: #E6EBF4; font-size: 13px' }) : null,
     h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' },
       h('button', { class: 'hv', onclick: () => { S.boardAsk = null; render(); }, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B' }, 'Cancel'),
-      h('button', { class: 'pri', id: 'board-ask-yes', onclick: () => boardMove(a.card, a.to, true), style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Move it')));
+      h('button', { class: 'pri', id: 'board-ask-yes', onclick: go, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Move it')));
+}
+// boardLanes draws the columns. When every open column is empty, one line
+// stands in their place with the counts of the folded ones, so the board
+// never looks empty while Done and Stopped hold tasks.
+function boardLanes(cols, now) {
+  const rails = cols.filter((c) => BOARD_RAILS.indexOf(c.id) >= 0);
+  const open = cols.filter((c) => BOARD_RAILS.indexOf(c.id) < 0);
+  if (open.some((c) => c.cards.length)) return cols.map((c) => boardLane(c, now));
+  const counts = rails.map((c) => c.cards.length + ' ' + c.name.toLowerCase()).join(', ');
+  const line = 'No task is open.' + (rails.some((c) => c.cards.length) ? ' ' + counts + ': click a column on the right to open it.' : '');
+  return [h('p', { id: 'board-empty', role: 'status', style: 'flex: 1 1 auto; margin: auto; padding: 24px; text-align: center; color: #9AA6BA; line-height: 1.5' }, line)]
+    .concat(rails.map((c) => boardLane(c, now)));
 }
 function boardView(mem, lk) {
   const now = Date.now();
   const cols = S.board ? boardColumns(S.board) : null;
   return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
     h('main', { id: 'board', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px; align-items: stretch' },
-      cols ? cols.map((c) => boardLane(c, now)) : h('p', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the board…')),
+      cols ? boardLanes(cols, now) : h('p', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the board…')),
     S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: 10; width: 400px; max-width: 100%; display: flex; flex-direction: column; border-left: 1px solid #334056; background: #0E131D; box-shadow: -12px 0 32px rgba(0,0,0,.5)' },
       h('div', { style: 'display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
         h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA; padding-top: 2px' }, S.boardOpen),
