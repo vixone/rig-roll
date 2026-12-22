@@ -587,13 +587,29 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 - Roles that scale (T-44, scaling spec section 12): one tab per role,
   "Builder ×2 · pinned" over "1 working"; a role at 0 copies stays, quiet,
   "starts when needed"; a role whose Pi will not start says "cannot start"
-  in red. The model stays off the tabs (decision `.4`). Opening a role shows
-  its copies as chips ("Builder-1 · T-31 build") and under them the scale
-  control: minus, count, plus, Automatic, and "Lowest 1 · Highest 2" that
-  opens two fields. A pin past highest asks first in the pane. The control
-  says who pinned the role, the last change of its size ("Started
-  Builder-2: 2 stages waiting for Builder.") and what holds it. None on the
-  Lead. An owner's message waiting for a free copy shows "Send to Builder-1
+  in red. The model stays off the tabs (decision `.4`). Opening a role in
+  the Tasks view or the full-screen chat shows one row under its header:
+  its copies as chips ("All copies", "Builder-1 · T-31 build", "Builder-2 ·
+  idle"), the saved choice as quiet text ("rig-roll decides, 2 to 4") and
+  "Change". Change opens Settings → Team size with that seat's card in view
+  and its first field focused: the scale control (who decides, the range or
+  the fixed number, one Save) and Remove this seat live there only (T-112).
+  While work is held for the seat, one short amber line under the row says
+  why (red when failing), in the task's own words; without a hold there is
+  no status sentence. None on the Lead.
+- The Board's task panel (T-112, variant A of the owner's panel mock) has
+  two rows, then the chat. Row 1: the task's id, its title (wraps), Full
+  screen (typed text kept) and Close. Row 2: the colour dot, the copy on the
+  task ("Builder-1"), its state in the task's words with the time
+  ("building · 4 min"), the short model and the context as one quiet line
+  ("opus-5-5 · 12k of 1M", the context amber or red as the fresh start
+  nears), and More (⋯). More holds Show in Tasks, Change model (Settings →
+  Agent), Compact and Fresh start (greyed while the copy works, with the
+  fresh-start figure) and Settings for the seat; it closes on Escape, a
+  click outside and a choice, and the arrow keys move in it. The feed shows
+  only the copy on the task. The fallback line shows under row 2 while the
+  member runs on another model. No chips, scale control or Settings button
+  in the panel. An owner's message waiting for a free copy shows "Send to Builder-1
   now" until it is given. (The top bar's working pill, "3 working: T-31
   build, …", was removed at the owner's word in T-60; the member tabs show
   who works.) When work is held, a note in the top bar says "1 task held." and then the held task's own words,
@@ -608,8 +624,8 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   lowest and highest. Its tooltip, and the top of Team size, say what to
   change. Factory config has a Scaling switch; off keeps every role at its
   lowest. The scale control's buttons read "rig-roll decides" and a role's
-  tab says "Fixed number: 2, set by you" or "rig-roll decides: 1 to 3
-  copies", so the tab and the sign never disagree. Details: section 18a of
+  row says "Fixed at 2 by you" or "rig-roll decides, 1 to 3", so the row
+  and the sign never disagree. Details: section 18a of
   the autoscaling design.
 - The top bar has no mission sign (removed in T-104; the owner dropped mx
   on Dec 21, section 9). The mission stays a row in Factory config until mx
