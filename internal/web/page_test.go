@@ -1354,7 +1354,7 @@ console.log(r.join(' '));
 // new-task box, and send() posts no toLead.
 func TestAnOpenTaskHasNoReplyBox(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "centrePane") + fn(t, src, "replyBox") + fn(t, src, "send") + `
+	js := tagJS + fn(t, src, "centrePane") + fn(t, src, "decHead") + fn(t, src, "replyBox") + fn(t, src, "send") + `
 const I = {};
 const lead = { name: 'lead', lead: true, displayName: 'Lead', copies: [] };
 const builder = { name: 'builder', displayName: 'Builder', highest: 2, copies: [{ name: 'builder-1', displayName: 'Builder-1', status: 'working', task: 'T-62' }] };
