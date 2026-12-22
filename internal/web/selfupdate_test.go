@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -197,9 +196,6 @@ var toCard = []pitest.Rule{
 
 // holdCheck is a check that runs while the mark file is there.
 func holdCheck(t *testing.T) (check, mark string) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the check is for sh")
-	}
 	mark = filepath.Join(t.TempDir(), "hold")
 	return "while [ -f " + mark + " ]; do sleep 0.05; done; echo checked", mark
 }
