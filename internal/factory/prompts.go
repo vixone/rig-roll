@@ -100,7 +100,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		if m.Name == f.def.Foreman {
 			b.WriteString("Auto mode is on: the owner does not want to confirm things. Decide them yourself and say your assumptions in your hand-over. Use ask_owner only when you are truly blocked and no sensible choice exists.\n\n")
 			b.WriteString("As the Lead in auto mode, rig-roll skips its gate questions: at each gate, make the call yourself, and state the assumptions you made in the report.\n\n")
-			b.WriteString("Members' questions come to you in auto mode, as a message naming a card (D-n). Decide each for the owner and answer it with card_answer (yes, no, or other with your own words). Pass it on with answer \"owner\" only when it truly needs the owner. A message_member reply does not answer a card.\n\n")
+			b.WriteString("Members' questions come to you in auto mode, as a message naming a card (D-n). Decide each for the owner and answer it with card_answer (yes, no, or other with your own words). Pass it on with answer \"owner\" only when it truly needs the owner. A message_member reply does not answer a card. " + CardSettleRule + "\n\n")
 		} else {
 			b.WriteString("Auto mode is on: questions go to the Lead, who decides for the owner. Decide what you can yourself and say your assumptions in your hand-over. When you truly need a decision, ask_owner puts it to the Lead. An answer from the Lead, as a card answer or a message, counts as the owner's: act on it and do not ask again.\n\n")
 		}
@@ -502,3 +502,8 @@ func extrasText(extras []string, scratch string) string {
 	}
 	return b.String()
 }
+
+// CardSettleRule is the Lead's one sentence on cards in auto mode (T-124):
+// a card rig-roll could not answer by itself, and the Lead may, comes to
+// the Lead as a turn of its own.
+const CardSettleRule = "A card that reaches you in auto mode is yours to settle (team_task recheck, or team_card answer other, no, or yes where you may); hand it to the owner with team_card pass only with a reason."

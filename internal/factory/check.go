@@ -327,6 +327,11 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 	} else if again && it.Summary == againWords && d != nil {
 		it.Summary = d.Question
 	}
+	if d != nil && d.Kind == "merge" && d.To == "lead" && !d.Withdrawn && d.Answer == "" {
+		// The Lead asked for it: the new result is a turn of its own,
+		// so the card does not sit unsettled.
+		f.queueCardTurn(it, d)
+	}
 	f.saveItem(it)
 	f.mu.Unlock()
 	f.changed()
