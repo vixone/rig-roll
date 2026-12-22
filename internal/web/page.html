@@ -995,16 +995,33 @@ function pasteFiles(ev, key) {
   ev.preventDefault();
   addFiles(fl, key, { start: ev.target.selectionStart, end: ev.target.selectionEnd });
 }
-// attRow shows the files waiting to be sent above a message box. It is
-// always drawn, hidden when empty, so adding the first file does not shift
-// the box and swap it for a new one (which would take its focus away).
+// attRow shows the files waiting to be sent above a message box, one chip
+// per file. It is always drawn, hidden when empty, so adding the first file
+// does not shift the box and swap it for a new one (which would take its
+// focus away). The row never shrinks, so the box cannot cover a chip.
 function attRow(atts, onRemove) {
-  return h('div', { style: 'display: ' + (atts.length ? 'flex' : 'none') + '; flex-wrap: wrap; gap: 8px' },
-    atts.map((a, i) => h('div', { style: 'display: flex; align-items: flex-start; gap: 4px' },
-      a.isImage && a.n ? h('span', { class: 'mono att-mark', style: 'align-self: flex-end; font-size: 11px; color: #93C5FD' }, markerOf(a.n)) : null,
-      a.isImage && a.path ? h('img', { src: uploadURL(a.path), alt: a.name, style: 'display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056' })
-        : h('span', { class: 'mono', style: 'display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' }, icon(I.file, 14, { stroke: '#9AA6BA' }), a.name, a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
-      h('button', { class: 'hv', onclick: () => onRemove(i), 'aria-label': 'Remove attachment', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA' }, icon(I.x, 12, { sw: '2.4' })))));
+  return h('div', { class: 'att-row', style: 'display: ' + (atts.length ? 'flex' : 'none') + '; flex: 0 0 auto; flex-wrap: wrap; align-items: flex-start; gap: 8px' },
+    atts.map((a, i) => attChip(a, () => onRemove(i))));
+}
+// attChip is one waiting file. A picture is its thumbnail, 56 pixels high,
+// cropped to 72 to 96 wide (so the caption fits), its marker as a caption on a dark strip along
+// the lower edge and a round remove button on the upper right corner, all in
+// one element. Any other file is its name chip with the button at its end.
+// While a file uploads, the chip shows "…".
+function attChip(a, remove) {
+  const loading = a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…');
+  if (a.isImage) {
+    return h('div', { class: 'att-chip att-image', title: a.name, style: 'position: relative; flex: 0 0 auto; box-sizing: border-box; height: 56px; min-width: 72px; max-width: 96px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; overflow: hidden; display: flex; align-items: center; justify-content: center' },
+      a.path ? h('img', { src: uploadURL(a.path), alt: a.name, style: 'display: block; height: 54px; width: auto; min-width: 70px; max-width: 94px; object-fit: cover' })
+        : h('span', { class: 'live', style: 'margin-bottom: 14px; color: #4ADE80' }, '…'),
+      a.n ? h('span', { class: 'att-mark', style: 'position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 6px; background: rgba(11,15,23,.85); color: #E6EBF4; font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis' }, markerOf(a.n)) : null,
+      h('button', { class: 'hv att-x', onclick: remove, 'aria-label': 'Remove attachment', style: 'position: absolute; top: 3px; right: 3px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid #334056; background: rgba(11,15,23,.85); color: #E6EBF4' }, icon(I.x, 10, { sw: '2.6' })));
+  }
+  return h('div', { class: 'att-chip att-file mono', title: a.name, style: 'display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 100%; box-sizing: border-box; align-items: center; gap: 8px; height: 32px; padding: 0 5px 0 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' },
+    icon(I.file, 14, { stroke: '#9AA6BA' }),
+    h('span', { style: 'min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis' }, a.name),
+    loading,
+    h('button', { class: 'hv att-x', onclick: remove, 'aria-label': 'Remove attachment', style: 'flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid #232C3D; background: #161D2B; color: #9AA6BA' }, icon(I.x, 10, { sw: '2.6' })));
 }
 // fileRow shows a file's path, with a button to show it in the file manager
 // when this computer has one (revealLabel is "" on a machine with no desktop).

@@ -529,23 +529,26 @@ pi · {{ memberModel }}
 </div>
 <div onDragOver="{{ onDragOver }}" onDrop="{{ onDrop }}" style="display: flex; flex-direction: column; gap: 8px; padding: 12px {{ chatPad }}; border-top: 1px solid #232C3D">
 <sc-if value="{{ hasAtts }}" hint-placeholder-val="{{ false }}">
-<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<div style="display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: flex-start; gap: 8px">
 <sc-for list="{{ atts }}" as="a" hint-placeholder-count="1">
-<div style="display: flex; align-items: flex-start; gap: 4px">
 <sc-if value="{{ a.isImage }}" hint-placeholder-val="{{ false }}">
-<span style="align-self: flex-end; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #93C5FD">{{ a.mark }}</span>
-<img src="{{ a.url }}" alt="{{ a.name }}" style="display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056">
-</sc-if>
-<sc-if value="{{ a.isFile }}" hint-placeholder-val="{{ true }}">
-<span style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 12px">
-<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path></svg>
-{{ a.name }}
-</span>
-</sc-if>
-<button class="hv" onClick="{{ a.remove }}" aria-label="Remove attachment" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA">
-<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+<div title="{{ a.name }}" style="position: relative; flex: 0 0 auto; box-sizing: border-box; height: 56px; min-width: 72px; max-width: 96px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; overflow: hidden; display: flex; align-items: center; justify-content: center">
+<img src="{{ a.url }}" alt="{{ a.name }}" style="display: block; height: 54px; width: auto; min-width: 70px; max-width: 94px; object-fit: cover">
+<span style="position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 6px; background: rgba(11,15,23,.85); color: #E6EBF4; font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ a.mark }}</span>
+<button class="hv" onClick="{{ a.remove }}" aria-label="Remove attachment" style="position: absolute; top: 3px; right: 3px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid #334056; background: rgba(11,15,23,.85); color: #E6EBF4">
+<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
 </button>
 </div>
+</sc-if>
+<sc-if value="{{ a.isFile }}" hint-placeholder-val="{{ true }}">
+<div title="{{ a.name }}" style="display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 100%; box-sizing: border-box; align-items: center; gap: 8px; height: 32px; padding: 0 5px 0 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path></svg>
+<span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ a.name }}</span>
+<button class="hv" onClick="{{ a.remove }}" aria-label="Remove attachment" style="flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid #232C3D; background: #161D2B; color: #9AA6BA">
+<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</div>
+</sc-if>
 </sc-for>
 </div>
 </sc-if>
