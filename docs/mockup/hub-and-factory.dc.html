@@ -66,7 +66,7 @@ New factory
 </button>
 </header>
 
-<div class="panes" style="display: flex; flex: 1; min-height: 0">
+<div class="panes" style="position: relative; display: flex; flex: 1; min-height: 0">
 
 <main class="pane" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; min-height: 0">
 
@@ -288,7 +288,7 @@ Models
 </button>
 </nav>
 
-<div class="panes" style="display: flex; flex: 1; min-height: 0">
+<div class="panes" style="position: relative; display: flex; flex: 1; min-height: 0">
 
 <!-- The board (T-99, lanes L5; the full look is docs/mockup/board.html): one column per lane the server lists, in its order and with its names; Done and Stopped folded at the right. A card shows its id, age in the lane, title, who acts next and why; one that waits on the owner has a yellow edge. Move to, in the card's top row, lists only the lanes a move by hand may take it to; a move that stops a member's stage asks first. A click on a card opens its chat as a panel on the right, with the full-screen button in its header. -->
 <sc-if value="{{ boardOn }}" hint-placeholder-val="{{ false }}">
@@ -301,6 +301,36 @@ Models
 <section style="flex: 0 0 44px"><button style="writing-mode: vertical-rl; width: 44px; min-height: 190px; border: 1px solid #232C3D; border-radius: 8px; background: #0E131D; color: #9AA6BA">Done 23</button></section>
 <section style="flex: 0 0 44px"><button style="writing-mode: vertical-rl; width: 44px; min-height: 190px; border: 1px solid #232C3D; border-radius: 8px; background: #0E131D; color: #9AA6BA">Stopped 2</button></section>
 </main>
+<!-- A card's chat panel (T-112, variant A of the owner's panel mock): two rows, then the chat. Row 1: the task's id, its title (wraps), Full screen, Close. Row 2: the colour dot, the copy on this task, its state in the task's words with the time, the short model and the context as one quiet line (the context turns amber, then red, as the fresh start nears), and More (⋯). The menu (drawn open here) holds Show in Tasks, Change model, Compact and Fresh start (greyed while the copy works, with the fresh-start figure), and Settings for the seat; it closes on Escape, a click outside and a choice, and the arrow keys move in it. The feed shows only the copy on this task. No copy chips, no scale control, no Settings button under the box. A fallback line (the member runs on another model) shows under row 2 only while it applies. -->
+<aside aria-label="T-105 chat" style="position: absolute; top: 0; right: 0; bottom: 0; width: 400px; max-width: 100%; display: flex; flex-direction: column; border-left: 1px solid #334056; background: #0E131D">
+<div style="display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid #232C3D; background: #101622">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA; padding-top: 6px">T-105</span>
+<span style="flex: 1; min-width: 0; padding-top: 4px; font-weight: 500; overflow-wrap: anywhere">Chat: a pasted image sits tidy above the box</span>
+<button class="hv" aria-label="Full screen" style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17">⤢</button>
+<button class="hv" aria-label="Close the chat" style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17">×</button>
+</div>
+<div style="position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 16px; border-bottom: 1px solid #232C3D; background: #101622; font-size: 13px">
+<span style="width: 9px; height: 9px; border-radius: 3px; background: #3DD6C3"></span>
+<span style="font-weight: 600">Builder-1</span>
+<span style="color: #4ADE80; white-space: nowrap">building · 4 min</span>
+<span style="flex: 1; min-width: 0; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #6B778C; white-space: nowrap">opus-5-5 · 12k of 1M</span>
+<button class="hv" aria-label="More" aria-haspopup="menu" aria-expanded="true" style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #4A5870; background: #1F2A3D">⋯</button>
+<div role="menu" style="position: absolute; right: 8px; top: calc(100% + 4px); width: 250px; max-width: calc(100% - 16px); padding: 6px; border-radius: 9px; border: 1px solid #334056; background: #131A27; box-shadow: 0 10px 30px rgba(0,0,0,.45); font-size: 13px">
+<div role="menuitem" style="padding: 6px 8px; color: #C3CCDA">Show in Tasks</div>
+<div role="menuitem" style="padding: 6px 8px; color: #C3CCDA">Change model<small style="display: block; font-size: 11px; color: #6B778C">claude-opus-5-5</small></div>
+<div role="separator" style="height: 1px; margin: 5px 4px; background: #232C3D"></div>
+<div role="menuitem" aria-disabled="true" style="padding: 6px 8px; color: #5B6678">Compact<small style="display: block; font-size: 11px; color: #4A5466">12k of 1M used · fresh start at 175k</small></div>
+<div role="menuitem" aria-disabled="true" style="padding: 6px 8px; color: #5B6678">Fresh start</div>
+<div role="separator" style="height: 1px; margin: 5px 4px; background: #232C3D"></div>
+<div role="menuitem" style="padding: 6px 8px; color: #C3CCDA">Settings for Builder</div>
+</div>
+</div>
+<div style="flex: 1; padding: 16px; color: #9AA6BA; font-size: 12px">(Builder-1's feed)</div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid #232C3D">
+<textarea rows="2" placeholder="Steer the current run" style="width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: 1px solid #3DD6C3; background: #0B0F17"></textarea>
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 13px; color: #9AA6BA">Attach</span><span style="flex: 1"></span><button class="no" style="height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5">Stop</button><button class="pri" style="height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">Steer</button></div>
+</div>
+</aside>
 </sc-if>
 
 <sc-if value="{{ effList }}" hint-placeholder-val="{{ true }}">
@@ -442,38 +472,17 @@ pi · {{ memberModel }}
 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
 </button>
 </div>
-<!-- Scaling (T-44): the role's copies as chips, then the control to set the count by hand. Not on the Lead. -->
+<!-- A seat's copies (T-44; one row since T-112): the chips, then the saved choice in a few words, then Change, which opens Settings → Team size on this seat's card (its first field focused). The scale control lives there only. While work is held for the seat, one short amber line (red when failing) says why, in the words the task shows. Not on the Lead. -->
 <sc-if value="{{ showScale }}" hint-placeholder-val="{{ true }}">
-<div style="display: flex; gap: 6px; flex-wrap: wrap; padding: 6px {{ chatPad }}; border-bottom: 1px solid #232C3D">
+<div aria-label="Copies of {{ memberName }}" style="display: flex; flex-direction: column; gap: 4px; padding: 6px {{ chatPad }}; border-bottom: 1px solid #232C3D">
+<div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center">
 <span style="height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #93C5FD; font-size: 12px; color: #C3CCDA">All copies</span>
-<span style="height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #2B3548; font-size: 12px; color: #C3CCDA">{{ memberName }}-1 · T-4 build</span>
+<span style="height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #2B3548; font-size: 12px; color: #C3CCDA">{{ memberName }}-1 · T-105 build</span>
 <span style="height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #2B3548; font-size: 12px; color: #C3CCDA">{{ memberName }}-2 · idle</span>
+<span style="font-size: 12px; color: #9AA6BA">rig-roll decides, 2 to 4</span>
+<button class="hv" onClick="{{ openSettings }}" aria-label="Change how many copies of {{ memberName }} run, in Settings, Team size" style="height: 26px; padding: 0 6px; border: 0; background: transparent; font-size: 12px; color: #C3CCDA; text-decoration: underline">Change</button>
 </div>
-<!-- The scale control (T-54): the same control as on Settings → Team size. Number fields have no browser spinner; the page's own − and + sit beside them (T-57). Two choices side by side; only the chosen one's fields are on; one Save for the whole control. -->
-<div style="display: flex; flex-direction: column; gap: 8px; padding: 6px {{ chatPad }} 8px; border-bottom: 1px solid #232C3D">
-<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-<span style="font-size: 12px; font-weight: 600; color: #C3CCDA">Copies of {{ memberName }}</span>
-<span style="font-size: 12px; color: #9AA6BA">rig-roll decides, 1 to 3</span>
-<button class="hv" aria-expanded="true" style="height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA">Close</button>
-</div>
-<div role="radiogroup" aria-label="Who decides how many copies run" style="display: flex; gap: 8px; flex-wrap: wrap">
-<div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid #4ADE80; background: rgba(74,222,128,.06)">
-<button class="hv" role="radio" aria-checked="true" style="align-self: flex-start; height: 28px; padding: 0 10px 0 6px; border-radius: 999px; border: 1px solid #4ADE80; background: rgba(74,222,128,.12); font-size: 13px; font-weight: 600; color: #4ADE80">● rig-roll decides</button>
-<span style="font-size: 13px; line-height: 2.2; color: #C3CCDA">Runs between <span style="display: inline-flex; align-items: center; gap: 4px; vertical-align: middle"><button aria-label="One fewer: Lowest" style="width: 28px; height: 28px; padding: 0; border-radius: 6px; border: 1px solid #334056; background: #161D2B; color: #C3CCDA">−</button><input type="number" aria-label="Lowest" value="1" style="width: 52px; height: 28px; box-sizing: border-box; text-align: center; border-radius: 6px; border: 1px solid #334056; background: #0B0F17"><button aria-label="One more: Lowest" style="width: 28px; height: 28px; padding: 0; border-radius: 6px; border: 1px solid #334056; background: #161D2B; color: #C3CCDA">+</button></span> and <span style="display: inline-flex; align-items: center; gap: 4px; vertical-align: middle"><button aria-label="One fewer: Highest" style="width: 28px; height: 28px; padding: 0; border-radius: 6px; border: 1px solid #334056; background: #161D2B; color: #C3CCDA">−</button><input type="number" aria-label="Highest" value="3" style="width: 52px; height: 28px; box-sizing: border-box; text-align: center; border-radius: 6px; border: 1px solid #334056; background: #0B0F17"><button aria-label="One more: Highest" style="width: 28px; height: 28px; padding: 0; border-radius: 6px; border: 1px solid #334056; background: #161D2B; color: #C3CCDA">+</button></span> copies, depending on how much work waits.</span>
-<span style="font-size: 12px; color: #9AA6BA">Lowest copies stay up even when idle. Highest is the most rig-roll will start.</span>
-</div>
-<div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid #2B3548; background: #0B0F17; opacity: 0.6">
-<button class="hv" role="radio" aria-checked="false" style="align-self: flex-start; height: 28px; padding: 0 10px 0 6px; border-radius: 999px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 600; color: #C3CCDA">○ Fixed number</button>
-<span style="font-size: 13px; color: #C3CCDA">Always run <span style="display: inline-flex; align-items: center; gap: 4px; vertical-align: middle"><button disabled aria-label="One fewer: Fixed number" style="width: 28px; height: 28px; padding: 0; border-radius: 6px; border: 1px solid #334056; background: #161D2B; color: #5B6678">−</button><input type="number" disabled aria-label="Fixed number" value="2" style="width: 52px; height: 28px; box-sizing: border-box; text-align: center; border-radius: 6px; border: 1px solid #334056; background: #0B0F17"><button disabled aria-label="One more: Fixed number" style="width: 28px; height: 28px; padding: 0; border-radius: 6px; border: 1px solid #334056; background: #161D2B; color: #5B6678">+</button></span> copies until you switch back to rig-roll decides.</span>
-</div>
-</div>
-<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-<button class="hv" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #E6EBF4; background: #E6EBF4; color: #0B0F17; font-size: 12px; font-weight: 600">Save</button>
-<button class="hv" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA">Undo changes</button>
-<span style="font-size: 12px; color: #FCD34D">Not saved yet.</span>
-</div>
-<span style="font-size: 12px; color: #C3CCDA">2 copies running: {{ memberName }}-1 on T-4 build, {{ memberName }}-2 has no task yet. rig-roll is deciding.</span>
-<span style="font-size: 12px; color: #9AA6BA">Last change: Started {{ memberName }}-2: 1 stage waiting for {{ memberName }}.</span>
+<span style="font-size: 12px; color: #FCD34D">Waiting for {{ memberName }}: all 4 copies are busy (T-101, T-103, T-105, T-106), and 4 is {{ memberName }}'s highest. It goes on when one is free.</span>
 </div>
 </sc-if>
 <div style="flex: 1; overflow: auto; padding: 16px {{ chatPad }}; display: flex; flex-direction: column; gap: 10px; min-height: 160px">
@@ -997,7 +1006,7 @@ Stop
 </sc-if>
 
 <sc-if value="{{ setScale }}" hint-placeholder-val="{{ false }}">
-<!-- Team size (T-44, reworked in T-54): the sign with the Scaling switch; the limits, each with what it does; one card per seat with the same scale control as the seat's tab; then every change, newest first, in local time; and How this works. -->
+<!-- Team size (T-44, reworked in T-54): the sign with the Scaling switch; the limits, each with what it does; one card per seat with its scale control, the only one (a seat's chat has Change, which opens its card here, T-112); then every change, newest first, in local time; and How this works. -->
 <div style="display: flex; flex-direction: column; gap: 14px">
 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; border: 1px solid {{ scaleBorder }}; color: {{ scaleColor }}; background: {{ scaleBg }}"><div style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; font-weight: 600">{{ scaleText }}</span><span style="font-size: 12px; color: #C3CCDA">{{ scaleHint }}</span></div><label style="display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: #E6EBF4"><input type="checkbox" checked> Scaling on</label></div>
 <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; font-size: 13px">
@@ -1011,7 +1020,7 @@ Stop
 <div style="display: flex; align-items: center; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; font-size: 13px"><span style="font-weight: 600">Lead</span><span style="font-size: 12px; color: #9AA6BA">The Lead always runs as one.</span></div>
 <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; font-size: 13px">
 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><span style="font-weight: 600">Builder</span><span style="font-size: 12px; color: #9AA6BA">2 running now · 1 stage waits</span><span style="font-size: 12px; color: #9AA6BA">· rig-roll decides, 1 to 3</span></div>
-<span style="font-size: 12px; color: #9AA6BA">(the scale control, the same as on the seat's tab)</span>
+<span style="font-size: 12px; color: #9AA6BA">(the scale control: rig-roll decides between Lowest and Highest, or a fixed number, with one Save)</span>
 <span style="font-size: 12px; color: #C3CCDA">2 copies running: Builder-1 on T-4 build, Builder-2 has no task yet. rig-roll is deciding.</span>
 </div>
 <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; font-size: 13px">
