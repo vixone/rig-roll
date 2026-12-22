@@ -48,7 +48,9 @@ func Main(m *testing.M) {
 	os.Setenv(noSyncEnv, "1")
 	code, split := runSplit(bin)
 	if !split {
+		release := takeSlot()
 		code = m.Run()
+		release()
 	}
 	os.RemoveAll(dir)
 	os.Exit(code)
