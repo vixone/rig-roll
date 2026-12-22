@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"net/http/httptest"
 	"os"
@@ -70,6 +71,24 @@ func TestTheSecondHubSaysWhereTheTeamIsOpen(t *testing.T) {
 	}
 	if first.Factory("one") == nil {
 		t.Fatal("the first hub lost the team")
+	}
+
+	// The second hub does not delete the files of a team at work in the first.
+	why := "This team is open in another rig-roll at port " + port + ", so its files are not deleted."
+	if r, err := second.RemovalPreview("one"); err != nil || r.Refused != why {
+		t.Fatalf("the preview: %+v %v", r, err)
+	}
+	var re *hub.RefusedError
+	if err := second.RemoveWithFiles("one"); !errors.As(err, &re) || re.Why != why {
+		t.Fatalf("deleting the files: %v", err)
+	}
+	for _, p := range []string{"state.json", "hub.lock"} {
+		if _, err := os.Stat(filepath.Join(factory.StateDir(project), p)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := shownError(t, get("/api/hub")); !strings.Contains(got, port) {
+		t.Fatalf("the second hub forgot the team: %q", got)
 	}
 
 	first.Close()

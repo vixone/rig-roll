@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"rigroll/internal/ofs"
@@ -326,7 +327,8 @@ var Sections = []struct{ Key, Heading string }{
 }
 
 // ParseSections splits a worker prompt into the six sections. A prompt
-// without those headings goes whole into "What it does".
+// without those headings goes whole into "What it does", text before the
+// first heading goes into Role, and a heading given twice keeps both texts.
 func ParseSections(body string) map[string]string {
 	out := map[string]string{}
 	keyOf := map[string]string{}
@@ -340,7 +342,7 @@ func ParseSections(body string) map[string]string {
 	var buf []string
 	flush := func() {
 		if cur != "" {
-			out[cur] = strings.TrimSpace(strings.Join(buf, "\n"))
+			out[cur] = strings.TrimSpace(out[cur] + "\n\n" + strings.TrimSpace(strings.Join(buf, "\n")))
 		}
 		buf = nil
 	}
@@ -389,47 +391,112 @@ func FormatSections(sec map[string]string) string {
 	return b.String()
 }
 
-// WritePrompt replaces the body of a worker.md, keeping its front matter
-// exactly as it was.
-func WritePrompt(path, body string) error {
+// sectionNames lists the six sections as a caller may name them.
+func sectionNames() string {
+	var names []string
+	for _, s := range Sections {
+		names = append(names, s.Heading+" ("+s.Key+")")
+	}
+	return strings.Join(names, ", ")
+}
+
+// sectionKey is the key of a section named by its key or its heading, in
+// any case; empty when it is neither.
+func sectionKey(name string) string {
+	name = strings.TrimSpace(name)
+	for _, s := range Sections {
+		if strings.EqualFold(name, s.Key) || strings.EqualFold(name, s.Heading) {
+			return s.Key
+		}
+	}
+	return ""
+}
+
+// mergeSections puts the sections sent into a prompt's body: a section that
+// was not sent stays, and one sent with empty text goes. It returns the new
+// body and the headings of the sections whose text differs. who is the
+// member, for the refusal.
+func mergeSections(who, body string, sent map[string]string) (string, []string, error) {
+	const rule = "A section is named by its heading or its key: %s. Nothing was changed."
+	names := make([]string, 0, len(sent))
+	for n := range sent {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	old := ParseSections(body)
+	sec, by := map[string]string{}, map[string]string{}
+	for k, v := range old {
+		sec[k] = v
+	}
+	for _, n := range names {
+		k := sectionKey(n)
+		if k == "" {
+			return "", nil, fmt.Errorf("A prompt has no section called %q. "+rule, n, sectionNames())
+		}
+		if first, ok := by[k]; ok {
+			return "", nil, fmt.Errorf("%q and %q are the same section, sent twice. "+rule, first, n, sectionNames())
+		}
+		by[k] = n
+		sec[k] = strings.ReplaceAll(sent[n], "\r\n", "\n")
+	}
+	// Read back once, so a heading inside the text sent counts as it will
+	// when the file is read.
+	sec = ParseSections(FormatSections(sec))
+	body = FormatSections(sec)
+	if body == "" {
+		return "", nil, fmt.Errorf("That would leave %s with no prompt at all. Keep text in at least one section. Nothing was changed.", who)
+	}
+	var changed []string
+	for _, s := range Sections {
+		if sec[s.Key] != old[s.Key] {
+			changed = append(changed, s.Heading)
+		}
+	}
+	return body, changed, nil
+}
+
+// readPrompt splits a worker.md into its front matter, with both fences and
+// exactly as it stands, and its body. nl is the file's line end.
+func readPrompt(path string) (front, body, nl string, err error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return "", "", "", err
 	}
 	src := string(data)
-	nl := "\n"
+	nl = "\n"
 	if strings.Contains(src, "\r\n") {
 		nl = "\r\n"
 	}
 	first := strings.Index(src, nl)
 	if first < 0 || strings.TrimSpace(src[:first]) != "---" {
-		return fmt.Errorf("%s does not start with a --- front matter fence", path)
+		return "", "", "", fmt.Errorf("%s does not start with a --- front matter fence", path)
 	}
-	rest := src[first+len(nl):]
 	off := first + len(nl)
 	for {
-		i := strings.Index(rest, nl)
-		line := rest
-		if i >= 0 {
-			line = rest[:i]
-		}
+		line, _, more := strings.Cut(src[off:], nl)
+		end := off + len(line)
 		if line == "---" {
-			end := off + len(line)
-			if i >= 0 {
-				end += len(nl)
-			} else {
-				src += nl
-				end += len(nl)
+			if !more {
+				return src + nl, "", nl, nil
 			}
-			body = strings.ReplaceAll(body, "\n", nl)
-			return store.WriteFile(path, []byte(src[:end]+body))
+			end += len(nl)
+			return src[:end], src[end:], nl, nil
 		}
-		if i < 0 {
-			return fmt.Errorf("%s has no closing --- fence", path)
+		if !more {
+			return "", "", "", fmt.Errorf("%s has no closing --- fence", path)
 		}
-		off += i + len(nl)
-		rest = rest[i+len(nl):]
+		off = end + len(nl)
 	}
+}
+
+// WritePrompt replaces the body of a worker.md, keeping its front matter
+// exactly as it was.
+func WritePrompt(path, body string) error {
+	front, _, nl, err := readPrompt(path)
+	if err != nil {
+		return err
+	}
+	return store.WriteFile(path, []byte(front+strings.ReplaceAll(body, "\n", nl)))
 }
 
 // PromptSections reads a member's prompt as sections.
@@ -443,17 +510,43 @@ func (f *Factory) PromptSections(member string) (map[string]string, string, erro
 	return ParseSections(w.Prompt), filepath.Join(DefDir(f.Project), "workers", member, "worker.md"), nil
 }
 
-// SetPromptSections writes a member's prompt and reloads the definition; the
-// member's Pi restarts with it the next time it is idle.
-func (f *Factory) SetPromptSections(member string, sec map[string]string) error {
-	path := filepath.Join(DefDir(f.Project), "workers", member, "worker.md")
+// PromptChange says what SetPromptSections would do with these sections,
+// without writing: the headings of the sections that would change, or why
+// it would refuse.
+func (f *Factory) PromptChange(member string, sent map[string]string) ([]string, error) {
+	_, _, changed, err := f.promptChange(member, sent)
+	return changed, err
+}
+
+// promptChange works on the worker.md on disk, so an edit made there by
+// hand is not lost.
+func (f *Factory) promptChange(member string, sent map[string]string) (path, body string, changed []string, err error) {
 	f.mu.Lock()
 	ok := f.def.Workers[member] != nil
 	f.mu.Unlock()
 	if !ok {
-		return fmt.Errorf("There is no member %q.", member)
+		return "", "", nil, fmt.Errorf("There is no member %q.", member)
 	}
-	if err := WritePrompt(path, FormatSections(sec)); err != nil {
+	path = filepath.Join(DefDir(f.Project), "workers", member, "worker.md")
+	_, old, _, err := readPrompt(path)
+	if err != nil {
+		return "", "", nil, err
+	}
+	body, changed, err = mergeSections(f.MemberName(member), old, sent)
+	return path, body, changed, err
+}
+
+// SetPromptSections puts the sections sent into a member's prompt, keeps
+// the others, and reloads the definition; the member's Pi restarts with it
+// the next time it is idle.
+func (f *Factory) SetPromptSections(member string, sent map[string]string) error {
+	f.yamlMu.Lock()
+	defer f.yamlMu.Unlock()
+	path, body, _, err := f.promptChange(member, sent)
+	if err != nil {
+		return err
+	}
+	if err := WritePrompt(path, body); err != nil {
 		return err
 	}
 	return f.Reload()

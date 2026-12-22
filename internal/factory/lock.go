@@ -133,6 +133,17 @@ func (l *hubLock) held(own string) error {
 	return fmt.Errorf("This team is open in another rig-roll at port %s.", port)
 }
 
+// OpenElsewhere says, as an error, that another hub has the project's team
+// open; own is this hub's address. It may take a few seconds.
+func OpenElsewhere(project, own string) error {
+	b, err := os.ReadFile(lockPath(StateDir(project)))
+	var l hubLock
+	if err != nil || json.Unmarshal(b, &l) != nil || l.PID == 0 {
+		return nil
+	}
+	return l.held(own)
+}
+
 // answers says whether a rig-roll is at the address: one that answers, or
 // one that takes the call and is too busy to answer, as a hub is while it
 // opens its teams.

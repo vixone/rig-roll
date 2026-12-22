@@ -319,7 +319,8 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 	f.logMove(MoveLine{Task: it.ID, From: from, To: to, Who: who, Why: it.LaneWhy, Gen: it.Gen})
 	if to == LaneDone {
 		// Notes that waited for this task end with it.
-		go f.notesEnded(it.ID)
+		id := it.ID
+		f.job(func() { f.notesEnded(id) })
 	}
 }
 

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"sort"
 	"strings"
 
 	"rigroll/internal/factory"
@@ -117,6 +116,9 @@ type actCtx struct {
 	approved bool
 	// back: the check asked for did not run; the task went back to its Builder.
 	back bool
+	// prompt is the headings of the prompt sections a change of a member's
+	// settings changed.
+	prompt []string
 }
 
 func (c *actCtx) lead() string { return c.f.Lead() }
@@ -226,16 +228,23 @@ func init() {
 					return "", errors.New("You are the Lead: you cannot change your own tools or prompt; the owner can, on your tab.")
 				}
 				p := factory.MemberPatch{DisplayName: c.a.DisplayName, Model: c.a.Model, Thinking: c.a.Thinking, ToolsOff: c.a.ToolsOff, Sections: c.a.Sections}
-				if len(patched(c.a)) == 0 {
+				if len(patched(c)) == 0 {
 					return "", errors.New("Say what to change: model, thinking, displayName, toolsOff or sections.")
 				}
-				if err := c.f.PatchMember(c.f.RoleOf(c.target()), p); err != nil {
+				role := c.f.RoleOf(c.target())
+				if len(c.a.Sections) > 0 {
+					var err error
+					if c.prompt, err = c.f.PromptChange(role, c.a.Sections); err != nil {
+						return "", err
+					}
+				}
+				if err := c.f.PatchMember(role, p); err != nil {
 					return "", err
 				}
 				return "Changed " + c.name() + "'s settings.", nil
 			},
 			did: func(c *actCtx) string {
-				return "changed " + c.name() + "'s settings (" + strings.Join(patched(c.a), ", ") + ")"
+				return "changed " + c.name() + "'s settings (" + strings.Join(patched(c), ", ") + ")"
 			}},
 		{Name: "seat.order", Tool: "team_seat", Verb: "order", Route: "PUT /api/f/{id}/members-order", Say: "change the order of the members' tabs",
 			run: func(c *actCtx) (string, error) {
@@ -885,7 +894,10 @@ func countOf(raw json.RawMessage) (*int, error) {
 	return &v, nil
 }
 
-func patched(a *actArgs) []string {
+// patched is what a change of a member's settings changes, for the activity
+// line.
+func patched(c *actCtx) []string {
+	a := c.a
 	var out []string
 	if a.Model != nil {
 		out = append(out, "model "+*a.Model)
@@ -900,12 +912,7 @@ func patched(a *actArgs) []string {
 		out = append(out, "tools off: "+firstOf(strings.Join(*a.ToolsOff, ", "), "none"))
 	}
 	if len(a.Sections) > 0 {
-		var ks []string
-		for k := range a.Sections {
-			ks = append(ks, k)
-		}
-		sort.Strings(ks)
-		out = append(out, "prompt "+strings.Join(ks, ", "))
+		out = append(out, "prompt "+firstOf(strings.Join(c.prompt, ", "), "unchanged"))
 	}
 	return out
 }

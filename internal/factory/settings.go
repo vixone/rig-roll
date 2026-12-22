@@ -52,6 +52,12 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	if p.Thinking != nil && !contains(thinkingLevels, *p.Thinking) {
 		return fmt.Errorf("Thinking is one of %s.", strings.Join(thinkingLevels, ", "))
 	}
+	// A prompt that would be refused changes nothing else in the same call.
+	if len(p.Sections) > 0 {
+		if _, err := f.PromptChange(name, p.Sections); err != nil {
+			return err
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	f.mu.Lock()
@@ -107,7 +113,7 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	}
 	f.saveState()
 	f.mu.Unlock()
-	if p.Sections != nil {
+	if len(p.Sections) > 0 {
 		if err := f.SetPromptSections(name, p.Sections); err != nil {
 			return err
 		}

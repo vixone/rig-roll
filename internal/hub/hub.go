@@ -23,6 +23,7 @@ import (
 	"rigroll/internal/ofs"
 	"rigroll/internal/pirun"
 	"rigroll/internal/store"
+	"rigroll/internal/worktree"
 )
 
 // Entry is one factory in the registry.
@@ -95,8 +96,17 @@ type Hub struct {
 	installing bool
 	installLog string
 
-	// dmu keeps two handovers from starting the same stopped factory twice.
+	// dmu keeps two handovers from starting the same stopped factory twice,
+	// and a factory that is being removed from being opened meanwhile. It
+	// is taken before mu.
 	dmu sync.Mutex
+	// removing are the project folders whose factory is being removed: no
+	// new one is made there until it has stopped. removals counts them, and
+	// closing says the hub stops, so no new one begins (remove.go). Guarded
+	// by mu.
+	removing map[string]bool
+	removals sync.WaitGroup
+	closing  bool
 
 	// rebuilt is the line about the last rebuild a Lead asked for.
 	rebuilt string
@@ -142,7 +152,7 @@ func Home() string {
 
 // New reads the registry and the templates. Factories are opened by Start.
 func New(opt Options) (*Hub, error) {
-	h := &Hub{opt: opt, factories: map[string]*factory.Factory{}, broken: map[string]string{}, subs: map[chan struct{}]struct{}{}}
+	h := &Hub{opt: opt, factories: map[string]*factory.Factory{}, broken: map[string]string{}, removing: map[string]bool{}, subs: map[chan struct{}]struct{}{}}
 	if err := os.MkdirAll(opt.Home, 0o755); err != nil {
 		return nil, err
 	}
@@ -385,13 +395,11 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 		return nil, err
 	}
 	h.mu.Lock()
-	for _, e := range h.reg {
-		if same(e.Project, project) {
-			h.mu.Unlock()
-			return nil, fmt.Errorf("The factory %q already works in %s. One folder has one factory.", e.Name, project)
-		}
-	}
+	err = h.freeLocked(project)
 	h.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
 	out := &Created{}
 	def := factory.DefDir(project)
 	if _, err := os.Stat(filepath.Join(def, "factory.yaml")); err == nil {
@@ -437,7 +445,13 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 		}
 		out.Dropped = rep.Dropped
 	}
+	h.dmu.Lock() // until it is open, so a removal meanwhile stops it too
+	defer h.dmu.Unlock()
 	h.mu.Lock()
+	if err := h.freeLocked(project); err != nil { // again: it took a while
+		h.mu.Unlock()
+		return nil, err
+	}
 	id := Slug(name)
 	for n := 2; h.taken(id); n++ {
 		id = fmt.Sprintf("%s-%d", Slug(name), n)
@@ -479,6 +493,22 @@ func checkImport(src string) error {
 		return fmt.Errorf("The factory's definition could not be made from %s: %w", src, err)
 	}
 	return factory.CheckRunnable(d)
+}
+
+// freeLocked says why no factory can be made on project now, or nil. The
+// caller holds h.mu.
+func (h *Hub) freeLocked(project string) error {
+	for _, e := range h.reg {
+		if same(e.Project, project) {
+			return fmt.Errorf("The factory %q already works in %s. One folder has one factory.", e.Name, project)
+		}
+	}
+	for p := range h.removing {
+		if same(p, project) || worktree.Inside(factory.StateDir(p), project) {
+			return fmt.Errorf("The factory in %s is still being removed. Try again in a moment.", p)
+		}
+	}
+	return nil
 }
 
 func (h *Hub) taken(id string) bool {
@@ -527,35 +557,6 @@ func CheckDir(p string) (string, error) {
 	return abs, nil
 }
 
-// Remove forgets a factory and stops its members. Its files stay.
-func (h *Hub) Remove(id string) error {
-	h.mu.Lock()
-	f := h.factories[id]
-	idx := -1
-	for i, e := range h.reg {
-		if e.ID == id {
-			idx = i
-		}
-	}
-	if idx < 0 {
-		h.mu.Unlock()
-		return fmt.Errorf("There is no factory %q.", id)
-	}
-	h.reg = append(h.reg[:idx], h.reg[idx+1:]...)
-	delete(h.factories, id)
-	delete(h.broken, id)
-	err := store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
-	if lerr := h.dropLinksLocked(id); err == nil {
-		err = lerr
-	}
-	h.mu.Unlock()
-	if f != nil {
-		f.Close()
-	}
-	h.notify()
-	return err
-}
-
 // Rename changes a factory's name in the registry.
 func (h *Hub) Rename(id, name string) error {
 	h.mu.Lock()
@@ -587,9 +588,10 @@ func Export(project, dir string) error {
 	return err
 }
 
-// Close stops every factory, in order.
+// Close stops every factory, in order, and lets a removal under way finish.
 func (h *Hub) Close() {
 	h.mu.Lock()
+	h.closing = true
 	fs := make([]*factory.Factory, 0, len(h.factories))
 	for _, f := range h.factories {
 		fs = append(fs, f)
@@ -601,6 +603,7 @@ func (h *Hub) Close() {
 		go func() { defer wg.Done(); f.Close() }()
 	}
 	wg.Wait()
+	h.removals.Wait()
 }
 
 // --- hub events ---
