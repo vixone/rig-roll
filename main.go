@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -55,7 +56,11 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
                               make a factory from a spec folder in another dialect
   rig-roll export ID DIR      write a factory's definition to a new folder
   rig-roll list               factories and what they are doing
-  rig-roll remove ID          forget a factory; its files stay
+  rig-roll remove ID [--delete-files]
+                              stop a factory and forget it; its files stay. With
+                              --delete-files the team's own folder, .rig-roll in the
+                              project, is deleted too: tasks, chats, notes, worktrees.
+                              The project's files and git branches stay
 
 Options for up and serve:
   --port N        the port on 127.0.0.1 (default 4600; 0 takes a free one)
@@ -671,22 +676,54 @@ func list() error {
 }
 
 func remove(args []string) error {
-	if len(args) != 1 {
-		return errors.New("Use: rig-roll remove ID")
+	id, files := "", false
+	for _, a := range args {
+		switch {
+		case a == "--delete-files" || a == "-delete-files":
+			files = true
+		case strings.HasPrefix(a, "-") || id != "":
+			return errors.New("Use: rig-roll remove ID [--delete-files]")
+		default:
+			id = a
+		}
+	}
+	if id == "" {
+		return errors.New("Use: rig-roll remove ID [--delete-files]")
 	}
 	if si, ok := running(); ok {
-		if err := call(si, "DELETE", "/api/f/"+args[0], nil, nil); err != nil {
+		path := "/api/f/" + url.PathEscape(id)
+		if files {
+			path += "?files=delete"
+		}
+		var out struct{ Deleted bool }
+		if err := call(si, "DELETE", path, nil, &out); err != nil {
 			return err
 		}
+		if files && !out.Deleted {
+			return fmt.Errorf("Forgot %s, but the running server is an older build that does not delete files: they are still in the project's .rig-roll folder.", id)
+		}
 	} else {
+		var si serverInfo
+		if ok, _ := store.ReadJSON(infoPath(), &si); files && ok && si.PID > 0 && platform.Alive(si.PID) {
+			// Its teams may be at work in the folder.
+			return fmt.Errorf("rig-roll seems to be running (process %d) but does not answer, so nothing was deleted. Try again, or stop it first with: rig-roll stop", si.PID)
+		}
 		h, err := newHub("")
 		if err != nil {
 			return err
 		}
-		if err := h.Remove(args[0]); err != nil {
+		do := h.Remove
+		if files {
+			do = h.RemoveWithFiles
+		}
+		if err := do(id); err != nil {
 			return err
 		}
 	}
-	fmt.Println("Forgot", args[0]+". Its files in the project folder stay.")
+	if files {
+		fmt.Println("Forgot", id, "and deleted its files. The project's own files and its git branches stay.")
+	} else {
+		fmt.Println("Forgot", id+". Its files in the project folder stay.")
+	}
 	return nil
 }

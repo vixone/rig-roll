@@ -1424,6 +1424,9 @@ type Summary struct {
 	Fallbacks []FallbackInfo `json:"fallbacks"`
 	// RetroEvery is how many merged tasks a retro comes after; 0 is off.
 	RetroEvery int `json:"retroEvery"`
+	// Removed are the seats taken out of the team that can be put back
+	// (putback.go), for Settings > Members.
+	Removed []RemovedSeat `json:"removed,omitempty"`
 }
 
 // PillRun is one running task in the pill's list: "T-31 build".
@@ -1491,6 +1494,7 @@ func (f *Factory) Summary() Summary {
 	s.RetroEvery = c.retroEvery()
 	s.HeldLine, s.HeldItem = f.heldLine()
 	s.Scaling = f.scalingSign()
+	s.Removed = f.removedSeats()
 	s.Fallbacks = f.fallbackRulesLocked()
 	if s.Fallbacks == nil {
 		s.Fallbacks = []FallbackInfo{}

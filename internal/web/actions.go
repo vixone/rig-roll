@@ -319,6 +319,15 @@ func init() {
 				}
 				return fmt.Sprintf("set %s's lowest to %d and highest to %d", c.name(), *c.a.Lowest, *c.a.Highest)
 			}, Undo: "Settings, Members sets them back"},
+		{Name: "seat.put_back", Tool: "team_seat", Verb: "put_back", Route: "POST /api/f/{id}/retired/{folder}", Say: "put a removed seat back in the team, only when the owner asks",
+			run: func(c *actCtx) (string, error) {
+				if c.target() == "" {
+					return "", errors.New("Name the removed seat (member): its folder, as team_read lists it under removed.")
+				}
+				return c.f.PutBackSeat("lead", c.target(), c.reason())
+			},
+			did:  func(c *actCtx) string { return "put " + c.f.MemberName(factory.RetiredName(c.target())) + " back" },
+			Undo: "Remove this seat in Settings, Members"},
 		{Name: "seat.send_now", Tool: "team_seat", Verb: "send_now", Route: "POST /api/f/{id}/waiting/{wait}/now", Say: "give a waiting message to a copy now",
 			run: func(c *actCtx) (string, error) {
 				if err := c.f.SendNow(c.a.Wait, c.a.Copy); err != nil {
@@ -1037,8 +1046,12 @@ func shortTeam(sum factory.Summary) map[string]any {
 	for _, t := range sum.LeadQueue {
 		queue = append(queue, turn{t.Kind, t.Task})
 	}
-	return map[string]any{"name": sum.Name, "status": sum.Status, "activity": sum.Activity, "members": seats,
+	out := map[string]any{"name": sum.Name, "status": sum.Status, "activity": sum.Activity, "members": seats,
 		"leadQueue": queue, "leadLine": sum.LeadLine, "held": sum.HeldLine, "warnings": sum.Warnings}
+	if len(sum.Removed) > 0 {
+		out["removed"] = sum.Removed
+	}
+	return out
 }
 
 // seatInFull is one seat with what the short team part leaves out: its

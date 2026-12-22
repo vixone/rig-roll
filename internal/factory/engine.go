@@ -390,13 +390,13 @@ func (f *Factory) drive(id string) {
 		// waiting for the Lead.
 		f.pruneLeadQueue()
 		f.saveState()
+		if merged {
+			f.job(f.retroDue)
+		}
 		f.mu.Unlock()
 		f.changed()
 		if done != nil {
 			go f.opt.OnDone(f, *done)
-		}
-		if merged {
-			go f.retroDue()
 		}
 	}()
 	// The task's worktree may have been removed (a reopened task, or a
