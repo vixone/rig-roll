@@ -21,8 +21,10 @@ import (
 // x-rig-roll.scale kept when the live file has one (the owner's bounds),
 // and the live prompt body kept unless Prompts is asked for (the owner's
 // prompt sections are written into that body). Workers in only one of the
-// two folders and factory.yaml (the blueprint) are left alone; the preview
-// names them. The merged tree is loaded in a copy before anything is
+// two folders and factory.yaml's blueprint and settings are left alone; the
+// preview names them. factory.yaml changes only when the source is written
+// in "0.2.0" and the live one in "0.1": it then says "0.2.0", and the two
+// placeholders "0.1" asked for are emptied (see toSpec020). The merged tree is loaded in a copy before anything is
 // written, the files it replaces are kept in a backup folder, and the last
 // update can be undone from it.
 
@@ -36,7 +38,8 @@ type UpdatePlan struct {
 	NotTouched []string
 }
 
-// FileUpdate is one worker.md the update replaces.
+// FileUpdate is one file the update replaces: a worker.md, or factory.yaml
+// with no Worker.
 type FileUpdate struct {
 	Worker string
 	Path   string // relative to the factory root, slash-separated
@@ -112,10 +115,85 @@ func PlanUpdate(src, live string, prompts bool) (*UpdatePlan, error) {
 	sort.Strings(p.NotTouched)
 	sy, _ := os.ReadFile(filepath.Join(src, "factory.yaml"))
 	ly, _ := os.ReadFile(filepath.Join(live, "factory.yaml"))
-	if !bytes.Equal(sy, ly) {
+	if sdef.SchemaVersion == Dialect020 && ldef.SchemaVersion == Dialect01 {
+		ny, err := toSpec020(ly)
+		if err != nil {
+			return nil, fmt.Errorf("factory.yaml: %w\n%s", err, NothingChanged)
+		}
+		p.Files = append([]FileUpdate{{Path: manifest, Old: ly, New: ny, Lines: diffLines(string(ly), string(ny))}}, p.Files...)
+		if !bytes.Equal(sy, ny) {
+			p.NotTouched = append(p.NotTouched, "The rest of factory.yaml (the blueprint and the stages) differs: not touched.")
+		}
+	} else if !bytes.Equal(sy, ly) {
 		p.NotTouched = append(p.NotTouched, "factory.yaml (the blueprint and the stages) differs: not touched.")
 	}
 	return p, nil
+}
+
+// toSpec020 is a "0.1" factory.yaml as "0.2.0". Only the version and the two
+// placeholders that "0.1" asked for and nothing reads change: repositories
+// that are all of the owner "any" become an empty list, and workerDefaults
+// with only the model "included" an empty mapping. The rest of the text,
+// comments too, stays byte for byte.
+func toSpec020(live []byte) ([]byte, error) {
+	doc, err := frontDoc(string(live))
+	if err != nil {
+		return nil, err
+	}
+	root := doc.Content[0]
+	if root.Style&yaml.FlowStyle != 0 {
+		return nil, errors.New("it is written in one pair of braces, so its spec version cannot be changed; put each key on a line of its own")
+	}
+	lines := strings.SplitAfter(string(live), "\n")
+	set := map[string]string{"schemaVersion": `"` + Dialect020 + `"`}
+	if anyRepositories(valueOf(root, "repositories")) {
+		set["repositories"] = "[]"
+	}
+	if d := valueOf(root, "workerDefaults"); d != nil && d.Kind == yaml.MappingNode && len(d.Content) == 2 {
+		if m := valueOf(d, "model"); m != nil && m.Value == "included" {
+			set["workerDefaults"] = "{}"
+		}
+	}
+	// From the bottom up, so the line numbers above stay right.
+	for i := len(root.Content) - 2; i >= 0; i -= 2 {
+		key, value := root.Content[i], root.Content[i+1]
+		to, ok := set[key.Value]
+		if !ok {
+			continue
+		}
+		first, end := key.Line-1, len(lines)
+		if i+2 < len(root.Content) {
+			end = root.Content[i+2].Line - 1
+		}
+		for end > first+1 && blankOrComment(lines[end-1]) {
+			end-- // They belong to what comes next.
+		}
+		line := key.Value + ": " + to
+		if value.LineComment != "" {
+			line += " " + value.LineComment
+		}
+		last := lines[end-1]
+		line += last[len(strings.TrimRight(last, "\r\n")):]
+		lines = append(lines[:first:first], append([]string{line}, lines[end:]...)...)
+	}
+	return []byte(strings.Join(lines, "")), nil
+}
+
+func blankOrComment(line string) bool {
+	line = strings.TrimSpace(line)
+	return line == "" || strings.HasPrefix(line, "#")
+}
+
+func anyRepositories(n *yaml.Node) bool {
+	if n == nil || n.Kind != yaml.SequenceNode {
+		return false
+	}
+	for _, r := range n.Content {
+		if o := valueOf(r, "owner"); o == nil || o.Value != "any" {
+			return false
+		}
+	}
+	return true
 }
 
 func same(a, b string) bool {
@@ -319,7 +397,7 @@ func (p *UpdatePlan) Text() string {
 		fmt.Fprintf(&b, "From %s, these files would change:\n", p.Source)
 	}
 	for _, f := range p.Files {
-		fmt.Fprintf(&b, "\n%s (%s):\n", displayName(f.Worker), f.Path)
+		fmt.Fprintf(&b, "\n%s:\n", f.Label())
 		for _, l := range f.Lines {
 			b.WriteString("  " + l + "\n")
 		}

@@ -100,6 +100,8 @@ func (f *Factory) initRetro() {
 	if f.st.Retro == nil {
 		f.st.Retro = &Retro{Mark: f.mergedCount()}
 	}
+	// A task file set aside as damaged takes its merge out of the count.
+	f.st.Retro.Mark = min(f.st.Retro.Mark, f.mergedCount())
 }
 
 // retroPending says whether a retro waits for the Lead or runs. Call with

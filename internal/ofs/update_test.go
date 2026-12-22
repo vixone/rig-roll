@@ -212,3 +212,114 @@ func TestDiffLines(t *testing.T) {
 		t.Errorf("diff = %q", got)
 	}
 }
+
+// oldLive is a live team written in "0.1", with the owner's own prompts and
+// bounds, comments, a stage added on the page and rig-roll's own settings.
+func oldLive(t *testing.T, live string) string {
+	t.Helper()
+	old := strings.Replace(read(t, live, "factory.yaml"), "schemaVersion: \"0.2.0\"", "# the owner's note\nschemaVersion: \"0.1\" # old", 1)
+	old = strings.Replace(old, "repositories: []\nworkerDefaults: {}\n",
+		"repositories:\n  - owner: any\n    name: rig-roll\nworkerDefaults:\n  model: included\n\n# the order of work\n", 1)
+	old = strings.Replace(old, "  stages:\n", "  stages:\n    # added on the page\n    extra:\n        worker: builder\n        prompt: Do more.\n        to: end\n", 1)
+	old = strings.Replace(old, "percent: 95", "percent: 80", 1)
+	for _, want := range []string{`"0.1"`, "model: included", "extra:", "percent: 80"} {
+		if !strings.Contains(old, want) {
+			t.Fatalf("the old factory.yaml lacks %q:\n%s", want, old)
+		}
+	}
+	write(t, live, "factory.yaml", old)
+	return old
+}
+
+func TestAnUpdateMovesAnOldTeamToTheNewSpecVersion(t *testing.T) {
+	src, live, backups := twoDefs(t)
+	old := oldLive(t, live)
+	before, err := Load(live)
+	if err != nil {
+		t.Fatalf("the old team does not open: %v", err)
+	}
+	if before.SchemaVersion != "0.1" || read(t, live, "factory.yaml") != old {
+		t.Fatal("opening the old team changed it")
+	}
+	oldBuilder := read(t, live, "workers/builder/worker.md")
+
+	p, err := PlanUpdate(src, live, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := p.Text()
+	for _, want := range []string{"\nfactory.yaml:\n", `- schemaVersion: "0.1" # old`, `+ schemaVersion: "0.2.0" # old`, "+ repositories: []", "+ workerDefaults: {}", "The rest of factory.yaml"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("preview lacks %q:\n%s", want, text)
+		}
+	}
+	if n := len(p.Files[0].Lines); n != 9 {
+		t.Errorf("factory.yaml changes %d lines:\n%s", n, strings.Join(p.Files[0].Lines, "\n"))
+	}
+	if _, err := TryUpdate(p); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := WriteUpdate(p, backups); err != nil {
+		t.Fatal(err)
+	}
+
+	// Only the version and the two placeholders changed.
+	want := strings.Replace(old, `"0.1"`, `"0.2.0"`, 1)
+	want = strings.Replace(want, "repositories:\n  - owner: any\n    name: rig-roll\nworkerDefaults:\n  model: included\n", "repositories: []\nworkerDefaults: {}\n", 1)
+	if got := read(t, live, "factory.yaml"); got != want {
+		t.Errorf("factory.yaml:\n%s\nwant:\n%s", got, want)
+	}
+	f, err := Load(live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := f.Workers["builder"]
+	if f.SchemaVersion != "0.2.0" || b.Lowest != 2 || b.Highest != 4 || !strings.Contains(b.Prompt, "My own builder words.") {
+		t.Errorf("version %q, builder %d..%d, prompt %q", f.SchemaVersion, b.Lowest, b.Highest, b.Prompt)
+	}
+	if len(f.ModelFallbacks) != 1 || f.ModelFallbacks[0].Percent != 80 || f.Blueprint.Root.Stages[0].Name != "extra" {
+		t.Errorf("fallbacks %+v, first stage %q", f.ModelFallbacks, f.Blueprint.Root.Stages[0].Name)
+	}
+	if again, err := PlanUpdate(src, live, false); err != nil || len(again.Files) != 0 {
+		t.Errorf("a second update: %v %+v", err, again)
+	}
+
+	if _, _, err := UndoUpdate(live, backups); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, live, "factory.yaml") != old || read(t, live, "workers/builder/worker.md") != oldBuilder {
+		t.Error("undo did not bring the old folder back")
+	}
+}
+
+func TestAnOldSourceLeavesTheSpecVersionAlone(t *testing.T) {
+	src, live, _ := twoDefs(t)
+	oldLive(t, src)
+	oldLive(t, live)
+	p, err := PlanUpdate(src, live, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range p.Files {
+		if f.Path == "factory.yaml" {
+			t.Errorf("factory.yaml changes: %v", f.Lines)
+		}
+	}
+}
+
+func TestToSpec020(t *testing.T) {
+	for _, c := range []struct{ name, in, want string }{
+		{"real values stay", "schemaVersion: '0.1'\nrepositories:\n  - owner: acme\n    name: x\nworkerDefaults:\n  model: m\n",
+			"schemaVersion: \"0.2.0\"\nrepositories:\n  - owner: acme\n    name: x\nworkerDefaults:\n  model: m\n"},
+		{"no line end, windows lines", "workerDefaults: {model: included}\r\nrepositories:\r\n- {owner: any, name: any}\r\nname: x\r\nschemaVersion: \"0.1\"",
+			"workerDefaults: {}\r\nrepositories: []\r\nname: x\r\nschemaVersion: \"0.2.0\""},
+	} {
+		got, err := toSpec020([]byte(c.in))
+		if err != nil || string(got) != c.want {
+			t.Errorf("%s: %q, %v; want %q", c.name, got, err, c.want)
+		}
+	}
+	if _, err := toSpec020([]byte("{schemaVersion: \"0.1\", name: x}")); err == nil {
+		t.Error("a file in braces was changed")
+	}
+}

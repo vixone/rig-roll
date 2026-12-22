@@ -101,6 +101,9 @@ func (h *Hub) RemovalPreview(id string) (*Removal, error) {
 	if f != nil {
 		r.Running = f.RunningTasks()
 	}
+	if refused == nil {
+		refused = h.openElsewhere(e.Project)
+	}
 	if refused != nil {
 		r.Refused = refused.Error()
 		return r, nil
@@ -148,6 +151,19 @@ func (h *Hub) Remove(id string) error { return h.remove(id, false) }
 func (h *Hub) RemoveWithFiles(id string) error { return h.remove(id, true) }
 
 func (h *Hub) remove(id string, files bool) error {
+	if files {
+		h.mu.Lock()
+		project := ""
+		if i := h.entryLocked(id); i >= 0 {
+			project = h.reg[i].Project
+		}
+		h.mu.Unlock()
+		if project != "" {
+			if err := h.openElsewhere(project); err != nil {
+				return err
+			}
+		}
+	}
 	e, f, lerr, err := h.drop(id, files)
 	if err != nil {
 		return err
@@ -171,6 +187,9 @@ func (h *Hub) remove(id string, files bool) error {
 		h.mu.Lock()
 		err := h.refuseLocked(e) // it may have been swapped meanwhile
 		h.mu.Unlock()
+		if err == nil {
+			err = h.openElsewhere(e.Project) // our own lock is let go by now
+		}
 		if err != nil {
 			return &LeftError{folder, err}
 		}
@@ -253,6 +272,15 @@ func (h *Hub) refuseLocked(e Entry) error {
 		if x.ID != e.ID && worktree.Inside(folder, x.Project) {
 			return &RefusedError{fmt.Sprintf("The factory %q works in %s, inside %s, so the folder is not deleted. Remove that factory first.", x.Name, x.Project, folder)}
 		}
+	}
+	return nil
+}
+
+// openElsewhere refuses to delete the files of a team that another rig-roll
+// has open. It asks that rig-roll, so the caller holds no lock.
+func (h *Hub) openElsewhere(project string) error {
+	if err := factory.OpenElsewhere(project, h.opt.URL); err != nil {
+		return &RefusedError{strings.TrimSuffix(err.Error(), ".") + ", so its files are not deleted."}
 	}
 	return nil
 }

@@ -252,7 +252,14 @@ func (f *Factory) newTaskHold(ahead int) (later *Role, n int, held bool) {
 func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 	p := TaskPlace{ID: it.ID, Title: it.Title, Text: it.Summary}
 	r := it.Run
+	asks, who := askWait(it)
 	switch {
+	case asks != "":
+		// A stage waits for the answer to its member's question (asking.go).
+		p.Phase, p.Short, p.Text = PhaseWaitsLead, "Waits for the Lead", asks
+		if who == "you" {
+			p.Phase, p.Short = PhaseWaitsOwner, "Waits for you"
+		}
 	case r.Paused == "closed":
 		p.Phase, p.Short, p.Text = PhaseStopped, "Stuck", "Stuck: closed, but its run is still open."
 	case r.Paused == "stopped" || r.Paused == "declined":

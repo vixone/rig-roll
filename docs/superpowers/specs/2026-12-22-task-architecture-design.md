@@ -365,7 +365,7 @@ only), and on "Tidy now".
 | I16 | As today. | stuck.go |
 | I17 | When no item (open or archived), no Lead turn and no events log names it, and it is older than 30 days. | tidy |
 | I18 | Not a task's; left alone. A check worktree left dirty by a crash is reset by the next check, as today. | — |
-| I19 | One file per month (`agents/<copy>-2026-12.jsonl`, `.stderr.log`); raw output and stderr older than 3 months removed. `<role>.events-<month>.jsonl` (the chat the page shows) kept. The page reads the last 2,000 lines from this month and the last. | tidy |
+| I19 | One file per month (`logs/agents/<copy>-2026-12.jsonl`, `.stderr.log`); raw output and stderr older than 3 months removed. `logs/agents/<role>.events-<month>.jsonl` (the chat the page shows) kept. The page reads the last 2,000 lines, from as many months as that takes. | tidy |
 | I20 | The prompt file of a copy that does not run. | tidy |
 | I21 | Kept, one file per month (§3.4). | — |
 | I22 | Released at the stage's end as today; the watchdog also checks the other way: a busy copy whose task is not in that copy's work lane is released (§5 S1). | lanes.go |

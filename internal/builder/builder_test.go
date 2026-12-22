@@ -77,6 +77,15 @@ func TestCustomFactoryIsCheckedAndLaunched(t *testing.T) {
 	if def.Foreman != "lead" || def.Workers["writer"] == nil || len(def.Blueprint.Root.Stages) != 2 {
 		t.Fatalf("definition: foreman %q, workers %v", def.Foreman, def.Workers)
 	}
+	data, err := os.ReadFile(filepath.Join(factory.DefDir(folder), "factory.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"schemaVersion: 0.2.0\n", "repositories: []\n", "workerDefaults: {}\n"} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("factory.yaml lacks %q:\n%s", want, data)
+		}
+	}
 	sec := factory.ParseSections(def.Workers["researcher"].Prompt)
 	if sec["role"] != "Gathers facts with links." || sec["report"] != "A list with links." {
 		t.Fatalf("sections: %v", sec)

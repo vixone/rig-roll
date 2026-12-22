@@ -319,6 +319,9 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 						d.To = ""
 						it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Auto mode was switched off, so " + d.ID + " now waits on you: " + d.Question, At: now()})
 						it.Summary = d.Question
+						if s, _ := askWait(it); s != "" {
+							it.Summary = s // a stage waits for it (asking.go)
+						}
 						f.saveItem(it)
 					}
 				}

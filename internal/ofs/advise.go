@@ -26,7 +26,7 @@ func (l *loader) collectAdvisories() {
 		}
 	}
 	collect(manifest, l.f.Raw, "mcpServers", "secrets", "networkPolicy", "cloudProviders", "integrations")
-	for _, name := range []string{"workerDefaults", "scorerDefaults"} {
+	for _, name := range []string{"workerDefaults", "agentDefaults", "scorerDefaults"} {
 		collect(manifest+" "+name, object(l.f.Raw[name]), "mcpServers", "secrets")
 	}
 	for _, kind := range []string{"worker", "automation", "scorer"} {

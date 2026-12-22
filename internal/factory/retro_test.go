@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -188,6 +189,27 @@ func TestAnOlderTeamCountsFromNow(t *testing.T) {
 	}
 }
 
+// A merged task whose file is set aside as damaged leaves the count, and the
+// mark goes down with it, so the next retro does not come late.
+func TestADamagedTaskFileDoesNotDelayTheRetro(t *testing.T) {
+	f, _, dir := retroRig(t, retroReply(""))
+	addMerged(f, 1, 20)
+	f.retroDue()
+	retroEntries(t, f, 1)
+	path := f.itemPath("T-3")
+	f.Close()
+	if err := os.WriteFile(path, []byte("{cut"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g := open(t, dir)
+	if r := retroState(g); r.Mark != 19 || len(leadQueue(g)) != 0 {
+		t.Fatalf("%+v", r)
+	}
+	addMerged(g, 21, 40)
+	g.retroDue()
+	retroEntries(t, g, 2)
+}
+
 // 0 switches the retro off; Retro now still starts one, and never a second
 // while one is with the Lead.
 func TestRetroNowAndTheSetting(t *testing.T) {
@@ -294,7 +316,13 @@ func TestWhatTheRetroIsGiven(t *testing.T) {
 		j, _ := json.Marshal(l)
 		b.Write(append(j, '\n'))
 	}
-	os.WriteFile(f.movesPath(), []byte(b.String()), 0o644)
+	log := f.movesPath(at.Format(time.RFC3339))
+	if err := os.MkdirAll(filepath.Dir(log), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(log, []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	f.mu.Lock()
 	for id, h := range map[string]int{"T-1": 48, "T-2": 37, "T-5": 6} {
 		f.items[id] = mergedItem(id, at.Add(time.Duration(-h)*time.Hour))

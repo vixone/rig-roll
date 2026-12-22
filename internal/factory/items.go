@@ -16,6 +16,8 @@ import (
 // Item is one conversation (on the Lead's list) or one piece of work (on
 // another member's list).
 type Item struct {
+	// Format is the number of the saved files' format (format.go).
+	Format  int    `json:"format,omitempty"`
 	ID      string `json:"id"`
 	Kind    string `json:"kind"` // conversation | work
 	Member  string `json:"member"`
@@ -101,9 +103,10 @@ type Block struct {
 // Decision is a card waiting for the owner's Yes, No or Other.
 type Decision struct {
 	ID         string   `json:"id"`
-	Kind       string   `json:"kind"`           // gate | merge | limit | route | ask | talk | spend | link | fold | approve | retro
-	From       string   `json:"from,omitempty"` // ask: the role whose copy asked; fold: the near-copy
-	Into       string   `json:"into,omitempty"` // fold: the role it would become a copy of
+	Kind       string   `json:"kind"`             // gate | merge | limit | route | ask | talk | spend | link | fold | approve | damaged | retro
+	From       string   `json:"from,omitempty"`   // ask: the role whose copy asked; fold: the near-copy
+	Into       string   `json:"into,omitempty"`   // fold: the role it would become a copy of
+	Listed     []string `json:"listed,omitempty"` // damaged: the files in items/damaged/ it is about
 	Gate       string   `json:"gate,omitempty"`
 	Question   string   `json:"question"`
 	Evidence   []string `json:"evidence"`
@@ -112,7 +115,10 @@ type Decision struct {
 	Text       string   `json:"text,omitempty"`
 	AnsweredAt string   `json:"answeredAt"`
 	Used       bool     `json:"used,omitempty"` // the run has acted on the answer
-	Auto       bool     `json:"auto,omitempty"` // auto mode answered it
+	// Stage is the stage a member asked a question in; that stage waits
+	// for the answer (asking.go). Empty for a question outside a stage.
+	Stage string `json:"stage,omitempty"`
+	Auto  bool   `json:"auto,omitempty"` // auto mode answered it
 	// Withdrawn: the task was stopped and the card closed, not answered.
 	Withdrawn bool `json:"withdrawn,omitempty"`
 	// Failed marks a merge card opened because git refused the merge
@@ -227,32 +233,36 @@ func (it *Item) ownerPending() *Decision {
 func (f *Factory) itemPath(id string) string { return filepath.Join(f.dir, "items", id+".json") }
 
 func (f *Factory) loadItems() error {
-	entries, err := os.ReadDir(filepath.Join(f.dir, "items"))
-	if err != nil && !os.IsNotExist(err) {
+	names, err := itemFiles(f.dir)
+	if err != nil {
 		return err
 	}
-	for _, e := range entries {
-		if !strings.HasSuffix(e.Name(), ".json") {
-			continue
+	for _, name := range names {
+		b, err := os.ReadFile(filepath.Join(f.dir, "items", name))
+		if err != nil {
+			return err // it may be whole: the team does not open without it
 		}
-		var it Item
-		if _, err := store.ReadJSON(filepath.Join(f.dir, "items", e.Name()), &it); err != nil {
-			f.log.add(Event{Kind: "error", Text: "The item file " + e.Name() + " is damaged and was skipped: " + err.Error()})
-			continue
+		it, err := parseItem(b)
+		if err != nil {
+			if err := f.setDamagedAside(name); err != nil {
+				return fmt.Errorf("The damaged file items/%s could not be moved to items/damaged/: %w", name, err)
+			}
+			continue // the owner gets a card (offerDamaged)
 		}
 		if it.Ended == "" {
-			it.Ended = endedOf(&it)
+			it.Ended = endedOf(it)
 		}
 		if it.Checking {
 			// Nothing runs while the team opens: the hub stopped before the
 			// recheck could clear its flag. Mark the card and save it, so a
 			// second restart does not bring the flag back.
 			it.Checking, it.CheckStopped = false, true
-			if err := store.WriteJSON(filepath.Join(f.dir, "items", e.Name()), &it); err != nil {
+			it.Format = FileFormat
+			if err := store.WriteJSON(filepath.Join(f.dir, "items", name), it); err != nil {
 				f.log.add(Event{Kind: "error", Text: "Item " + it.ID + " could not be saved: " + err.Error()})
 			}
 		}
-		f.items[it.ID] = &it
+		f.items[it.ID] = it
 	}
 	return nil
 }
@@ -260,6 +270,7 @@ func (f *Factory) loadItems() error {
 // saveItem writes one item and tells the page. Call with f.mu held.
 func (f *Factory) saveItem(it *Item) {
 	it.Updated = now()
+	it.Format = FileFormat
 	f.track(it)
 	if f.shut {
 		return // closed: the factory's files are no longer written
@@ -310,6 +321,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		}
 		r.Notes = append([]string(nil), it.Run.Notes...)
 		r.Answers = append([]string(nil), it.Run.Answers...)
+		r.Told = append([]string(nil), it.Run.Told...)
 		r.Log = append([]StageRun(nil), it.Run.Log...)
 		c.Run = &r
 	}
@@ -837,8 +849,15 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 		if answer != "yes" && answer != "no" && answer != "other" {
 			return "", errors.New("The answer is yes, no, other (with your own words in text), or owner to pass the question on to the owner.")
 		}
+		f.mu.Lock()
+		it, d := f.findDecision(card)
+		inStage := d != nil && stageTakes(it, d)
+		f.mu.Unlock()
 		if err := f.answer("lead", card, answer, text, false); err != nil {
 			return "", err
+		}
+		if inStage {
+			return "Answered " + card + ". Your answer starts the next turn of the stage it was asked in.", nil
 		}
 		return "Answered " + card + ". The member who asked gets your answer as a message.", nil
 	}
@@ -885,6 +904,10 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	if c := f.conversationOf(it.ID); c != nil {
 		task = c.ID
 	}
+	if stageTakes(it, d) {
+		asker = "" // its stage waits and brings the answer (asking.go)
+	}
+	f.free.Broadcast() // the waiting stage says who must answer now
 	f.mu.Unlock()
 	if asker != "" {
 		go f.deliver(asker, task, "["+about+"] The Lead passed your question "+id+" on to the owner. Their answer comes to you as a message.", "", nil)
@@ -1033,6 +1056,9 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		d.Used = true
 		it.Summary = d.Result
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Result, At: now()})
+	case "damaged":
+		it.State = "done" // any answer closes it (damaged.go)
+		d.Used = true
 	case "link":
 		d.Used = true
 		if cb := f.opt.OnLinkAnswer; cb != nil {
@@ -1050,6 +1076,14 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		task := ""
 		if c := f.conversationOf(it.ID); c != nil {
 			task = c.ID
+		}
+		if stageTakes(it, d) {
+			// The stage it was asked in gives the answer as its next turn
+			// (asking.go).
+			asker = ""
+			f.free.Broadcast()
+		} else {
+			d.Used = true
 		}
 		deliver = func() {
 			if asker != "" && asker == f.def.Foreman {
@@ -1197,6 +1231,8 @@ func (f *Factory) waiting() []Waiting {
 				kind = "Pass work on"
 			case "fold":
 				kind = "Team change"
+			case "damaged":
+				kind = "Damaged files"
 			case "approve":
 				kind = "The Lead asks"
 			case "retro":
@@ -1261,8 +1297,10 @@ type MemberInfo struct {
 func (f *Factory) copyInfo(m *Member) CopyInfo {
 	m.mu.Lock()
 	c := CopyInfo{Name: m.Copy, Status: m.status, Running: m.proc != nil, Task: f.busy[m.Copy]}
+	asks := ""
 	if it := f.items[c.Task]; it != nil && it.Run != nil {
 		c.Stage = it.Run.Stage
+		asks, _ = askWait(it)
 	}
 	activity := m.activity
 	m.mu.Unlock()
@@ -1275,6 +1313,8 @@ func (f *Factory) copyInfo(m *Member) CopyInfo {
 		c.StatusText = activity
 	case c.Status == "working":
 		c.StatusText = "Working"
+	case asks != "":
+		c.StatusText = c.Task + ": " + asks
 	case c.Task != "":
 		c.StatusText = "Waiting to work on " + c.Task
 	case !c.Running:
@@ -1607,7 +1647,8 @@ func (f *Factory) Summary() Summary {
 			}
 			s.Activity = strings.Join(parts, " ")
 		} else if run != nil {
-			if wi := f.items[run.Run.WorkItem]; wi != nil && run.Run.Step == "work" {
+			asks, _ := askWait(run) // its stage waits for an answer
+			if wi := f.items[run.Run.WorkItem]; wi != nil && run.Run.Step == "work" && asks == "" {
 				s.Pill = "Working · " + run.ID + " " + run.Title
 				s.PillMember, s.PillItem = wi.Member, wi.ID
 				s.Activity = fmt.Sprintf("%s is working on %s %q.", f.memberName(wi.Member), run.ID, run.Title)

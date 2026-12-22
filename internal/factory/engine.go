@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -37,8 +38,22 @@ type Run struct {
 	// size call (small or normal), empty when it was not asked.
 	Log   []StageRun `json:"log,omitempty"`
 	Route string     `json:"route,omitempty"`
-	// Started is when the stage in flight was sent.
-	Started string `json:"started,omitempty"`
+	// Asking: the stage's member ended its turn with a question open, so
+	// the stage waits for the answer, which starts its next turn. Told are
+	// the questions whose answers the turn in flight was given (asking.go).
+	Asking bool     `json:"asking,omitempty"`
+	Told   []string `json:"told,omitempty"`
+	// Brief is the brief of the stage in flight as it was sent, and BriefIn
+	// the session that has it: an answer that goes to another session (a
+	// fresh start came between) brings the brief along.
+	Brief   string `json:"brief,omitempty"`
+	BriefIn string `json:"briefIn,omitempty"`
+	// Started is when the stage in flight was sent. Worked is how many
+	// seconds its member's turns took so far, without the waits for an
+	// answer between them; Waited how many it waited for a free copy.
+	Started string  `json:"started,omitempty"`
+	Worked  float64 `json:"worked,omitempty"`
+	Waited  float64 `json:"waited,omitempty"`
 	// MergeFrom is when the run reached its merge step; MergeWaited how
 	// many seconds it then waited for its merge card (another task's merge
 	// and rig-roll's check), for reviews of how the team scales.
@@ -233,7 +248,9 @@ func (f *Factory) resumeRuns() {
 		}
 		seen[id] = true
 		if it.Run.Fresh {
-			it.Run.Notes = append(it.Run.Notes, "You were interrupted, continue.")
+			if !f.resumeAsking(it) {
+				it.Run.Notes = append(it.Run.Notes, "You were interrupted, continue.")
+			}
 			f.saveItem(it)
 		}
 		q = append(q, id)
@@ -549,7 +566,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			// other tasks' turns.
 			reply, aborted, err = f.leadTurn(it.ID, "stage", prompt, nil, false)
 		} else {
-			reply, aborted, err = m.ask(prompt)
+			reply, aborted, err = m.askWith(prompt, nil, it.ID)
 			m.mu.Lock()
 			m.activity = ""
 			m.mu.Unlock()
@@ -562,6 +579,9 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			return nil, "", false, nil
 		}
 		why := failedTry(reply, err)
+		if err == nil && why != "" && len(newAsks(it)) > 0 {
+			why = "" // it asked and ended its turn without a word: the stage waits
+		}
 		if aborted || why == "" || try >= tries {
 			return m, reply, aborted, err
 		}
@@ -704,7 +724,7 @@ func (f *Factory) step(id string) (bool, error) {
 				r.Notes = append(r.Notes, "The owner said: "+d.Text)
 			}
 		}
-		if wm := f.member(stage.Worker); wm != nil && wm.Kind == "review" && f.git && !r.Fresh {
+		if wm := f.member(stage.Worker); wm != nil && wm.Kind == "review" && f.git && !r.Fresh && !r.Asking {
 			if f.syncBase(it, "review") {
 				// Work merged meanwhile clashes with this task's: back to
 				// the Builder before the review (clash.go).
@@ -727,7 +747,25 @@ func (f *Factory) step(id string) (bool, error) {
 				return false, nil
 			}
 		}
-		counted := !r.Fresh
+		asking := r.Asking
+		if asking {
+			// The stage is not over: it waits for the answer to its
+			// member's question, which is its next turn (asking.go).
+			goOn, err := f.waitForAnswers(it)
+			if err != nil || !goOn {
+				if stoppedByHand(it) && r.Conflict != nil && f.git {
+					worktree.AbortMerge(f.workOf(it))
+				}
+				f.mu.Unlock()
+				return false, err
+			}
+			if f.overLimit() {
+				// Nothing new is sent past the limit: the next step asks.
+				f.mu.Unlock()
+				return true, nil
+			}
+		}
+		counted := !r.Fresh && !asking
 		if counted {
 			r.Visits[stage.Name]++
 			if r.Visits[stage.Name] > VisitLimit {
@@ -741,7 +779,14 @@ func (f *Factory) step(id string) (bool, error) {
 		// A free member with the stage's role works it; while all are busy
 		// the task waits in line for one.
 		asked := time.Now()
-		held, err := f.takeMember(it, stage)
+		var held *Member
+		var err error
+		if asking {
+			held = f.heldCopy(it, stage)
+		}
+		if held == nil {
+			held, err = f.takeMember(it, stage)
+		}
 		waited := time.Since(asked).Round(time.Second).Seconds()
 		if err == errDrain {
 			if counted {
@@ -767,15 +812,52 @@ func (f *Factory) step(id string) (bool, error) {
 			wi.Member = who
 			f.saveItem(wi)
 		}
-		prompt := f.stagePrompt(it, stage, wi)
+		answers := tellAnswers(it)
+		var prompt string
+		if asking {
+			prompt = f.answersPrompt(it, stage, wi, answers)
+		} else {
+			// Answers that came after the stage was cut go in its brief.
+			r.Notes = append(r.Notes, answers...)
+			prompt = f.stagePrompt(it, stage, wi)
+			r.Brief, r.BriefIn = prompt, ""
+			r.Started, r.Worked, r.Waited = now(), 0, 0
+		}
+		r.Waited += waited
 		r.Notes = nil
 		r.Fresh = true
-		r.Started = now()
+		began := time.Now()
 		m, reply, aborted, err := f.tryStage(it, stage, wi, prompt)
 		if err == errClosed {
 			return false, errClosed
 		}
 		defer f.mu.Unlock()
+		r.Worked += time.Since(began).Seconds()
+		if asks := newAsks(it); m != nil && !aborted && len(asks) > 0 && (err == nil || failedTry(reply, err) == "") {
+			// Its member asked and has not had the answer: these words are
+			// no hand-over. The copy keeps the task (asking.go).
+			toldAnswers(it)
+			r.Fresh = false
+			if strings.TrimSpace(reply) != "" {
+				wi.Blocks = append(wi.Blocks, Block{Who: who, To: lead, Text: reply, At: now()})
+			}
+			if !stoppedByHand(it) {
+				r.Asking = true
+				if s, _ := askWait(it); s != "" {
+					it.Summary, wi.Summary = s, s
+				}
+				f.saveItem(wi)
+				f.saveItem(it)
+				return true, nil
+			}
+			f.releaseMember(held.Copy, it.ID)
+			if r.Conflict != nil && f.git {
+				worktree.AbortMerge(f.workOf(it))
+			}
+			f.saveItem(wi)
+			f.saveItem(it)
+			return false, nil
+		}
 		f.releaseMember(held.Copy, it.ID)
 		if m == nil {
 			return false, nil // the task was closed or paused between tries
@@ -783,6 +865,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if stoppedByHand(it) && (aborted || failedTry(reply, err) != "") {
 			// Stopped by the owner or the Lead: the stop has said so.
 			r.Fresh = false
+			r.noAsk()
 			if r.Conflict != nil && f.git {
 				// Do not leave the worktree half merged; the conflict
 				// brief restarts the merge when the task goes on.
@@ -792,6 +875,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if aborted {
 			r.Fresh = false
+			r.noAsk()
 			r.Paused = "stopped"
 			it.Summary = fmt.Sprintf("Stopped at %s. Press Continue to go on.", stage.Name)
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Stopped at %s. Press Continue to go on, or send a message about %s.", stage.Name, it.ID), At: now()})
@@ -804,6 +888,7 @@ func (f *Factory) step(id string) (bool, error) {
 			// Every try failed: the stage did not happen. The task waits
 			// for the owner; it does not move on and is not done.
 			r.Fresh = false
+			r.noAsk()
 			r.Paused = "stopped"
 			name := f.memberName(m.Name)
 			text := fmt.Sprintf("%s could not answer %s: %s. Fix the model in Settings, Members, then press Continue.", name, times(stageTries()), why)
@@ -818,11 +903,13 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		r.Fresh = false
+		toldAnswers(it)
+		r.noAsk()
 		r.Skipped = dropName(r.Skipped, stage.Name)
 		if m.Kind == "implement" && r.Conflict == nil && f.shotCheck(it) {
 			// A page change with no screenshot taken in the stage: the
 			// same stage goes back to the Builder once (shots.go).
-			if counted {
+			if counted || asking {
 				r.Visits[stage.Name]--
 			}
 			r.Notes = []string{shotMissing + " Take one with the browser on your test hub, look at it, and list it in your hand-over."}
@@ -839,7 +926,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if r.Conflict == nil {
 			r.clearMarks() // they judged the work before this hand-over
 		}
-		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: since(r.Started), Waited: waited})
+		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: math.Round(r.Worked), Waited: r.Waited})
 		f.keepHandover(it, stage.Name, who, reply)
 		if m.Kind == "implement" && f.git && r.Conflict == nil {
 			f.clashWarning(it)

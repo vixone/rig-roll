@@ -64,9 +64,7 @@ func TestTheLeadStartsWithWritingForAgents(t *testing.T) {
 	pitest.Use(t)
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
-	f.Say("lead", "hello", "")
-	f.Say("builder", "hello", "")
-	f.Say("analyst", "hello", "")
+	hello(t, f, "lead", "builder", "analyst")
 	if a := piArgs(t, dir, "lead"); !strings.Contains(a, `"--skill","`+skill+`"`) {
 		t.Fatalf("the Lead's args: %s", a)
 	}
@@ -130,7 +128,7 @@ func TestTheWritingSwitchSurvivesARestart(t *testing.T) {
 	os.Remove(filepath.Join(dir, ".rig-roll", "sessions", "fake_test-lead.args.json"))
 	g := openTeam(t, dir)
 	t.Cleanup(g.Close)
-	g.Say("lead", "hello", "")
+	hello(t, g, "lead")
 	if a := piArgs(t, dir, "lead"); strings.Contains(a, skill) {
 		t.Fatalf("the skill came back after a restart: %s", a)
 	}
@@ -144,9 +142,7 @@ func TestWebToolsFollowTheExtra(t *testing.T) {
 	dir := webTeam(t)
 	pitest.Use(t)
 	f := openTeam(t, dir)
-	f.Say("lead", "hello", "")
-	f.Say("builder", "hello", "")
-	f.Say("analyst", "hello", "")
+	hello(t, f, "lead", "builder", "analyst")
 	lead := piArgs(t, dir, "lead")
 	if !strings.Contains(lead, `"-e","`+pkg+`"`) || !strings.Contains(lead, ",web_search,source_check,fetch_content,get_search_content,web_enable") {
 		t.Fatalf("the Lead's args: %s", lead)
@@ -174,7 +170,7 @@ func TestWebToolsFollowTheExtra(t *testing.T) {
 	os.Remove(filepath.Join(dir, ".rig-roll", "sessions", "fake_test-lead.args.json"))
 	g := openTeam(t, dir)
 	t.Cleanup(g.Close)
-	g.Say("lead", "hello", "")
+	hello(t, g, "lead")
 	if a := piArgs(t, dir, "lead"); !strings.Contains(a, `"--exclude-tools","web_search,fetch_content"`) {
 		t.Fatalf("with web off after a restart: %s", a)
 	}
@@ -188,8 +184,7 @@ func TestAMissingWebPackageIsSaidPlainly(t *testing.T) {
 	pitest.Use(t)
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
-	f.Say("lead", "hello", "")
-	f.Say("builder", "hello", "")
+	hello(t, f, "lead", "builder")
 	if a := piArgs(t, dir, "lead"); strings.Contains(a, "web_") || strings.Contains(a, "source_check") || strings.Contains(a, "pi-web-access") || !strings.Contains(a, "--tools") {
 		t.Fatalf("the Lead's args: %s", a)
 	}
@@ -219,7 +214,7 @@ func TestWebEnableFindsEveryToolItTurnsOn(t *testing.T) {
 	pitest.Use(t)
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
-	f.Say("lead", "hello", "")
+	hello(t, f, "lead")
 	var rec struct{ Args []string }
 	if err := json.Unmarshal([]byte(piArgs(t, dir, "lead")), &rec); err != nil {
 		t.Fatal(err)
