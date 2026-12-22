@@ -445,7 +445,7 @@ const S = {
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
-  wire: null, tag: null, linkPop: null,
+  wire: null, tag: null, linkPop: null, rm: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false
@@ -504,7 +504,7 @@ function toast(msg, ok) { S.toast = msg; S.toastOk = !!ok; render(); clearTimeou
 function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn, ms || 200); }
 
 setInterval(loadApp, 60000);
-async function loadHub() { if (!S.app) loadApp(); try { S.hub = await api('GET', '/api/hub'); notifyWaiting(); render(); } catch (e) { toast(e.message); } loadSetup(); }
+async function loadHub() { if (!S.app) loadApp(); try { const was = S.hub; S.hub = await api('GET', '/api/hub'); goneFrom(was, S.hub).forEach(factoryGone); notifyWaiting(); render(); } catch (e) { toast(e.message); } loadSetup(); }
 // ---------- notifications (8.6) ----------
 function pref(k, def) { try { const v = localStorage.getItem('rigroll.' + k); return v === null ? def : v === '1'; } catch (e) { return def; } }
 function setPref(k, on) { try { localStorage.setItem('rigroll.' + k, on ? '1' : '0'); } catch (e) { /* private mode */ } render(); }
@@ -574,7 +574,12 @@ async function loadFactory() { if (!S.app) loadApp();
     if (S.settings === 'scale' || S.settings === 'members') loadScale();
     if (S.mode === 'board') loadBoard();
     render();
-  } catch (e) { S.fac = { error: e.message, members: [], items: [] }; render(); }
+  } catch (e) {
+    if (S.rm && S.rm.busy) return; // it is being removed here: the window says how that goes
+    const fid = S.fid;
+    if (e.status === 404 && hubFactory(fid)) { await loadHub(); if (S.fid !== fid || S.view !== 'factory') return; } // removed meanwhile: loadHub left it
+    S.fac = { error: e.message, members: [], items: [] }; render();
+  }
 }
 async function loadItem(id) {
   try { S.items[id] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id)); render(); } catch (e) { /* a removed item is fine */ }
@@ -1179,7 +1184,8 @@ document.addEventListener('keydown', (ev) => {
   const tag = (ev.target && ev.target.tagName) || '';
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   if (ev.key === 'Escape') {
-    if (S.tag || S.wire || S.linkPop) {
+    if (S.modal === 'remove') { ev.preventDefault(); closeRemove(); } // only this window, not Settings under it
+    else if (S.tag || S.wire || S.linkPop) {
       ev.preventDefault();
       const back = (S.tag && S.tag.from) || (S.wire && S.wire.from) || (S.linkPop && S.linkPop.fid);
       S.tag = null; S.wire = null; S.linkPop = null; render();
@@ -1656,8 +1662,101 @@ function factoryCard(f, i, groups) {
     f.leadLine ? h('span', { class: 'ellip', style: 'font-size: 12px; color: #7DB7FF' }, f.leadLine) : null,
     h('div', { style: 'display: flex; flex-wrap: wrap; gap: 5px' }, (f.members || []).map((m) => { const l = memberLook(m); return h('span', { style: 'display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 7px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, h('span', { style: 'width: 6px; height: 6px; border-radius: 2px; background: ' + l.color }), m.displayName); })),
     h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; margin-top: auto; padding-top: 10px; border-top: 1px solid #232C3D; font-size: 12px; color: #9AA6BA' },
-      linkMarks(f), h('span', { style: 'flex: 1' }), h('span', null, counts),
-      i < 9 ? h('span', { 'aria-hidden': 'true', class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056' }, String(i + 1)) : null));
+      linkMarks(f), h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; margin-left: auto' }, h('span', null, counts),
+      i < 9 ? h('span', { 'aria-hidden': 'true', class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056' }, String(i + 1)) : null,
+      // The nearest handler takes a click, so this never opens the card.
+      h('button', { class: 'no', id: 'rm-card-' + f.id, 'aria-label': 'Remove ' + f.name, title: 'Remove this factory', onclick: () => openRemove(f, 'rm-card-' + f.id),
+        style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 28px; height: 28px; padding: 0; border-radius: 7px; border: 1px solid #334056; background: transparent; color: #C3CCDA' }, icon(I.trash, 14)))));
+}
+
+// ---------- removing a factory ----------
+// goneFrom lists the factories the hub had and has no more.
+function goneFrom(was, now) {
+  const has = {}; ((now && now.factories) || []).forEach((f) => { has[f.id] = true; });
+  return ((was && was.factories) || []).filter((f) => !has[f.id]);
+}
+// factoryGone: a factory was removed, here or somewhere else. A page that
+// shows it goes to the hub and says so; the window that is removing it
+// waits for the answer instead.
+function factoryGone(f) {
+  const rm = S.rm && S.rm.fid === f.id ? S.rm : null, here = S.view === 'factory' && S.fid === f.id;
+  if (rm && (rm.busy || rm.removed)) return;
+  if (rm) { S.rm = null; S.modal = null; }
+  if (here) leaveFactory();
+  if (rm || here) toast(f.name + ' was removed.', true);
+}
+function leaveFactory() {
+  S.view = 'home'; S.switcher = false; S.settings = null; S.def = null;
+  S.fid = ''; S.m = ''; S.fac = null; S.items = {}; S.open = {};
+  syncAddress(); enter();
+}
+// openRemove opens the one confirm window, from a card or from Factory
+// config. from is the button's id, which gets the focus back on Cancel.
+async function openRemove(f, from) {
+  const rm = S.rm = { fid: f.id, name: f.name, project: f.project, from, files: false, info: null, busy: false, error: '', removed: false };
+  S.modal = 'remove';
+  focusAfterDraw('rm-cancel');
+  try { rm.info = await api('GET', '/api/f/' + encodeURIComponent(f.id) + '/removal'); } catch (e) { rm.error = e.message; }
+  render();
+}
+function closeRemove() {
+  const rm = S.rm;
+  if (!rm || rm.busy) return;
+  S.rm = null; S.modal = null;
+  if (rm.removed && S.view === 'factory' && S.fid === rm.fid) { leaveFactory(); return; }
+  if (rm.removed) render(); else focusAfterDraw(rm.from);
+}
+async function doRemove() {
+  const rm = S.rm;
+  if (!rm || rm.busy || rm.removed || !rm.info) return;
+  rm.busy = true; rm.error = ''; render();
+  try {
+    await api('DELETE', '/api/f/' + encodeURIComponent(rm.fid) + (rm.files ? '?files=delete' : ''));
+    S.rm = null; S.modal = null;
+    if (S.view === 'factory' && S.fid === rm.fid) leaveFactory(); else loadHub();
+    toast(rm.name + (rm.files ? ' was removed and its files were deleted.' : ' was removed.'), true);
+  } catch (e) {
+    rm.busy = false; rm.error = e.message;
+    rm.removed = !!(e.data && e.data.removed);
+    if (rm.removed) loadHub();
+    focusAfterDraw('rm-cancel');
+  }
+}
+// removeWords is what the window says the present choice does.
+function removeWords(files, folder) {
+  return files
+    ? 'This deletes ' + folder + ': the team\'s definition, tasks, chats, notes and worktrees. It cannot be undone, and the factory cannot come back. Your project\'s own files and its git branches stay, so committed work that is not merged yet is still on its branch.'
+    : 'The team\'s files stay in ' + folder + '. To bring the factory back with its tasks, chats and notes, make a new factory on the same project folder. Your project\'s own files and its git branches stay too.';
+}
+function viewRemove() {
+  const rm = S.rm, r = rm.info, folder = (r && r.folder) || rm.project + '/.rig-roll';
+  const task = (t) => t.id ? t.id + (t.title ? ' ' + t.title : '') : 'older tasks (they share one worktree)';
+  const box = (title, items, warn) => h('div', { style: 'display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (warn ? 'rgba(251,191,36,.45)' : '#232C3D') + '; background: #101622; font-size: 13px' },
+    h('span', { style: 'color: ' + (warn ? '#FCD34D' : '#C3CCDA') }, title),
+    items.length ? h('ul', { style: 'margin: 0; padding-left: 18px; max-height: 132px; overflow-y: auto; overflow-wrap: anywhere' }, items.map((t) => h('li', null, t))) : null);
+  const para = (t) => h('p', { style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, t);
+  const off = rm.busy || !r || !!r.refused;
+  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: auto' },
+    h('div', { id: 'rm-window', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'rm-title', 'aria-describedby': 'rm-words', style: 'width: 100%; max-width: 560px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
+      h('div', { style: 'display: flex; flex-direction: column; gap: 4px; min-width: 0' },
+        h('h2', { id: 'rm-title', style: 'margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere' }, rm.removed ? rm.name + ' was removed' : 'Remove ' + rm.name + '?'),
+        h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, rm.project)),
+      rm.removed ? null : [
+        !r ? (rm.error ? null : para('Looking at what this factory is doing…')) : [
+          r.running.length ? box(r.running.length === 1 ? 'This task is running and will be stopped:' : 'These ' + r.running.length + ' tasks are running and will be stopped:', r.running.map(task), true) : box('No task is running now.', []),
+          r.links.length ? box(r.links.length === 1 ? 'This link to another factory goes too:' : 'These ' + r.links.length + ' links to other factories go too:', r.links.map((l) => l.from + ' → ' + l.to)) : null,
+          r.unsaved.length ? box(rm.files ? 'Uncommitted changes will be lost in:' : 'Uncommitted changes stay in the worktree of:', r.unsaved.map(task), rm.files) : null],
+        h('label', { style: 'display: flex; gap: 9px; align-items: flex-start; font-weight: 500' + (off ? '; color: #9AA6BA' : '') },
+          h('input', { type: 'checkbox', id: 'rm-files', checked: rm.files, disabled: off, onchange: (ev) => { rm.files = ev.target.checked; render(); }, style: 'margin: 3px 0 0' }),
+          'Also delete the team\'s files (tasks, chats, notes)'),
+        r && r.refused ? h('p', { id: 'rm-refused', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #FCD34D; overflow-wrap: anywhere' }, 'The files cannot be deleted here. ' + r.refused) : null,
+        h('p', { id: 'rm-words', role: 'status', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: ' + (rm.files ? '#FCA5A5' : '#C3CCDA') + '; overflow-wrap: anywhere' }, removeWords(rm.files, folder))],
+      rm.busy ? para(rm.files ? 'Stopping the members, then deleting the files. This can take a minute.' : 'Stopping the members. This can take a minute.') : null,
+      rm.error ? h('p', { id: 'rm-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #FCA5A5; white-space: pre-wrap; overflow-wrap: anywhere' }, rm.error) : null,
+      h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+        h('button', { class: 'hv', id: 'rm-cancel', disabled: rm.busy, onclick: closeRemove, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, rm.removed ? 'Close' : 'Cancel'),
+        rm.removed ? null : h('button', { class: 'no', id: 'rm-go', disabled: rm.busy || !r, onclick: doRemove, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600' },
+          rm.busy ? 'Removing…' : rm.files ? 'Remove and delete files' : 'Remove factory'))));
 }
 
 // ---------- views: a factory ----------
@@ -3330,7 +3429,10 @@ function setFactory(f) {
       h('div', { style: 'display: flex; gap: 8px' },
         h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, placeholder: '~/factories/' + (S.fid || 'factory'), style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
         h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/export', { dir: S.exportDir }); S.saved = 'Exported.'; S.exportDir = ''; soon('saved', () => { S.saved = ''; render(); }, 3000); render(); } catch (e) { toast(e.message); } }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Export'))),
-    defCard(f));
+    defCard(f),
+    card(h('span', { style: 'font-weight: 600' }, 'Remove this factory'),
+      h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Stops the team and takes it off the hub. You choose whether its files stay, so that it can come back, or are deleted too.'),
+      h('button', { class: 'no', id: 'cfg-remove', onclick: () => openRemove({ id: S.fid, name: f.name, project: f.project }, 'cfg-remove'), style: 'align-self: flex-start; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-size: 13px; font-weight: 500' }, 'Remove factory…')));
 }
 // defCard is "Update the team's definition": bring the team's live
 // definition up to date from the folder it came from. It shows what would
@@ -3880,7 +3982,8 @@ function draw() {
     S.modal === 'new' ? viewNewFactory() : null,
     viewLinking(),
     S.switcher ? viewSwitcher() : null,
-    S.settings && S.view === 'factory' ? viewSettings() : null,
+    S.settings && S.view === 'factory' ? under(viewSettings()) : null,
+    S.modal === 'remove' && S.rm ? viewRemove() : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');
   keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); });
@@ -3932,6 +4035,8 @@ function keepFocus(drawIt) {
 // behind makes the page under an open dialog inert, so keys and focus
 // cannot reach it.
 function behind(view) { if (S.modal || S.switcher || (S.settings && S.view === 'factory')) view.setAttribute('inert', ''); return view; }
+// under makes the settings window inert while the remove window is over it.
+function under(win) { if (S.modal === 'remove') win.setAttribute('inert', ''); return win; }
 // focusAfterDraw focuses an element once the next draw has put it there.
 function focusAfterDraw(id) { S.focusNext = id; render(); }
 readAddress();
