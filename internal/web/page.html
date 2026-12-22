@@ -2145,8 +2145,6 @@ function centrePane(mem, lk) {
                 h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'lead' ? 'Answered by the Lead: ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : dec.kind === 'retro' && dec.text ? 'No. ' + dec.text : 'No')),
                 dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: #93C5FD; font-weight: 500' }, it.summary) : null)) : null))));
 }
-// noReason is the reason typed for a No on this card, never another card's.
-function noReason(id) { return S.noText && S.noText.id === id ? S.noText.text : ''; }
 // decHead is the small heading of a card: who asks, and who it waits on.
 // In auto mode a card the Lead holds waits on the Lead (T-124); one the
 // Lead handed on says so.
@@ -2785,7 +2783,7 @@ function viewSettings() {
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
     log: ['Decisions log', 'What the team decided and found, newest first, with the reason and the task. The Lead writes each decision when it is made and each finding at the end of a task; every member reads it.'],
     results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
-    flow: ['Flow', 'Where tasks stand and for how long, what comes back, and what each seat costs. Worked out from the moves log and the task files each time you look.'],
+    flow: ['Flow', 'Where tasks stand and for how long, what comes back, and what each seat costs. Read only; worked out from the moves log and the task files each time you look.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
   }[page] || ['', ''];
   const here = SET_NAV.find((g) => g[1].some((n) => n[0] === page)), hereLabel = here ? here[0] + ' · ' + here[1].find((n) => n[0] === page)[1] : '';
@@ -3438,6 +3436,8 @@ function flowSwitch(period) {
     FLOW_PERIODS.map(([k, label]) => h('button', { class: 'hv', id: 'flow-' + k, 'aria-pressed': String(k === period), onclick: () => loadFlow(k),
       style: 'height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid ' + (k === period ? '#4A5870' : 'transparent') + '; background: ' + (k === period ? '#1B2435' : 'transparent') + '; color: ' + (k === period ? '#E6EBF4' : '#C3CCDA') + '; font-size: 13px; font-weight: 500' }, label)));
 }
+// noReason is the reason typed for a No on this card, never another card's.
+function noReason(id) { return S.noText && S.noText.id === id ? S.noText.text : ''; }
 // retroRow is the Lead's retro on the Flow page: when it comes, and Retro
 // now, which waits while one is with the Lead.
 function retroRow() {
