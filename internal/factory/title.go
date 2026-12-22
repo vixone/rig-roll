@@ -20,7 +20,7 @@ import (
 const MaxTitle = 50
 
 // titleAreas are the parts of rig-roll the owner looks at.
-var titleAreas = []string{"Board", "Lanes", "Tasks", "Cards", "Chat", "Top bar", "Settings", "Scaling", "Lead", "Links", "Mocks", "Mission", "Install", "Hub", "Docs"}
+var titleAreas = []string{"Board", "Lanes", "Tasks", "Cards", "Chat", "Top bar", "Settings", "Scaling", "Lead", "Links", "Mocks", "Install", "Hub", "Docs"}
 
 // titleConvention is the rule for a task's title, in one place.
 var titleConvention = fmt.Sprintf("A task's title has the form \"Area: what is different when it is done\". Area is the part of the project the owner would look at, one of: %s; name a new area only when none fits. The whole title is at most %d characters, in plain words; task ids and build codes (such as L1 or B2) belong in the text, not the title. A task that only writes a design ends its title with \"(design)\".",

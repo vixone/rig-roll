@@ -29,7 +29,7 @@ mod.default(pi);
 	os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o644)
 	cmd := exec.Command("node", "run.mjs")
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "RIGROLL_EXTRAS="+extras, "RIGROLL_MX=", // not the mx tools of the member running the tests
+	cmd.Env = append(os.Environ(), "RIGROLL_EXTRAS="+extras,
 		"RIGROLL_URL=http://127.0.0.1:1", "RIGROLL_TOKEN=t") // calls reach a stubbed fetch only
 	out, err := cmd.Output()
 	if err != nil {
@@ -108,5 +108,14 @@ console.log(JSON.stringify(r.content));`
 	}
 	if len(got) != 1 || got[0]["type"] != "text" {
 		t.Fatalf("snapshot: %v", got)
+	}
+}
+
+// team_read's schema offers the two detail parameters, each with a line.
+func TestTeamReadOffersMemberAndLimit(t *testing.T) {
+	got := extRun(t, "", `const p = tools.team_read.parameters.properties;
+console.log(Object.keys(p).join(",") + "|" + p.member.description + "|" + p.limit.description + "|" + p.limit.type);`)
+	if got != "what,member,limit|team: one seat or copy in full, e.g. builder: its prompt sections, tools and notes count|scale: how many Team size lines (10); results: how many rows (10)|number" {
+		t.Fatalf("team_read parameters: %s", got)
 	}
 }

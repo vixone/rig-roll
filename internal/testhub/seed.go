@@ -51,12 +51,12 @@ func writeNotes(project string) error {
 }
 
 // writeLog fills a new project's decisions log with 200 entries, a day
-// apart, so the Decisions log page has pages to show: a few imported from
-// mx, one replaced by a later one, a long one to wrap, one with HTML in it.
+// apart, so the Decisions log page has pages to show: a few imported with
+// a source, one replaced by a later one, a long one to wrap, one with HTML in it.
 func writeLog(project string) error {
 	var b bytes.Buffer
 	start := time.Now().UTC().Add(-200 * 24 * time.Hour).Truncate(time.Hour)
-	topics := []string{"scaling", "the page", "merges", "the Lead's turns", "worktrees", "the mission store", "notes", "the check"}
+	topics := []string{"scaling", "the page", "merges", "the Lead's turns", "worktrees", "the decisions log", "notes", "the check"}
 	for i := 1; i <= 200; i++ {
 		e := map[string]string{
 			"id": fmt.Sprintf("E-%d", i), "kind": "decision", "at": start.Add(time.Duration(i) * 24 * time.Hour).Format(time.RFC3339),

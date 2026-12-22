@@ -220,8 +220,6 @@ func (m *Member) start() error {
 	ms := *m.state()
 	ms.ToolsOff = append([]string(nil), ms.ToolsOff...)
 	sessionID := m.sess().ID
-	_, mission := f.missionLocked()
-	mxTool := f.mxToolOf(m, mission)
 	var scratch string
 	if f.opt.TeamTools && contains(extOf(f.def.Workers[m.Name]).Extras, "shell") {
 		scratch = f.scratchOf(m)
@@ -279,9 +277,6 @@ func (m *Member) start() error {
 				}
 				allow = append(allow, t)
 			}
-			if mxTool != "" {
-				allow = append(allow, mxTool)
-			}
 		}
 		args = append(args, "--tools", strings.Join(allow, ","))
 	}
@@ -325,10 +320,6 @@ func (m *Member) start() error {
 		args = append(args, f.opt.ExtraArgs(m.Copy)...)
 	}
 	env := f.memberEnv(m)
-	if mxTool != "" {
-		// The extension offers only this one of mx and mx_read.
-		env = append(env, "RIGROLL_MX="+mxTool)
-	}
 	raw, err := os.OpenFile(filepath.Join(agents, m.Copy+".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err

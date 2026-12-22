@@ -31,7 +31,7 @@ func TestTheShellExtraGivesBash(t *testing.T) {
 	t.Cleanup(f.Close)
 	f.Say("lead", "clone it", "")
 	f.Say("builder", "hello", "")
-	if a := piArgs(t, dir, "lead"); !strings.Contains(a, `log_import,git_view,bash"`) {
+	if a := piArgs(t, dir, "lead"); !strings.Contains(a, `,git_view,bash"`) {
 		t.Fatalf("the Lead's --tools lack bash: %s", a)
 	}
 	if a := piArgs(t, dir, "builder"); strings.Contains(a, "bash") {
