@@ -1198,6 +1198,18 @@ decision.
    - A new member gets its tier's model when one is set, and otherwise the
      default `--model`.
    - Results shows the model of each stage, so the mix can be judged.
+5. *Each criterion judged (T-141).*
+   - The Reviewer ends its hand-over with one line per criterion of the
+     brief (met, not met, could not verify) and its verdict. All met, ready
+     and no failed check: rig-roll records the marks and goes on to the merge
+     card.
+   - Otherwise, and for a small task, the Lead judges them in its report
+     turn, and accepts the task or sends it back to a stage it has been
+     through, at most twice. The next member is told which criterion was
+     missed.
+   - The merge card starts with "Met 2 of 3" and names the rest. A send-back
+     rig-roll refused puts a warning there, so auto mode does not merge it by
+     itself. The rules are in `2026-12-21-lead-owns-done-design.md`, §3.
 
 ### 8.7 Task worktrees and the conflict fixer (T-17, T-18)
 

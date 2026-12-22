@@ -57,6 +57,11 @@ type Run struct {
 	// Criteria are the Lead's acceptance criteria, set when the task
 	// starts (brief.go).
 	Criteria []Criterion `json:"criteria,omitempty"`
+	// SentBack counts how often the Lead sent the task back at its end;
+	// Refused is the merge card's warning when it asked to and rig-roll did
+	// not (accept.go).
+	SentBack int    `json:"sentBack,omitempty"`
+	Refused  string `json:"refused,omitempty"`
 	// Skipped are the stages a move by hand to the merge skipped; the merge
 	// card names them (lanes.go).
 	Skipped []string `json:"skipped,omitempty"`
@@ -826,6 +831,9 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		r.Handover, r.From = reply, who
+		if r.Conflict == nil {
+			r.clearMarks() // they judged the work before this hand-over
+		}
 		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: since(r.Started), Waited: waited})
 		f.keepHandover(it, stage.Name, who, reply)
 		if m.Kind == "implement" && f.git && r.Conflict == nil {
@@ -1049,7 +1057,30 @@ func (f *Factory) step(id string) (bool, error) {
 		return true, nil
 
 	case "report":
-		if text, sum := f.ownReport(it); text != "" {
+		judge := f.judged(it)
+		if judge && f.git {
+			// The criteria are judged with rig-roll's check and the diff; a
+			// check of the same commit is not run again.
+			g := it.Gen
+			f.checkWords(it, "report")
+			f.mu.Unlock()
+			f.checkBranch(id, false)
+			f.mu.Lock()
+			if stoppedByHand(it) || f.isClosed() || f.moved(it, g, "check before the report") {
+				f.mu.Unlock()
+				return false, nil
+			}
+		}
+		text, sum := f.ownReport(it)
+		if judge && text != "" {
+			if marks, all := f.reviewMet(it); all {
+				r.Criteria = marks
+				text += fmt.Sprintf("\n\nCriteria met, by the Reviewer's judgement: %d of %d.", len(marks), len(marks))
+			} else {
+				text = "" // the Lead judges
+			}
+		}
+		if text != "" {
 			// Nothing to judge: rig-roll writes the report itself.
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
 			it.Summary = sum
@@ -1060,6 +1091,10 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		prompt := f.reportPrompt(it)
 		gen := it.Gen
+		if judge {
+			it.Summary = "The Lead is checking the criteria."
+			f.saveItem(it)
+		}
 		f.mu.Unlock()
 		reply, aborted, err := f.leadTurn(id, "report", prompt, nil, false)
 		f.mu.Lock()
@@ -1079,6 +1114,9 @@ func (f *Factory) step(id string) (bool, error) {
 		it.Blocks = append(it.Blocks, Block{Who: lead, To: "you", Text: reply, At: now()})
 		it.Summary = firstLine(reply)
 		r.Step = "merge"
+		if judge {
+			f.accept(it, reply)
+		}
 		f.saveItem(it)
 		return true, nil
 
@@ -1252,6 +1290,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		ev = conflictEvidence(r.Conflict, ev)
 		ev = append(f.skippedEvidence(it), ev...)
+		ev = append(criteriaEvidence(r), ev...)
 		r.Conflict = nil
 		if r.MergeFrom != "" {
 			r.MergeWaited += since(r.MergeFrom)

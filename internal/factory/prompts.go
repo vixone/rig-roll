@@ -92,7 +92,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	if m.Name == f.def.Foreman {
 		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a task. Answer those in exactly the form asked.\n\n")
 		if !f.def.AskLead {
-			b.WriteString("When the Reviewer's verdict leaves only one way (ready to the end, changes needed back to the build), rig-roll takes it and writes the report itself, without a turn of yours; you are asked only when there is something to judge.\n\n")
+			b.WriteString("When the Reviewer's verdict leaves only one way (ready to the end, changes needed back to the build), rig-roll takes it. It also writes the report itself, without a turn of yours, when the Reviewer found every criterion met and the check did not fail; you are asked only when there is something to judge.\n\n")
 		}
 		b.WriteString("Several tasks may run side by side, and you take their turns one at a time. Each message starts with a line like [T-3 · L-7 · route]: the task it is about, the turn's id, and what kind of turn it is. Answer only that turn, even when an earlier message in your session has no answer: rig-roll gives that one to you again if it is still needed. Your session may start fresh between turns, so keep what you need in notes and in the task's files.\n\n")
 		b.WriteString("On a stuck turn (a task stopped moving in Merging), look at the check result and the card, then run the check again (team_task recheck), answer the card (card_answer) or send the task back, and tell the owner in one line.\n\n")
@@ -307,6 +307,9 @@ func (f *Factory) reportPrompt(it *Item) string {
 		b.WriteString("Auto mode is on, so the owner was not asked at the gates. State plainly the assumptions the team made.\n\n")
 	}
 	b.WriteString("Write a short report for the owner, under ten lines, in plain words, with three parts: what was done, what was checked and how, and what is left or uncertain. Each claim comes from a hand-over above.")
+	if f.judged(it) {
+		b.WriteString(f.acceptPrompt(it))
+	}
 	return b.String()
 }
 
