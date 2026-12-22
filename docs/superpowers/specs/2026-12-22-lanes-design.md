@@ -72,7 +72,7 @@ source for the page, `task_list`, `team_read` and Team size.
 | `lead` Waiting on the Lead | the Lead | the size, route, gate or report turn answers, or the Lead answers its card |
 | `owner` Waiting on the owner | the owner | the card (any kind but merge) is answered |
 | `merging` Merging and check | rig-roll, then the owner | merged, the owner says No, or a clash goes back to Building |
-| `done` Done | nobody | the owner or the Lead reopens it |
+| `done` Done | nobody | nobody: Done is final; more work is a new task (T-100) |
 | `stopped` Stopped | the owner or the Lead | Continue or close |
 
 The three work lanes come from the stage's role, not its name: a stage of a
@@ -115,7 +115,7 @@ Allowed moves (`who`: rig-roll, a copy, lead, owner):
 - owner → any work lane, lead, merging, waiting, stopped
 - merging → done, building (clash fix), owner (No to merge, failed check kept), stopped
 - stopped → waiting, blocked, the lane it stopped in (Continue), done (close)
-- done → waiting (reopen)
+- done → nothing. Done is final: no move, Reopen, Continue or message takes a task out of it; each is answered "T-5 is done. File a new task for more work." (T-100)
 
 By hand: the owner (page) and the Lead (`task_move` gains `lane`) may make
 any move in the table. Moving by hand into a work lane restarts that stage;
@@ -321,12 +321,11 @@ when it goes back to a work lane.
 
 **g. `done` by hand (L1; needs L4).** `done` by hand means closed, not
 merged: `Ended` closed, the branch kept, the worktree removed, open cards
-closed. A task that needs it stays blocked (§5, L4). Reopening a merged
-task (done → waiting, by hand, Reopen, or a message to it) starts a new run
-on a new branch from today's base (`freshStart`: a new branch name
-`rig-roll/T-5-2-…` when the old one is still there). Reopening a task that
-was not merged goes round the blueprint again on its own branch, as
-today.
+closed. A task that needs it stays blocked (§5, L4). Done is final
+(T-100): a task in Done, merged or not, is never reopened, by hand, by
+Reopen, by Continue or by a message to it; each is refused with "T-5 is
+done. File a new task for more work." and changes nothing, not even
+moves.log. More work is a new task. Stopped still goes back to waiting.
 
 **h. `blocked` (L1 rule; L4 needs).** In by hand needs a named need: a
 task that exists, is open and is not the task itself (`need`), kept in
@@ -423,7 +422,7 @@ engine going from one stage to the next of the same lane keeps the lane):
 | owner | planning, building, reviewing, lead, merging, waiting, stopped |
 | merging | planning, building, reviewing, lead, owner, done, stopped |
 | stopped | waiting, blocked, planning, building, reviewing, lead, owner, merging, done |
-| done | waiting |
+| done | (none: Done is final, T-100) |
 
 ## 10. Where the run's place changes today, and the move for each
 
@@ -459,11 +458,11 @@ Every one of these goes through `track` in L1 (it is followed by a
 | clash.go `syncBase` | Step work | reviewing/merging → building |
 | stop.go `stopTask` | Paused stopped, State done | → stopped (LanePrev kept) |
 | stop.go `reopen`; items.go `carryOn`, `Continue` | Paused "" | stopped → the step's lane |
-| stuck.go `restartRun` | Step restart (fresh start when merged) | done/stopped → waiting |
+| stuck.go `restartRun` | Step restart (fresh start when merged) | stopped → waiting (never from done, T-100) |
 | stuck.go `closeTask`; items.go `SetItemState` done | Paused closed, State done | → stopped → done |
 | stuck.go `sweepStuck` | carryOn | → the step's lane |
 | items.go `answerCard` (default, spend, hand, lane) | Paused "" or stopped | owner/merging → the step's lane, or → stopped |
-| items.go `SayWith` on a stopped or done task | reopen, restartRun | stopped/done → the step's lane / waiting |
+| items.go `SayWith` on a stopped task (a done one is refused, T-100) | reopen, restartRun | stopped → the step's lane / waiting |
 | settings.go `PatchConfig` spend limit raised | Paused "" | owner → the step's lane |
 | team.go `raiseCard` (talk, ask), leadacts.go, fold.go | State waiting | no move: not a run card |
 | leadq.go `orphan` | drops turns | now: a driven turn is kept while its task is in the lane it fits |

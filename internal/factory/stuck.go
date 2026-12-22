@@ -100,6 +100,9 @@ func (f *Factory) restartRun(it *Item, notes ...string) {
 // part way goes on where it stopped. The caller holds f.mu; it saves.
 func (f *Factory) backInLine(it *Item, how string) error {
 	r := it.Run
+	if it.Lane == LaneDone {
+		return errDone(it.ID)
+	}
 	if r == nil {
 		return fmt.Errorf("%s has nothing to run. Close it.", it.ID)
 	}

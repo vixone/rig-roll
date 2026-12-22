@@ -44,8 +44,9 @@ const BOARD = {
   tasks: [
     { id: 'T-5', title: 'Make the parser <b>fast</b>', lane: 'building', why: 'Moved by you from Waiting to start to Building.', owner: 'Builder-1', ownerRole: 'builder', since: '2026-12-22T10:00:00Z', mayGo: ['planning', 'owner', 'stopped'], forYou: true },
     { id: 'T-6', title: 'Second', lane: 'owner', why: 'Its card D-3 waits on you.', owner: 'You', ownerRole: 'you', since: '2026-12-22T11:55:00Z', mayGo: ['building', 'stopped'], forYou: true },
-    { id: 'T-7', title: 'Old', lane: 'done', why: 'Merged.', owner: 'Merged', since: '2026-12-20T09:00:00Z', mayGo: ['waiting'], forYou: true },
-    { id: 'T-8', title: 'Triage', lane: 'triage', why: 'A lane the page never saw.', owner: 'rig-roll', since: '2026-12-22T11:59:30Z', mayGo: [] }
+    { id: 'T-7', title: 'Old', lane: 'done', why: 'Merged.', owner: 'Merged', since: '2026-12-20T09:00:00Z', mayGo: [], forYou: true },
+    { id: 'T-8', title: 'Triage', lane: 'triage', why: 'A lane the page never saw.', owner: 'rig-roll', since: '2026-12-22T11:59:30Z', mayGo: [] },
+    { id: 'T-9', title: 'Halted', lane: 'stopped', why: 'Stopped by you.', owner: 'rig-roll', since: '2026-12-20T08:00:00Z', mayGo: ['waiting', 'building'] }
   ]
 };
 const NOW = Date.parse('2026-12-22T12:00:00Z');
@@ -100,6 +101,21 @@ console.log(m.props['aria-label'] + ': ' + all(m, (n) => n.tag === 'option').map
 console.log(String(find(boardCard(BOARD.tasks[3], NOW), (n) => n.tag === 'select')));
 `
 	want := "Move T-6 to another lane: -=Move to, building=Building, stopped=Stopped\nundefined"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Done is final (T-100): a Done card, whose mayGo is empty, has no Move to
+// menu; a Stopped card has one, with Waiting.
+func TestADoneCardHasNoMoveMenuAndAStoppedOneHas(t *testing.T) {
+	js := boardJS(t) + `
+const card = (id) => boardCard(BOARD.tasks.find((c) => c.id === id), NOW);
+console.log(String(find(card('T-7'), (n) => n.tag === 'select')));
+const m = find(card('T-9'), (n) => n.tag === 'select');
+console.log(all(m, (n) => n.tag === 'option').map((o) => o.props.value || '-').join(','));
+`
+	want := "undefined\n-,waiting,building"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -189,5 +205,16 @@ func TestTheBoardSetsTextAsText(t *testing.T) {
 		if b := fn(t, src, name); strings.Contains(b, "innerHTML") || strings.Contains(b, "javascript:") {
 			t.Errorf("%s writes HTML", name)
 		}
+	}
+}
+
+// A task in Done has no Reopen and no Run it on its page; a stopped one
+// keeps Reopen (T-100).
+func TestATaskInDoneHasNoReopen(t *testing.T) {
+	js := fn(t, pageScript(t), "doneForGood") + `
+console.log([{ lane: 'done', state: 'done' }, { lane: 'stopped', state: 'done' }, { lane: 'building', state: 'open' }, null].map(doneForGood).join(','));
+`
+	if got := node(t, js); got != "true,false,false,false" {
+		t.Fatalf("got %s", got)
 	}
 }
