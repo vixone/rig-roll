@@ -294,12 +294,16 @@ func TestAMemberResumesItsSessionInTheTasksFolder(t *testing.T) {
 	if got := cwdOf(t, dir, "test-builder-T-2"); got != real(t, filepath.Join(dir, ".rig-roll", "tasks", "T-2")) {
 		t.Fatalf("T-2's builder ran in %s", got)
 	}
-	// T-1 ends, and its folder goes.
-	f.Answer(d1.ID, "no", "")
+	// T-1 is stopped, and its folder goes. (A task in Done is final, so
+	// the owner's words start only a stopped one again, T-100.)
+	_ = d1
+	if err := f.SetItemState("T-1", "done"); err != nil {
+		t.Fatal(err)
+	}
 	t1 := filepath.Join(dir, ".rig-roll", "tasks", "T-1")
 	waitFor(t, "T-1's folder to go", func() bool { _, err := os.Stat(t1); return os.IsNotExist(err) })
 
-	// The owner asks the builder about T-1: it starts again in T-1's
+	// The owner asks the builder about T-1: it goes on again in T-1's
 	// folder, made again from the branch, in T-1's session.
 	b := f.Member("builder")
 	waitFor(t, "the builder idle", func() bool { return !b.Busy() })

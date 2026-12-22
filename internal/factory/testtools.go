@@ -227,7 +227,7 @@ func (f *Factory) Browser(copy string, c testhub.Call) (string, error) {
 			p = args[len(args)-2]
 		}
 		p = strings.TrimPrefix(p, "--filename=")
-		return "Saved the screenshot as " + p + ". Show it to the owner with send_file, and name it in your report.", nil
+		return "Saved the screenshot as " + p + ". List it in your hand-over with what it shows.", nil
 	}
 	return out, nil
 }

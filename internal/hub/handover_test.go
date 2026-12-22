@@ -134,14 +134,14 @@ func TestDoneTaskGoesToTheLinkedLead(t *testing.T) {
 	if it := item(t, a, "T-1"); it.State != "done" || it.Result == nil {
 		t.Fatalf("A's task = %s %+v", it.State, it.Result)
 	}
-	// A reopened task that finishes again is sent again, once.
+	// Done is final (T-100): more words do not start it again, so nothing
+	// is sent again.
 	waitFor(t, "B's task to finish", func() bool { return item(t, b, "T-1").Result != nil })
-	if _, err := a.Say("lead", "One more thing", "T-1"); err != nil {
-		t.Fatal(err)
+	if _, err := a.Say("lead", "One more thing", "T-1"); err == nil || err.Error() != "T-1 is done. File a new task for more work." {
+		t.Fatalf("a message to a done task: %v", err)
 	}
-	waitFor(t, "the second handover", func() bool { return said(item(t, a, "T-1"), "Sent to B's Lead as T-2.") })
 	time.Sleep(150 * time.Millisecond)
-	if _, ok := b.Item("T-3"); ok {
+	if _, ok := b.Item("T-2"); ok {
 		t.Fatal("sent twice")
 	}
 }
