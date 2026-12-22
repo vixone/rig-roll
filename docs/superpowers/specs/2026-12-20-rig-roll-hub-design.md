@@ -561,25 +561,28 @@ A task's place on the board is its lane (`lane`, `laneWhy`, `laneOwner`,
 
 ### 5.3 Talking to members
 
-There are two boxes (decision `.27`, changed by C-7).
+There are two boxes (decision `.27`, changed by C-7), and neither sits
+under an open task.
 
-- The reply box sits under the open item in the middle pane. What is typed
-  there always goes to the open item, so the owner never works out which
-  task it answers. The placeholder is "Reply in T-3".
+- An open task in the Tasks view is a read view: the title, the blocks, the card with its Yes / No / Other buttons
+  and the Other answer field, and the files. It has no box. The owner talks
+  to the team through the Lead's chat and answers cards with their buttons
+  (T-134, replacing T-74's box under an open task, E-67; the second time
+  after E-14).
+- The Board's task panel is not that read view: it is the live chat of the
+  copy on the task (T-112, E-89), with that chat's own message box.
 - The chat in the live session pane is for talking to a member directly:
   general words, compact, fresh start, model. It never makes an item and has
   no "About" chip.
-- A task is one thing the owner asks the team to do. The Lead's reply
-  box with nothing open says "Say what you want done." and a message there
-  starts a task. Its title is the first line of the message, cut to
-  60 characters. The "New task" button in the Lead's list (hotkey `T`)
-  only clears the open item so that box shows.
-- A reply to a task is sent to that member (as `steer` when it is
-  running, as `prompt` when idle) with the item's id and title in front, and
-  recorded in the task's blocks. If the task's run was
-  stopped, the message continues it. If the task was done, it reopens
-  and the blueprint runs again with the earlier report and the new message.
-- A reply under a work item goes to the member that holds it, about that item.
+- A task is one thing the owner asks the team to do. The Lead's box in the
+  middle pane shows only with nothing open, says "Say what you want done."
+  and a message there starts a task. Its title is the first line of the
+  message, cut to 60 characters. The "New task" button in the Lead's list
+  (hotkey `T`) only clears the open item so that box shows.
+- `POST /say` with `about` (no longer sent by the page's boxes) still puts
+  the words in that task for the member named, with the item's id and title
+  in front, and records them in the task's blocks. If the task's run was
+  stopped, the message continues it; a done task stays done.
 - A chat message to any member, the Lead included, goes to that member
   directly and creates no item.
 
