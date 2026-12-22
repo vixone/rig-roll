@@ -57,3 +57,43 @@ func TestSlotsHoldBackWhatIsOverTheNumber(t *testing.T) {
 	}
 	b()
 }
+
+// A check's copy gets the place that comes free, though another run asked
+// for it earlier.
+func TestACheckGetsTheFreedPlaceFirst(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv(slotsEnv, "1")
+	held := takeSlot()
+	other := make(chan func(), 1)
+	go func() { other <- takeSlotAs(false) }()
+	time.Sleep(300 * time.Millisecond)
+	check := make(chan func(), 1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		check <- takeSlotAs(true)
+	}()
+	time.Sleep(300 * time.Millisecond)
+	held()
+	select {
+	case c := <-check:
+		select {
+		case <-other:
+			t.Fatal("the other run got a place while the check held the only one")
+		case <-time.After(300 * time.Millisecond):
+		}
+		c()
+	case o := <-other:
+		o()
+		t.Fatal("the other run got the freed place before the check")
+	case <-time.After(5 * time.Second):
+		t.Fatal("the freed place was not given")
+	}
+	select {
+	case o := <-other:
+		o()
+	case <-time.After(5 * time.Second):
+		t.Fatal("the other run never got the place after the check")
+	}
+	<-done
+}

@@ -42,7 +42,7 @@ The team is an Open Factory Spec folder: `factory.yaml` and `workers/<name>/work
 
 ## What it does not do yet
 
-- One task runs at a time per factory.
+- In a project folder without git, one task runs at a time. With git, each Builder copy builds its own task (Settings > Scaling sets how many copies).
 - Links between factories: the list in the hub and the marks on factory cards exist, but nothing is handed over yet and there is no link builder. Schedules and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
 - A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox.
 
@@ -121,7 +121,7 @@ This clone is then mounted at `/rig-roll` (make the factory on `/rig-roll` with 
 
 `go test` also builds and vets rig-roll for Linux, Windows and macOS (amd64, arm64); `go test -short` skips that.
 
-A package with many tests runs them in several copies of its test program side by side (half your processors, at most 8). `RIGROLL_TEST_PROCS=1 go test ./...` runs them one after another, and another number sets the copies. Tests also skip the flush to disk on every save (`RIGROLL_NO_SYNC`); a hub that runs for real never does.
+A package with many tests runs them in several copies of its test program side by side (half your processors, at most 8). `RIGROLL_TEST_PROCS=1 go test ./...` runs them one after another, and another number sets the copies. Runs on one machine share its test places: over all runs at once, no more copies run than `RIGROLL_TEST_SLOTS` (the same default), and the rest wait. A run that rig-roll starts as a check gets the places first, so a task waiting in Merging is not held up by a Builder's own run. Tests also skip the flush to disk on every save (`RIGROLL_NO_SYNC`); a hub that runs for real never does.
 
 `scripts/linux-test.sh` runs the tests in a Linux container with Node (needs Docker); any arguments go to `go test`.
 
