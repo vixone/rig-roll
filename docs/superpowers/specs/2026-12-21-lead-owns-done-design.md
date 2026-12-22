@@ -138,11 +138,19 @@ A route the Reviewer's verdict decides costs no turn (T-70).
 
 - On the task: a **Criteria** list under the request, each with ● met,
   ○ not met, ? could not verify, and the Lead's one-line reason on hover
-  and when opened.
-- The merge card repeats the list, with "Met 2 of 3" in its headline.
+  and when opened (a click on the line). The mark has words for a screen
+  reader. While the task runs the list has no marks; a task with no
+  criteria has no list.
+- The merge card repeats the list, with "Met 2 of 3" in its headline. It
+  keeps the marks as they stood when the card was raised.
 - A send-back is a normal block: "Lead sent it back to Builder (build):
   criterion 2 not met: <why>".
 - Results gets two columns: "Criteria met" (n/m) and "Sent back" (n).
+  "Sent back" counts every stage run at the same or an earlier stage of the
+  blueprint than the run before it, whoever caused it: the Reviewer, the
+  Lead, the owner's Other, a conflict, a move by hand. The merge card's
+  "Sent back n" counts only the Lead's. A task from before this has empty
+  cells; one with no judged criteria has only the count.
 
 ## 7. A team with no Lead, and Solo
 

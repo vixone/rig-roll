@@ -27,6 +27,7 @@ func (f *Factory) failedCard(it *Item, said string) *Decision {
 	d := &Decision{
 		Kind:     "merge",
 		Failed:   true,
+		Criteria: r.Criteria,
 		Question: fmt.Sprintf("Git did not merge %s into %s. Try the merge again?", it.Branch, r.Base),
 		Evidence: []string{
 			said,

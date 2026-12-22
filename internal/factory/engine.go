@@ -1301,7 +1301,7 @@ func (f *Factory) step(id string) (bool, error) {
 			r.MergeWaited += since(r.MergeFrom)
 			r.MergeFrom = ""
 		}
-		f.raise(it, &Decision{Kind: "merge", Question: fmt.Sprintf("Merge %s into %s?", branch, base), Evidence: ev, Check: check, Files: changes})
+		f.raise(it, &Decision{Kind: "merge", Question: fmt.Sprintf("Merge %s into %s?", branch, base), Evidence: ev, Check: check, Files: changes, Criteria: r.Criteria})
 		return false, nil
 	}
 	f.mu.Unlock()

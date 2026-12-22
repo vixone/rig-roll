@@ -130,6 +130,9 @@ type Decision struct {
 	By string `json:"by,omitempty"`
 	// Check is rig-roll's own check of the branch, on a merge card.
 	Check *CheckResult `json:"check,omitempty"`
+	// Criteria are the task's criteria with their marks, as they stood when
+	// the merge card was raised.
+	Criteria []Criterion `json:"criteria,omitempty"`
 	// Files are the files the branch changed, on a merge card.
 	Files []worktree.FileChange `json:"files,omitempty"`
 	// Handover is what a link card sends on Yes.
