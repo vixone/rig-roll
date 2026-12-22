@@ -364,7 +364,7 @@ export default function (pi: any) {
 			thinking: opt("set: off, minimal, low, medium, high, xhigh or max"),
 			displayName: opt("set: the name shown"),
 			toolsOff: { type: "array", items: { type: "string" }, description: "set: the tools to switch off" },
-			sections: { type: "object", additionalProperties: { type: "string" }, description: "set: prompt sections by name, with their new text" },
+			sections: { type: "object", additionalProperties: { type: "string" }, description: "set: the prompt sections to change, name → new text. The six, by key (heading), either one in any case: role (Role), does (What it does), never (What it must not do), report (How it reports), done (When the work counts as done), facts (Project facts). The sections you do not send are kept; empty text removes a section; any other name is refused" },
 			order: { type: "array", items: { type: "string" }, description: "order: the members in tab order" },
 			count: { anyOf: [{ type: "integer", minimum: 0 }, { type: "string", enum: ["auto"] }], description: "scale: copies, or \"auto\"" },
 			lowest: num("bounds: lowest copies"),
