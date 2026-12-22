@@ -2,7 +2,6 @@ package factory
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,15 +13,13 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"rigroll/internal/mission"
 )
 
 // The decisions log: one per team, in .rig-roll/decisions.jsonl, one JSON
 // object per line, appended only (hub design, section 9, "The decisions
 // log"). Every member reads it with log_search; the Lead writes with
-// log_add and copies the mission's decisions and findings in once with
-// log_import; the owner adds and reads on the page.
+// log_add; the owner adds and reads on the page. Entries imported from
+// the old mission store keep their source.
 
 // LogEntry is one entry of the decisions log.
 type LogEntry struct {
@@ -34,7 +31,7 @@ type LogEntry struct {
 	Task     string `json:"task,omitempty"`
 	By       string `json:"by,omitempty"`
 	Replaces string `json:"replaces,omitempty"`
-	Source   string `json:"source,omitempty"` // mx:<id> for an imported entry
+	Source   string `json:"source,omitempty"` // mx:<id> for an entry imported from the old mission store
 	// ReplacedBy is worked out on read, never written: the later entry
 	// that names this one in replaces.
 	ReplacedBy string `json:"replacedBy,omitempty"`
@@ -374,108 +371,4 @@ func logText(e LogEntry, full bool) string {
 		b.WriteString("  " + strings.ReplaceAll(why, "\n", "\n  ") + "\n")
 	}
 	return b.String()
-}
-
-// The import: the decisions and findings of the mission in focus, copied
-// in once.
-
-// importTag is the tag of a mission child the import takes, and its kind.
-var importTags = map[string]string{"[decision]": "decision", "[finding]": "finding"}
-
-// LogImport is log_import: the Lead copies the closed [decision] and
-// [finding] children of the mission in focus into the log, oldest first,
-// each with its own date and source mx:<id>. A child already in the log
-// is skipped, so a second run adds none.
-func (f *Factory) LogImport(member string) (string, error) {
-	if f.RoleOf(member) != f.Lead() {
-		return "", errors.New("Only the Lead can import into the decisions log.")
-	}
-	id, state := f.Mission()
-	if id == "" {
-		return "", errors.New("No mission is in focus for this team, so there is nothing to import.")
-	}
-	if state != MissionOn {
-		return "", fmt.Errorf("The mission store is off for this team (%s), so nothing can be imported.", state)
-	}
-	kids, err := mission.Children(context.Background(), f.Project, id)
-	if err != nil {
-		return "", err
-	}
-	type take struct {
-		in  LogIn
-		key time.Time
-		id  string
-	}
-	var takes []take
-	for _, k := range kids {
-		if k.Status != "closed" {
-			continue
-		}
-		title := strings.TrimSpace(k.Title)
-		kind := ""
-		for tag, kd := range importTags {
-			if len(title) >= len(tag) && strings.EqualFold(title[:len(tag)], tag) {
-				kind, title = kd, strings.TrimSpace(title[len(tag):])
-			}
-		}
-		if kind == "" {
-			continue
-		}
-		at := logTime(k.ClosedAt)
-		if at.IsZero() {
-			at = logTime(k.CreatedAt)
-		}
-		if at.IsZero() {
-			at = time.Now()
-		}
-		if r := []rune(title); len(r) > LogTitleMax {
-			title = strings.TrimSpace(string(r[:LogTitleMax-1])) + "…"
-		}
-		why := strings.TrimSpace(k.Description)
-		if r := []rune(why); len(r) > LogWhyMax {
-			why = strings.TrimSpace(string(r[:LogWhyMax-60])) + "… (the rest is in mx: " + k.ID + ")"
-		}
-		takes = append(takes, take{in: LogIn{Kind: kind, Title: title, Why: why, At: at.UTC().Format(time.RFC3339), Source: "mx:" + k.ID}, key: at, id: k.ID})
-	}
-	sort.SliceStable(takes, func(i, j int) bool {
-		if !takes[i].key.Equal(takes[j].key) {
-			return takes[i].key.Before(takes[j].key)
-		}
-		return mxOrder(takes[i].id) < mxOrder(takes[j].id)
-	})
-	f.logMu.Lock()
-	defer f.logMu.Unlock()
-	entries, data, err := f.readLog()
-	if err != nil {
-		return "", err
-	}
-	seen := map[string]bool{}
-	for _, e := range entries {
-		if e.Source != "" {
-			seen[e.Source] = true
-		}
-	}
-	added, skipped := 0, 0
-	for _, t := range takes {
-		if seen[t.in.Source] {
-			skipped++
-			continue
-		}
-		e, err := f.logAppend("import", t.in, entries, data)
-		if err != nil {
-			return "", fmt.Errorf("Imported %d entries, then %s failed: %v", added, t.id, err)
-		}
-		entries, data = append(entries, e), []byte("\n")
-		seen[t.in.Source] = true
-		added++
-	}
-	return fmt.Sprintf("Imported %d %s from %s, skipped %d already in the log.", added, plural2(added, "entry", "entries"), id, skipped), nil
-}
-
-// mxOrder is n of mission-x.n, for a stable order among children closed in
-// the same second.
-func mxOrder(id string) int {
-	i := strings.LastIndexByte(id, '.')
-	n, _ := strconv.Atoi(id[i+1:])
-	return n
 }

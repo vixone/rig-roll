@@ -1468,7 +1468,7 @@ func TestFactoryConfigFieldsHaveLabels(t *testing.T) {
 	if !strings.Contains(body, "h(forId ? 'label' : 'span', { for: forId || null,") {
 		t.Fatal("the rows have no labels")
 	}
-	for _, want := range []string{"'cfg-name'),", "'cfg-check'),", "'cfg-mission'),", "row(x[1], x[2], x[0])", "'cfg-handover'),"} {
+	for _, want := range []string{"'cfg-name'),", "'cfg-check'),", "row(x[1], x[2], x[0])", "'cfg-handover'),"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("setFactory lacks %q", want)
 		}
