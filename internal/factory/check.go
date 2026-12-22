@@ -261,27 +261,28 @@ func (f *Factory) checkBranch(id string, merge bool) *CheckResult {
 }
 
 // Recheck runs the check again on a conversation's branch and puts the
-// result on its open merge card.
-func (f *Factory) Recheck(id string) error {
+// result on its open merge card. back is true when no check runs, since the
+// base clashes with the branch and the task went back to its Builder.
+func (f *Factory) Recheck(id string) (back bool, err error) {
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil || it.Run == nil || it.Branch == "" {
 		f.mu.Unlock()
-		return fmt.Errorf("%s has no branch to check.", id)
+		return false, fmt.Errorf("%s has no branch to check.", id)
 	}
 	if f.st.Config.Check == "" {
 		f.mu.Unlock()
-		return errors.New("This factory has no check command. Set one in Factory config.")
+		return false, errors.New("This factory has no check command. Set one in Factory config.")
 	}
 	if it.Checking {
 		f.mu.Unlock()
-		return errors.New("The check is already running.")
+		return false, errors.New("The check is already running.")
 	}
 	if f.syncOpenCard(it) {
 		f.mu.Unlock()
 		f.changed()
 		f.wakeEngine()
-		return nil
+		return true, nil
 	}
 	it.Checking, it.Check, it.CheckStopped = true, nil, false
 	it.Run.Together = nil // checked on its own from now on
@@ -294,7 +295,7 @@ func (f *Factory) Recheck(id string) error {
 	f.mu.Unlock()
 	f.changed()
 	go func() { f.finishRecheck(id, f.checkBranch(id, true), false) }()
-	return nil
+	return false, nil
 }
 
 // syncOpenCard brings the base in before a second check on a task at its

@@ -356,7 +356,10 @@ order).
   - No clash: the check runs on the result, and the card names that commit.
   - A clash: the task goes back to its Builder with the conflicting files
     named, as before a new card. The old card is closed unanswered, and no
-    check runs.
+    check runs. Who asked for the check is told so.
+  - A clash when the task's tries to fix one are used up: rig-roll undoes
+    the merge, the check runs on the branch as it is, and the task says that
+    the result does not cover the newest base.
   - A base that moves after a task's own check does not start another one:
     a Yes merges, and the merged result is not checked. A shared check that
     no longer fits the base is replaced before the merge, as above.

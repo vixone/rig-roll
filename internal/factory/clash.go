@@ -185,6 +185,8 @@ func hasBlockText(it *Item, text string) bool {
 // branched or last merged it. when is "review" or "card": what comes next,
 // or "recheck": a second check at the merge, which brings the branch in
 // whichever files it changed, so the result is about its newest commit.
+// With no fix rounds left (ConflictRounds) a recheck still takes a clean
+// merge; a clash is undone, and the task says its check lacks the branch.
 // It reports true when the task goes back to its Builder with a conflict;
 // the caller then saves and goes on with the run. The caller holds f.mu.
 func (f *Factory) syncBase(it *Item, when string) bool {
@@ -194,7 +196,11 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 		when = "card" // a clash is fixed as one found before a new card
 	}
 	impl := f.implementStage()
-	if !f.git || impl == nil || r.Base == "" || it.Branch == "" || r.Conflict != nil || r.Fixes >= ConflictRounds {
+	if !f.git || impl == nil || r.Base == "" || it.Branch == "" || r.Conflict != nil {
+		return false
+	}
+	spent := r.Fixes >= ConflictRounds
+	if spent && !always {
 		return false
 	}
 	n, moved, err := worktree.Ahead(f.Project, r.Base, it.Branch)
@@ -233,6 +239,14 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	}
 	if len(files) == 0 {
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s %s. rig-roll merged %s into the task's branch before %s, with no conflict. Nothing was changed in your checkout.", r.Base, did, r.Base, next), At: now()})
+		return false
+	}
+	if spent {
+		text := fmt.Sprintf("%s %s, and merging it into the task's branch conflicts in %s. This task's %d tries to fix a clash are used up, so rig-roll undid that merge and runs the check on the branch as it is: the result does not cover the newest %s, and a Yes will meet the clash.", r.Base, did, fileList(files), ConflictRounds, r.Base)
+		if err := worktree.AbortMerge(work); err != nil {
+			text += " Undoing the merge failed: " + err.Error()
+		}
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
 		return false
 	}
 	r.Fixes++

@@ -71,7 +71,7 @@ func TestFailedCheckNeedsASecondYes(t *testing.T) {
 	// Fix the check and run it again from the card.
 	ok := "true"
 	f.PatchConfig(ConfigPatch{Check: &ok})
-	if err := f.Recheck("T-1"); err != nil {
+	if _, err := f.Recheck("T-1"); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the new check", func() bool { d := pending(item(t, f, "T-1")); return d.Check != nil && d.Check.OK })

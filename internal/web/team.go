@@ -310,7 +310,7 @@ func (s *Server) recheck(w http.ResponseWriter, r *http.Request) {
 	if f == nil {
 		return
 	}
-	if err := f.Recheck(r.PathValue("item")); err != nil {
+	if _, err := f.Recheck(r.PathValue("item")); err != nil {
 		fail(w, http.StatusConflict, err)
 		return
 	}

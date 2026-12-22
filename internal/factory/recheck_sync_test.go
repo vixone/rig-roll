@@ -85,7 +85,7 @@ func recheckOnMoved(t *testing.T, file, text string) {
 	f, dir, _, _ := cardOnList(t)
 	old := pending(item(t, f, "T-1"))
 	base := moveBase(t, dir, file, text)
-	if err := f.Recheck("T-1"); err != nil {
+	if _, err := f.Recheck("T-1"); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the new result", func() bool {
@@ -103,7 +103,7 @@ func recheckOnMoved(t *testing.T, file, text string) {
 func TestARecheckAfterARestartBringsTheBaseInFirst(t *testing.T) {
 	f, dir, _, hang := cardOnList(t)
 	os.WriteFile(hang, nil, 0o644)
-	if err := f.Recheck("T-1"); err != nil {
+	if _, err := f.Recheck("T-1"); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the recheck to run", func() bool { return f.ChecksRunning() == 1 })
@@ -119,13 +119,13 @@ func TestARecheckAfterARestartBringsTheBaseInFirst(t *testing.T) {
 	holdsBase(t, dir, pending(item(t, f, "T-1")), base)
 }
 
-func TestTheWatchdogsRepairBringsTheBaseInFirst(t *testing.T) {
-	f, dir, _, _ := cardOnList(t)
+// repairOn moves main and lets the watchdog repair T-1, which stands in
+// Merging with no card and nothing running. at runs a later pass.
+func repairOn(t *testing.T, f *Factory, dir, text string) (base string, at func(time.Duration)) {
+	t.Helper()
 	oldNow := mergeNow
 	t.Cleanup(func() { mergeNow = oldNow })
 	t0 := time.Now().UTC().Add(-10 * time.Minute).Truncate(time.Second)
-	// The task stands in Merging with no card and nothing running: the
-	// watchdog repairs it.
 	f.mu.Lock()
 	it := f.items["T-1"]
 	var kept []*Decision
@@ -143,21 +143,90 @@ func TestTheWatchdogsRepairBringsTheBaseInFirst(t *testing.T) {
 	if l := item(t, f, "T-1").Lane; l != LaneMerging {
 		t.Fatalf("lane %s", l)
 	}
-	base := moveBase(t, dir, "list.txt", listClean)
-	at := func(d time.Duration) {
+	base = moveBase(t, dir, "list.txt", text)
+	at = func(d time.Duration) {
 		mergeNow = func() time.Time { return t0.Add(d) }
 		f.watchMerging()
 	}
 	at(0)
 	at(3 * time.Minute)
-	if it := item(t, f, "T-1"); it.MergeTried == "" || strings.Contains(it.MergeTried, "tried to") {
+	return base, at
+}
+
+func TestTheWatchdogsRepairBringsTheBaseInFirst(t *testing.T) {
+	f, dir, _, _ := cardOnList(t)
+	base, at := repairOn(t, f, dir, listClean)
+	if it := item(t, f, "T-1"); !strings.HasPrefix(it.MergeTried, "rig-roll ran its check again") {
 		t.Fatalf("repair: %q", it.MergeTried)
 	}
 	waitFor(t, "the repair's check", func() bool { it := item(t, f, "T-1"); return !it.Checking && it.Check != nil })
 	at(3*time.Minute + 30*time.Second) // the merge step raises the card
 	d := mergeCard(t, f, "T-1")
-	waitFor(t, "the card's check", func() bool { d = pending(item(t, f, "T-1")); return d != nil && d.Check != nil })
 	holdsBase(t, dir, d, base)
+}
+
+// The watchdog's line says the task went back, not that a check started.
+func TestTheWatchdogsRepairOnAClashSaysSo(t *testing.T) {
+	f, dir, count, _ := cardOnList(t)
+	ran := runs(count)
+	repairOn(t, f, dir, listClash)
+	it := item(t, f, "T-1")
+	if it.Lane != LaneBuilding || it.Run.Conflict == nil || it.MergeTried != "" || runs(count) != ran {
+		t.Fatalf("lane %s, conflict %+v, tried %q, runs %d (was %d)", it.Lane, it.Run.Conflict, it.MergeTried, runs(count), ran)
+	}
+	said := false
+	for _, l := range moveLines(t, f) {
+		if strings.Contains(l.Why, "check started again") {
+			t.Fatalf("line %q", l.Why)
+		}
+		said = said || strings.Contains(l.Why, "went back to its Builder and no check ran")
+	}
+	if !said {
+		t.Fatal("no line says the task went back")
+	}
+}
+
+// A task with no tries left to fix a clash still gets a clean merge of the
+// base; a clash is undone, the check runs, and the task says what it lacks.
+func TestARecheckWithNoFixRoundsLeft(t *testing.T) {
+	recheck := func(t *testing.T, text string) (f *Factory, dir, base string) {
+		f, dir, _, _ = cardOnList(t)
+		f.mu.Lock()
+		f.items["T-1"].Run.Fixes = ConflictRounds
+		f.mu.Unlock()
+		base = moveBase(t, dir, "list.txt", text)
+		if back, err := f.Recheck("T-1"); err != nil || back {
+			t.Fatalf("back %v, %v", back, err)
+		}
+		waitFor(t, "the new result", func() bool {
+			it := item(t, f, "T-1")
+			d := pending(it)
+			return !it.Checking && d != nil && d.Check != nil
+		})
+		return
+	}
+	t.Run("clean", func(t *testing.T) {
+		f, dir, base := recheck(t, listClean)
+		holdsBase(t, dir, pending(item(t, f, "T-1")), base)
+	})
+	t.Run("clash", func(t *testing.T) {
+		f, dir, base := recheck(t, listClash)
+		it := item(t, f, "T-1")
+		d := pending(it)
+		if d.Kind != "merge" || it.Run.Conflict != nil || worktree.Contains(dir, d.Check.Commit, base) {
+			t.Fatalf("card %+v, conflict %+v", d, it.Run.Conflict)
+		}
+		f.mu.Lock()
+		work := f.workOf(f.items["T-1"])
+		f.mu.Unlock()
+		if s := git(t, work, "status", "--porcelain"); strings.TrimSpace(s) != "" {
+			t.Fatalf("the worktree is not clean: %s", s)
+		}
+		last := it.Blocks[len(it.Blocks)-1].Text
+		if !strings.Contains(last, "does not cover the newest main") || !strings.Contains(last, "list.txt") {
+			t.Fatalf("the task says %q", last)
+		}
+	})
 }
 
 func TestARecheckOnAClashGoesBackToTheBuilder(t *testing.T) {
@@ -165,8 +234,8 @@ func TestARecheckOnAClashGoesBackToTheBuilder(t *testing.T) {
 	old := pending(item(t, f, "T-1"))
 	ran := runs(count)
 	moveBase(t, dir, "list.txt", listClash)
-	if err := f.Recheck("T-1"); err != nil {
-		t.Fatal(err)
+	if back, err := f.Recheck("T-1"); err != nil || !back {
+		t.Fatalf("back %v, %v", back, err)
 	}
 	look := func(when string) {
 		t.Helper()
@@ -204,7 +273,7 @@ func TestARecheckOnAClashGoesBackToTheBuilder(t *testing.T) {
 func TestARestartOnAClashGoesBackToTheBuilder(t *testing.T) {
 	f, dir, count, hang := cardOnList(t)
 	os.WriteFile(hang, nil, 0o644)
-	if err := f.Recheck("T-1"); err != nil {
+	if _, err := f.Recheck("T-1"); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the recheck to run", func() bool { return f.ChecksRunning() == 1 && runs(count) == 2 })
