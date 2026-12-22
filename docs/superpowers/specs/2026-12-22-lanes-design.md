@@ -29,6 +29,10 @@ How the lists are built: `task_list` (queue.go `QueueList`) prints `Active`
 as "Running" and the raw `Queue` as "In line" with `waitWord`; the page
 reads `Summary`, `State` and `Stuck`; Team size counts `f.lines` per role;
 `slots()` adds up each role's highest, not the copies that run.
+`slots()` is the limit on new tasks: only tasks that have not got past the
+limit seat's last stage count against it, and a later seat with more than
+twice its highest waiting also holds new tasks (T-111, `newTaskHold` in
+place.go), so tasks waiting for review or merge leave the Builder free.
 
 Where two stores can disagree (each was seen or is possible):
 

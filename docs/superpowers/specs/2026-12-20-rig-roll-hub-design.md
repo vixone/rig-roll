@@ -309,6 +309,18 @@ order).
 - **[default]** One task runs at a time per factory; others wait in
   order and show as "Queued". The worktree per task is the groundwork for
   running several at once (mission-vuhq.58), which is a later change.
+- **[default]** The limit on new tasks (T-111, git projects). The seat
+  whose copies set how many tasks run side by side (the implement role
+  the blueprint names, `slotsRoles`) is the limit seat. A new task starts
+  only while fewer tasks have not got past the limit seat's last stage
+  (or were sent back to it) than its highest, and while no later seat has
+  more than twice its highest waiting for it or at work on it (rig-roll's
+  own team: more than 4 at the Reviewer). Tasks that wait only for the
+  owner never count. Reason: an idle Builder takes the next task while
+  others wait for the Reviewer or the merge, and begun work still cannot
+  pile up in front of a later seat. The old rule, where every open task
+  counted, kept Builders idle (Dec 22: three of four idle, five tasks in
+  line). Without git every open task counts, as tasks share one folder.
 - When a run ends with commits on its branch, rig-roll itself raises a
   decision card: "Merge `<branch>` into `<current branch>`?" with the commit
   count and changed files. Yes: rig-roll merges in the owner's checkout; if

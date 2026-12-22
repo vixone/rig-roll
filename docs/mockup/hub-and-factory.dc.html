@@ -526,7 +526,7 @@ pi · {{ memberModel }}
 </div>
 </sc-for>
 <sc-if value="{{ e.hasText }}" hint-placeholder-val="{{ true }}">
-<p style="margin: 0; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5; white-space: pre-wrap"><sc-for list="{{ e.parts }}" as="p" hint-placeholder-count="1"><sc-if value="{{ p.isMark }}" hint-placeholder-val="{{ false }}"><a href="{{ p.url }}" target="_blank" rel="noopener noreferrer" title="Open {{ p.text }}" style="padding: 0 4px; border-radius: 4px; background: #13233D; color: #93C5FD; font-family: 'JetBrains Mono', monospace; font-size: 0.92em; text-decoration: none">{{ p.text }}</a></sc-if><sc-if value="{{ p.isText }}" hint-placeholder-val="{{ true }}">{{ p.text }}</sc-if></sc-for></p>
+<p style="margin: 0; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere"><sc-for list="{{ e.parts }}" as="p" hint-placeholder-count="1"><sc-if value="{{ p.isMark }}" hint-placeholder-val="{{ false }}"><a href="{{ p.url }}" target="_blank" rel="noopener noreferrer" title="Open {{ p.text }}" style="padding: 0 4px; border-radius: 4px; background: #13233D; color: #93C5FD; font-family: 'JetBrains Mono', monospace; font-size: 0.92em; text-decoration: none">{{ p.text }}</a></sc-if><sc-if value="{{ p.isLink }}" hint-placeholder-val="{{ false }}"><a href="{{ p.url }}" target="_blank" rel="noopener noreferrer" style="color: #93C5FD; overflow-wrap: anywhere">{{ p.text }}</a></sc-if><sc-if value="{{ p.isText }}" hint-placeholder-val="{{ true }}">{{ p.text }}</sc-if></sc-for></p>
 </sc-if>
 </div>
 </sc-if>
@@ -1223,7 +1223,7 @@ blocks: [{ who: 'Reviewer', role: 'reviewer', text: 'Reading the change for T-3.
 seedChat() {
 return {
 lead: [
-{ k: 'you', text: 'The search box jumps when I type [image-1]. Fix that first.', atts: [{ name: 'Pasted image', isImage: true, n: 1, url: this.sampleShot() }] },
+{ k: 'you', text: 'The search box jumps when I type [image-1]. Fix that first, the way https://github.com/warpdotdev/open-factory-spec does it.', atts: [{ name: 'Pasted image', isImage: true, n: 1, url: this.sampleShot() }] },
 { k: 'said', text: 'One decision is waiting on you in C-3.' },
 { k: 'tool', tool: 'send_message', text: 'builder: status of T-4?', raw: '{"tool":"send_message","to":"builder","text":"Status of T-4?"}' },
 { k: 'said', text: 'Builder reports the index build is done and the save hook is next.' }
@@ -1346,12 +1346,13 @@ left.forEach((a) => { if (a.isImage) { const was = a.n; a.n = ++i; d = d.replace
 return { atts: left, draft: d };
 });
 }
-// markParts splits a sent message into text and [image-N] markers that open their image.
+// markParts splits a sent message into text, web addresses that open in a
+// new tab, and [image-N] markers that open their image.
 markParts(text, atts) {
 return String(text || '').split(/(\[image-\d+\])/).filter(Boolean).map((t) => {
 const a = (atts || []).find((x) => x.isImage && '[image-' + x.n + ']' === t);
-return a ? { isMark: true, isText: false, text: t, url: a.url } : { isMark: false, isText: true, text: t };
-});
+return a ? [{ isMark: true, isText: false, text: t, url: a.url }] : t.split(/(https?:\/\/[^\s<>)\]]*[^\s<>)\].,;:!?'"])/).filter(Boolean).map((x) => (/^https?:\/\//.test(x) ? { isLink: true, text: x, url: x } : { isText: true, text: x }));
+}).flat();
 }
 sampleShot() {
 return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" fill="#161D2B"/><rect x="12" y="14" width="136" height="18" rx="4" fill="#334056"/><rect x="12" y="44" width="96" height="8" rx="4" fill="#232C3D"/><rect x="12" y="60" width="120" height="8" rx="4" fill="#232C3D"/></svg>');
