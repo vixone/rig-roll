@@ -322,8 +322,36 @@ func (f *Factory) Items() []*ItemSummary {
 		out = append(out, f.summaryOf(it))
 	}
 	// Newest first: lists are per member, and ids count up within a prefix.
-	sort.Slice(out, func(i, j int) bool { return idNum(out[i].ID) > idNum(out[j].ID) })
+	// The Lead's list holds two prefixes (T-3, and C-3 for a team card), so
+	// the same number is settled by the newest Created.
+	sort.Slice(out, func(i, j int) bool {
+		a, b := f.items[out[i].ID], f.items[out[j].ID]
+		if x, y := idNum(a.ID), idNum(b.ID); x != y {
+			return x > y
+		}
+		if a.Created != b.Created {
+			return a.Created > b.Created
+		}
+		return a.ID > b.ID
+	})
 	return out
+}
+
+// changedAfter says whether a comes before b as the task changed last: the
+// newest Updated, then the newest Created, then the highest number. Times
+// are whole seconds, so ties are common, and a pick from the items map
+// without this order differs from call to call.
+func changedAfter(a, b *Item) bool {
+	if a.Updated != b.Updated {
+		return a.Updated > b.Updated
+	}
+	if a.Created != b.Created {
+		return a.Created > b.Created
+	}
+	if x, y := idNum(a.ID), idNum(b.ID); x != y {
+		return x > y
+	}
+	return a.ID > b.ID
 }
 
 func idNum(id string) int {
@@ -1555,7 +1583,7 @@ func (f *Factory) Summary() Summary {
 			s.Activity = "Nothing running."
 			var last *Item
 			for _, it := range f.items {
-				if it.Kind == "conversation" && (last == nil || it.Updated > last.Updated) {
+				if it.Kind == "conversation" && (last == nil || changedAfter(it, last)) {
 					last = it
 				}
 			}
