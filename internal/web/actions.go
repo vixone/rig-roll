@@ -105,6 +105,7 @@ type actArgs struct {
 	From, To, When, Link                    string
 	Ask                                     *bool
 	Limit                                   int
+	Period                                  string
 }
 
 // actCtx is one call of an action.
@@ -596,8 +597,8 @@ func init() {
 			did: func(c *actCtx) string { return "removed " + c.a.ID + " from " + c.name() + "'s notes" }},
 
 		// --- what the owner sees ---
-		{Name: "team.read", Tool: "team_read", Read: true, Say: "see the team as the owner does: seats and copies, tasks, cards, holds, spend, results, settings",
-			run: func(c *actCtx) (string, error) { return c.s.teamRead(c.f, c.a.What, c.target(), c.a.Limit) }},
+		{Name: "team.read", Tool: "team_read", Read: true, Say: "see the team as the owner does: seats and copies, tasks, cards, holds, spend, results, flow, settings",
+			run: func(c *actCtx) (string, error) { return c.s.teamRead(c.f, c.a.What, c.target(), c.a.Limit, c.a.Period) }},
 
 		// --- page routes with no Lead tool ---
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer, which the owner picks on the hub; it is not a change to this team."},
@@ -1092,8 +1093,9 @@ func shortTasks(f *factory.Factory) map[string]any {
 
 // teamRead is the team as the owner's page shows it at a glance, for the
 // Lead: every part short. member with what team gives one seat in full,
-// limit more Team size lines or results rows.
-func (s *Server) teamRead(f *factory.Factory, what, member string, limit int) (string, error) {
+// limit more Team size lines or results rows; period the Flow page's
+// period (today, 7d or all) with what flow.
+func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, period string) (string, error) {
 	what = strings.ToLower(strings.TrimSpace(what))
 	if what == "" && member != "" {
 		what = "team"
@@ -1144,6 +1146,10 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int) (s
 	if want("results") {
 		out["results"] = f.ResultsPage(limit)
 	}
+	// The Flow page's figures; not in all, which stays short.
+	if what == "flow" {
+		out["flow"] = f.Flow(period)
+	}
 	if want("actions") {
 		var rows []map[string]string
 		for _, a := range actions {
@@ -1159,7 +1165,7 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int) (s
 		out["actions"] = rows
 	}
 	if len(out) == 0 {
-		return "", errors.New("what is one of all, team, tasks, cards, scale, money, settings, results, actions.")
+		return "", errors.New("what is one of all, team, tasks, cards, scale, money, settings, results, flow, actions.")
 	}
 	b, err := json.Marshal(out)
 	return string(b), err

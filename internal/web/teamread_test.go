@@ -10,7 +10,7 @@ import (
 )
 
 // teamReadParts are the parts of team_read, all first.
-var teamReadParts = []string{"all", "team", "tasks", "cards", "scale", "money", "settings", "results", "actions"}
+var teamReadParts = []string{"all", "team", "tasks", "cards", "scale", "money", "settings", "results", "flow", "actions"}
 
 // seededTeam is the team team_read is measured on: the starter's four
 // seats, each with a Pi's worth of tools, ten tasks and a Team size log

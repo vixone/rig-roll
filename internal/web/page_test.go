@@ -510,7 +510,7 @@ function h(tag, props, ...kids) {
 
 func TestResultsShowOneLinePerTaskAndOpenOnClick(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
+	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
 const calls = [];
 function api(m, p) { calls.push(p); return new Promise(() => {}); }
 function render() {} function toast() {} function icon() { return ""; } const I = {};
@@ -575,7 +575,7 @@ func TestSettingsWindowScrollsInside(t *testing.T) {
 
 func TestFailedResultsAreNotAskedForAgainOnEachDraw(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
+	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "setResults") + `
 const calls = [], toasts = [];
 let draws = 0;
 function api(m, p) { calls.push(p); return Promise.reject(new Error('The hub is not answering.')); }

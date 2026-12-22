@@ -918,7 +918,7 @@ function promptKeep() {
   if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
   S.promptLeave = true; render(); return true;
 }
-function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.settingsTop = true; S.pickFor = ''; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.noteOpen = {}; S.log = null; S.logFailed = false; S.logQ = ''; S.logAdd = null; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); if (page === 'scale') loadScale(); render(); }
+function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.settingsTop = true; S.pickFor = ''; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.flow = null; S.flowFailed = false; S.noteOpen = {}; S.log = null; S.logFailed = false; S.logQ = ''; S.logAdd = null; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); if (page === 'scale') loadScale(); render(); }
 async function loadNotes() {
   const m = S.m;
   try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
@@ -2704,9 +2704,10 @@ function viewSettings() {
     scale: ['Team size', 'How many copies each member runs, and every start, stop, fixed number and hold with its reason, newest first.'],
     log: ['Decisions log', 'What the team decided and found, newest first, with the reason and the task. The Lead writes each decision when it is made and each finding at the end of a task; every member reads it.'],
     results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
+    flow: ['Flow', 'Where tasks stand and for how long, what comes back, and what each seat costs. Read only; worked out from the moves log and the task files each time you look.'],
     keys: ['Hotkeys and app', 'Notifications, and keys that work when you are not typing in a box.']
   }[page] || ['', ''];
-  const nav = [['h', 'Member: ' + mem.displayName], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['scale', 'Team size'], ['results', 'Results'], ['log', 'Decisions log'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys and app']];
+  const nav = [['h', 'Member: ' + mem.displayName], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['scale', 'Team size'], ['results', 'Results'], ['flow', 'Flow'], ['log', 'Decisions log'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys and app']];
   const pb = pageBody(page, mem, f);
   // The window has a fixed size; the list on the left and the title stay put
   // and only the content (#set-body) scrolls.
@@ -2738,6 +2739,7 @@ function pageBody(page, mem, f) {
     case 'models': return { body: setModels() };
     case 'factory': return { body: setFactory(f) };
     case 'results': return { body: setResults() };
+    case 'flow': return { body: setFlow() };
     case 'log': return { body: setLog() };
     case 'scale': return { body: setScale() };
     default: return { body: setKeys() };
@@ -3137,6 +3139,11 @@ function stageForm(f) {
     }, style: 'align-self: flex-start; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add stage'));
 }
 function dur(s) { s = Math.round(s || 0); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm'; }
+// stat is one tile: a name and a figure.
+function stat(k, v) {
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px' },
+    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, k), h('span', { class: 'mono', style: 'font-size: 16px; font-weight: 600' }, v));
+}
 // Results come 20 at a time, newest first; the tiles count every task.
 function loadResults(limit) {
   if (S.resultsLoading) return;
@@ -3155,8 +3162,6 @@ function setResults() {
   if (!R || R.fid !== S.fid) { loadResults(20); return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…'); }
   const rows = R.rows || [], T = R.totals || {}, n = T.tasks || 0;
   if (!rows.length) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'No task has ended yet. Each one that ends leaves a line here.');
-  const stat = (k, v) => h('div', { style: 'display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px' },
-    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, k), h('span', { class: 'mono', style: 'font-size: 16px; font-weight: 600' }, v));
   // The header row stays at the top of the scrolling content.
   const th = (t, w, cls, corner) => h('th', { class: cls || null, style: 'position: sticky; top: 0; z-index: 1; width: ' + (w || 'auto') + '; text-align: left; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap' + (corner ? '; border-top-' + corner + '-radius: 9px' : '') }, t);
   const td = (v, cls) => h('td', { class: 'mono ellip' + (cls ? ' ' + cls : ''), style: 'padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #232C3D' }, v);
@@ -3189,6 +3194,86 @@ function setResults() {
                 : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'No stages were recorded.'))))];
         })))),
     left > 0 ? h('button', { class: 'hv', disabled: !!S.resultsLoading, onclick: () => loadResults(rows.length + 20), style: 'align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, S.resultsLoading ? 'Loading…' : moreLabel(left)) : null);
+}
+// ---------- the Flow page ----------
+// Where tasks stand, for how long, what comes back and what each seat
+// costs, for one period. Read only: the hub works it out on each read. A
+// failed load waits for Try again; an answer for another period or team is
+// dropped.
+const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];
+function loadFlow(period) {
+  const fid = S.fid, seq = S.flowSeq = (S.flowSeq || 0) + 1;
+  S.flowPeriod = period; S.flowLoading = true; S.flowFailed = false;
+  api('GET', '/api/f/' + encodeURIComponent(fid) + '/flow?period=' + encodeURIComponent(period)).then((p) => {
+    if (seq !== S.flowSeq) return;
+    S.flow = { fid, period, p: p || {} }; S.flowLoading = false; render();
+  }, (e) => { if (seq !== S.flowSeq) return; S.flowLoading = false; S.flowFailed = true; toast(e.message); render(); });
+}
+// flowTime is a lane time: a dash when there is none.
+function flowTime(s) { return s > 0 ? dur(s) : '-'; }
+// flowShare is a share as a whole percent.
+function flowShare(x) { return Math.round((x || 0) * 100) + ' %'; }
+// openFlowTask leaves Settings and opens a task, as a click on one does
+// everywhere else.
+function openFlowTask(id) { if (promptKeep()) return; S.settings = null; openItem(lead(), id); }
+function flowTask(id, label) {
+  return h('button', { class: 'hv mono', title: 'Open ' + id, onclick: () => openFlowTask(id), style: 'flex: none; padding: 0; border: none; background: transparent; white-space: nowrap; font-size: 12px; color: #7DB7FF; cursor: pointer; text-decoration: underline; text-underline-offset: 2px' }, label || id);
+}
+function flowSwitch(period) {
+  return h('div', { role: 'group', 'aria-label': 'Period', style: 'display: inline-flex; gap: 4px; padding: 3px; border: 1px solid #232C3D; border-radius: 10px; background: #0B0F17; align-self: flex-start' },
+    FLOW_PERIODS.map(([k, label]) => h('button', { class: 'hv', id: 'flow-' + k, 'aria-pressed': String(k === period), onclick: () => loadFlow(k),
+      style: 'height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid ' + (k === period ? '#4A5870' : 'transparent') + '; background: ' + (k === period ? '#1B2435' : 'transparent') + '; color: ' + (k === period ? '#E6EBF4' : '#C3CCDA') + '; font-size: 13px; font-weight: 500' }, label)));
+}
+function setFlow() {
+  const F = S.flow, period = S.flowPeriod || 'all';
+  if ((!F || F.fid !== S.fid || F.period !== period) && S.flowFailed) return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
+    h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Could not load the flow.'),
+    h('button', { class: 'hv', onclick: () => loadFlow(period), style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Try again'));
+  if (!F || F.fid !== S.fid) { if (!S.flowLoading) loadFlow(period); return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…'); }
+  const p = F.p, lanes = p.lanes || [], back = p.sentBack || [], seats = p.seats || [], longest = p.longest || [];
+  const th = (t, w, cls, right) => h('th', { class: cls || null, style: 'width: ' + (w || 'auto') + '; text-align: ' + (right ? 'right' : 'left') + '; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #9AA6BA; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap' }, t);
+  const td = (v, cls, right, style) => h('td', { class: 'mono' + (cls ? ' ' + cls : ''), style: 'padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #232C3D; white-space: nowrap; text-align: ' + (right ? 'right' : 'left') + (style ? '; ' + style : '') }, v);
+  // A box in the row of two shares the row; the one below stands alone.
+  const box = (title, ...kids) => h('div', { style: 'flex: ' + (title === 'Standing longest now' ? 'none' : '1 1 260px') + '; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
+    h('span', { style: 'font-weight: 600' }, title), kids);
+  const line = (...kids) => h('div', { style: 'display: flex; align-items: baseline; gap: 10px; font-size: 13px; min-width: 0' }, kids);
+  const backName = { reviewing: 'Review → Building', merging: 'Merging → Building' };
+  return h('div', { id: 'flow', style: 'display: flex; flex-direction: column; gap: 14px' },
+    flowSwitch(F.period),
+    S.flowLoading ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Loading…') : null,
+    h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
+      stat('Merged tasks', String(p.merged || 0)),
+      stat('Request to merge (median)', p.merged ? dur(p.toMerge) : '-'),
+      stat('Of that time was work', p.ended ? flowShare(p.workShare) : '-'),
+      stat('Per merged task', p.merged ? money(p.perMerged) : '-')),
+    h('div', { style: 'border: 1px solid #232C3D; border-radius: 10px; background: #101622; overflow-x: auto' },
+      h('table', { id: 'flow-lanes', style: 'width: 100%; border-collapse: collapse' },
+        h('thead', null, h('tr', null, th('Lane'), th('Now', '48px', null, true), th('Oldest', 'auto', 'rs-opt'), th('Median', '80px', 'rs-opt', true), th('9 in 10 under', '104px', 'rs-opt', true), th('Total', '80px', null, true))),
+        h('tbody', null, lanes.map((r) => {
+          const amber = r.lane === p.amber;
+          const fg = amber ? '; color: #FBBF24' : '';
+          return h('tr', { 'data-amber': amber ? 'true' : null, style: amber ? 'background: rgba(251,191,36,.08)' : null },
+            h('td', { style: 'padding: 8px 10px; font-size: 13px; border-bottom: 1px solid #232C3D' + fg + (amber ? '; font-weight: 600' : '') }, r.name || r.lane, amber ? h('span', { style: 'margin-left: 8px; font-size: 11px; font-weight: 500; white-space: nowrap' }, 'most time') : null),
+            td(String(r.now || 0), null, true, fg),
+            td(r.oldest ? [flowTask(r.oldest), ' ' + dur(r.oldestSeconds)] : '-', 'rs-opt'),
+            td(flowTime(r.median), 'rs-opt', true, fg), td(flowTime(r.under90), 'rs-opt', true, fg), td(flowTime(r.total), null, true, fg));
+        })))),
+    h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
+      box('Sent back',
+        back.map((b) => line(h('span', { style: 'flex: 1 1 auto; color: #C3CCDA' }, backName[b.from] || b.from), h('span', { class: 'mono', style: 'font-size: 12px' }, String(b.count || 0)),
+          b.worst ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, '(', flowTask(b.worst), ' ×' + b.times + ')') : null)),
+        line(h('span', { style: 'flex: 1 1 auto; color: #C3CCDA' }, 'Check failed'), h('span', { class: 'mono', style: 'font-size: 12px' }, String(p.checkFailed || 0)))),
+      box('Cost by seat',
+        seats.length ? seats.map((x) => line(h('span', { class: 'ellip', style: 'flex: 1 1 auto; min-width: 0; color: #C3CCDA' }, x.name || x.seat), h('span', { class: 'mono', style: 'font-size: 12px' }, money(x.cost)),
+          x.perMerged ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, money(x.perMerged) + ' per task') : null))
+          : h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Nothing spent yet.'),
+        h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Over all time, whatever the period: the spend is not kept per period.'))),
+    box('Standing longest now',
+      longest.length ? longest.map((t) => h('div', { style: 'display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 2px; font-size: 13px; min-width: 0' },
+        flowTask(t.id), h('span', { style: 'flex: 0 0 auto; color: #C3CCDA' }, t.name || t.lane), h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px' }, dur(t.seconds)),
+        h('span', { class: 'ellip', style: 'flex: 1 1 180px; min-width: 0; color: #9AA6BA' }, t.title)))
+        : h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'No task is open.')),
+    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Lane times count from the moves log, so tasks from before it began are left out. Median and 9 in 10 are over the stays that ended in the period; the total counts open stays up to now.'));
 }
 // ---------- the decisions log ----------
 // The team's decisions and findings, newest first, 20 at a time; the search

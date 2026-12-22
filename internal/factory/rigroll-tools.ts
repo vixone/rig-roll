@@ -443,14 +443,15 @@ export default function (pi: any) {
 		name: "team_read",
 		label: "See the team as the owner does",
 		description:
-			"Lead only. The team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, the Team size list, today's spend and the limits, the settings, the results, and which of your actions ask the owner first. Read this instead of the files in .rig-roll. Every part is short and safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Team size log. what: all (the default), team, tasks, cards, scale, money, settings, results or actions. member: with what team, that one seat (or a copy's seat) in full: its prompt sections, its tools and the ones switched off, and how many notes it has. limit: with what scale, how many Team size lines; with what results, how many rows (10 each by default).",
+			"Lead only. The team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, the Team size list, today's spend and the limits, the settings, the results, the Flow page's figures, and which of your actions ask the owner first. Read this instead of the files in .rig-roll. Every part is short and safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Team size log. what: all (the default), team, tasks, cards, scale, money, settings, results, flow or actions; all leaves out flow. member: with what team, that one seat (or a copy's seat) in full: its prompt sections, its tools and the ones switched off, and how many notes it has. limit: with what scale, how many Team size lines; with what results, how many rows (10 each by default). period: with what flow, today, 7d or all (the default).",
 		promptSnippet: "See the team as the owner does",
 		parameters: {
 			type: "object",
 			properties: {
-				what: opt("all, team, tasks, cards, scale, money, settings, results or actions"),
+				what: opt("all, team, tasks, cards, scale, money, settings, results, flow or actions"),
 				member: opt("team: one seat or copy in full, e.g. builder: its prompt sections, tools and notes count"),
 				limit: num("scale: how many Team size lines (10); results: how many rows (10)"),
+				period: opt("flow: today, 7d or all (the default)"),
 			},
 		},
 		async execute(_id: string, p: any) {
