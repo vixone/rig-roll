@@ -229,7 +229,7 @@ func TestTwoTasksAddATestAtTheSamePlace(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	start := "package x\n\nfunc TestOne(t *testing.T) {}\n"
 	os.WriteFile(filepath.Join(dir, "auto_test.go"), []byte(start), 0o644)
-	git(t, dir, "add", ".")
+	git(t, dir, "add", "auto_test.go") // not the team's folder: the small route is switched in it
 	git(t, dir, "commit", "-q", "-m", "tests")
 	a := start + "\nfunc TestA(t *testing.T) {}\n"
 	b := start + "\nfunc TestB(t *testing.T) {}\n"

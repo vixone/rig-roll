@@ -73,7 +73,7 @@ func (s *Server) builderConfirm(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, err)
 		return
 	}
-	reply(w, 200, map[string]string{"result": out})
+	reply(w, 200, map[string]any{"result": out.ID, "notes": out.Notes})
 }
 
 // builderTool answers a tool call from the builder's Pi, which presents the

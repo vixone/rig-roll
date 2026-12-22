@@ -89,3 +89,45 @@ func TestAnImportWithABadOwnSettingWritesNothing(t *testing.T) {
 		t.Fatal("the factory was registered")
 	}
 }
+
+// The small route, auto mode and leadRoutes go out with an export and come
+// back with the import, which says that auto mode is on.
+func TestAnExportedTeamKeepsItsSwitches(t *testing.T) {
+	pitest.Use(t)
+	project := defined(t, false)
+	manifest := filepath.Join(factory.DefDir(project), "factory.yaml")
+	data, _ := os.ReadFile(manifest)
+	os.WriteFile(manifest, append(data, "x-rig-roll:\n  leadRoutes: ask\n"...), 0o644)
+	h, err := New(Options{Home: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.Close)
+	made, err := h.Create(CreateRequest{Name: "First", Project: project})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(made.Notes) != 0 {
+		t.Fatalf("notes without auto mode: %q", made.Notes)
+	}
+	route, auto := false, true
+	if err := h.Factory(made.ID).PatchConfig(factory.ConfigPatch{Route: &route, Auto: &auto}); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "team")
+	if err := Export(project, out); err != nil {
+		t.Fatal(err)
+	}
+	fresh := t.TempDir()
+	got, err := h.Create(CreateRequest{Name: "Again", Project: fresh, SpecDir: out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Notes) != 1 || !strings.HasPrefix(got.Notes[0], "Auto mode is on") {
+		t.Fatalf("notes: %q", got.Notes)
+	}
+	f := h.Factory(got.ID)
+	if s, def := f.Summary(), f.Def(); s.Route || !s.Auto || def.SmallRoute || !def.Auto || !def.AskLead {
+		t.Fatalf("team: small route %v, auto %v; folder: %v, %v, ask %v", s.Route, s.Auto, def.SmallRoute, def.Auto, def.AskLead)
+	}
+}

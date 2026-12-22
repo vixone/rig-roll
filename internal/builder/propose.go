@@ -122,7 +122,7 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 
 // Confirm makes the factory the dialog's card proposes. The owner may have
 // changed the name and folder on the card.
-func (b *Builder) Confirm(chat, name, folder string) (string, error) {
+func (b *Builder) Confirm(chat, name, folder string) (*hub.Created, error) {
 	b.mu.Lock()
 	c := b.chat[chat]
 	var p *Proposal
@@ -131,7 +131,7 @@ func (b *Builder) Confirm(chat, name, folder string) (string, error) {
 	}
 	b.mu.Unlock()
 	if p == nil {
-		return "", errors.New("There is nothing proposed to confirm.")
+		return nil, errors.New("There is nothing proposed to confirm.")
 	}
 	switch p.Kind {
 	case "factory":
@@ -143,21 +143,21 @@ func (b *Builder) Confirm(chat, name, folder string) (string, error) {
 		}
 		dir, isNew, err := checkFolder(folder)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		if isNew {
 			if err := os.Mkdir(dir, 0o755); err != nil {
-				return "", fmt.Errorf("The folder %s could not be made: %v", dir, err)
+				return nil, fmt.Errorf("The folder %s could not be made: %v", dir, err)
 			}
 		}
 		out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: dir, SpecDir: p.spec})
 		if err != nil {
-			return "", err
+			return nil, err
 		}
-		b.finish(c, out.ID, "Launched "+name+".")
-		return out.ID, nil
+		b.finish(c, out.ID, strings.Join(append([]string{"Launched " + name + "."}, out.Notes...), " "))
+		return out, nil
 	}
-	return "", errors.New("Unknown proposal.")
+	return nil, errors.New("Unknown proposal.")
 }
 
 func (b *Builder) finish(c *Chat, result, note string) {

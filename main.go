@@ -605,6 +605,9 @@ func newCmd(args []string, isImport bool) error {
 	for _, d := range out.Dropped {
 		fmt.Println("Left out:", d)
 	}
+	for _, n := range out.Notes {
+		fmt.Println(n)
+	}
 	if _, ok := running(); ok {
 		fmt.Println("Open it with: rig-roll open", out.ID)
 	} else {
