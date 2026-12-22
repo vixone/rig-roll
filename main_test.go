@@ -58,9 +58,11 @@ func TestServerInfoFollowsRigrollHome(t *testing.T) {
 	}
 }
 
-// TestBuildsForEverySystem builds and vets rig-roll for Linux, Windows and
-// macOS on amd64 and arm64, so code that only builds on one system is
-// caught on any. Skipped with -short.
+// TestBuildsForEverySystem type-checks rig-roll, its tests included, for
+// Linux and macOS, so code that only builds on one system is caught on
+// either. Windows runs rig-roll's Linux image in Docker, so it needs none. go vet checks every file go build compiles for that system, and no
+// code depends on the processor, so one vet per system is enough (the
+// release script builds every processor). Skipped with -short.
 func TestBuildsForEverySystem(t *testing.T) {
 	if testing.Short() {
 		t.Skip("-short: no cross-build")
@@ -69,18 +71,15 @@ func TestBuildsForEverySystem(t *testing.T) {
 	if err != nil {
 		t.Skip("go is not on PATH")
 	}
-	for _, goos := range []string{"linux", "windows", "darwin"} {
-		for _, arch := range []string{"amd64", "arm64"} {
-			t.Run(goos+"-"+arch, func(t *testing.T) {
-				for _, args := range [][]string{{"build", "./..."}, {"vet", "./..."}} {
-					cmd := exec.Command(goBin, args...)
-					cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+arch, "CGO_ENABLED=0")
-					if out, err := cmd.CombinedOutput(); err != nil {
-						t.Fatalf("go %s for %s/%s: %v\n%s", strings.Join(args, " "), goos, arch, err, out)
-					}
-				}
-			})
-		}
+	for _, sys := range [][2]string{{"linux", "amd64"}, {"darwin", "arm64"}} {
+		goos, arch := sys[0], sys[1]
+		t.Run(goos+"-"+arch, func(t *testing.T) {
+			cmd := exec.Command(goBin, "vet", "./...")
+			cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+arch, "CGO_ENABLED=0")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("go vet for %s/%s: %v\n%s", goos, arch, err, out)
+			}
+		})
 	}
 }
 

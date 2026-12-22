@@ -2,7 +2,6 @@ package web
 
 import (
 	"encoding/json"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -16,9 +15,6 @@ import (
 // hands it on with a reason. The sign is drawn by the page's own ownerSign
 // from the team as the server sends it.
 func TestTheSignCountsOnlyCardsOnTheOwner(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the check command is for sh")
-	}
 	e := start(t)
 	pitest.Use(t,
 		pitest.Rule{Match: "Choose where the run goes next", Reply: "Ready.\nNEXT: end"},

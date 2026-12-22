@@ -3,7 +3,6 @@ package factory
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"rigroll/internal/pirun/pitest"
@@ -82,9 +81,6 @@ func TestARecheckCutShortByARestartIsMarked(t *testing.T) {
 // main.
 func cutCheck(t *testing.T, auto, failing bool) *Factory {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the check commands here are for sh")
-	}
 	marks := t.TempDir()
 	hang, fail := filepath.Join(marks, "hang"), filepath.Join(marks, "fail")
 	check := "if [ -f " + hang + " ]; then sleep 60; fi; test ! -f " + fail + " && echo all good"
@@ -168,9 +164,6 @@ func TestACheckCutByARestartRunsAgain(t *testing.T) {
 
 // While the second run waits or runs, the task's place says so.
 func TestTheSecondRunSaysSo(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the check commands here are for sh")
-	}
 	mark := filepath.Join(t.TempDir(), "hang")
 	check := "if [ -f " + mark + " ]; then sleep 60; fi; echo done"
 	f, dir := checked(t, check)
