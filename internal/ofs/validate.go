@@ -38,7 +38,7 @@ func (l *loader) loadCore() {
 		if role == "foreman" {
 			foremen = append(foremen, name)
 		}
-		w := &Worker{Name: name, Role: role, Prompt: doc.body, Front: doc.raw, Ext: l.extension(file, doc.raw)}
+		w := &Worker{Name: name, Role: role, Prompt: doc.body, Front: doc.raw}
 		w.Lowest, w.Highest = l.scale(file, name, role, doc.raw)
 		f.Workers[name] = w
 	}
@@ -94,69 +94,6 @@ func (l *loader) paths(kind string) []string {
 	}
 	sort.Strings(names)
 	return names
-}
-
-func (l *loader) extension(file string, raw map[string]any) Ext {
-	var ext Ext
-	v, ok := raw["x-workmill"]
-	if !ok {
-		return ext
-	}
-	m := object(v)
-	if m == nil {
-		l.problem(file, "Use a mapping for x-workmill.")
-		return ext
-	}
-	readList := func(key string) []string {
-		v, declared := m[key]
-		if !declared {
-			return nil
-		}
-		items := array(v)
-		out := stringsIn(v)
-		if items == nil || len(items) != len(out) {
-			l.problem(file, "Use a list of strings for x-workmill.%s.", key)
-			return nil
-		}
-		return out
-	}
-	ext.Command = readList("command")
-	ext.RPCCommand = readList("rpcCommand")
-	if len(ext.RPCCommand) > 0 && (ext.RPCCommand[0] == "" || len(ext.Command) > 0) {
-		l.problem(file, "Choose one executable command or rpcCommand.")
-	}
-	if len(ext.Command) > 0 && strings.TrimSpace(ext.Command[0]) == "" {
-		l.problem(file, "Set x-workmill.command's first argument to an executable name.")
-	}
-	for _, arg := range ext.Command {
-		if strings.ContainsRune(arg, 0) {
-			l.problem(file, "Remove NUL characters from x-workmill.command arguments.")
-			break
-		}
-	}
-	ext.Actions = readList("actions")
-	if v, ok := m["priceItem"]; ok {
-		if s, ok := v.(string); ok {
-			ext.PriceItem = s
-		} else {
-			l.problem(file, "Use a string for x-workmill.priceItem.")
-		}
-	}
-	if v, ok := m["capCents"]; ok {
-		ext.CapSet = true
-		switch n := v.(type) {
-		case int:
-			ext.CapCents = int64(n)
-		case int64:
-			ext.CapCents = n
-		default:
-			ext.CapCents = -1
-		}
-		if ext.CapCents < 0 || ext.CapCents > 1_000_000_000_000_00 {
-			l.problem(file, "Use a whole number of cents from 0 to 100000000000000 for x-workmill.capCents.")
-		}
-	}
-	return ext
 }
 
 func (l *loader) checkWorker(file, field, name string) {
@@ -282,6 +219,10 @@ func (l *loader) loadScope(raw map[string]any, node *yaml.Node, worker, where st
 		if p := text(object(m["prompt"])["file"]); p != "" {
 			stage.Prompt = l.stagePrompt(name, p)
 		}
+		stage.DisplayName = text(m["displayName"])
+		stage.Description = text(m["description"])
+		stage.Inputs = text(m["inputs"])
+		stage.Outputs = text(m["outputs"])
 		gateNode := entries(child(items[i+1], "gates"))
 		gates := object(m["gates"])
 		seen := make(map[string]bool)

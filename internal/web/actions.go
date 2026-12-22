@@ -387,7 +387,7 @@ func init() {
 			run: func(c *actCtx) (string, error) { return c.f.LeadAnswer(c.a.Card, c.a.Answer, c.a.Text, c.a.Confirm) },
 			did: func(c *actCtx) string { return "answered " + c.a.Card + ": " + firstOf(c.a.Text, c.a.Answer) }},
 		{Name: "card.pass", Tool: "team_card", Verb: "pass", Say: "pass a card on to the owner",
-			run: func(c *actCtx) (string, error) { return c.f.LeadPass(c.a.Card) },
+			run: func(c *actCtx) (string, error) { return c.f.LeadPass(c.a.Card, c.reason()) },
 			did: func(c *actCtx) string { return "passed " + c.a.Card + " on to you" }},
 
 		// --- the team's settings ---

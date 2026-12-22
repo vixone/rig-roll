@@ -2081,7 +2081,7 @@ function centrePane(mem, lk) {
           }),
           dec ? h('div', { id: pendingDec ? 'decision-card' : null, style: 'display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 12px; border: 1px solid ' + (pendingDec ? 'rgba(251,191,36,.45)' : '#232C3D') + '; background: #131A27' },
             h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-              h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, dec.kind === 'ask' ? 'Question from ' + nameOf(dec.from) + (pendingDec && dec.to === 'lead' ? ', waiting on the Lead' : '') : dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : 'Decision for you'),
+              h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, decHead(dec, pendingDec, nameOf)),
               h('h2', { style: 'margin: 0; font-size: 18px; font-weight: 600' }, linkify(dec.question)),
               pendingDec && dec.to === 'lead' ? h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Auto mode is on, so the Lead decides this for you. You can still answer it yourself.') : null),
             (dec.evidence || []).length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px' },
@@ -2105,6 +2105,17 @@ function centrePane(mem, lk) {
               : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
                 h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'lead' ? 'Answered by the Lead: ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')),
                 dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: #93C5FD; font-weight: 500' }, it.summary) : null)) : null))), replyBox(mem, lk, openId));
+}
+// decHead is the small heading of a card: who asks, and who it waits on.
+// In auto mode a card the Lead holds waits on the Lead (T-124); one the
+// Lead handed on says so.
+function decHead(dec, pending, nameOf) {
+  const onLead = pending && dec.to === 'lead';
+  if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on the Lead' : '');
+  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : '';
+  if (onLead) return (what || 'Decision') + ', waiting on the Lead';
+  if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by the Lead';
+  return what || 'Decision for you';
 }
 // editForm is the title and text of a waiting task, open for editing.
 function editForm() {
@@ -2148,7 +2159,7 @@ function replyBox(mem, lk, openId) {
 function checkBox(dec, it, pending) {
   const c = dec.check, running = it.checking;
   const again = pending && S.fac && S.fac.check ? h('button', { class: 'hv', disabled: running, onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(it.id) + '/check'); loadItem(it.id); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, running ? 'Checking…' : 'Run the check again') : null;
-  if (!c) return running || again ? h('div', { style: 'display: flex; align-items: center; gap: 10px' }, h('span', { style: 'flex: 1; font-size: 13px; color: #9AA6BA' }, running ? 'rig-roll is running the check…' : it.checkStopped ? 'The check was stopped by a restart. Press Run the check again to run it again.' : ''), again) : null;
+  if (!c) return running || again ? h('div', { style: 'display: flex; align-items: center; gap: 10px' }, h('span', { style: 'flex: 1; font-size: 13px; color: #9AA6BA' }, running ? (it.checkStopped ? 'Running the check again after the restart.' : 'rig-roll is running the check…') : it.checkStopped ? 'The check was stopped by a restart. Press Run the check again to run it again.' : ''), again) : null;
   const ok = c.ok, col = ok ? '#4ADE80' : '#F87171';
   return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid ' + (ok ? 'rgba(74,222,128,.4)' : '#F87171') + '; background: ' + (ok ? '#10251A' : '#2A1518') },
     h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },

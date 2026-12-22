@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"sync/atomic"
 	"time"
 
@@ -246,23 +247,97 @@ func (f *Factory) Recheck(id string) error {
 	f.saveItem(it)
 	f.mu.Unlock()
 	f.changed()
-	go func() {
-		r := f.checkBranch(id)
-		f.mu.Lock()
-		if it := f.items[id]; it != nil {
-			it.Checking = false
-			if r == nil && (f.isClosed() || it.CheckStopped) {
-				it.CheckStopped = true // stopped by a restart
-			}
-			if d := it.pending(); d != nil && d.Kind == "merge" {
-				d.Check = r
-			}
-			f.saveItem(it)
-		}
-		f.mu.Unlock()
-		f.changed()
-	}()
+	go func() { f.finishRecheck(id, f.checkBranch(id), false) }()
 	return nil
+}
+
+// againWords is what the card and the task's place say while a check a
+// restart cut short waits for its second run and while it runs.
+const againWords = "Running the check again after the restart."
+
+// recheckAfterRestart starts the check again on every open merge card whose
+// check a restart cut short (loadItems marks them CheckStopped), one task at
+// a time in task order. Each card says so until its result is on it; then
+// the card is handled as a new merge card with that result, so auto mode
+// answers a pass. Called in Open with f.mu held, once the engine runs.
+func (f *Factory) recheckAfterRestart() {
+	if !f.git || f.st.Config.Check == "" {
+		return
+	}
+	var ids []string
+	for id, it := range f.items {
+		if !it.CheckStopped || it.Checking || it.Run == nil || it.Branch == "" {
+			continue
+		}
+		d := it.pending()
+		if d == nil || d.Kind != "merge" || d.Check != nil {
+			continue
+		}
+		it.Checking, it.Check = true, nil // CheckStopped stays: the page tells the second run apart
+		it.Summary = againWords
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "A restart cut the check on this merge card short. " + againWords, At: now()})
+		f.saveItem(it)
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return
+	}
+	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
+	f.engine.Add(1)
+	go func() {
+		defer f.engine.Done()
+		for _, id := range ids {
+			f.finishRecheck(id, f.checkBranch(id), true)
+		}
+	}()
+}
+
+// finishRecheck puts a recheck's result on the task's open merge card. A
+// nil result is a check that did not end: it stays marked as stopped. After
+// a restart (again) the card is handled as a new merge card: auto mode may
+// answer it, and the run goes on when it does.
+func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
+	f.mu.Lock()
+	it := f.items[id]
+	if it == nil {
+		f.mu.Unlock()
+		return
+	}
+	it.Checking = false
+	if r == nil {
+		if f.isClosed() || it.CheckStopped {
+			it.CheckStopped = true // stopped by a restart
+		}
+	} else {
+		it.CheckStopped = false
+	}
+	d := it.pending()
+	if d != nil && d.Kind == "merge" {
+		d.Check = r
+	}
+	if again && r != nil && d != nil && d.Kind == "merge" && !d.Withdrawn && d.Answer == "" &&
+		(d.Gen == 0 || d.Gen == it.Gen) {
+		if f.autoAnswer(it, d) {
+			if it.Run != nil && it.Run.Paused == "decision" {
+				it.Run.Paused = ""
+				f.enqueue(id)
+			}
+		} else if it.Summary == againWords {
+			it.Summary = d.Question
+		}
+		f.saveState()
+	} else if again && it.Summary == againWords && d != nil {
+		it.Summary = d.Question
+	}
+	if d != nil && d.Kind == "merge" && d.To == "lead" && !d.Withdrawn && d.Answer == "" {
+		// The Lead asked for it: the new result is a turn of its own,
+		// so the card does not sit unsettled.
+		f.queueCardTurn(it, d)
+	}
+	f.saveItem(it)
+	f.mu.Unlock()
+	f.changed()
+	f.wakeEngine()
 }
 
 // ItemDiff lists a conversation's changed files with their diffs.
