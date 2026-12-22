@@ -162,3 +162,24 @@ func TestAStoppedTaskKeepsItsDoors(t *testing.T) {
 		}
 	}
 }
+
+// A stuck task whose run is finished sits in Done while still open: Run it
+// is refused, but Close ends it (T-100 review).
+func TestAStuckTaskInDoneCanStillBeClosed(t *testing.T) {
+	dir := builder2Team(t)
+	f := open(t, dir)
+	g := stage(t, dir, f, conv("T-1", "open", "Reopened by you.", &Run{Step: "done"}))
+	if l := laneOfTask(g, "T-1"); l != LaneDone {
+		t.Fatalf("lane %s", l)
+	}
+	if !hasBlock(item(t, g, "T-1"), "Press Close to end it; more work is a new task.") {
+		t.Error("the stuck line still offers Run it")
+	}
+	wantDone(t, "Run it", "T-1", g.Continue("T-1"))
+	if err := g.SetItemState("T-1", "done"); err != nil {
+		t.Fatal(err)
+	}
+	if it := item(t, g, "T-1"); it.State != "done" || it.Lane != LaneDone {
+		t.Fatalf("after Close: %s in %s", it.State, it.Lane)
+	}
+}

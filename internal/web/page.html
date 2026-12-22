@@ -1751,6 +1751,13 @@ async function boardMove(c, to, sure) {
 // doneForGood: a task in the Done lane is final (T-100), so it has no
 // Reopen or Run it; more work is a new task. A stopped one keeps them.
 function doneForGood(it) { return !!it && it.lane === 'done'; }
+// stateButton names the task's Stop, Close or Reopen button, or '' for
+// none: a finished task in Done has no Reopen, but one still open there (a
+// stuck one) keeps Close, so the owner can end it.
+function stateButton(it) {
+  if (it.state === 'done' && doneForGood(it)) return '';
+  return it.active ? 'Stop' : it.state === 'done' ? 'Reopen' : 'Close';
+}
 function moveMenu(c) {
   return h('select', { class: 'moveto', value: '', 'aria-label': 'Move ' + c.id + ' to another lane', onclick: () => {}, onchange: (ev) => { const to = ev.target.value; ev.target.value = ''; boardMove(c, to, false); } },
     h('option', { value: '' }, 'Move to'),
@@ -1901,7 +1908,7 @@ function centrePane(mem, lk) {
               editable && !editing ? h('button', { class: 'hv', title: 'Change the title and text before the task starts', onclick: () => editItem(it), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Edit') : null,
               renamable && !editing ? h('button', { class: 'hv', title: 'Change the title; the text stays as it is', onclick: () => editItem(it, true), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Rename') : null,
               isConv && it.run && it.run.paused === 'stopped' && it.state !== 'done' ? h('button', { class: 'hv', title: 'Go on where the run stopped', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Continue') : null,
-              isConv && !doneForGood(it) ? h('button', { class: 'hv', onclick: () => { if (it.state === 'done') { setItemState(it.id, 'open'); return; } if (it.active === 'running' && !confirm('Stop ' + it.id + '? The work so far stays on its branch.')) return; setItemState(it.id, 'done'); }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, it.active ? 'Stop' : it.state === 'done' ? 'Reopen' : 'Close') : null),
+              isConv && stateButton(it) ? h('button', { class: 'hv', onclick: () => { if (it.state === 'done') { setItemState(it.id, 'open'); return; } if (it.active === 'running' && !confirm('Stop ' + it.id + '? The work so far stays on its branch.')) return; setItemState(it.id, 'done'); }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, stateButton(it)) : null),
             editing ? editForm() : h('h1', { id: 'item-title', style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere' }, it.title),
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Branch ' + it.branch) : null,
             it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory(it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),

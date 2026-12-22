@@ -218,3 +218,15 @@ console.log([{ lane: 'done', state: 'done' }, { lane: 'stopped', state: 'done' }
 		t.Fatalf("got %s", got)
 	}
 }
+
+// The task's own button: a finished task in Done has none; a stuck one,
+// open in Done, keeps Close; a stopped one keeps Reopen (T-100 review).
+func TestTheStateButtonOfADoneTask(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "doneForGood") + fn(t, src, "stateButton") + `
+console.log([{ lane: 'done', state: 'done' }, { lane: 'done', state: 'open' }, { lane: 'stopped', state: 'done' }, { lane: 'building', state: 'open', active: 'running' }, { lane: 'waiting', state: 'open' }].map((it) => stateButton(it) || '-').join(','));
+`
+	if got := node(t, js); got != "-,Close,Reopen,Stop,Close" {
+		t.Fatalf("got %s", got)
+	}
+}
