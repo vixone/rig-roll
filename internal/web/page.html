@@ -14,6 +14,18 @@
 @font-face{font-family:'IBM Plex Sans';font-weight:600;font-style:normal;font-display:swap;src:url(/fonts/ibm-plex-sans-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:'JetBrains Mono';font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'JetBrains Mono';font-weight:500;font-style:normal;font-display:swap;src:url(/fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2')}
+/* The layers of the page, lowest first: the page's own content, the page's
+   popovers, the windows (Settings, the project switcher, New factory), the
+   error message. Every z-index on the page is one of these names, never a
+   number; layers_test.go checks it. A new popover gets a name below
+   --z-window. A window is a stacking context of its own, so a menu inside it
+   uses the same names and stays within that window. */
+:root{
+  --z-stick:1;--z-head:2; /* content: sticky headings, the Board's headers, link dots */
+  --z-panel:10;--z-menu:15;--z-ask:20;--z-wire:30;--z-hint:35;--z-pop:40;--z-topbar:50; /* popovers */
+  --z-window:100; /* the backdrop of a window */
+  --z-toast:200; /* the error message, readable over a window */
+}
 html,body{margin:0;background:#0B0F17;height:100%}
 *{scrollbar-width:thin;scrollbar-color:#2B3548 transparent}
 ::-webkit-scrollbar{width:10px;height:10px}
@@ -65,7 +77,7 @@ summary::-webkit-details-marker{display:none}
 .md .mdtable{overflow:auto;margin:0 0 .6em}.md table{border-collapse:collapse;font-size:.92em}
 .md th,.md td{border:1px solid #232C3D;padding:4px 8px;text-align:left}.md th{background:#0B0F17}
 .toast.ok{border-color:#4ADE80;background:#10251A;color:#86EFAC}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:640px;padding:10px 14px;border-radius:10px;border:1px solid #F87171;background:#2A1518;color:#FCA5A5;z-index:50;white-space:pre-wrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:640px;padding:10px 14px;border-radius:10px;border:1px solid #F87171;background:#2A1518;color:#FCA5A5;z-index:var(--z-toast);white-space:pre-wrap}
 select{background:#0B0F17;border:1px solid #334056;border-radius:8px;height:36px;padding:0 8px}
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
@@ -94,7 +106,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 @media (hover: none){.bcard select.moveto{opacity:1}.bcard .bage{visibility:hidden}.bcard .blate{display:block}}
 .bage.late{color:#FBBF24;font-weight:500}
 .blate{display:none;margin:4px 0 0;font-size:12px;color:#FBBF24}
-.blane>header{position:sticky;top:-16px;z-index:2;background:#0B0F17;padding:8px 4px 10px;margin-bottom:10px;border-bottom:1px solid #232C3D}
+.blane>header{position:sticky;top:-16px;z-index:var(--z-head);background:#0B0F17;padding:8px 4px 10px;margin-bottom:10px;border-bottom:1px solid #232C3D}
 .bfold{writing-mode:vertical-rl;width:44px;min-height:190px;border:1px solid #232C3D;border-radius:8px;background:#0E131D;color:#9AA6BA;font-size:13px;padding:12px 0;display:flex;align-items:center;gap:8px}
 .bfold:hover{color:#E6EBF4;border-color:#334056}
 /* The settings window (spec 2026-12-22-settings-window-design): a page is groups of rows, each row with its
@@ -1431,7 +1443,7 @@ function viewWire() {
   if (!d) return null;
   const s = document.createElementNS(SVGNS, 'svg');
   s.setAttribute('aria-hidden', 'true');
-  s.setAttribute('style', 'position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30');
+  s.setAttribute('style', 'position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: var(--z-wire)');
   const p = document.createElementNS(SVGNS, 'path');
   p.setAttribute('id', 'wire-line'); p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', CONN_ON);
   p.setAttribute('stroke-width', '2.5'); p.setAttribute('stroke-linecap', 'round');
@@ -1529,7 +1541,7 @@ async function saveTag() {
     toast('Linked ' + factoryName(tg.from) + ' to ' + factoryName(tg.to) + '.', true);
   } catch (e) { tg.busy = false; tg.error = linkErrorText(e); render(); }
 }
-const popBox = 'position: fixed; z-index: 40; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid #2B3548; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45)';
+const popBox = 'position: fixed; z-index: var(--z-pop); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid #2B3548; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45)';
 const popArea = 'width: 100%; box-sizing: border-box; min-height: 72px; resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px; line-height: 1.45';
 function viewTag() {
   const tg = S.tag, end = connMid(tg.to);
@@ -1592,7 +1604,7 @@ function viewLinkPop() {
 }
 // viewWireHint says what to do while a line waits for its other end.
 function viewWireHint() {
-  return h('div', { role: 'status', style: 'position: fixed; z-index: 35; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(251,191,36,.45); background: #131A27; font-size: 13px; color: #E6EBF4; box-shadow: 0 8px 24px rgba(0,0,0,.4)' },
+  return h('div', { role: 'status', style: 'position: fixed; z-index: var(--z-hint); left: 50%; bottom: 20px; transform: translateX(-50%); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(251,191,36,.45); background: #131A27; font-size: 13px; color: #E6EBF4; box-shadow: 0 8px 24px rgba(0,0,0,.4)' },
     'Linking from ' + factoryName(S.wire.from) + ': click the dot of the factory to pass work to, or move to it with Tab or the arrow keys and press Enter. Escape cancels.');
 }
 function viewLinking() {
@@ -1616,7 +1628,7 @@ function connector(f, colour) {
   return h('button', { class: 'conn', 'data-conn': f.id, 'aria-label': label, title: has && !w ? 'Links of ' + f.name + ' (drag to link again)' : 'Drag to another factory\'s dot to link them, or click here and then there',
     'aria-pressed': src ? 'true' : null, 'aria-haspopup': has && !w ? 'dialog' : null, 'aria-expanded': has && !w ? String(!!(S.linkPop && S.linkPop.fid === f.id)) : null,
     onpointerdown: (ev) => connDown(ev, f.id), onclick: (ev) => connClick(ev, f.id), onkeydown: (ev) => connKey(ev, f.id),
-    style: 'position: absolute; right: -11px; top: 50%; transform: translateY(-50%); z-index: 2; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; background: transparent; touch-action: none; cursor: crosshair' },
+    style: 'position: absolute; right: -11px; top: 50%; transform: translateY(-50%); z-index: var(--z-head); width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; background: transparent; touch-action: none; cursor: crosshair' },
     h('span', { 'aria-hidden': 'true', style: 'width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid ' + ring + '; background: ' + fill + (over ? '; box-shadow: 0 0 0 4px rgba(251,191,36,.3)' : '') + (colour && !src && !over ? '; box-shadow: 0 0 0 3px ' + colour + '33' : '') }));
 }
 function hubLead(fid) { const f = hubFactory(fid); const l = f && (f.members || []).find((m) => m.lead); return l ? l.name : ''; }
@@ -1883,7 +1895,7 @@ function boardAskBox() {
     if (!need) { focusAfterDraw('board-need'); return; }
     return boardMove(a.card, a.to, false, need);
   };
-  return h('div', { role: a.asksNeed ? 'dialog' : 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'board-ask-text', id: 'board-ask', style: 'position: absolute; left: 50%; top: 72px; transform: translateX(-50%); z-index: 20; width: min(460px, calc(100% - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 12px; border: 1px solid ' + (a.asksNeed ? '#334056' : 'rgba(251,191,36,.5)') + '; background: #131A27; box-shadow: 0 16px 40px rgba(0,0,0,.55)' },
+  return h('div', { role: a.asksNeed ? 'dialog' : 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'board-ask-text', id: 'board-ask', style: 'position: absolute; left: 50%; top: 72px; transform: translateX(-50%); z-index: var(--z-ask); width: min(460px, calc(100% - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 12px; border: 1px solid ' + (a.asksNeed ? '#334056' : 'rgba(251,191,36,.5)') + '; background: #131A27; box-shadow: 0 16px 40px rgba(0,0,0,.55)' },
     h('p', { id: 'board-ask-text', style: 'margin: 0; line-height: 1.5; overflow-wrap: anywhere' }, a.text),
     a.asksNeed ? h('input', { id: 'board-need', class: 'mono', type: 'text', value: a.need || '', placeholder: 'T-12', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Task it waits for, for example T-12',
       oninput: (ev) => { a.need = ev.target.value; },
@@ -1974,7 +1986,7 @@ function moreKey(ev, box) {
 function moreMenu(mem, name) {
   let k = 0;
   return h('div', { id: 'more-menu', role: 'menu', 'aria-label': 'More for ' + name, onkeydown: moreKey,
-    style: 'position: absolute; right: 8px; top: calc(100% + 4px); z-index: 15; width: 250px; max-width: calc(100% - 16px); box-sizing: border-box; display: flex; flex-direction: column; padding: 6px; border-radius: 9px; border: 1px solid #334056; background: #131A27; box-shadow: 0 10px 30px rgba(0,0,0,.45)' },
+    style: 'position: absolute; right: 8px; top: calc(100% + 4px); z-index: var(--z-menu); width: 250px; max-width: calc(100% - 16px); box-sizing: border-box; display: flex; flex-direction: column; padding: 6px; border-radius: 9px; border: 1px solid #334056; background: #131A27; box-shadow: 0 10px 30px rgba(0,0,0,.45)' },
     moreEntries(mem).map((e) => e === '-' ? h('div', { role: 'separator', style: 'height: 1px; margin: 5px 4px; background: #232C3D' })
       : h('button', { class: 'hv', role: 'menuitem', id: 'more-' + (k++), type: 'button', tabindex: '-1', 'aria-disabled': e.off ? 'true' : null, title: e.title || null, onclick: () => morePick(e),
         style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; color: ' + (e.off ? '#5B6678' : '#C3CCDA') + '; cursor: ' + (e.off ? 'default' : 'pointer') },
@@ -2000,7 +2012,7 @@ function boardView(mem, lk) {
   return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
     h('main', { id: 'board', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px; align-items: stretch' },
       cols ? boardLanes(cols, now) : h('p', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the board…')),
-    S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: 10; width: 400px; max-width: 100%; display: flex; flex-direction: column; border-left: 1px solid #334056; background: #0E131D; box-shadow: -12px 0 32px rgba(0,0,0,.5)' },
+    S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: var(--z-panel); width: 400px; max-width: 100%; display: flex; flex-direction: column; border-left: 1px solid #334056; background: #0E131D; box-shadow: -12px 0 32px rgba(0,0,0,.5)' },
       // Two rows, then the chat (T-112): the task, and the copy on it.
       h('div', { class: 'panel-row', 'data-row': 'task', style: 'display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
         h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA; padding-top: 6px' }, S.boardOpen),
@@ -2614,7 +2626,7 @@ function chatPane(mem, lk, full, board) {
 function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 function viewNewFactory() {
   const nf = S.nf, tpls = (S.hub && S.hub.templates) || [];
-  return h('div', { style: 'position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; background: rgba(4, 7, 12, 0.72); overflow: auto' },
+  return h('div', { style: 'position: absolute; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; background: rgba(4, 7, 12, 0.72); overflow: auto' },
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nf-title', style: 'width: 100%; max-width: 660px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
       h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
         h('h2', { id: 'nf-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'New factory'),
@@ -2701,7 +2713,7 @@ function viewSwitcher() {
   const facs = homeAll();
   const swf = hubFactory(S.swFid) || hubFactory(S.fid) || { members: [], name: '', project: '' };
   const items = swf.id === S.fid && S.fac ? S.fac.items : null;
-  return h('div', { style: 'position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 20px; background: rgba(4, 7, 12, 0.84); overflow: auto' },
+  return h('div', { style: 'position: absolute; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 20px; background: rgba(4, 7, 12, 0.84); overflow: auto' },
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sw-title', style: 'width: 100%; max-width: 1080px; box-sizing: border-box; display: flex; flex-wrap: wrap; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
       h('div', { style: 'flex: 1 1 240px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 6px; background: #101622; border-right: 1px solid #232C3D' },
         h('span', { style: 'font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA; padding: 4px 8px 8px' }, 'Factories'),
@@ -2773,7 +2785,7 @@ function viewSettings() {
   // The window has a fixed size; the list on the left and the title stay put
   // and only the content (#set-body) scrolls. On a narrow screen the list
   // folds into one button that names the page.
-  return h('div', { style: 'position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: hidden' },
+  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: hidden' },
     h('div', { class: 'setwin', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'set-title', style: 'width: min(1120px, 100%); height: min(820px, 100%); box-sizing: border-box; display: flex; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
       h('div', { class: 'setnav' + (S.navOpen ? ' open' : ''), style: 'flex: 0 0 228px; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; background: #101622; border-right: 1px solid #232C3D; overflow-y: auto' },
         h('button', { class: 'hv set-navtoggle', id: 'set-navtoggle', 'aria-expanded': String(!!S.navOpen), 'aria-label': 'Settings pages. Now: ' + hereLabel, onclick: () => { S.navOpen = !S.navOpen; render(); }, style: 'align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-weight: 500' },
@@ -2858,7 +2870,7 @@ function setPicker(o) {
       style: 'display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid ' + (open ? '#4A5870' : '#334056') + '; background: #0B0F17; text-align: left' },
       dot(cur[2]), h('span', { class: 'ellip', style: 'flex: 1; ' + face }, cur[1]), icon(I.down, 12, { sw: '2.2' })),
     open ? h('div', { class: 'set-pick-list', role: 'listbox', 'aria-label': o.label, onkeydown: pickKey,
-      style: 'position: absolute; z-index: 20; top: calc(100% + 4px); ' + (o.right ? 'right' : 'left') + ': 0; min-width: 100%; max-height: 264px; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 9px; border: 1px solid #4A5870; background: #161D2B; box-shadow: 0 10px 28px rgba(0, 0, 0, .5)' },
+      style: 'position: absolute; z-index: var(--z-ask); top: calc(100% + 4px); ' + (o.right ? 'right' : 'left') + ': 0; min-width: 100%; max-height: 264px; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 9px; border: 1px solid #4A5870; background: #161D2B; box-shadow: 0 10px 28px rgba(0, 0, 0, .5)' },
       o.options.map((x) => h('button', { type: 'button', class: 'hv', role: 'option', tabindex: '-1', 'aria-selected': String(x[0] === o.value), onclick: () => pick(x[0]),
         style: 'display: flex; align-items: center; gap: 8px; flex: none; height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: ' + (x[0] === o.value ? '#1B2435' : 'transparent') + '; text-align: left; white-space: nowrap; color: ' + (x[0] === o.value ? '#E6EBF4' : '#C3CCDA') },
         dot(x[2]), h('span', { style: 'flex: 1; ' + face }, x[1]),
@@ -3055,7 +3067,7 @@ function setTools(mem) {
       h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
         [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => h('button', { onclick: () => { S.toolView = x[0]; render(); }, 'aria-pressed': String(S.toolView === x[0]), style: 'height: 32px; padding: 0 12px; border: none; font-size: 13px; background: ' + (S.toolView === x[0] ? '#E6EBF4' : '#0B0F17') + '; color: ' + (S.toolView === x[0] ? '#0B0F17' : '#C3CCDA') }, x[1])))),
     groups.filter((g) => g[1].length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      h('span', { style: 'position: sticky; top: 0; z-index: 1; margin: 0 -4px; padding: 6px 4px; background: #131A27; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, g[0]),
+      h('span', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: #131A27; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, g[0]),
       S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px' },
         g[1].map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
           h('span', { class: 'mono ellip', style: 'font-size: 13px; min-width: 0; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name), sw(t))))
@@ -3354,7 +3366,7 @@ function setResults() {
   const rows = R.rows || [], T = R.totals || {}, n = T.tasks || 0;
   if (!rows.length) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'No task has ended yet. Each one that ends leaves a line here.');
   // The header row stays at the top of the scrolling content.
-  const th = (t, w, cls, corner) => h('th', { class: cls || null, style: 'position: sticky; top: 0; z-index: 1; width: ' + (w || 'auto') + '; text-align: left; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap' + (corner ? '; border-top-' + corner + '-radius: 9px' : '') }, t);
+  const th = (t, w, cls, corner) => h('th', { class: cls || null, style: 'position: sticky; top: 0; z-index: var(--z-stick); width: ' + (w || 'auto') + '; text-align: left; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap' + (corner ? '; border-top-' + corner + '-radius: 9px' : '') }, t);
   const td = (v, cls) => h('td', { class: 'mono ellip' + (cls ? ' ' + cls : ''), style: 'padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #232C3D' }, v);
   const chk = (c) => h('span', { style: 'color: ' + (c === 'passed' ? '#4ADE80' : c === 'failed' ? '#F87171' : '#9AA6BA') }, c);
   const open = S.resOpen || (S.resOpen = {});
@@ -3690,7 +3702,7 @@ function imageButton() {
   return h('div', { style: 'position: relative' },
     h('button', { class: 'hv', id: 'app-image', onclick: () => { S.appOpen = !S.appOpen; render(); }, 'aria-expanded': String(!!S.appOpen), title: DOCKER_UPDATE,
       style: 'display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid #334056; color: #9AA6BA; background: #101622' }, 'In Docker'),
-    S.appOpen ? h('div', { role: 'dialog', 'aria-label': 'rig-roll in Docker', style: 'position: absolute; right: 0; top: 38px; z-index: 50; width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
+    S.appOpen ? h('div', { role: 'dialog', 'aria-label': 'rig-roll in Docker', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
       h('div', { style: 'font-weight: 600' }, 'rig-roll in Docker'),
       h('div', { id: 'docker-update', style: 'font-size: 13px' }, 'Update by rebuilding the image: ', h('code', { class: 'mono', style: 'white-space: nowrap' }, 'git pull'), ', then ', h('code', { class: 'mono', style: 'white-space: nowrap' }, 'docker compose up --build'), '.'),
       h('div', { id: 'docker-browser', style: 'font-size: 12px; color: #9AA6BA' }, DOCKER_BROWSER),
@@ -3714,7 +3726,7 @@ function appButton() {
 function appPanel(a, busy) {
   const row = (k, v) => h('div', { style: 'display: flex; gap: 10px; font-size: 13px' }, h('span', { style: 'flex: 0 0 92px; color: #9AA6BA' }, k), h('span', { class: 'mono', style: 'flex: 1; min-width: 0; overflow-wrap: anywhere' }, v));
   const working = workingCount();
-  return h('div', { role: 'dialog', 'aria-label': 'Build and restart', style: 'position: absolute; right: 0; top: 38px; z-index: 50; width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
+  return h('div', { role: 'dialog', 'aria-label': 'Build and restart', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
     h('div', { style: 'font-weight: 600' }, 'Build and restart rig-roll'),
     a.error ? h('div', { style: 'font-size: 13px; color: #FBBF24' }, a.error) : null,
     row('Running', short(a.running && a.running.revision) + (a.running && a.running.modified ? ' with changes' : '')),
