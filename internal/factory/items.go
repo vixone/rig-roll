@@ -113,6 +113,9 @@ type Decision struct {
 	Auto       bool     `json:"auto,omitempty"` // auto mode answered it
 	// Withdrawn: the task was stopped and the card closed, not answered.
 	Withdrawn bool `json:"withdrawn,omitempty"`
+	// Failed marks a merge card opened because git refused the merge
+	// (mergefail.go): Yes tries again, Other sends it back to the Builder.
+	Failed bool `json:"failed,omitempty"`
 	// To is "lead" while the Lead holds a card in auto mode: a member's
 	// question, or a card rig-roll could not answer by itself that the Lead
 	// may (cardturn.go); empty when the card waits on the owner.
@@ -1137,6 +1140,9 @@ func (f *Factory) waiting() []Waiting {
 			switch d.Kind {
 			case "merge":
 				kind = "Merge"
+				if d.Failed {
+					kind = "Merge failed"
+				}
 			case "ask":
 				kind = "Question from " + f.memberName(d.From)
 			case "talk":

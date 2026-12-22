@@ -184,6 +184,8 @@ func (f *Factory) laneNow(it *Item) string {
 				return cur
 			}
 			return LaneOwner
+		case c.Failed:
+			return LaneMerging // git refused the merge: it stays in Merging, whoever holds the card (mergefail.go)
 		case c.To == "lead":
 			return LaneLead // held for the Lead in auto mode (cardturn.go)
 		case c.Kind == "merge":

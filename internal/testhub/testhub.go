@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"rigroll/internal/worktree"
 )
 
 // Folder is the test hub's folder inside a worktree. It is never committed.
@@ -84,7 +86,9 @@ func same(a, b string) bool {
 // anything that points at the owner's hub, with the test hub's settings.
 func env(extra ...string) []string {
 	var out []string
-	for _, kv := range os.Environ() {
+	// worktree.Env drops GIT_DIR and the like, so the scratch project's
+	// git init cannot write to the worktree's shared .git/config.
+	for _, kv := range worktree.Env() {
 		if strings.HasPrefix(kv, "RIGROLL_") || strings.HasPrefix(kv, "FAKEPI_") {
 			continue
 		}

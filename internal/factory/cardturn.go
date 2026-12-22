@@ -90,6 +90,16 @@ func (f *Factory) cardPrompt(it *Item, d *Decision) string {
 			b.WriteString("- " + e + "\n")
 		}
 	}
+	if d.Failed {
+		// A merge git refused (mergefail.go): no check to read.
+		fmt.Fprintf(&b, "\nGit refused the merge, so nothing was merged and the branch is kept. You can:\n")
+		fmt.Fprintf(&b, "- try again once what git said is fixed (or it was passing): team_card action answer, card %s, answer yes.\n", d.ID)
+		fmt.Fprintf(&b, "- send the task back to the Builder: team_card action answer, card %s, answer other, text saying what to fix.\n", d.ID)
+		fmt.Fprintf(&b, "- say No: team_card action answer, card %s, answer no. It is not merged and its branch is kept.\n", d.ID)
+		fmt.Fprintf(&b, "- hand it to the owner: team_card action pass, card %s, with a reason the owner reads, when only the owner can fix it (a setting in the owner's checkout).\n", d.ID)
+		b.WriteString("Settle it now.")
+		return b.String()
+	}
 	merge := d.Kind == "merge"
 	if merge {
 		b.WriteString("\n" + checkWordsOf(it, d, f.st.Config.Check) + "\n")

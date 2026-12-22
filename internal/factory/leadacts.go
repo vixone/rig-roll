@@ -49,12 +49,14 @@ func (f *Factory) leadMayAnswer(d *Decision, answer string, any bool) error {
 	case d.Kind == "approve":
 		return errors.New("This card asks the owner to approve something you asked for. Only the owner answers it; you are told when they do.")
 	case !any:
-		if d.Kind != "ask" || d.To != "lead" {
+		if d.Kind != "ask" && !(d.Kind == "merge" && d.Failed) || d.To != "lead" {
 			return errors.New("This card is not waiting on the Lead. To answer it for the owner anyway, use team_card (action answer, with a reason).")
 		}
 	case d.Kind == "spend" && !f.st.Config.LeadFree[ActMoney]:
 		return errors.New("This card is about the daily spend limit, which stays the owner's: only the owner answers it. The owner can let you with \"Change the daily limit and the slow-down point\" under \"The Lead may do without asking\" in Settings.")
-	case d.Kind == "merge" && answer == "yes" && !f.st.Config.LeadFree[ActMerge]:
+	case d.Kind == "merge" && answer == "yes" && !d.Failed && !f.st.Config.LeadFree[ActMerge]:
+		// Yes on a failed merge card only tries again a merge already
+		// approved.
 		return errors.New("Yes on a merge card changes the owner's checkout, so it stays the owner's; auto mode says Yes by itself when the check passed and the branch does not go into main. You may say No or Other. The owner can let you with \"Say Yes on merge cards\" under \"The Lead may do without asking\" in Settings.")
 	case d.Kind == "link" && !f.st.Config.LeadFree[ActLinks]:
 		return errors.New("This card passes work on to another team, which stays the owner's: only the owner answers it. The owner can let you with \"Links to other teams\" under \"The Lead may do without asking\" in Settings.")
