@@ -121,6 +121,8 @@ This clone is then mounted at `/rig-roll` (make the factory on `/rig-roll` with 
 
 `go test` also builds and vets rig-roll for Linux, Windows and macOS (amd64, arm64); `go test -short` skips that.
 
+A package with many tests runs them in several copies of its test program side by side (half your processors, at most 8). `RIGROLL_TEST_PROCS=1 go test ./...` runs them one after another, and another number sets the copies. Tests also skip the flush to disk on every save (`RIGROLL_NO_SYNC`); a hub that runs for real never does.
+
 `scripts/linux-test.sh` runs the tests in a Linux container with Node (needs Docker); any arguments go to `go test`.
 
 To see new work, build again, then run `rig-roll stop` and `rig-roll up`. The running server keeps using the old program until you restart it. Work done on a branch shows only after it is merged into the branch you build from.
