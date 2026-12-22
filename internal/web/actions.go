@@ -315,7 +315,7 @@ func init() {
 					return "changed " + c.name() + "'s lowest and highest"
 				}
 				return fmt.Sprintf("set %s's lowest to %d and highest to %d", c.name(), *c.a.Lowest, *c.a.Highest)
-			}, Undo: "Team size settings set them back"},
+			}, Undo: "Settings, Members sets them back"},
 		{Name: "seat.send_now", Tool: "team_seat", Verb: "send_now", Route: "POST /api/f/{id}/waiting/{wait}/now", Say: "give a waiting message to a copy now",
 			run: func(c *actCtx) (string, error) {
 				if err := c.f.SendNow(c.a.Wait, c.a.Copy); err != nil {
@@ -388,7 +388,7 @@ func init() {
 			run: func(c *actCtx) (string, error) { return c.f.LeadAnswer(c.a.Card, c.a.Answer, c.a.Text, c.a.Confirm) },
 			did: func(c *actCtx) string { return "answered " + c.a.Card + ": " + firstOf(c.a.Text, c.a.Answer) }},
 		{Name: "card.pass", Tool: "team_card", Verb: "pass", Say: "pass a card on to the owner",
-			run: func(c *actCtx) (string, error) { return c.f.LeadPass(c.a.Card) },
+			run: func(c *actCtx) (string, error) { return c.f.LeadPass(c.a.Card, c.reason()) },
 			did: func(c *actCtx) string { return "passed " + c.a.Card + " on to you" }},
 
 		// --- the team's settings ---
@@ -938,7 +938,7 @@ func capital(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// readLimit is the most lines or rows one team_read gives: the Team size
+// readLimit is the most lines or rows one team_read gives: the Scaling
 // log keeps no more than that.
 const readLimit = 200
 
@@ -1021,7 +1021,7 @@ func seatInFull(f *factory.Factory, member string) (map[string]any, error) {
 }
 
 // shortScale is the scale part of team_read: per seat its size and what
-// holds it, then the newest limit lines of the Team size log.
+// holds it, then the newest limit lines of the Scaling log.
 func shortScale(v factory.ScaleView, limit int) map[string]any {
 	holds := map[string]factory.ScaleHold{}
 	for _, h := range v.Holds {
@@ -1093,7 +1093,7 @@ func shortTasks(f *factory.Factory) map[string]any {
 
 // teamRead is the team as the owner's page shows it at a glance, for the
 // Lead: every part short. member with what team gives one seat in full,
-// limit more Team size lines or results rows; period the Flow page's
+// limit more Scaling lines or results rows; period the Flow page's
 // period (today, 7d or all) with what flow.
 func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, period string) (string, error) {
 	what = strings.ToLower(strings.TrimSpace(what))

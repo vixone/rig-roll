@@ -88,7 +88,7 @@ func TestAStartedTaskGoesBeforeNewOnes(t *testing.T) {
 	}
 }
 
-// task_list, the page's list and Team size say the same about every task,
+// task_list, the page's list and Scaling say the same about every task,
 // from one source, and a started task is never "in line".
 func TestTaskListPageAndTeamSizeAgree(t *testing.T) {
 	running := task71("T-1", "work")
@@ -119,14 +119,14 @@ func TestTaskListPageAndTeamSizeAgree(t *testing.T) {
 	list := f.QueueList()
 	view := f.Scale()
 	if len(view.Tasks) != len(places) {
-		t.Fatalf("Team size tasks %+v", view.Tasks)
+		t.Fatalf("Scaling tasks %+v", view.Tasks)
 	}
 	for i, p := range places {
 		if p.Phase != want[p.ID] {
 			t.Fatalf("%s is %s, want %s", p.ID, p.Phase, want[p.ID])
 		}
 		if view.Tasks[i] != p {
-			t.Fatalf("Team size says %+v, places %+v", view.Tasks[i], p)
+			t.Fatalf("Scaling says %+v, places %+v", view.Tasks[i], p)
 		}
 		f.mu.Lock()
 		s := f.summaryOf(f.items[p.ID])

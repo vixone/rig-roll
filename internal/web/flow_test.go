@@ -79,7 +79,7 @@ function lead() { return 'lead'; } function openItem(m, id) { opened.push(m + ' 
 // standing longest.
 func TestTheFlowPageShowsEveryPart(t *testing.T) {
 	src := pageScript(t)
-	if !strings.Contains(src, "['results', 'Results'], ['flow', 'Flow'], ['log',") || !strings.Contains(src, "case 'flow': return { body: setFlow() };") {
+	if !strings.Contains(src, "[['results', 'Results'], ['flow', 'Flow'], ['log', 'Decisions log']]") || !strings.Contains(src, "case 'flow': return { body: setFlow() };") {
 		t.Fatal("no Flow tab beside Results")
 	}
 	js := flowJS(t) + `
