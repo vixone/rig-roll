@@ -444,7 +444,10 @@ folder that rig-roll imports, it is "Other files … left out"
 ### 2.2 Rules the spec's text states with MUST or SHOULD
 
 `grep -nE '\b(MUST|SHOULD)\b'` finds them only in `SPEC.md`; `docs/*.md` has
-none. One row per rule; a line with two separate rules has two rows.
+none. One row per rule; a line with several separate rules has one row
+for each, and the row says which part of the line it covers. 60 rows:
+R1–R51 in line order, then R52–R60 for further rules on lines already
+named above.
 
 | # | Rule (`SPEC.md` line) | What rig-roll does | rig-roll evidence |
 | --- | --- | --- | --- |
@@ -456,15 +459,15 @@ none. One row per rule; a line with two separate rules has two rows.
 | R6 | §3 l.65: the file MUST open with `---` and have a closing fence | Checked. | `ofs/decode.go:81-101` |
 | R7 | §3 l.71: parsers SHOULD normalise line endings | Done. | `ofs/decode.go:71`, `:78` |
 | R8 | §4.1 l.103: a runtime MUST report an error if it cannot resolve a reference | Load refuses `extends` (not in 0.1). Import writes one "left out" line and goes on: a report, not an error. | `ofs/import.go:348-356`, `:690`; probe §4.3 |
-| R9 | §4.1 l.116: a new configuration MUST fail if a Warp hosted reference cannot be resolved | Same as R8: the blueprint (or worker base) is dropped with a line. | `ofs/import.go:268-270`, `:348-351` |
+| R9 | §4.1 l.116, first half: a new configuration MUST fail if a Warp hosted reference cannot be resolved | Same as R8: the blueprint (or worker base) is dropped with a line. | `ofs/import.go:268-270`, `:348-351` |
 | R10 | §4.1 l.134: an import alias MUST be space-free and not `warp`/`team` | Not checked: imports are never read. | `ofs/ofs.go:272-304` |
 | R11 | §4.1 l.151: aliases, bundle names and settings names MUST be space-free | Not checked: never read. | same |
 | R12 | §4 hooks l.169: a runtime MUST append the factory-level list after the worker's | Not done: hooks are refused at load or dropped at import. | probe §4.3 |
 | R13 | §4 hooks l.170: a runtime that supports hooks MUST document its formats | Not applicable: rig-roll supports none. | — |
-| R14 | §4 hooks l.171: `path` with `repository` MUST be relative, `/`, no `..`; the repository MUST be attached | Not checked (0.2.0 not loaded). | — |
-| R15 | §4 hooks l.172: a referenced repository MUST be prepared unless `allowDeferred` | Not done. | — |
+| R14 | §4 hooks l.171, the `repository` part: `path` with `repository` MUST be relative, `/`, no `..`; the repository MUST be attached (absolute path and trust: R52, R53) | Not checked (0.2.0 not loaded). | — |
+| R15 | §4 hooks l.172, first sentence: a referenced repository MUST be prepared unless `allowDeferred` (loading before use: R54) | Not done. | — |
 | R16 | §4 hooks l.173: a runtime that cannot enforce the hooks MUST reject the configuration for the run | **Not done.** Load refuses a 0.2.0 folder, but Import converts it, drops the hooks with one line, and the team runs. | probe §4.3; `ofs/import.go:689` |
-| R17 | §4 hooks l.174: a strict source that cannot load MUST stop the run | Not done (same path as R16). | same |
+| R17 | §4 hooks l.174, first sentence: a strict source that cannot load MUST stop the run (the rest of the line: R55–R57) | Not done (same path as R16). | same |
 | R18 | §4 hooks l.175: an unanswered hook approval MUST deny | Not applicable. | — |
 | R19 | §5.1 l.184: with several forges every repository MUST declare `codeForge` | Checked. | `ofs/validate.go:193-199` |
 | R20 | §5.1 l.186: every `requiredRepos` entry MUST match a declared repository | Checked. | `ofs/validate.go:206-224` |
@@ -481,7 +484,7 @@ none. One row per rule; a line with two separate rules has two rows.
 | R31 | §5.3 l.221: the foreman MUST NOT be staffed inside a nested scope | Checked. | `ofs/validate.go:296-298` |
 | R32 | §5.3 l.222: `start.to` targets MUST be siblings, never `end` | Checked. | `ofs/validate.go:306-316` |
 | R33 | §5.3 l.224: `end` MUST be reachable from `start` in every scope | Checked. | `ofs/validate.go:320-342` |
-| R34 | §5.3 l.231: the expanded graph MUST meet the usual rules; cyclic `extends` MUST be rejected | Not applicable: nothing is expanded. | — |
+| R34 | §5.3 l.231: the expanded graph MUST meet the usual rules; cyclic `extends` MUST be rejected (name collisions: R58) | Not applicable: nothing is expanded. | — |
 | R35 | §5.4 l.246: an automation MUST declare a trigger | Checked (0.1 schema requires `triggers`). | `ofs/schemas/automation.schema.json` `required` |
 | R36 | §5.4 l.248: a stage-targeted automation MUST name an existing stage | Checked. | `ofs/resources.go:49`; `ofs/validate.go:168-172` |
 | R37 | §5.4 l.248: a stage-targeted automation MUST NOT set per-run overrides | Checked. | `ofs/resources.go:51-57` |
@@ -493,12 +496,21 @@ none. One row per rule; a line with two separate rules has two rows.
 | R43 | §5.6 l.262: `deliveryIdHeader` MUST be a valid header name | Checked. | `ofs/resources.go:79-83` |
 | R44 | §5.6 l.262: `deliveryIdHeader` MUST NOT name a credential header | Checked (fixed list). | `ofs/resources.go:84-88` |
 | R45 | §5.7 l.265: a scorer's body MUST be non-empty | Checked. | `ofs/decode.go:102-104` |
-| R46 | §5.7 l.266: a scorer MUST target exactly one of workers, stages, `scopeMode: task` | Checked (schema `oneOf`; names exist). | `ofs/resources.go:97-102` |
+| R46 | §5.7 l.266, first sentence: a scorer MUST target exactly one of workers, stages, `scopeMode: task` (the `extends` case: R60) | Checked (schema `oneOf`; names exist). | `ofs/resources.go:97-102` |
 | R47 | §5.7 l.267: scorer `name` MUST be unique | Checked. | `ofs/resources.go:93-95`, `:178-184` |
 | R48 | §5.7 l.268: labels: at least 2, unique values, one passing and one failing | Checked. | `ofs/resources.go:104-122` |
 | R49 | §5.8 l.272: a suite MUST have a unique `name` and one target | Checked. | `ofs/resources.go:144-149` |
 | R50 | §5.8 l.273: every listed task MUST have a file, every file MUST be listed once | Checked. | `ofs/resources.go:31-37`, `:151-163` |
 | R51 | §5.8 l.274: configuration workers MUST exist; names MUST be unique | Checked. | `ofs/resources.go:164-175` |
+| R52 | §4 hooks l.171: without `repository`, `path` MUST be absolute for the runner's OS | Not checked: hooks are refused at load (0.1 schema) or left out at import, so no `path` is read. | probe §4.3 |
+| R53 | §4 hooks l.171: runtimes MUST apply their source-trust and execution permissions | Not applicable: rig-roll runs no hook scripts. | probe §4.3 |
+| R54 | §4 hooks l.172: hooks of a deferred repository MUST be loaded before the worker uses the checkout | Not done (no hooks are loaded at all). | same |
+| R55 | §4 hooks l.174: a non-strict source that cannot load MUST produce a diagnostic | Not done: hooks are never loaded, so no source fails; import gives one "Hooks … left out" line for all of them. | `ofs/import.go:689` |
+| R56 | §4 hooks l.174: when a loaded hook errors, times out or answers wrongly, a strict source MUST deny the action | Not applicable: no hook runs. | — |
+| R57 | §4 hooks l.174: an allow result MUST NOT override a denial | Not applicable: no hook runs. | — |
+| R58 | §5.3 l.231: a name collision between imported and local stages is an error | Not applicable: imported scopes are refused at load and the whole blueprint is left out at import, so nothing is merged. | `ofs/import.go:353-356` |
+| R59 | §4.1 l.116, second half: a new configuration MUST fail if the resolved factory is invalid | Not applicable for shared parts (never resolved). For the folder itself, import refuses to write a result that fails Load. | `ofs/import.go:122-125` |
+| R60 | §5.7 l.266, second sentence: even when extending, at most one target field may be declared | Not applicable: scorer `extends` is refused by the 0.1 schema; an imported scorer is left out. | `ofs/schemas/scorer.schema.json` (no `extends`); `ofs/import.go:750` |
 
 ### 2.3 What the spec says about running, without MUST
 
