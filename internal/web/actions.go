@@ -115,6 +115,8 @@ type actCtx struct {
 	a *actArgs
 	// approved: the owner said Yes on its approve card.
 	approved bool
+	// back: the check asked for did not run; the task went back to its Builder.
+	back bool
 }
 
 func (c *actCtx) lead() string { return c.f.Lead() }
@@ -384,12 +386,21 @@ func init() {
 			}},
 		{Name: "task.recheck", Tool: "team_task", Verb: "recheck", Route: "POST /api/f/{id}/items/{item}/check", Say: "run the check on a task's branch again",
 			run: func(c *actCtx) (string, error) {
-				if err := c.f.Recheck(strings.TrimSpace(c.a.ID)); err != nil {
+				var err error
+				if c.back, err = c.f.Recheck(strings.TrimSpace(c.a.ID)); err != nil {
 					return "", err
+				}
+				if c.back {
+					return "No check ran: the branch " + c.a.ID + " merges into moved on and clashes with it. " + c.a.ID + " went back to its Builder, and its merge card is closed.", nil
 				}
 				return "The check runs again on " + c.a.ID + ".", nil
 			},
-			did: func(c *actCtx) string { return "ran the check again on " + c.a.ID }},
+			did: func(c *actCtx) string {
+				if c.back {
+					return "asked for the check again on " + c.a.ID + ", which clashes with newer work and went back to its Builder"
+				}
+				return "ran the check again on " + c.a.ID
+			}},
 
 		// --- cards ---
 		{Name: "card.answer", Tool: "team_card", Verb: "answer", Route: "POST /api/f/{id}/decisions/{d}", Say: "answer any open card, whoever raised it",

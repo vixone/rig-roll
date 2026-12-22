@@ -888,6 +888,9 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	}
 	if d.Withdrawn {
 		f.mu.Unlock()
+		if d.By == "rig-roll" && d.Text != "" {
+			return errors.New("This card was closed: " + d.Text + ".")
+		}
 		return errors.New("This card was closed when its task was stopped.")
 	}
 	if runKinds[d.Kind] && d.Gen != 0 && it.Kind == "conversation" && d.Gen != it.Gen {
