@@ -1086,7 +1086,9 @@ function ownerSign(f) {
   return h('button', { class: 'hv ellip', id: 'owner-sign', title: 'Open ' + f.pillItem, onclick: () => openItem(who, f.pillItem), style: 'max-width: 360px; height: 30px; padding: 0 12px; border: 1px solid rgba(251,191,36,.45); border-radius: 999px; font-size: 13px; font-weight: 600; color: #FBBF24; background: rgba(251,191,36,.12); font-family: inherit; cursor: pointer' }, text);
 }
 function openItem(member, item) { showColumns(); S.reveal = item; S.open[member] = item; pickMember(member); }
-function pickMember(name) { if (name !== S.m && promptKeep()) return; S.toBottom = true; S.m = name; S.filter = 'all'; S.otherOpen = false; S.edit = null; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(); render(); }
+// pickMember chooses a member. On the Board it goes to the Tasks view with
+// that member, closing the board's panel and question; Back returns to it.
+function pickMember(name) { if (name !== S.m && promptKeep()) return; const fromBoard = S.mode === 'board'; if (fromBoard) { S.mode = 'tasks'; S.boardOpen = ''; S.boardAsk = null; } S.toBottom = true; S.m = name; S.filter = 'all'; S.otherOpen = false; S.edit = null; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(fromBoard); render(); }
 function pickItem(id) { S.toBottom = true; S.open[S.m] = id; S.otherOpen = false; S.edit = null; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
 
 // ---------- hotkeys ----------
