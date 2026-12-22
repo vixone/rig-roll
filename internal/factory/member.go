@@ -212,6 +212,7 @@ func (m *Member) ensure() error {
 		m.closing = true
 		m.mu.Unlock()
 		p.Stop(10 * time.Second)
+		m.exited(p) // as in shutdown
 	}
 	err := m.start()
 	m.f.noteStart(m, err)
@@ -486,6 +487,10 @@ func (m *Member) shutdown() {
 	m.mu.Unlock()
 	if p != nil {
 		p.Stop(10 * time.Second)
+		// The Pi has ended: clear it now, not only when the goroutine that
+		// waits on it in start gets to it, so whoever stopped it never sees
+		// it still running (exited does its work once).
+		m.exited(p)
 	}
 }
 

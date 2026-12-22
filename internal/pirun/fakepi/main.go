@@ -193,7 +193,11 @@ func main() {
 		os.MkdirAll(sessDir, 0o755)
 		cwd, _ := os.Getwd()
 		b, _ := json.Marshal(map[string]any{"args": record, "env": os.Getenv("RIGROLL_MEMBER"), "cwd": cwd})
-		os.WriteFile(filepath.Join(sessDir, "fake_"+sessID+".args.json"), b, 0o644)
+		// Written whole under another name and then renamed, so a test that
+		// waits for the file never reads it half written.
+		argsPath := filepath.Join(sessDir, "fake_"+sessID+".args.json")
+		os.WriteFile(argsPath+".tmp", b, 0o644)
+		os.Rename(argsPath+".tmp", argsPath)
 		if b, err := os.ReadFile(sessPath()); err == nil {
 			json.Unmarshal(b, &sess)
 		}

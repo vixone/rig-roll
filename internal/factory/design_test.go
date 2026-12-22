@@ -95,6 +95,19 @@ func openTeam(t *testing.T, dir string) *Factory {
 	return f
 }
 
+// hello says hello to each member in its own chat, so its Pi starts on its
+// chat session. To the Lead it opens no task: a task would start the
+// blueprint, and its stages would take the other members onto the task's
+// sessions, where piArgs does not look.
+func hello(t *testing.T, f *Factory, members ...string) {
+	t.Helper()
+	for _, m := range members {
+		if _, err := f.SayWith(m, "hello", "", nil, false); err != nil {
+			t.Fatalf("hello to %s: %v", m, err)
+		}
+	}
+}
+
 // piArgs waits for a member's Pi to start and gives its arguments.
 func piArgs(t *testing.T, dir, m string) string {
 	t.Helper()
@@ -103,7 +116,7 @@ func piArgs(t *testing.T, dir, m string) string {
 	waitFor(t, m+" started", func() bool {
 		var err error
 		b, err = os.ReadFile(p)
-		return err == nil
+		return err == nil && len(b) > 0
 	})
 	return string(b)
 }
@@ -116,9 +129,7 @@ func TestDesignGoesOnlyToTheRoleThatAsksForIt(t *testing.T) {
 	pitest.Use(t)
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
-	f.Say("lead", "hello", "")
-	f.Say("builder", "hello", "")
-	f.Say("analyst", "hello", "")
+	hello(t, f, "lead", "builder", "analyst")
 	lead := piArgs(t, dir, "lead")
 	if !strings.Contains(lead, `"--skill","`+skill+`"`) || !strings.Contains(lead, ",git_view,design") {
 		t.Fatalf("the Lead's args: %s", lead)
@@ -159,7 +170,7 @@ func TestTheDesignSwitchSurvivesARestart(t *testing.T) {
 	}
 	f.Close()
 	g := openTeam(t, dir)
-	g.Say("lead", "hello", "")
+	hello(t, g, "lead")
 	if a := piArgs(t, dir, "lead"); strings.Contains(a, skill) {
 		t.Fatalf("the skill came back after a restart: %s", a)
 	}
@@ -171,7 +182,7 @@ func TestTheDesignSwitchSurvivesARestart(t *testing.T) {
 	os.Remove(filepath.Join(dir, ".rig-roll", "sessions", "fake_test-lead.args.json"))
 	h := openTeam(t, dir)
 	t.Cleanup(h.Close)
-	h.Say("lead", "hello", "")
+	hello(t, h, "lead")
 	a := piArgs(t, dir, "lead")
 	if strings.Contains(a, skill) || !strings.Contains(a, `"--exclude-tools","design"`) {
 		t.Fatalf("with design off after a restart: %s", a)
@@ -193,7 +204,7 @@ func TestAMissingImpeccableIsSaidPlainly(t *testing.T) {
 	pitest.Use(t)
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
-	f.Say("lead", "hello", "")
+	hello(t, f, "lead")
 	if a := piArgs(t, dir, "lead"); strings.Contains(a, "--skill") || !strings.Contains(a, "design") {
 		t.Fatalf("the Lead's args: %s", a)
 	}
