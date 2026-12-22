@@ -114,6 +114,9 @@ type State struct {
 	// Told are the cards waiting on the owner that the Lead was told of,
 	// by card id (stuck.go, leadCardsLine).
 	Told map[string]bool `json:"told,omitempty"`
+	// Clashes are the pairs of open tasks the Lead was told change the
+	// same files, by "T-1 T-2" (older first), with the files told (clash.go).
+	Clashes map[string][]string `json:"clashes,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
