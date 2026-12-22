@@ -355,20 +355,8 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request) {
 		Marks               []int // [image-N] per file, 0 for none; nil from an older page
 		New                 bool
 		Later               bool // a new task goes to the Backlog, not in line
-		ToLead              bool // a reply in a task: to the Lead although a member works on it
 	}
 	if !read(w, r, &in) {
-		return
-	}
-	if in.About != "" && in.Member == f.Lead() {
-		// The reply box of a task on the Lead's tab: it goes to whoever
-		// works on the task now, else to the Lead.
-		to, err := f.ReplyMarked(in.About, in.Text, in.Files, in.Marks, in.ToLead)
-		if err != nil {
-			fail(w, http.StatusConflict, err)
-			return
-		}
-		reply(w, 200, map[string]string{"item": "", "to": to})
 		return
 	}
 	var id string

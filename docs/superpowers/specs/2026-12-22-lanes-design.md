@@ -196,9 +196,8 @@ nothing is done twice.
   clash.go stay; they call `move` instead of setting steps.
 - T-73 (the brief, step size, kind "brief"): builds on unchanged; the
   brief turn is the first `lead` move from `waiting`.
-- T-74 (`Reply`/`replyCopy`): changes a little: `replyCopy` reads
-  `LaneOwner` (the copy in a work lane, else the Lead) instead of the busy
-  map.
+- T-74 (`Reply`/`replyCopy`): removed by T-134 with the box under an open
+  task.
 
 ## 7. Moving the live team over
 

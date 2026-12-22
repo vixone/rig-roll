@@ -129,7 +129,6 @@ func TestEveryOtherDoorOfADoneTaskIsShut(t *testing.T) {
 			{"team_task reopen", func() error { return f.SetItemStateBy(id, "open", "the Lead", "more to do") }},
 			{"message to the Lead", func() error { _, err := f.SayWith(f.Lead(), "One more thing", id, nil, false); return err }},
 			{"message to a builder", func() error { _, err := f.SayWith("builder", "One more thing", id, nil, false); return err }},
-			{"reply in the task", func() error { _, err := f.Reply(id, "One more thing", nil, false); return err }},
 			{"Continue", func() error { return f.Continue(id) }},
 		}
 		for _, d := range doors {
