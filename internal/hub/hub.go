@@ -372,6 +372,22 @@ type CreateRequest struct {
 	Project  string `json:"project"`
 	Template string `json:"template"`
 	SpecDir  string `json:"specDir"`
+	// WithoutHooks is the owner's word that SpecDir may be imported without
+	// its hooks, which rig-roll does not run.
+	WithoutHooks bool `json:"withoutHooks,omitempty"`
+}
+
+// HooksError stops an import of a folder with hooks. The same request with
+// WithoutHooks goes on.
+type HooksError struct {
+	Dir   string
+	Hooks []string // one plain sentence per hook, its file first
+}
+
+func (e *HooksError) Error() string {
+	return "No team was made, because the folder " + e.Dir + " has hooks:\n" +
+		strings.Join(e.Hooks, "\n") +
+		"\nThe team can work without them, but then nothing does what they are there for. If that is fine, import without these hooks: with the button on the page, or with --without-hooks on the command line."
 }
 
 // Created is the answer to a create.
@@ -428,7 +444,7 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 		}
 		// A definition rig-roll cannot run is refused before anything is
 		// written into the project or a team is registered.
-		if err := checkImport(src); err != nil {
+		if err := checkImport(src, req.WithoutHooks); err != nil {
 			return nil, err
 		}
 		home := filepath.Dir(def)
@@ -436,12 +452,12 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 		if err := os.MkdirAll(home, 0o755); err != nil {
 			return nil, err
 		}
-		rep, err := ofs.Import(src, def)
+		rep, err := importTo(src, def, req.WithoutHooks)
 		if err != nil {
 			if os.IsNotExist(statErr) {
 				os.Remove(home) // Leave the project as it was; Remove keeps a folder that is not empty.
 			}
-			return nil, fmt.Errorf("The factory's definition could not be made from %s: %w", src, err)
+			return nil, err
 		}
 		out.Dropped = rep.Dropped
 	}
@@ -476,17 +492,38 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 	return out, nil
 }
 
+// importTo imports src into dst and says in the owner's words why it cannot.
+func importTo(src, dst string, withoutHooks bool) (*ofs.ImportReport, error) {
+	do := ofs.Import
+	if withoutHooks {
+		do = ofs.ImportWithoutHooks
+	}
+	rep, err := do(src, dst)
+	var inv *ofs.InvalidError
+	if errors.As(err, &inv) && inv.HooksOnly() {
+		stop := &HooksError{Dir: src}
+		for _, p := range inv.Problems {
+			stop.Hooks = append(stop.Hooks, p.File+": "+p.Message)
+		}
+		return nil, stop
+	}
+	if err != nil {
+		return nil, fmt.Errorf("The factory's definition could not be made from %s: %w", src, err)
+	}
+	return rep, nil
+}
+
 // checkImport converts src into a scratch folder and runs the check that
 // opening a team runs, so a team that could never start is not made.
-func checkImport(src string) error {
+func checkImport(src string, withoutHooks bool) error {
 	tmp, err := os.MkdirTemp("", "rigroll-import-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(tmp)
 	dir := filepath.Join(tmp, "factory")
-	if _, err := ofs.Import(src, dir); err != nil {
-		return fmt.Errorf("The factory's definition could not be made from %s: %w", src, err)
+	if _, err := importTo(src, dir, withoutHooks); err != nil {
+		return err
 	}
 	d, err := ofs.Load(dir)
 	if err != nil {

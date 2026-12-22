@@ -21,6 +21,9 @@ import (
 type Problem struct {
 	File    string // Relative to the factory root; empty for a tree-wide error.
 	Message string
+	// Hook is the setting a hook stands in, such as "hooks" or
+	// "workerDefaults.hooks"; empty when the problem is not a hook.
+	Hook string
 }
 
 // InvalidError lists the problems that prevented loading a factory.
@@ -31,8 +34,23 @@ type InvalidError struct {
 	Unsupported bool
 }
 
+// HooksOnly: the folder is refused for its hooks and nothing else, so
+// ImportWithoutHooks can still take it.
+func (e *InvalidError) HooksOnly() bool {
+	for _, p := range e.Problems {
+		if p.Hook == "" {
+			return false
+		}
+	}
+	return e.Unsupported && len(e.Problems) != 0
+}
+
+// sharedAdvice ends the message of a folder with shared parts.
+const sharedAdvice = "rig-roll does not fetch shared parts from another place. In this folder, write each shared part out in full where it is used, delete imports/ and every workers/@ folder, and then try again."
+
 func (e *InvalidError) Error() string {
 	var b strings.Builder
+	shared := false
 	if e.Unsupported {
 		b.WriteString("This folder asks for things rig-roll cannot do, so it was not loaded. Take these out first:")
 	} else {
@@ -44,6 +62,10 @@ func (e *InvalidError) Error() string {
 			b.WriteString(p.File + ": ")
 		}
 		b.WriteString(p.Message)
+		shared = shared || (e.Unsupported && p.Hook == "" && p.File != "")
+	}
+	if shared {
+		b.WriteString("\n" + sharedAdvice)
 	}
 	return b.String()
 }
@@ -207,7 +229,7 @@ func declaredVersion(tree *os.Root) string {
 }
 
 func (l *loader) problem(file, format string, args ...any) {
-	l.problems = append(l.problems, Problem{file, fmt.Sprintf(format, args...)})
+	l.problems = append(l.problems, Problem{File: file, Message: fmt.Sprintf(format, args...)})
 }
 
 func (l *loader) scan(schemas schemaSet) {

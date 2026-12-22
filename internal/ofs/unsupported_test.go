@@ -163,3 +163,112 @@ func TestEachVersionHasItsOwnSchemas(t *testing.T) {
 		}
 	}
 }
+
+// Hooks stop the import in every dialect. ImportWithoutHooks goes on, and
+// its report names each hook once, wherever it was declared.
+func TestHooksStopTheImportUntilTheOwnerAgrees(t *testing.T) {
+	lead := "---\nworkerRole: foreman\n---\nLead.\n"
+	hook := func(path string) string { return "hooks: [{format: cursor, path: " + path + ", strict: true}]\n" }
+	for name, c := range map[string]struct {
+		top, lead string
+		want      []string
+	}{
+		"factory":  {"workerDefaults: {model: m}\n" + hook("/a"), lead, []string{`factory.yaml: The strict hook "/a"`}},
+		"defaults": {"workerDefaults:\n  model: m\n  " + hook("/b"), lead, []string{`factory.yaml: The strict hook "/b"`}},
+		"worker":   {"workerDefaults: {model: m}\n", "---\nworkerRole: foreman\n" + hook("/c") + "---\nLead.\n", []string{`workers/lead/worker.md: The strict hook "/c"`}},
+		"all": {"workerDefaults:\n  model: m\n  " + hook("/b") + hook("/a"), "---\nworkerRole: foreman\n" + hook("/c") + "---\nLead.\n",
+			[]string{`The strict hook "/a"`, `The strict hook "/b"`, `The strict hook "/c"`}},
+	} {
+		for _, version := range []string{`"0.1"`, `"0.2.0"`, "v1alpha1"} {
+			t.Run(name+" "+version, func(t *testing.T) {
+				src := t.TempDir()
+				files := map[string]string{
+					"factory.yaml":           "schemaVersion: " + version + "\nname: t\nrepositories: []\n" + c.top,
+					"workers/lead/worker.md": c.lead,
+				}
+				if name == "all" { // someone has to take the defaults' hook
+					files["workers/b/worker.md"] = "---\nworkerRole: implement\n---\nBuild.\n"
+				}
+				writeFiles(t, src, files)
+				parent := t.TempDir()
+				_, err := Import(src, filepath.Join(parent, "out"))
+				var inv *InvalidError
+				if !errors.As(err, &inv) || !inv.HooksOnly() {
+					t.Fatalf("Import said %v", err)
+				}
+				if strings.Contains(err.Error(), sharedAdvice) {
+					t.Errorf("advice on shared parts for hooks: %v", err)
+				}
+				if left, _ := os.ReadDir(parent); len(left) != 0 {
+					t.Errorf("Import left %v", left)
+				}
+				r, f, _ := importWithoutHooks(t, src)
+				var named []string
+				for _, line := range r.Dropped {
+					if strings.Contains(strings.ToLower(line), "hook") {
+						named = append(named, line)
+					}
+				}
+				wantLines(t, named, c.want...)
+				if strings.Contains(strings.Join(named, "\n"), "(hooks)") || f.Foreman != "lead" {
+					t.Errorf("report %q, foreman %q", named, f.Foreman)
+				}
+			})
+		}
+	}
+}
+
+// Shared parts stop both ways of importing, and the message says what to do.
+func TestSharedPartsStopEvenAnImportWithoutHooks(t *testing.T) {
+	lead := "---\nworkerRole: foreman\n---\nLead.\n"
+	for name, c := range map[string]struct {
+		top   string
+		files map[string]string
+		want  string
+	}{
+		"extends":          {"extends: acme/base\n", nil, `The factory extends the shared part "acme/base"`},
+		"imports":          {"", map[string]string{"imports/acme.yaml": "source: x\n"}, "imports/acme.yaml: This file in imports/"},
+		"shared reference": {"", map[string]string{"workers/w/worker.md": "---\nrunner: acme/linux\n---\nW.\n"}, `the shared runner "acme/linux"`},
+		"with a hook":      {"extends: acme/base\nhooks: [{format: cursor, path: /h}]\n", nil, `The hook "/h"`},
+	} {
+		for _, version := range []string{`"0.1"`, `"0.2.0"`, "v1alpha1"} {
+			t.Run(name+" "+version, func(t *testing.T) {
+				src := t.TempDir()
+				files := map[string]string{
+					"factory.yaml":           "schemaVersion: " + version + "\nname: t\nrepositories: []\nworkerDefaults: {model: m}\n" + c.top,
+					"workers/lead/worker.md": lead,
+				}
+				for k, v := range c.files {
+					files[k] = v
+				}
+				writeFiles(t, src, files)
+				for _, do := range []func(src, dst string) (*ImportReport, error){Import, ImportWithoutHooks} {
+					parent := t.TempDir()
+					_, err := do(src, filepath.Join(parent, "out"))
+					var inv *InvalidError
+					if !errors.As(err, &inv) || inv.HooksOnly() {
+						t.Fatalf("said %v", err)
+					}
+					if !strings.Contains(err.Error(), c.want) || !strings.HasSuffix(err.Error(), sharedAdvice) {
+						t.Errorf("not named, or no advice: %v", err)
+					}
+					if left, _ := os.ReadDir(parent); len(left) != 0 {
+						t.Errorf("left %v", left)
+					}
+				}
+			})
+		}
+	}
+}
+
+// What did not stop the import is still reported: a defaults' hook that no
+// worker takes, next to one that was agreed to.
+func TestAHookNoWorkerTakesIsStillReported(t *testing.T) {
+	src := t.TempDir()
+	writeFiles(t, src, map[string]string{
+		"factory.yaml":           head020 + "hooks: [{format: cursor, path: /a}]\nworkerDefaults:\n  hooks: [{format: cursor, path: /b}]\n",
+		"workers/lead/worker.md": "---\nworkerRole: foreman\nhooks: []\n---\nLead.\n",
+	})
+	r, _, _ := importWithoutHooks(t, src)
+	wantDropped(t, r, `The hook "/a"`, "Worker defaults (hooks)")
+}

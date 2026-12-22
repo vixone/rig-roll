@@ -15,8 +15,18 @@ func importFixture(t *testing.T, name string) (*ImportReport, *Factory, string) 
 
 func importFolder(t *testing.T, name string) (*ImportReport, *Factory, string) {
 	t.Helper()
+	return importedBy(t, Import, name)
+}
+
+func importWithoutHooks(t *testing.T, name string) (*ImportReport, *Factory, string) {
+	t.Helper()
+	return importedBy(t, ImportWithoutHooks, name)
+}
+
+func importedBy(t *testing.T, do func(src, dst string) (*ImportReport, error), name string) (*ImportReport, *Factory, string) {
+	t.Helper()
 	dst := filepath.Join(t.TempDir(), "out")
-	report, err := Import(name, dst)
+	report, err := do(name, dst)
 	if err != nil {
 		t.Fatalf("Import(%s): %v", name, err)
 	}
@@ -87,15 +97,20 @@ func TestImport01CopiesAsIs(t *testing.T) {
 	}
 }
 
-// The parts a "0.2.0" folder is refused for are left out, and named, when
-// the folder is written in another dialect.
+// With the owner's word the hooks are left out, each named in the report,
+// next to everything else rig-roll does not use. The fixture is freed of its
+// shared parts first, as the refusal asks.
 func TestImportLeavesOutWhatItCannotUse(t *testing.T) {
 	src := t.TempDir()
 	if err := os.CopyFS(src, os.DirFS(filepath.Join("testdata", "import", "v020"))); err != nil {
 		t.Fatal(err)
 	}
-	write(t, src, "factory.yaml", strings.Replace(read(t, src, "factory.yaml"), `"0.2.0"`, "v1alpha1", 1))
-	r, f, _ := importFolder(t, src)
+	manifest := strings.Replace(read(t, src, "factory.yaml"), `"0.2.0"`, "v1alpha1", 1)
+	write(t, src, "factory.yaml", strings.Replace(manifest, "worker: acme/checker", "worker: checker", 1))
+	write(t, src, "workers/reviewer/worker.md", strings.Replace(read(t, src, "workers/reviewer/worker.md"), "extends: acme/reviewer\n", "", 1))
+	os.RemoveAll(filepath.Join(src, "imports"))
+	os.RemoveAll(filepath.Join(src, "workers", "@acme"))
+	r, f, _ := importWithoutHooks(t, src)
 	if r.Dialect != "v1alpha1" || f.SchemaVersion != "0.2.0" {
 		t.Fatalf("dialect %q, written as %q", r.Dialect, f.SchemaVersion)
 	}
@@ -105,7 +120,7 @@ func TestImportLeavesOutWhatItCannotUse(t *testing.T) {
 	if got := object(f.Raw["workerDefaults"])["model"]; got != "auto" {
 		t.Fatalf("agentDefaults.model was not kept: %v", got)
 	}
-	want := map[string]string{"foreman": "foreman", "writer": "implement", "reviewer": "review", "acme-checker": "custom"}
+	want := map[string]string{"foreman": "foreman", "writer": "implement", "reviewer": "review", "checker": "custom"}
 	if got := roles(f); !mapsEqual(got, want) {
 		t.Fatalf("workers %v, want %v", got, want)
 	}
@@ -126,17 +141,21 @@ func TestImportLeavesOutWhatItCannotUse(t *testing.T) {
 	if !strings.Contains(draft.Prompt, "at most 40 words") {
 		t.Fatalf("prompt file was not inlined: %q", draft.Prompt)
 	}
-	if check.Worker != "acme-checker" || len(check.Gates) != 1 || check.Gates[0] != (Gate{"sign-off", "The draft passes the check.", "Show the note and ask the requester to sign it off.", "approved or changes requested"}) {
+	if check.Worker != "checker" || len(check.Gates) != 1 || check.Gates[0] != (Gate{"sign-off", "The draft passes the check.", "Show the note and ask the requester to sign it off.", "approved or changes requested"}) {
 		t.Fatalf("check = %+v", check)
 	}
 	if len(check.To) != 2 || check.To[0] != (Edge{"draft", "The requester asks for changes."}) || check.To[1].Stage != "end" {
 		t.Fatalf("edges %+v", check.To)
 	}
 	wantDropped(t, r,
-		"Integrations (slack)", "Secrets (GITHUB_TOKEN)", "Hooks", "Worker defaults (hooks)",
-		`Worker "foreman" settings (hooks)`, `Worker "reviewer" extends the shared worker acme/reviewer`,
-		`Worker "reviewer" settings (params)`, `stand-in worker "acme-checker"`,
-		"Imports (acme)", "Runners (linux)", "Skills (style)", "Shared worker overrides (@acme/reviewer)")
+		"Integrations (slack)", "Secrets (GITHUB_TOKEN)", `The hook "/etc/factory/hooks"`, `The hook ".cursor/hooks"`, `The hook ".cursor/foreman-hooks"`,
+		`Worker "reviewer" settings (params)`, `stand-in worker "checker"`,
+		"Runners (linux)", "Skills (style)")
+	for _, line := range r.Dropped {
+		if strings.HasPrefix(line, "Hooks") || strings.Contains(line, "(hooks)") {
+			t.Errorf("a hook is reported twice: %s", line)
+		}
+	}
 }
 
 func TestImportV1Alpha1(t *testing.T) {

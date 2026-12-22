@@ -50,10 +50,12 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
   rig-roll serve              run the server in this terminal
   rig-roll open [ID]          open the hub, or one factory
   rig-roll stop               stop the server and every member, in order
-  rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME]
+  rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME] [--without-hooks]
                               make a factory on a project folder
-  rig-roll import DIR --project DIR [--name NAME]
-                              make a factory from a spec folder in another dialect
+  rig-roll import DIR --project DIR [--name NAME] [--without-hooks]
+                              make a factory from a spec folder. rig-roll does not run
+                              hooks, so a folder with hooks stops the import; with
+                              --without-hooks it is imported without them
   rig-roll export ID DIR      write a factory's definition to a new folder
   rig-roll list               factories and what they are doing
   rig-roll remove ID [--delete-files]
@@ -560,13 +562,14 @@ func newCmd(args []string, isImport bool) error {
 	project := fl.String("project", "", "")
 	from := fl.String("from", "starter", "")
 	fname := fl.String("name", "", "")
+	withoutHooks := fl.Bool("without-hooks", false, "")
 	if err := fl.Parse(args); err != nil {
 		return fmt.Errorf("%v\n\n%s", err, usage)
 	}
 	if *project == "" {
 		return fmt.Errorf("Say which folder the factory works in: rig-roll %s --project DIR", name)
 	}
-	req := hub.CreateRequest{Project: *project, Name: *fname}
+	req := hub.CreateRequest{Project: *project, Name: *fname, WithoutHooks: *withoutHooks}
 	if isImport {
 		req.SpecDir = src
 	} else if strings.ContainsAny(*from, `/\`) || *from == "." {

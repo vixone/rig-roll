@@ -28,7 +28,7 @@ func TestImportKeepsRigRollsOwnSettings(t *testing.T) {
 	src := t.TempDir()
 	writeFiles(t, src, ownFolder("ask", "{lowest: 2, highest: 4}"))
 	dst := filepath.Join(t.TempDir(), "out")
-	r, err := Import(src, dst)
+	r, err := ImportWithoutHooks(src, dst)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestImportKeepsRigRollsOwnSettings(t *testing.T) {
 		}
 	}
 	// What was truly left out is still named.
-	wantDropped(t, r, "Hooks", `Worker "builder" settings (hooks)`, `"x-other"`)
+	wantDropped(t, r, `The hook "h"`, `Worker "builder" settings (hooks)`, `"x-other"`)
 	if _, ok := f.Raw["x-other"]; ok {
 		t.Fatal("another tool's x- key was kept")
 	}
@@ -70,7 +70,7 @@ func TestImportKeepsAliasesWrittenOut(t *testing.T) {
 	files["workers/builder/worker.md"] = "---\nworkerRole: implement\nhooks: []\nanchor: &s {lowest: 1, highest: 3}\nx-rig-roll:\n  scale: *s\n---\nBuild.\n"
 	writeFiles(t, src, files)
 	dst := filepath.Join(t.TempDir(), "out")
-	if _, err := Import(src, dst); err != nil {
+	if _, err := ImportWithoutHooks(src, dst); err != nil {
 		t.Fatal(err)
 	}
 	f, err := Load(dst)
@@ -125,7 +125,7 @@ func TestImportStopsOnAnOwnSettingLoadRefuses(t *testing.T) {
 				src := t.TempDir()
 				writeFiles(t, src, files)
 				parent := t.TempDir()
-				_, err := Import(src, filepath.Join(parent, "out"))
+				_, err := ImportWithoutHooks(src, filepath.Join(parent, "out"))
 				if err == nil {
 					t.Fatal("Import succeeded")
 				}

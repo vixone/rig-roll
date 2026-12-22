@@ -92,7 +92,8 @@ Checked on this machine with Pi 1.10.0. Pi's own documentation is installed at
   way. The spec repository is `github.com/warpdotdev/open-factory-spec`
   (checked at commit `131a6e0`, version `0.2.0`). `0.2.0` adds `extends`,
   `imports`, `staffing`, `params`, `hooks` and `agentDefaults`. All 22
-  Warp examples import and load.
+  Warp examples imported and loaded then. Since T-139 the ones that extend
+  shared parts stop instead: 15 of today's 26 import and load.
 
 **Versions (T-145).** rig-roll writes `"0.2.0"`: the templates, `factory/`,
 the new-factory dialog and import, with `repositories: []` and
@@ -100,9 +101,10 @@ the new-factory dialog and import, with `repositories: []` and
 `"0.1"`. Its own settings stay under `x-rig-roll`.
 
 - A `"0.2.0"` folder with an effective hook, `extends`, a file in `imports/`
-  or a shared reference (`<alias>/<name>`, `router:`) is refused, at load and
-  at import, and the message names each one. rig-roll runs no hooks and
-  fetches no shared parts, and a team must not run without them unnoticed.
+  or a shared reference (`<alias>/<name>`, `router:`) is refused at load, and
+  the message names each one. rig-roll runs no hooks and fetches no shared
+  parts, and a team must not run without them unnoticed. An import refuses
+  them in every version (T-139, below).
 - A team whose folder says `"0.1"` opens as before and nothing converts it
   by itself. A definition update from a `"0.2.0"` folder changes the version
   and the two placeholders in its `factory.yaml` and nothing else there; Undo
@@ -113,11 +115,30 @@ the new-factory dialog and import, with `repositories: []` and
 there is a tolerant **import**: it reads what rig-roll
 uses (name, description, workers and their prompts, the foreman, the
 blueprint with stages, gates and edges) and lists everything it leaves out
-(integrations, secrets, runners, automations, webhooks, scorers, imports) so
+(integrations, secrets, runners, automations, webhooks, scorers) so
 the owner sees what was dropped. Import writes a clean `"0.2.0"` folder. It
 keeps rig-roll's own `x-rig-roll` settings, the small route, auto mode and
 `leadRoutes` among them. A new team whose folder has auto mode on says so when
 it is made, and how to switch it off.
+
+**An import that stops (T-139, decision E-92).** The new-factory dialog takes
+a folder to import in place of a template. Hooks and shared parts stop the
+import in every version, before a team folder or a registry entry is made,
+and the message names each one with its file.
+
+- *Hooks only* (for the factory, the worker defaults or one worker; strict or
+  not): the dialog offers **Import without these hooks**, and the command line
+  takes `--without-hooks`. The folder is then converted, not copied, and the
+  report names each hook left out. The word holds for that one import: the
+  offer goes away when a folder field changes or the dialog is opened again.
+- *Shared parts*, with or without hooks: nothing to confirm, and a request
+  that confirms anyway is refused. The message says to write each shared part
+  out in the folder, delete `imports/` and `workers/@…`, and try again.
+- `POST /api/factories` takes `specDir` and `withoutHooks`; its 400 carries
+  `hooks`, one sentence per hook, only when the confirmation would help.
+- A hook in the worker defaults that no worker takes, because each has hooks
+  of its own, stops nothing.
+
 Acceptance: the examples `blueprint-linear`, `blueprint-human-gate` and
 `blueprint-revision-loop` import and run.
 
@@ -149,8 +170,10 @@ rig-roll up                 start the server in the background if it is not runn
 rig-roll serve              run the server in the foreground
 rig-roll open [id]          open the hub or one factory
 rig-roll stop               stop the server and every member, in order
-rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME]
-rig-roll import DIR --project DIR     import an example in another dialect
+rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME] [--without-hooks]
+rig-roll import DIR --project DIR [--name NAME] [--without-hooks]
+                            make a factory from a spec folder; hooks stop it
+                            unless --without-hooks is given
 rig-roll export ID DIR      write the factory's definition as a spec folder
 rig-roll list               factories and their state
 rig-roll remove ID [--delete-files]
