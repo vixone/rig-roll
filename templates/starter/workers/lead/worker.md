@@ -1,7 +1,7 @@
 ---
 workerRole: foreman
 x-rig-roll:
-  extras: [writing, web]
+  extras: [writing, web, shell]
   tools: [read, grep, find, ls]
   tier: strong
 ---

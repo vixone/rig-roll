@@ -355,6 +355,12 @@ func (f *Factory) leadLoop() {
 		} else if res.err != nil && lead != nil {
 			f.emit(Event{Kind: "error", Member: lead.Name, Text: "The Lead could not take this message: " + res.err.Error()})
 		}
+		if lead != nil && !f.isClosed() {
+			// The answer is handed over; past the limit, the Lead starts
+			// fresh now, in idle time, not when the next turn comes
+			// (idle.go). A turn queued meanwhile waits for it.
+			lead.idleFresh()
+		}
 	}
 }
 

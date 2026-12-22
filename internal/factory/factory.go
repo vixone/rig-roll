@@ -14,7 +14,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"rigroll/internal/mission"
 	"rigroll/internal/ofs"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
@@ -195,9 +194,6 @@ type Config struct {
 	// (shots.go): nil is DefaultPageFiles, an empty list switches the
 	// screenshot rule off. An entry ending in "/" is a folder.
 	PageFiles *[]string `json:"pageFiles,omitempty"`
-	// Mission is the project's mission in the owner's mission store (mx),
-	// such as mission-vuhq; empty means none.
-	Mission string `json:"mission,omitempty"`
 	// ModelFallbacks are the owner's rules for models with a usage limit
 	// of their own (fallback.go); the spec's apply to models not named here.
 	ModelFallbacks []ModelFallback `json:"modelFallbacks,omitempty"`
@@ -214,7 +210,7 @@ func (c Config) spendLimit() float64 {
 }
 
 // DefaultHandoverAt is the default for Config.HandoverAt: the same limit as
-// the owner's auto-handover extension (mission-vuhq.38).
+// the owner's auto-handover extension.
 const DefaultHandoverAt = 175000
 
 func (c Config) handoverAt() int {
@@ -263,9 +259,7 @@ type Factory struct {
 	// scaleQuiet, set with mu held, makes the scaling loop skip its
 	// passes; a test that drives logHolds by hand sets it.
 	scaleQuiet bool
-	// mx is the team's link to the mission store.
-	mx     mission.Link
-	defErr string
+	defErr     string
 	// leadWait is the answer channel of each Lead turn a run waits for;
 	// leadImgs the pictures sent with a turn; leadWake starts the Lead's
 	// queue (leadq.go). Guarded by mu.
@@ -301,9 +295,6 @@ type Factory struct {
 	tests testHubs
 	// design is the team's mock site and impeccable's helper (design.go).
 	design designRun
-	// missionTitle is the title of the mission in focus as mx last gave
-	// it, for the mission missionTitleID (mx.go). Guarded by mu; never saved.
-	missionTitle, missionTitleID string
 	// ending are the copies whose stage a move by hand cut, by copy, until
 	// their turn has ended; checkStop stops a task's running check, by
 	// task; laneRefused are the engine's moves the table refused (lanes.go).
@@ -379,6 +370,7 @@ func Open(opt Options) (*Factory, error) {
 	f.loadEvents()
 	f.tidyWork()
 	f.resumeRuns()
+	f.freshenWaits()
 	f.sweepStuck()
 	f.dropOrphanTurns()
 	f.watchOnce()
@@ -393,9 +385,6 @@ func Open(opt Options) (*Factory, error) {
 	go f.scaleLoop()
 	go f.watchLoop()
 	f.wakeScale()
-	f.mu.Lock()
-	f.readMissionTitleLater()
-	f.mu.Unlock()
 	return f, nil
 }
 
