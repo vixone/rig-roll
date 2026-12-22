@@ -144,24 +144,31 @@ func (f *Factory) foldDone(it *Item, d *Decision, err error) error {
 // fold makes near another copy of into: its notes join into's, its files
 // move to .rig-roll/retired/<near>/, and into's highest goes up by one.
 func (f *Factory) fold(near, into string) error {
-	return f.retireSeat(near, into, true)
+	_, err := f.retireSeat(near, into, true)
+	return err
 }
 
 // retireSeat takes a seat out of the team, for the fold card and for
 // Remove this seat alike: its copies stop; when into is set its notes join
 // into's (and with raise into's highest goes up by one); its folder, notes,
-// logs and state record move to .rig-roll/retired/<name>/; its pin, holds
-// and counts leave the state; and the definition is read again, so the
-// blueprint and the Lead's member list no longer have it. Nothing is
-// deleted. The Scaling log keeps its old lines with the name.
-func (f *Factory) retireSeat(name, into string, raise bool) error {
+// logs and state record move to .rig-roll/retired/<name>/ (<name>~2 when an
+// earlier seat of that name is there), from where PutBackSeat brings them
+// back; its pin, holds and counts leave the state; and the definition is
+// read again, so the blueprint and the Lead's member list no longer have
+// it. Nothing is deleted. The Scaling log keeps its old lines with the
+// name. It returns the folder's name in retired/.
+func (f *Factory) retireSeat(name, into string, raise bool) (folder string, err error) {
+	seatMoves.Lock()
+	defer seatMoves.Unlock()
 	f.mu.Lock()
-	var stop []*Member
-	if r := f.role(name); r != nil {
-		stop = append(stop, r.copies...)
-		if r.parked != nil {
-			stop = append(stop, r.parked)
-		}
+	r := f.role(name)
+	if r == nil {
+		f.mu.Unlock()
+		return "", fmt.Errorf("%s is not in the team any more", Title(name))
+	}
+	stop := append([]*Member(nil), r.copies...)
+	if r.parked != nil {
+		stop = append(stop, r.parked)
 	}
 	hi, lo := 1, 1
 	if w := f.def.Workers[into]; into != "" && w != nil {
@@ -171,16 +178,16 @@ func (f *Factory) retireSeat(name, into string, raise bool) error {
 	for _, m := range stop {
 		m.shutdown()
 	}
-	retired := filepath.Join(f.dir, "retired", name)
-	if _, err := os.Stat(retired); err == nil {
-		return fmt.Errorf("%s is already there; move it away first", retired)
+	retired, err := f.retiredFolder(name)
+	if err != nil {
+		return "", err
 	}
 	if err := os.MkdirAll(filepath.Join(retired, "agents"), 0o755); err != nil {
-		return err
+		return "", err
 	}
 	if into != "" {
 		if err := f.joinNotes(name, into); err != nil {
-			return err
+			return "", err
 		}
 	}
 	move := func(from, to string) error {
@@ -190,7 +197,7 @@ func (f *Factory) retireSeat(name, into string, raise bool) error {
 		return os.Rename(from, to)
 	}
 	if err := move(f.notesPath(name), filepath.Join(retired, "notes.json")); err != nil {
-		return err
+		return "", err
 	}
 	agents := filepath.Join(f.dir, "agents")
 	entries, _ := os.ReadDir(agents)
@@ -198,26 +205,32 @@ func (f *Factory) retireSeat(name, into string, raise bool) error {
 		n := e.Name()
 		if strings.HasPrefix(n, name+".") || strings.HasPrefix(n, name+"-") && isCopyFile(n, name) {
 			if err := move(filepath.Join(agents, n), filepath.Join(retired, "agents", n)); err != nil {
-				return err
+				return "", err
 			}
 		}
 	}
 	f.mu.Lock()
 	if ms := f.st.Members[name]; ms != nil {
-		store.WriteJSON(filepath.Join(retired, "state.json"), ms)
+		err = store.WriteJSON(filepath.Join(retired, "state.json"), ms)
 	}
 	f.mu.Unlock()
+	if err != nil {
+		return "", err
+	}
+	if err := writeRemoved(retired); err != nil {
+		return "", err
+	}
 	if err := move(filepath.Join(DefDir(f.Project), "workers", name), filepath.Join(retired, "worker")); err != nil {
-		return err
+		return "", err
 	}
 	if into != "" && raise {
 		if err := ofs.SetScale(DefDir(f.Project), into, lo, hi+1); err != nil {
 			os.Rename(filepath.Join(retired, "worker"), filepath.Join(DefDir(f.Project), "workers", name))
-			return err
+			return "", err
 		}
 	}
 	if err := f.Reload(); err != nil {
-		return err
+		return "", err
 	}
 	f.mu.Lock()
 	delete(f.st.Members, name)
@@ -245,7 +258,7 @@ func (f *Factory) retireSeat(name, into string, raise bool) error {
 	f.saveState()
 	f.mu.Unlock()
 	f.wakeScale()
-	return nil
+	return filepath.Base(retired), nil
 }
 
 // isCopyFile says whether an agents file belongs to a copy of role, as
@@ -267,7 +280,8 @@ func removeName(list []string, name string) []string {
 }
 
 // joinNotes adds near's notes to into's, each marked with where it came
-// from.
+// from. A note that joined before, when the seat was removed, put back and
+// is removed again, does not join twice.
 func (f *Factory) joinNotes(near, into string) error {
 	f.notesMu.Lock()
 	defer f.notesMu.Unlock()
@@ -277,13 +291,19 @@ func (f *Factory) joinNotes(near, into string) error {
 	}
 	ns := f.Notes(into)
 	n := 1
+	type note struct{ text, at string }
+	have := map[note]bool{}
 	for _, x := range ns {
+		have[note{x.Text, x.At}] = true
 		if k := idNum(x.ID); k >= n {
 			n = k + 1
 		}
 	}
 	mark := "(from " + Title(near) + ") "
 	for _, x := range from {
+		if have[note{mark + x.Text, x.At}] {
+			continue
+		}
 		ns = append(ns, Note{ID: fmt.Sprintf("N-%d", n), Text: mark + x.Text, At: x.At})
 		n++
 	}
