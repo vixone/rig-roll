@@ -352,7 +352,7 @@ func init() {
 				}
 				return "Closed " + c.a.ID + ". Nothing was merged; its branch is kept.", nil
 			},
-			did: func(c *actCtx) string { return "closed " + c.a.ID }, Undo: "Reopen on the task puts it back in line"},
+			did: func(c *actCtx) string { return "closed " + c.a.ID }, Undo: "A stopped task goes back with Reopen; a closed one stays done"},
 		{Name: "task.reopen", Tool: "team_task", Verb: "reopen", Route: "POST /api/f/{id}/items/{item}/state", Say: "reopen a task and put it back in line",
 			run: func(c *actCtx) (string, error) {
 				if err := c.f.SetItemStateBy(strings.TrimSpace(c.a.ID), "open", "the Lead", c.reason()); err != nil {

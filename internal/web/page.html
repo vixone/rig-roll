@@ -61,7 +61,7 @@ summary::-webkit-details-marker{display:none}
 .md pre code{background:none;border:0;padding:0}
 .md blockquote{margin:0 0 .6em;padding:2px 0 2px 12px;border-left:3px solid #2F3B52;color:#9AA6BA}
 .md hr{border:0;border-top:1px solid #232C3D;margin:.8em 0}
-.md a{color:#93C5FD;overflow-wrap:anywhere}
+.md a,a.lk{color:#93C5FD;overflow-wrap:anywhere}
 .md .mdtable{overflow:auto;margin:0 0 .6em}.md table{border-collapse:collapse;font-size:.92em}
 .md th,.md td{border:1px solid #232C3D;padding:4px 8px;text-align:left}.md th{background:#0B0F17}
 .toast.ok{border-color:#4ADE80;background:#10251A;color:#86EFAC}
@@ -196,6 +196,35 @@ function diffLine(l) {
   else if (l.startsWith('\\')) cls += ' dl-note';
   return h('span', { class: cls }, l || ' ');
 }
+// linkAt is the web address starting at s[i], if one does: http(s)://…,
+// or 127.0.0.1:<port>… and localhost:<port>… written without a scheme.
+// It stops at space, < > ) ] and does not end in punctuation; no word
+// character may stand right before it (so x127.0.0.1:1 stays text). Only
+// these three starts can match, so javascript:, file: and data: never link.
+function linkAt(s, i) {
+  if ('hH1lL'.indexOf(s[i]) < 0 || /\w/.test(s[i - 1] || '')) return null;
+  return /^(?:https?:\/\/[^\s<>)\]]+|(?:127\.0\.0\.1|localhost):\d+(?:[/?#][^\s<>)\]]*)?)(?<![.,;:!?'"])/i.exec(s.slice(i));
+}
+function linkOf(text) {
+  const href = /^https?:\/\//i.test(text) ? text : 'http:/' + '/' + text; // split, so the page holds no address of its own
+  return h('a', { class: 'lk', href, target: '_blank', rel: 'noopener noreferrer' }, text);
+}
+// linkify turns a string into text pieces and links: the one rule for
+// bare addresses, used by mdInline and by every plain-text chat line.
+function linkify(s) {
+  const out = [];
+  let buf = '', i = 0, m;
+  s = s == null ? '' : String(s);
+  while (i < s.length) {
+    if ((m = linkAt(s, i))) {
+      if (buf) { out.push(buf); buf = ''; }
+      out.push(linkOf(m[0])); i += m[0].length; continue;
+    }
+    buf += s[i]; i++;
+  }
+  if (buf) out.push(buf);
+  return out;
+}
 function mdInline(s) {
   const out = [];
   let buf = '';
@@ -205,7 +234,9 @@ function mdInline(s) {
     const c = s[i];
     let m;
     if (c === '`' && (m = /^(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/.exec(s.slice(i)))) {
-      flush(); out.push(h('code', null, m[2].trim())); i += m[0].length; continue;
+      // an address that is the whole span becomes a link in code style
+      const t = m[2].trim(), k = linkAt(t, 0);
+      flush(); out.push(h('code', null, k && k[0] === t ? linkOf(t) : t)); i += m[0].length; continue;
     }
     if (c === '[' && (m = /^\[([^\]\n]+)\]\(\s*([^\s)]+)\s*\)/.exec(s.slice(i)))) {
       if (/^https?:\/\//i.test(m[2])) {
@@ -221,8 +252,8 @@ function mdInline(s) {
     if (c === '~' && s[i + 1] === '~' && (m = /^~~(?=\S)([\s\S]*?\S)~~/.exec(s.slice(i)))) {
       flush(); out.push(h('del', null, mdInline(m[1]))); i += m[0].length; continue;
     }
-    if (c === 'h' && (m = /^https?:\/\/[^\s<>)\]]+[^\s<>)\].,;:!?'"]/.exec(s.slice(i))) && !/\w/.test(s[i - 1] || '')) {
-      flush(); out.push(h('a', { href: m[0], target: '_blank', rel: 'noopener noreferrer' }, m[0])); i += m[0].length; continue;
+    if ((m = linkAt(s, i))) {
+      flush(); out.push(linkOf(m[0])); i += m[0].length; continue;
     }
     buf += c; i++;
   }
@@ -1768,6 +1799,16 @@ async function boardMove(c, to, sure, need) {
   }
   loadBoard();
 }
+// doneForGood: a task in the Done lane is final (T-100), so it has no
+// Reopen or Run it; more work is a new task. A stopped one keeps them.
+function doneForGood(it) { return !!it && it.lane === 'done'; }
+// stateButton names the task's Stop, Close or Reopen button, or '' for
+// none: a finished task in Done has no Reopen, but one still open there (a
+// stuck one) keeps Close, so the owner can end it.
+function stateButton(it) {
+  if (it.state === 'done' && doneForGood(it)) return '';
+  return it.active ? 'Stop' : it.state === 'done' ? 'Reopen' : 'Close';
+}
 function moveMenu(c) {
   return h('select', { class: 'moveto', value: '', 'aria-label': 'Move ' + c.id + ' to another lane', onclick: () => {}, onchange: (ev) => { const to = ev.target.value; ev.target.value = ''; boardMove(c, to, false); } },
     h('option', { value: '' }, 'Move to'),
@@ -1938,11 +1979,11 @@ function centrePane(mem, lk) {
               moves.first ? moveBtn('Run next', 'Put this task first in line', 'first') : null,
               moves.up ? moveBtn('Move up', 'Put this task before ' + moves.up, 'before', moves.up) : null,
               moves.down ? moveBtn('Move down', 'Put this task after ' + moves.down, 'after', moves.down) : null,
-              isConv && it.stuck && it.state !== 'done' ? h('button', { class: 'hv', title: 'Put this task back in line', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Run it') : null,
+              isConv && it.stuck && it.state !== 'done' && !doneForGood(it) ? h('button', { class: 'hv', title: 'Put this task back in line', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Run it') : null,
               editable && !editing ? h('button', { class: 'hv', title: 'Change the title and text before the task starts', onclick: () => editItem(it), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Edit') : null,
               renamable && !editing ? h('button', { class: 'hv', title: 'Change the title; the text stays as it is', onclick: () => editItem(it, true), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Rename') : null,
               isConv && it.run && it.run.paused === 'stopped' && it.state !== 'done' ? h('button', { class: 'hv', title: 'Go on where the run stopped', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Continue') : null,
-              isConv ? h('button', { class: 'hv', onclick: () => { if (it.state === 'done') { setItemState(it.id, 'open'); return; } if (it.active === 'running' && !confirm('Stop ' + it.id + '? The work so far stays on its branch.')) return; setItemState(it.id, 'done'); }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, it.active ? 'Stop' : it.state === 'done' ? 'Reopen' : 'Close') : null),
+              isConv && stateButton(it) ? h('button', { class: 'hv', onclick: () => { if (it.state === 'done') { setItemState(it.id, 'open'); return; } if (it.active === 'running' && !confirm('Stop ' + it.id + '? The work so far stays on its branch.')) return; setItemState(it.id, 'done'); }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, stateButton(it)) : null),
             editing ? editForm() : h('h1', { id: 'item-title', style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere' }, it.title),
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Branch ' + it.branch) : null,
             it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory(it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),
@@ -1959,10 +2000,10 @@ function centrePane(mem, lk) {
           dec ? h('div', { id: pendingDec ? 'decision-card' : null, style: 'display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 12px; border: 1px solid ' + (pendingDec ? 'rgba(251,191,36,.45)' : '#232C3D') + '; background: #131A27' },
             h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
               h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, dec.kind === 'ask' ? 'Question from ' + nameOf(dec.from) + (pendingDec && dec.to === 'lead' ? ', waiting on the Lead' : '') : dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : 'Decision for you'),
-              h('h2', { style: 'margin: 0; font-size: 18px; font-weight: 600' }, dec.question),
+              h('h2', { style: 'margin: 0; font-size: 18px; font-weight: 600' }, linkify(dec.question)),
               pendingDec && dec.to === 'lead' ? h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Auto mode is on, so the Lead decides this for you. You can still answer it yourself.') : null),
             (dec.evidence || []).length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px' },
-              dec.evidence.map((t) => h('li', { style: 'display: flex; gap: 10px; align-items: flex-start; color: #C3CCDA' }, icon(I.check, 16, { stroke: '#9AA6BA', style: 'flex: 0 0 auto; margin-top: 3px' }), h('span', { style: 'overflow-wrap: anywhere' }, t)))) : null,
+              dec.evidence.map((t) => h('li', { style: 'display: flex; gap: 10px; align-items: flex-start; color: #C3CCDA' }, icon(I.check, 16, { stroke: '#9AA6BA', style: 'flex: 0 0 auto; margin-top: 3px' }), h('span', { style: 'overflow-wrap: anywhere' }, linkify(t))))) : null,
             dec.kind === 'merge' ? checkBox(dec, it, pendingDec) : null,
             dec.kind === 'merge' && (dec.files || []).length ? filesBox(dec, it) : null,
             pendingDec && S.confirmMerge === dec.id ? h('div', { role: 'alert', style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border-radius: 8px; border: 1px solid #F87171; background: #2A1518' },
@@ -2064,11 +2105,11 @@ function feedEntry(e, lk) {
     // A message of the owner's waiting for a free copy: while it still
     // waits, it can be sent to a busy copy at once.
     const mm = cur() || {}, open = e.wait && (mm.waits || []).indexOf(e.wait) >= 0;
-    return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, h('p', { class: 'said', style: 'font-size: 12px; color: #9AA6BA' }, e.text),
+    return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, h('p', { class: 'said', style: 'font-size: 12px; color: #9AA6BA' }, linkify(e.text)),
       open ? h('div', { style: 'display: flex; gap: 6px; flex-wrap: wrap' }, (e.to || '').split(',').filter(Boolean).map((c) =>
         h('button', { class: 'hv', 'data-wait': e.wait, onclick: () => sendNow(e.wait, c), style: 'height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, sendNowLabel(mm, c)))) : null);
   }
-  if (e.k === 'error') return h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said', style: 'font-size: 13px; color: #FCA5A5; padding: 8px 10px; border: 1px solid rgba(248,113,113,.35); border-radius: 8px' }, e.text));
+  if (e.k === 'error') return h('div', { style: 'display: flex; flex-direction: column' }, h('p', { class: 'said', style: 'font-size: 13px; color: #FCA5A5; padding: 8px 10px; border: 1px solid rgba(248,113,113,.35); border-radius: 8px' }, linkify(e.text)));
   if (e.k === 'tool') return h('div', { style: 'display: flex; flex-direction: column' },
     h('details', { style: 'border: 1px solid ' + (e.bad ? 'rgba(248,113,113,.45)' : '#232C3D') + '; border-radius: 8px; background: #0B0F17' },
       h('summary', { class: 'mono', style: 'display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px; color: #9AA6BA' },
@@ -2079,7 +2120,7 @@ function feedEntry(e, lk) {
   if (e.k === 'you') return h('div', { style: 'display: flex; flex-direction: column' },
     h('div', { style: 'align-self: flex-end; max-width: 85%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px' },
       h('p', { style: 'margin: 0; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: #1F2A3D; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere' }, e.about ? '[' + e.about + '] ' : '',
-        markedParts(e.text).map((p) => typeof p === 'string' ? p : h('a', { class: 'mono img-mark', href: uploadURL(p.path), target: '_blank', rel: 'noopener noreferrer', title: 'Open ' + p.mark, style: 'padding: 0 4px; border-radius: 4px; background: #13233D; color: #93C5FD; font-size: 0.92em; text-decoration: none' }, p.mark)))));
+        markedParts(e.text).map((p) => typeof p === 'string' ? linkify(p) : h('a', { class: 'mono img-mark', href: uploadURL(p.path), target: '_blank', rel: 'noopener noreferrer', title: 'Open ' + p.mark, style: 'padding: 0 4px; border-radius: 4px; background: #13233D; color: #93C5FD; font-size: 0.92em; text-decoration: none' }, p.mark)))));
   return null;
 }
 // markedParts splits a sent message into plain text and its [image-N]
