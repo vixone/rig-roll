@@ -30,7 +30,10 @@ import (
 
 const monthLayout = "2006-01"
 
-var monthRE = regexp.MustCompile(`^\d{4}-\d{2}$`)
+var (
+	monthRE    = regexp.MustCompile(`^\d{4}-\d{2}$`)
+	monthLogRE = regexp.MustCompile(`-\d{4}-\d{2}(\.\d+)?(\.jsonl|\.stderr\.log)$`)
+)
 
 // monthOf is the month of a saved time; of now when it has none.
 func monthOf(at string) string {
@@ -249,6 +252,41 @@ func (u *upgrade) splitMoves() error {
 	return os.Remove(old)
 }
 
+// oldLogName cuts the name of an agents' log of format 1 where its month
+// goes: helper.events.jsonl into "helper.events-" and ".jsonl".
+func oldLogName(file string) (prefix, ext string, ok bool) {
+	for _, x := range []string{".events.jsonl", ".stderr.log", ".jsonl"} {
+		if n, ok := strings.CutSuffix(file, x); ok {
+			if x == ".events.jsonl" {
+				return n + ".events-", ".jsonl", true
+			}
+			return n + "-", x, true
+		}
+	}
+	return "", "", false
+}
+
+// freeMonthName is where in dir a log of format 1, last written at at, goes:
+// into its month, with a number when that name is there or in taken.
+func freeMonthName(dir, file string, at time.Time, taken map[string]bool) (string, error) {
+	prefix, ext, _ := oldLogName(file)
+	base := filepath.Join(dir, prefix+at.UTC().Format(monthLayout))
+	p := base + ext
+	for n := 2; ; n++ {
+		_, err := os.Lstat(p)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+		if err != nil && !taken[p] {
+			return p, nil
+		}
+		p = base + "." + strconv.Itoa(n) + ext
+	}
+}
+
+// hasMonth says whether an agents' log has its month in its name.
+func hasMonth(file string) bool { return monthLogRE.MatchString(file) }
+
 // moveAgentLogs moves the logs of format 1 from agents/ to logs/agents/,
 // each whole into the month it was last written in: they are large, and a
 // rename copies nothing. A file already there is never written over.
@@ -265,32 +303,16 @@ func (u *upgrade) moveAgentLogs() error {
 		return err
 	}
 	for _, e := range entries {
-		name, dash, ext := "", "-", ""
-		for _, x := range []string{".events.jsonl", ".stderr.log", ".jsonl"} {
-			if n, ok := strings.CutSuffix(e.Name(), x); ok {
-				name, ext = n, x
-				break
-			}
-		}
-		if ext == "" || e.IsDir() {
+		if _, _, ok := oldLogName(e.Name()); !ok || e.IsDir() {
 			continue // not a log of rig-roll's
-		}
-		if ext == ".events.jsonl" {
-			dash, ext = ".events-", ".jsonl"
 		}
 		fi, err := e.Info()
 		if err != nil {
 			return err
 		}
-		base := filepath.Join(to, name+dash+fi.ModTime().UTC().Format(monthLayout))
-		p := base + ext
-		for n := 2; ; n++ {
-			if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) {
-				break
-			} else if err != nil {
-				return err
-			}
-			p = base + "." + strconv.Itoa(n) + ext
+		p, err := freeMonthName(to, e.Name(), fi.ModTime(), nil)
+		if err != nil {
+			return err
 		}
 		u.next("agents/" + e.Name())
 		if err := os.Rename(filepath.Join(from, e.Name()), p); err != nil {

@@ -229,14 +229,16 @@ the time it took and the backup's folder.
 old one. It reads items/ and state.json as they are; only the moves and the
 chats' history are not found until the logs are put back: join
 `logs/moves-*.jsonl` into `moves.log` and move `logs/agents/*` to `agents/`
-without the month in their names. A rig-roll from before T-143 also keeps the
+without the month in their names. Remove `backups/upgrading` too, which an
+upgrade that stopped midway leaves: with it there, the next upgrade reuses that
+backup and makes no fresh one. A rig-roll from before T-143 also keeps the
 small route and auto mode in state.json, where they are not any more: set both
-again in its Settings. To go back to the files as they were
-(everything since the upgrade is lost): stop rig-roll, put `items/`,
-`state.json` and `moves.log` of the backup in place of the ones there, remove
-`logs/moves-*` and `backups/upgrading`, and move `logs/agents/*` back in the
-same way. The next start of a newer rig-roll upgrades again; it adds to the
-months that are there and writes over none.
+again in its Settings. To go back to the files as they were (everything since
+the upgrade is lost): stop rig-roll, put `items/`, `state.json` and `moves.log`
+of the backup in place of the ones there, remove `logs/moves-*` and
+`backups/upgrading`, and move `logs/agents/*` back in the same way. The next
+start of a newer rig-roll upgrades again; it adds to the months that are there
+and writes over none.
 
 **Damaged item files** (`damaged.go`). An item file that does not parse is
 moved to `items/damaged/` and never written over. The other tasks open, and
@@ -1399,12 +1401,14 @@ reason and only when the owner asks; `team_read` lists the folders under
 `removed`.
 
 Put back moves the files back and reads the definition again: the seat has
-its notes, prompt, model, bounds, chat and logs, and is idle. The blueprint
-does not change, and the page says so: no stage names the seat, so it works
-only when someone writes to it. A count fixed by hand before the removal is
-not restored. Notes that had joined another seat's stay there too, and do
-not join twice if the seat is removed again; after a fold the other seat
-also keeps its raised highest.
+its notes, prompt, model, bounds, chat and logs, and is idle. Logs go back to
+`logs/agents/`; those of a seat removed before logs were kept by month get the
+month they were last written in, with a number when that name is taken. The
+blueprint does not change, and the page says so: no stage names the seat, so it
+works only when someone writes to it. A count fixed by hand before the removal
+is not restored. Notes that had joined another seat's stay there too, and do
+not join twice if the seat is removed again; after a fold the other seat also
+keeps its raised highest.
 
 It is refused in plain words, with nothing moved, when the team has a seat
 of that name, when `worker/worker.md`, `state.json` or a file in
