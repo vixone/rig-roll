@@ -211,6 +211,13 @@ func (f *Factory) solo(it *Item) bool {
 // the same base, not fixing a conflict and not going on their own. The
 // caller holds f.mu and has just called f.mergeAhead(it).
 func (f *Factory) mergeGroup(it *Item) []*Item {
+	// Tasks in line that reached the merge but were not looked at yet (the
+	// engine took this one first, as after a restart) join the line now.
+	for _, id := range f.st.Queue {
+		if x := f.items[id]; x != nil && x.Run != nil && x.Run.Step == "merge" && !inList(f.merges, id) {
+			f.merges = append(f.merges, id)
+		}
+	}
 	var out []*Item
 	seen := false
 	for _, id := range f.merges {

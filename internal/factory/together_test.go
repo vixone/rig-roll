@@ -315,3 +315,35 @@ func TestARestartInTheSharedCheckRunsItAgain(t *testing.T) {
 	}
 	sharedGroup(t, f, group...)
 }
+
+// After a restart the engine takes the first task waiting to merge at
+// once; the others in line still join its shared check.
+func TestWaitingMergesAfterARestartShareOneCheck(t *testing.T) {
+	f, dir := waitingMerges(t, four[:3], fourFiles())
+	command, count, _ := countingCheck(t)
+	if err := f.PatchConfig(ConfigPatch{Check: &command}); err != nil {
+		t.Fatal(err)
+	}
+	autoOn(t, f)
+	f.Close()
+	// T-1 ended while rig-roll was down: nothing holds the line now.
+	path := filepath.Join(dir, ".rig-roll", "items", "T-1.json")
+	var m map[string]any
+	if _, err := store.ReadJSON(path, &m); err != nil {
+		t.Fatal(err)
+	}
+	m["state"], m["ended"] = "done", EndNotMerged
+	m["run"].(map[string]any)["step"] = "done"
+	for _, d := range m["decisions"].([]any) {
+		d.(map[string]any)["answer"], d.(map[string]any)["used"] = "no", true
+	}
+	if err := store.WriteJSON(path, m); err != nil {
+		t.Fatal(err)
+	}
+	f = open(t, dir)
+	waitFor(t, "the three merged", merged(t, f, "T-2", "T-3", "T-4"))
+	if n := runs(count); n != 1 {
+		t.Fatalf("the check ran %d times, want once", n)
+	}
+	sharedGroup(t, f, "T-2", "T-3", "T-4")
+}
