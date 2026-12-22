@@ -943,6 +943,11 @@ decision.
   `read, grep, find, ls` (no `bash`, `edit` or `write`): the Lead, Analyst,
   Reviewer, Investigator and rig-roll's own Lead, Analyst and Reviewer. Only
   the Builder (or Fixer) writes.
+- The extra `shell` (`x-rig-roll.extras`) adds Pi's `bash` for looking
+  things up, fetching and running checks, started from the scratch folder
+  `.rig-roll/lead-scratch` (made at start). Every Lead file has it (rig-roll's
+  own and both templates'); its one rule sentence (`ShellRule`, limits.go)
+  keeps changes to the project's files in a task.
 - Every prompt states the worktree boundary: work only inside the worktree,
   read the project elsewhere if needed, and change nothing outside it.
   Members without write tools are told they read and report, and that

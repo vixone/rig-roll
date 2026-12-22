@@ -222,7 +222,17 @@ func (m *Member) start() error {
 	sessionID := m.sess().ID
 	_, mission := f.missionLocked()
 	mxTool := f.mxToolOf(m, mission)
+	var scratch string
+	if f.opt.TeamTools && contains(extOf(f.def.Workers[m.Name]).Extras, "shell") {
+		scratch = f.scratchOf(m)
+	}
 	f.mu.Unlock()
+	if scratch != "" {
+		// The shell's clones and downloads land here, outside every checkout.
+		if err := os.MkdirAll(scratch, 0o755); err != nil {
+			return err
+		}
+	}
 	run := filepath.Join(f.dir, "run")
 	agents := filepath.Join(f.dir, "agents")
 	for _, d := range []string{run, agents, filepath.Join(f.dir, "sessions")} {

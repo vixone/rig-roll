@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"path/filepath"
 	"strings"
 
 	"rigroll/internal/ofs"
@@ -26,6 +27,7 @@ var ExtraTools = map[string][]string{
 	"design":  {"design"},             // the owner's impeccable skill, for mocks the owner picks from
 	"writing": {},                     // the owner's writing-for-agents skill, no tool (webextras.go)
 	"web":     WebToolNames,           // the owner's pi-web-access package (webextras.go)
+	"shell":   {"bash"},               // Pi's bash, for looking things up and checks (ShellRule)
 }
 
 // WebToolNames are the tools pi-web-access registers that the extra "web"
@@ -37,7 +39,7 @@ var ExtraTools = map[string][]string{
 var WebToolNames = []string{"web_search", "source_check", "fetch_content", "get_search_content", "web_enable"}
 
 // extraOrder is the order extras are listed in, for stable arguments.
-var extraOrder = []string{"browser", "checks", "git", "design", "writing", "web"}
+var extraOrder = []string{"browser", "checks", "git", "design", "writing", "web", "shell"}
 
 // workerExt is a worker's x-rig-roll settings in its worker.md.
 type workerExt struct {
@@ -89,6 +91,23 @@ func extOf(w *ofs.Worker) workerExt {
 		}
 	}
 	return e
+}
+
+// ShellRule is the one sentence on what the extra "shell" is for. The
+// Lead's prompt gets it through extrasText; its worker files ask for the
+// extra and hold no copy of the sentence. %s is the member's scratch folder.
+const ShellRule = "Your shell (bash) is for looking things up, fetching what the repository does not hold, and running checks: git clone, curl, go test, git log in a task's worktree, reading a log. Work in your scratch folder %s: clone and download there, never into a checkout or a worktree. Changes to the project's files, commits, merges and pushes go through a task as before: another member of the team makes the changes."
+
+// scratchOf is the folder a member with the extra "shell" clones and
+// downloads into: .rig-roll/lead-scratch for the Lead, outside every
+// checkout and worktree. Its Pi still runs in its own folder (memberDir),
+// since Pi finds a session again only from the folder it was made in.
+func (f *Factory) scratchOf(m *Member) string {
+	name := m.Name
+	if name == f.def.Foreman {
+		name = "lead"
+	}
+	return filepath.Join(f.dir, name+"-scratch")
 }
 
 // writes says whether a tool list lets a member change files.
