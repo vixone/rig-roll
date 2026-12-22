@@ -16,7 +16,8 @@ func boardJS(t *testing.T) string {
 		t.Fatalf("the board's constants: %v", consts)
 	}
 	code := strings.Join(consts, "\n") + "\n"
-	for _, name := range []string{"ageText", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "boardCard", "boardLane", "boardLanes", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton"} {
+	for _, name := range []string{"ageText", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "boardCard", "boardLane", "boardLanes", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton",
+		"panelTask", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "moreMenu", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor"} {
 		code += fn(t, src, name)
 	}
 	return treeJS + code + `
@@ -31,7 +32,11 @@ const MEMBERS = [{ name: 'lead', lead: true, displayName: 'Lead', copies: [] }, 
 function members() { return MEMBERS; }
 function lead() { return 'lead'; }
 function memberLook(m) { return { color: m.name === 'lead' ? '#FF8A7A' : '#3DD6C3' }; }
-function chatPane(mem, lk, full) { return h('aside', { id: 'chat-of-' + mem.name }, fullButton(full)); }
+function chatPane(mem, lk, full, board) { return h('aside', { id: 'chat-of-' + mem.name, 'data-board': String(!!board) }); }
+let opened = [], settings = [], actions = [];
+function openItem(m, id) { opened.push(m + ' ' + id); }
+function openSettings(p) { settings.push(p); S.settings = p; }
+function memberAction(what) { actions.push(what); }
 async function api(method, path, body) {
   calls.push(method + ' ' + path + (body ? ' ' + JSON.stringify(body) : ''));
   const a = answers.shift();

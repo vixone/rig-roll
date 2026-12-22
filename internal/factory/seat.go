@@ -8,8 +8,9 @@ import (
 	"rigroll/internal/ofs"
 )
 
-// Remove this seat: the owner's button on a seat's tab and the Lead's
-// seat_remove tool both take a seat out of the team with RemoveSeat. It
+// Remove this seat: the owner's button on a seat's card in Settings, Team
+// size, and the Lead's seat_remove tool both take a seat out of the team
+// with RemoveSeat. It
 // moves the seat as the fold card's Yes does (retireSeat), but leaves the
 // other seat's highest as it is. A seat the team needs stays: the Lead, a
 // seat a stage of the blueprint names, a seat with a copy at work.
