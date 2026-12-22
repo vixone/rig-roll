@@ -191,6 +191,10 @@ type Config struct {
 	// BrowserAllow are the addresses on this computer, besides the test
 	// hub's, that a member's browser may open (http://localhost:3000).
 	BrowserAllow []string `json:"browserAllow,omitempty"`
+	// PageFiles are the files whose change changes how a page looks
+	// (shots.go): nil is DefaultPageFiles, an empty list switches the
+	// screenshot rule off. An entry ending in "/" is a folder.
+	PageFiles *[]string `json:"pageFiles,omitempty"`
 	// Mission is the project's mission in the owner's mission store (mx),
 	// such as mission-vuhq; empty means none.
 	Mission string `json:"mission,omitempty"`

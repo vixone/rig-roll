@@ -165,3 +165,42 @@ func TestASwitchedOffExtraStaysOffAfterARestart(t *testing.T) {
 		t.Fatalf("after a restart: %s", a)
 	}
 }
+
+// The browser extra says how to take and look at pictures, in under 15
+// lines; the role files say when a picture is needed and what a fault is.
+func TestThePictureRulesLiveInOnePlaceEach(t *testing.T) {
+	how := extrasText([]string{"browser"})
+	if n := strings.Count(strings.TrimSpace(how), "\n") + 1; n >= 15 {
+		t.Fatalf("the browser text has %d lines", n)
+	}
+	for _, w := range []string{"Seeing a page change", "1440", "narrowest width", "open with read", "Look at each picture", "\"no fault\"", "list every screenshot"} {
+		if !strings.Contains(how, w) {
+			t.Errorf("the browser text lacks %q:\n%s", w, how)
+		}
+	}
+	faults := []string{"cut off or covered", "text running out of its box", "uneven spacing or alignment", "a sideways scrollbar", "a sign or button the task removed still showing"}
+	for _, w := range faults {
+		if strings.Contains(how, w) {
+			t.Errorf("the fault %q belongs in the role files, not the browser text", w)
+		}
+	}
+	for _, file := range []string{
+		"../../factory/workers/builder/worker.md", "../../factory/workers/reviewer/worker.md",
+		"../../templates/starter/workers/builder/worker.md", "../../templates/starter/workers/reviewer/worker.md",
+	} {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(b)
+		want := append([]string{"with read"}, faults...)
+		if strings.HasPrefix(file, "../../factory") {
+			want = append(want, "1440 pixels", "narrowest width")
+		}
+		for _, w := range want {
+			if !strings.Contains(s, w) {
+				t.Errorf("%s lacks %q", file, w)
+			}
+		}
+	}
+}

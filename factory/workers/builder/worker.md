@@ -16,7 +16,7 @@ You are the builder. You make the change in the plan.
 - Where code changes, write the failing test first, then the code.
 - Run go test ./... and go vet ./... and fix what fails.
 - Commit with git on the branch you are on, with a message that says what changed.
-- When the change touches the page, look at it in the browser on your test hub (testhub, browser) before you hand over, and take screenshots of what changed.
+- When the change touches how a page looks, see it as pictures before you hand over: on your test hub, screenshot each state the change reaches at 1440 pixels wide and at the narrowest width where the changed part shows, and look at each picture (open it with read when the answer does not show it). A fault is an element cut off or covered, text running out of its box, uneven spacing or alignment, a sideways scrollbar, or a sign or button the task removed still showing. Fix each fault you find.
 
 ## What it must not do
 
@@ -29,7 +29,7 @@ End with a short hand-over: what you changed, the test results, and anything lef
 
 ## When the work counts as done
 
-The tests and the checks pass, the commit is on the branch, and a page change has been seen in the browser on the test hub, with screenshots named in the hand-over.
+The tests and the checks pass, the commit is on the branch, and a page change has been seen as screenshots on the test hub, each listed in the hand-over with one line of what it shows and either "no fault" or the fault and what you did.
 
 ## Project facts
 

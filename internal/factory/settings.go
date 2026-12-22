@@ -174,6 +174,9 @@ type ConfigPatch struct {
 	// BrowserAllow replaces the addresses on this computer a member's
 	// browser may open besides its test hub.
 	BrowserAllow *[]string `json:"browserAllow"`
+	// PageFiles replaces the team's list of page files; an empty list
+	// switches the screenshot rule off.
+	PageFiles *[]string `json:"pageFiles"`
 	// Mission is the project's mission id in the mission store; "" clears it.
 	Mission *string `json:"mission"`
 	// ModelFallback changes or adds the fallback rule of one model.
@@ -223,6 +226,21 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 			allow = append(allow, testhub.Origin(u))
 		}
 	}
+	var pages []string
+	if p.PageFiles != nil {
+		pages = []string{}
+		for _, a := range *p.PageFiles {
+			a = filepath.ToSlash(strings.TrimSpace(a))
+			if a == "" {
+				continue
+			}
+			if filepath.IsAbs(a) || strings.HasPrefix(a, "/") || a == ".." || strings.HasPrefix(a, "../") || strings.Contains(a, "/../") {
+				f.mu.Unlock()
+				return fmt.Errorf("%q is not a path inside the project; give page files relative to the project folder, like internal/web/page.html or docs/mockup/.", a)
+			}
+			pages = append(pages, a)
+		}
+	}
 	missionID := ""
 	if p.Mission != nil {
 		if missionID = strings.TrimSpace(*p.Mission); missionID != "" && !mission.ValidID(missionID) {
@@ -246,6 +264,9 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	}
 	if p.BrowserAllow != nil {
 		f.st.Config.BrowserAllow = allow
+	}
+	if p.PageFiles != nil {
+		f.st.Config.PageFiles = &pages
 	}
 	if p.Mission != nil && missionID != f.st.Config.Mission {
 		f.st.Config.Mission = missionID
@@ -359,6 +380,10 @@ func (f *Factory) Config() Config {
 		return &x
 	}
 	c.TeamCap, c.SlowAtPercent = cp(c.TeamCap), cp(c.SlowAtPercent)
+	if c.PageFiles != nil {
+		x := append([]string{}, *c.PageFiles...)
+		c.PageFiles = &x
+	}
 	if c.IdleSeconds != nil {
 		x := *c.IdleSeconds
 		c.IdleSeconds = &x

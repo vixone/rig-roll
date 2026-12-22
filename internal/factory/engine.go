@@ -60,6 +60,11 @@ type Run struct {
 	// Skipped are the stages a move by hand to the merge skipped; the merge
 	// card names them (lanes.go).
 	Skipped []string `json:"skipped,omitempty"`
+	// ShotAsked is set when a build stage of a page change was sent back
+	// once for a missing screenshot; ShotMissing when the last build
+	// stage still handed over without one, for the merge card (shots.go).
+	ShotAsked   bool `json:"shotAsked,omitempty"`
+	ShotMissing bool `json:"shotMissing,omitempty"`
 }
 
 // ConflictFix is a merge that was refused for a conflict and sent back to
@@ -579,6 +584,7 @@ func (f *Factory) step(id string) (bool, error) {
 	switch r.Step {
 	case "start", "restart":
 		first := f.def.Blueprint.Root.Start
+		r.ShotAsked, r.ShotMissing = false, false
 		if r.Step == "start" && f.git {
 			base, err := worktree.Current(f.Project)
 			if err != nil {
@@ -755,6 +761,22 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		r.Fresh = false
 		r.Skipped = dropName(r.Skipped, stage.Name)
+		if m.Kind == "implement" && r.Conflict == nil && f.shotCheck(it) {
+			// A page change with no screenshot taken in the stage: the
+			// same stage goes back to the Builder once (shots.go).
+			if counted {
+				r.Visits[stage.Name]--
+			}
+			r.Notes = []string{shotMissing + " Take one with the browser on your test hub, look at it, and list it in your hand-over."}
+			r.WorkItem = ""
+			wi.State, wi.Summary = "done", firstLine(reply)
+			wi.Blocks = append(wi.Blocks, Block{Who: who, To: lead, Text: reply, At: now()})
+			it.Blocks = append(it.Blocks, Block{Who: who, To: lead, Text: reply, At: now()},
+				Block{Who: "rig-roll", To: "you", Text: shotMissing + " " + stage.Name + " goes back to " + f.memberName(who) + " once.", At: now()})
+			f.saveItem(wi)
+			f.saveItem(it)
+			return true, nil
+		}
 		r.Handover, r.From = reply, who
 		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: since(r.Started), Waited: waited})
 		f.keepHandover(it, stage.Name, who, reply)
@@ -1116,6 +1138,9 @@ func (f *Factory) step(id string) (bool, error) {
 		// "Run the check again" keeps it current.
 		if check == nil && f.st.Config.Check == "" {
 			ev = append(ev, "No check command is set for this factory, so nothing was run.")
+		}
+		if r.ShotMissing {
+			ev = append(ev, shotMissing+" The Builder handed over a page change twice without one.")
 		}
 		ev = conflictEvidence(r.Conflict, ev)
 		ev = append(f.skippedEvidence(it), ev...)

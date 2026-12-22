@@ -1,9 +1,12 @@
 package factory
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -26,7 +29,8 @@ mod.default(pi);
 	os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o644)
 	cmd := exec.Command("node", "run.mjs")
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "RIGROLL_EXTRAS="+extras, "RIGROLL_MX=") // not the mx tools of the member running the tests
+	cmd.Env = append(os.Environ(), "RIGROLL_EXTRAS="+extras, "RIGROLL_MX=", // not the mx tools of the member running the tests
+		"RIGROLL_URL=http://127.0.0.1:1", "RIGROLL_TOKEN=t") // calls reach a stubbed fetch only
 	out, err := cmd.Output()
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok && strings.Contains(string(ee.Stderr), "Unknown file extension") {
@@ -69,5 +73,40 @@ for (const bad of [{ which: "test", package: "../other" }, { which: "test", pack
 console.log(calls.join("|"));`)
 	if got != "go vet ./...|go test ./...|go test ./internal/web/... -run TestThePage" {
 		t.Fatalf("calls: %s", got)
+	}
+}
+
+// A screenshot comes back to the member as a picture in the same answer;
+// one that cannot be read comes back as an order to open it with read.
+func TestAScreenshotAnswerCarriesThePicture(t *testing.T) {
+	png := filepath.Join(t.TempDir(), "settings.png")
+	pic := []byte("\x89PNG\r\n\x1a\nnot-a-real-picture")
+	os.WriteFile(png, pic, 0o644)
+	body := func(path, action string) string {
+		return `globalThis.fetch = async () => ({ ok: true, json: async () => ({ result: "Saved the screenshot as " + ` + strconv.Quote(path) + ` + ". List it in your hand-over with what it shows." }) });
+const r = await tools.browser.execute("1", { action: ` + strconv.Quote(action) + ` });
+console.log(JSON.stringify(r.content));`
+	}
+	var got []map[string]string
+	if err := json.Unmarshal([]byte(extRun(t, "browser", body(png, "screenshot"))), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[1]["type"] != "image" || got[1]["mimeType"] != "image/png" ||
+		got[1]["data"] != base64.StdEncoding.EncodeToString(pic) || !strings.Contains(got[0]["text"], png) {
+		t.Fatalf("screenshot answer: %v", got)
+	}
+	gone := filepath.Join(t.TempDir(), "gone.png")
+	if err := json.Unmarshal([]byte(extRun(t, "browser", body(gone, "screenshot"))), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0]["type"] != "text" || !strings.Contains(got[0]["text"], "open "+gone+" with read") {
+		t.Fatalf("missing file: %v", got)
+	}
+	// Any other action is text as before, even if its answer names a file.
+	if err := json.Unmarshal([]byte(extRun(t, "browser", body(png, "snapshot"))), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0]["type"] != "text" {
+		t.Fatalf("snapshot: %v", got)
 	}
 }

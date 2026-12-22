@@ -37,7 +37,7 @@ A new task starts. The owner asked:
 
 %s
 
-Is this small? Small means one clear change in a place that is easy to find, that %s can make and test alone in one go, with nothing to decide first: a typo, a renamed label, a missing check, a one-function fix. Anything that needs a plan, touches several parts, or leaves something to decide is normal.
+Is this small? Small means one clear change in a place that is easy to find, that %s can make and test alone in one go, with nothing to decide first: a typo, a renamed label, a missing check, a one-function fix. Anything that needs a plan, touches several parts, or leaves something to decide is normal. A task that changes how a page looks is normal, never small, so a Reviewer sees it.
 
 Small work goes straight to %s (stage %s), then rig-roll's check and the merge card, with no plan and no review. Normal work runs the whole blueprint.
 
@@ -128,6 +128,7 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 		} else {
 			fmt.Fprintf(&b, "The branch's whole change against where it started is in %s. Read all of it.\n\n", diff)
 		}
+		b.WriteString(f.reviewShots(it))
 		b.WriteString("Judge the diff and the check, not the builder's account of them. End your hand-over with one line: VERDICT: ready, or VERDICT: changes needed.\n\n")
 	}
 	return b.String()

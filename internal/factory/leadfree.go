@@ -84,6 +84,9 @@ func (f *Factory) ownReport(it *Item) (string, string) {
 		fmt.Fprintf(&b, " %s's hand-over starts: %s", who, first)
 	}
 	b.WriteString("\n\nWhat was done, how it was checked and what is left are in the hand-overs above.")
+	if shots := f.shotsLine(it); shots != "" {
+		b.WriteString("\n\n" + strings.TrimSpace(shots))
+	}
 	if f.git {
 		b.WriteString(" rig-roll's check runs before the merge card.")
 		sum += " The merge card is next."
