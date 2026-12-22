@@ -33,7 +33,7 @@ import (
 	"rigroll/internal/pirun"
 )
 
-// ModelFallback is one rule as the owner set it on Settings > Team models.
+// ModelFallback is one rule as the owner set it on Settings > Members.
 type ModelFallback struct {
 	Model    string `json:"model"`    // provider/id, Anthropic only
 	Fallback string `json:"fallback"` // provider/id

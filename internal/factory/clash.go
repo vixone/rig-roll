@@ -90,19 +90,29 @@ func (f *Factory) sideBySide(it *Item) string {
 }
 
 // clashWarning says on the task, and tells the Lead, when a Builder's
-// hand-over changed files another open task changes too. It says nothing
-// twice for the same pair and files. The caller holds f.mu.
+// hand-over changed files another open task changes too. It tells once per
+// pair of tasks, in either order, while both are open; when the pair comes
+// to share more files, it tells again naming only the new ones. The pairs
+// told are kept in state.json (State.Clashes), so a restart repeats none.
+// The caller holds f.mu.
 func (f *Factory) clashWarning(it *Item) {
 	mine := f.branchFiles(it)
 	if len(mine) == 0 {
 		return
 	}
+	changed := f.forgetClashes()
 	for _, x := range f.otherOpen(it) {
 		both := overlap(mine, f.branchFiles(x))
-		if len(both) == 0 {
+		fresh := newFiles(both, f.st.Clashes[clashKey(it.ID, x.ID)])
+		if len(fresh) == 0 {
 			continue
 		}
-		text := fmt.Sprintf("%s and %s both change %s. The one merged second gets the other's changes merged in before its review or its merge card, and any conflict goes back to its Builder.", it.ID, x.ID, fileList(both))
+		if f.st.Clashes == nil {
+			f.st.Clashes = map[string][]string{}
+		}
+		f.st.Clashes[clashKey(it.ID, x.ID)] = mergeFiles(f.st.Clashes[clashKey(it.ID, x.ID)], fresh)
+		changed = true
+		text := fmt.Sprintf("%s and %s both change %s. The one merged second gets the other's changes merged in before its review or its merge card, and any conflict goes back to its Builder.", it.ID, x.ID, fileList(fresh))
 		if hasBlockText(it, text) {
 			continue
 		}
@@ -111,6 +121,54 @@ func (f *Factory) clashWarning(it *Item) {
 		f.emit(Event{Kind: "note", Member: lead, Text: text})
 		go f.queueLeadNote("", "note", text, "", false, nil) // it takes f.mu
 	}
+	if changed {
+		f.saveState()
+	}
+}
+
+// clashKey names a pair of tasks the same in either order: the older first.
+func clashKey(a, b string) string {
+	if idNum(b) < idNum(a) || (idNum(b) == idNum(a) && b < a) {
+		a, b = b, a
+	}
+	return a + " " + b
+}
+
+// forgetClashes drops the pairs told of where a task is no longer open, so
+// a pair is told again only if both are open again. It reports whether
+// anything was dropped. The caller holds f.mu.
+func (f *Factory) forgetClashes() bool {
+	gone := false
+	for key := range f.st.Clashes {
+		ids := strings.Fields(key)
+		if len(ids) != 2 || !openTask(f.items[ids[0]]) || !openTask(f.items[ids[1]]) {
+			delete(f.st.Clashes, key)
+			gone = true
+		}
+	}
+	return gone
+}
+
+// newFiles is the files in both that told does not hold.
+func newFiles(both, told []string) []string {
+	seen := map[string]bool{}
+	for _, x := range told {
+		seen[x] = true
+	}
+	var out []string
+	for _, x := range both {
+		if !seen[x] {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// mergeFiles is a and b together, sorted.
+func mergeFiles(a, b []string) []string {
+	out := append(append([]string(nil), a...), b...)
+	sort.Strings(out)
+	return out
 }
 
 func hasBlockText(it *Item, text string) bool {

@@ -123,3 +123,89 @@ func TestTwoOpenTasksOnTheSameFileAreNamed(t *testing.T) {
 		return false
 	})
 }
+
+// One clash note per pair of tasks (T-131): the pair in the other order
+// says nothing, a new shared file gives one more note naming only it, and
+// a restart repeats none, as the pairs told are saved.
+func TestOneClashNotePerPairOfTasks(t *testing.T) {
+	a, b := task71("T-1", "work"), task71("T-2", "work")
+	f := handMade(t, a, b)
+	base := strings.TrimSpace(git(t, f.Project, "rev-parse", "--abbrev-ref", "HEAD"))
+	work := map[string]string{}
+	edit := func(it *Item, file string) {
+		os.WriteFile(filepath.Join(work[it.ID], file), []byte(it.ID+"\n"), 0o644)
+		git(t, work[it.ID], "add", "-A")
+		git(t, work[it.ID], "commit", "-q", "-m", it.ID)
+	}
+	for _, it := range []*Item{a, b} {
+		it.Branch = "rig-roll/" + it.ID
+		it.Run.Base = base
+		git(t, f.Project, "branch", it.Branch)
+		work[it.ID] = filepath.Join(t.TempDir(), it.ID)
+		git(t, f.Project, "worktree", "add", "-q", work[it.ID], it.Branch)
+		edit(it, "README.md")
+	}
+	notes := func(f *Factory) []string {
+		var out []string
+		for _, e := range f.Since(0) {
+			if e.Kind == "note" && strings.Contains(e.Text, " both change ") {
+				out = append(out, e.Text)
+			}
+		}
+		return out
+	}
+	warn := func(f *Factory, it *Item) {
+		f.mu.Lock()
+		f.clashWarning(it)
+		f.mu.Unlock()
+	}
+
+	warn(f, b)
+	warn(f, a) // the same pair in the other order
+	warn(f, b)
+	if n := notes(f); len(n) != 1 || !strings.HasPrefix(n[0], "T-2 and T-1 both change README.md.") {
+		t.Fatalf("notes after one shared file: %q", n)
+	}
+
+	edit(a, "go.mod")
+	edit(b, "go.mod")
+	warn(f, a)
+	warn(f, b)
+	n := notes(f)
+	if len(n) != 2 || !strings.HasPrefix(n[1], "T-1 and T-2 both change go.mod.") {
+		t.Fatalf("notes after a new shared file: %q", n)
+	}
+
+	// A restart: the pairs told come back from state.json.
+	f.Close()
+	g := open(t, f.Project)
+	g.mu.Lock()
+	g.items[a.ID], g.items[b.ID] = a, b
+	if got := g.st.Clashes["T-1 T-2"]; strings.Join(got, ",") != "README.md,go.mod" {
+		g.mu.Unlock()
+		t.Fatalf("saved pairs: %v", g.st.Clashes)
+	}
+	g.mu.Unlock()
+	t.Cleanup(func() {
+		g.mu.Lock()
+		delete(g.items, a.ID)
+		delete(g.items, b.ID)
+		g.mu.Unlock()
+	})
+	had := len(notes(g)) // the event log is kept across the restart
+	warn(g, a)
+	warn(g, b)
+	if n := notes(g)[had:]; len(n) != 0 {
+		t.Fatalf("notes repeated after a restart: %q", n)
+	}
+
+	// A task that is no longer open lets its pairs go.
+	g.mu.Lock()
+	b.State = "done"
+	g.forgetClashes()
+	left := len(g.st.Clashes)
+	g.mu.Unlock()
+	if left != 0 {
+		t.Fatalf("pairs kept for a closed task: %v", g.st.Clashes)
+	}
+}

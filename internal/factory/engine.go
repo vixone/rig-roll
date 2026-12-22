@@ -786,9 +786,9 @@ func (f *Factory) step(id string) (bool, error) {
 			r.Fresh = false
 			r.Paused = "stopped"
 			name := f.memberName(m.Name)
-			text := fmt.Sprintf("%s could not answer %s: %s. Fix the model in Team models, then press Continue.", name, times(stageTries()), why)
+			text := fmt.Sprintf("%s could not answer %s: %s. Fix the model in Settings, Members, then press Continue.", name, times(stageTries()), why)
 			if err == nil {
-				text = fmt.Sprintf("%s sent back an empty answer %s. Fix the model in Team models, then press Continue.", name, times(stageTries()))
+				text = fmt.Sprintf("%s sent back an empty answer %s. Fix the model in Settings, Members, then press Continue.", name, times(stageTries()))
 			}
 			it.Summary = text
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})

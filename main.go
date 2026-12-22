@@ -397,6 +397,9 @@ func serve(args []string) error {
 		stopNow()
 	}
 	srv.Update = up
+	// In auto mode rig-roll updates itself from merged work (T-125).
+	stopSelf := srv.StartSelfUpdate()
+	defer stopSelf()
 	// A rebuild a Lead asked for: tell that Lead, and the page, that this
 	// is the new build.
 	h.AfterRestart(up.Running.Revision)

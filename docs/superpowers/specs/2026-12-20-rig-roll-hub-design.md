@@ -769,6 +769,16 @@ on the mission.
   waiting."). "Waiting on you" on the page only ever means the owner; a
   task whose only open cards wait on the Lead reads "Waiting on the
   Lead".
+- Self-update, in auto mode (T-125): while the team on rig-roll's own
+  checkout has auto mode on and the checkout has commits the running
+  binary lacks, rig-roll sets a rebuild itself through the path of
+  `hub_rebuild` (the drain, then the wait for every team to be idle): at
+  once when no stage, check or merge runs or waits in any team; while
+  teams work, only once no check or merge runs or waits, and at most one
+  in 30 minutes (`SelfUpdateGap`). Any waiting rebuild, the Lead's too,
+  starts only when no check and no merge runs in any team; success is one
+  line in the team's activity, and a failed build is told to the Lead
+  once and not tried again for the same head.
 - Messages between members arrive as `prompt` or `steer` with "From
   <member>:" in front and are recorded in the task. After 20 such
   messages in one task without a word from the owner, delivery pauses
