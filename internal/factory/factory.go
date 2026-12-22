@@ -224,8 +224,8 @@ func (c Config) handoverAt() int {
 type Factory struct {
 	// checkMu keeps one check at a time in the shared check worktree
 	// (.rig-roll/check), so a check never runs on files another check
-	// checked out under it.
-	checkMu           sync.Mutex
+	// checked out under it. A merge's check goes before a review's.
+	checkMu           checkLock
 	checks            atomic.Int32 // checks running now, for the restart's words
 	logMu             sync.Mutex   // the decisions log: next id and append (declog.go)
 	ID, Name, Project string

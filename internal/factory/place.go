@@ -300,7 +300,10 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 		}
 	case r.Step == "merge" && f.mergeAhead(it) != "":
 		ahead := f.mergeAhead(it)
-		p.Phase, p.Short, p.Text = PhaseWaitsMerge, "Waits for the merge of "+ahead, mergeWait(ahead)
+		p.Phase, p.Short, p.Text = PhaseWaitsMerge, "Waits for the merge of "+ahead, mergeWaitWords(it, ahead)
+		if strings.HasPrefix(p.Text, togetherPrefix) {
+			p.Short = "Checked together"
+		}
 	default:
 		p.Phase, p.Short = PhaseGoesOn, "Goes on next"
 		switch {

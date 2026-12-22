@@ -417,6 +417,12 @@ func (f *Factory) mergeAhead(it *Item) string {
 	}
 	f.merges = line
 	if line[0] != it.ID {
+		// The tasks of a shared check that passed raise their cards while
+		// the first of them holds the turn, and merge in the line's order
+		// (together.go).
+		if passesInGroup(it, f.items[line[0]]) {
+			return groupAhead(it, line)
+		}
 		return line[0]
 	}
 	return ""

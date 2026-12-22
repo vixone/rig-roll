@@ -329,6 +329,27 @@ order).
   is kept. Other: the text goes back to the Lead and the blueprint runs
   again on the same branch. rig-roll never pushes, rebases or rewrites a
   branch's history.
+- **[default]** Merges go one at a time, in the line's order, and waiting
+  merges are checked together (T-126). When a task's turn to merge comes
+  and other tasks wait behind it at the merge step, rig-roll builds one
+  candidate in the check worktree, the base with each waiting branch
+  merged in, in the line's order, and runs the check once on it. Their
+  cards on the board read "Checked together with T-a, T-b." meanwhile.
+  - Green: every task in it gets its own merge card with that result, which
+    names the shared check; auto mode answers them as before. They merge
+    in the line's order with no other check. A task whose base or branch is
+    no longer what the candidate held when its Yes comes is checked on its
+    own first and gets a new card.
+  - A branch that conflicts in the candidate is left out and goes on its own
+    after the others: once they merged, the sync before its card finds the
+    clash and sends it back to its Builder.
+  - Red: each task goes on its own, one at a time as before, so the failing
+    one is found and the others still merge.
+  - A single waiting task is checked alone, as before. Nothing is saved
+    before the shared check ends, so a restart in the middle runs it again.
+  - Reason: on Dec 22 four finished tasks took a check of about 5.5 minutes
+    each, one after another; now N tasks cost one check (measured with a
+    10 s check: 44 s before, 13 s after).
 
 ### 4.7 Keeping context small (decision `.38`)
 
@@ -927,8 +948,12 @@ decision.
   - before a stage whose worker has the role `review`, so the reviewer
     judges it;
   - when the run reaches its end, unless the branch has not moved since the
-    last check;
+    last check; tasks waiting to merge together share one check on the base
+    with all their branches merged in (4.6, T-126);
   - when the owner presses "Run the check again" on the card.
+- One check runs at a time in the check worktree. When a merge's check
+  and a review's check both wait for it, the merge's goes first: a merge
+  frees the tasks behind it (T-126).
 - The result goes on the merge card: passed or failed, the exit code, the
   time taken and the end of the output.
 - The card lists the changed files, with added and removed line counts. Each

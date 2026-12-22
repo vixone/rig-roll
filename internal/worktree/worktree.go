@@ -647,3 +647,67 @@ func Contains(repo, branch, commit string) bool {
 	_, err := git(repo, "merge-base", "--is-ancestor", commit, branch)
 	return err == nil
 }
+
+// Tree returns the tree a commit or branch points at: two merges that give
+// the same files give the same tree, whatever their commits are called.
+func Tree(repo, rev string) (string, error) {
+	out, err := git(repo, "rev-parse", "--verify", rev+"^{tree}")
+	return trim(out), err
+}
+
+// CandidateStep is one branch of a candidate: the commit its branch was at
+// when it was merged in, and the tree of the candidate just before it, which
+// is what the base must hold when this branch is merged for real.
+type CandidateStep struct {
+	Branch     string `json:"branch"`
+	Head       string `json:"head"`
+	TreeBefore string `json:"treeBefore"`
+}
+
+// Candidate is the base with several branches merged into it, one after
+// another, as they would be merged for real.
+type Candidate struct {
+	Commit  string          // the candidate's commit, to check
+	Base    string          // the base commit it started from
+	Steps   []CandidateStep // the branches merged in, in order
+	Clashed []string        // the branches left out: they conflicted
+}
+
+// BuildCandidate makes dir (a worktree of project, as CheckOut makes it)
+// the base's head with each branch merged in turn, always with a merge
+// commit, as Merge does into the owner's checkout. A branch that conflicts
+// with what is in the candidate so far is left out and named in Clashed.
+// History of the branches is never changed: dir is detached.
+func BuildCandidate(project, dir, base string, branches []string) (*Candidate, error) {
+	head, err := Head(project, base)
+	if err != nil {
+		return nil, fmt.Errorf("could not read the head of %s: %w", base, err)
+	}
+	if err := CheckOut(project, dir, head); err != nil {
+		return nil, err
+	}
+	c := &Candidate{Base: head, Commit: head}
+	for _, b := range branches {
+		at, err := Head(project, b)
+		if err != nil {
+			c.Clashed = append(c.Clashed, b)
+			continue
+		}
+		before, err := Tree(dir, "HEAD")
+		if err != nil {
+			return nil, err
+		}
+		args := append(identity(dir), "merge", "--no-ff", "--no-edit", at)
+		if _, _, err := gitRaw(dir, args...); err != nil {
+			git(dir, "merge", "--abort")
+			git(dir, "reset", "--hard", "--quiet", "HEAD")
+			c.Clashed = append(c.Clashed, b)
+			continue
+		}
+		c.Steps = append(c.Steps, CandidateStep{Branch: b, Head: at, TreeBefore: before})
+	}
+	if c.Commit, err = Head(dir, "HEAD"); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
