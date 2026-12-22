@@ -101,9 +101,17 @@ export default function (pi: any) {
 		name: "note_add",
 		label: "Keep a note",
 		description:
-			"Keep a short note that you will have in every later session: facts about the project, how to run things, decisions to remember. Each new task starts a fresh session, so notes are your memory across tasks. Name files instead of pasting them.",
+			"Keep a short note for later sessions: facts about the project, how to run things. Each new task starts a fresh session, so notes are your memory across tasks. Do not note where a task stands. Name files instead of pasting them.",
 		promptSnippet: "Keep a note for later sessions",
-		parameters: { type: "object", properties: { text: str("The note, at most a few lines") }, required: ["text"] },
+		parameters: {
+			type: "object",
+			properties: {
+				text: str("The note, at most a few lines"),
+				until: str("Optional: a task, e.g. T-9. The note holds only until that task is merged; rig-roll removes it then"),
+				rule: { type: "boolean", description: "Optional: true for a standing rule of the owner's. The owner decides whether it becomes a rule; a rule is in every session in full" },
+			},
+			required: ["text"],
+		},
 		async execute(_id: string, p: any) {
 			return text(await call("note_add", p));
 		},
@@ -116,6 +124,16 @@ export default function (pi: any) {
 		parameters: { type: "object", properties: {} },
 		async execute() {
 			return text(await call("note_list", {}));
+		},
+	});
+
+	pi.registerTool({
+		name: "note_search",
+		label: "Search my notes",
+		description: "Find the notes you keep that hold every word you give, newest first. Use it for notes your prompt names by their first words only.",
+		parameters: { type: "object", properties: { words: str("Words to look for, e.g. T-9 or merge check") }, required: ["words"] },
+		async execute(_id: string, p: any) {
+			return text(await call("note_search", p));
 		},
 	});
 
@@ -212,7 +230,7 @@ export default function (pi: any) {
 		name: "scale_role",
 		label: "Scale a member",
 		description:
-			"Lead only. Fix a member (a role such as builder) at a number of copies within its lowest and highest, or give it back to automatic scaling with count \"auto\". rig-roll starts and stops copies by itself as work waits; fix a number only when you know more work is coming. You cannot change a number the owner fixed, and the Lead always runs as one. A number you fix ends by itself once nothing has waited for that member for the idle wait. Say why: the owner reads it in the Scaling list.",
+			"Lead only. Fix a member (a role such as builder) at a number of copies within its lowest and highest, or give it back to automatic scaling with count \"auto\". rig-roll starts and stops copies by itself as work waits; fix a number only when you know more work is coming. You cannot change a number the owner fixed, and the Lead always runs as one. A number you fix ends by itself once nothing has waited for that member for the idle wait. Say why: it is kept in the Scaling log.",
 		promptSnippet: "Fix a member at a number of copies",
 		parameters: {
 			type: "object",

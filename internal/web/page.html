@@ -105,7 +105,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .mrow{display:grid;grid-template-columns:120px minmax(0,1fr) 118px 300px;align-items:center;gap:8px 16px;padding:10px 16px}
 .mcell{min-width:0}.mcap{display:none;margin-bottom:4px;font-size:12px;color:#9AA6BA}
-.num-box:focus-within{outline:2px solid #7DB7FF;outline-offset:2px}
 .set-navtoggle{display:none}
 @media (max-width: 760px){
 .setwin{flex-direction:column !important}
@@ -1082,21 +1081,41 @@ function fileRow(path) {
 function notesNewestFirst(list) {
   return list.map((n, i) => [n, i]).sort((a, b) => (b[0].at || '').localeCompare(a[0].at || '') || b[1] - a[1]).map((x) => x[0]);
 }
-// setNotes shows one line per note; a click opens the whole text.
+// setNotes shows the owner's rules first, then one line per note; a click
+// opens the whole text. The button beside a note makes it a rule, in every
+// session in full, or a plain note again.
 function setNotes(mem) {
   const list = S.notes[mem.name];
   if (!list) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…');
-  if (!list.length) return h('p', { style: 'margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA' }, 'No notes yet. ' + mem.displayName + ' writes one when it learns something worth keeping.');
+  const base = '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name);
+  const addRule = async () => {
+    const text = (S.ruleDraft || '').trim(); if (!text) return;
+    try { await api('POST', base + '/rules', { text }); S.ruleDraft = ''; loadNotes(); } catch (e) { toast(e.message); }
+  };
+  const add = h('div', { style: 'display: flex; gap: 8px; align-items: flex-start' },
+    h('textarea', { id: 'rule-new', value: S.ruleDraft || '', 'aria-label': 'A rule for ' + mem.displayName, rows: '2', placeholder: 'A rule for ' + mem.displayName + ', in your words. It is in every session in full.', oninput: (e) => { S.ruleDraft = e.target.value; }, style: 'flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #2B3548; border-radius: 8px; background: #101622; color: #D5DCE8; font: inherit; resize: vertical' }),
+    h('button', { class: 'hv', onclick: addRule, style: 'flex: 0 0 auto; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #172033; color: #D5DCE8' }, 'Add rule'));
   const open = S.noteOpen || (S.noteOpen = {});
-  return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; background: #101622; overflow: hidden' },
-    notesNewestFirst(list).map((nt) => { const on = !!open[nt.id]; return h('div', { style: 'display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px 4px 0; border-bottom: 1px solid #232C3D' },
-      h('button', { class: 'hv', 'aria-expanded': String(on), onclick: () => { open[nt.id] = !open[nt.id]; render(); }, style: 'flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: none; border-radius: 8px; background: #101622; text-align: left' },
-        h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, nt.id),
-        h('span', { style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px' },
-          h('span', { class: on ? null : 'ellip', style: 'color: #D5DCE8' + (on ? '; white-space: pre-wrap; overflow-wrap: anywhere' : '') }, nt.text),
-          on ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Kept ' + new Date(nt.at).toLocaleString()) : null),
-        on ? null : h('span', { style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA' }, new Date(nt.at).toLocaleDateString())),
-      h('button', { class: 'hv', 'aria-label': 'Delete note ' + nt.id, onclick: async () => { try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/notes/' + encodeURIComponent(nt.id)); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 15))); }));
+  const badge = (text, color) => h('span', { style: 'flex: 0 0 auto; font-size: 11px; color: ' + color + '; border: 1px solid ' + color + '; border-radius: 4px; padding: 1px 6px' }, text);
+  const row = (nt) => { const on = !!open[nt.id]; return h('div', { style: 'display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px 4px 0; border-bottom: 1px solid #232C3D' },
+    h('button', { class: 'hv', 'aria-expanded': String(on), onclick: () => { open[nt.id] = !open[nt.id]; render(); }, style: 'flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: none; border-radius: 8px; background: #101622; text-align: left' },
+      h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, nt.id),
+      nt.rule ? badge('Rule', '#FCD34D') : null,
+      nt.proposed ? badge('Proposed as a rule', '#7DD3FC') : null,
+      nt.until ? badge('Until ' + nt.until, '#9AA6BA') : null,
+      h('span', { style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px' },
+        h('span', { class: on ? null : 'ellip', style: 'color: #D5DCE8' + (on ? '; white-space: pre-wrap; overflow-wrap: anywhere' : '') }, nt.text),
+        on ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Kept ' + new Date(nt.at).toLocaleString()) : null),
+      on ? null : h('span', { style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA' }, new Date(nt.at).toLocaleDateString())),
+    h('button', { class: 'hv', 'aria-pressed': String(!!nt.rule), 'aria-label': (nt.rule ? 'Make a plain note again: rule ' : 'Make a rule: note ') + nt.id, title: nt.rule ? 'A rule: in every session in full. Click to make it a plain note.' : 'Make it a rule: in every session in full', onclick: async () => { try { await api('POST', base + '/notes/' + encodeURIComponent(nt.id) + '/rule', { on: !nt.rule }); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 84px; height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid ' + (nt.rule ? '#FCD34D' : '#232C3D') + '; background: #101622; color: ' + (nt.rule ? '#FCD34D' : '#9AA6BA') + '; font-size: 12px' }, nt.rule ? 'Plain note' : 'Make rule'),
+    h('button', { class: 'hv', 'aria-label': 'Delete note ' + nt.id, onclick: async () => { try { await api('DELETE', base + '/notes/' + encodeURIComponent(nt.id)); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 15))); };
+  const sorted = notesNewestFirst(list);
+  const rules = sorted.filter((n) => n.rule), rest = sorted.filter((n) => !n.rule);
+  const box = (rows) => h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; background: #101622; overflow: hidden' }, rows.map(row));
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    add,
+    rules.length ? box(rules) : null,
+    rest.length ? box(rest) : h('p', { style: 'margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA' }, 'No notes yet. ' + mem.displayName + ' writes one when it learns something worth keeping.'));
 }
 function focusSay() { focusAfterDraw('say'); }
 function newConversation() {
@@ -2331,19 +2350,14 @@ function stepEnds(v, min, max) {
 // field and buttons), bad (red border), size (28 or 36 px), width,
 // buttons (false for a field where stepping makes no sense), onSet(value).
 // Typing and the arrow keys still work; the buttons send the next value.
-// unit puts a word inside the box after the number ("6 copies"): width is
-// then the whole box and unitWidth the word's share, so the fields of one
-// group line up. onStep(value) takes the buttons instead of onSet, and
-// onCommit(value) hears Enter and the cursor leaving a changed field.
+// onStep(value) takes the buttons instead of onSet, and onCommit(value)
+// hears Enter and the cursor leaving a changed field.
 function numField(o) {
   const on = o.on !== false, sz = o.size || 28, r = sz > 30 ? 8 : 6, ends = stepEnds(o.value, o.min, o.max);
   const line = '1px solid ' + (o.bad ? '#F87171' : '#334056');
-  let input = h('input', { id: o.id, class: o.unit ? 'mono' : null, type: 'number', inputmode: o.step === 'any' ? 'decimal' : 'numeric', min: o.min, max: o.max, step: o.step || '1', value: o.value, disabled: !on, placeholder: o.placeholder,
+  const input = h('input', { id: o.id, type: 'number', inputmode: o.step === 'any' ? 'decimal' : 'numeric', min: o.min, max: o.max, step: o.step || '1', value: o.value, disabled: !on, placeholder: o.placeholder,
     'aria-label': o.label, 'aria-invalid': o.bad ? 'true' : null, oninput: (ev) => o.onSet(ev.target.value), onchange: o.onCommit ? (ev) => o.onCommit(ev.target.value) : null,
-    style: o.unit ? 'flex: 1 1 0; width: 0; min-width: 0; height: 100%; box-sizing: border-box; padding: 0; border: 0; outline: none; background: transparent; text-align: right; font-size: 13px'
-      : (o.width ? 'width: ' + o.width : 'flex: 1; min-width: 0') + '; height: ' + sz + 'px; box-sizing: border-box; padding: 0 ' + (o.width ? '6px' : '10px') + '; border-radius: ' + r + 'px; text-align: ' + (o.width ? 'center' : 'left') + '; border: ' + line + '; background: #0B0F17; font-size: 13px' });
-  if (o.unit) input = h('label', { class: 'num-box', for: o.id, style: 'display: inline-flex; align-items: center; gap: 6px; flex: none; width: ' + o.width + '; height: ' + sz + 'px; box-sizing: border-box; padding: 0 10px; border-radius: ' + r + 'px; border: ' + line + '; background: #0B0F17; cursor: text; opacity: ' + (on ? '1' : '.55') },
-    input, h('span', { style: 'flex: 0 0 ' + (o.unitWidth || 'auto') + '; font-size: 13px; color: #9AA6BA' }, o.unit));
+    style: (o.width ? 'width: ' + o.width : 'flex: 1; min-width: 0') + '; height: ' + sz + 'px; box-sizing: border-box; padding: 0 ' + (o.width ? '6px' : '10px') + '; border-radius: ' + r + 'px; text-align: ' + (o.width ? 'center' : 'left') + '; border: ' + line + '; background: #0B0F17; font-size: 13px' });
   if (o.buttons === false) return input;
   const step = (txt, words, dir, ok) => h('button', { type: 'button', class: 'hv num-step', disabled: !on || !ok, 'aria-label': words + ': ' + o.label, title: words,
     onclick: () => (o.onStep || o.onSet)(stepTo(o.value, dir, o.min, o.max)),
@@ -2744,10 +2758,10 @@ function viewSettings() {
     agent: [mem.displayName + ' settings', 'What this member runs on. Model and thinking apply at once; a new name applies from its next message.'],
     prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
-    notes: [mem.displayName + ' notes', 'Short notes this member keeps for itself. They are in every session it starts, so they carry over between tasks.'],
+    notes: [mem.displayName + ' notes', 'Your rules for this member are in every session it starts, in full. Its own notes carry over between tasks: the newest in full, older ones by their first words. A note marked Until ends when that task is merged.'],
     factory: ['Factory config', 'Set when the factory was launched.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
-    scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and every start, stop, fixed number and hold with its reason, newest first.'],
+    scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
     log: ['Decisions log', 'What the team decided and found, newest first, with the reason and the task. The Lead writes each decision when it is made and each finding at the end of a task; every member reads it.'],
     results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
     flow: ['Flow', 'Where tasks stand and for how long, what comes back, and what each seat costs. Read only; worked out from the moves log and the task files each time you look.'],
@@ -2907,8 +2921,12 @@ function cfgStep(o) {
       else soon('drop-' + o.key, () => { S[o.key] = null; render(); }, 3000);
     }, 400);
   };
-  return numField({ id: o.id, value: S[o.key] != null ? S[o.key] : saved, label: o.label, unit: o.unit, unitWidth: o.unitWidth || '56px', width: o.width || '132px', size: 36, min: o.min, max: o.max, step: o.any ? 'any' : '1',
-    onSet: (v) => { S[o.key] = v; render(); }, onStep: send, onCommit: send });
+  // The unit stands after the field in a slot of one width, so the fields
+  // of a group line up whatever their units are.
+  return h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' },
+    numField({ id: o.id, value: S[o.key] != null ? S[o.key] : saved, label: o.label, width: '64px', size: 36, min: o.min, max: o.max, step: o.any ? 'any' : '1',
+      onSet: (v) => { S[o.key] = v; render(); }, onStep: send, onCommit: send }),
+    h('span', { style: 'flex: 0 0 ' + (o.unitWidth || '52px') + '; font-size: 13px; color: #9AA6BA' }, o.unit));
 }
 function setAgent(mem) {
   const lk = memberLook(mem), ctx = mem.context || {};
@@ -3019,7 +3037,7 @@ function promptSave(mem) {
 function setTools(mem) {
   const off = mem.toolsOff || [];
   const lk = memberLook(mem);
-  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_remove', 'send_file', 'item_update', 'task_create', 'task_edit', 'task_move', 'task_list', 'card_answer', 'task_stop', 'hub_rebuild'];
+  const TEAM = ['message_member', 'ask_owner', 'note_add', 'note_list', 'note_search', 'note_remove', 'send_file', 'item_update', 'task_create', 'task_edit', 'task_move', 'task_list', 'card_answer', 'task_stop', 'hub_rebuild'];
   const rep = (mem.tools || []).filter((t) => t.active || off.indexOf(t.name) >= 0);
   const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
   // The extra tools a role's spec asks for (x-rig-roll extras), with what each does in plain words.
@@ -3129,8 +3147,9 @@ function fallbackRows() {
         ctl: [word('falls back to'),
           setPicker({ id: 'fb-to-' + i, value: r.fallback, options: to.map((id) => [id, shortModel(id)]), label: 'Fallback for ' + shortModel(r.model), width: '190px', mono: true, disabled: !r.on, onPick: (id) => save(r, { fallback: id }) }),
           word('at'),
-          numField({ id: 'fb-pct-' + i, value: val, label: 'Percent of ' + shortModel(r.model) + '\'s limit', min: 1, max: 100, size: 36, unit: '%', unitWidth: '12px', width: '72px', on: r.on, bad,
+          numField({ id: 'fb-pct-' + i, value: val, label: 'Percent of ' + shortModel(r.model) + '\'s limit', min: 1, max: 100, size: 36, width: '56px', on: r.on, bad,
             onSet: (v) => { S.fbPct[r.model] = v; render(); const k = Number(v); if (Number.isInteger(k) && k >= 1 && k <= 100) soon('fb-' + r.model, async () => { await save(r, { percent: k }); delete S.fbPct[r.model]; render(); }, 600); } }),
+          word('%'),
           setSwitch({ id: 'fb-on-' + i, on: !!r.on, label: 'Fall back near ' + shortModel(r.model) + '\'s limit', onSet: (on) => save(r, { on }) })] });
     })));
 }
@@ -3144,11 +3163,12 @@ function scaleTime(at) {
 }
 // setScale is Settings → Scaling: what holds for the whole team. The
 // Scaling switch beside the sign, the team cap and the idle stop, what
-// holds work back now, the list of changes, newest first, and a short How
-// this works. A seat's own copies are on Members.
+// holds work back now, and a short How this works. A seat's own copies
+// are on Members. The log of every start and stop is not on the page: the
+// Lead reads it with team_read.
 function setScale() {
   const v = S.scale, f = S.fac || {};
-  if (!v) return h('span', { style: 'color: #9AA6BA' }, 'Reading the scaling list…');
+  if (!v) return h('span', { style: 'color: #9AA6BA' }, 'Reading the scaling state…');
   const cell = (txt, extra) => h('span', { style: 'font-size: 13px; color: #C3CCDA; ' + (extra || '') }, txt);
   const sg = f.scaling, idle = f.idleMinutes === undefined ? 10 : f.idleMinutes;
   const link = (txt, page) => h('button', { class: 'hv', type: 'button', onclick: () => openSettings(page), style: 'padding: 0; border: 0; border-radius: 4px; background: transparent; font-size: 13px; color: #7DB7FF; text-decoration: underline; text-underline-offset: 2px' }, txt);
@@ -3173,11 +3193,6 @@ function setScale() {
     v.holds.length ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
       setHead('Held now'),
       list(v.holds.map((x) => h('div', { style: 'padding: 8px 16px' }, cell(x.wait, 'color: ' + (x.kind === 'failing' ? '#FCA5A5' : '#FCD34D')))))) : null,
-    h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      setHead('What changed, newest first'),
-      list(v.entries.length ? v.entries.map((e) => h('div', { class: 'scale-entry', style: 'display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 8px 16px' },
-        h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, scaleTime(e.at)), cell(e.text, 'min-width: 0; overflow-wrap: anywhere')))
-        : h('span', { style: 'padding: 12px 16px; font-size: 13px; color: #9AA6BA' }, 'Nothing has started or stopped yet.'))),
     h('details', { id: 'scale-help', style: 'padding: 10px 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; font-size: 13px; color: #C3CCDA' },
       h('summary', { style: 'cursor: pointer; font-weight: 600' }, 'How this works'),
       h('ul', { style: 'margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px' }, scaleHelp(f).map((x) => h('li', null, x)))));
