@@ -151,7 +151,7 @@ the registry has one writer.
 
 The old `rig-roll up "task"` form is removed. The README is rewritten.
 
-**Removing a factory (T-150).** On the page: Remove on its card on the hub
+**Removing a factory (T-150).** On the page: the bin (Remove) on its card on the hub
 (one that shows "Cannot start" has it too), or Remove factory at the bottom
 of Settings > Factory config. Both open one confirm window. It names the
 factory, its folder, the tasks running now, the links that go and the
