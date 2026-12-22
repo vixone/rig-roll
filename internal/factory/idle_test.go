@@ -202,6 +202,42 @@ func TestATurnUnderTheLimitIsFollowedByNothing(t *testing.T) {
 	}
 }
 
+// Reading the context size after a turn is no stage: a rebuild does not
+// wait for it, and the copy does not count as busy (T-128: the drain test
+// counted the Lead's stats read after its size turn as a second stage).
+func TestTheStatsReadAfterATurnIsNoStage(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply})
+	f := open(t, dir)
+	setHandover(t, f, 100000)
+	type seen struct {
+		stages int
+		busy   []string
+	}
+	got := make(chan seen, 1)
+	old := afterIdleStats
+	afterIdleStats = func(m *Member) {
+		if m.Name == "lead" {
+			select {
+			case got <- seen{f.DrainStages(), f.Busy()}:
+			default:
+			}
+		}
+	}
+	t.Cleanup(func() { afterIdleStats = old })
+	if _, _, err := f.leadTurn("", "check", "lead words", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case s := <-got:
+		if s.stages != 0 || len(s.busy) != 0 {
+			t.Fatalf("while the stats are read: drain waits for %d stages, busy %v", s.stages, s.busy)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no stats read after the turn")
+	}
+}
+
 func TestNoIdleFreshStartWhenTheLimitIsOff(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply})

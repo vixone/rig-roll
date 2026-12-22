@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"rigroll/internal/platform"
+	"rigroll/internal/worktree"
 )
 
 // The extra "design": impeccable, the design skill the owner installed in
@@ -164,17 +165,32 @@ func (f *Factory) mocksDir() string {
 // impeccable keeps its files there and never in the project around it.
 func (f *Factory) prepareMocks() (string, error) {
 	dir := f.mocksDir()
+	if f.dir == "" || inGitDir(dir) {
+		// git init there would write to some repository's own config.
+		return "", fmt.Errorf("rig-roll will not make a git repository in %q.", dir)
+	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
-		cmd := exec.Command("git", "init", "-q")
-		cmd.Dir = dir
-		if cmd.Run() != nil {
+		// worktree.Init drops GIT_DIR and the like: with GIT_DIR set to a
+		// worktree's git folder, git init sets core.bare = true in the
+		// owner's .git/config.
+		if worktree.Init(dir) != nil {
 			os.MkdirAll(filepath.Join(dir, ".git"), 0o755)
 		}
 	}
 	return dir, nil
+}
+
+// inGitDir says whether path lies inside a .git folder.
+func inGitDir(path string) bool {
+	for _, part := range strings.Split(filepath.ToSlash(filepath.Clean(path)), "/") {
+		if part == ".git" {
+			return true
+		}
+	}
+	return false
 }
 
 // mockFiles are the kinds of file design writes.

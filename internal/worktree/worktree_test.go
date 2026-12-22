@@ -559,3 +559,26 @@ func TestACandidateMergesTheBranchesInTurn(t *testing.T) {
 		t.Fatal("the real merges give another tree than the candidate")
 	}
 }
+
+// A checkout that is not a working tree is named before any merge: with
+// core.bare = true the words say how to set it back, and HEAD stays.
+func TestCheckoutErrorCatchesABareCheckout(t *testing.T) {
+	dir := newRepo(t)
+	if err := CheckoutError(dir); err != nil {
+		t.Fatalf("a working tree: %v", err)
+	}
+	run(t, dir, "branch", "side")
+	head := run(t, dir, "rev-parse", "HEAD")
+	run(t, dir, "config", "core.bare", "true")
+	err := Merge(dir, "side")
+	if err == nil || err.Error() != BareSaid {
+		t.Fatalf("Merge: %v", err)
+	}
+	run(t, dir, "config", "core.bare", "false")
+	if run(t, dir, "rev-parse", "HEAD") != head {
+		t.Fatal("HEAD moved")
+	}
+	if err := CheckoutError(filepath.Join(dir, ".git")); err == nil || !strings.Contains(err.Error(), "is not a git working tree") {
+		t.Fatalf("inside .git: %v", err)
+	}
+}

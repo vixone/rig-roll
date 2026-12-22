@@ -323,12 +323,10 @@ order).
   line). Without git every open task counts, as tasks share one folder.
 - When a run ends with commits on its branch, rig-roll itself raises a
   decision card: "Merge `<branch>` into `<current branch>`?" with the commit
-  count and changed files. Yes: rig-roll merges in the owner's checkout; if
-  git refuses (conflict, dirty files in the way) nothing is changed and the
-  task says why (and a conflict goes back to the team, 8.7). No: the branch
-  is kept. Other: the text goes back to the Lead and the blueprint runs
-  again on the same branch. rig-roll never pushes, rebases or rewrites a
-  branch's history.
+  count and changed files. Yes: rig-roll merges in the owner's checkout.
+  No: the branch is kept and the task ends unmerged. Other: the text goes
+  back to the Lead and the blueprint runs again on the same branch.
+  rig-roll never pushes, rebases or rewrites a branch's history.
 - **[default]** Merges go one at a time, in the line's order, and waiting
   merges are checked together (T-126). When a task's turn to merge comes
   and other tasks wait behind it at the merge step, rig-roll builds one
@@ -350,6 +348,38 @@ order).
   - Reason: on Dec 22 four finished tasks took a check of about 5.5 minutes
     each, one after another; now N tasks cost one check (measured with a
     10 s check: 44 s before, 13 s after).
+- A merge git refuses (T-130). A conflict goes back to the team (8.7), as
+  before. Any other refusal (a git error, dirty files in the way, a lock,
+  a checkout that is not a working tree) changes nothing and ends
+  nothing: the task stays in Merging with its branch, the task says what
+  git said, and a merge card marked failed (`Decision.failed`, "Merge
+  failed" in the waiting list) carries git's words as its first fact. Yes
+  tries the merge again; No ends the task unmerged (`not-merged`); Other
+  sends it back to the Builder with the words given (the blueprint runs
+  again from the Lead when there is no Builder's stage). Only a No, the
+  owner's or the Lead's, moves a task from Merging to Done unmerged.
+  Before every merge rig-roll checks that the checkout is a working tree
+  (`git rev-parse --is-inside-work-tree` says true) and tries nothing when
+  it is not; with `core.bare = true` the card says "The project folder's
+  git setting core.bare is true, so git cannot merge. Set it back with:
+  git config core.bare false". Auto mode never answers a failed card: it
+  is held for the Lead as T-124's cards are (left out of the owner's
+  list; a card turn with git's words), and the Lead answers it with
+  `team_card` — its Yes only tries again a merge already approved — or
+  passes it to the owner.
+- Old refused tasks (owner, Dec 22). When a team opens, a done task whose
+  end is `refused` and whose branch tip is in its base by now
+  (`git merge-base --is-ancestor`) becomes merged: its end is `merged`
+  and its summary "Merged into <base> (by T-n)." names the earliest merged
+  task whose branch holds that tip, or "Merged into <base>." when none
+  does. Lane, blocks, cards and cost stay. A branch that is gone or not in
+  the base keeps the old label; a second open changes nothing. Why:
+  on Dec 22 five reviewed tasks went to Done as "Merge refused" because
+  the checkout had `core.bare = true`, and nobody was told. rig-roll's own
+  `git init` calls (the mocks folder, the test hub, test helpers) run
+  without `GIT_DIR` and the like (`worktree.Env`): `git init` with
+  `GIT_DIR` set to a worktree's git folder sets `core.bare = true` in the
+  shared `.git/config`.
 
 ### 4.7 Keeping context small (decision `.38`)
 
@@ -755,8 +785,9 @@ on the mission.
   more. On start rig-roll mends older ones (a waiting task with no card
   goes back to open; a task whose card went goes on) and marks the rest
   "Not in line. Run it or close it.", with Run it and Close on the page.
-- A finished task records how it ended (`Item.ended`: merged, refused,
-  not-merged, nothing-built, stopped, closed). The page's pill reads
+- A finished task records how it ended (`Item.ended`: merged,
+  not-merged, nothing-built, stopped, closed; `refused` only on tasks
+  from before T-130, when a merge git refused ended the task). The page's pill reads
   Merged in grey, and Not merged, Nothing built, Stopped or Closed in
   amber.
 - In auto mode, a member's `ask_owner` (any member but the Lead) goes to
@@ -780,7 +811,9 @@ on the mission.
   count) gets a Lead turn of its own at once (kind `card`), and its task
   sits in the Lead's lane as "Waiting for the Lead"; the Lead settles it
   (recheck, send back in its own words, No) or hands it to the owner with
-  `team_card pass` and a reason, which the card then shows (T-124).
+  `team_card pass` and a reason, which the card then shows (T-124). A
+  failed merge card (git refused the merge, 4.6) is held for the Lead
+  the same way; its Yes tries the merge again.
   Fold (team change), link and approve cards wait on the owner, and spend
   cards too unless the owner lets the Lead answer them. The Lead is
   told of each card that waits on the owner, owner-only or handed on,
@@ -915,7 +948,7 @@ starts to the card where he ends.
 - A handover carries the chain of factories it has passed through and is not
   delivered to a factory already in that chain.
 - As built (T-27): a link fires when a task's run ends as done (merged, no
-  git, no commits, or the merge refused), not when the owner said No to the
+  git, or no commits; a merge git refuses no longer ends the task, T-130), not when the owner said No to the
   merge or closed the task by hand. The receiving task shows "From
   <factory> <T-n>". A missing or broken receiving factory is said in the
   sending task and never blocks it.

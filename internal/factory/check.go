@@ -45,6 +45,10 @@ type CheckResult struct {
 	BaseTree string   `json:"baseTree,omitempty"`
 }
 
+// FirstEnv marks a test run as a check's. firstEnv in
+// internal/pirun/pitest/shards.go is the same name.
+const FirstEnv = "RIGROLL_TEST_FIRST"
+
 // convDir is the folder of a conversation's files: hand-overs, the diff and
 // the check's output.
 func (f *Factory) convDir(id string) string { return filepath.Join(f.dir, "conversations", id) }
@@ -118,6 +122,9 @@ func (f *Factory) runCheckOn(conv, command string, merge bool, prepare func(dir 
 	name, args := shell(command)
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
+	// The check's test run goes before the Builders' own runs for the
+	// machine's test places (internal/pirun/pitest/slots_unix.go).
+	cmd.Env = append(os.Environ(), FirstEnv+"=1")
 	// The check's own children (go test starts many) are stopped with it,
 	// and a child that keeps the output open cannot hold the check.
 	platform.Group(cmd)

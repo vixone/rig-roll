@@ -379,6 +379,7 @@ func Open(opt Options) (*Factory, error) {
 		return nil, err
 	}
 	f.seatLanes()
+	f.mendRefused()
 	f.loadEvents()
 	f.tidyWork()
 	f.resumeRuns()

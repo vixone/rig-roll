@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/worktree"
 )
 
 func TestMain(m *testing.M) { pitest.Main(m) }
@@ -18,7 +19,7 @@ func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	cmd.Env = append(worktree.Env(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
@@ -152,8 +153,9 @@ func TestLinearRunMergesOnYes(t *testing.T) {
 	}
 }
 
-// Without a member who implements, nobody can fix a conflict: the merge is
-// refused as it was.
+// Without a member who implements, nobody can fix a conflict: the task
+// stays in Merging with a card that says what git said (T-130), and only
+// the owner's No ends it unmerged.
 func TestRefusedMergeChangesNothing(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:spec")
 	pitest.Use(t,
@@ -167,24 +169,24 @@ func TestRefusedMergeChangesNothing(t *testing.T) {
 	git(t, dir, "commit", "-q", "-am", "owner")
 	head := git(t, dir, "rev-parse", "HEAD")
 	f.Answer(pending(item(t, f, "T-1")).ID, "yes", "")
-	waitFor(t, "done", func() bool { it := item(t, f, "T-1"); return it.State == "done" && it.Result != nil })
+	waitFor(t, "failed card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Failed })
 	c := item(t, f, "T-1")
-	if !strings.Contains(c.Summary, "Merge refused") || !strings.Contains(c.Blocks[len(c.Blocks)-1].Text, "nothing was changed") {
-		t.Fatalf("summary %q block %q", c.Summary, c.Blocks[len(c.Blocks)-1].Text)
+	if c.State == "done" || c.Ended != "" || c.Lane != LaneMerging {
+		t.Fatalf("a refused merge left state %q ended %q lane %q", c.State, c.Ended, c.Lane)
+	}
+	if !strings.Contains(c.Blocks[len(c.Blocks)-1].Text, "nothing was changed") || !strings.Contains(pending(c).Evidence[0], "same lines") {
+		t.Fatalf("block %q card %v", c.Blocks[len(c.Blocks)-1].Text, pending(c).Evidence)
 	}
 	if git(t, dir, "rev-parse", "HEAD") != head || git(t, dir, "status", "--porcelain") != "" {
 		t.Fatal("the checkout changed after a refused merge")
 	}
-	if c.Ended != EndRefused || c.Result == nil || c.Result.Merged {
-		t.Fatalf("a refused merge ended %q, result %+v", c.Ended, c.Result)
+	f.Answer(pending(c).ID, "no", "")
+	waitFor(t, "done", func() bool { it := item(t, f, "T-1"); return it.State == "done" && it.Result != nil })
+	if c := item(t, f, "T-1"); c.Ended != EndNotMerged || c.Result.Merged || c.Lane != LaneDone {
+		t.Fatalf("after No: ended %q lane %q result %+v", c.Ended, c.Lane, c.Result)
 	}
-	// It is in Done, which is final (T-100): Reopen is refused; its branch
-	// is kept.
-	if err := f.SetItemState("T-1", "open"); err == nil || err.Error() != "T-1 is done. File a new task for more work." {
-		t.Fatalf("Reopen: %v", err)
-	}
-	if c := item(t, f, "T-1"); c.State != "done" || c.Ended != EndRefused {
-		t.Fatalf("after Reopen: %+v", c)
+	if git(t, dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+item(t, f, "T-1").Branch) == "" {
+		t.Fatal("the branch is gone")
 	}
 }
 

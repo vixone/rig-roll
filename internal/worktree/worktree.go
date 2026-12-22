@@ -96,6 +96,44 @@ func gitEnv() []string {
 
 func trim(s string) string { return strings.TrimSpace(s) }
 
+// Env is the environment rig-roll runs git with: none of the variables
+// that point git at another repository. Code outside this package that
+// runs git itself uses it, so a GIT_DIR left in the environment (a git
+// hook, a worktree's shell) cannot make git write to another repository's
+// config: `git init` with GIT_DIR set to a worktree's git folder sets
+// core.bare = true in the shared .git/config.
+func Env() []string { return gitEnv() }
+
+// Init makes dir a git repository of its own, with git's environment
+// cleaned (Env).
+func Init(dir string) error {
+	_, err := git(dir, "init", "-q")
+	return err
+}
+
+// BareSaid is what rig-roll says when the owner's checkout has
+// core.bare = true: git refuses every merge there.
+const BareSaid = "The project folder's git setting core.bare is true, so git cannot merge. Set it back with: git config core.bare false"
+
+// CheckoutError says in plain words why git cannot merge in project, or
+// nil when project is a working tree (git rev-parse --is-inside-work-tree
+// says true). Merge asks it first, so nothing is tried in a checkout
+// that cannot take a merge.
+func CheckoutError(project string) error {
+	out, errOut, err := gitRaw(project, "rev-parse", "--is-inside-work-tree")
+	if err == nil && trim(out) == "true" {
+		return nil
+	}
+	if b, _, _ := gitRaw(project, "config", "--bool", "--get", "core.bare"); trim(b) == "true" {
+		return errors.New(BareSaid)
+	}
+	said := trim(errOut)
+	if said == "" {
+		said = "is-inside-work-tree is " + trim(out)
+	}
+	return fmt.Errorf("The project folder %s is not a git working tree, so git cannot merge. Git said: %s", project, said)
+}
+
 // IsRepo reports whether dir is inside a git work tree.
 func IsRepo(dir string) bool {
 	out, err := git(dir, "rev-parse", "--is-inside-work-tree")
@@ -390,6 +428,9 @@ func Uncommitted(work string) ([]string, error) {
 // merge commit. When git refuses or the merge conflicts, the merge is aborted
 // so the checkout is exactly as it was, and the error says why.
 func Merge(project, branch string) error {
+	if err := CheckoutError(project); err != nil {
+		return err
+	}
 	if err := checkBranch(project, branch); err != nil {
 		return err
 	}
