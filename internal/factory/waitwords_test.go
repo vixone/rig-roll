@@ -59,7 +59,7 @@ func TestTasksWaitForTheLead(t *testing.T) {
 	if !ok {
 		t.Fatal("no hold")
 	}
-	want := "1 new task waits in line: 2 tasks are open, and 1 is Builder's highest. 2 tasks wait for the Lead, who runs as one."
+	want := "1 new task waits in line: 2 tasks have not got past the Builder yet, and 1 is Builder's highest. 2 tasks wait for the Lead, who runs as one."
 	if h.Wait != want {
 		t.Fatalf("hold %q\nwant %q", h.Wait, want)
 	}
@@ -83,8 +83,8 @@ func TestNewTasksAndStartedTasksAreCountedApart(t *testing.T) {
 	for _, m := range f.role("reviewer").copies {
 		f.busy[m.Copy] = "T-9"
 	}
-	got := f.openLimitText(f.openTasks())
-	want := "2 new tasks wait in line: 2 tasks are open, and 1 is Builder's highest. 2 tasks wait for the Reviewer: 1 is Reviewer's highest."
+	got := f.openLimitText()
+	want := "2 new tasks wait in line: 2 tasks have not got past the Builder yet, and 1 is Builder's highest. 2 tasks wait for the Reviewer: 1 is Reviewer's highest."
 	if got != want {
 		t.Fatalf("text %q\nwant %q", got, want)
 	}
@@ -101,10 +101,91 @@ func TestNoNarrowPointInTheWords(t *testing.T) {
 	f.lines["reviewer"] = []string{"T-1"}
 	r := f.role("builder")
 	r.Highest = 1
-	text := f.openLimitText(1)
+	text := f.openLimitText()
 	r.Highest = 2
 	f.mu.Unlock()
 	if strings.Contains(strings.ToLower(text), "narrow") {
 		t.Fatalf("text %q", text)
+	}
+}
+
+// Builder's highest is full: the words name the Builder (T-111).
+func TestTheBuilderFullHoldsTheLine(t *testing.T) {
+	f := handMadeAs(t, []string{"builder:implement:2:2", "reviewer:review:1:2"},
+		taskAt("T-1", "build", "work"), taskAt("T-2", "build", "work"), taskAt("T-3", "review", "merge"),
+		task71("T-4", "start"), task71("T-5", "start"))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.st.Active = []string{"T-1", "T-2", "T-3"}
+	f.st.Queue = []string{"T-4", "T-5"}
+	f.st.Pins = nil
+	f.busy[f.role("builder").copies[0].Copy] = "T-1"
+	h, ok := f.highestHold(f.role("builder"))
+	if !ok {
+		t.Fatal("no hold")
+	}
+	if want := "2 new tasks wait in line: 2 tasks have not got past the Builder yet, and 2 is Builder's highest."; h.Wait != want {
+		t.Fatalf("hold %q\nwant %q", h.Wait, want)
+	}
+	if want := "Held Builder-3: 2 is Builder's highest, so new tasks wait in line."; h.Log != want {
+		t.Fatalf("log %q\nwant %q", h.Log, want)
+	}
+}
+
+// Five tasks at the Reviewer hold the line though a Builder is idle: the
+// words name the Reviewer, not the Builder.
+func TestTheReviewerFullHoldsTheLine(t *testing.T) {
+	f := handMadeAs(t, []string{"builder:implement:2:2", "reviewer:review:1:2"},
+		taskAt("T-1", "build", "work"), taskAt("T-2", "review", "work"), taskAt("T-3", "review", "work"),
+		taskAt("T-4", "review", "work"), taskAt("T-5", "review", "work"), taskAt("T-6", "review", "work"),
+		task71("T-7", "start"), task71("T-8", "start"))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.st.Active = []string{"T-1", "T-2", "T-3", "T-4", "T-5", "T-6"}
+	f.st.Queue = []string{"T-7", "T-8"}
+	f.st.Pins = nil
+	f.busy[f.role("builder").copies[0].Copy] = "T-1"
+	h, ok := f.highestHold(f.role("builder"))
+	if !ok {
+		t.Fatal("no hold")
+	}
+	if want := "2 new tasks wait in line: 5 tasks are at the Reviewer, and 2 is Reviewer's highest."; h.Wait != want {
+		t.Fatalf("hold %q\nwant %q", h.Wait, want)
+	}
+	if want := "Held Builder-3: 5 tasks are at the Reviewer, so new tasks wait in line."; h.Log != want {
+		t.Fatalf("log %q\nwant %q", h.Log, want)
+	}
+	// Below its highest the Builder is not "at its highest", but the
+	// Reviewer still holds the line, and the words say so.
+	r := f.role("builder")
+	r.Highest = 4
+	defer func() { r.Highest = 2 }()
+	h, ok = f.highestHold(r)
+	if !ok || !strings.Contains(h.Wait, "5 tasks are at the Reviewer") || h.Log != "New tasks wait in line: 5 tasks are at the Reviewer, and 2 is Reviewer's highest." {
+		t.Fatalf("hold %v %+v", ok, h)
+	}
+}
+
+// A Builder is idle and no later seat is over its number: nothing holds
+// new tasks back, so there is no hold text.
+func TestNoHoldWhileABuilderIsIdle(t *testing.T) {
+	f := handMadeAs(t, []string{"builder:implement:2:2", "reviewer:review:1:2"},
+		taskAt("T-1", "build", "work"), taskAt("T-2", "review", "work"), taskAt("T-3", "review", "work"),
+		taskAt("T-4", "review", "work"), taskAt("T-5", "review", "merge"), task71("T-6", "start"))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.st.Active = []string{"T-1", "T-2", "T-3", "T-4", "T-5"}
+	f.st.Queue = []string{"T-6"}
+	f.st.Pins = nil
+	f.busy[f.role("builder").copies[0].Copy] = "T-1"
+	if h, ok := f.highestHold(f.role("builder")); ok {
+		t.Fatalf("hold %+v", h)
+	}
+	if s := f.openLimitText(); s != "" {
+		t.Fatalf("text %q", s)
+	}
+	f.st.Queue = nil // a new task's words are made before it joins the line
+	if s := f.queuedText(); s != "" {
+		t.Fatalf("queued %q", s)
 	}
 }
