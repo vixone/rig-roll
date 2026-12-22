@@ -11,7 +11,7 @@ var TeamToolNames = []string{"message_member", "ask_owner", "note_add", "note_li
 
 // LeadToolNames are the Lead's grouped tools, on top of TeamToolNames: what
 // the owner can do on the page (internal/web/actions.go).
-var LeadToolNames = []string{"team_seat", "team_task", "team_card", "team_settings", "team_links", "team_notes", "team_read", "log_add", "log_import"}
+var LeadToolNames = []string{"team_seat", "team_task", "team_card", "team_settings", "team_links", "team_notes", "team_read", "log_add"}
 
 // ReadOnlyTools is the allowlist of a member that reads and reports.
 var ReadOnlyTools = []string{"read", "grep", "find", "ls"}

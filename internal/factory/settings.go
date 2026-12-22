@@ -15,7 +15,6 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"rigroll/internal/mission"
 	"rigroll/internal/pirun"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
@@ -177,8 +176,6 @@ type ConfigPatch struct {
 	// PageFiles replaces the team's list of page files; an empty list
 	// switches the screenshot rule off.
 	PageFiles *[]string `json:"pageFiles"`
-	// Mission is the project's mission id in the mission store; "" clears it.
-	Mission *string `json:"mission"`
 	// ModelFallback changes or adds the fallback rule of one model.
 	ModelFallback *FallbackPatch `json:"modelFallback"`
 }
@@ -241,13 +238,6 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 			pages = append(pages, a)
 		}
 	}
-	missionID := ""
-	if p.Mission != nil {
-		if missionID = strings.TrimSpace(*p.Mission); missionID != "" && !mission.ValidID(missionID) {
-			f.mu.Unlock()
-			return errors.New("A mission id has only letters, digits, dots, dashes and underscores, and starts with a letter or digit, like mission-abcd.")
-		}
-	}
 	var fallbacks []ModelFallback
 	if p.ModelFallback != nil {
 		var err error
@@ -267,16 +257,6 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	}
 	if p.PageFiles != nil {
 		f.st.Config.PageFiles = &pages
-	}
-	if p.Mission != nil && missionID != f.st.Config.Mission {
-		f.st.Config.Mission = missionID
-		f.mx.Recheck() // a new mission looks for mx at once
-		for _, o := range f.members {
-			o.mu.Lock()
-			o.needRestart = true // the prompt and the tools follow the mission
-			o.mu.Unlock()
-		}
-		f.readMissionTitleLater()
 	}
 	if p.TeamCap != nil {
 		v := *p.TeamCap

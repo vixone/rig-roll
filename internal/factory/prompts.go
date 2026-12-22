@@ -128,7 +128,6 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			}
 		}
 	}
-	b.WriteString(f.missionSection(m))
 	b.WriteString(f.logSection(m))
 	if f.opt.TeamTools && m.Name == f.def.Foreman {
 		b.WriteString("\n## What you can do\n\n")
@@ -144,42 +143,6 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	}
 	if note := m.sess().Handover; note != "" {
 		fmt.Fprintf(&b, "\n## Your handover note from your previous session\n\n%s\n", strings.TrimSpace(note))
-	}
-	return b.String()
-}
-
-// missionSection tells a member about the mission store and when to use
-// it, or is empty when the store is off. Call with f.mu held.
-func (f *Factory) missionSection(m *Member) string {
-	id, state := f.missionLocked()
-	tool := f.mxToolOf(m, state)
-	if tool == "" {
-		return ""
-	}
-	var b strings.Builder
-	b.WriteString("\n## The mission store\n\n")
-	fmt.Fprintf(&b, "The mission store is the owner's plan and memory for this project, kept with the command mx and shared across sessions and teams: decisions, findings, work left and questions. %s\n\n", focusLine(id, f.missionTitleLocked()))
-	fmt.Fprintf(&b, "Read it with %s (args as a list): [\"show\", %q] for the description and the latest Context Snapshot, [\"children\", %q] for decisions, work left and open questions, [\"search\", \"<words>\", \"--status\", \"all\"] to find an earlier decision, [\"history\", \"<id>\"] for what happened to one.\n\n", tool, id, id)
-	b.WriteString("When:\n")
-	b.WriteString("- Look before you plan or build anything that touches an earlier decision.\n")
-	b.WriteString("- Search before you ask the owner or the Lead something that may already be decided.\n")
-	if tool == "mx" {
-		b.WriteString("- At a fresh start, read the latest Context Snapshot when your notes are not enough.\n")
-		b.WriteString("- Decisions and findings go in the team's decisions log with log_add (see \"The decisions log\" below), the one place to write them; do not create [decision] or [finding] items in mx any more.\n")
-		fmt.Fprintf(&b, "- At the end of a task, record work left as an open [action] and what only the owner can answer as an open [question], children of %s; members mark what is worth keeping under \"For the decisions log:\" in their hand-overs.\n", id)
-		rebuild := ""
-		if f.rebuilds(m) {
-			rebuild = " and before hub_rebuild"
-		}
-		fmt.Fprintf(&b, "- After each finished task%s, add a Context Snapshot: [\"note\", %q, \"## Context Snapshot <YYYY-MM-DD HH:MM>Z ...\"].\n", rebuild, id)
-		b.WriteString("\nYou are the only member who writes to it; mx takes every command (args [\"--help\"] lists them). Read ~/Missions.md before your first write in a session and follow it: always pass the mission id, titles start with [action] or [question], and no secrets.\n")
-	} else {
-		b.WriteString("- Put what is worth keeping (a decision, a finding, work left) in your hand-over under \"For the decisions log:\".\n")
-		b.WriteString("\nOnly the Lead writes to the mission store and the decisions log; it records what you mark.")
-		if writes(extOf(f.def.Workers[m.Name]).Tools) {
-			b.WriteString(" Do not run mx commands that write (create, update, note, comment, close and the like) in bash.")
-		}
-		b.WriteString("\n")
 	}
 	return b.String()
 }
@@ -202,21 +165,11 @@ func (f *Factory) logSection(m *Member) string {
 		b.WriteString("- Each decision when it is made, by the owner or by you: kind decision, a one-line title, why, and the task.\n")
 		b.WriteString("- Each finding at the end of a task: kind finding, with the evidence; take in what members marked under \"For the decisions log:\" in their hand-overs.\n")
 		b.WriteString("- To change an earlier decision, add a new entry with replaces naming it (E-n); entries are never edited.\n")
-		if _, state := f.missionLocked(); state == MissionOn {
-			b.WriteString("- If the log is still empty, run log_import once: it copies the decisions and findings of the mission in focus in.\n")
-		}
+		b.WriteString("- Work left and questions only the owner can answer, at the end of a task: a finding that names them, so nothing is lost between sessions.\n")
 	} else {
 		b.WriteString("- Put a decision or a finding worth keeping in your hand-over under \"For the decisions log:\". Only the Lead writes to the log; it records what you mark.\n")
 	}
 	return b.String()
-}
-
-// focusLine names the mission in focus in a member's prompt.
-func focusLine(id, title string) string {
-	if title == "" {
-		return "The mission in focus is " + id + "."
-	}
-	return "The mission in focus is " + id + ": " + title + "."
 }
 
 // stagePrompt is the brief rig-roll sends the member who works a stage.
