@@ -172,7 +172,7 @@ func TestMiddlePaneForgottenWhenHiddenSoItReopensAtBottom(t *testing.T) {
 // and keeps the focus.
 func TestAttachmentRowIsAlwaysThere(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "attRow") + `
+	js := fn(t, src, "attRow") + fn(t, src, "attChip") + fn(t, src, "markerOf") + `
 const h = (tag, attrs, ...kids) => ({ tag, attrs, kids });
 const icon = () => null, uploadURL = (p) => p, render = () => {}, I = {};
 const empty = attRow([], () => {});
@@ -186,6 +186,55 @@ console.log(!!empty, /display: none/.test(empty.attrs.style), /display: none/.te
 		i := strings.Index(src, "h('textarea', { id: '"+id+"'")
 		if i < 0 || !strings.Contains(src[i-400:i], "attRow(") {
 			t.Errorf("the %s box must have attRow above it", id)
+		}
+	}
+}
+
+// Each waiting file is one chip. A picture's chip holds its thumbnail, its
+// marker as a caption and the remove button, all inside one element; any
+// other file's chip holds its name and the button; an upload shows "…".
+func TestEachWaitingFileIsOneChip(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "attRow") + fn(t, src, "attChip") + fn(t, src, "markerOf") + `
+const h = (tag, attrs, ...kids) => ({ tag, attrs, kids: kids.flat().filter((k) => k !== null && k !== undefined && k !== false) });
+const icon = () => ({ tag: 'svg', attrs: {}, kids: [] }), uploadURL = (p) => '/u/' + p, I = {};
+const all = (n, f, out = []) => { if (n && typeof n === 'object') { if (f(n)) out.push(n); (n.kids || []).forEach((k) => all(k, f, out)); } return out; };
+const text = (n) => typeof n === 'string' ? n : (n.kids || []).map(text).join('');
+const removed = [];
+const row = attRow([
+  { name: 'a.png', isImage: true, n: 1, path: 'a.png' },
+  { name: 'b.png', isImage: true, n: 2, path: '' },
+  { name: 'notes.txt', isImage: false, path: 'notes.txt' },
+], (i) => removed.push(i));
+console.log(row.kids.length, /flex-wrap: wrap/.test(row.attrs.style), /flex: 0 0 auto/.test(row.attrs.style));
+const [img, up, file] = row.kids;
+const pic = all(img, (n) => n.tag === 'img')[0];
+const cap = all(img, (n) => /att-mark/.test(n.attrs.class || ''))[0];
+const btn = all(img, (n) => n.tag === 'button')[0];
+console.log(pic.attrs.src, /object-fit: cover/.test(pic.attrs.style), /height: 56px/.test(img.attrs.style), /max-width: 96px/.test(img.attrs.style), /border-radius: 8px/.test(img.attrs.style), /#334056/.test(img.attrs.style));
+console.log(text(cap), /font-size: 11px/.test(cap.attrs.style), /mono/.test(cap.attrs.class), /bottom: 0/.test(cap.attrs.style));
+console.log(btn.attrs['aria-label'], /width: 20px; height: 20px/.test(btn.attrs.style), /border-radius: 50%/.test(btn.attrs.style), /top: 3px; right: 3px/.test(btn.attrs.style));
+console.log(all(up, (n) => n.tag === 'img').length, text(up));
+const fb = all(file, (n) => n.tag === 'button');
+console.log(text(file), fb.length, file.kids[file.kids.length - 1] === fb[0]);
+btn.attrs.onclick(); fb[0].attrs.onclick(); all(up, (n) => n.tag === 'button')[0].attrs.onclick();
+console.log(JSON.stringify(removed));
+`
+	want := `3 true true
+/u/a.png true true true true true
+[image-1] true false true
+Remove attachment true true true
+0 …[image-2]
+notes.txt 1 true
+[0,2,1]`
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+	// Both boxes remove through syncBox, which takes the marker out of the
+	// text (TestMarkersAndImagesStayInStep).
+	for _, s := range []string{"attRow(atts, (i) => { syncBox(key, S.atts[key][i]);", "attRow(S.atts[S.m] || [], (i) => { syncBox(S.m, S.atts[S.m][i]);"} {
+		if !strings.Contains(src, s) {
+			t.Errorf("the page lacks %q", s)
 		}
 	}
 }
