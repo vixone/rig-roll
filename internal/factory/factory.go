@@ -379,6 +379,7 @@ func Open(opt Options) (*Factory, error) {
 	f.loadEvents()
 	f.tidyWork()
 	f.resumeRuns()
+	f.freshenWaits()
 	f.sweepStuck()
 	f.dropOrphanTurns()
 	f.watchOnce()

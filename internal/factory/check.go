@@ -170,6 +170,19 @@ func (f *Factory) writeDiff(conv, base, branch string) string {
 // checkBranch brings a conversation's check up to date with its branch: it
 // commits what the team left, writes the diff, and runs the check when one
 // is set and the branch moved since the last run. Called without f.mu.
+// checkWords says, before a check that may take minutes (and wait for
+// another task's check first), that the task runs it, so no older words
+// stand meanwhile. Call with f.mu held.
+func (f *Factory) checkWords(it *Item, before string) {
+	if f.st.Config.Check == "" {
+		return
+	}
+	if s := "Running rig-roll's check before the " + before + "."; it.Summary != s {
+		it.Summary = s
+		f.saveItem(it)
+	}
+}
+
 func (f *Factory) checkBranch(id string) *CheckResult {
 	f.mu.Lock()
 	it := f.items[id]
