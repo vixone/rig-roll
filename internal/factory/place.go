@@ -82,6 +82,168 @@ func (f *Factory) openTasks() int {
 	return n
 }
 
+// The limit on new tasks (T-111). The limit seats are the slotsRoles: the
+// seats whose copies set how many tasks run at once. A new task starts only
+// while fewer tasks than the limit seats' highest (slots) have started and
+// not yet got past the limit seats' last stage, and while no later seat has
+// more than twice its highest waiting for it or at work on it. So an idle
+// Builder takes the next task while others wait for the Reviewer or the
+// merge, and begun work still cannot pile up in front of a later seat.
+// Tasks that wait only for the owner never count. Without git tasks share
+// one folder, so every open task counts there, as before.
+
+// stageIndex is a stage's place in the blueprint, in the order of its
+// declaration; -1 when there is no such stage. The caller holds f.mu.
+func (f *Factory) stageIndex(name string) int {
+	if f.def.Blueprint == nil || f.def.Blueprint.Root == nil {
+		return -1
+	}
+	for i, s := range f.def.Blueprint.Root.Stages {
+		if s.Name == name {
+			return i
+		}
+	}
+	return -1
+}
+
+// limitLast is the place of the last stage a limit seat works; -1 when
+// none does. The caller holds f.mu.
+func (f *Factory) limitLast() int {
+	last := -1
+	if f.def.Blueprint == nil || f.def.Blueprint.Root == nil {
+		return last
+	}
+	limit := map[string]bool{}
+	for _, r := range f.slotsRoles() {
+		limit[r.Name] = true
+	}
+	for i, s := range f.def.Blueprint.Root.Stages {
+		if limit[s.Worker] {
+			last = i
+		}
+	}
+	return last
+}
+
+// owed says whether a task holds the team: driven now, or started and
+// owed work by the team. The caller holds f.mu.
+func (f *Factory) owed(id string, it *Item) bool {
+	return it != nil && it.Kind == "conversation" && it.Run != nil && (f.isActive(id) || f.teamOwes(it))
+}
+
+// pastStages says whether a run's step is past every stage: the report,
+// the merge, rig-roll's check of a conflict fix, or the end.
+func pastStages(step string) bool {
+	switch step {
+	case "report", "merge", "conflict", "done":
+		return true
+	}
+	return false
+}
+
+// beforeStages says whether a run's step comes before its first stage.
+func beforeStages(step string) bool {
+	switch step {
+	case "start", "restart", "size":
+		return true
+	}
+	return false
+}
+
+// limitCount is how many tasks count against the limit seats' highest:
+// those held by the team that have not got past the limit seats' last
+// stage, or were sent back to it. The caller holds f.mu.
+func (f *Factory) limitCount() int {
+	last := f.limitLast()
+	if !f.git || last < 0 {
+		return f.openTasks()
+	}
+	n := 0
+	for id, it := range f.items {
+		if !f.owed(id, it) {
+			continue
+		}
+		r := it.Run
+		switch {
+		case beforeStages(r.Step) || r.Stage == "":
+			n++
+		case pastStages(r.Step):
+		default:
+			if i := f.stageIndex(r.Stage); i < 0 || i <= last {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// mostOf is the most copies a role may run: its highest, a higher pin, or
+// more copies than both. The caller holds f.mu.
+func (f *Factory) mostOf(r *Role) int {
+	most := r.Highest
+	if p := f.st.Pins[r.Name]; p != nil && p.N > most {
+		most = p.N
+	}
+	if len(r.copies) > most {
+		most = len(r.copies)
+	}
+	return most
+}
+
+// laterFull is the first later seat (one whose stages all come after the
+// limit seats' last) with more than twice its most copies of tasks waiting
+// for it or at work on it, and that number; nil when there is none. The
+// caller holds f.mu.
+func (f *Factory) laterFull() (*Role, int) {
+	last := f.limitLast()
+	if !f.git || last < 0 {
+		return nil, 0
+	}
+	first := map[string]int{}
+	for i, s := range f.def.Blueprint.Root.Stages {
+		if _, ok := first[s.Worker]; !ok {
+			first[s.Worker] = i
+		}
+	}
+	count := map[string]int{}
+	for id, it := range f.items {
+		if !f.owed(id, it) || beforeStages(it.Run.Step) || pastStages(it.Run.Step) {
+			continue
+		}
+		if s := f.stageOf(it.Run.Stage); s != nil {
+			count[s.Worker]++
+		}
+	}
+	for _, r := range f.roles {
+		i, ok := first[r.Name]
+		if r.Name == f.def.Foreman || !ok || i <= last {
+			continue
+		}
+		most := f.mostOf(r)
+		if most < 1 {
+			most = 1
+		}
+		if count[r.Name] > 2*most {
+			return r, count[r.Name]
+		}
+	}
+	return nil, 0
+}
+
+// newTaskHold says what keeps new tasks in line, with ahead more new tasks
+// counted as begun: later is the later seat that is full, or nil when the
+// limit seats are; n is how many tasks count there. held is false when a
+// new task may start. The caller holds f.mu.
+func (f *Factory) newTaskHold(ahead int) (later *Role, n int, held bool) {
+	if n := f.limitCount(); n+ahead >= f.slots() {
+		return nil, n, true
+	}
+	if r, k := f.laterFull(); r != nil {
+		return r, k, true
+	}
+	return nil, 0, false
+}
+
 // taskPlace says where one open task stands; line is its place among the
 // tasks that have not started (0 when it has started). The caller holds
 // f.mu.

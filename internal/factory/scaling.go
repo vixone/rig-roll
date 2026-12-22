@@ -220,19 +220,22 @@ func (f *Factory) logHolds(holds map[string]ScaleHold, now time.Time) bool {
 	return wrote
 }
 
-// highestHold is a role held at its highest while work waits for it: a
-// stage in its line with every copy busy, or, for a role that sets how many
-// tasks run at once, a task in line with every place taken. The pure loop
-// has nothing to start there; this only says why. A pin or scaling
-// switched off is said elsewhere. Call with f.mu held.
+// highestHold is a role held while work waits for it: at its highest with
+// a stage in its line and every copy busy, or, for a role that sets how
+// many tasks run at once, with a new task in line that may not start. That
+// is so when the limit seats are full (the role is at its highest then) or
+// when a later seat has more than twice its highest waiting (T-111), idle
+// copies or not. The pure loop has nothing to start there; this only says
+// why. A pin or scaling switched off is said elsewhere. Call with f.mu held.
 func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
-	if r.Name == f.def.Foreman || f.st.Pins[r.Name] != nil || f.st.Config.NoScale || len(r.copies) < r.Highest {
+	if r.Name == f.def.Foreman || f.st.Pins[r.Name] != nil || f.st.Config.NoScale {
 		return ScaleHold{}, false
 	}
 	label := f.memberName(r.Name)
+	atHighest := len(r.copies) >= r.Highest
 	h := ScaleHold{Role: r.Name, Kind: "highest", Short: "at its highest",
 		Log: fmt.Sprintf("Held %s-%d: %d is %s's highest.", label, len(r.copies)+1, r.Highest, label)}
-	if line := f.lines[r.Name]; len(line) > 0 {
+	if line := f.lines[r.Name]; atHighest && len(line) > 0 {
 		all := true
 		for _, m := range r.copies {
 			all = all && f.busy[m.Copy] != ""
@@ -245,52 +248,82 @@ func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
 	if !f.git || f.sharedActive() {
 		return ScaleHold{}, false
 	}
-	n := f.openTasks()
-	if n < f.slots() {
-		return ScaleHold{}, false
-	}
 	setsSlots := false
 	for _, x := range f.slotsRoles() {
 		setsSlots = setsSlots || x == r
 	}
-	if !setsSlots {
+	if !setsSlots || f.newTasksWaiting() == 0 {
 		return ScaleHold{}, false
 	}
-	for _, q := range f.st.Queue {
-		if it := f.items[q]; openTask(it) && !started(it) && it.Run.Paused == "" && !f.isActive(q) {
-			h.Log = fmt.Sprintf("Held %s-%d: %s, so new tasks wait in line.", label, len(r.copies)+1, f.slotsWhy())
-			h.Wait = f.openLimitText(n)
-			return h, true
+	later, n, held := f.newTaskHold(0)
+	switch {
+	case !held:
+		return ScaleHold{}, false
+	case later != nil:
+		why := f.laterWhy(later, n)
+		h.Short = "new tasks wait for the " + f.memberName(later.Name)
+		h.Log = fmt.Sprintf("New tasks wait in line: %s.", why)
+		if atHighest {
+			h.Log = fmt.Sprintf("Held %s-%d: %d %s at the %s, so new tasks wait in line.", label, len(r.copies)+1, n, plural2(n, "task is", "tasks are"), f.memberName(later.Name))
 		}
+	case !atHighest:
+		return ScaleHold{}, false
+	default:
+		h.Log = fmt.Sprintf("Held %s-%d: %s, so new tasks wait in line.", label, len(r.copies)+1, f.slotsWhy())
 	}
-	return ScaleHold{}, false
+	h.Wait = f.openLimitText()
+	return h, true
 }
 
-// openLimitText says why new tasks wait in line, in plain words: how many
-// new tasks wait and for which seat, and, only when work waits for
-// another seat than the one that sets the limit, a second sentence about
-// that seat. n is how many tasks are open. Call with f.mu held.
-func (f *Factory) openLimitText(n int) string {
+// newTasksWaiting counts the tasks in line that have not started. Call
+// with f.mu held.
+func (f *Factory) newTasksWaiting() int {
 	waiting := 0
 	for _, q := range f.st.Queue {
 		if it := f.items[q]; openTask(it) && !started(it) && it.Run.Paused == "" && !f.isActive(q) {
 			waiting++
 		}
 	}
+	return waiting
+}
+
+// openLimitText says why new tasks wait in line, in plain words: how many
+// new tasks wait and for which seat, and, only when work waits for
+// another seat than the one named, a second sentence about that seat.
+// Empty when nothing holds new tasks back. Call with f.mu held.
+func (f *Factory) openLimitText() string {
+	later, n, held := f.newTaskHold(0)
+	if !held {
+		return ""
+	}
+	waiting := f.newTasksWaiting()
 	news := fmt.Sprintf("%d new %s", waiting, plural2(waiting, "task waits", "tasks wait"))
 	var text string
 	sr := f.slotsRoles()
-	if len(sr) == 1 && allBusy(f, sr[0]) {
+	named := sr
+	switch {
+	case later != nil:
+		text = fmt.Sprintf("%s in line: %s.", news, f.laterWhy(later, n))
+		named = []*Role{later}
+	case len(sr) == 1 && allBusy(f, sr[0]):
 		label := f.memberName(sr[0].Name)
 		busy := fmt.Sprintf("all %d are busy", len(sr[0].copies))
 		if len(sr[0].copies) == 1 {
 			busy = "the one " + label + " is busy"
 		}
 		text = fmt.Sprintf("%s for a free %s: %s, and %s.", news, label, busy, f.slotsWhy())
-	} else {
-		text = fmt.Sprintf("%s in line: %d %s open, and %s.", news, n, plural2(n, "task is", "tasks are"), f.slotsWhy())
+	default:
+		var labels []string
+		for _, r := range sr {
+			labels = append(labels, f.memberName(r.Name))
+		}
+		seat := joinAnd(labels)
+		if len(labels) == 1 {
+			seat = "the " + seat
+		}
+		text = fmt.Sprintf("%s in line: %d %s not got past %s yet, and %s.", news, n, plural2(n, "task has", "tasks have"), seat, f.slotsWhy())
 	}
-	if np := f.narrowPoint(sr); np != "" {
+	if np := f.narrowPoint(named); np != "" {
 		text += " " + np
 	}
 	return text

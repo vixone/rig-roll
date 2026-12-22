@@ -25,14 +25,7 @@ func (f *Factory) slots() int {
 	}
 	n := 0
 	for _, r := range f.slotsRoles() {
-		most := r.Highest
-		if p := f.st.Pins[r.Name]; p != nil && p.N > most {
-			most = p.N
-		}
-		if len(r.copies) > most {
-			most = len(r.copies)
-		}
-		n += most
+		n += f.mostOf(r)
 	}
 	if n < 1 {
 		n = 1
@@ -87,8 +80,8 @@ func (f *Factory) queuedText() string {
 			ahead++
 		}
 	}
-	n := f.openTasks()
-	if n+ahead < f.slots() && !f.sharedActive() && !f.drain {
+	later, n, held := f.newTaskHold(ahead)
+	if !held && !f.sharedActive() && !f.drain {
 		return ""
 	}
 	if f.drain {
@@ -99,10 +92,14 @@ func (f *Factory) queuedText() string {
 	}
 	why := f.slotsWhy()
 	if f.sharedActive() || why == "" {
+		n := f.openTasks()
 		if n > 1 {
 			return fmt.Sprintf("Queued. %d tasks are running.", n)
 		}
 		return "Queued. Another task is running."
+	}
+	if later != nil {
+		return fmt.Sprintf("Queued: %s. It starts when fewer wait there.", f.laterWhy(later, n))
 	}
 	k := n + ahead
 	return fmt.Sprintf("Queued: %d %s ahead of it, and %s. It starts when a place is free.", k, plural2(k, "task is", "tasks are"), why)
@@ -139,21 +136,32 @@ func (f *Factory) slotsRoles() []*Role {
 func (f *Factory) slotsWhy() string {
 	var parts []string
 	for _, r := range f.slotsRoles() {
-		label := f.memberName(r.Name)
-		switch p := f.st.Pins[r.Name]; {
-		case len(r.copies) > r.Highest && (p == nil || len(r.copies) > p.N):
-			parts = append(parts, fmt.Sprintf("%s runs %d copies", label, len(r.copies)))
-		case p != nil && p.N > r.Highest:
-			by := "you"
-			if p.By == "lead" {
-				by = "the Lead"
-			}
-			parts = append(parts, fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by))
-		default:
-			parts = append(parts, fmt.Sprintf("%d is %s's highest", r.Highest, label))
-		}
+		parts = append(parts, f.mostWhy(r))
 	}
 	return joinAnd(parts)
+}
+
+// mostWhy says what sets the most copies of one role, as mostOf counts it.
+// The caller holds f.mu.
+func (f *Factory) mostWhy(r *Role) string {
+	label := f.memberName(r.Name)
+	switch p := f.st.Pins[r.Name]; {
+	case len(r.copies) > r.Highest && (p == nil || len(r.copies) > p.N):
+		return fmt.Sprintf("%s runs %d copies", label, len(r.copies))
+	case p != nil && p.N > r.Highest:
+		by := "you"
+		if p.By == "lead" {
+			by = "the Lead"
+		}
+		return fmt.Sprintf("%s is fixed at %d by %s", label, p.N, by)
+	}
+	return fmt.Sprintf("%d is %s's highest", r.Highest, label)
+}
+
+// laterWhy says that a later seat holds new tasks back: "5 tasks are at
+// the Reviewer, and 2 is Reviewer's highest". The caller holds f.mu.
+func (f *Factory) laterWhy(r *Role, n int) string {
+	return fmt.Sprintf("%d %s at the %s, and %s", n, plural2(n, "task is", "tasks are"), f.memberName(r.Name), f.mostWhy(r))
 }
 
 // limitWhy is what keeps a role from running more copies than it has now:
