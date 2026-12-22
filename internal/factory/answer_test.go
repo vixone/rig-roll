@@ -29,7 +29,7 @@ func TestOwnWordsOnAMergeCardGoBackToTheTeamNow(t *testing.T) {
 		t.Fatal(err)
 	}
 	it := item(t, f, "T-1")
-	if it.Summary != "Going back to the team now." && !strings.Contains(it.Summary, " is on F-") {
+	if it.Summary != "Going back to the team now." && !strings.Contains(it.Summary, "Analyst is planning.") {
 		t.Fatalf("summary %q", it.Summary)
 	}
 	if it.State == "done" {
@@ -44,7 +44,7 @@ func TestOwnWordsOnAMergeCardGoBackToTheTeamNow(t *testing.T) {
 	if !found {
 		t.Fatalf("no note from rig-roll in the thread: %+v", it.Blocks)
 	}
-	waitFor(t, "the team at work again", func() bool { return strings.Contains(item(t, f, "T-1").Summary, " is on F-") })
+	waitFor(t, "the team at work again", func() bool { return strings.Contains(item(t, f, "T-1").Summary, "Analyst is planning.") })
 }
 
 func TestOwnWordsOnAMergeCardSendTheTaskBackAtOnce(t *testing.T) {
@@ -65,7 +65,7 @@ func TestOwnWordsOnAMergeCardSendTheTaskBackAtOnce(t *testing.T) {
 	// started task never queues behind a newer one (T-71).
 	it := item(t, f, "T-1")
 	want := "Going back to the team now."
-	if it.Summary != want && !strings.Contains(it.Summary, " is on ") {
+	if it.Summary != want && !strings.HasSuffix(it.Summary, " is planning.") {
 		t.Fatalf("summary %q, want %q", it.Summary, want)
 	}
 	if b := findBlock(it, want); b == nil {
