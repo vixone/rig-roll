@@ -155,7 +155,7 @@ type ItemSummary struct {
 	// Queue is the task's place in line, from 1; 0 when it is not waiting.
 	Queue int `json:"queue,omitempty"`
 	// Phase, Place and PlaceText say where an open task stands, in the
-	// same words as task_list and Team size: Phase is one of the Phase*
+	// same words as task_list and Scaling: Phase is one of the Phase*
 	// names, Place a few words for a tag, PlaceText the full line.
 	Phase     string `json:"phase,omitempty"`
 	Place     string `json:"place,omitempty"`
@@ -1369,7 +1369,7 @@ type Summary struct {
 	SlowAtPercent int     `json:"slowAtPercent"`
 	// Scaling is the top bar's sign of whether scaling is on.
 	Scaling ScalingSign `json:"scaling"`
-	// Fallbacks are the model fallback rules, for Settings > Team models.
+	// Fallbacks are the model fallback rules, for Settings > Members.
 	Fallbacks []FallbackInfo `json:"fallbacks"`
 }
 
@@ -1406,7 +1406,7 @@ func (f *Factory) heldLine() (line, first string) {
 	for _, r := range f.roles {
 		h, ok := f.holds[r.Name]
 		if !ok || h.Kind == "highest" {
-			continue // at its highest is said in Team size, not the top bar
+			continue // at its highest is said in Scaling, not the top bar
 		}
 		n := len(f.lines[r.Name])
 		if n == 0 {

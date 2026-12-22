@@ -84,7 +84,7 @@ type ScaleStop struct {
 type ScaleHold struct {
 	Role  string `json:"role"`
 	Kind  string `json:"kind"`  // cap | slow | limit | failing; highest is added by the runner
-	Log   string `json:"log"`   // for the Team size list
+	Log   string `json:"log"`   // for the Scaling list
 	Wait  string `json:"wait"`  // for the waiting task's line
 	Short string `json:"short"` // for the Lead's team line
 }
@@ -235,21 +235,21 @@ func Scale(in ScaleInput) ScaleOutput {
 			switch {
 			case in.TeamCap > 0 && total >= in.TeamCap:
 				hold("cap", fmt.Sprintf("the team is at its cap of %d.", in.TeamCap),
-					fmt.Sprintf("the team is at its cap of %d copies. Raise it in Factory config, or it goes on when a copy is free.", in.TeamCap),
+					fmt.Sprintf("the team is at its cap of %d copies. Raise it in Settings, Scaling, or it goes on when a copy is free.", in.TeamCap),
 					fmt.Sprintf("the team cap of %d", in.TeamCap),
-					fmt.Sprintf("the team is at its cap of %d copies. Raise the team cap in Team size.", in.TeamCap))
+					fmt.Sprintf("the team is at its cap of %d copies. Raise the team cap in Settings, Scaling.", in.TeamCap))
 				continue
 			case atLimit:
 				hold("limit", "today's spend limit is reached.",
 					"today's spend limit is reached, so no extra copies start. Raise it in Factory config.",
 					"the daily spend limit",
-					"today's spend limit is reached, so no extra copies start. Raise it in Team size.")
+					"today's spend limit is reached, so no extra copies start. Raise it in Factory config.")
 				continue
 			case slow:
 				hold("slow", fmt.Sprintf("today's spend is %.2f of %.2f USD, past the slow-down point of %d%%.", in.Spend, in.Limit, in.SlowAt),
 					fmt.Sprintf("today's spend is %.2f of %.2f USD, so no extra copies start. Raise the limit in Factory config.", in.Spend, in.Limit),
 					"the daily limit is near",
-					fmt.Sprintf("today's spend is %.2f of %.2f USD, past the slow-down point, so no extra copies start. Raise the limit in Team size.", in.Spend, in.Limit))
+					fmt.Sprintf("today's spend is %.2f of %.2f USD, past the slow-down point, so no extra copies start. Raise the limit in Factory config.", in.Spend, in.Limit))
 				continue
 			}
 		}

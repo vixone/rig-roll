@@ -309,7 +309,7 @@ func (f *Factory) SetItemStateBy(id, state, who, reason string) error {
 	return f.SetItemState(id, state)
 }
 
-// SetBoundsBy is SetBounds with who in the Team size note ("the Lead:
+// SetBoundsBy is SetBounds with who in the Scaling note ("the Lead:
 // reason").
 func (f *Factory) SetBoundsBy(role string, lowest, highest int, who string) error {
 	return f.setBounds(role, lowest, highest, who)
