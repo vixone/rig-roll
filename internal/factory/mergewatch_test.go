@@ -28,15 +28,15 @@ func newMergeRig(t *testing.T, auto bool) *mergeRig {
 	f.mu.Unlock()
 	oldNow, oldRepair := mergeNow, mergeRepair
 	t.Cleanup(func() { mergeNow, mergeRepair = oldNow, oldRepair })
-	mergeRepair = func(f *Factory, id string) error {
+	mergeRepair = func(f *Factory, id string) (bool, error) {
 		r.repairs = append(r.repairs, id)
 		if !r.moves {
-			return errors.New("This factory has no check command. Set one in Factory config.")
+			return false, errors.New("This factory has no check command. Set one in Factory config.")
 		}
 		f.mu.Lock()
 		f.items[id].Checking = true
 		f.mu.Unlock()
-		return nil
+		return false, nil
 	}
 	return r
 }

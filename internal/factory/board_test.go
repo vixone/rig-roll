@@ -31,8 +31,8 @@ func TestTheBoardListsTheLanesInOrderAndTheTablesMoves(t *testing.T) {
 	if !reflect.DeepEqual(ids, Lanes) {
 		t.Fatalf("lanes %v, want %v", ids, Lanes)
 	}
-	if b.Lanes[6].Name != "Waiting on you" {
-		t.Fatalf("the owner's lane is %q", b.Lanes[6].Name)
+	if b.Lanes[0].Name != "Backlog" || b.Lanes[7].Name != "Waiting on you" {
+		t.Fatalf("the owner's lane is %q, the first %q", b.Lanes[7].Name, b.Lanes[0].Name)
 	}
 	if len(b.Tasks) != 0 {
 		t.Fatalf("tasks on an empty team: %+v", b.Tasks)

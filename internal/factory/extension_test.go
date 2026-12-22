@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"rigroll/internal/pirun/pitest"
 )
 
 // extRun loads rigroll-tools.ts in node with a stand-in for Pi and runs
@@ -117,5 +119,25 @@ func TestTeamReadOffersMemberAndLimit(t *testing.T) {
 console.log(Object.keys(p).join(",") + "|" + p.member.description + "|" + p.limit.description + "|" + p.limit.type);`)
 	if got != "what,member,limit,period|team: one seat or copy in full, e.g. builder: its prompt sections, tools and notes count|scale: how many Scaling lines (10); results: how many rows (10)|number" {
 		t.Fatalf("team_read parameters: %s", got)
+	}
+}
+
+// The Lead's tools offer the Backlog: the lane of a new task and of a move,
+// and task_list's backlog; the prompt says when to use the lane.
+func TestTheLeadsToolsAndPromptKnowTheBacklog(t *testing.T) {
+	got := extRun(t, "", `const p = (n) => tools[n].parameters.properties;
+console.log([p("task_create").lane.enum, p("team_task").lane.enum, p("task_move").lane.enum[0], p("task_list").backlog.type, p("team_links").into.enum].join("|"));`)
+	if got != "waiting,backlog|waiting,backlog|backlog|boolean|waiting,backlog" {
+		t.Fatalf("schemas: %s", got)
+	}
+	pitest.Use(t)
+	f, err := Open(Options{ID: "test", Name: "Test", Project: project(t, buildOnly, "builder:implement"), TeamTools: true, Env: func(string) []string { return nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(f.Close)
+	const line = "The Backlog: the lane for work nobody wants started yet"
+	if !strings.Contains(f.composePrompt(f.member("lead"), f.work), line) || strings.Contains(f.composePrompt(f.member("builder"), f.work), line) {
+		t.Fatal("the Lead's prompt alone must say when to use the Backlog")
 	}
 }

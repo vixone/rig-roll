@@ -92,7 +92,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	if m.Name == f.def.Foreman {
 		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a task. Answer those in exactly the form asked.\n\n")
 		if !f.def.AskLead {
-			b.WriteString("When the Reviewer's verdict leaves only one way (ready to the end, changes needed back to the build), rig-roll takes it and writes the report itself, without a turn of yours; you are asked only when there is something to judge.\n\n")
+			b.WriteString("When the Reviewer's verdict leaves only one way (ready to the end, changes needed back to the build), rig-roll takes it. It also writes the report itself, without a turn of yours, when the Reviewer found every criterion met and the check did not fail; you are asked only when there is something to judge.\n\n")
 		}
 		b.WriteString("Several tasks may run side by side, and you take their turns one at a time. Each message starts with a line like [T-3 · L-7 · route]: the task it is about, the turn's id, and what kind of turn it is. Answer only that turn, even when an earlier message in your session has no answer: rig-roll gives that one to you again if it is still needed. Your session may start fresh between turns, so keep what you need in notes and in the task's files.\n\n")
 		b.WriteString("On a stuck turn (a task stopped moving in Merging), look at the check result and the card, then run the check again (team_task recheck), answer the card (card_answer) or send the task back, and tell the owner in one line.\n\n")
@@ -116,11 +116,12 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		b.WriteString("- item_update: change the summary of one of your items.\n")
 		if m.Name == f.def.Foreman {
 			b.WriteString("- card_answer: answer a member's question that waits on you in auto mode (card, answer yes, no or other, and text for your own words), or pass it on to the owner with answer \"owner\".\n")
-			b.WriteString("- task_create: start a new task (title, text, and about for the task it comes from). If the owner asked for several separate things in one message, create one task for each, give each its full context, and say in your reply which tasks you made.\n")
-			b.WriteString("- task_edit: change a task that waits in line and has not started (id, and title, text for the whole request, or add for a small dated correction). When the owner changes a request that has not started, edit the task with task_edit; do not stop it and file a new one. A task that has started keeps its text: message the member working on it instead. Its title can still be changed with task_edit (id and title only).\n")
+			b.WriteString("- task_create: start a new task (title, text, and about for the task it comes from). If the owner asked for several separate things in one message, create one task for each, give each its full context, and say in your reply which tasks you made. For work that should not start yet, add lane backlog.\n")
+			b.WriteString("- The Backlog: the lane for work nobody wants started yet: an idea for later, or work still to file. A task there costs nothing and never starts by itself. File such work as a task there (task_create with lane backlog), not as a note. Move it to waiting with task_move (lane waiting, seen backlog) when it should start, and to done when nobody needs it. A task that only needs another one merged first belongs in blocked, not in the Backlog: rig-roll starts it by itself after the merge.\n")
+			b.WriteString("- task_edit: change a task that waits in line and has not started, or one in the Backlog (id, and title, text for the whole request, or add for a small dated correction). When the owner changes a request that has not started, edit the task with task_edit; do not stop it and file a new one. A task that has started keeps its text: message the member working on it instead. Its title can still be changed with task_edit (id and title only).\n")
 			b.WriteString("- Titles: " + titleConvention + " rig-roll asks you for a TITLE: line at each task's size turn and refuses a title that breaks this rule.\n")
 			b.WriteString("- task_stop: stop a running or queued task, or close an open task that is stuck out of line (id, and a short reason the owner sees). Nothing is merged and its branch is kept. Use it only when the owner asks, or when the work is clearly pointless.\n")
-			b.WriteString("- task_list: the tasks running, the started tasks and what each waits for, the tasks not started yet in line, the open tasks not in line, and every open card with who it waits on. Look at it before you say that nothing is waiting.\n")
+			b.WriteString("- task_list: the tasks running, the started tasks and what each waits for, the tasks not started yet in line, the open tasks not in line, the Backlog as one line with its count (backlog true names its tasks), and every open card with who it waits on. Look at it before you say that nothing is waiting.\n")
 			b.WriteString("- task_move: change the order of tasks that have not started yet (first, last, before or after another task). Use it when the owner asks for something sooner, or when a task needs another one merged first. A started task always goes before them and is never moved in line. With lane (and seen, the lane you saw it in) it moves any task to another lane by hand, as the owner can: rig-roll tells you first when that stops a member's stage (add sure), and refuses a move the lanes do not allow.\n")
 			b.WriteString("- scale_role: fix a member at a number of copies within its lowest and highest (role, count, and why, which the owner reads), or give it back with count \"auto\". rig-roll starts and stops copies by itself as work waits, so fix a number only when you know more is coming. To go past the bounds or change a number the owner fixed, use team_seat (action scale, anyway true); you yourself always run as one. A number you fix ends by itself once nothing has waited for that member for a while.\n")
 			b.WriteString("- seat_remove: take a seat out of the team (role, and why, which the owner reads), only when the owner asks. Its files move to .rig-roll/retired/ and nothing is deleted. rig-roll refuses you yourself, a seat a stage of the blueprint names, and a seat with a copy at work.\n")
@@ -306,6 +307,9 @@ func (f *Factory) reportPrompt(it *Item) string {
 		b.WriteString("Auto mode is on, so the owner was not asked at the gates. State plainly the assumptions the team made.\n\n")
 	}
 	b.WriteString("Write a short report for the owner, under ten lines, in plain words, with three parts: what was done, what was checked and how, and what is left or uncertain. Each claim comes from a hand-over above.")
+	if f.judged(it) {
+		b.WriteString(f.acceptPrompt(it))
+	}
 	return b.String()
 }
 

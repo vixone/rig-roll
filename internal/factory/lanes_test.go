@@ -101,7 +101,7 @@ func snapshot(f *Factory) string {
 
 // pathTo is a way by hand from Waiting to every lane.
 var pathTo = map[string][]string{
-	LaneWaiting: nil, LaneBlocked: {LaneBlocked}, LanePlanning: {LanePlanning}, LaneBuilding: {LaneBuilding},
+	LaneBacklog: {LaneBacklog}, LaneWaiting: nil, LaneBlocked: {LaneBlocked}, LanePlanning: {LanePlanning}, LaneBuilding: {LaneBuilding},
 	LaneReviewing: {LaneReviewing}, LaneLead: {LaneLead}, LaneOwner: {LaneBuilding, LaneOwner}, LaneStopped: {LaneBuilding, LaneStopped},
 	LaneMerging: {LaneBuilding, LaneMerging}, LaneDone: {LaneLead, LaneDone},
 }

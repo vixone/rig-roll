@@ -294,6 +294,9 @@ func (f *Factory) SetItemStateBy(id, state, who, reason string) error {
 		if it.Lane == LaneDone {
 			return errDone(id)
 		}
+		if inBacklog(it) {
+			return errBacklog(id)
+		}
 		if it.State != "done" && !f.stuckOf(it) {
 			return fmt.Errorf("%s is open already.", id)
 		}

@@ -446,7 +446,7 @@ const S = {
   wire: null, tag: null, linkPop: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
-  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}
+  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Tasks'],
@@ -482,6 +482,7 @@ function slOf(it) {
   const onLead = open.length > 0 && open.every((x) => x.to === 'lead');
   if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on the Lead', '#7DB7FF', 'rgba(125,183,255,.14)'];
   if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' ? [ENDED[it.ended], '#9AA6BA', 'rgba(154,166,186,.14)'] : [ENDED[it.ended], '#FBBF24', 'rgba(251,191,36,.14)'];
+  if (it.phase === 'backlog' || (it.lane === 'backlog' && it.state === 'open')) return ['Backlog', '#9AA6BA', 'rgba(154,166,186,.14)'];
   if (it.state !== 'done' && it.stuck) return ['Not in line', '#FBBF24', 'rgba(251,191,36,.14)'];
   return SL[it.state] || SL.open;
 }
@@ -843,8 +844,8 @@ async function send(mode) {
   if (reply && !openId && !mem.lead) return;
   S.sending = true; render();
   try {
-    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
-    S.drafts[key] = ''; S.atts[key] = [];
+    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, later: isNew && S.later, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
+    S.drafts[key] = ''; S.atts[key] = []; if (isNew) S.later = false;
     const el = document.getElementById(reply ? 'reply' : 'say'); if (el) { el.value = ''; }
     if (r && r.item) { S.open[S.m] = r.item; S.filter = 'all'; loadItem(r.item); syncAddress(); }
     loadFactory();
@@ -861,12 +862,17 @@ async function answer(d, ans, text, confirm) {
 async function continueItem(id) {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id) + '/continue'); loadItem(id); loadFactory(); } catch (e) { toast(e.message); }
 }
+// laneItem moves the open task to another lane, as Move to on the board does.
+async function laneItem(it, to) {
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(it.id) + '/lane', { lane: to, seen: it.lane }); } catch (e) { toast(e.message); }
+  loadItem(it.id); loadFactory();
+}
 async function moveItem(id, where, ref) {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id) + '/move', { where, ref }); loadItem(id); loadFactory(); } catch (e) { toast(e.message); }
 }
 // editItem opens the title and text of a waiting task for editing.
 // With titleOnly, as for a started task, only the title is open.
-function editItem(it, titleOnly) { S.edit = { id: it.id, title: it.title || '', text: (it.run && it.run.request) || '', titleOnly: !!titleOnly }; focusAfterDraw('edit-title'); }
+function editItem(it, titleOnly) { S.edit = { id: it.id, title: it.title || '', text: (it.run && it.run.request) || '', titleOnly: !!titleOnly, backlog: it.lane === 'backlog' }; focusAfterDraw('edit-title'); }
 async function saveEdit() {
   const e = S.edit;
   if (!e) return;
@@ -1504,7 +1510,7 @@ addEventListener('pointermove', (ev) => {
 function openTag(from, to) {
   S.linkPop = null;
   S.wire = Object.assign(S.wire || { how: 'click' }, { from, over: to });
-  S.tag = { from, to, text: '', error: '', busy: false };
+  S.tag = { from, to, text: '', into: '', error: '', busy: false };
   focusAfterDraw('lk-prompt');
 }
 function cancelTag() { const from = S.tag && S.tag.from; dropWire(); if (from) { const c = connEl(from); if (c) c.focus(); } }
@@ -1515,18 +1521,28 @@ async function saveTag() {
   if (!prompt) { tg.error = 'Say what should happen between these two.'; render(); return; }
   tg.busy = true; tg.error = ''; render();
   try {
-    await api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true });
+    await api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true, into: tg.into });
     dropWire();
     await loadHub();
     toast('Linked ' + factoryName(tg.from) + ' to ' + factoryName(tg.to) + '.', true);
   } catch (e) { tg.busy = false; tg.error = linkErrorText(e); render(); }
 }
 const popBox = 'position: fixed; z-index: var(--z-pop); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid #2B3548; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45)';
+// intoGroup picks the lane of the other team that passed-on work lands in:
+// Waiting, where it starts by itself, or the Backlog, where it is kept.
+function intoGroup(name, into, pick) {
+  const back = into === 'backlog';
+  const seg = (on) => 'height: 28px; padding: 0 10px; border: none; font-size: 12px; background: ' + (on ? '#E6EBF4' : '#161D2B') + '; color: ' + (on ? '#0B0F17' : '#C3CCDA');
+  return h('div', { class: 'into', style: 'display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9AA6BA' }, h('span', { 'aria-hidden': 'true' }, 'Into:'),
+    h('div', { role: 'group', 'aria-label': 'Which lane of ' + name + ' the work goes into', style: 'display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden' },
+      h('button', { type: 'button', title: 'It joins the line and starts by itself', onclick: () => pick('waiting'), 'aria-pressed': String(!back), style: seg(!back) }, 'Waiting'),
+      h('button', { type: 'button', title: 'It is kept for later, until someone moves it to Waiting', onclick: () => pick('backlog'), 'aria-pressed': String(back), style: seg(back) }, 'Backlog')));
+}
 const popArea = 'width: 100%; box-sizing: border-box; min-height: 72px; resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px; line-height: 1.45';
 function viewTag() {
   const tg = S.tag, end = connMid(tg.to);
   if (!end) return null;
-  const at = popAt(end.x, end.y, 340, 230, innerWidth, innerHeight);
+  const at = popAt(end.x, end.y, 340, 270, innerWidth, innerHeight);
   return h('div', { id: 'link-tag', role: 'dialog', 'aria-labelledby': 'lk-q', style: popBox + '; width: 340px; left: ' + at.left + 'px; top: ' + at.top + 'px' },
     h('label', { id: 'lk-q', for: 'lk-prompt', style: 'font-size: 14px; font-weight: 600' }, 'What should happen between these two?'),
     h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #9AA6BA' },
@@ -1535,7 +1551,8 @@ function viewTag() {
       placeholder: 'e.g. when ' + factoryName(tg.from) + ' finishes a report, turn it into tasks',
       oninput: (ev) => { tg.text = ev.target.value; if (tg.error) { tg.error = ''; render(); } },
       onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); saveTag(); } }, style: popArea }),
-    h('span', { id: 'lk-help', style: 'font-size: 12px; color: #9AA6BA' }, 'Each finished task of ' + factoryName(tg.from) + ' goes to ' + factoryName(tg.to) + '\'s Lead with these words. You are asked before each one.'),
+    h('span', { id: 'lk-help', style: 'font-size: 12px; color: #9AA6BA' }, 'Each finished task of ' + factoryName(tg.from) + ' goes to ' + factoryName(tg.to) + '\'s ' + (tg.into === 'backlog' ? 'Backlog' : 'Lead') + ' with these words. You are asked before each one.'),
+    intoGroup(factoryName(tg.to), tg.into, (v) => { tg.into = v; render(); }),
     tg.error ? h('p', { role: 'alert', style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap' }, tg.error) : null,
     h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' },
       h('button', { class: 'hv', onclick: cancelTag, style: 'height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
@@ -1556,7 +1573,7 @@ async function removeLink(l) {
 function viewLinkPop() {
   const lp = S.linkPop, mid = connMid(lp.fid), ls = linksOf(lp.fid);
   if (!mid || !ls.length) return null;
-  const at = popAt(mid.x, mid.y, 360, 120 + ls.length * 190, innerWidth, innerHeight);
+  const at = popAt(mid.x, mid.y, 360, 120 + ls.length * 226, innerWidth, innerHeight);
   const seg = (on) => 'height: 28px; padding: 0 10px; border: none; font-size: 12px; background: ' + (on ? '#E6EBF4' : '#161D2B') + '; color: ' + (on ? '#0B0F17' : '#C3CCDA');
   return h('div', { id: 'link-pop', role: 'dialog', 'aria-labelledby': 'lp-title', style: popBox + '; width: 360px; max-height: calc(100vh - 16px); overflow: auto; left: ' + at.left + 'px; top: ' + at.top + 'px' },
     h('div', { style: 'display: flex; align-items: center; gap: 8px' },
@@ -1570,6 +1587,7 @@ function viewLinkPop() {
           h('span', null, factoryName(l.from)), icon('M4 12h15M13 6l6 6-6 6', 14, { stroke: CONN_ON, sw: '2.2' }), h('span', null, factoryName(l.to))),
         h('label', { class: 'sr', for: 'lp-' + l.id }, 'What should happen between ' + factoryName(l.from) + ' and ' + factoryName(l.to)),
         h('textarea', { id: 'lp-' + l.id, value: text, maxlength: '1000', rows: '3', oninput: (ev) => { lp.drafts[l.id] = ev.target.value; render(); }, style: popArea }),
+        intoGroup(factoryName(l.to), l.into, (v) => changeLink('PATCH', url, { into: v })),
         h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
           h('div', { role: 'group', 'aria-label': 'Before work is passed on', style: 'display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden' },
             h('button', { onclick: () => changeLink('PATCH', url, { ask: true }), 'aria-pressed': String(l.ask), style: seg(l.ask) }, 'Ask me first'),
@@ -1637,7 +1655,8 @@ function factoryCard(f, i, groups) {
 }
 
 // ---------- views: a factory ----------
-function shownItems() { return lineOrder(itemsOf(S.m).filter((it) => S.filter === 'all' || it.state === S.filter)); }
+// A task in the Backlog is not open yet: All shows it, Open does not.
+function shownItems() { return lineOrder(itemsOf(S.m).filter((it) => S.filter === 'all' || (it.state === S.filter && !(S.filter === 'open' && it.phase === 'backlog')))); }
 // lineOrder puts what waits on the owner first, then the tasks waiting in
 // line, in the order they start; the rest keep their order, newest first.
 function lineOrder(items) {
@@ -1657,10 +1676,12 @@ function lineMoves(items, id) {
   if (i < q.length - 1) out.down = q[i + 1].id;
   return out;
 }
-// canEditTask says whether a task waits in line and has not started, so the
-// owner can still change its title and text. sums are the list's items.
+// canEditTask says whether a task waits in line and has not started, or is
+// kept in the Backlog, so the owner can still change its title and text. sums are the list's items.
 function canEditTask(it, sums) {
-  if (!it || it.kind !== 'conversation' || it.active || it.state === 'done' || it.branch) return false;
+  if (!it || it.kind !== 'conversation' || it.active || it.state === 'done') return false;
+  if (it.lane === 'backlog') return true;
+  if (it.branch) return false;
   const r = it.run;
   if (!r || r.step !== 'start' || r.paused || (r.log || []).length) return false;
   const s = (sums || []).find((x) => x.id === it.id);
@@ -1676,7 +1697,7 @@ function canRenameTask(it) {
 // use. A running task has none; its line says what it does.
 function lineTag(it) {
   if (it.queue > 0) return it.queue === 1 ? 'Next in line' : 'In line ' + it.queue;
-  return it.place && it.phase && it.phase !== 'running' && it.phase !== 'not-started' ? it.place : '';
+  return it.place && it.phase && it.phase !== 'backlog' && it.phase !== 'running' && it.phase !== 'not-started' ? it.place : '';
 }
 function viewFactory() {
   const f = S.fac;
@@ -1741,8 +1762,8 @@ function viewFactory() {
 // other. A move goes to POST .../items/{item}/lane with the lane the card
 // showed (seen); a move that would stop a member's stage comes back with
 // stops, and the page asks before it sends it again with sure.
-const BOARD_RAILS = ['done', 'stopped']; // folded at first, as a narrow rail
-const BOARD_SHOWN = 30; // the cards an opened rail draws, newest first
+const BOARD_RAILS = ['backlog', 'done', 'stopped']; // folded at first, as a narrow rail
+const BOARD_SHOWN = 30; // the cards an opened Done or Stopped draws, newest first
 async function loadBoard() {
   if (!S.fid) return;
   try { S.board = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/board'); render(); } catch (e) { toast(e.message); }
@@ -1771,7 +1792,7 @@ function boardColumns(b) {
 function laneWord(id) { const l = ((S.board && S.board.lanes) || []).find((x) => x.id === id); return l ? l.name : id; }
 // boardWaits says whether a card waits on the owner where the board shows
 // it: every lane but Done and Stopped.
-function boardWaits(c) { return !!c.forYou && BOARD_RAILS.indexOf(c.lane) < 0; }
+function boardWaits(c) { return !!c.forYou && c.lane !== 'done' && c.lane !== 'stopped'; }
 function ownerColor(role) {
   if (role === 'you') return '#FBBF24';
   const m = members().find((x) => x.name === role);
@@ -1837,9 +1858,9 @@ function boardLane(col, now) {
   const fold = () => { S.boardUnfold[col.id] = !S.boardUnfold[col.id]; render(); };
   if (!open) return h('section', { class: 'blane', 'data-lane': col.id, 'aria-label': col.name, style: 'flex: 0 0 44px' },
     h('button', { class: 'bfold', type: 'button', 'aria-expanded': 'false', title: 'Open ' + col.name, onclick: fold }, h('span', null, col.name), n));
-  const shown = rail ? col.cards.slice(0, BOARD_SHOWN) : col.cards;
+  const shown = rail && col.id !== 'backlog' ? col.cards.slice(0, BOARD_SHOWN) : col.cards;
   const yellow = col.id === 'owner';
-  return h('section', { class: 'blane', 'data-lane': col.id, 'aria-label': col.name, style: 'flex: ' + (rail ? '0 0 200px' : '1 1 150px') + '; min-width: ' + (rail ? '200px' : '150px') + '; box-sizing: border-box; padding: 0 4px 8px; min-height: 100%' },
+  return h('section', { class: 'blane', 'data-lane': col.id, 'aria-label': col.name, style: 'flex: ' + (rail ? '0 0 200px' : '1 1 140px') + '; min-width: ' + (rail ? '200px' : '140px') + '; box-sizing: border-box; padding: 0 4px 8px; min-height: 100%' },
     h('header', { style: yellow ? 'border-bottom-color: rgba(251,191,36,.5)' : null },
       rail ? h('button', { class: 'hv', type: 'button', 'aria-expanded': 'true', title: 'Fold ' + col.name, onclick: fold, style: 'display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; padding: 0; border: 0; border-radius: 4px; background: transparent; font-size: 13px; font-weight: 600; color: #E6EBF4; text-align: left' }, h('span', null, col.name), n)
         : h('h2', { style: 'margin: 0; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; color: ' + (yellow ? '#FCD34D' : '#E6EBF4') }, h('span', null, col.name), n),
@@ -1887,15 +1908,18 @@ function boardAskBox() {
 }
 // boardLanes draws the columns. When every open column is empty, one line
 // stands in their place with the counts of the folded ones, so the board
-// never looks empty while Done and Stopped hold tasks.
+// never looks empty while Backlog, Done and Stopped hold tasks.
 function boardLanes(cols, now) {
   const rails = cols.filter((c) => BOARD_RAILS.indexOf(c.id) >= 0);
   const open = cols.filter((c) => BOARD_RAILS.indexOf(c.id) < 0);
   if (open.some((c) => c.cards.length)) return cols.map((c) => boardLane(c, now));
-  const counts = rails.map((c) => c.cards.length + ' ' + c.name.toLowerCase()).join(', ');
-  const line = 'No task is open.' + (rails.some((c) => c.cards.length) ? ' ' + counts + ': click a column on the right to open it.' : '');
-  return [h('p', { id: 'board-empty', role: 'status', style: 'flex: 1 1 auto; margin: auto; padding: 24px; text-align: center; color: #9AA6BA; line-height: 1.5' }, line)]
-    .concat(rails.map((c) => boardLane(c, now)));
+  const counts = rails.filter((c) => c.id !== 'backlog' || c.cards.length).map((c) => c.cards.length + ' ' + c.name.toLowerCase()).join(', ');
+  const line = 'No task is open.' + (rails.some((c) => c.cards.length) ? ' ' + counts + ': click a folded column to open it.' : '');
+  // The Backlog keeps its place at the left, before the line.
+  const left = (c) => c.id === 'backlog';
+  return rails.filter(left).map((c) => boardLane(c, now))
+    .concat([h('p', { id: 'board-empty', role: 'status', style: 'flex: 1 1 auto; margin: auto; padding: 24px; text-align: center; color: #9AA6BA; line-height: 1.5' }, line)],
+      rails.filter((c) => !left(c)).map((c) => boardLane(c, now)));
 }
 // panelTask is the board's task whose panel is open, or null.
 function panelTask() { return ((S.board && S.board.tasks) || []).find((t) => t.id === S.boardOpen) || null; }
@@ -2073,6 +2097,7 @@ function centrePane(mem, lk) {
               moves.up ? moveBtn('Move up', 'Put this task before ' + moves.up, 'before', moves.up) : null,
               moves.down ? moveBtn('Move down', 'Put this task after ' + moves.down, 'after', moves.down) : null,
               isConv && it.stuck && it.state !== 'done' && !doneForGood(it) ? h('button', { class: 'hv', title: 'Put this task back in line', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Run it') : null,
+              isConv && it.lane === 'backlog' ? h('button', { class: 'hv', id: 'from-backlog', title: 'Put this task in line; it starts by itself from there', onclick: () => laneItem(it, 'waiting'), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Move to Waiting') : null,
               editable && !editing ? h('button', { class: 'hv', title: 'Change the title and text before the task starts', onclick: () => editItem(it), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Edit') : null,
               renamable && !editing ? h('button', { class: 'hv', title: 'Change the title; the text stays as it is', onclick: () => editItem(it, true), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Rename') : null,
               isConv && it.run && it.run.paused === 'stopped' && it.state !== 'done' ? h('button', { class: 'hv', title: 'Go on where the run stopped', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Continue') : null,
@@ -2112,7 +2137,7 @@ function centrePane(mem, lk) {
                 h('label', { for: 'other-answer', class: 'sr' }, 'Your answer'),
                 h('input', { id: 'other-answer', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: dec.kind === 'link' ? 'A note to send along with it' : 'Say what you want instead', style: 'flex: 1 1 240px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
                 h('button', { class: 'pri', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Send answer')) : null)
-              : dec.withdrawn ? h('span', { style: 'font-weight: 500; color: #C3CCDA' }, 'Closed, not answered: the task was stopped.')
+              : dec.withdrawn ? h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'rig-roll' && dec.text ? 'Closed, not answered: ' + dec.text + '.' : 'Closed, not answered: the task was stopped.')
               : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
                 h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'lead' ? 'Answered by the Lead: ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')),
                 dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: #93C5FD; font-weight: 500' }, it.summary) : null)) : null))));
@@ -2140,7 +2165,7 @@ function editForm() {
     h('div', { style: 'display: flex; gap: 8px; align-items: center; flex-wrap: wrap' },
       h('button', { class: 'pri', onclick: saveEdit, style: btn + '; border: none; background: #E6EBF4; color: #0B0F17' }, 'Save'),
       h('button', { class: 'hv', onclick: () => { S.edit = null; render(); }, style: btn + '; border: 1px solid #334056; background: #161D2B' }, 'Cancel'),
-      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, e.titleOnly ? 'The task has started, so only its title changes. The earlier title is kept.' : 'The task keeps its place in line. The earlier text is kept.')));
+      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, e.titleOnly ? 'The task has started, so only its title changes. The earlier title is kept.' : e.backlog ? 'The task stays in the Backlog. The earlier text is kept.' : 'The task keeps its place in line. The earlier text is kept.')));
 }
 // replyBox is the Lead's new-task box, shown only with nothing open: what is
 // typed here starts a new task. An open task is a read view with no box
@@ -2162,6 +2187,8 @@ function replyBox() {
           icon(I.clip, 14), 'Attach',
           h('input', { type: 'file', multiple: true, onchange: (ev) => { addFiles(ev.target.files, key); ev.target.value = ''; }, class: 'sr' })),
         h('div', { style: 'flex: 1' }),
+        h('label', { id: 'new-later', title: 'Keep this task for later: it does not start until you or the Lead move it to Waiting', style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: ' + (S.later ? '#E6EBF4' : '#9AA6BA') + '; cursor: pointer' },
+          h('input', { type: 'checkbox', checked: !!S.later, onchange: (ev) => { S.later = ev.target.checked; render(); } }), 'Later (Backlog)'),
         h('button', { class: 'pri', onclick: () => send('reply'), disabled: S.sending, style: 'display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, icon(I.send, 14, { sw: '2.4' }), 'Send'))));
 }
 function checkBox(dec, it, pending) {

@@ -251,21 +251,28 @@ func (f *Factory) checkBranch(id string, merge bool) *CheckResult {
 }
 
 // Recheck runs the check again on a conversation's branch and puts the
-// result on its open merge card.
-func (f *Factory) Recheck(id string) error {
+// result on its open merge card. back is true when no check runs, since the
+// base clashes with the branch and the task went back to its Builder.
+func (f *Factory) Recheck(id string) (back bool, err error) {
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil || it.Run == nil || it.Branch == "" {
 		f.mu.Unlock()
-		return fmt.Errorf("%s has no branch to check.", id)
+		return false, fmt.Errorf("%s has no branch to check.", id)
 	}
 	if f.st.Config.Check == "" {
 		f.mu.Unlock()
-		return errors.New("This factory has no check command. Set one in Factory config.")
+		return false, errors.New("This factory has no check command. Set one in Factory config.")
 	}
 	if it.Checking {
 		f.mu.Unlock()
-		return errors.New("The check is already running.")
+		return false, errors.New("The check is already running.")
+	}
+	if f.syncOpenCard(it) {
+		f.mu.Unlock()
+		f.changed()
+		f.wakeEngine()
+		return true, nil
 	}
 	it.Checking, it.Check, it.CheckStopped = true, nil, false
 	it.Run.Together = nil // checked on its own from now on
@@ -278,7 +285,46 @@ func (f *Factory) Recheck(id string) error {
 	f.mu.Unlock()
 	f.changed()
 	go func() { f.finishRecheck(id, f.checkBranch(id, true), false) }()
-	return nil
+	return false, nil
+}
+
+// syncOpenCard brings the base in before a second check on a task at its
+// merge: one with an open merge card (the page's button, team_task
+// recheck, the restart) or one in Merging that the watchdog repairs. A
+// clean merge moves the branch, so the check then runs on a commit that
+// holds the base's newest one. A clash is handled as before a new card
+// (syncBase, clash.go): the task goes back to its Builder with the
+// conflict, its open merge card is withdrawn, and no check runs; it reports
+// true then. Call with f.mu held.
+func (f *Factory) syncOpenCard(it *Item) bool {
+	d := openMergeCard(it)
+	if d == nil {
+		// No card: only a task that stands still at its merge step.
+		if it.Run.Step != "merge" || it.Lane != LaneMerging || f.isActive(it.ID) {
+			return false
+		}
+		if last := lastKind(it, "merge"); last != nil && last.Answer != "" && !last.Used {
+			return false // just answered: the run takes the answer up
+		}
+	}
+	if !f.syncBase(it, "recheck") {
+		return false
+	}
+	if d != nil {
+		d.Text, d.By = it.Run.Base+" moved on and clashes with this task, so the task went back to its Builder", "rig-roll"
+		d.Used, d.Withdrawn = true, true
+	}
+	it.Checking, it.Check, it.CheckStopped = false, nil, false
+	it.Run.Together, it.Run.Solo = nil, ""
+	if it.Run.Paused == "decision" {
+		it.Run.Paused = ""
+	}
+	it.State = "open"
+	f.pruneLeadQueue() // the Lead's turn on the card
+	f.saveItem(it)
+	f.enqueue(it.ID)
+	f.saveState()
+	return true
 }
 
 // againWords is what the card and the task's place say while a check a
@@ -317,6 +363,16 @@ func (f *Factory) recheckAfterRestart() {
 	go func() {
 		defer f.engine.Done()
 		for _, id := range ids {
+			// Only now, as a card before this one may have merged meanwhile.
+			f.mu.Lock()
+			it := f.items[id]
+			back := it != nil && it.Run != nil && !f.isClosed() && f.syncOpenCard(it)
+			f.mu.Unlock()
+			if back {
+				f.changed()
+				f.wakeEngine()
+				continue // back to its Builder: no check now
+			}
 			f.finishRecheck(id, f.checkBranch(id, true), true)
 		}
 	}()

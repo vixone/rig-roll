@@ -16,7 +16,7 @@ import (
 // merge code two things only: mergeMoving and openMergeCard.
 
 // mergeRepair runs a task's check again; a seam for the tests.
-var mergeRepair = func(f *Factory, id string) error { return f.Recheck(id) }
+var mergeRepair = func(f *Factory, id string) (back bool, err error) { return f.Recheck(id) }
 
 // mergeMoving says whether a check runs for the task or for a task ahead
 // of it, or its merge runs. Call with f.mu held.
@@ -148,15 +148,21 @@ func (f *Factory) watchMerging() {
 	}
 	f.mu.Unlock()
 	for _, id := range repairs {
-		err := mergeRepair(f, id)
+		back, err := mergeRepair(f, id)
 		f.mu.Lock()
 		if it := f.items[id]; it != nil {
 			line := id + " stood in Merging; check started again."
-			it.MergeTried = "rig-roll ran its check again at " + stamp + "."
+			tried := "rig-roll ran its check again at " + stamp + "."
+			if back {
+				// It left Merging: nothing was tried on its next stay there.
+				line = id + " stood in Merging; its base moved on and clashes with it, so it went back to its Builder and no check ran."
+				tried = ""
+			}
 			if err != nil {
 				line = id + " stood in Merging; its check could not start again: " + err.Error()
-				it.MergeTried = "rig-roll tried to run its check again at " + stamp + ": " + err.Error()
+				tried = "rig-roll tried to run its check again at " + stamp + ": " + err.Error()
 			}
+			it.MergeTried = tried
 			f.logMove(MoveLine{Task: id, From: it.Lane, To: it.Lane, Who: "rig-roll", Why: line, Gen: it.Gen})
 			f.saveItem(it)
 		}

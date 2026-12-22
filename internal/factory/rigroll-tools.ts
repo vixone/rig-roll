@@ -180,10 +180,15 @@ export default function (pi: any) {
 	pi.registerTool({
 		name: "task_create",
 		label: "Create a task",
-		description: "Lead only. Start a new task for the team. Use it when the owner asked for several separate things in one message: make one task per thing, each with a full, self-contained description.",
+		description: "Lead only. Start a new task for the team. Use it when the owner asked for several separate things in one message: make one task per thing, each with a full, self-contained description. With lane backlog the task is kept for later: it is not in line and never starts by itself, until you or the owner move it to waiting (task_move).",
 		parameters: {
 			type: "object",
-			properties: { text: str("What the task is, with all the context it needs"), title: opt("A short title (optional)"), about: opt("The task this one is split from, e.g. T-14 (optional)") },
+			properties: {
+				text: str("What the task is, with all the context it needs"),
+				title: opt("A short title (optional)"),
+				about: opt("The task this one is split from, e.g. T-14 (optional)"),
+				lane: { type: "string", enum: ["waiting", "backlog"], description: "waiting (the default) puts it in line; backlog keeps it for later" },
+			},
 			required: ["text"],
 		},
 		async execute(_id: string, p: any) {
@@ -195,7 +200,7 @@ export default function (pi: any) {
 		name: "task_edit",
 		label: "Edit a waiting task",
 		description:
-			"Lead only. Change a task that waits in line and has not started yet: its title, its whole request (text), or a short correction added to the request with today's date (add). It keeps its id and its place in line, and the first member gets the new words. When the owner changes their mind about a task that has not started, edit it; do not stop it and create a new one. A task that has started keeps its text (message the member working on it, or stop it), but its title can still be changed: send id and title only. The title follows the title rule in your prompt.",
+			"Lead only. Change a task that waits in line and has not started yet: its title, its whole request (text), or a short correction added to the request with today's date (add). It keeps its id and its place in line, and the first member gets the new words. A task in the Backlog can be edited the same way. When the owner changes their mind about a task that has not started, edit it; do not stop it and create a new one. A task that has started keeps its text (message the member working on it, or stop it), but its title can still be changed: send id and title only. The title follows the title rule in your prompt.",
 		promptSnippet: "Change a task that has not started yet",
 		parameters: {
 			type: "object",
@@ -269,7 +274,7 @@ export default function (pi: any) {
 		name: "task_move",
 		label: "Move a task in line",
 		description:
-			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order. With lane instead of where, move a task to another lane by hand (waiting, blocked, planning, building, reviewing, lead, owner, merging, done, stopped): say the lane you saw it in as seen; a move that would stop a member's stage is refused until you add sure true; blocked needs need, the task it waits for; a work lane takes stage, or its first stage.",
+			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order. With lane instead of where, move a task to another lane by hand (backlog, waiting, blocked, planning, building, reviewing, lead, owner, merging, done, stopped): say the lane you saw it in as seen; a move that would stop a member's stage is refused until you add sure true; blocked needs need, the task it waits for; a work lane takes stage, or its first stage. Into backlog goes only a task in waiting that has not started, or a stopped one (its branch is kept); from backlog a task goes to waiting, or to done to close it.",
 		promptSnippet: "Change the order of waiting tasks",
 		parameters: {
 			type: "object",
@@ -279,7 +284,7 @@ export default function (pi: any) {
 				ref: opt("The other task, with before or after, e.g. T-5"),
 				lane: {
 					type: "string",
-					enum: ["waiting", "blocked", "planning", "building", "reviewing", "lead", "owner", "merging", "done", "stopped"],
+					enum: ["backlog", "waiting", "blocked", "planning", "building", "reviewing", "lead", "owner", "merging", "done", "stopped"],
 					description: "Move the task to this lane by hand instead (optional)",
 				},
 				seen: opt("With lane: the lane you saw the task in; a task that moved meanwhile is not moved"),
@@ -297,11 +302,11 @@ export default function (pi: any) {
 	pi.registerTool({
 		name: "task_list",
 		label: "See the line of tasks",
-		description: "Lead only. See the tasks running now, the started tasks and what each waits for (a member, the Lead, the merge or the owner; they go before any new task), and the tasks not started yet, in the order they start; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting.",
+		description: "Lead only. See the tasks running now, the started tasks and what each waits for (a member, the Lead, the merge or the owner; they go before any new task), and the tasks not started yet, in the order they start; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting. The Backlog (work kept for later) is one line with its count and the age of the oldest; backlog true names its tasks.",
 		promptSnippet: "See the line of tasks",
-		parameters: { type: "object", properties: {} },
-		async execute(_id: string, _p: any) {
-			return text(await call("task_list", {}));
+		parameters: { type: "object", properties: { backlog: { type: "boolean", description: "Name every task in the Backlog too (optional)" } } },
+		async execute(_id: string, p: any) {
+			return text(await call("task_list", { backlog: !!p?.backlog }));
 		},
 	});
 
@@ -378,7 +383,7 @@ export default function (pi: any) {
 	group(
 		"team_task",
 		"Change a task",
-		"Lead only. Do to a task what the owner can on the page. create (title, text, about), edit a task that has not started (id, title, text or add), or only the title of a started one, close any task or item (a running one stops; nothing is merged), reopen (back in line), stop, continue a stopped one, move in line (where first, last, before or after, ref), recheck (run the check again).",
+		"Lead only. Do to a task what the owner can on the page. create (title, text, about, lane: waiting or backlog), edit a task that has not started (id, title, text or add), or only the title of a started one, close any task or item (a running one stops; nothing is merged), reopen (back in line), stop, continue a stopped one, move in line (where first, last, before or after, ref), recheck (run the check again).",
 		["create", "edit", "close", "reopen", "stop", "continue", "move", "recheck"],
 		{
 			id: opt("The task, e.g. T-7"),
@@ -386,6 +391,7 @@ export default function (pi: any) {
 			text: opt("create, edit: the whole request"),
 			add: opt("edit: a small dated correction"),
 			about: opt("create: the task it comes from"),
+			lane: { type: "string", enum: ["waiting", "backlog"], description: "create: waiting (the default) puts it in line; backlog keeps it for later" },
 			where: opt("move: first, last, before or after"),
 			ref: opt("move: the other task"),
 		},
@@ -438,14 +444,15 @@ export default function (pi: any) {
 	group(
 		"team_links",
 		"Change links to other teams",
-		"Lead only. Links pass a team's finished work on to another team. add (to, from, prompt, ask): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), remove (link). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
-		["add", "ask", "prompt", "remove"],
+		"Lead only. Links pass a team's finished work on to another team. add (to, from, prompt, ask, into): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), into (link, into: waiting, the default, or backlog, where the other team keeps the work for later), remove (link). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
+		["add", "ask", "prompt", "into", "remove"],
 		{
 			link: opt("ask, prompt, remove: the link's id"),
 			from: opt("add: the team it passes from (this one by default)"),
 			to: opt("add: the team it passes to"),
 			prompt: opt("add, prompt: what should happen with the work passed on, in plain words"),
 			ask: bool("add, ask: ask the owner before passing work on"),
+			into: { type: "string", enum: ["waiting", "backlog"], description: "add, into: the other team's lane the work goes into" },
 		},
 	);
 

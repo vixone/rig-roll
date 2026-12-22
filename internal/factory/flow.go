@@ -36,8 +36,8 @@ type FlowPage struct {
 	WorkShare float64 `json:"workShare"`
 	Spend     float64 `json:"spend"`
 	PerMerged float64 `json:"perMerged"`
-	// Lanes is one row per lane in the board's order (Done and Stopped
-	// are not rows). Amber is the lane with the largest total, "" when
+	// Lanes is one row per lane in the board's order (Backlog, Done and
+	// Stopped are not rows). Amber is the lane with the largest total, "" when
 	// no lane has any time.
 	Lanes []FlowLane `json:"lanes"`
 	Amber string     `json:"amber"`
@@ -242,12 +242,12 @@ func flowOf(period string, at time.Time, moves []MoveLine, tasks []flowTask) Flo
 			if err != nil || l.To == lane {
 				continue // a note on the lane, not a move
 			}
-			if lane != "" {
+			if lane != "" && lane != LaneBacklog {
 				stays = append(stays, flowStay{task: id, lane: lane, from: start, to: t})
 			}
 			lane, start = l.To, t
 		}
-		if lane != "" && lane != LaneDone && lane != LaneStopped {
+		if lane != "" && lane != LaneDone && lane != LaneStopped && lane != LaneBacklog {
 			stays = append(stays, flowStay{task: id, lane: lane, from: start, to: at, open: true})
 		}
 	}
@@ -255,7 +255,7 @@ func flowOf(period string, at time.Time, moves []MoveLine, tasks []flowTask) Flo
 	// The lane table.
 	rows := map[string]*FlowLane{}
 	for _, l := range Lanes {
-		if l == LaneDone || l == LaneStopped {
+		if l == LaneDone || l == LaneStopped || l == LaneBacklog {
 			continue
 		}
 		p.Lanes = append(p.Lanes, FlowLane{LaneID: l, Name: LaneName(l)})

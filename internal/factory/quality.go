@@ -131,6 +131,7 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 		b.WriteString(f.reviewShots(it))
 		b.WriteString("Judge the diff and the check, not the builder's account of them. End your hand-over with one line that stands alone, with nothing else on it: VERDICT: ready, or VERDICT: changes needed. With any other words on that line the verdict does not count; put them above it.\n\n")
 	}
+	b.WriteString(f.criteriaAsked(it, s))
 	return b.String()
 }
 
