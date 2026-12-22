@@ -600,8 +600,8 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   copies", so the tab and the sign never disagree. Details: section 18a of
   the autoscaling design.
 - The top bar has no mission sign (removed in T-104; the owner dropped mx
-  on Dec 21, section 9). The mission stays a row in Factory config until mx
-  is removed.
+  on Dec 21, section 9), and Factory config has no mission row (removed by
+  T-110).
 - Long pages stay short: Notes shows one line per note, newest first, and
   opens a note on click. Tools and skills keeps its group names at the top
   while scrolling.
@@ -1106,58 +1106,25 @@ a seat a stage of the blueprint needs at 0 copies. Past a seat's bounds or
 over the owner's pin the Lead goes only with `anyway`, and the owner sees
 the line.
 
-## 9. The mission store: a link to mx (replaces decision `.49`)
+## 9. The mission store (removed by T-110) and the decisions log
 
-Earlier, decision `.49` removed every link to missions: a field for a
-mission id was confusing in a tool not built around missions (`.48`). The
-link is back, designed in full in
+**Removed by T-110.** The owner dropped mx on Dec 21 (decisions log E-81):
+the team's decisions and findings live in rig-roll's own log, below. T-59
+had linked a team to the mission store (`internal/mission`, the Lead's tool
+`mx` and the others' `mx_read`, a mission section in the prompt, the
+"mission in focus" in `Config.Mission` and Factory config, its title and
+sign, and a look for `mx` every 5 minutes while it was missing). T-104 took
+the sign off the top bar; T-110 removed all the rest, along with the Lead's
+one-off `log_import`. A team saved with a `mission` in its state.json still
+opens: the value is not read and goes at the next save. The full earlier
+design is kept for history in
 [`2026-12-21-mission-stack-design.md`](2026-12-21-mission-stack-design.md).
-
-In short: a team's link to the mission store is **on** when rig-roll's
-tools are on, the team has a mission id (Settings, or the Lead's
-`team_settings`), and the `mx` command is found (`MX_BIN`, else
-`~/.local/bin/mx`, else `PATH`). Otherwise it is **off**, with the reason
-in plain words: "mx not found", "no mission set" or "rig-roll's tools are
-off". While off for want of `mx`, rig-roll looks again every 5 minutes and
-when the mission changes, so installing `mx` turns the link on without a
-restart. When on, the Lead gets the tool `mx` and every other member
-`mx_read`, and the prompt gets a mission section. Only `internal/mission`
-runs `mx`: the binary itself, no shell, free text on stdin, a time limit
-and output cut to a size. The rest of that design is built in the order of
-its section 11.
-
-### The mission in focus (T-59)
-
-Like `/focus mission <id>` in a terminal Pi, the team's mission is the
-mission in focus. **The top bar has no mission sign.** T-59 put one there;
-T-104 took it off the page after the owner dropped mx on Dec 21. The field
-stays a row in Factory config until mx is removed.
-
-- **Setting it.** `Config.Mission`, one id per team, in state.json: Factory
-  config row "Mission in focus", or the Lead's `team_settings` (`mission`).
-  Empty clears it.
-- **The title.** rig-roll runs `mx show <id>` once, when the mission is set
-  and when the team opens, through `internal/mission` with a 5 s time limit,
-  in a goroutine that does not hold the factory's lock. It takes the line
-  `○ <id> · <title>   [● P2 · OPEN]`, keeps the title (at most 80
-  characters) in memory only, and drops an answer that comes back after the
-  mission was changed. A page update never runs mx. When mx fails or is
-  slow, the server's sign data holds the id alone.
-- **The sign (server only).** The server still works out
-  `Summary.missionSign` (`missionSign` in internal/factory/mx.go, one pure
-  function, a test per state), but the page no longer draws it (T-104). It
-  goes with the rest of mx in the later removal task.
-- **The prompt.** The mission section says "The mission in focus is <id>:
-  <title>." A change of mission, or a newly read title, restarts each member
-  at its next turn so the new prompt reaches it.
-- `team_read` (settings) returns the mission, the store's state, the title
-  and the sign.
 
 ### The decisions log (T-96)
 
 The owner decided on Dec 21 that the team's memory lives in rig-roll, as
-its tasks do, and that rig-roll stops using mx. The log is the part of mx
-the team uses every day: one log per team of decisions and findings.
+its tasks do, and that rig-roll stops using the mission store: one log per
+team of decisions and findings.
 
 - **Where it is kept.** `<project>/.rig-roll/decisions.jsonl`: one JSON
   object per line, appended only, so a person can read it with any editor.
@@ -1166,7 +1133,8 @@ the team uses every day: one log per team of decisions and findings.
   UTC), `title` (one line, at most 160 characters), `why` (the reason or
   evidence, at most 4,000 characters), and optionally `task` (T-n), `by`
   (a member, `owner` or `import`), `replaces` (an earlier id) and `source`
-  (`mx:<id>` for an imported entry). A line is never edited: an entry is
+  (`mx:<id>` for an entry imported from the mission store before T-110; the
+page shows it as "from <id>"). A line is never edited: an entry is
   *replaced* when a later one names it in `replaces`, worked out on read.
 - **The id.** `E-n` (D, T, N, C, L, W and F are taken). n is the highest n
   in the file plus 1.
@@ -1175,11 +1143,9 @@ the team uses every day: one log per team of decisions and findings.
   `limit` (20, at most 100), newest first; with `id` it gives that one
   entry in full. `log_add` for the Lead (kind, title, why, task, replaces);
   any other member is refused in plain words and told to put it under "For
-  the decisions log:" in the hand-over. `log_import` for the Lead copies the
-  closed `[decision]` and `[finding]` children of the mission in focus,
-  oldest first, with their own dates (closed_at, else created_at) and
-  `source` `mx:<id>`; an mx id already in the log is skipped, so a second
-  run adds none. All three are rows of the action table (actions.go); the
+  the decisions log:" in the hand-over. (`log_import`, the Lead's one-off
+  copy of the mission's decisions into the log, was removed by T-110.)
+  Both are rows of the action table (actions.go); the
   owner's add is `POST /api/f/{id}/log`, the read `GET /api/f/{id}/log`.
 - **Where the owner reads it.** Settings, a page of its own: "Decisions
   log" under Factory. A search box, an "Add an entry" form, and the entries
@@ -1190,8 +1156,8 @@ the team uses every day: one log per team of decisions and findings.
   and before asking something that may be decided. The Lead writes each
   decision when it is made and each finding at the end of a task; the
   others mark them under "For the decisions log:" in their hand-overs.
-  While a mission is set, its section keeps its reading lines and names the
-  log as the one place to write decisions and findings.
+  Work left and questions only the owner can answer go in a finding at the
+  end of a task.
 - **An empty log.** No file is a log with no entries: the page says
   "Nothing is in the log yet.", `log_search` "The log is empty."
 - **1,000 entries.** About 1 MB. Each read parses the whole file for that

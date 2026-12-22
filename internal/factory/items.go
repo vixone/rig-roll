@@ -1347,14 +1347,8 @@ type Summary struct {
 	SlowAtPercent int     `json:"slowAtPercent"`
 	// Scaling is the top bar's sign of whether scaling is on.
 	Scaling ScalingSign `json:"scaling"`
-	// Mission is the project's mission id in the mission store (mx);
-	// MissionState is "on" or why it is off: "mx not found", "no mission set".
-	Mission      string `json:"mission"`
-	MissionState string `json:"missionState"`
 	// Fallbacks are the model fallback rules, for Settings > Team models.
 	Fallbacks []FallbackInfo `json:"fallbacks"`
-	// MissionSign is the top bar's sign of the mission in focus.
-	MissionSign MissionSign `json:"missionSign"`
 }
 
 // PillRun is one running task in the pill's list: "T-31 build".
@@ -1421,12 +1415,10 @@ func (f *Factory) Summary() Summary {
 	s.TeamCap, s.IdleMinutes, s.SlowAtPercent = c.teamCap(), c.idleWait().Minutes(), c.slowAt()
 	s.HeldLine, s.HeldItem = f.heldLine()
 	s.Scaling = f.scalingSign()
-	s.Mission, s.MissionState = f.missionLocked()
 	s.Fallbacks = f.fallbackRulesLocked()
 	if s.Fallbacks == nil {
 		s.Fallbacks = []FallbackInfo{}
 	}
-	s.MissionSign = f.missionSignLocked()
 	s.Runs = []PillRun{}
 	if s.LeadQueue == nil {
 		s.LeadQueue = []LeadTurnInfo{}

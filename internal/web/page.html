@@ -2910,15 +2910,7 @@ function cfgInput(id, val, key, ph, num) {
     num ? numField(Object.assign({ id, value: cur, placeholder: ph || '', size: 36, width: num.buttons === false ? null : '88px', onSet: (v) => { S[key] = v; render(); } }, num))
       : h('input', { id, value: cur, oninput: (ev) => { S[key] = ev.target.value; }, placeholder: ph || '', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }),
     num && num.buttons !== false ? h('span', { style: 'flex: 1' }) : null,
-    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null && S[key] !== undefined ? S[key] : val; patchConfig(({ cfgName: { name: v }, cfgCheck: { check: v }, cfgLimit: { spendLimit: parseFloat(v) || 0 }, cfgCap: { teamCap: numOr(parseInt(v, 10)) }, cfgIdle: { idleMinutes: numOr(parseFloat(v)) }, cfgSlow: { slowAtPercent: numOr(parseInt(v, 10)) }, cfgMission: { mission: v } })[key] || { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
-}
-// missionText is the state of the team's mission store (mx) in words.
-function missionText(f) {
-  const st = f.missionState || 'no mission set';
-  const title = f.missionSign && f.missionSign.title ? f.missionSign.title + ' (' + (f.mission || '') + ')' : (f.mission || '');
-  const reach = ' A change reaches each member at its next turn: rig-roll restarts it with the new mission in its prompt.';
-  if (st === 'on') return 'Mission store: on (' + (f.mission || '') + '). Mission in focus: ' + title + '. The Lead reads and writes it with mx; the other members only read it.' + reach;
-  return 'Mission store: off (' + st + '). Give the id of the mission in focus from the mission store (mx), and the Lead records decisions, findings and work left there.' + reach;
+    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null && S[key] !== undefined ? S[key] : val; patchConfig(({ cfgName: { name: v }, cfgCheck: { check: v }, cfgLimit: { spendLimit: parseFloat(v) || 0 }, cfgCap: { teamCap: numOr(parseInt(v, 10)) }, cfgIdle: { idleMinutes: numOr(parseFloat(v)) }, cfgSlow: { slowAtPercent: numOr(parseInt(v, 10)) } })[key] || { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
 }
 // limitFields are the four limits that hold scaling back, each as [id,
 // label, field, what it does]; Team size and Factory config both show them.
@@ -2947,8 +2939,6 @@ function setFactory(f) {
       row('Members', members().map((m) => m.name).join(', ')),
       row('Check command', input('cfg-check', f.check || '', 'cfgCheck', 'go test ./... && go vet ./...'), 'cfg-check'),
       row('', 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.'),
-      row('Mission in focus', input('cfg-mission', f.mission || '', 'cfgMission', 'mission-abcd'), 'cfg-mission'),
-      row('', h('span', { id: 'cfg-mission-state', style: 'font-size: 13px' }, missionText(f))),
       limitFields(f).map((x) => [row(x[1], x[2], x[0]), row('', x[3])]),
       row('', 'See Team size for each seat\'s copies, what changed and why. Scaling off: every seat stays at its Lowest; a copy that ends is still replaced.'),
       row('Scaling', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-scaling', checked: !(f.scaling && !f.scaling.enabled), onchange: (ev) => patchConfig({ scaling: ev.target.checked }) }), 'rig-roll adds copies when work waits, within each seat\'s Lowest and Highest')),
