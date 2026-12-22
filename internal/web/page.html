@@ -77,7 +77,7 @@ summary::-webkit-details-marker{display:none}
 .md .mdtable{overflow:auto;margin:0 0 .6em}.md table{border-collapse:collapse;font-size:.92em}
 .md th,.md td{border:1px solid #232C3D;padding:4px 8px;text-align:left}.md th{background:#0B0F17}
 .toast.ok{border-color:#4ADE80;background:#10251A;color:#86EFAC}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:640px;padding:10px 14px;border-radius:10px;border:1px solid #F87171;background:#2A1518;color:#FCA5A5;z-index:var(--z-toast);white-space:pre-wrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;box-sizing:border-box;max-width:min(640px,calc(100vw - 32px));padding:10px 14px;border-radius:10px;border:1px solid #F87171;background:#2A1518;color:#FCA5A5;z-index:var(--z-toast);white-space:pre-wrap}
 select{background:#0B0F17;border:1px solid #334056;border-radius:8px;height:36px;padding:0 8px}
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
@@ -906,9 +906,10 @@ async function launch() {
   try {
     const r = await api('POST', '/api/factories', { name: nf.name.trim(), project: nf.folder.trim(), template: nf.tpl });
     S.modal = null; nf.busy = false; nf.name = ''; nf.folder = '~/code/';
-    if (r.dropped && r.dropped.length) toast('Left out of the definition:\n' + r.dropped.join('\n'));
+    const left = r.dropped && r.dropped.length ? ['Left out of the definition:'].concat(r.dropped) : [];
     await loadHub();
     openFactory(r.id, '', '');
+    if (left.length || r.notes) toast(left.concat(r.notes || []).join('\n'), !left.length);
   } catch (e) { nf.busy = false; nf.error = e.message; render(); }
 }
 // promptKeep guards unsaved text in the Prompt box. A step that would drop
@@ -1261,6 +1262,7 @@ async function bdConfirm() {
     const r = await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', { name: bd.name.trim(), folder: bd.folder.trim() });
     S.modal = null; S.bd = null;
     await loadHub(); openFactory(r.result, '', '');
+    if (r.notes) toast(r.notes.join('\n'), true);
   } catch (e) { bd.busy = false; bd.error = e.message; render(); }
 }
 
