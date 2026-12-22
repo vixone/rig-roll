@@ -1299,7 +1299,8 @@ web package and every tool in `rigroll-tools.ts` and fails on one that is
 not in the table, so a new page action needs its Lead tool.
 
 The Lead's tools are grouped, each with an `action` field: `team_seat`
-(set, order, stop, fresh, compact, scale, bounds, send_now, add_stage),
+(set, order, stop, fresh, compact, scale, bounds, send_now, add_stage,
+put_back),
 `team_task` (create, edit, close, reopen, stop, continue, move, recheck),
 `team_card` (answer, pass: any open card, whoever raised it, fold and
 conflict cards included), `team_settings` (set, money, auto, lead_free,
@@ -1341,6 +1342,31 @@ compacting or scaling itself; stopping a copy at work unless the call says
 a seat a stage of the blueprint needs at 0 copies. Past a seat's bounds or
 over the owner's pin the Lead goes only with `anyway`, and the owner sees
 the line.
+
+**A removed seat can be put back (T-146).** Remove this seat, `seat_remove`
+and Yes on a fold card move a seat's folder, notes, logs and state record to
+`.rig-roll/retired/<name>/` with `removed.json`, which lists the files moved
+and when. A second removal under the same name goes to `<name>~2`, and so on.
+Settings, Members lists these seats under "Removed seats", each with its
+date and Put back (`POST /api/f/{id}/retired/{folder}`); without any, the
+part is not there. The Lead has `team_seat` with action `put_back`, with a
+reason and only when the owner asks; `team_read` lists the folders under
+`removed`.
+
+Put back moves the files back and reads the definition again: the seat has
+its notes, prompt, model, bounds, chat and logs, and is idle. The blueprint
+does not change, and the page says so: no stage names the seat, so it works
+only when someone writes to it. A count fixed by hand before the removal is
+not restored. Notes that had joined another seat's stay there too, and do
+not join twice if the seat is removed again; after a fold the other seat
+also keeps its raised highest.
+
+It is refused in plain words, with nothing moved, when the team has a seat
+of that name, when `worker/worker.md`, `state.json` or a file in
+`removed.json` is missing (named in the message; seats removed before T-146
+have no `removed.json`, so only the first two are checked), or when a file
+is already where one would go. When a move or reading the definition fails
+midway, every file goes back to the retired folder.
 
 ### 8.9 The test hub, the browser, and seeing page changes (T-47, T-106)
 
