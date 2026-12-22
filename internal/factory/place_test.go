@@ -47,7 +47,7 @@ func handMadeAs(t *testing.T, roles []string, items ...*Item) *Factory {
 
 // A task that has started goes on before every task that has not, even
 // with every place taken by newer tasks; a new task begins only while
-// fewer tasks are open than the limit (Builder's highest).
+// fewer tasks have not got past the Builder than its highest.
 func TestAStartedTaskGoesBeforeNewOnes(t *testing.T) {
 	newA, newB := task71("T-3", "work"), task71("T-4", "work")
 	back := task71("T-1", "work") // came back from a card
@@ -238,7 +238,7 @@ func TestTheHoldNamesTheNarrowSeat(t *testing.T) {
 	if !ok {
 		t.Fatal("no hold")
 	}
-	want := "1 new task waits in line: 2 tasks are open, and 1 is Builder's highest. 2 tasks wait for the Reviewer: 1 is Reviewer's highest."
+	want := "1 new task waits in line: 2 tasks have not got past the Builder yet, and 1 is Builder's highest. 2 tasks wait for the Reviewer: 1 is Reviewer's highest."
 	if h.Wait != want {
 		t.Fatalf("hold %q\nwant %q", h.Wait, want)
 	}
@@ -275,4 +275,111 @@ func TestTwoReviewersWorkSideBySideApart(t *testing.T) {
 		t.Fatalf("one session for both reviews: %s", s1)
 	}
 	mergeAll(t, f, "T-1", "T-2")
+}
+
+// taskAt is a started task at a stage and step, held by the team.
+func taskAt(id, stage, step string) *Item {
+	it := task71(id, step)
+	it.Run.Stage = stage
+	return it
+}
+
+// limitTeam is the team of the owner's Dec 22 case: Builder's highest 4,
+// Reviewer's highest 2 (T-111).
+var limitTeam = []string{"builder:implement:1:4", "reviewer:review:1:2"}
+
+// The owner's Dec 22 case: one task in build, two in review and one in
+// merge. Only the one in build counts against Builder's highest, so an
+// idle Builder takes the next task.
+func TestAnIdleBuilderTakesTheNextTask(t *testing.T) {
+	f := handMadeAs(t, limitTeam,
+		taskAt("T-1", "build", "work"), taskAt("T-2", "review", "work"), taskAt("T-3", "review", "work"),
+		taskAt("T-4", "review", "merge"), task71("T-5", "start"))
+	f.mu.Lock()
+	f.st.Active = []string{"T-1"}
+	f.st.Queue = []string{"T-2", "T-3", "T-4", "T-5"}
+	f.st.Pins = nil
+	if n := f.openTasks(); n != 4 {
+		f.mu.Unlock()
+		t.Fatalf("%d tasks open, want 4", n)
+	}
+	if n := f.limitCount(); n != 1 {
+		f.mu.Unlock()
+		t.Fatalf("%d tasks count against Builder, want 1", n)
+	}
+	if s := f.queuedText(); s != "" {
+		f.mu.Unlock()
+		t.Fatalf("a new task would wait: %q", s)
+	}
+	// Nothing in line for the Reviewer is taken by nextRunnable here: the
+	// started ones go first, so let them be driven.
+	f.st.Active = []string{"T-1", "T-2", "T-3", "T-4"}
+	f.st.Queue = []string{"T-5"}
+	f.mu.Unlock()
+	if id := f.nextRunnable(); id != "T-5" {
+		t.Fatalf("started %q, want T-5", id)
+	}
+}
+
+// Four tasks at the Builder or before it fill Builder's highest: no new
+// task starts. A task that waits only for the owner does not count.
+func TestFourTasksAtOrBeforeTheBuilderHoldTheLine(t *testing.T) {
+	owner := taskAt("T-6", "build", "work")
+	owner.Run.Paused = "decision"
+	owner.Decisions = []*Decision{{ID: "D-1", Kind: "ask", Question: "Which colour?"}}
+	f := handMadeAs(t, limitTeam,
+		taskAt("T-1", "build", "work"), taskAt("T-2", "build", "gates"), taskAt("T-3", "", "route"),
+		taskAt("T-4", "build", "work"), task71("T-5", "start"), owner, taskAt("T-7", "review", "work"))
+	f.mu.Lock()
+	f.st.Active = []string{"T-1", "T-2", "T-3", "T-4", "T-7"}
+	f.st.Queue = []string{"T-6"} // a new task's words are made before it joins the line
+	f.st.Pins = nil
+	n := f.limitCount()
+	s := f.queuedText()
+	f.st.Queue = []string{"T-5", "T-6"}
+	f.mu.Unlock()
+	if n != 4 {
+		t.Fatalf("%d tasks count against Builder, want 4", n)
+	}
+	if !strings.Contains(s, "4 tasks are ahead of it") {
+		t.Fatalf("queued text %q", s)
+	}
+	if id := f.nextRunnable(); id != "" {
+		t.Fatalf("started %q with 4 tasks at the Builder", id)
+	}
+	// A task sent back from review to build counts again; one in review
+	// that is done with build does not, so one leaving frees a place.
+	f.mu.Lock()
+	f.items["T-4"].Run.Stage = "review"
+	f.mu.Unlock()
+	if id := f.nextRunnable(); id != "T-5" {
+		t.Fatalf("started %q, want T-5 once T-4 went on to review", id)
+	}
+}
+
+// More than twice Reviewer's highest at the Reviewer holds new tasks back,
+// though Builders are idle; four (twice its highest) does not.
+func TestAFullReviewerHoldsTheLine(t *testing.T) {
+	f := handMadeAs(t, limitTeam,
+		taskAt("T-1", "build", "work"), taskAt("T-2", "review", "work"), taskAt("T-3", "review", "work"),
+		taskAt("T-4", "review", "work"), taskAt("T-5", "review", "gates"), taskAt("T-6", "review", "work"),
+		task71("T-7", "start"))
+	f.mu.Lock()
+	f.st.Active = []string{"T-1", "T-2", "T-3", "T-4", "T-5", "T-6"}
+	f.st.Queue = []string{"T-7"}
+	f.st.Pins = nil
+	s := f.queuedText()
+	f.mu.Unlock()
+	if want := "Queued: 5 tasks are at the Reviewer, and 2 is Reviewer's highest. It starts when fewer wait there."; s != want {
+		t.Fatalf("queued text %q\nwant %q", s, want)
+	}
+	if id := f.nextRunnable(); id != "" {
+		t.Fatalf("started %q with 5 tasks at the Reviewer", id)
+	}
+	f.mu.Lock()
+	f.items["T-6"].Run.Step = "report" // past the review
+	f.mu.Unlock()
+	if id := f.nextRunnable(); id != "T-7" {
+		t.Fatalf("started %q, want T-7 with 4 at the Reviewer", id)
+	}
 }
