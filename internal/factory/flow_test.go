@@ -3,6 +3,7 @@ package factory
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -206,7 +207,7 @@ func TestFlowOfNothingIsEmptyNotBroken(t *testing.T) {
 func TestFlowReadsTheMovesLogAndTheSeats(t *testing.T) {
 	f := open(t, project(t, linear, "analyst:spec", "builder:implement"))
 	if p := f.Flow("all"); p.Amber != "" || len(p.Lanes) != 8 {
-		t.Fatalf("no moves.log: %+v", p)
+		t.Fatalf("no moves log: %+v", p)
 	}
 	at := time.Now().UTC().Truncate(time.Second)
 	stamp := func(d time.Duration) string { return at.Add(d).Format(time.RFC3339) }
@@ -222,7 +223,8 @@ func TestFlowReadsTheMovesLogAndTheSeats(t *testing.T) {
 		b.WriteByte('\n')
 	}
 	b.WriteString(`{"at":"cut`) // a last line cut by a crash
-	if err := os.WriteFile(f.movesPath(), []byte(b.String()), 0o644); err != nil {
+	os.MkdirAll(filepath.Join(f.Dir(), "logs"), 0o755)
+	if err := os.WriteFile(f.movesPath(now()), []byte(b.String()), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	f.mu.Lock()

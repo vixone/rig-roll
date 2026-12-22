@@ -331,7 +331,7 @@ func (s *Server) results(w http.ResponseWriter, r *http.Request) {
 }
 
 // flow is the Flow page: ?period=today, 7d or all (none or a bad value:
-// all), computed on each read from moves.log and the task files.
+// all), computed on each read from the moves log and the task files.
 func (s *Server) flow(w http.ResponseWriter, r *http.Request) {
 	f := s.fac(w, r)
 	if f == nil {

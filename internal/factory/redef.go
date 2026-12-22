@@ -14,7 +14,7 @@ import (
 
 // Bringing the team's live definition (.rig-roll/factory) up to date from
 // the folder it came from, such as factory/ in rig-roll's own checkout.
-// The merge rules are in ofs (update.go): shared workers only, the owner's
+// The merge rules are in ofs (update.go): shared workers and factory.yaml's spec version only, the owner's
 // bounds kept, the owner's prompt kept unless prompts is asked for. Models,
 // thinking, names and switched-off tools live in state.json and are never
 // touched. After the files are written the definition is loaded again;
@@ -107,6 +107,8 @@ func (f *Factory) DefinitionFiles(dir string, prompts bool) ([]string, error) {
 func (f *Factory) DefinitionUpdate(dir string, prompts bool) (string, error) {
 	redefMu.Lock()
 	defer redefMu.Unlock()
+	f.yamlMu.Lock() // The update may write factory.yaml.
+	defer f.yamlMu.Unlock()
 	src, err := f.DefinitionSource(dir)
 	if err != nil {
 		return "", err
@@ -139,6 +141,10 @@ func (f *Factory) DefinitionUpdate(dir string, prompts bool) (string, error) {
 	}
 	var names []string
 	for _, fu := range p.Files {
+		if fu.Worker == "" {
+			names = append(names, fu.Path)
+			continue
+		}
 		names = append(names, f.MemberName(fu.Worker))
 	}
 	var b strings.Builder
@@ -151,20 +157,45 @@ func (f *Factory) DefinitionUpdate(dir string, prompts bool) (string, error) {
 	return b.String(), nil
 }
 
-// DefinitionUndo puts back the files of the last update.
+// DefinitionUndo puts back the files of the last update. The small route and
+// auto mode are in factory.yaml too, but no update sets them, so they stay as
+// the owner has them now: an undo must not switch auto mode on.
 func (f *Factory) DefinitionUndo() (string, error) {
 	redefMu.Lock()
 	defer redefMu.Unlock()
+	f.yamlMu.Lock()
+	defer f.yamlMu.Unlock()
 	live := DefDir(f.Project)
+	now := f.Config() // The definition in memory may be older than a switch.
 	dir, m, err := ofs.UndoUpdate(live, DefBackups(f.Project))
 	if err != nil {
 		return "", err
 	}
+	if err := keepSwitches(live, !now.NoRoute, now.Auto); err != nil {
+		return "", fmt.Errorf("The old files are back, but the small route and auto mode could not be kept as they were just now: %v", err)
+	}
 	if err := f.Reload(); err != nil {
 		return "", fmt.Errorf("The old files are back, but the team could not load them: %v", err)
 	}
-	return fmt.Sprintf("Put back %s as they were before the update of %s (from %s). Changes made to these files since then, such as bounds or prompt edits, went back too. Each member works with them from its next start; nothing that is working was restarted.",
+	return fmt.Sprintf("Put back %s as they were before the update of %s (from %s). Changes made to these files since then, such as bounds or prompt edits, went back too; the small route and auto mode stay as they are. Each member works with them from its next start; nothing that is working was restarted.",
 		strings.Join(m.Files, ", "), m.Time.Local().Format("2 Jan 15:04"), relTo(f.Project, dir)), nil
+}
+
+// keepSwitches writes the small route and auto mode into the folder where
+// it says otherwise; a folder that agrees is not touched.
+func keepSwitches(live string, smallRoute, autoMode bool) error {
+	def, err := ofs.Load(live)
+	if err != nil {
+		return err
+	}
+	var route, auto *bool
+	if def.SmallRoute != smallRoute {
+		route = &smallRoute
+	}
+	if def.Auto != autoMode {
+		auto = &autoMode
+	}
+	return ofs.SetSwitches(live, route, auto)
 }
 
 // toolChanges says, member by member, which tools an update gives or takes

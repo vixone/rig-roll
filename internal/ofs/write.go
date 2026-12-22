@@ -9,7 +9,7 @@ import (
 )
 
 // Write copies an immutable OFS revision to a fresh directory. The result is
-// validated as OFS 0.1.
+// validated as Load does, by the version the folder declares.
 func Write(src, dst, revision string) (*Factory, error) {
 	if dst == "" {
 		return nil, fmt.Errorf("provide a destination directory")

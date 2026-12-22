@@ -199,12 +199,12 @@ func (f *Factory) retireSeat(name, into string, raise bool) (folder string, err 
 	if err := move(f.notesPath(name), filepath.Join(retired, "notes.json")); err != nil {
 		return "", err
 	}
-	agents := filepath.Join(f.dir, "agents")
+	agents := agentLogs(f.dir)
 	if err := f.log.retire(name, filepath.Join(retired, "agents"), func() error {
 		entries, _ := os.ReadDir(agents)
 		for _, e := range entries {
 			n := e.Name()
-			if strings.HasPrefix(n, name+".") || strings.HasPrefix(n, name+"-") && isCopyFile(n, name) {
+			if isSeatLog(n, name) {
 				if err := move(filepath.Join(agents, n), filepath.Join(retired, "agents", n)); err != nil {
 					return err
 				}
@@ -271,12 +271,12 @@ func (f *Factory) retireSeat(name, into string, raise bool) (folder string, err 
 	return filepath.Base(retired), nil
 }
 
-// isCopyFile says whether an agents file belongs to a copy of role, as
-// role-2.jsonl does.
-func isCopyFile(file, role string) bool {
-	base, _, _ := strings.Cut(file, ".")
-	r, _, ok := splitCopy(base)
-	return ok && r == role
+// isSeatLog says whether an agents' log belongs to role or to a copy of it,
+// as role.events-2026-12.jsonl and role-2-2026-12.jsonl do.
+func isSeatLog(file, role string) bool {
+	seat := logSeat(file)
+	r, _, ok := splitCopy(seat)
+	return seat == role || ok && r == role
 }
 
 func removeName(list []string, name string) []string {

@@ -70,16 +70,16 @@ func (f *Factory) retiredFolder(name string) (string, error) {
 }
 
 // writeRemoved writes removed.json for the files now in a retired folder.
-func writeRemoved(dir string) error {
+func writeRemoved(retired string) error {
 	l := removedList{At: now(), Files: []string{}}
-	if isFile(filepath.Join(dir, "notes.json")) {
+	if isFile(filepath.Join(retired, "notes.json")) {
 		l.Files = append(l.Files, "notes.json")
 	}
-	entries, _ := os.ReadDir(filepath.Join(dir, "agents"))
+	entries, _ := os.ReadDir(filepath.Join(retired, "agents"))
 	for _, e := range entries {
 		l.Files = append(l.Files, "agents/"+e.Name())
 	}
-	return store.WriteJSON(filepath.Join(dir, "removed.json"), l)
+	return store.WriteJSON(filepath.Join(retired, "removed.json"), l)
 }
 
 // RemovedSeats lists the seats that were removed and are not back, the
@@ -145,13 +145,13 @@ func (f *Factory) checkRetired(s RemovedSeat) (*MemberState, []seatFile, error) 
 	if taken || exists(workers) {
 		return no("the team has a seat called %s already. Remove that one first.", s.Name)
 	}
-	dir := filepath.Join(f.dir, "retired", s.Folder)
+	retired := filepath.Join(f.dir, "retired", s.Folder)
 	where := ".rig-roll/retired/" + s.Folder + "/"
-	if !isFile(filepath.Join(dir, "worker", "worker.md")) {
+	if !isFile(filepath.Join(retired, "worker", "worker.md")) {
 		return no("worker/worker.md is missing from %s.", where)
 	}
 	var ms *MemberState
-	ok, err := store.ReadJSON(filepath.Join(dir, "state.json"), &ms)
+	ok, err := store.ReadJSON(filepath.Join(retired, "state.json"), &ms)
 	switch {
 	case !ok && err == nil:
 		return no("state.json is missing from %s.", where)
@@ -159,12 +159,12 @@ func (f *Factory) checkRetired(s RemovedSeat) (*MemberState, []seatFile, error) 
 		return no("state.json in %s cannot be read.", where)
 	}
 	var l removedList
-	if _, err := store.ReadJSON(filepath.Join(dir, "removed.json"), &l); err != nil {
+	if _, err := store.ReadJSON(filepath.Join(retired, "removed.json"), &l); err != nil {
 		return no("removed.json in %s cannot be read.", where)
 	}
 	var missing []string
 	for _, p := range l.Files {
-		if !isFile(filepath.Join(dir, filepath.FromSlash(p))) {
+		if !isFile(filepath.Join(retired, filepath.FromSlash(p))) {
 			missing = append(missing, p)
 		}
 	}
@@ -177,20 +177,38 @@ func (f *Factory) checkRetired(s RemovedSeat) (*MemberState, []seatFile, error) 
 	}
 
 	var files []seatFile
-	if p := filepath.Join(dir, "notes.json"); exists(p) {
+	if p := filepath.Join(retired, "notes.json"); exists(p) {
 		files = append(files, seatFile{p, f.notesPath(s.Name)})
 	}
-	logs, err := os.ReadDir(filepath.Join(dir, "agents"))
+	logs, err := os.ReadDir(filepath.Join(retired, "agents"))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return no("%s", strings.TrimRight(err.Error(), ".")+".")
 	}
+	to, going := agentLogs(f.dir), map[string]bool{}
 	for _, e := range logs {
-		if e.Name() != ".DS_Store" {
-			files = append(files, seatFile{filepath.Join(dir, "agents", e.Name()), filepath.Join(f.dir, "agents", e.Name())})
+		going[filepath.Join(to, e.Name())] = true
+	}
+	for _, e := range logs {
+		if e.Name() == ".DS_Store" {
+			continue
 		}
+		p := filepath.Join(to, e.Name())
+		// A seat removed before logs were kept by month has them under
+		// their old names; they get the month they were last written in.
+		if _, _, old := oldLogName(e.Name()); old && !e.IsDir() && !hasMonth(e.Name()) {
+			fi, err := e.Info()
+			if err == nil {
+				p, err = freeMonthName(to, e.Name(), fi.ModTime(), going)
+			}
+			if err != nil {
+				return no("%s", strings.TrimRight(err.Error(), ".")+".")
+			}
+			going[p] = true
+		}
+		files = append(files, seatFile{filepath.Join(retired, "agents", e.Name()), p})
 	}
 	// The seat's folder goes last: with it the seat is in the team.
-	files = append(files, seatFile{filepath.Join(dir, "worker"), workers})
+	files = append(files, seatFile{filepath.Join(retired, "worker"), workers})
 	for _, m := range files {
 		if exists(m.to) {
 			rel, _ := filepath.Rel(f.Project, m.to)
@@ -303,9 +321,8 @@ func (f *Factory) PutBackSeat(by, folder, why string) (string, error) {
 // loadSeatEvents gives the page a seat's earlier chat again when the hub
 // was restarted since the removal; without a restart it has it still.
 func (f *Factory) loadSeatEvents(name string) {
-	lines, _ := store.Tail(filepath.Join(f.dir, "agents", name+".events.jsonl"), 2000)
 	var old []Event
-	for _, line := range lines {
+	for _, line := range tailEvents(agentLogs(f.dir), name, 2000) {
 		var e Event
 		if json.Unmarshal(line, &e) == nil {
 			old = append(old, e)

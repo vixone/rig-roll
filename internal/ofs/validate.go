@@ -23,8 +23,8 @@ func (l *loader) loadCore() {
 	f.Raw = doc.raw
 	f.Name = text(f.Raw["name"])
 	f.SchemaVersion = text(f.Raw["schemaVersion"])
-	if doc.raw != nil && f.SchemaVersion != "0.1" {
-		l.problem(manifest, "Set schemaVersion to the string \"0.1\".")
+	if doc.raw != nil && schemaSets[f.SchemaVersion] == nil {
+		l.problem(manifest, "Set schemaVersion to the string \"0.2.0\" (rig-roll also reads \"0.1\").")
 	}
 
 	var foremen []string
@@ -67,8 +67,9 @@ func (l *loader) loadCore() {
 		}
 		l.checkRunner(file, "runner", front["runner"])
 	}
-	l.checkRunner(manifest, "workerDefaults.runner", object(f.Raw["workerDefaults"])["runner"])
-	l.checkRunner(manifest, "scorerDefaults.runner", object(f.Raw["scorerDefaults"])["runner"])
+	for _, name := range []string{"workerDefaults", "agentDefaults", "scorerDefaults"} {
+		l.checkRunner(manifest, name+".runner", object(f.Raw[name])["runner"])
+	}
 	l.checkRepositories()
 	if raw := object(f.Raw["blueprint"]); raw != nil {
 		l.loadBlueprint(raw, child(doc.node, "blueprint"))

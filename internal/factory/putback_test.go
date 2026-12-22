@@ -67,7 +67,7 @@ func read(t *testing.T, p string) string {
 func seatFiles(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	for _, d := range []string{"retired", "agents", "notes", "factory"} {
+	for _, d := range []string{"retired", "logs/agents", "notes", "factory"} {
 		root := filepath.Join(dir, ".rig-roll", d)
 		err := filepath.WalkDir(root, func(p string, e fs.DirEntry, err error) error {
 			if errors.Is(err, fs.ErrNotExist) {
@@ -135,7 +135,7 @@ func TestARemovedSeatComesBackAsItWas(t *testing.T) {
 				}
 			}
 			check(f)
-			if n := strings.Count(read(t, filepath.Join(dir, ".rig-roll", "agents", "helper.events.jsonl")), "Heron it is."); n != 1 {
+			if n := strings.Count(read(t, filepath.Join(agentLogs(filepath.Join(dir, ".rig-roll")), eventsName("helper", monthOf("")))), "Heron it is."); n != 1 {
 				t.Fatalf("the log has the earlier answer %d times", n)
 			}
 			gone(t, filepath.Join(dir, ".rig-roll", "retired", "helper"))
@@ -221,6 +221,64 @@ func TestAnOlderRemovalCanBePutBack(t *testing.T) {
 	gone(t, old)
 }
 
+// A seat removed before logs were kept by month: each log gets the month it
+// was last written in, writes over none, and the earlier chat shows.
+func TestASeatWithOldNamedLogsComesBack(t *testing.T) {
+	dir, f, _ := helperTeam(t)
+	removeSeat(t, f, "helper")
+	f.Close()
+	rr := filepath.Join(dir, ".rig-roll")
+	retired := filepath.Join(rr, "retired", "helper")
+	month, when := monthOf(""), time.Date(2026, 10, 9, 8, 0, 0, 0, time.UTC)
+	want := map[string]string{}
+	for old, name := range map[string]string{
+		"helper.events.jsonl": "helper.events-2026-10.jsonl",
+		"helper.jsonl":        "helper-2026-10.2.jsonl", // one is there already
+		"helper.stderr.log":   "helper-2026-10.stderr.log",
+	} {
+		p := filepath.Join(retired, "agents", old)
+		if old == "helper.events.jsonl" {
+			if err := os.Rename(filepath.Join(retired, "agents", eventsName("helper", month)), p); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			os.WriteFile(p, []byte("old "+old+"\n"), 0o644)
+		}
+		os.Chtimes(p, when, when)
+		want[name] = read(t, p)
+	}
+	if err := writeRemoved(retired); err != nil { // as the removal listed them
+		t.Fatal(err)
+	}
+	there := filepath.Join(agentLogs(rr), "helper-2026-10.jsonl")
+	os.WriteFile(there, []byte("there\n"), 0o644)
+
+	f = open(t, dir)
+	if chatHas(f, "helper", "Heron it is.") != 0 {
+		t.Fatal("a removed seat's chat shows")
+	}
+	if _, err := f.PutBackSeat("owner", "helper", ""); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range want {
+		if got := read(t, filepath.Join(agentLogs(rr), name)); got != text {
+			t.Errorf("%s is %q, want %q", name, got, text)
+		}
+	}
+	if got := read(t, there); got != "there\n" {
+		t.Errorf("the log that was there is %q", got)
+	}
+	if n := chatHas(f, "helper", "Heron it is."); n != 1 {
+		t.Errorf("the earlier answer shows %d times", n)
+	}
+	gone(t, retired)
+	gone(t, filepath.Join(rr, "agents"))
+	f.Close()
+	if n := chatHas(open(t, dir), "helper", "Heron it is."); n != 1 {
+		t.Errorf("after a restart the earlier answer shows %d times", n)
+	}
+}
+
 // A seat removed while its fold card was open, which closed the card, can
 // be removed again once it is back.
 func TestASeatPutBackCanBeRemovedAgain(t *testing.T) {
@@ -263,7 +321,7 @@ func TestPutBackIsRefused(t *testing.T) {
 		refused(x, `There is no removed seat "`+x+`". The removed seats are: helper.`)
 	}
 	// Each file away in turn, named in the refusal.
-	for _, p := range []string{"worker/worker.md", "state.json", "notes.json", "agents/helper.events.jsonl"} {
+	for _, p := range []string{"worker/worker.md", "state.json", "notes.json", "agents/" + eventsName("helper", monthOf(""))} {
 		os.Rename(filepath.Join(retired, p), filepath.Join(dir, "aside"))
 		name := "Handy"
 		if p == "state.json" {
@@ -407,8 +465,8 @@ func TestTwoRemovalsUnderOneName(t *testing.T) {
 	}
 }
 
-// An event that comes while the files move back goes to the seat's log in
-// agents/, not to the retired folder they have just left.
+// An event that comes while the files move back goes to its month's file in
+// logs/agents/, not to the retired folder the files have just left.
 func TestALateEventDuringAPutBackIsKept(t *testing.T) {
 	dir, f, _ := helperTeam(t)
 	removeSeat(t, f, "helper")
@@ -419,7 +477,7 @@ func TestALateEventDuringAPutBackIsKept(t *testing.T) {
 		if filepath.Base(from) == "worker" { // the last move: the log has left already
 			go func() {
 				defer close(done)
-				f.emit(Event{Kind: "note", Member: "helper", Text: "late words"})
+				f.emit(Event{Kind: "note", Member: "helper", Text: "late words", At: "2031-02-01T00:00:01Z"})
 			}()
 			select {
 			case <-done:
@@ -432,14 +490,14 @@ func TestALateEventDuringAPutBackIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-done
-	if n := strings.Count(read(t, filepath.Join(dir, ".rig-roll", "agents", "helper.events.jsonl")), "late words"); n != 1 {
+	if n := strings.Count(read(t, filepath.Join(agentLogs(filepath.Join(dir, ".rig-roll")), eventsName("helper", "2031-02"))), "late words"); n != 1 {
 		t.Fatalf("the seat's log has the late words %d times", n)
 	}
 	gone(t, filepath.Join(dir, ".rig-roll", "retired", "helper"))
 }
 
 // When the put back fails after the moves, late events go to the retired
-// folder again and do not make the seat's file in agents/.
+// folder again and do not make the seat's file in logs/agents/.
 func TestAnUndonePutBackSendsLateEventsToTheRetiredFolder(t *testing.T) {
 	dir, f, _ := helperTeam(t)
 	removeSeat(t, f, "helper")
@@ -454,9 +512,10 @@ func TestAnUndonePutBackSendsLateEventsToTheRetiredFolder(t *testing.T) {
 	if err := os.WriteFile(yaml, []byte(good), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	f.emit(Event{Kind: "note", Member: "helper", Text: "late words"})
-	gone(t, filepath.Join(dir, ".rig-roll", "agents", "helper.events.jsonl"))
-	if !strings.Contains(read(t, filepath.Join(dir, ".rig-roll", "retired", "helper", "agents", "helper.events.jsonl")), "late words") {
+	f.emit(Event{Kind: "note", Member: "helper", Text: "late words", At: "2031-02-01T00:00:01Z"})
+	late := eventsName("helper", "2031-02")
+	gone(t, filepath.Join(agentLogs(filepath.Join(dir, ".rig-roll")), late))
+	if !strings.Contains(read(t, filepath.Join(dir, ".rig-roll", "retired", "helper", "agents", late)), "late words") {
 		t.Fatal("the late words are lost")
 	}
 }

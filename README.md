@@ -39,7 +39,7 @@ The server listens only on 127.0.0.1, checks the Host and Origin of every reques
   - On the command line: `rig-roll remove ID`, or `rig-roll remove ID --delete-files`.
 - **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
 
-The team is an Open Factory Spec folder: `factory.yaml` and `workers/<name>/worker.md`. Edit members' prompts, tools and models on the page, or export the folder with `rig-roll export`. A new role gets into a team only through a template, or by adding a folder `.rig-roll/factory/workers/<name>/` with its `worker.md` to the team's spec; restart the hub (`rig-roll stop`, then `rig-roll up`) and the team picks it up. Name it in a stage in Factory config to give it work.
+The team is an [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) folder: `factory.yaml` and `workers/<name>/worker.md`. rig-roll writes version `"0.2.0"` and reads `"0.2.0"` and `"0.1"`, each checked against its own schemas. A team whose folder says `"0.1"` works as before; *Update the team's definition* in Factory config moves it to `"0.2.0"` when the folder it comes from is `"0.2.0"`. rig-roll runs no hooks and fetches no shared parts, so it refuses a `"0.2.0"` folder that uses hooks, `extends`, `imports/` or shared references, and names each one. Edit members' prompts, tools and models on the page, or export the folder with `rig-roll export`. A new role gets into a team only through a template, or by adding a folder `.rig-roll/factory/workers/<name>/` with its `worker.md` to the team's spec; restart the hub (`rig-roll stop`, then `rig-roll up`) and the team picks it up. Name it in a stage in Factory config to give it work.
 
 ## Models
 

@@ -242,8 +242,9 @@ func TestAMessageReachesTheTasksSessionBeforeItsStageMovesThere(t *testing.T) {
 	f.mu.Unlock()
 }
 
-// The answer to a question card goes to the role's session for the task,
-// even when the copy that asked has stopped.
+// The answer to a question asked outside a stage goes to the role's session
+// for the task, even when the copy that asked has stopped. (A stage waits
+// for its own questions: asking_test.go.)
 func TestACardAnswerReachesTheTasksSessionAfterTheAskerStopped(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement", "reviewer:review")
 	log := pitest.Use(t,
@@ -251,7 +252,10 @@ func TestACardAnswerReachesTheTasksSessionAfterTheAskerStopped(t *testing.T) {
 	)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
-	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
+	waitFor(t, "the build done", func() bool {
+		it := item(t, f, "T-1")
+		return it.Run.Step == "merge" && f.BusyWith()["builder-1"] == "" && !f.Member("builder-1").Busy()
+	})
 	if _, err := f.AskOwner("builder-1", "Keep the old name?", nil, "T-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -264,10 +268,6 @@ func TestACardAnswerReachesTheTasksSessionAfterTheAskerStopped(t *testing.T) {
 	if card == nil || card.From != "builder" {
 		t.Fatalf("the card %+v", card)
 	}
-	waitFor(t, "the build done", func() bool {
-		it := item(t, f, "T-1")
-		return it.Run.Step == "merge" && f.BusyWith()["builder-1"] == "" && !f.Member("builder-1").Busy()
-	})
 	asker := f.Member("builder-1")
 	if err := f.StopCopy("builder-1"); err != nil {
 		t.Fatal(err)

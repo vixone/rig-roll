@@ -1,11 +1,8 @@
-schemaVersion: "0.1"
+schemaVersion: "0.2.0"
 name: rig-roll's own team
 description: The team that works on rig-roll itself. Go, one binary, one page; you approve each plan.
-repositories:
-  - owner: any
-    name: rig-roll
-workerDefaults:
-  model: included
+repositories: []
+workerDefaults: {}
 blueprint:
   worker: lead
   start:
