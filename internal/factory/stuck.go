@@ -65,8 +65,12 @@ func (f *Factory) sweepStuck() {
 		}
 		if f.stuckOf(it) && it.Summary != stuckText {
 			it.Summary = stuckText
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(),
-				Text: it.ID + " is open, but it is not in line and nothing will run it. Press Run it to put it back in line, or Close to end it."})
+			text := it.ID + " is open, but it is not in line and nothing will run it. Press Run it to put it back in line, or Close to end it."
+			if it.Lane == LaneDone {
+				// Its run is finished, and Done is final (T-100).
+				text = it.ID + " is open, but it is not in line and its run is finished. Press Close to end it; more work is a new task."
+			}
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: text})
 			changed = true
 		}
 		if changed {
@@ -100,6 +104,9 @@ func (f *Factory) restartRun(it *Item, notes ...string) {
 // part way goes on where it stopped. The caller holds f.mu; it saves.
 func (f *Factory) backInLine(it *Item, how string) error {
 	r := it.Run
+	if it.Lane == LaneDone {
+		return errDone(it.ID)
+	}
 	if r == nil {
 		return fmt.Errorf("%s has nothing to run. Close it.", it.ID)
 	}

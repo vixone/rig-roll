@@ -286,6 +286,9 @@ func (f *Factory) SetItemStateBy(id, state, who, reason string) error {
 	}
 	if state == "open" && it.Kind == "conversation" {
 		defer f.mu.Unlock()
+		if it.Lane == LaneDone {
+			return errDone(id)
+		}
 		if it.State != "done" && !f.stuckOf(it) {
 			return fmt.Errorf("%s is open already.", id)
 		}

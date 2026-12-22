@@ -58,6 +58,8 @@ func LaneName(l string) string {
 var workLanes = []string{LanePlanning, LaneBuilding, LaneReviewing}
 
 // laneMoves is the table of allowed moves (§3, with the additions of §9 n).
+// Done has none: a finished task stays finished, and more work on it is a
+// new task (T-100). Stopped may still go back to Waiting.
 var laneMoves = map[string][]string{
 	LaneWaiting:   {LaneBlocked, LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneStopped},
 	LaneBlocked:   {LaneWaiting, LaneOwner, LaneStopped},
@@ -68,7 +70,7 @@ var laneMoves = map[string][]string{
 	LaneOwner:     {LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneMerging, LaneWaiting, LaneStopped},
 	LaneMerging:   {LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneDone, LaneStopped},
 	LaneStopped:   {LaneWaiting, LaneBlocked, LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneMerging, LaneDone},
-	LaneDone:      {LaneWaiting},
+	LaneDone:      {},
 }
 
 // laneAllowed says whether the table allows a move. A lane to itself is no
@@ -493,7 +495,9 @@ func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
 	f.mu.Lock()
 	out, stop, err := f.handMove(who, id, to, o)
 	if err != nil {
-		if it := f.items[id]; it != nil && it.Kind == "conversation" {
+		// A task in Done is final: asking to move it changes nothing, not
+		// even the moves log.
+		if it := f.items[id]; it != nil && it.Kind == "conversation" && !isDoneErr(err) {
 			f.logMove(MoveLine{Task: id, From: it.Lane, To: to, Who: who, Why: "Refused: " + err.Error(), Gen: it.Gen, Refused: true})
 		}
 		f.mu.Unlock()
@@ -515,6 +519,19 @@ func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
 	return out, nil
 }
 
+// doneErr is the answer to anything that would start a task in Done
+// again: Done is final, and more work is a new task.
+type doneErr struct{ id string }
+
+func (e doneErr) Error() string { return e.id + " is done. File a new task for more work." }
+
+func errDone(id string) error { return doneErr{id} }
+
+func isDoneErr(err error) bool {
+	var d doneErr
+	return errors.As(err, &d)
+}
+
 // handMove checks a move by hand and makes it. Nothing changes when it
 // refuses. Call with f.mu held.
 func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, error) {
@@ -532,6 +549,9 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 		return "", nil, fmt.Errorf("There is no lane %q. The lanes are: %s.", to, strings.Join(Lanes, ", "))
 	}
 	from := it.Lane
+	if from == LaneDone {
+		return "", nil, errDone(id)
+	}
 	seen := strings.ToLower(strings.TrimSpace(o.Seen))
 	if seen == "" {
 		return "", nil, fmt.Errorf("Say which lane you saw %s in (seen), so a task that moved meanwhile is not moved twice.", id)
@@ -754,18 +774,15 @@ func (f *Factory) seatRun(it *Item, from, to, who, stage, need string) {
 	open := func() {
 		r.Paused = ""
 		it.State, it.Ended = "open", ""
-		if from == LaneStopped || from == LaneDone {
+		if from == LaneStopped {
 			f.st.Config.StoppedOn = ""
 		}
 	}
 	note := fmt.Sprintf("You were moved here by %s.", map[string]string{"owner": "the owner", "lead": "the Lead"}[who])
 	switch to {
 	case LaneWaiting:
-		merged := it.Ended == EndMerged
 		open()
 		switch {
-		case from == LaneDone && merged:
-			f.freshStart(it, "The owner reopened this task after its merge.")
 		case !started(it):
 			r.Step = "start"
 		default:

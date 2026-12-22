@@ -178,11 +178,12 @@ func TestRefusedMergeChangesNothing(t *testing.T) {
 	if c.Ended != EndRefused || c.Result == nil || c.Result.Merged {
 		t.Fatalf("a refused merge ended %q, result %+v", c.Ended, c.Result)
 	}
-	// Reopen puts it back in line, as a message would.
-	if err := f.SetItemState("T-1", "open"); err != nil {
-		t.Fatal(err)
+	// It is in Done, which is final (T-100): Reopen is refused; its branch
+	// is kept.
+	if err := f.SetItemState("T-1", "open"); err == nil || err.Error() != "T-1 is done. File a new task for more work." {
+		t.Fatalf("Reopen: %v", err)
 	}
-	if c := item(t, f, "T-1"); c.State == "done" || c.Ended != "" || c.Stuck {
+	if c := item(t, f, "T-1"); c.State != "done" || c.Ended != EndRefused {
 		t.Fatalf("after Reopen: %+v", c)
 	}
 }
