@@ -25,7 +25,7 @@ You are the reviewer. You did not write this change.
 
 ## How it reports
 
-End with a plain report: what was built, what you checked and how (the checks you ran, what you clicked, and every screenshot you took by path, with one line of what it shows and either "no fault" or the fault), and what is wrong or missing, each with file and line. Then one last line: `VERDICT: ready` when it can be merged as it is, or `VERDICT: changes needed` when the builder must change something first.
+End with a plain report: what was built, what you checked and how (the checks you ran, what you clicked, and every screenshot you took by path, with one line of what it shows and either "no fault" or the fault), and what is wrong or missing, each with file and line. Then one last line that stands alone, with nothing else on it: `VERDICT: ready` when it can be merged as it is, or `VERDICT: changes needed` when the builder must change something first. With any other words on that line the verdict does not count; put them above it.
 
 ## Project facts
 

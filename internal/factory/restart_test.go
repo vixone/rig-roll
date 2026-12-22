@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -18,9 +17,6 @@ import (
 // the old words stood for the minutes the check took while the Reviewer
 // was free (T-105, T-111 on Dec 22).
 func TestATaskParkedForARebuildGoesOnAfterTheRestart(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the check command here is for sh")
-	}
 	dir := project(t, buildReview, "builder:implement:1:2", "reviewer:review")
 	slowBuild(t, 400, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right."})
 	f := open(t, dir)
@@ -58,9 +54,6 @@ func TestATaskParkedForARebuildGoesOnAfterTheRestart(t *testing.T) {
 // merge is done: not while its own check runs, and not after a restart that
 // found the old words saved.
 func TestAMergeWaitEndsWithTheMerge(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the check command here is for sh")
-	}
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review")
 	slowBuild(t, 300, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right."})
 	f := open(t, dir)

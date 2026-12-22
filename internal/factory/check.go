@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -52,14 +51,6 @@ const FirstEnv = "RIGROLL_TEST_FIRST"
 // convDir is the folder of a conversation's files: hand-overs, the diff and
 // the check's output.
 func (f *Factory) convDir(id string) string { return filepath.Join(f.dir, "conversations", id) }
-
-// shell runs a command line through the system's shell.
-func shell(line string) (string, []string) {
-	if runtime.GOOS == "windows" {
-		return "cmd", []string{"/C", line}
-	}
-	return "sh", []string{"-c", line}
-}
 
 // runCheck runs the check command on a commit, in rig-roll's own check
 // worktree, and writes its output to the conversation's folder. It is
@@ -119,11 +110,10 @@ func (f *Factory) runCheckOn(conv, command string, merge bool, prepare func(dir 
 		case <-ctx.Done():
 		}
 	}()
-	name, args := shell(command)
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := exec.CommandContext(ctx, "sh", "-c", command)
 	cmd.Dir = dir
 	// The check's test run goes before the Builders' own runs for the
-	// machine's test places (internal/pirun/pitest/slots_unix.go).
+	// machine's test places (internal/pirun/pitest/slots.go).
 	cmd.Env = append(os.Environ(), FirstEnv+"=1")
 	// The check's own children (go test starts many) are stopped with it,
 	// and a child that keeps the output open cannot hold the check.
