@@ -249,6 +249,12 @@ func (f *Factory) holder(id string) *Member {
 func (f *Factory) ownerOf(it *Item, lane string) string {
 	switch lane {
 	case LanePlanning, LaneBuilding, LaneReviewing:
+		switch _, who := askWait(it); who {
+		case "lead":
+			return f.def.Foreman
+		case "you":
+			return "you"
+		}
 		if m := f.holder(it.ID); m != nil {
 			return m.Copy
 		}
@@ -728,11 +734,12 @@ func (f *Factory) leaveLane(it *Item, from, to, who, stage string) []*Member {
 		f.ending[m.Copy] = it.ID
 	}
 	f.releaseTask(it.ID)
-	if wi := f.items[r.WorkItem]; wi != nil && wi.State != "done" && (len(stop) > 0 || r.Fresh) {
+	if wi := f.items[r.WorkItem]; wi != nil && wi.State != "done" && (len(stop) > 0 || r.Fresh || r.Asking) {
 		wi.Summary = "Stopped: moved by hand."
 		f.saveItem(wi)
 	}
 	r.Fresh = false
+	r.noAsk()
 	if to != LaneStopped {
 		r.WorkItem = ""
 	}
@@ -1012,6 +1019,7 @@ func (f *Factory) freshStart(it *Item, why string) {
 	r.Base, r.BaseCommit, r.Conflict, r.Fixes, r.Members, r.Route, r.Skipped = "", "", nil, 0, nil, "", nil
 	r.Visits = map[string]int{}
 	r.Fresh, r.Declined, r.Answers = false, false, nil
+	r.noAsk()
 	it.Branch, it.Work, it.Check, it.CheckStopped = "", "", nil, false
 	it.Result, it.MergeCommit, it.Ended = nil, "", ""
 	it.State = "open"

@@ -77,9 +77,10 @@ Checked on this machine with Pi 1.10.0. Pi's own documentation is installed at
 
 ### 3.1 Three dialects of the spec
 
-- rig-roll's reader `internal/ofs` is pinned to Open Factory Spec `"0.1"`
-  (schemas vendored from spec commit `a2e08ab`).
-- The spec repository is now at `"0.2.0"` and rejects any other version.
+- rig-roll's reader `internal/ofs` reads Open Factory Spec `"0.2.0"` (schemas
+  vendored from spec commit `131a6e0`) and `"0.1"` (commit `a2e08ab`), each
+  folder checked against the schemas of the version it declares.
+- The spec repository is at `"0.2.0"` and rejects any other version.
 - The example factories declare `schemaVersion: v1alpha1`, Warp's own dialect.
   Their README says it is not interchangeable with `0.1`: for instance
   `workerRole: FOREMAN` instead of `foreman`, plus `alias` on workers, which
@@ -90,16 +91,30 @@ Checked on this machine with Pi 1.10.0. Pi's own documentation is installed at
   three examples named below, only `schemaVersion` and `FOREMAN` stand in the
   way. The spec repository is `github.com/warpdotdev/open-factory-spec`
   (checked at commit `131a6e0`, version `0.2.0`). `0.2.0` adds `extends`,
-  `imports`, `staffing`, `params`, `hooks` and `agentDefaults`; a blueprint
-  built with `extends` cannot be imported and is listed as dropped. All 22
+  `imports`, `staffing`, `params`, `hooks` and `agentDefaults`. All 22
   Warp examples import and load.
 
-**[default]** rig-roll keeps writing and reading `"0.1"` for its own factories
-and gains a tolerant **import** for the other two: it reads what rig-roll
+**Versions (T-145).** rig-roll writes `"0.2.0"`: the templates, `factory/`,
+the new-factory dialog and import, with `repositories: []` and
+`workerDefaults: {}` when there is nothing to say. It reads `"0.2.0"` and
+`"0.1"`. Its own settings stay under `x-rig-roll`.
+
+- A `"0.2.0"` folder with an effective hook, `extends`, a file in `imports/`
+  or a shared reference (`<alias>/<name>`, `router:`) is refused, at load and
+  at import, and the message names each one. rig-roll runs no hooks and
+  fetches no shared parts, and a team must not run without them unnoticed.
+- A team whose folder says `"0.1"` opens as before and nothing converts it
+  by itself. A definition update from a `"0.2.0"` folder changes the version
+  and the two placeholders in its `factory.yaml` and nothing else there; Undo
+  brings the `"0.1"` file back, with the small route and auto mode as they
+  are at that moment.
+
+**[default]** A folder that loads is copied as it is. For any other folder
+there is a tolerant **import**: it reads what rig-roll
 uses (name, description, workers and their prompts, the foreman, the
 blueprint with stages, gates and edges) and lists everything it leaves out
 (integrations, secrets, runners, automations, webhooks, scorers, imports) so
-the owner sees what was dropped. Import writes a clean `"0.1"` folder. It
+the owner sees what was dropped. Import writes a clean `"0.2.0"` folder. It
 keeps rig-roll's own `x-rig-roll` settings, the small route, auto mode and
 `leadRoutes` among them. A new team whose folder has auto mode on says so when
 it is made, and how to switch it off.
@@ -904,7 +919,8 @@ on the mission.
   so there is no MCP fallback.
 - Tools: `message_member(to, text, about)`, `ask_owner(question, evidence,
   about)` which makes a decision card ("Question from <member>") whose
-  answer goes back to that member as a message and does not touch the run,
+  answer goes back to that member as a message and does not touch the run
+  (a question asked inside a stage is different, see the next point),
   `note_add`, `note_list`, `note_remove`, `send_file(path, caption)`,
   `item_update(id, state, summary)`, and for the Lead only
   `task_create(text, title, about, lane)`, which starts a new task, or
@@ -913,6 +929,23 @@ on the mission.
   changes the order of waiting tasks, `task_list(backlog)`, `task_stop(id,
   reason)`, `scale_role(role, count, why)` and `hub_rebuild()`. The Lead
   cannot merge.
+- A stage waits for its question's answer (T-136). When the copy that
+  works a stage asks a question on that task and its turn ends, the words
+  it ended with are not the hand-over: the task stays in its stage and its
+  lane, and the copy stays with the task. Once none of the stage's
+  questions is open, rig-roll gives the answers as the stage's next turn,
+  in the same session; the last message of the turn that leaves no question
+  behind is the hand-over. When a fresh start came between, the new session
+  has only a handover note, so that turn also brings the stage's brief, word
+  for word as it was sent. An answer that comes while the asking turn still
+  runs waits for that turn to end; it is never steered in. A card closed
+  without an answer is told as such, and the stage goes on. Meanwhile the
+  task's line reads "Waiting for the Lead's answer on D-4." or "Waiting for
+  your answer on D-4.", and the wait is not counted in the stage's seconds.
+  Stopping the task or moving it by hand ends the wait and lets the copy
+  go; an answer the member has not had goes into the stage's next brief. A
+  restart keeps the wait without holding a copy and sends no second brief,
+  and a rebuild does not wait for it.
 - `task_list` shows what the owner's page shows: the tasks running, the
   line, the open tasks that are not in line (stopped, needing the owner's
   Continue, or stuck), and every open card with who it waits on, the
