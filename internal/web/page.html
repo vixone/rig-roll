@@ -995,16 +995,33 @@ function pasteFiles(ev, key) {
   ev.preventDefault();
   addFiles(fl, key, { start: ev.target.selectionStart, end: ev.target.selectionEnd });
 }
-// attRow shows the files waiting to be sent above a message box. It is
-// always drawn, hidden when empty, so adding the first file does not shift
-// the box and swap it for a new one (which would take its focus away).
+// attRow shows the files waiting to be sent above a message box, one chip
+// per file. It is always drawn, hidden when empty, so adding the first file
+// does not shift the box and swap it for a new one (which would take its
+// focus away). The row never shrinks, so the box cannot cover a chip.
 function attRow(atts, onRemove) {
-  return h('div', { style: 'display: ' + (atts.length ? 'flex' : 'none') + '; flex-wrap: wrap; gap: 8px' },
-    atts.map((a, i) => h('div', { style: 'display: flex; align-items: flex-start; gap: 4px' },
-      a.isImage && a.n ? h('span', { class: 'mono att-mark', style: 'align-self: flex-end; font-size: 11px; color: #93C5FD' }, markerOf(a.n)) : null,
-      a.isImage && a.path ? h('img', { src: uploadURL(a.path), alt: a.name, style: 'display: block; max-width: 96px; max-height: 64px; border-radius: 8px; border: 1px solid #334056' })
-        : h('span', { class: 'mono', style: 'display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' }, icon(I.file, 14, { stroke: '#9AA6BA' }), a.name, a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…')),
-      h('button', { class: 'hv', onclick: () => onRemove(i), 'aria-label': 'Remove attachment', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #232C3D; background: #0E131D; color: #9AA6BA' }, icon(I.x, 12, { sw: '2.4' })))));
+  return h('div', { class: 'att-row', style: 'display: ' + (atts.length ? 'flex' : 'none') + '; flex: 0 0 auto; flex-wrap: wrap; align-items: flex-start; gap: 8px' },
+    atts.map((a, i) => attChip(a, () => onRemove(i))));
+}
+// attChip is one waiting file. A picture is its thumbnail, 56 pixels high,
+// cropped to 72 to 96 wide (so the caption fits), its marker as a caption on a dark strip along
+// the lower edge and a round remove button on the upper right corner, all in
+// one element. Any other file is its name chip with the button at its end.
+// While a file uploads, the chip shows "…".
+function attChip(a, remove) {
+  const loading = a.path ? null : h('span', { class: 'live', style: 'color: #4ADE80' }, '…');
+  if (a.isImage) {
+    return h('div', { class: 'att-chip att-image', title: a.name, style: 'position: relative; flex: 0 0 auto; box-sizing: border-box; height: 56px; min-width: 72px; max-width: 96px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; overflow: hidden; display: flex; align-items: center; justify-content: center' },
+      a.path ? h('img', { src: uploadURL(a.path), alt: a.name, style: 'display: block; height: 54px; width: auto; min-width: 70px; max-width: 94px; object-fit: cover' })
+        : h('span', { class: 'live', style: 'margin-bottom: 14px; color: #4ADE80' }, '…'),
+      a.n ? h('span', { class: 'att-mark', style: 'position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 6px; background: rgba(11,15,23,.85); color: #E6EBF4; font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis' }, markerOf(a.n)) : null,
+      h('button', { class: 'hv att-x', onclick: remove, 'aria-label': 'Remove attachment', style: 'position: absolute; top: 3px; right: 3px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid #334056; background: rgba(11,15,23,.85); color: #E6EBF4' }, icon(I.x, 10, { sw: '2.6' })));
+  }
+  return h('div', { class: 'att-chip att-file mono', title: a.name, style: 'display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 100%; box-sizing: border-box; align-items: center; gap: 8px; height: 32px; padding: 0 5px 0 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17; font-size: 12px' },
+    icon(I.file, 14, { stroke: '#9AA6BA' }),
+    h('span', { style: 'min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis' }, a.name),
+    loading,
+    h('button', { class: 'hv att-x', onclick: remove, 'aria-label': 'Remove attachment', style: 'flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid #232C3D; background: #161D2B; color: #9AA6BA' }, icon(I.x, 10, { sw: '2.6' })));
 }
 // fileRow shows a file's path, with a button to show it in the file manager
 // when this computer has one (revealLabel is "" on a machine with no desktop).
@@ -1662,8 +1679,6 @@ function viewFactory() {
       ownerSign(f),
       scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN_FLEX + 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + signStyle(f.scaling.state) },
         h('span', { class: 'ellip', style: 'display: block; max-width: 336px' }, f.scaling.text)) : null,
-      f.missionSign ? h('button', { class: 'hv ellip', id: 'mission-sign', title: f.missionSign.hint, 'aria-label': f.missionSign.text + '. ' + f.missionSign.hint, onclick: openMission, style: 'flex: 100 1 0; min-width: 140px; max-width: fit-content; text-align: left; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + missionStyle(f.missionSign.state) },
-        h('span', { class: 'ellip', style: 'display: block; max-width: 256px' }, f.missionSign.text)) : null,
       f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => openItem(heldWho, f.heldItem) : null, style: SIGN_FLEX + 'height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); font-family: inherit; cursor: ' + (f.heldItem ? 'pointer' : 'default') },
         h('span', { class: 'ellip', style: 'display: block; max-width: 336px' }, f.heldLine)) : null,
       h('button', { class: 'hv', id: 'auto-toggle', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked', style: 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (f.auto ? '#4ADE80' : '#334056') + '; color: ' + (f.auto ? '#4ADE80' : '#9AA6BA') + '; background: ' + (f.auto ? 'rgba(74,222,128,.12)' : '#101622') }, f.auto ? 'Auto: on' : 'Auto'),
@@ -1737,13 +1752,18 @@ function ownerColor(role) {
   const m = members().find((x) => x.name === role);
   return m ? memberLook(m).color : '#6B7890';
 }
-async function boardMove(c, to, sure) {
+// boardMove sends a card to another lane. Into Blocked it first asks which
+// task the card waits for and sends that id as need.
+async function boardMove(c, to, sure, need) {
   if (!to) return;
+  if (to === 'blocked' && need === undefined) { S.boardAsk = { card: c, to, text: 'Which task does it wait for?', need: '', asksNeed: true }; render(); focusAfterDraw('board-need'); return; }
   S.boardAsk = null;
+  const body = { lane: to, seen: c.lane, sure: !!sure };
+  if (need !== undefined) body.need = need;
   try {
-    await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(c.id) + '/lane', { lane: to, seen: c.lane, sure: !!sure });
+    await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(c.id) + '/lane', body);
   } catch (e) {
-    if (e.data && e.data.stops) { S.boardAsk = { card: c, to, text: e.data.question || e.message }; render(); focusAfterDraw('board-ask-yes'); return; }
+    if (e.data && e.data.stops) { S.boardAsk = { card: c, to, text: e.data.question || e.message, need }; render(); focusAfterDraw('board-ask-yes'); return; }
     toast(e.message);
   }
   loadBoard();
@@ -1801,20 +1821,44 @@ function closeBoardChat() {
   const id = S.boardOpen; S.boardOpen = ''; render();
   const el = id && document.querySelector('[data-card="' + id + '"]'); if (el) el.focus();
 }
+// boardAskBox asks before a move: which task a card into Blocked waits for,
+// or whether to stop a member's stage.
 function boardAskBox() {
   const a = S.boardAsk;
-  return h('div', { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'board-ask-text', id: 'board-ask', style: 'position: absolute; left: 50%; top: 72px; transform: translateX(-50%); z-index: 20; width: min(460px, calc(100% - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 12px; border: 1px solid rgba(251,191,36,.5); background: #131A27; box-shadow: 0 16px 40px rgba(0,0,0,.55)' },
+  const go = () => {
+    if (!a.asksNeed) return boardMove(a.card, a.to, true, a.need);
+    const need = (a.need || '').trim();
+    if (!need) { focusAfterDraw('board-need'); return; }
+    return boardMove(a.card, a.to, false, need);
+  };
+  return h('div', { role: a.asksNeed ? 'dialog' : 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'board-ask-text', id: 'board-ask', style: 'position: absolute; left: 50%; top: 72px; transform: translateX(-50%); z-index: 20; width: min(460px, calc(100% - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 12px; border: 1px solid ' + (a.asksNeed ? '#334056' : 'rgba(251,191,36,.5)') + '; background: #131A27; box-shadow: 0 16px 40px rgba(0,0,0,.55)' },
     h('p', { id: 'board-ask-text', style: 'margin: 0; line-height: 1.5; overflow-wrap: anywhere' }, a.text),
+    a.asksNeed ? h('input', { id: 'board-need', class: 'mono', type: 'text', value: a.need || '', placeholder: 'T-12', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Task it waits for, for example T-12',
+      oninput: (ev) => { a.need = ev.target.value; },
+      onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); return go(); } },
+      style: 'height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; color: #E6EBF4; font-size: 13px' }) : null,
     h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' },
       h('button', { class: 'hv', onclick: () => { S.boardAsk = null; render(); }, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B' }, 'Cancel'),
-      h('button', { class: 'pri', id: 'board-ask-yes', onclick: () => boardMove(a.card, a.to, true), style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Move it')));
+      h('button', { class: 'pri', id: 'board-ask-yes', onclick: go, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Move it')));
+}
+// boardLanes draws the columns. When every open column is empty, one line
+// stands in their place with the counts of the folded ones, so the board
+// never looks empty while Done and Stopped hold tasks.
+function boardLanes(cols, now) {
+  const rails = cols.filter((c) => BOARD_RAILS.indexOf(c.id) >= 0);
+  const open = cols.filter((c) => BOARD_RAILS.indexOf(c.id) < 0);
+  if (open.some((c) => c.cards.length)) return cols.map((c) => boardLane(c, now));
+  const counts = rails.map((c) => c.cards.length + ' ' + c.name.toLowerCase()).join(', ');
+  const line = 'No task is open.' + (rails.some((c) => c.cards.length) ? ' ' + counts + ': click a column on the right to open it.' : '');
+  return [h('p', { id: 'board-empty', role: 'status', style: 'flex: 1 1 auto; margin: auto; padding: 24px; text-align: center; color: #9AA6BA; line-height: 1.5' }, line)]
+    .concat(rails.map((c) => boardLane(c, now)));
 }
 function boardView(mem, lk) {
   const now = Date.now();
   const cols = S.board ? boardColumns(S.board) : null;
   return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
     h('main', { id: 'board', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px; align-items: stretch' },
-      cols ? cols.map((c) => boardLane(c, now)) : h('p', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the board…')),
+      cols ? boardLanes(cols, now) : h('p', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the board…')),
     S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: 10; width: 400px; max-width: 100%; display: flex; flex-direction: column; border-left: 1px solid #334056; background: #0E131D; box-shadow: -12px 0 32px rgba(0,0,0,.5)' },
       h('div', { style: 'display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
         h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA; padding-top: 2px' }, S.boardOpen),
@@ -2065,11 +2109,6 @@ function signStyle(state) {
   if (state === 'held') return 'border: 1px solid rgba(251,191,36,.5); color: #FCD34D; background: rgba(251,191,36,.12)';
   return 'border: 1px solid #334056; color: #9AA6BA; background: #101622';
 }
-// missionStyle colours the mission sign: green with a mission in focus,
-// grey with none, amber when the mission store is off.
-function missionStyle(state) { return signStyle(state === 'off' ? 'held' : state); }
-// openMission opens Factory config at the field of the mission in focus.
-function openMission() { S.revealNext = 'cfg-mission'; openSettings('factory'); }
 function roleTab(m) {
   const n = (m.copies || []).length;
   return (n > 1 ? m.displayName + ' ×' + n : m.displayName) + (m.pin ? ' · fixed' : '');

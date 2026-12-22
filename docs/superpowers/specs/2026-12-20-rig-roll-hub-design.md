@@ -599,9 +599,9 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   tab says "Fixed number: 2, set by you" or "rig-roll decides: 1 to 3
   copies", so the tab and the sign never disagree. Details: section 18a of
   the autoscaling design.
-- Beside it the top bar shows the mission sign (T-59, section 9): "Mission:
-  <title> (<id>)", "No mission in focus" or "Mission: off (mx not found)";
-  a click opens Factory config at "Mission in focus".
+- The top bar has no mission sign (removed in T-104; the owner dropped mx
+  on Dec 21, section 9). The mission stays a row in Factory config until mx
+  is removed.
 - Long pages stay short: Notes shows one line per note, newest first, and
   opens a note on click. Tools and skills keeps its group names at the top
   while scrolling.
@@ -1172,7 +1172,9 @@ its section 11.
 ### The mission in focus (T-59)
 
 Like `/focus mission <id>` in a terminal Pi, the team's mission is the
-mission in focus, and the top bar shows it.
+mission in focus. **The top bar has no mission sign.** T-59 put one there;
+T-104 took it off the page after the owner dropped mx on Dec 21. The field
+stays a row in Factory config until mx is removed.
 
 - **Setting it.** `Config.Mission`, one id per team, in state.json: Factory
   config row "Mission in focus", or the Lead's `team_settings` (`mission`).
@@ -1183,21 +1185,11 @@ mission in focus, and the top bar shows it.
   `○ <id> · <title>   [● P2 · OPEN]`, keeps the title (at most 80
   characters) in memory only, and drops an answer that comes back after the
   mission was changed. A page update never runs mx. When mx fails or is
-  slow, the sign shows the id alone.
-- **The sign.** Beside the scaling sign, in the same look, worked out by
-  the server in `Summary.missionSign` (`missionSign` in
-  internal/factory/mx.go, one pure function, a test per state):
-
-  | Store | Sign | Look |
-  |---|---|---|
-  | on, title read | Mission: <title> (<id>) | green |
-  | on, no title | Mission: <id> | green |
-  | no mission set | No mission in focus | grey |
-  | mx not found | Mission: off (mx not found) | amber |
-  | tools off | Mission: off (rig-roll's tools are off) | amber |
-
-  Its tooltip says what it means; a click opens Factory config at the
-  "Mission in focus" field. Agent and mx text goes in as text, never HTML.
+  slow, the server's sign data holds the id alone.
+- **The sign (server only).** The server still works out
+  `Summary.missionSign` (`missionSign` in internal/factory/mx.go, one pure
+  function, a test per state), but the page no longer draws it (T-104). It
+  goes with the rest of mx in the later removal task.
 - **The prompt.** The mission section says "The mission in focus is <id>:
   <title>." A change of mission, or a newly read title, restarts each member
   at its next turn so the new prompt reaches it.
