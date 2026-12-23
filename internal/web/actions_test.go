@@ -256,7 +256,7 @@ func TestTheLeadCanDoWhatTheOwnerCan(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &v); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	for _, k := range []string{"team", "tasks", "cards", "scale", "money", "settings", "results", "actions"} {
+	for _, k := range []string{"team", "tasks", "cards", "scale", "money", "settings", "actions"} {
 		if v[k] == nil {
 			t.Fatalf("team_read has no %s: %s", k, out)
 		}

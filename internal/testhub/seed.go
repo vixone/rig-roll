@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// seedNotes are the notes a new test hub's members start with, so the
-// Notes lists on the role tabs have something in them.
+// seedNotes are the notes a new test hub's members start with, so
+// note_list and team_notes have something to show.
 var seedNotes = map[string][]string{
 	"lead":    {"The owner reads every hand-over; keep them short.", "Tasks about the page go to Builder first."},
 	"builder": {"Run go test ./... and go vet ./... before every commit.", "The page lives in internal/web/page.html.", "A long note, to see how the list wraps: " + longText},

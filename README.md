@@ -10,6 +10,7 @@ The server listens only on 127.0.0.1, checks the Host and Origin of every reques
 
     rig-roll stop    # stop the server and every team
     rig-roll list    # factories and what they are doing
+    rig-roll log merge check    # search the team's decisions log, from its project folder
 
 ## A factory
 
@@ -30,7 +31,7 @@ The server listens only on 127.0.0.1, checks the Host and Origin of every reques
 - **Skills from the internet.** On a member's *Tools and skills* page, *Add a skill* takes a skills.sh page, `owner/repo/skill`, a GitHub link, or the text of a SKILL.md. You see where it comes from, its licence, what it costs per turn and the text of every file before you add it, for this member and any others you tick. Only public repositories on github.com are fetched, and nothing in them is run. The files are kept in `~/.rig-roll/skills` at the commit you saw; if they change on your computer, the skill is not loaded and its row says so. A member loads only the skills on that page, never others it finds on your computer. The Lead can propose a skill; only your Yes adds it.
 - **Small work.** The Lead may send a small request straight to the Builder, then the check and the merge card.
 - **Spend.** Each factory has a daily spend limit (10 USD unless you change it). At the limit it pauses and asks you.
-- **Teamwork.** Members message each other, ask you questions on cards, keep notes between tasks, and show you files. You can attach screenshots and files to any message.
+- **Teamwork.** Members message each other, ask you questions on cards, keep notes between tasks, and show you files. Rules you want a member to follow in every task go in the *Rules* box on its *Prompt* page; only you change them, or say Yes to one a retro proposes. You can attach screenshots and files to any message.
 - **The Lead can do what you can.** Whatever you can do to a team on the page, the Lead can do with its tools when you ask it: change a seat's model, thinking, prompt or tools, start a member fresh, set copies and bounds, close, reopen or edit tasks, answer any card, change the team's settings, manage any member's notes, and read the same picture you see. Each change shows in the team's activity with the Lead's reason. A few things ask you first on a card, even in auto mode: the daily limit and the slow-down point, auto mode on or off, removing the whole team, links to other teams, Yes on a merge card, a skill from the internet, and the list of what the Lead may do without asking. Tick any of them but the last two under *The Lead may do without asking* in Factory config to let the Lead do it without the card. Merges still go through the merge card, and nothing is pushed.
 - **Removing one.** Press the bin on its card on the hub, or *Remove factory* at the bottom of *Settings > Factory config*. A window names what stops: the tasks running now and the links to other factories.
   - *Remove factory* keeps the team's files in the project's `.rig-roll` folder. Make a new factory on the same folder, and the team is back with its tasks, chats and notes.

@@ -156,8 +156,8 @@ func TestTheTestHubStartsOnAFreePortWithItsOwnData(t *testing.T) {
 	if got := body("/api/f/" + fid.Factories[0].ID); !strings.Contains(got, seedTasks[0]) || !strings.Contains(got, seedTasks[3]) {
 		t.Errorf("the seed tasks are missing: %.400s", got)
 	}
-	if got := body("/api/f/" + fid.Factories[0].ID + "/members/builder/notes"); !strings.Contains(got, "go vet") {
-		t.Errorf("the seed notes are missing: %s", got)
+	if got, err := os.ReadFile(filepath.Join(h.Project, ".rig-roll", "notes", "builder.json")); err != nil || !strings.Contains(string(got), "go vet") {
+		t.Errorf("the seed notes are missing: %v %s", err, got)
 	}
 	checkLanes(t, h.URL)
 	// The stages that stay running do not hold up the stop.

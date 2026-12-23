@@ -279,7 +279,11 @@ func (f *Factory) PutBackSeat(by, folder, why string) (string, error) {
 	f.mu.Lock()
 	f.st.Members[s.Name] = ms
 	f.mu.Unlock()
-	if err := f.Reload(); err != nil {
+	_, err = f.moveRules(s.Name)
+	if err == nil {
+		err = f.Reload()
+	}
+	if err != nil {
 		f.mu.Lock()
 		delete(f.st.Members, s.Name)
 		f.saveState()

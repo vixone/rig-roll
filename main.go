@@ -22,6 +22,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"rigroll/internal/update"
 	"runtime"
 	"strconv"
@@ -32,6 +33,7 @@ import (
 	"time"
 
 	"rigroll/internal/builder"
+	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/platform"
 	"rigroll/internal/store"
@@ -58,6 +60,10 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
                               --without-hooks it is imported without them
   rig-roll export ID DIR      write a factory's definition to a new folder
   rig-roll list               factories and what they are doing
+  rig-roll log [--team ID] [WORDS]
+                              search a team's decisions log: the newest 20 entries that
+                              hold every word, or one in full by its number (E-7). The
+                              team is the one of the folder you are in, or the only one
   rig-roll remove ID [--delete-files]
                               stop a factory and forget it; its files stay. With
                               --delete-files the team's own folder, .rig-roll in the
@@ -105,6 +111,8 @@ func main() {
 		err = exportCmd(args)
 	case "list":
 		err = list()
+	case "log":
+		err = logCmd(args)
 	case "remove":
 		err = remove(args)
 	case "help", "-h", "--help":
@@ -685,6 +693,76 @@ func list() error {
 		fmt.Fprintf(tw, "%s\t%s\t%s\n", e.ID, e.Name, e.Project)
 	}
 	return nil
+}
+
+// logCmd prints what a team's decisions log says. It reads the file itself,
+// so it works with the server stopped.
+func logCmd(args []string) error {
+	fl := flag.NewFlagSet("log", flag.ContinueOnError)
+	fl.SetOutput(io.Discard)
+	id := fl.String("team", "", "")
+	if err := fl.Parse(args); err != nil {
+		return fmt.Errorf("%v\nUse: rig-roll log [--team ID] [WORDS]", err)
+	}
+	h, err := newHub("")
+	if err != nil {
+		return err
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	e, err := logTeam(h.Entries(), *id, dir)
+	if err != nil {
+		return err
+	}
+	q := factory.LogQuery{Words: strings.Join(fl.Args(), " ")}
+	if logIDRe.MatchString(strings.TrimSpace(q.Words)) {
+		q = factory.LogQuery{ID: q.Words}
+	}
+	out, err := factory.SearchLog(e.Project, q)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s (%s)\n%s\n", e.Name, e.ID, out)
+	return nil
+}
+
+var logIDRe = regexp.MustCompile("^[Ee]-[0-9]+$")
+
+// logTeam is the team log reads: the one named, else the one whose project
+// dir is in (the innermost), else the only one.
+func logTeam(es []hub.Entry, id, dir string) (hub.Entry, error) {
+	var in hub.Entry
+	dir = realPath(dir)
+	for _, e := range es {
+		if e.ID == id {
+			return e, nil
+		}
+		rel, err := filepath.Rel(realPath(e.Project), dir)
+		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && len(e.Project) > len(in.Project) {
+			in = e
+		}
+	}
+	switch {
+	case id != "":
+		return in, fmt.Errorf("There is no factory %q. See: rig-roll list", id)
+	case in.ID != "":
+		return in, nil
+	case len(es) == 1:
+		return es[0], nil
+	case len(es) == 0:
+		return in, errors.New("No factories yet. Make one with: rig-roll new --project DIR")
+	}
+	return in, errors.New("This folder has no team. Name one with --team ID; rig-roll list shows them.")
+}
+
+// realPath is a path without symlinks, or as it is when it cannot be read.
+func realPath(p string) string {
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	return p
 }
 
 func remove(args []string) error {

@@ -88,9 +88,9 @@ func TestASeatsConversationsNewestFirst(t *testing.T) {
 	}
 }
 
-// Flow and Results give the same cost as the Analytics page; a task whose
+// Flow gives the same cost as the Analytics page; a task whose
 // files are gone keeps the cost written down with it.
-func TestFlowAndResultsUseTheSameCosts(t *testing.T) {
+func TestFlowUsesTheSameCosts(t *testing.T) {
 	f, noon := usageTeam(t)
 	ended := noon.Add(-10 * time.Minute).UTC().Format(time.RFC3339)
 	f.mu.Lock()
@@ -102,9 +102,6 @@ func TestFlowAndResultsUseTheSameCosts(t *testing.T) {
 	}
 	if p := f.Analytics("today", ""); p.Merged != 2 || p.PerMerged != 45.5 {
 		t.Errorf("analytics: %d merged, %v per task", p.Merged, p.PerMerged)
-	}
-	if p := f.ResultsPage(0); p.Totals.Cost != 29 {
-		t.Errorf("results: %v", p.Totals.Cost)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()

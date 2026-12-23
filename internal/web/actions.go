@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"rigroll/internal/factory"
@@ -241,6 +242,9 @@ func init() {
 					var err error
 					if c.prompt, err = c.f.PromptChange(role, c.a.Sections); err != nil {
 						return "", err
+					}
+					if slices.Contains(c.prompt, factory.RulesHeading) {
+						return "", errors.New("The Rules in a member's prompt are the owner's: only the owner changes them, on the member's Prompt page or with Yes on a retro's card. Nothing was changed.")
 					}
 				}
 				if err := c.f.PatchMember(role, p); err != nil {
@@ -662,7 +666,7 @@ func init() {
 				role := c.f.RoleOf(c.target())
 				add := c.f.AddNote
 				if role == c.lead() { // the Lead's own note
-					add = func(m, text string) (factory.Note, error) { return c.f.AddNoteWith(m, text, "", false) }
+					add = func(m, text string) (factory.Note, error) { return c.f.AddNoteWith(m, text, "") }
 				}
 				n, err := add(role, c.a.Text)
 				if err != nil {
@@ -671,7 +675,7 @@ func init() {
 				return "Kept as " + n.ID + " in " + c.name() + "'s notes.", nil
 			},
 			did: func(c *actCtx) string { return "added a note for " + c.name() }},
-		{Name: "notes.remove", Tool: "team_notes", Verb: "remove", Route: "DELETE /api/f/{id}/members/{m}/notes/{n}", Say: "remove any member's note",
+		{Name: "notes.remove", Tool: "team_notes", Verb: "remove", Say: "remove any member's note",
 			run: func(c *actCtx) (string, error) {
 				if err := c.needTarget(); err != nil {
 					return "", err
@@ -692,12 +696,10 @@ func init() {
 		skillPropose,
 
 		// --- what the owner sees ---
-		{Name: "team.read", Tool: "team_read", Read: true, Say: "see the team as the owner does: seats and copies, tasks, cards, holds, spend, results, flow, settings",
+		{Name: "team.read", Tool: "team_read", Read: true, Say: "see the team as the owner does: seats and copies, tasks, cards, holds, spend, flow, settings",
 			run: func(c *actCtx) (string, error) { return c.s.teamRead(c.f, c.a.What, c.target(), c.a.Limit, c.a.Period) }},
 
 		// --- page routes with no Lead tool ---
-		{Name: "page.rule_add", Route: "POST /api/f/{id}/members/{m}/rules", Why: "A rule is the owner's own voice in every session; a member proposes one with note_add, rule true, and the owner makes it a rule."},
-		{Name: "page.rule_set", Route: "POST /api/f/{id}/members/{m}/notes/{n}/rule", Why: "Only the owner makes a note a rule, or a plain note again."},
 		{Name: "page.skill_look", Route: "POST /api/f/{id}/skills/preview", Why: "It shows the owner a skill before he adds it, and changes nothing. skill_propose reads the skill the same way and puts it to him on a card."},
 		{Name: "page.skill_remove", Route: "DELETE /api/f/{id}/members/{m}/skills/{name}", Why: "The owner added the skill, so he takes it away; the Lead switches it off with team_seat set, toolsOff skill:<name>."},
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer, which the owner picks on the hub; it is not a change to this team."},
@@ -1243,7 +1245,7 @@ func shortTasks(f *factory.Factory) map[string]any {
 
 // teamRead is the team as the owner's page shows it at a glance, for the
 // Lead: every part short. member with what team gives one seat in full,
-// limit more Scaling lines or results rows; period the Analytics
+// limit more Scaling lines; period the Analytics
 // page's period (today, 7d or all) with what flow or usage.
 func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, period string) (string, error) {
 	what = strings.ToLower(strings.TrimSpace(what))
@@ -1297,9 +1299,6 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 		}
 		out["settings"] = settings
 	}
-	if want("results") {
-		out["results"] = f.ResultsPage(limit)
-	}
 	// The Flow page's figures; not in all, which stays short.
 	if what == "flow" {
 		out["flow"] = f.Flow(period)
@@ -1325,7 +1324,7 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 		out["actions"] = rows
 	}
 	if len(out) == 0 {
-		return "", errors.New("what is one of all, team, tasks, cards, scale, money, settings, results, flow, usage, actions.")
+		return "", errors.New("what is one of all, team, tasks, cards, scale, money, settings, flow, usage, actions.")
 	}
 	b, err := json.Marshal(out)
 	return string(b), err

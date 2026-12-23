@@ -39,21 +39,8 @@ func TestAgentToolsNeedTheMembersOwnToken(t *testing.T) {
 	if resp, _ := call("builder-1", e.hub.AgentToken(id, "builder-2")); resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("another copy's token: %d", resp.StatusCode)
 	}
-	if resp, _ := e.do("DELETE", "/api/f/"+id+"/members/builder/notes/N-2", e.origin(), nil, nil); resp.StatusCode != 200 {
-		t.Fatalf("removing the copy's note from the role: %d", resp.StatusCode)
-	}
-	// The page sees the note, and only the page can remove it.
-	resp, b = e.do("GET", "/api/f/"+id+"/members/builder/notes", "", nil, nil)
-	var notes []struct{ ID, Text string }
-	json.Unmarshal(b, &notes)
-	if len(notes) != 1 || notes[0].Text != "Build with make." {
-		t.Fatalf("notes: %s", b)
-	}
-	if resp, _ := e.do("DELETE", "/api/f/"+id+"/members/builder/notes/N-1", "", nil, nil); resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("removal without Origin: %d", resp.StatusCode)
-	}
-	if resp, _ := e.do("DELETE", "/api/f/"+id+"/members/builder/notes/N-1", e.origin(), nil, nil); resp.StatusCode != 200 {
-		t.Fatalf("removal: %d", resp.StatusCode)
+	if ns := e.hub.Factory(id).Notes("builder"); len(ns) != 2 || ns[0].Text != "Build with make." {
+		t.Fatalf("notes: %+v", ns)
 	}
 	// Another host is still refused, token or not.
 	req, _ := http.NewRequest("POST", e.ts.URL+"/api/agent/note_list", strings.NewReader("{}"))
@@ -625,9 +612,8 @@ func TestTheOwnerRemovesASeat(t *testing.T) {
 	}
 }
 
-// A member keeps a note with an end and proposes a rule; only the page
-// makes a note a rule, and the member finds notes by their words.
-func TestNotesHaveRulesAnEndAndASearch(t *testing.T) {
+// A member keeps a note with an end, and finds notes by their words.
+func TestNotesHaveAnEndAndASearch(t *testing.T) {
 	e := start(t)
 	id := e.create("Memory")
 	tool := func(name string, body map[string]any) string {
@@ -642,25 +628,10 @@ func TestNotesHaveRulesAnEndAndASearch(t *testing.T) {
 	if out := tool("note_add", map[string]any{"text": "x", "until": "T-9"}); !strings.Contains(out, "There is no task T-9.") {
 		t.Fatalf("an unknown task: %s", out)
 	}
-	if out := tool("note_add", map[string]any{"text": "A changed behaviour has a test.", "rule": true}); !strings.Contains(out, "Kept as N-1 and proposed to the owner as a rule.") {
-		t.Fatalf("proposing: %s", out)
-	}
+	tool("note_add", map[string]any{"text": "A changed behaviour has a test."})
 	tool("note_add", map[string]any{"text": "Build with make."})
-	page := func(method, path string, body any) int {
-		resp, _ := e.do(method, "/api/f/"+id+"/members/builder"+path, e.origin(), body, nil)
-		return resp.StatusCode
-	}
-	if code := page("POST", "/notes/N-1/rule", map[string]any{"on": true}); code != 200 {
-		t.Fatalf("making a rule: %d", code)
-	}
-	if code := page("POST", "/rules", map[string]any{"text": "Never push."}); code != 200 {
-		t.Fatalf("adding a rule: %d", code)
-	}
-	if code := page("POST", "/notes/N-7/rule", map[string]any{"on": true}); code != 404 {
-		t.Fatalf("a note that is not there: %d", code)
-	}
 	list := tool("note_list", nil)
-	for _, want := range []string{"N-1 (the owner's rule): A changed behaviour has a test.", "N-2: Build with make.", "N-3 (the owner's rule): Never push."} {
+	for _, want := range []string{"N-1: A changed behaviour has a test.", "N-2: Build with make."} {
 		if !strings.Contains(list, want) {
 			t.Fatalf("no %q in %s", want, list)
 		}

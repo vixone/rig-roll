@@ -501,7 +501,7 @@ const S = {
   nf: { name: '', folder: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
-  atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
+  atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false, older: null, listNo: 0
 };
 const ROLES = {
@@ -659,7 +659,7 @@ async function loadModels(refresh) {
 }
 async function loadPrompt() {
   const m = S.m;
-  try { const d = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m)); S.prompt = { sections: d.sections || {}, path: d.promptPath, dirty: false }; S.promptFor = m; render(); } catch (e) { toast(e.message); }
+  try { const d = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m)); S.prompt = { sections: d.sections || {}, was: Object.assign({}, d.sections), path: d.promptPath, dirty: false }; S.promptFor = m; render(); } catch (e) { toast(e.message); }
 }
 
 // rereadList reads again everything on screen that shows a task's lane: the
@@ -1057,11 +1057,7 @@ function promptKeep() {
   if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
   S.promptLeave = true; render(); return true;
 }
-function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.moreOpen = false; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.noteOpen = {}; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); if (page === 'scale' || page === 'members') loadScale(); render(); }
-async function loadNotes() {
-  const m = S.m;
-  try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
-}
+function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.moreOpen = false; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'scale' || page === 'members') loadScale(); render(); }
 function uploadURL(path) { return '/api/f/' + encodeURIComponent(S.fid) + '/uploads/' + encodeURIComponent(path.split(/[\\/]/).pop()); }
 // An image added to a message puts the marker [image-N] into its text, N
 // counting from 1 within the message. A paste puts it at the cursor; the
@@ -1205,47 +1201,6 @@ function fileRow(path) {
     h('span', { class: 'mono', title: path, style: 'font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap' }, path),
     !label ? (S.app && S.app.container ? h('span', { class: 'reveal-docker', style: 'font-size: 12px; color: #9AA6BA' }, DOCKER_REVEAL) : null) : h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/reveal', { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px' },
       (shown ? 'Shown in ' : 'Show in ') + label.replace(/^Show in /, '')));
-}
-// notesNewestFirst gives a copy of the notes with the newest first.
-function notesNewestFirst(list) {
-  return list.map((n, i) => [n, i]).sort((a, b) => (b[0].at || '').localeCompare(a[0].at || '') || b[1] - a[1]).map((x) => x[0]);
-}
-// setNotes shows the owner's rules, then the notes the member proposes as
-// rules; its plain notes are its own and are not here. A click opens the
-// whole text. The button beside one makes it a rule, in every session in
-// full, or a plain note again, which leaves the page.
-function setNotes(mem) {
-  const list = S.notes[mem.name];
-  if (!list) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…');
-  const base = '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name);
-  const addRule = async () => {
-    const text = (S.ruleDraft || '').trim(); if (!text) return;
-    try { await api('POST', base + '/rules', { text }); S.ruleDraft = ''; loadNotes(); } catch (e) { toast(e.message); }
-  };
-  const add = h('div', { style: 'display: flex; gap: 8px; align-items: flex-start' },
-    h('textarea', { id: 'rule-new', value: S.ruleDraft || '', 'aria-label': 'A rule for ' + mem.displayName, rows: '2', placeholder: 'A rule for ' + mem.displayName + ', in your words. It is in every session in full.', oninput: (e) => { S.ruleDraft = e.target.value; }, style: 'flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #2B3548; border-radius: 8px; background: #101622; color: #D5DCE8; font: inherit; resize: vertical' }),
-    h('button', { class: 'hv', onclick: addRule, style: 'flex: 0 0 auto; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #172033; color: #D5DCE8' }, 'Add rule'));
-  const open = S.noteOpen || (S.noteOpen = {});
-  const badge = (text, color) => h('span', { style: 'flex: 0 0 auto; font-size: 11px; color: ' + color + '; border: 1px solid ' + color + '; border-radius: 4px; padding: 1px 6px' }, text);
-  const row = (nt) => { const on = !!open[nt.id]; return h('div', { style: 'display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px 4px 0; border-bottom: 1px solid #232C3D' },
-    h('button', { class: 'hv', 'aria-expanded': String(on), onclick: () => { open[nt.id] = !open[nt.id]; render(); }, style: 'flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: none; border-radius: 8px; background: #101622; text-align: left' },
-      h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, nt.id),
-      nt.proposed ? badge('Proposed as a rule', '#7DD3FC') : null,
-      nt.until ? badge('Until ' + nt.until, '#9AA6BA') : null,
-      h('span', { style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px' },
-        h('span', { class: on ? null : 'ellip', style: 'color: #D5DCE8' + (on ? '; white-space: pre-wrap; overflow-wrap: anywhere' : '') }, nt.text),
-        on ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Kept ' + new Date(nt.at).toLocaleString()) : null),
-      on ? null : h('span', { style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA' }, new Date(nt.at).toLocaleDateString())),
-    h('button', { class: 'hv', 'aria-pressed': String(!!nt.rule), 'aria-label': (nt.rule ? 'Make a plain note again: rule ' : 'Make a rule: note ') + nt.id, title: nt.rule ? 'Make it a plain note: the member keeps it, and it leaves this page' : 'Make it a rule: in every session in full', onclick: async () => { try { await api('POST', base + '/notes/' + encodeURIComponent(nt.id) + '/rule', { on: !nt.rule }); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 84px; height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid ' + (nt.rule ? '#FCD34D' : '#232C3D') + '; background: #101622; color: ' + (nt.rule ? '#FCD34D' : '#9AA6BA') + '; font-size: 12px' }, nt.rule ? 'Plain note' : 'Make rule'),
-    h('button', { class: 'hv', 'aria-label': (nt.rule ? 'Delete rule ' : 'Delete proposed rule ') + nt.id, onclick: async () => { try { await api('DELETE', base + '/notes/' + encodeURIComponent(nt.id)); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 15))); };
-  const sorted = notesNewestFirst(list);
-  const rules = sorted.filter((n) => n.rule), asked = sorted.filter((n) => n.proposed && !n.rule);
-  const box = (rows) => h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; background: #101622; overflow: hidden' }, rows.map(row));
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-    add,
-    rules.length ? box(rules) : null,
-    asked.length ? box(asked) : null,
-    rules.length || asked.length ? null : h('p', { style: 'margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA' }, 'No rules yet. Write one above. When ' + mem.displayName + ' proposes one, it waits here for you.'));
 }
 function focusSay() { focusAfterDraw('say'); }
 function newConversation() {
@@ -3205,7 +3160,7 @@ const TOOLS = [
 // SET_NAV is the list on the left of the settings window: its groups, and
 // in each the pages as [page, label].
 const SET_NAV = [
-  ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes']]],
+  ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills']]],
   ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['factory', 'Factory config'], ['tidy', 'Tidy']]],
   ['App', [['keys', 'Notifications and hotkeys']]]];
 function viewSettings() {
@@ -3213,9 +3168,8 @@ function viewSettings() {
   const page = S.settings;
   const meta = {
     agent: [mem.displayName + ' settings', 'What this member runs on. Model and thinking apply at once; a new name applies from its next message.'],
-    prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with.'],
+    prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with. The Rules are yours: no member can change them, and a retro adds one only with your Yes.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
-    notes: [mem.displayName + ' notes', 'Your rules for this member. Each is in every session it starts, in full. A rule it proposes waits here for you. It keeps its own notes by itself; the Lead can show or change them.'],
     factory: ['Factory config', 'Set when the factory was launched.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
@@ -3258,7 +3212,6 @@ function pageBody(page, mem, f) {
     case 'agent': return { body: setAgent(mem) };
     case 'prompt': return { body: setPrompt(mem), footer: promptSave(mem) };
     case 'tools': return { body: setTools(mem) };
-    case 'notes': return { body: setNotes(mem) };
     case 'members': return { body: setMembers() };
     case 'factory': return { body: setFactory(f) };
     case 'tidy': return { body: setTidy() };
@@ -3353,7 +3306,6 @@ function setMember(name) {
   pickMember(name);
   if (S.m !== name) return; // unsaved prompt text kept the member
   if (SET_NAV[0][1].every((n) => n[0] !== S.settings)) openSettings('agent');
-  else if (S.settings === 'notes') loadNotes();
 }
 // cfgStep is a number setting that applies at once: minus and plus send
 // the next value, a typed one goes on Enter or when the cursor leaves the
@@ -3462,7 +3414,8 @@ const PROMPT_SECS = [
   ['never', 'What it must not do', 3, '- Never start a build without a Yes from the person\n- Never change files outside the project folder'],
   ['report', 'How it reports', 3, 'Say what changed, what is left and what you need from the person. Keep a report under ten lines.'],
   ['done', 'When the work counts as done', 2, 'The tests pass, the reviewer has approved, and the person has been told.'],
-  ['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.']
+  ['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.'],
+  ['rules', 'Rules', 3, '- Never push to main\n- Ask me before you add a dependency']
 ];
 const PROMPT_LEAVE = 'This prompt has changes that are not saved. Press Save prompt to keep them, or do the same again (Escape, Close, another page) to leave without saving.';
 function setPrompt(mem) {
@@ -3478,6 +3431,13 @@ function setPrompt(mem) {
         h('textarea', { id: 'ps-' + d[0], rows: String(Math.max(d[2], Math.min(14, val.split('\n').length + 1))), value: val, oninput: (ev) => { sec[d[0]] = ev.target.value; S.prompt.dirty = true; if (S.promptLeave) { S.promptLeave = false; render(); } else soon('pd', render, 300); }, placeholder: d[3], style: 'box-sizing: border-box; width: 100%; resize: vertical; max-height: 40vh; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }));
     }));
 }
+// promptChanged is the sections whose text differs from what was read. Only
+// they are sent, so a rule a retro added meanwhile is not written over.
+function promptChanged(p) {
+  const out = {};
+  PROMPT_SECS.forEach((d) => { if ((p.sections[d[0]] || '') !== (p.was[d[0]] || '')) out[d[0]] = p.sections[d[0]]; });
+  return out;
+}
 // promptSave is the Prompt page's footer: where it is saved and the Save.
 function promptSave(mem) {
   if (!S.prompt || S.promptFor !== mem.name) return null;
@@ -3485,7 +3445,7 @@ function promptSave(mem) {
   return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
       S.promptLeave && S.prompt.dirty ? h('span', { id: 'prompt-leave', role: 'alert', style: 'flex: 1 1 100%; font-size: 13px; color: #FCD34D' }, PROMPT_LEAVE) : null,
       h('span', { style: 'font-size: 12px; color: #9AA6BA; flex: 1' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
-      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { if (!await patchMember(mem.name, { sections: sec }, 'Prompt saved. It applies from the next message.')) return; S.prompt.dirty = false; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
+      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { const p = S.prompt, sent = promptChanged(p); if (!await patchMember(mem.name, { sections: sent }, 'Prompt saved. It applies from the next message.')) return; Object.assign(p.was, sent); p.dirty = Object.keys(promptChanged(p)).length > 0; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
 }
 function setTools(mem) {
   const off = mem.toolsOff || [];

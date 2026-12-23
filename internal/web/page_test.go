@@ -508,48 +508,6 @@ function h(tag, props, ...kids) {
 }
 `
 
-func TestNotesAreNewestFirst(t *testing.T) {
-	src := pageScript(t)
-	js := fn(t, src, "notesNewestFirst") + `
-const list = [{ id: 'N-1', at: '2026-01-01T00:00:00Z' }, { id: 'N-2', at: '2026-01-02T00:00:00Z' }, { id: 'N-3', at: '2026-01-02T00:00:00Z' }];
-console.log(notesNewestFirst(list).map((n) => n.id).join(' ') + ' | ' + list.map((n) => n.id).join(' '));
-`
-	if got := node(t, js); got != "N-3 N-2 N-1 | N-1 N-2 N-3" {
-		t.Fatalf("notes: %s", got)
-	}
-}
-
-// The Notes page shows the owner's rules, then the rules the member asks
-// for. Its plain notes are its own: they are not on the page.
-func TestTheNotesPageShowsRulesAndProposedRulesOnly(t *testing.T) {
-	src := pageScript(t)
-	js := tagJS + fn(t, src, "notesNewestFirst") + fn(t, src, "setNotes") + `
-function icon() { return ''; } const I = {};
-const S = { fid: 'f', notes: { builder: [
-  { id: 'N-1', at: '2026-01-01T00:00:00Z', text: 'never push', rule: true },
-  { id: 'N-2', at: '2026-01-02T00:00:00Z', text: 'the port is 80' },
-  { id: 'N-3', at: '2026-01-03T00:00:00Z', text: 'always vet', proposed: true },
-  { id: 'N-4', at: '2026-01-04T00:00:00Z', text: 'until then', until: 'T-9' }] } };
-const mem = { name: 'builder', displayName: 'Builder' };
-console.log(setNotes(mem));
-S.notes.builder = [S.notes.builder[1]];
-console.log(setNotes(mem));
-`
-	page, empty, _ := strings.Cut(node(t, js), "\n")
-	rule, asked := strings.Index(page, "never push"), strings.Index(page, "always vet")
-	if rule < 0 || asked < rule || strings.Count(page, "Proposed as a rule") != 1 {
-		t.Errorf("the rule and then the proposed one are not there:\n%s", page)
-	}
-	for _, no := range []string{"the port is 80", "until then", "No rules yet."} {
-		if strings.Contains(page, no) {
-			t.Errorf("the page shows %q:\n%s", no, page)
-		}
-	}
-	if !strings.Contains(empty, "No rules yet.") || strings.Contains(empty, "the port is 80") {
-		t.Errorf("a member with plain notes only:\n%s", empty)
-	}
-}
-
 func TestSettingsWindowScrollsInside(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{"id: 'set-body'", "width: min(1120px, 100%); height: min(820px, 100%)", "S.settingsTop = true", "document.documentElement.style.overflow"} {

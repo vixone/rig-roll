@@ -16,22 +16,22 @@ import (
 //
 //   - where each task stands is rig-roll's to say: the Lead gets "The line
 //     now" at the start of a turn whenever it changed, and no note is needed;
-//   - a rule is a note the owner made a rule: it is in every prompt in full;
+//   - a rule is the owner's, in the Rules section of the member's prompt
+//     (rules.go);
 //   - a note with an end names a task ("until T-9"): rig-roll removes it
 //     when that task is merged;
 //   - every other note is a plain note, read with note_list or found with
 //     note_search.
 //
-// Only the rules are in a prompt. A member's Pi is started again many times
+// No note is in a prompt. A member's Pi is started again many times
 // in one conversation, and Pi sends the whole of rig-roll's prompt again
 // whenever any of it changed: in the team's first 399 such resends, 310
 // came with a change in the notes, at about 16,000 tokens each for the
 // Lead. A note that is kept, changed or ended must not change the prompt.
 
-// AddNoteWith keeps a member's own note: one with an end, a rule it
-// proposes, or both left out a plain note. until is the task whose merge
-// ends the note. The member has it in its session, so its Pi goes on as it is.
-func (f *Factory) AddNoteWith(member, text, until string, propose bool) (Note, error) {
+// AddNoteWith keeps a member's own note. until, when given, is the task
+// whose merge ends the note. The member has it in its session, so its Pi goes on as it is.
+func (f *Factory) AddNoteWith(member, text, until string) (Note, error) {
 	until = strings.ToUpper(strings.TrimSpace(until))
 	if until != "" {
 		f.mu.Lock()
@@ -48,42 +48,7 @@ func (f *Factory) AddNoteWith(member, text, until string, propose bool) (Note, e
 			return Note{}, err
 		}
 	}
-	return f.addNote(member, Note{Text: text, Until: until, Proposed: propose}, false)
-}
-
-// AddRule keeps a rule for a member: the owner's own words, in every
-// prompt in full.
-func (f *Factory) AddRule(member, text string) (Note, error) {
-	return f.addNote(member, Note{Text: text, Rule: true}, true)
-}
-
-// RuleNote makes one of a member's notes a rule, or a plain note again.
-// Only the owner does: a rule is the owner's voice in every turn.
-func (f *Factory) RuleNote(member, id string, on bool) error {
-	f.notesMu.Lock()
-	ns := f.Notes(member)
-	found := false
-	for i := range ns {
-		if ns[i].ID == id {
-			found = true
-			ns[i].Rule, ns[i].Proposed = on, false
-			if on {
-				ns[i].Until = ""
-			}
-		}
-	}
-	if !found {
-		f.notesMu.Unlock()
-		return fmt.Errorf("There is no note %s.", id)
-	}
-	err := store.WriteJSON(f.notesPath(member), ns)
-	f.notesMu.Unlock()
-	if err != nil {
-		return err
-	}
-	f.restartWhenIdle(member)
-	f.changed()
-	return nil
+	return f.addNote(member, Note{Text: text, Until: until}, false)
 }
 
 // SearchNotes gives a member's notes that hold every word, newest first.
@@ -115,10 +80,7 @@ func NoteLine(n Note) string {
 }
 
 func noteMark(n Note) string {
-	switch {
-	case n.Rule:
-		return " (the owner's rule)"
-	case n.Until != "":
+	if n.Until != "" {
 		return " (until " + n.Until + " is merged)"
 	}
 	return ""
@@ -207,22 +169,6 @@ func (f *Factory) leadLineNow(lead *Member) string {
 	return "The line now, from rig-roll's records (it is told again whenever it changes, so keep no note of where a task stands):\n" + text
 }
 
-// writeNotes puts the owner's rules into a member's prompt, in full. Its
-// other notes are not there: see the top of this file.
-func writeNotes(b *strings.Builder, ns []Note) {
-	first := true
-	for _, n := range ns {
-		if !n.Rule {
-			continue
-		}
-		if first {
-			b.WriteString("\n## The owner's rules\n\nThe owner made these rules. They hold in every task until the owner changes them.\n\n")
-			first = false
-		}
-		fmt.Fprintf(b, "- (%s) %s\n", n.ID, strings.ReplaceAll(strings.TrimSpace(n.Text), "\n", "\n  "))
-	}
-}
-
 // addNote writes a new note with the next id. others says someone else
 // than the member keeps it: see noteFromOthers.
 func (f *Factory) addNote(member string, note Note, others bool) (Note, error) {
@@ -236,8 +182,8 @@ func (f *Factory) addNote(member string, note Note, others bool) (Note, error) {
 	f.notesMu.Lock()
 	defer f.notesMu.Unlock()
 	ns := f.Notes(member)
-	if !note.Rule && plainNotes(ns) >= notesMax {
-		return Note{}, errors.New("This member already has 100 notes, not counting the owner's rules. Remove some (note_remove, or team_notes for another member).")
+	if len(ns) >= notesMax {
+		return Note{}, errors.New("This member already has 100 notes. Remove some (note_remove, or team_notes for another member).")
 	}
 	n := 1
 	for _, x := range ns {
@@ -254,32 +200,22 @@ func (f *Factory) addNote(member string, note Note, others bool) (Note, error) {
 		return Note{}, err
 	}
 	said := "Kept a note (" + note.ID + "): "
-	switch {
-	case note.Rule:
-		said = "A rule from you (" + note.ID + "): "
-	case note.Proposed:
-		said = "Proposes a rule (" + note.ID + "); make it one in Settings, Notes: "
-	case note.Until != "":
+	if note.Until != "" {
 		said = "Kept a note until " + note.Until + " is merged (" + note.ID + "): "
 	}
 	f.emit(Event{Kind: "note", Member: member, Text: said + clip(note.Text, 300)})
 	if others {
-		f.noteFromOthers(member, note.Rule, "A note was kept for you ("+note.ID+"): "+clip(note.Text, 300))
+		f.noteFromOthers(member, "A note was kept for you ("+note.ID+"): "+clip(note.Text, 300))
 	}
 	return note, nil
 }
 
 // noteFromOthers follows a change someone else made to a member's notes. A
-// rule is in the prompt, so the member's Pi starts again with it. Any other
-// note is not, and a restart would only put the same prompt into the session
-// once more: the Lead, whose session is long, is told in a line at the start
-// of its next turn, and the other members read their notes when a task
-// starts.
-func (f *Factory) noteFromOthers(member string, rule bool, line string) {
-	if rule {
-		f.restartWhenIdle(member)
-		return
-	}
+// note is not in the prompt, and a restart would only put the same prompt
+// into the session once more: the Lead, whose session is long, is told in a
+// line at the start of its next turn, and the other members read their notes
+// when a task starts.
+func (f *Factory) noteFromOthers(member, line string) {
 	f.mu.Lock()
 	if member == f.def.Foreman {
 		f.st.NotesTold = append(f.st.NotesTold, line)
