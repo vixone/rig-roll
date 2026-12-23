@@ -85,3 +85,20 @@ func TestAStaleMoveOfADoneTaskSaysItIsInDone(t *testing.T) {
 	tidy(t, f)
 	refused("in the archive")
 }
+
+// A refused move names the lane as the reader knows it: the owner's page
+// says "Waiting on you".
+func TestAStaleMoveNamesTheLaneAsTheReaderKnowsIt(t *testing.T) {
+	f, _ := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
+	id := newTask(f, "Whose lane")
+	hand(t, f, id, LaneOwner, HandMove{})
+	before := snapshot(f)
+	_, owner := f.MoveLaneByOwner(id, LaneLead, HandMove{Seen: LaneWaiting})
+	_, lead := f.MoveLane("lead", id, LaneLead, HandMove{Seen: LaneWaiting})
+	if owner == nil || owner.Error() != id+" is now in Waiting on you." || lead == nil || lead.Error() != id+" is now in Waiting on the owner." {
+		t.Fatalf("the owner reads %v, the Lead %v", owner, lead)
+	}
+	if snapshot(f) != before {
+		t.Fatal("a refused move changed the task")
+	}
+}

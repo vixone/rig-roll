@@ -747,7 +747,11 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 		return "", nil, fmt.Errorf("Say which lane you saw %s in (seen), so a task that moved meanwhile is not moved twice.", id)
 	}
 	if !strings.EqualFold(seen, from) {
-		return "", nil, fmt.Errorf("%s is now in %s.", id, f.laneName(from))
+		at := f.laneName(from)
+		if who == "owner" {
+			at = f.boardName(from) // the name the owner's page shows
+		}
+		return "", nil, fmt.Errorf("%s is now in %s.", id, at)
 	}
 	if to == from {
 		return "", nil, fmt.Errorf("%s is in %s already.", id, f.laneName(from))
