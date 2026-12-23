@@ -298,7 +298,7 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 	var c *worktree.Candidate
 	f.checkJobs.Add(1) // a rebuild waits for the shared check too
 	defer f.checkJobs.Add(-1)
-	r := f.runCheckOn(it.ID, command, true, func(dir string) (string, []string, error) {
+	r := f.runCheckOn(ids, command, true, func(dir string) (string, []string, error) {
 		var err error
 		if c, err = worktree.BuildCandidate(f.Project, dir, base, branches); err != nil {
 			return "", nil, fmt.Errorf("rig-roll could not build the candidate for the shared check: %w", err)

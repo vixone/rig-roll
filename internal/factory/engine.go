@@ -1214,6 +1214,7 @@ func (f *Factory) step(id string) (bool, error) {
 					return true, nil
 				}
 				it.Merging = true // no move while the merge runs (rule e)
+				f.tellItem(it)
 				f.mu.Unlock()
 				err := worktree.Merge(f.Project, it.Branch)
 				f.mu.Lock()
