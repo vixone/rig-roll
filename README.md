@@ -13,12 +13,16 @@ You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and g
        git clone https://github.com/<owner>/rig-roll.git
        cd rig-roll
 
-2. **Start.** `~/code` is the folder your projects are in. The first build downloads about 2 GB and takes a few minutes.
+2. **Start.** `~/code` is the folder your projects are in. The first build downloads about 2 GB and takes a few minutes. **On Linux only,** run this once first. It saves your user and group numbers in `.env`, which every later `up` reads, so your files stay yours:
+
+       printf 'RIGROLL_UID=%s\nRIGROLL_GID=%s\n' "$(id -u)" "$(id -g)" >> .env
+
+   Then:
 
        mkdir -p ~/code
        RIGROLL_PROJECTS=~/code docker compose up --build -d
 
-   On Linux, write `RIGROLL_UID=$(id -u) RIGROLL_GID=$(id -g)` in front of the last line. In PowerShell use `mkdir C:\code`, then `$env:RIGROLL_PROJECTS="C:\code"; docker compose up --build -d`.
+   In PowerShell use `mkdir C:\code`, then `$env:RIGROLL_PROJECTS="C:\code"; docker compose up --build -d`.
 
 3. **Sign in.** Run this, type `/login` and follow it, then type `/quit`:
 
@@ -28,7 +32,7 @@ You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and g
 
 5. **First task.** Press *New task*, say what you want and press *Send*. Say Yes on the cards: first the plan, then the merge.
 
-**Update:** in the clone, `git pull`, then the start command of step 2 again. More under [With Docker](#with-docker-windows-macos-linux).
+**Update:** in the clone, `git pull`, then the start command of step 2 again (the Linux line is not needed again: `.env` keeps it). More under [With Docker](#with-docker-windows-macos-linux).
 
 ## Quick start without Docker (macOS, Linux)
 
@@ -166,7 +170,7 @@ In a Unix shell (macOS, Linux):
 
     RIGROLL_PROJECTS=~/code docker compose up --build -d
 
-On Linux, add `RIGROLL_UID=$(id -u) RIGROLL_GID=$(id -g)` in front the first time, so the files the team makes in your folder are yours. Then open http://127.0.0.1:4600 in your browser. The port is published on your computer's 127.0.0.1 only, and rig-roll answers only for that address. Another port: set `RIGROLL_PORT` (for example `RIGROLL_PORT=4700`) the same way.
+On Linux, first run the `printf` line of step 2 in the [quick start](#quick-start-with-docker-windows-macos-linux): it saves `RIGROLL_UID` and `RIGROLL_GID` in `.env`, so the files the team makes in your folder are yours. Every `up` needs them, updates too: without them the image is built for user 1000, which may not be able to write your folder or what the volumes already hold. Then open http://127.0.0.1:4600 in your browser. The port is published on your computer's 127.0.0.1 only, and rig-roll answers only for that address. Another port: set `RIGROLL_PORT` (for example `RIGROLL_PORT=4700`) the same way.
 
 **Projects.** Inside the container your projects are under `/projects`. With `RIGROLL_PROJECTS` set, that is a folder of your computer (`C:\code` above): `C:\code\my-app` is `/projects/my-app`, and that is the path you give a new factory. Without it, `/projects` is a Docker volume of its own (named `projects`): faster on Windows and macOS, and you clone into it from inside, `docker compose exec rig-roll git clone <url> /projects/my-app`. A new factory in Docker must be on a folder under `/projects`; rig-roll refuses any other, except `/rig-roll` in the development way below (a `~` path is a folder inside the container, not on your computer). What your own git sees of a project folder on your computer: the branches and commits the team makes, as usual. The task worktrees, though, are registered with their inside paths (`/projects/…`), so your git lists them as missing: **never run `git worktree prune` on your computer**, or the team loses them.
 
@@ -192,7 +196,7 @@ then type `/login` and follow it. Where Pi offers a *device code* or a code to p
 
 **Stop and start.** `docker compose stop` stops it, waiting for the members to stop; `docker compose start` starts it again. `docker compose down` removes the container and keeps the volumes; `docker compose down -v` deletes the volumes too, with the teams, the sign-in, the tools in `home` and the `projects` volume.
 
-**Update.** `git pull`, then `docker compose up --build -d` again (with the same `RIGROLL_PROJECTS`). The new image brings its own rig-roll, Pi, Node and packages, and no volume holds an older one in their place; your tools in `home` stay as they are. The page shows *In Docker* where *Rebuild* would be, with that command. The image reads its version from the clone's `.git`, so build from a git clone: without one (a downloaded zip, or a git worktree) the version is `unknown`.
+**Update.** `git pull`, then `docker compose up --build -d` again (with the same `RIGROLL_PROJECTS`; on Linux, with `RIGROLL_UID` and `RIGROLL_GID` still in `.env`). The new image brings its own rig-roll, Pi, Node and packages, and no volume holds an older one in their place; your tools in `home` stay as they are. The page shows *In Docker* where *Rebuild* would be, with that command. The image reads its version from the clone's `.git`, so build from a git clone: without one (a downloaded zip, or a git worktree) the version is `unknown`.
 
 **What works another way inside.** rig-roll cannot open a browser or a folder on your computer from inside: open the page and the links members give you yourself, and open project files from your folder (*Show in folder* is not offered). Design mocks do reach your browser: the Lead gives you the link (rig-roll's page shows it), and the *Tell the Lead* bar, picking and impeccable's live mode work as they do without Docker. They use the ports 4610 to 4617 of your computer, published on 127.0.0.1 only, two per mock, so four teams can show a mock at the same time. If something else on your computer has one of those ports (a second rig-roll container, say), set another range the same way as the port above, for example `RIGROLL_MOCK_PORTS=4710-4717`. Any other page a member serves inside the container (a test hub) does not reach your browser.
 
