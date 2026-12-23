@@ -36,6 +36,11 @@ type Run struct {
 	Base     string         `json:"base,omitempty"`
 	Declined bool           `json:"declined,omitempty"`
 	Fresh    bool           `json:"fresh,omitempty"` // the stage was sent and not yet answered
+	// ReviewCommit is the commit the review stage judges, whose check runs
+	// beside it; BriefPending says its brief said that check was not done
+	// (reviewcheck.go).
+	ReviewCommit string `json:"reviewCommit,omitempty"`
+	BriefPending bool   `json:"briefPending,omitempty"`
 	// Log is one line per stage worked, for Results; Route is the Lead's
 	// size call (small or normal), empty when it was not asked.
 	Log   []StageRun `json:"log,omitempty"`
@@ -517,7 +522,9 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			// other tasks' turns.
 			reply, aborted, err = f.leadTurn(it.ID, "stage", prompt, nil, false)
 		} else {
+			end := f.stopOnFailedCheck(it.ID, m)
 			reply, aborted, err = m.askWith(prompt, nil, it.ID)
+			end()
 			m.mu.Lock()
 			m.activity = ""
 			m.mu.Unlock()
@@ -683,6 +690,9 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		wm := f.member(stage.Worker)
 		reviews := wm != nil && wm.Kind == "review"
+		if !reviews {
+			r.ReviewCommit, r.BriefPending = "", false
+		}
 		if !reviews && !r.Fresh && !r.Asking && f.syncBase(it, "stage") {
 			// The branch was far behind and clashes with what was merged
 			// meanwhile: the Builder fixes that first (clash.go).
@@ -690,7 +700,7 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return true, nil
 		}
-		if reviews && f.git && !r.Fresh && !r.Asking {
+		if reviews && f.git && !r.Fresh && !r.Asking && !it.reviewVoid() {
 			if f.syncBase(it, "review") {
 				// Work merged meanwhile clashes with this task's: back to
 				// the Builder before the review (clash.go).
@@ -698,20 +708,24 @@ func (f *Factory) step(id string) (bool, error) {
 				f.mu.Unlock()
 				return true, nil
 			}
-			// The reviewer judges rig-roll's own check and the full diff.
+			// The reviewer judges the full diff, beside rig-roll's own check.
 			g := it.Gen
 			it.Summary = "rig-roll is checking the work before the review."
 			f.saveItem(it)
 			f.mu.Unlock()
 			f.changed()
-			f.checkBranch(id, false)
+			head, _, _ := f.readyBranch(id)
 			f.mu.Lock()
 			if stoppedByHand(it) || f.isClosed() || f.moved(it, g, "check before the review") {
-				// Closed meanwhile (a restart): the check was stopped and
-				// this step runs again after the restart.
+				// Closed meanwhile (a restart): this step runs again after
+				// the restart.
 				f.mu.Unlock()
 				return false, nil
 			}
+			f.noteReview(it, head)
+		}
+		if reviews && f.git {
+			f.reviewCheckOf(it) // runs on while the Reviewer works (reviewcheck.go)
 		}
 		asking := r.Asking
 		if asking {
@@ -794,14 +808,17 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		answers := tellAnswers(it)
 		var prompt string
-		if asking {
+		if asking && !it.reviewVoid() {
 			prompt = f.answersPrompt(it, stage, wi, answers)
 		} else {
 			// Answers that came after the stage was cut go in its brief.
 			r.Notes = append(r.Notes, answers...)
+			r.BriefPending = reviews && f.unchecked(it)
 			prompt = f.stagePrompt(it, stage, wi)
 			r.Brief, r.BriefIn = prompt, ""
-			r.Started, r.Worked, r.Waited = now(), 0, 0
+			if !asking {
+				r.Started, r.Worked, r.Waited = now(), 0, 0
+			}
 		}
 		r.Waited += waited
 		r.keepNotes()
@@ -814,7 +831,8 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		defer f.mu.Unlock()
 		r.Worked += time.Since(began).Seconds()
-		if asks := newAsks(it); m != nil && !aborted && len(asks) > 0 && (err == nil || failedTry(reply, err) == "") {
+		void := it.reviewVoid() // its turn was cut, or need not count
+		if asks := newAsks(it); m != nil && (!aborted || void) && len(asks) > 0 && (err == nil || failedTry(reply, err) == "") {
 			// Its member asked and has not had the answer: these words are
 			// no hand-over. The copy keeps the task (asking.go).
 			toldAnswers(it)
@@ -845,7 +863,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if stoppedByHand(it) && (aborted || failedTry(reply, err) != "") {
 			// Stopped by the owner or the Lead: the stop has said so.
-			r.Fresh = false
+			r.Fresh, r.BriefPending = false, false
 			r.noAsk()
 			if r.Conflict != nil && f.git {
 				// Do not leave the worktree half merged; the conflict
@@ -854,7 +872,7 @@ func (f *Factory) step(id string) (bool, error) {
 			}
 			return false, nil
 		}
-		if aborted {
+		if aborted && !void {
 			r.Fresh = false
 			r.noAsk()
 			f.park(it, LaneStopped, "")
@@ -865,7 +883,7 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(it)
 			return false, nil
 		}
-		if why := failedTry(reply, err); why != "" {
+		if why := failedTry(reply, err); why != "" && !void {
 			// Every try failed: the stage did not happen. The task waits
 			// for the owner; it does not move on and is not done.
 			r.Fresh = false
@@ -885,6 +903,17 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(wi)
 			f.saveItem(it)
 			return false, nil
+		}
+		if r.BriefPending {
+			// No verdict counts before the check of its commit has ended.
+			if !f.holdVerdict(it) {
+				return false, nil
+			}
+			if it.reviewVoid() {
+				f.voidReview(it, stage, who)
+				return true, nil
+			}
+			r.BriefPending = false
 		}
 		r.Fresh = false
 		toldAnswers(it)

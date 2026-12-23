@@ -14,6 +14,9 @@ type AtWork struct {
 	// Since is when the check's command began; empty while the check waits
 	// for the check folder.
 	Since string `json:"since,omitempty"`
+	// Check says, on a member, that the task's check "waits" or "runs"
+	// beside its work (reviewcheck.go); Since is then the check's.
+	Check string `json:"check,omitempty"`
 	// Over puts this before "Waiting on you": a check run again by hand
 	// while the merge card is the only open card.
 	Over bool   `json:"over,omitempty"`
@@ -97,7 +100,15 @@ func (f *Factory) atWorkOf(it *Item) *AtWork {
 		return &AtWork{Kind: "merge"}
 	}
 	if run != nil {
-		return &AtWork{Kind: "check", Since: run.since}
+		a := f.memberAtWork(it)
+		if a == nil {
+			return &AtWork{Kind: "check", Since: run.since}
+		}
+		a.Check, a.Since = "runs", run.since
+		if run.since == "" {
+			a.Check = "waits"
+		}
+		return a
 	}
 	if it.Checking {
 		return &AtWork{Kind: "check"}
@@ -105,10 +116,8 @@ func (f *Factory) atWorkOf(it *Item) *AtWork {
 	if it.Run == nil {
 		return nil
 	}
-	if m := f.holder(it.ID); m != nil && f.ending[m.Copy] != it.ID {
-		if words, _ := askWait(it); words == "" {
-			return &AtWork{Kind: "member", Name: f.workerLabel(m), Stage: it.Run.Stage, role: m.Name}
-		}
+	if a := f.memberAtWork(it); a != nil {
+		return a
 	}
 	for _, t := range f.st.LeadQueue {
 		if t.Running && t.Task == it.ID {
@@ -118,6 +127,22 @@ func (f *Factory) atWorkOf(it *Item) *AtWork {
 		}
 	}
 	return nil
+}
+
+// memberAtWork is the copy at work on the task's stage, or nil. Call with
+// f.mu held.
+func (f *Factory) memberAtWork(it *Item) *AtWork {
+	if it.Run == nil {
+		return nil
+	}
+	m := f.holder(it.ID)
+	if m == nil || f.ending[m.Copy] == it.ID {
+		return nil
+	}
+	if words, _ := askWait(it); words != "" {
+		return nil
+	}
+	return &AtWork{Kind: "member", Name: f.workerLabel(m), Stage: it.Run.Stage, role: m.Name}
 }
 
 // onlyMergeCard says whether the task's one open card is its merge card.

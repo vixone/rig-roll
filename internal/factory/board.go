@@ -38,6 +38,10 @@ type BoardCard struct {
 	// member whose colour the page uses: a role's name, "you" or "".
 	Owner     string `json:"owner"`
 	OwnerRole string `json:"ownerRole,omitempty"`
+	// Check says the task's check "waits" or "runs" beside its owner's work,
+	// since CheckSince (atwork.go).
+	Check      string `json:"check,omitempty"`
+	CheckSince string `json:"checkSince,omitempty"`
 	// Since is when the task came into its lane (RFC 3339).
 	Since string `json:"since,omitempty"`
 	// MayGo are the lanes a move by hand may take it to, by the table of moves.
@@ -92,6 +96,9 @@ func (f *Factory) Board() Board {
 			c.Why = keptPrefix + it.Kept.Why // also while a card on it is open
 		}
 		c.Owner, c.OwnerRole = f.boardOwner(it)
+		if a := f.atWorkOf(it); a != nil && a.Check != "" {
+			c.Check, c.CheckSince = a.Check, a.Since
+		}
 		for _, l := range f.movesFrom(it.Lane) {
 			if l == LaneBacklog && it.Lane == LaneWaiting && (!unstarted(it) || f.isActive(it.ID)) {
 				continue // handMove refuses a task that has started

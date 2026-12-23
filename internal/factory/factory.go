@@ -396,10 +396,13 @@ type Factory struct {
 	// their turn has ended; checkStop stops a task's running check, by
 	// task; laneRefused are the engine's moves the table refused (lanes.go).
 	// Guarded by mu.
-	ending      map[string]string
-	checkStop   map[string]func()
-	underCheck  map[string]*checkRun // by task (atwork.go)
-	laneRefused []MoveLine
+	ending    map[string]string
+	checkStop map[string]func()
+	// reviewChecks are the checks that run beside a review, by task
+	// (reviewcheck.go).
+	reviewChecks map[string]*reviewCheck
+	underCheck   map[string]*checkRun // by task (atwork.go)
+	laneRefused  []MoveLine
 }
 
 // holdEngine, set by a test before Open, keeps the factory's loops idle:

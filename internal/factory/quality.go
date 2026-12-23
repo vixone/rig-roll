@@ -113,7 +113,9 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 			b.WriteString(f.conflictReview(it))
 		}
 		b.WriteString("## rig-roll's check and the full diff\n\n")
-		if c := it.Check; c != nil {
+		if it.Run.BriefPending {
+			fmt.Fprintf(&b, "The check is not done yet: rig-roll runs `%s` on commit %s of this branch while you review. Your verdict is held until the check has ended. If it fails, rig-roll stops your turn and gives you the review again with the result. Do not run the whole suite yourself, and judge what depends on the check as if it passes.\n", f.st.Config.Check, short(it.Run.ReviewCommit))
+		} else if c := it.Check; c != nil {
 			status := "PASSED"
 			if !c.OK {
 				status = fmt.Sprintf("FAILED with exit code %d", c.Code)

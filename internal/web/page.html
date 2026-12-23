@@ -570,9 +570,20 @@ function slOf(it) {
 // merge, the copy and its stage, or the Lead.
 function workTag(a) {
   if (a.kind === 'merge') return 'Merging';
-  if (a.kind !== 'check') return a.stage ? a.name + ' · ' + a.stage : a.name;
-  const min = Math.floor((Date.now() - Date.parse(a.since)) / 60000);
-  return min >= 1 ? 'Checking · ' + min + ' min' : 'Checking';
+  if (a.kind !== 'check') return (a.stage ? a.name + ' · ' + a.stage : a.name) + (a.check ? ' · ' + checkBeside(a.check, a.since) : '');
+  const min = checkMin(a.since);
+  return min ? 'Checking · ' + min : 'Checking';
+}
+// checkMin is how long the check has run, from one minute on.
+function checkMin(since) {
+  const min = Math.floor((Date.now() - Date.parse(since)) / 60000);
+  return min >= 1 ? min + ' min' : '';
+}
+// checkBeside says what the check does while a member works on the task.
+function checkBeside(check, since) {
+  if (check === 'waits') return 'check waits';
+  const min = checkMin(since);
+  return min ? 'check runs ' + min : 'check runs';
 }
 // A check's minutes go up on the open page.
 function tickChecks() { if (S.view === 'factory' && ((S.fac && S.fac.items) || []).some((it) => it.atWork && it.atWork.since)) render(); }
@@ -2140,7 +2151,7 @@ function boardCard(c, now, late) {
       h('span', { class: 'bage' + (amber ? ' late' : ''), title: amber ? 'Past ' + past + ' in this lane' : null }, ageText(c.since, now))),
     (c.mayGo || []).length ? moveMenu(c) : null,
     h('h3', { class: 'btitle' }, c.title),
-    h('p', { class: 'bwho' }, h('i', { class: 'bdot', style: 'background: ' + ownerColor(c.ownerRole) + (c.ownerRole === 'you' ? '; border-radius: 50%' : '') }), c.owner),
+    h('p', { class: 'bwho' }, h('i', { class: 'bdot', style: 'background: ' + ownerColor(c.ownerRole) + (c.ownerRole === 'you' ? '; border-radius: 50%' : '') }), c.owner + (c.check ? ' · ' + checkBeside(c.check, c.checkSince) : '')),
     why ? h('p', { class: 'bwhy' }, why) : null,
     old ? h('p', { class: 'bwhy bwritten' }, 'Written ' + old + (old === 'just now' ? '' : ' ago') + (c.merges ? ', ' + c.merges + (c.merges === 1 ? ' merge' : ' merges') + ' since' : '')) : null,
     c.held || needs.some((n) => !n.met) ? waitList(needs, c.held, find) : null,
