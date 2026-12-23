@@ -109,7 +109,7 @@ func (h *Hub) deliver(from *factory.Factory, item string, ho factory.Handover, n
 	if note != "" {
 		text += "\n\nThe owner adds: " + note
 	}
-	id, err := to.OpenLinked(text, ho.Title, factory.Origin{Factory: from.ID, FactoryName: h.nameOf(from.ID, from.Name), Task: item, Chain: ho.Chain}, into)
+	id, err := to.OpenLinked(text, ho.Title, factory.Origin{Factory: from.ID, FactoryName: h.nameOf(from.ID, from.Name), Task: item, Chain: ho.Chain, Project: from.Project}, into)
 	if err != nil {
 		from.Note(item, "Could not send this to "+name+": "+err.Error())
 		return
