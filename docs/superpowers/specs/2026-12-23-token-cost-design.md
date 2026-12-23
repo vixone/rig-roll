@@ -22,7 +22,8 @@ for the beta that follow from what was measured. He decided:
 2. A note to the Lead that asks nothing waits for the Lead's next real
    turn.
 3. Sonnet 5.6 gets a trial as the Builder's model on about 20 normal
-   tasks. The trial runs first, and nothing else changes while it runs.
+   tasks. The trial runs before the cap is built. The notes that wait
+   are built at once (the owner, later on 2026-12-23).
 
 He also decided what stays as it is: no MCP, plain files, and the cache
 misses after idle gaps.
@@ -257,7 +258,9 @@ from Opus 5.5 to 5.6 on Dec 22.
 - The owner judges in use whether Sonnet's merged work is as good. His
   word overrides the rule.
 - While it runs, the Analyst and the Reviewer stay on Sonnet 5.6, the Lead
-  stays on Opus 5.6, and neither build of this spec goes live.
+  stays on Opus 5.6, and the cap does not go live. The notes that wait
+  may, because they change the Lead's turns and leave the Builder's
+  sessions alone.
 
 With 20 tasks, a halved Builder cost shows in 91 of 100 runs, a saving of
 a third in 52, a saving of a fifth in 21. The trial has four weaknesses
@@ -266,11 +269,13 @@ and 21 before the ponytail rule (E-125); the writer and the reviewer are
 now the same model; the 20 tasks were not filed when the trial was
 agreed; and Sonnet's record as the Builder was one hour on Dec 20.
 
-The builds of sections 4 and 5 are filed when the 20th Sonnet task has
-merged, or after three days. The three days count from the switch, so
-they end at 11:12Z on Dec 26. A trial cut short is read with the limits
-for its size: 0.59 and 1.57 with 10 Sonnet tasks, 0.65 and 1.50 with 15.
-Under 10 tasks it says nothing.
+The cap's build is filed when the 20th Sonnet task has merged, or after
+three days. The owner decided on 2026-12-23 that the build of the notes
+that wait is filed at once, while the trial runs. The only way it can
+reach a Builder's cost is that the Lead hears of a clash later. The three
+days count from the switch, so they end at 11:12Z on Dec 26. A trial cut
+short is read with the limits for its size: 0.59 and 1.57 with 10 Sonnet
+tasks, 0.65 and 1.50 with 15. Under 10 tasks it says nothing.
 
 ## 7. How each is measured
 
@@ -305,8 +310,8 @@ were told and how many dropped.
 
 ## 8. Builds
 
-Two tasks for rig-roll's own team, filed together when section 6 allows.
-Neither needs the other. Both add a field in
+Two tasks for rig-roll's own team. A is filed at once, and B when section
+6 allows. Neither needs the other. Both add a field in
 `internal/factory/factory.go`, one to `State` and one to `Config`.
 
 A. Notes that wait (section 5). Go only: the list in `State`, the two
@@ -362,8 +367,10 @@ made them while writing this spec, and the owner approved all seven on
   ten more tasks. The owner's judgment of the merged work overrides the
   rule. Owner, 2026-12-23.
 - Decision: the seats stay on the 5.6 models, and the trial runs before
-  the cap and the notes that wait are built. Their builds are filed when
-  the 20th Sonnet task has merged, or after three days. Owner, 2026-12-23.
+  the cap is built. The cap's build is filed when the 20th Sonnet task has
+  merged, or after three days. The notes that wait are built at once,
+  because they change the Lead's turns and leave the Builder's sessions
+  alone. Owner, 2026-12-23.
 - Decision: the Lead stays on Opus 5.6 until a full day on the build with
   the Dec 23 fixes is measured. Owner, 2026-12-23.
 - Decision: no MCP, plain files stay, and cache misses after idle gaps are
