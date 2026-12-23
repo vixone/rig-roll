@@ -28,8 +28,8 @@ type FlowPage struct {
 	Since  string `json:"since,omitempty"`
 	// Tiles. Merged counts tasks merged in the period; ToMerge is the
 	// median seconds from the owner's request to the merge; WorkShare is
-	// the share of lane time in Planning, Building and Reviewing of the
-	// tasks that ended in the period; PerMerged is their task spend over
+	// the share of lane time in the stages' own lanes of the tasks
+	// that ended in the period; PerMerged is their task spend over
 	// the tasks merged.
 	Merged    int     `json:"merged"`
 	Ended     int     `json:"ended"`
@@ -42,7 +42,8 @@ type FlowPage struct {
 	// no lane has any time.
 	Lanes []FlowLane `json:"lanes"`
 	Amber string     `json:"amber"`
-	// SentBack counts the moves back to Building in the period;
+	// SentBack counts the moves from a review or the merge back to an
+	// implement stage in the period;
 	// CheckFailed the tasks whose last check failed in it.
 	SentBack    []FlowBack `json:"sentBack"`
 	CheckFailed int        `json:"checkFailed"`
@@ -70,13 +71,16 @@ type FlowLane struct {
 	Total   float64 `json:"total"`
 }
 
-// FlowBack is one kind of move back to Building.
+// FlowBack is one kind of move back to an implement stage; the names are
+// for the page.
 type FlowBack struct {
-	From  string `json:"from"`
-	To    string `json:"to"`
-	Count int    `json:"count"`
-	Worst string `json:"worst,omitempty"` // the task sent back most
-	Times int    `json:"times,omitempty"` // how often it was
+	From     string `json:"from"`
+	To       string `json:"to"`
+	FromName string `json:"fromName"`
+	ToName   string `json:"toName"`
+	Count    int    `json:"count"`
+	Worst    string `json:"worst,omitempty"` // the task sent back most
+	Times    int    `json:"times,omitempty"` // how often it was
 }
 
 // FlowSeat is one seat's spend over all time.
@@ -142,7 +146,7 @@ type flowStay struct {
 func (f *Factory) Flow(period string) FlowPage {
 	period = FlowPeriod(period)
 	at := flowNow()
-	moves, tasks := f.flowInputs()
+	lanes, moves, tasks := f.flowInputs()
 	type seat struct {
 		role, name string
 		cost       float64
@@ -158,7 +162,7 @@ func (f *Factory) Flow(period string) FlowPage {
 	// One order each time: of two tasks as old as each other, the page names
 	// the same one on every look.
 	sort.Slice(tasks, func(i, j int) bool { return idNum(tasks[i].id) < idNum(tasks[j].id) })
-	p := f.flowSpent(flowOf(period, at, moves, tasks), flowSince(period, at), at)
+	p := f.flowSpent(flowOf(lanes, period, at, moves, tasks), flowSince(period, at), at)
 	for _, s := range seats {
 		row := FlowSeat{Seat: s.role, Name: s.name, Cost: round2(s.cost)}
 		if p.MergedEver > 0 {
@@ -175,9 +179,9 @@ func (f *Factory) Flow(period string) FlowPage {
 	return p
 }
 
-// flowInputs is what the figures are worked out from: the moves, and what
-// is needed of each task.
-func (f *Factory) flowInputs() ([]MoveLine, []flowTask) {
+// flowInputs is what the figures are worked out from: the team's lanes, the
+// moves between them, and what is needed of each task.
+func (f *Factory) flowInputs() ([]teamLane, []MoveLine, []flowTask) {
 	moves, costs := f.readMoves(), f.taskCosts()
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -198,7 +202,8 @@ func (f *Factory) flowInputs() ([]MoveLine, []flowTask) {
 		}
 		tasks = append(tasks, t)
 	}
-	return moves, tasks
+	lanes := f.lanes()
+	return lanes, todaysLanes(lanes, moves), tasks
 }
 
 // readMoves reads every move that happened, from every month of the moves
@@ -232,8 +237,8 @@ func parseMoves(b []byte) []MoveLine {
 }
 
 // flowOf is the pure part of Flow: every figure but the seats' names.
-func flowOf(period string, at time.Time, moves []MoveLine, tasks []flowTask) FlowPage {
-	p := flowBetween(flowSince(period, at), at, moves, tasks)
+func flowOf(lanes []teamLane, period string, at time.Time, moves []MoveLine, tasks []flowTask) FlowPage {
+	p := flowBetween(lanes, flowSince(period, at), at, moves, tasks)
 	p.Period = period
 	return p
 }
@@ -242,7 +247,7 @@ func flowOf(period string, at time.Time, moves []MoveLine, tasks []flowTask) Flo
 // Moves after its end are left out, so a window that is over reads as it did
 // then; only where the tasks stand (Now, Oldest, Longest) is always as it is
 // now.
-func flowBetween(since, at time.Time, moves []MoveLine, tasks []flowTask) FlowPage {
+func flowBetween(lanes []teamLane, since, at time.Time, moves []MoveLine, tasks []flowTask) FlowPage {
 	in := func(s string) bool {
 		t, err := time.Parse(time.RFC3339, s)
 		return err == nil && !t.Before(since) && !t.After(at)
@@ -291,11 +296,11 @@ func flowBetween(since, at time.Time, moves []MoveLine, tasks []flowTask) FlowPa
 
 	// The lane table.
 	rows := map[string]*FlowLane{}
-	for _, l := range Lanes {
-		if l == LaneDone || l == LaneStopped || l == LaneBacklog {
+	for _, l := range lanes {
+		if l.Kind == KindEnd || l.ID == LaneBacklog {
 			continue
 		}
-		p.Lanes = append(p.Lanes, FlowLane{LaneID: l, Name: LaneName(l)})
+		p.Lanes = append(p.Lanes, FlowLane{LaneID: l.ID, Name: l.Name})
 	}
 	for i := range p.Lanes {
 		rows[p.Lanes[i].LaneID] = &p.Lanes[i]
@@ -305,7 +310,7 @@ func flowBetween(since, at time.Time, moves []MoveLine, tasks []flowTask) FlowPa
 	for _, s := range stays {
 		full := s.to.Sub(s.from).Seconds()
 		all[s.task] += full
-		if isWorkLane(s.lane) {
+		if workLane(s.lane) {
 			work[s.task] += full
 		}
 		r := rows[s.lane]
@@ -336,7 +341,7 @@ func flowBetween(since, at time.Time, moves []MoveLine, tasks []flowTask) FlowPa
 		if r.Oldest == "" || age > r.OldestS {
 			r.Oldest, r.OldestS = t.id, age
 		}
-		p.Longest = append(p.Longest, FlowStand{ID: t.id, Title: t.title, LaneID: t.lane, Name: LaneName(t.lane), Seconds: age})
+		p.Longest = append(p.Longest, FlowStand{ID: t.id, Title: t.title, LaneID: t.lane, Name: r.Name, Seconds: age})
 	}
 	best := 0.0
 	for i := range p.Lanes {
@@ -392,12 +397,11 @@ func flowBetween(since, at time.Time, moves []MoveLine, tasks []flowTask) FlowPa
 		p.PerMerged = round2(p.Spend / float64(p.Merged))
 	}
 
-	// Sent back: the moves back to Building in the period.
-	for _, from := range []string{LaneReviewing, LaneMerging} {
-		b := FlowBack{From: from, To: LaneBuilding}
+	// Sent back in the period.
+	for _, b := range sendBacks(lanes) {
 		count := map[string]int{}
 		for _, l := range moves {
-			if l.From == from && l.To == LaneBuilding && in(l.At) {
+			if l.From == b.From && l.To == b.To && in(l.At) {
 				b.Count++
 				count[l.Task]++
 			}
@@ -412,13 +416,21 @@ func flowBetween(since, at time.Time, moves []MoveLine, tasks []flowTask) FlowPa
 	return p
 }
 
-func isWorkLane(l string) bool {
-	for _, w := range workLanes {
-		if l == w {
-			return true
+// sendBacks are the moves of a team that send a task back: from a review
+// stage or the merge to an implement stage.
+func sendBacks(lanes []teamLane) []FlowBack {
+	var out []FlowBack
+	for _, from := range lanes {
+		if from.Role != "review" && from.Role != "verify" && from.Kind != KindMerge {
+			continue
+		}
+		for _, to := range lanes {
+			if to.Role == "implement" {
+				out = append(out, FlowBack{From: from.ID, To: to.ID, FromName: from.Name, ToName: to.Name})
+			}
 		}
 	}
-	return false
+	return out
 }
 
 // quantile is the q-th quantile of sorted values (nearest rank), 0 when

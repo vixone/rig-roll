@@ -410,7 +410,7 @@ body.dragging .lane.ok.over { background: rgba(125,183,255,.14); outline-style: 
           rig-roll
         </p>
         <p class="needs">
-          <span>Needs T-87 (Planning)</span>
+          <span>Needs T-87 (Understand)</span>
         </p>
       </article>
       <article class="card" draggable="true" tabindex="0" data-id="T-89" data-needs="T-88">
@@ -438,7 +438,7 @@ body.dragging .lane.ok.over { background: rgba(125,183,255,.14); outline-style: 
           rig-roll
         </p>
         <p class="needs">
-          <span>Needs T-87 (Planning)</span>
+          <span>Needs T-87 (Understand)</span>
         </p>
       </article>
       <article class="card" draggable="true" tabindex="0" data-id="T-91" data-needs="T-89 T-90">
@@ -460,10 +460,10 @@ body.dragging .lane.ok.over { background: rgba(125,183,255,.14); outline-style: 
     <p class="empty">Nothing is blocked.</p>
   </section>
 
-  <section class="lane" data-lane="planning">
+  <section class="lane" data-lane="understand">
     <header>
       <h2>
-        Planning
+        Understand
         <span class="n"></span>
       </h2>
       <p class="acts">The Analyst</p>
@@ -497,10 +497,10 @@ body.dragging .lane.ok.over { background: rgba(125,183,255,.14); outline-style: 
     <p class="empty">Nothing is being planned.</p>
   </section>
 
-  <section class="lane" data-lane="building">
+  <section class="lane" data-lane="build">
     <header>
       <h2>
-        Building
+        Build
         <span class="n"></span>
       </h2>
       <p class="acts">The Builder</p>
@@ -546,10 +546,10 @@ body.dragging .lane.ok.over { background: rgba(125,183,255,.14); outline-style: 
     <p class="empty">Nothing is being built.</p>
   </section>
 
-  <section class="lane" data-lane="reviewing">
+  <section class="lane" data-lane="review">
     <header>
       <h2>
-        Reviewing
+        Review
         <span class="n"></span>
       </h2>
       <p class="acts">The Reviewer</p>
@@ -723,7 +723,7 @@ body.dragging .lane.ok.over { background: rgba(125,183,255,.14); outline-style: 
       <p class="acts">By you or the Lead. Click the name to fold</p>
     </header>
     <div class="stack">
-      <article class="card" draggable="true" tabindex="0" data-id="T-68" data-from="planning">
+      <article class="card" draggable="true" tabindex="0" data-id="T-68" data-from="understand">
         <div class="row">
           <span class="id mono">T-68</span>
           <span class="age">5 h here</span>
@@ -733,7 +733,7 @@ body.dragging .lane.ok.over { background: rgba(125,183,255,.14); outline-style: 
           <i class="dot lead"></i>
           Stopped by the Lead
         </p>
-        <p class="why">The same as T-62. Stopped in Planning</p>
+        <p class="why">The same as T-62. Stopped in Understand</p>
       </article>
     </div>
     <p class="more">and 2 older ones</p>
@@ -743,35 +743,36 @@ body.dragging .lane.ok.over { background: rgba(125,183,255,.14); outline-style: 
 <footer class="moves">
   <strong>Last moves</strong>
   <ol id="moves" class="mono">
-    <li>20:02 T-86 Waiting to start → Building · rig-roll · a Builder was free</li>
-    <li>20:01 T-83 Merging and check → Building · rig-roll · merge clash</li>
-    <li>19:58 T-81 Reviewing → Merging and check · rig-roll · the Reviewer said ready</li>
+    <li>20:02 T-86 Waiting to start → Build · rig-roll · a Builder was free</li>
+    <li>20:01 T-83 Merging and check → Build · rig-roll · merge clash</li>
+    <li>19:58 T-81 Review → Merging and check · rig-roll · the Reviewer said ready</li>
   </ol>
 </footer>
 
 <script>
-const NAMES = { backlog: 'Backlog', waiting: 'Waiting to start', blocked: 'Blocked', planning: 'Planning', building: 'Building', reviewing: 'Reviewing', lead: 'Waiting on the Lead', owner: 'Waiting on you', merging: 'Merging and check', done: 'Done', stopped: 'Stopped' };
-const WORK = ['planning', 'building', 'reviewing'];
+const NAMES = { backlog: 'Backlog', waiting: 'Waiting to start', blocked: 'Blocked', understand: 'Understand', build: 'Build', review: 'Review', lead: 'Waiting on the Lead', owner: 'Waiting on you', merging: 'Merging and check', done: 'Done', stopped: 'Stopped' };
+/* one work lane per stage of the team, by the stage's name (T-153); these are the rig-roll team's */
+const WORK = ['understand', 'build', 'review'];
 const ALLOW = {
   backlog: ['waiting', 'done'],
-  waiting: ['backlog', 'blocked', ...WORK, 'lead', 'stopped'],
-  blocked: ['waiting', 'stopped'],
-  planning: [...WORK, 'lead', 'owner', 'merging', 'stopped'],
-  building: [...WORK, 'lead', 'owner', 'merging', 'stopped'],
-  reviewing: [...WORK, 'lead', 'owner', 'merging', 'stopped'],
+  waiting: ['backlog', 'blocked', ...WORK, 'lead', 'owner', 'stopped'],
+  blocked: ['waiting', 'owner', 'stopped'],
+  understand: [...WORK, 'lead', 'owner', 'merging', 'stopped'],
+  build: [...WORK, 'lead', 'owner', 'merging', 'stopped'],
+  review: [...WORK, 'lead', 'owner', 'merging', 'stopped'],
   lead: [...WORK, 'owner', 'merging', 'done', 'stopped'],
   owner: [...WORK, 'lead', 'merging', 'waiting', 'stopped'],
-  merging: ['done', 'building', 'owner', 'stopped'],
-  stopped: ['backlog', 'waiting', 'blocked', 'done'],
-  done: ['waiting']
+  merging: [...WORK, 'lead', 'owner', 'done', 'stopped'],
+  stopped: ['backlog', 'waiting', 'blocked', ...WORK, 'lead', 'owner', 'merging', 'done'],
+  done: []
 };
 const AFTER = {
   backlog: ['', 'You or the Lead', 'Moved here by you. Kept for later'],
   waiting: ['', 'rig-roll', 'Moved here by you. Starts when a copy is free'],
   blocked: ['', 'rig-roll', 'Moved here by you'],
-  planning: ['analyst', 'Analyst', 'Moved here by you. The plan starts again'],
-  building: ['builder', 'Builder', 'Moved here by you. The build starts again'],
-  reviewing: ['reviewer', 'Reviewer', 'Moved here by you. The review starts again'],
+  understand: ['analyst', 'Analyst', 'Moved here by you. The plan starts again'],
+  build: ['builder', 'Builder', 'Moved here by you. The build starts again'],
+  review: ['reviewer', 'Reviewer', 'Moved here by you. The review starts again'],
   lead: ['lead', 'Lead', 'Moved here by you. The Lead is asked what comes next'],
   owner: ['you', 'You', 'Moved here by you'],
   merging: ['', 'rig-roll', 'Moved here by you. The check runs first'],
@@ -788,9 +789,7 @@ let nextMine = 0;
 
 function allowed(card) {
   const from = laneOf(card);
-  const list = ALLOW[from].slice();
-  if (from === 'stopped' && card.dataset.from) list.push(card.dataset.from);
-  return list.filter((l) => l !== from);
+  return ALLOW[from].filter((l) => l !== from);
 }
 
 /* the cards that wait on you, in any lane: the yellow sign counts exactly these */

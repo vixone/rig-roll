@@ -104,7 +104,7 @@ Flow                                   [ Today | 7 days | All ]
 
 - The lane with the largest total is marked amber. That is the one place
   the page gives an opinion.
-- "Was work" is time in Planning, Building and Reviewing over all time
+- "Was work" is time in the stages' own lanes over all time
   from request to the end.
 - A click on a task opens it, as everywhere else.
 - Source: `GET /api/f/{id}/flow?period=`; the Lead reads the same figures

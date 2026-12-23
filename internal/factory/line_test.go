@@ -17,6 +17,9 @@ import (
 // run says. The caller holds f.mu, or nothing else uses f.
 func lineUp(f *Factory, active []string, line ...string) {
 	f.active = active
+	if f.def == nil {
+		f.def, f.git = testDef, true
+	}
 	for _, id := range line {
 		if f.items[id].Lane == "" {
 			f.items[id].Rank = f.nextRank()

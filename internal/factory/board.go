@@ -2,7 +2,6 @@ package factory
 
 import (
 	"sort"
-	"strings"
 	"time"
 )
 
@@ -15,6 +14,11 @@ import (
 type BoardLane struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Kind is what the lane is for (teamlanes.go), Role the member who works
+	// a work lane, Fold whether the board shows it folded at first.
+	Kind string `json:"kind"`
+	Role string `json:"role,omitempty"`
+	Fold bool   `json:"fold,omitempty"`
 	// Acts is who moves a task on from this lane, in a few words.
 	Acts string `json:"acts,omitempty"`
 	// Late is the age in minutes past which a card's age turns amber
@@ -36,7 +40,7 @@ type BoardCard struct {
 	OwnerRole string `json:"ownerRole,omitempty"`
 	// Since is when the task came into its lane (RFC 3339).
 	Since string `json:"since,omitempty"`
-	// MayGo are the lanes a move by hand may take it to, from laneMoves.
+	// MayGo are the lanes a move by hand may take it to, by the table of moves.
 	MayGo []string `json:"mayGo"`
 	// ForYou: a card of the task waits on the owner.
 	ForYou bool `json:"forYou,omitempty"`
@@ -54,12 +58,12 @@ type Board struct {
 // them differently from the Lead: the board is the owner's page.
 var boardNames = map[string]string{LaneOwner: "Waiting on you", LaneBlocked: "Blocked"}
 
-// BoardName is a lane's name on the board.
-func BoardName(l string) string {
+// boardName is a lane's name on the board. Call with f.mu held.
+func (f *Factory) boardName(l string) string {
 	if n := boardNames[l]; n != "" {
 		return n
 	}
-	return LaneName(l)
+	return f.laneName(l)
 }
 
 // Board is every task with a lane, newest move first, and the lanes in
@@ -68,9 +72,9 @@ func (f *Factory) Board() Board {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	b := Board{Tasks: []*BoardCard{}}
-	for _, l := range Lanes {
-		bl := BoardLane{ID: l, Name: BoardName(l), Acts: f.laneActs(l)}
-		if l == LaneMerging {
+	for _, l := range f.lanes() {
+		bl := BoardLane{ID: l.ID, Name: f.boardName(l.ID), Kind: l.Kind, Role: l.Worker, Fold: l.Kind == KindEnd || l.ID == LaneBacklog, Acts: f.laneActs(l)}
+		if l.ID == LaneMerging {
 			bl.Late = int(mergeLimits.InLane / time.Minute)
 		}
 		b.Lanes = append(b.Lanes, bl)
@@ -84,7 +88,7 @@ func (f *Factory) Board() Board {
 			c.Why = keptPrefix + it.Kept.Why // also while a card on it is open
 		}
 		c.Owner, c.OwnerRole = f.boardOwner(it)
-		for _, l := range laneMoves[it.Lane] {
+		for _, l := range f.movesFrom(it.Lane) {
 			if l == LaneBacklog && it.Lane == LaneWaiting && (!unstarted(it) || f.isActive(it.ID)) {
 				continue // handMove refuses a task that has started
 			}
@@ -142,33 +146,21 @@ var laneActs = map[string]string{
 	LaneMerging: "rig-roll, then you", LaneDone: "Merged or closed", LaneStopped: "By you or the Lead",
 }
 
-// laneActs is who moves a task on from a lane: for a work lane, the roles
-// of the blueprint's stages in it. Call with f.mu held.
-func (f *Factory) laneActs(l string) string {
-	if l == LaneLead {
-		if m := f.member(f.def.Foreman); m != nil {
-			return "The " + m.displayName()
-		}
-		return "The Lead"
-	}
-	if l == LaneMerging && f.st.Config.Auto {
+// laneActs is who moves a task on from a lane: in a work lane the role of
+// its stage. Call with f.mu held.
+func (f *Factory) laneActs(l teamLane) string {
+	who := l.Worker
+	switch {
+	case l.ID == LaneLead:
+		who = f.def.Foreman
+	case l.ID == LaneMerging && f.st.Config.Auto:
 		// In auto mode a merge that stops moving is the Lead's (T-127).
 		return "rig-roll, then the Lead"
+	case l.Kind != KindWork:
+		return laneActs[l.ID]
 	}
-	if !workLane(l) {
-		return laneActs[l]
+	if who == f.def.Foreman && f.leadWorks() {
+		return f.memberName(who) // one agent, called by its name: "Solo"
 	}
-	var who []string
-	for _, s := range f.def.Blueprint.Root.Stages {
-		if f.laneOfStage(s.Name) != l {
-			continue
-		}
-		if m := f.member(s.Worker); m != nil && !inList(who, m.displayName()) {
-			who = append(who, m.displayName())
-		}
-	}
-	if len(who) == 0 {
-		return ""
-	}
-	return "The " + strings.Join(who, ", the ")
+	return "The " + f.memberName(who)
 }
