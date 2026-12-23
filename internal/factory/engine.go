@@ -40,6 +40,8 @@ type Run struct {
 	// size call (small or normal), empty when it was not asked.
 	Log   []StageRun `json:"log,omitempty"`
 	Route string     `json:"route,omitempty"`
+	// Nothing is the Lead's reason why a linked task needed nothing (nothing.go).
+	Nothing string `json:"nothing,omitempty"`
 	// Asking: the stage's member ended its turn with a question open, so
 	// the stage waits for the answer, which starts its next turn. Told are
 	// the questions whose answers the turn in flight was given (asking.go).
@@ -63,6 +65,11 @@ type Run struct {
 	MergeWaited float64 `json:"mergeWaited,omitempty"`
 	// BaseCommit is the commit the branch started from.
 	BaseCommit string `json:"baseCommit,omitempty"`
+	// ClashedAt is when the run first went back to its Builder for a
+	// clash, and HeldAt when the watchdog last saw it wait for another's
+	// merge (clashhold.go).
+	ClashedAt string `json:"clashedAt,omitempty"`
+	HeldAt    string `json:"heldAt,omitempty"`
 	// Conflict is a merge conflict being fixed in the worktree; Fixes
 	// counts how often a merge was sent back for one in this task.
 	Conflict *ConflictFix `json:"conflict,omitempty"`
@@ -85,6 +92,9 @@ type Run struct {
 	// Skipped are the stages a move by hand to the merge skipped; the merge
 	// card names them (lanes.go).
 	Skipped []string `json:"skipped,omitempty"`
+	// Checkout says what changed in the owner's checkout while stages ran
+	// (checkout.go); the merge card warns of it.
+	Checkout []string `json:"checkout,omitempty"`
 	// ShotAsked is set when a build stage of a page change was sent back
 	// once for a missing screenshot; ShotMissing when the last build
 	// stage still handed over without one, for the merge card (shots.go).
@@ -129,6 +139,12 @@ type ConflictFix struct {
 	// Notes are what the fix's briefs took of Run.Notes: the stage that was
 	// due gets them back.
 	Notes []string `json:"notes,omitempty"`
+	// Head is the target's commit merged in, Earlier the files of the
+	// clashes before a newer one, and Commits the merge commits that
+	// resolved them (clashhold.go).
+	Head    string   `json:"head,omitempty"`
+	Earlier []string `json:"earlier,omitempty"`
+	Commits []string `json:"commits,omitempty"`
 }
 
 // ConflictRounds is how often a conflict's resolution may go back to the
@@ -274,7 +290,8 @@ func (f *Factory) nextRunnable() string {
 				continue
 			}
 			if ahead := f.mergeAhead(it); ahead != "" {
-				if s := mergeWaitWords(it, ahead); it.Summary != s {
+				f.holdBack(it)
+				if s := f.mergeWaitWords(it, ahead); it.Summary != s {
 					it.Summary = s
 					f.saveItem(it)
 				}
@@ -317,8 +334,13 @@ func (f *Factory) drive(id string) {
 				if done.Report == "(none)" {
 					done.Report = it.Summary
 				}
+				if done.Report = forOthers(done.Report, len(it.Run.Criteria) > 0, done.MergeCommit != ""); done.Report == "" {
+					done.Report = it.Summary
+				}
+				done.Nothing = it.Run.Nothing
 				if it.Origin != nil {
-					done.Chain = append([]string(nil), it.Origin.Chain...)
+					o := *it.Origin
+					done.Origin, done.Chain = &o, append([]string(nil), o.Chain...)
 				}
 			}
 		}
@@ -489,6 +511,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			note = fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member again as %s (try %d of %d).", stage.Name, it.ID, it.Title, wi.ID, try, tries)
 		}
 		f.emit(Event{Kind: "note", Member: m.Name, Text: note, About: wi.ID})
+		seen := f.lookAtCheckout(it.ID)
 		if m.Name == lead {
 			// The Lead works the stage in its turn, in order with the
 			// other tasks' turns.
@@ -499,6 +522,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			m.activity = ""
 			m.mu.Unlock()
 		}
+		f.sawCheckout(it.ID, stage.Name, seen)
 		if err == errClosed || f.isClosed() {
 			return m, "", false, errClosed
 		}
@@ -1007,6 +1031,10 @@ func (f *Factory) step(id string) (bool, error) {
 		if err != nil {
 			return false, err
 		}
+		if why := parseNothing(reply); why != "" && nothingOffered(it) {
+			f.endNothing(it, why)
+			return false, nil
+		}
 		if !f.titleFromReply(it, reply) {
 			return false, nil
 		}
@@ -1195,7 +1223,8 @@ func (f *Factory) step(id string) (bool, error) {
 		// One merge at a time: a task that finished second waits for the
 		// first one's card to be answered and its merge to end.
 		if ahead := f.mergeAhead(it); ahead != "" {
-			it.Summary = mergeWaitWords(it, ahead)
+			f.holdBack(it)
+			it.Summary = f.mergeWaitWords(it, ahead)
 			f.saveItem(it)
 			f.mu.Unlock()
 			return false, nil
@@ -1337,6 +1366,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if rewritten {
 			ev = append(ev, fmt.Sprintf("Warning: the branch no longer contains %s as it was when %s started (%s). A member rewrote the branch's history; read the diff before you merge.", base, conv, baseCommit[:min(10, len(baseCommit))]))
 		}
+		ev = append(ev, checkoutEvidence(r)...)
 		// The check's result is on the card itself (Decision.Check), where
 		// "Run the check again" keeps it current.
 		if check == nil && f.st.Config.Check == "" {

@@ -451,9 +451,22 @@ What else says where a task is follows from the lane:
   open lane without one, keeps it while it waits on you, and loses it when
   it is stopped, blocked, put in the Backlog or done. A move in line
   (`task_move` first, last, before, after) changes the moved task's rank only.
-- **The merge line** is the tasks at the merge step: an open merge card first,
-  with the tasks of its shared check, then by rank. A task that comes to the
-  merge gets the last rank, so merges go in the order they got there.
+- **The merge line** is the tasks at the merge step: an open merge card (or an
+  answered one not yet acted on) first, with the tasks of its shared check,
+  then by rank. A task that comes to the merge gets the last rank, so merges
+  go in the order they got there.
+- **A clashed task merges next** (T-175, `clashhold.go`). From the moment a
+  task goes back to its Builder for a clash until it is merged, other tasks
+  that change at least one of the same files wait at their merge; tasks that
+  share none merge as usual and pass the waiting ones. Of several clashed
+  tasks the one that clashed first goes first. The wait ends when the clashed
+  task is merged, stopped, closed, Blocked, in the Backlog or waiting on the
+  owner, and 60 minutes after it first went back at the latest; a later clash
+  does not start the time again. The order is the saved `Run.ClashedAt`. A
+  waiting task says "T-n merges first: it clashed and changes the same
+  files", gets no check and no card, and an unused Yes of auto mode or the
+  Lead is taken back, on a failed merge card too. The owner's own answer on
+  its merge card is acted on at once.
 - **A role's line** is the tasks whose stage waits for a free copy, by when
   each came into its lane.
 - Which tasks are driven now is kept in memory only.
@@ -711,6 +724,28 @@ order).
   it is taken off a task's branch, unless such a task is open (4.9).
 - Not a git project: members work in the folder itself, and Factory config
   says so plainly.
+- **The fence (T-190).** Pi's `tool_call` hook (`rigroll-tools.ts`) asks
+  rig-roll (`guard`) before every `edit`, `write` and shell command of a
+  member; when it cannot ask, the call does not run. In a git project the
+  checkout is read only for every member, in tasks and in chats, but for
+  its worktree, its task's `conversations/<id>/`, its scratch folder and the
+  mocks folder. `edit` and `write` are refused after `..` and links are
+  followed, and the refusal names the same file in the worktree. A shell git
+  command that would commit, reset, switch, checkout, stash, merge, rebase,
+  cherry-pick, revert, restore, pull, am or clean there is refused, whether
+  it gets there by `cd`, `git -C`, `--git-dir` or the shell's own folder.
+  This stops mistakes; it is not a sandbox, and a shell can get round it
+  (a script, a redirect, a folder held in an unknown variable).
+- So rig-roll also looks: it reads the checkout's branch, commit and
+  uncommitted files before and after each try of a stage. When they differ
+  and a command of a member on that task ran in the checkout or named a file
+  there, other than to read it, the task and its merge card (a `Warning:`
+  line) say what changed. rig-roll undoes nothing: the owner may have made
+  the change.
+- A linked team's project folder (`Origin.project`, kept in `state.json` as
+  `linkedFolders`, also after the link is removed) is read only for the whole
+  receiving team in the same way, with or without git. A project without git
+  is not fenced otherwise.
 - **[default]** One task runs at a time per factory; others wait in
   order and show as "Queued". The worktree per task is the groundwork for
   running several at once (mission-vuhq.58), which is a later change.
@@ -1583,9 +1618,25 @@ starts to the card where he ends.
   delivered to a factory already in that chain.
 - As built (T-27): a link fires when a task's run ends as done (merged, no
   git, or no commits; a merge git refuses no longer ends the task, T-130), not when the owner said No to the
-  merge or closed the task by hand. The receiving task shows "From
+  merge or closed the task by hand, and not when it ended with nothing to do
+  (below). The receiving task shows "From
   <factory> <T-n>". A missing or broken receiving factory is said in the
   sending task and never blocks it.
+- **Nothing to do (T-189).** At the first turn of a task that came in over a
+  link (the size turn, or the brief turn of a team with no size turn), and
+  while no stage has been worked on it, the Lead may answer with the last
+  line `NOTHING TO DO: <reason>` in place of criteria and size. The task
+  then ends as done: no member starts, no card is raised, and its folder and
+  its branch without commits are removed. With no reason, or with criteria,
+  a size or more words after that line, the task runs as normal. A task the
+  owner wrote is not offered this and runs as normal if the Lead says it.
+  The task says "Nothing to do: <reason>", the sending task says
+  "<factory> <T-n> had nothing to do: <reason>" (left out if that team is
+  not running), and the work goes no further along this team's own links.
+- **The report that goes along** is for the other team: rig-roll takes out
+  its VERDICT lines and, where the task has criteria, the lines that judge
+  them. After a merge "ready for merge" reads "merged", and the message
+  says the report was written before the merge.
 - Settled in T-65 and kept: rig-roll writes the handover (decision .21). A
   removed link passes nothing: an "Ask me first" card still open when its
   link is removed stays open, and Yes on it says "Not sent to <factory>: the
@@ -1670,7 +1721,9 @@ decision.
   **10 minutes** after that, or a merge card unanswered for 10 minutes in
   auto mode, or **45 minutes** in the lane in all: one Lead turn of kind
   `stuck` with the task, how long it stood, the last check and what
-  rig-roll tried; once per stay (`Item.AgeTold`). With auto mode off no
+  rig-roll tried; once per stay (`Item.AgeTold`). A task waiting for a
+  clashed one with no card open is left alone, and its 45 minutes count from
+  when the watchdog last saw it wait (`Run.HeldAt`). With auto mode off no
   turn is made; the card waits on the owner as before. A card past 45
   minutes shows its age in amber on the board, as in every lane with a limit
   (§4.3, Old tasks).
@@ -1844,6 +1897,10 @@ What changes, in code:
   due, with the notes that waited for it, such as the owner's words
   (`ConflictFix.Notes`). One the Builder could not fix is not tried again at the next stage
   unless the base moved (`Run.GaveUp`).
+- A resolution is judged against the commit that was merged in
+  (`ConflictFix.Head`). When the base moved on meanwhile, rig-roll then
+  merges the newer base into the branch itself. Only a new conflict goes back
+  to the Builder, and it counts as no try (T-175).
 
 Risk: Pi resumes a session by id only from the folder the session was
 made in (with another folder it starts an empty session under the same

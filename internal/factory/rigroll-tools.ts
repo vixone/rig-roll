@@ -67,6 +67,14 @@ export default function (pi: any) {
 		if (!LEAD && String(tool.description).startsWith("Lead only.")) return;
 		pi.registerTool(tool);
 	};
+	// The owner's checkout changes only by a merge: rig-roll judges every
+	// edit, write and shell command before it runs (guard.go). When it
+	// cannot be asked, the call does not run.
+	pi.on("tool_call", async (event: any) => {
+		if (!["edit", "write", "bash", "powershell"].includes(event.toolName)) return;
+		const reason = await call("guard", { tool: event.toolName, path: event.input?.path, command: event.input?.command });
+		if (reason) return { block: true, reason };
+	});
 	registerTool({
 		name: "message_member",
 		label: "Message a team member",

@@ -58,6 +58,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Action, URL, Target, Key, Name, Code, Commit string
 		Width, Height                                int
 		Steps                                        []testhub.Call
+		// guard: the call Pi asks about before it runs (guard.go).
+		Tool, Command string
 		// task_move by lane (lanes.go): the lane, the lane the Lead saw it
 		// in, the stage, the task it needs, and sure.
 		Lane, Seen, Stage, Need string
@@ -89,6 +91,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	}
 	var out any
 	switch r.PathValue("tool") {
+	case "guard":
+		out = f.Guard(copyName, in.Tool, in.Path, in.Command)
 	case "message_member":
 		out, err = f.MessageMember(copyName, in.To, in.Text, in.About)
 	case "ask_owner":
