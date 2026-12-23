@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -47,7 +48,11 @@ type rule struct {
 	// Context makes the turn report a model call that used this many
 	// tokens and called tools, before the turn's delay.
 	Context int `json:"context,omitempty"`
-	used    bool
+	// SignIn, when set, is the file that stands for Pi's sign-in: a fake
+	// started without it refuses prompts that hold Match, as Pi does, until
+	// it is started again (signin.go).
+	SignIn string `json:"signIn,omitempty"`
+	used   bool
 }
 
 type session struct {
@@ -228,6 +233,7 @@ func Main(args []string) {
 			json.Unmarshal(b, &rules)
 		}
 	}
+	startSignIn(record)
 	in := bufio.NewReaderSize(os.Stdin, 1<<20)
 	for {
 		line, err := in.ReadBytes('\n')
@@ -282,6 +288,10 @@ func command(line []byte) {
 	}
 	switch typ {
 	case "prompt":
+		if why := refusal(msg); why != "" {
+			respond(id, typ, false, nil, why)
+			return
+		}
 		mu.Lock()
 		busy := streaming
 		mu.Unlock()
@@ -512,4 +522,39 @@ func turn(msg string) bool {
 	saveSession()
 	mu.Unlock()
 	return false
+}
+
+// signedOut are the rules whose sign-in file was not there at the start.
+var signedOut []*rule
+
+// startSignIn takes the sign-in rules out of the script. Without the file
+// and a model on the command line the model is unknown, as in Pi.
+func startSignIn(args []string) {
+	var rest []*rule
+	for _, r := range rules {
+		if r.SignIn == "" {
+			rest = append(rest, r)
+		} else if _, err := os.Stat(r.SignIn); err != nil {
+			signedOut = append(signedOut, r)
+		}
+	}
+	rules = rest
+	if len(signedOut) > 0 && !slices.Contains(args, "--model") {
+		provider, modelID, thinking = "unknown", "unknown", "off"
+	}
+}
+
+// refusal is Pi's answer to a prompt it has no sign-in for, or "".
+func refusal(msg string) string {
+	for _, r := range signedOut {
+		if !strings.Contains(msg, r.Match) {
+			continue
+		}
+		p := provider
+		if p == "unknown" {
+			p = "the selected model"
+		}
+		return "No API key found for " + p + ".\n\nUse /login to log into a provider via OAuth or API key. See:\n  /pi/docs/providers.md\n  /pi/docs/models.md"
+	}
+	return ""
 }

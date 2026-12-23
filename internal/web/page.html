@@ -598,12 +598,19 @@ document.addEventListener('click', () => {
   setPref('asked', true);
   Notification.requestPermission().then(() => render());
 }, true);
-async function loadSetup() { try { S.setup = await api('GET', '/api/setup'); render(); } catch (e) { /* shown by the next try */ } }
+async function loadSetup() {
+  try {
+    const s = await api('GET', '/api/setup');
+    if (JSON.stringify(s) !== JSON.stringify(S.setup)) { S.setup = s; render(); }
+  } catch (e) { /* shown by the next try */ }
+}
+// While Pi or its sign-in is missing, look again, so the notice goes once it is there.
+setInterval(() => { if (S.setup && !S.setup.ready && !document.hidden) loadSetup(); }, 5000);
 async function setupAction(what) {
   try { S.setup = await api('POST', '/api/setup/' + what, {}); render(); if (what === 'install') setTimeout(function poll() { loadSetup().then(() => { if (S.setup && S.setup.installBusy) setTimeout(poll, 3000); }); }, 3000); }
   catch (e) { toast(e.message); }
 }
-function setupBanner() {
+function setupBanner(style) {
   const s = S.setup;
   if (!s || s.ready) return null;
   const line = (...k) => h('p', { style: 'margin: 0; color: #C3CCDA; overflow-wrap: anywhere' }, k);
@@ -627,7 +634,7 @@ function setupBanner() {
       line(s.login === 'available' ? 'Or sign in for rig-roll alone: ' : 'Sign in for rig-roll: ', cmd(s.signIn), '. A provider key in the server\'s environment, such as ANTHROPIC_API_KEY, works too.'),
       h('button', { class: 'hv', onclick: loadSetup, style: 'align-self: flex-start; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Check again')));
   }
-  return h('section', { 'aria-label': 'Set up', style: 'display: flex; flex-direction: column; gap: 16px; margin: 14px 24px 0; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(251,191,36,.45); background: #131A27' },
+  return h('section', { 'aria-label': 'Set up', style: 'display: flex; flex-direction: column; gap: 16px; margin: 14px 24px 0; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(251,191,36,.45); background: #131A27; ' + (style || '') },
     h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, 'Set up'), parts);
 }
 async function loadFactory() { if (!S.app) loadApp();
@@ -2006,6 +2013,8 @@ function viewFactory() {
       appButton(),
       h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Settings', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622' }, icon(I.sliders, 16))),
     h('div', { 'aria-live': 'polite', class: 'sr-only', style: 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)' }, S.orderNote || ''),
+    // In a factory it stays short of the team's own panes, and scrolls.
+    setupBanner('margin: 10px 16px; flex: 0 0 auto; max-height: 34vh; overflow: auto'),
     figures ? null : h('nav', { 'aria-label': 'Team members', style: 'display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #0E131D' },
       members().map((m) => {
         const l = memberLook(m), on = m.name === S.m;

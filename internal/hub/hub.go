@@ -264,7 +264,7 @@ func (h *Hub) Start() {
 }
 
 func (h *Hub) open(e Entry) (*factory.Factory, error) {
-	f, err := factory.Open(factory.Options{ID: e.ID, Name: e.Name, Project: e.Project, URL: h.opt.URL, DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, AgentDir: h.AgentDir(), HubHome: h.opt.Home,
+	f, err := factory.Open(factory.Options{ID: e.ID, Name: e.Name, Project: e.Project, URL: h.opt.URL, DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, AgentDir: h.AgentDir(), HubHome: h.opt.Home, SignIn: h.signIn(),
 		OnChange:     func(*factory.Factory) { h.notify() },
 		OnDone:       h.onDone,
 		OnLinkAnswer: h.onLinkAnswer,
