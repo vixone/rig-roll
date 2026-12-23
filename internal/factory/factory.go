@@ -343,6 +343,7 @@ type Factory struct {
 	fails      map[string]*startFail
 	lastDemand map[string]time.Time
 	lineAt     map[string]time.Time
+	clashFiles map[string][]string // the files each task changes (clashhold.go)
 	msgWait    map[string]int
 	// waits are the messages waiting for a free copy, by id (W-n), so the
 	// owner can send one to a busy copy at once (SendNow). Guarded by mu.

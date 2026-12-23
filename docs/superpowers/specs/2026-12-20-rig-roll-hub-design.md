@@ -449,9 +449,21 @@ What else says where a task is follows from the lane:
   open lane without one, keeps it while it waits on you, and loses it when
   it is stopped, blocked, put in the Backlog or done. A move in line
   (`task_move` first, last, before, after) changes the moved task's rank only.
-- **The merge line** is the tasks at the merge step: an open merge card first,
-  with the tasks of its shared check, then by rank. A task that comes to the
-  merge gets the last rank, so merges go in the order they got there.
+- **The merge line** is the tasks at the merge step: an open merge card (or an
+  answered one not yet acted on) first, with the tasks of its shared check,
+  then by rank. A task that comes to the merge gets the last rank, so merges
+  go in the order they got there.
+- **A clashed task merges next** (T-175, `clashhold.go`). From the moment a
+  task goes back to its Builder for a clash until it is merged, other tasks
+  that change at least one of the same files wait at their merge; tasks that
+  share none merge as usual and pass the waiting ones. Of several clashed
+  tasks the one that clashed first goes first. The wait ends when the clashed
+  task is merged, stopped, closed, Blocked, in the Backlog or waiting on the
+  owner, and 60 minutes after it first went back at the latest; a later clash
+  does not start the time again. The order is the saved `Run.ClashedAt`. A
+  waiting task says "T-n merges first: it clashed and changes the same
+  files", gets no check and no card, and auto mode's unused Yes is taken
+  back. The owner's own answer on its merge card is acted on at once.
 - **A role's line** is the tasks whose stage waits for a free copy, by when
   each came into its lane.
 - Which tasks are driven now is kept in memory only.
@@ -1644,7 +1656,9 @@ decision.
   **10 minutes** after that, or a merge card unanswered for 10 minutes in
   auto mode, or **45 minutes** in the lane in all: one Lead turn of kind
   `stuck` with the task, how long it stood, the last check and what
-  rig-roll tried; once per stay (`Item.AgeTold`). With auto mode off no
+  rig-roll tried; once per stay (`Item.AgeTold`). A task waiting for a
+  clashed one with no card open is left alone, and its 45 minutes count from
+  when the watchdog last saw it wait (`Run.HeldAt`). With auto mode off no
   turn is made; the card waits on the owner as before. A card past 45
   minutes shows its age in amber on the board, as in every lane with a limit
   (§4.3, Old tasks).
@@ -1818,6 +1832,10 @@ What changes, in code:
   due, with the notes that waited for it, such as the owner's words
   (`ConflictFix.Notes`). One the Builder could not fix is not tried again at the next stage
   unless the base moved (`Run.GaveUp`).
+- A resolution is judged against the commit that was merged in
+  (`ConflictFix.Head`). When the base moved on meanwhile, rig-roll then
+  merges the newer base into the branch itself. Only a new conflict goes back
+  to the Builder, and it counts as no try (T-175).
 
 Risk: Pi resumes a session by id only from the folder the session was
 made in (with another folder it starts an empty session under the same

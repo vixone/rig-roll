@@ -284,7 +284,8 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 		return false
 	}
 	r.Fixes++
-	r.Conflict = &ConflictFix{Target: r.Base, Files: files, Before: before, Phase: "build", When: when, Resume: r.Stage}
+	r.Conflict = &ConflictFix{Target: r.Base, Head: head, Files: files, Before: before, Phase: "build", When: when, Resume: r.Stage}
+	r.clashed()
 	if when == "stage" {
 		r.Conflict.Handover, r.Conflict.From = r.Handover, r.From
 	}
