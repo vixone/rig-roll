@@ -205,6 +205,11 @@ template id (`starter`, `debug`, `rig-roll`) or a spec folder. When the
 server is running, `new`, `import`, `list` and `remove` go through it, so
 the registry has one writer.
 
+In a member's shell, `stop`, `new`, `import` and `remove` refuse the server that
+runs that member, also when it does not answer: its `RIGROLL_URL` is the address
+in `server.json`. A test server with its own `RIGROLL_HOME` is not refused. This
+stops mistakes, not a member that wants to get round it.
+
 The old `rig-roll up "task"` form is removed. The README is rewritten.
 
 **Removing a factory (T-150).** On the page: the bin (Remove) on its card on the hub

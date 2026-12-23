@@ -11,6 +11,8 @@ The server listens only on 127.0.0.1, checks the Host and Origin of every reques
     rig-roll stop    # stop the server and every team
     rig-roll list    # factories and what they are doing
 
+In a team member's shell, `stop`, `new`, `import` and `remove` refuse the rig-roll that runs that member, so a member cannot stop or change it by mistake. They still work on a test server started with its own `RIGROLL_HOME`.
+
 ## A factory
 
 - **Making one.** Press *New factory* and describe the work: a builder agent proposes a team, or you pick a template yourself.

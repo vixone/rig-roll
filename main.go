@@ -509,6 +509,9 @@ func supervised() bool { return os.Getenv("RIGROLL_SUPERVISED") == "1" }
 func inContainer() bool { return os.Getenv("RIGROLL_DOCKER") == "1" }
 
 func stop() error {
+	if err := ownServer("stop"); err != nil {
+		return err
+	}
 	si, ok := running()
 	if !ok {
 		fmt.Println("rig-roll is not running.")
@@ -556,6 +559,9 @@ func newCmd(args []string, isImport bool) error {
 			return errors.New("Name the folder to import: rig-roll import DIR --project DIR")
 		}
 		src, args = args[0], args[1:]
+	}
+	if err := ownServer(name); err != nil {
+		return err
 	}
 	fl := flag.NewFlagSet(name, flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
@@ -688,6 +694,9 @@ func list() error {
 }
 
 func remove(args []string) error {
+	if err := ownServer("remove"); err != nil {
+		return err
+	}
 	id, files := "", false
 	for _, a := range args {
 		switch {
