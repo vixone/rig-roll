@@ -54,7 +54,7 @@ Words the product uses: hub, factory, team, member, seat, copies, Lead, task, ca
 
 Not built yet: links between factories hand nothing over, and there are no schedules and no members sealed in a container. A member with shell access has the user's rights on the computer. The worktree is a place to work, not a sandbox.
 
-Undecided: the licence and the date of the open-source release. The repository has no LICENSE file.
+The licence is MIT (`LICENSE`). Undecided: the date of the open-source release.
 
 ## Brand Commitments
 
