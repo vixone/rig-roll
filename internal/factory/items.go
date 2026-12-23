@@ -721,6 +721,7 @@ func (f *Factory) OpenLinked(text, title string, o Origin, lane string) (string,
 	default:
 	}
 	o.Chain = append([]string(nil), o.Chain...)
+	f.keepLinked(o.Project)
 	return f.newConversationIn(lane, text, title, "rig-roll", nil, &o), nil
 }
 

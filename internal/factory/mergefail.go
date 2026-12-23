@@ -35,6 +35,7 @@ func (f *Factory) failedCard(it *Item, said string) *Decision {
 			"Yes tries the merge again (fix what git said first). No leaves it unmerged and ends the task. Other sends it back to " + builder + " with your words.",
 		},
 	}
+	d.Evidence = append(d.Evidence, checkoutEvidence(r)...)
 	return d
 }
 

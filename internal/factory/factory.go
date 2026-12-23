@@ -61,6 +61,10 @@ type Done struct {
 	MergeCommit string
 	// Chain is the factories the work came through before this one.
 	Chain []string
+	// Nothing is why the Lead found nothing to do, and Origin where the task
+	// came from: such work is only told to its sender (design 8.3).
+	Nothing string
+	Origin  *Origin
 }
 
 // Origin is where a task that came in through a link came from.
@@ -69,6 +73,8 @@ type Origin struct {
 	FactoryName string   `json:"factoryName"`
 	Task        string   `json:"task"`
 	Chain       []string `json:"chain,omitempty"` // every factory the work passed through, the sender last
+	// Project is the sender's project folder, read only for this team.
+	Project string `json:"project,omitempty"`
 }
 
 // Handover is what a link card keeps so the work can be sent once the owner
@@ -150,6 +156,9 @@ type State struct {
 	WorkOld []string `json:"workOld,omitempty"`
 	// Tidy is what is kept between sweeps (tidy.go).
 	Tidy *TidyState `json:"tidy,omitempty"`
+	// LinkedFolders are the project folders of the teams that passed work
+	// here: this team reads them and does not change them (guard.go).
+	LinkedFolders []string `json:"linkedFolders,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
@@ -282,8 +291,9 @@ type Factory struct {
 	lock              *hubLock // the folder's hub.lock (lock.go)
 	dir, work         string
 	git               bool
-	leftOut           []string    // what the import left out, read once at Open (importreport.go)
-	usage             usage.Index // the session files' figures (usage.go)
+	checkout          checkoutWatch // checkout.go
+	leftOut           []string      // what the import left out, read once at Open (importreport.go)
+	usage             usage.Index   // the session files' figures (usage.go)
 	usageOnce         sync.Once
 
 	// yamlMu keeps two edits of the definition (factory.yaml, a worker.md)
