@@ -30,8 +30,8 @@ items in `.rig-roll/items/`, read on Dec 23 between 09:17Z and 11:00Z.
 The 5.6 models had then run for 15 hours.
 
 - The Builder's mean cost per merged normal task is 2.96 USD on Opus 5.5
-  (88 tasks) and 5.58 USD on Opus 5.6 (27 tasks), at the same prices. On
-  those 27 tasks the Builder is 75% of the members' cost.
+  (88 tasks) and 5.54 USD on Opus 5.6 (the 31 tasks of section 6), at the
+  same prices. On those 31 tasks the Builder is 74% of the members' cost.
 - The 5.6 models print far more per call. On Opus 5.6, 30% of the
   Builder's bash results are over 12,000 characters, against 1.6% on 5.5.
   A Builder session's first 15 tool results hold a median of 222,357
@@ -221,20 +221,25 @@ fixes cost 0.59 USD.
 
 ## 6. The trial of Sonnet as the Builder
 
-It needs no build. The owner sets the Builder's model to
-`anthropic/claude-sonnet-5-6` in Settings, Members, if he can at a moment
-when no Builder is working. Running sessions change model at once, so a task in
-build at the switch counts for neither group.
+It needs no build. The owner set the Builder's model to
+`anthropic/claude-sonnet-5-6` at 11:12:10Z on Dec 23. Running sessions
+change model at once, so a task in build at a switch counts for neither
+group. T-155 was in build at this switch, and T-133 when the seat went
+from Opus 5.5 to 5.6 on Dec 22.
 
 - The Sonnet group is the next 20 normal tasks that merge with every build
-  on Sonnet.
-- The Opus group is the 27 Opus 5.6 tasks measured so far, plus the tasks
-  that merge with every build on Opus 5.6 before the switch.
+  on Sonnet. T-170 is the first one started.
+- The Opus group is closed. It is the 31 normal tasks that merged with
+  every request of the Builder on Opus 5.6. Their Builder cost per task is
+  5.54 USD in the mean and 3.99 USD in the median.
 - The rule compares the Builder's mean cost per task, Sonnet over Opus. A
   ratio under 0.68 means Sonnet is cheaper, over 1.46 that it costs more.
   In between, the trial runs for ten more Sonnet tasks; with 30 the limits
   are 0.71 and 1.41, and a ratio still in between means the trial found no
   difference it can show.
+- The limits were computed before the switch from 27 tasks, T-133 among
+  them. The closed group gives 0.69 and 1.42 for 20 tasks. The rule keeps
+  the limits the owner agreed to.
 - Reported beside it: the members' cost per task, requests per task, times
   in build (`result.visits.build`) and minutes per task.
 - The owner judges in use whether Sonnet's merged work is as good. His
@@ -244,16 +249,16 @@ build at the switch counts for neither group.
 
 With 20 tasks, a halved Builder cost shows in 91 of 100 runs, a saving of
 a third in 52, a saving of a fifth in 21. The trial has four weaknesses
-the owner knows: the Opus tasks started before the Dec 23 fixes and most
-of them before the ponytail rule (E-125); the writer and the reviewer are
-then the same model; the 20 tasks were not filed when the trial was
-agreed; and Sonnet's record as the Builder is one hour on Dec 20.
+the owner knows: 26 of the 31 Opus tasks started before the Dec 23 fixes
+and 21 before the ponytail rule (E-125); the writer and the reviewer are
+now the same model; the 20 tasks were not filed when the trial was
+agreed; and Sonnet's record as the Builder was one hour on Dec 20.
 
 The builds of sections 4 and 5 are filed when the 20th Sonnet task has
 merged, or after three days. This spec proposes that the three days count
-from the switch, and that a trial cut short is read with the limits for
-its size: 0.59 and 1.57 with 10 Sonnet tasks, 0.65 and 1.50 with 15. Under
-10 tasks it says nothing.
+from the switch, so they end at 11:12Z on Dec 26, and that a trial cut
+short is read with the limits for its size: 0.59 and 1.57 with 10 Sonnet
+tasks, 0.65 and 1.50 with 15. Under 10 tasks it says nothing.
 
 ## 7. How each is measured
 
