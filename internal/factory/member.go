@@ -654,6 +654,10 @@ func contains(list []string, s string) bool {
 	return false
 }
 
+// refreshStats asks Pi what the session has cost and how full its context
+// is, and counts what is new. The member may move on to another session
+// while Pi answers (a fresh start, a task's session), so the report is
+// booked under the session Pi names in it, not the one the member is on.
 func (m *Member) refreshStats() {
 	p := m.running()
 	if p == nil {
@@ -666,6 +670,7 @@ func (m *Member) refreshStats() {
 		return
 	}
 	var s struct {
+		SessionID    string  `json:"sessionId"`
 		Cost         float64 `json:"cost"`
 		ContextUsage *struct {
 			Tokens        *int     `json:"tokens"`
@@ -680,7 +685,11 @@ func (m *Member) refreshStats() {
 	if ms.SessionCost == nil {
 		ms.SessionCost = map[string]float64{}
 	}
-	sid := m.sess().ID
+	on := m.sess().ID
+	sid := s.SessionID
+	if sid == "" {
+		sid = on
+	}
 	if d := s.Cost - ms.SessionCost[sid]; d > 0 {
 		f.st.Spend[today()] += d
 		f.wakeScale()
@@ -697,12 +706,14 @@ func (m *Member) refreshStats() {
 			it.Cost += d
 			f.saveItem(it)
 		}
+		// Only ever up: two reports can be handled in the wrong order, and
+		// the difference must not be counted again.
+		ms.SessionCost[sid] = s.Cost
 	}
-	ms.SessionCost[sid] = s.Cost
 	f.saveState()
 	f.mu.Unlock()
 	m.mu.Lock()
-	if c := s.ContextUsage; c != nil {
+	if c := s.ContextUsage; c != nil && sid == on {
 		m.ctx.Window = c.ContextWindow
 		if c.Tokens != nil {
 			m.ctx.Tokens = *c.Tokens
