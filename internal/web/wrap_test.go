@@ -33,7 +33,7 @@ func TestALongTaskTitleWrapsInTheList(t *testing.T) {
 	js := wrapJS + fn(t, src, "listPane") + fn(t, src, "lineTag") + `
 const item = { id: 'T-9', title: long, summary: 'short', state: 'open' };
 const S = { filter: 'all', fac: null };
-const shownItems = () => [item], curOpenId = () => '', slOf = () => ['Open', '#fff', '#000'];
+const shownItems = () => [item], listFilter = () => 'all', curOpenId = () => '', slOf = () => ['Open', '#fff', '#000'];
 const newConversation = () => {}, pickItem = () => {};
 const pane = listPane({ lead: true, displayName: 'Lead' }, { color: '#fff', list: 'Tasks' });
 const title = find(pane, hasText(long));
