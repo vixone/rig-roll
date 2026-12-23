@@ -44,7 +44,10 @@ type rule struct {
 	// LingerMs keeps the turn ending for so long: a steer is refused
 	// already and a prompt still.
 	LingerMs int `json:"lingerMs,omitempty"`
-	used     bool
+	// Context makes the turn report a model call that used this many
+	// tokens and called tools, before the turn's delay.
+	Context int `json:"context,omitempty"`
+	used    bool
 }
 
 type session struct {
@@ -474,6 +477,9 @@ func turn(msg string) bool {
 		if r.Write != nil {
 			os.MkdirAll(filepath.Dir(r.Write.Path), 0o755)
 			os.WriteFile(r.Write.Path, []byte(r.Write.Text), 0o644)
+		}
+		if r.Context > 0 {
+			emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "toolUse", "usage": map[string]any{"totalTokens": r.Context}}})
 		}
 		if r.DelayMs > 0 {
 			mu.Lock()

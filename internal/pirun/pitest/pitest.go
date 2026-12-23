@@ -84,6 +84,9 @@ type Rule struct {
 	// LingerMs holds the moment at a turn's end in which Pi refuses a steer
 	// ("not running") and a prompt ("already") alike.
 	LingerMs int `json:"lingerMs,omitempty"`
+	// Context makes the turn report a model call that used this many
+	// tokens and called tools, before the turn's delay.
+	Context int `json:"context,omitempty"`
 }
 
 // Write makes the fake write a file during its turn.

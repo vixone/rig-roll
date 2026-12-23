@@ -8,11 +8,16 @@ import (
 )
 
 // TeamToolNames are the tools rig-roll's extension gives every member.
-var TeamToolNames = []string{"message_member", "ask_owner", "note_add", "note_list", "note_search", "note_remove", "send_file", "item_update", "task_create", "task_edit", "task_move", "task_list", "card_answer", "task_stop", "scale_role", "seat_remove", "log_search"}
+var TeamToolNames = []string{"message_member", "ask_owner", "note_add", "note_list", "note_search", "note_remove", "send_file", "item_update", "log_search"}
 
-// LeadToolNames are the Lead's grouped tools, on top of TeamToolNames: what
-// the owner can do on the page (internal/web/actions.go).
-var LeadToolNames = []string{"team_seat", "team_task", "team_card", "team_settings", "team_links", "team_notes", "team_read", "log_add", "skill_propose"}
+// LeadToolNames are the Lead's own tools, on top of TeamToolNames: the line
+// of tasks, and what the owner can do on the page (internal/web/actions.go).
+// The hub refuses them to every other member, and the extension registers
+// them for the Lead alone (RIGROLL_LEAD): a tool's definition is in every
+// request of a member that has it, used or not. In the team's first 175
+// Builder conversations these were about 60 % of the tool definitions and
+// were never called.
+var LeadToolNames = []string{"task_create", "task_edit", "task_move", "task_list", "card_answer", "task_stop", "scale_role", "seat_remove", "team_seat", "team_task", "team_card", "team_settings", "team_links", "team_notes", "team_read", "log_add", "skill_propose"}
 
 // ReadOnlyTools is the allowlist of a member that reads and reports.
 var ReadOnlyTools = []string{"read", "grep", "find", "ls"}

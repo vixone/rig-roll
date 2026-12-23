@@ -17,6 +17,7 @@ import (
 	"rigroll/internal/ofs"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
+	"rigroll/internal/usage"
 	"rigroll/internal/worktree"
 )
 
@@ -262,7 +263,9 @@ type Factory struct {
 	lock              *hubLock // the folder's hub.lock (lock.go)
 	dir, work         string
 	git               bool
-	leftOut           []string // what the import left out, read once at Open (importreport.go)
+	leftOut           []string    // what the import left out, read once at Open (importreport.go)
+	usage             usage.Index // the session files' figures (usage.go)
+	usageOnce         sync.Once
 
 	// yamlMu keeps two edits of the definition (factory.yaml, a worker.md)
 	// from overwriting each other; it is taken before mu.
