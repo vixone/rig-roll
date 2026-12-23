@@ -178,8 +178,8 @@ has, the proof, the age limit and the home board. This is a change to rule
 ### 2.3 Backlog
 
 Built in T-147 on the lanes of L1, before L2 and L6; what was built is in
-the hub design, §4.3. Not built: backlog → blocked, how old a text is (S7)
-and the weekly look (S5).
+the hub design, §4.3. How old a text is (S7) and the weekly look (S5) came
+with T-160. Not built: backlog → blocked.
 
 - A task in `backlog` never starts by itself. Only the owner (page) or the
   Lead (`task_move` with a lane, the weekly look of §5) moves it to
@@ -432,16 +432,15 @@ tasks/T-87". When that copy's turn ends, the task's own sweep runs
 | S2 | An answer comes after the task moved (§9 b) | `Gen` noted before every wait and compared after | rig-roll | Dropped, one line in the moves log | Any answer from an older `Gen` |
 | S3 | The page shows an old board | Each item event carries a list number, one up per item event of the team; the page also re-reads after a reset or 60 s hidden. A hand move carries the lane it saw (§9 d). | the page; the server | A missing number: the page reads the whole list again. A move whose lane is not the task's now is refused and changes nothing. | 1 missing number; 60 s hidden |
 | S4 | A task sits long in one lane | `LaneAt` against the limit of its lane kind; its age is on every card | rig-roll tells, once per stay | Past the limit the age turns amber. Owner's lanes (owner, merging with a card): one count in the top bar, "3 tasks waited on you over 7 days". Others: listed in the Lead's weekly look. `Item.AgeTold` = the `LaneAt` it was told for, so once. | waiting 3 days; blocked 14 days; a work lane 24 h; lead 1 h; owner 7 days; merging 45 minutes (T-127: a task not moving there, with no card, has its check run again after 2 min; still not moving 10 min after that, or a merge card unanswered 10 min in auto mode, or 45 min in the lane: one Lead turn of kind `stuck`, once per stay by `AgeTold`; with auto mode off the card counts toward "Waiting on you" and no turn is made); stopped 30 days (then the branches card); backlog: S5 |
-| S5 | A backlog task older than 30 days | Weekly: `LaneAt` (or `KeptAt`) older than 30 days | the Lead | One Lead turn for all of them together, the weekly look: per task keep, start or close. Keep sets `KeptAt`; start moves to waiting; close moves to done. A line it does not answer counts as keep. A team with no Lead gets one owner card instead. | 30 days; at most one turn a week |
+| S5 | A backlog task older than 30 days | Weekly: `LaneAt` (or `Kept.At`) older than 30 days | the Lead | One Lead turn for all of them together, the weekly look: per task keep, start or close. Keep sets `Kept.At`; start moves to waiting; close moves to done. A line it does not answer counts as keep. A team with no Lead gets one owner card instead. Built in T-160 (stale.go) with T-164's question and answer lines; what T-164's turn asks is left out. | 30 days; at most one turn a week |
 | S6 | A branch behind its base | At each stage start, and before the review and the merge card (T-71's `syncBase`) | rig-roll | Base merged into the branch; a clash goes to the Builder (T-71) | 0 commits behind at the merge card; at a stage start, behind by 50 commits, by 3 days, or on a file the branch changed |
-| S7 | A task text written before the code changed | When it leaves waiting: `Item.FiledAt` (the base's head when it was filed or last edited) against the base now | the Lead, in the brief or size turn it already gets | The turn says "Since this task was written, T-89 (Lanes L1) and T-92 were merged. Check the request still fits; task_edit it if not." No Lead: the first stage's prompt gets the line. Backlog cards show "written 41 days ago, 12 merges since". | Any merge since it was filed |
+| S7 | A task text written before the code changed | When it leaves waiting: when its request was written or last changed (`Item.Created`, `Item.Edits`) against when each task was merged; no `FiledAt` is saved, so older tasks work too (T-160) | the Lead, in the brief or size turn it already gets | The turn says "Since this task was written, T-89 (Lanes L1) and T-92 were merged. Check that the request still fits." What does not fit goes into the criteria, since the request is locked by then. No Lead: the first stage's prompt gets the line. Backlog cards show "written 41 days ago, 12 merges since". | Any merge since it was filed |
 | S8 | Saved state after a restart (§9 l) | At open: format check, damaged files, then every task seated from its lane and one watchdog pass | rig-roll | Repairs as S1; a damaged file goes to the owner (§3.2); `LeadCut` told once (T-70) | One pass before any task starts |
 | S9 | A task it needs was stopped (§5) | Watchdog on blocked tasks | the Lead | `LaneWhy` "T-a was stopped"; a note rides on the Lead's next turn, or the weekly look if none comes in 7 days | Once per task and need |
 
 Notes for the Lead (S4, S9) do not make a turn of their own: they wait in
 state.json and are put at the head of the Lead's next turn, whatever its
-kind. (`queueLeadNote` today makes a turn per note; build W1 changes that
-for these notes.)
+kind (`State.NotesTold`; built in T-152, the 7 days in T-160).
 
 **Lead turns a week for a team with 50 backlog tasks: at most one**, the
 weekly look, asked 7 days after the last one when the Lead is free, and
@@ -506,7 +505,7 @@ end), each card with its team. It reads the hub's own list and events.
 | **L4** Needs | As the lanes spec; S9's note rides on the next turn. | L2 | As the lanes spec; S9 told once. |
 | **T1** Tidy | Built in T-156 (hub design §4.9; it says where the build differs: git's records are forgotten one by one, not with `prune`). §4: `owns`, `tidy`, every rule of §4.2, the branches card (owner only), the stop that drops the worktree (I6), the shared folder detached (I23), Settings Tidy and its calls and Lead verbs, the tidy log. | F1, L2 | Every row of §4.2 has a test named after it; a sweep killed halfway finishes on the next; a folder with a working copy is kept and listed, then removed when the turn ends; `git branch -d` refusing keeps the branch; the branches card is never answered by the Lead; tidy twice in a row removes nothing the second time; T-87's case (stopped while running) leaves no folder. |
 | **A1** Archive | §3.5, format 5; sessions with the archive (I10–I12). | T1 | A done task 31 days old is archived with its work items and not loaded; a list with older tasks, a search and a message to it read it; Reopen moves it back; ids are not reused. |
-| **W1** Stale rules | §5: S4 ages and limits, S5 the weekly look, S6 at stage start, S7 `FiledAt` and the line, notes riding on the next turn. | L7, L3, T1 | One per row of §5 (named after the row); a team with 50 backlog tasks gets one Lead turn in a simulated week and none in a quiet one; told once per stay. |
+| **W1** Stale rules | §5: S4 ages and limits, S5 the weekly look, S6 at stage start, S7 and its line, notes riding on the next turn. | L7, L3, T1 | One per row of §5 (named after the row); a team with 50 backlog tasks gets one Lead turn in a simulated week and none in a quiet one; told once per stay. |
 | **W2** Board in step | The list number on item events (S3), the 60 s re-read, the age in amber, Backlog first and the stage lanes (no page change beyond the age colour). | T-99, L2, W1 | A dropped item event makes the page re-read the list; a drag from an old board is refused with the lane it is in now. |
 | **Later** | The home-page board over all teams (§6). | W2 | — |
 

@@ -1255,6 +1255,12 @@ function ownerSign(f) {
   const who = f.pillMember || lead(), text = f.pill;
   return h('button', { class: 'hv ellip', id: 'owner-sign', title: 'Open ' + f.pillItem, onclick: () => openItem(who, f.pillItem), style: 'max-width: 360px; height: 30px; padding: 0 12px; border: 1px solid rgba(251,191,36,.45); border-radius: 999px; font-size: 13px; font-weight: 600; color: #FBBF24; background: rgba(251,191,36,.12); font-family: inherit; cursor: pointer' }, text);
 }
+// lateSign counts the tasks that waited long on the owner, in the server's
+// words, and opens the board; it shows beside ownerSign, or alone.
+function lateSign(f) {
+  if (!f || !f.lateLine) return null;
+  return h('button', { class: 'hv ellip', id: 'late-sign', title: f.lateLine + '. Open the board', onclick: () => setMode('board'), style: 'max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FBBF24; background: rgba(251,191,36,.12); font-family: inherit; cursor: pointer' }, f.lateLine);
+}
 function openItem(member, item) { showColumns(); S.reveal = item; S.open[member] = item; pickMember(member); }
 // pickMember chooses a member. On the Board it goes to the Tasks view with
 // that member, closing the board's panel and question; Back returns to it.
@@ -1925,9 +1931,10 @@ function viewFactory() {
       viewSwitch(),
       h('div', { style: 'flex: 1' }),
       // The right side keeps what needs the owner or costs him: the waiting
-      // sign (T-86) first, then the held line, Auto, the money, Update
+      // sign (T-86) first, then the count of old ones, the held line, Auto, the money, Update
       // and Settings.
       ownerSign(f),
+      lateSign(f),
       scaleShown(f.scaling) ? h('button', { class: 'hv ellip', id: 'scale-sign', title: f.scaling.hint, 'aria-label': f.scaling.text + ' ' + f.scaling.hint, onclick: () => openSettings('scale'), style: SIGN_FLEX + 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; ' + signStyle(f.scaling.state) },
         h('span', { class: 'ellip', style: 'display: block; max-width: 336px' }, f.scaling.text)) : null,
       f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => openItem(heldWho, f.heldItem) : null, style: SIGN_FLEX + 'height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); font-family: inherit; cursor: ' + (f.heldItem ? 'pointer' : 'default') },
@@ -2055,17 +2062,22 @@ function boardCard(c, now, late) {
   const waits = boardWaits(c);
   const amber = pastLate(c.since, now, late);
   const open = () => openBoardChat(c);
+  const span = (ms) => ageText(new Date(now - ms).toISOString(), now).replace(' here', '');
+  const past = amber ? span(late * 60000) : '';
+  // In the Backlog: how old its request is, and what was merged since.
+  const wrote = Date.parse(c.written || ''), old = isNaN(wrote) ? '' : span(Math.max(0, now - wrote));
   return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : ''), tabindex: '0', 'data-card': c.id, 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
     onclick: open, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target === ev.currentTarget) { ev.preventDefault(); open(); } } },
     h('div', { class: 'brow' },
       h('span', { class: 'mono', style: 'color: #E6EBF4; font-weight: 500' }, c.id),
-      h('span', { class: 'bage' + (amber ? ' late' : ''), title: amber ? 'Past ' + late + ' min in this lane' : null }, ageText(c.since, now))),
+      h('span', { class: 'bage' + (amber ? ' late' : ''), title: amber ? 'Past ' + past + ' in this lane' : null }, ageText(c.since, now))),
     (c.mayGo || []).length ? moveMenu(c) : null,
     h('h3', { class: 'btitle' }, c.title),
     h('p', { class: 'bwho' }, h('i', { class: 'bdot', style: 'background: ' + ownerColor(c.ownerRole) + (c.ownerRole === 'you' ? '; border-radius: 50%' : '') }), c.owner),
     why ? h('p', { class: 'bwhy' }, why) : null,
+    old ? h('p', { class: 'bwhy bwritten' }, 'Written ' + old + (old === 'just now' ? '' : ' ago') + (c.merges ? ', ' + c.merges + (c.merges === 1 ? ' merge' : ' merges') + ' since' : '')) : null,
     needs.length ? needPills(needs) : null,
-    amber ? h('p', { class: 'blate' }, ageText(c.since, now) + ', past ' + late + ' min') : null);
+    amber ? h('p', { class: 'blate' }, ageText(c.since, now) + ', past ' + past) : null);
 }
 function boardLane(col, now) {
   const rail = col.fold, open = !rail || !!S.boardUnfold[col.id];
@@ -2358,11 +2370,11 @@ function centrePane(mem, lk) {
               h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
                 h('button', { class: 'yes', onclick: () => { if (dec.kind === 'merge' && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes'); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: none; background: #4ADE80; color: #06240F; font-weight: 600' }, 'Yes'),
                 h('button', { class: 'no', onclick: () => answer(dec.id, 'no', dec.kind === 'retro' ? noReason(dec.id) : ''), style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600' }, 'No'),
-                dec.kind === 'retro' ? null : h('button', { class: 'hv', onclick: () => { S.otherOpen = !S.otherOpen; render(); setTimeout(() => { const el = document.getElementById('other-answer'); if (el) el.focus(); }, 0); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600' }, 'Other')),
+                dec.kind === 'retro' || dec.kind === 'look' ? null : h('button', { class: 'hv', onclick: () => { S.otherOpen = !S.otherOpen; render(); setTimeout(() => { const el = document.getElementById('other-answer'); if (el) el.focus(); }, 0); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600' }, 'Other')),
               dec.kind === 'retro' ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
                 h('label', { for: 'no-reason', style: 'font-size: 13px; color: #9AA6BA' }, 'If No: why? Optional; it goes in the decisions log, and later retros are told.'),
                 h('input', { id: 'no-reason', value: noReason(dec.id), oninput: (ev) => { S.noText = { id: dec.id, text: ev.target.value }; }, placeholder: 'The reason for a No', style: 'width: 100%; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' })) : null,
-              S.otherOpen && dec.kind !== 'retro' ? h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+              S.otherOpen && dec.kind !== 'retro' && dec.kind !== 'look' ? h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
                 h('label', { for: 'other-answer', class: 'sr' }, 'Your answer'),
                 h('input', { id: 'other-answer', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: dec.kind === 'link' ? 'A note to send along with it' : dec.kind === 'branches' ? 'keep T-4, T-9 (the others are deleted)' : 'Say what you want instead', style: 'flex: 1 1 240px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
                 h('button', { class: 'pri', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Send answer')) : null)
@@ -2406,7 +2418,7 @@ function criteriaBox(key, cs, marks) {
 function decHead(dec, pending, nameOf) {
   const onLead = pending && dec.to === 'lead';
   if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on the Lead' : '');
-  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : '';
+  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : '';
   if (onLead) return (what || 'Decision') + ', waiting on the Lead';
   if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by the Lead';
   return what || 'Decision for you';
