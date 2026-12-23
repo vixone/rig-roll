@@ -497,7 +497,7 @@ function applyValue(n) {
 const S = {
   view: 'home', fid: '', m: '', open: {},
   hub: null, fac: null, items: {}, feeds: {}, partial: {}, models: null,
-  homeFilter: 'all', homeQuery: '', filter: '', opened: '', mode: 'tasks',
+  homeFilter: 'all', homeQuery: '', filter: '', mode: 'tasks',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
@@ -736,10 +736,11 @@ function readAddress() {
     S.view = 'factory'; const fid = decodeURIComponent(mm[1]);
     const other = fid !== S.fid;
     if (other) { S.fac = null; S.items = {}; S.open = {}; }
-    if (other || (q.get('m') || S.m) !== S.m) S.filter = '';
-    S.opened = q.get('open') || '';
+    const open = q.get('open') || '';
+    if (other || (!open && (q.get('m') || S.m) !== S.m)) S.filter = '';
+    S.reveal = open;
     S.fid = fid; S.m = q.get('m') || S.m;
-    if (q.get('open')) { S.open[S.m] = q.get('open'); }
+    if (open) S.open[S.m] = open;
     S.mode = viewOf(q.get('view')); S.moreOpen = false;
     if (other) S.an = null;
     if (S.mode === 'analytics') { const A = an(); A.seat = q.get('seat') || ''; A.conv = (A.seat && q.get('conv')) || ''; A.req = A.conv && Number(q.get('req')) > 0 ? Number(q.get('req')) - 1 : null; }
@@ -769,11 +770,11 @@ function enter() {
 }
 function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
-  if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; S.an = null; if (S.modal === 'skill') { S.sk = null; S.modal = null; } }
-  S.view = 'factory'; S.fid = id; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.filter = ''; S.otherOpen = false;
+  if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; S.an = null; S.filter = ''; if (S.modal === 'skill') { S.sk = null; S.modal = null; } }
+  S.view = 'factory'; S.fid = id; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; if (!open) S.filter = ''; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows all three
   // columns, so its card can be answered; a factory alone keeps the layout.
-  S.reveal = S.opened = open || '';
+  S.reveal = open || '';
   if (open) { showColumns(); if (!m) m = hubLead(id); }
   if (open && m) { S.m = m; S.open[m] = open; }
   syncAddress(true); enter();
@@ -935,12 +936,14 @@ async function send(mode) {
   const about = reply ? openId : '';
   const isNew = reply && !openId && mem.lead;
   if (reply && !openId && !mem.lead) return;
+  const later = isNew && S.later; // S.later is cleared once it is sent
   S.sending = true; render();
   try {
-    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, later: isNew && S.later, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
+    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, later, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
     S.drafts[key] = ''; S.atts[key] = []; if (isNew) S.later = false;
     const el = document.getElementById(reply ? 'reply' : 'say'); if (el) { el.value = ''; }
-    if (r && r.item) { S.open[S.m] = S.opened = r.item; if (S.filter !== 'all') S.filter = ''; loadItem(r.item); syncAddress(); }
+    // A new task: a pressed pill stays if it holds it, else Open.
+    if (r && r.item) { S.open[S.m] = S.reveal = r.item; if (S.filter !== 'all' && !(later && S.filter === 'backlog')) S.filter = ''; loadItem(r.item); syncAddress(); }
     loadFactory();
   } catch (e) { toast(e.message); }
   S.sending = false; render();
@@ -1285,11 +1288,13 @@ function lateSign(f) {
   if (!f || !f.lateLine) return null;
   return h('button', { class: 'hv ellip', id: 'late-sign', title: f.lateLine + '. Open the board', onclick: () => setMode('board'), style: 'max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FBBF24; background: rgba(251,191,36,.12); font-family: inherit; cursor: pointer' }, f.lateLine);
 }
-function openItem(member, item) { showColumns(); S.reveal = item; S.open[member] = item; pickMember(member); S.opened = item; }
+// openItem opens a task, also from another member's list: the pill stays.
+function openItem(member, item) { const filter = S.filter; showColumns(); S.reveal = item; S.open[member] = item; pickMember(member); S.filter = filter; }
 // pickMember chooses a member. On the Board it goes to the Tasks view with
 // that member, closing the board's panel and question; Back returns to it.
-function pickMember(name) { if (name !== S.m && promptKeep()) return; const fromBoard = S.mode === 'board'; if (fromBoard) { S.mode = 'tasks'; S.boardOpen = ''; S.boardAsk = null; } S.toBottom = true; S.m = name; S.moreOpen = false; S.filter = ''; if (!fromBoard) S.opened = ''; S.otherOpen = false; S.edit = null; if (S.open[name] === undefined) { const f = firstShown(name); if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(fromBoard); render(); }
-function pickItem(id) { S.toBottom = true; S.open[S.m] = S.opened = id; S.otherOpen = false; S.edit = null; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
+// Choosing a member presses Open.
+function pickMember(name) { if (name !== S.m && promptKeep()) return; const fromBoard = S.mode === 'board'; if (fromBoard) { S.mode = 'tasks'; S.boardOpen = ''; S.boardAsk = null; } S.toBottom = true; S.m = name; S.moreOpen = false; S.filter = ''; S.otherOpen = false; S.edit = null; if (S.open[name] === undefined) { const f = firstShown(name); if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(fromBoard); render(); }
+function pickItem(id) { S.toBottom = true; S.open[S.m] = S.reveal = id; S.otherOpen = false; S.edit = null; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
 
 // ---------- hotkeys ----------
 document.addEventListener('keydown', (ev) => {
@@ -1884,14 +1889,6 @@ function listFilter() { const f = S.filter || 'open'; return f === 'backlog' && 
 // openHolds says whether Open shows a task: every unfinished one, so also
 // those waiting on a decision, but not the Backlog's.
 function openHolds(it) { return it.state !== 'done' && it.phase !== 'backlog'; }
-// findOpened moves the list to All when the task the owner just opened is not
-// in Open. It waits for a task that has not loaded yet; a pressed pill stays.
-function findOpened() {
-  const it = S.opened && itemsOf(S.m).find((x) => x.id === S.opened);
-  if (!it) return;
-  S.opened = '';
-  if (!S.filter && !openHolds(it)) { S.filter = 'all'; S.reveal = it.id; }
-}
 // firstShown is the task a member's tab opens with: the first one in Open,
 // else its newest.
 function firstShown(m) { return lineOrder(itemsOf(m).filter(openHolds))[0] || itemsOf(m)[0]; }
@@ -2145,7 +2142,7 @@ function openBoardChat(c) {
   let who = lead();
   const m = members().find((x) => !x.lead && (x.copies || []).some((k) => k.task === c.id && k.status === 'working'));
   if (m) { who = m.name; if ((m.copies || []).length > 1) S.copySel[who] = m.copies.find((k) => k.task === c.id).name; }
-  S.boardOpen = c.id; S.m = who; S.open[lead()] = S.opened = c.id; S.toBottom = true; S.moreOpen = false;
+  S.boardOpen = c.id; S.m = who; S.open[lead()] = S.reveal = c.id; S.toBottom = true; S.moreOpen = false;
   if (!S.items[c.id]) loadItem(c.id);
   syncAddress(); render();
 }
@@ -2356,7 +2353,6 @@ function olderPart(row) {
       : [O.items.map(row), O.total > O.items.length ? quiet('and ' + (O.total - O.items.length) + ' more: search to find one.') : null]);
 }
 function listPane(mem, lk) {
-  findOpened();
   const shown = shownItems(), openId = curOpenId(), filter = listFilter();
   // Tasks done long ago are in the archive: Done shows them on request.
   const older = filter === 'done' && mem.lead && S.fac && S.fac.older;
@@ -2430,7 +2426,7 @@ function centrePane(mem, lk) {
               h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, it.id),
               h('span', { style: 'font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0]),
               people.map((p) => { const m = members().find((x) => x.name === p); const l = m ? memberLook(m) : { color: '#9AA6BA', tint: 'transparent' }; return h('span', { class: 'mono', style: 'font-size: 11px; padding: 2px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, nameOf(p)); }),
-              it.parent ? h('button', { class: 'hv', onclick: () => { const lead = members().find((x) => x.lead); if (lead) { if (S.m !== lead.name) S.filter = ''; S.m = lead.name; pickItem(it.parent); } }, style: 'height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, 'Part of ' + it.parent) : null,
+              it.parent ? h('button', { class: 'hv', onclick: () => { const lead = members().find((x) => x.lead); if (lead) { S.m = lead.name; pickItem(it.parent); } }, style: 'height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, 'Part of ' + it.parent) : null,
               h('div', { style: 'flex: 1' }),
               moves.first ? moveBtn('Run next', 'Put this task first in line', 'first') : null,
               moves.up ? moveBtn('Move up', 'Put this task before ' + moves.up, 'before', moves.up) : null,
