@@ -2036,17 +2036,17 @@ the line.
 and Yes on a fold card move a seat's folder, notes, logs and state record to
 `.rig-roll/retired/<name>/` with `removed.json`, which lists the files moved
 and when. A second removal under the same name goes to `<name>~2`, and so on.
-Settings, Members lists these seats under "Removed seats", each with its
-date and Put back (`POST /api/f/{id}/retired/{folder}`); without any, the
-part is not there. The Lead has `team_seat` with action `put_back`, with a
+Only the Lead brings a seat back: `team_seat` with action `put_back`, with a
 reason and only when the owner asks; `team_read` lists the folders under
-`removed`.
+`removed`. The page has no list, button or route for it, and the question
+"Remove this seat" asks says the files are kept and the Lead can bring the
+seat back.
 
 Put back moves the files back and reads the definition again: the seat has
 its notes, prompt, model, bounds, chat and logs, and is idle. Logs go back to
 `logs/agents/`; those of a seat removed before logs were kept by month get the
 month they were last written in, with a number when that name is taken. The
-blueprint does not change, and the page says so: no stage names the seat, so it
+blueprint does not change, and the result says so: no stage names the seat, so it
 works only when someone writes to it. A count fixed by hand before the removal
 is not restored. Notes that had joined another seat's stay there too, and do
 not join twice if the seat is removed again; after a fold the other seat also

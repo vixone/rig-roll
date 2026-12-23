@@ -28,7 +28,7 @@ var seatMoves sync.Mutex
 // fail.
 var renameSeat = os.Rename
 
-// RemovedSeat is one removed seat, as Settings, Members lists it.
+// RemovedSeat is one removed seat, as team_read lists it.
 type RemovedSeat struct {
 	Folder      string `json:"folder"` // under .rig-roll/retired/
 	Name        string `json:"name"`   // the seat's name in the team

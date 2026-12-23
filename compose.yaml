@@ -5,6 +5,8 @@
 #                   of your computer (C:\code, ~/code), or by default the
 #                   named volume "projects".
 # RIGROLL_PORT      the port on your computer (default 4600).
+# RIGROLL_MOCK_PORTS  the ports design mocks are shown on (default 4610-4617,
+#                   two per mock), published on 127.0.0.1 only.
 # RIGROLL_PACKAGES  Debian packages your projects need, installed when the
 #                   image is built.
 # RIGROLL_SETUP     a command run in the container at each start, for tools
@@ -19,10 +21,12 @@ services:
         GID: ${RIGROLL_GID:-1000}
         RIGROLL_PACKAGES: ${RIGROLL_PACKAGES:-}
     image: rig-roll:local
-    # Only this computer reaches the page: the port is published on
-    # 127.0.0.1, and rig-roll answers only for that address.
+    # Only this computer reaches the page and the mocks: the ports are
+    # published on 127.0.0.1, and rig-roll answers only for those addresses.
+    # A mock's ports have the same numbers inside and outside.
     ports:
       - "127.0.0.1:${RIGROLL_PORT:-4600}:4600"
+      - "127.0.0.1:${RIGROLL_MOCK_PORTS:-4610-4617}:${RIGROLL_MOCK_PORTS:-4610-4617}"
     command: ["serve", "--listen", "0.0.0.0:4600", "--allow-host", "127.0.0.1:${RIGROLL_PORT:-4600}"]
     environment:
       # A provider key, if you sign in that way: set it in your shell or in
@@ -34,6 +38,7 @@ services:
       - RIGROLL_GIT_NAME
       - RIGROLL_GIT_EMAIL
       - RIGROLL_SETUP
+      - RIGROLL_MOCK_PORTS=${RIGROLL_MOCK_PORTS:-4610-4617}
     volumes:
       # What members and RIGROLL_SETUP install for themselves.
       - home:/home/rigroll

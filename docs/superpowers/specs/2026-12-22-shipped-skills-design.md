@@ -287,6 +287,13 @@ Where this part and §4 and §5 point 4 differ, this part holds.
   card to the owner, in auto mode too. Remove is the owner's alone.
 - In Docker the packages are in the volume `state`, and `~/.impeccable`, where
   impeccable's engine goes, is the volume `impeccable`.
+- In Docker mocks use fixed ports with the same numbers inside and outside,
+  published on the computer's 127.0.0.1 only (`RIGROLL_MOCK_PORTS`, default
+  4610-4617; two per mock, shared by all teams). The mock site listens in the
+  container as it would outside. impeccable's helper is started on the second
+  port and reached through a proxy of rig-roll's that takes only the helper's
+  own names and the mock page's Origin. rig-roll opens no tab: the Lead gives
+  the link.
 - A later rig-roll that fixes a newer version has no update button: Remove,
   then Install.
 

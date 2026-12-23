@@ -1055,10 +1055,6 @@ async function removeSeat(mem) {
   try { const out = await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name)); toast((out && out.result) || (mem.displayName + ' is removed.'), true); loadFactory(); if (S.scale) loadScale(); }
   catch (e) { toast(e.message); }
 }
-async function putBackSeat(r) {
-  try { const out = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/retired/' + encodeURIComponent(r.folder)); toast((out && out.result) || (r.displayName + ' is back.'), true); loadFactory(); if (S.scale) loadScale(); }
-  catch (e) { toast(e.message); loadFactory(); }
-}
 async function sendNow(wait, copy) {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/waiting/' + encodeURIComponent(wait) + '/now', { copy }); loadFactory(); }
   catch (e) { toast(e.message); loadFactory(); }
@@ -2720,7 +2716,7 @@ function offText(m) { return 'Off: fixed at 0 copies by ' + (m.pin && m.pin.by =
 function removeSeatText(m) {
   return 'Remove ' + m.displayName + '? Its copies stop and its tab goes away. ' +
     (m.nearOf ? 'Its notes are added to ' + m.nearOf + "'s notes. " : 'Its notes are kept in the retired folder. ') +
-    'Its files move to .rig-roll/retired/' + m.name + '/; you can put it back under Removed seats, here in Members.';
+    'Its files move to .rig-roll/retired/' + m.name + '/ and are kept; the Lead can bring the seat back when you ask.';
 }
 // One copy's chip: "Builder-2 · T-31 build", or its state when it has no
 // task. A copy rig-roll started is ready even before its Pi runs (Pi starts
@@ -3826,19 +3822,7 @@ function setMembers() {
         h('div', { class: 'mrow mhead', style: 'padding-top: 8px; padding-bottom: 8px; font-size: 12px; color: #9AA6BA' }, ['Member', 'Model', 'Thinking', 'Copies'].map((x) => h('span', null, x))),
         ms.map(row)),
       h('span', { style: SET_HELP }, models === null ? 'Asking Pi which models it can reach…' : 'The models are the ones Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.')),
-    removedSeats(),
     fallbackRows());
-}
-// removedSeats is Members' list of the seats taken out of the team, each
-// with Put back; there is no such part when none was removed.
-function removedSeats() {
-  const rs = (S.fac && S.fac.removed) || [];
-  if (!rs.length) return null;
-  return h('div', { id: 'removed-seats', style: 'display: flex; flex-direction: column; gap: 8px' },
-    setHead('Removed seats', 'Put back brings a seat back as it was, with its notes, logs, model and bounds. It gets no stage in the blueprint, so it has work only when someone writes to it, until a stage names it.'),
-    h('div', { class: 'sgrp' }, rs.map((r) => setRow({ cls: 'removed-row', label: r.displayName,
-      help: (r.at ? 'Removed ' + new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' · ' : '') + '.rig-roll/retired/' + r.folder + '/',
-      ctl: h('button', { class: 'hv', type: 'button', onclick: () => putBackSeat(r), 'aria-label': 'Put ' + r.displayName + ' (' + r.folder + ') back in the team', style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; white-space: nowrap' }, 'Put back') }))));
 }
 // fallbackUse is what rig-roll last learned of a model's own usage limit,
 // in words.
@@ -5070,7 +5054,7 @@ function rebuildWaits(a) {
 // says so in these words.
 const DOCKER_UPDATE = 'Update by rebuilding the image: git pull, then docker compose up --build';
 const DOCKER_REVEAL = 'Show in folder does not work inside Docker. Open the project folder on your computer.';
-const DOCKER_BROWSER = 'rig-roll runs inside Docker, so it cannot open a browser for you. Open the addresses members give you in your own browser; of the container, only this page\'s address reaches it.';
+const DOCKER_BROWSER = 'rig-roll runs inside Docker, so it cannot open a browser for you. Open the addresses members give you in your own browser: design mocks open there, other pages served inside the container do not.';
 // imageButton stands for Rebuild in a container that has no rig-roll
 // source: updating there means rebuilding the image.
 function imageButton() {
