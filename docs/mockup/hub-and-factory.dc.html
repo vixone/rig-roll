@@ -298,10 +298,10 @@ Models
 <section style="flex: 0 0 44px"><button style="writing-mode: vertical-rl; width: 44px; min-height: 190px; border: 1px solid #232C3D; border-radius: 8px; background: #0E131D; color: #9AA6BA">Backlog 7</button></section>
 <section style="flex: 1 1 140px; min-width: 140px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between">Waiting to start <span style="color: #9AA6BA; font-weight: 400">1</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">rig-roll starts it</p>
 <article style="background: #121925; border: 1px solid #232C3D; border-radius: 8px; padding: 8px 10px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-12</span><span>4 min here</span></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">A setting for how many tasks may be open</h3><p style="margin: 0; font-size: 12px">rig-roll</p><p style="margin: 3px 0 0; font-size: 12px; color: #9AA6BA">Waiting for a free Analyst</p></article></section>
-<!-- Blocked (T-152, lanes L4): a task waits here for the tasks it needs and goes to Waiting by itself once all of them are merged. One pill per needed task with the lane it is in now: green once merged, amber when it was stopped or ended without a merge (then a line says so, and the Lead is told once). The open task shows the same pills under its title. Its Edit form has a third field under the text, "Needs: tasks that must be merged before this one starts" (T-9, T-12); a wrong id or a circle is refused and the form stays open. -->
+<!-- Blocked (T-152, lanes L4): a task waits here for the tasks it needs and goes to Waiting by itself once all of them are merged. One checklist says what a card waits for (T-198): "Waits for 1 of 2", the open tasks first with a ring, blue number and lane, then the merged ones grey with a tick; one stopped or ended without a merge is amber, with a line saying what to do (the Lead is told once). A merge wait uses the same list, its heading saying why. A click on an open number marks and shows that card. The open task shows the list under its title with every need. Its Edit form has a third field under the text, "Needs: tasks that must be merged before this one starts" (T-9, T-12); a wrong id or a circle is refused and the form stays open. -->
 <section style="flex: 1 1 140px; min-width: 140px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between">Blocked <span style="color: #9AA6BA; font-weight: 400">2</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">rig-roll, after a merge</p>
-<article style="background: #121925; border: 1px solid #232C3D; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-18</span><span>9 min here</span></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">Tags in the search</h3><p style="margin: 0; font-size: 12px">rig-roll</p><p style="margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 11px"><span style="padding: 1px 7px; border-radius: 9px; border: 1px solid rgba(74,222,128,.4); background: rgba(74,222,128,.08); color: #4ADE80">Needs T-11 (Done)</span><span style="padding: 1px 7px; border-radius: 9px; border: 1px solid rgba(125,183,255,.4); background: rgba(125,183,255,.08); color: #7DB7FF">Needs T-14 (Build)</span></p></article>
-<article style="background: #121925; border: 1px solid #232C3D; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-19</span><span>1 h here</span></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">Export the tags</h3><p style="margin: 0; font-size: 12px">rig-roll</p><p style="margin: 3px 0 0; font-size: 12px; color: #9AA6BA">T-10 was stopped. Blocked: it needs T-10 merged first.</p><p style="margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 11px"><span style="padding: 1px 7px; border-radius: 9px; border: 1px solid rgba(251,191,36,.4); background: rgba(251,191,36,.08); color: #FBBF24">Needs T-10 (Stopped)</span></p></article></section>
+<article style="background: #121925; border: 1px solid #232C3D; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-18</span><span>9 min here</span></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">Tags in the search</h3><p style="margin: 0; font-size: 12px">rig-roll</p><div style="margin-top: 9px; padding-top: 8px; border-top: 1px solid #232C3D; font-size: 12px; color: #9AA6BA"><p style="margin: 0 0 4px">Waits for 1 of 2</p><ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px"><li><span style="color: #7DB7FF">○ T-14</span> in Build</li><li>✓ T-11 merged</li></ul></div></article>
+<article style="background: #121925; border: 1px solid #232C3D; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-19</span><span>1 h here</span></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">Export the tags</h3><p style="margin: 0; font-size: 12px">rig-roll</p><p style="margin: 3px 0 0; font-size: 12px; color: #9AA6BA">T-10 was stopped. Blocked: it needs T-10 merged first.</p><div style="margin-top: 9px; padding-top: 8px; border-top: 1px solid #232C3D; font-size: 12px; color: #9AA6BA"><p style="margin: 0 0 4px">Waits for 1 of 1</p><ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px"><li style="color: #FBBF24">○ T-10 stopped</li></ul><p style="margin: 6px 0 0; color: #FBBF24">It will not merge by itself. Reopen it, or change what this task waits for.</p></div></article></section>
 <section style="flex: 1 1 140px; min-width: 140px"><h2 style="margin: 0; font-size: 13px; display: flex; justify-content: space-between">Build <span style="color: #9AA6BA; font-weight: 400">1</span></h2><p style="margin: 2px 0 10px; font-size: 12px; color: #9AA6BA">The Builder <span style="color: #FCD34D">· 1 waits on you</span></p>
 <article style="background: #121925; border: 1px solid rgba(251,191,36,.55); border-radius: 8px; padding: 8px 10px"><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6BA"><span style="color: #E6EBF4">T-14</span><select aria-label="Move T-14 to another lane" style="height: 22px; font-size: 11px"><option>Move to</option><option>Understand</option><option>Review</option><option>Waiting on the Lead</option><option>Waiting on you</option><option>Merging and check</option><option>Stopped</option></select></div><h3 style="margin: 2px 0 8px; font-size: 13px; font-weight: 500">Hello command</h3><p style="margin: 0; font-size: 12px">Builder-1</p><p style="margin: 3px 0 0; font-size: 12px; color: #9AA6BA">Builder-1 asks: which flag name?</p></article></section>
 <!-- Merging (T-126): tasks waiting to merge are checked together, once, on the base with all their branches merged in, in the line's order. Each card reads "Checked together with T-a, T-b." while that check runs; then each gets its own merge card with the shared result and they merge in the line's order. A branch that clashes in the candidate leaves it and goes on alone after the others; a red shared check makes each go on its own, one at a time. -->
@@ -761,10 +761,19 @@ Stop
 <sc-for list="{{ propRoles }}" as="pr" hint-placeholder-count="3">
 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
 <span style="flex: 0 0 110px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 3px 8px; border-radius: 5px; color: {{ pr.color }}; background: {{ pr.tint }}">{{ pr.name }}</span></span>
-<span style="flex: 1; min-width: 0; font-size: 13px; color: #C3CCDA">{{ pr.what }}</span>
+<span style="flex: 1 1 160px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px">
+<span style="flex: 1 1 200px; min-width: 0; font-size: 13px; color: #C3CCDA">{{ pr.what }}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA; white-space: nowrap; min-width: 15ch">{{ pr.copies }}</span>
+</span>
 </div>
 </sc-for>
 </div>
+<sc-if value="{{ propCap }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 12px; line-height: 1.5; color: #C3CCDA">Team cap: {{ propCap }} copies, the Lead included (usually 6).</span>
+</sc-if>
+<sc-if value="{{ propNoGit }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 12px; line-height: 1.5; color: #F5D28A">More copies won't help until this folder is a git repository.</span>
+</sc-if>
 <div style="display: flex; gap: 10px; flex-wrap: wrap">
 <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 200px">
 <label for="np-name" style="font-size: 13px; font-weight: 500">Name</label>
@@ -1047,6 +1056,30 @@ Stop
 </sc-for>
 </div>
 </div>
+<!-- Skills (T-192, shipped-skills design §9): the first group, one kind of row in all three views. -->
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA">Skills</span><button class="pri" onClick="{{ skAdd }}" style="height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">+ Add a skill</button></div>
+<span style="font-size: 13px; color: #9AA6BA">{{ skillsHelp }}</span>
+<sc-for list="{{ skillRows }}" as="sr" hint-placeholder-count="4">
+<sc-if value="{{ sr.gone }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; padding: 10px 12px; border: 1px dashed #334056; border-radius: 8px; font-size: 13px; color: #C3CCDA"><span style="flex: 1 1 200px; min-width: 0">{{ sr.says }}</span><button class="hv" onClick="{{ sr.undo }}" style="height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Undo</button></div>
+</sc-if>
+<sc-if value="{{ sr.row }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid {{ sr.edge }}; border-radius: 8px; background: #101622">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0">
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; min-width: 0; overflow-wrap: anywhere; color: {{ sr.nameColor }}">{{ sr.name }}</span><sc-if value="{{ sr.fresh }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: #10251A; border: 1px solid #2F6B47; color: #86EFAC">New</span></sc-if></span>
+<span style="font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere">{{ sr.from }}</span>
+</div>
+<sc-if value="{{ sr.added }}" hint-placeholder-val="{{ false }}"><button class="hv" onClick="{{ sr.remove }}" aria-label="Remove the skill {{ sr.name }}" style="flex: none; height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA">Remove</button></sc-if>
+<button role="switch" aria-checked="{{ sr.on }}" aria-label="{{ sr.name }}" onClick="{{ sr.toggle }}" style="flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: {{ sr.track }}; display: flex; justify-content: {{ sr.side }}"><span style="width: 20px; height: 20px; border-radius: 50%; background: {{ sr.knob }}"></span></button>
+</div>
+<sc-if value="{{ sr.fresh }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #86EFAC">{{ sr.says }}</span></sc-if>
+<sc-if value="{{ toolsDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #C3CCDA">{{ sr.what }}</span><sc-if value="{{ sr.added }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #9AA6BA">{{ sr.full }}</span></sc-if></sc-if>
+</div>
+</sc-if>
+</sc-for>
+</div>
 <sc-if value="{{ toolsCompact }}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
 <sc-for list="{{ toolGroups }}" as="tg" hint-placeholder-count="4">
@@ -1062,17 +1095,6 @@ Stop
 </div>
 </sc-for>
 </div>
-<sc-for list="{{ tg.added }}" as="ad" hint-placeholder-count="1">
-<div style="display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622">
-<div style="display: flex; align-items: center; gap: 10px">
-<span style="flex: 1; min-width: 0; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: {{ ad.nameColor }}">{{ ad.name }}</span>
-<button class="hv" onClick="{{ ad.remove }}" aria-label="Remove the skill {{ ad.name }}" style="height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA">Remove</button>
-<button role="switch" aria-checked="{{ ad.on }}" aria-label="{{ ad.name }}" onClick="{{ ad.toggle }}" style="flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: {{ ad.track }}; display: flex; justify-content: {{ ad.side }}"><span style="width: 20px; height: 20px; border-radius: 50%; background: {{ ad.knob }}"></span></button>
-</div>
-<sc-if value="{{ toolsDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #C3CCDA">{{ ad.what }}</span><span style="font-size: 12px; color: #9AA6BA">{{ ad.from }}</span></sc-if>
-</div>
-</sc-for>
-<sc-if value="{{ tg.isSkills }}" hint-placeholder-val="{{ false }}"><button class="hv" onClick="{{ skAdd }}" style="align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Add a skill</button></sc-if>
 </div>
 </sc-for>
 </div>
@@ -1098,17 +1120,6 @@ Stop
 </sc-if>
 </div>
 </sc-for>
-<sc-for list="{{ tg.added }}" as="ad" hint-placeholder-count="1">
-<div style="display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622">
-<div style="display: flex; align-items: center; gap: 10px">
-<span style="flex: 1; min-width: 0; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: {{ ad.nameColor }}">{{ ad.name }}</span>
-<button class="hv" onClick="{{ ad.remove }}" aria-label="Remove the skill {{ ad.name }}" style="height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA">Remove</button>
-<button role="switch" aria-checked="{{ ad.on }}" aria-label="{{ ad.name }}" onClick="{{ ad.toggle }}" style="flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: {{ ad.track }}; display: flex; justify-content: {{ ad.side }}"><span style="width: 20px; height: 20px; border-radius: 50%; background: {{ ad.knob }}"></span></button>
-</div>
-<sc-if value="{{ toolsDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #C3CCDA">{{ ad.what }}</span><span style="font-size: 12px; color: #9AA6BA">{{ ad.from }}</span></sc-if>
-</div>
-</sc-for>
-<sc-if value="{{ tg.isSkills }}" hint-placeholder-val="{{ false }}"><button class="hv" onClick="{{ skAdd }}" style="align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Add a skill</button></sc-if>
 </div>
 </sc-for>
 </div>
@@ -1207,19 +1218,29 @@ Stop
 </div>
 </sc-if>
 
-<!-- Add a skill (T-165, shipped-skills design §9): paste an address or a SKILL.md, read all of it, then Add. In this mockup the address is always answered with ponytail; an address with "nope" shows a failure, one with "several" a repository with several skills. The card of conversation C-5 is a skill the Lead proposes. -->
+<!-- Add a skill (T-165, shipped-skills design §9): paste an address or the npx skills add command (rig-roll reads it and never runs it), or a SKILL.md's text one step away; read all of it, then Add. In this mockup the address is always answered with ponytail; an address with "nope" shows a failure, one with "several" a repository with several skills. The card of conversation C-5 is a skill the Lead proposes. -->
 <sc-if value="{{ skOpen }}" hint-placeholder-val="{{ false }}">
 <div style="position: absolute; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: hidden">
 <div role="dialog" aria-modal="true" aria-label="Add a skill" style="width: 100%; max-width: 720px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden">
 <h2 style="flex: none; margin: 0; padding: 18px 24px 14px; border-bottom: 1px solid #232C3D; font-size: 20px; font-weight: 600">{{ skTitle }}</h2>
 <sc-if value="{{ skPaste }}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; gap: 12px; padding: 16px 24px">
-<label for="sk-text" style="font-weight: 500">Paste an address, or the text of a SKILL.md</label>
-<textarea id="sk-text" rows="5" value="{{ skText }}" onChange="{{ onSkText }}" placeholder="www.skills.sh/owner/repo/skill" style="box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px"></textarea>
-<span style="font-size: 13px; color: #9AA6BA">An address is a skills.sh page, owner/repo/skill, or a GitHub link to a skill's folder or its SKILL.md. You see all of it before anything is added.</span>
+<sc-if value="{{ skNotList }}" hint-placeholder-val="{{ true }}">
+<label for="sk-text" style="font-weight: 500">{{ skLabel }}</label>
+<sc-if value="{{ skArea }}" hint-placeholder-val="{{ false }}">
+<textarea id="sk-text" rows="10" value="{{ skText }}" onChange="{{ onSkText }}" placeholder="www.skills.sh/owner/repo/skill" style="box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px"></textarea>
+</sc-if>
+<sc-if value="{{ skLine }}" hint-placeholder-val="{{ true }}">
+<input id="sk-text" type="text" value="{{ skText }}" onChange="{{ onSkText }}" placeholder="www.skills.sh/owner/repo/skill" style="box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px">
+</sc-if>
+<span style="font-size: 13px; color: #9AA6BA">{{ skHelp }}</span>
+<button type="button" onClick="{{ skMode }}" style="align-self: flex-start; padding: 4px 0; border: none; background: transparent; font-size: 13px; color: #7DB7FF; text-decoration: underline">{{ skModeLabel }}</button>
+</sc-if>
 <sc-if value="{{ skSeveral }}" hint-placeholder-val="{{ false }}">
-<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 500">This repository has 2 skills. Pick one:</span>
-<sc-for list="{{ skChoices }}" as="sc" hint-placeholder-count="2"><button class="hv" onClick="{{ sc.pick }}" style="display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left; font-family: 'JetBrains Mono', monospace"><span style="font-size: 13px">{{ sc.name }}</span><span style="font-size: 12px; color: #9AA6BA">{{ sc.path }}</span></button></sc-for>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 500">dietrichgebert/ponytail has 8 skills. Pick one:</span>
+<sc-if value="{{ skFilterOn }}" hint-placeholder-val="{{ true }}"><input id="sk-filter" type="search" value="{{ skFilter }}" onChange="{{ onSkFilter }}" aria-label="Narrow the list" placeholder="Narrow by name or by what it does" style="box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px"></sc-if>
+<sc-if value="{{ skNoMatch }}" hint-placeholder-val="{{ false }}"><span role="status" style="font-size: 13px; color: #9AA6BA">No skill matches.</span></sc-if>
+<sc-for list="{{ skChoices }}" as="sc" hint-placeholder-count="8"><button class="hv" onClick="{{ sc.pick }}" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left; font-family: 'JetBrains Mono', monospace"><span style="font-size: 13px">{{ sc.name }}</span><span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; color: #C3CCDA">{{ sc.what }}</span></button></sc-for>
 </div>
 </sc-if>
 </div>
@@ -1248,7 +1269,7 @@ Stop
 <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap">
 <sc-if value="{{ skCanBack }}" hint-placeholder-val="{{ false }}"><button class="hv" onClick="{{ skBack }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Back</button></sc-if>
 <button class="hv" onClick="{{ skCancel }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">{{ skCancelLabel }}</button>
-<sc-if value="{{ skAsk }}" hint-placeholder-val="{{ true }}"><button class="pri" onClick="{{ skNext }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">{{ skNextLabel }}</button></sc-if>
+<sc-if value="{{ skGo }}" hint-placeholder-val="{{ true }}"><button class="pri" onClick="{{ skNext }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">{{ skNextLabel }}</button></sc-if>
 </div>
 </div>
 </div>
@@ -1267,7 +1288,7 @@ extra: {}, draft: 'And this one jumps too [image-1]', replying: false,
 modal: false, tpl: 'starter', newName: '', newFolder: '', nfBrowse: '', folderMissing: false, nameError: false, step: -1,
 made: [], mode: 'tasks',
 settings: null, switcher: false, swFid: null,
-names: {}, models: {}, think: {}, prompts: {}, toolsOff: {}, skAdded: {}, sk: null,
+names: {}, models: {}, think: {}, prompts: {}, toolsOff: {}, skAdded: {}, skNew: '', skSays: '', skGone: '', sk: null,
 threadExtra: {}, closed: {}, post: '', toolView: 'names', mentionIdx: 0, mentionHide: false, atts: [{ name: 'Pasted image', isImage: true, n: 1, url: this.sampleShot() }], revealed: {}, secs: {},
 links: [{ from: 'notes-research', to: 'notes-factory', ask: true, prompt: 'When Notes Research finishes a report, have Notes Factory turn it into tasks.' }], lkFrom: null, lkTag: null, lkPop: null, bd: null, added: {}, linkForm: false, lfFrom: 'notes-research', lfTo: 'rig-roll-site', lfError: '',
 nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, homeFilter: 'all', homeQuery: '', aboutOff: {}, convs: {}, composing: false
@@ -1287,6 +1308,7 @@ researcher: { name: 'Researcher', color: '#F5C451', tint: 'rgba(245,196,81,.14)'
 tester: { name: 'Tester', color: '#F9A8D4', tint: 'rgba(249,168,212,.14)', list: 'Test runs', model: 'claude-sonnet-5-5' },
 designer: { name: 'Designer', color: '#7DB7FF', tint: 'rgba(125,183,255,.14)', list: 'Designs', model: 'claude-sonnet-5-5' },
 writer: { name: 'Writer', color: '#7DB7FF', tint: 'rgba(125,183,255,.14)', list: 'Drafts', model: 'claude-sonnet-5-5' },
+worker: { name: 'Worker', color: '#3DD6C3', tint: 'rgba(61,214,195,.14)', list: 'Tasks', model: 'claude-sonnet-5-5' },
 fixer: { name: 'Fixer', color: '#3DD6C3', tint: 'rgba(61,214,195,.14)', list: 'Tasks', model: 'claude-sonnet-5-5' }
 };
 }
@@ -1295,7 +1317,8 @@ tpls() {
 return [
 { id: 'starter', name: 'Starter team', blurb: 'A lead who plans, an analyst who reads the project, a builder and a reviewer.', roles: ['lead', 'analyst', 'builder', 'reviewer'] },
 { id: 'debug', name: 'Debug and fix', blurb: 'For a project with a bug to chase: find the cause, fix it, report back.', roles: ['lead', 'investigator', 'fixer'] },
-{ id: 'custom-research', hidden: true, name: 'Research and report', blurb: '', roles: ['lead', 'researcher', 'writer'] }
+{ id: 'custom-research', hidden: true, name: 'Research and report', blurb: '', roles: ['lead', 'researcher', 'writer'] },
+{ id: 'custom-workers', hidden: true, name: 'A lead and workers', blurb: '', roles: ['lead', 'worker'] }
 ];
 }
 
@@ -1546,8 +1569,10 @@ const all = this.state.nfChat.filter((x) => x.k === 'you').map((x) => x.text).jo
 let tpl = 'starter', custom = false, say = 'This is ordinary build work, so the Starter team fits: a lead, someone to read the project, a builder and a reviewer.';
 if (/\b(bug|fix|debug|crash|broken|error)/.test(all)) { tpl = 'debug'; say = 'This is about chasing a fault, so the Debug and fix template fits: one member finds the cause and another fixes it.'; }
 else if (/\b(research|compare|investigat|report|survey|write up|look into)/.test(all)) { tpl = 'custom-research'; custom = true; say = 'No template covers this well, so I put together a custom team: a researcher who gathers the facts and a writer who turns them into a report.'; }
+const workers = /\b(\d+) workers\b/.exec(all);
+if (workers) { tpl = 'custom-workers'; custom = true; say = 'One worker that runs as up to ' + workers[1] + ' copies: rig-roll starts copies as work waits and stops them when they are idle, each copy on a task of its own.'; }
 const m = /(~|\/)[\w.\-\/]+/.exec(text);
-const next = { tpl, nfProposal: { custom }, nfThinking: false };
+const next = { tpl, nfProposal: { custom, workers: workers ? +workers[1] : 0 }, nfThinking: false };
 if (m) {
 const base = m[0].replace(/\/+$/, '').split('/').pop().replace(/[-_]+/g, ' ');
 next.newFolder = m[0];
@@ -1592,6 +1617,9 @@ const st = this.state, R = this.roles(), T = this.tpls();
 const factories = this.allFactories();
 const fac = factories.find((f) => f.id === st.fid) || factories[0];
 const tplOf = (id) => T.find((t) => t.id === id) || T[0];
+// A proposal's highest copies per member; the folders under ~/documents have no git.
+const most = (r) => r === 'worker' ? (st.nfProposal && st.nfProposal.workers) || 1 : { analyst: 2, builder: 3, reviewer: 2, fixer: 3 }[r] || 1;
+const capFor = tplOf(st.tpl).roles.reduce((n, r) => n + most(r), 0);
 const rolesOf = (f) => { const base = tplOf(f.tpl).roles; return base.concat((st.added[f.id] || []).filter((r) => base.indexOf(r) < 0)); };
 const roleIds = rolesOf(fac);
 const m = roleIds.indexOf(st.m) >= 0 ? st.m : 'lead';
@@ -1690,9 +1718,9 @@ keys: ['Hotkeys', 'They work when you are not typing in a box. In this mockup, c
 const TOOLS = [
 ['Coding', [['read', 'Read a file in the project folder.', '{ path: string, offset?: number, limit?: number }'], ['write', 'Create or overwrite a file.', '{ path: string, content: string }'], ['edit', 'Replace part of a file.', '{ path: string, old: string, new: string }'], ['bash', 'Run a shell command in the project folder.', '{ command: string, timeout?: number }'], ['grep', 'Search file contents.', '{ pattern: string, path?: string }']]],
 ['Team', [['send_message', 'Message another member, or everyone in a conversation.', '{ to: string, text: string, conversation?: string }'], ['raise_decision', 'Ask you a Yes / No / Other question with evidence.', '{ question: string, evidence: string[] }'], ['report_status', 'Set the status line you see for this member.', '{ text: string }']]],
-['Notes', [['note_save', 'Keep a short note for later sessions.', '{ title: string, lines: string[] }'], ['note_list', 'List the notes this member has kept.', '{}'], ['note_delete', 'Remove a note.', '{ id: string }']]],
-['Skills', [['brainstorming', 'Turn an idea into a design before any code.', 'skill, no parameters'], ['test-driven-development', 'Write the failing test first.', 'skill, no parameters'], ['systematic-debugging', 'Find the cause before proposing a fix.', 'skill, no parameters'], ['code-review', 'Review a change for bugs.', 'skill, no parameters']]]
+['Notes', [['note_save', 'Keep a short note for later sessions.', '{ title: string, lines: string[] }'], ['note_list', 'List the notes this member has kept.', '{}'], ['note_delete', 'Remove a note.', '{ id: string }']]]
 ];
+const SKILLS = [['brainstorming', 'Turn an idea into a design before any code.'], ['test-driven-development', 'Write the failing test first.'], ['systematic-debugging', 'Find the cause before proposing a fix.'], ['code-review', 'Review a change for bugs.']];
 const readOnly = m === 'analyst' || m === 'reviewer' || m === 'investigator' || m === 'lead';
 const toolRow = (t) => {
 const k = mk + ':' + t[0];
@@ -1702,12 +1730,16 @@ track: off ? '#0B0F17' : '#4ADE80', knob: off ? '#9AA6BA' : '#06240F', side: off
 toggle: () => this.setState((s) => ({ toolsOff: Object.assign({}, s.toolsOff, { [k]: !off }) })) };
 };
 const PONY = ['ponytail', 'Lazy senior dev mode: the smallest change that fully solves the task.', ''];
-const pony = !st.skAdded[mk] ? [] : [Object.assign(toolRow(PONY), { from: 'From github.com/dietrichgebert/ponytail/skills/ponytail at c01848810e99 · MIT (the repository\'s LICENSE) · about 172 tokens a turn', remove: () => this.setState((s) => ({ skAdded: Object.assign({}, s.skAdded, { [mk]: false }) })) })];
-const toolGroups = TOOLS.map((g) => ({ title: g[0], isSkills: g[0] === 'Skills', added: g[0] === 'Skills' ? pony : [], tools: g[1].map(toolRow) }));
-const toolAll = toolGroups.reduce((a, g) => a.concat(g.tools, g.added), []);
+const skillRow = (t, from) => Object.assign(toolRow(t), { row: true, gone: false, from, added: false, fresh: false, edge: '#232C3D' });
+const skillRows = SKILLS.map((t) => skillRow(t, 'Built in')).concat(st.skAdded[mk] ? [Object.assign(skillRow(PONY, 'github.com/dietrichgebert/ponytail'), { added: true, fresh: st.skNew === mk, edge: st.skNew === mk ? '#2F6B47' : '#232C3D', says: st.skSays, full: 'From github.com/dietrichgebert/ponytail/skills/ponytail at c01848810e99 · MIT (the repository\'s LICENSE) · about 172 tokens a turn', remove: () => this.setState((s) => ({ skAdded: Object.assign({}, s.skAdded, { [mk]: false }), skNew: '', skGone: mk })) })] : st.skGone === mk ? [{ name: 'ponytail', row: false, gone: true, says: 'ponytail is removed from ' + role.name + '. It goes at its next start.', undo: () => this.setState((s) => ({ skAdded: Object.assign({}, s.skAdded, { [mk]: true }), skGone: '' })) }] : []).sort((a, b) => a.name.localeCompare(b.name));
+const toolGroups = TOOLS.map((g) => ({ title: g[0], tools: g[1].map(toolRow) }));
+const toolAll = toolGroups.reduce((a, g) => a.concat(g.tools), []).concat(skillRows.filter((r) => r.row));
 const sk = st.sk || { step: 'paste', text: '', ticks: {}, error: false };
 const setSk = (x) => this.setState({ sk: Object.assign({}, sk, x) });
 const skKey = (id) => mk.slice(0, mk.length - m.length) + id;
+const skTo = [m].concat(roleIds.filter((id) => id !== m && sk.ticks[id])), skNames = skTo.map((id) => R[id].name);
+const skAll = [['ponytail', 'The smallest change that fully solves the task.'], ['ponytail-audit', 'Look over the whole code for what can go.'], ['ponytail-debt', 'List the shortcuts left for later.'], ['ponytail-gain', 'Show what the smaller changes saved.'], ['ponytail-help', 'How to use ponytail.'], ['ponytail-plan', 'Cut a plan down before it is built.'], ['ponytail-review', 'Review a change for what can go.'], ['ponytail-test', 'Keep one small check for new logic.']];
+const skFound = skAll.filter((c) => (c[0] + ' ' + c[1]).toLowerCase().includes((sk.filter || '').trim().toLowerCase()));
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
 const nameOf = (id) => (factories.find((f) => f.id === id) || { name: id }).name;
 const liveLinks = st.links.filter((l) => factories.some((f) => f.id === l.from) && factories.some((f) => f.id === l.to));
@@ -1718,7 +1750,7 @@ factories.forEach((f) => { up[f.id] = f.id; });
 liveLinks.forEach((l) => { up[top(l.from)] = top(l.to); });
 const COL = ['#7DB7FF', '#B4A0FF', '#3DD6C3', '#F9A8D4', '#FF8A7A'], seen = {}; let n = 0;
 factories.forEach((f) => { if (!liveLinks.some((l) => l.from === f.id || l.to === f.id)) return; const g = top(f.id); if (!(g in seen)) seen[g] = COL[n++ % COL.length]; groupOf[f.id] = seen[g]; }); }
-const WHAT = { lead: 'Plans the work and talks to you', analyst: 'Reads the project and explains how it works', builder: 'Makes the changes', reviewer: 'Checks each change before it counts as done', investigator: 'Reproduces the bug and finds the cause', fixer: 'Fixes the cause and adds a test', researcher: 'Gathers sources and facts, with links', writer: 'Turns the findings into a report you can read', tester: 'Writes and runs tests for each change, and reports what fails', designer: 'Proposes how screens should look and work before they are built' };
+const WHAT = { lead: 'Plans the work and talks to you', analyst: 'Reads the project and explains how it works', builder: 'Makes the changes', reviewer: 'Checks each change before it counts as done', investigator: 'Reproduces the bug and finds the cause', fixer: 'Fixes the cause and adds a test', researcher: 'Gathers sources and facts, with links', writer: 'Turns the findings into a report you can read', tester: 'Writes and runs tests for each change, and reports what fails', designer: 'Proposes how screens should look and work before they are built', worker: 'Does one piece of the work' };
 const openFac = (id, extra) => this.setState(Object.assign({ view: 'factory', fid: id, m: 'lead', filter: 'open', otherOpen: false, draft: '' }, extra || {}));
 const homeAll = factories.map((f) => {
 const wait = !f.fresh && st.answers['C-3'] === undefined;
@@ -1772,7 +1804,7 @@ const tag = (ev.target && ev.target.tagName) || '';
 const typing = tag === 'INPUT' || tag === 'TEXTAREA';
 if (ev.key === 'Escape') {
 if (st.lkFrom || st.lkTag || st.lkPop) { ev.preventDefault(); this.setState({ lkFrom: null, lkTag: null, lkPop: null }); }
-else if (st.sk) { ev.preventDefault(); this.setState({ sk: null }); }
+else if (st.sk) { ev.preventDefault(); this.setState({ sk: ev.target.id === 'sk-filter' && st.sk.filter ? Object.assign({}, st.sk, { filter: '' }) : null }); }
 else if (st.moreOpen) { ev.preventDefault(); this.setState({ moreOpen: false }); }
 else if (st.modal && st.nfBrowse) { ev.preventDefault(); this.setState({ nfBrowse: '' }); }
 else if (st.settings || st.switcher || (st.modal && st.step < 0)) { ev.preventDefault(); this.setState({ settings: null, switcher: false, modal: false }); }
@@ -1920,7 +1952,9 @@ nfToForm: () => this.setState({ nfMode: 'form' }),
 hasProposal: !!st.nfProposal,
 propKind: st.nfProposal && st.nfProposal.custom ? 'Custom team, built for this' : 'Fits an existing template',
 propName: tplOf(st.tpl).name,
-propRoles: tplOf(st.tpl).roles.map((r) => ({ name: R[r].name, color: R[r].color, tint: R[r].tint, what: WHAT[r] })),
+propRoles: tplOf(st.tpl).roles.map((r) => ({ name: R[r].name, color: R[r].color, tint: R[r].tint, what: WHAT[r], copies: most(r) > 1 ? '1 to ' + most(r) + ' copies' : '1 copy' })),
+propCap: capFor > 6 ? capFor : 0,
+propNoGit: st.newFolder.startsWith('~/documents') && capFor > tplOf(st.tpl).roles.length,
 closeModal: () => { if (this.state.step < 0) this.setState({ modal: false }); },
 goHome: () => this.setState({ view: 'home' }),
 
@@ -2042,18 +2076,21 @@ const val = st.secs[k] !== undefined ? st.secs[k] : (d[0] === 'role' ? this.defa
 const set = (v) => this.setState((s) => ({ secs: Object.assign({}, s.secs, { [k]: v }) }));
 return { fid: 'ps-' + d[0], label: d[1], rows: String(d[2]), ghost: d[3], value: val, empty: !val, change: (ev) => set(ev.target.value), use: () => set(d[3]) };
 }),
-toolGroups,
+toolGroups, skillRows, skillsHelp: 'A skill is a page of instructions ' + role.name + ' reads when a task calls for it.',
 skOpen: !!st.sk, skPaste: sk.step === 'paste', skLook: sk.step === 'look', skError: sk.error, skText: sk.text,
 skTitle: sk.step === 'look' ? 'ponytail' : 'Add a skill to ' + role.name,
 skAdd: () => this.setState({ sk: { step: 'paste', text: '', ticks: {}, error: false } }),
 onSkText: (ev) => setSk({ text: ev.target.value, error: false, several: false }),
-skSeveral: !!sk.several, skChoices: ['ponytail', 'ponytail-review'].map((n) => ({ name: n, path: 'skills/' + n, pick: () => setSk({ step: 'look', several: false }) })),
-skAsk: !sk.card, skCanBack: sk.step === 'look' && !sk.card, skCancelLabel: sk.card ? 'Close' : 'Cancel',
-skBack: () => setSk({ step: 'paste' }), skCancel: () => this.setState({ sk: null }),
+skSeveral: !!sk.several, skNotList: !sk.several, skFilterOn: skAll.length > 7, skFilter: sk.filter || '', skNoMatch: !skFound.length, onSkFilter: (ev) => setSk({ filter: ev.target.value }), skChoices: skFound.map((c) => ({ name: c[0], what: c[1], pick: () => setSk({ step: 'look', several: false }) })),
+skArea: !!sk.area, skLine: !sk.area, skLabel: sk.area ? 'The text of a SKILL.md' : 'Address or command', skMode: () => setSk({ area: !sk.area }), skModeLabel: sk.area ? 'Paste an address instead' : 'Paste a SKILL.md\'s text instead',
+skHelp: sk.area ? 'It starts with a block between two --- lines that gives its name and description. You see all of it before anything is added.' : 'A skills.sh page or the npx skills add command it shows, owner/repo/skill, or a GitHub link. rig-roll never runs the command. You see all of it before anything is added.',
+skGo: !sk.card && !sk.several,
+skAsk: !sk.card, skCanBack: (sk.step === 'look' && !sk.card) || !!sk.several, skCancelLabel: sk.card ? 'Close' : 'Cancel',
+skBack: () => setSk({ step: 'paste', several: false }), skCancel: () => this.setState({ sk: null }),
 skFor: [m].concat(roleIds.filter((id) => id !== m)).map((id) => ({ name: R[id].name, own: id === m, on: id === m || !!sk.ticks[id], toggle: () => setSk({ ticks: Object.assign({}, sk.ticks, { [id]: !sk.ticks[id] }) }) })),
 skFile: '---\nname: ponytail\ndescription: >\n  Lazy senior dev mode: the smallest change that fully solves the task ...\nlicense: MIT\n---\n\n# Ponytail\n\nYou are a lazy senior developer. The best code is the code never written.',
-skNextLabel: sk.step === 'look' ? 'Add to ' + [m].concat(roleIds.filter((id) => id !== m && sk.ticks[id])).map((id) => R[id].name).join(', ') : 'Look at it',
-skNext: () => { if (sk.step === 'look') { const got = {}; [m].concat(Object.keys(sk.ticks).filter((id) => sk.ticks[id])).forEach((id) => { got[skKey(id)] = true; }); this.setState((s) => ({ sk: null, skAdded: Object.assign({}, s.skAdded, got) })); } else if (/nope/.test(sk.text)) setSk({ error: true }); else if (/several/.test(sk.text)) setSk({ several: true }); else if (sk.text.trim()) setSk({ step: 'look' }); },
+skNextLabel: sk.step === 'look' ? 'Add to ' + (skNames.length > 2 ? skNames.length + ' members' : skNames.join(', ')) : 'Look at it',
+skNext: () => { if (sk.step === 'look') { const got = {}; skTo.forEach((id) => { got[skKey(id)] = true; }); this.setState((s) => ({ sk: null, skNew: mk, skSays: skNames.length === 1 ? skNames[0] + ' has it from its next start; a copy at work finishes without it.' : skNames.slice(0, -1).join(', ') + ' and ' + skNames[skNames.length - 1] + ' have it from their next start; a copy at work finishes without it.', skGone: '', skAdded: Object.assign({}, s.skAdded, got) })); } else if (/nope/.test(sk.text)) setSk({ error: true }); else if (/several/.test(sk.text)) setSk({ several: true }); else if (sk.text.trim()) setSk({ step: 'look' }); },
 toolsOnLine: toolAll.filter((t) => t.on).length + ' of ' + toolAll.length + ' on for ' + role.name + ' in ' + fac.name,
 toolsCompact: st.toolView === 'names', toolsDetail: st.toolView !== 'names', toolsParams: st.toolView === 'params',
 toolViews: [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => ({

@@ -537,7 +537,7 @@ func init() {
 			run: func(c *actCtx) (string, error) { return c.f.DefinitionPreview(c.a.Dir, c.a.Prompts) }},
 		{Name: "settings.def_update", Tool: "team_settings", Verb: "definition_update", Route: "POST /api/f/{id}/definition/update",
 			Say: "update the team's definition from its source folder", Ask: "It changes what each member can do.",
-			Undo: "team_settings action definition_undo, or Undo the last update on Factory config",
+			Undo: "team_settings action definition_undo, or Undo the last update in Settings, Definition",
 			run:  func(c *actCtx) (string, error) { return c.f.DefinitionUpdate(c.a.Dir, c.a.Prompts) },
 			did: func(c *actCtx) string {
 				if c.a.Prompts {
@@ -703,6 +703,7 @@ func init() {
 		// --- page routes with no Lead tool ---
 		{Name: "page.skill_look", Route: "POST /api/f/{id}/skills/preview", Why: "It shows the owner a skill before he adds it, and changes nothing. skill_propose reads the skill the same way and puts it to him on a card."},
 		{Name: "page.skill_remove", Route: "DELETE /api/f/{id}/members/{m}/skills/{name}", Why: "The owner added the skill, so he takes it away; the Lead switches it off with team_seat set, toolsOff skill:<name>."},
+		{Name: "page.skill_undo", Route: "POST /api/f/{id}/members/{m}/skills/{name}/undo", Why: "The owner takes back a Remove of his own; the Lead proposes a skill with skill_propose."},
 		extraInstall,
 		{Name: "page.extra_remove", Route: "DELETE /api/offered/{extra}", Why: "It takes a package away from every team on this computer, which the owner does himself; the Lead switches a member's web search or mock pages off with team_seat set, toolsOff."},
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer, which the owner picks on the hub; it is not a change to this team."},
@@ -1202,7 +1203,7 @@ func shortIgnored(sum factory.Summary) []string {
 		}
 	}
 	if more > 0 {
-		lines = append(lines, fmt.Sprintf("and %d more, in Settings > Factory config", more))
+		lines = append(lines, fmt.Sprintf("and %d more, in Settings, Definition", more))
 	}
 	return lines
 }

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -28,6 +29,10 @@ type MemberSpec struct {
 	Never  string `json:"never"`  // "What it must not do"
 	Report string `json:"report"` // "How it reports"
 	Done   string `json:"done"`   // "When the work counts as done"
+	// Lowest and Highest are the member's numbers of copies, for the card;
+	// they are read from the checked definition, never from the builder.
+	Lowest  int `json:"lowest"`
+	Highest int `json:"highest"`
 }
 
 // StageSpec is one stage of a proposed blueprint, run in the order given.
@@ -49,6 +54,8 @@ type Proposal struct {
 	Members     []MemberSpec `json:"members"`
 	Stages      []StageSpec  `json:"stages,omitempty"`
 	Why         string       `json:"why,omitempty"`
+	Copies      []CopySpec   `json:"copies,omitempty"`
+	Cap         int          `json:"cap,omitempty"` // the team cap, when above the default
 	spec        string       // the checked spec folder
 }
 
@@ -112,12 +119,30 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("The proposal does not hold together yet. Fix this and propose again:\n%v", err)
 	}
+	if def, err = setCopies(dir, def, p.Copies); err != nil {
+		return "", err
+	}
+	p.Members = slices.Clone(p.Members)
+	for i, m := range p.Members {
+		p.Members[i].Lowest, p.Members[i].Highest = def.Workers[m.Name].Lowest, def.Workers[m.Name].Highest
+		if m.Name == def.Foreman {
+			p.Members[i].Lowest, p.Members[i].Highest = 1, 1
+		}
+	}
+	p.Cap = 0
+	if n := factory.CapFor(def); n > factory.DefaultTeamCap {
+		p.Cap = n
+	}
 	p.spec = dir
 	b.mu.Lock()
 	c.Proposal = &p
 	c.show(folder)
 	b.mu.Unlock()
-	return "The owner now sees your proposal as a card with Launch. Say in one or two sentences why this team fits; do not repeat the card.", nil
+	said := "The owner now sees your proposal as a card with Launch. Say in one or two sentences why this team fits; do not repeat the card."
+	if manyCopies(p.Copies) {
+		said += " Also say in one sentence what copies are: rig-roll starts copies as work waits and stops them when they are idle, each copy on a task of its own."
+	}
+	return said, nil
 }
 
 // Confirm makes the factory the dialog's card proposes. The owner may have
@@ -141,9 +166,12 @@ func (b *Builder) Confirm(chat, name, folder string) (*hub.Created, error) {
 		if strings.TrimSpace(folder) == "" {
 			folder = p.Folder
 		}
-		out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec})
+		out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec, FitCap: true})
 		if err != nil {
 			return nil, err
+		}
+		if out.Reused && !sameCopies(b.opt.Hub.Factory(out.ID).Def(), p.Members) {
+			out.Notes = append(out.Notes, "The project folder already had a team in .rig-roll/factory, and that one is used: its members or their numbers of copies differ from the card. See Settings, Members.")
 		}
 		b.finish(c, out.ID, strings.Join(append([]string{"Launched " + name + "."}, out.Notes...), " "))
 		return out, nil
@@ -311,6 +339,9 @@ func writeCustom(dir string, p Proposal) error {
 		return err
 	}
 	for _, m := range p.Members {
+		if m.Name == foreman && manyCopies(p.Copies) {
+			m.Does = strings.TrimSpace(m.Does) + "\n" + sideBySide
+		}
 		if err := writeWorker(dir, m); err != nil {
 			return err
 		}

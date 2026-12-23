@@ -197,7 +197,16 @@ rig-roll list               factories and their state
 rig-roll remove ID [--delete-files]
                             stop and forget a factory; its files stay, or with
                             --delete-files its .rig-roll folder goes too
+rig-roll version            what this program was built from
 ```
+
+**Version (T-186).** `version`, Settings > Notifications and hotkeys and the
+Rebuild panel say the same words, from Go's build information: the commit's
+version tag, else the short commit, else `unknown`, and "with uncommitted
+changes" when the source had them. The Docker build reads `.git` from its
+context (the final image holds only the program). A program built by
+`scripts/release.sh` has no Rebuild; where it would be, the page says how to
+update.
 
 `up` and `serve` take `--port N` and `--model provider/id`, the model for
 members that have none set (default: Pi's own). `new --from` takes a
@@ -598,9 +607,15 @@ tasks it needs (`Item.Needs`): `needs` in `task_create`, `task_edit` and
 `team_task`, or the Needs field of the page's Edit form, while it has not
 started. It sits in Blocked until every one of them is merged (without git:
 until its run ended), then rig-roll puts it at the end of the line. An unknown
-id or a circle of needs is refused and nothing changes. The task, its board
-card and `task_list` name each needed task with the lane it is in now. A
-needed task that is stopped, closed or ends without a merge leaves this one in
+id or a circle of needs is refused and nothing changes. `task_list` names each
+needed task with the lane it is in now. The page shows one checklist in the
+board card and the task's view (T-198): "Waits for 1 of 2", the open tasks
+first, each with its lane, then the merged ones ("done" without git); a lost
+one is amber, with what to do. A wait for another task's merge stands in the
+same list as open, the heading saying why, in place of the card's sentence. A
+card with nothing left to wait for shows no list; the task's view lists every
+need. A click on a number finds that card on the board, or opens that task from
+the view. A needed task that is stopped, closed or ends without a merge leaves this one in
 Blocked; the Lead is told once per task and need, at the head of its next turn
 (`State.NotesTold`). A move to Blocked by hand, with one task named, and
 "start anyway" work as before. The rules are in §5 of the lanes spec.
@@ -756,7 +771,11 @@ order).
   running several at once (mission-vuhq.58), which is a later change.
 - **[default]** The limit on new tasks (T-111, git projects). The seat
   whose copies set how many tasks run side by side (the implement role
-  the blueprint names, `slotsRoles`) is the limit seat. A new task starts
+  the blueprint names; or one other stage's seat whose highest is above 1
+  and above theirs together, when it is a custom seat, or its stage comes
+  before the last implement stage, or there is no implement seat: it could
+  not fill its copies otherwise; the latest stage on a tie: `slotsRoles`)
+  is the limit seat. A new task starts
   only while fewer tasks have not got past the limit seat's last stage
   (or were sent back to it) than its highest, and while no later seat has
   more than twice its highest waiting for it or at work on it (rig-roll's
@@ -1196,7 +1215,7 @@ under an open task.
 | `GET /api/hub` | Factories with state, current activity, members, counts; templates; everything waiting for the owner across factories |
 | `GET /api/events` | SSE for the hub: a factory changed state, a card appeared or was answered |
 | `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}`; a project folder that is missing is made (8.2) |
-| `POST /api/folders` | `{path, browse}`: what the Project folder line names (`state`: empty, exists, new, bad); with `browse` also `at`, `parent` and the names of its folders, no files and no hidden folders |
+| `POST /api/folders` | `{path, browse}`: what the Project folder line names (`state`: empty, exists, new, bad; `noGit` for a folder that is there without git); with `browse` also `at`, `parent` and the names of its folders, no files and no hidden folders |
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
 | `GET /api/f/{id}/items/{item}` | One item in full |
 | `GET /api/f/{id}/events` | SSE for one factory, resumable with `Last-Event-ID`: member state, text deltas, finished text, tool start and end, item changes. Each item change carries `list`, one higher per item change of the team; when a number is missing, and after a reset, a lost connection or 60 s in a hidden tab, the page reads the list, the board and the open task again |
@@ -1220,7 +1239,7 @@ under an open task.
 | `POST /api/f/{id}/export` | `{dir}` |
 | `GET /api/f/{id}/removal` | What removing the factory stops and takes along: `{name, project, folder, running, links, unsaved, refused}`; works for one that cannot start |
 | `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
-| `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order, each with its `id`, `name`, `kind` (park, line, work, ask, merge, end), the `role` that works it, who `acts` and whether it is folded at first (`fold`), and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to and what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) |
+| `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order, each with its `id`, `name`, `kind` (park, line, work, ask, merge, end), the `role` that works it, who `acts` and whether it is folded at first (`fold`), and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to, what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) and the task whose merge it waits for (`held`: `id`, `place`, and `clash`) |
 | `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure`. One whose `seen` is not the task's lane now is refused with the lane it is in, and the page reads the list again |
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
@@ -1543,6 +1562,15 @@ on the mission.
 - A proposed factory is a template by id, or a custom team: members (one
   foreman) in the six prompt sections, and stages run in the order given,
   each optionally with a yes-or-no question for the owner after it.
+- Copies (T-180): a proposal, custom or from a template, may give members a
+  lowest and highest number (`copies`, written with `ofs.SetScale` under its
+  rules; the Lead is always one). Without them a custom member is one and a
+  template keeps its own. "A lead and 10 workers" is a Lead and one member
+  with highest 10; different jobs stay separate members. In a custom team
+  with copies the Lead is told to file side-by-side work as separate tasks.
+  When the highest numbers and the Lead come to more than 6, Launch saves
+  that sum as the new team's cap; a cap an earlier team saved in the folder
+  stays, and the owner is told when that team's numbers differ from the card.
 - The project folder (T-179), for the dialog, the builder and `rig-roll new`:
   a full path, `~` allowed. A missing one is made on Launch with every
   missing folder above it, and nothing before. A folder rig-roll makes gets
@@ -1560,7 +1588,10 @@ on the mission.
   it (`set_folder`, or a proposal); it never asks the owner to make a folder,
   and proposes one when none is named. The card has no folder of its own:
   Launch takes the line. Its messages show `code` and simple marks as
-  formatted text. The card's name can be edited before Launch.
+  formatted text. The card's name can be edited before Launch. It shows each
+  member's copies ("1 to 10 copies"), a raised team cap, and, when the folder
+  in the line is there without git, that more copies won't help until it is a
+  git repository.
 - A new role gets into a team only through a template, or by adding a
   folder under `.rig-roll/factory/workers/` to the team's spec file; the
   team reads it when it starts. Putting a member into the blueprint is

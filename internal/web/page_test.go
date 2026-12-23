@@ -106,7 +106,7 @@ func TestAutoToggleIsInTheHeaderAndConfig(t *testing.T) {
 		"'aria-pressed': String(!!f.auto)",
 		"Auto mode: the team goes on without asking, except when really blocked",
 		"id: 'cfg-auto'",
-		"patchConfig({ auto: ev.target.checked })",
+		"onSet: (on) => patchConfig({ auto: on })",
 	} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("the page lacks %q", want)
@@ -818,8 +818,8 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 		"'The Lead always runs as one.'", "if (mem.lead) return h('span', { class: 'scale-status'",
 		"board ? null : copyChips(mem, pad),", "openSeatCopies(mem.name)", "scaleEditor(m, 'size')",
 		"setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) })",
-		"'How this works'", "h('details', { id: 'scale-help'", "limitFields(f).map(",
-		"cfgStep({ id: 'cfg-cap'", "cfgStep({ id: 'cfg-idle'", "cfgInput('cfg-slow'", "cfgInput('cfg-limit'",
+		"'How this works'", "h('details', { id: 'scale-help'",
+		"cfgStep({ id: 'cfg-cap'", "cfgStep({ id: 'cfg-idle'", "cfgStep({ id: 'cfg-slow'", "cfgStep({ id: 'cfg-limit'",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
@@ -892,7 +892,7 @@ func TestThePageShowsScaling(t *testing.T) {
 		"board ? null : copyChips(mem, pad),", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
 		"['scale', 'Scaling']", "['members', 'Members']", "case 'scale': return { body: setScale() };", "case 'members': return { body: setMembers() };", "if (S.settings === 'scale' || S.settings === 'members') loadScale();",
 		"'/waiting/' + encodeURIComponent(wait) + '/now'",
-		"patch: (n) => ({ teamCap: n })", "patch: (n) => ({ idleMinutes: n })", "cfgSlow: { slowAtPercent:",
+		"patch: (n) => ({ teamCap: n })", "patch: (n) => ({ idleMinutes: n })", "patch: (n) => ({ slowAtPercent: n })",
 		"wait: e.id, to: e.raw", "(v.notes || []).map((x) => h('span', { class: 'scale-note'",
 	} {
 		if !strings.Contains(src, want) {
@@ -904,12 +904,12 @@ func TestThePageShowsScaling(t *testing.T) {
 	}
 }
 
-// Factory config lists what the Lead asks first, with a tick each to let
+// How work runs lists what the Lead asks first, with a switch each to let
 // it do that without asking; the words go in as text.
 func TestThePageListsWhatTheLeadMayDoWithoutAsking(t *testing.T) {
 	src := pageScript(t)
 	body := fn(t, src, "leadFreeCard")
-	for _, want := range []string{"'The Lead may do without asking'", "patchConfig({ leadFree: { [a.key]: ev.target.checked } })", "checked: !!a.free", "a.say", "a.ask"} {
+	for _, want := range []string{"'The Lead may do without asking'", "onSet: (on) => patchConfig({ leadFree: { [a.key]: on } })", "on: !!a.free", "a.say", "a.ask"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("leadFreeCard lacks %q", want)
 		}
@@ -917,8 +917,8 @@ func TestThePageListsWhatTheLeadMayDoWithoutAsking(t *testing.T) {
 	if strings.Contains(body, "innerHTML") {
 		t.Error("the list is put in as HTML")
 	}
-	if !strings.Contains(src, "    leadFreeCard(f),\n") {
-		t.Error("Factory config does not show the list")
+	if !strings.Contains(fn(t, src, "setWork"), "    leadFreeCard(f));\n") {
+		t.Error("How work runs does not end with the list")
 	}
 }
 
@@ -953,8 +953,9 @@ console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeat
 // with plain words for each, and can be switched off like any tool.
 func TestTheToolsPageShowsTheTestTools(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "setTools") + fn(t, src, "offeredRow") + `
+	js := tagJS + fn(t, src, "setTools") + fn(t, src, "skillsGroup") + fn(t, src, "offeredRow") + `
 function memberLook() { return { color: 'c' }; } function patchMember() {}
+function icon() { return ''; } const I = {}, SET_HELP = '';
 const TOOLS = [];
 const S = { toolView: 'desc', fac: { name: 'F' } };
 const tool = (name, source) => ({ name, source, active: true, description: 'd', parameters: '{"properties":{}}' });
@@ -1028,9 +1029,10 @@ func TestNumberFieldsHaveNoBrowserSpinner(t *testing.T) {
 		"num('n', 'Fixed number of copies of ' + mem.displayName, '0', fixed, cap > 0 ? String(cap - 1) : null)",
 		"cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap || 6, label: 'Team cap', unit: 'copies', min: 1,",
 		"cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: idle, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true,",
-		"'cfgSlow', '80', { label: 'Slow down at (% of the daily limit)', min: '1', max: '100' })",
-		"'cfgLimit', '10', { label: 'Spend limit (USD per day)', min: '0', step: 'any' })",
-		"'cfgHandover', '175000', { label: 'Fresh start at (tokens)', min: '0', buttons: false })",
+		"cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100,",
+		"cfgStep({ id: 'cfg-limit', key: 'cfgLimit', saved: base, label: 'Spend limit', unit: 'USD a day', unitWidth: '72px', min: 0, any: true,",
+		"cfgStep({ id: 'cfg-handover', key: 'cfgHandover', saved: f.handoverTokens === undefined ? 175000 : f.handoverTokens, label: 'Fresh start at', unit: 'tokens', wide: true, min: 0,",
+		"buttons: o.wide ? false : undefined,",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
@@ -1407,28 +1409,28 @@ func TestPickingAModelEmptiesTheSearchBox(t *testing.T) {
 	}
 }
 
-// Factory config's fields have real labels: clicking one puts the cursor
-// in its field, and the field is named by it (T-60).
-func TestFactoryConfigFieldsHaveLabels(t *testing.T) {
+// The fields of Spend, How work runs, Definition and Scaling have real
+// labels: clicking one puts the cursor in its field, and the field is named
+// by it (T-60).
+func TestSettingsFieldsHaveLabels(t *testing.T) {
 	src := pageScript(t)
-	body := fn(t, src, "setFactory")
-	if !strings.Contains(body, "h(forId ? 'label' : 'span', { for: forId || null,") {
+	if !strings.Contains(fn(t, src, "setRow"), "h(o.forId ? 'label' : 'span', { for: o.forId || null,") {
 		t.Fatal("the rows have no labels")
 	}
-	for _, want := range []string{"'cfg-name'),", "'cfg-check'),", "row(x[1], x[2], x[0])", "'cfg-handover'),"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("setFactory lacks %q", want)
-		}
-	}
-	for _, id := range []string{"cfg-slow", "cfg-limit"} {
-		if !strings.Contains(fn(t, src, "limitFields"), "['"+id+"',") {
-			t.Errorf("limitFields lacks %s", id)
-		}
-	}
-	// The team cap and the idle stop are on Scaling, each named by its row's label.
-	for _, id := range []string{"cfg-cap", "cfg-idle"} {
-		if !strings.Contains(fn(t, src, "setScale"), "forId: '"+id+"'") {
-			t.Errorf("setScale has no labelled row for %s", id)
+	for _, p := range []struct {
+		page string
+		ids  []string
+	}{
+		{"setSpend", []string{"cfg-limit", "cfg-slow"}},
+		{"setWork", []string{"cfg-check", "cfg-handover", "cfg-retro"}},
+		{"setDefinition", []string{"cfg-name", "cfg-export"}},
+		{"setScale", []string{"cfg-cap", "cfg-idle", "cfg-atonce"}},
+	} {
+		body := fn(t, src, p.page)
+		for _, id := range p.ids {
+			if !strings.Contains(body, "forId: '"+id+"'") || !strings.Contains(body, "{ id: '"+id+"'") {
+				t.Errorf("%s has no labelled field %s", p.page, id)
+			}
 		}
 	}
 }

@@ -212,8 +212,10 @@ type ItemSummary struct {
 	Stuck bool   `json:"stuck,omitempty"`
 	// AtWork is who works on the task now (atwork.go).
 	AtWork *AtWork `json:"atWork,omitempty"`
-	// Needs are the tasks an unfinished task needs, each with where it is.
+	// Needs are the tasks it needs, each with where it is; Held the task
+	// whose merge goes before this one's (needs.go).
 	Needs []Need `json:"needs,omitempty"`
+	Held  *Held  `json:"held,omitempty"`
 	// Archived says it is in items/archive/ and can only be read.
 	Archived bool `json:"archived,omitempty"`
 }
@@ -1208,7 +1210,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			d.Used = true
 			f.park(it, LaneStopped, "")
 			it.Summary = "Stopped at today's spend limit. Press Continue to be asked again."
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Stopped at today's spend limit. Raise the limit in Factory config, or press Continue to be asked again.", At: now()})
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Stopped at today's spend limit. Raise the limit in Settings, Spend, or press Continue to be asked again.", At: now()})
 			break
 		}
 		if d.Kind == "spend" && answer == "yes" {
@@ -1554,7 +1556,7 @@ type Summary struct {
 	Error      string  `json:"error,omitempty"`
 	Check      string  `json:"check"`
 	SpendLimit float64 `json:"spendLimit"` // today's, with what the owner raised
-	BaseLimit  float64 `json:"baseLimit"`  // as set in Factory config
+	BaseLimit  float64 `json:"baseLimit"`  // as set in Settings, Spend
 	Route      bool    `json:"route"`
 	Auto       bool    `json:"auto"`
 	// LeadQueue is the Lead's turns in the order it takes them; LeadLine
@@ -1576,7 +1578,7 @@ type Summary struct {
 	// task, which the note opens.
 	HeldLine string `json:"heldLine,omitempty"`
 	HeldItem string `json:"heldItem,omitempty"`
-	// The three scaling fields of Factory config.
+	// The three scaling fields: two in Settings, Scaling and one in Settings, Spend.
 	TeamCap       int     `json:"teamCap"`
 	IdleMinutes   float64 `json:"idleMinutes"`
 	SlowAtPercent int     `json:"slowAtPercent"`

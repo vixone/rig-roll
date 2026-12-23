@@ -46,6 +46,8 @@ type BoardCard struct {
 	ForYou bool `json:"forYou,omitempty"`
 	// Needs are the tasks it needs, each with where it is; none in Done.
 	Needs []Need `json:"needs,omitempty"`
+	// Held is the task whose merge goes before this one's (needs.go).
+	Held *Held `json:"held,omitempty"`
 	// In the Backlog: when its request was written, and how many tasks were
 	// merged since (stale.go).
 	Written string `json:"written,omitempty"`
@@ -103,6 +105,7 @@ func (f *Factory) Board() Board {
 		if it.Lane != LaneDone {
 			c.Needs = f.needsOf(it)
 		}
+		c.Held = f.heldOf(it)
 		b.Tasks = append(b.Tasks, c)
 	}
 	sort.Slice(b.Tasks, func(i, j int) bool {

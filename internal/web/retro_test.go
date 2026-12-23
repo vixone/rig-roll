@@ -63,7 +63,7 @@ console.log([decHead({ kind: 'retro' }, true, (x) => x), noReason('D-1'), noReas
 	}
 	for _, want := range []string{
 		"answer(dec.id, 'no', dec.kind === 'retro' ? noReason(dec.id) : '')", "dec.kind === 'retro' ? null : h('button', { class: 'hv', onclick: () => { S.otherOpen",
-		"S.otherOpen && dec.kind !== 'retro' ?", "id: 'no-reason'", "input('cfg-retro'", "cfgRetro: { retroEvery:",
+		"S.otherOpen && dec.kind !== 'retro' ?", "id: 'no-reason'", "cfgStep({ id: 'cfg-retro'", "patch: (n) => ({ retroEvery: n })",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)

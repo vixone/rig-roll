@@ -49,25 +49,6 @@ POST /api/f/f/items/T-3/edit {"title":"Waits"}`
 	}
 }
 
-// A card shows one pill for each needed task with its lane; the plain
-// "Blocked" line, which says the same, is left out.
-func TestABoardCardShowsWhatItNeeds(t *testing.T) {
-	js := boardJS(t) + `
-const card = (why, needs) => boardCard({ id: 'T-3', title: 'Waits', lane: 'blocked', owner: 'rig-roll', why, needs, mayGo: [] }, NOW);
-const show = (c) => all(c, (n) => n.props.class === 'bneeds').map((p) => p.kids.map((k) => (k.props.class || '-') + ':' + text(k)).join(', ')).join() + ' | ' + all(c, (n) => n.props.class === 'bwhy').map(text).join();
-console.log(show(card('Blocked: it needs T-2 merged first.', [{ id: 'T-1', place: 'Done', met: true }, { id: 'T-2', place: 'Building' }])));
-console.log(show(card('T-2 was stopped. Blocked: it needs T-2 merged first.', [{ id: 'T-2', place: 'Stopped', lost: true }])));
-console.log(show(card('Queued.', undefined)));
-`
-	want := "met:Needs T-1 (Done), -:Needs T-2 (Building) | \nlost:Needs T-2 (Stopped) | T-2 was stopped. Blocked: it needs T-2 merged first.\n | Queued."
-	if got := node(t, js); got != want {
-		t.Fatalf("got\n%s\nwant\n%s", got, want)
-	}
-	if !strings.Contains(fn(t, pageScript(t), "centrePane"), "needPills(needs)") {
-		t.Error("the open task does not show what it needs")
-	}
-}
-
 // needs passes through task_create, task_edit, team_task and the page's
 // edit route; left out, an edit leaves them.
 func TestNeedsPassThroughTheToolsAndTheRoute(t *testing.T) {

@@ -387,7 +387,7 @@ func TestScaleRoleIsForTheLeadWithinHighest(t *testing.T) {
 	}
 }
 
-// The three scaling fields of Factory config are patched and read back on
+// The three scaling fields of the factory's config are patched and read back on
 // the factory, and bad values are refused in plain words.
 func TestScalingConfigRoundTrips(t *testing.T) {
 	e := start(t)
@@ -468,9 +468,12 @@ func TestTaskEditForTheLeadAndTheOwner(t *testing.T) {
 		return resp.StatusCode, string(b)
 	}
 	f := e.hub.Factory(id)
-	// One Builder, so T-2 waits in line while T-1 runs.
-	if err := f.SetBounds("builder", 1, 1); err != nil {
-		t.Fatal(err)
+	// One Builder, and one Analyst before it, so T-2 waits in line while T-1
+	// runs.
+	for _, role := range []string{"analyst", "builder"} {
+		if err := f.SetBounds(role, 1, 1); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, text := range []string{"Make alpha", "Make beta"} {
 		if c, b := call("task_create", "lead", map[string]string{"text": text}); c != 200 {
