@@ -628,7 +628,8 @@ func (t *try) composeArgs(args ...string) (env, a []string) {
 	for _, f := range t.files {
 		a = append(a, "-f", f)
 	}
-	return append([]string{"RIGROLL_PORT=" + strconv.Itoa(*port)}, t.env...), append(a, args...)
+	// Mock ports of its own too, so it runs beside the owner's container.
+	return append([]string{"RIGROLL_PORT=" + strconv.Itoa(*port), "RIGROLL_MOCK_PORTS=4680-4687"}, t.env...), append(a, args...)
 }
 
 func (t *try) up(build bool) error {

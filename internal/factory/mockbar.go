@@ -115,13 +115,15 @@ func withBar(page []byte, name, token string) []byte {
 
 // barHTML is the bar: its own elements, style and script, in a shadow
 // root so the page's style does not reach it; page text goes in as text.
+// The id around it tells impeccable's picker the bar is not to be picked,
+// or the picker takes the presses on it.
 func barHTML(name, token string) string {
 	cfg, _ := json.Marshal(map[string]string{"page": name, "token": token, "route": mockRoute + "say"})
 	return strings.Replace(barTemplate, "RIGROLL_CFG", string(cfg), 1)
 }
 
 const barTemplate = `<div id="rigroll-bar-space" style="height:64px"></div>
-<div id="rigroll-bar" style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647"></div>
+<div id="impeccable-live-skips-rigroll"><div id="rigroll-bar" style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647"></div></div>
 <script>
 (function () {
   var RR = RIGROLL_CFG;
@@ -181,6 +183,13 @@ const barTemplate = `<div id="rigroll-bar-space" style="height:64px"></div>
   // The space under the page is as high as the bar, so the bar covers none of it.
   var space = document.getElementById("rigroll-bar-space");
   if (space && window.ResizeObserver) new ResizeObserver(function () { space.style.height = bar.offsetHeight + "px"; }).observe(bar);
+  // impeccable's toolbar sits at the bottom too: keep it above this bar.
+  if (window.ResizeObserver) {
+    var lift = document.head.appendChild(document.createElement("style"));
+    new ResizeObserver(function () {
+      lift.textContent = "#impeccable-live-global-bar{bottom:" + (bar.offsetHeight + 14) + "px!important}";
+    }).observe(bar);
+  }
   function busy(on) {
     var bs = bar.querySelectorAll("button");
     for (var i = 0; i < bs.length; i++) bs[i].disabled = on;
