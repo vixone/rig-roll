@@ -54,13 +54,13 @@ func (f *Factory) Notes(member string) []Note {
 }
 
 // AddNote keeps a plain note someone else (the owner or the Lead) gives a
-// member, which has it before its next request.
+// member. It is not in the prompt: see noteFromOthers.
 func (f *Factory) AddNote(member, text string) (Note, error) {
 	return f.addNote(member, Note{Text: text}, true)
 }
 
 // RemoveNote drops one of a member's notes for someone else, the owner or
-// the Lead: it is out of the member's prompt before its next request.
+// the Lead: a rule is out of the member's prompt before its next request.
 func (f *Factory) RemoveNote(member, id string) error {
 	return f.removeNote(member, id, true)
 }
@@ -71,15 +71,16 @@ func (f *Factory) RemoveOwnNote(member, id string) error {
 	return f.removeNote(member, id, false)
 }
 
-func (f *Factory) removeNote(member, id string, restart bool) error {
+func (f *Factory) removeNote(member, id string, others bool) error {
 	f.notesMu.Lock()
 	defer f.notesMu.Unlock()
 	ns := f.Notes(member)
 	out := ns[:0]
 	found := false
+	var gone Note
 	for _, x := range ns {
 		if x.ID == id {
-			found = true
+			found, gone = true, x
 			continue
 		}
 		out = append(out, x)
@@ -90,8 +91,8 @@ func (f *Factory) removeNote(member, id string, restart bool) error {
 	if err := store.WriteJSON(f.notesPath(member), out); err != nil {
 		return err
 	}
-	if restart {
-		f.restartWhenIdle(member)
+	if others {
+		f.noteFromOthers(member, gone.Rule, "Your note "+id+" was removed: "+clip(gone.Text, 200))
 	}
 	f.changed()
 	return nil

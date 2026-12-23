@@ -7,41 +7,46 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-// A prompt carries the owner's rules and the notes with an end in full,
-// then the newest plain notes that fit; older ones by their first words.
-func TestAPromptCarriesRulesInFullAndOldNotesByTheirFirstWords(t *testing.T) {
-	long := strings.Repeat("x", 3990)
+// A prompt carries the owner's rules in full and no other note: a note that
+// is kept, changed or ended must not change the prompt, or Pi sends all of
+// it again.
+func TestAPromptCarriesOnlyTheOwnersRules(t *testing.T) {
 	ns := []Note{
 		{ID: "N-1", Text: "Old fact one.\nIts second line."},
-		{ID: "N-2", Text: "Never push to main.", Rule: true},
+		{ID: "N-2", Text: "Never push to main.\nNot even once.", Rule: true},
 		{ID: "N-3", Text: "Run the check twice.", Until: "T-9"},
-		{ID: "N-4", Text: "A " + long},
-		{ID: "N-5", Text: "B " + long},
-		{ID: "N-6", Text: "The newest fact."},
+		{ID: "N-4", Text: "Ask before a merge.", Rule: true},
 	}
 	var b strings.Builder
 	writeNotes(&b, ns)
-	got := b.String()
-	rules, notes := strings.Index(got, "## The owner's rules"), strings.Index(got, "## Your notes")
-	if rules < 0 || notes < rules || !strings.Contains(got[rules:notes], "- (N-2) Never push to main.") {
-		t.Fatalf("the rule is not first and in full:\n%s", clip(got, 600))
+	want := "\n## The owner's rules\n\nThe owner made these rules. They hold in every task until the owner changes them.\n\n- (N-2) Never push to main.\n  Not even once.\n- (N-4) Ask before a merge.\n"
+	if b.String() != want {
+		t.Fatalf("got:\n%s", b.String())
 	}
-	for _, want := range []string{"- (N-3, until T-9 is merged) Run the check twice.", "- (N-6) The newest fact.", "- (N-5) B xxx", "\n- N-4: A xxx", "\n- N-1: Old fact one.\n"} {
-		if !strings.Contains(got, want) {
-			t.Fatalf("no %q in:\n%s", want, clip(got, 900))
-		}
-	}
-	if strings.Contains(got, "(N-4) A ") || strings.Contains(got, "Its second line.") {
-		t.Fatal("a note past the limit is in full")
-	}
-	if len(got) > NotesInPrompt+1500 {
-		t.Fatalf("the notes take %d characters", len(got))
-	}
-	// Few notes: all in full, and no word about older ones.
 	b.Reset()
-	writeNotes(&b, ns[:3])
-	if got := b.String(); strings.Contains(got, "Older notes") || !strings.Contains(got, "- (N-1) Old fact one.\n  Its second line.") {
-		t.Fatalf("got:\n%s", got)
+	writeNotes(&b, []Note{ns[0], ns[2]})
+	if b.Len() != 0 {
+		t.Fatalf("notes that are no rule are in the prompt:\n%s", b.String())
+	}
+
+	// On a team: keeping and removing a note leaves the prompt as it was.
+	pitest.Use(t)
+	f := open(t, project(t, buildOnly, "builder:implement"))
+	prompt := func() string {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.composePrompt(f.member("builder"), f.work)
+	}
+	before := prompt()
+	n, err := f.AddNote("builder", "Run the tests with go test ./...")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prompt() != before {
+		t.Fatal("a note changed the prompt")
+	}
+	if err := f.RemoveNote("builder", n.ID); err != nil || prompt() != before {
+		t.Fatalf("removing a note changed the prompt: %v", err)
 	}
 }
 
@@ -131,8 +136,8 @@ func TestTheOwnerMakesANoteARule(t *testing.T) {
 	if err != nil || !n.Proposed || n.Rule {
 		t.Fatalf("%+v %v", n, err)
 	}
-	if p := prompt(); strings.Contains(p, "## The owner's rules") || !strings.Contains(p, "- (N-1) Small tasks skip the review.") {
-		t.Fatalf("a proposed rule is not a rule yet:\n%s", clip(p[strings.Index(p, "## Your notes"):], 300))
+	if p := prompt(); strings.Contains(p, "## The owner's rules") || strings.Contains(p, "Small tasks skip the review.") {
+		t.Fatal("a proposed rule is not a rule yet, and no plain note is in the prompt")
 	}
 	if err := f.RuleNote("lead", "N-1", true); err != nil {
 		t.Fatal(err)

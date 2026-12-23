@@ -9,6 +9,7 @@ const URL = process.env.RIGROLL_URL ?? "";
 const TOKEN = process.env.RIGROLL_TOKEN ?? "";
 const FACTORY = process.env.RIGROLL_FACTORY ?? "";
 const MEMBER = process.env.RIGROLL_MEMBER ?? "";
+const LEAD = process.env.RIGROLL_LEAD === "1";
 
 async function call(tool: string, body: unknown): Promise<string> {
 	if (!URL || !TOKEN) throw new Error("rig-roll's address is not set; this Pi was not started by rig-roll.");
@@ -58,7 +59,15 @@ const opt = (description: string) => ({ type: "string", description });
 const needs = (description: string) => ({ type: "array", items: { type: "string" }, description });
 
 export default function (pi: any) {
-	pi.registerTool({
+	// A tool whose description starts with "Lead only." is registered for the
+	// Lead alone. The hub refuses it to every other member anyway, and a
+	// tool's definition is sent with every request of a member that has it,
+	// used or not.
+	const registerTool = (tool: any) => {
+		if (!LEAD && String(tool.description).startsWith("Lead only.")) return;
+		pi.registerTool(tool);
+	};
+	registerTool({
 		name: "message_member",
 		label: "Message a team member",
 		description:
@@ -78,7 +87,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "ask_owner",
 		label: "Ask the owner",
 		description:
@@ -98,7 +107,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "note_add",
 		label: "Keep a note",
 		description:
@@ -118,27 +127,27 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "note_list",
 		label: "List my notes",
-		description: "List the notes you keep, with their ids.",
+		description: "List the notes you keep, with their ids. They are not in your prompt: read them when a task starts.",
 		parameters: { type: "object", properties: {} },
 		async execute() {
 			return text(await call("note_list", {}));
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "note_search",
 		label: "Search my notes",
-		description: "Find the notes you keep that hold every word you give, newest first. Use it for notes your prompt names by their first words only.",
+		description: "Find the notes you keep that hold every word you give, newest first. Your notes are not in your prompt.",
 		parameters: { type: "object", properties: { words: str("Words to look for, e.g. T-9 or merge check") }, required: ["words"] },
 		async execute(_id: string, p: any) {
 			return text(await call("note_search", p));
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "note_remove",
 		label: "Remove a note",
 		description: "Remove one of your notes that is wrong or no longer needed.",
@@ -148,7 +157,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "send_file",
 		label: "Show the owner a file",
 		description:
@@ -164,7 +173,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "item_update",
 		label: "Update an item",
 		description: "Change the summary line of one of your items (e.g. T-2), or mark one of your work items open or done.",
@@ -178,7 +187,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "task_create",
 		label: "Create a task",
 		description: "Lead only. Start a new task for the team. Use it when the owner asked for several separate things in one message: make one task per thing, each with a full, self-contained description. With lane backlog the task is kept for later: it is not in line and never starts by itself, until you or the owner move it to waiting (task_move). When it needs other tasks merged first, name them in needs, not in the text: it sits in Blocked and goes to waiting by itself once they are all merged.",
@@ -198,7 +207,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "task_edit",
 		label: "Edit a waiting task",
 		description:
@@ -220,7 +229,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "task_stop",
 		label: "Stop a task",
 		description: "Lead only. Stop a running or queued task (e.g. T-3): its member's turn ends, it leaves the queue, and the next task starts. On an open task that is not in line (task_list shows it as stuck) it closes the task. Nothing is merged; the work stays on its branch, and the owner can reopen it. Stop a task only when the owner asks, or when the work is clearly pointless; give a reason, the owner sees it.",
@@ -234,7 +243,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "scale_role",
 		label: "Scale a member",
 		description:
@@ -254,7 +263,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "seat_remove",
 		label: "Remove a seat",
 		description:
@@ -273,7 +282,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "task_move",
 		label: "Move a task in line",
 		description:
@@ -302,7 +311,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "task_list",
 		label: "See the line of tasks",
 		description: "Lead only. See the tasks running now, the started tasks and what each waits for (a member, the Lead, the merge or the owner; they go before any new task), and the tasks not started yet, in the order they start; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting. The Backlog (work kept for later) is one line with its count and the age of the oldest; backlog true names its tasks.",
@@ -313,7 +322,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "card_answer",
 		label: "Answer a member's question",
 		description:
@@ -341,7 +350,7 @@ export default function (pi: any) {
 	const num = (description: string) => ({ type: "number", description });
 	const bool = (description: string) => ({ type: "boolean", description });
 	const group = (name: string, label: string, description: string, actions: string[], properties: any, needReason = true) =>
-		pi.registerTool({
+		registerTool({
 			name,
 			label,
 			description,
@@ -473,19 +482,40 @@ export default function (pi: any) {
 		{ member: str("The member, e.g. builder"), text: opt("add: the note"), id: opt("remove: the note, e.g. N-3") },
 	);
 
-	pi.registerTool({
+	registerTool({
+		name: "skill_propose",
+		label: "Propose a skill",
+		description:
+			"Lead only. Propose a skill from the internet for a member. rig-roll fetches it from its public GitHub repository, and the owner decides on a card where he can read every file; only his Yes adds it, at the commit he saw. When the repository has several skills you get their folders: call again with one as path. A skill that was added can be switched off with team_seat set, toolsOff skill:<name>.",
+		promptSnippet: "Propose a skill from the internet for a member",
+		parameters: {
+			type: "object",
+			properties: {
+				member: str("The member who gets it, e.g. builder"),
+				address: str("A skills.sh page, owner/repo/skill, or a GitHub link to the skill's folder or its SKILL.md"),
+				path: opt("The skill's folder in the repository, when it has several"),
+				reason: str("Why this member needs it, in a few plain words; the owner reads it on the card"),
+			},
+			required: ["member", "address", "reason"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("skill_propose", p));
+		},
+	});
+
+	registerTool({
 		name: "team_read",
 		label: "See the team as the owner does",
 		description:
-			"Lead only. The team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, the Scaling list, today's spend and the limits, the settings, the results, the Flow page's figures, and which of your actions ask the owner first. Read this instead of the files in .rig-roll. Every part is short and safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log. what: all (the default), team, tasks, cards, scale, money, settings, results, flow or actions; all leaves out flow. member: with what team, that one seat (or a copy's seat) in full: its prompt sections, its tools and the ones switched off, and how many notes it has. limit: with what scale, how many Scaling lines; with what results, how many rows (10 each by default). period: with what flow, today, 7d or all (the default).",
+			"Lead only. The team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, the Scaling list, today's spend and the limits, the settings, the results, the Analytics page's flow figures, and which of your actions ask the owner first. Read this instead of the files in .rig-roll. Every part is short and safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log. what: all (the default), team, tasks, cards, scale, money, settings, results, flow, usage or actions; all leaves out flow and usage. usage: what was spent by seat, day, task and tool, and how much was read from the cache. member: with what team, that one seat (or a copy's seat) in full: its prompt sections, its tools and the ones switched off, and how many notes it has. limit: with what scale, how many Scaling lines; with what results, how many rows (10 each by default). period: with what flow or usage, today, 7d or all (the default).",
 		promptSnippet: "See the team as the owner does",
 		parameters: {
 			type: "object",
 			properties: {
-				what: opt("all, team, tasks, cards, scale, money, settings, results, flow or actions"),
+				what: opt("all, team, tasks, cards, scale, money, settings, results, flow, usage or actions"),
 				member: opt("team: one seat or copy in full, e.g. builder: its prompt sections, tools and notes count"),
 				limit: num("scale: how many Scaling lines (10); results: how many rows (10)"),
-				period: opt("flow: today, 7d or all (the default)"),
+				period: opt("flow, usage: today, 7d or all (the default)"),
 			},
 		},
 		async execute(_id: string, p: any) {
@@ -495,7 +525,7 @@ export default function (pi: any) {
 
 	// The decisions log (.rig-roll/decisions.jsonl): every member searches
 	// it; the Lead adds and imports.
-	pi.registerTool({
+	registerTool({
 		name: "log_search",
 		label: "Search the decisions log",
 		description:
@@ -516,7 +546,7 @@ export default function (pi: any) {
 		},
 	});
 
-	pi.registerTool({
+	registerTool({
 		name: "log_add",
 		label: "Add to the decisions log",
 		description:
@@ -540,7 +570,7 @@ export default function (pi: any) {
 
 	// Only the Lead of the team that works on rig-roll itself gets this one.
 	if (process.env.RIGROLL_CAN_REBUILD === "1") {
-		pi.registerTool({
+		registerTool({
 			name: "hub_rebuild",
 			label: "Rebuild rig-roll",
 			description:
@@ -560,7 +590,7 @@ export default function (pi: any) {
 	const EXTRAS = new Set((process.env.RIGROLL_EXTRAS ?? "").split(",").filter(Boolean));
 	const int = (description: string) => ({ type: "integer", description });
 	if (EXTRAS.has("browser")) {
-		pi.registerTool({
+		registerTool({
 			name: "testhub",
 			label: "Test hub",
 			description:
@@ -571,7 +601,7 @@ export default function (pi: any) {
 				return text(await call("testhub", p));
 			},
 		});
-		pi.registerTool({
+		registerTool({
 			name: "browser",
 			label: "Browser",
 			description:
@@ -600,7 +630,7 @@ export default function (pi: any) {
 		});
 	}
 	if (EXTRAS.has("git")) {
-		pi.registerTool({
+		registerTool({
 			name: "git_view",
 			label: "Git, read only",
 			description:
@@ -618,7 +648,7 @@ export default function (pi: any) {
 	}
 	if (EXTRAS.has("checks")) {
 		// It runs here, in this Pi's own folder, as the tests may take minutes.
-		pi.registerTool({
+		registerTool({
 			name: "run_checks",
 			label: "Run the checks",
 			description:
@@ -652,7 +682,7 @@ export default function (pi: any) {
 		});
 	}
 	if (EXTRAS.has("design")) {
-		pi.registerTool({
+		registerTool({
 			name: "design",
 			label: "Design mocks (impeccable)",
 			description:

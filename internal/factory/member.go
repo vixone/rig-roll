@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -89,6 +88,10 @@ type Member struct {
 	// Guarded by mu.
 	noting   bool
 	idleNote bool
+	// The handover inside a stage (midstage.go): midOn while a stage's turn
+	// may be asked for a note, midAsked once it was, midNote once Pi gave
+	// the request to the model.
+	midOn, midAsked, midNote bool
 }
 
 // ContextUsage is how full a member's context is.
@@ -126,6 +129,10 @@ func (f *Factory) memberEnv(m *Member) []string {
 	if f.opt.Env != nil {
 		// The copy's own name: its tools act as that copy, of its role.
 		env = append(env, f.opt.Env(m.Copy)...)
+	}
+	if m.Name == f.def.Foreman {
+		// The extension registers the Lead's own tools for the Lead alone.
+		env = append(env, "RIGROLL_LEAD=1")
 	}
 	if f.rebuilds(m) {
 		env = append(env, "RIGROLL_CAN_REBUILD=1")
@@ -234,7 +241,7 @@ func (m *Member) start() error {
 	}
 	prompt := f.composePrompt(m, dir)
 	ms := *m.state()
-	ms.ToolsOff = append([]string(nil), ms.ToolsOff...)
+	toolsOff, skillArgs := f.toolsOff(m.Name), f.skillArgs(m.Name, dir)
 	sessionID := m.sess().ID
 	var scratch string
 	if f.opt.TeamTools && contains(extOf(f.def.Workers[m.Name]).Extras, "shell") {
@@ -268,11 +275,9 @@ func (m *Member) start() error {
 	if ms.Thinking != "" {
 		args = append(args, "--thinking", ms.Thinking)
 	}
-	var tools, skillsOff []string
-	for _, t := range ms.ToolsOff {
-		if name, ok := strings.CutPrefix(t, "skill:"); ok {
-			skillsOff = append(skillsOff, name)
-		} else {
+	var tools []string
+	for _, t := range toolsOff {
+		if !strings.HasPrefix(t, "skill:") {
 			tools = append(tools, t)
 		}
 	}
@@ -299,28 +304,7 @@ func (m *Member) start() error {
 	if len(tools) > 0 {
 		args = append(args, "--exclude-tools", strings.Join(tools, ","))
 	}
-	if len(skillsOff) > 0 && len(ms.Skills) > 0 {
-		// Pi has no switch for one skill, so the rest are loaded by hand.
-		args = append(args, "--no-skills")
-		var names []string
-		for n := range ms.Skills {
-			names = append(names, n)
-		}
-		sort.Strings(names)
-		for _, n := range names {
-			if !contains(skillsOff, n) {
-				args = append(args, "--skill", ms.Skills[n])
-			}
-		}
-	}
-	if skill := f.designSkill(m, ms.ToolsOff); skill != "" && !hasSkillArg(args, skill) {
-		// The owner's impeccable, from his own Pi's packages (design.go).
-		args = append(args, "--skill", skill)
-	}
-	if skill := f.writingSkill(m, ms.ToolsOff); skill != "" && !hasSkillArg(args, skill) {
-		// The owner's writing-for-agents, from his own Pi's skills (webextras.go).
-		args = append(args, "--skill", skill)
-	}
+	args = append(args, skillArgs...)
 	if webExt != "" {
 		// The owner's pi-web-access: Pi loads the extensions its package.json names.
 		args = append(args, "-e", webExt)
@@ -398,27 +382,6 @@ func (m *Member) start() error {
 			return fmt.Errorf("%s's Pi ended as it started. %s", m.Copy, m.stderrTail())
 		default:
 		}
-	}
-	if resp, err := p.Call(ctx, map[string]any{"type": "get_commands"}); err == nil {
-		var c struct {
-			Commands []struct {
-				Name, Source string
-				SourceInfo   struct{ Path string } `json:"sourceInfo"`
-			}
-		}
-		json.Unmarshal(resp.Data, &c)
-		skills := map[string]string{}
-		for _, cmd := range c.Commands {
-			if cmd.Source == "skill" {
-				skills[strings.TrimPrefix(cmd.Name, "skill:")] = cmd.SourceInfo.Path
-			}
-		}
-		f.mu.Lock()
-		if len(skillsOff) == 0 || len(m.state().Skills) == 0 {
-			m.state().Skills = skills
-		}
-		f.saveState()
-		f.mu.Unlock()
 	}
 	go m.refreshStats()
 	f.emitMember(m)
@@ -533,9 +496,15 @@ func (m *Member) onEvent(e pirun.Event) {
 				Content      json.RawMessage
 				StopReason   string `json:"stopReason"`
 				ErrorMessage string `json:"errorMessage"`
+				Usage        *struct {
+					Total int `json:"totalTokens"`
+				}
 			}
 		}
 		e.Decode(&msg)
+		if msg.Message.Role == "user" && m.midNoteBegins(msg.Message.Content) {
+			return
+		}
 		if msg.Message.Role == "user" {
 			// The run's first message is what it was asked to do. A message
 			// that comes in later (another member's message_member, the
@@ -549,6 +518,9 @@ func (m *Member) onEvent(e pirun.Event) {
 		}
 		if msg.Message.Role != "assistant" {
 			return
+		}
+		if u := msg.Message.Usage; u != nil && u.Total > 0 {
+			m.contextNow(u.Total, msg.Message.StopReason == "toolUse")
 		}
 		var parts []struct{ Type, Text string }
 		json.Unmarshal(msg.Message.Content, &parts)
@@ -825,6 +797,13 @@ func (m *Member) askTurn(text string, images []Image, replyTo, task, stage, acti
 // goes to does not have it: any fresh start has happened by now (asking.go).
 func (m *Member) askLocked(text string, images []Image, stage string) (reply string, aborted bool, err error) {
 	limitRetried := false
+	mids := 0
+	defer func() {
+		// However the turn ends, no later turn is taken for a stage's.
+		m.mu.Lock()
+		m.midOn, m.midAsked, m.midNote = false, false, false
+		m.mu.Unlock()
+	}()
 	for tries := 0; ; tries++ {
 		if err := m.ensure(); err != nil {
 			return "", false, err
@@ -849,6 +828,7 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 		}
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 		m.cut = false
+		m.midOn, m.midAsked, m.midNote = stage != "" && m.Name != m.f.def.Foreman && mids < midStageMost, false, false
 		done := m.idle
 		m.mu.Unlock()
 		m.pickModel(p)
@@ -892,6 +872,8 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 			return "", false, ErrEnded
 		}
 		said, failed, aborted := m.lastText, m.lastErr, m.aborted
+		midNote := m.midNote
+		m.midOn, m.midAsked, m.midNote = false, false, false
 		model := ""
 		if m.liveModel != nil {
 			model = " on " + m.liveModel.String()
@@ -908,6 +890,16 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 			// A turn that ended on a failed model call is no answer, even
 			// when something was said before it failed.
 			return said, false, fmt.Errorf("%s's model call%s failed: %s.", Title(m.Name), model, strings.TrimRight(failed, "."))
+		}
+		if midNote && !aborted {
+			// What it said is its handover note, not the stage's hand-over:
+			// the stage goes on in a fresh session (midstage.go).
+			if err := m.startFresh(strings.TrimSpace(said)); err != nil {
+				return "", false, err
+			}
+			mids++
+			text, images = midStageGoOn+text, nil
+			continue
 		}
 		return said, aborted, nil
 	}
@@ -1161,6 +1153,22 @@ func (m *Member) freshSaying(say string) error {
 		}
 		note = strings.TrimSpace(reply)
 	}
+	return m.startFreshOn(key, note)
+}
+
+// startFresh puts the copy's session on a new Pi session that begins with
+// note.
+func (m *Member) startFresh(note string) error {
+	m.f.mu.Lock()
+	key := m.sessKey()
+	m.f.mu.Unlock()
+	return m.startFreshOn(key, note)
+}
+
+// startFreshOn is startFresh for the session with the root id key, which
+// the copy may have left meanwhile.
+func (m *Member) startFreshOn(key, note string) error {
+	f := m.f
 	f.mu.Lock()
 	s := f.st.Sessions[key]
 	if s == nil {

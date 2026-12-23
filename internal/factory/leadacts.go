@@ -21,6 +21,7 @@ const (
 	ActMoney = "settings.money" // the daily limit and the slow-down point; spend cards
 	ActLinks = "hub.links"      // links to other teams; link cards
 	ActMerge = "card.merge"     // Yes on a merge card
+	ActSkill = "skill.propose"  // a skill from the internet; always asks, and the page offers to read it
 )
 
 // LeadMay says whether the owner lets the Lead do an action that needs
