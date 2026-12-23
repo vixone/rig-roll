@@ -84,6 +84,9 @@ func TestFailedThreeTimesPausesAndContinues(t *testing.T) {
 		pitest.Rule{Match: `Stage "review"`, Reply: "Looks good."},
 	)
 	f := open(t, dir)
+	// A tidy-up would take the stopped task's folder before Continue, and the
+	// Reviewer's new Pi would fail three times again: its "once" rules are new.
+	f.tidyQuiet = true
 	f.Say("lead", "Add a file", "")
 	waitFor(t, "the run to pause", func() bool { return item(t, f, "T-1").Run.Paused == "stopped" })
 	c := item(t, f, "T-1")
