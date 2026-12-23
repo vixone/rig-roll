@@ -5,8 +5,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/worktree"
 )
 
 // T-200: a review runs beside its check.
@@ -340,4 +342,94 @@ func TestAWaitingCheckIsStillSaidAfterAMoveAndBack(t *testing.T) {
 	held = false
 	openCheck(t, gate, "1")
 	waitFor(t, "the third brief", func() bool { return promptsWith(t, log, `Stage "review"`, "FAILED with exit code 1") == 1 })
+}
+
+// A task taken off its review while the check still waits, by a move or by
+// Stop, forgets that review: a failed result that comes later does not stop
+// the next review from taking the base in and checking the new commit.
+func TestATaskTakenOffItsReviewTakesTheBaseInNextTime(t *testing.T) {
+	for _, how := range []string{"moved during the turn", "stopped during a question"} {
+		t.Run(how, func(t *testing.T) {
+			asks := how == "stopped during a question"
+			turn := pitest.Rule{Reply: "VERDICT: ready", DelayMs: 600000}
+			if asks {
+				turn = pitest.Rule{Reply: "I asked.", DelayMs: 3000}
+			}
+			f, dir, log, gate := reviewBeside(t, turn)
+			f.checkMu.Lock(true)
+			held := true
+			defer func() {
+				if held {
+					f.checkMu.Unlock()
+				}
+			}()
+			f.Say("lead", "Make alpha", "")
+			waitFor(t, "the brief", func() bool { return briefs(t, log, "review") == 1 })
+			if asks {
+				ask(t, f, "Which name?")
+				waitFor(t, "the wait", func() bool { s, _ := askWaitOf(f, "T-1"); return s != "" })
+				if err := f.stopTask("T-1", "you", ""); err != nil {
+					t.Fatal(err)
+				}
+			} else if _, err := f.MoveLaneByOwner("T-1", LaneStopped, HandMove{Seen: item(t, f, "T-1").Lane, Sure: true}); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, "the run to let go", func() bool {
+				f.mu.Lock()
+				defer f.mu.Unlock()
+				return !f.isActive("T-1")
+			})
+			openCheck(t, gate, "1")
+			f.checkMu.Unlock()
+			held = false
+			waitFor(t, "the failed result", func() bool { c := item(t, f, "T-1").Check; return c != nil && !c.OK })
+			openCheck(t, gate, "0")
+			atClock(t, time.Now().Add(baseAge+time.Hour)) // the branch is far behind
+			base := moveBase(t, dir, "other.txt", "other\n")
+			var err error
+			if asks {
+				err = f.Continue("T-1")
+			} else {
+				_, err = f.MoveLaneByOwner("T-1", "review", HandMove{Seen: LaneStopped})
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, "the review again", func() bool { return briefs(t, log, "review") == 2 })
+			if branch := item(t, f, "T-1").Branch; !worktree.Contains(dir, branch, base) {
+				t.Fatalf("%s does not hold the base's %s", branch, base)
+			}
+			if n := promptsWith(t, log, `Stage "review"`, "FAILED with exit code"); n != 0 {
+				t.Fatalf("%d briefs with the old result", n)
+			}
+		})
+	}
+}
+
+// The review given again after a failed check brings what the dropped one was
+// told, such as the owner's words.
+func TestTheReviewAgainKeepsItsNotes(t *testing.T) {
+	const words = "Keep the answer short."
+	dir := project(t, buildReview, "builder:implement", "reviewer:review")
+	log := pitest.Use(t,
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 1500, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
+		pitest.Rule{Match: "FAILED with exit code", Reply: "VERDICT: ready"},
+		pitest.Rule{Match: notDone, Reply: "VERDICT: ready"},
+	)
+	f := open(t, dir)
+	gate, command := codeCheck(t)
+	if err := f.PatchConfig(ConfigPatch{Check: &command}); err != nil {
+		t.Fatal(err)
+	}
+	f.Say("lead", "Make alpha", "")
+	waitFor(t, "the build", func() bool { return briefs(t, log, "build") == 1 })
+	f.mu.Lock()
+	f.items["T-1"].Run.Notes = append(f.items["T-1"].Run.Notes, words)
+	f.mu.Unlock()
+	waitFor(t, "the held verdict", func() bool { return item(t, f, "T-1").Summary == verdictHeld })
+	openCheck(t, gate, "1")
+	cardAfterReview(t, f)
+	if n := promptsWith(t, log, `Stage "review"`, "FAILED with exit code", words); n != 1 {
+		t.Fatalf("%d briefs with the failure and the words", n)
+	}
 }
