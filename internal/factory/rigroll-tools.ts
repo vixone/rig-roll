@@ -55,6 +55,7 @@ function shot(answer: string) {
 
 const str = (description: string) => ({ type: "string", description });
 const opt = (description: string) => ({ type: "string", description });
+const needs = (description: string) => ({ type: "array", items: { type: "string" }, description });
 
 export default function (pi: any) {
 	pi.registerTool({
@@ -180,7 +181,7 @@ export default function (pi: any) {
 	pi.registerTool({
 		name: "task_create",
 		label: "Create a task",
-		description: "Lead only. Start a new task for the team. Use it when the owner asked for several separate things in one message: make one task per thing, each with a full, self-contained description. With lane backlog the task is kept for later: it is not in line and never starts by itself, until you or the owner move it to waiting (task_move).",
+		description: "Lead only. Start a new task for the team. Use it when the owner asked for several separate things in one message: make one task per thing, each with a full, self-contained description. With lane backlog the task is kept for later: it is not in line and never starts by itself, until you or the owner move it to waiting (task_move). When it needs other tasks merged first, name them in needs, not in the text: it sits in Blocked and goes to waiting by itself once they are all merged.",
 		parameters: {
 			type: "object",
 			properties: {
@@ -188,6 +189,7 @@ export default function (pi: any) {
 				title: opt("A short title (optional)"),
 				about: opt("The task this one is split from, e.g. T-14 (optional)"),
 				lane: { type: "string", enum: ["waiting", "backlog"], description: "waiting (the default) puts it in line; backlog keeps it for later" },
+				needs: needs("The tasks that must be merged before it starts, e.g. [\"T-9\"] (optional)"),
 			},
 			required: ["text"],
 		},
@@ -200,7 +202,7 @@ export default function (pi: any) {
 		name: "task_edit",
 		label: "Edit a waiting task",
 		description:
-			"Lead only. Change a task that waits in line and has not started yet: its title, its whole request (text), or a short correction added to the request with today's date (add). It keeps its id and its place in line, and the first member gets the new words. A task in the Backlog can be edited the same way. When the owner changes their mind about a task that has not started, edit it; do not stop it and create a new one. A task that has started keeps its text (message the member working on it, or stop it), but its title can still be changed: send id and title only. The title follows the title rule in your prompt.",
+			"Lead only. Change a task that waits in line and has not started yet: its title, its whole request (text), or a short correction added to the request with today's date (add). It keeps its id and its place in line, and the first member gets the new words. A task in the Backlog can be edited the same way. When the owner changes their mind about a task that has not started, edit it; do not stop it and create a new one. A task that has started keeps its text (message the member working on it, or stop it), but its title can still be changed: send id and title only. The title follows the title rule in your prompt. needs replaces the list of tasks it waits for (an empty list drops them): it sits in Blocked until they are all merged.",
 		promptSnippet: "Change a task that has not started yet",
 		parameters: {
 			type: "object",
@@ -209,6 +211,7 @@ export default function (pi: any) {
 				title: opt("A new title (optional)"),
 				text: opt("A new text for the whole request (optional)"),
 				add: opt("A short correction added to the end of the request, dated (optional)"),
+				needs: needs("The whole new list of tasks that must be merged before it starts; [] drops them (optional)"),
 			},
 			required: ["id"],
 		},
@@ -383,13 +386,14 @@ export default function (pi: any) {
 	group(
 		"team_task",
 		"Change a task",
-		"Lead only. Do to a task what the owner can on the page. create (title, text, about, lane: waiting or backlog), edit a task that has not started (id, title, text or add), or only the title of a started one, close any task or item (a running one stops; nothing is merged), reopen (back in line), stop, continue a stopped one, move in line (where first, last, before or after, ref), recheck (run the check again).",
+		"Lead only. Do to a task what the owner can on the page. create (title, text, about, needs, lane: waiting or backlog), edit a task that has not started (id, title, text or add, needs), or only the title of a started one, close any task or item (a running one stops; nothing is merged), reopen (back in line), stop, continue a stopped one, move in line (where first, last, before or after, ref), recheck (run the check again).",
 		["create", "edit", "close", "reopen", "stop", "continue", "move", "recheck"],
 		{
 			id: opt("The task, e.g. T-7"),
 			title: opt("create, edit: the title"),
 			text: opt("create, edit: the whole request"),
 			add: opt("edit: a small dated correction"),
+			needs: needs("create, edit: the tasks that must be merged before it starts; on edit the whole new list, [] drops them"),
 			about: opt("create: the task it comes from"),
 			lane: { type: "string", enum: ["waiting", "backlog"], description: "create: waiting (the default) puts it in line; backlog keeps it for later" },
 			where: opt("move: first, last, before or after"),

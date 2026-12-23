@@ -106,6 +106,9 @@ func (f *Factory) backlogList() string {
 		if it.Branch != "" {
 			b += ", parked with work on its branch"
 		}
+		if n := f.needsWords(it); n != "" {
+			b += "; " + n
+		}
 		b += ")"
 	}
 	return b

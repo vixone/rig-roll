@@ -482,11 +482,11 @@ const S = { edit: { id: 'T-2', title: '<b>x</b>', text: '<img src=x onerror=aler
 const sums = [{ id: 'T-2', queue: 1 }, { id: 'T-3' }];
 const run = { step: 'start' };
 const c = (it) => canEditTask(Object.assign({ id: 'T-2', kind: 'conversation', state: 'open', run }, it), sums);
-console.log([c({}), c({ active: 'running' }), c({ state: 'done' }), c({ branch: 'b' }), c({ run: { step: 'work' } }), c({ run: { step: 'start', paused: 'stopped' } }), c({ run: { step: 'start', log: [{}] } }), c({ id: 'T-3' }), c({ kind: 'work' }), c({ id: 'T-3', lane: 'backlog', run: { step: 'start', paused: 'backlog' } }), c({ branch: 'b', lane: 'backlog', run: { step: 'work', paused: 'backlog' } })].join(' '));
+console.log([c({}), c({ active: 'running' }), c({ state: 'done' }), c({ branch: 'b' }), c({ run: { step: 'work' } }), c({ run: { step: 'start', paused: 'stopped' } }), c({ run: { step: 'start', log: [{}] } }), c({ id: 'T-3' }), c({ kind: 'work' }), c({ id: 'T-3', lane: 'backlog', run: { step: 'start', paused: 'backlog' } }), c({ branch: 'b', lane: 'backlog', run: { step: 'work', paused: 'backlog' } }), c({ active: 'queued' })].join(' '));
 console.log(editForm());
 `
 	out := node(t, js)
-	if !strings.HasPrefix(out, "true false false false false false false false false true true\n") {
+	if !strings.HasPrefix(out, "true false false false false false false false false true true true\n") {
 		t.Fatalf("canEditTask: %s", out)
 	}
 	if !strings.Contains(out, `value="<b>x</b>"`) || !strings.Contains(out, ">Save<") || !strings.Contains(out, ">Cancel<") {
