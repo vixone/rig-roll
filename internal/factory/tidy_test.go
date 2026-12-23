@@ -239,7 +239,7 @@ func TestI6FoldersOfEndedTasksGoWithTheirWorkCommitted(t *testing.T) {
 	git(t, foreign, "init", "-q")
 	odd := put(t, f, "tasks/my-notes/x.md", "x", days(400))
 
-	if why := keeps(t, f, "tasks/"+open); why != open+" is open (Building)" {
+	if why := keeps(t, f, "tasks/"+open); why != open+" is open (Build)" {
 		t.Fatalf("the open task's folder: %q", why)
 	}
 	if why := keeps(t, f, "tasks/"+mid); why != "a merge is half done in it" {
@@ -522,7 +522,7 @@ func TestI8TheBranchesCardIsTheOwnersAlone(t *testing.T) {
 		}
 	}
 	x := item(t, f, it.ID)
-	if r := x.Decisions[0].Result; x.State != "done" || !strings.HasPrefix(r, "Deleted "+branches[1]+". Kept until ") || !strings.Contains(r, ids[2]+" is open (Building)") || !strings.Contains(r, "it has other commits than when you were asked") {
+	if r := x.Decisions[0].Result; x.State != "done" || !strings.HasPrefix(r, "Deleted "+branches[1]+". Kept until ") || !strings.Contains(r, ids[2]+" is open (Build)") || !strings.Contains(r, "it has other commits than when you were asked") {
 		t.Fatalf("%s: %q", x.State, r)
 	}
 	if why := keeps(t, f, branches[0]); !strings.Contains(why, "you chose to keep it; you are asked again on "+day(tidyClock().Add(branchAge))) {

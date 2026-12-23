@@ -337,7 +337,7 @@ func (f *Factory) stands(id string, a aside) standing {
 	case f.isActive(id):
 		return standing{known: true, open: id + " is running"}
 	case isTask(it) && it.Lane != LaneDone && it.Lane != LaneStopped:
-		return standing{known: true, open: id + " is open (" + LaneName(it.Lane) + ")"}
+		return standing{known: true, open: id + " is open (" + f.laneName(it.Lane) + ")"}
 	case !isTask(it) && it.State != "done":
 		return standing{known: true, open: id + " is open"}
 	}
