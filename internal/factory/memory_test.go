@@ -7,29 +7,9 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-// A prompt carries the owner's rules in full and no other note: a note that
-// is kept, changed or ended must not change the prompt, or Pi sends all of
-// it again.
-func TestAPromptCarriesOnlyTheOwnersRules(t *testing.T) {
-	ns := []Note{
-		{ID: "N-1", Text: "Old fact one.\nIts second line."},
-		{ID: "N-2", Text: "Never push to main.\nNot even once.", Rule: true},
-		{ID: "N-3", Text: "Run the check twice.", Until: "T-9"},
-		{ID: "N-4", Text: "Ask before a merge.", Rule: true},
-	}
-	var b strings.Builder
-	writeNotes(&b, ns)
-	want := "\n## The owner's rules\n\nThe owner made these rules. They hold in every task until the owner changes them.\n\n- (N-2) Never push to main.\n  Not even once.\n- (N-4) Ask before a merge.\n"
-	if b.String() != want {
-		t.Fatalf("got:\n%s", b.String())
-	}
-	b.Reset()
-	writeNotes(&b, []Note{ns[0], ns[2]})
-	if b.Len() != 0 {
-		t.Fatalf("notes that are no rule are in the prompt:\n%s", b.String())
-	}
-
-	// On a team: keeping and removing a note leaves the prompt as it was.
+// A prompt carries no note: one that is kept, changed or ended must not
+// change the prompt, or Pi sends all of it again.
+func TestAPromptCarriesNoNote(t *testing.T) {
 	pitest.Use(t)
 	f := open(t, project(t, buildOnly, "builder:implement"))
 	prompt := func() string {
@@ -63,16 +43,16 @@ func TestANoteWithAnEndLeavesWhenItsTaskIsMerged(t *testing.T) {
 		}
 	}
 	waitFor(t, "two tasks", func() bool { _, a := f.Item("T-1"); _, b := f.Item("T-2"); return a && b })
-	if _, err := f.AddNoteWith("lead", "x", "T-99", false); err == nil || !strings.Contains(err.Error(), "There is no task T-99.") {
+	if _, err := f.AddNoteWith("lead", "x", "T-99"); err == nil || !strings.Contains(err.Error(), "There is no task T-99.") {
 		t.Fatalf("an unknown task: %v", err)
 	}
-	if _, err := f.AddNoteWith("lead", "Check the merge by hand.", "t-1", false); err != nil {
+	if _, err := f.AddNoteWith("lead", "Check the merge by hand.", "t-1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.AddNoteWith("builder", "Skip the slow test.", "T-1", false); err != nil {
+	if _, err := f.AddNoteWith("builder", "Skip the slow test.", "T-1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.AddNoteWith("lead", "Work around the clash.", "T-2", false); err != nil {
+	if _, err := f.AddNoteWith("lead", "Work around the clash.", "T-2"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.AddNote("lead", "The check is go test."); err != nil {
@@ -108,7 +88,7 @@ func TestANoteWithAnEndLeavesWhenItsTaskIsMerged(t *testing.T) {
 	f.mu.Lock()
 	f.items["T-1"].Lane = LaneDone
 	f.mu.Unlock()
-	if _, err := f.AddNoteWith("lead", "x", "T-1", false); err == nil || !strings.Contains(err.Error(), "T-1 is finished already") {
+	if _, err := f.AddNoteWith("lead", "x", "T-1"); err == nil || !strings.Contains(err.Error(), "T-1 is finished already") {
 		t.Fatalf("a finished task: %v", err)
 	}
 }
@@ -121,50 +101,20 @@ func noteIDs(ns []Note) string {
 	return strings.Join(ids, " ")
 }
 
-// A member proposes a rule; only the owner makes it one. Notes are found
-// by their words.
-func TestTheOwnerMakesANoteARule(t *testing.T) {
-	dir := project(t, buildOnly, "builder:implement")
+// Notes are found by their words, newest first.
+func TestNotesAreFoundByTheirWords(t *testing.T) {
 	pitest.Use(t)
-	f := open(t, dir)
-	prompt := func() string {
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		return f.composePrompt(f.member("lead"), f.work)
+	f := open(t, project(t, buildOnly, "builder:implement"))
+	for _, text := range []string{"Small tasks skip the review.", "Never merge on a Friday.", "The merge check is go vet."} {
+		if _, err := f.AddNote("lead", text); err != nil {
+			t.Fatal(err)
+		}
 	}
-	n, err := f.AddNoteWith("lead", "Small tasks skip the review.", "", true)
-	if err != nil || !n.Proposed || n.Rule {
-		t.Fatalf("%+v %v", n, err)
-	}
-	if p := prompt(); strings.Contains(p, "## The owner's rules") || strings.Contains(p, "Small tasks skip the review.") {
-		t.Fatal("a proposed rule is not a rule yet, and no plain note is in the prompt")
-	}
-	if err := f.RuleNote("lead", "N-1", true); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.AddRule("lead", "Never merge on a Friday."); err != nil {
-		t.Fatal(err)
-	}
-	p := prompt()
-	i := strings.Index(p, "## The owner's rules")
-	if i < 0 || !strings.Contains(p[i:], "- (N-1) Small tasks skip the review.") || !strings.Contains(p[i:], "- (N-2) Never merge on a Friday.") || strings.Contains(p, "## Your notes") {
-		t.Fatalf("the rules:\n%s", clip(p[max(i, 0):], 400))
-	}
-	if n := f.Notes("lead")[0]; !n.Rule || n.Proposed {
-		t.Fatalf("%+v", n)
-	}
-	if err := f.RuleNote("lead", "N-9", true); err == nil {
-		t.Fatal("a note that is not there was made a rule")
-	}
-	f.AddNote("lead", "The merge check is go vet.")
 	if got := noteIDs(f.SearchNotes("lead", "MERGE check")); got != "N-3" {
 		t.Fatalf("found %q, want N-3", got)
 	}
 	if got := noteIDs(f.SearchNotes("lead", "merge")); got != "N-3 N-2" {
 		t.Fatalf("found %q, want N-3 N-2 (newest first)", got)
-	}
-	if NoteLine(f.Notes("lead")[1]) != "N-2 (the owner's rule): Never merge on a Friday." {
-		t.Fatalf("%q", NoteLine(f.Notes("lead")[1]))
 	}
 }
 

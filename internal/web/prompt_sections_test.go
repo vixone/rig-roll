@@ -144,7 +144,7 @@ func TestAPromptChangeKeepsTheOtherSections(t *testing.T) {
 	}
 }
 
-// The page sends every section it holds, as it reads them.
+// The page may send every section it holds, as it reads them.
 func TestSavingInThePromptEditor(t *testing.T) {
 	e := startPrompt(t, promptFull)
 	read := func() map[string]string {
@@ -236,7 +236,7 @@ func TestTheActivityNamesTheChangedSections(t *testing.T) {
 	e.activity("settings (prompt unchanged): a test.")
 }
 
-func TestTheSeatToolNamesTheSixSections(t *testing.T) {
+func TestTheSeatToolNamesTheSections(t *testing.T) {
 	b, err := os.ReadFile("../factory/rigroll-tools.ts")
 	if err != nil {
 		t.Fatal(err)
@@ -254,24 +254,50 @@ func TestTheSeatToolNamesTheSixSections(t *testing.T) {
 }
 
 // A refused save keeps the editor's text as not saved, so leaving still
-// warns and Save prompt can be pressed again.
+// warns and Save prompt can be pressed again. Only what changed is sent: a
+// rule added meanwhile stays.
 func TestARefusedPromptStaysUnsaved(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "patchMember") + fn(t, src, "promptSave") + `
+	js := fn(t, src, "patchMember") + fn(t, src, "promptChanged") + fn(t, src, "promptSave") + `
+const PROMPT_SECS = [['role'], ['rules']], sends = [];
 let save, fails = true;
 function h(tag, attrs) { if (tag === 'button') save = attrs.onclick; return tag; }
-async function api() { if (fails) throw new Error('refused'); }
+async function api(m, p, body) { sends.push(JSON.stringify(body)); if (fails) throw new Error('refused'); }
 function toast() {} function render() {} function soon() {} function loadFactory() {}
 const PROMPT_LEAVE = '';
-const S = { fid: 'f', promptFor: 'builder', prompt: { sections: { role: '' }, path: 'p', dirty: true } };
+const S = { fid: 'f', promptFor: 'builder', prompt: { sections: { role: 'New.', rules: '- Old.' }, was: { role: 'Old.', rules: '- Old.' }, path: 'p', dirty: true } };
 (async () => {
   promptSave({ name: 'builder' });
   await save(); const a = S.prompt.dirty;
   fails = false; await save();
-  console.log(a + '|' + S.prompt.dirty);
+  console.log(a + '|' + S.prompt.dirty + '|' + sends[1]);
 })();
 `
-	if got := node(t, js); got != "true|false" {
+	if got := node(t, js); got != `true|false|{"sections":{"role":"New."}}` {
 		t.Fatalf("dirty after a refused and a done save: %s", got)
 	}
+}
+
+// The Rules are the owner's: the page changes them, the Lead cannot.
+func TestOnlyTheOwnerChangesTheRules(t *testing.T) {
+	e := startPrompt(t, promptFull)
+	if ok, msg := promptWays["page"](e, map[string]string{"rules": "- Never push."}, nil); !ok {
+		t.Fatal(msg)
+	}
+	want := promptFull + "\n## Rules\n\n- Never push.\n"
+	e.file(want)
+	for _, key := range []string{"rules", " RULES "} {
+		for _, text := range []string{"", "- Push."} {
+			ok, msg := promptWays["team_seat"](e, map[string]string{"does": "- New work.", key: text}, map[string]any{"thinking": "low"})
+			if ok || !strings.Contains(msg, "are the owner's") || !strings.Contains(msg, "Nothing was changed.") {
+				t.Fatalf("the Lead's rules %q: %v %s", text, ok, msg)
+			}
+			e.file(want)
+		}
+	}
+	// Its other changes leave them as they are.
+	if ok, msg := promptWays["team_seat"](e, map[string]string{"facts": "Rust.", "rules": "- Never push."}, nil); !ok {
+		t.Fatal(msg)
+	}
+	e.file(strings.Replace(want, "Go project.", "Rust.", 1))
 }

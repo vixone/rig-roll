@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"rigroll/internal/factory"
@@ -78,10 +77,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		// The decisions log.
 		Kind, Task, Replaces, Words string
 		Limit                       int
-		// note_add: the task whose merge ends the note; a rule proposed
-		// to the owner.
+		// note_add: the task whose merge ends the note.
 		Until string
-		Rule  bool
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &in); err != nil {
@@ -99,14 +96,10 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.AskOwner(copyName, in.Question, in.Evidence, in.About)
 	case "note_add":
 		var n factory.Note
-		if n, err = f.AddNoteWith(member, in.Text, in.Until, in.Rule); err == nil {
-			switch {
-			case n.Proposed:
-				out = "Kept as " + n.ID + " and proposed to the owner as a rule. It is a plain note until the owner makes it a rule."
-			case n.Until != "":
+		if n, err = f.AddNoteWith(member, in.Text, in.Until); err == nil {
+			out = "Kept as " + n.ID + ". You will have it in later sessions."
+			if n.Until != "" {
 				out = "Kept as " + n.ID + " until " + n.Until + " is merged; rig-roll removes it then."
-			default:
-				out = "Kept as " + n.ID + ". You will have it in later sessions."
 			}
 		}
 	case "note_list":
@@ -236,61 +229,6 @@ func (s *Server) reveal(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]string{})
 }
 
-func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	reply(w, 200, f.Notes(r.PathValue("m")))
-}
-
-// addRule keeps a rule the owner wrote for a member.
-func (s *Server) addRule(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	var in struct{ Text string }
-	if !read(w, r, &in) {
-		return
-	}
-	n, err := f.AddRule(r.PathValue("m"), in.Text)
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	reply(w, 200, n)
-}
-
-// ruleNote makes a note a rule, or a plain note again.
-func (s *Server) ruleNote(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	var in struct{ On bool }
-	if !read(w, r, &in) {
-		return
-	}
-	if err := f.RuleNote(r.PathValue("m"), r.PathValue("n"), in.On); err != nil {
-		fail(w, http.StatusNotFound, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
-}
-
-func (s *Server) removeNote(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	if err := f.RemoveNote(r.PathValue("m"), r.PathValue("n")); err != nil {
-		fail(w, http.StatusNotFound, err)
-		return
-	}
-	reply(w, 200, map[string]string{})
-}
-
 // uploaded serves an attached picture back to the page for its preview.
 func (s *Server) uploaded(w http.ResponseWriter, r *http.Request) {
 	f := s.fac(w, r)
@@ -334,16 +272,6 @@ func (s *Server) recheck(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]string{})
 }
 
-func (s *Server) results(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	// ?limit=N gives the newest N rows; none, 0 or a bad value gives them all.
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	reply(w, 200, f.ResultsPage(limit))
-}
-
 // retroNow is "Retro now" on the Analytics page: the Lead's next retro, at once.
 func (s *Server) retroNow(w http.ResponseWriter, r *http.Request) {
 	f := s.fac(w, r)
@@ -356,40 +284,6 @@ func (s *Server) retroNow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, 200, map[string]string{"text": text})
-}
-
-// decisionLog is the team's decisions log for the page: ?q= words, ?limit=
-// the newest N matches (none or 0: all), with the totals.
-func (s *Server) decisionLog(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	p, err := f.LogSearch(factory.LogQuery{Words: r.URL.Query().Get("q"), Limit: max(limit, 0)})
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err)
-		return
-	}
-	reply(w, 200, p)
-}
-
-// decisionLogAdd is the owner's add to the decisions log.
-func (s *Server) decisionLogAdd(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	var in struct{ Kind, Title, Why, Task, Replaces string }
-	if !read(w, r, &in) {
-		return
-	}
-	e, err := f.LogAdd("owner", factory.LogIn{Kind: in.Kind, Title: in.Title, Why: in.Why, Task: in.Task, Replaces: in.Replaces})
-	if err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, e)
 }
 
 // deref is the list behind p, or none.

@@ -223,6 +223,8 @@ func (f *Factory) retroPrompt(r Retro, at, notes string) string {
 	b.WriteString(f.retroRefusals())
 	b.WriteString("\n## The team now\n\n")
 	b.WriteString(f.retroTeam())
+	b.WriteString("\n## The rules each member has now\n\nThe owner's. Propose no rule that is here already.\n\n")
+	b.WriteString(f.retroRules())
 	b.WriteString(cleanAsk + strings.TrimRight(notes, "\n") + "\n")
 
 	b.WriteString("\n## Your answer\n\n" +
@@ -237,7 +239,7 @@ func (f *Factory) retroPrompt(r Retro, at, notes string) string {
 		`- {"type": "setting", "setting": "team_size", "role": "builder", "lowest": 1, "highest": 3}: how many copies a seat may run.` + "\n" +
 		`- {"type": "setting", "setting": "model", "role": "builder", "model": "provider/id"}: a seat's model.` + "\n" +
 		`- {"type": "setting", "setting": "check", "command": "..."}: the check command, whole.` + "\n" +
-		`- {"type": "rule", "member": "builder", "text": "..."}: a rule that member gets in every session.` + "\n\n" +
+		`- {"type": "rule", "member": "builder", "text": "..."}: one line for the Rules of that member's prompt, which is in every session in full.` + "\n\n" +
 		"Use the seat names above. Propose only what a figure here supports, and nothing the owner refused, unless the figures have changed since: then say so in shows. Fewer than three is fine, and so is none: \"proposals\": []. A fourth is dropped." + cleanForm)
 	return b.String()
 }
@@ -426,6 +428,18 @@ func (f *Factory) retroTeam() string {
 	return b.String()
 }
 
+// retroRules is every member's Rules section.
+func (f *Factory) retroRules() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var b strings.Builder
+	for _, r := range f.roles {
+		rules := firstNonEmpty(ParseSections(f.def.Workers[r.Name].Prompt)["rules"], "None.")
+		fmt.Fprintf(&b, "%s (%s):\n%s\n\n", r.Name, f.memberName(r.Name), rules)
+	}
+	return strings.TrimRight(b.String(), "\n") + "\n"
+}
+
 // roleModel is the model set for a seat. Call with f.mu held.
 func (f *Factory) roleModel(role string) string {
 	if ms := f.st.Members[role]; ms != nil && ms.Model != nil {
@@ -585,7 +599,7 @@ func (f *Factory) changeFull(c RetroChange) string {
 	case "check":
 		return fmt.Sprintf("the check command, which rig-roll runs on this computer, becomes:\n%s\nNow: %s", c.Command, firstNonEmpty(f.st.Config.Check, "none"))
 	case "rule":
-		return fmt.Sprintf("a rule for %s, in every session in full:\n%s", f.memberName(c.Member), c.Text)
+		return fmt.Sprintf("a rule for %s, added to the Rules on its Prompt page and in every session in full:\n%s", f.memberName(c.Member), c.Text)
 	}
 	return c.Type
 }
@@ -750,11 +764,10 @@ func (f *Factory) retroDo(card, args, answer, reason string) (string, error) {
 		if f.RoleOf(c.Member) == "" {
 			return "", fmt.Errorf("The team has no member %q any more.", c.Member)
 		}
-		n, err := f.AddRule(c.Member, c.Text)
-		if err != nil {
+		if err := f.AddRule(c.Member, c.Text); err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("%s has the rule now (%s).", f.MemberName(c.Member), n.ID), nil
+		return fmt.Sprintf("%s has the rule now, under Rules on its Prompt page.", f.MemberName(c.Member)), nil
 	}
 	return "", errors.New("The proposal on this card could not be read.")
 }

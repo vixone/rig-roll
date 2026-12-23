@@ -7,7 +7,7 @@ binary, no build step for the page.
 ## The team's memory is the decisions log
 
 Decisions and findings live in rig-roll's own decisions log
-(`.rig-roll/decisions.jsonl`, newest first in Settings > Decisions log).
+(`.rig-roll/decisions.jsonl`).
 Before you plan or ask, search it with `log_search`. The Lead records new
 entries with `log_add`; members put what is worth keeping in their
 hand-over under "For the decisions log:".

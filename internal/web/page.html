@@ -128,8 +128,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sk-about{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .skill-row:focus{outline:none}.skill-row:focus-visible{outline:2px solid #7DB7FF;outline-offset:2px}
 .sk-fact{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px}
-/* Results: a narrower window keeps the room for the task's title. */
-@media (max-width: 1040px){.rs-crit{display:none}}
 .set-navtoggle{display:none}
 @media (max-width: 760px){
 .setwin{flex-direction:column !important}
@@ -505,7 +503,7 @@ const S = {
   nf: { name: '', folder: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
-  atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
+  atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false, older: null, listNo: 0
 };
 const ROLES = {
@@ -670,7 +668,7 @@ async function loadModels(refresh) {
 }
 async function loadPrompt() {
   const m = S.m;
-  try { const d = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m)); S.prompt = { sections: d.sections || {}, path: d.promptPath, dirty: false }; S.promptFor = m; render(); } catch (e) { toast(e.message); }
+  try { const d = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m)); S.prompt = { sections: d.sections || {}, was: Object.assign({}, d.sections), path: d.promptPath, dirty: false }; S.promptFor = m; render(); } catch (e) { toast(e.message); }
 }
 
 // rereadList reads again everything on screen that shows a task's lane: the
@@ -1068,11 +1066,7 @@ function promptKeep() {
   if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
   S.promptLeave = true; render(); return true;
 }
-function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.moreOpen = false; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.flow = null; S.flowFailed = false; S.noteOpen = {}; S.log = null; S.logFailed = false; S.logQ = ''; S.logAdd = null; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); if (page === 'scale' || page === 'members') loadScale(); render(); }
-async function loadNotes() {
-  const m = S.m;
-  try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
-}
+function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.moreOpen = false; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'scale' || page === 'members') loadScale(); render(); }
 function uploadURL(path) { return '/api/f/' + encodeURIComponent(S.fid) + '/uploads/' + encodeURIComponent(path.split(/[\\/]/).pop()); }
 // An image added to a message puts the marker [image-N] into its text, N
 // counting from 1 within the message. A paste puts it at the cursor; the
@@ -1216,46 +1210,6 @@ function fileRow(path) {
     h('span', { class: 'mono', title: path, style: 'font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap' }, path),
     !label ? (S.app && S.app.container ? h('span', { class: 'reveal-docker', style: 'font-size: 12px; color: #9AA6BA' }, DOCKER_REVEAL) : null) : h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/reveal', { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px' },
       (shown ? 'Shown in ' : 'Show in ') + label.replace(/^Show in /, '')));
-}
-// notesNewestFirst gives a copy of the notes with the newest first.
-function notesNewestFirst(list) {
-  return list.map((n, i) => [n, i]).sort((a, b) => (b[0].at || '').localeCompare(a[0].at || '') || b[1] - a[1]).map((x) => x[0]);
-}
-// setNotes shows the owner's rules first, then one line per note; a click
-// opens the whole text. The button beside a note makes it a rule, in every
-// session in full, or a plain note again.
-function setNotes(mem) {
-  const list = S.notes[mem.name];
-  if (!list) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…');
-  const base = '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name);
-  const addRule = async () => {
-    const text = (S.ruleDraft || '').trim(); if (!text) return;
-    try { await api('POST', base + '/rules', { text }); S.ruleDraft = ''; loadNotes(); } catch (e) { toast(e.message); }
-  };
-  const add = h('div', { style: 'display: flex; gap: 8px; align-items: flex-start' },
-    h('textarea', { id: 'rule-new', value: S.ruleDraft || '', 'aria-label': 'A rule for ' + mem.displayName, rows: '2', placeholder: 'A rule for ' + mem.displayName + ', in your words. It is in every session in full.', oninput: (e) => { S.ruleDraft = e.target.value; }, style: 'flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #2B3548; border-radius: 8px; background: #101622; color: #D5DCE8; font: inherit; resize: vertical' }),
-    h('button', { class: 'hv', onclick: addRule, style: 'flex: 0 0 auto; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #172033; color: #D5DCE8' }, 'Add rule'));
-  const open = S.noteOpen || (S.noteOpen = {});
-  const badge = (text, color) => h('span', { style: 'flex: 0 0 auto; font-size: 11px; color: ' + color + '; border: 1px solid ' + color + '; border-radius: 4px; padding: 1px 6px' }, text);
-  const row = (nt) => { const on = !!open[nt.id]; return h('div', { style: 'display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px 4px 0; border-bottom: 1px solid #232C3D' },
-    h('button', { class: 'hv', 'aria-expanded': String(on), onclick: () => { open[nt.id] = !open[nt.id]; render(); }, style: 'flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: none; border-radius: 8px; background: #101622; text-align: left' },
-      h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, nt.id),
-      nt.rule ? badge('Rule', '#FCD34D') : null,
-      nt.proposed ? badge('Proposed as a rule', '#7DD3FC') : null,
-      nt.until ? badge('Until ' + nt.until, '#9AA6BA') : null,
-      h('span', { style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px' },
-        h('span', { class: on ? null : 'ellip', style: 'color: #D5DCE8' + (on ? '; white-space: pre-wrap; overflow-wrap: anywhere' : '') }, nt.text),
-        on ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Kept ' + new Date(nt.at).toLocaleString()) : null),
-      on ? null : h('span', { style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA' }, new Date(nt.at).toLocaleDateString())),
-    h('button', { class: 'hv', 'aria-pressed': String(!!nt.rule), 'aria-label': (nt.rule ? 'Make a plain note again: rule ' : 'Make a rule: note ') + nt.id, title: nt.rule ? 'A rule: in every session in full. Click to make it a plain note.' : 'Make it a rule: in every session in full', onclick: async () => { try { await api('POST', base + '/notes/' + encodeURIComponent(nt.id) + '/rule', { on: !nt.rule }); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 84px; height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid ' + (nt.rule ? '#FCD34D' : '#232C3D') + '; background: #101622; color: ' + (nt.rule ? '#FCD34D' : '#9AA6BA') + '; font-size: 12px' }, nt.rule ? 'Plain note' : 'Make rule'),
-    h('button', { class: 'hv', 'aria-label': 'Delete note ' + nt.id, onclick: async () => { try { await api('DELETE', base + '/notes/' + encodeURIComponent(nt.id)); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 15))); };
-  const sorted = notesNewestFirst(list);
-  const rules = sorted.filter((n) => n.rule), rest = sorted.filter((n) => !n.rule);
-  const box = (rows) => h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; background: #101622; overflow: hidden' }, rows.map(row));
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-    add,
-    rules.length ? box(rules) : null,
-    rest.length ? box(rest) : h('p', { style: 'margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA' }, 'No notes yet. ' + mem.displayName + ' writes one when it learns something worth keeping.'));
 }
 function focusSay() { focusAfterDraw('say'); }
 function newConversation() {
@@ -3218,24 +3172,20 @@ const TOOLS = [
 // SET_NAV is the list on the left of the settings window: its groups, and
 // in each the pages as [page, label].
 const SET_NAV = [
-  ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes']]],
+  ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills']]],
   ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['factory', 'Factory config'], ['tidy', 'Tidy']]],
-  ['Records', [['results', 'Results'], ['log', 'Decisions log']]],
   ['App', [['keys', 'Notifications and hotkeys']]]];
 function viewSettings() {
   const mem = cur() || { name: '', displayName: '' }, f = S.fac || {};
   const page = S.settings;
   const meta = {
     agent: [mem.displayName + ' settings', 'What this member runs on. Model and thinking apply at once; a new name applies from its next message.'],
-    prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with.'],
+    prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with. The Rules are yours: no member can change them, and a retro adds one only with your Yes.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
-    notes: [mem.displayName + ' notes', 'Your rules for this member are in every session it starts, in full. Its own notes carry over between tasks: the newest in full, older ones by their first words. A note marked Until ends when that task is merged.'],
     factory: ['Factory config', 'Set when the factory was launched.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
     tidy: ['Tidy', 'What ended tasks left behind. rig-roll removes it by itself: when it starts, once a day, and when a task ends.'],
-    log: ['Decisions log', 'What the team decided and found, newest first, with the reason and the task. The Lead writes each decision when it is made and each finding at the end of a task; every member reads it.'],
-    results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check, the criteria met, how often it was sent back and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
   }[page] || ['', ''];
   const here = SET_NAV.find((g) => g[1].some((n) => n[0] === page)), hereLabel = here ? here[0] + ' · ' + here[1].find((n) => n[0] === page)[1] : '';
@@ -3274,11 +3224,8 @@ function pageBody(page, mem, f) {
     case 'agent': return { body: setAgent(mem) };
     case 'prompt': return { body: setPrompt(mem), footer: promptSave(mem) };
     case 'tools': return { body: setTools(mem) };
-    case 'notes': return { body: setNotes(mem) };
     case 'members': return { body: setMembers() };
     case 'factory': return { body: setFactory(f) };
-    case 'results': return { body: setResults() };
-    case 'log': return { body: setLog() };
     case 'tidy': return { body: setTidy() };
     case 'scale': return { body: setScale() };
     default: return { body: setKeys() };
@@ -3371,7 +3318,6 @@ function setMember(name) {
   pickMember(name);
   if (S.m !== name) return; // unsaved prompt text kept the member
   if (SET_NAV[0][1].every((n) => n[0] !== S.settings)) openSettings('agent');
-  else if (S.settings === 'notes') loadNotes();
 }
 // cfgStep is a number setting that applies at once: minus and plus send
 // the next value, a typed one goes on Enter or when the cursor leaves the
@@ -3480,7 +3426,8 @@ const PROMPT_SECS = [
   ['never', 'What it must not do', 3, '- Never start a build without a Yes from the person\n- Never change files outside the project folder'],
   ['report', 'How it reports', 3, 'Say what changed, what is left and what you need from the person. Keep a report under ten lines.'],
   ['done', 'When the work counts as done', 2, 'The tests pass, the reviewer has approved, and the person has been told.'],
-  ['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.']
+  ['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.'],
+  ['rules', 'Rules', 3, '- Never push to main\n- Ask me before you add a dependency']
 ];
 const PROMPT_LEAVE = 'This prompt has changes that are not saved. Press Save prompt to keep them, or do the same again (Escape, Close, another page) to leave without saving.';
 function setPrompt(mem) {
@@ -3496,6 +3443,13 @@ function setPrompt(mem) {
         h('textarea', { id: 'ps-' + d[0], rows: String(Math.max(d[2], Math.min(14, val.split('\n').length + 1))), value: val, oninput: (ev) => { sec[d[0]] = ev.target.value; S.prompt.dirty = true; if (S.promptLeave) { S.promptLeave = false; render(); } else soon('pd', render, 300); }, placeholder: d[3], style: 'box-sizing: border-box; width: 100%; resize: vertical; max-height: 40vh; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }));
     }));
 }
+// promptChanged is the sections whose text differs from what was read. Only
+// they are sent, so a rule a retro added meanwhile is not written over.
+function promptChanged(p) {
+  const out = {};
+  PROMPT_SECS.forEach((d) => { if ((p.sections[d[0]] || '') !== (p.was[d[0]] || '')) out[d[0]] = p.sections[d[0]]; });
+  return out;
+}
 // promptSave is the Prompt page's footer: where it is saved and the Save.
 function promptSave(mem) {
   if (!S.prompt || S.promptFor !== mem.name) return null;
@@ -3503,7 +3457,7 @@ function promptSave(mem) {
   return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
       S.promptLeave && S.prompt.dirty ? h('span', { id: 'prompt-leave', role: 'alert', style: 'flex: 1 1 100%; font-size: 13px; color: #FCD34D' }, PROMPT_LEAVE) : null,
       h('span', { style: 'font-size: 12px; color: #9AA6BA; flex: 1' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
-      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { if (!await patchMember(mem.name, { sections: sec }, 'Prompt saved. It applies from the next message.')) return; S.prompt.dirty = false; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
+      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { const p = S.prompt, sent = promptChanged(p); if (!await patchMember(mem.name, { sections: sent }, 'Prompt saved. It applies from the next message.')) return; Object.assign(p.was, sent); p.dirty = Object.keys(promptChanged(p)).length > 0; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
 }
 // offeredRow is a package of others that an extra needs (offered.go): what it
 // is for, and Install, Try again or Remove. One in the owner's own Pi has no
@@ -4042,69 +3996,6 @@ function stageForm(f) {
     }, style: 'align-self: flex-start; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add stage'));
 }
 function dur(s) { s = Math.round(s || 0); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm'; }
-// stat is one tile: a name and a figure.
-function stat(k, v) {
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px' },
-    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, k), h('span', { class: 'mono', style: 'font-size: 16px; font-weight: 600' }, v));
-}
-// Results come 20 at a time, newest first; the tiles count every task.
-function loadResults(limit) {
-  if (S.resultsLoading) return;
-  S.resultsLoading = true; S.resultsFailed = false;
-  const fid = S.fid;
-  api('GET', '/api/f/' + encodeURIComponent(fid) + '/results?limit=' + limit).then((p) => { S.results = { fid, limit, rows: p.rows || [], total: p.total || 0, totals: p.totals || {} }; S.resultsLoading = false; render(); }, (e) => { S.resultsLoading = false; S.resultsFailed = true; toast(e.message); render(); });
-}
-function moreLabel(left) { return left > 20 ? 'Show 20 more (' + left + ' left)' : 'Show the last ' + left; }
-// resCols is how many columns of Results show at this width (.rs-crit and
-// .rs-opt hide the others): an opened row that spans more would add empty
-// ones and squeeze the title.
-function resCols() { return matchMedia('(max-width: 760px)').matches ? 4 : matchMedia('(max-width: 1040px)').matches ? 6 : 8; }
-['(max-width: 760px)', '(max-width: 1040px)'].forEach((q) => matchMedia(q).addEventListener('change', () => render()));
-function setResults() {
-  const R = S.results;
-  // A failed load waits for the owner to try again, so a hub that keeps
-  // failing is not asked on every draw.
-  if ((!R || R.fid !== S.fid) && S.resultsFailed) return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-    h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Could not load results.'),
-    h('button', { class: 'hv', onclick: () => loadResults(20), style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Try again'));
-  if (!R || R.fid !== S.fid) { loadResults(20); return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…'); }
-  const rows = R.rows || [], T = R.totals || {}, n = T.tasks || 0;
-  if (!rows.length) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'No task has ended yet. Each one that ends leaves a line here.');
-  // The header row stays at the top of the scrolling content.
-  const th = (t, w, cls, corner) => h('th', { class: cls || null, style: 'position: sticky; top: 0; z-index: var(--z-stick); width: ' + (w || 'auto') + '; text-align: left; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap' + (corner ? '; border-top-' + corner + '-radius: 9px' : '') }, t);
-  const td = (v, cls) => h('td', { class: 'mono ellip' + (cls ? ' ' + cls : ''), style: 'padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #232C3D' }, v);
-  const chk = (c) => h('span', { style: 'color: ' + (c === 'passed' ? '#4ADE80' : c === 'failed' ? '#F87171' : '#9AA6BA') }, c);
-  const open = S.resOpen || (S.resOpen = {});
-  const left = (R.total || 0) - rows.length;
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-    h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
-      stat('Tasks', String(n)), stat('Merged', (T.merged || 0) + ' of ' + n),
-      stat('Check passed', T.checked ? (T.passed || 0) + ' of ' + T.checked : 'no check'),
-      stat('Average time', dur(n ? T.seconds / n : 0)), stat('Average cost', money(n ? T.cost / n : 0)), stat('Total cost', money(T.cost))),
-    h('div', { style: 'border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
-      h('table', { style: 'width: 100%; table-layout: fixed; border-collapse: collapse' },
-        h('thead', null, h('tr', null, th('Task', 'auto', null, 'left'), th('Route', '46px', 'rs-opt'), th('Time', '56px', 'rs-opt'), th('Cost', '52px'), th('Check', '46px'), th('Criteria met', '72px', 'rs-crit'), th('Sent back', '58px', 'rs-crit'), th('Merged', '48px', null, 'right'))),
-        h('tbody', null, rows.map((r) => {
-          const x = r.result || {}, on = !!open[r.id];
-          const line = h('tr', { class: 'hv', onclick: () => { open[r.id] = !open[r.id]; render(); }, style: 'cursor: pointer' + (on ? '; background: #161D2B' : '') },
-            h('td', { style: 'padding: 0; border-bottom: 1px solid #232C3D; min-width: 0' },
-              h('button', { 'aria-expanded': String(on), title: r.title, style: 'display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 10px; border: none; background: transparent; text-align: left; font-size: 13px' },
-                icon(on ? I.down : I.chev, 12, { stroke: '#9AA6BA', style: 'flex: 0 0 auto' }),
-                h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA' }, r.id),
-                h('span', { class: 'ellip', style: 'min-width: 0' }, r.title))),
-            td(x.route || 'full', 'rs-opt'), td(dur(x.seconds), 'rs-opt'), td(money(x.cost)), td(chk(x.check)), td(x.criteria || '', 'rs-crit'), td(x.sentBack === undefined ? '' : String(x.sentBack), 'rs-crit'), td(x.merged ? 'yes' : 'no'));
-          if (!on) return line;
-          const st = x.stages || [];
-          return [line, h('tr', null, h('td', { colspan: String(resCols()), style: 'padding: 8px 10px 12px 30px; border-bottom: 1px solid #232C3D; background: #0E131D' },
-            h('div', { style: 'display: flex; flex-direction: column; gap: 4px; font-size: 13px' },
-              h('span', { style: 'color: #D5DCE8; overflow-wrap: anywhere' }, r.title),
-              // The two columns a narrow window hides.
-              x.sentBack === undefined ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, (x.criteria ? 'Criteria met ' + x.criteria + ' · ' : '') + 'Sent back ' + x.sentBack),
-              st.length ? st.map((s) => h('span', { class: 'mono', style: 'font-size: 12px; color: #C3CCDA; overflow-wrap: anywhere' }, s.stage + ' · ' + s.member + ' · ' + shortModel(s.model) + ' · ' + dur(s.seconds)))
-                : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'No stages were recorded.'))))];
-        })))),
-    left > 0 ? h('button', { class: 'hv', disabled: !!S.resultsLoading, onclick: () => loadResults(rows.length + 20), style: 'align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, S.resultsLoading ? 'Loading…' : moreLabel(left)) : null);
-}
 // ---------- the Analytics page ----------
 // What the team used, over the whole width: the team's figures, or one
 // seat's conversations and what each request held (spec
@@ -4823,81 +4714,6 @@ function anSeat() {
     h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Sizes marked ≈ are estimated from the length of each text and scaled to the total; the totals are what the model reported.')];
   }
   return h('div', { class: 'an-seat' }, anConvs(L.list), h('div', { style: 'min-width: 0; display: flex; flex-direction: column; gap: 14px' }, main));
-}
-// ---------- the decisions log ----------
-// The team's decisions and findings, newest first, 20 at a time; the search
-// runs on the server, and an answer to an older search is dropped. Entry
-// text goes in as text.
-function loadLog(limit) {
-  const fid = S.fid, q = S.logQ || '';
-  const seq = S.logSeq = (S.logSeq || 0) + 1;
-  S.logLoading = true; S.logFailed = false;
-  return api('GET', '/api/f/' + encodeURIComponent(fid) + '/log?limit=' + limit + '&q=' + encodeURIComponent(q)).then((p) => {
-    if (seq !== S.logSeq) return;
-    S.log = { fid, q, entries: p.entries || [], total: p.total || 0, all: p.all || 0 }; S.logLoading = false; render();
-  }, (e) => { if (seq !== S.logSeq) return; S.logLoading = false; S.logFailed = true; toast(e.message); render(); });
-}
-function logSearch(q) { S.logQ = q; return loadLog(20); }
-function logDay(at) { return String(at || '').slice(0, 10); }
-async function addLog() {
-  const a = S.logAdd || {};
-  try {
-    const e = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/log', { kind: a.kind || 'decision', title: (a.title || '').trim(), why: (a.why || '').trim(), task: (a.task || '').trim(), replaces: (a.replaces || '').trim() });
-    S.logAdd = null; S.saved = 'Added ' + e.id + '.'; soon('saved', () => { S.saved = ''; render(); }, 2500);
-    S.logQ = ''; loadLog(20);
-  } catch (e) { toast(e.message); }
-}
-function logForm() {
-  const a = S.logAdd, inp = 'width: 100%; box-sizing: border-box; height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17';
-  const lab = (id, t) => h('label', { for: id, style: 'font-size: 12px; color: #9AA6BA' }, t);
-  return card(
-    h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
-      h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 0 0 140px' }, lab('log-kind', 'Kind'),
-        h('select', { id: 'log-kind', value: a.kind || 'decision', onchange: (ev) => { a.kind = ev.target.value; }, style: inp },
-          h('option', { value: 'decision', selected: (a.kind || 'decision') === 'decision' }, 'Decision'), h('option', { value: 'finding', selected: a.kind === 'finding' }, 'Finding'))),
-      h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 0 0 110px' }, lab('log-task', 'Task (optional)'),
-        h('input', { id: 'log-task', value: a.task || '', oninput: (ev) => { a.task = ev.target.value; }, placeholder: 'T-12', style: inp })),
-      h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 0 0 130px' }, lab('log-replaces', 'Replaces (optional)'),
-        h('input', { id: 'log-replaces', value: a.replaces || '', oninput: (ev) => { a.replaces = ev.target.value; }, placeholder: 'E-4', style: inp }))),
-    h('div', { style: 'display: flex; flex-direction: column; gap: 4px' }, lab('log-title', 'Title, one line'),
-      h('input', { id: 'log-title', value: a.title || '', maxlength: '160', oninput: (ev) => { a.title = ev.target.value; }, placeholder: 'What was decided or found', style: inp })),
-    h('div', { style: 'display: flex; flex-direction: column; gap: 4px' }, lab('log-why', 'Why: the reason or the evidence'),
-      h('textarea', { id: 'log-why', rows: '4', value: a.why || '', oninput: (ev) => { a.why = ev.target.value; }, style: 'width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; line-height: 1.45' })),
-    h('div', { style: 'display: flex; gap: 8px' },
-      h('button', { class: 'hv', onclick: addLog, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add'),
-      h('button', { class: 'hv', onclick: () => { S.logAdd = null; render(); }, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: #C3CCDA' }, 'Cancel')));
-}
-function logEntry(e) {
-  const old = !!e.replacedBy, tag = (t, c) => h('span', { style: 'flex: none; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid ' + c + '; color: ' + c }, t);
-  const by = e.by === 'import' ? 'from ' + String(e.source || '').replace(/^mx:/, '') : e.by ? 'by ' + e.by : '';
-  return h('div', { class: 'log-entry', style: 'display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 0' + (old ? '; opacity: 0.62' : '') },
-    h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #9AA6BA' },
-      h('span', { class: 'mono' }, e.id), tag(e.kind === 'finding' ? 'Finding' : e.kind === 'retro' ? 'Retro' : 'Decision', e.kind === 'finding' ? '#60A5FA' : e.kind === 'retro' ? '#4ADE80' : '#A78BFA'),
-      h('span', { class: 'mono' }, logDay(e.at)), e.task ? h('span', { class: 'mono' }, e.task) : null, by ? h('span', null, by) : null,
-      e.replaces ? h('span', null, 'Replaces ' + e.replaces) : null,
-      old ? tag('Replaced by ' + e.replacedBy, '#F59E0B') : null),
-    h('div', { style: 'font-weight: 600; overflow-wrap: anywhere' + (old ? '; text-decoration: line-through' : '') }, e.title),
-    e.why ? h('div', { style: 'font-size: 13px; color: #C3CCDA; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45' }, e.why) : null);
-}
-function setLog() {
-  const L = S.log;
-  if ((!L || L.fid !== S.fid) && S.logFailed) return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-    h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Could not load the decisions log.'),
-    h('button', { class: 'hv', onclick: () => loadLog(20), style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Try again'));
-  if (!L || L.fid !== S.fid) { if (!S.logLoading) loadLog(20); return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…'); }
-  const list = L.entries || [], left = (L.total || 0) - list.length;
-  const count = L.all === 0 ? '' : L.q ? L.total + ' of ' + L.all + ' entries match' : L.all + (L.all === 1 ? ' entry' : ' entries');
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 12px; min-width: 0' },
-    h('div', { style: 'display: flex; gap: 8px; align-items: center' },
-      h('label', { for: 'log-q', class: 'sr' }, 'Search the decisions log'),
-      h('input', { id: 'log-q', type: 'search', value: S.logQ || '', oninput: (ev) => { S.logQ = ev.target.value; soon('logq', () => logSearch(S.logQ), 250); }, placeholder: 'Search: words in the title, the reason or the task', style: 'flex: 1; min-width: 0; height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
-      S.logAdd ? null : h('button', { class: 'hv', onclick: () => { S.logAdd = { kind: 'decision' }; render(); }, style: 'flex: none; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add an entry')),
-    S.logAdd ? logForm() : null,
-    count ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, count) : null,
-    L.all === 0 ? h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Nothing is in the log yet. The Lead writes each decision when it is made and each finding at the end of a task; you can add one too.')
-      : list.length === 0 ? h('p', { style: 'margin: 0; color: #9AA6BA' }, 'No entry matches “' + L.q + '”.')
-      : list.map(logEntry),
-    left > 0 ? h('button', { class: 'hv', disabled: !!S.logLoading, onclick: () => loadLog(list.length + 20), style: 'align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, S.logLoading ? 'Loading…' : moreLabel(left)) : null);
 }
 // ---------- tidy ----------
 // What the next tidy-up removes, what it keeps and why, and Tidy now. Paths,

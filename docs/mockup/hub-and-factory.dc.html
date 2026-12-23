@@ -1185,61 +1185,6 @@ Stop
 </div>
 </sc-if>
 
-<sc-if value="{{ setNotes }}" hint-placeholder-val="{{ false }}">
-<!-- One line per note, newest first; a click opens the whole note. -->
-<div style="display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622">
-<sc-for list="{{ notes }}" as="nt" hint-placeholder-count="2">
-<div style="display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px 4px 0; border-bottom: 1px solid #232C3D">
-<button class="hv" aria-expanded="false" style="flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: none; border-radius: 8px; background: #101622; text-align: left">
-<span style="flex: 0 0 auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px">{{ nt.id }}</span>
-<span style="flex: 1; min-width: 0; color: #D5DCE8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ nt.title }}</span>
-<span style="flex: 0 0 auto; font-size: 12px; color: #9AA6BA">3 Jan</span>
-</button>
-<button class="hv" onClick="{{ nt.remove }}" aria-label="Delete note" style="display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA">
-<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
-</button>
-</div>
-</sc-for>
-</div>
-<sc-if value="{{ notesEmpty }}" hint-placeholder-val="{{ false }}">
-<p style="margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA">No notes yet. {{ memberName }} writes one when it learns something worth keeping.</p>
-</sc-if>
-</sc-if>
-
-<sc-if value="{{ setResults }}" hint-placeholder-val="{{ false }}">
-<!-- Six tiles over every task, then one line per task, newest first, 20 at a time. The header row stays while the content scrolls; a click opens a task's stages. Criteria met and Sent back (T-140) are empty for a task from before them; a window under 1040 px hides the two, and the opened task repeats them. -->
-<div style="display: flex; flex-direction: column; gap: 14px">
-<div style="display: flex; gap: 10px; flex-wrap: wrap">
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Tasks</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">23</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Merged</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">19 of 23</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Check passed</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">20 of 22</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Average time</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">38m 12s</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Average cost</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">$1.84</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Total cost</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">$42.32</span></div>
-</div>
-<div style="border: 1px solid #232C3D; border-radius: 10px; background: #101622">
-<table style="width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px">
-<thead><tr>
-<th style="position: sticky; top: 0; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; border-top-left-radius: 9px">Task</th>
-<th style="position: sticky; top: 0; width: 46px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Route</th>
-<th style="position: sticky; top: 0; width: 56px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Time</th>
-<th style="position: sticky; top: 0; width: 52px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Cost</th>
-<th style="position: sticky; top: 0; width: 46px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Check</th>
-<th style="position: sticky; top: 0; width: 72px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap">Criteria met</th>
-<th style="position: sticky; top: 0; width: 58px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap">Sent back</th>
-<th style="position: sticky; top: 0; width: 48px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; border-top-right-radius: 9px">Merged</th>
-</tr></thead>
-<tbody style="font-family: 'JetBrains Mono', monospace">
-<tr style="background: #161D2B"><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9AA6BA">T-23</span> <span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px">Settings window: fixed size, scroll inside</span></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">full</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">41m 3s</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">$2.10</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; color: #4ADE80">passed</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">3/3</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">1</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">yes</td></tr>
-<tr><td colspan="8" style="padding: 8px 10px 12px 30px; border-bottom: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; line-height: 1.6">Criteria met 3/3 · Sent back 1<br>understand · analyst · opus · 6m 2s<br>build · builder · opus · 28m 40s<br>review · reviewer · gpt-5 · 6m 21s</td></tr>
-<tr><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9AA6BA">T-22</span> <span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px">Let the Lead reorder the queue of tasks</span></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">full</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">55m 9s</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">$2.64</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; color: #4ADE80">passed</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D"></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D"></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">yes</td></tr>
-</tbody>
-</table>
-</div>
-<button class="hv" style="align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px">Show the last 3</button>
-</div>
-</sc-if>
-
 <sc-if value="{{ setKeys }}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622">
 <sc-for list="{{ keyRows }}" as="kr" hint-placeholder-count="6">
@@ -1333,7 +1278,7 @@ modal: false, tpl: 'starter', newName: '', newFolder: '', nfBrowse: '', folderMi
 made: [], mode: 'tasks',
 settings: null, switcher: false, swFid: null,
 names: {}, models: {}, think: {}, prompts: {}, toolsOff: {}, skAdded: {}, skNew: '', skGone: '', sk: null,
-threadExtra: {}, closed: {}, post: '', notesGone: {}, toolView: 'names', mentionIdx: 0, mentionHide: false, atts: [{ name: 'Pasted image', isImage: true, n: 1, url: this.sampleShot() }], revealed: {}, secs: {},
+threadExtra: {}, closed: {}, post: '', toolView: 'names', mentionIdx: 0, mentionHide: false, atts: [{ name: 'Pasted image', isImage: true, n: 1, url: this.sampleShot() }], revealed: {}, secs: {},
 links: [{ from: 'notes-research', to: 'notes-factory', ask: true, prompt: 'When Notes Research finishes a report, have Notes Factory turn it into tasks.' }], lkFrom: null, lkTag: null, lkPop: null, bd: null, added: {}, linkForm: false, lfFrom: 'notes-research', lfTo: 'rig-roll-site', lfError: '',
 nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, homeFilter: 'all', homeQuery: '', aboutOff: {}, convs: {}, composing: false
 };
@@ -1749,9 +1694,7 @@ prompt: [role.name + ' prompt', 'The standing instructions this member starts ev
 tools: [role.name + ' tools and skills', 'Everything this member can call in this factory. Turning one off applies from its next message.'],
 factory: ['Factory config', 'Set when the factory was launched.'],
 models: ['Team models', 'Which model each member of ' + fac.name + ' runs on.'],
-notes: [role.name + ' notes', 'Short notes this member keeps for itself. They survive restarts and new contexts.'],
 scale: ['Team size', 'How many copies each member runs, and every start, stop, fixed number and hold with its reason, newest first.'],
-results: ['Results', 'Every task that ended, newest first. Click a task to see which stages ran on which model.'],
 keys: ['Hotkeys', 'They work when you are not typing in a box. In this mockup, click the page once first.']
 }[page] || ['', ''];
 const TOOLS = [
@@ -1777,14 +1720,6 @@ const sk = st.sk || { step: 'paste', text: '', ticks: {}, error: false };
 const setSk = (x) => this.setState({ sk: Object.assign({}, sk, x) });
 const skKey = (id) => mk.slice(0, mk.length - m.length) + id;
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
-const NOTES = fac.fresh ? {} : {
-lead: [
-{ id: 'note-1', title: 'How this person likes to work', lines: ['Wants a plan and a Yes before any build starts.', 'Short reports: what changed and what is left.'] },
-{ id: 'note-2', title: 'Project facts', lines: ['Tests run with go test ./...', 'Front end is plain JavaScript in ui/, with no build step.'] }
-],
-builder: [{ id: 'note-1', title: 'Before handing off', lines: ['Run go test ./... and paste the result into the task.', 'Reviewer wants one task per change.'] }]
-};
-const notes = (NOTES[m] || []).filter((n) => !st.notesGone[mk + ':' + n.id]);
 const nameOf = (id) => (factories.find((f) => f.id === id) || { name: id }).name;
 const liveLinks = st.links.filter((l) => factories.some((f) => f.id === l.from) && factories.some((f) => f.id === l.to));
 // One outline colour per linked group of factories.
@@ -2075,7 +2010,7 @@ go: () => this.setState({ switcher: false, view: 'factory', fid: swFac.id, m: id
 settingsOpen: !!page, setTitle: pageMeta[0], setSub: pageMeta[1],
 openSettings: () => this.setState({ settings: 'agent', moreOpen: false }),
 openModels: () => this.setState({ settings: 'models' }),
-setModels: page === 'models', setNotes: page === 'notes',
+setModels: page === 'models',
 teamModels: roleIds.map((id) => {
 const k = fac.id + ':' + id, cur = st.models[k] || R[id].model;
 return { name: R[id].name, color: R[id].color, choices: MODELS.map((mo) => ({
@@ -2084,12 +2019,9 @@ border: cur === mo ? R[id].color : '#334056', bg: cur === mo ? R[id].tint : '#0B
 pick: () => this.setState((s) => ({ models: Object.assign({}, s.models, { [k]: mo }) }))
 })) };
 }),
-notes: notes.map((n) => ({ id: n.id, title: n.title, lines: n.lines.map((t) => ({ text: t })),
-remove: () => this.setState((s) => ({ notesGone: Object.assign({}, s.notesGone, { [mk + ':' + n.id]: true }) })) })),
-notesEmpty: notes.length === 0,
 closeSettings: () => this.setState({ settings: null }),
-setAgent: page === 'agent', setPrompt: page === 'prompt', setTools: page === 'tools', setFactory: page === 'factory', setKeys: page === 'keys', setResults: page === 'results', setScale: page === 'scale',
-navItems: [['h', 'Member: ' + role.name], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['scale', 'Team size'], ['results', 'Results'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']].map((n) => ({
+setAgent: page === 'agent', setPrompt: page === 'prompt', setTools: page === 'tools', setFactory: page === 'factory', setKeys: page === 'keys', setScale: page === 'scale',
+navItems: [['h', 'Member: ' + role.name], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['h', 'Factory'], ['models', 'Team models'], ['scale', 'Team size'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']].map((n) => ({
 isHead: n[0] === 'h', isItem: n[0] !== 'h', label: n[1], active: n[0] === page,
 border: n[0] === page ? '#4A5870' : 'transparent', bg: n[0] === page ? '#1B2435' : '#101622', color: n[0] === page ? '#E6EBF4' : '#C3CCDA',
 pick: () => this.setState({ settings: n[0] })
@@ -2113,7 +2045,8 @@ promptSecs: [
 ['never', 'What it must not do', 3, '- Never start a build without a Yes from the person\n- Never change files outside the project folder'],
 ['report', 'How it reports', 3, 'Say what changed, what is left and what you need from the person. Keep a report under ten lines.'],
 ['done', 'When the work counts as done', 2, 'The tests pass, the reviewer has approved, and the person has been told.'],
-['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.']
+['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.'],
+['rules', 'Rules', 3, '- Never push to main\n- Ask me before you add a dependency']
 ].map((d) => {
 const k = mk + ':' + d[0];
 const val = st.secs[k] !== undefined ? st.secs[k] : (d[0] === 'role' ? this.defaultPrompt(m) : '');

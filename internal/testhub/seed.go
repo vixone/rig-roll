@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// seedNotes are the notes a new test hub's members start with, so the
-// Notes lists on the role tabs have something in them.
+// seedNotes are the notes a new test hub's members start with, so
+// note_list and team_notes have something to show.
 var seedNotes = map[string][]string{
 	"lead":    {"The owner reads every hand-over; keep them short.", "Tasks about the page go to Builder first."},
 	"builder": {"Run go test ./... and go vet ./... before every commit.", "The page lives in internal/web/page.html.", "A long note, to see how the list wraps: " + longText},
@@ -130,8 +130,8 @@ func writeNotes(project string) error {
 }
 
 // writeLog fills a new project's decisions log with 200 entries, a day
-// apart, so the Decisions log page has pages to show: a few imported with
-// a source, one replaced by a later one, a long one to wrap, one with HTML in it.
+// apart, so log_search has something to find: a few imported with a source,
+// one replaced by a later one, a long one to wrap, one with HTML in it.
 func writeLog(project string) error {
 	var b bytes.Buffer
 	start := time.Now().UTC().Add(-200 * 24 * time.Hour).Truncate(time.Hour)

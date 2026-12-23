@@ -269,6 +269,7 @@ func parseJudgements(reply string) map[string]judgement {
 func (f *Factory) judge(listed []ListedTask, reply string) string {
 	answers := parseJudgements(reply)
 	var started, closed, stayed, refused []string
+	at := staleNow().UTC().Format(time.RFC3339) // one time, so they come back together
 	for _, l := range listed {
 		it := f.items[l.ID]
 		if it == nil || !inBacklog(it) || it.Gen != l.Gen || ownerEdited(it, l.Edits) {
@@ -308,7 +309,7 @@ func (f *Factory) judge(listed []ListedTask, reply string) string {
 			why = "the Lead would start it, but that did not work: " + err.Error()
 			refused = append(refused, it.ID+" was not started: "+err.Error())
 		}
-		it.Kept = &Kept{At: now(), Why: clipRunes(oneLine(why), 300)}
+		it.Kept = &Kept{At: at, Why: clipRunes(oneLine(why), 300)}
 		it.Summary = keptPrefix + it.Kept.Why
 		f.saveItem(it)
 		stayed = append(stayed, it.ID+" ("+clipRunes(strings.TrimRight(it.Kept.Why, "."), 160)+")")

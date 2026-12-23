@@ -22,6 +22,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"rigroll/internal/update"
 	"runtime"
 	"strconv"
@@ -32,6 +33,7 @@ import (
 	"time"
 
 	"rigroll/internal/builder"
+	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/platform"
 	"rigroll/internal/store"
@@ -58,6 +60,10 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
                               --without-hooks it is imported without them
   rig-roll export ID DIR      write a factory's definition to a new folder
   rig-roll list               factories and what they are doing
+  rig-roll log [--team ID] [WORDS]
+                              search a team's decisions log: the newest 20 entries that
+                              hold every word, or one in full by its number (E-7). The
+                              team is the one of the folder you are in, or the only one
   rig-roll remove ID [--delete-files]
                               stop a factory and forget it; its files stay. With
                               --delete-files the team's own folder, .rig-roll in the
@@ -105,6 +111,8 @@ func main() {
 		err = exportCmd(args)
 	case "list":
 		err = list()
+	case "log":
+		err = logCmd(args)
 	case "remove":
 		err = remove(args)
 	case "help", "-h", "--help":
@@ -508,7 +516,34 @@ func supervised() bool { return os.Getenv("RIGROLL_SUPERVISED") == "1" }
 // RIGROLL_DOCKER=1.
 func inContainer() bool { return os.Getenv("RIGROLL_DOCKER") == "1" }
 
+// ownServer refuses a command that would stop or change the rig-roll that
+// runs the member whose shell this is: that shell's RIGROLL_URL is its
+// address. It stops mistakes, not a member that wants to get round it.
+func ownServer(command string) error {
+	u, err := url.Parse(os.Getenv("RIGROLL_URL"))
+	if err != nil || u.Host == "" {
+		return nil
+	}
+	// server.json is read directly: a server that does not answer now is
+	// refused too.
+	var si serverInfo
+	if ok, _ := store.ReadJSON(infoPath(), &si); !ok || si.Addr != u.Host {
+		return nil
+	}
+	const whose = "This shell belongs to a member of a team that this rig-roll runs, "
+	if command == "stop" {
+		return errors.New(whose + "so rig-roll did not stop it. Only the owner stops it, in their own terminal. " +
+			"To stop a test server of your own, give the RIGROLL_HOME you started it with: RIGROLL_HOME=<folder> rig-roll stop")
+	}
+	return fmt.Errorf(whose+"so rig-roll %s changed nothing. Make or remove teams on the page, or ask your Lead. "+
+		"To try the command, start a test server of your own with RIGROLL_HOME=<folder> rig-roll up --port 0, "+
+		"then put the same RIGROLL_HOME=<folder> before the command.", command)
+}
+
 func stop() error {
+	if err := ownServer("stop"); err != nil {
+		return err
+	}
 	si, ok := running()
 	if !ok {
 		fmt.Println("rig-roll is not running.")
@@ -556,6 +591,9 @@ func newCmd(args []string, isImport bool) error {
 			return errors.New("Name the folder to import: rig-roll import DIR --project DIR")
 		}
 		src, args = args[0], args[1:]
+	}
+	if err := ownServer(name); err != nil {
+		return err
 	}
 	fl := flag.NewFlagSet(name, flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
@@ -687,7 +725,80 @@ func list() error {
 	return nil
 }
 
+// logCmd prints what a team's decisions log says. It reads the file itself,
+// so it works with the server stopped.
+func logCmd(args []string) error {
+	fl := flag.NewFlagSet("log", flag.ContinueOnError)
+	fl.SetOutput(io.Discard)
+	id := fl.String("team", "", "")
+	if err := fl.Parse(args); err != nil {
+		return fmt.Errorf("%v\nUse: rig-roll log [--team ID] [WORDS]", err)
+	}
+	h, err := newHub("")
+	if err != nil {
+		return err
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	e, err := logTeam(h.Entries(), *id, dir)
+	if err != nil {
+		return err
+	}
+	q := factory.LogQuery{Words: strings.Join(fl.Args(), " ")}
+	if logIDRe.MatchString(strings.TrimSpace(q.Words)) {
+		q = factory.LogQuery{ID: q.Words}
+	}
+	out, err := factory.SearchLog(e.Project, q)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s (%s)\n%s\n", e.Name, e.ID, out)
+	return nil
+}
+
+var logIDRe = regexp.MustCompile("^[Ee]-[0-9]+$")
+
+// logTeam is the team log reads: the one named, else the one whose project
+// dir is in (the innermost), else the only one.
+func logTeam(es []hub.Entry, id, dir string) (hub.Entry, error) {
+	var in hub.Entry
+	dir = realPath(dir)
+	for _, e := range es {
+		if e.ID == id {
+			return e, nil
+		}
+		rel, err := filepath.Rel(realPath(e.Project), dir)
+		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && len(e.Project) > len(in.Project) {
+			in = e
+		}
+	}
+	switch {
+	case id != "":
+		return in, fmt.Errorf("There is no factory %q. See: rig-roll list", id)
+	case in.ID != "":
+		return in, nil
+	case len(es) == 1:
+		return es[0], nil
+	case len(es) == 0:
+		return in, errors.New("No factories yet. Make one with: rig-roll new --project DIR")
+	}
+	return in, errors.New("This folder has no team. Name one with --team ID; rig-roll list shows them.")
+}
+
+// realPath is a path without symlinks, or as it is when it cannot be read.
+func realPath(p string) string {
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	return p
+}
+
 func remove(args []string) error {
+	if err := ownServer("remove"); err != nil {
+		return err
+	}
 	id, files := "", false
 	for _, a := range args {
 		switch {
