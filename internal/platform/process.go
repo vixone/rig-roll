@@ -24,6 +24,16 @@ func Terminate(cmd *exec.Cmd) error {
 	return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
 }
 
+// Interrupt asks a child started with Group, and its children, to stop as
+// Ctrl-C does. A go command removes its work folder from the temp folder on
+// an interrupt; on Terminate or Kill it leaves it there.
+func Interrupt(cmd *exec.Cmd) error {
+	if cmd.Process == nil {
+		return nil
+	}
+	return syscall.Kill(-cmd.Process.Pid, syscall.SIGINT)
+}
+
 // Kill stops a child started with Group, and its children, at once.
 func Kill(cmd *exec.Cmd) error {
 	if cmd.Process == nil {

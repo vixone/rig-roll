@@ -234,6 +234,39 @@ func TestGoCacheFilesNoBuildUsesGo(t *testing.T) {
 	gone(t, one)
 }
 
+// A work folder that a killed go command left in the temp folder goes after
+// three hours, unless a program started from it still runs. Nothing else in
+// the temp folder is touched.
+func TestGoWorkFoldersOfKilledCommandsGo(t *testing.T) {
+	f, _ := team(t)
+	tmp := t.TempDir()
+	goCache = func(string) string { return t.TempDir() }
+	goTmp = func() string { return tmp }
+	t.Cleanup(func() { goCache, goTmp = func(string) string { return "" }, os.TempDir })
+	folder := func(name string, age time.Duration) string {
+		p := filepath.Join(tmp, name)
+		os.MkdirAll(filepath.Join(p, "b001"), 0o755)
+		os.WriteFile(filepath.Join(p, "b001", "x.test"), []byte("12345"), 0o755)
+		when := time.Now().Add(-age)
+		if err := os.Chtimes(p, when, when); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	old, fresh, other, used := folder("go-build11", 4*time.Hour), folder("go-build22", time.Hour), folder("TestOfAnother33", days(2)), folder("go-build44", 4*time.Hour)
+	run := exec.Command("sh", "-c", "sleep 60; : "+used)
+	if err := run.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { run.Process.Kill(); run.Wait() })
+	want(t, tidy(t, f), filepath.ToSlash(old))
+	gone(t, old)
+	there(t, fresh, other, used)
+	run.Process.Kill()
+	run.Wait()
+	want(t, tidy(t, f), filepath.ToSlash(used))
+}
+
 // Only a Go project has a build cache to sweep, and it is where go says.
 func TestGoCacheIsOnlyAGoProjects(t *testing.T) {
 	dir := t.TempDir()
