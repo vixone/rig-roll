@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -1145,7 +1146,6 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		// A member asked; the answer goes back to its role's session for
 		// the task, whichever copy is on it now, and the run is not touched.
 		asker := f.roleOf(d.From)
-		lead := f.member(f.def.Foreman)
 		msg := fmt.Sprintf("%s answered your question %s (%q): %s", whoName, d.ID, d.Question, said)
 		about, id := it.ID, d.ID
 		task := ""
@@ -1166,10 +1166,11 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			} else if asker != "" {
 				f.deliver(asker, task, "["+about+"] "+msg, "", nil)
 			}
-			if heldByLead && by != "lead" && lead != nil {
-				// The Lead was asked too: tell it the owner took the card.
-				f.queueLeadNote(about, "note", "["+about+"] The owner answered "+id+" themselves: "+said+". You do not need to answer it.", "", false, nil)
-			}
+		}
+		if heldByLead && by != "lead" {
+			// The Lead was asked too: its next turn says the owner took
+			// the card.
+			f.holdNote("["+about+"] The owner answered "+id+" themselves: "+said+". You do not need to answer it.", cmp.Or(task, about))
 		}
 	case "talk":
 		if answer != "no" {
