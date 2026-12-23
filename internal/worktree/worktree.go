@@ -120,6 +120,9 @@ const BareSaid = "The project folder's git setting core.bare is true, so git can
 // says true). Merge asks it first, so nothing is tried in a checkout
 // that cannot take a merge.
 func CheckoutError(project string) error {
+	if _, ok := placeOf(project); ok {
+		return nil
+	}
 	out, errOut, err := gitRaw(project, "rev-parse", "--is-inside-work-tree")
 	if err == nil && trim(out) == "true" {
 		return nil
@@ -136,6 +139,9 @@ func CheckoutError(project string) error {
 
 // IsRepo reports whether dir is inside a git work tree.
 func IsRepo(dir string) bool {
+	if _, ok := placeOf(dir); ok {
+		return true
+	}
 	out, err := git(dir, "rev-parse", "--is-inside-work-tree")
 	return err == nil && trim(out) == "true"
 }
@@ -148,15 +154,18 @@ func Exclude(project, pattern string) error {
 	if pattern == "" {
 		return errors.New("the pattern to exclude is empty")
 	}
-	common, err := git(project, "rev-parse", "--git-common-dir")
-	if err != nil {
-		return fmt.Errorf("could not find the git folder of %s: %w", project, err)
+	p, ok := placeOf(project)
+	if !ok {
+		common, err := git(project, "rev-parse", "--git-common-dir")
+		if err != nil {
+			return fmt.Errorf("could not find the git folder of %s: %w", project, err)
+		}
+		p.common = filepath.FromSlash(trim(common))
+		if !filepath.IsAbs(p.common) {
+			p.common = filepath.Join(project, p.common)
+		}
 	}
-	dir := filepath.FromSlash(trim(common))
-	if !filepath.IsAbs(dir) {
-		dir = filepath.Join(project, dir)
-	}
-	file := filepath.Join(dir, "info", "exclude")
+	file := filepath.Join(p.common, "info", "exclude")
 	data, err := os.ReadFile(file)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("could not read %s: %w", file, err)
@@ -205,6 +214,11 @@ func samePath(a, b string) bool {
 func isWorktreeOf(project, work string) bool {
 	if _, err := os.Stat(filepath.Join(work, ".git")); err != nil {
 		return false
+	}
+	if w, ok := placeOf(work); ok {
+		if p, ok := placeOf(project); ok {
+			return samePath(w.common, p.common)
+		}
 	}
 	top, err := git(work, "rev-parse", "--show-toplevel")
 	if err != nil || !samePath(trim(top), work) {
