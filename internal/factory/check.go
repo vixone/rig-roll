@@ -193,16 +193,32 @@ func (t *tailBuffer) String() string {
 }
 
 // writeDiff keeps the branch's full diff in the conversation's folder and
-// returns its path.
+// returns its path. The diff written for the same two commits is left as
+// it is: git is not started again while neither branch has moved.
 func (f *Factory) writeDiff(conv, base, branch string) string {
+	p := filepath.Join(f.convDir(conv), "diff.patch")
+	from, ok1 := worktree.CommitOf(f.Project, base)
+	to, ok2 := worktree.CommitOf(f.Project, branch)
+	known := ok1 && ok2
+	if known {
+		if was, _ := f.diffOf.Load(conv); was == from+" "+to {
+			if _, err := os.Stat(p); err == nil {
+				return p
+			}
+		}
+		base, branch = from, to // the diff of these very commits
+	}
+	f.diffOf.Delete(conv)
 	d, err := worktree.Diff(f.Project, base, branch)
 	if err != nil {
 		return ""
 	}
-	p := filepath.Join(f.convDir(conv), "diff.patch")
 	os.MkdirAll(f.convDir(conv), 0o755)
 	if store.WriteFile(p, []byte(d)) != nil {
 		return ""
+	}
+	if known {
+		f.diffOf.Store(conv, from+" "+to)
 	}
 	return p
 }

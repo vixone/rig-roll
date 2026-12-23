@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/worktree"
 )
 
 func checked(t *testing.T, command string) (*Factory, string) {
@@ -50,6 +51,45 @@ func TestMergeCardCarriesTheCheckAndTheDiff(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "merged", func() bool { return item(t, f, "T-1").State == "done" })
+}
+
+func TestTheDiffIsWrittenAgainOnlyWhenABranchMoved(t *testing.T) {
+	f, dir := checked(t, "true")
+	it := item(t, f, "T-1")
+	p := filepath.Join(f.convDir("T-1"), "diff.patch")
+	write := func(what string) string {
+		t.Helper()
+		if got := f.writeDiff("T-1", it.Run.Base, it.Branch); got != p {
+			t.Fatalf("%s: writeDiff gave %q, want %q", what, got, p)
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	if err := os.WriteFile(p, []byte("as it was"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := write("no branch moved"); got != "as it was" {
+		t.Errorf("the diff was written again though no branch moved: %q", got)
+	}
+	if err := os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	if got := write("the file is gone"); !strings.Contains(got, "new.txt") {
+		t.Errorf("the diff that was gone was not written again: %q", got)
+	}
+	work := filepath.Join(dir, ".rig-roll", "tasks", "T-1")
+	if err := os.WriteFile(filepath.Join(work, "more.txt"), []byte("more\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if done, err := worktree.CommitAll(work, "more"); err != nil || !done {
+		t.Fatal(done, err)
+	}
+	if got := write("the branch moved"); !strings.Contains(got, "more.txt") {
+		t.Errorf("the diff does not show the branch's new commit: %q", got)
+	}
 }
 
 func TestFailedCheckNeedsASecondYes(t *testing.T) {

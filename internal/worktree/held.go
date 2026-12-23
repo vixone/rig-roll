@@ -19,8 +19,11 @@ var held struct {
 // costs one start of git for each that is asked again.
 const heldMost = 4096
 
-// commitOf reads the commit name stands for when that takes no git: a full
-// commit id, or HEAD or a branch of a plain checkout.
+// CommitOf reads the commit name stands for when that takes no git: a full
+// commit id, or HEAD or a branch of a plain checkout. Otherwise ok is false,
+// and Head asks git.
+func CommitOf(repo, name string) (id string, ok bool) { return commitOf(repo, name) }
+
 func commitOf(repo, name string) (string, bool) {
 	if !quick {
 		return "", false

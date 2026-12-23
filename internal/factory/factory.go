@@ -288,6 +288,7 @@ type Factory struct {
 	// checkJobs counts checkBranch calls and shared merge checks under way,
 	// the wait for checkMu included: a rebuild waits for them (selfupdate.go).
 	checkJobs         atomic.Int32
+	diffOf            sync.Map   // a conversation to the two commits its diff.patch is of (writeDiff)
 	logMu             sync.Mutex // the decisions log: next id and append (declog.go)
 	ID, Name, Project string
 	opt               Options
