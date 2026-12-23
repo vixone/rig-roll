@@ -413,7 +413,7 @@ func serve(args []string) error {
 	btok := make([]byte, 16)
 	rand.Read(btok)
 	srv.BuilderToken = hex.EncodeToString(btok)
-	if srv.Builder, err = builder.New(builder.Options{Hub: h, URL: "http://" + addr, Token: srv.BuilderToken}); err != nil {
+	if srv.Builder, err = builder.New(builder.Options{Hub: h, URL: "http://" + addr, Token: srv.BuilderToken, Container: srv.Container}); err != nil {
 		h.Close()
 		ln.Close()
 		return err
@@ -577,13 +577,22 @@ func newCmd(args []string, isImport bool) error {
 	} else {
 		req.Template = *from
 	}
-	for _, p := range []*string{&req.Project, &req.SpecDir} {
-		if *p != "" {
-			abs, err := hub.CheckDir(*p)
-			if err != nil {
-				return err
-			}
-			*p = abs
+	// The project folder need not exist yet; a relative one is from here.
+	if !strings.HasPrefix(req.Project, "~") {
+		abs, err := filepath.Abs(req.Project)
+		if err != nil {
+			return err
+		}
+		req.Project = abs
+	}
+	dir, _, err := hub.Folder(req.Project)
+	if err != nil {
+		return err
+	}
+	req.Project = dir
+	if req.SpecDir != "" {
+		if req.SpecDir, err = hub.CheckDir(req.SpecDir); err != nil {
+			return err
 		}
 	}
 	if req.Name == "" {
