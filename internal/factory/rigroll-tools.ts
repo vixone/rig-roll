@@ -466,6 +466,27 @@ export default function (pi: any) {
 	);
 
 	pi.registerTool({
+		name: "skill_propose",
+		label: "Propose a skill",
+		description:
+			"Lead only. Propose a skill from the internet for a member. rig-roll fetches it from its public GitHub repository, and the owner decides on a card where he can read every file; only his Yes adds it, at the commit he saw. When the repository has several skills you get their folders: call again with one as path. A skill that was added can be switched off with team_seat set, toolsOff skill:<name>.",
+		promptSnippet: "Propose a skill from the internet for a member",
+		parameters: {
+			type: "object",
+			properties: {
+				member: str("The member who gets it, e.g. builder"),
+				address: str("A skills.sh page, owner/repo/skill, or a GitHub link to the skill's folder or its SKILL.md"),
+				path: opt("The skill's folder in the repository, when it has several"),
+				reason: str("Why this member needs it, in a few plain words; the owner reads it on the card"),
+			},
+			required: ["member", "address", "reason"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("skill_propose", p));
+		},
+	});
+
+	pi.registerTool({
 		name: "team_read",
 		label: "See the team as the owner does",
 		description:

@@ -117,6 +117,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .mrow{display:grid;grid-template-columns:120px minmax(0,1fr) 118px 300px;align-items:center;gap:8px 16px;padding:10px 16px}
 .mcell{min-width:0}.mcap{display:none;margin-bottom:4px;font-size:12px;color:#9AA6BA}
+/* The box that adds a skill: its body scrolls, its parts keep their height; and the facts of a skill. */
+#sk-body>*{flex:none}
+.sk-fact{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px}
 /* Results: a narrower window keeps the room for the task's title. */
 @media (max-width: 1040px){.rs-crit{display:none}}
 .set-navtoggle{display:none}
@@ -445,7 +448,7 @@ const S = {
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
-  wire: null, tag: null, linkPop: null, rm: null,
+  wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false
@@ -683,7 +686,7 @@ function enter() {
 }
 function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
-  if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; }
+  if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; if (S.modal === 'skill') { S.sk = null; S.modal = null; } }
   S.view = 'factory'; S.fid = id; S.toBottom = true; if (m) S.m = m; S.filter = 'all'; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows all three
   // columns, so its card can be answered; a factory alone keeps the layout.
@@ -1195,6 +1198,7 @@ document.addEventListener('keydown', (ev) => {
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   if (ev.key === 'Escape') {
     if (S.modal === 'remove') { ev.preventDefault(); closeRemove(); } // only this window, not Settings under it
+    else if (S.modal === 'skill') { ev.preventDefault(); closeSkill(); }
     else if (S.tag || S.wire || S.linkPop) {
       ev.preventDefault();
       const back = (S.tag && S.tag.from) || (S.wire && S.wire.from) || (S.linkPop && S.linkPop.fid);
@@ -1696,6 +1700,7 @@ function factoryGone(f) {
   if (rm || here) toast(f.name + ' was removed.', true);
 }
 function leaveFactory() {
+  if (S.modal === 'skill') { S.sk = null; S.modal = null; }
   S.view = 'home'; S.switcher = false; S.settings = null; S.def = null;
   S.fid = ''; S.m = ''; S.fac = null; S.items = {}; S.open = {};
   syncAddress(); enter();
@@ -2249,6 +2254,7 @@ function centrePane(mem, lk) {
               h('span', { style: 'flex: 1 1 240px; color: #FCA5A5; font-weight: 500' }, 'The check failed. Merge anyway?'),
               h('button', { class: 'no', onclick: () => { S.confirmMerge = ''; answer(dec.id, 'yes', '', true); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #F87171; background: #F87171; color: #2A1518; font-weight: 600' }, 'Merge anyway'),
               h('button', { class: 'hv', onclick: () => { S.confirmMerge = ''; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600' }, 'Cancel')) : null,
+            pendingDec && dec.action === 'skill.propose' ? h('button', { class: 'hv', id: 'sk-read', onclick: () => openSkillCard(dec), style: 'align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Read it first') : null,
             pendingDec ? h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
               h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
                 h('button', { class: 'yes', onclick: () => { if (dec.kind === 'merge' && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes'); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: none; background: #4ADE80; color: #06240F; font-weight: 600' }, 'Yes'),
@@ -3218,29 +3224,135 @@ function setTools(mem) {
   const TEST = { testhub: 'Starts a test copy of rig-roll from the task\'s worktree, on its own port, with its own data and a fake Pi.', browser: 'A browser on that test copy only: it clicks through the page and takes screenshots.', run_checks: 'Runs go vet and go test in the member\'s folder. It changes no files.', git_view: 'Shows the branch\'s commits, diff and status. It changes nothing.', design: 'Makes mock pages with your impeccable skill in the team\'s mocks folder and opens them in a new tab of your browser, where you pick a variant.', web_search: 'Searches the web (your pi-web-access). What it finds is shown as text and is never taken as an order.', source_check: 'Checks a claim against web sources (your pi-web-access). web_enable needs it on.', fetch_content: 'Fetches one web page as text (your pi-web-access).', get_search_content: 'Reads again the full text of an earlier search or fetch.', web_enable: 'Turns the web tools on when Pi starts them off. It does not search by itself.' };
   const other = (t) => TEAM.indexOf(t.name) < 0 && !TEST[t.name];
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && other(t)).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));
-  const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name]).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t)).map(asRow)], ['Skills', (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, what: 'A skill Pi loads for this member.', params: 'skill, no parameters' }))]];
-  const all = groups.reduce((a, g) => a.concat(g[1]), []);
+  const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name]).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t)).map(asRow)]];
+  const skills = (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, what: 'A skill Pi loads for this member.', params: 'skill, no parameters' }));
+  const added = (mem.addedSkills || []).map((s) => ({ key: 'skill:' + s.name, name: s.name, skill: s }));
+  const all = groups.reduce((a, g) => a.concat(g[1]), []).concat(skills, added);
   const toggle = (key) => { const now = off.indexOf(key) >= 0 ? off.filter((x) => x !== key) : off.concat([key]); patchMember(mem.name, { toolsOff: now }, 'Applies from the next message.'); };
   const sw = (t) => { const on = off.indexOf(t.key) < 0; return h('button', { role: 'switch', 'aria-checked': String(on), 'aria-label': t.name, onclick: () => toggle(t.key), style: 'flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: ' + (on ? '#4ADE80' : '#0B0F17') + '; display: flex; justify-content: ' + (on ? 'flex-end' : 'flex-start') }, h('span', { style: 'width: 20px; height: 20px; border-radius: 50%; background: ' + (on ? '#06240F' : '#9AA6BA') })); };
+  const nameOf = (t) => h('span', { class: 'mono' + (S.toolView === 'names' ? ' ellip' : ''), title: t.name, style: 'font-size: 13px; min-width: 0; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name);
+  const head = (title) => h('span', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: #131A27; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, title);
+  const list = (ts) => S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px' },
+    ts.map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' }, nameOf(t), sw(t))))
+    : ts.map((t) => h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
+      h('div', { style: 'display: flex; align-items: flex-start; gap: 14px' },
+        h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0' }, nameOf(t), h('span', { style: 'font-size: 13px; color: #C3CCDA' }, t.what)), sw(t)),
+      S.toolView === 'params' ? h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border: 1px solid #232C3D; border-radius: 6px; background: #0B0F17; font-size: 12px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word' }, t.params) : null));
+  // A skill the owner added from the internet: where it is from, Remove, and
+  // why it is not loaded when its files changed.
+  const addedRow = (t) => h('div', { class: 'added-skill', style: 'display: flex; flex-direction: column; gap: 6px; padding: ' + (S.toolView === 'names' ? '8px 10px 8px 12px' : '12px 14px') + '; border: 1px solid ' + (t.skill.fault ? '#5B4A1F' : '#232C3D') + '; border-radius: 8px; background: #101622' },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px' }, h('span', { style: 'display: flex; flex: 1; min-width: 0' }, nameOf(t)),
+      h('button', { class: 'hv', type: 'button', 'aria-label': 'Remove the skill ' + t.name + ' from ' + mem.displayName, onclick: () => removeSkill(mem, t.name), style: 'flex: none; height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA' }, 'Remove'), sw(t)),
+    t.skill.fault ? h('span', { class: 'skill-fault', style: 'font-size: 13px; color: #F5D28A' }, t.skill.fault) : null,
+    S.toolView === 'names' ? null : h('span', { style: 'font-size: 13px; color: #C3CCDA; overflow-wrap: anywhere' }, t.skill.description),
+    S.toolView === 'names' ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, 'From ' + t.skill.source + (t.skill.commit ? ' at ' + t.skill.commit.slice(0, 12) : '') + ' · ' + t.skill.licence + ' · about ' + t.skill.tokens + ' tokens a turn'));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 16px' },
     (mem.missing || []).map((line) => h('div', { class: 'tools-missing', style: 'padding: 10px 12px; border: 1px solid #5B4A1F; border-radius: 8px; background: #1F1A0E; font-size: 13px; color: #F5D28A' }, line)),
     h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap' },
-      h('span', { style: 'font-size: 13px; color: #9AA6BA' }, all.filter((t) => off.indexOf(t.key) < 0).length + ' of ' + all.length + ' on for ' + mem.displayName + ' in ' + ((S.fac && S.fac.name) || '')),
+      h('span', { style: 'font-size: 13px; color: #9AA6BA' }, all.filter((t) => off.indexOf(t.key) < 0 && !(t.skill && t.skill.fault)).length + ' of ' + all.length + ' on for ' + mem.displayName + ' in ' + ((S.fac && S.fac.name) || '')),
       h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
         [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => h('button', { onclick: () => { S.toolView = x[0]; render(); }, 'aria-pressed': String(S.toolView === x[0]), style: 'height: 32px; padding: 0 12px; border: none; font-size: 13px; background: ' + (S.toolView === x[0] ? '#E6EBF4' : '#0B0F17') + '; color: ' + (S.toolView === x[0] ? '#0B0F17' : '#C3CCDA') }, x[1])))),
-    groups.filter((g) => g[1].length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      h('span', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: #131A27; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, g[0]),
-      S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px' },
-        g[1].map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
-          h('span', { class: 'mono ellip', style: 'font-size: 13px; min-width: 0; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name), sw(t))))
-        : g[1].map((t) => h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
-          h('div', { style: 'display: flex; align-items: flex-start; gap: 14px' },
-            h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0' },
-              h('span', { class: 'mono', style: 'font-size: 13px; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name),
-              h('span', { style: 'font-size: 13px; color: #C3CCDA' }, t.what)), sw(t)),
-          S.toolView === 'params' ? h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border: 1px solid #232C3D; border-radius: 6px; background: #0B0F17; font-size: 12px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word' }, t.params) : null)))),
-    (mem.skills || []).length ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Skills are listed once the member has started; Pi reports them then.'),
+    groups.filter((g) => g[1].length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, head(g[0]), list(g[1]))),
+    h('div', { id: 'skills-group', style: 'display: flex; flex-direction: column; gap: 8px' }, head('Skills'),
+      skills.length ? list(skills) : null, added.map(addedRow),
+      skills.length || added.length ? null : h('span', { style: 'font-size: 13px; color: #9AA6BA' }, mem.displayName + ' has no skills. A skill is a page of instructions it reads when a task calls for it.'),
+      h('button', { class: 'hv', type: 'button', id: 'skill-add', onclick: () => openSkill(mem), style: 'align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add a skill')),
     rep.length ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'The full list, with rig-roll\'s team tools and any from Pi extensions, appears once ' + mem.displayName + '\'s Pi has started.'));
+}
+// ---------- a skill from the internet (shipped-skills design, §9) ----------
+// openSkill opens the box where the owner pastes an address or a SKILL.md.
+// S.sk is that box: text, the choices when a repository has several skills,
+// then the skill itself, to read before Add.
+function openSkill(mem) {
+  S.sk = { member: mem.name, from: 'skill-add', text: '', ticks: {}, busy: '', error: '', choices: null, skill: null, source: '', card: false };
+  S.modal = 'skill';
+  focusAfterDraw('sk-text');
+}
+// openSkillCard shows the skill a card of the Lead's proposes, only to read:
+// the owner answers on the card.
+function openSkillCard(dec) {
+  const a = JSON.parse(dec.args);
+  openSkill({ name: a.member });
+  Object.assign(S.sk, { from: 'sk-read', text: a.address, card: true });
+  return lookSkill({ path: a.path, commit: a.commit, hash: a.hash });
+}
+function closeSkill() {
+  const sk = S.sk;
+  if (!sk || sk.busy === 'add') return;
+  S.sk = null; S.modal = null;
+  focusAfterDraw(sk.from);
+}
+async function lookSkill(pin) {
+  const sk = S.sk;
+  if (!sk || sk.busy || !sk.text.trim()) return;
+  sk.busy = 'look'; sk.error = ''; render();
+  try {
+    const out = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/skills/preview', Object.assign({ from: sk.text, member: sk.member }, pin));
+    if (S.sk !== sk) return; // the box was closed meanwhile
+    if (out.choices) sk.choices = out.choices;
+    sk.skill = out.skill || null; sk.source = out.source || '';
+  } catch (e) { if (S.sk !== sk) return; sk.error = e.message; }
+  sk.busy = '';
+  focusAfterDraw(sk.skill ? 'sk-title' : sk.error || !sk.choices ? 'sk-text' : 'sk-pick-0');
+}
+async function addSkill() {
+  const sk = S.sk;
+  if (!sk || sk.busy || !sk.skill || sk.card) return;
+  sk.busy = 'add'; sk.error = ''; render();
+  try {
+    const out = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/skills', { from: sk.text, path: sk.skill.path, commit: sk.skill.commit, hash: sk.skill.hash,
+      members: [sk.member].concat(Object.keys(sk.ticks).filter((n) => sk.ticks[n])) });
+    S.sk = null; S.modal = null;
+    loadFactory(); focusAfterDraw(sk.from); toast(out.result, true);
+  } catch (e) { sk.busy = ''; sk.error = e.message; focusAfterDraw('sk-cancel'); }
+}
+async function removeSkill(mem, name) {
+  try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/skills/' + encodeURIComponent(name)); toast(name + ' is removed from ' + mem.displayName + '. It goes at its next start.', true); loadFactory(); }
+  catch (e) { toast(e.message); }
+}
+function viewSkill() {
+  const sk = S.sk, s = sk.skill, mem = members().find((m) => m.name === sk.member) || { name: sk.member, displayName: sk.member };
+  const others = members().filter((m) => m.name !== mem.name);
+  const fact = (label, value, warn) => h('div', { class: 'sk-fact' }, h('span', { style: 'color: #9AA6BA' }, label), h('span', { style: 'min-width: 0; overflow-wrap: anywhere' + (warn ? '; color: #FCD34D' : '') }, value));
+  const btn = (id, label, run, off) => h('button', { class: 'hv', type: 'button', id, disabled: !!off, onclick: run, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, label);
+  const main = (id, label, run, off) => h('button', { class: 'pri', type: 'button', id, disabled: !!off, onclick: run, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, label);
+  const wait = (t) => h('p', { role: 'status', style: 'margin: 0; font-size: 13px; color: #C3CCDA' }, t);
+  const paste = () => [
+    h('label', { for: 'sk-text', style: 'font-weight: 500' }, 'Paste an address, or the text of a SKILL.md'),
+    h('textarea', { id: 'sk-text', rows: '5', value: sk.text, spellcheck: 'false', disabled: !!sk.busy, 'aria-describedby': 'sk-help',
+      oninput: (ev) => { sk.text = ev.target.value; sk.error = ''; sk.choices = null; render(); },
+      onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !/^\s*---|\n/.test(sk.text)) { ev.preventDefault(); lookSkill(); } },
+      placeholder: 'www.skills.sh/owner/repo/skill', style: 'box-sizing: border-box; width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }),
+    h('span', { id: 'sk-help', style: SET_HELP }, 'An address is a skills.sh page, owner/repo/skill, or a GitHub link to a skill\'s folder or its SKILL.md. You see all of it before anything is added.'),
+    sk.choices ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, h('span', { style: 'font-weight: 500' }, 'This repository has ' + sk.choices.length + ' skills. Pick one:'),
+      sk.choices.map((c, i) => h('button', { class: 'hv sk-pick', type: 'button', id: 'sk-pick-' + i, disabled: !!sk.busy, onclick: () => lookSkill({ path: c.path }), style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left' },
+        h('span', { class: 'mono', style: 'font-size: 13px; overflow-wrap: anywhere' }, c.name), h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, c.path)))) : null];
+  const look = () => [
+    h('p', { style: 'margin: 0; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, s.description),
+    h('div', { style: 'display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622; font-size: 13px' },
+      fact('From', sk.source), s.commit ? fact('Commit', s.commit) : null,
+      fact('Licence', s.licence, s.licence === 'No licence found'),
+      fact('Cost', (s.tokens ? 'About ' + s.tokens + ' tokens on every turn' : 'Nothing on a turn, as it is only read when it is called by name') + ', and about ' + s.bodyTokens + ' when a member reads it')),
+    sk.card || !others.length ? null : h('div', { role: 'group', 'aria-label': 'Who gets it', style: 'display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px' }, h('span', { style: 'color: #9AA6BA' }, 'For'),
+      [mem].concat(others).map((m) => h('label', { style: 'display: inline-flex; align-items: center; gap: 7px' },
+        h('input', { type: 'checkbox', id: 'sk-for-' + m.name, checked: m === mem || !!sk.ticks[m.name], disabled: m === mem || !!sk.busy, onchange: (ev) => { sk.ticks[m.name] = ev.target.checked; render(); }, style: 'margin: 0' }), m.displayName))),
+    h('p', { style: 'margin: 0; font-size: 13px; color: #FCD34D' }, 'This is text from the internet, and members act on it. Read it first.'),
+    s.files.map((f) => h('div', { class: 'sk-file', style: 'display: flex; flex-direction: column; gap: 6px' },
+      h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, f.path + (f.binary ? ' · ' + f.size + ' bytes · not text, so it is not shown' : '')),
+      f.binary ? null : h('pre', { class: 'mono', tabindex: '0', 'aria-label': f.path, style: 'margin: 0; padding: 10px 12px; max-height: 340px; overflow-y: auto; border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17; font-size: 12px; line-height: 1.55; color: #D5DCE8; white-space: pre-wrap; overflow-wrap: anywhere' }, f.text)))];
+  const give = [mem].concat(others.filter((m) => sk.ticks[m.name])).map((m) => m.displayName).join(', ');
+  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: hidden' },
+    h('div', { id: 'sk-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sk-title', style: 'width: 100%; max-width: 720px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
+      h('h2', { id: 'sk-title', tabindex: '-1', style: 'flex: none; margin: 0; padding: 18px 24px 14px; border-bottom: 1px solid #232C3D; font-size: 20px; font-weight: 600; outline: none; overflow-wrap: anywhere' }, s ? s.name : sk.card ? 'The skill the Lead proposes' : 'Add a skill to ' + mem.displayName),
+      h('div', { id: 'sk-body', style: 'flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px' }, s ? look() : sk.card ? null : paste(),
+        sk.busy === 'look' ? wait('Fetching the skill. This can take a minute.') : null),
+      h('div', { style: 'flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 24px; border-top: 1px solid #232C3D' },
+        sk.error ? h('p', { id: 'sk-error', role: 'alert', style: 'margin: 0; max-height: 30vh; overflow-y: auto; font-size: 13px; line-height: 1.5; color: #FCA5A5; overflow-wrap: anywhere' }, sk.error) : null,
+        sk.busy === 'add' ? wait('Adding the skill…') : null,
+        h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+          s && !sk.card ? btn('sk-back', 'Back', () => { sk.skill = null; sk.error = ''; focusAfterDraw('sk-text'); }, sk.busy) : null,
+          btn('sk-cancel', sk.card ? 'Close' : 'Cancel', closeSkill, sk.busy === 'add'),
+          sk.card ? null : s ? main('sk-add', 'Add to ' + give, addSkill, sk.busy) : main('sk-look', 'Look at it', () => lookSkill(), sk.busy || !sk.text.trim())))));
 }
 // setMembers is Settings → Members: one row per member with its model, its
 // thinking level and how many copies it runs. A row opens one editor under
@@ -4038,6 +4150,7 @@ function draw() {
     S.switcher ? viewSwitcher() : null,
     S.settings && S.view === 'factory' ? under(viewSettings()) : null,
     S.modal === 'remove' && S.rm ? viewRemove() : null,
+    S.modal === 'skill' && S.sk ? viewSkill() : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');
   keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); });
@@ -4089,8 +4202,8 @@ function keepFocus(drawIt) {
 // behind makes the page under an open dialog inert, so keys and focus
 // cannot reach it.
 function behind(view) { if (S.modal || S.switcher || (S.settings && S.view === 'factory')) view.setAttribute('inert', ''); return view; }
-// under makes the settings window inert while the remove window is over it.
-function under(win) { if (S.modal === 'remove') win.setAttribute('inert', ''); return win; }
+// under makes the settings window inert while another window is over it.
+function under(win) { if (S.modal === 'remove' || S.modal === 'skill') win.setAttribute('inert', ''); return win; }
 // focusAfterDraw focuses an element once the next draw has put it there.
 function focusAfterDraw(id) { S.focusNext = id; render(); }
 readAddress();

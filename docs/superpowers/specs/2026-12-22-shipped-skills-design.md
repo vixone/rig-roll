@@ -4,6 +4,11 @@ Date: 2026-12-22. Task T-98. Follows decision mission-vuhq.107 (built in,
 offered, left out) and mission-vuhq.76 (impeccable for the Lead). Design
 only: no code changes with this file.
 
+**Built so far (T-165, 2026-12-23):** a skill can be added from the internet
+(§9, "As built"). The owner wanted it before B1 and B2, so it carried over
+from B1 what it needs: `--no-skills` always, one `--skill` per skill that is
+on, and the reading of unprefixed names in toolsOff (§1).
+
 The aim: a new user's team works as well as this one from the first run.
 Today the team's best helpers come from the owner's own Pi and are missing
 on any other computer. This spec counts what the team really uses, looks at
@@ -295,12 +300,61 @@ the move.
 | **B1 Built-in skills** | §4 built-in set (task-writing, page-check, mission-store texts); §5 points 1, 2, 3, 5 and NOTICES.md (point 6); `--no-skills` always; the `skill:` prefix fix; the two prompt sections moved; §6 defaults (no worker.md change). | T-96 (changes limits.go, mx.go, the mission prompt) and T-89 (factory.go, member start) | `internal/skills`: every built-in has a valid name, a description under 1,024 characters, a body under 600 words, a pointer under 70 tokens. `internal/factory/skills_test.go`: the Lead with `writing` gets `--no-skills` and `--skill …/run/skills/task-writing`; the Analyst does not; a switched-off row drops it; `toolsOff` without the prefix is refused; an edited copy in `.rig-roll/factory/skills/` wins; a changed built-in shows the "new version" row; a skill in a fake `HOME/.agents/skills` is not loaded; the prompt no longer has "Seeing a page change" when page-check is given. Page: the built-in row text. |
 | **B2 Offered packages on a click** | §4 offered rows; §5 point 4; NOTICES.md offered list; the "after B2" column of §5. | B1 | A fake `pi install` (fakepi rule) that writes a package folder: Install makes the row "installed" and the member gets `-e` / `--skill` from `~/.rig-roll/offered/<extra>`; a failing install shows its last line and Try again; nothing is read from the owner's `~/.pi`; the actions-table coverage test (T-56) has the new route and Lead tool. |
 | **B3 Folder rename** | §7: `docs/superpowers/specs/` → `docs/specs/`, the eight files. | T-89, T-96, T-97, T-98 and any other task that writes a spec | A test that `git ls-files` has nothing under `docs/superpowers/` and no tracked file names it. |
-| **B4 Skills from a repository** | §9. Last. | B1 (loading by `--skill` with `--no-skills`, skill rows, edited-copy rules) and B2 (installs per computer, row states, approve cards) | §9 e. |
+| **B4 Skills from a repository** | §9. Adding a skill is built, first of all (T-165, §9 "As built"); left for later: searching skills.sh and updating an added skill (§9 b and c). | B1 (loading by `--skill` with `--no-skills`, skill rows, edited-copy rules) and B2 (installs per computer, row states, approve cards) | §9 e. |
 
 ## 9. Skills from a repository
 
 Why: the built-in and offered skills are a fixed list; this lets a user add
-others without a terminal. Design only; build B4.
+others without a terminal.
+
+### As built (T-165)
+
+Where this part and the parts below differ, this part holds. Searching
+skills.sh, npm packages and updating an added skill are not built.
+
+- **The box.** Settings, Tools and skills, the Skills group of a member:
+  "Add a skill". One field takes an address (a skills.sh page,
+  `owner/repo/skill`, `owner/repo`, a GitHub `tree` or `blob` link) or the
+  text of a SKILL.md. "Look at it" shows name, description, source, commit,
+  licence, tokens and the text of every file; files that are not text are
+  named, and characters that do not show or turn text around are named in
+  place. Then Add, for the open member and any others ticked, Back or Cancel.
+  A repository with several skills lists them to pick from; skills in
+  dot-folders (`.openclaw/`) count only when nothing else fits or they are
+  asked for by path. A branch whose name has a `/` in it is not understood in
+  a link.
+- **The fetch** (`internal/skills`). The hub runs git, never the browser:
+  `git fetch --depth=1` of one commit into a bare folder in the system's temp
+  folder, which is always removed. Only https (`GIT_ALLOW_PROTOCOL`) and only
+  github.com; skills.sh itself is never asked, its address names the
+  repository. git gets none of this computer's settings, logins, hooks or
+  prompts. Nothing is checked out: files are read one by one with
+  `cat-file`. Limits: 60 seconds, 50 MB for the repository, 100 files, 512 KB
+  a file, 2 MB a skill. A skill with a link, a submodule or an unsafe path is
+  refused. Nothing of a skill is run, and its files are kept without the
+  right to be run.
+- **What is added is what was shown.** Add sends the commit and the hash back
+  and the hub reads the skill again; other files are refused.
+- **Kept per computer** in
+  `~/.rig-roll/skills/github.com/<owner>/<repo>/<path>@<commit>/`, or
+  `~/.rig-roll/skills/pasted/<name>@<hash>/`. They are written beside it
+  first and moved into place whole. There is no `approved.json`: each team's
+  `state.json` keeps, in `addedSkills`, the source, commit, hash, licence and
+  the members that have it. The hash is SHA-256 over one line per file,
+  sorted by path: the file's SHA-256 in hex, two spaces, its path, a line
+  feed. Finder's `.DS_Store` does not count.
+- **Loading.** At a member's start the files are hashed again; when they
+  differ or are gone the skill is not loaded and its row says why. Add and
+  Remove take effect at the member's next start and cut no turn. Remove takes
+  the skill from the open member; the files stay for other members and teams.
+- **The skills a member had** (the ones Pi found by itself until T-165) stay
+  on or off as they were. No new one is found: a new member has only its
+  extras' skills and the ones added to it.
+- **The Lead** proposes with `skill_propose` (member, address, reason). The
+  hub fetches first and pins folder, commit and hash into the approve card;
+  "Read it first" on the card shows every file. Only the owner answers, in
+  auto mode too, and no setting frees it. The Lead can switch a skill off, but
+  not remove it.
 
 ### a. Sources
 
@@ -417,7 +471,8 @@ Settings → "Skills from a repository" (one page for the computer):
 
 ### e. Build order
 
-B4 is the last build. It needs B1 (`--no-skills` with explicit `--skill`,
+Adding a skill was built first (T-165, above); what is left of B4, search and
+updates, comes last. As first planned: B4 is the last build. It needs B1 (`--no-skills` with explicit `--skill`,
 skill rows, the edited-copy rules) and B2 (installs per computer under
 `~/.rig-roll`, row states, owner-only approve cards) merged first. Tests: a
 local git repository as the source (file URL), a test server in place of
