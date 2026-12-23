@@ -69,8 +69,14 @@ func (f *Factory) skillsOf(role, dir string) []memberSkill {
 	}
 	if ms := f.st.Members[role]; ms != nil {
 		for n, p := range ms.Skills {
+			p = f.keptPath(p, dir)
+			// One whose file is gone is no skill of the member: it has no row,
+			// and its name is free.
+			if _, err := os.Stat(p); err != nil {
+				continue
+			}
 			if _, ok := extra[n]; !ok {
-				out = append(out, memberSkill{name: n, path: f.keptPath(p, dir)})
+				out = append(out, memberSkill{name: n, path: p})
 			}
 		}
 	}
@@ -152,7 +158,7 @@ func (f *Factory) skillArgs(role, dir string) []string {
 		if contains(off, "skill:"+s.name) || s.name == "impeccable" && s.added == nil && contains(off, "design") {
 			continue
 		}
-		if _, err := os.Stat(s.path); err != nil || f.skillFault(s) != "" {
+		if f.skillFault(s) != "" {
 			continue
 		}
 		args = append(args, "--skill", s.path)

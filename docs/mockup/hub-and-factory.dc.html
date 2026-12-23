@@ -462,6 +462,8 @@ Models
 </li>
 </sc-for>
 </ul>
+<!-- A skill the Lead proposes (T-165): only the owner's Yes adds it, in auto mode too. -->
+<sc-if value="{{ decSkill }}" hint-placeholder-val="{{ false }}"><button class="hv" onClick="{{ skRead }}" style="align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Read it first</button></sc-if>
 <sc-if value="{{ decPending }}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; gap: 12px">
 <div style="display: flex; gap: 8px; flex-wrap: wrap">
@@ -1211,7 +1213,7 @@ Stop
 </div>
 </sc-if>
 
-<!-- Add a skill (T-165, shipped-skills design §9): paste an address or a SKILL.md, read all of it, then Add. In this mockup the address is always answered with ponytail; an address with "nope" shows a failure. -->
+<!-- Add a skill (T-165, shipped-skills design §9): paste an address or a SKILL.md, read all of it, then Add. In this mockup the address is always answered with ponytail; an address with "nope" shows a failure, one with "several" a repository with several skills. The card of conversation C-5 is a skill the Lead proposes. -->
 <sc-if value="{{ skOpen }}" hint-placeholder-val="{{ false }}">
 <div style="position: absolute; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: hidden">
 <div role="dialog" aria-modal="true" aria-label="Add a skill" style="width: 100%; max-width: 720px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden">
@@ -1221,6 +1223,11 @@ Stop
 <label for="sk-text" style="font-weight: 500">Paste an address, or the text of a SKILL.md</label>
 <textarea id="sk-text" rows="5" value="{{ skText }}" onChange="{{ onSkText }}" placeholder="www.skills.sh/owner/repo/skill" style="box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px"></textarea>
 <span style="font-size: 13px; color: #9AA6BA">An address is a skills.sh page, owner/repo/skill, or a GitHub link to a skill's folder or its SKILL.md. You see all of it before anything is added.</span>
+<sc-if value="{{ skSeveral }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 500">This repository has 2 skills. Pick one:</span>
+<sc-for list="{{ skChoices }}" as="sc" hint-placeholder-count="2"><button class="hv" onClick="{{ sc.pick }}" style="display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left; font-family: 'JetBrains Mono', monospace"><span style="font-size: 13px">{{ sc.name }}</span><span style="font-size: 12px; color: #9AA6BA">{{ sc.path }}</span></button></sc-for>
+</div>
+</sc-if>
 </div>
 </sc-if>
 <sc-if value="{{ skLook }}" hint-placeholder-val="{{ false }}">
@@ -1232,9 +1239,11 @@ Stop
 <span style="color: #9AA6BA">Licence</span><span>MIT (the repository's LICENSE)</span>
 <span style="color: #9AA6BA">Cost</span><span>About 172 tokens on every turn, and about 874 when a member reads it</span>
 </div>
+<sc-if value="{{ skAsk }}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px"><span style="color: #9AA6BA">For</span>
 <sc-for list="{{ skFor }}" as="sf" hint-placeholder-count="3"><label style="display: inline-flex; align-items: center; gap: 7px"><input type="checkbox" checked="{{ sf.on }}" disabled="{{ sf.own }}" onChange="{{ sf.toggle }}" style="margin: 0">{{ sf.name }}</label></sc-for>
 </div>
+</sc-if>
 <p style="margin: 0; font-size: 13px; color: #FCD34D">This is text from the internet, and members act on it. Read it first.</p>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">SKILL.md</span>
 <pre style="margin: 0; padding: 10px 12px; max-height: 340px; overflow-y: auto; border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.55; color: #D5DCE8; white-space: pre-wrap">{{ skFile }}</pre>
@@ -1243,9 +1252,9 @@ Stop
 <div style="flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 24px; border-top: 1px solid #232C3D">
 <sc-if value="{{ skError }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; font-size: 13px; color: #FCA5A5">GitHub has no public repository of that name.</p></sc-if>
 <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap">
-<sc-if value="{{ skLook }}" hint-placeholder-val="{{ false }}"><button class="hv" onClick="{{ skBack }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Back</button></sc-if>
-<button class="hv" onClick="{{ skCancel }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Cancel</button>
-<button class="pri" onClick="{{ skNext }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">{{ skNextLabel }}</button>
+<sc-if value="{{ skCanBack }}" hint-placeholder-val="{{ false }}"><button class="hv" onClick="{{ skBack }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Back</button></sc-if>
+<button class="hv" onClick="{{ skCancel }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">{{ skCancelLabel }}</button>
+<sc-if value="{{ skAsk }}" hint-placeholder-val="{{ true }}"><button class="pri" onClick="{{ skNext }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">{{ skNextLabel }}</button></sc-if>
 </div>
 </div>
 </div>
@@ -1264,7 +1273,7 @@ extra: {}, draft: 'And this one jumps too [image-1]', replying: false,
 modal: false, tpl: 'starter', newName: '', newFolder: '~/code/', nameError: false, step: -1,
 made: [], mode: 'tasks',
 settings: null, switcher: false, swFid: null,
-names: {}, models: {}, think: {}, prompts: {}, toolsOff: {}, added: {}, sk: null,
+names: {}, models: {}, think: {}, prompts: {}, toolsOff: {}, skAdded: {}, sk: null,
 threadExtra: {}, closed: {}, post: '', notesGone: {}, toolView: 'names', mentionIdx: 0, mentionHide: false, atts: [{ name: 'Pasted image', isImage: true, n: 1, url: this.sampleShot() }], revealed: {}, secs: {},
 links: [{ from: 'notes-research', to: 'notes-factory', ask: true, prompt: 'When Notes Research finishes a report, have Notes Factory turn it into tasks.' }], lkFrom: null, lkTag: null, lkPop: null, bd: null, added: {}, linkForm: false, lfFrom: 'notes-research', lfTo: 'rig-roll-site', lfError: '',
 nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, homeFilter: 'all', homeQuery: '', aboutOff: {}, convs: {}, composing: false
@@ -1311,6 +1320,9 @@ blocks: [
 { who: 'Lead', role: 'lead', text: 'Analyst mapped where notes are stored and listed. Tags fit in the front matter of each note, so storage stays as it is. Builder would take it as three tasks: read tags from notes, add the tag filter to the sidebar, and tests.' }
 ],
 decision: { question: 'Start building tags?', evidence: ['No change to how notes are stored', 'Three tasks for Builder; Reviewer checks each one', 'Touches notes/parse.go and ui/sidebar.js'] } },
+{ id: 'C-5', title: 'A skill for Builder', state: 'waiting', summary: 'The Lead proposes a skill.',
+blocks: [{ who: 'You', text: 'Find Builder something that keeps its changes small.' }],
+decision: { skill: true, question: 'The Lead asks: give Builder the skill ponytail?', evidence: ['From github.com/dietrichgebert/ponytail/skills/ponytail at commit c01848810e99. Licence: MIT (the repository\'s LICENSE).', 'It costs about 172 tokens on every turn, and about 874 more when it is read. Files: 1.'] } },
 { id: 'C-2', title: 'Search is slow on large vaults', state: 'open', summary: 'Builder is on T-4.',
 blocks: [
 { who: 'You', text: 'Search takes seconds once I have a few thousand notes.', criteria: [{ text: 'A search over 4,000 notes answers within 200 ms' }, { text: 'A note saved a moment ago is found' }] },
@@ -1673,7 +1685,7 @@ track: off ? '#0B0F17' : '#4ADE80', knob: off ? '#9AA6BA' : '#06240F', side: off
 toggle: () => this.setState((s) => ({ toolsOff: Object.assign({}, s.toolsOff, { [k]: !off }) })) };
 };
 const PONY = ['ponytail', 'Lazy senior dev mode: the smallest change that fully solves the task.', ''];
-const pony = !st.added[mk] ? [] : [Object.assign(toolRow(PONY), { from: 'From github.com/dietrichgebert/ponytail/skills/ponytail at c01848810e99 · MIT (the repository\'s LICENSE) · about 172 tokens a turn', remove: () => this.setState((s) => ({ added: Object.assign({}, s.added, { [mk]: false }) })) })];
+const pony = !st.skAdded[mk] ? [] : [Object.assign(toolRow(PONY), { from: 'From github.com/dietrichgebert/ponytail/skills/ponytail at c01848810e99 · MIT (the repository\'s LICENSE) · about 172 tokens a turn', remove: () => this.setState((s) => ({ skAdded: Object.assign({}, s.skAdded, { [mk]: false }) })) })];
 const toolGroups = TOOLS.map((g) => ({ title: g[0], isSkills: g[0] === 'Skills', added: g[0] === 'Skills' ? pony : [], tools: g[1].map(toolRow) }));
 const toolAll = toolGroups.reduce((a, g) => a.concat(g.tools, g.added), []);
 const sk = st.sk || { step: 'paste', text: '', ticks: {}, error: false };
@@ -2023,12 +2035,14 @@ toolGroups,
 skOpen: !!st.sk, skPaste: sk.step === 'paste', skLook: sk.step === 'look', skError: sk.error, skText: sk.text,
 skTitle: sk.step === 'look' ? 'ponytail' : 'Add a skill to ' + role.name,
 skAdd: () => this.setState({ sk: { step: 'paste', text: '', ticks: {}, error: false } }),
-onSkText: (ev) => setSk({ text: ev.target.value, error: false }),
+onSkText: (ev) => setSk({ text: ev.target.value, error: false, several: false }),
+skSeveral: !!sk.several, skChoices: ['ponytail', 'ponytail-review'].map((n) => ({ name: n, path: 'skills/' + n, pick: () => setSk({ step: 'look', several: false }) })),
+skAsk: !sk.card, skCanBack: sk.step === 'look' && !sk.card, skCancelLabel: sk.card ? 'Close' : 'Cancel',
 skBack: () => setSk({ step: 'paste' }), skCancel: () => this.setState({ sk: null }),
 skFor: [m].concat(roleIds.filter((id) => id !== m)).map((id) => ({ name: R[id].name, own: id === m, on: id === m || !!sk.ticks[id], toggle: () => setSk({ ticks: Object.assign({}, sk.ticks, { [id]: !sk.ticks[id] }) }) })),
 skFile: '---\nname: ponytail\ndescription: >\n  Lazy senior dev mode: the smallest change that fully solves the task ...\nlicense: MIT\n---\n\n# Ponytail\n\nYou are a lazy senior developer. The best code is the code never written.',
 skNextLabel: sk.step === 'look' ? 'Add to ' + [m].concat(roleIds.filter((id) => id !== m && sk.ticks[id])).map((id) => R[id].name).join(', ') : 'Look at it',
-skNext: () => { if (sk.step === 'look') { const got = {}; [m].concat(Object.keys(sk.ticks).filter((id) => sk.ticks[id])).forEach((id) => { got[skKey(id)] = true; }); this.setState((s) => ({ sk: null, added: Object.assign({}, s.added, got) })); } else if (/nope/.test(sk.text)) setSk({ error: true }); else if (sk.text.trim()) setSk({ step: 'look' }); },
+skNext: () => { if (sk.step === 'look') { const got = {}; [m].concat(Object.keys(sk.ticks).filter((id) => sk.ticks[id])).forEach((id) => { got[skKey(id)] = true; }); this.setState((s) => ({ sk: null, skAdded: Object.assign({}, s.skAdded, got) })); } else if (/nope/.test(sk.text)) setSk({ error: true }); else if (/several/.test(sk.text)) setSk({ several: true }); else if (sk.text.trim()) setSk({ step: 'look' }); },
 toolsOnLine: toolAll.filter((t) => t.on).length + ' of ' + toolAll.length + ' on for ' + role.name + ' in ' + fac.name,
 toolsCompact: st.toolView === 'names', toolsDetail: st.toolView !== 'names', toolsParams: st.toolView === 'params',
 toolViews: [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => ({
@@ -2056,8 +2070,9 @@ decCriteria: critRows(dec && dec.criteria), hasDecCriteria: !!(dec && dec.criter
 decPending: !!dec && ans === undefined, decAnswered: !!dec && ans !== undefined,
 decBorder: dec && ans === undefined ? 'rgba(251,191,36,.45)' : '#232C3D',
 answerText: ans || '',
-sayYes: () => this.answer(cur0.id, 'Yes', 'Approved. I have opened three tasks for Builder under C-3.'),
-sayNo: () => this.answer(cur0.id, 'No', 'Understood. C-3 is parked and nothing was started.'),
+decSkill: !!(dec && dec.skill && ans === undefined), skRead: () => this.setState({ sk: { step: 'look', text: '', ticks: {}, error: false, card: true } }),
+sayYes: () => dec.skill ? (this.setState((s) => ({ skAdded: Object.assign({}, s.skAdded, { [fac.id + ':builder']: true }) })), this.answer(cur0.id, 'Yes', 'Builder has ponytail from its next start.')) : this.answer(cur0.id, 'Yes', 'Approved. I have opened three tasks for Builder under C-3.'),
+sayNo: () => this.answer(cur0.id, 'No', dec.skill ? 'Understood. The skill was not added.' : 'Understood. C-3 is parked and nothing was started.'),
 toggleOther: () => this.setState((s) => ({ otherOpen: !s.otherOpen })),
 otherOpen: st.otherOpen, otherText: st.otherText,
 onOther: (ev) => this.setState({ otherText: ev.target.value }),

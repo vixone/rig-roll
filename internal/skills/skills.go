@@ -683,7 +683,7 @@ func parseFront(b []byte) (front, error) {
 		return f, fmt.Errorf("the block at its start cannot be read (%s).", strings.Join(strings.Fields(err.Error()), " "))
 	}
 	str := func(k string) string { v, _ := raw[k].(string); return strings.TrimSpace(v) }
-	f.name, f.description, f.licence = str("name"), str("description"), str("license")
+	f.name, f.description, f.licence = str("name"), str("description"), shown(str("license"))
 	f.hidden, _ = raw["disable-model-invocation"].(bool)
 	return f, nil
 }
@@ -695,7 +695,9 @@ func (s *Skill) finish() (front, error) {
 	for i := range s.Files {
 		file := &s.Files[i]
 		file.Size = len(file.data)
-		if bytes.IndexByte(file.data, 0) >= 0 || !utf8.Valid(file.data) {
+		// Not text means not UTF-8 and nothing else: parseFront refuses such a
+		// SKILL.md, so what members act on is always shown.
+		if !utf8.Valid(file.data) {
 			file.Binary = true
 		} else {
 			file.Text = shown(string(file.data))
@@ -732,8 +734,8 @@ func (s *Skill) finish() (front, error) {
 func shown(text string) string {
 	var b strings.Builder
 	for i, r := range text {
-		odd := unicode.Is(unicode.Cf, r) || unicode.IsControl(r) && r != '\n' && r != '\t' && r != '\r'
-		if r == '\u200d' { // it joins emoji
+		odd := unicode.In(r, unicode.Cf, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point) || unicode.IsControl(r) && r != '\n' && r != '\t' && r != '\r'
+		if r == '\u200d' || r == '\ufe0f' { // they join and colour emoji
 			odd = false
 		}
 		if r == '\ufeff' && i == 0 {

@@ -247,12 +247,14 @@ func TestTheSkillsOfTodayStay(t *testing.T) {
 		t.Fatalf("lead: %s", got)
 	}
 	m := memberOf(f, "builder")
-	if strings.Join(m.ToolsOff, " ") != "skill:rigs write" || strings.Join(m.Skills, " ") != "gone house notes rigs" {
+	if strings.Join(m.ToolsOff, " ") != "skill:rigs write" || strings.Join(m.Skills, " ") != "house notes rigs" {
 		t.Fatalf("Settings shows off %v, skills %v", m.ToolsOff, m.Skills)
 	}
 	if a := piArgs(t, dir, "builder"); !strings.Contains(a, `"--exclude-tools","write"`) {
 		t.Fatalf("the tool is not off: %s", a)
 	}
+	// The name of one whose file is gone is free.
+	look(t, f, skillText("gone"), "builder")
 	// An added skill reaches it too, beside its others.
 	r := look(t, f, skillText("tidy"), "builder")
 	if _, err := f.AddSkill(context.Background(), r, []string{"builder"}); err != nil {

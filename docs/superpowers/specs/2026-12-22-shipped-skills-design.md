@@ -316,9 +316,10 @@ skills.sh, npm packages and updating an added skill are not built.
   "Add a skill". One field takes an address (a skills.sh page,
   `owner/repo/skill`, `owner/repo`, a GitHub `tree` or `blob` link) or the
   text of a SKILL.md. "Look at it" shows name, description, source, commit,
-  licence, tokens and the text of every file; files that are not text are
-  named, and characters that do not show or turn text around are named in
-  place. Then Add, for the open member and any others ticked, Back or Cancel.
+  licence, tokens and the text of every file; files that are not text (not
+  UTF-8) are named, and characters that do not show or turn text around, a
+  NUL too, are named in place. A SKILL.md that is not UTF-8 is refused, so
+  the owner always sees all of it. Then Add, for the open member and any others ticked, Back or Cancel.
   A repository with several skills lists them to pick from; skills in
   dot-folders (`.openclaw/`) count only when nothing else fits or they are
   asked for by path. A branch whose name has a `/` in it is not understood in
@@ -349,7 +350,8 @@ skills.sh, npm packages and updating an added skill are not built.
   the skill from the open member; the files stay for other members and teams.
 - **The skills a member had** (the ones Pi found by itself until T-165) stay
   on or off as they were. No new one is found: a new member has only its
-  extras' skills and the ones added to it.
+  extras' skills and the ones added to it. One whose file is gone has no
+  row, and its name is free for an added skill.
 - **The Lead** proposes with `skill_propose` (member, address, reason). The
   hub fetches first and pins folder, commit and hash into the approve card;
   "Read it first" on the card shows every file. Only the owner answers, in
