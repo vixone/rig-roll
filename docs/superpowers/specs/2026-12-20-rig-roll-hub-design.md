@@ -1568,9 +1568,25 @@ starts to the card where he ends.
   delivered to a factory already in that chain.
 - As built (T-27): a link fires when a task's run ends as done (merged, no
   git, or no commits; a merge git refuses no longer ends the task, T-130), not when the owner said No to the
-  merge or closed the task by hand. The receiving task shows "From
+  merge or closed the task by hand, and not when it ended with nothing to do
+  (below). The receiving task shows "From
   <factory> <T-n>". A missing or broken receiving factory is said in the
   sending task and never blocks it.
+- **Nothing to do (T-189).** At the first turn of a task that came in over a
+  link (the size turn, or the brief turn of a team with no size turn), and
+  while no stage has been worked on it, the Lead may answer with the last
+  line `NOTHING TO DO: <reason>` in place of criteria and size. The task
+  then ends as done: no member starts, no card is raised, and its folder and
+  its branch without commits are removed. With no reason, or with criteria,
+  a size or more words after that line, the task runs as normal. A task the
+  owner wrote is not offered this and runs as normal if the Lead says it.
+  The task says "Nothing to do: <reason>", the sending task says
+  "<factory> <T-n> had nothing to do: <reason>" (left out if that team is
+  not running), and the work goes no further along this team's own links.
+- **The report that goes along** is for the other team: rig-roll takes out
+  its VERDICT lines and, where the task has criteria, the lines that judge
+  them. After a merge "ready for merge" reads "merged", and the message
+  says the report was written before the merge.
 - Settled in T-65 and kept: rig-roll writes the handover (decision .21). A
   removed link passes nothing: an "Ask me first" card still open when its
   link is removed stays open, and Yes on it says "Not sent to <factory>: the

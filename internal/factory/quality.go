@@ -47,14 +47,14 @@ When in doubt, it is normal. Answer in one or two sentences.
 
 %s
 
-End with exactly these lines:
+%sEnd with exactly these lines:
 
 CRITERIA:
 1. <criterion>
 2. <criterion>
 SIZE: small or SIZE: normal
 TITLE: <title>`,
-		it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), f.memberName(st.Worker), f.memberName(st.Worker), st.Name, f.criteriaAsk(), titleAsk(it.Title))
+		it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), f.memberName(st.Worker), f.memberName(st.Worker), st.Name, f.criteriaAsk(), nothingAsk(it), titleAsk(it.Title))
 }
 
 var sizeLine = regexp.MustCompile(`(?i)SIZE:\s*\**\s*(small|normal)`)
