@@ -716,7 +716,7 @@ function readAddress() {
     if (other) { S.fac = null; S.items = {}; S.open = {}; }
     S.fid = fid; S.m = q.get('m') || S.m;
     if (q.get('open')) { S.open[S.m] = q.get('open'); }
-    S.mode = viewOf(q.get('view'));
+    S.mode = viewOf(q.get('view')); S.moreOpen = false;
     if (other) S.an = null;
     if (S.mode === 'analytics') { const A = an(); A.seat = q.get('seat') || ''; A.conv = (A.seat && q.get('conv')) || ''; A.req = A.conv && Number(q.get('req')) > 0 ? Number(q.get('req')) - 1 : null; }
   } else { S.view = 'home'; }
@@ -743,10 +743,10 @@ function enter() {
   else { connectHub(); loadHub(); connectFactory(); loadFactory(); }
   render();
 }
-function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; syncAddress(true); enter(); }
+function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
   if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; S.an = null; if (S.modal === 'skill') { S.sk = null; S.modal = null; } }
-  S.view = 'factory'; S.fid = id; S.toBottom = true; if (m) S.m = m; S.filter = 'all'; S.otherOpen = false;
+  S.view = 'factory'; S.fid = id; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.filter = 'all'; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows all three
   // columns, so its card can be answered; a factory alone keeps the layout.
   S.reveal = open || '';
@@ -1017,7 +1017,7 @@ function promptKeep() {
   if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
   S.promptLeave = true; render(); return true;
 }
-function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.flow = null; S.flowFailed = false; S.noteOpen = {}; S.log = null; S.logFailed = false; S.logQ = ''; S.logAdd = null; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); if (page === 'scale' || page === 'members') loadScale(); render(); }
+function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.moreOpen = false; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.flow = null; S.flowFailed = false; S.noteOpen = {}; S.log = null; S.logFailed = false; S.logQ = ''; S.logAdd = null; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); if (page === 'scale' || page === 'members') loadScale(); render(); }
 async function loadNotes() {
   const m = S.m;
   try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
@@ -1222,7 +1222,7 @@ const VIEWS = [['tasks', 'Tasks'], ['board', 'Board'], ['chat', 'Chat'], ['analy
 function viewOf(name) { return VIEWS.some((v) => v[0] === name) ? name : 'tasks'; }
 // setMode changes the view, puts it in the address and draws the page. The
 // typed text stays: it lives in S.drafts, not in the box.
-function setMode(mode) { S.mode = viewOf(mode); if (S.mode === 'board') loadBoard(); if (S.mode === 'analytics') anEnter(); syncAddress(true); render(); }
+function setMode(mode) { S.mode = viewOf(mode); S.moreOpen = false; if (S.mode === 'board') loadBoard(); if (S.mode === 'analytics') anEnter(); syncAddress(true); render(); }
 // viewSwitch is the switch beside the team's name, the chosen view marked.
 function viewSwitch() {
   return h('div', { id: 'view-switch', role: 'group', 'aria-label': 'View', style: 'display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid #232C3D; background: #0B0F17' },
@@ -1231,12 +1231,12 @@ function viewSwitch() {
       return h('button', { class: 'hv', 'data-view': id, 'aria-pressed': String(on), onclick: () => setMode(id), style: 'height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-family: inherit; font-size: 13px; cursor: pointer; background: ' + (on ? '#1F2A3D' : 'transparent') + '; color: ' + (on ? '#E6EBF4' : '#9AA6BA') + '; font-weight: ' + (on ? '600' : '400') }, word);
     }));
 }
-// fullButton sits in the chat panel's own header: full screen from Tasks
+// fullButton sits at the end of a chat's own row: full screen from Tasks
 // or the board's panel, back to Tasks from Chat. It is the same view as
 // the switch.
 function fullButton(full) {
   const word = full ? 'Back to tasks' : 'Full screen';
-  return h('button', { class: 'hv', id: 'chat-full', title: word, 'aria-label': word, 'aria-pressed': String(full), onclick: () => setMode(full ? 'tasks' : 'chat'), style: 'display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2B3548; background: ' + (full ? '#1F2A3D' : '#0B0F17') }, icon(I.full, 14));
+  return h('button', { class: 'hv', id: 'chat-full', title: word, 'aria-label': word, 'aria-pressed': String(full), onclick: () => setMode(full ? 'tasks' : 'chat'), style: 'flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2B3548; background: ' + (full ? '#1F2A3D' : '#0B0F17') }, icon(I.full, 14));
 }
 // SIGN_FLEX lets a long sign in the top bar shrink to its first words
 // before the bar breaks onto a second line.
@@ -1264,7 +1264,7 @@ function lateSign(f) {
 function openItem(member, item) { showColumns(); S.reveal = item; S.open[member] = item; pickMember(member); }
 // pickMember chooses a member. On the Board it goes to the Tasks view with
 // that member, closing the board's panel and question; Back returns to it.
-function pickMember(name) { if (name !== S.m && promptKeep()) return; const fromBoard = S.mode === 'board'; if (fromBoard) { S.mode = 'tasks'; S.boardOpen = ''; S.boardAsk = null; } S.toBottom = true; S.m = name; S.filter = 'all'; S.otherOpen = false; S.edit = null; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(fromBoard); render(); }
+function pickMember(name) { if (name !== S.m && promptKeep()) return; const fromBoard = S.mode === 'board'; if (fromBoard) { S.mode = 'tasks'; S.boardOpen = ''; S.boardAsk = null; } S.toBottom = true; S.m = name; S.moreOpen = false; S.filter = 'all'; S.otherOpen = false; S.edit = null; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(fromBoard); render(); }
 function pickItem(id) { S.toBottom = true; S.open[S.m] = id; S.otherOpen = false; S.edit = null; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
 
 // ---------- hotkeys ----------
@@ -2157,43 +2157,69 @@ function panelCopy(mem, id) { return (mem.copies || []).find((c) => c.task === i
 // panelModel is a model's short name for the panel: no provider, no
 // "claude-" ("opus-5-5").
 function panelModel(m) { return shortModel(m).replace(/^claude-/, ''); }
-// panelWho is the panel's second row: the colour dot, the copy on the task
-// (the member, for the Lead), its state in the task's words with the time,
-// the model and the context as one quiet line, and More (⋯).
-function panelWho(mem, lk, t, now) {
-  const cp = panelCopy(mem, S.boardOpen), name = cp ? cp.displayName : mem.displayName;
+// chatCopy is the copy a member's own chat is about: the only one, or the
+// one chosen among several; null when none runs or none is chosen.
+function chatCopy(mem) {
+  const cs = mem.copies || [];
+  return cs.length === 1 ? cs[0] : cs.find((c) => c.name === S.copySel[mem.name]) || null;
+}
+// chatState is what that copy (or the member) does now, for its row: the
+// task and stage, else working, idle or ended.
+function chatState(mem, cp) {
+  if (cp && cp.task) return cp.task + (cp.stage ? ' ' + cp.stage : '');
+  const st = (cp || mem).status;
+  if (st === 'working') return cp || !mem.working ? 'working' : mem.working + ' working';
+  return st === 'ended' ? 'ended' : 'idle';
+}
+// panelWho is the one row about who a chat is with: the colour dot, the
+// copy, its state, the model and the context as one quiet line, and More
+// (⋯). On the Board it is the panel's second row, about the copy on the
+// task (the member, for the Lead) in the task's words with the time. own is
+// for a member's own chat, in Tasks and full screen: its side padding (pad)
+// and what stands after More (tail). In a narrow row the model is cut
+// first, then the name and the state; the context never is.
+function panelWho(mem, lk, t, now, own) {
+  const cp = own ? chatCopy(mem) : panelCopy(mem, S.boardOpen), name = cp ? cp.displayName : mem.displayName;
   const age = t ? ageText(t.since, now).replace(/ here$/, '').replace(/^just now$/, 'now') : '';
-  const state = t ? laneWord(t.lane).toLowerCase() + (age ? ' · ' + age : '') : '';
+  const state = own ? chatState(mem, cp) : t ? laneWord(t.lane).toLowerCase() + (age ? ' · ' + age : '') : '';
   const busy = cp ? cp.status === 'working' : mem.status === 'working';
   const c = mem.context || {}, col = ctxColor(mem);
   const ctx = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) : '';
   const open = !!S.moreOpen;
-  return h('div', { class: 'panel-row', 'data-row': 'who', style: 'position: relative; display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 16px; border-bottom: 1px solid #232C3D; background: #101622; font-size: 13px' },
+  return h('div', { class: 'panel-row', 'data-row': 'who', style: 'position: relative; display: flex; align-items: center; gap: 6px; padding: ' + (own ? '6px ' + own.pad : '6px 10px 6px 16px') + '; border-bottom: 1px solid #232C3D; background: #101622; font-size: 13px' },
     h('span', { 'aria-hidden': 'true', style: 'flex: none; width: 9px; height: 9px; border-radius: 3px; background: ' + lk.color }),
-    h('span', { class: 'panel-name', style: 'flex: none; font-weight: 600; white-space: nowrap' }, name),
-    state ? h('span', { class: 'panel-state', style: 'flex: none; white-space: nowrap; color: ' + (busy ? '#4ADE80' : '#9AA6BA') }, state) : null,
-    h('span', { class: 'panel-quiet mono', title: shortModel(mem.model) + (ctx ? ' · context ' + ctx : ''), style: 'flex: 1 1 auto; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: #6B778C' },
-      panelModel(mem.model), ctx ? ' · ' : '', ctx ? h('span', { class: 'panel-ctx', style: col === '#4ADE80' ? null : 'color: ' + col }, ctx) : null),
+    h('span', { class: 'panel-name ellip', title: name, style: 'flex: 0 1 auto; min-width: 0; font-weight: 600' }, name),
+    state ? h('span', { class: 'panel-state ellip', title: state, style: 'flex: 0 1 auto; min-width: 0; color: ' + (busy ? '#4ADE80' : '#9AA6BA') }, state) : null,
+    h('span', { class: 'panel-quiet mono', title: shortModel(mem.model) + (ctx ? ' · context ' + ctx : ''), style: 'flex: 1 1 0; display: flex; white-space: pre; font-size: 11px; color: #6B778C' },
+      h('span', { class: 'ellip', style: 'flex: 1 1 0; width: 0; min-width: 0; text-align: right' }, panelModel(mem.model)),
+      ctx ? h('span', { style: 'flex: none' }, ' · ', h('span', { class: 'panel-ctx', style: col === '#4ADE80' ? null : 'color: ' + col }, ctx)) : null),
     h('button', { class: 'hv', id: 'more-btn', type: 'button', 'aria-label': 'More', title: 'More', 'aria-haspopup': 'menu', 'aria-expanded': String(open), 'aria-controls': open ? 'more-menu' : null,
       onclick: () => { S.moreOpen = !open; if (S.moreOpen) focusAfterDraw('more-0'); else render(); },
       style: 'flex: none; width: 32px; height: 32px; padding: 0; border-radius: 6px; border: 1px solid ' + (open ? '#4A5870' : '#2B3548') + '; background: ' + (open ? '#1F2A3D' : '#0B0F17') + '; font-size: 16px; line-height: 1; color: #C3CCDA' }, '⋯'),
-    open ? moreMenu(mem, name) : null);
+    own ? own.tail : null,
+    open ? moreMenu(mem, cp, own) : null);
 }
-// moreEntries are the More menu's entries, in order; '-' is a divider. off
-// greys an entry out: Compact and Fresh start wait while the copy works.
-function moreEntries(mem) {
-  const c = mem.context || {}, at = (S.fac && S.fac.handoverTokens) || 0, off = mem.status === 'working';
+// moreEntries are the More menu's entries, in order; '-' is a divider.
+// Compact and Fresh start act on cp, the copy the row names (null: the
+// member). off greys them out while it works; on the Board, while any copy
+// of the member works. own is a member's own chat (panelWho): no Show in
+// Tasks there, but How many copies, which opens the seat's scale control in
+// Settings, Members.
+function moreEntries(mem, own, cp) {
+  const who = cp || mem, waits = own ? who : mem, off = waits.status === 'working';
+  const c = mem.context || {}, at = (S.fac && S.fac.handoverTokens) || 0;
   const used = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) + ' used' : '';
   const fresh = at ? 'fresh start at ' + tokensText(at) : '';
   return [
-    { label: 'Show in Tasks', act: () => { const id = S.boardOpen; S.boardOpen = ''; openItem(lead(), id); } },
+    own ? null : { label: 'Show in Tasks', act: () => { const id = S.boardOpen; S.boardOpen = ''; openItem(lead(), id); } },
     { label: 'Change model', small: shortModel(mem.model), act: () => { S.revealNext = 'model-q'; openSettings('agent'); } },
     '-',
-    { label: 'Compact', small: [used, fresh].filter(Boolean).join(' · '), off, title: off ? 'Waits until ' + mem.displayName + ' is not working' : 'Have Pi summarise older messages now', act: () => memberAction('compact', 'Compacting…') },
-    { label: 'Fresh start', off, title: off ? 'Waits until ' + mem.displayName + ' is not working' : 'Write a handover note, then continue in a new session', act: () => memberAction('fresh', 'Writing a handover note…') },
+    { label: 'Compact', small: [used, fresh].filter(Boolean).join(' · '), off, title: off ? 'Waits until ' + waits.displayName + ' is not working' : 'Have Pi summarise older messages now', act: () => memberAction(who.name, 'compact', 'Compacting…') },
+    { label: 'Fresh start', off, title: off ? 'Waits until ' + waits.displayName + ' is not working' : 'Write a handover note, then continue in a new session', act: () => memberAction(who.name, 'fresh', 'Writing a handover note…') },
     '-',
+    own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem), act: () => openSeatCopies(mem.name) } : null,
     { label: 'Settings for ' + mem.displayName, act: () => openSettings('agent') }
-  ];
+  ].filter(Boolean);
 }
 // morePick runs a menu entry: the menu closes first, then the entry acts.
 function morePick(e) {
@@ -2216,11 +2242,11 @@ function moreKey(ev, box) {
   ev.preventDefault(); ev.stopImmediatePropagation();
   items[j].focus();
 }
-function moreMenu(mem, name) {
+function moreMenu(mem, cp, own) {
   let k = 0;
-  return h('div', { id: 'more-menu', role: 'menu', 'aria-label': 'More for ' + name, onkeydown: moreKey,
-    style: 'position: absolute; right: 8px; top: calc(100% + 4px); z-index: var(--z-menu); width: 250px; max-width: calc(100% - 16px); box-sizing: border-box; display: flex; flex-direction: column; padding: 6px; border-radius: 9px; border: 1px solid #334056; background: #131A27; box-shadow: 0 10px 30px rgba(0,0,0,.45)' },
-    moreEntries(mem).map((e) => e === '-' ? h('div', { role: 'separator', style: 'height: 1px; margin: 5px 4px; background: #232C3D' })
+  return h('div', { id: 'more-menu', role: 'menu', 'aria-label': 'More for ' + (cp || mem).displayName, onkeydown: moreKey,
+    style: 'position: absolute; right: ' + (own ? own.pad : '8px') + '; top: calc(100% + 4px); z-index: var(--z-menu); width: 250px; max-width: calc(100% - 16px); box-sizing: border-box; display: flex; flex-direction: column; padding: 6px; border-radius: 9px; border: 1px solid #334056; background: #131A27; box-shadow: 0 10px 30px rgba(0,0,0,.45)' },
+    moreEntries(mem, own, cp).map((e) => e === '-' ? h('div', { role: 'separator', style: 'height: 1px; margin: 5px 4px; background: #232C3D' })
       : h('button', { class: 'hv', role: 'menuitem', id: 'more-' + (k++), type: 'button', tabindex: '-1', 'aria-disabled': e.off ? 'true' : null, title: e.title || null, onclick: () => morePick(e),
         style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; color: ' + (e.off ? '#5B6678' : '#C3CCDA') + '; cursor: ' + (e.off ? 'default' : 'pointer') },
         h('span', null, e.label), e.small ? h('small', { class: 'mono', style: 'font-size: 11px; color: ' + (e.off ? '#4A5466' : '#6B778C') + '; overflow-wrap: anywhere' }, e.small) : null)));
@@ -2235,7 +2261,7 @@ document.addEventListener('pointerdown', moreOutside, true);
 // button; it says whether it did, so Escape closes only the menu, not the
 // panel too.
 function moreEscape() {
-  if (!S.moreOpen || S.mode !== 'board' || !S.boardOpen || S.settings) return false;
+  if (!S.moreOpen || (S.mode === 'board' && !S.boardOpen) || S.settings || S.switcher || S.modal) return false;
   S.moreOpen = false; focusAfterDraw('more-btn');
   return true;
 }
@@ -2616,27 +2642,21 @@ function removeSeatText(m) {
 function copyChip(c) {
   return c.displayName + ' · ' + (c.task ? c.task + (c.stage ? ' ' + c.stage : '') : (c.status === 'working' ? 'working' : c.running ? 'idle' : 'ready, no task yet'));
 }
-// The copies of a role above its live pane, on one row: with several,
-// each is a chip and choosing one shows only what that copy did; with one,
-// a plain chip; with none, that one starts when work comes. Then the
-// seat's saved choice in a few words and Change, which opens Settings,
-// Members on this seat: the scale control lives there only (T-112).
-// While work is held for the seat, one short line says why.
+// The row under a member's own row, only when it has something to say: with
+// several copies each is a chip, and choosing one shows only what that copy
+// did; with none, that one starts when work comes; and while work is held
+// for the seat, one short line says why. How many copies run is in the More
+// menu (T-169).
 function copyChips(mem, pad) {
   const cs = mem.copies || [];
-  if (mem.lead) return null;
-  const tail = [h('span', { class: 'scale-choice', style: 'font-size: 12px; color: #9AA6BA; white-space: nowrap' }, scaleChoice(mem)),
-    h('button', { class: 'hv scale-change', type: 'button', onclick: () => openSeatCopies(mem.name), 'aria-label': 'Change how many copies of ' + mem.displayName + ' run, in Settings, Members', title: 'Settings, Members',
-      style: 'height: 26px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; color: #C3CCDA; text-decoration: underline; text-underline-offset: 2px' }, 'Change')];
-  const hold = mem.hold ? h('div', { class: 'seat-hold', role: 'status', style: 'font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; color: ' + (mem.hold.kind === 'failing' ? '#FCA5A5' : '#FCD34D') }, mem.hold.wait) : null;
-  const box = (...kids) => h('div', { class: 'copies', 'aria-label': 'Copies of ' + mem.displayName, style: 'display: flex; flex-direction: column; gap: 4px; padding: 6px ' + pad + '; border-bottom: 1px solid #232C3D' },
-    h('div', { class: 'copies-row', style: 'display: flex; gap: 6px; flex-wrap: wrap; align-items: center' }, kids, tail), hold);
-  if (cs.length === 0) return box(h('span', { style: 'font-size: 12px; color: #9AA6BA' }, isOff(mem) ? offText(mem) + '. No work goes to this seat.' : 'No copy runs now. One starts when work comes for ' + mem.displayName + '.'));
-  if (cs.length === 1) return box(h('span', { style: 'height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #2B3548; background: #0B0F17; font-size: 12px; color: #C3CCDA; white-space: nowrap' }, copyChip(cs[0])));
-  const sel = S.copySel[mem.name] || '';
+  if (mem.lead || (cs.length === 1 && !mem.hold)) return null;
+  const sel = (chatCopy(mem) || {}).name || '';
   const chip = (name, text) => h('button', { class: 'hv', 'aria-pressed': String(sel === name), onclick: () => { S.copySel[mem.name] = name; render(); },
     style: 'height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid ' + (sel === name ? '#93C5FD' : '#2B3548') + '; background: ' + (sel === name ? 'rgba(147,197,253,.12)' : '#0B0F17') + '; font-size: 12px; color: #C3CCDA; white-space: nowrap' }, text);
-  return box(chip('', 'All copies'), cs.map((c) => chip(c.name, copyChip(c))));
+  return h('div', { class: 'copies', 'aria-label': 'Copies of ' + mem.displayName, style: 'display: flex; flex-direction: column; gap: 4px; padding: 6px ' + pad + '; border-bottom: 1px solid #232C3D' },
+    cs.length > 1 ? h('div', { class: 'copies-row', style: 'display: flex; gap: 6px; flex-wrap: wrap; align-items: center' }, chip('', 'All copies'), cs.map((c) => chip(c.name, copyChip(c)))) : null,
+    cs.length === 0 ? h('span', { class: 'no-copy', style: 'font-size: 12px; color: #9AA6BA' }, isOff(mem) ? offText(mem) + '. No work goes to this seat.' : 'No copy runs now. One starts when work comes for ' + mem.displayName + '.') : null,
+    mem.hold ? h('div', { class: 'seat-hold', role: 'status', style: 'font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; color: ' + (mem.hold.kind === 'failing' ? '#FCA5A5' : '#FCD34D') }, mem.hold.wait) : null);
 }
 // openSeatCopies opens Settings, Members with a seat's scale control open,
 // its row in view and its first field focused (after the list has loaded).
@@ -2688,8 +2708,8 @@ function numField(o) {
   return h('span', { class: 'num-field', style: 'display: inline-flex; align-items: center; gap: 4px; vertical-align: middle' }, step('−', 'One fewer', -1, ends.down), input, step('+', 'One more', 1, ends.up));
 }
 // The scale control: how many copies a seat runs. It sits on Settings →
-// Members only, one per seat, built by scaleEditor; a seat's chat shows
-// the saved choice and Change, which opens it there (T-112). Two choices: "rig-roll decides" within a
+// Members only, one per seat, built by scaleEditor; the More menu of a
+// seat's chat shows the saved choice and opens it there. Two choices: "rig-roll decides" within a
 // range (Lowest to Highest), or "Fixed number". Choosing and typing change
 // a draft, and the whole control goes in one call a moment after the last
 // change, once its fields are right: no Save button.
@@ -2858,55 +2878,30 @@ function ctxColor(mem) {
   if (at > 0 && t >= at * 0.8) return '#FBBF24';
   return '#4ADE80';
 }
-function contextMeter(mem, pad) {
-  const c = mem.context || {};
-  if (!c.window) return null;
-  const p = Math.min(100, c.percent || 0), col = ctxColor(mem);
-  const at = (S.fac && S.fac.handoverTokens) || 0;
-  const k = tokensText;
-  const label = 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? '; fresh start at ' + k(at) : '');
-  const off = mem.status === 'working';
-  const act = (txt, title, fn) => h('button', { class: 'hv', disabled: off, onclick: fn, title, style: 'height: 22px; padding: 0 6px; border: none; border-radius: 5px; background: transparent; font-size: 11px; color: ' + (off ? '#5B6678' : '#9AA6BA') + '; white-space: nowrap' }, txt);
-  // Its own slim row under the member's name: a full-width bar, then the
-  // numbers and the two actions on one small line.
-  return h('div', { class: 'ctx-row', style: 'display: flex; flex-direction: column; gap: 4px; padding: 6px ' + pad + ' 4px; border-bottom: 1px solid #232C3D' },
-    h('div', { role: 'img', 'aria-label': label, title: label, style: 'position: relative; display: block; height: 3px; border-radius: 999px; background: #1C2433; overflow: hidden' },
-      h('div', { style: 'display: block; height: 100%; width: ' + p + '%; background: ' + col }),
-      at && c.window ? h('div', { style: 'position: absolute; top: 0; bottom: 0; width: 1px; left: ' + Math.min(100, at / c.window * 100) + '%; background: #5B6678' }) : null),
-    h('div', { style: 'display: flex; align-items: center; gap: 4px; min-width: 0' },
-      h('span', { class: 'mono', style: 'flex: 1; min-width: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: ' + (col === '#4ADE80' ? '#9AA6BA' : col) }, k(c.tokens) + ' / ' + k(c.window) + (at ? ' · fresh start at ' + k(at) : '')),
-      act('Compact', 'Have Pi summarise older messages now', () => memberAction('compact', 'Compacting…')),
-      act('Fresh start', 'Write a handover note, then continue in a new session', () => memberAction('fresh', 'Writing a handover note…'))));
-}
-async function memberAction(what, busyText) {
+// memberAction runs compact or fresh for a member, or for one copy by its
+// own name (builder-2); a member's name alone means its first copy.
+async function memberAction(name, what, busyText) {
   S.saved = busyText; render();
-  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(S.m) + '/' + what, {}); }
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(name) + '/' + what, {}); }
   catch (e) { toast(e.message); }
   S.saved = ''; loadFactory();
 }
-// chatPane is a member's live chat. board: the Board's task panel, whose
-// own two rows stand above it, so no header, meter, chips or Settings
-// button here, and the feed shows only the copy on the task.
+// chatPane is a member's live chat, under one row that says who it is with
+// (panelWho). board: the Board's task panel, whose own two rows stand above
+// it, so no row or chips here, and the feed shows only the copy on the task.
 function chatPane(mem, lk, full, board) {
   // Full screen, the messages and the box keep to a 1000px column.
   const pad = full ? 'max(16px, calc(50% - 500px))' : '16px';
   const working = mem.status === 'working';
-  const onTask = board ? panelCopy(mem, S.boardOpen) : null;
-  const liveName = onTask ? onTask.displayName : mem.displayName, live = onTask ? onTask.status === 'working' : working;
-  const sel = board ? (onTask ? onTask.name : '') : (mem.copies || []).length > 1 ? (S.copySel[S.m] || '') : '';
+  const cp = board ? panelCopy(mem, S.boardOpen) : chatCopy(mem);
+  const liveName = cp ? cp.displayName : mem.displayName, live = cp ? cp.status === 'working' : working;
+  // A seat's only copy shows the whole feed, what earlier copies did too.
+  const sel = cp && (board || mem.copies.length > 1) ? cp.name : '';
   const f = (S.feeds[S.m] || []).filter((e) => !sel || !e.copy || e.copy === sel);
   const partial = Object.keys(S.partial).filter((k) => k.startsWith(S.m + '\u0000') && (!sel || k === S.m + '\u0000' + sel)).map((k) => S.partial[k]).join('\n\n');
   const tail = f.length > 400 ? f.slice(-400) : f;
   return h('aside', { class: 'pane', style: 'flex: ' + (full ? '1 1 auto' : '0 0 400px') + '; max-width: ' + (full ? 'none' : '400px') + '; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: #0E131D' },
-    board ? null : h('div', { style: 'display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; row-gap: 8px; column-gap: 10px; padding: 12px ' + pad + '; border-bottom: 1px solid #232C3D' },
-      h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-weight: 600; flex: 0 0 auto; white-space: nowrap' },
-        h('span', { style: 'width: 10px; height: 10px; border-radius: 3px; background: ' + lk.color }), mem.displayName,
-        h('span', { style: 'font-weight: 400; font-size: 12px; color: #9AA6BA' }, 'live session')),
-      h('span', { style: 'display: inline-flex; align-items: center; gap: 6px' },
-      h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Change model', style: 'display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 11px; color: #C3CCDA' },
-        h('span', { style: 'white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis' }, shortModel(mem.model)), icon(I.down, 12, { sw: '2.2' })),
-      fullButton(full))),
-    board ? null : contextMeter(mem, pad),
+    board ? null : panelWho(mem, lk, null, 0, { pad, tail: fullButton(full) }),
     mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid #232C3D; background: #1F1A0E; font-size: 12px; color: #F5D28A' }, mem.runsOn) : null,
     board ? null : copyChips(mem, pad),
     h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 16px ' + pad + '; display: flex; flex-direction: column; gap: 10px; min-height: 160px' },
@@ -2924,7 +2919,6 @@ function chatPane(mem, lk, full, board) {
         placeholder: working ? 'Steer the current run' : 'Message ' + mem.displayName + '.',
         style: 'width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (working ? lk.color : '#334056') + '; background: #0B0F17; line-height: 1.45' }),
       h('div', { style: 'display: flex; align-items: center; gap: 8px' },
-        board ? null : h('button', { class: 'hv', onclick: () => openSettings('agent'), style: 'display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0E131D; font-size: 13px; color: #9AA6BA' }, icon(I.sliders, 14), 'Settings'),
         h('label', { class: 'hv', style: 'position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0E131D; font-size: 13px; color: #9AA6BA; cursor: pointer' },
           icon(I.clip, 14), 'Attach',
           h('input', { type: 'file', multiple: true, onchange: (ev) => { addFiles(ev.target.files); ev.target.value = ''; }, class: 'sr' })),

@@ -11,7 +11,7 @@ func panelJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	code := boardJS(t)
-	for _, name := range []string{"chatPane", "copyChips", "copyChip", "contextMeter", "scaleChoice", "isOff", "offText", "openSeatCopies"} {
+	for _, name := range []string{"chatPane", "chatCopy", "chatState", "copyChips", "copyChip", "scaleChoice", "isOff", "offText", "openSeatCopies"} {
 		code += fn(t, src, name)
 	}
 	return code + `
@@ -141,9 +141,9 @@ console.log([key('ArrowDown'), key('ArrowDown'), key('ArrowDown'), key('ArrowUp'
 
 // The scale control lives in Settings, Members only: a seat's row opens
 // its editor under it, one at a time, and no chat pane has one. A seat's
-// chat keeps one row: its chips, the saved choice and Change, which opens
-// Members with that seat's editor open; a hold adds one line. The Lead has
-// no such row and no editor.
+// chat keeps the chips of its several copies; How many copies in its More
+// menu opens Members with that seat's editor open; a hold adds one line.
+// The Lead has no such row and no editor.
 func TestTheScaleControlLivesOnlyInMembers(t *testing.T) {
 	src := pageScript(t)
 	js := panelJS(t) + fn(t, src, "setPicker") + fn(t, src, "setMembers") + fn(t, src, "scaleHeadline") + fn(t, src, "draftChanged") + `
@@ -166,10 +166,10 @@ for (const [mem, full] of [[BUILDER, false], [BUILDER, true], [LEAD, false]]) {
 }
 const row = copyChips(BUILDER, '16px');
 console.log(text(find(row, (n) => n.props.class === 'copies-row')) + ' | ' + all(row, (n) => n.props.class === 'seat-hold').length);
-find(row, (n) => /scale-change/.test(n.props.class || '')).props.onclick();
+moreEntries(BUILDER, {}).find((e) => e.label === 'How many copies').act();
 console.log(settings.join(',') + ' ' + S.settings + ' ' + S.sizeFor + ' ' + S.seatNext);
 BUILDER.pin = { n: 3, by: 'owner' };
-console.log(text(find(copyChips(BUILDER, '16px'), (n) => n.props.class === 'scale-choice')));
+console.log(moreEntries(BUILDER, {}).find((e) => e.label === 'How many copies').small);
 BUILDER.hold = { wait: 'Held: 3 is Builder\'s highest.', kind: 'highest' };
 let hold = find(copyChips(BUILDER, '16px'), (n) => n.props.class === 'seat-hold');
 console.log(text(hold) + ' ' + hold.props.style.includes('#FCD34D'));
@@ -183,7 +183,7 @@ console.log(hold.props.style.includes('#FCA5A5') + ' ' + String(copyChips(LEAD, 
 		"builder false: 0 1\n" +
 		"builder true: 0 1\n" +
 		"lead false: 0 0\n" +
-		"All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 buildBuilder-3 · idleBuilder-4 · idlerig-roll decides, 2 to 4Change | 0\n" +
+		"All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 buildBuilder-3 · idleBuilder-4 · idle | 0\n" +
 		"members members builder builder\n" +
 		"Fixed at 3 by you\n" +
 		"Held: 3 is Builder's highest. true\n" +

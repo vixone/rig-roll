@@ -832,11 +832,11 @@ mission-vuhq.40.
    loaded. As a second guard, members also get `PI_AUTO_HANDOVER_ENABLED=0`:
    the check in .40 showed auto-handover runs in RPC mode and replaces the
    session with a random id.
-4. **On the page.** The live session header shows a small context meter
-   (tokens used), amber from 80% of the limit and red at the limit, with two
-   buttons for an idle member: **Compact** (RPC `compact`) and **Fresh
-   start** (handover note, then a new session as in point 2). Agent settings
-   keep the larger meter.
+4. **On the page.** The row above a member's chat shows the context in
+   figures ("12k of 1M"), amber from 80% of the limit and red at the limit.
+   Its More menu (⋯) has two entries for an idle member: **Compact** (RPC
+   `compact`) and **Fresh start** (handover note, then a new session as in
+   point 2). Agent settings keep the larger meter.
 5. **Short hand-overs.** Stage briefs end by asking for a hand-over under
    about 400 words that names files and commits instead of pasting them.
 6. **Slice 2: notes feed fresh sessions.** A member's notes
@@ -1172,15 +1172,24 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   "Builder ×2 · pinned" over "1 working"; a role at 0 copies stays, quiet,
   "starts when needed"; a role whose Pi will not start says "cannot start"
   in red. The model stays off the tabs (decision `.4`). Opening a role in
-  the Tasks view or the full-screen chat shows one row under its header:
-  its copies as chips ("All copies", "Builder-1 · T-31 build", "Builder-2 ·
-  idle"), the saved choice as quiet text ("rig-roll decides, 2 to 4") and
-  "Change". Change opens Settings → Team size with that seat's card in view
-  and its first field focused: the scale control (who decides, the range or
-  the fixed number, one Save) and Remove this seat live there only (T-112).
-  While work is held for the seat, one short amber line under the row says
-  why (red when failing), in the task's own words; without a hold there is
-  no status sentence. None on the Lead.
+  the Tasks view or the full-screen chat shows one row above the messages
+  (T-169), drawn by the same code as the Board panel's second row: the
+  colour dot, the name (the copy when one runs or one is chosen, else the
+  member), its task and stage ("T-31 build"), else working, idle or ended,
+  the short model and the context as one quiet line, More (⋯) and full
+  screen. In a narrow row the model is cut first; the context never is.
+  More holds Change model, Compact and Fresh start (for the copy the row
+  names, greyed while it works), How many copies ("rig-roll decides, 2 to
+  4"; not on the Lead) and Settings for the member, and works as on the
+  Board. How many copies opens
+  Settings → Members with that seat's card in view and its first field
+  focused: the scale control (who decides, the range or the fixed number)
+  and Remove this seat live there only (T-112). A second row shows only
+  when it has something to say: the copies as chips when two or more run
+  ("All copies", "Builder-1 · T-31 build", "Builder-2 · idle"); that none
+  runs and one starts when work comes; one short amber line while work is
+  held for the seat (red when failing), in the task's own words; and the
+  line for a member running on another model. The Lead has no chips.
 - The Board's task panel (T-112, variant A of the owner's panel mock) has
   two rows, then the chat. Row 1: the task's id, its title (wraps), Full
   screen (typed text kept) and Close. Row 2: the colour dot, the copy on the
