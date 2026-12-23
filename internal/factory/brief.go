@@ -70,7 +70,7 @@ CRITERIA:
 1. <criterion>
 2. <criterion>
 TITLE: <title>`,
-		it.ID, it.Title, briefMark, strings.TrimSpace(it.Run.Request), f.criteriaAsk(), titleAsk(it.Title))
+		it.ID, it.Title, briefMark, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), f.criteriaAsk(), titleAsk(it.Title))
 }
 
 // askLeadBrief asks the Lead for a task's criteria when no size turn is

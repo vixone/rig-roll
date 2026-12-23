@@ -113,6 +113,10 @@ type State struct {
 	// NotesTold are lines about the Lead's notes that ended, told at the
 	// start of its next turn (memory.go).
 	NotesTold []string `json:"notesTold,omitempty"`
+	// NotesSince is since when they wait for a turn, LookAt when the last
+	// weekly look was done (stale.go).
+	NotesSince string `json:"notesSince,omitempty"`
+	LookAt     string `json:"lookAt,omitempty"`
 	// Told are the cards waiting on the owner that the Lead was told of,
 	// by card id (stuck.go, leadCardsLine).
 	Told map[string]bool `json:"told,omitempty"`
@@ -340,6 +344,11 @@ type Factory struct {
 	// backlogAgain is when the Lead is asked about the Backlog again after
 	// a turn that failed (backlogturn.go). Guarded by mu.
 	backlogAgain time.Time
+	// lookAgain is the same for the weekly look; lateSeen is the top bar's
+	// count of tasks that waited long on the owner, as the page last had it
+	// (stale.go).
+	lookAgain time.Time
+	lateSeen  int
 	// drain is set while a rebuild waits: no new stage starts (drain.go).
 	// holdShown are the holds the Scaling list says now; holdGone when
 	// each went missing, so a hold that flickers between two stages writes

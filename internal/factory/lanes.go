@@ -1216,5 +1216,6 @@ func (f *Factory) watchLoop() {
 		f.mu.Unlock()
 		f.watchMerging()
 		f.backlogAsk()
+		f.watchAges()
 	}
 }

@@ -186,7 +186,7 @@ func (f *Factory) leadNotesLine() string {
 		return ""
 	}
 	line := strings.Join(f.st.NotesTold, "\n")
-	f.st.NotesTold = nil
+	f.st.NotesTold, f.st.NotesSince = nil, ""
 	return line
 }
 
