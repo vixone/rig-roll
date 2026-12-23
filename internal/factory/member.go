@@ -65,6 +65,7 @@ type Member struct {
 	replySide   bool   // replyTo came in as a steer: only the reply to it is its answer
 	current     string // the conversation or item the member last worked for
 	needRestart bool
+	unsigned    bool   // this Pi started with no sign-in (signin.go)
 	dir         string // the folder its Pi runs in
 	ctx         ContextUsage
 	liveModel   *ModelRef
@@ -211,7 +212,7 @@ func (m *Member) ensure() error {
 	default:
 	}
 	m.mu.Lock()
-	p, restart, busy, gone := m.proc, m.needRestart, m.busy, m.gone
+	p, restart, busy, gone := m.proc, m.needRestart || m.unsigned, m.busy, m.gone
 	m.mu.Unlock()
 	if gone {
 		return fmt.Errorf("%s has stopped.", m.Copy)
@@ -338,6 +339,7 @@ func (m *Member) start() error {
 	}
 	m.mu.Lock()
 	m.proc, m.closing, m.needRestart, m.status, m.tail, m.dir = p, false, false, "idle", nil, dir
+	m.unsigned = false
 	m.fellBack = nil // a new Pi starts on the member's own model
 	if m.busy {
 		m.busy = false
@@ -362,6 +364,14 @@ func (m *Member) start() error {
 			ThinkingLevel string `json:"thinkingLevel"`
 		}
 		json.Unmarshal(resp.Data, &st)
+		// With no sign-in Pi has no model: nothing it says of one is kept.
+		unsigned := st.Model != nil && st.Model.Provider == noProvider
+		if unsigned {
+			st.Model, st.ThinkingLevel = nil, ""
+			m.mu.Lock()
+			m.unsigned = true
+			m.mu.Unlock()
+		}
 		f.mu.Lock()
 		if st.Model != nil {
 			m.liveModel = &ModelRef{st.Model.Provider, st.Model.ID}
@@ -375,7 +385,9 @@ func (m *Member) start() error {
 		}
 		f.saveState()
 		f.mu.Unlock()
-		f.readLevels(ctx, m, p)
+		if !unsigned {
+			f.readLevels(ctx, m, p)
+		}
 	} else {
 		select {
 		case <-p.Done():
@@ -551,7 +563,11 @@ func (m *Member) onEvent(e pirun.Event) {
 		}
 		m.mu.Unlock()
 		if msg.Message.StopReason == "error" {
-			f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The model call failed: " + msg.Message.ErrorMessage})
+			text := "The model call failed: " + msg.Message.ErrorMessage
+			if e := m.signInFault(msg.Message.ErrorMessage); e != nil {
+				text = e.Error()
+			}
+			f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: text})
 			if isLimitError(msg.Message.ErrorMessage) {
 				f.limitHit(m)
 			}
@@ -630,7 +646,11 @@ func (m *Member) onEvent(e pirun.Event) {
 			ErrorMessage string `json:"errorMessage"`
 		}
 		e.Decode(&x)
-		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "The model call failed and is being tried again: " + x.ErrorMessage})
+		text := "The model call failed and is being tried again: " + x.ErrorMessage
+		if fault := m.signInFault(x.ErrorMessage); fault != nil {
+			text = "The model call is being tried again. " + fault.Error()
+		}
+		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: text})
 	case "compaction_start":
 		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Summarising older messages to make room in the context."})
 	}
@@ -846,7 +866,7 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 				time.Sleep(500 * time.Millisecond)
 				continue
 			}
-			return "", false, err
+			return "", false, m.signInRefusal(err)
 		}
 		m.f.briefGiven(m, stage)
 		var d struct{ Disposition string }
@@ -889,6 +909,9 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 		if failed != "" && !aborted {
 			// A turn that ended on a failed model call is no answer, even
 			// when something was said before it failed.
+			if e := m.signInFault(failed); e != nil {
+				return said, false, e
+			}
 			return said, false, fmt.Errorf("%s's model call%s failed: %s.", Title(m.Name), model, strings.TrimRight(failed, "."))
 		}
 		if midNote && !aborted {
@@ -937,7 +960,7 @@ func (m *Member) sayWith(text, replyTo string, images []Image) error {
 		go func() {
 			m.idleMu.Lock()
 			defer m.idleMu.Unlock()
-			if err := m.sayLocked(text, replyTo, images); err != nil {
+			if err := m.sayLocked(text, replyTo, images); err != nil && !isSignIn(err) {
 				m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given: " + err.Error()})
 			}
 		}()
@@ -1014,7 +1037,7 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 		if typ == "prompt" || !working {
 			m.setBusy(false)
 		}
-		return err
+		return m.signInRefusal(err)
 	}
 	if typ == "steer" {
 		return nil

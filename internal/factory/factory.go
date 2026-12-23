@@ -31,6 +31,7 @@ type Options struct {
 	HubHome      string            // the hub's own data folder; a test hub may never use it
 	TierModels   map[string]string // model per x-rig-roll tier, for new members
 	TeamTools    bool              // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
+	SignIn       string            // the command that signs Pi in, for a member with no sign-in (signin.go)
 	// CanRebuild gives the Lead hub_rebuild: the factory works on
 	// rig-roll's own checkout, and the server can build it.
 	CanRebuild bool

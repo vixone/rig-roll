@@ -407,7 +407,7 @@ func (f *Factory) leadLoop() {
 			ch <- res
 		} else if after != nil {
 			after()
-		} else if res.err != nil && lead != nil {
+		} else if res.err != nil && lead != nil && !isSignIn(res.err) {
 			f.emit(Event{Kind: "error", Member: lead.Name, Text: "The Lead could not take this message: " + res.err.Error()})
 		}
 		if turn.Kind == "retro" {

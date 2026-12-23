@@ -113,6 +113,9 @@ func (f *Factory) buildRoles() []*Member {
 			ms = &MemberState{Worker: n}
 			f.st.Members[n] = ms
 		}
+		if ms.Model != nil && ms.Model.Provider == noProvider {
+			ms.Model, ms.Thinking = nil, "" // saved with no sign-in (signin.go)
+		}
 		if ms.Model == nil {
 			model := f.opt.DefaultModel
 			if t := f.opt.TierModels[extOf(w).Tier]; t != "" {

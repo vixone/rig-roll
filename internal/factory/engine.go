@@ -510,7 +510,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 		if err == nil && why != "" && len(newAsks(it)) > 0 {
 			why = "" // it asked and ended its turn without a word: the stage waits
 		}
-		if aborted || why == "" || try >= tries {
+		if aborted || why == "" || try >= tries || isSignIn(err) {
 			return m, reply, aborted, err
 		}
 		name := f.memberName(m.Name)
@@ -851,6 +851,9 @@ func (f *Factory) step(id string) (bool, error) {
 			text := fmt.Sprintf("%s could not answer %s: %s. Fix the model in Settings, Members, then press Continue.", name, times(stageTries()), why)
 			if err == nil {
 				text = fmt.Sprintf("%s sent back an empty answer %s. Fix the model in Settings, Members, then press Continue.", name, times(stageTries()))
+			}
+			if isSignIn(err) {
+				text = err.Error() + " Then press Continue."
 			}
 			it.Summary = text
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})

@@ -135,18 +135,19 @@ func (h *Hub) CheckSetup() Setup {
 	}
 	s.NodeOK = s.Node != "" && atLeast(s.Node, MinNode)
 	s.Install = "npm install -g --ignore-scripts " + PiPackage
-	s.SignIn = signInCommand(h.AgentDir(), os.Getenv("RIGROLL_DOCKER") == "1")
+	s.SignIn = h.signIn()
 	own := filepath.Join(h.AgentDir(), "auth.json")
-	switch fi, err := os.Lstat(own); {
-	case err == nil && fi.Mode()&os.ModeSymlink != 0:
+	fi, err := os.Lstat(own)
+	// A hard link is made where symlinks are not allowed.
+	linked := err == nil && (fi.Mode()&os.ModeSymlink != 0 || sameFile(own, s.OwnerAuth))
+	switch {
+	case linked && hasLogin(own):
 		s.Login = "linked"
-	case err == nil && sameFile(own, s.OwnerAuth):
-		s.Login = "linked" // a hard link, where symlinks are not allowed
-	case err == nil && fi.Size() > 2:
+	case !linked && err == nil && fi.Size() > 2:
 		s.Login = "own"
 	default:
 		s.Login = "none"
-		if fi, err := os.Stat(s.OwnerAuth); err == nil && fi.Size() > 2 {
+		if hasLogin(s.OwnerAuth) {
 			s.Login = "available"
 		}
 	}
@@ -160,6 +161,13 @@ func (h *Hub) CheckSetup() Setup {
 	return s
 }
 
+// hasLogin reports whether a login file, followed through a link, holds one:
+// signing out leaves "{}".
+func hasLogin(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && fi.Size() > 2
+}
+
 // envKey reports whether a provider key is in the server's environment,
 // which Pi also signs in with.
 func envKey() bool {
@@ -169,6 +177,10 @@ func envKey() bool {
 		}
 	}
 	return false
+}
+
+func (h *Hub) signIn() string {
+	return signInCommand(h.AgentDir(), os.Getenv("RIGROLL_DOCKER") == "1")
 }
 
 // signInCommand is the command that signs Pi in for rig-roll alone. In the
