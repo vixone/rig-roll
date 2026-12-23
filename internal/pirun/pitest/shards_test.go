@@ -36,6 +36,24 @@ func TestProcsReadsTheEnvironment(t *testing.T) {
 	}
 }
 
+// On battery the machine has half the test places, rounded up; a number in
+// the environment stands as it is.
+func TestOnBatteryThereAreHalfThePlaces(t *testing.T) {
+	was := onBattery
+	t.Cleanup(func() { onBattery = was })
+	t.Setenv(slotsEnv, "")
+	onBattery = func() bool { return false }
+	full := slots()
+	onBattery = func() bool { return true }
+	if got, want := slots(), (full+1)/2; got != want {
+		t.Fatalf("on battery %d places of %d, want %d", got, full, want)
+	}
+	t.Setenv(slotsEnv, "7")
+	if got := slots(); got != 7 {
+		t.Fatalf("RIGROLL_TEST_SLOTS=7 on battery gives %d places", got)
+	}
+}
+
 // No more copies run at once than there are places, whoever asks.
 func TestSlotsHoldBackWhatIsOverTheNumber(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
