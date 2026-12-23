@@ -439,8 +439,8 @@ func TestScalingConfigRoundTrips(t *testing.T) {
 	_, b := e.do("GET", "/api/f/"+id, "", nil, nil)
 	var v FactoryView
 	json.Unmarshal(b, &v)
-	if v.TeamCap != 4 || v.IdleMinutes != 3 || v.SlowAtPercent != 70 || v.Runs == nil {
-		t.Fatalf("read back: %d %v %d %v", v.TeamCap, v.IdleMinutes, v.SlowAtPercent, v.Runs)
+	if v.TeamCap != 4 || v.IdleMinutes != 3 || v.SlowAtPercent != 70 {
+		t.Fatalf("read back: %d %v %d", v.TeamCap, v.IdleMinutes, v.SlowAtPercent)
 	}
 	for _, m := range v.Members {
 		if m.Waits == nil {

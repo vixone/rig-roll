@@ -49,7 +49,7 @@ func (f *Factory) moveTask(who, id, where, ref string) (string, error) {
 			f.mu.Unlock()
 			return "", fmt.Errorf("There is no task %s.", ref)
 		}
-		if !inList(f.st.Queue, ref) || started(f.items[ref]) {
+		if x := f.items[ref]; !f.inLine(x) || started(x) {
 			f.mu.Unlock()
 			return "", fmt.Errorf("Put it %s a task that is waiting in line.", where)
 		}
@@ -58,48 +58,37 @@ func (f *Factory) moveTask(who, id, where, ref string) (string, error) {
 		f.mu.Unlock()
 		return "", errors.New("Say first, last, before or after.")
 	}
-	old := append([]string(nil), f.st.Queue...)
-	q := make([]string, 0, len(old))
+	// Only its own rank changes, among the tasks that have not started.
+	it := f.items[id]
+	old := f.newLine()
+	var others []*Item
+	at := 0
 	for _, x := range old {
-		if x != id {
-			q = append(q, x)
+		if x == it {
+			continue
 		}
+		if x.ID == ref {
+			at = len(others)
+		}
+		others = append(others, x)
 	}
 	switch where {
 	case "first":
-		q = append([]string{id}, q...)
+		at = 0
 	case "last":
-		q = append(q, id)
-	default:
-		at := 0
-		for i, x := range q {
-			if x == ref {
-				at = i
-			}
-		}
-		if where == "after" {
-			at++
-		}
-		q = append(q[:at], append([]string{id}, q[at:]...)...)
+		at = len(others)
+	case "after":
+		at++
 	}
-	if strings.Join(q, " ") == strings.Join(old, " ") {
+	if at < len(old) && old[at] == it {
 		list := f.queueList()
 		f.mu.Unlock()
 		return id + " is already there.\n\n" + list, nil
 	}
-	f.st.Queue = q
+	f.placeAt(it, others, at)
 	f.tidyStarting()
-	it := f.items[id]
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: who + " moved this " + place + ".", At: now()})
 	f.saveItem(it)
-	// The other tasks whose place changed show their new place too.
-	for i, x := range q {
-		if x != id && (i >= len(old) || old[i] != x) {
-			if o := f.items[x]; o != nil {
-				f.emit(Event{Kind: "item", Item: f.summaryOf(o)})
-			}
-		}
-	}
 	f.saveState()
 	list := f.queueList()
 	f.mu.Unlock()
@@ -122,7 +111,7 @@ func (f *Factory) canMove(id string) error {
 		return fmt.Errorf("%s is running now. Only waiting tasks can be moved.", id)
 	case started(it):
 		return fmt.Errorf("%s has started, so it has no place in line: it goes on before every task that has not started. Only tasks that have not started can be moved.", id)
-	case !inList(f.st.Queue, id):
+	case !f.inLine(it):
 		return fmt.Errorf("%s is not waiting in line.", id)
 	}
 	return nil
@@ -131,27 +120,28 @@ func (f *Factory) canMove(id string) error {
 // tidyStarting keeps "Starting." on the first task that will start, after
 // the line changed. The caller holds f.mu.
 func (f *Factory) tidyStarting() {
-	var first string
-	for _, q := range f.st.Queue {
-		if it := f.items[q]; it != nil && it.Run != nil && it.Run.Paused == "" && waitingToStart(it.Summary) {
-			first = q
+	var first *Item
+	line := f.line()
+	for _, it := range line {
+		if waitingToStart(it.Summary) {
+			first = it
 			break
 		}
 	}
 	moved := false
-	for _, q := range f.st.Queue {
-		if it := f.items[q]; it != nil && q != first && it.Summary == "Starting." {
+	for _, it := range line {
+		if it != first && it.Summary == "Starting." {
 			it.Summary = "Queued."
-			if s := f.queuedText(); s != "" {
+			if s := f.queuedText(it); s != "" {
 				it.Summary = s
 			}
 			f.saveItem(it)
 			moved = true
 		}
 	}
-	if it := f.items[first]; moved && it != nil && it.Summary != "Starting." {
-		it.Summary = "Starting."
-		f.saveItem(it)
+	if moved && first != nil && first.Summary != "Starting." {
+		first.Summary = "Starting."
+		f.saveItem(first)
 	}
 }
 
@@ -251,17 +241,12 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 		// The same words as task_list and Scaling (place.go). Only a
 		// task that has not started has a place in line.
 		line := 0
-		if !started(it) && it.Run.Paused == "" && !f.isActive(it.ID) {
-			for _, q := range f.st.Queue {
-				if qi := f.items[q]; openTask(qi) && !started(qi) && qi.Run.Paused == "" && !f.isActive(q) {
+		if !started(it) && f.inLine(it) {
+			line = 1
+			for _, x := range f.items {
+				if x != it && f.inLine(x) && !started(x) && byRank(x, it) {
 					line++
 				}
-				if q == it.ID {
-					break
-				}
-			}
-			if !inList(f.st.Queue, it.ID) {
-				line = 0
 			}
 		}
 		p := f.taskPlace(it, line)
@@ -283,7 +268,8 @@ func (f *Factory) queueMoved() {
 		was[id] = i + 1
 	}
 	var moved []string
-	for i, id := range f.st.Queue {
+	line := idsOf(f.line())
+	for i, id := range line {
 		if was[id] != i+1 {
 			moved = append(moved, id)
 		}
@@ -292,7 +278,7 @@ func (f *Factory) queueMoved() {
 	for id := range was {
 		moved = append(moved, id) // it left the line
 	}
-	f.lastQueue = append(f.lastQueue[:0], f.st.Queue...)
+	f.lastQueue = line
 	for _, id := range moved {
 		if it := f.items[id]; it != nil {
 			f.log.add(Event{Kind: "item", Item: f.summaryOf(it)})

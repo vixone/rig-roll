@@ -13,7 +13,7 @@ import (
 func inQueue(f *Factory, id string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return inList(f.st.Queue, id) || f.isActive(id)
+	return f.inLine(f.items[id]) || f.isActive(id)
 }
 
 // notBegun fails when anything of a Backlog task has begun.
@@ -76,8 +76,7 @@ func TestABacklogTaskIsNotCounted(t *testing.T) {
 	}
 	it := f.items["T-2"]
 	n, stuck, repairs, lane := f.openTasks(), f.stuckOf(it), it.Repairs, it.Lane
-	f.enqueue("T-2")
-	queue := strings.Join(f.st.Queue, " ")
+	queue := strings.Join(idsOf(f.line()), " ")
 	f.mu.Unlock()
 	if n != 0 || stuck || repairs != 0 || lane != LaneBacklog || queue != open || len(moveLines(t, f)) != moves {
 		t.Fatalf("open %d, stuck %v, repairs %d, lane %s, queue %s", n, stuck, repairs, lane, queue)

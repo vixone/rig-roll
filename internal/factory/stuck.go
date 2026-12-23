@@ -7,78 +7,18 @@ import (
 	"strings"
 )
 
-// A stuck task is open, yet nothing will ever run it: it is not running,
-// not in line, not stopped with a Continue button and not waiting on a
-// card. They came about from the old Reopen, which set a finished task open
-// without putting it in line; from a task whose card went without the task
-// moving on; and from state that does not agree with itself (a closed run
-// on an open task, a waiting task with no card). Reopen now always puts a
-// task back in line, and on start rig-roll mends what it can and marks the
-// rest "Not in line. Run it or close it." for the owner's Run it and Close
-// buttons, and for the Lead's task_list and task_stop.
-
-// stuckText is the summary of a stuck task.
-const stuckText = "Not in line. Run it or close it."
+// A stuck task is open, yet nothing will ever run it: it sits in Waiting on
+// the owner with no card, or it has no run at all. Being in line is the lane
+// itself (line.go), so a task can no longer be open and out of line. The
+// watchdog puts a card on the first kind (lanes.go); until then the owner
+// has the buttons Run it and Close, and the Lead task_list and task_stop.
 
 // stuckOf says whether a task is stuck. The caller holds f.mu.
 func (f *Factory) stuckOf(it *Item) bool {
-	if it.Kind != "conversation" || it.State == "done" || f.isActive(it.ID) || it.pending() != nil {
+	if it.Kind != "conversation" || it.State == "done" || f.isActive(it.ID) {
 		return false
 	}
-	if r := it.Run; r != nil && r.Step != "done" {
-		switch r.Paused {
-		case "stopped", "declined":
-			return false // it has its Continue button
-		case "blocked":
-			return false // it waits for the tasks it needs
-		case "backlog":
-			return false // it waits for someone to move it to Waiting
-		case "":
-			if inList(f.st.Queue, it.ID) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-// sweepStuck mends stuck tasks on start, and marks those it cannot mend.
-// Call with f.mu held, after resumeRuns.
-func (f *Factory) sweepStuck() {
-	var ids []string
-	for id, it := range f.items {
-		if it.Kind == "conversation" && it.State != "done" {
-			ids = append(ids, id)
-		}
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
-	for _, id := range ids {
-		it := f.items[id]
-		changed := false
-		if it.State == "waiting" && it.pending() == nil {
-			// Its card was answered or closed: it waits on no one.
-			it.State = "open"
-			changed = true
-		}
-		if r := it.Run; r != nil && r.Step != "done" && r.Paused == "decision" && it.pending() == nil {
-			// Its card is gone and the run never went on: it goes on now.
-			f.carryOn(it)
-			changed = true
-		}
-		if f.stuckOf(it) && it.Summary != stuckText {
-			it.Summary = stuckText
-			text := it.ID + " is open, but it is not in line and nothing will run it. Press Run it to put it back in line, or Close to end it."
-			if it.Lane == LaneDone {
-				// Its run is finished, and Done is final (T-100).
-				text = it.ID + " is open, but it is not in line and its run is finished. Press Close to end it; more work is a new task."
-			}
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: text})
-			changed = true
-		}
-		if changed {
-			f.saveItem(it)
-		}
-	}
+	return it.Run == nil || it.Lane == LaneOwner && runCard(it) == nil
 }
 
 // restartRun sends a finished task round the blueprint again from the
@@ -93,13 +33,11 @@ func (f *Factory) restartRun(it *Item, notes ...string) {
 	report := lastFrom(it, f.def.Foreman)
 	r.Notes = append(r.Notes, "This task was finished earlier. The Lead's report then:\n"+report)
 	r.Notes = append(r.Notes, notes...)
-	r.Step, r.Stage, r.Gate, r.WorkItem, r.Paused = "restart", "", 0, "", ""
 	it.Result, it.MergeCommit, it.Ended = nil, "", "" // a new record when it ends again
 	r.Visits = map[string]int{}
 	r.noAsk()
-	it.State = "open"
 	f.st.Config.StoppedOn = ""
-	f.enqueue(it.ID)
+	f.advance(it, "restart", "")
 }
 
 // backInLine puts a finished or stuck task back in line: the owner's Reopen
@@ -118,9 +56,12 @@ func (f *Factory) backInLine(it *Item, how string) error {
 	} else {
 		f.reopen(it, "The owner stopped this task earlier and has now reopened it. Go on from where the work stopped; what was done before is on the branch.")
 	}
-	it.Ended = ""
-	if it.pending() != nil {
-		it.State = "waiting"
+	if it.Lane == LaneBlocked {
+		it.Summary = blockedText(it)
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: how + " " + it.Summary, At: now()})
+		f.saveItem(it)
+		f.saveState()
+		return nil
 	}
 	it.Summary = how + " Back in the queue."
 	at := "the start"
@@ -136,10 +77,7 @@ func (f *Factory) backInLine(it *Item, how string) error {
 // closeTask ends a task that is not running: the Lead's task_stop on a
 // stuck task. Nothing is merged; the branch is kept. The caller holds f.mu.
 func (f *Factory) closeTask(it *Item, who, reason string) {
-	f.dequeue(it.ID)
-	it.State, it.Ended = "done", EndClosed
 	if it.Run != nil {
-		it.Run.Paused = "closed"
 		it.Run.noAsk()
 	}
 	for _, d := range it.Decisions {
@@ -147,6 +85,9 @@ func (f *Factory) closeTask(it *Item, who, reason string) {
 			d.Withdrawn = true
 		}
 	}
+	backlog := it.Lane == LaneBacklog
+	f.park(it, LaneDone, EndClosed)
+	f.setState(it, "done") // one with no run has no lane
 	said := "Closed by " + who
 	if reason = strings.TrimRight(strings.TrimSpace(reason), "."); reason != "" {
 		said += ": " + reason
@@ -157,7 +98,7 @@ func (f *Factory) closeTask(it *Item, who, reason string) {
 	if it.Branch != "" {
 		kept += " The branch " + it.Branch + " is kept."
 	}
-	if it.Lane != LaneBacklog { // from there it goes to Done, which is final
+	if !backlog { // from there it goes to Done, which is final
 		kept += " Reopen it to put it back in line."
 	}
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept, At: now()})
@@ -168,29 +109,27 @@ func (f *Factory) closeTask(it *Item, who, reason string) {
 	f.saveState()
 }
 
-// notInLine lists the open tasks that are neither running nor in line, for
-// the Lead's task_list. The caller holds f.mu.
+// notInLine lists the open tasks that are not in line and wait for no card,
+// for the Lead's task_list: stopped, blocked or stuck ones. The caller holds
+// f.mu.
 func (f *Factory) notInLine() []string {
 	var ids []string
 	for id, it := range f.items {
-		if it.Kind != "conversation" || it.State == "done" || f.isActive(id) || inBacklog(it) {
-			continue
+		if it.Kind == "conversation" && it.State != "done" && !f.isActive(id) &&
+			(it.Lane == LaneStopped || it.Lane == LaneBlocked || f.stuckOf(it)) {
+			ids = append(ids, id)
 		}
-		if inList(f.st.Queue, id) && !f.stuckOf(it) {
-			continue
-		}
-		ids = append(ids, id)
 	}
 	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
 	var out []string
 	for _, id := range ids {
 		it := f.items[id]
-		why := "waiting on a card"
-		switch {
-		case f.stuckOf(it):
-			why = "stuck: nothing will run it. Close it with task_stop, or tell the owner to press Run it"
-		case it.Run != nil && (it.Run.Paused == "stopped" || it.Run.Paused == "declined"):
+		why := "stuck: nothing will run it. Close it with task_stop, or tell the owner to press Run it"
+		switch it.Lane {
+		case LaneStopped:
 			why = "stopped: needs the owner's Continue"
+		case LaneBlocked:
+			why = "blocked: it needs " + strings.Join(it.Needs, ", ") + " merged first"
 		}
 		out = append(out, fmt.Sprintf("%s %q (%s)", id, it.Title, why))
 	}

@@ -35,16 +35,18 @@ func conv(id, state, summary string, r *Run) *Item {
 	return &Item{ID: id, Kind: "conversation", Member: "lead", Title: "Task " + id, State: state, Summary: summary, Run: r}
 }
 
-func inLine(f *Factory, id string) bool {
+func taken(f *Factory, id string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return inList(f.st.Queue, id) || f.isActive(id)
+	return f.inLine(f.items[id]) || f.isActive(id)
 }
 
-// Every way a task came to be open and out of line is found on start:
-// mended where rig-roll can, else marked for Run it or Close. The Lead's
-// task_list shows the same as the page, cards included.
-func TestStuckTasksAreFoundOnStart(t *testing.T) {
+// Every way a task came to be open and out of line before lanes were the
+// one store. The lane settles each when the team opens: a finished run is
+// done, a closed or stopped one is Stopped with its Continue, one whose card
+// went goes on. Only a task with no run is stuck. The Lead's task_list shows
+// the same as the page, cards included.
+func TestAnOpenTaskIsWhereItsLaneSays(t *testing.T) {
 	dir := builder2Team(t)
 	f := open(t, dir)
 	g := stage(t, dir, f,
@@ -61,17 +63,18 @@ func TestStuckTasksAreFoundOnStart(t *testing.T) {
 		// Nothing to run at all.
 		conv("T-6", "open", "Reopened by you.", nil),
 	)
-	for _, id := range []string{"T-1", "T-3", "T-5", "T-6"} {
-		it := item(t, g, id)
-		if !it.Stuck || it.Summary != stuckText || it.State != "open" || !hasBlock(it, "is open, but it is not in line") {
-			t.Fatalf("%s: stuck %v state %q summary %q", id, it.Stuck, it.State, it.Summary)
+	for _, id := range []string{"T-1", "T-5"} {
+		if it := item(t, g, id); it.Stuck || it.State != "done" || it.Lane != LaneDone {
+			t.Fatalf("%s: stuck %v state %q lane %q", id, it.Stuck, it.State, it.Lane)
 		}
 	}
 	if it := item(t, g, "T-2"); it.Stuck || it.Run.Paused == "decision" || it.State == "waiting" {
 		t.Fatalf("T-2 was not put back in line: %+v %+v", it, it.Run)
 	}
-	if it := item(t, g, "T-4"); it.Stuck || it.Summary != "Stopped at build. Press Continue to go on." {
-		t.Fatalf("T-4: stuck %v summary %q", it.Stuck, it.Summary)
+	for _, id := range []string{"T-3", "T-4"} {
+		if it := item(t, g, id); it.Stuck || it.Lane != LaneStopped || it.State != "open" || it.Run.Paused != "stopped" {
+			t.Fatalf("%s: stuck %v state %q lane %q paused %q", id, it.Stuck, it.State, it.Lane, it.Run.Paused)
+		}
 	}
 	if err := g.SetItemState("T-4", "open"); err == nil || err.Error() != "T-4 is open already." {
 		t.Fatalf("Reopen on an open task: %v", err)
@@ -82,14 +85,14 @@ func TestStuckTasksAreFoundOnStart(t *testing.T) {
 			stuck = append(stuck, s.ID)
 		}
 	}
-	if got := strings.Join(stuck, " "); got != "T-6 T-5 T-3 T-1" {
+	if got := strings.Join(stuck, " "); got != "T-6" {
 		t.Fatalf("the list marks %q stuck", got)
 	}
 	list := g.QueueList()
 	for _, want := range []string{
 		"Open, not in line:",
-		`- T-1 "Task T-1" (stuck: nothing will run it. Close it with task_stop, or tell the owner to press Run it)`,
-		`- T-6 "Task T-6" (stuck:`,
+		`- T-3 "Task T-3" (stopped: needs the owner's Continue)`,
+		`- T-6 "Task T-6" (stuck: nothing will run it. Close it with task_stop, or tell the owner to press Run it)`,
 		"Open cards:",
 		`on C-1 "Builder2 and Builder": Builder2 is never given work.`,
 		"(waits on the owner; you may answer it with team_card)",
@@ -121,12 +124,6 @@ func TestStuckTasksAreFoundOnStart(t *testing.T) {
 	}
 	if _, err := g.StopTask("lead", "T-6", ""); err == nil || err.Error() != "T-6 is already finished." {
 		t.Fatalf("closing it again: %v", err)
-	}
-	if _, err := g.StopTask("lead", "T-5", "done elsewhere"); err != nil {
-		t.Fatal(err)
-	}
-	if it := item(t, g, "T-5"); it.State != "done" || it.Summary != "Closed by the Lead: done elsewhere." {
-		t.Fatalf("T-5: %+v", it)
 	}
 }
 
@@ -190,7 +187,7 @@ func TestReopenLeavesAFinishedTaskDone(t *testing.T) {
 		if err := f.SetItemState(id, "open"); err == nil || err.Error() != id+" is done. File a new task for more work." {
 			t.Fatalf("%s Reopen: %v", id, err)
 		}
-		if it := item(t, f, id); it.State != "done" || it.Lane != LaneDone || inLine(f, id) {
+		if it := item(t, f, id); it.State != "done" || it.Lane != LaneDone || taken(f, id) {
 			t.Fatalf("%s after Reopen: %+v %+v", id, it, it.Run)
 		}
 	}
@@ -240,14 +237,13 @@ func TestTheLineTagsFollowTheQueue(t *testing.T) {
 	for _, id := range []string{"T-1", "T-2", "T-3"} {
 		f.items[id] = conv(id, "open", "Queued.", &Run{Step: "start"})
 	}
-	f.st.Queue = []string{"T-1", "T-2", "T-3"}
+	lineUp(f, nil, "T-1", "T-2", "T-3")
 	f.saveState()
 	seq := int64(0)
 	if es := f.Since(0); len(es) > 0 {
 		seq = es[len(es)-1].Seq
 	}
-	f.dequeue("T-1")
-	f.st.Active = []string{"T-1"}
+	f.active = []string{"T-1"}
 	f.saveState()
 	got := map[string]int{}
 	for _, e := range f.Since(seq) {
@@ -383,7 +379,7 @@ func TestAScaleStopSparesACopyWithAnOpenQuestion(t *testing.T) {
 	it := conv("T-9", "waiting", "?", &Run{Step: "work", Stage: "build"})
 	it.Decisions = []*Decision{{ID: "D-9", Kind: "ask", From: "builder", Question: "Which way?"}}
 	f.items["T-9"] = it
-	f.st.Active = append(f.st.Active, "T-9")
+	f.active = append(f.active, "T-9")
 	m.mu.Lock()
 	m.current = "T-9"
 	m.mu.Unlock()
@@ -396,7 +392,7 @@ func TestAScaleStopSparesACopyWithAnOpenQuestion(t *testing.T) {
 		t.Fatalf("a copy with an open question was stopped: %q", got)
 	}
 	f.mu.Lock()
-	f.st.Active = nil
+	f.active = nil
 	f.mu.Unlock()
 }
 
@@ -406,7 +402,7 @@ func TestALeadTurnAtAnotherStepIsDropped(t *testing.T) {
 	f := &Factory{items: map[string]*Item{}}
 	f.items["T-1"] = conv("T-1", "open", "", &Run{Step: "work", Stage: "build"})
 	f.items["T-2"] = conv("T-2", "open", "", &Run{Step: "route"})
-	f.st.Queue = []string{"T-1", "T-2"}
+	f.items["T-1"].Lane, f.items["T-2"].Lane = LaneBuilding, LaneLead
 	f.st.LeadQueue = []*LeadTurn{
 		{ID: "L-1", Task: "T-1", Kind: "route"},
 		{ID: "L-2", Task: "T-2", Kind: "route"},

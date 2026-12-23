@@ -128,10 +128,8 @@ func (f *Factory) watchMerging() {
 		default:
 			if d := stoodFor(it.MergeRepaired, t); d >= mergeLimits.Tell {
 				why = fmt.Sprintf("It is still not moving %s after rig-roll ran its check again.", minutes(d))
-			} else if !it.Checking && it.Check != nil && it.Check.At >= it.MergeRepaired && !inList(f.st.Queue, id) && !f.isActive(id) {
+			} else if !it.Checking && it.Check != nil && it.Check.At >= it.MergeRepaired && f.inLine(it) {
 				// The repair's check ended: the merge step raises the card.
-				f.enqueue(id)
-				f.saveState()
 				f.wakeEngine()
 			}
 		}

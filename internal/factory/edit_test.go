@@ -112,7 +112,7 @@ func TestEditIsRefused(t *testing.T) {
 	}
 	// Not in line.
 	f.mu.Lock()
-	f.st.Queue = []string{"T-2", "T-3", "T-5"}
+	f.shift(f.items["T-4"], LaneBlocked, "test", "out of line")
 	f.mu.Unlock()
 	if _, err := f.EditTask("lead", "T-4", "", "x", ""); err == nil || err.Error() != "T-4 is not waiting in line. Its title can still be changed." {
 		t.Fatalf("out of line: %v", err)
@@ -127,7 +127,8 @@ func TestEditAfterTheTaskStartedIsRefused(t *testing.T) {
 	f, _ := heldQueue(t)
 	waiting(f, "T-2", "Make beta")
 	f.mu.Lock()
-	f.st.Active = nil
+	f.active = nil
+	f.park(f.items["T-1"], LaneStopped, EndStopped)
 	f.mu.Unlock()
 	if id := f.nextRunnable(); id != "T-2" {
 		t.Fatalf("started %q", id)
@@ -148,7 +149,8 @@ func TestEditRacingTheStart(t *testing.T) {
 		f, _ := heldQueue(t)
 		waiting(f, "T-2", "Make beta")
 		f.mu.Lock()
-		f.st.Active = nil
+		f.active = nil
+		f.park(f.items["T-1"], LaneStopped, EndStopped)
 		f.mu.Unlock()
 		var wg sync.WaitGroup
 		var started string

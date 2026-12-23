@@ -168,18 +168,83 @@ func toBackUp(old map[string]string) map[string]string {
 	return out
 }
 
-// sameButFormat says whether two saved files differ in their number only.
+// sameButFormat says whether two saved files differ only in what the upgrade
+// to today's format changes: the number, a task's rank, and the lists that
+// left state.json.
 func sameButFormat(t *testing.T, old, now string) bool {
 	t.Helper()
 	var a, b map[string]any
 	if json.Unmarshal([]byte(old), &a) != nil || json.Unmarshal([]byte(now), &b) != nil {
 		return false
 	}
-	if a["format"] != nil || fmt.Sprint(b["format"]) != fmt.Sprint(FileFormat) {
+	if fmt.Sprint(a["format"]) == fmt.Sprint(FileFormat) || fmt.Sprint(b["format"]) != fmt.Sprint(FileFormat) {
 		return false
 	}
-	delete(b, "format")
+	for _, k := range []string{"queue", "active", "running"} {
+		if _, ok := b[k]; ok {
+			return false
+		}
+		delete(a, k)
+	}
+	for _, k := range []string{"format", "rank"} {
+		delete(a, k)
+		delete(b, k)
+	}
 	return reflect.DeepEqual(a, b)
+}
+
+// oldLine is the line of a team at format 1 or 2: the running tasks, then
+// those in line, as its state.json lists them. Only a task that is still in
+// line after the upgrade (in) counts.
+func oldLine(t *testing.T, state string, in func(id string) bool) []string {
+	t.Helper()
+	var st struct {
+		Queue, Active []string
+		Running       string
+	}
+	if err := json.Unmarshal([]byte(state), &st); err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, id := range append(append([]string{st.Running}, st.Active...), st.Queue...) {
+		if id != "" && in(id) && !inList(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// sameLine checks an opened team against its files from before the upgrade:
+// each task in the lane it had, and the line in the order it had.
+func sameLine(t *testing.T, f *Factory, old map[string]string) {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for p, b := range part(old, "items/") {
+		var it Item
+		if json.Unmarshal([]byte(b), &it) != nil || it.Lane == "" {
+			continue
+		}
+		now := f.items[it.ID]
+		if now == nil {
+			t.Errorf("%s is lost", p)
+			continue
+		}
+		if now.Lane != it.Lane {
+			t.Errorf("%s is in %s, was in %s", it.ID, now.Lane, it.Lane)
+		}
+		if now.State != it.State || it.Run != nil && now.Run.Paused != it.Run.Paused {
+			t.Errorf("%s: state %q paused %q, was %q %q", it.ID, now.State, now.Run.Paused, it.State, it.Run.Paused)
+		}
+	}
+	line := idsOf(f.line())
+	want := oldLine(t, old["state.json"], func(id string) bool { return inList(line, id) })
+	if len(line) < len(want) || strings.Join(line[:len(want)], " ") != strings.Join(want, " ") {
+		t.Errorf("the line is %v, was %v", line, want)
+	}
+	for _, id := range line[len(want):] {
+		t.Logf("%s was in no list; it is at the end of the line now", id)
+	}
 }
 
 // checkUpgraded compares a team's files with what they were at format 1.
@@ -353,7 +418,7 @@ func TestATeamFromANewerRigRollDoesNotOpen(t *testing.T) {
 			old := tree(t, rr)
 			exclude, _ := os.ReadFile(filepath.Join(dir, ".git", "info", "exclude"))
 			_, err = Open(Options{ID: "test", Name: "Test", Project: dir})
-			if err == nil || err.Error() != "This team's files are from a newer rig-roll (format 9; this one reads up to 2). Update rig-roll." {
+			if err == nil || err.Error() != "This team's files are from a newer rig-roll (format 9; this one reads up to 3). Update rig-roll." {
 				t.Fatalf("opened: %v", err)
 			}
 			sameTree(t, "a refused team", tree(t, rr), old)
@@ -382,6 +447,68 @@ func TestANewTeamGetsTheFormatAndNoBackup(t *testing.T) {
 	gone(t, filepath.Join(dir, ".rig-roll", "backups"))
 }
 
+// A team at format 2 keeps its lanes, and its line leaves state.json for the
+// tasks. A kill between any two writes gives the same ranks in the end.
+func TestTheLineMovesFromTheStateIntoTheTasks(t *testing.T) {
+	logged(t)
+	fill := func() (string, map[string]string) {
+		rr := t.TempDir()
+		put := func(name string, v any) {
+			b, _ := json.Marshal(v)
+			os.MkdirAll(filepath.Dir(filepath.Join(rr, name)), 0o755)
+			os.WriteFile(filepath.Join(rr, name), b, 0o644)
+		}
+		for id, lane := range map[string]string{"T-1": LaneBuilding, "T-2": LaneWaiting, "T-3": LaneWaiting, "T-4": LaneMerging,
+			"T-5": LaneOwner, "T-6": LaneDone, "T-7": LaneLead, "T-8": LaneStopped} {
+			put("items/"+id+".json", map[string]any{"format": 2, "id": id, "kind": "conversation", "lane": lane, "run": map[string]any{"step": "start"}, "own": "kept"})
+		}
+		put("state.json", map[string]any{"format": 2, "counters": map[string]int{"T": 8}, "active": []string{"T-7", "T-1"},
+			"queue": []string{"T-3", "T-8", "T-5", "T-2", "T-1", "T-6"}, "running": ""})
+		return rr, tree(t, rr)
+	}
+	run := func(rr string, stop int) (steps int) {
+		defer func() { recover() }()
+		if err := (&upgrade{dir: rr, at: func(string) {
+			if steps++; steps == stop {
+				panic("killed")
+			}
+		}}).run(); err != nil {
+			t.Error(err)
+		}
+		return
+	}
+	check := func(rr string, old map[string]string) {
+		t.Helper()
+		now := tree(t, rr)
+		for p, b := range old {
+			if !sameButFormat(t, b, now[p]) {
+				t.Errorf("%s: %s", p, now[p])
+			}
+		}
+		want := map[string]float64{"T-7": 1, "T-1": 2, "T-3": 3, "T-5": 5, "T-2": 6} // T-4 was in no list; T-6 and T-8 have no place
+		for i := 1; i <= 8; i++ {
+			id := fmt.Sprintf("T-%d", i)
+			var it Item
+			json.Unmarshal([]byte(now["items/"+id+".json"]), &it)
+			if it.Rank != want[id] {
+				t.Errorf("%s has rank %v, want %v", id, it.Rank, want[id])
+			}
+		}
+	}
+	rr, old := fill()
+	total := run(rr, 0)
+	check(rr, old)
+	for k := 1; k <= total && !t.Failed(); k++ {
+		rr, old := fill()
+		run(rr, k)
+		run(rr, 0)
+		check(rr, old)
+	}
+	if total < 10 {
+		t.Fatalf("only %d writes", total)
+	}
+}
+
 // The team opens on its old files with every task, and the Flow page shows
 // what it would have shown from the one moves.log.
 func TestAnOldTeamOpensWithItsTasksItsChatAndTheSameFlow(t *testing.T) {
@@ -397,6 +524,7 @@ func TestAnOldTeamOpensWithItsTasksItsChatAndTheSameFlow(t *testing.T) {
 		t.Fatalf("%d moves after, %d before", len(after), len(before))
 	}
 	f := heldOpen(t, dir)
+	sameLine(t, f, old)
 	f.mu.Lock()
 	for p := range part(old, "items/") {
 		if id := strings.TrimSuffix(p, ".json"); f.items[id] == nil {
@@ -544,7 +672,7 @@ func TestUpgradeACopyOfARealTeam(t *testing.T) {
 		switch {
 		case strings.HasPrefix(p, "items/") && strings.HasSuffix(p, ".json"), p == "state.json":
 			items++
-			if from == 1 && !sameButFormat(t, b, now[p]) {
+			if from < FileFormat && !sameButFormat(t, b, now[p]) {
 				t.Errorf("%s is not the same but for its number", p)
 			}
 		case p == "moves.log", strings.HasPrefix(p, "agents/"):
@@ -574,6 +702,7 @@ func TestUpgradeACopyOfARealTeam(t *testing.T) {
 	start = time.Now()
 	f := heldOpen(t, dir)
 	t.Logf("opened in %s", time.Since(start))
+	sameLine(t, f, old)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(f.items) < items-1 {

@@ -35,7 +35,7 @@ func TestBusyCountsAMergeCheckWhateverTheWords(t *testing.T) {
 		"T-1": {ID: "T-1", Title: "Alpha", Kind: "conversation", Summary: "Waiting for the merge of T-2 first.", Run: &Run{Step: "merge"}},
 		"T-2": {ID: "T-2", Title: "Beta", Kind: "conversation", Merging: true, Run: &Run{Step: "merge"}},
 	}}
-	f.st.Active = []string{"T-1", "T-2"}
+	f.active = []string{"T-1", "T-2"}
 	f.checkJobs.Add(1)
 	got := strings.Join(f.Busy(), "; ")
 	if got != `a check is running; T-2 "Beta" is merging` {

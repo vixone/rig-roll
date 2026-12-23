@@ -46,14 +46,10 @@ func (f *Factory) MergeWaiting() bool {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	ids := append(append([]string(nil), f.st.Queue...), f.st.Active...)
 	for _, it := range f.items {
 		if it.Merging {
 			return true
 		}
-	}
-	for _, id := range ids {
-		it := f.items[id]
 		if !openTask(it) || it.Run.Step != "merge" || it.Run.Paused != "" {
 			continue
 		}
@@ -75,12 +71,7 @@ func (f *Factory) Quiet() bool {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for _, id := range f.st.Queue {
-		if it := f.items[id]; openTask(it) && it.Run.Paused == "" {
-			return false
-		}
-	}
-	return true
+	return len(f.line()) == 0
 }
 
 // AutoMode says whether the team's auto mode is on.

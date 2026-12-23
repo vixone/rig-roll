@@ -320,13 +320,9 @@ func (f *Factory) syncOpenCard(it *Item) bool {
 	}
 	it.Checking, it.Check, it.CheckStopped = false, nil, false
 	it.Run.Together, it.Run.Solo = nil, ""
-	if it.Run.Paused == "decision" {
-		it.Run.Paused = ""
-	}
-	it.State = "open"
+	f.derive(it)
 	f.pruneLeadQueue() // the Lead's turn on the card
 	f.saveItem(it)
-	f.enqueue(it.ID)
 	f.saveState()
 	return true
 }
@@ -408,10 +404,7 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 	if again && r != nil && d != nil && d.Kind == "merge" && !d.Withdrawn && d.Answer == "" &&
 		(d.Gen == 0 || d.Gen == it.Gen) {
 		if f.autoAnswer(it, d) {
-			if it.Run != nil && it.Run.Paused == "decision" {
-				it.Run.Paused = ""
-				f.enqueue(id)
-			}
+			f.seatCard(it)
 		} else if it.Summary == againWords {
 			it.Summary = d.Question
 		}

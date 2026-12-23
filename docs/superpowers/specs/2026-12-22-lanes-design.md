@@ -491,7 +491,8 @@ Every one of these goes through `track` in L1 (it is followed by a
   replay**: a task saved at `Step=report`, lane `lead`, with no Lead turn,
   reopened: within one watchdog pass the turn is queued again, and with a
   Lead that never answers it ends in `owner` with a card, never staying put.
-- **L2. One source for every list.** task_list, team_read, Team size,
+- **L2. One source for every list.** Built in T-138; what was built is in the
+  hub design, §4.3 and §4.6. task_list, team_read, Team size,
   `slots()`, the page and Continue read `Lane`; `Queue`/`Active`/`f.lines`
   become views; `drive` frees its slot on `lead`/`owner`. Tests: a started
   task is never listed behind a new one; the three lists agree on a mixed

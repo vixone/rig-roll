@@ -259,14 +259,19 @@ func TestASecondStayInMergingIsToldAgain(t *testing.T) {
 
 func TestWithAutoModeOffNoLeadTurn(t *testing.T) {
 	r := newMergeRig(t, false)
-	broken, carded := r.merging("Broken"), r.merging("Carded")
-	r.openCard(carded)
+	broken := r.merging("Broken")
 	r.every(0, 2*time.Hour)
+	if len(r.repairs) != 1 || r.repairs[0] != broken {
+		t.Fatalf("repairs %v, want one of %s", r.repairs, broken)
+	}
+	carded := r.merging("Carded")
+	r.openCard(carded)
+	r.every(2*time.Hour, 4*time.Hour)
 	if len(r.stuck(broken))+len(r.stuck(carded)) != 0 {
 		t.Fatal("a Lead turn with auto mode off")
 	}
-	if len(r.repairs) != 1 || r.repairs[0] != broken {
-		t.Fatalf("repairs %v, want one of %s", r.repairs, broken)
+	if len(r.repairs) != 1 {
+		t.Fatalf("repairs %v: a task behind an open card is not repaired", r.repairs)
 	}
 	r.f.mu.Lock()
 	defer r.f.mu.Unlock()

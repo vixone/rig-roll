@@ -16,19 +16,19 @@ func TestThePillNamesEachRunningTask(t *testing.T) {
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "one builder at work", func() bool { return len(f.BusyWith()) == 1 })
-	if s := f.Summary(); !strings.HasPrefix(s.Pill, "Working · ") || s.PillItem == "" || len(s.Runs) != 1 {
-		t.Fatalf("one run: %q %q %+v", s.Pill, s.PillItem, s.Runs)
+	if s := f.Summary(); !strings.HasPrefix(s.Pill, "Working · ") || s.PillItem == "" {
+		t.Fatalf("one run: %q %q", s.Pill, s.PillItem)
 	}
 	f.Say("lead", "Make beta", "")
 	waitFor(t, "two at work", func() bool { return len(f.BusyWith()) == 2 })
-	if s := f.Summary(); s.Pill != "2 working: T-1 build, T-2 build" || len(s.Runs) != 2 || s.Runs[1].Item == "" || s.Runs[1].Text != "T-2 build" {
-		t.Fatalf("two runs: %q %+v", s.Pill, s.Runs)
+	if s := f.Summary(); s.Pill != "2 working: T-1 build, T-2 build" {
+		t.Fatalf("two runs: %q", s.Pill)
 	}
 	f.Say("lead", "Make gamma", "")
 	f.Say("lead", "Make delta", "")
 	waitFor(t, "four at work", func() bool { return len(f.BusyWith()) == 4 })
-	if s := f.Summary(); s.Pill != "4 working: T-1 build, T-2 build, T-3 build, …" || len(s.Runs) != 4 {
-		t.Fatalf("four runs: %q %+v", s.Pill, s.Runs)
+	if s := f.Summary(); s.Pill != "4 working: T-1 build, T-2 build, T-3 build, …" {
+		t.Fatalf("four runs: %q", s.Pill)
 	}
 }
 

@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"testing"
 
 	"rigroll/internal/pirun/pitest"
@@ -35,7 +34,7 @@ const buildReview = `  start:
 func active(f *Factory) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]string(nil), f.st.Active...)
+	return append([]string(nil), f.active...)
 }
 
 func slowBuild(t *testing.T, ms int, more ...pitest.Rule) {
@@ -170,7 +169,7 @@ func TestClosingAWaitingTaskLetsGoOfItsPlace(t *testing.T) {
 	waitFor(t, waiting+" out of line", func() bool {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		return len(f.lines) == 0 && !f.isActive(waiting)
+		return len(f.lineAt) == 0 && !f.isActive(waiting)
 	})
 	mergeCard(t, f, busy)
 	for who, task := range f.BusyWith() {
@@ -178,21 +177,6 @@ func TestClosingAWaitingTaskLetsGoOfItsPlace(t *testing.T) {
 	}
 	if s := item(t, f, waiting).Summary; s != "Stopped by you." {
 		t.Fatalf("summary %q", s)
-	}
-}
-
-func TestAnOldRunningTaskGoesBackToTheFront(t *testing.T) {
-	f := &Factory{wake: make(chan struct{}, 1), items: map[string]*Item{}}
-	for _, id := range []string{"T-1", "T-2", "T-3"} {
-		f.items[id] = &Item{ID: id, Kind: "conversation", State: "open", Run: &Run{Step: "work", Visits: map[string]int{}}}
-	}
-	f.st = State{Running: "T-2", Active: []string{"T-3"}, Queue: []string{"T-1"}}
-	f.resumeRuns()
-	if f.st.Running != "" || len(f.st.Active) != 0 {
-		t.Fatalf("running %q active %v", f.st.Running, f.st.Active)
-	}
-	if got := f.st.Queue; len(got) != 3 || got[0] != "T-2" || got[1] != "T-3" || got[2] != "T-1" {
-		t.Fatalf("queue %v", got)
 	}
 }
 
@@ -232,28 +216,26 @@ func TestWithoutGitTasksRunOneAfterAnother(t *testing.T) {
 func TestATaskInTheSharedWorktreeRunsAlone(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:2")
 	pitest.Use(t)
-	f := open(t, dir)
+	f := heldOpen(t, dir)
 	f.mu.Lock()
 	old := &Item{ID: "T-1", Kind: "conversation", State: "open", Run: &Run{Step: "work", Stage: "build", Visits: map[string]int{}}}
 	fresh := &Item{ID: "T-2", Kind: "conversation", State: "open", Run: &Run{Step: "start", Visits: map[string]int{}}}
 	newer := &Item{ID: "T-3", Kind: "conversation", State: "open", Work: taskWork("T-3"), Run: &Run{Step: "work", Stage: "build", Visits: map[string]int{}}}
 	f.items["T-1"], f.items["T-2"], f.items["T-3"] = old, fresh, newer
-	f.st.Active = []string{"T-1"}
-	f.st.Queue = []string{"T-2", "T-3"}
+	lineUp(f, []string{"T-1"}, "T-2", "T-3")
 	got := f.nextRunnable
 	f.mu.Unlock()
 	if id := got(); id != "" {
 		t.Fatalf("%s started beside a task in the shared worktree", id)
 	}
 	f.mu.Lock()
-	f.st.Active = []string{"T-3"}
-	f.st.Queue = []string{"T-1", "T-2"}
+	lineUp(f, []string{"T-3"}, "T-1", "T-2")
 	f.mu.Unlock()
 	if id := got(); id != "T-2" {
 		t.Fatalf("started %q, want T-2: the shared-worktree task waits until it is alone", id)
 	}
 	f.mu.Lock()
-	f.st.Active, f.st.Queue = nil, nil
+	f.active = nil
 	delete(f.items, "T-1")
 	delete(f.items, "T-2")
 	delete(f.items, "T-3")
@@ -265,7 +247,7 @@ func TestATaskInTheSharedWorktreeRunsAlone(t *testing.T) {
 func TestAnOpenMergeCardKeepsItsTurnAfterARestart(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
 	pitest.Use(t)
-	f := open(t, dir)
+	f := heldOpen(t, dir)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	card := &Item{ID: "T-5", Kind: "conversation", State: "waiting", Work: taskWork("T-5"),
@@ -273,7 +255,7 @@ func TestAnOpenMergeCardKeepsItsTurnAfterARestart(t *testing.T) {
 		Decisions: []*Decision{{ID: "D-1", Kind: "merge", Question: "Merge?"}}}
 	next := &Item{ID: "T-2", Kind: "conversation", State: "open", Work: taskWork("T-2"), Run: &Run{Step: "merge", Visits: map[string]int{}}}
 	f.items["T-5"], f.items["T-2"] = card, next
-	f.merges = nil // as after a restart: the line is not saved
+	lineUp(f, nil, "T-2") // T-5's card has no place in line, as from an older team
 	if got := f.mergeAhead(next); got != "T-5" {
 		t.Fatalf("T-2 waits for %q, want T-5", got)
 	}
@@ -281,25 +263,13 @@ func TestAnOpenMergeCardKeepsItsTurnAfterARestart(t *testing.T) {
 		t.Fatalf("T-5 waits for %q", got)
 	}
 	// Once T-5's card is answered and it is done, T-2 has its turn.
-	card.Decisions[0].Answer, card.State, card.Run.Step = "no", "done", "done"
+	card.Decisions[0].Answer = "no"
+	f.finish(card, EndNotMerged)
 	if got := f.mergeAhead(next); got != "" {
 		t.Fatalf("T-2 still waits for %q", got)
 	}
 	delete(f.items, "T-5")
 	delete(f.items, "T-2")
-}
-
-// A task that stops on a card goes back in line by its number, so a task
-// opened while it was stopping does not take its turn.
-func TestAStoppedTaskKeepsItsPlaceInLine(t *testing.T) {
-	f := &Factory{items: map[string]*Item{}}
-	f.st.Queue = []string{"T-2", "T-4"}
-	f.requeue("T-3")
-	f.requeue("T-1")
-	f.requeue("T-2") // already in line: stays where it is
-	if got := strings.Join(f.st.Queue, " "); got != "T-1 T-2 T-3 T-4" {
-		t.Fatalf("queue %s", got)
-	}
 }
 
 // A try that failed is given again to the copy the task already has.

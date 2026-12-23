@@ -61,7 +61,7 @@ func TestRaisingTheLimitInConfigAnswersTheCard(t *testing.T) {
 		if time.Now().After(deadline) {
 			c := item(t, f, "T-1")
 			f.mu.Lock()
-			q, running := append([]string(nil), f.st.Queue...), f.st.Active
+			q, running := idsOf(f.line()), f.active
 			f.mu.Unlock()
 			t.Fatalf("the run did not go on: state %s step %s paused %q summary %q queue %v running %v decisions %+v", c.State, c.Run.Step, c.Run.Paused, c.Summary, q, running, c.Decisions)
 		}

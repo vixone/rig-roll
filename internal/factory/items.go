@@ -68,14 +68,17 @@ type Item struct {
 	// lane it was stopped in, for Continue. Gen counts the moves: an answer
 	// from before the last move is dropped. Repairs counts the watchdog's
 	// repairs since the last move. Needs are the tasks it waits for.
-	Lane      string   `json:"lane,omitempty"`
-	LaneWhy   string   `json:"laneWhy,omitempty"`
-	LaneOwner string   `json:"laneOwner,omitempty"`
-	LaneAt    string   `json:"laneAt,omitempty"`
-	LanePrev  string   `json:"lanePrev,omitempty"`
-	Gen       int      `json:"gen,omitempty"`
-	Repairs   int      `json:"repairs,omitempty"`
-	Needs     []string `json:"needs,omitempty"`
+	Lane      string `json:"lane,omitempty"`
+	LaneWhy   string `json:"laneWhy,omitempty"`
+	LaneOwner string `json:"laneOwner,omitempty"`
+	LaneAt    string `json:"laneAt,omitempty"`
+	LanePrev  string `json:"lanePrev,omitempty"`
+	// Rank is the task's place in line, the lowest first; 0 is none
+	// (line.go).
+	Rank    float64  `json:"rank,omitempty"`
+	Gen     int      `json:"gen,omitempty"`
+	Repairs int      `json:"repairs,omitempty"`
+	Needs   []string `json:"needs,omitempty"`
 	// Parked is how many seconds it was in the Backlog, over its past stays.
 	Parked float64 `json:"parked,omitempty"`
 	// The Merging lane's watchdog (mergewatch.go), all cleared on every
@@ -89,6 +92,8 @@ type Item struct {
 	// Merging is set, never saved, while rig-roll merges the branch into
 	// the owner's checkout: no move is made meanwhile.
 	Merging bool `json:"-"`
+	// moves are the lines of the moves log since the task was last saved.
+	moves []MoveLine
 }
 
 // Block is one message in an item's read view.
@@ -209,17 +214,6 @@ func (it *Item) pending() *Decision {
 	return nil
 }
 
-// pendingLink is the first open card that asks whether to pass the task's
-// result on. It can wait on a task that is done.
-func (it *Item) pendingLink() *Decision {
-	for _, d := range it.Decisions {
-		if d.Answer == "" && !d.Withdrawn && d.To == "" && d.Kind == "link" {
-			return d
-		}
-	}
-	return nil
-}
-
 // ownerPending is the first open card that waits on the owner.
 func (it *Item) ownerPending() *Decision {
 	for _, d := range it.Decisions {
@@ -271,13 +265,14 @@ func (f *Factory) loadItems() error {
 func (f *Factory) saveItem(it *Item) {
 	it.Updated = now()
 	it.Format = FileFormat
-	f.track(it)
+	f.refresh(it)
 	if f.shut {
 		return // closed: the factory's files are no longer written
 	}
 	if err := store.WriteJSON(f.itemPath(it.ID), it); err != nil {
 		f.log.add(Event{Kind: "error", Text: "Item " + it.ID + " could not be saved: " + err.Error()})
 	}
+	f.writeMoves(it)
 	f.log.add(Event{Kind: "item", Item: f.summaryOf(it)})
 	f.changed()
 }
@@ -291,6 +286,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		return nil, false
 	}
 	c := *it
+	c.moves = nil
 	c.Active = f.activeOf(it)
 	c.Stuck = f.stuckOf(it)
 	c.Blocks = append([]Block(nil), it.Blocks...)
@@ -518,30 +514,19 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 		replyTo = it.ID
 		if r := it.Run; r != nil {
 			switch {
-			case r.Paused == "stopped" && it.State == "done" && r.Step != "done":
-				// A task stopped by hand goes on from where it stopped.
-				f.reopen(it, "The owner says:\n"+text)
-				it.Summary = "Continuing at " + where(r) + "."
-			case it.State == "done" && r.Step != "done":
-				// Closed part way: it goes on from where it was.
-				f.reopen(it, "The owner says:\n"+text)
-				it.Ended, it.Summary = "", "Continuing at "+where(r)+"."
-			case it.State == "done":
-				// A finished conversation reopens and runs again.
-				f.restartRun(it, "The owner now says:\n"+text)
-				it.Summary = "Reopened by you."
-			case f.stuckOf(it):
-				// Open, but nothing would run it: the owner's words do.
-				r.Notes = append(r.Notes, "The owner says:\n"+text)
+			case it.Lane == LaneStopped:
+				// It goes on from where it stopped, or was closed.
 				if r.Step == "done" {
-					f.restartRun(it)
-				} else {
-					f.reopen(it, "")
+					f.restartRun(it, "The owner now says:\n"+text)
+					it.Summary = "Reopened by you."
+					break
 				}
-				it.Summary = "Back in the queue."
-			case r.Paused == "stopped" || r.Paused == "declined":
 				r.Notes = append(r.Notes, "The owner says:\n"+text)
 				f.carryOn(it)
+			case f.stuckOf(it):
+				// Nothing was asked of the owner: the words do for an answer.
+				f.reopen(it, "The owner says:\n"+text)
+				it.Summary = "Back in the queue."
 			}
 		}
 		f.saveItem(it)
@@ -602,24 +587,28 @@ func (f *Factory) ownerDeliver(role, task, text, replyTo string, images []Image)
 	return nil
 }
 
-// carryOn puts a stopped or declined task back in line, at the step it
-// stopped on. Call with f.mu held.
+// carryOn takes a stopped task on, at the step it stopped on. Call with
+// f.mu held; the caller saves.
 func (f *Factory) carryOn(it *Item) {
 	r := it.Run
-	r.Paused = ""
-	// The owner asks to go on: at the spend limit that asks again.
-	f.st.Config.StoppedOn = ""
-	if r.Stage != "" {
+	switch {
+	case !f.resume(it):
+		it.Summary = blockedText(it)
+	case r.Stage != "":
 		it.Summary = "Continuing at " + r.Stage + "."
-	} else {
+	default:
 		it.Summary = "Continuing."
 	}
-	f.enqueue(it.ID)
 }
 
-// Continue is the owner's Continue on a task that stopped: the run goes on
-// where it stopped, and a stage that failed gets its tries again.
-func (f *Factory) Continue(id string) error {
+// Continue is the owner's Continue on a task that stands still: a stopped
+// one, whatever stopped it, goes on where it stopped, and a stage that
+// failed gets its tries again. On a task that waits on a card of a move it
+// answers Yes.
+func (f *Factory) Continue(id string) error { return f.ContinueBy("you", id) }
+
+// ContinueBy is Continue by "you" or "lead".
+func (f *Factory) ContinueBy(by, id string) error {
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil {
@@ -634,9 +623,13 @@ func (f *Factory) Continue(id string) error {
 		f.mu.Unlock()
 		return errBacklog(id)
 	}
-	if f.stuckOf(it) {
+	if f.stuckOf(it) || it.Lane == LaneStopped && it.Run.Step == "done" {
 		// Run it, on a task that nothing would run.
-		err := f.backInLine(it, "Put back in line by you.")
+		who := "you"
+		if by == "lead" {
+			who = "the Lead"
+		}
+		err := f.backInLine(it, "Put back in line by "+who+".")
 		f.mu.Unlock()
 		if err == nil {
 			f.wakeEngine()
@@ -644,9 +637,17 @@ func (f *Factory) Continue(id string) error {
 		}
 		return err
 	}
-	if it.Run == nil || (it.Run.Paused != "stopped" && it.Run.Paused != "declined") || it.State == "done" {
+	if c := runCard(it); it.Lane == LaneOwner && c != nil && (c.Kind == "hand" || c.Kind == "lane") {
+		card := c.ID
+		f.mu.Unlock()
+		return f.answerCard(by, by == "lead", card, "yes", "", false)
+	}
+	if it.Run == nil || it.Lane != LaneStopped {
 		f.mu.Unlock()
 		return errNothingToRun(id)
+	}
+	if it.Ended != "" {
+		it.Run.Notes = append(it.Run.Notes, "This task was stopped earlier and has now been continued. Go on from where the work stopped; what was done before is on the branch.")
 	}
 	f.carryOn(it)
 	f.saveItem(it)
@@ -718,16 +719,16 @@ func (f *Factory) newConversationIn(lane, text, titleText, who string, pictures 
 	title := titleOf(titleText)
 	f.mu.Lock()
 	id := f.nextID("T")
-	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, State: "open", Created: now(),
+	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, Created: now(),
 		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
 		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin}
 	if lane == LaneBacklog {
-		it.Run.Paused, it.Summary = "backlog", backlogText
-	} else if it.Summary = f.queuedText(); it.Summary == "" {
+		it.Summary = backlogText
+	} else if it.Summary = f.queuedText(it); it.Summary == "" {
 		it.Summary = "Starting."
 	}
 	f.items[id] = it
-	f.enqueue(id)
+	f.goLane(it, lane)
 	f.saveItem(it)
 	f.saveState()
 	f.mu.Unlock()
@@ -771,24 +772,26 @@ func (f *Factory) SetItemState(id, state string) error {
 		return nil
 	}
 	if state == "done" {
-		it.State, it.Summary = "done", "Closed by you."
-		if it.Kind == "conversation" && it.Ended == "" {
+		it.Summary = "Closed by you."
+		switch {
+		case it.Lane == LaneDone || f.isActive(id):
+		case it.Lane == LaneStopped: // it stays there, closed
+			f.park(it, LaneStopped, EndClosed)
+			f.dropWork(it)
+		case isTask(it):
+			f.park(it, LaneDone, EndClosed)
+			f.dropWork(it)
+		case it.Kind == "conversation" && it.Ended == "":
 			it.Ended = EndClosed
 		}
-		if it.Run != nil && !f.isActive(id) {
-			f.dequeue(id)
-			it.Run.Paused = "closed"
-			f.dropWork(it)
-		}
+		f.setState(it, "done")
 		f.dropLeadTurns(id, true)
 		// A task waiting for a member or a merge stops waiting.
 		f.free.Broadcast()
 		defer f.wakeEngine()
 	} else {
-		it.State, it.Summary = "open", "Reopened by you."
-		if it.pending() != nil {
-			it.State = "waiting"
-		}
+		it.Summary = "Reopened by you."
+		f.setState(it, "open")
 	}
 	f.saveItem(it)
 	f.saveState()
@@ -888,6 +891,9 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	}
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: said, At: now()})
 	it.Summary = d.Question
+	if runKinds[d.Kind] {
+		f.seatCard(it)
+	}
 	f.saveItem(it)
 	f.pruneLeadQueue()
 	f.saveState()
@@ -1036,28 +1042,25 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	it.Blocks = append(it.Blocks, Block{Who: who, To: to, Text: "Decision: " + said, At: now()})
 	if d.Kind != "link" {
 		// A link card waits on a task that may be done: it keeps its state.
-		it.State = "open"
-		if it.pending() != nil {
-			it.State = "waiting"
-		}
+		f.setState(it, "open")
 		it.Summary = summary + said
 	}
 	var deliver func()
 	switch d.Kind {
 	case "approve":
-		it.State = "done"
+		f.setState(it, "done")
 		d.Used = true
 		deliver = f.approved(it.ID, d.ID, d.Action, d.Args, d.Question, answer, text)
 	case "fold":
-		it.State = "done"
+		f.setState(it, "done")
 		deliver = foldDo
 	case "retro":
-		it.State = "done"
+		f.setState(it, "done")
 		d.Used = true
 		it.Summary = d.Result
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Result, At: now()})
 	case "damaged":
-		it.State = "done" // any answer closes it (damaged.go)
+		f.setState(it, "done") // any answer closes it (damaged.go)
 		d.Used = true
 	case "link":
 		d.Used = true
@@ -1112,8 +1115,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			d.Used = true
 			switch {
 			case answer == "no":
-				it.Run.Paused = "stopped"
-				it.State = "open"
+				f.park(it, LaneStopped, "")
 				it.Summary = "Stopped: " + whoName + " said No on " + d.ID + ". Press Continue to go on."
 				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
 			case answer == "yes" && d.Resume == "start":
@@ -1128,8 +1130,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		if d.Kind == "spend" && answer != "yes" && it.Run != nil {
 			f.st.Config.StoppedOn = today()
 			d.Used = true
-			it.Run.Paused = "stopped"
-			it.State = "open"
+			f.park(it, LaneStopped, "")
 			it.Summary = "Stopped at today's spend limit. Press Continue to be asked again."
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Stopped at today's spend limit. Raise the limit in Factory config, or press Continue to be asked again.", At: now()})
 			break
@@ -1142,10 +1143,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 			// One more limit's worth from what was spent so far today.
 			f.st.Config.Raised[today()] = f.st.Spend[today()]
 		}
-		if it.Run != nil && it.Run.Paused == "decision" {
-			it.Run.Paused = ""
-			f.enqueue(it.ID)
-		}
+		f.seatCard(it) // back to its step's lane, where the run goes on
 		if answer == "other" && it.Run != nil && it.Run.Paused == "" {
 			// The owner's own words send the task back to the team: say so,
 			// and say what it waits for.
@@ -1188,7 +1186,7 @@ func (f *Factory) aheadOf(id string) string {
 		return "the rebuild"
 	}
 	if f.sharedActive() {
-		for _, a := range f.st.Active {
+		for _, a := range f.active {
 			if a != id {
 				return a
 			}
@@ -1209,11 +1207,9 @@ type Waiting struct {
 func (f *Factory) waiting() []Waiting {
 	var out []Waiting
 	for _, it := range f.items {
-		d := it.ownerPending()
-		if it.State == "done" {
-			d = it.pendingLink()
-		}
-		if d != nil {
+		// A task that is done can still have a card: a link, or a member's
+		// question about it.
+		if d := it.ownerPending(); d != nil {
 			kind := "Decision from " + Title(f.def.Foreman)
 			switch d.Kind {
 			case "merge":
@@ -1479,8 +1475,6 @@ type Summary struct {
 	// plain sentence per kind; ImportLeftOut is what the import left out.
 	Ignored       []string `json:"ignored,omitempty"`
 	ImportLeftOut []string `json:"importLeftOut,omitempty"`
-	// Runs are the tasks running now, for the pill's short list.
-	Runs []PillRun `json:"runs"`
 	// HeldLine is the top bar's note when the scaling loop holds work back,
 	// in the same words as the held task's line; HeldItem the first held
 	// task, which the note opens.
@@ -1499,13 +1493,6 @@ type Summary struct {
 	// Removed are the seats taken out of the team that can be put back
 	// (putback.go), for Settings > Members.
 	Removed []RemovedSeat `json:"removed,omitempty"`
-}
-
-// PillRun is one running task in the pill's list: "T-31 build".
-type PillRun struct {
-	Item   string `json:"item"`   // the item to open: the stage's work item, or the task
-	Member string `json:"member"` // whose list it is in
-	Text   string `json:"text"`
 }
 
 // runWord says where a running task is: its stage, or a plain word for the
@@ -1536,13 +1523,14 @@ func (f *Factory) heldLine() (line, first string) {
 		if !ok || h.Kind == "highest" {
 			continue // at its highest is said in Scaling, not the top bar
 		}
-		n := len(f.lines[r.Name])
+		waits := f.roleLine(r.Name)
+		n := len(waits)
 		if n == 0 {
 			parts = append(parts, h.Wait)
 			continue
 		}
 		if first == "" {
-			first = f.lines[r.Name][0]
+			first = waits[0]
 		}
 		parts = append(parts, fmt.Sprintf("%d %s held. %s", n, plural2(n, "task", "tasks"), h.Wait))
 	}
@@ -1572,7 +1560,6 @@ func (f *Factory) Summary() Summary {
 	if s.Fallbacks == nil {
 		s.Fallbacks = []FallbackInfo{}
 	}
-	s.Runs = []PillRun{}
 	if s.LeadQueue == nil {
 		s.LeadQueue = []LeadTurnInfo{}
 	}
@@ -1597,17 +1584,10 @@ func (f *Factory) Summary() Summary {
 		}
 	}
 	var runs []*Item
-	for _, id := range f.st.Active {
+	for _, id := range f.active {
 		if it := f.items[id]; it != nil && it.Run != nil && it.Run.Paused == "" {
 			runs = append(runs, it)
 		}
-	}
-	for _, r := range runs {
-		pr := PillRun{Item: r.ID, Member: r.Member, Text: r.ID + " " + runWord(r.Run)}
-		if wi := f.items[r.Run.WorkItem]; wi != nil && r.Run.Step == "work" {
-			pr.Item, pr.Member = wi.ID, wi.Member
-		}
-		s.Runs = append(s.Runs, pr)
 	}
 	var run *Item
 	if len(runs) > 0 {
@@ -1639,12 +1619,12 @@ func (f *Factory) Summary() Summary {
 			// with their stage ("3 working: T-31 build, T-32 review, …"),
 			// the activity says what each is doing.
 			var names, parts []string
-			for i, r := range s.Runs {
+			for i, r := range runs {
 				if i == 3 {
 					names = append(names, "…")
 					break
 				}
-				names = append(names, r.Text)
+				names = append(names, r.ID+" "+runWord(r.Run))
 			}
 			s.Pill = fmt.Sprintf("%d working: %s", len(runs), strings.Join(names, ", "))
 			for _, r := range runs {

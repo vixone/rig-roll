@@ -142,7 +142,7 @@ func TestApproveCardRunsOnlyOnTheOwnersYes(t *testing.T) {
 func TestTheLeadClosesAndReopensATask(t *testing.T) {
 	dir := builder2Team(t)
 	f := open(t, dir)
-	g := stage(t, dir, f, conv("T-1", "open", "Stuck.", &Run{Step: "done"}),
+	g := stage(t, dir, f, conv("T-1", "open", "Stuck.", nil),
 		conv("T-2", "done", "Stopped by you.", &Run{Step: "work", Stage: "build", Paused: "stopped"}))
 	if err := g.SetItemStateBy("T-1", "done", "the Lead", "left over"); err != nil {
 		t.Fatal(err)
@@ -150,8 +150,8 @@ func TestTheLeadClosesAndReopensATask(t *testing.T) {
 	if it := item(t, g, "T-1"); it.State != "done" || it.Summary != "Closed by the Lead: left over." {
 		t.Fatalf("%s %q", it.State, it.Summary)
 	}
-	// Closed, it is in Done, which is final (T-100).
-	if err := g.SetItemStateBy("T-1", "open", "the Lead", "the owner wants it after all"); err == nil || err.Error() != "T-1 is done. File a new task for more work." {
+	// It has no run, so there is nothing to open again.
+	if err := g.SetItemStateBy("T-1", "open", "the Lead", "the owner wants it after all"); err == nil || err.Error() != "T-1 has nothing to run. Close it." {
 		t.Fatalf("the Lead reopened a closed task: %v", err)
 	}
 	// A stopped task the Lead reopens says "the Lead" and its reason.

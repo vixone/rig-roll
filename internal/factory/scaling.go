@@ -235,7 +235,7 @@ func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
 	atHighest := len(r.copies) >= r.Highest
 	h := ScaleHold{Role: r.Name, Kind: "highest", Short: "at its highest",
 		Log: fmt.Sprintf("Held %s-%d: %d is %s's highest.", label, len(r.copies)+1, r.Highest, label)}
-	if line := f.lines[r.Name]; atHighest && len(line) > 0 {
+	if line := f.roleLine(r.Name); atHighest && len(line) > 0 {
 		all := true
 		for _, m := range r.copies {
 			all = all && f.busy[m.Copy] != ""
@@ -278,13 +278,7 @@ func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
 // newTasksWaiting counts the tasks in line that have not started. Call
 // with f.mu held.
 func (f *Factory) newTasksWaiting() int {
-	waiting := 0
-	for _, q := range f.st.Queue {
-		if it := f.items[q]; openTask(it) && !started(it) && it.Run.Paused == "" && !f.isActive(q) {
-			waiting++
-		}
-	}
-	return waiting
+	return len(f.newLine())
 }
 
 // openLimitText says why new tasks wait in line, in plain words: how many
@@ -349,16 +343,17 @@ func allBusy(f *Factory, r *Role) bool {
 // Empty when nothing else waits. Call with f.mu held.
 func (f *Factory) narrowPoint(limit []*Role) string {
 	var best *Role
+	k := 0
 	for _, r := range f.roles {
-		if r.Name == f.def.Foreman || len(f.lines[r.Name]) == 0 {
+		if r.Name == f.def.Foreman {
 			continue
 		}
-		if best == nil || len(f.lines[r.Name]) > len(f.lines[best.Name]) {
-			best = r
+		if n := len(f.roleLine(r.Name)); n > k {
+			best, k = r, n
 		}
 	}
 	if best == nil {
-		k := f.tasksAtLead()
+		k = f.tasksAtLead()
 		if k == 0 {
 			return ""
 		}
@@ -369,7 +364,6 @@ func (f *Factory) narrowPoint(limit []*Role) string {
 			return ""
 		}
 	}
-	k := len(f.lines[best.Name])
 	text := fmt.Sprintf("%d %s for the %s", k, plural2(k, "task waits", "tasks wait"), f.memberName(best.Name))
 	if why := f.limitWhy(best); why != "" {
 		text += ": " + why
@@ -400,9 +394,10 @@ func (f *Factory) scaleInput(t time.Time) ScaleInput {
 			at, _ := time.Parse(time.RFC3339, p.At)
 			sr.Pin = &ScalePin{N: p.N, By: p.By, At: at}
 		}
-		sr.Waiting = len(f.lines[r.Name]) + f.msgWait[r.Name]
-		for _, id := range f.lines[r.Name] {
-			if at := f.lineAt[r.Name+"/"+id]; !at.IsZero() && (sr.OldestWait.IsZero() || at.Before(sr.OldestWait)) {
+		line := f.roleLine(r.Name)
+		sr.Waiting = len(line) + f.msgWait[r.Name]
+		for _, id := range line {
+			if at := f.lineAt[lineKey(r.Name, id)]; !at.IsZero() && (sr.OldestWait.IsZero() || at.Before(sr.OldestWait)) {
 				sr.OldestWait = at
 			}
 		}
@@ -824,7 +819,7 @@ func (f *Factory) Scale() ScaleView {
 	}
 	for _, r := range f.roles {
 		rv := ScaleRoleView{Name: r.Name, DisplayName: f.memberName(r.Name), Lead: r.Name == f.def.Foreman, Copies: []string{},
-			Lowest: r.Lowest, Highest: r.Highest, Waiting: len(f.lines[r.Name]) + f.msgWait[r.Name]}
+			Lowest: r.Lowest, Highest: r.Highest, Waiting: len(f.roleLine(r.Name)) + f.msgWait[r.Name]}
 		for _, m := range r.copies {
 			rv.Copies = append(rv.Copies, m.Copy)
 		}

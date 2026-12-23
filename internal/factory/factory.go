@@ -87,13 +87,7 @@ type State struct {
 	Limits   map[string]*LimitReading `json:"limits,omitempty"`
 	Config   Config                   `json:"config"`
 	Counters map[string]int           `json:"counters"`
-	Queue    []string                 `json:"queue"`
-	// Active are the tasks being driven now, side by side: at most one
-	// per member with the implement role.
-	Active []string `json:"active,omitempty"`
-	// Running is the one task of an older state.json; it is read only.
-	Running string             `json:"running,omitempty"`
-	Spend   map[string]float64 `json:"spend"`
+	Spend    map[string]float64       `json:"spend"`
 	// Order is the owner's own order of the members, set by drag and drop.
 	Order []string `json:"order,omitempty"`
 	// LeadQueue is the Lead's turns, waiting or running (leadq.go).
@@ -284,12 +278,11 @@ type Factory struct {
 	// free is signalled, on mu, when a copy is let go or a task stops
 	// waiting: the tasks waiting for a copy look again.
 	free *sync.Cond
-	// busy is the task each copy works a stage for now, by copy name; lines
-	// are the tasks waiting for a copy of a role, first come first served.
-	busy  map[string]string
-	lines map[string][]string
-	// merges are the tasks in line for their merge card: one at a time.
-	merges []string
+	// active are the tasks being driven now, side by side, the first taken
+	// first. It is never saved: after a restart nothing is driven.
+	active []string
+	// busy is the task each copy works a stage for now, by copy name.
+	busy map[string]string
 	// shut is set, with mu held, once Close has written the state for the
 	// last time: a member's goroutine that finishes late writes nothing.
 	shut   bool
@@ -308,8 +301,8 @@ type Factory struct {
 	leadWake chan struct{}
 	// The scaling loop (scaling.go): scaleWake has it look again; holds
 	// are the roles it holds back now; fails the roles' start failures;
-	// lastDemand when something last waited for a role; lineAt when a task
-	// joined a role's line (role/task); msgWait the messages waiting for a
+	// lastDemand when something last waited for a role; lineAt when a
+	// task's stage asked for a copy of a role (role/task, line.go); msgWait the messages waiting for a
 	// free copy, by role. Guarded by mu.
 	scaleWake  chan struct{}
 	holds      map[string]ScaleHold
@@ -369,7 +362,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f := &Factory{ID: opt.ID, Name: opt.Name, Project: opt.Project, opt: opt,
 		dir: filepath.Join(opt.Project, ".rig-roll"), items: map[string]*Item{},
 		wake: make(chan struct{}, 1), closed: make(chan struct{}),
-		busy: map[string]string{}, ending: map[string]string{}, checkStop: map[string]func(){}, lines: map[string][]string{},
+		busy: map[string]string{}, ending: map[string]string{}, checkStop: map[string]func(){},
 		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, holdGone: map[string]time.Time{}, fails: map[string]*startFail{},
 		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}, tests: testHubs{hubs: map[string]*testhub.Hub{}, starting: map[string]bool{}}}
 	f.free = sync.NewCond(&f.mu)
@@ -435,7 +428,6 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.tidyWork()
 	f.resumeRuns()
 	f.freshenWaits()
-	f.sweepStuck()
 	f.dropOrphanTurns()
 	f.watchOnce()
 	f.offerFolds()
