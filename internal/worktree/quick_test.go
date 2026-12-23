@@ -25,6 +25,8 @@ func answers(project, dir string, names []string) map[string]string {
 	a["Current"] = fmt.Sprint(cur, err == nil)
 	all, err := trees(dir)
 	a["trees"] = fmt.Sprint(all, err == nil)
+	made, err := Branches(dir)
+	a["Branches"] = fmt.Sprint(made, err == nil)
 	if len(names) > 0 {
 		look, err := Look(dir, filepath.Join(dir, ".rig-roll"))
 		a["Look"] = fmt.Sprint(look.Branch, " ", look.Head, " ", len(look.Files), err == nil)
@@ -33,8 +35,6 @@ func answers(project, dir string, names []string) map[string]string {
 		id, err := Head(dir, n)
 		a["Head "+n] = fmt.Sprint(id, err == nil)
 		a["branchExists "+n] = fmt.Sprint(branchExists(dir, n))
-		a["checkBranch "+n] = fmt.Sprint(checkBranch(dir, n) == nil)
-		a["checkedOutAt "+n] = checkedOutAt(dir, n)
 	}
 	return a
 }
@@ -74,9 +74,23 @@ func TestAnswersWithoutGitAreGits(t *testing.T) {
 	// as a way to a commit.
 	names := []string{"main", "rig-roll/T-1-x", "nope", "HEAD", "refs/heads/main", "heads/main", "v1", "v2", "tags/v1",
 		"main~0", "main@{0}", "", "-x", "main..v1", "main.lock", "rig-roll", "rig-roll/", "./main", "../main",
-		id, id[:7], "x-0-g" + id[:7], "rig-roll/T-1-g" + id[:7], "MERGE_HEAD", "config", "objects", "bisect/x",
-		"a.", "a..b", "a/.b", ".a", "a.lock/b", "a//b", "/a", "a/", "a/-b", "@", "a@{1}", "@{-1}", "a b", "a~", "a^", "a:b", "a?", "a*",
-		"a[", "a\\b", "a\tb", "ü", "fix#1", "a/b.c-d_e", "refs/heads/x", "rig-roll/T-12-fix-the-thing", "rig-roll/saved-1798062136-2"}
+		id, id[:7], "x-0-g" + id[:7], "rig-roll/T-1-g" + id[:7], "MERGE_HEAD", "config", "objects", "bisect/x"}
+
+	// A name is taken for a branch's without git only when git takes it.
+	for _, n := range append(slices.Clone(names), "a.", "a..b", "a/.b", ".a", "a.lock/b", "a//b", "/a", "a/", "a/-b", "@", "a@{1}", "@{-1}",
+		"a b", "a~", "a^", "a:b", "a?", "a*", "a[", "a\\b", "a\tb", "ü", "fix#1", "a/b.c-d_e", "refs/heads/x", "rig-roll/T-12-fix-the-thing") {
+		quick = false
+		said := checkBranch(project, n)
+		quick = true
+		if read := checkBranch(project, n); (read == nil) != (said == nil) {
+			t.Errorf("the branch name %q: without git %v, and git says %v", n, read, said)
+		}
+	}
+	for _, n := range []string{"main", "rig-roll/T-12-fix-the-thing", "rig-roll/saved-1798062136-2"} {
+		if !plainBranch(n) {
+			t.Errorf("git would be asked whether %q is a branch name", n)
+		}
+	}
 
 	// The plain cases are read without git, or the comparison shows nothing.
 	for _, d := range []string{project, work, task, unborn} {
@@ -128,6 +142,8 @@ func TestAnswersWithoutGitAreGits(t *testing.T) {
 	sameAsGit(t, "on no branch", project, project, "HEAD")
 	run(t, project, "checkout", "-q", "-b", "fix#1")
 	sameAsGit(t, "on a branch with a sign in its name", project, project, "HEAD")
+	run(t, project, "checkout", "-q", "--orphan", "newborn")
+	sameAsGit(t, "on a branch without a commit", project, project, "HEAD")
 	run(t, project, "checkout", "-q", "main")
 	write(t, filepath.Join(task, "README.md"), "theirs\n")
 	run(t, task, "commit", "-q", "-am", "theirs")
@@ -177,9 +193,9 @@ func TestWorktreeRecordsAreReadAsGitDoes(t *testing.T) {
 	records := filepath.Join(project, ".git", "worktrees")
 	same := func(what string) {
 		t.Helper()
-		for _, d := range []string{project, work, one} {
-			sameAsGit(t, what, project, d, "main", "rig-roll/T-1-x", "rig-roll/T-2-y", "alias")
-		}
+		sameAsGit(t, what, project, project)
+		sameAsGit(t, what, project, work)
+		sameAsGit(t, what, project, one, "rig-roll/T-1-x", "alias")
 	}
 	p, _ := placeOf(one)
 	if all, ok := p.trees(); !ok || len(all) != 4 || all[0].branch != "main" {
@@ -251,6 +267,56 @@ func TestWorktreeRecordsAreReadAsGitDoes(t *testing.T) {
 	}
 	same("a record without its gitdir file")
 	pruneAgrees(t, "a record without its gitdir file", project, true)
+}
+
+func TestBranchesAreListedInOneStartOfGit(t *testing.T) {
+	project, _ := newFactory(t)
+	if p, _ := placeOf(project); true {
+		if any, ok := p.refsUnder(headsPrefix + "rig-roll/"); any || !ok {
+			t.Errorf("a project without branches of rig-roll's: any %v, sure %v", any, ok)
+		}
+	}
+	run(t, project, "branch", "rig-roll/T-1-merged")
+	run(t, project, "checkout", "-q", "-b", "rig-roll/T-2-ahead")
+	run(t, project, "commit", "-q", "--allow-empty", "-m", "more")
+	run(t, project, "checkout", "-q", "main")
+	for _, packed := range []bool{false, true} {
+		all, err := Branches(project)
+		if err != nil || len(all) != 2 || !all[0].Merged || all[1].Merged {
+			t.Errorf("packed %v: got %+v, %v; want T-1 merged and T-2 not", packed, all, err)
+		}
+		sameAsGit(t, fmt.Sprint("two branches, packed ", packed), project, project)
+		run(t, project, "pack-refs", "--all")
+	}
+	if noAheadBehind.Load() {
+		t.Error("this git was taken for one that cannot count ahead and behind")
+	}
+}
+
+func TestIdentityFillsInOnlyWhatIsNotSet(t *testing.T) {
+	project := newRepo(t)
+	name, email := []string{"-c", "user.name=" + authorName}, []string{"-c", "user.email=" + authorEmail}
+	unset := func(key string) { gitRaw(project, "config", "--unset-all", key) }
+	check := func(what string, want []string) {
+		t.Helper()
+		if got := identity(project); !slices.Equal(got, want) {
+			t.Errorf("%s: identity gives %q, want %q", what, got, want)
+		}
+	}
+	check("both set", nil)
+	run(t, project, "config", "user.name", "")
+	check("an empty name", name)
+	unset("user.name")
+	check("no name", name)
+	unset("user.email")
+	check("neither", append(slices.Clone(name), email...))
+	run(t, project, "config", "--global", "user.email", "owner@example.com")
+	check("the email set for the user", name)
+	run(t, project, "config", "user.email", "")
+	check("the email emptied in the project", append(slices.Clone(name), email...))
+	run(t, project, "config", "user.name", "First Last")
+	run(t, project, "config", "username.x", "not it")
+	check("a name of two words", email)
 }
 
 func TestExcludeFindsTheSharedFolderEitherWay(t *testing.T) {

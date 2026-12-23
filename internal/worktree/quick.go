@@ -171,6 +171,29 @@ func (p place) ref(name string) (id string, found, ok bool) {
 	return "", false, false
 }
 
+// refsUnder reports whether the repository has a ref whose full name starts
+// with prefix, which names a folder of refs and ends in "/".
+func (p place) refsUnder(prefix string) (any, ok bool) {
+	if !plain(strings.TrimSuffix(prefix, "/")) {
+		return false, false
+	}
+	err := filepath.WalkDir(filepath.Join(p.common, filepath.FromSlash(prefix)), func(_ string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			any = true
+			return filepath.SkipAll
+		}
+		return err
+	})
+	if any || err != nil && !errors.Is(err, os.ErrNotExist) {
+		return any, any
+	}
+	packed, err := os.ReadFile(filepath.Join(p.common, "packed-refs"))
+	if err != nil {
+		return false, errors.Is(err, os.ErrNotExist)
+	}
+	return strings.Contains(string(packed), " "+prefix), true
+}
+
 // find reads the ref git means by name, a full name or a short one: the
 // first of git's places that has it.
 func (p place) find(name string) (full, id string, found, ok bool) {

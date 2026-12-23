@@ -374,11 +374,19 @@ func Start(work, branch, from string) error {
 // identity returns -c options naming rig-roll as the author when the
 // repository has no user name or email configured.
 func identity(dir string) []string {
+	// Each setting comes as its name, a line break, its value and a zero
+	// byte; of a name set in several files the last one counts.
+	out, _ := git(dir, "config", "-z", "--get-regexp", "^user\\.(name|email)$")
+	set := map[string]string{}
+	for _, entry := range strings.Split(out, "\x00") {
+		name, value, _ := strings.Cut(entry, "\n")
+		set[name] = trim(value)
+	}
 	var args []string
-	if out, err := git(dir, "config", "user.name"); err != nil || trim(out) == "" {
+	if set["user.name"] == "" {
 		args = append(args, "-c", "user.name="+authorName)
 	}
-	if out, err := git(dir, "config", "user.email"); err != nil || trim(out) == "" {
+	if set["user.email"] == "" {
 		args = append(args, "-c", "user.email="+authorEmail)
 	}
 	return args
