@@ -3409,13 +3409,16 @@ function scaleHelp(f) {
 function numOr(n) { return isNaN(n) ? -1 : n; }
 // cfgInput is a Factory config field with its own Save. num makes it a
 // number field (numField): label, min, max, step, buttons.
+// atOnceOf is what "Tasks started at once" sends: a number, or the text as
+// typed (empty: rig-roll decides), so the server can refuse a wrong one.
+function atOnceOf(v) { const s = String(v).trim(); return /^\d+$/.test(s) ? Number(s) : s; }
 function cfgInput(id, val, key, ph, num) {
   const cur = S[key] !== null && S[key] !== undefined ? S[key] : val;
   return h('div', { style: 'flex: 1 1 200px; display: flex; align-items: center; gap: 8px' },
     num ? numField(Object.assign({ id, value: cur, placeholder: ph || '', size: 36, width: num.buttons === false ? null : '88px', onSet: (v) => { S[key] = v; render(); } }, num))
       : h('input', { id, value: cur, oninput: (ev) => { S[key] = ev.target.value; }, placeholder: ph || '', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }),
     num && num.buttons !== false ? h('span', { style: 'flex: 1' }) : null,
-    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null && S[key] !== undefined ? S[key] : val; patchConfig(({ cfgName: { name: v }, cfgCheck: { check: v }, cfgLimit: { spendLimit: parseFloat(v) || 0 }, cfgSlow: { slowAtPercent: numOr(parseInt(v, 10)) }, cfgRetro: { retroEvery: numOr(parseInt(v, 10)) } })[key] || { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
+    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null && S[key] !== undefined ? S[key] : val; patchConfig(({ cfgName: { name: v }, cfgCheck: { check: v }, cfgLimit: { spendLimit: parseFloat(v) || 0 }, cfgSlow: { slowAtPercent: numOr(parseInt(v, 10)) }, cfgRetro: { retroEvery: numOr(parseInt(v, 10)) }, cfgAtOnce: { tasksAtOnce: atOnceOf(v) } })[key] || { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
 }
 // limitFields are the two money limits that hold scaling back, each as
 // [id, label, field, what it does], for Factory config. The team cap and
@@ -3456,6 +3459,8 @@ function setFactory(f) {
       row('Check command', input('cfg-check', f.check || '', 'cfgCheck', 'go test ./... && go vet ./...'), 'cfg-check'),
       row('', 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.'),
       limitFields(f).map((x) => [row(x[1], x[2], x[0]), row('', x[3])]),
+      row('Tasks started at once', input('cfg-atonce', f.tasksAtOnce ? String(f.tasksAtOnce) : '', 'cfgAtOnce', 'rig-roll decides'), 'cfg-atonce'),
+      row('', 'A whole number, 1 or more. Empty means rig-roll decides, from the highest number of copies of the members that build. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : ' This folder has no git, so it is always one.')),
       row('', 'The Scaling switch, the team cap and the idle stop are in Settings, Scaling. Each seat\'s copies are in Settings, Members.'),
       row('Auto mode', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-auto', checked: !!f.auto, onchange: (ev) => patchConfig({ auto: ev.target.checked }) }), 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck)')),
       row('Small route', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-route', checked: !!f.route, onchange: (ev) => patchConfig({ route: ev.target.checked }) }), 'The Lead may send small work straight to the builder and the check')),

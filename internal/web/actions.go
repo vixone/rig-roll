@@ -430,7 +430,7 @@ func init() {
 
 		// --- the team's settings ---
 		{Name: "settings.set", Tool: "team_settings", Verb: "set", Route: "PATCH /api/f/{id}/config",
-			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route, how often a retro comes",
+			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route, how often a retro comes, how many tasks are started at once",
 			run: func(c *actCtx) (string, error) {
 				p := c.a.ConfigPatch
 				if p.SpendLimit != nil || p.SlowAtPercent != nil {
@@ -925,6 +925,14 @@ func patched(c *actCtx) []string {
 	return out
 }
 
+// atOnce is the limit on tasks started at once as team_settings takes it.
+func atOnce(sum factory.Summary) any {
+	if sum.TasksAtOnce == 0 {
+		return "auto"
+	}
+	return sum.TasksAtOnce
+}
+
 func configFields(p factory.ConfigPatch) []string {
 	var out []string
 	if p.Name != nil {
@@ -944,6 +952,13 @@ func configFields(p factory.ConfigPatch) []string {
 	}
 	if p.RetroEvery != nil {
 		out = append(out, fmt.Sprintf("retro after %d merged tasks", *p.RetroEvery))
+	}
+	if n, given, _ := p.TasksLimit(); given {
+		s := "tasks started at once: rig-roll decides"
+		if n != nil {
+			s = fmt.Sprintf("tasks started at once %d", *n)
+		}
+		out = append(out, s)
 	}
 	if p.Route != nil {
 		out = append(out, fmt.Sprintf("small route %v", *p.Route))
@@ -1228,7 +1243,7 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 	}
 	if want("settings") {
 		settings := map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
-			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "retroEvery": sum.RetroEvery, "leadMayWithoutAsking": askList(f),
+			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "retroEvery": sum.RetroEvery, "tasksAtOnce": atOnce(sum), "leadMayWithoutAsking": askList(f),
 			"modelFallbacks": sum.Fallbacks}
 		if lines := shortIgnored(sum); len(lines) != 0 {
 			settings["ignored"] = lines

@@ -90,7 +90,8 @@ func (f *Factory) openTasks() int {
 
 // The limit on new tasks (T-111). The limit seats are the slotsRoles: the
 // seats whose copies set how many tasks run at once. A new task starts only
-// while fewer tasks than the limit seats' highest (slots) have started and
+// while fewer tasks than the limit seats' highest, or than the owner's
+// own number when it is set in Settings (slots), have started and
 // not yet got past the limit seats' last stage, and while no later seat has
 // more than twice its highest waiting for it or at work on it. So an idle
 // Builder takes the next task while others wait for the Reviewer or the
