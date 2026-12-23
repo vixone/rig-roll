@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"rigroll/internal/factory"
@@ -334,16 +333,6 @@ func (s *Server) recheck(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]string{})
 }
 
-func (s *Server) results(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	// ?limit=N gives the newest N rows; none, 0 or a bad value gives them all.
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	reply(w, 200, f.ResultsPage(limit))
-}
-
 // retroNow is "Retro now" on the Analytics page: the Lead's next retro, at once.
 func (s *Server) retroNow(w http.ResponseWriter, r *http.Request) {
 	f := s.fac(w, r)
@@ -356,40 +345,6 @@ func (s *Server) retroNow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, 200, map[string]string{"text": text})
-}
-
-// decisionLog is the team's decisions log for the page: ?q= words, ?limit=
-// the newest N matches (none or 0: all), with the totals.
-func (s *Server) decisionLog(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	p, err := f.LogSearch(factory.LogQuery{Words: r.URL.Query().Get("q"), Limit: max(limit, 0)})
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err)
-		return
-	}
-	reply(w, 200, p)
-}
-
-// decisionLogAdd is the owner's add to the decisions log.
-func (s *Server) decisionLogAdd(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	var in struct{ Kind, Title, Why, Task, Replaces string }
-	if !read(w, r, &in) {
-		return
-	}
-	e, err := f.LogAdd("owner", factory.LogIn{Kind: in.Kind, Title: in.Title, Why: in.Why, Task: in.Task, Replaces: in.Replaces})
-	if err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	reply(w, 200, e)
 }
 
 // deref is the list behind p, or none.

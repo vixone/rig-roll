@@ -237,7 +237,7 @@ func (f *Factory) addNote(member string, note Note, others bool) (Note, error) {
 	defer f.notesMu.Unlock()
 	ns := f.Notes(member)
 	if !note.Rule && plainNotes(ns) >= notesMax {
-		return Note{}, errors.New("This member already has 100 notes, not counting the owner's rules. Remove some (note_remove, or team_notes for another member), or delete some in Settings, Notes.")
+		return Note{}, errors.New("This member already has 100 notes, not counting the owner's rules. Remove some (note_remove, or team_notes for another member).")
 	}
 	n := 1
 	for _, x := range ns {

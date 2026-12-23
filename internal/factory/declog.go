@@ -18,8 +18,8 @@ import (
 // The decisions log: one per team, in .rig-roll/decisions.jsonl, one JSON
 // object per line, appended only (hub design, section 9, "The decisions
 // log"). Every member reads it with log_search; the Lead writes with
-// log_add; the owner adds and reads on the page. Entries imported from
-// the old mission store keep their source.
+// log_add, and a No to a retro proposal goes in as the owner's. There is no
+// page for it. Entries imported from the old mission store keep their source.
 
 // LogEntry is one entry of the decisions log.
 type LogEntry struct {

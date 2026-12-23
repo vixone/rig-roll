@@ -71,8 +71,8 @@ it again before the next install, not after.
   the files and their diffs. Then answer.
 - When the Lead proposes splitting a request, approve the split, or say
   which part comes first.
-- Look at **Results** (settings → Results) after five or so tasks:
-  time, cost, stage visits, check and merge for each.
+- Look at **Analytics** after five or so tasks: the time and the spend, per
+  seat and per task.
 - If the factory cannot carry a feature (stuck, poor results, the same
   review failing again and again), record it as a `[finding]` on
   `mission-vuhq` with what went wrong. That feature may go back to a Claude

@@ -130,8 +130,8 @@ func writeNotes(project string) error {
 }
 
 // writeLog fills a new project's decisions log with 200 entries, a day
-// apart, so the Decisions log page has pages to show: a few imported with
-// a source, one replaced by a later one, a long one to wrap, one with HTML in it.
+// apart, so log_search has something to find: a few imported with a source,
+// one replaced by a later one, a long one to wrap, one with HTML in it.
 func writeLog(project string) error {
 	var b bytes.Buffer
 	start := time.Now().UTC().Add(-200 * 24 * time.Hour).Truncate(time.Hour)

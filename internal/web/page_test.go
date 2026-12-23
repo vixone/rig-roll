@@ -508,49 +508,6 @@ function h(tag, props, ...kids) {
 }
 `
 
-func TestResultsShowOneLinePerTaskAndOpenOnClick(t *testing.T) {
-	src := pageScript(t)
-	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "resCols") + fn(t, src, "setResults") + `
-const matchMedia = () => ({ matches: false });
-const calls = [];
-function api(m, p) { calls.push(p); return new Promise(() => {}); }
-function render() {} function toast() {} function icon() { return ""; } const I = {};
-const S = { fid: 'f', results: null, resOpen: {} };
-setResults();
-const st = [{ stage: 'build', member: 'builder', model: 'anthropic/opus', seconds: 60 }];
-S.results = { fid: 'f', limit: 20, total: 25, totals: { tasks: 25, merged: 10, checked: 4, passed: 3, seconds: 2500, cost: 5 }, rows: [
-  { id: 'T-9', title: 'A very long title', result: { route: 'full', seconds: 60, cost: 1, check: 'passed', merged: true, stages: st } },
-  { id: 'T-8', title: 'Second', result: { seconds: 5, cost: 0, check: 'none', merged: false, stages: [{ stage: 'review', member: 'reviewer', model: '', seconds: 3 }] } },
-  { id: 'T-7', title: 'No stages', result: { seconds: 5, cost: 0, check: 'none', merged: false } }] };
-S.resOpen = { 'T-9': true, 'T-7': true }; S.resultsLoading = false;
-const out = setResults();
-console.log(calls.join(',') + '\n' + out + '\n' + moreLabel(3));
-`
-	got := node(t, js)
-	lines := strings.SplitN(got, "\n", 3)
-	if lines[0] != "/api/f/f/results?limit=20" {
-		t.Fatalf("asked for %q", lines[0])
-	}
-	out := lines[1]
-	for _, want := range []string{
-		"<th>Task</th>", "10 of 25", "3 of 4", "$0.20", // tiles over every task
-		`aria-expanded="true"`, `aria-expanded="false"`, "build · builder · opus · 1m 0s",
-		"No stages were recorded.", "Show 20 more (22 left)",
-	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("results lack %q:\n%s", want, out)
-		}
-	}
-	for _, not := range []string{"Stages, member and model", "review · reviewer"} {
-		if strings.Contains(out, not) {
-			t.Errorf("results show %q", not)
-		}
-	}
-	if lines[2] != "Show the last 3" {
-		t.Errorf("more label: %q", lines[2])
-	}
-}
-
 func TestNotesAreNewestFirst(t *testing.T) {
 	src := pageScript(t)
 	js := fn(t, src, "notesNewestFirst") + `
@@ -559,6 +516,37 @@ console.log(notesNewestFirst(list).map((n) => n.id).join(' ') + ' | ' + list.map
 `
 	if got := node(t, js); got != "N-3 N-2 N-1 | N-1 N-2 N-3" {
 		t.Fatalf("notes: %s", got)
+	}
+}
+
+// The Notes page shows the owner's rules, then the rules the member asks
+// for. Its plain notes are its own: they are not on the page.
+func TestTheNotesPageShowsRulesAndProposedRulesOnly(t *testing.T) {
+	src := pageScript(t)
+	js := tagJS + fn(t, src, "notesNewestFirst") + fn(t, src, "setNotes") + `
+function icon() { return ''; } const I = {};
+const S = { fid: 'f', notes: { builder: [
+  { id: 'N-1', at: '2026-01-01T00:00:00Z', text: 'never push', rule: true },
+  { id: 'N-2', at: '2026-01-02T00:00:00Z', text: 'the port is 80' },
+  { id: 'N-3', at: '2026-01-03T00:00:00Z', text: 'always vet', proposed: true },
+  { id: 'N-4', at: '2026-01-04T00:00:00Z', text: 'until then', until: 'T-9' }] } };
+const mem = { name: 'builder', displayName: 'Builder' };
+console.log(setNotes(mem));
+S.notes.builder = [S.notes.builder[1]];
+console.log(setNotes(mem));
+`
+	page, empty, _ := strings.Cut(node(t, js), "\n")
+	rule, asked := strings.Index(page, "never push"), strings.Index(page, "always vet")
+	if rule < 0 || asked < rule || strings.Count(page, "Proposed as a rule") != 1 {
+		t.Errorf("the rule and then the proposed one are not there:\n%s", page)
+	}
+	for _, no := range []string{"the port is 80", "until then", "No rules yet."} {
+		if strings.Contains(page, no) {
+			t.Errorf("the page shows %q:\n%s", no, page)
+		}
+	}
+	if !strings.Contains(empty, "No rules yet.") || strings.Contains(empty, "the port is 80") {
+		t.Errorf("a member with plain notes only:\n%s", empty)
 	}
 }
 
@@ -571,25 +559,6 @@ func TestSettingsWindowScrollsInside(t *testing.T) {
 	}
 	if strings.Contains(src, "min-height: 520px") {
 		t.Error("the settings window still grows with its content")
-	}
-}
-
-func TestFailedResultsAreNotAskedForAgainOnEachDraw(t *testing.T) {
-	src := pageScript(t)
-	js := tagJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "loadResults") + fn(t, src, "moreLabel") + fn(t, src, "resCols") + fn(t, src, "setResults") + `
-const matchMedia = () => ({ matches: false });
-const calls = [], toasts = [];
-let draws = 0;
-function api(m, p) { calls.push(p); return Promise.reject(new Error('The hub is not answering.')); }
-function render() { if (++draws < 5) setResults(); }
-function toast(m) { toasts.push(m); } function icon() { return ''; } const I = {};
-const S = { fid: 'f', results: null, resOpen: {} };
-setResults();
-setTimeout(() => console.log(calls.length + ' ' + toasts.length + ' ' + setResults()), 50);
-`
-	got := node(t, js)
-	if !strings.HasPrefix(got, "1 1 ") || !strings.Contains(got, "Could not load results.") {
-		t.Fatalf("got %s", got)
 	}
 }
 

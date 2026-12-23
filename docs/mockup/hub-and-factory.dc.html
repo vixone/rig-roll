@@ -1204,40 +1204,6 @@ Stop
 </sc-if>
 </sc-if>
 
-<sc-if value="{{ setResults }}" hint-placeholder-val="{{ false }}">
-<!-- Six tiles over every task, then one line per task, newest first, 20 at a time. The header row stays while the content scrolls; a click opens a task's stages. Criteria met and Sent back (T-140) are empty for a task from before them; a window under 1040 px hides the two, and the opened task repeats them. -->
-<div style="display: flex; flex-direction: column; gap: 14px">
-<div style="display: flex; gap: 10px; flex-wrap: wrap">
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Tasks</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">23</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Merged</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">19 of 23</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Check passed</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">20 of 22</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Average time</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">38m 12s</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Average cost</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">$1.84</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Total cost</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">$42.32</span></div>
-</div>
-<div style="border: 1px solid #232C3D; border-radius: 10px; background: #101622">
-<table style="width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px">
-<thead><tr>
-<th style="position: sticky; top: 0; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; border-top-left-radius: 9px">Task</th>
-<th style="position: sticky; top: 0; width: 46px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Route</th>
-<th style="position: sticky; top: 0; width: 56px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Time</th>
-<th style="position: sticky; top: 0; width: 52px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Cost</th>
-<th style="position: sticky; top: 0; width: 46px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Check</th>
-<th style="position: sticky; top: 0; width: 72px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap">Criteria met</th>
-<th style="position: sticky; top: 0; width: 58px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap">Sent back</th>
-<th style="position: sticky; top: 0; width: 48px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; border-top-right-radius: 9px">Merged</th>
-</tr></thead>
-<tbody style="font-family: 'JetBrains Mono', monospace">
-<tr style="background: #161D2B"><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9AA6BA">T-23</span> <span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px">Settings window: fixed size, scroll inside</span></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">full</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">41m 3s</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">$2.10</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; color: #4ADE80">passed</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">3/3</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">1</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">yes</td></tr>
-<tr><td colspan="8" style="padding: 8px 10px 12px 30px; border-bottom: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; line-height: 1.6">Criteria met 3/3 · Sent back 1<br>understand · analyst · opus · 6m 2s<br>build · builder · opus · 28m 40s<br>review · reviewer · gpt-5 · 6m 21s</td></tr>
-<tr><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9AA6BA">T-22</span> <span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px">Let the Lead reorder the queue of tasks</span></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">full</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">55m 9s</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">$2.64</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; color: #4ADE80">passed</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D"></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D"></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">yes</td></tr>
-</tbody>
-</table>
-</div>
-<button class="hv" style="align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px">Show the last 3</button>
-</div>
-</sc-if>
-
 <sc-if value="{{ setKeys }}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622">
 <sc-for list="{{ keyRows }}" as="kr" hint-placeholder-count="6">
@@ -1741,7 +1707,6 @@ factory: ['Factory config', 'Set when the factory was launched.'],
 models: ['Team models', 'Which model each member of ' + fac.name + ' runs on.'],
 notes: [role.name + ' notes', 'Short notes this member keeps for itself. They survive restarts and new contexts.'],
 scale: ['Team size', 'How many copies each member runs, and every start, stop, fixed number and hold with its reason, newest first.'],
-results: ['Results', 'Every task that ended, newest first. Click a task to see which stages ran on which model.'],
 keys: ['Hotkeys', 'They work when you are not typing in a box. In this mockup, click the page once first.']
 }[page] || ['', ''];
 const TOOLS = [
@@ -2077,8 +2042,8 @@ notes: notes.map((n) => ({ id: n.id, title: n.title, lines: n.lines.map((t) => (
 remove: () => this.setState((s) => ({ notesGone: Object.assign({}, s.notesGone, { [mk + ':' + n.id]: true }) })) })),
 notesEmpty: notes.length === 0,
 closeSettings: () => this.setState({ settings: null }),
-setAgent: page === 'agent', setPrompt: page === 'prompt', setTools: page === 'tools', setFactory: page === 'factory', setKeys: page === 'keys', setResults: page === 'results', setScale: page === 'scale',
-navItems: [['h', 'Member: ' + role.name], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['scale', 'Team size'], ['results', 'Results'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']].map((n) => ({
+setAgent: page === 'agent', setPrompt: page === 'prompt', setTools: page === 'tools', setFactory: page === 'factory', setKeys: page === 'keys', setScale: page === 'scale',
+navItems: [['h', 'Member: ' + role.name], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['scale', 'Team size'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']].map((n) => ({
 isHead: n[0] === 'h', isItem: n[0] !== 'h', label: n[1], active: n[0] === page,
 border: n[0] === page ? '#4A5870' : 'transparent', bg: n[0] === page ? '#1B2435' : '#101622', color: n[0] === page ? '#E6EBF4' : '#C3CCDA',
 pick: () => this.setState({ settings: n[0] })

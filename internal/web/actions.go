@@ -194,10 +194,9 @@ func init() {
 		{Name: "member.item_update", Tool: "item_update", Member: true, Say: "change an item's summary"},
 		{Name: "member.tools", Tool: "tools", Member: true, Say: "tell rig-roll which tools a Pi has"},
 		{Name: "member.limit_seen", Tool: "limit_seen", Member: true, Say: "tell rig-roll how much of its model's usage limit is used"},
-		// The decisions log: every member searches it, the Lead and the
-		// owner add.
+		// The decisions log: every member searches it, the Lead adds.
 		{Name: "log.search", Tool: "log_search", Member: true, Read: true, Say: "search the team's decisions log"},
-		{Name: "log.add", Tool: "log_add", Route: "POST /api/f/{id}/log", Say: "add a decision or a finding to the team's decisions log"},
+		{Name: "log.add", Tool: "log_add", Say: "add a decision or a finding to the team's decisions log"},
 
 		// --- extra tools, only for roles whose spec asks (x-rig-roll extras) ---
 		{Name: "member.testhub", Tool: "testhub", Member: true, Say: "start or stop a test copy of rig-roll"},

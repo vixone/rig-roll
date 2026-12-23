@@ -390,7 +390,7 @@ func TestAFullListTakesARule(t *testing.T) {
 	f.RetroNow()
 	retroEntries(t, f, 1)
 	putNotes(t, f, "builder", 100)
-	if _, err := f.AddNote("builder", "one more"); err == nil || !strings.Contains(err.Error(), "not counting the owner's rules") || !strings.Contains(err.Error(), "delete some in Settings, Notes") {
+	if _, err := f.AddNote("builder", "one more"); err == nil || !strings.Contains(err.Error(), "not counting the owner's rules") || !strings.Contains(err.Error(), "note_remove") {
 		t.Fatalf("a note too many: %v", err)
 	}
 	if err := f.Answer(retroCards(f)[0].ID, "yes", ""); err != nil {
