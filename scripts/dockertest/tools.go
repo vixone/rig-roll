@@ -43,10 +43,10 @@ test "$(command -v pi)" = /usr/local/bin/pi
 test "$(command -v rig-roll)" = /usr/local/bin/rig-roll
 pi --version`
 
-// asMember runs a script with the environment of the Lead's Pi.
+// asMember runs a script with the environment of the Analyst's Pi.
 func (t *try) asMember(script string) (string, error) {
 	return t.compose("exec", "-T", "rig-roll", "sh", "-c",
-		`p=$(grep -lzx 'RIGROLL_ROLE=lead' /proc/[0-9]*/environ 2>/dev/null | head -n 1); test -n "$p" && xargs -0 sh -c 'exec env -i "$@" sh -ec "$0"' "$1" < "$p"`,
+		`p=$(grep -lzx 'RIGROLL_ROLE=analyst' /proc/[0-9]*/environ 2>/dev/null | head -n 1); test -n "$p" && xargs -0 sh -c 'exec env -i "$@" sh -ec "$0"' "$1" < "$p"`,
 		"sh", script)
 }
 
@@ -73,7 +73,7 @@ func (t *try) kept(work string, dev bool) error {
 	if err != nil {
 		return err
 	}
-	if err := t.tell(fid, "lead", "Hello", "Done: Hello"); err != nil {
+	if err := t.tell(fid, "analyst", "Hello", "Done: Hello"); err != nil {
 		return err
 	}
 	if out, err := t.asMember(install); err != nil {
@@ -105,7 +105,7 @@ func (t *try) kept(work string, dev bool) error {
 	if err := t.waitFor(mark, time.Minute); err != nil {
 		return fmt.Errorf("the new image's rig-roll is not the one that runs: %w", err)
 	}
-	if err := t.tell(fid, "lead", "Again", "Done: Again"); err != nil {
+	if err := t.tell(fid, "analyst", "Again", "Done: Again"); err != nil {
 		return err
 	}
 	out, err := t.asMember(stillThere)
