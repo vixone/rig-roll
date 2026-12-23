@@ -92,6 +92,11 @@ func (f *Factory) mergedCount() int {
 			n++
 		}
 	}
+	for _, id := range f.st.MergedOld {
+		if f.items[id] == nil {
+			n++
+		}
+	}
 	return n
 }
 

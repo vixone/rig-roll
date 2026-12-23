@@ -35,7 +35,7 @@ func (f *Factory) AddNoteWith(member, text, until string, propose bool) (Note, e
 	until = strings.ToUpper(strings.TrimSpace(until))
 	if until != "" {
 		f.mu.Lock()
-		it := f.items[until]
+		it := f.find(until)
 		var err error
 		switch {
 		case it == nil || it.Kind != "conversation":

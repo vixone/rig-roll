@@ -147,6 +147,11 @@ func (x *Index) find(id string) (string, fs.FileInfo, error) {
 			return filepath.Join(x.Dir, e.Name()), info, err
 		}
 	}
+	for _, e := range x.removed() {
+		if id != "" && SessionID(sessionOf(e.Name())) == id {
+			return "", nil, ErrRemoved
+		}
+	}
 	return "", nil, ErrNoConversation
 }
 
