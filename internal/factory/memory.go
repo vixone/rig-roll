@@ -287,14 +287,14 @@ func (f *Factory) addNote(member string, note Note, restart bool) (Note, error) 
 	if note.Text == "" {
 		return Note{}, errors.New("The note is empty.")
 	}
-	if len(note.Text) > 4000 {
+	if len(note.Text) > noteLen {
 		return Note{}, errors.New("A note is at most 4,000 characters. Keep notes short; name files instead of pasting them.")
 	}
 	f.notesMu.Lock()
 	defer f.notesMu.Unlock()
 	ns := f.Notes(member)
-	if len(ns) >= 100 {
-		return Note{}, errors.New("This member already has 100 notes. Remove some with note_remove first.")
+	if !note.Rule && plainNotes(ns) >= notesMax {
+		return Note{}, errors.New("This member already has 100 notes, not counting the owner's rules. Remove some (note_remove, or team_notes for another member), or delete some in Settings, Notes.")
 	}
 	n := 1
 	for _, x := range ns {

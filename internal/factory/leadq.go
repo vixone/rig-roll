@@ -53,6 +53,9 @@ type LeadTurn struct {
 	// it for the Lead in auto mode (cardturn.go): the turn goes once the
 	// card is answered or handed on.
 	Card string `json:"card,omitempty"`
+	// Listed are the notes a retro's turn lists, by member and id, with
+	// each note's sum (cleanup.go).
+	Listed map[string]map[string]string `json:"listed,omitempty"`
 }
 
 // LeadCut is a piece the Lead had been given and not answered when the
@@ -360,6 +363,9 @@ func (f *Factory) leadLoop() {
 		if res.err == errClosed || f.isClosed() {
 			return // the turn stays in the queue and runs after the restart
 		}
+		if turn.Kind == "retro" {
+			f.notesMu.Lock() // before f.mu; until its clean-up is through
+		}
 		f.mu.Lock()
 		f.removeTurn(turn.ID)
 		ch := f.leadWait[turn.ID]
@@ -381,6 +387,7 @@ func (f *Factory) leadLoop() {
 			ch <- res
 		} else if after != nil {
 			after()
+			f.notesMu.Unlock()
 		} else if res.err != nil && lead != nil {
 			f.emit(Event{Kind: "error", Member: lead.Name, Text: "The Lead could not take this message: " + res.err.Error()})
 		}

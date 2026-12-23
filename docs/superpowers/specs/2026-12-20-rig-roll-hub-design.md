@@ -281,6 +281,8 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `logs/agents/<copy>-<year>-<month>.jsonl`, `….stderr.log`: raw Pi output.
 - `hub.lock`: the rig-roll that has the team open (below).
 - `backups/format-<n>-<UTC time>/`: the files before an upgrade (below).
+- `backups/notes-<UTC time>-<retro>/`: all members' notes before a retro's
+  clean-up (8.10).
 - `sessions/`: Pi's `--session-dir`. Session id is `<factory-id>-<member>`.
 - `run/<member>.prompt.md`: the composed text passed to Pi (see 4.5).
 - `tasks/<item-id>/`: the git worktree of one task, removed when the task is
@@ -1667,9 +1669,10 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   retro has one period, all time); the tasks sent back in the period whose
   send-backs so far are more than one; the last retro's proposals, each with
   its figure and the owner's answer; what the owner refused in any earlier
-  retro; and each seat's size and model and the check command.
+  retro; each seat's size and model and the check command; and the notes to
+  clean up (below).
 - **The answer.** One json block: `{"proposals": [{"shows", "change",
-  "figure"}], "last"}`. A change has a `type`: `task` (title, text),
+  "figure"}], "last", "notes"}`. A change has a `type`: `task` (title, text),
   `setting` (`team_size` with role, lowest, highest; `model` with role,
   model; `check` with command) or `rule` (member, text). The first three
   count and a fourth is dropped; no proposal is a valid answer. A proposal
@@ -1690,6 +1693,41 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   ended: its proposals with their cards, and the Lead's words on whether the
   last proposals moved their figure. The Lead judges that from the figures;
   rig-roll does not work it out.
+- **The notes clean-up (T-167; `internal/factory/cleanup.go`).**
+  - The turn lists every member's notes, the Lead's own included: id, date
+    and text, with rules, proposed rules and notes with an end marked. It
+    asks which are still needed and aims at about 10 per member; that is a
+    goal, not a limit. A note is cut at 600 characters and the whole list at
+    80,000. Members take turns with one note each, rules first and then the
+    oldest, so what does not fit is each member's newest notes; the turn says
+    how many, and they stay.
+  - The answer's `notes` is `{"<seat>": {"remove": [ids], "add": [texts]}}`.
+    A note it does not name stays. So do rules and proposed rules, whatever
+    it says, and a note added after the turn was asked for, also one that
+    took the id of a listed note since removed. A member's part that cannot
+    be read, names an id the turn did not list, adds an empty note or one
+    over 4,000 characters, or would leave more than 100 notes changes nothing
+    of that member. Notes that spoil the whole block change no note, and the
+    proposals are still read. The Lead is told at the start of its next turn
+    what was left out; the entry says it too.
+  - rig-roll carries it out at once, with no card. It copies every member's
+    notes to `backups/notes-<UTC time>-<retro>/<seat>.json`, then writes each
+    changed list once. Without a whole copy it changes nothing and says so.
+    The new lists are saved in `state.json` together with the end of the
+    Lead's turn, so a restart halfway ends the same clean-up.
+  - The owner gets one message in the Lead's chat: per member how many notes
+    there were and are, and where the copy is. The retro's entry has the same
+    figures.
+  - No Pi starts again and no stage is cut: a member has its new list from
+    its next fresh session.
+  - **To put notes back**, copy the member's file from the copy over
+    `.rig-roll/notes/<seat>.json`. The hub may go on running; notes the
+    member kept since the clean-up are lost with it.
+  - The copies fall under the backups rule of the tidy-up (task architecture
+    design, §4.2): removed after 90 days, the newest copy of notes
+    always kept, whatever backups of an upgrade are newer.
+  - A member keeps at most 100 notes, rules not counted, so a full list never
+    refuses the owner's Yes on a rule.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 

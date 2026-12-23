@@ -336,7 +336,7 @@ func TestWhatTheRetroIsGiven(t *testing.T) {
 	f.LogAdd("lead", LogIn{Kind: "decision", Title: "Unrelated", Why: "it says No to a retro proposal: nothing"})
 	r := Retro{N: 2, Prev: stamp(45), At: stamp(24), Last: []RetroProposal{{Shows: "Building waits.", Figure: "median time in Waiting, under 10 min", Card: "D-1",
 		Change: RetroChange{Type: "setting", Setting: "team_size", Role: "builder", Lowest: ptr(1), Highest: ptr(3)}}}}
-	p := f.retroPrompt(r, at.Format(time.RFC3339))
+	p := f.retroPrompt(r, at.Format(time.RFC3339), "")
 	now, rest, ok := strings.Cut(p, "## The same figures for the period before")
 	if !ok {
 		t.Fatal(p)
@@ -448,18 +448,17 @@ func TestModelAndCheckAndAYesThatFails(t *testing.T) {
 	if model != "fake/other" || f.Config().Check != "go vet ./...\ngo test ./..." {
 		t.Fatalf("model %s, check %q", model, f.Config().Check)
 	}
-	for i := 0; i < 100; i++ { // full: the rule cannot be kept
-		if _, err := f.AddNote("builder", fmt.Sprintf("note %d", i)); err != nil {
-			t.Fatal(err)
-		}
+	// A folder in the way of the notes: the rule cannot be kept.
+	if err := os.MkdirAll(f.notesPath("builder"), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	if err := f.Answer(cards[2].ID, "yes", ""); err == nil || !strings.Contains(err.Error(), "100 notes") || !strings.HasSuffix(err.Error(), "The card stays open.") {
-		t.Fatalf("a rule too many: %v", err)
+	if err := f.Answer(cards[2].ID, "yes", ""); err == nil || !strings.HasSuffix(err.Error(), "The card stays open.") {
+		t.Fatalf("a rule that could not be kept: %v", err)
 	}
 	if open := retroCards(f); len(open) != 1 || open[0].ID != cards[2].ID {
 		t.Fatalf("open %+v", open)
 	}
-	f.RemoveNote("builder", "N-1")
+	os.Remove(f.notesPath("builder"))
 	if err := f.Answer(cards[2].ID, "yes", ""); err != nil {
 		t.Fatalf("again: %v", err)
 	}
