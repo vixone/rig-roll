@@ -356,8 +356,8 @@ Models
 </button>
 </sc-if>
 <div style="display: flex; gap: 4px; flex-wrap: wrap">
-<sc-for list="{{ filters }}" as="fl" hint-placeholder-count="4">
-<button class="hv" onClick="{{ fl.pick }}" aria-pressed="{{ fl.active }}" style="height: 30px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid {{ fl.border }}; background: {{ fl.bg }}; color: {{ fl.color }}">{{ fl.label }}</button>
+<sc-for list="{{ filters }}" as="fl" hint-placeholder-count="5">
+<button class="hv" onClick="{{ fl.pick }}" aria-pressed="{{ fl.active }}" style="height: 30px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid {{ fl.border }}; background: {{ fl.bg }}; color: {{ fl.color }}">{{ fl.label }}</button>
 </sc-for>
 </div>
 </div>
@@ -373,7 +373,7 @@ Models
 </button>
 </sc-for>
 <sc-if value="{{ listEmpty }}" hint-placeholder-val="{{ false }}">
-<p style="margin: 12px 8px; color: #9AA6BA; font-size: 13px">Nothing here yet. Ask {{ memberName }} for something in the chat.</p>
+<p style="margin: 12px 8px; color: #9AA6BA; font-size: 13px">{{ emptyLine }}</p>
 </sc-if>
 </div>
 </aside>
@@ -1340,7 +1340,7 @@ if (fresh && text) {
 const n = (this.allFactories().find((f) => f.id === fid) || {}).fresh ? 0 : 4;
 made = 'C-' + (n + (this.state.convs[fid] || []).length + 1);
 const title = text.split('\n')[0].replace(/[.!?]+$/, '');
-const conv = { id: made, title: title.length > 60 ? title.slice(0, 57) + '...' : title, state: 'open', summary: this.state.later ? 'In the Backlog, kept for later. Move it to Waiting to start it.' : 'Lead is planning it.', blocks: [{ who: 'You', text }] };
+const conv = { id: made, title: title.length > 60 ? title.slice(0, 57) + '...' : title, state: 'open', backlog: !!this.state.later, summary: this.state.later ? 'In the Backlog, kept for later. Move it to Waiting to start it.' : 'Lead is planning it.', blocks: [{ who: 'You', text }] };
 this.setState((s) => ({ convs: Object.assign({}, s.convs, { [fid]: [conv].concat(s.convs[fid] || []) }), open: Object.assign({}, s.open, { lead: made }), composing: false, later: false, filter: 'all' }));
 about = made; inThread = false;
 }
@@ -1506,12 +1506,14 @@ const SL = { open: ['Open', '#7DB7FF', 'rgba(125,183,255,.14)'], waiting: ['Wait
 const seed = fac.fresh ? {} : this.seed();
 const madeConvs = m === 'lead' ? (st.convs[fac.id] || []) : [];
 const raw = madeConvs.concat(seed[m] || []).map((it) => {
-let state = it.state, summary = it.summary;
+let state = it.state, summary = it.summary, backlog = !!it.backlog;
 if (it.decision && st.answers[it.id] !== undefined) { state = 'open'; summary = 'You answered: ' + st.answers[it.id]; }
-if (st.closed[it.id]) { state = 'done'; summary = 'Closed by you.'; }
-return Object.assign({}, it, { state, summary });
+if (st.closed[it.id]) { state = 'done'; summary = 'Closed by you.'; backlog = false; }
+return Object.assign({}, it, { state, summary, backlog });
 });
-const shown = raw.filter((it) => st.filter === 'all' || it.state === st.filter);
+// Only the Lead's list has a Backlog pill (T-163); All shows Backlog tasks too, Open does not.
+const filter = st.filter === 'backlog' && m !== 'lead' ? 'all' : st.filter;
+const shown = raw.filter((it) => filter === 'all' || (filter === 'backlog' ? it.backlog : it.state === filter && !(filter === 'open' && it.backlog)));
 const composing = st.composing && m === 'lead';
 const openId = composing ? null : st.open[m];
 const cur0 = raw.find((it) => it.id === openId) || null;
@@ -1955,11 +1957,12 @@ keyRows: [['1 to 9', 'Switch to that member'], ['`', 'Open the factory and membe
 members,
 roleColor: role.color, memberName: role.name, memberModel: model, showScale: m !== 'lead',
 listTitle: role.list, listCount: String(shown.length), listEmpty: shown.length === 0,
-filters: [['all', 'All'], ['open', 'Open'], ['waiting', 'Waiting'], ['done', 'Done']].map((f) => ({
-label: f[1], active: st.filter === f[0],
-border: st.filter === f[0] ? '#4A5870' : '#232C3D',
-bg: st.filter === f[0] ? '#1F2A3D' : 'transparent',
-color: st.filter === f[0] ? '#E6EBF4' : '#9AA6BA',
+emptyLine: filter === 'backlog' ? 'Nothing in the Backlog. Tick “Later (Backlog)” on a new task to keep it for later.' : 'Nothing here yet. Ask ' + role.name + ' for something in the chat.',
+filters: [['all', 'All'], ['open', 'Open'], ['waiting', 'Waiting']].concat(m === 'lead' ? [['backlog', 'Backlog']] : [], [['done', 'Done']]).map((f) => ({
+label: f[1], active: filter === f[0],
+border: filter === f[0] ? '#4A5870' : '#232C3D',
+bg: filter === f[0] ? '#1F2A3D' : 'transparent',
+color: filter === f[0] ? '#E6EBF4' : '#9AA6BA',
 pick: () => this.setState({ filter: f[0] })
 })),
 items,

@@ -408,7 +408,10 @@ while nothing has started, stopped to backlog (the branch is kept and the
 task goes on from it later; refused while a member's turn is still ending)
 and backlog to done (closed, nothing merged). Every other move, Continue,
 Reopen and a move in line are refused in plain words. Its title and text
-can be edited at any time.
+can be edited at any time. The pills above the Lead's task list are All,
+Open, Waiting, Backlog and Done (T-163): Backlog shows only the tasks kept
+here, All shows them among the rest, and Open leaves them out. The other
+members' lists hold no Backlog tasks and have no Backlog pill.
 
 ### 4.4 Code layout
 
