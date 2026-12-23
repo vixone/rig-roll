@@ -34,9 +34,9 @@ func hold(f *Factory, text string, tasks ...string) {
 	f.saveState()
 }
 
-// told waits until the Lead has had a prompt with these words and gives the
+// leadTold waits until the Lead has had a prompt with these words and gives the
 // log of its prompts.
-func told(t *testing.T, f *Factory, log, words string) string {
+func leadTold(t *testing.T, f *Factory, log, words string) string {
 	t.Helper()
 	f.TellLead(words)
 	waitFor(t, words, func() bool { return logHas(t, log, words) })
@@ -82,12 +82,12 @@ func TestAClashLineWaitsForTheLeadsNextTurn(t *testing.T) {
 		t.Fatal("the line is not on the task and in the Lead's feed")
 	}
 	// TellLead still starts a turn, and it begins with the held line.
-	got := told(t, f, log, "Hello.")
+	got := leadTold(t, f, log, "Hello.")
 	h, l, w := strings.Index(got, heldHeading), strings.LastIndex(got, line), strings.Index(got, "Hello.")
 	if h < 0 || l < h || w < l {
 		t.Fatalf("heading %d, line %d, words %d:\n%s", h, l, w, got)
 	}
-	if got = told(t, f, log, "Again."); strings.Count(got, heldHeading) != 1 {
+	if got = leadTold(t, f, log, "Again."); strings.Count(got, heldHeading) != 1 {
 		t.Fatalf("told again:\n%s", got)
 	}
 }
@@ -106,7 +106,7 @@ func TestAHeldLineOfEndedTasksIsNotTold(t *testing.T) {
 	}
 	hold(f, "Both ended.", "T-1", "T-9")
 	hold(f, "One is open.", "T-9", "T-2")
-	got := told(t, f, log, "Hello.")
+	got := leadTold(t, f, log, "Hello.")
 	if !strings.Contains(got, "One is open.") || strings.Contains(got, "Both ended.") {
 		t.Fatalf("told:\n%s", got)
 	}
@@ -131,7 +131,7 @@ func TestHeldLinesSurviveARestart(t *testing.T) {
 	}
 	f.engine.Add(1)
 	go f.leadLoop()
-	if got := told(t, f, log, "Hello."); !strings.Contains(got, "Kept over a restart.") {
+	if got := leadTold(t, f, log, "Hello."); !strings.Contains(got, "Kept over a restart.") {
 		t.Fatalf("told:\n%s", got)
 	}
 }
