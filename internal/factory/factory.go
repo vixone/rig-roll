@@ -296,6 +296,7 @@ type Factory struct {
 	leftOut           []string      // what the import left out, read once at Open (importreport.go)
 	usage             usage.Index   // the session files' figures (usage.go)
 	usageOnce         sync.Once
+	removed           map[string]removedSkill // what Remove took, for Undo (skills.go)
 
 	// yamlMu keeps two edits of the definition (factory.yaml, a worker.md)
 	// from overwriting each other; it is taken before mu.
