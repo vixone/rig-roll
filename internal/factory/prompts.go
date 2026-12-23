@@ -574,8 +574,8 @@ func extrasText(extras []string, scratch string) string {
 			b.WriteString("Seeing a page change: the tools testhub and browser. Your role's file says when a page change needs pictures and what counts as a fault; this is how to take and look at them.\n")
 			b.WriteString("1. testhub start builds rig-roll from your worktree and starts it on a free port with its own data and a fake Pi (one team, Test team; every message gets one fixed line). After each new change, stop and start it again.\n")
 			b.WriteString("2. browser open, then snapshot: the page as text with refs (e15) to click, fill and press through the change as the owner would.\n")
-			b.WriteString("3. At each state the change reaches, resize to width 1440 and screenshot (name it, e.g. settings-window); then resize to the narrowest width where the changed part shows and screenshot again.\n")
-			b.WriteString("4. Look at each picture before the next step: the screenshot answer carries it, or names a file to open with read. Snapshot text holds no clipping, overlap or spacing; only the picture does.\n")
+			b.WriteString("3. At each state the change reaches, resize to width 1440 and screenshot (name it, e.g. settings-window); then resize to the narrowest width where the changed part shows and screenshot again. Take a set of these in one call, browser action steps.\n")
+			b.WriteString("4. Look at each picture before the next change: a screenshot asked for alone comes back in the answer; steps gives each path, to open with read. Snapshot text holds no clipping, overlap or spacing; only the picture does.\n")
 			b.WriteString("5. In your hand-over, list every screenshot by path with one line of what it shows and either \"no fault\" or the fault and what you did. Show the owner the important ones with send_file. Stop the test hub when you are done.\n")
 			b.WriteString("The browser opens only the test hub and the addresses on this computer the owner allowed.\n\n")
 		case "checks":
