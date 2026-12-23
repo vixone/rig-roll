@@ -39,7 +39,14 @@ The server listens only on 127.0.0.1, checks the Host and Origin of every reques
   - On the command line: `rig-roll remove ID`, or `rig-roll remove ID --delete-files`.
 - **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
 
-The team is an [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) folder: `factory.yaml` and `workers/<name>/worker.md`. rig-roll writes version `"0.2.0"` and reads `"0.2.0"` and `"0.1"`, each checked against its own schemas. A team whose folder says `"0.1"` works as before; *Update the team's definition* in Factory config moves it to `"0.2.0"` when the folder it comes from is `"0.2.0"`. rig-roll runs no hooks and fetches no shared parts, so it refuses a `"0.2.0"` folder that uses hooks, `extends`, `imports/` or shared references, and names each one. Edit members' prompts, tools and models on the page, or export the folder with `rig-roll export`. A new role gets into a team only through a template, or by adding a folder `.rig-roll/factory/workers/<name>/` with its `worker.md` to the team's spec; restart the hub (`rig-roll stop`, then `rig-roll up`) and the team picks it up. Name it in a stage in Factory config to give it work.
+The team is an [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) folder: `factory.yaml` and `workers/<name>/worker.md`. rig-roll writes version `"0.2.0"` and reads `"0.2.0"` and `"0.1"`, each checked against its own schemas. A team whose folder says `"0.1"` works as before; *Update the team's definition* in Factory config moves it to `"0.2.0"` when the folder it comes from is `"0.2.0"`. Edit members' prompts, tools and models on the page, or export the folder with `rig-roll export`. A new role gets into a team only through a template, or by adding a folder `.rig-roll/factory/workers/<name>/` with its `worker.md` to the team's spec; restart the hub (`rig-roll stop`, then `rig-roll up`) and the team picks it up. Name it in a stage in Factory config to give it work.
+
+To make a team from a folder you already have, choose *New factory* > *Pick a template or import a folder* and fill in *Or import a factory folder*, or run `rig-roll import DIR --project DIR`. rig-roll reads the versions `"0.2.0"`, `"0.1"` and `v1alpha1`, and lists what it left out. Two things stop an import before anything is made, and the message names each one:
+
+- **Hooks.** rig-roll does not run hooks, and the folder's author may have made them a condition. If the team may work without them, click *Import without these hooks*, or add `--without-hooks` on the command line. The import then converts the folder to what rig-roll uses, and the report names each hook left out.
+- **Shared parts** (`extends`, `imports/`, shared workers, runners or model routers). rig-roll does not fetch them, and there is no way round it: in the folder, write each shared part out in full where it is used, delete `imports/` and every `workers/@` folder, and try again.
+
+A team that is already on version `"0.2.0"` does not start if its folder gets hooks or shared parts later.
 
 ## Models
 

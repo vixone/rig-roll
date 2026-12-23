@@ -444,7 +444,7 @@ const S = {
   homeFilter: 'all', homeQuery: '', filter: 'all', mode: 'tasks',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
-  nf: { name: '', folder: '~/code/', tpl: 'starter', nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
+  nf: { name: '', folder: '~/code/', tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
@@ -917,19 +917,28 @@ async function sendNow(wait, copy) {
 async function loadScale() {
   try { S.scale = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/scale'); render(); } catch (e) { toast(e.message); }
 }
-async function launch() {
-  const nf = S.nf;
+// launch makes the factory, from the template or from the folder to import.
+// withoutHooks is true only from the button that a stop for hooks offers.
+async function launch(withoutHooks) {
+  const nf = S.nf, specDir = nf.specDir.trim();
   if (!nf.name.trim()) { nf.nameError = true; render(); return; }
-  nf.busy = true; nf.error = ''; render();
+  const req = { name: nf.name.trim(), project: nf.folder.trim() };
+  if (specDir) { req.specDir = specDir; if (withoutHooks === true) req.withoutHooks = true; } else req.template = nf.tpl;
+  nf.busy = true; nfClear(); render();
   try {
-    const r = await api('POST', '/api/factories', { name: nf.name.trim(), project: nf.folder.trim(), template: nf.tpl });
-    S.modal = null; nf.busy = false; nf.name = ''; nf.folder = '~/code/';
+    const r = await api('POST', '/api/factories', req);
+    S.modal = null; nf.busy = false; nf.name = ''; nf.folder = '~/code/'; nf.specDir = '';
     const left = r.dropped && r.dropped.length ? ['Left out of the definition:'].concat(r.dropped) : [];
+    if (specDir && r.reused) left.push('The project folder already had a team in .rig-roll/factory. That one is used, and nothing was imported.');
     await loadHub();
     openFactory(r.id, '', '');
     if (left.length || r.notes) toast(left.concat(r.notes || []).join('\n'), !left.length);
-  } catch (e) { nf.busy = false; nf.error = e.message; render(); }
+  } catch (e) { nf.busy = false; nf.error = e.message; nf.hooks = (e.data && e.data.hooks) || null; S.focusNext = 'nf-error'; render(); }
 }
+// nfClear takes the last refusal back, and with it the offer to import
+// without hooks: it holds only for the folders it was made for.
+function nfClear() { S.nf.error = ''; S.nf.hooks = null; }
+function nfFolder(key, v) { const had = S.nf.error || !S.nf[key] !== !v; S.nf[key] = v; nfClear(); if (had) render(); }
 // promptKeep guards unsaved text in the Prompt box. A step that would drop
 // it (Escape, Close, another page or member) is refused once with a note;
 // the same step again goes ahead. Typing or Save clears the note.
@@ -1237,8 +1246,8 @@ document.addEventListener('keydown', (ev) => {
   if (hit) ev.preventDefault();
 });
 function openNewFactory(tpl) {
-  S.modal = 'new'; S.nf.nameError = false; S.nf.error = ''; S.nf.mode = tpl ? 'form' : 'chat';
-  if (tpl) S.nf.tpl = tpl;
+  S.modal = 'new'; S.nf.nameError = false; nfClear(); S.nf.mode = tpl ? 'form' : 'chat';
+  if (tpl) { S.nf.tpl = tpl; S.nf.specDir = ''; }
   S.bd = { kind: 'factory', chat: null, draft: '', name: '', folder: '', error: '', busy: false };
   render();
   focusAfterDraw(tpl ? 'nf-name' : 'bd-say');
@@ -2782,12 +2791,12 @@ function viewNewFactory() {
       nf.busy ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
         h('p', { style: 'margin: 0; color: #C3CCDA' }, 'Starting ', h('span', { style: 'font-weight: 600; color: #E6EBF4' }, nf.name)),
         h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px' },
-          ['Copy the template into the project folder', 'Set up a git worktree for the team, if the folder is a git repository', 'Register the factory; members start on Pi when first needed'].map((t, i) =>
+          [nf.specDir.trim() ? 'Import the team into the project folder' : 'Copy the template into the project folder', 'Set up a git worktree for the team, if the folder is a git repository', 'Register the factory; members start on Pi when first needed'].map((t, i) =>
             h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: #E6EBF4' }, h('span', { class: 'live', style: 'width: 10px; height: 10px; border-radius: 50%; background: #FBBF24' }), h('span', null, t)))))
       : nf.mode === 'chat' ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
         builderChat('Factory builder', 'What should this factory do? Describe the work in a sentence or two, and name the folder it should work in if you know it.',
           'For example: research note-taking apps and write up what we should copy, in ' + (S.app && S.app.container ? '/projects/notes-research' : '~/code/notes-research'), 'Working out a team'),
-        h('button', { class: 'hv', onclick: () => { nf.mode = 'form'; render(); }, style: 'align-self: flex-start; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #131A27; color: #9AA6BA; font-size: 13px' }, 'Pick a template myself'))
+        h('button', { class: 'hv', onclick: () => { nf.mode = 'form'; render(); }, style: 'align-self: flex-start; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #131A27; color: #9AA6BA; font-size: 13px' }, 'Pick a template or import a folder'))
       : h('div', { style: 'display: flex; flex-direction: column; gap: 18px' },
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
           h('label', { for: 'nf-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
@@ -2796,18 +2805,23 @@ function viewNewFactory() {
           h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, location.host + '/f/' + (slug(nf.name) || 'your-factory'))),
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
           h('label', { for: 'nf-folder', style: 'font-size: 13px; font-weight: 500' }, 'Project folder'),
-          h('input', { id: 'nf-folder', value: nf.folder, oninput: (ev) => { nf.folder = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
+          h('input', { id: 'nf-folder', value: nf.folder, oninput: (ev) => nfFolder('folder', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
           h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'The team reads and changes files in this folder. In a git repository it works on its own branches in a worktree.' + (S.app && S.app.container ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : ''))),
         h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
           h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Template'),
-          tpls.map((t) => { const on = nf.tpl === t.id; return h('button', { class: 'hv', onclick: () => { nf.tpl = t.id; render(); }, 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid ' + (on ? '#7DB7FF' : '#334056') + '; background: ' + (on ? 'rgba(125,183,255,.08)' : '#0B0F17') },
+          tpls.map((t) => { const on = !nf.specDir.trim() && nf.tpl === t.id; return h('button', { class: 'hv', onclick: () => { nf.tpl = t.id; nf.specDir = ''; nfClear(); render(); }, 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid ' + (on ? '#7DB7FF' : '#334056') + '; background: ' + (on ? 'rgba(125,183,255,.08)' : '#0B0F17') },
             h('span', { style: 'width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 4px solid ' + (on ? '#7DB7FF' : '#334056') + '; background: #0B0F17' }),
             h('span', { style: 'font-weight: 600; flex: 0 0 auto' }, t.name),
             h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, t.roles.join(' · '))); })),
-        nf.error ? h('p', { style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap' }, nf.error) : null,
-        h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' },
+        h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+          h('label', { for: 'nf-spec', style: 'font-size: 13px; font-weight: 500' }, 'Or import a factory folder'),
+          h('input', { id: 'nf-spec', value: nf.specDir, 'aria-describedby': 'nf-spec-note', oninput: (ev) => nfFolder('specDir', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, placeholder: S.app && S.app.container ? '/projects/my-team' : '~/code/my-team', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
+          h('span', { id: 'nf-spec-note', style: 'font-size: 12px; color: #9AA6BA' }, 'An Open Factory Spec folder, the one with factory.yaml in it. It is used instead of a template.')),
+        nf.error ? h('p', { id: 'nf-error', role: 'alert', tabindex: '-1', style: 'margin: 0; outline: none; scroll-margin-bottom: 150px; font-size: 13px; line-height: 1.5; color: #FCA5A5; white-space: pre-wrap; overflow-wrap: anywhere' }, nf.error) : null,
+        h('div', { style: 'display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px' },
+          nf.hooks ? h('button', { id: 'nf-nohooks', class: 'hv', onclick: () => launch(true), style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #FBBF24; background: #161D2B; color: #F5D28A; font-weight: 500' }, 'Import without these hooks') : null,
           h('button', { class: 'hv', onclick: () => { S.modal = null; render(); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
-          h('button', { class: 'pri', onclick: launch, style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Launch factory')))));
+          h('button', { class: 'pri', onclick: () => launch(), style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Launch factory')))));
 }
 
 // ---------- the builder's dialogs ----------

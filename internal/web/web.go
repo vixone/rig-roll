@@ -260,6 +260,13 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 			reply(w, http.StatusConflict, map[string]any{"error": err.Error(), "id": out.ID})
 			return
 		}
+		// Only hooks can be left out on the owner's word, so only then does
+		// the answer carry them; the page offers the import without them.
+		var stop *hub.HooksError
+		if errors.As(err, &stop) {
+			reply(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "hooks": stop.Hooks})
+			return
+		}
 		fail(w, http.StatusBadRequest, err)
 		return
 	}

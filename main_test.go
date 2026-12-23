@@ -198,6 +198,52 @@ func TestRemoveOnTheCommandLine(t *testing.T) {
 	}
 }
 
+// A folder with hooks stops import and new --from; only --without-hooks
+// goes on. Shared parts stop both.
+func TestImportOnTheCommandLineStopsForHooks(t *testing.T) {
+	folder := func(extra string) string {
+		dir := t.TempDir()
+		os.MkdirAll(filepath.Join(dir, "workers", "lead"), 0o755)
+		os.WriteFile(filepath.Join(dir, "factory.yaml"), []byte("schemaVersion: \"0.2.0\"\nname: Guarded\nrepositories: []\nworkerDefaults: {}\n"+extra+
+			"blueprint:\n  worker: lead\n  start:\n    to: work\n  stages:\n    work:\n      worker: lead\n      prompt: Do it.\n      to: end\n"), 0o644)
+		os.WriteFile(filepath.Join(dir, "workers", "lead", "worker.md"), []byte("---\nworkerRole: foreman\n---\nLead.\n"), 0o644)
+		return dir
+	}
+	hooks := "hooks:\n  - {format: cursor, path: /etc/guard, strict: true}\n"
+	for _, c := range []struct {
+		name, extra, flag, want string
+	}{
+		{"hooks", hooks, "", `The strict hook "/etc/guard"`},
+		{"hooks, confirmed", hooks, "--without-hooks", ""},
+		{"shared, confirmed", hooks + "extends: acme/base\n", "--without-hooks", `extends the shared part "acme/base"`},
+		{"neither", "", "", ""},
+	} {
+		for _, isImport := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, import %v", c.name, isImport), func(t *testing.T) {
+				t.Setenv("RIGROLL_HOME", t.TempDir())
+				project := t.TempDir()
+				args := []string{folder(c.extra), "--project", project}
+				if !isImport {
+					args = append([]string{"--from"}, args...)
+				}
+				if c.flag != "" {
+					args = append(args, c.flag)
+				}
+				err := newCmd(args, isImport)
+				if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+					t.Fatalf("got %v, want %q", err, c.want)
+				}
+				if offered := err != nil && strings.Contains(err.Error(), "--without-hooks"); offered != (c.name == "hooks") {
+					t.Errorf("--without-hooks named: %v in %v", offered, err)
+				}
+				if reg, files := left(t, project); reg != (err == nil) || files != (err == nil) {
+					t.Errorf("registered %v, files there %v after %v", reg, files, err)
+				}
+			})
+		}
+	}
+}
+
 func TestRemoveThroughTheRunningServer(t *testing.T) {
 	t.Setenv("RIGROLL_HOME", t.TempDir())
 	var asked []string

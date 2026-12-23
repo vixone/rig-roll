@@ -34,8 +34,8 @@ const importFileLimit = 4 << 20
 
 // Import reads a factory folder written in any of the three dialects and writes a
 // clean folder to dst (dst must not exist yet; its parent must). A "0.1" or "0.2.0"
-// folder that loads is copied as it is. A "0.2.0" folder with hooks or shared parts is
-// refused with an InvalidError that names each one. Any other folder is converted to
+// folder that loads is copied as it is. A folder with hooks or shared parts, in any
+// dialect, is refused with an InvalidError that names each one. Any other folder is converted to
 // "0.2.0". The conversion keeps what rig-roll uses: the factory name and description, the workers with their prompts
 // (front matter reduced to the description, the workerRole lower-cased and mapped
 // onto the spec's roles, and the model when it is a plain string), the foreman, and the
@@ -45,7 +45,14 @@ const importFileLimit = 4 << 20
 // result passes Load: an x-rig-roll value Load refuses stops the import with
 // Load's own sentence.
 // On any error nothing is left at dst.
-func Import(src, dst string) (*ImportReport, error) {
+func Import(src, dst string) (*ImportReport, error) { return importInto(src, dst, false) }
+
+// ImportWithoutHooks is Import for a folder whose owner has agreed to run it
+// without its hooks: it converts the folder and names each hook in Dropped.
+// Shared parts still stop it.
+func ImportWithoutHooks(src, dst string) (*ImportReport, error) { return importInto(src, dst, true) }
+
+func importInto(src, dst string, withoutHooks bool) (*ImportReport, error) {
 	if src == "" || dst == "" {
 		return nil, errors.New("Give both the folder to import and the folder to write.")
 	}
@@ -106,16 +113,18 @@ func Import(src, dst string) (*ImportReport, error) {
 	defer parent.Close()
 	name := filepath.Base(dstAbs)
 
-	// Hooks and shared parts are never left out of a "0.2.0" folder: a team
-	// must not run without a guard its folder asks for.
-	if version == Dialect020 {
-		if found := unsupported(root); len(found) != 0 {
-			return nil, &InvalidError{Problems: found, Unsupported: true}
+	// Hooks and shared parts are never left out unasked: a team must not run
+	// without a guard its folder asks for.
+	hooks := unsupported(root)
+	if len(hooks) != 0 {
+		refused := &InvalidError{Problems: hooks, Unsupported: true}
+		if !withoutHooks || !refused.HooksOnly() {
+			return nil, refused
 		}
 	}
 
 	// A folder that already loads is copied as it is.
-	if version != DialectV1Alpha1 {
+	if version != DialectV1Alpha1 && len(hooks) == 0 {
 		if f, err := Load(src); err == nil {
 			if _, err := WriteAt(src, parent, name, f.Revision); err != nil {
 				return nil, fmt.Errorf("Cannot copy the factory to %s: %v.", dstAbs, plainErr(err))
@@ -124,7 +133,10 @@ func Import(src, dst string) (*ImportReport, error) {
 		}
 	}
 
-	im := &importer{root: root, report: &ImportReport{Dialect: version}, workers: map[string]*importWorker{}, used: map[string]bool{manifest: true}}
+	im := &importer{root: root, report: &ImportReport{Dialect: version}, hooks: hooks, workers: map[string]*importWorker{}, used: map[string]bool{manifest: true}}
+	for _, h := range hooks {
+		im.drop("%s: %s It was left out.", h.File, h.Message)
+	}
 	files, err := im.build(doc, filepath.Base(filepath.Clean(src)))
 	if err != nil {
 		return nil, err
@@ -208,6 +220,7 @@ func plainCopy(n *yaml.Node, left *int) *yaml.Node {
 type importer struct {
 	root    *os.Root
 	report  *ImportReport
+	hooks   []Problem // the hooks left out, each already in the report
 	workers map[string]*importWorker
 	foreman string
 	used    map[string]bool // source files carried into the result
@@ -216,6 +229,16 @@ type importer struct {
 
 func (im *importer) drop(format string, args ...any) {
 	im.report.Dropped = append(im.report.Dropped, fmt.Sprintf(format, args...))
+}
+
+// named says whether the report already names the hooks of this setting.
+func (im *importer) named(file, setting string) bool {
+	for _, h := range im.hooks {
+		if h.File == file && h.Hook == setting {
+			return true
+		}
+	}
+	return false
 }
 
 // build turns the source into the files of a 0.2.0 factory, keyed by slash path.
@@ -254,6 +277,9 @@ func (im *importer) build(doc *yaml.Node, folder string) (map[string][]byte, err
 	for _, kv := range pairs(doc) {
 		switch kv.key {
 		case "schemaVersion", "name", "description", "repositories", "workerDefaults", "agentDefaults", "blueprint", ownKey:
+			continue
+		}
+		if im.named(manifest, kv.key) {
 			continue
 		}
 		im.dropField(kv.key, kv.value)
@@ -351,7 +377,9 @@ func (im *importer) readWorkers() {
 				ref, _ := scalar(kv.value)
 				im.drop("Worker %q extends the shared worker %s, which rig-roll cannot fetch; only its local prompt and settings were kept.", name, orUnnamed(ref))
 			default:
-				left = append(left, kv.key)
+				if !im.named(file, kv.key) {
+					left = append(left, kv.key)
+				}
 			}
 		}
 		if len(left) > 0 {
@@ -395,9 +423,11 @@ func (im *importer) repositories(n *yaml.Node) *yaml.Node {
 }
 
 func (im *importer) workerDefaults(doc *yaml.Node) *yaml.Node {
-	defaults := get(doc, "workerDefaults")
+	key := "workerDefaults"
+	defaults := get(doc, key)
 	if defaults == nil {
-		defaults = get(doc, "agentDefaults")
+		key = "agentDefaults"
+		defaults = get(doc, key)
 	}
 	model := ""
 	var left []string
@@ -408,7 +438,9 @@ func (im *importer) workerDefaults(doc *yaml.Node) *yaml.Node {
 				continue
 			}
 		}
-		left = append(left, kv.key)
+		if !im.named(manifest, key+"."+kv.key) {
+			left = append(left, kv.key)
+		}
 	}
 	if len(left) > 0 {
 		im.drop("Worker defaults %s were left out; only a plain model name is kept.", quoteList(left))
