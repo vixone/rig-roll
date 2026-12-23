@@ -1,5 +1,7 @@
 .rig-roll/
 /rig-roll
+/rig-roll.*
+.DS_Store
 /fakepi
 .testhub/
 /dist/
