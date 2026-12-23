@@ -68,10 +68,15 @@ func TestServerInfoFollowsRigrollHome(t *testing.T) {
 // Linux and macOS, so code that only builds on one system is caught on
 // either. Windows runs rig-roll's Linux image in Docker, so it needs none. go vet checks every file go build compiles for that system, and no
 // code depends on the processor, so one vet per system is enough (the
-// release script builds every processor). Skipped with -short.
+// release script builds every processor). Skipped with -short, and in a
+// team member's own run: the check before a merge does it, and each run
+// compiles every package once more for the other system.
 func TestBuildsForEverySystem(t *testing.T) {
 	if testing.Short() {
 		t.Skip("-short: no cross-build")
+	}
+	if os.Getenv("RIGROLL_MEMBER") != "" && os.Getenv("RIGROLL_TEST_FIRST") == "" {
+		t.Skip("a member's run: the check before a merge does the cross-build")
 	}
 	goBin, err := exec.LookPath("go")
 	if err != nil {

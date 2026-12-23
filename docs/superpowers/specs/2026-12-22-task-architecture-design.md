@@ -391,6 +391,7 @@ only), and on "Tidy now".
 | I22 | Released at the stage's end as today; the watchdog also checks the other way: a busy copy whose task is not in that copy's work lane is released (§5 S1). Built in T-157. | watch.go |
 | I23 | The shared folder is put on a detached HEAD at the base when it next starts, so it holds no task's branch. | factory open |
 | backups | `.rig-roll/backups/format-*` and `.rig-roll/backups/notes-*` (before a retro's notes clean-up): kept 90 days, the newest of each kind always kept. | tidy |
+| Go's build cache | Not in .rig-roll, but the team fills it: Go compiles a package once per folder, so a worktree per task wrote 42 GB in a day (measured Dec 23), and Go itself trims after five days. For a Go project (go.mod), files of `go env GOCACHE` that no build has used for 3 hours go; entries that are folders (cached programs) are left to Go. The cache is the whole machine's. | tidy (start, daily, each task's end) |
 
 Every removal is one line in `logs/tidy-<month>.jsonl`: time, what, the
 task, why ("merged 3 days ago"), and the result. A removal that fails
