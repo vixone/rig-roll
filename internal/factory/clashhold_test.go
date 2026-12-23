@@ -244,25 +244,56 @@ func TestTheOwnersYesMergesAHeldTaskAtOnce(t *testing.T) {
 	mergedOne(t, f, "T-1")
 }
 
-// Auto mode's Yes that is not used yet is taken back; the Lead's is kept.
-func TestAHeldTaskLosesAutoModesYes(t *testing.T) {
+// A Yes not used yet, auto mode's or the Lead's, is taken back: also the
+// Lead's on a failed merge card, which would merge without a check.
+func TestAHeldTaskLosesAYesGivenBeforeTheMerge(t *testing.T) {
 	f, _ := heldLine(t, "blocker.txt", "same.txt", "same.txt")
 	clashedAgo(f, "T-3", time.Minute)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	it := f.items["T-2"]
-	for by, kept := range map[string]bool{"auto": false, "lead": true} {
-		d := &Decision{ID: "D-9" + by, Kind: "merge", Answer: "yes", By: by, Auto: by == "auto"}
+	for name, d := range map[string]*Decision{
+		"auto":   {By: "auto", Auto: true},
+		"lead":   {By: "lead"},
+		"failed": {By: "lead", Failed: true},
+	} {
+		d.ID, d.Kind, d.Answer = "D-9"+name, "merge", "yes"
 		it.Decisions = []*Decision{d}
 		it.Run.Together = []string{"T-2", "T-4"}
 		f.holdBack(it)
-		if d.Used == kept || d.Withdrawn == kept || (it.Run.Together != nil) != kept {
-			t.Fatalf("%s: used %v, withdrawn %v, together %v", by, d.Used, d.Withdrawn, it.Run.Together)
+		if !d.Used || !d.Withdrawn || it.Run.Together != nil {
+			t.Fatalf("%s: used %v, withdrawn %v, together %v", name, d.Used, d.Withdrawn, it.Run.Together)
 		}
 	}
 	it.Decisions = []*Decision{{ID: "D-99", Kind: "merge", Answer: "yes", By: "you"}}
 	if got := f.clashAhead(it); got != "" {
 		t.Fatalf("the owner's Yes waits for %q", got)
+	}
+}
+
+// After the hold a task the Lead said Yes to gets a new check and card.
+func TestAHeldTaskIsCheckedAgainAfterTheLeadsYes(t *testing.T) {
+	f, _ := heldLine(t, "same.txt", "same.txt")
+	ran := filepath.Join(t.TempDir(), "ran")
+	command := "echo x >> '" + ran + "'"
+	f.PatchConfig(ConfigPatch{Check: &command, LeadFree: map[string]bool{ActMerge: true}})
+	clashedAgo(f, "T-2", time.Minute)
+	old := pending(item(t, f, "T-1")).ID
+	if _, err := f.LeadAnswer(old, "yes", "", true); err != nil {
+		t.Fatal(err)
+	}
+	// T-1 lets the clashed T-2 go first: T-2 gets its card.
+	waitFor(t, "T-2's merge card", func() bool { return pending(item(t, f, "T-2")) != nil })
+	before, _ := os.ReadFile(ran)
+	if err := f.Answer(pending(item(t, f, "T-2")).ID, "no", ""); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "a new card for T-1", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.ID != old })
+	if after, _ := os.ReadFile(ran); len(after) <= len(before) {
+		t.Fatalf("no new check: %q then %q", before, after)
+	}
+	if it := item(t, f, "T-1"); it.Ended != "" {
+		t.Fatalf("T-1 is %q", it.Ended)
 	}
 }
 

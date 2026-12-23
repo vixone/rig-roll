@@ -464,8 +464,9 @@ What else says where a task is follows from the lane:
   owner, and 60 minutes after it first went back at the latest; a later clash
   does not start the time again. The order is the saved `Run.ClashedAt`. A
   waiting task says "T-n merges first: it clashed and changes the same
-  files", gets no check and no card, and auto mode's unused Yes is taken
-  back. The owner's own answer on its merge card is acted on at once.
+  files", gets no check and no card, and an unused Yes of auto mode or the
+  Lead is taken back, on a failed merge card too. The owner's own answer on
+  its merge card is acted on at once.
 - **A role's line** is the tasks whose stage waits for a free copy, by when
   each came into its lane.
 - Which tasks are driven now is kept in memory only.

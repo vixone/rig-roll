@@ -109,20 +109,19 @@ func (f *Factory) filesOf(it *Item) []string {
 
 // holdBack keeps a task that waits for a clashed one from being merged on
 // what was judged before that one's merge: it drops the task's shared check
-// and takes back auto mode's Yes that is not used yet, so it gets a fresh
-// sync, check and card when its turn comes. Call with f.mu held.
+// and takes back a Yes not used yet, so it gets a fresh sync, check and card
+// when its turn comes. Call with f.mu held.
 func (f *Factory) holdBack(it *Item) {
 	if f.clashAhead(it) == "" {
 		return
 	}
 	changed := false
-	d := lastKind(it, "merge")
-	if answered(d) && d.By == "auto" {
+	// Auto mode's Yes or the Lead's: with the owner's, clashAhead says "".
+	// A failed card's too, whose retry would merge with no new check.
+	if d := lastKind(it, "merge"); answered(d) {
 		d.Used, d.Withdrawn, changed = true, true, true
 	}
-	// An answer still to be used is checked against its shared check when
-	// it is used (sharedGone).
-	if !answered(d) && openMergeCard(it) == nil && len(it.Run.Together) > 0 {
+	if openMergeCard(it) == nil && len(it.Run.Together) > 0 {
 		it.Run.Together, changed = nil, true
 		if it.Check != nil && len(it.Check.Together) > 0 {
 			it.Check = nil
