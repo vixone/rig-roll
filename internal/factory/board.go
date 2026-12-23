@@ -153,7 +153,7 @@ func (f *Factory) boardOwner(it *Item) (string, string) {
 
 var laneActs = map[string]string{
 	LaneBacklog: "You or the Lead",
-	LaneWaiting: "rig-roll starts it", LaneBlocked: "rig-roll frees it after a merge", LaneOwner: "You",
+	LaneWaiting: "rig-roll starts it", LaneBlocked: "rig-roll, after a merge", LaneOwner: "You",
 	LaneMerging: "rig-roll, then you", LaneDone: "Merged or closed", LaneStopped: "By you or the Lead",
 }
 
