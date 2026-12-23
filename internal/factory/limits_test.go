@@ -30,7 +30,7 @@ func TestReadOnlySeatsGetAnAllowlist(t *testing.T) {
 		})
 		return string(b)
 	}
-	if a := args("analyst"); !strings.Contains(a, `"--tools","read,grep,find,ls,message_member,ask_owner,note_add,note_list,note_search,note_remove,send_file,item_update,task_create,task_edit,task_move,task_list,card_answer,task_stop,scale_role,seat_remove,log_search"`) {
+	if a := args("analyst"); !strings.Contains(a, `"--tools","read,grep,find,ls,message_member,ask_owner,note_add,note_list,note_search,note_remove,send_file,item_update,log_search"`) {
 		t.Fatalf("analyst args: %s", a)
 	}
 	if a := args("builder"); strings.Contains(a, `"--tools"`) {
@@ -98,7 +98,7 @@ func TestExtraToolsGoOnlyToTheRolesThatAskForThem(t *testing.T) {
 		})
 		return string(b)
 	}
-	if a := args("reviewer"); !strings.Contains(a, "seat_remove,log_search,testhub,browser,run_checks,git_view\"") {
+	if a := args("reviewer"); !strings.Contains(a, "item_update,log_search,testhub,browser,run_checks,git_view\"") {
 		t.Fatalf("reviewer args: %s", a)
 	}
 	if a := args("analyst"); strings.Contains(a, "testhub") || strings.Contains(a, "git_view") {

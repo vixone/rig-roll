@@ -158,7 +158,7 @@ func (f *Factory) Flow(period string) FlowPage {
 	// One order each time: of two tasks as old as each other, the page names
 	// the same one on every look.
 	sort.Slice(tasks, func(i, j int) bool { return idNum(tasks[i].id) < idNum(tasks[j].id) })
-	p := flowOf(period, at, moves, tasks)
+	p := f.flowSpent(flowOf(period, at, moves, tasks), flowSince(period, at), at)
 	for _, s := range seats {
 		row := FlowSeat{Seat: s.role, Name: s.name, Cost: round2(s.cost)}
 		if p.MergedEver > 0 {
@@ -178,7 +178,7 @@ func (f *Factory) Flow(period string) FlowPage {
 // flowInputs is what the figures are worked out from: the moves, and what
 // is needed of each task.
 func (f *Factory) flowInputs() ([]MoveLine, []flowTask) {
-	moves := f.readMoves()
+	moves, costs := f.readMoves(), f.taskCosts()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var tasks []flowTask
@@ -189,6 +189,9 @@ func (f *Factory) flowInputs() ([]MoveLine, []flowTask) {
 		t := flowTask{id: it.ID, title: it.Title, lane: it.Lane, laneAt: it.LaneAt}
 		if it.Result != nil {
 			t.ended, t.seconds, t.cost, t.merged = it.Result.Ended, it.Result.Seconds, it.Result.Cost, it.Result.Merged
+			if c, ok := costs[it.ID]; ok {
+				t.cost = c
+			}
 		}
 		if it.Check != nil {
 			t.checked, t.checkOK, t.checkAt = true, it.Check.OK, it.Check.At

@@ -93,7 +93,8 @@ func (n *noteTeam) task(title string) string {
 }
 
 // A member's own notes, and one that ends with its merged task, restart no
-// Pi; a fresh session has them as they stand then.
+// Pi. A fresh session's prompt has none of them either: only rules are in a
+// prompt.
 func TestAMembersOwnNoteRestartsNoPi(t *testing.T) {
 	for _, member := range []string{"lead", "builder"} {
 		t.Run(member, func(t *testing.T) {
@@ -114,7 +115,7 @@ func TestAMembersOwnNoteRestartsNoPi(t *testing.T) {
 				waitFor(t, "a fresh session", func() bool { return n.Member(member).Fresh("the test asks") == nil })
 				return nil
 			})
-			for text, want := range map[string]bool{"(N-1) Run make first.": true, "(N-3) Never push.": true, "The old path.": false, "Skip the slow test.": false} {
+			for text, want := range map[string]bool{"Run make first.": false, "Never push.": false, "The old path.": false, "Skip the slow test.": false, "## Your notes": false} {
 				if strings.Contains(p, text) != want {
 					t.Errorf("the fresh prompt has %q: %v, want %v", text, !want, want)
 				}
@@ -123,9 +124,10 @@ func TestAMembersOwnNoteRestartsNoPi(t *testing.T) {
 	}
 }
 
-// A rule, and a note someone else adds or removes, are in the member's
-// prompt at its next request.
-func TestARuleOrANoteFromOthersReachesTheMemberAtItsNextTurn(t *testing.T) {
+// A rule someone else adds, makes or removes is in the member's prompt at
+// its next request. A plain note from others is not in the prompt, so it
+// restarts no Pi.
+func TestOnlyARuleFromOthersRestartsAPi(t *testing.T) {
 	n := openNoteTeam(t, "builder:implement")
 	n.turn("builder")
 	has := func(p, text string, want bool) {
@@ -135,9 +137,9 @@ func TestARuleOrANoteFromOthersReachesTheMemberAtItsNextTurn(t *testing.T) {
 		}
 	}
 	has(n.after("a rule", "builder", true, func() error { _, err := n.AddRule("builder", "Never push."); return err }), "(N-1) Never push.", true)
-	has(n.after("a note from others", "builder", true, func() error { _, err := n.AddNote("builder", "Use make."); return err }), "(N-2) Use make.", true)
+	has(n.after("a note from others", "builder", false, func() error { _, err := n.AddNote("builder", "Use make."); return err }), "Use make.", false)
 	n.after("no change", "builder", false, func() error { return nil })
-	has(n.after("a note made a rule", "builder", true, func() error { return n.RuleNote("builder", "N-2", true) }), "## Your notes", false)
+	has(n.after("a note made a rule", "builder", true, func() error { return n.RuleNote("builder", "N-2", true) }), "- (N-2) Use make.", true)
 	has(n.after("a note removed by others", "builder", true, func() error { return n.RemoveNote("builder", "N-2") }), "Use make.", false)
 }
 
