@@ -43,7 +43,9 @@ func TestAMergeGitRefusesStaysInMerging(t *testing.T) {
 	if c.State == "done" || c.Ended != "" || c.Lane != LaneMerging || c.Run.Step != "merge" {
 		t.Fatalf("state %q ended %q lane %q step %q", c.State, c.Ended, c.Lane, c.Run.Step)
 	}
-	if d.Kind != "merge" || d.To != "" || !strings.Contains(d.Evidence[0], "index.lock") {
+	// Git's own words: newer gits name the lock, git 2.39 (the Docker image) does not.
+	words := strings.Contains(d.Evidence[0], "index.lock") || strings.Contains(d.Evidence[0], "Unable to write index")
+	if d.Kind != "merge" || d.To != "" || !words {
 		t.Fatalf("card %+v", d)
 	}
 	if !strings.Contains(strings.Join(d.Evidence, " "), "Yes tries the merge again") || !strings.Contains(strings.Join(d.Evidence, " "), "Other sends it back to Builder") {
