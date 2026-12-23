@@ -834,7 +834,9 @@ mission-vuhq.40.
    session with a random id.
 4. **On the page.** The row above a member's chat shows the context in
    figures ("12k of 1M"), amber from 80% of the limit and red at the limit.
-   Its More menu (⋯) has two entries for an idle member: **Compact** (RPC
+   The full-screen chat shows them in a context row under it instead
+   (section 6). Its More menu (⋯) has two entries for an idle member:
+   **Compact** (RPC
    `compact`) and **Fresh start** (handover note, then a new session as in
    point 2). Agent settings keep the larger meter.
 5. **Short hand-overs.** Stage briefs end by asking for a hand-over under
@@ -1178,6 +1180,11 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   member), its task and stage ("T-31 build"), else working, idle or ended,
   the short model and the context as one quiet line, More (⋯) and full
   screen. In a narrow row the model is cut first; the context never is.
+  Full screen leaves the context out of that row and has a slim context row
+  directly under it, within the same 1000px column (T-170): the thin bar
+  with its mark where the fresh start comes, then "144k / 1M · fresh start
+  at 175k", Compact and Fresh start, which are More's own. With no figures
+  yet it keeps its height: an empty bar and "No context figures yet".
   More holds Change model, Compact and Fresh start (for the copy the row
   names, greyed while it works), How many copies ("rig-roll decides, 2 to
   4"; not on the Lead) and Settings for the member, and works as on the
