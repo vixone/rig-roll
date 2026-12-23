@@ -139,6 +139,24 @@ and the message names each one with its file.
 - A hook in the worker defaults that no worker takes, because each has hooks
   of its own, stops nothing.
 
+**What the folder asks for in vain (T-148).** Settings > Factory config ends
+its first card with an **Ignored** row, only when there is something to list:
+
+- settings that were ignored, such as a scale on the Lead;
+- the parts of the team's folder rig-roll does not use, one plain sentence per
+  kind with the names: runners, automations, webhooks, scorers, benchmarks,
+  skills, routers, MCP servers, secrets, the network policy, cloud providers,
+  integrations, required repositories, code forges, repositories, scorer
+  defaults, and a `model`, `harness` or `runner` on the worker defaults or a
+  worker. They are read from the folder each time it is loaded;
+- what the last import left out, from `.rig-roll/factory-import.json`. A
+  folder that was converted has lost those parts, so only this file names
+  them. A definition update leaves it as it is, and a team made before T-148
+  has none.
+
+`team_read` with what `settings` gives the Lead the same lines under
+`ignored`: at most 15, each at most 200 characters, then how many more.
+
 Acceptance: the examples `blueprint-linear`, `blueprint-human-gate` and
 `blueprint-revision-loop` import and run.
 
@@ -240,6 +258,10 @@ adds it to `.git/info/exclude` when the project is a git repository):
   the next time the definition is loaded.
   A new role gets into a team only through a template, or by adding a
   `workers/<name>/` folder here; the team reads it when it starts.
+- `factory-import.json`: the report of the import that made `factory/`:
+  `dialect`, the version the folder was written in, and `dropped`, one
+  sentence per thing left out. Each import writes it, also with nothing left
+  out; a team made on a `factory/` that was already there keeps the one it has.
 - `state.json`: the files' format number (below); per member `{worker,
   displayName, model:{provider,id}, thinking, toolsOff, sessionId}`; factory
   config, without the small route and auto mode; counters for item ids. A

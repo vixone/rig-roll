@@ -1,0 +1,33 @@
+# A cut-down warp-default-blueprint from github.com/warpdotdev/open-factory-spec
+# examples: the same parts and names, with its nested "work" stage flattened,
+# because rig-roll refuses nested stages.
+schemaVersion: v1alpha1
+name: warp-default-blueprint
+description: A foreman, a task worker and a researcher for GitHub, Linear and Slack.
+alias: Warp Defaults
+repositories:
+  - owner: acme
+    name: api-service
+integrations:
+  - type: linear
+  - type: slack
+workerDefaults:
+  model: gpt-6-1-sol-high
+  runner: linux-standard
+blueprint:
+  worker: foreman
+  start:
+    to:
+      - stage: research
+        when: The request is a question.
+      - stage: implement
+        when: The request asks for a change.
+  stages:
+    research:
+      worker: researcher
+      prompt: Answer the question.
+      to: end
+    implement:
+      worker: task-worker
+      prompt: Make the change.
+      to: end

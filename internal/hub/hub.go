@@ -460,6 +460,9 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 			return nil, err
 		}
 		out.Dropped = rep.Dropped
+		if err := factory.SaveImportReport(project, rep); err != nil {
+			out.Notes = append(out.Notes, fmt.Sprintf("The import's report could not be kept, so Settings > Factory config will not list what was left out: %v.", err))
+		}
 	}
 	h.dmu.Lock() // until it is open, so a removal meanwhile stops it too
 	defer h.dmu.Unlock()

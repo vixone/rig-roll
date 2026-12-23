@@ -1117,6 +1117,29 @@ func shortScale(v factory.ScaleView, limit int) map[string]any {
 		"seats": seats, "notes": v.Notes, "log": log, "logLines": len(v.Entries)}
 }
 
+// shortIgnored is the page's Ignored row for team_read: at most 15 lines of
+// at most 200 characters.
+func shortIgnored(sum factory.Summary) []string {
+	const most, width = 15, 200
+	lines := append(append([]string{}, sum.Warnings...), sum.Ignored...)
+	for _, l := range sum.ImportLeftOut {
+		lines = append(lines, "At import: "+l)
+	}
+	more := len(lines) - most
+	if more > 0 {
+		lines = lines[:most]
+	}
+	for i, l := range lines {
+		if r := []rune(l); len(r) > width {
+			lines[i] = string(r[:width-1]) + "…"
+		}
+	}
+	if more > 0 {
+		lines = append(lines, fmt.Sprintf("and %d more, in Settings > Factory config", more))
+	}
+	return lines
+}
+
 // shortTasks is the tasks part of team_read: the line, then each open task
 // in a few fields, the newest readOpen of them.
 func shortTasks(f *factory.Factory) map[string]any {
@@ -1204,9 +1227,13 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 		out["money"] = map[string]any{"spentToday": sum.Spend, "dailyLimit": sum.SpendLimit, "setLimit": sum.BaseLimit, "slowAtPercent": sum.SlowAtPercent}
 	}
 	if want("settings") {
-		out["settings"] = map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
+		settings := map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
 			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "retroEvery": sum.RetroEvery, "leadMayWithoutAsking": askList(f),
 			"modelFallbacks": sum.Fallbacks}
+		if lines := shortIgnored(sum); len(lines) != 0 {
+			settings["ignored"] = lines
+		}
+		out["settings"] = settings
 	}
 	if want("results") {
 		out["results"] = f.ResultsPage(limit)

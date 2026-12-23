@@ -17,8 +17,8 @@ import (
 
 // ImportReport says which dialect a folder was written in and what the import left out.
 type ImportReport struct {
-	Dialect string   // "0.1", "0.2.0" or "v1alpha1"
-	Dropped []string // one plain English sentence per thing left out, e.g. "Integrations (slack) are not used by rig-roll and were left out."
+	Dialect string   `json:"dialect"` // "0.1", "0.2.0" or "v1alpha1"
+	Dropped []string `json:"dropped"` // one plain English sentence per thing left out, e.g. "Integrations (slack) are not used by rig-roll and were left out."
 }
 
 // The dialects Import understands.
@@ -806,7 +806,8 @@ var importFieldNames = map[string]string{
 }
 
 func (im *importer) dropField(key string, v *yaml.Node) {
-	if isNull(v) || ((v.Kind == yaml.SequenceNode || v.Kind == yaml.MappingNode) && len(v.Content) == 0) {
+	// An empty network policy asks for something: no network at all.
+	if isNull(v) || (key != "networkPolicy" && (v.Kind == yaml.SequenceNode || v.Kind == yaml.MappingNode) && len(v.Content) == 0) {
 		return
 	}
 	label := importFieldNames[key]

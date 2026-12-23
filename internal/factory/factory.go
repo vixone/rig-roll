@@ -260,6 +260,7 @@ type Factory struct {
 	lock              *hubLock // the folder's hub.lock (lock.go)
 	dir, work         string
 	git               bool
+	leftOut           []string // what the import left out, read once at Open (importreport.go)
 
 	// yamlMu keeps two edits of the definition (factory.yaml, a worker.md)
 	// from overwriting each other; it is taken before mu.
@@ -396,6 +397,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	if err := (&upgrade{dir: f.dir}).run(); err != nil {
 		return nil, err
 	}
+	f.leftOut = importLeftOut(f.dir)
 	f.git = worktree.IsRepo(opt.Project)
 	f.work = opt.Project
 	if f.git {
