@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"rigroll/internal/hub"
 )
 
 // Templates lists the templates for the builder, with their members.
@@ -20,12 +22,12 @@ func (b *Builder) Templates() string {
 // Inspect describes a project folder: what is in it, how it is built, and
 // whether a factory already works there. It reads only.
 func (b *Builder) Inspect(dir string) (string, error) {
-	folder, isNew, err := checkFolder(dir)
+	folder, isNew, err := hub.Folder(dir)
 	if err != nil {
 		return "", err
 	}
 	if isNew {
-		return folder + " does not exist yet. It can be made when the factory is launched; its parent folder exists.", nil
+		return folder + " does not exist yet. rig-roll makes it, with any missing folder above it, as a git repository of its own when the owner launches.", nil
 	}
 	var s strings.Builder
 	fmt.Fprintf(&s, "Folder: %s\n", folder)

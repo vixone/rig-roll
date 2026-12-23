@@ -62,7 +62,7 @@ func TestCustomFactoryIsCheckedAndLaunched(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := b.Get(c.ID)
-	if got.Proposal == nil || !got.Proposal.Custom || !got.Proposal.NewFolder || len(got.Proposal.Members) != 3 {
+	if got.Proposal == nil || !got.Proposal.Custom || got.Folder != folder || len(got.Proposal.Members) != 3 {
 		t.Fatalf("proposal: %+v", got.Proposal)
 	}
 	made, err := b.Confirm(c.ID, "Notes research", "")
@@ -176,7 +176,7 @@ func TestBuilderStartsReadOnlyWithItsSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := string(args)
-	for _, want := range []string{`"--tools","read,grep,find,ls,list_templates,inspect_project,propose_factory"`, `"--no-skills"`, `builder-tools.ts`, `skills/new-factory`, `"--agent-dir"`} {
+	for _, want := range []string{`"--tools","read,grep,find,ls,list_templates,inspect_project,set_folder,propose_factory"`, `"--no-skills"`, `builder-tools.ts`, `skills/new-factory`, `"--agent-dir"`} {
 		if !strings.Contains(a, want) {
 			t.Errorf("the builder's Pi was started without %s: %s", want, a)
 		}
