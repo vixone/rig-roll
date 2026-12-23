@@ -58,7 +58,7 @@ func AddTask(project, dir, branch, base string) error {
 		}
 		return nil
 	}
-	if _, err := git(project, "rev-parse", "--verify", "--quiet", base+"^{commit}"); err != nil {
+	if _, err := Head(project, base); err != nil {
 		return fmt.Errorf("could not find %q to start branch %s from", base, branch)
 	}
 	if _, err := git(project, "worktree", "add", "--no-track", "-b", branch, dir, base); err != nil {

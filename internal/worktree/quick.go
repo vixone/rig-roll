@@ -2,6 +2,7 @@ package worktree
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -95,6 +96,112 @@ func placeOf(dir string) (p place, ok bool) {
 		}
 	}
 	return p, true
+}
+
+// The places where git looks for a ref by a short name, in its order.
+var refPlaces = []string{"%s", "refs/%s", "refs/tags/%s", "refs/heads/%s", "refs/remotes/%s", "refs/remotes/%s/HEAD"}
+
+var (
+	// A name git can read only as a ref: no "^", "~", ":" or "@{" that would
+	// make it a way to a commit, and no part that changes the path of its file.
+	plainName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$`)
+	// The end of a name that git may read as the start of a commit id when
+	// no ref has the name: all of it, or after "-g" as git describe prints it.
+	idEnd = regexp.MustCompile(`(^|-g)[0-9a-fA-F]{4,}$`)
+	// Refs that each worktree has for itself, outside the shared folder.
+	ownRefs = regexp.MustCompile(`^refs/(bisect|worktree|rewritten)(/|$)`)
+)
+
+func plain(name string) bool {
+	return plainName.MatchString(name) && !strings.Contains(name+"/", ".lock/") && !fullID.MatchString(name)
+}
+
+// ref reads the commit a ref points at, by the ref's full name:
+// "refs/heads/x", or "HEAD" and the like, which each worktree has for
+// itself. found is false when there is no such ref.
+func (p place) ref(name string) (id string, found, ok bool) {
+	for hop := 0; hop < 5; hop++ {
+		if !plain(name) || ownRefs.MatchString(name) {
+			return "", false, false
+		}
+		root := p.gitDir
+		if strings.HasPrefix(name, "refs/") {
+			root = p.common
+		}
+		path := filepath.Join(root, filepath.FromSlash(name))
+		info, err := os.Stat(path)
+		switch {
+		case err == nil && info.Mode().IsRegular():
+			data, err := os.ReadFile(path)
+			s := strings.TrimRight(string(data), "\n")
+			if err == nil && fullID.MatchString(s) {
+				return s, true, true
+			}
+			to, symbolic := strings.CutPrefix(s, "ref: ")
+			if err != nil || !symbolic {
+				return "", false, false
+			}
+			name = to
+			continue
+		case err == nil && info.IsDir(), errors.Is(err, os.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
+			// No file of its own: it may be among the packed refs.
+		default:
+			return "", false, false
+		}
+		if root != p.common {
+			return "", false, true
+		}
+		packed, err := os.ReadFile(filepath.Join(p.common, "packed-refs"))
+		if err != nil {
+			return "", false, errors.Is(err, os.ErrNotExist)
+		}
+		for _, line := range strings.Split(string(packed), "\n") {
+			if id, n, _ := strings.Cut(line, " "); n == name && fullID.MatchString(id) {
+				return id, true, true
+			}
+		}
+		return "", false, true
+	}
+	return "", false, false
+}
+
+// find reads the ref git means by name, a full name or a short one: the
+// first of git's places that has it.
+func (p place) find(name string) (full, id string, found, ok bool) {
+	if !plain(name) {
+		return "", "", false, false
+	}
+	for _, at := range refPlaces {
+		full = fmt.Sprintf(at, name)
+		if id, found, ok = p.ref(full); found || !ok {
+			return full, id, found, ok
+		}
+	}
+	return "", "", false, !idEnd.MatchString(name)
+}
+
+// head reads what the checkout is on: the branch by its short name ("" on
+// a detached HEAD) and the commit ("" before the first commit).
+func (p place) head() (branch, id string, ok bool) {
+	data, err := os.ReadFile(filepath.Join(p.gitDir, "HEAD"))
+	s := strings.TrimRight(string(data), "\n")
+	if err == nil && fullID.MatchString(s) {
+		return "", s, true
+	}
+	branch, on := strings.CutPrefix(s, "ref: "+headsPrefix)
+	if err != nil || !on || !plain(branch) {
+		return "", "", false
+	}
+	// Git prints a short name that a tag or the like has too as heads/<name>.
+	for _, at := range refPlaces {
+		if full := fmt.Sprintf(at, branch); full != headsPrefix+branch {
+			if _, found, ok := p.ref(full); found || !ok {
+				return "", "", false
+			}
+		}
+	}
+	id, _, ok = p.ref(headsPrefix + branch)
+	return branch, id, ok
 }
 
 func isDir(path string) bool {

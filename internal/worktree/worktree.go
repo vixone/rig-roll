@@ -244,7 +244,7 @@ func Ensure(project, work string) error {
 	if isWorktreeOf(project, work) {
 		return nil
 	}
-	if _, err := git(project, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); err != nil {
+	if _, err := Head(project, "HEAD"); err != nil {
 		return fmt.Errorf("the repository at %s has no commits yet, so rig-roll cannot make a worktree for it; make a first commit and try again", project)
 	}
 	if entries, err := os.ReadDir(work); err == nil && len(entries) > 0 {
@@ -267,15 +267,28 @@ func Ensure(project, work string) error {
 // Current returns the branch the checkout at project is on, or the commit id
 // when it is detached.
 func Current(project string) (string, error) {
-	out, _, err := gitRaw(project, "symbolic-ref", "--quiet", "--short", "HEAD")
-	if err == nil && trim(out) != "" {
-		return trim(out), nil
+	if branch := onBranch(project); branch != "" {
+		return branch, nil
 	}
-	id, err := git(project, "rev-parse", "--verify", "HEAD")
+	id, err := Head(project, "HEAD")
 	if err != nil {
 		return "", fmt.Errorf("could not tell which branch %s is on: %w", project, err)
 	}
-	return trim(id), nil
+	return id, nil
+}
+
+// onBranch is the branch the checkout at dir is on, or "" on a detached HEAD.
+func onBranch(dir string) string {
+	if p, ok := placeOf(dir); ok {
+		if branch, _, ok := p.head(); ok {
+			return branch
+		}
+	}
+	out, _, err := gitRaw(dir, "symbolic-ref", "--quiet", "--short", "HEAD")
+	if err != nil {
+		return ""
+	}
+	return trim(out)
 }
 
 // checkBranch makes sure name is a valid branch name.
@@ -293,6 +306,11 @@ func checkBranch(dir, name string) error {
 func BranchExists(dir, branch string) bool { return branchExists(dir, branch) }
 
 func branchExists(dir, branch string) bool {
+	if p, ok := placeOf(dir); ok {
+		if _, _, found, ok := p.find(headsPrefix + branch); ok {
+			return found
+		}
+	}
 	_, err := git(dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
 	return err == nil
 }
@@ -322,7 +340,7 @@ func Start(work, branch, from string) error {
 		}
 		// On a detached HEAD a commit would be left on no branch once we
 		// switch away, so put the leftovers on a branch of their own.
-		if out, _, err := gitRaw(work, "symbolic-ref", "--quiet", "HEAD"); err != nil || trim(out) == "" {
+		if onBranch(work) == "" {
 			saved := "rig-roll/saved-" + strconv.FormatInt(time.Now().Unix(), 10)
 			if _, err := git(work, "checkout", "-b", saved); err != nil {
 				return fmt.Errorf("could not save the changes left in the worktree on branch %s: %w", saved, err)
@@ -341,7 +359,7 @@ func Start(work, branch, from string) error {
 		}
 		return nil
 	}
-	if _, err := git(work, "rev-parse", "--verify", "--quiet", from+"^{commit}"); err != nil {
+	if _, err := Head(work, from); err != nil {
 		return fmt.Errorf("could not find %q to start branch %s from", from, branch)
 	}
 	if _, err := git(work, "checkout", "--no-track", "-b", branch, from); err != nil {
@@ -451,19 +469,17 @@ func Merge(project, branch string) error {
 	if !branchExists(project, branch) {
 		return fmt.Errorf("there is no branch %s to merge", branch)
 	}
-	target, _, err := gitRaw(project, "symbolic-ref", "--quiet", "--short", "HEAD")
-	if err != nil || trim(target) == "" {
+	target := onBranch(project)
+	if target == "" {
 		return errors.New("your checkout is not on a branch (detached HEAD), so there is nothing to merge into; check out a branch and try again")
 	}
-	target = trim(target)
-	if _, err := git(project, "rev-parse", "--verify", "--quiet", "MERGE_HEAD"); err == nil {
+	if merging(project) {
 		return errors.New("your checkout is already in the middle of a merge; finish or abort it first")
 	}
-	before, err := git(project, "rev-parse", "--verify", "HEAD")
+	before, err := Head(project, "HEAD")
 	if err != nil {
 		return fmt.Errorf("could not read the current commit of your checkout: %w", err)
 	}
-	before = trim(before)
 
 	args := append(identity(project), "merge", "--no-ff", "--no-edit", branch)
 	stdout, stderr, mergeErr := gitRaw(project, args...)
@@ -486,9 +502,9 @@ func Merge(project, branch string) error {
 	}
 
 	// Git refused before it started. Make sure HEAD did not move.
-	after, _ := git(project, "rev-parse", "--verify", "HEAD")
-	if trim(after) != before {
-		return fmt.Errorf("the merge of %s into %s failed after git had moved your branch (from %s to %s). Git said: %s", branch, target, before, trim(after), said)
+	after, _ := Head(project, "HEAD")
+	if after != before {
+		return fmt.Errorf("the merge of %s into %s failed after git had moved your branch (from %s to %s). Git said: %s", branch, target, before, after, said)
 	}
 	why := fmt.Sprintf("Git refused to merge %s into %s", branch, target)
 	switch {
@@ -522,6 +538,11 @@ func (e *ConflictError) Error() string {
 
 // merging reports whether a merge is in progress in dir.
 func merging(dir string) bool {
+	if p, ok := placeOf(dir); ok {
+		if _, _, found, ok := p.find("MERGE_HEAD"); ok {
+			return found
+		}
+	}
 	_, _, err := gitRaw(dir, "rev-parse", "--verify", "--quiet", "MERGE_HEAD")
 	return err == nil
 }
@@ -656,6 +677,13 @@ func Slug(title string) string {
 
 // Head returns the commit a branch points at.
 func Head(repo, branch string) (string, error) {
+	if p, ok := placeOf(repo); ok {
+		// HEAD and a branch always name a commit. For a tag or a commit
+		// id git has to look at the object.
+		if full, id, found, ok := p.find(branch); ok && found && (full == "HEAD" || strings.HasPrefix(full, headsPrefix)) {
+			return id, nil
+		}
+	}
 	out, err := git(repo, "rev-parse", "--verify", branch+"^{commit}")
 	return trim(out), err
 }

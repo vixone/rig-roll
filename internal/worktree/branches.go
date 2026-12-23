@@ -151,7 +151,7 @@ func Detach(work, commit, message string) error {
 // none and holds something no branch has: a change not committed, or a
 // commit made there. Without it that work would go with the folder.
 func keepLoose(dir string) error {
-	if out, _, err := gitRaw(dir, "symbolic-ref", "--quiet", "HEAD"); err == nil && trim(out) != "" {
+	if onBranch(dir) != "" {
 		return nil
 	}
 	dirty, err := isDirty(dir)

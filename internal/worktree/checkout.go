@@ -29,7 +29,16 @@ type Checkout struct {
 // Look reads the checkout of project and changes nothing: not even git's
 // index is refreshed. The files under the folder skip are left out.
 func Look(project, skip string) (Checkout, error) {
-	root := Root(project)
+	// The top folder as git names it, with symbolic links followed.
+	root := ""
+	if _, ok := placeOf(project); ok {
+		if abs, err := filepath.Abs(project); err == nil {
+			root, _ = filepath.EvalSymlinks(abs)
+		}
+	}
+	if root == "" {
+		root = Root(project)
+	}
 	c := Checkout{Files: map[string]string{}}
 	out, err := git(project, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
 	if err != nil {
@@ -47,9 +56,8 @@ func Look(project, skip string) (Checkout, error) {
 		}
 		c.Files[e[3:]] = e[:2] + content(filepath.Join(root, filepath.FromSlash(e[3:])))
 	}
-	b, _ := git(project, "symbolic-ref", "--short", "-q", "HEAD")
-	h, _ := git(project, "rev-parse", "-q", "--verify", "HEAD")
-	c.Branch, c.Head = trim(b), trim(h)
+	c.Branch = onBranch(project)
+	c.Head, _ = Head(project, "HEAD")
 	return c, nil
 }
 
