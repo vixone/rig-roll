@@ -475,10 +475,14 @@ func (f *Factory) planTidy(only string) (*tidyPlan, error) {
 		return f.archivedOnly(id, a)
 	}
 	for _, id := range ids {
+		o := all[id]
 		f.mu.Lock()
+		if f.items[id] == nil && a.archived[id] && !a.damaged[id] && o.settled() {
+			f.mu.Unlock()
+			continue // its file is not read for nothing
+		}
 		s := f.stands(id, a)
 		f.mu.Unlock()
-		o := all[id]
 		// Worktree before branch: git keeps a branch that is checked out.
 		goes := f.planFolder(p, id, o, s, a)
 		f.planBranches(p, id, o, s, a, shared, goes)

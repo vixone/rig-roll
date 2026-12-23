@@ -310,6 +310,12 @@ func (f *Factory) archiveHeld(id string, a aside) string {
 	return ""
 }
 
+// settled says whether a task has nothing left that a sweep would look at:
+// its hand-overs and pictures stay with its record.
+func (o *Owned) settled() bool {
+	return o.Folder == "" && o.GitRecord == "" && len(o.Branches)+len(o.Sessions)+len(o.Entries)+len(o.Costs)+len(o.Turns) == 0
+}
+
 // planArchive is I1 to I3: a task that has been done for long enough goes
 // to the archive, its work items first and its own file last. It says
 // whether the task goes.

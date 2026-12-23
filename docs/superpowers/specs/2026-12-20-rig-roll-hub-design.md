@@ -890,7 +890,8 @@ moves the rest. No file is copied, so none is there twice.
 
 **Reading.** Archived files are not loaded at start. A list, a search, a
 figure or an id reads them, and a short form without the messages stays in
-memory. "Show older · n" at the end of the Lead's Done list, and in the
+memory. A sweep reads only those that left more than hand-overs, such as
+an unmerged branch. "Show older · n" at the end of the Lead's Done list, and in the
 board's Done lane, opens them with a search box: every word must be in the
 id, title, summary, request or messages. The Lead has `task_list` with
 `archived` and `words`. Members' own lists of work items do not show older

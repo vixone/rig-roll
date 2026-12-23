@@ -271,6 +271,47 @@ func TestAnArchivedTaskIsFoundAndNotReopened(t *testing.T) {
 	}
 }
 
+// The sweep at start sees every hand-over folder, which stays, and still reads
+// no archived task that left nothing else.
+func TestASweepDoesNotReadArchivedTasks(t *testing.T) {
+	f, dir, merged, stopped, _ := agedTeam(t)
+	kept := put(t, f, "conversations/"+merged+"/01-build.md", "Built.", 0)
+	put(t, f, "conversations/"+stopped+"/01-build.md", "Built.", 0)
+	at(t, time.Now().Add(days(31)))
+	tidy(t, f)
+	f.Close()
+	f = heldOpen(t, dir)
+	want(t, tidy(t, f))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.arch) != 0 {
+		t.Fatalf("the sweep read %d archived tasks", len(f.arch))
+	}
+	there(t, kept)
+}
+
+// The changed files of a merged task are shown from the archive too.
+func TestTheChangesOfAnArchivedTaskAreShown(t *testing.T) {
+	f, dir, merged, _, _ := agedTeam(t)
+	merge := git(t, dir, "log", "-1", "--format=%H", "--", merged+".txt")
+	f.mu.Lock()
+	f.items[merged].MergeCommit = git(t, dir, "log", "-1", "--merges", "--format=%H", "--ancestry-path", merge+"..HEAD")
+	f.saveItem(f.items[merged])
+	f.mu.Unlock()
+	before, err := f.ItemDiff(merged)
+	if err != nil || len(before) != 1 || before[0].Path != merged+".txt" {
+		t.Fatalf("before: %+v %v", before, err)
+	}
+	at(t, time.Now().Add(days(31)))
+	tidy(t, f)
+	f.Close()
+	f = heldOpen(t, dir)
+	after, err := f.ItemDiff(merged)
+	if err != nil || len(after) != 1 || after[0] != before[0] {
+		t.Fatalf("after: %+v %v", after, err)
+	}
+}
+
 // figures is everything the Flow page, Results, Analytics, the spend and the
 // retro's count say.
 func figures(t *testing.T, f *Factory) string {
@@ -609,6 +650,16 @@ func TestArchiveOfACopyOfARealTeam(t *testing.T) {
 	same(before, figures(t, f), "after the sweep")
 	f.Close()
 	f = heldOpen(t, dir)
+	if _, err := f.TidyPlan(); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	var read []string
+	for id := range f.arch {
+		read = append(read, id)
+	}
+	f.mu.Unlock()
+	t.Logf("a sweep after a restart reads %d archived tasks: %v", len(read), read)
 	count("after a restart")
 	same(before, figures(t, f), "after a restart")
 }
