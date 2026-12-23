@@ -6,31 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
-
-func TestALogGoesOnInANewFileWhenTheMonthChanges(t *testing.T) {
-	dir := t.TempDir()
-	w, err := openMonthFile(dir, "builder-1", ".jsonl")
-	if err != nil {
-		t.Fatal(err)
-	}
-	at := time.Date(2026, 11, 30, 23, 59, 59, 0, time.UTC)
-	w.now = func() time.Time { return at }
-	w.Write([]byte("one\n"))
-	at = at.Add(time.Second)
-	w.Write([]byte("two\n"))
-	w.Write([]byte("three\n"))
-	w.Close()
-	if _, err := w.Write([]byte("late\n")); err == nil {
-		t.Error("a closed log was written")
-	}
-	for month, want := range map[string]string{"2026-11": "one\n", "2026-12": "two\nthree\n"} {
-		if b, _ := os.ReadFile(filepath.Join(dir, "builder-1-"+month+".jsonl")); string(b) != want {
-			t.Errorf("%s: %q", month, b)
-		}
-	}
-}
 
 // The chat and the moves read on over a change of month, also after a
 // restart.

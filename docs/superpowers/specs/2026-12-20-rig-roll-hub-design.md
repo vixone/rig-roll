@@ -288,7 +288,8 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `logs/agents/<role>.events-<year>-<month>.jsonl`: every page event for
   that role, appended. The last 2,000 are loaded at start, from as many
   months as that takes, so the live session pane has history.
-- `logs/agents/<copy>-<year>-<month>.jsonl`, `….stderr.log`: raw Pi output.
+- `logs/agents/<copy>-<year>-<month>-<day>.jsonl`, `….stderr.log`: raw Pi
+  output, one file per day (UTC), kept 7 days (4.9).
 - `hub.lock`: the rig-roll that has the team open (below).
 - `backups/format-<n>-<UTC time>/`: the files before an upgrade (below).
 - `backups/notes-<UTC time>-<retro>/`: all members' notes before a retro's
@@ -342,7 +343,8 @@ the backup back as below. To go back to one from before formats: stop rig-roll a
 old one. It reads items/ and state.json as they are; only the moves and the
 chats' history are not found until the logs are put back: join
 `logs/moves-*.jsonl` into `moves.log` and move `logs/agents/*` to `agents/`
-without the month in their names. Remove `backups/upgrading` too, which an
+without the month or day in their names, joining a copy's day files oldest
+first. Remove `backups/upgrading` too, which an
 upgrade that stopped midway leaves: with it there, the next upgrade reuses that
 backup and makes no fresh one. A rig-roll from before T-143 also keeps the
 small route and auto mode in state.json, where they are not any more: set both
@@ -937,7 +939,7 @@ lock held. If anything cannot be read, nothing is removed.
 | A done task's file and its work items | Done more than 30 days ago: to `items/archive/` (4.10). |
 | The sessions of an archived task and their entries in state.json | With the archive (4.10). |
 | `uploads/` | Older than 30 days and named nowhere in `.rig-roll`. |
-| Raw output and stderr in `logs/agents/` | Three months after their month ended. The chat's events and the moves are kept. |
+| Raw output and stderr in `logs/agents/` | 7 days after the day of the file ended; a month file from before, 7 days after its last write. The chat's events and the moves are kept. |
 | `run/<copy>.prompt.md` | The copy's Pi does not run; each start writes it again. |
 | `backups/format-…` and `backups/notes-…` | After 90 days, never the newest of each kind, and none while an upgrade is unfinished. |
 | Temporary files of a save | Older than a minute; when the team opens, all. |

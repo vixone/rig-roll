@@ -246,15 +246,25 @@ from Opus 5.5 to 5.6 on Dec 22.
   every request of the Builder on Opus 5.6. Their Builder cost per task is
   5.54 USD in the mean and 3.99 USD in the median.
 - The rule compares the Builder's mean cost per task, Sonnet over Opus. A
-  ratio under 0.68 means Sonnet is cheaper, over 1.46 that it costs more.
-  In between, the trial runs for ten more Sonnet tasks; with 30 the limits
-  are 0.71 and 1.41, and a ratio still in between means the trial found no
-  difference it can show.
-- The limits were computed before the switch from 27 tasks, T-133 among
-  them. The closed group gives 0.69 and 1.42 for 20 tasks. The rule keeps
-  the limits the owner agreed to.
+  ratio under 0.48 means Sonnet is cheaper, over 1.46 that it costs more.
+- A ratio from 0.48 to 0.68 means the Builder got cheaper together with the
+  two changes of retro 2 described below, and the trial cannot show the
+  model's own share. The owner then keeps Sonnet on his own judgment or has
+  ten tasks built on Opus with both changes.
+- From 0.68 to 1.46 the trial runs for ten more Sonnet tasks. With 30 the
+  limits are 0.50, 0.71 and 1.41, and a ratio still between 0.71 and 1.41
+  means the trial found no difference it can show.
+- The limits 0.68 and 1.46 were computed before the switch from 27 tasks,
+  T-133 among them. The closed group gives 0.69 and 1.42 for 20 tasks. The
+  rule keeps the limits the owner agreed to.
+- The owner lowered the limit for "cheaper" from 0.68 to 0.48 on Dec 23,
+  during the trial. He had seen the first five Sonnet tasks at a ratio of
+  0.18 when he did so. The change makes "cheaper" harder to reach.
 - Reported beside it: the members' cost per task, requests per task, times
-  in build (`result.visits.build`) and minutes per task.
+  in build (`result.visits.build`) and minutes per task. For the two
+  changes the result also gives the characters the Builder's bash commands
+  print per task and its requests right after a browser call per task, for
+  the Sonnet tasks built without the changes and with them.
 - The owner judges in use whether Sonnet's merged work is as good. His
   word overrides the rule.
 - While it runs, the Analyst and the Reviewer stay on Sonnet 5.6, the Lead
@@ -262,20 +272,59 @@ from Opus 5.5 to 5.6 on Dec 22.
   may, because they change the Lead's turns and leave the Builder's
   sessions alone.
 
-With 20 tasks, a halved Builder cost shows in 91 of 100 runs, a saving of
-a third in 52, a saving of a fifth in 21. The trial has four weaknesses
-the owner knows: 26 of the 31 Opus tasks started before the Dec 23 fixes
-and 21 before the ponytail rule (E-125); the writer and the reviewer are
-now the same model; the 20 tasks were not filed when the trial was
-agreed; and Sonnet's record as the Builder was one hour on Dec 20.
+With 20 tasks and the limit of 0.68, a halved Builder cost showed in 91 of
+100 runs, a saving of a third in 52, a saving of a fifth in 21. The trial
+has five weaknesses the owner knows: 26 of the 31 Opus tasks started before
+the Dec 23 fixes and 21 before the ponytail rule (E-125); the writer and
+the reviewer are now the same model; the 20 tasks were not filed when the
+trial was agreed; Sonnet's record as the Builder was one hour on Dec 20;
+and two changes of retro 2 (E-138) lower the Builder's cost during the
+trial, and no Opus task had them.
+
+The first change is the Builder's reading rule, "Read the part you need,
+not the whole file" (N-174, 12:31Z on Dec 23). The second is T-176, which
+lets one browser call take several steps. It merged at 12:55Z, and the team
+gets it when rig-roll next restarts itself, once no member, check or merge
+works. The Lead offered to take the rule out and to hold T-176 until the
+trial ends. The owner kept both and made the rule of the trial stricter.
+T-170 to T-174 were built without either change. The reading rule reached
+the Builder with T-176's own build, and the builds of T-175, T-177 and
+T-178 began before T-176 merged.
+
+Measured on the 31 Opus tasks, the text the Builder's bash commands print
+carries 45% of its cost, and the requests right after a browser call are
+42% of its requests and 21% of its cost. Retro 2 wants that text to fall
+from about 370,000 to under 200,000 characters per merged task, and those
+requests, the Builder's and the Reviewer's together, from 54 to under 25.
+If the Builder reaches both, its cost falls to 0.70 of itself with no
+change of model. The reading rule alone gives 0.79 and T-176 alone 0.88.
+The limits for "cheaper" are the earlier ones times 0.70.
+
+The stricter limit guards against one error. If the two models cost the
+same and both changes reach their goals, 20 tasks fall under 0.68 in 43 of
+100 runs and under 0.48 in 5. It has a price. A halved cost shows under
+0.48 in 91 of 100 runs if the changes reach their goals and in 43 if they
+change nothing, and a saving of a third in 53 and in 8. The upper limit
+stays at 1.46, and the changes can hide a higher cost too. A Builder that
+costs half more goes over 1.46 in 55 of 100 runs without the changes and in
+8 with them. Scaled like the lower limit, "costs more" would begin at 1.03,
+so the result says beside a ratio from 1.03 to 1.46 that Sonnet may cost
+more.
 
 The cap's build is filed when the 20th Sonnet task has merged, or after
 three days. The owner decided on 2026-12-23 that the build of the notes
 that wait is filed at once, while the trial runs. The only way it can
 reach a Builder's cost is that the Lead hears of a clash later. The three
 days count from the switch, so they end at 11:12Z on Dec 26. A trial cut
-short is read with the limits for its size: 0.59 and 1.57 with 10 Sonnet
-tasks, 0.65 and 1.50 with 15. Under 10 tasks it says nothing.
+short is read with the limits for its size in the table below. Under 10
+tasks it says nothing.
+
+| Sonnet tasks | Cheaper under | Cheaper with the two changes, up to | Costs more over |
+|---|---|---|---|
+| 10 | 0.41 | 0.59 | 1.57 |
+| 15 | 0.46 | 0.65 | 1.50 |
+| 20 | 0.48 | 0.68 | 1.46 |
+| 30 | 0.50 | 0.71 | 1.41 |
 
 ## 7. How each is measured
 
@@ -352,6 +401,13 @@ made them while writing this spec, and the owner approved all seven on
   wider limits.
 - The cap stays if its net saving for the Builder is above zero.
 
+One more call came later that day, with the stricter limit of section 6.
+The owner agreed to 0.48 for 20 tasks. The agent lowered the limits for 10,
+15 and 30 tasks in the same proportion, named what a ratio between the new
+limit and the old one means, and added the line on a ratio from 1.03 to
+1.46. These three reach hub only with his Yes to the merge that carries
+them.
+
 ## For the decisions log:
 
 - Decision: one tool result is cut at 12,000 characters for every seat, in
@@ -393,3 +449,17 @@ made them while writing this spec, and the owner approved all seven on
   the cap. On top of the cap it saves 0.25%, and 1.0% at most. It returns
   a file printed with cat unchanged, has no form for sed, and leaves a
   call with a heredoc or a redirect to a file alone.
+
+Added on Dec 23, after the Lead had recorded the entries above as E-139 to
+E-151:
+
+- Decision: the Builder's reading rule (N-174) and T-176 stay live during
+  the Sonnet trial. The trial calls Sonnet cheaper only under a ratio of
+  0.48, in place of the 0.68 of E-143. From 0.48 to 0.68 the Builder got
+  cheaper together with the two changes, and the owner then keeps Sonnet on
+  his own judgment or has ten tasks built on Opus with both changes. Owner,
+  2026-12-23.
+- Finding: on the 31 Opus 5.6 tasks, the text the Builder's bash commands
+  print carries 45% of its cost, and 42% of its requests come right after a
+  browser call, for 21% of its cost. At the goals of retro 2 the reading
+  rule and T-176 take 30% off the Builder's cost with no change of model.
