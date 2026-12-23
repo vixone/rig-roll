@@ -27,7 +27,10 @@ func TestARefusedFolderCanStillBeLookedInto(t *testing.T) {
 
 	above := filepath.Dir(kept)
 	got := e.folders(above, true)
-	if got.State != "bad" || !strings.Contains(got.Error, "must be under "+kept) || got.At != above {
+	if got.State != "bad" || got.Error != "" || got.At != above {
+		t.Fatalf("%+v", got)
+	}
+	if got := e.folders(above, false); !strings.Contains(got.Error, "must be under "+kept) {
 		t.Fatalf("%+v", got)
 	}
 	if got := e.folders(filepath.Join(kept, "app"), false); got.State != "new" {
