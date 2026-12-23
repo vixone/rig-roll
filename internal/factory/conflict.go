@@ -32,15 +32,20 @@ func (f *Factory) sendBack(it *Item, ce *worktree.ConflictError) bool {
 	if err != nil {
 		return false
 	}
+	head, err := worktree.Head(f.Project, ce.Target)
+	if err != nil {
+		return false
+	}
 	files, err := worktree.BeginMerge(work, ce.Target)
 	if err != nil {
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll tried to merge " + ce.Target + " into the task's branch in the team's worktree to fix the conflict, and could not: " + err.Error(), At: now()})
 		return false
 	}
 	r.Fixes++
-	c := &ConflictFix{Target: ce.Target, Files: ce.Files, Before: before, Phase: "build"}
+	c := &ConflictFix{Target: ce.Target, Head: head, Files: ce.Files, Before: before, Phase: "build"}
 	if len(files) > 0 {
 		c.Files = files
+		r.clashed()
 	}
 	r.Conflict = c
 	who := f.heldName(it, impl)
@@ -146,19 +151,26 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		return true, nil
 	}
 
-	files, target, before := c.Files, c.Target, c.Before
+	files, target, before, head := c.Files, c.Target, c.Before, c.Head
 	msg := fmt.Sprintf("Merge %s into %s", target, it.Branch)
 	work := f.workOf(it)
 	gen := it.Gen
 	f.mu.Unlock()
+	// The merge is judged against the commit that was merged in, so a
+	// target that moved on since does not fail it (newerBase).
+	worktree.AbortUntouched(work, head)
+	merged := target
+	if head != "" && worktree.Contains(f.Project, target, head) {
+		merged = head
+	}
 	problem := ""
 	if m := worktree.Markers(work, files); len(m) > 0 {
 		// Not committed: the merge stays open for the next try.
 		problem = "conflict markers (<<<<<<< or >>>>>>>) are left in " + strings.Join(m, ", ")
 	} else if _, err := worktree.CommitAll(work, msg); err != nil {
 		problem = err.Error()
-	} else if err := worktree.CheckResolved(work, target, before, files); err != nil {
-		problem = err.Error()
+	} else if err := worktree.CheckResolved(work, merged, before, files); err != nil {
+		problem = strings.ReplaceAll(err.Error(), merged, target)
 	}
 	var undo error
 	giveUp := problem != "" && c.Round >= ConflictRounds
@@ -170,6 +182,11 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 	if f.moved(it, gen, "check of the clash fix") {
 		return false, nil
 	}
+	if problem == "" && f.newerBase(it, impl) {
+		f.saveItem(it)
+		return true, nil
+	}
+	files = c.allFiles()
 	switch {
 	case problem == "":
 		c.Solved, c.Account, c.Problem = true, r.Handover, ""
@@ -218,7 +235,7 @@ func conflictEvidence(c *ConflictFix, ev []string) []string {
 	}
 	var top []string
 	if c.Solved {
-		line := fmt.Sprintf("A merge conflict with %s was resolved in: %s.", c.Target, strings.Join(c.Files, ", "))
+		line := fmt.Sprintf("A merge conflict with %s was resolved in: %s.", c.Target, strings.Join(c.allFiles(), ", "))
 		if a := firstLine(c.Account); a != "" {
 			line += " " + a
 		}
@@ -251,13 +268,15 @@ func (f *Factory) conflictPrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s: %s\n\nStage %q of the blueprint, recorded as %s. Work on the branch %s in %s.\n\n", it.ID, it.Title, s.Name, wi.ID, it.Branch, f.workOf(it))
 	b.WriteString("## Fix the merge conflict\n\n")
-	switch c.When {
-	case "review", "card", "stage":
+	switch {
+	case len(c.Earlier) > 0:
+		fmt.Fprintf(&b, "Your last resolution is committed, but %s moved on meanwhile, and merging the newer %s into this task's branch conflicts in %s. Nothing was changed in the owner's checkout.\n\n", c.Target, c.Target, strings.Join(c.Files, ", "))
+	case c.When != "":
 		fmt.Fprintf(&b, "Before %s, rig-roll found that %s changed files this task changes too, since the task began (another task was merged meanwhile). Merging %s into this task's branch conflicts in %s. Resolve it now, so the clash does not reach the owner's merge. Nothing was changed in the owner's checkout.\n\n", c.nextStep(), c.Target, c.Target, strings.Join(c.Files, ", "))
 	default:
 		fmt.Fprintf(&b, "The owner said yes to merging this task's branch into %s, and the merge was refused: both sides changed the same lines in %s. Nothing was changed in the owner's checkout.\n\n", c.Target, strings.Join(c.Files, ", "))
 	}
-	if c.Round == 0 {
+	if c.Problem == "" {
 		fmt.Fprintf(&b, "rig-roll has already started merging %s into %s in the worktree (`git merge --no-ff %s`). The conflicts are in the files above, marked with <<<<<<<, ======= and >>>>>>>.\n\n", c.Target, it.Branch, c.Target)
 	} else {
 		fmt.Fprintf(&b, "Your last resolution was not accepted: %s\n\n", strings.TrimSpace(c.Problem))
@@ -288,11 +307,17 @@ func (f *Factory) conflictReview(it *Item) string {
 	c := it.Run.Conflict
 	var b strings.Builder
 	b.WriteString("## Review the conflict resolution\n\n")
-	why := fmt.Sprintf("Merging the branch into %s was refused because both sides changed the same lines in %s.", c.Target, strings.Join(c.Files, ", "))
+	files := strings.Join(c.allFiles(), ", ")
+	why := fmt.Sprintf("Merging the branch into %s was refused because both sides changed the same lines in %s.", c.Target, files)
 	if c.When != "" {
-		why = fmt.Sprintf("Before the merge card, rig-roll found that %s changed the same lines as this task in %s meanwhile.", c.Target, strings.Join(c.Files, ", "))
+		why = fmt.Sprintf("Before the merge card, rig-roll found that %s changed the same lines as this task in %s meanwhile.", c.Target, files)
 	}
-	fmt.Fprintf(&b, "This is not a new review of the whole task. %s rig-roll merged %s into the branch in the worktree, and the Builder resolved the conflict and committed the merge (find it with `git log --merges -1`, read it with `git show --cc <commit>`).\n\n", why, c.Target)
+	find := "find it with `git log --merges -1`, read it with `git show --cc <commit>`"
+	if len(c.Commits) > 0 {
+		// A newer merge of the target may stand on top of it.
+		find = "read each with `git show --cc <commit>`: " + strings.Join(c.Commits, ", ")
+	}
+	fmt.Fprintf(&b, "This is not a new review of the whole task. %s rig-roll merged %s into the branch in the worktree, and the Builder resolved the conflict and committed the merge (%s).\n\n", why, c.Target, find)
 	b.WriteString("Judge the resolution: did the intent of both sides survive, is nothing lost or doubled, and does rig-roll's check below still pass? The Builder's account is the hand-over above; check it against the merge commit.\n\n")
 	return b.String()
 }
