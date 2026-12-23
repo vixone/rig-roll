@@ -74,6 +74,7 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 | Pi and its sign-in | `~/.pi/agent` | `~/.pi/agent` | the volume `state` (`pi-agent`) |
 | Packages you install on the page | `~/.rig-roll/offered` | `~/.rig-roll/offered` | the volume `state`; impeccable's engine in the volume `impeccable` |
 | In each project | `<project>/.rig-roll/` (the team and the task worktrees) | same | same; projects are under `/projects` |
+| Languages and tools | what the computer has | same | the image, your `.env` and the volume `home` (below) |
 | Also needed | git, Node 22.19 or newer, Pi | same | Docker, and git for the clone |
 
 **macOS and Linux.** Install git, Node and Pi, sign in to Pi once (`pi`, then `/login`), then in a clone:
@@ -94,7 +95,7 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 
 ### With Docker (Windows, macOS, Linux)
 
-Everything runs inside one container: rig-roll, Pi, Node, git, Go and a browser for the members' page checks. You need only **Docker** (Docker Desktop on Windows and macOS, Docker Engine with the compose plugin on Linux) and **git** to clone this repository. On Windows, clone with Git for Windows; the repository keeps LF line endings (`.gitattributes`), which the image needs.
+Everything runs inside one container: rig-roll, Pi, Node, git, Go, Python 3, gcc, make and a browser for the members' page checks. You need only **Docker** (Docker Desktop on Windows and macOS, Docker Engine with the compose plugin on Linux) and **git** to clone this repository. On Windows, clone with Git for Windows; the repository keeps LF line endings (`.gitattributes`), which the image needs.
 
 Start it from the clone's folder. In PowerShell:
 
@@ -106,7 +107,19 @@ In a Unix shell (macOS, Linux):
 
 On Linux, add `RIGROLL_UID=$(id -u) RIGROLL_GID=$(id -g)` in front the first time, so the files the team makes in your folder are yours. Then open http://127.0.0.1:4600 in your browser. The port is published on your computer's 127.0.0.1 only, and rig-roll answers only for that address. Another port: set `RIGROLL_PORT` (for example `RIGROLL_PORT=4700`) the same way.
 
-**Projects.** Inside the container your projects are under `/projects`. With `RIGROLL_PROJECTS` set, that is a folder of your computer (`C:\code` above): `C:\code\my-app` is `/projects/my-app`, and that is the path you give a new factory. Without it, `/projects` is a Docker volume of its own (named `projects`): faster on Windows and macOS, and you clone into it from inside, `docker compose exec rig-roll git clone <url> /projects/my-app`. Keep projects in `/projects`; anything elsewhere in the container is lost when it is removed. What your own git sees of a project folder on your computer: the branches and commits the team makes, as usual. The task worktrees, though, are registered with their inside paths (`/projects/…`), so your git lists them as missing: **never run `git worktree prune` on your computer**, or the team loses them.
+**Projects.** Inside the container your projects are under `/projects`. With `RIGROLL_PROJECTS` set, that is a folder of your computer (`C:\code` above): `C:\code\my-app` is `/projects/my-app`, and that is the path you give a new factory. Without it, `/projects` is a Docker volume of its own (named `projects`): faster on Windows and macOS, and you clone into it from inside, `docker compose exec rig-roll git clone <url> /projects/my-app`. A new factory in Docker must be on a folder under `/projects`; rig-roll refuses any other, except `/rig-roll` in the development way below (a `~` path is a folder inside the container, not on your computer). What your own git sees of a project folder on your computer: the branches and commits the team makes, as usual. The task worktrees, though, are registered with their inside paths (`/projects/…`), so your git lists them as missing: **never run `git worktree prune` on your computer**, or the team loses them.
+
+**Languages and tools.** Members run without root, so they cannot use `apt`. What your projects need goes in a file `.env` beside `compose.yaml` (git and Docker ignore it). For a Rust project:
+
+    RIGROLL_PACKAGES="pkg-config libssl-dev"
+    RIGROLL_SETUP='command -v cargo >/dev/null || curl -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path'
+
+Then run `docker compose up --build -d` again (with the same `RIGROLL_PROJECTS`).
+
+- `RIGROLL_PACKAGES` is a list of Debian 12 packages, installed when the image is built. The second line alone brings Rust; the first adds what many Rust libraries need to build. Debian has a `cargo` package too, but it is old, so Rust comes from [rustup](https://rustup.rs) here.
+- `RIGROLL_SETUP` is a shell command run in the container, without root, every time it starts, so write it so that running it again does no harm. The page answers when it has finished (`docker compose logs -f` shows it). If it fails, the log says so and rig-roll starts all the same. Keep it in single quotes.
+
+Members also install tools for themselves, with rustup, `npm install -g`, `pip install` or `go install`. Those, and what `RIGROLL_SETUP` installs, go into the home folder in the container, which is the volume `home`: they are still there after `docker compose down` and `up`, and every member has them on `PATH`. The image's own programs (rig-roll, Pi, Node, Go, Python) come first on `PATH`, so an older copy kept in `home` never takes their place.
 
 **Sign-in.** Sign Pi in once, inside the container (the page shows this command too):
 
@@ -114,11 +127,11 @@ On Linux, add `RIGROLL_UID=$(id -u) RIGROLL_GID=$(id -g)` in front the first tim
 
 then type `/login` and follow it. Where Pi offers a *device code* or a code to paste, take that: a sign-in that waits for your browser to come back to a port on your computer cannot reach the container. The sign-in is kept in the volume `state`, never in the image or in this folder. A provider key works instead: set `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) in your shell before `docker compose up`, or in a file `.env` beside `compose.yaml` (`ANTHROPIC_API_KEY=…`; git and Docker ignore it).
 
-**Where things live.** rig-roll's data (the teams, their state, the sign-in) is in the volume `state`, Pi's own folder in the volume `pi`, the engine impeccable downloads in the volume `impeccable`, the projects in `/projects` as above. They all stay when the container stops or is removed.
+**Where things live.** rig-roll's data (the teams, their state, the sign-in) is in the volume `state`, Pi's own folder in the volume `pi`, what was installed in the home folder in the volume `home`, the engine impeccable downloads in the volume `impeccable`, the projects in `/projects` as above. They all stay when the container stops or is removed.
 
-**Stop and start.** `docker compose stop` stops it, waiting for the members to stop; `docker compose start` starts it again. `docker compose down` removes the container and keeps the volumes; `docker compose down -v` deletes the volumes too, with the teams, the sign-in and the `projects` volume.
+**Stop and start.** `docker compose stop` stops it, waiting for the members to stop; `docker compose start` starts it again. `docker compose down` removes the container and keeps the volumes; `docker compose down -v` deletes the volumes too, with the teams, the sign-in, the tools in `home` and the `projects` volume.
 
-**Update.** `git pull`, then `docker compose up --build -d` again (with the same `RIGROLL_PROJECTS`). The page shows *In Docker* where *Rebuild* would be, with that command.
+**Update.** `git pull`, then `docker compose up --build -d` again (with the same `RIGROLL_PROJECTS`). The new image brings its own rig-roll, Pi, Node and packages, and no volume holds an older one in their place; your tools in `home` stay as they are. The page shows *In Docker* where *Rebuild* would be, with that command.
 
 **What works another way inside.** rig-roll cannot open a browser or a folder on your computer from inside: open the page and the links members give you yourself, and open project files from your folder (*Show in folder* is not offered). A page a member serves on another port inside the container (a design mock, a test hub) does not reach your browser.
 
@@ -128,7 +141,7 @@ then type `/login` and follow it. Where Pi offers a *device code* or a code to p
 
 This clone is then mounted at `/rig-roll` (make the factory on `/rig-roll` with the template *rig-roll's own team*). *Rebuild* runs `go build` there, inside the container, keeps the binary on the volume `bin`, and restarts only rig-roll: the container stays, and the members go on where they were. A rebuilt rig-roll is still the one that runs after `docker compose down` and `up`; `up --build` brings the image's own build again.
 
-**Checking the image.** `go run ./scripts/dockertest` builds the image from a fresh clone of the committed HEAD and tries both ways on port 4697: the page from this computer only, a team running a task through build and check, *Rebuild* in the same container, and everything still there after `down` and `up`. Those runs use a fake Pi. One more task runs on the image's own Pi, from your message to the merge: a small stand-in model server inside the container plays the models, so nobody signs in and no provider is called. It removes what it made.
+**Checking the image.** `go run ./scripts/dockertest` builds the image from a fresh clone of the committed HEAD and tries both ways on port 4697: the page from this computer only, a team running a task through build and check, *Rebuild* in the same container, and everything still there after `down` and `up`. It also checks that a package from `.env`, what `RIGROLL_SETUP` installs and what a member installs with cargo, `npm -g` and pip still run after `down` and `up --build`. Those runs use a fake Pi. One more task runs on the image's own Pi, from your message to the merge: a small stand-in model server inside the container plays the models, so nobody signs in and no provider is called. It removes what it made.
 
 ## Build
 
