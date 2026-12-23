@@ -94,7 +94,7 @@ type actArgs struct {
 	ID, Card, Answer, Text, Title, Add      string
 	Where, Ref, About, Wait, Instructions   string
 	Model, Thinking, DisplayName            *string
-	ToolsOff                                *[]string
+	ToolsOff, Needs                         *[]string
 	Sections                                map[string]string
 	Order                                   []string
 	Count                                   json.RawMessage
@@ -202,7 +202,7 @@ func init() {
 
 		// --- the Lead's older tools, kept as they are ---
 		{Name: "task.create_old", Tool: "task_create", Say: "start a new task"},
-		{Name: "task.edit_old", Tool: "task_edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started, or the title of a started one"},
+		{Name: "task.edit_old", Tool: "task_edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started (its words and what it needs), or the title of a started one"},
 		{Name: "task.stop_old", Tool: "task_stop", Say: "stop a task"},
 		{Name: "task.move_old", Tool: "task_move", Route: "POST /api/f/{id}/items/{item}/move", Say: "move a task in line"},
 		// The owner's board moves a task to another lane by hand; the Lead's
@@ -359,7 +359,7 @@ func init() {
 		// --- tasks ---
 		{Name: "task.create", Tool: "team_task", Verb: "create", Say: "start a new task",
 			run: func(c *actCtx) (string, error) {
-				return c.f.CreateTaskIn(c.lead(), c.a.Title, c.a.Text, c.a.About, c.a.Lane)
+				return c.f.CreateTaskIn(c.lead(), c.a.Title, c.a.Text, c.a.About, c.a.Lane, deref(c.a.Needs)...)
 			},
 			did: func(c *actCtx) string {
 				if strings.EqualFold(strings.TrimSpace(c.a.Lane), factory.LaneBacklog) {
@@ -367,8 +367,10 @@ func init() {
 				}
 				return "started a new task: " + firstOf(c.a.Title, c.a.Text)
 			}},
-		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started, or the title of a started one",
-			run: func(c *actCtx) (string, error) { return c.f.EditTask(c.lead(), c.a.ID, c.a.Title, c.a.Text, c.a.Add) },
+		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started (its words and what it needs), or the title of a started one",
+			run: func(c *actCtx) (string, error) {
+				return c.f.EditTaskWith(c.lead(), c.a.ID, factory.TaskEdit{Title: c.a.Title, Text: c.a.Text, Add: c.a.Add, Needs: c.a.Needs})
+			},
 			did: func(c *actCtx) string { return "edited " + c.a.ID }},
 		{Name: "task.close", Tool: "team_task", Verb: "close", Route: "POST /api/f/{id}/items/{item}/state", Say: "close any task or item; a running task stops",
 			run: func(c *actCtx) (string, error) {
@@ -430,7 +432,7 @@ func init() {
 
 		// --- the team's settings ---
 		{Name: "settings.set", Tool: "team_settings", Verb: "set", Route: "PATCH /api/f/{id}/config",
-			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route, how often a retro comes",
+			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route, how often a retro comes, how many tasks are started at once",
 			run: func(c *actCtx) (string, error) {
 				p := c.a.ConfigPatch
 				if p.SpendLimit != nil || p.SlowAtPercent != nil {
@@ -942,6 +944,14 @@ func patched(c *actCtx) []string {
 	return out
 }
 
+// atOnce is the limit on tasks started at once as team_settings takes it.
+func atOnce(sum factory.Summary) any {
+	if sum.TasksAtOnce == 0 {
+		return "auto"
+	}
+	return sum.TasksAtOnce
+}
+
 func configFields(p factory.ConfigPatch) []string {
 	var out []string
 	if p.Name != nil {
@@ -961,6 +971,13 @@ func configFields(p factory.ConfigPatch) []string {
 	}
 	if p.RetroEvery != nil {
 		out = append(out, fmt.Sprintf("retro after %d merged tasks", *p.RetroEvery))
+	}
+	if n, given, _ := p.TasksLimit(); given {
+		s := "tasks started at once: rig-roll decides"
+		if n != nil {
+			s = fmt.Sprintf("tasks started at once %d", *n)
+		}
+		out = append(out, s)
 	}
 	if p.Route != nil {
 		out = append(out, fmt.Sprintf("small route %v", *p.Route))
@@ -1245,7 +1262,7 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 	}
 	if want("settings") {
 		settings := map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
-			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "retroEvery": sum.RetroEvery, "leadMayWithoutAsking": askList(f),
+			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "retroEvery": sum.RetroEvery, "tasksAtOnce": atOnce(sum), "leadMayWithoutAsking": askList(f),
 			"modelFallbacks": sum.Fallbacks}
 		if lines := shortIgnored(sum); len(lines) != 0 {
 			settings["ignored"] = lines

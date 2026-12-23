@@ -1,0 +1,311 @@
+package factory
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+// Needs (lanes spec §5, build L4): the tasks a task waits for. While one of
+// them is not merged the task sits in Blocked; then rig-roll puts it at the
+// end of the line. needsMoved looks right after a needed task moved, the
+// watchdog again every 30 s, so nothing is missed over a restart. A task
+// goes into Blocked for its needs only when it is made, when its needs are
+// changed and when it leaves the Backlog: one started anyway by hand is not
+// taken back.
+
+// Need is one task that another one needs, and where it is now.
+type Need struct {
+	ID    string `json:"id"`
+	Place string `json:"place"` // the lane in the board's words, for the page
+	// Met: it is merged, so nothing waits for it. Lost: it was stopped or
+	// ended without a merge, so the waiting stops only by a change.
+	Met  bool `json:"met,omitempty"`
+	Lost bool `json:"lost,omitempty"`
+}
+
+// needMet says whether a needed task is done with its work in the owner's
+// branch. Without git nothing is merged: there it is enough that its run
+// ended by itself. Call with f.mu held.
+func (f *Factory) needMet(x *Item) bool {
+	return x != nil && (x.Ended == EndMerged || !f.git && x.Lane == LaneDone && x.Ended == "")
+}
+
+// needsMet says whether every task a task needs is merged. Call with f.mu
+// held.
+func (f *Factory) needsMet(it *Item) bool {
+	for _, n := range it.Needs {
+		if !f.needMet(f.items[n]) {
+			return false
+		}
+	}
+	return true
+}
+
+// needLost says in words how a needed task ended without a merge ("was
+// stopped"), or "" while it may still be merged. Call with f.mu held.
+func (f *Factory) needLost(id string) string {
+	x := f.items[id]
+	switch {
+	case x == nil:
+		return "is gone"
+	case f.needMet(x) || x.Lane != LaneStopped && x.Lane != LaneDone:
+		return ""
+	}
+	switch x.Ended {
+	case EndClosed:
+		return "was closed"
+	case EndNothingBuilt:
+		return "ended with nothing built"
+	case EndNotMerged, EndRefused:
+		return "ended without a merge"
+	}
+	return "was stopped"
+}
+
+// needsOf is what a task needs and where each of those is now. Call with
+// f.mu held.
+func (f *Factory) needsOf(it *Item) []Need {
+	var out []Need
+	for _, id := range it.Needs {
+		out = append(out, Need{ID: id, Place: f.needPlace(id, BoardName), Met: f.needMet(f.items[id]), Lost: f.needLost(id) != ""})
+	}
+	return out
+}
+
+// needPlace is where a needed task is, with lane names as name gives them.
+// Call with f.mu held.
+func (f *Factory) needPlace(id string, name func(string) string) string {
+	x := f.items[id]
+	switch {
+	case x == nil:
+		return "gone"
+	case x.Lane == LaneDone && !f.needMet(x):
+		if f.git {
+			return name(LaneDone) + ", not merged"
+		}
+		return name(LaneDone) + ", closed"
+	}
+	return name(x.Lane)
+}
+
+// needsWords is what a task needs in the Lead's words: "needs T-1
+// (Building), T-2 (Stopped)", or "" for nothing. Call with f.mu held.
+func (f *Factory) needsWords(it *Item) string {
+	if len(it.Needs) == 0 {
+		return ""
+	}
+	var out []string
+	for _, id := range it.Needs {
+		out = append(out, id+" ("+f.needPlace(id, LaneName)+")")
+	}
+	return "needs " + strings.Join(out, ", ")
+}
+
+// blockedText is the summary of a task that waits for others: first those
+// that ended without a merge, then the ones still to come. Call with f.mu
+// held.
+func (f *Factory) blockedText(it *Item) string {
+	lost, open := "", []string{}
+	for _, id := range it.Needs {
+		if f.needMet(f.items[id]) {
+			continue
+		}
+		open = append(open, id)
+		if w := f.needLost(id); w != "" {
+			lost += id + " " + w + ". "
+		}
+	}
+	if len(open) == 0 {
+		open = it.Needs
+	}
+	end := " merged first."
+	if !f.git {
+		end = " done first."
+	}
+	return lost + "Blocked: it needs " + strings.Join(open, ", ") + end
+}
+
+// checkNeeds reads the needs asked for a task (id is "" for one not made
+// yet): each a known task, named once, and none that waits for this one.
+// Call with f.mu held.
+func (f *Factory) checkNeeds(id string, needs []string) ([]string, error) {
+	var out []string
+	for _, n := range needs {
+		if n = taskID(n); n == "" || inList(out, n) {
+			continue
+		}
+		if n == id {
+			return nil, fmt.Errorf("%s cannot wait for itself.", id)
+		}
+		if !isTask(f.items[n]) {
+			return nil, fmt.Errorf("There is no task %s to wait for.", n)
+		}
+		if err := f.needCircle(id, n); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+// needCircle refuses a need whose task already waits for this one, itself
+// or through others. Tasks that ended wait for nothing. Call with f.mu
+// held.
+func (f *Factory) needCircle(id, need string) error {
+	from := map[string]string{need: ""}
+	for queue := []string{need}; len(queue) > 0; queue = queue[1:] {
+		x := f.items[queue[0]]
+		if x == nil || x.Lane == LaneDone {
+			continue
+		}
+		for _, n := range x.Needs {
+			if n == id {
+				var through []string
+				for at := x.ID; at != need; at = from[at] {
+					through = append([]string{at}, through...)
+				}
+				by := ""
+				if len(through) > 0 {
+					by = " (through " + strings.Join(through, ", ") + ")"
+				}
+				return fmt.Errorf("%s already needs %s%s, so %s cannot wait for it.", need, id, by, id)
+			}
+			if _, seen := from[n]; !seen {
+				from[n] = x.ID
+				queue = append(queue, n)
+			}
+		}
+	}
+	return nil
+}
+
+// setNeeds gives a task new needs and puts it where they mean: from the
+// line into Blocked, or back once nothing is left to wait for. One in the
+// Backlog stays there. who is "lead" or "owner". Call with f.mu held; the
+// caller has checked the needs and saves.
+func (f *Factory) setNeeds(it *Item, needs []string, who string) {
+	it.Needs = needs
+	var told []string
+	for _, id := range it.NeedTold {
+		if inList(needs, id) {
+			told = append(told, id)
+		}
+	}
+	it.NeedTold = told
+	switch wait := !f.needsMet(it); {
+	case it.Lane == LaneWaiting && wait:
+		f.block(it, who)
+	case it.Lane == LaneBlocked && wait:
+		it.Summary = f.blockedText(it)
+		f.tellLost(it)
+	case it.Lane == LaneBlocked:
+		f.unblock(it, who, "Nothing it needs is still open, so it starts.")
+	}
+}
+
+// block puts a task that waits in line into Blocked for its needs. Call
+// with f.mu held; the caller saves.
+func (f *Factory) block(it *Item, who string) {
+	f.shift(it, LaneBlocked, who, f.blockedText(it))
+	it.Summary = f.blockedText(it)
+	f.derive(it)
+	f.tellLost(it)
+}
+
+// unblock puts a blocked task at the end of the line. Call with f.mu held;
+// the caller saves.
+func (f *Factory) unblock(it *Item, who, why string) {
+	f.shift(it, LaneWaiting, who, why)
+	f.seatRun(it, LaneBlocked, who, "", "")
+}
+
+// lookAtNeeds brings one blocked task up to date with the tasks it needs:
+// it starts once they are merged (true), else its words follow what became
+// of them and the Lead is told of one that was lost. Call with f.mu held.
+func (f *Factory) lookAtNeeds(it *Item) bool {
+	if f.needsMet(it) {
+		f.unblock(it, "rig-roll", "Every task it needs is merged, so it starts.")
+		f.saveItem(it)
+		return true
+	}
+	told := f.tellLost(it)
+	// Words someone else gave the task are left alone.
+	text := f.blockedText(it)
+	fresh := text != it.Summary && (told || strings.Contains(it.Summary, "Blocked: it needs "))
+	if fresh {
+		it.Summary = text
+	}
+	if fresh || told {
+		f.saveItem(it)
+	}
+	return false
+}
+
+// tellLost tells the Lead of a needed task that was stopped or ended without
+// a merge: once per task and need, in a line at the head of its next turn,
+// never in a turn of its own (task architecture spec §5, S9). It says
+// whether there was something to tell. Call with f.mu held; the caller
+// saves the item.
+func (f *Factory) tellLost(it *Item) bool {
+	told := false
+	for _, id := range it.Needs {
+		w := f.needLost(id)
+		if w == "" || inList(it.NeedTold, id) {
+			continue
+		}
+		it.NeedTold = append(it.NeedTold, id)
+		do := "Change what it needs (task_edit with needs)"
+		if !unstarted(it) {
+			do = "Move it to waiting (task_move) to go on without it"
+		}
+		f.st.NotesTold = append(f.st.NotesTold, fmt.Sprintf("%s %q needs %s, and %s %s, so %s stays in Blocked. %s, or stop %s.", it.ID, it.Title, id, id, w, it.ID, do, it.ID))
+		told = true
+	}
+	if told {
+		f.saveState()
+	}
+	return told
+}
+
+// needed says whether a blocked task needs this one. Call with f.mu held.
+func (f *Factory) needed(id string) bool {
+	for _, it := range f.items {
+		if isTask(it) && it.Lane == LaneBlocked && inList(it.Needs, id) {
+			return true
+		}
+	}
+	return false
+}
+
+// needsMoved looks at every blocked task that needs a task that has moved.
+func (f *Factory) needsMoved(id string) {
+	f.mu.Lock()
+	if f.shut || f.isClosed() {
+		f.mu.Unlock()
+		return
+	}
+	var wait []*Item
+	for _, it := range f.items {
+		if isTask(it) && it.Lane == LaneBlocked && inList(it.Needs, id) {
+			wait = append(wait, it)
+		}
+	}
+	sort.Slice(wait, func(i, j int) bool { return idNum(wait[i].ID) < idNum(wait[j].ID) })
+	woke := false
+	for _, it := range wait {
+		woke = f.lookAtNeeds(it) || woke
+	}
+	if woke {
+		f.saveState()
+		f.wakeEngine()
+	}
+	f.mu.Unlock()
+	f.changed()
+}
+
+// errNeedsLocked is the refusal of new needs on a task that has started.
+func errNeedsLocked(id string) error {
+	return errors.New(id + " has already started, so what it needs is locked. To hold it for another task, move it to Blocked and name that task.")
+}

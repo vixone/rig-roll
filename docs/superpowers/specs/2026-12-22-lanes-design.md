@@ -158,22 +158,38 @@ rebuilds the merge line in `LaneAt` order. Nothing is guessed from Summary.
 Continue works on any task in `stopped` and on any task the watchdog moved
 to `owner`; it is never refused with "has not stopped".
 
-## 5. Dependencies
+## 5. Dependencies (built in T-152, L4)
 
-`Item.Needs []string`: "T-b needs T-a". T-b sits in `blocked` until every
-needed task is merged (`Ended == merged`), then moves to `waiting` by
-itself, with who = rig-roll. Merged, not just done: a later task builds on
-the code, and done-without-merge (the owner said No) gives it nothing.
+`Item.Needs []string`: "T-b needs T-a" (`internal/factory/needs.go`). T-b
+sits in `blocked` until every needed task is merged (`Ended == merged`),
+then moves to the end of the line in `waiting` by itself, with who =
+rig-roll. Merged, not just done: a later task builds on the code, and
+done-without-merge (the owner said No, nothing was built) gives it nothing.
+In a team without git nothing is ever merged; there a needed task counts
+once its run ended by itself.
 
-- Set by `task_create` and `task_edit` (`needs: ["T-60"]`), and on the page
-  in the task's Edit form ("Needs: T-60"). Only while the task has not
-  started; a started task can be moved to `blocked` by hand.
-- A cycle (direct or through others) or an unknown id is refused with a
-  plain error ("T-a already needs T-b").
-- Shown as "Needs T-60 (Reviewing)" on the task and in task_list.
-- If a needed task is stopped or closed without merging, T-b stays
-  `blocked` with `LaneWhy` "T-a was stopped" and the Lead is told once; the
-  owner or the Lead drops the need or stops T-b.
+- Set by `task_create`, `task_edit` and `team_task` (`needs: ["T-60"]`),
+  and on the page in the task's Edit form (the field Needs). On an edit the
+  list is the whole new one; an empty list drops them, no list leaves them.
+  Only while the task has not started; a started task can be moved to
+  `blocked` by hand.
+- A task goes into `blocked` for its needs when it is made, when its needs
+  change, and when it leaves the Backlog for Waiting. At no other time: one
+  started anyway by hand (rule h of §9) stays in line, also when it is
+  saved again with the same needs.
+- The needed task's own move sets it off at once; the watchdog looks again
+  every 30 s, so a merge just before a restart is not missed.
+- An unknown id, the task's own id or a circle, direct or through others, is
+  refused with a plain error and changes nothing ("T-3 already needs T-1
+  (through T-2), so T-1 cannot wait for it."). A move to Blocked by hand
+  refuses a circle too.
+- Shown as "Needs T-60 (Reviewing)" on the task and on its card until it is
+  done, and in task_list.
+- If a needed task is stopped, closed or ends without a merge, T-b stays
+  `blocked` with `LaneWhy` "T-a was stopped. Blocked: …" and the Lead is
+  told once per task and need (`Item.NeedTold`), in a line at the head of
+  its next turn, never in a turn of its own. The owner or the Lead changes
+  the need or stops T-b; when T-a goes on again, T-b simply waits on.
 - The Lead's prompt says: use `needs`, not "needs T-60 merged" in the text.
 
 ## 6. Work already filed
@@ -266,8 +282,11 @@ What was built:
   their place with the counts of the folded columns: "No task is open.
   97 done, 3 stopped: click a folded column to open it." The Backlog is
   counted there when it holds a task.
-- **Not built.** The marks and lines for `Needs`: they wait for the build
-  that lets a task need another (L4).
+- **Needs (T-152).** A card, in every lane but Done, shows a pill for each
+  task it needs with the lane that one is in, "Needs T-60 (Reviewing)":
+  green once merged, amber when it was stopped or ended without a merge. The
+  plain line "Blocked: it needs …" is left out there, since the pills say it.
+- **Not built.** The mock's lines between a card and the ones it needs.
 
 ## 9. Moves by hand
 
@@ -345,8 +364,7 @@ task that exists, is open and is not the task itself (`need`), kept in
 `Item.Needs`; without one the move is refused ("Name the task T-5 waits
 for."). Out by hand to `waiting` is "start anyway": logged as such, with
 `Needs` kept and still shown. The watchdog moves a blocked task to
-`waiting` once every need is merged (the rule of §5, which L4 completes
-with the tool fields, cycles and the Edit form).
+`waiting` once every need is merged (the rule of §5).
 
 **i. Into a work lane with no free copy or under a hold (L1).** The move
 only seats the task: `Run.Step` work at the stage, and the task in line.
@@ -499,7 +517,8 @@ Every one of these goes through `track` in L1 (it is followed by a
   team; Continue works on a watchdog-moved task.
 - **L3. The watchdog per lane.** Proofs and repairs of §4. Tests: one per
   lane, removing the proof and seeing the repair, then the owner card.
-- **L4. Dependencies.** `Needs`, cycle check, tool fields, Edit form.
+- **L4. Dependencies.** Built in T-152 (§5). `Needs`, cycle check, tool
+  fields, Edit form.
   Tests: unblock on merge, stay on No-merge, cycle refused, stopped need.
 - **L5. The board.** Built in T-99 (§8), after the owner approved the mock.
 

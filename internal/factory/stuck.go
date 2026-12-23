@@ -57,7 +57,7 @@ func (f *Factory) backInLine(it *Item, how string) error {
 		f.reopen(it, "The owner stopped this task earlier and has now reopened it. Go on from where the work stopped; what was done before is on the branch.")
 	}
 	if it.Lane == LaneBlocked {
-		it.Summary = blockedText(it)
+		it.Summary = f.blockedText(it)
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: how + " " + it.Summary, At: now()})
 		f.saveItem(it)
 		f.saveState()
@@ -129,7 +129,7 @@ func (f *Factory) notInLine() []string {
 		case LaneStopped:
 			why = "stopped: needs the owner's Continue"
 		case LaneBlocked:
-			why = "blocked: it needs " + strings.Join(it.Needs, ", ") + " merged first"
+			why = "blocked: " + f.needsWords(it)
 		}
 		out = append(out, fmt.Sprintf("%s %q (%s)", id, it.Title, why))
 	}

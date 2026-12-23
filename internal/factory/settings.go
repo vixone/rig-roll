@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -187,6 +188,26 @@ type ConfigPatch struct {
 	ModelFallback *FallbackPatch `json:"modelFallback"`
 	// RetroEvery is how many merged tasks a retro comes after; 0 is off.
 	RetroEvery *int `json:"retroEvery"`
+	// TasksAtOnce is the limit on tasks started at once: a whole number, 1
+	// or more, or "" or "auto" for rig-roll to decide (TasksLimit).
+	TasksAtOnce json.RawMessage `json:"tasksAtOnce"`
+}
+
+// TasksLimit reads TasksAtOnce: given is false when the patch leaves the
+// limit as it is, and n is nil when rig-roll is to decide.
+func (p ConfigPatch) TasksLimit() (n *int, given bool, err error) {
+	switch s := strings.TrimSpace(string(p.TasksAtOnce)); s {
+	case "", "null":
+		return nil, false, nil
+	case `""`, `"auto"`:
+		return nil, true, nil
+	default:
+		v, err := strconv.Atoi(s)
+		if err != nil || v < 1 {
+			return nil, true, errors.New("Tasks started at once is a whole number, 1 or more, or empty for rig-roll to decide.")
+		}
+		return &v, true, nil
+	}
 }
 
 // PatchConfig changes the factory's name or its handover limit.
@@ -228,6 +249,11 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	if p.RetroEvery != nil && *p.RetroEvery < 0 {
 		f.mu.Unlock()
 		return errors.New("A retro comes after a number of merged tasks, 1 or more, or 0 for never by itself.")
+	}
+	atOnce, atOnceGiven, err := p.TasksLimit()
+	if err != nil {
+		f.mu.Unlock()
+		return err
 	}
 	var allow []string
 	if p.BrowserAllow != nil {
@@ -299,6 +325,9 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	if p.RetroEvery != nil {
 		v := *p.RetroEvery
 		f.st.Config.RetroEvery = &v
+	}
+	if atOnceGiven {
+		f.st.Config.TasksAtOnce = atOnce
 	}
 	if p.Check != nil {
 		f.st.Config.Check = strings.TrimSpace(*p.Check)
@@ -372,6 +401,9 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 			}
 		}
 	}
+	if atOnceGiven {
+		f.freshenLine()
+	}
 	f.saveState()
 	f.wakeScale()
 	f.mu.Unlock()
@@ -393,7 +425,7 @@ func (f *Factory) Config() Config {
 		return &x
 	}
 	c.TeamCap, c.SlowAtPercent = cp(c.TeamCap), cp(c.SlowAtPercent)
-	c.RetroEvery = cp(c.RetroEvery)
+	c.RetroEvery, c.TasksAtOnce = cp(c.RetroEvery), cp(c.TasksAtOnce)
 	if c.PageFiles != nil {
 		x := append([]string{}, *c.PageFiles...)
 		c.PageFiles = &x

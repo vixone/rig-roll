@@ -10,8 +10,8 @@ import (
 
 // Tasks run side by side: as many at once as the team may run copies of
 // the roles with the implement role that the blueprint uses (their highest,
-// or a higher pin). Each task works in
-// its own worktree. A stage goes to a free copy of the stage's own role;
+// or a higher pin), or as many as the owner set in Settings ("Tasks started
+// at once"). Each task works in its own worktree. A stage goes to a free copy of the stage's own role;
 // while all of them are busy, the task waits in line for one, first come
 // first served. Merge cards come one at a time.
 
@@ -21,6 +21,9 @@ import (
 func (f *Factory) slots() int {
 	if !f.git {
 		return 1
+	}
+	if n := f.st.Config.TasksAtOnce; n != nil {
+		return *n
 	}
 	n := 0
 	for _, r := range f.slotsRoles() {
@@ -106,6 +109,25 @@ func (f *Factory) queuedText(it *Item) string {
 	return fmt.Sprintf("Queued: %d %s ahead of it, and %s. It starts when a place is free.", k, plural2(k, "task is", "tasks are"), why)
 }
 
+// freshenLine gives the tasks that have not started the words that are true
+// now: why each waits, or "Starting.". One held at the spend limit keeps
+// its words. The caller holds f.mu.
+func (f *Factory) freshenLine() {
+	for _, it := range f.newLine() {
+		if strings.HasPrefix(it.Summary, "Held") && f.overLimit() {
+			continue
+		}
+		s := f.queuedText(it)
+		if s == "" {
+			s = "Starting."
+		}
+		if it.Summary != s {
+			it.Summary = s
+			f.saveItem(it)
+		}
+	}
+}
+
 // noGitWhy is why tasks in a folder without git run one at a time.
 const noGitWhy = "this folder has no git, so tasks cannot run side by side."
 
@@ -132,9 +154,12 @@ func (f *Factory) slotsRoles() []*Role {
 }
 
 // slotsWhy says what sets the number of tasks that run at once, as slots
-// counts it: "3 is Builder's highest", or "Builder is fixed at 2 by you".
-// The caller holds f.mu.
+// counts it: "3 is Builder's highest", or "Builder is fixed at 2 by you",
+// or the owner's own limit. The caller holds f.mu.
 func (f *Factory) slotsWhy() string {
+	if n := f.st.Config.TasksAtOnce; n != nil {
+		return fmt.Sprintf(`"Tasks started at once" is set to %d in Settings`, *n)
+	}
 	var parts []string
 	for _, r := range f.slotsRoles() {
 		parts = append(parts, f.mostWhy(r))

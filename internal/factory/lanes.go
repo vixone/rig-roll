@@ -494,6 +494,10 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 	f.derive(it)
 	f.wakeEngine() // a move may free a place for a new task
 	f.wakeScale()  // and the line may be held at a highest now
+	if f.needed(it.ID) {
+		id := it.ID
+		f.job(func() { f.needsMoved(id) })
+	}
 	if to == LaneDone {
 		// Notes that waited for this task end with it.
 		id := it.ID
@@ -789,8 +793,11 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 			return "", nil, fmt.Errorf("%s cannot wait for itself.", id)
 		case n == nil || n.Kind != "conversation":
 			return "", nil, fmt.Errorf("There is no task %s.", need)
-		case n.Ended == EndMerged:
+		case f.needMet(n):
 			return "", nil, fmt.Errorf("%s is merged already, so %s does not wait for it.", need, id)
+		}
+		if err := f.needCircle(id, need); err != nil {
+			return "", nil, err
 		}
 	}
 	h := f.holder(id)
@@ -813,6 +820,10 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	f.shift(it, to, who, why)
 	f.seatRun(it, from, who, stage, need)
 	said := why
+	if from == LaneBacklog && to == LaneWaiting && !f.needsMet(it) {
+		f.block(it, "rig-roll")
+		said += " " + it.Summary
+	}
 	if h != nil {
 		said += fmt.Sprintf(" %s's stage %s was stopped; its work so far stays on the branch.", f.workerLabel(h), it.Run.Stage)
 	}
@@ -989,7 +1000,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 			r.Notes = append(r.Notes, "This task was moved back to the start by "+by+". Go on from what is on the branch.")
 		}
 		it.Summary = "Moved to the start by " + by + "."
-		if from == LaneBacklog && !started(it) {
+		if (from == LaneBacklog || from == LaneBlocked) && !started(it) {
 			// A new task like any other: the line says when it starts.
 			if it.Summary = f.queuedText(it); it.Summary == "" {
 				it.Summary = "Starting."
@@ -999,7 +1010,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		if !inList(it.Needs, need) {
 			it.Needs = append(it.Needs, need)
 		}
-		it.Summary = blockedText(it)
+		it.Summary = f.blockedText(it)
 	case LanePlanning, LaneBuilding, LaneReviewing:
 		r.Step, r.Stage, r.Gate, r.WorkItem = "work", stage, 0, ""
 		r.Skipped = dropName(r.Skipped, stage)
@@ -1244,16 +1255,6 @@ func (f *Factory) proofOf(it *Item) (bool, string) {
 	return true, ""
 }
 
-// needsMet says whether every task a blocked task needs is merged.
-func (f *Factory) needsMet(it *Item) bool {
-	for _, n := range it.Needs {
-		if x := f.items[n]; x == nil || x.Ended != EndMerged {
-			return false
-		}
-	}
-	return true
-}
-
 // leadStale is the kind of a task's run turn the Lead has been on longer
 // than leadPatience, or "". Call with f.mu held.
 func (f *Factory) leadStale(task string) string {
@@ -1282,18 +1283,16 @@ func (f *Factory) watchOnce() {
 	woke := false
 	for _, id := range ids {
 		it := f.items[id]
+		if it.Lane == LaneBlocked {
+			// rig-roll's own rule, run now (needs.go).
+			woke = f.lookAtNeeds(it) || woke
+			continue
+		}
 		ok, what := f.proofOf(it)
 		if ok {
 			continue
 		}
 		switch it.Lane {
-		case LaneBlocked:
-			// rig-roll's own rule, run now: nothing to wait for.
-			f.shift(it, LaneWaiting, "rig-roll", "Every task it needs is merged, so it starts.")
-			f.seatRun(it, LaneBlocked, "rig-roll", "", "")
-			f.saveItem(it)
-			woke = true
-			continue
 		case LaneOwner:
 			f.toOwner(it, fmt.Sprintf("Nothing was asked about %s; what next? Yes goes on at %s.", id, where(it.Run)),
 				[]string{"Yes goes on at " + where(it.Run) + ".", "No stops it; its branch is kept.", "Or move it by hand."}, "", "Nothing was asked of you.")

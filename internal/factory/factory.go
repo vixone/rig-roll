@@ -217,6 +217,9 @@ type Config struct {
 	// RetroEvery is how many merged tasks the Lead's retro comes after
 	// (retro.go): nil is DefaultRetroEvery, 0 means only on Retro now.
 	RetroEvery *int `json:"retroEvery,omitempty"`
+	// TasksAtOnce is the owner's limit on tasks started at once (slots,
+	// side.go): nil means rig-roll counts it from the members' highest.
+	TasksAtOnce *int `json:"tasksAtOnce,omitempty"`
 }
 
 // DefaultSpendLimit is a factory's daily spend limit unless set.

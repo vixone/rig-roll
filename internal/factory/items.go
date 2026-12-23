@@ -79,6 +79,9 @@ type Item struct {
 	Gen     int      `json:"gen,omitempty"`
 	Repairs int      `json:"repairs,omitempty"`
 	Needs   []string `json:"needs,omitempty"`
+	// NeedTold are the needs that were lost and the Lead was told of
+	// (needs.go), so it hears of each once.
+	NeedTold []string `json:"needTold,omitempty"`
 	// Parked is how many seconds it was in the Backlog, over its past stays.
 	Parked float64 `json:"parked,omitempty"`
 	// The Merging lane's watchdog (mergewatch.go), all cleared on every
@@ -196,6 +199,8 @@ type ItemSummary struct {
 	// line and nothing will run it.
 	Ended string `json:"ended,omitempty"`
 	Stuck bool   `json:"stuck,omitempty"`
+	// Needs are the tasks an unfinished task needs, each with where it is.
+	Needs []Need `json:"needs,omitempty"`
 }
 
 func (it *Item) summary() *ItemSummary {
@@ -294,6 +299,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 	c.Blocks = append([]Block(nil), it.Blocks...)
 	c.Edits = append([]Edit(nil), it.Edits...)
 	c.Needs = append([]string(nil), it.Needs...)
+	c.NeedTold = append([]string(nil), it.NeedTold...)
 	c.Decisions = nil
 	for _, d := range it.Decisions {
 		dc := *d
@@ -351,13 +357,19 @@ func (f *Factory) Items() []*ItemSummary {
 }
 
 // changedAfter says whether a comes before b as the task changed last: the
-// newest Updated, then the newest Created, then the highest number. Times
-// are whole seconds, so ties are common, and a pick from the items map
-// without this order differs from call to call.
+// newest Updated, then newerItem's order.
 func changedAfter(a, b *Item) bool {
 	if a.Updated != b.Updated {
 		return a.Updated > b.Updated
 	}
+	return newerItem(a, b)
+}
+
+// newerItem is the order for two items with the same time: the newest
+// Created, then the highest number, then the id. Times are whole seconds,
+// so ties are common, and a pick or sort from the items map without this
+// order differs from call to call.
+func newerItem(a, b *Item) bool {
 	if a.Created != b.Created {
 		return a.Created > b.Created
 	}
@@ -595,7 +607,7 @@ func (f *Factory) carryOn(it *Item) {
 	r := it.Run
 	switch {
 	case !f.resume(it):
-		it.Summary = blockedText(it)
+		it.Summary = f.blockedText(it)
 	case r.Stage != "":
 		it.Summary = "Continuing at " + r.Stage + "."
 	default:
@@ -716,16 +728,23 @@ func (f *Factory) newConversationFrom(text, titleText, who string, pictures []st
 }
 
 // newConversationIn opens a task in line, or in the Backlog, where nothing
-// starts it.
-func (f *Factory) newConversationIn(lane, text, titleText, who string, pictures []string, origin *Origin) string {
+// starts it, or in Blocked while a task it needs is not merged. The caller
+// has checked the needs.
+func (f *Factory) newConversationIn(lane, text, titleText, who string, pictures []string, origin *Origin, needs ...string) string {
 	title := titleOf(titleText)
 	f.mu.Lock()
 	id := f.nextID("T")
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, Created: now(),
 		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
-		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin}
+		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin, Needs: needs}
+	if lane == LaneWaiting && !f.needsMet(it) {
+		lane = LaneBlocked
+	}
 	if lane == LaneBacklog {
 		it.Summary = backlogText
+	} else if lane == LaneBlocked {
+		it.Summary = f.blockedText(it)
+		f.tellLost(it)
 	} else if it.Summary = f.queuedText(it); it.Summary == "" {
 		it.Summary = "Starting."
 	}
@@ -1512,6 +1531,9 @@ type Summary struct {
 	Fallbacks []FallbackInfo `json:"fallbacks"`
 	// RetroEvery is how many merged tasks a retro comes after; 0 is off.
 	RetroEvery int `json:"retroEvery"`
+	// TasksAtOnce is the owner's limit on tasks started at once; 0 means
+	// it is empty and rig-roll decides.
+	TasksAtOnce int `json:"tasksAtOnce"`
 	// Removed are the seats taken out of the team that can be put back
 	// (putback.go), for Settings > Members.
 	Removed []RemovedSeat `json:"removed,omitempty"`
@@ -1575,6 +1597,9 @@ func (f *Factory) Summary() Summary {
 	c := f.st.Config
 	s.TeamCap, s.IdleMinutes, s.SlowAtPercent = c.teamCap(), c.idleWait().Minutes(), c.slowAt()
 	s.RetroEvery = c.retroEvery()
+	if c.TasksAtOnce != nil {
+		s.TasksAtOnce = *c.TasksAtOnce
+	}
 	s.HeldLine, s.HeldItem = f.heldLine()
 	s.Scaling = f.scalingSign()
 	s.Removed = f.removedSeats()

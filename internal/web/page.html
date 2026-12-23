@@ -101,6 +101,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .bwho{margin:0;font-size:12px;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .bdot{width:8px;height:8px;border-radius:2px;flex:none}
 .bwhy{margin:3px 0 0;font-size:12px;color:#9AA6BA;overflow-wrap:anywhere}
+.bneeds{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:4px;font-size:11px;line-height:1.45}
+.bneeds span{padding:1px 7px;border-radius:9px;border:1px solid rgba(125,183,255,.4);background:rgba(125,183,255,.08);color:#7DB7FF;overflow-wrap:anywhere}
+.bneeds .met{border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.08);color:#4ADE80}
+.bneeds .lost{border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.08);color:#FBBF24}
 .bcard select.moveto{position:absolute;right:8px;top:8px;max-width:calc(100% - 64px);height:22px;padding:0 4px;border-radius:6px;border:1px solid #334056;background:#101622;color:#9AA6BA;font-size:11px;opacity:0}
 .bcard:hover select.moveto,.bcard:focus-within select.moveto{opacity:1}
 @media (hover: none){.bcard select.moveto{opacity:1}.bcard .bage{visibility:hidden}.bcard .blate{display:block}}
@@ -884,13 +888,22 @@ async function moveItem(id, where, ref) {
 }
 // editItem opens the title and text of a waiting task for editing.
 // With titleOnly, as for a started task, only the title is open.
-function editItem(it, titleOnly) { S.edit = { id: it.id, title: it.title || '', text: (it.run && it.run.request) || '', titleOnly: !!titleOnly, backlog: it.lane === 'backlog' }; focusAfterDraw('edit-title'); }
+function editItem(it, titleOnly) { S.edit = { id: it.id, title: it.title || '', text: (it.run && it.run.request) || '', needs: (it.needs || []).join(', '), titleOnly: !!titleOnly, backlog: it.lane === 'backlog', blocked: it.lane === 'blocked' }; focusAfterDraw('edit-title'); }
+// needIds reads the ids typed in the Needs field: "T-9, T-12".
+function needIds(s) { return (s || '').split(/[\s,;]+/).filter(Boolean); }
 async function saveEdit() {
   const e = S.edit;
   if (!e) return;
   if (!e.titleOnly && !e.text.trim()) { toast('The text of a task cannot be empty.'); return; }
-  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(e.id) + '/edit', e.titleOnly ? { title: e.title } : { title: e.title, text: e.text }); S.edit = null; loadItem(e.id); loadFactory(); }
-  catch (err) { S.edit = null; toast(err.message); loadItem(e.id); }
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(e.id) + '/edit', e.titleOnly ? { title: e.title } : { title: e.title, text: e.text, needs: needIds(e.needs) }); S.edit = null; loadItem(e.id); loadFactory(); }
+  catch (err) {
+    // A refused need (a wrong id, a circle) keeps the form and its words;
+    // a task that started meanwhile closes it.
+    toast(err.message);
+    await Promise.all([loadItem(e.id), loadFactory()]);
+    if (S.edit === e && !e.titleOnly && canEditTask(S.items[e.id], (S.fac && S.fac.items) || [])) return;
+    if (S.edit === e) { S.edit = null; render(); }
+  }
 }
 async function setItemState(id, state) {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id) + '/state', { state }); loadItem(id); loadFactory(); } catch (e) { toast(e.message); }
@@ -1775,8 +1788,19 @@ function viewRemove() {
 }
 
 // ---------- views: a factory ----------
-// A task in the Backlog is not open yet: All shows it, Open does not.
-function shownItems() { return lineOrder(itemsOf(S.m).filter((it) => S.filter === 'all' || (it.state === S.filter && !(S.filter === 'open' && it.phase === 'backlog')))); }
+// listFilter is the pill pressed above the list. Only the Lead's list has a
+// Backlog pill: left on when another member's list opens, it counts as All.
+function listFilter() { return S.filter === 'backlog' && S.m !== lead() ? 'all' : S.filter; }
+// A task in the Backlog is not open yet: All and Backlog show it, Open does not.
+function shownItems() {
+  const f = listFilter();
+  return lineOrder(itemsOf(S.m).filter((it) => {
+    const kept = it.phase === 'backlog';
+    if (f === 'all') return true;
+    if (f === 'backlog') return kept;
+    return it.state === f && !(f === 'open' && kept);
+  }));
+}
 // lineOrder puts what waits on the owner first, then the tasks waiting in
 // line, in the order they start; the rest keep their order, newest first.
 function lineOrder(items) {
@@ -1796,13 +1820,15 @@ function lineMoves(items, id) {
   if (i < q.length - 1) out.down = q[i + 1].id;
   return out;
 }
-// canEditTask says whether a task waits in line and has not started, or is
-// kept in the Backlog, so the owner can still change its title and text. sums are the list's items.
+// canEditTask says whether a task waits in line, or in Blocked for others,
+// and has not started, or is kept in the Backlog, so the owner can still
+// change its title, its text and what it needs. sums are the list's items.
 function canEditTask(it, sums) {
-  if (!it || it.kind !== 'conversation' || it.active || it.state === 'done') return false;
+  if (!it || it.kind !== 'conversation' || it.active === 'running' || it.state === 'done') return false;
   if (it.lane === 'backlog') return true;
   if (it.branch) return false;
   const r = it.run;
+  if (r && r.step === 'start' && it.lane === 'blocked') return !(r.log || []).length;
   if (!r || r.step !== 'start' || r.paused || (r.log || []).length) return false;
   const s = (sums || []).find((x) => x.id === it.id);
   return !!(s && s.queue > 0);
@@ -1956,7 +1982,16 @@ function pastLate(since, now, late) {
   const t = Date.parse(since || '');
   return late > 0 && !isNaN(t) && now - t >= late * 60000;
 }
+// needPills are the tasks a task needs, one pill each with the lane it is
+// in now: green once it is merged, amber when it was lost (stopped, or ended
+// without a merge), so the wait goes on until someone changes it.
+function needPills(needs) {
+  return h('p', { class: 'bneeds' }, needs.map((n) => h('span', { class: n.lost ? 'lost' : n.met ? 'met' : null }, 'Needs ' + n.id + ' (' + n.place + ')')));
+}
 function boardCard(c, now, late) {
+  const needs = c.needs || [];
+  // "Blocked: it needs T-9 merged first." says no more than the pills.
+  const why = needs.length && /^Blocked: it needs /.test(c.why || '') ? '' : c.why;
   const waits = boardWaits(c);
   const amber = pastLate(c.since, now, late);
   const open = () => openBoardChat(c);
@@ -1968,7 +2003,8 @@ function boardCard(c, now, late) {
     (c.mayGo || []).length ? moveMenu(c) : null,
     h('h3', { class: 'btitle' }, c.title),
     h('p', { class: 'bwho' }, h('i', { class: 'bdot', style: 'background: ' + ownerColor(c.ownerRole) + (c.ownerRole === 'you' ? '; border-radius: 50%' : '') }), c.owner),
-    c.why ? h('p', { class: 'bwhy' }, c.why) : null,
+    why ? h('p', { class: 'bwhy' }, why) : null,
+    needs.length ? needPills(needs) : null,
     amber ? h('p', { class: 'blate' }, ageText(c.since, now) + ', past ' + late + ' min') : null);
 }
 function boardLane(col, now) {
@@ -2148,7 +2184,7 @@ function boardView(mem, lk) {
     S.boardAsk ? boardAskBox() : null);
 }
 function listPane(mem, lk) {
-  const shown = shownItems(), openId = curOpenId();
+  const shown = shownItems(), openId = curOpenId(), filter = listFilter();
   return h('aside', { class: 'pane', style: 'flex: 0 0 320px; max-width: 320px; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D; background: #0E131D' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 10px' },
       h('div', { style: 'display: flex; align-items: baseline; justify-content: space-between' },
@@ -2157,9 +2193,9 @@ function listPane(mem, lk) {
       mem.lead ? h('button', { class: 'hv', onclick: newConversation, 'aria-pressed': String(!openId), style: 'display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (!openId ? lk.color : '#334056') + '; background: #161D2B; font-weight: 500; text-align: left' },
         icon(I.plus, 15, { sw: '2.2' }), h('span', { style: 'flex: 1' }, 'New task'), h('span', { 'aria-hidden': 'true', class: 'kbd' }, 'T')) : null,
       h('div', { style: 'display: flex; gap: 4px; flex-wrap: wrap' },
-        [['all', 'All'], ['open', 'Open'], ['waiting', 'Waiting'], ['done', 'Done']].map(([id, label]) => {
-          const on = S.filter === id;
-          return h('button', { class: 'hv', onclick: () => { S.filter = id; render(); }, 'aria-pressed': String(on), style: 'height: 30px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid ' + (on ? '#4A5870' : '#232C3D') + '; background: ' + (on ? '#1F2A3D' : 'transparent') + '; color: ' + (on ? '#E6EBF4' : '#9AA6BA') }, label);
+        [['all', 'All'], ['open', 'Open'], ['waiting', 'Waiting'], mem.lead ? ['backlog', 'Backlog'] : null, ['done', 'Done']].filter(Boolean).map(([id, label]) => {
+          const on = filter === id;
+          return h('button', { class: 'hv', onclick: () => { S.filter = id; render(); }, 'aria-pressed': String(on), style: 'height: 30px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid ' + (on ? '#4A5870' : '#232C3D') + '; background: ' + (on ? '#1F2A3D' : 'transparent') + '; color: ' + (on ? '#E6EBF4' : '#9AA6BA') }, label);
         }))),
     h('div', { id: 'task-list', style: 'flex: 1; overflow-x: hidden; overflow-y: auto; padding: 0 8px 12px; display: flex; flex-direction: column; gap: 4px' },
       shown.map((it) => {
@@ -2174,7 +2210,7 @@ function listPane(mem, lk) {
           h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, it.summary),
           it.leadWait ? h('span', { class: 'lead-wait', style: 'font-size: 12px; color: #7DB7FF; overflow-wrap: anywhere' }, it.leadWait) : null);
       }),
-      shown.length === 0 ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, 'Nothing here yet. Ask ' + mem.displayName + ' for something in the box in the middle.') : null));
+      shown.length === 0 ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, filter === 'backlog' ? 'Nothing in the Backlog. Tick “Later (Backlog)” on a new task to keep it for later.' : 'Nothing here yet. Ask ' + mem.displayName + ' for something in the box in the middle.') : null));
 }
 function blockTo(b) { if (!b.to) return ''; if (b.to === 'you') return 'to you'; return 'to ' + nameOf(b.to); }
 function blockColor(who) { if (who === 'you' || who === 'rig-roll') return who === 'rig-roll' ? '#9AA6BA' : '#E6EBF4'; const m = members().find((x) => x.name === who); return m ? memberLook(m).color : '#E6EBF4'; }
@@ -2203,6 +2239,7 @@ function centrePane(mem, lk) {
   const met = dec && dec.kind === 'merge' ? metWords(dec.criteria) : '';
   const moves = isConv ? lineMoves((S.fac && S.fac.items) || [], it.id) : {};
   const editable = canEditTask(it, (S.fac && S.fac.items) || []);
+  const needs = (((S.fac && S.fac.items) || []).find((x) => x.id === it.id) || {}).needs || [];
   const renamable = !editable && canRenameTask(it);
   const editing = !!(S.edit && S.edit.id === it.id && (S.edit.titleOnly ? renamable : editable));
   const moveBtn = (label, title, where, ref) => h('button', { class: 'hv', title, onclick: () => moveItem(it.id, where, ref || ''), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, label);
@@ -2227,6 +2264,7 @@ function centrePane(mem, lk) {
               isConv && it.run && it.run.paused === 'stopped' && it.state !== 'done' ? h('button', { class: 'hv', title: 'Go on where the run stopped', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Continue') : null,
               isConv && stateButton(it) ? h('button', { class: 'hv', onclick: () => { if (it.state === 'done') { setItemState(it.id, 'open'); return; } if (it.active === 'running' && !confirm('Stop ' + it.id + '? The work so far stays on its branch.')) return; setItemState(it.id, 'done'); }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, stateButton(it)) : null),
             editing ? editForm() : h('h1', { id: 'item-title', style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere' }, it.title),
+            needs.length && !editing ? needPills(needs) : null,
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, (it.ended === 'merged' ? 'Merged from ' : 'Branch ') + it.branch) : null,
             it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory(it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),
           (it.blocks || []).map((b, i) => {
@@ -2311,7 +2349,8 @@ function decHead(dec, pending, nameOf) {
   if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by the Lead';
   return what || 'Decision for you';
 }
-// editForm is the title and text of a waiting task, open for editing.
+// editForm is the title, the text and the needs of a waiting task, open for
+// editing.
 function editForm() {
   const e = S.edit;
   const btn = 'height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 600';
@@ -2320,10 +2359,12 @@ function editForm() {
     h('input', { id: 'edit-title', value: e.title, oninput: (ev) => { e.title = ev.target.value; }, onkeydown: (ev) => { if (e.titleOnly && ev.key === 'Enter') { ev.preventDefault(); saveEdit(); } }, style: 'height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 16px' }),
     e.titleOnly ? null : h('label', { for: 'edit-text', style: 'font-size: 12px; color: #9AA6BA' }, 'What you ask the team to do'),
     e.titleOnly ? null : h('textarea', { id: 'edit-text', rows: '8', value: e.text, oninput: (ev) => { e.text = ev.target.value; }, style: 'box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; resize: vertical' }),
+    e.titleOnly ? null : h('label', { for: 'edit-needs', style: 'font-size: 12px; color: #9AA6BA' }, 'Needs: tasks that must be merged before this one starts'),
+    e.titleOnly ? null : h('input', { id: 'edit-needs', class: 'mono', value: e.needs || '', placeholder: 'T-9, T-12', autocomplete: 'off', spellcheck: 'false', oninput: (ev) => { e.needs = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); saveEdit(); } }, style: 'height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }),
     h('div', { style: 'display: flex; gap: 8px; align-items: center; flex-wrap: wrap' },
       h('button', { class: 'pri', onclick: saveEdit, style: btn + '; border: none; background: #E6EBF4; color: #0B0F17' }, 'Save'),
       h('button', { class: 'hv', onclick: () => { S.edit = null; render(); }, style: btn + '; border: 1px solid #334056; background: #161D2B' }, 'Cancel'),
-      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, e.titleOnly ? 'The task has started, so only its title changes. The earlier title is kept.' : e.backlog ? 'The task stays in the Backlog. The earlier text is kept.' : 'The task keeps its place in line. The earlier text is kept.')));
+      h('span', { style: 'font-size: 12px; color: #9AA6BA' }, e.titleOnly ? 'The task has started, so only its title changes. The earlier title is kept.' : e.backlog ? 'The task stays in the Backlog. The earlier text is kept.' : e.blocked ? 'The task waits in Blocked until what it needs is merged. The earlier text is kept.' : 'The task keeps its place in line. The earlier text is kept.')));
 }
 // replyBox is the Lead's new-task box, shown only with nothing open: what is
 // typed here starts a new task. An open task is a read view with no box
@@ -3405,13 +3446,16 @@ function scaleHelp(f) {
 function numOr(n) { return isNaN(n) ? -1 : n; }
 // cfgInput is a Factory config field with its own Save. num makes it a
 // number field (numField): label, min, max, step, buttons.
+// atOnceOf is what "Tasks started at once" sends: a number, or the text as
+// typed (empty: rig-roll decides), so the server can refuse a wrong one.
+function atOnceOf(v) { const s = String(v).trim(); return /^\d+$/.test(s) ? Number(s) : s; }
 function cfgInput(id, val, key, ph, num) {
   const cur = S[key] !== null && S[key] !== undefined ? S[key] : val;
   return h('div', { style: 'flex: 1 1 200px; display: flex; align-items: center; gap: 8px' },
     num ? numField(Object.assign({ id, value: cur, placeholder: ph || '', size: 36, width: num.buttons === false ? null : '88px', onSet: (v) => { S[key] = v; render(); } }, num))
       : h('input', { id, value: cur, oninput: (ev) => { S[key] = ev.target.value; }, placeholder: ph || '', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }),
     num && num.buttons !== false ? h('span', { style: 'flex: 1' }) : null,
-    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null && S[key] !== undefined ? S[key] : val; patchConfig(({ cfgName: { name: v }, cfgCheck: { check: v }, cfgLimit: { spendLimit: parseFloat(v) || 0 }, cfgSlow: { slowAtPercent: numOr(parseInt(v, 10)) }, cfgRetro: { retroEvery: numOr(parseInt(v, 10)) } })[key] || { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
+    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null && S[key] !== undefined ? S[key] : val; patchConfig(({ cfgName: { name: v }, cfgCheck: { check: v }, cfgLimit: { spendLimit: parseFloat(v) || 0 }, cfgSlow: { slowAtPercent: numOr(parseInt(v, 10)) }, cfgRetro: { retroEvery: numOr(parseInt(v, 10)) }, cfgAtOnce: { tasksAtOnce: atOnceOf(v) } })[key] || { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
 }
 // limitFields are the two money limits that hold scaling back, each as
 // [id, label, field, what it does], for Factory config. The team cap and
@@ -3452,6 +3496,8 @@ function setFactory(f) {
       row('Check command', input('cfg-check', f.check || '', 'cfgCheck', 'go test ./... && go vet ./...'), 'cfg-check'),
       row('', 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.'),
       limitFields(f).map((x) => [row(x[1], x[2], x[0]), row('', x[3])]),
+      row('Tasks started at once', input('cfg-atonce', f.tasksAtOnce ? String(f.tasksAtOnce) : '', 'cfgAtOnce', 'rig-roll decides'), 'cfg-atonce'),
+      row('', 'A whole number, 1 or more. Empty means rig-roll decides, from the highest number of copies of the members that build. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : ' This folder has no git, so it is always one.')),
       row('', 'The Scaling switch, the team cap and the idle stop are in Settings, Scaling. Each seat\'s copies are in Settings, Members.'),
       row('Auto mode', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-auto', checked: !!f.auto, onchange: (ev) => patchConfig({ auto: ev.target.checked }) }), 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck)')),
       row('Small route', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-route', checked: !!f.route, onchange: (ev) => patchConfig({ route: ev.target.checked }) }), 'The Lead may send small work straight to the builder and the check')),
