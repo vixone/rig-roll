@@ -22,13 +22,15 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	}
 	b.WriteString(strings.TrimSpace(w.Prompt))
 	b.WriteString("\n\n## How this team works\n\n")
-	if f.workerLabel(m) != m.displayName() {
+	// What follows never says how many copies run: the prompt would change
+	// with each one, and go into the session once more at the next restart.
+	if m.copyLabel() != m.displayName() && (m.role.Highest > 1 || m.N > 1) {
 		fmt.Fprintf(&b, "You are %s, a copy of %s, in the factory %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", m.copyLabel(), m.displayName(), f.Name, f.Project)
 	} else {
 		fmt.Fprintf(&b, "You are %s, a member of the factory %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", m.displayName(), f.Name, f.Project)
 	}
 	b.WriteString("The members:\n")
-	several := false
+	several := m.N > 1
 	for _, r := range f.roles {
 		o := f.member(r.Name)
 		role := r.Kind
@@ -40,13 +42,9 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			you = " (you)"
 		}
 		count := ""
-		if r.Name != f.def.Foreman && (r.Highest > 1 || len(r.copies) > 1) {
-			several = true
-			var names []string
-			for _, c := range r.copies {
-				names = append(names, c.Copy)
-			}
-			count = fmt.Sprintf(", %d %s now (%s; lowest %d, highest %d)", len(r.copies), plural2(len(r.copies), "copy", "copies"), strings.Join(names, ", "), r.Lowest, r.Highest)
+		if r.Name != f.def.Foreman {
+			several = several || r.Highest > 1
+			count = fmt.Sprintf(", lowest %d, highest %d", r.Lowest, r.Highest)
 		}
 		fmt.Fprintf(&b, "- %s%s: worker %s, %s%s\n", o.displayName(), you, r.Name, role, count)
 	}

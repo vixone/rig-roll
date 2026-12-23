@@ -421,8 +421,10 @@ waits, and the answer still lands where the question was asked.
   "Team: Builder ×2 (started Builder-2: 2 stages waiting), Reviewer ×1,
   Analyst ×0." Holds by a cap or the spend limit are named there too, so the
   Lead can say so in its reports.
-- **The Lead's prompt lists roles**, not members: each with its count and
-  bounds, and the `scale_role` tool among its tools.
+- **The Lead's prompt lists roles**, not members: each with its bounds,
+  and the `scale_role` tool among its tools. The copies running now are in the
+  Team line only, so the prompt stays the same when one starts or stops
+  (T-166).
 - The Lead's long session fills faster when many tasks pass through.
   Hand-over at the token limit (hub design 4.7) already covers it. T-32 may
   add a fresh start between task turns.

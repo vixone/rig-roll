@@ -643,7 +643,12 @@ func init() {
 				if err := c.needTarget(); err != nil {
 					return "", err
 				}
-				n, err := c.f.AddNote(c.f.RoleOf(c.target()), c.a.Text)
+				role := c.f.RoleOf(c.target())
+				add := c.f.AddNote
+				if role == c.lead() { // the Lead's own note
+					add = func(m, text string) (factory.Note, error) { return c.f.AddNoteWith(m, text, "", false) }
+				}
+				n, err := add(role, c.a.Text)
 				if err != nil {
 					return "", err
 				}
@@ -655,7 +660,12 @@ func init() {
 				if err := c.needTarget(); err != nil {
 					return "", err
 				}
-				if err := c.f.RemoveNote(c.f.RoleOf(c.target()), c.a.ID); err != nil {
+				role := c.f.RoleOf(c.target())
+				remove := c.f.RemoveNote
+				if role == c.lead() { // the Lead's own note
+					remove = c.f.RemoveOwnNote
+				}
+				if err := remove(role, c.a.ID); err != nil {
 					return "", err
 				}
 				return "Removed " + c.a.ID + " from " + c.name() + "'s notes.", nil

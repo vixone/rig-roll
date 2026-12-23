@@ -482,6 +482,17 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
 - A changed prompt or tool switch restarts that member's Pi the next time it is
   idle; the session continues. Model and thinking change at once through RPC
   and are saved.
+- Such a restart puts the whole prompt into the running session once more, so
+  what the member knows already causes none (T-166): a note it adds or removes
+  itself, and a note that ends with its task, are in its prompt from the next
+  fresh session, or the next restart for another reason. A rule, and a note
+  the owner or the Lead adds to or removes from another member, restart it as
+  above. Switching auto mode restarts no one either.
+- For the same reason the prompt names each member with its lowest and highest
+  number of copies, never the copies running now. The Lead gets those in the
+  Team line at the start of a turn. Another member needs only the member's
+  name (`message_member` finds the copy on the task); to answer one copy, its
+  name is in the message, "From Builder-2 (builder-2)".
 - A request from an extension for input (`extension_ui_request` of kind
   select, confirm, input, editor) is cancelled at once, as today.
 - If a member's Pi exits unexpectedly: the member shows "Ended", the last
@@ -1151,7 +1162,8 @@ on the mission.
   messages in one task without a word from the owner, delivery pauses
   and the owner gets a card.
 - Notes: `.rig-roll/notes/<member>.json`, shown on the Notes settings page
-  with Remove, and added to the member's composed prompt at start.
+  with Remove, and added to the member's composed prompt at start (which
+  changes restart a running member: 4.5).
   Because working members start a new session for every task (4.7),
   the notes are what carries over; the handover prompt asks the member to
   save lasting facts with `note_add` first.

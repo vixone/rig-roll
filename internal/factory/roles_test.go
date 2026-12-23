@@ -405,9 +405,8 @@ func TestBuilder2StaysOnNoAndIsNotAskedAgain(t *testing.T) {
 	}
 }
 
-// A copy's prompt names it as a copy and lists the roles with their counts
-// and bounds.
-func TestACopysPromptNamesItAndTheRolesWithTheirCounts(t *testing.T) {
+// A copy's prompt names it as a copy and lists the roles with their bounds.
+func TestACopysPromptNamesItAndTheRolesWithTheirBounds(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement:2:3", "reviewer:review")
 	pitest.Use(t)
 	f := open(t, dir)
@@ -419,8 +418,8 @@ func TestACopysPromptNamesItAndTheRolesWithTheirCounts(t *testing.T) {
 	b, _ := os.ReadFile(prompt)
 	for _, want := range []string{
 		"You are Builder-2, a copy of Builder, in the factory",
-		"- Builder (you): worker builder, implement, 2 copies now (builder-1, builder-2; lowest 2, highest 3)",
-		"- Reviewer: worker reviewer, review\n",
+		"- Builder (you): worker builder, implement, lowest 2, highest 3\n",
+		"- Reviewer: worker reviewer, review, lowest 1, highest 1\n",
 		"a message to one copy by its name (builder-2) reaches only that copy",
 	} {
 		if !strings.Contains(string(b), want) {
