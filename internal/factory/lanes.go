@@ -699,11 +699,19 @@ func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
 
 // doneErr is the answer to anything that would start a task in Done
 // again: Done is final, and more work is a new task.
-type doneErr struct{ id string }
+type doneErr struct {
+	id    string
+	moved bool // the asker saw the task in another lane
+}
 
-func (e doneErr) Error() string { return e.id + " is done. File a new task for more work." }
+func (e doneErr) Error() string {
+	if e.moved {
+		return e.id + " is now in " + LaneName(LaneDone) + ". File a new task for more work."
+	}
+	return e.id + " is done. File a new task for more work."
+}
 
-func errDone(id string) error { return doneErr{id} }
+func errDone(id string) error { return doneErr{id: id} }
 
 func isDoneErr(err error) bool {
 	var d doneErr
@@ -714,7 +722,12 @@ func isDoneErr(err error) bool {
 // refuses. Call with f.mu held.
 func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, error) {
 	it := f.items[id]
+	seen := strings.TrimSpace(o.Seen)
+	done := doneErr{id: id, moved: seen != "" && !strings.EqualFold(seen, LaneDone)}
 	if it == nil {
+		if f.inArchive(id) {
+			return "", nil, done
+		}
 		return "", nil, f.noItem("task", id)
 	}
 	if it.Kind != "conversation" {
@@ -728,9 +741,8 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	}
 	from := it.Lane
 	if from == LaneDone {
-		return "", nil, errDone(id)
+		return "", nil, done
 	}
-	seen := strings.TrimSpace(o.Seen)
 	if seen == "" {
 		return "", nil, fmt.Errorf("Say which lane you saw %s in (seen), so a task that moved meanwhile is not moved twice.", id)
 	}
