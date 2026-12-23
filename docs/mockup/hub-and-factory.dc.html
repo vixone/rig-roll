@@ -761,9 +761,9 @@ Stop
 <sc-for list="{{ propRoles }}" as="pr" hint-placeholder-count="3">
 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
 <span style="flex: 0 0 110px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 3px 8px; border-radius: 5px; color: {{ pr.color }}; background: {{ pr.tint }}">{{ pr.name }}</span></span>
-<span style="flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px">
+<span style="flex: 1 1 160px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px">
 <span style="flex: 1 1 200px; min-width: 0; font-size: 13px; color: #C3CCDA">{{ pr.what }}</span>
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA; white-space: nowrap">{{ pr.copies }}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA; white-space: nowrap; min-width: 15ch">{{ pr.copies }}</span>
 </span>
 </div>
 </sc-for>

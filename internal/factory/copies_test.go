@@ -5,8 +5,9 @@ import (
 	"testing"
 )
 
-// Tasks at once follows the building seats, unless a custom seat (or, with
-// no building seat, any seat) may run more copies than all of them together.
+// Tasks at once follows the building seats, unless a custom seat, a seat that
+// works before them (or, with no building seat, any seat) may run more copies
+// than all of them together.
 func TestTasksAtOnceFollowsTheSeatWithTheCopies(t *testing.T) {
 	for name, c := range map[string]struct {
 		workers []string
@@ -15,6 +16,7 @@ func TestTasksAtOnceFollowsTheSeatWithTheCopies(t *testing.T) {
 	}{
 		"a custom worker":      {[]string{"builder:custom:1:10", "reviewer:review"}, 10, "10 is Builder's highest"},
 		"no building seat":     {[]string{"builder:spec:1:10", "reviewer:review"}, 10, "10 is Builder's highest"},
+		"a seat before it":     {[]string{"builder:spec:1:10", "reviewer:implement"}, 10, "10 is Builder's highest"},
 		"a custom seat beside": {[]string{"builder:implement:1:2", "reviewer:custom:1:5"}, 5, "5 is Reviewer's highest"},
 		"a reviewer with more": {[]string{"builder:implement", "reviewer:review:1:2"}, 1, "1 is Builder's highest"},
 		"as many copies":       {[]string{"builder:implement:1:2", "reviewer:custom:1:2"}, 2, "2 is Builder's highest"},

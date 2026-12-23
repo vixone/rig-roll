@@ -497,9 +497,12 @@ func TestTaskEditForTheLeadAndTheOwner(t *testing.T) {
 		return resp.StatusCode, string(b)
 	}
 	f := e.hub.Factory(id)
-	// One Builder, so T-2 waits in line while T-1 runs.
-	if err := f.SetBounds("builder", 1, 1); err != nil {
-		t.Fatal(err)
+	// One Builder, and one Analyst before it, so T-2 waits in line while T-1
+	// runs.
+	for _, role := range []string{"analyst", "builder"} {
+		if err := f.SetBounds(role, 1, 1); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, text := range []string{"Make alpha", "Make beta"} {
 		if c, b := call("task_create", "lead", map[string]string{"text": text}); c != 200 {

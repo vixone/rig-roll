@@ -730,9 +730,10 @@ order).
 - **[default]** The limit on new tasks (T-111, git projects). The seat
   whose copies set how many tasks run side by side (the implement role
   the blueprint names; or one other stage's seat whose highest is above 1
-  and above theirs together, a custom seat or, with no implement seat, any:
-  a custom team's worker, the latest stage on a tie: `slotsRoles`) is the
-  limit seat. A new task starts
+  and above theirs together, when it is a custom seat, or its stage comes
+  before the last implement stage, or there is no implement seat: it could
+  not fill its copies otherwise; the latest stage on a tie: `slotsRoles`)
+  is the limit seat. A new task starts
   only while fewer tasks have not got past the limit seat's last stage
   (or were sent back to it) than its highest, and while no later seat has
   more than twice its highest waiting for it or at work on it (rig-roll's
