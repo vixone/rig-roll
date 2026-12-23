@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"rigroll/internal/gittest"
 	"rigroll/internal/pirun/pitest"
 	"rigroll/internal/worktree"
 )
@@ -31,14 +32,8 @@ func git(t *testing.T, dir string, args ...string) string {
 func project(t *testing.T, blueprint string, workers ...string) string {
 	t.Helper()
 	dir := t.TempDir()
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git is not installed")
-	}
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
-	git(t, dir, "init", "-q", "-b", "main")
-	os.WriteFile(filepath.Join(dir, "README.md"), []byte("hello\n"), 0o644)
-	git(t, dir, "add", ".")
-	git(t, dir, "commit", "-q", "-m", "first")
+	gittest.Repo(t, dir)
 	def := DefDir(dir)
 	os.MkdirAll(def, 0o755)
 	os.WriteFile(filepath.Join(def, "factory.yaml"), []byte("schemaVersion: \"0.1\"\nname: Test\nrepositories:\n  - owner: any\n    name: any\nworkerDefaults:\n  model: included\nblueprint:\n  worker: lead\n"+blueprint), 0o644)

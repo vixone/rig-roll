@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"rigroll/internal/gittest"
 	"rigroll/internal/ofs"
 	"rigroll/internal/pirun/pitest"
 	"rigroll/internal/worktree"
@@ -638,10 +639,7 @@ func TestUpgradeACopyOfARealTeam(t *testing.T) {
 	}
 	pitest.Use(t)
 	dir := t.TempDir()
-	git(t, dir, "init", "-q", "-b", "main")
-	os.WriteFile(filepath.Join(dir, "README.md"), []byte("hello\n"), 0o644)
-	git(t, dir, "add", ".")
-	git(t, dir, "commit", "-q", "-m", "first")
+	gittest.Repo(t, dir)
 	rr := filepath.Join(dir, ".rig-roll")
 	os.MkdirAll(rr, 0o755)
 	entries, err := os.ReadDir(src)
