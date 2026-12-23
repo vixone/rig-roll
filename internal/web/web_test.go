@@ -198,8 +198,8 @@ func TestCreateListsTheFactoryOnce(t *testing.T) {
 	if resp, b := e.do("POST", "/api/factories", e.origin(), body, nil); resp.StatusCode == 200 || !strings.Contains(string(b), "One folder has one factory") {
 		t.Fatalf("second factory on the same folder: %d %s", resp.StatusCode, b)
 	}
-	if resp, b := e.do("POST", "/api/factories", e.origin(), map[string]string{"name": "X", "project": filepath.Join(dir, "missing")}, nil); resp.StatusCode != 400 || !strings.Contains(string(b), "There is no folder") {
-		t.Fatalf("missing folder: %d %s", resp.StatusCode, b)
+	if resp, b := e.do("POST", "/api/factories", e.origin(), map[string]string{"name": "X", "project": filepath.Join(dir, "README.md")}, nil); resp.StatusCode != 400 || !strings.Contains(string(b), "is a file") {
+		t.Fatalf("a file as the folder: %d %s", resp.StatusCode, b)
 	}
 	_, b := e.do("GET", "/api/hub", "", nil, nil)
 	var o hub.Overview

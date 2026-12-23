@@ -43,7 +43,6 @@ type Proposal struct {
 	Kind        string       `json:"kind"` // factory
 	Name        string       `json:"name,omitempty"`
 	Folder      string       `json:"folder,omitempty"`
-	NewFolder   bool         `json:"newFolder,omitempty"` // the folder does not exist yet; it is made on launch
 	Template    string       `json:"template,omitempty"`
 	Custom      bool         `json:"custom,omitempty"`
 	Description string       `json:"description,omitempty"`
@@ -67,11 +66,11 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	if p.Name == "" {
 		return "", errors.New("Give the factory a name.")
 	}
-	folder, isNew, err := checkFolder(p.Folder)
+	folder, _, err := hub.Folder(p.Folder)
 	if err != nil {
 		return "", err
 	}
-	p.Folder, p.NewFolder = folder, isNew
+	p.Folder = folder
 	if existing := b.factoryIn(folder); existing != "" {
 		return "", fmt.Errorf("The factory %q already works in %s. One folder has one factory; propose another folder.", existing, folder)
 	}
@@ -116,12 +115,13 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	p.spec = dir
 	b.mu.Lock()
 	c.Proposal = &p
+	c.show(folder)
 	b.mu.Unlock()
 	return "The owner now sees your proposal as a card with Launch. Say in one or two sentences why this team fits; do not repeat the card.", nil
 }
 
 // Confirm makes the factory the dialog's card proposes. The owner may have
-// changed the name and folder on the card.
+// changed the name on the card, and the folder in the line counts.
 func (b *Builder) Confirm(chat, name, folder string) (*hub.Created, error) {
 	b.mu.Lock()
 	c := b.chat[chat]
@@ -141,16 +141,7 @@ func (b *Builder) Confirm(chat, name, folder string) (*hub.Created, error) {
 		if strings.TrimSpace(folder) == "" {
 			folder = p.Folder
 		}
-		dir, isNew, err := checkFolder(folder)
-		if err != nil {
-			return nil, err
-		}
-		if isNew {
-			if err := os.Mkdir(dir, 0o755); err != nil {
-				return nil, fmt.Errorf("The folder %s could not be made: %v", dir, err)
-			}
-		}
-		out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: dir, SpecDir: p.spec})
+		out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec})
 		if err != nil {
 			return nil, err
 		}
@@ -193,37 +184,6 @@ func same(a, b string) bool {
 		return filepath.Clean(a) == filepath.Clean(b)
 	}
 	return ra == rb
-}
-
-// checkFolder makes a folder path absolute. A folder that does not exist is
-// allowed when its parent does; it is made on launch.
-func checkFolder(folder string) (string, bool, error) {
-	folder = strings.TrimSpace(folder)
-	if folder == "" {
-		return "", false, errors.New("Name the project folder the factory works in.")
-	}
-	if folder == "~" || strings.HasPrefix(folder, "~/") || strings.HasPrefix(folder, `~\`) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", false, err
-		}
-		folder = filepath.Join(home, folder[1:])
-	}
-	if !filepath.IsAbs(folder) {
-		return "", false, fmt.Errorf("%s is not a full path. Use one that starts with / or ~.", folder)
-	}
-	folder = filepath.Clean(folder)
-	st, err := os.Stat(folder)
-	if err == nil {
-		if !st.IsDir() {
-			return "", false, fmt.Errorf("%s is a file, not a folder.", folder)
-		}
-		return folder, false, nil
-	}
-	if pst, perr := os.Stat(filepath.Dir(folder)); perr == nil && pst.IsDir() {
-		return folder, true, nil
-	}
-	return "", false, fmt.Errorf("Neither %s nor the folder it would go in exists.", folder)
 }
 
 func checkMember(m MemberSpec) error {
