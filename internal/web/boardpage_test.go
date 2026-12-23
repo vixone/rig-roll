@@ -37,7 +37,7 @@ function chatPane(mem, lk, full, board) { return h('aside', { id: 'chat-of-' + m
 let opened = [], settings = [], actions = [];
 function openItem(m, id) { opened.push(m + ' ' + id); }
 function openSettings(p) { settings.push(p); S.settings = p; }
-function memberAction(what) { actions.push(what); }
+function memberAction(name, what) { actions.push(what); }
 async function api(method, path, body) {
   calls.push(method + ' ' + path + (body ? ' ' + JSON.stringify(body) : ''));
   const a = answers.shift();

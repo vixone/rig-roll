@@ -79,7 +79,9 @@ func startSelf(t *testing.T, u *fakeUpdater, rules ...pitest.Rule) *env {
 	ts.Config.Handler = s.Handler()
 	ts.Start()
 	e.ts, e.host, e.hub, e.srv, e.log = ts, s.Host, h, s, log
-	t.Cleanup(func() { ts.Close(); h.Close() })
+	// A rebuild still set would start once the hub closes and write its note
+	// into the home the test has removed by then.
+	t.Cleanup(func() { s.takePending(); ts.Close(); h.Close() })
 	for name, dir := range map[string]string{"Self": self, "Other": e.project()} {
 		if resp, b := e.do("POST", "/api/factories", e.origin(), map[string]string{"name": name, "project": dir, "template": "starter"}, nil); resp.StatusCode != 200 {
 			t.Fatalf("create: %d %s", resp.StatusCode, b)
