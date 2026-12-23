@@ -165,7 +165,7 @@ func clampThinking() {
 // until its input ends.
 func Main(args []string) {
 	if len(args) == 1 && args[0] == "--version" {
-		fmt.Println("1.10.0")
+		fmt.Println("1.11.0")
 		return
 	}
 	if len(args) == 4 && args[0] == "--agent-dir" && args[2] == "install" {

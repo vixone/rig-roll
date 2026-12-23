@@ -99,6 +99,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/hub", s.overview)
 	m.HandleFunc("GET /api/events", s.hubEvents)
 	m.HandleFunc("POST /api/factories", s.create)
+	m.HandleFunc("POST /api/folders", s.folders)
 	m.HandleFunc("GET /api/models", s.models)
 	m.HandleFunc("GET /api/setup", s.setup)
 	m.HandleFunc("POST /api/setup/login", s.linkLogin)

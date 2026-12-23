@@ -113,9 +113,10 @@ func TestAnImportWithNeitherGoesThrough(t *testing.T) {
 // for the folders it was made for, and sends no template with a folder.
 func TestThePageOffersTheImportWithoutHooksOnce(t *testing.T) {
 	src := pageScript(t)
-	js := escJS + fn(t, src, "launch") + fn(t, src, "nfClear") + fn(t, src, "nfFolder") + fn(t, src, "slug") + fn(t, src, "viewNewFactory") + `
+	js := escJS + fn(t, src, "launch") + fn(t, src, "nfClear") + fn(t, src, "nfFolder") + fn(t, src, "folderLine") + fn(t, src, "slug") + fn(t, src, "viewNewFactory") + `
 const S = { hub: { templates: [{ id: 'starter', name: 'Starter', roles: ['lead'] }] }, nf: { name: 'A', folder: '/p', tpl: 'starter', specDir: '', hooks: null, mode: 'form', error: '' } };
 const location = { host: 'x' }, sent = [];
+function nfCheck() {}
 let answer = null;
 async function api(m, p, body) { sent.push(JSON.stringify(body)); if (answer.fail) { const e = new Error(answer.fail); e.data = answer; throw e; } return answer; }
 async function loadHub() {} function openFactory() {} let said = ''; function toast(x) { said = x; }

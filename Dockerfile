@@ -21,7 +21,7 @@ RUN CGO_ENABLED=0 go build -trimpath -o /out/rig-roll .
 FROM golang:${GO_VERSION}-bookworm
 ARG UID=1000
 ARG GID=1000
-ARG PI_VERSION=1.10.0
+ARG PI_VERSION=1.11.0
 ARG PLAYWRIGHT_CLI_VERSION=0.1.26
 
 COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node

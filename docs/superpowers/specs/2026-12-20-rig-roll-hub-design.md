@@ -892,7 +892,7 @@ settings, extensions or packages.
   version.
 - **First run** (`GET /api/setup`, a "Set up" panel at the top of the hub
   while anything is missing):
-  - Pi missing or older than the tested version (1.10.0): the panel names
+  - Pi missing or older than the tested version (1.11.0): the panel names
     the install command, `npm install -g --ignore-scripts
     @earendil-works/pi-coding-agent`, and runs it after the owner's Yes
     (`POST /api/setup/install`). Without Node.js 22.19 it says to install
@@ -1146,7 +1146,8 @@ under an open task.
 | `GET /fonts/...` | Fonts |
 | `GET /api/hub` | Factories with state, current activity, members, counts; templates; everything waiting for the owner across factories |
 | `GET /api/events` | SSE for the hub: a factory changed state, a card appeared or was answered |
-| `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}` |
+| `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}`; a project folder that is missing is made (8.2) |
+| `POST /api/folders` | `{path, browse}`: what the Project folder line names (`state`: empty, exists, new, bad); with `browse` also `at`, `parent` and the names of its folders, no files and no hidden folders |
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
 | `GET /api/f/{id}/items/{item}` | One item in full |
 | `GET /api/f/{id}/events` | SSE for one factory, resumable with `Last-Event-ID`: member state, text deltas, finished text, tool start and end, item changes. Each item change carries `list`, one higher per item change of the team; when a number is missing, and after a reset, a lost connection or 60 s in a hidden tab, the page reads the list, the board and the open task again |
@@ -1478,8 +1479,8 @@ on the mission.
   needs it, with rig-roll's agent directory and a session per dialog in
   `~/.rig-roll/builder/sessions/`. Its tools: `read`, `grep`, `find`, `ls`
   and its own extension's `list_templates`, `inspect_project(dir)`,
-  `propose_factory`. Pi's `--tools` is an allowlist that covers extension
-  tools too, so all seven are named in it (finding .52). The new factory
+  `set_folder`, `propose_factory`. Pi's `--tools` is an allowlist that covers
+  extension tools too, so all eight are named in it (finding .52). The new factory
   skill ships in the binary and loads with `--skill`. There is no link
   skill and no `propose_link`: a link is drawn between two cards'
   connectors and holds the owner's own prompt, so links need no chat
@@ -1492,11 +1493,25 @@ on the mission.
   error, with every problem, and never reaches the card.
 - A proposed factory is a template by id, or a custom team: members (one
   foreman) in the six prompt sections, and stages run in the order given,
-  each optionally with a yes-or-no question for the owner after it. The
-  folder may not exist yet when its parent does; it is made on Launch.
+  each optionally with a yes-or-no question for the owner after it.
+- The project folder (T-179), for the dialog, the builder and `rig-roll new`:
+  a full path, `~` allowed. A missing one is made on Launch with every
+  missing folder above it, and nothing before. A folder rig-roll makes gets
+  `git init` and an empty first commit, its own repository even inside
+  another, so a first task has its own worktree; without git the launch says
+  so. A folder that was there is left as it is. When the launch fails after
+  that, the folders it made are removed again, as long as they hold nothing
+  but what rig-roll put there.
 - New factory dialog: the chat from the mockup, with "Pick a template
   myself" keeping the plain form; the template cards on the hub open the
-  form directly. The card's name and folder can be edited before Launch.
+  form directly. One **Project folder** line stands above both, empty at the
+  start, typed or picked with **Browse** (folders only, from the folder in
+  the line, else home, in Docker `/projects`). It says before Launch when the
+  folder will be made. The builder is told what the line says and writes into
+  it (`set_folder`, or a proposal); it never asks the owner to make a folder,
+  and proposes one when none is named. The card has no folder of its own:
+  Launch takes the line. Its messages show `code` and simple marks as
+  formatted text. The card's name can be edited before Launch.
 - A new role gets into a team only through a template, or by adding a
   folder under `.rig-roll/factory/workers/` to the team's spec file; the
   team reads it when it starts. Putting a member into the blueprint is
