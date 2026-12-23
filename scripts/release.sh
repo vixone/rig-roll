@@ -5,14 +5,13 @@
 # Docker image (see README).
 set -eu
 cd "$(dirname "$0")/.."
-version=$(git describe --always --dirty 2>/dev/null || echo unknown)
 rm -rf dist
 mkdir -p dist
-echo "Building rig-roll $version into dist/"
+echo "Building rig-roll into dist/"
 for os in darwin linux; do
 	for arch in amd64 arm64; do
 		out="dist/rig-roll-$os-$arch"
-		CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "$out" .
+		CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X rigroll/internal/update.readyMade=1" -o "$out" .
 		echo "  $out"
 	done
 done
@@ -25,4 +24,9 @@ else
 	shasum -a 256 rig-roll-* > SHA256SUMS
 fi
 echo "  dist/SHA256SUMS"
-echo "Done."
+host="./rig-roll-$(go env GOHOSTOS)-$(go env GOHOSTARCH)"
+if [ -x "$host" ]; then
+	echo "Done: rig-roll $("$host" version)."
+else
+	echo "Done."
+fi

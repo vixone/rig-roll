@@ -34,6 +34,20 @@ const member = {
 	required: ["name", "role", "job", "does"],
 };
 
+const copies = {
+	type: "array",
+	description: "How many copies of a member may run at once, the same for a custom team and a template. A member left out keeps its own numbers (custom: one). Never list the Lead.",
+	items: {
+		type: "object",
+		properties: {
+			name: str("The member's name"),
+			lowest: { type: "integer", description: "Copies kept running; leave out to keep its own (custom: 1)" },
+			highest: { type: "integer", description: "The most copies at once" },
+		},
+		required: ["name"],
+	},
+};
+
 export default function (pi: any) {
 	pi.registerTool({
 		name: "list_templates",
@@ -78,6 +92,7 @@ export default function (pi: any) {
 				template: str("A template id, when a template fits"),
 				description: str("One sentence: what this team is for (custom teams)"),
 				members: { type: "array", items: member, description: "Custom team: the members, exactly one with role foreman" },
+				copies,
 				stages: {
 					type: "array",
 					description: "Custom team: the stages, run in this order",

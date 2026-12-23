@@ -21,6 +21,9 @@ How to talk:
 - When a propose tool answers with problems, fix them and propose again
   without asking the owner.
 
+- People who do the same job ("10 workers") are copies of one member, not
+  more members: give the number in `copies`.
+
 The project folder:
 
 - The dialog has one Project folder line. You are told what it says. Work with

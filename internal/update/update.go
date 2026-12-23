@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +23,7 @@ const BuildTimeout = 10 * time.Minute
 
 // Build is what the running binary was built from.
 type Build struct {
+	Tag      string `json:"tag,omitempty"`      // the commit's version tag
 	Revision string `json:"revision,omitempty"` // the commit, empty when unknown
 	Modified bool   `json:"modified,omitempty"` // built with uncommitted changes
 	Time     string `json:"time,omitempty"`     // the commit's time
@@ -31,10 +31,14 @@ type Build struct {
 
 // Status is what the page shows about updating.
 type Status struct {
-	Running Build  `json:"running"`
-	Source  string `json:"source,omitempty"` // the checkout rig-roll builds from
-	Branch  string `json:"branch,omitempty"`
-	Head    string `json:"head,omitempty"`
+	Running Build `json:"running"`
+	// Version is the running build in words.
+	Version string `json:"version"`
+	// ReadyMade says scripts/release.sh built the running program.
+	ReadyMade bool   `json:"readyMade,omitempty"`
+	Source    string `json:"source,omitempty"` // the checkout rig-roll builds from
+	Branch    string `json:"branch,omitempty"`
+	Head      string `json:"head,omitempty"`
 	// Newer counts the checkout's commits the running binary lacks; -1 when
 	// that cannot be told (the running commit is not in the checkout).
 	Newer int  `json:"newer"`
@@ -74,19 +78,7 @@ func (u *Updater) SetStep(step string) {
 // New finds the running build and its checkout. sourceFile is a file of
 // package main as the compiler saw it, from runtime.Caller.
 func New(exe, sourceFile string, restart func()) *Updater {
-	u := &Updater{Exe: exe, Restart: restart, state: "idle"}
-	if bi, ok := debug.ReadBuildInfo(); ok {
-		for _, s := range bi.Settings {
-			switch s.Key {
-			case "vcs.revision":
-				u.Running.Revision = s.Value
-			case "vcs.modified":
-				u.Running.Modified = s.Value == "true"
-			case "vcs.time":
-				u.Running.Time = s.Value
-			}
-		}
-	}
+	u := &Updater{Exe: exe, Restart: restart, Running: Running(), state: "idle"}
 	u.Source = SourceDir(sourceFile)
 	return u
 }
@@ -142,8 +134,13 @@ func (u *Updater) Status() Status {
 	u.mu.Lock()
 	st := Status{Running: u.Running, Source: u.Source, State: u.state, Step: u.step, Output: u.output, Newer: -1}
 	u.mu.Unlock()
+	st.Version, st.ReadyMade = st.Running.Words(), readyMade != ""
 	if u.Source == "" && u.Container {
 		st.Error = "This container has no rig-roll source to build from. Update by rebuilding the image: " + ImageUpdate + "."
+		return st
+	}
+	if u.Source == "" && st.ReadyMade {
+		st.Error = "This is a ready-made program, so it has no Rebuild. To update: run git pull in your clone of rig-roll, then scripts/release.sh, run rig-roll stop, put the new program from dist/ in place of " + u.Exe + ", and run rig-roll up."
 		return st
 	}
 	if u.Source == "" {
