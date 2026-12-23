@@ -1,6 +1,9 @@
 package web
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // waitsJS is the board's code with helpers that read a card's checklist.
 func waitsJS(t *testing.T) string {
@@ -116,5 +119,15 @@ console.log(opened.join());
 	want := "Waits for 1 of 2 | T-2gone, T-1merged\nWaits for T-5, as both change the same files | T-5in Building\n-\nlead T-1,lead T-5"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A merged task's number is grey like its row, also where it is a button, and a
+// found card keeps room beside it for its focus ring.
+func TestTheChecklistStylesMergedNumbersAndTheFoundCard(t *testing.T) {
+	for _, rule := range []string{".waits .met button{color:inherit}", "scroll-margin:100px 8px 16px"} {
+		if !strings.Contains(string(page), rule) {
+			t.Errorf("the page lacks %q", rule)
+		}
 	}
 }
