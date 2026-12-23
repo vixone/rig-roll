@@ -49,10 +49,11 @@ func (s *Server) builderSay(w http.ResponseWriter, r *http.Request) {
 	if !s.builderReady(w) {
 		return
 	}
-	var in struct{ Text string }
+	var in struct{ Text, Folder string }
 	if !read(w, r, &in) {
 		return
 	}
+	s.Builder.SetLine(r.PathValue("chat"), in.Folder)
 	if err := s.Builder.Say(r.PathValue("chat"), in.Text); err != nil {
 		fail(w, http.StatusConflict, err)
 		return
@@ -102,6 +103,8 @@ func (s *Server) builderTool(w http.ResponseWriter, r *http.Request) {
 		out = s.Builder.Templates()
 	case "inspect_project":
 		out, err = s.Builder.Inspect(in.Dir)
+	case "set_folder":
+		out, err = s.Builder.SetFolder(chat, in.Folder)
 	case "propose_factory":
 		out, err = s.Builder.ProposeFactory(chat, in.Proposal)
 	default:

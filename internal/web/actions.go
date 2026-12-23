@@ -706,6 +706,7 @@ func init() {
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},
 		{Name: "page.shutdown", Route: "POST /api/shutdown", Why: "The command line's stop, with its own token; it stops rig-roll for every team."},
 		{Name: "page.agent", Route: "POST /api/agent/{tool}", Why: "This is where the members' tools come in."},
+		{Name: "page.folders", Route: "POST /api/folders", Why: "The folder line of the New factory window on the hub: it lists this computer's folders for the owner to pick from."},
 		{Name: "page.builder_open", Route: "POST /api/builder/chats", Why: "The hub's builder makes new teams in its own chat with the owner; it is not a part of this team."},
 		{Name: "page.builder_say", Route: "POST /api/builder/chats/{chat}/say", Why: "The hub's builder chat is the owner's own."},
 		{Name: "page.builder_confirm", Route: "POST /api/builder/chats/{chat}/confirm", Why: "The hub's builder chat is the owner's own."},

@@ -32,13 +32,15 @@ var systemPrompt string
 var skillsFS embed.FS
 
 // Tools are the builder's own tools, from its extension.
-var Tools = []string{"list_templates", "inspect_project", "propose_factory"}
+var Tools = []string{"list_templates", "inspect_project", "set_folder", "propose_factory"}
 
 // Options say how the builder starts.
 type Options struct {
 	Hub   *hub.Hub
 	URL   string // the server, for the builder's tools to call back
 	Token string // the builder's tools present it
+	// Container says rig-roll runs in Docker, where projects are in /projects.
+	Container bool
 }
 
 // Message is one line of a dialog.
@@ -56,6 +58,8 @@ type Chat struct {
 	Thinking bool      `json:"thinking"`
 	Proposal *Proposal `json:"proposal,omitempty"`
 	Result   string    `json:"result,omitempty"` // the factory made from it
+	Folder   string    `json:"folder,omitempty"` // what the Project folder line says
+	told     string    // the folder the builder was last told, or set
 	proposed int
 }
 
@@ -130,10 +134,13 @@ func (b *Builder) Say(id, text string) error {
 	first := len(c.Messages) == 0
 	c.Messages = append(c.Messages, Message{Who: "you", Text: text})
 	c.Thinking, c.Partial = true, ""
+	note := c.lineNote(first)
 	b.mu.Unlock()
 	msg := text
 	if first {
-		msg = b.context(c) + "\n\nThe owner says:\n" + text
+		msg = b.context(c) + "\n\n" + note + "\n\nThe owner says:\n" + text
+	} else if note != "" {
+		msg = note + "\n\nThe owner says:\n" + text
 	}
 	go func() {
 		if err := b.ask(c, msg); err != nil {
@@ -160,7 +167,11 @@ func (b *Builder) busyLocked() bool {
 
 // context is what the builder is told at the start of a dialog.
 func (b *Builder) context(c *Chat) string {
-	return "This is the New factory dialog. Use the new-factory skill. The owner wants a factory: a standing team that works on one project folder."
+	s := "This is the New factory dialog. Use the new-factory skill. The owner wants a factory: a standing team that works on one project folder."
+	if b.opt.Container {
+		s += " rig-roll runs in Docker: projects are under /projects, so propose a new folder there."
+	}
+	return s
 }
 
 // ask runs one turn of the builder for a dialog and waits for it to end.

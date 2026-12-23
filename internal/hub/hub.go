@@ -100,6 +100,9 @@ type Hub struct {
 	// and a factory that is being removed from being opened meanwhile. It
 	// is taken before mu.
 	dmu sync.Mutex
+	// cmu makes one factory at a time, so that the clean-up after a failed
+	// one never takes a folder another is being made in.
+	cmu sync.Mutex
 	// removing are the project folders whose factory is being removed: no
 	// new one is made there until it has stopped. removals counts them, and
 	// closing says the hub stops, so no new one begins (remove.go). Guarded
@@ -401,12 +404,14 @@ type Created struct {
 
 // Create makes a factory on a project folder from a template or a spec
 // folder in any of the dialects the importer reads, registers it and opens it.
-func (h *Hub) Create(req CreateRequest) (*Created, error) {
+func (h *Hub) Create(req CreateRequest) (_ *Created, failed error) {
+	h.cmu.Lock()
+	defer h.cmu.Unlock()
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		return nil, errors.New("Give the factory a name.")
 	}
-	project, err := CheckDir(req.Project)
+	project, isNew, err := Folder(req.Project)
 	if err != nil {
 		return nil, err
 	}
@@ -447,6 +452,20 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 		if err := checkImport(src, req.WithoutHooks); err != nil {
 			return nil, err
 		}
+		if isNew {
+			note, undo, err := makeFolder(project)
+			if err != nil {
+				return nil, err
+			}
+			if note != "" {
+				out.Notes = append(out.Notes, note)
+			}
+			defer func() {
+				if failed != nil {
+					undo()
+				}
+			}()
+		}
 		home := filepath.Dir(def)
 		_, statErr := os.Stat(home)
 		if err := os.MkdirAll(home, 0o755); err != nil {
@@ -476,6 +495,14 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 		id = fmt.Sprintf("%s-%d", Slug(name), n)
 	}
 	e := Entry{ID: id, Name: name, Project: project, Created: time.Now().UTC().Format(time.RFC3339)}
+	if isNew {
+		defer func() { // runs before the folder is taken away
+			if failed != nil {
+				h.forget(id)
+				h.notify()
+			}
+		}()
+	}
 	h.reg = append(h.reg, e)
 	err = store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg)
 	h.mu.Unlock()
@@ -485,6 +512,9 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 	out.ID = id
 	f, err := h.open(e)
 	if err != nil {
+		if isNew {
+			return nil, fmt.Errorf("The factory cannot start, so it was not made: %w", err)
+		}
 		h.notify()
 		return out, fmt.Errorf("The factory was registered, but it cannot start: %w", err)
 	}
@@ -576,12 +606,9 @@ func CheckDir(p string) (string, error) {
 	if p == "" {
 		return "", errors.New("Name a folder.")
 	}
-	if p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		p = filepath.Join(home, p[1:])
+	p, err := expandHome(p)
+	if err != nil {
+		return "", err
 	}
 	abs, err := filepath.Abs(p)
 	if err != nil {
