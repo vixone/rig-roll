@@ -79,7 +79,9 @@ func TestNormalWorkRunsTheBlueprintWithFilesAndTheCheck(t *testing.T) {
 	if !strings.Contains(prompts, filepath.Join(conv, "01-understand.md")) {
 		t.Fatal("the builder's brief does not list the plan file")
 	}
-	if !strings.Contains(prompts, "check.txt") || !strings.Contains(prompts, "diff.patch") || !strings.Contains(prompts, "PASSED") {
+	// The check runs beside the review (T-200): its brief mostly comes first.
+	said := strings.Contains(prompts, "The check is not done yet") || strings.Contains(prompts, "check.txt") && strings.Contains(prompts, "PASSED")
+	if !said || !strings.Contains(prompts, "diff.patch") {
 		t.Fatal("the reviewer's brief lacks the check or the diff")
 	}
 	if _, err := os.Stat(filepath.Join(conv, "03-review.md")); err != nil {

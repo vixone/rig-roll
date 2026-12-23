@@ -62,6 +62,12 @@ func (f *Factory) reviewCheckOf(it *Item) *reviewCheck {
 	}
 	id, commit, command := it.ID, it.Run.ReviewCommit, f.st.Config.Check
 	if c := f.reviewChecks[id]; c != nil && !c.over() && c.commit == commit && c.command == command {
+		// One that waited through a move of the task is still its check:
+		// the page says so again (atwork.go).
+		if m := f.underCheck[id]; m != nil && m.gens[id] != it.Gen {
+			m.gens[id] = it.Gen
+			f.tellItem(it)
+		}
 		return c
 	}
 	c := &reviewCheck{commit: commit, command: command, done: make(chan struct{})}

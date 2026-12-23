@@ -873,7 +873,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		if aborted && !void {
-			r.Fresh = false
+			r.Fresh, r.BriefPending = false, false
 			r.noAsk()
 			f.park(it, LaneStopped, "")
 			it.Summary = fmt.Sprintf("Stopped at %s. Press Continue to go on.", stage.Name)
@@ -886,7 +886,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if why := failedTry(reply, err); why != "" && !void {
 			// Every try failed: the stage did not happen. The task waits
 			// for the owner; it does not move on and is not done.
-			r.Fresh = false
+			r.Fresh, r.BriefPending = false, false
 			r.noAsk()
 			f.park(it, LaneStopped, "")
 			name := f.memberName(m.Name)

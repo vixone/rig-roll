@@ -13,7 +13,7 @@ func atTagJS(t *testing.T, src string) string {
 	line := func(start string) string {
 		return start + strings.SplitN(strings.SplitN(src, "\n"+start, 2)[1], "\n", 2)[0] + "\n"
 	}
-	return line("const SL = ") + line("const ENDED = ") + fn(t, src, "slOf") + fn(t, src, "workTag") + `
+	return line("const SL = ") + line("const ENDED = ") + fn(t, src, "slOf") + fn(t, src, "workTag") + fn(t, src, "checkMin") + fn(t, src, "checkBeside") + `
 let NOW = Date.parse('2026-12-23T12:00:00Z');
 Date.now = () => NOW;
 const ago = (sec) => new Date(NOW - sec * 1000).toISOString();

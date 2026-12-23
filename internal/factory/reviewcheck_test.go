@@ -129,7 +129,8 @@ func TestAVerdictAfterThePassedCheckGoesOn(t *testing.T) {
 // failedReview is what every failed check during a review ends in: the
 // review again, once, with the failure in its brief; the stage counted once;
 // and the merge card with the failed check, as before (today's outcome).
-func failedReview(t *testing.T, f *Factory, log string) {
+// voided is how many reviews were dropped with a line saying so.
+func failedReview(t *testing.T, f *Factory, log string, voided int) {
 	t.Helper()
 	d := cardAfterReview(t, f)
 	if d.Check == nil || d.Check.OK {
@@ -151,7 +152,7 @@ func failedReview(t *testing.T, f *Factory, log string) {
 			said++
 		}
 	}
-	if said != 1 {
+	if said != voided {
 		t.Fatalf("%d lines say the review does not count: %+v", said, it.Blocks)
 	}
 }
@@ -162,7 +163,7 @@ func TestAFailedCheckStopsTheReviewersTurn(t *testing.T) {
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the brief", func() bool { return promptsWith(t, log, `Stage "review"`, notDone) == 1 })
 	openCheck(t, gate, "1")
-	failedReview(t, f, log)
+	failedReview(t, f, log, 1)
 }
 
 func TestAFailedCheckDropsTheVerdictGivenBeforeIt(t *testing.T) {
@@ -170,11 +171,12 @@ func TestAFailedCheckDropsTheVerdictGivenBeforeIt(t *testing.T) {
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the held verdict", func() bool { return item(t, f, "T-1").Summary == verdictHeld })
 	openCheck(t, gate, "1")
-	failedReview(t, f, log)
+	failedReview(t, f, log, 1)
 }
 
 // A question the Reviewer asked is answered after the check failed: it gets
-// the whole brief, with the failure and the answer.
+// the whole brief, with the failure and the answer. It had given no verdict, so
+// none is dropped.
 func TestACheckThatFailsWhileTheReviewerWaitsForAnAnswer(t *testing.T) {
 	f, _, log, gate := reviewBeside(t, pitest.Rule{Reply: "I asked.", DelayMs: 3000})
 	f.Say("lead", "Make alpha", "")
@@ -186,8 +188,8 @@ func TestACheckThatFailsWhileTheReviewerWaitsForAnAnswer(t *testing.T) {
 	if err := f.Answer(card, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
-	failedReview(t, f, log)
-	if n := promptsWith(t, log, `Stage "review"`, "FAILED with exit code 1", "answered your question"); n != 1 {
+	failedReview(t, f, log, 0)
+	if n := promptsWith(t, log, `Stage "review"`, "FAILED with exit code 1", "Which name?"); n != 1 {
 		t.Fatalf("%d briefs with the answer", n)
 	}
 }
@@ -251,6 +253,12 @@ func TestAStopOrMoveWhileTheVerdictWaits(t *testing.T) {
 			f, _, log, gate := reviewBeside(t, pitest.Rule{Reply: "VERDICT: ready"})
 			f.Say("lead", "Make alpha", "")
 			waitFor(t, "the held verdict", func() bool { return item(t, f, "T-1").Summary == verdictHeld })
+			// A move cuts the check once its command runs.
+			waitFor(t, "the check's command", func() bool {
+				f.mu.Lock()
+				defer f.mu.Unlock()
+				return f.checkStop["T-1"] != nil
+			})
 			if how == "stop" {
 				if err := f.stopTask("T-1", "you", ""); err != nil {
 					t.Fatal(err)
@@ -296,4 +304,40 @@ func TestAReviewWithoutACheckSaysSoAsBefore(t *testing.T) {
 	if n := promptsWith(t, log, `Stage "review"`, "This factory has no check command"); n != 1 {
 		t.Fatalf("%d briefs", n)
 	}
+}
+
+// A check still waiting for its folder when the task is moved away and back
+// is the same check, and the page goes on saying it.
+func TestAWaitingCheckIsStillSaidAfterAMoveAndBack(t *testing.T) {
+	f, _, log, gate := reviewBeside(t, pitest.Rule{Reply: "VERDICT: ready", DelayMs: 600000})
+	f.checkMu.Lock(true)
+	held := true
+	defer func() {
+		if held {
+			f.checkMu.Unlock()
+		}
+	}()
+	f.Say("lead", "Make alpha", "")
+	waitFor(t, "the brief", func() bool { return briefs(t, log, "review") == 1 })
+	move := func(to string) {
+		t.Helper()
+		if _, err := f.MoveLaneByOwner("T-1", to, HandMove{Seen: item(t, f, "T-1").Lane, Sure: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	move(LaneStopped)
+	waitFor(t, "the run to let go", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return !f.isActive("T-1")
+	})
+	move("review")
+	waitFor(t, "the review again", func() bool { return briefs(t, log, "review") == 2 })
+	if a := atWorkOn(f, "T-1"); a.Kind != "member" || a.Check != "waits" {
+		t.Fatalf("at work %+v", a)
+	}
+	f.checkMu.Unlock()
+	held = false
+	openCheck(t, gate, "1")
+	waitFor(t, "the third brief", func() bool { return promptsWith(t, log, `Stage "review"`, "FAILED with exit code 1") == 1 })
 }
