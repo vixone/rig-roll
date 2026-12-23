@@ -256,6 +256,22 @@ func (f *Factory) stopTestHub(m *Member) {
 	f.stopDesign(m.Copy)
 }
 
+// stopHubsIn stops the test hubs that run from the worktree at dir, which is
+// about to go: one left running would write its files there again. Call with
+// f.mu held.
+func (f *Factory) stopHubsIn(dir string) {
+	f.tests.mu.Lock()
+	defer f.tests.mu.Unlock()
+	for name, h := range f.tests.hubs {
+		if filepath.Clean(filepath.Dir(h.Dir)) == filepath.Clean(dir) {
+			delete(f.tests.hubs, name)
+			if !f.job(h.Stop) {
+				go h.Stop()
+			}
+		}
+	}
+}
+
 // stopTestHubs stops every test hub of the team, when it closes.
 func (f *Factory) stopTestHubs() {
 	f.stopDesign("")

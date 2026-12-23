@@ -499,6 +499,9 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 		id := it.ID
 		f.job(func() { f.notesEnded(id) })
 	}
+	if to == LaneDone || to == LaneStopped {
+		f.tidyTask(it.ID) // what it needed only while it was open goes
+	}
 }
 
 // stampCard notes on the run's open card the count it belongs to, so an
@@ -1212,6 +1215,7 @@ func (f *Factory) watchLoop() {
 		f.mu.Lock()
 		if !f.shut && !f.isClosed() {
 			f.watchOnce()
+			f.tidyDaily(false)
 		}
 		f.mu.Unlock()
 		f.watchMerging()

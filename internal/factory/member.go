@@ -188,6 +188,7 @@ func (m *Member) setBusy(b bool) {
 	m.mu.Unlock()
 	m.f.emitMember(m)
 	if !b {
+		m.f.turnEnded(m)
 		m.f.wakeScale()
 	}
 }
@@ -461,6 +462,7 @@ func (m *Member) exited(p *pirun.Proc) {
 	closing := m.closing
 	m.proc = nil
 	m.turnEnd = time.Now()
+	was := m.busy
 	if m.busy {
 		m.busy, m.cut = false, true
 		close(m.idle)
@@ -476,6 +478,9 @@ func (m *Member) exited(p *pirun.Proc) {
 	}
 	m.f.emitMember(m)
 	go m.f.stopTestHub(m)
+	if was {
+		m.f.turnEnded(m)
+	}
 	m.f.wakeScale()
 	m.f.changed()
 }

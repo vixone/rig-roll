@@ -55,6 +55,9 @@ func (f *Factory) prepareWork(it *Item) error {
 	if base == "" {
 		base = it.Run.Base
 	}
+	if it.MergeCommit != "" {
+		base = it.MergeCommit // its branch may be gone: its work is in here
+	}
 	dir := f.workOf(it)
 	_, missing := os.Stat(dir)
 	if err := worktree.AddTask(f.Project, dir, it.Branch, base); err != nil {
@@ -74,10 +77,9 @@ func (f *Factory) prepareWork(it *Item) error {
 	return nil
 }
 
-// dropWork removes a task's own worktree once the task has ended. The branch
-// is kept. A failure is told on the task and does not hold anything up; the
-// next start tries again. Members whose session ran there go back to their
-// own session in the shared worktree. Call with f.mu held.
+// dropWork removes a task's own worktree once it no longer needs it. The
+// branch is not touched here (tidy.go). A failure is told on the task and
+// does not hold anything up; the next sweep tries again. Call with f.mu held.
 func (f *Factory) dropWork(it *Item) {
 	if !f.git || it == nil || it.Work == "" || it.Run != nil && it.Run.Conflict != nil {
 		return
@@ -86,19 +88,34 @@ func (f *Factory) dropWork(it *Item) {
 	if _, err := os.Stat(dir); err != nil {
 		return
 	}
-	// A member still at work there keeps the folder until rig-roll next
-	// starts: its Pi would lose the folder under its feet.
-	for _, m := range f.members {
-		m.mu.Lock()
-		there := m.busy && m.proc != nil && filepath.Clean(m.dir) == filepath.Clean(dir)
-		m.mu.Unlock()
-		if there {
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll kept this task's worktree at " + dir + " for now, because " + m.displayName() + " is still working there. It is removed when rig-roll next starts; the branch " + it.Branch + " is kept.", At: now()})
-			return
-		}
+	// A member still at work there keeps the folder until its turn ends:
+	// its Pi would lose the folder under its feet.
+	if m := f.inFolder(dir); m != nil {
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll kept this task's worktree at " + dir + " for now, because " + m.displayName() + " is still working there. It is removed when that turn ends.", At: now()})
+		return
 	}
+	e := TidyEntry{What: filepath.ToSlash(it.Work), Task: it.ID, Why: firstLine(it.Summary), Size: sizeOf(dir)}
+	if e.Why == "" {
+		e.Why = it.ID + " does not need it now"
+	}
+	err := f.removeFolder(it.ID)
+	f.tidied(e, err)
+	if err != nil {
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll could not remove this task's folder " + dir + ": " + err.Error() + ". Its work is safe on the branch " + it.Branch + ", and the merge or close went ahead. rig-roll tries again at the next tidy-up (when it starts, once a day, and on Tidy now in Settings), or you can remove the folder yourself with: git worktree remove --force " + dir, At: now()})
+	}
+}
+
+// removeFolder removes tasks/<id>, the one way a task's folder goes: what
+// was left uncommitted is committed on its branch first. Members whose
+// session ran there go back to their role's own chat in the shared worktree,
+// and a test hub started from it stops. A folder that git knows nothing of
+// is only deleted. The caller has made sure that nobody works there and
+// writes the log line. Call with f.mu held.
+func (f *Factory) removeFolder(id string) error {
+	work := taskWork(id)
+	dir := filepath.Join(f.dir, work)
 	for _, m := range f.members {
-		if m.sess().Work == it.Work {
+		if m.sess().Work == work {
 			// Back to its role's own chat; the task's session keeps its record.
 			f.backToChat(m)
 			m.mu.Lock()
@@ -108,34 +125,15 @@ func (f *Factory) dropWork(it *Item) {
 		}
 	}
 	f.saveState()
-	if err := worktree.RemoveTask(f.Project, dir, fmt.Sprintf("%s: %s (changes the team left uncommitted)", it.ID, it.Title)); err != nil {
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll could not remove this task's folder " + dir + ": " + err.Error() + ". The branch " + it.Branch + " is kept, and the merge or close went ahead. rig-roll tries again when it next starts, or you can remove the folder yourself with: git worktree remove --force " + dir, At: now()})
+	f.stopHubsIn(dir)
+	if !exists(filepath.Join(dir, ".git")) {
+		return os.RemoveAll(dir)
 	}
-}
-
-// ended reports whether a task is over, so its worktree can go.
-func ended(it *Item) bool {
-	if it.Kind != "conversation" || it.State != "done" || it.Run == nil || it.Run.Conflict != nil {
-		return false
+	title := ""
+	if it := f.items[id]; it != nil {
+		title = it.Title
 	}
-	return it.Run.Step == "done" || it.Run.Paused == "closed"
-}
-
-// tidyWork removes the worktrees of tasks that ended while rig-roll was not
-// there to do it, for example after a crash. Call with f.mu held.
-func (f *Factory) tidyWork() {
-	if !f.git {
-		return
-	}
-	for _, it := range f.items {
-		if it.Work == "" || !ended(it) || f.isActive(it.ID) {
-			continue
-		}
-		if _, err := os.Stat(f.workOf(it)); err == nil {
-			f.dropWork(it)
-			f.saveItem(it)
-		}
-	}
+	return worktree.RemoveTask(f.Project, dir, fmt.Sprintf("%s: %s (changes the team left uncommitted)", id, title))
 }
 
 // memberDir is the folder a member's Pi runs in: the one its session was

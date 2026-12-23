@@ -107,19 +107,21 @@ type Block struct {
 
 // Decision is a card waiting for the owner's Yes, No or Other.
 type Decision struct {
-	ID         string   `json:"id"`
-	Kind       string   `json:"kind"`             // gate | merge | limit | route | ask | talk | spend | link | fold | approve | damaged | retro
-	From       string   `json:"from,omitempty"`   // ask: the role whose copy asked; fold: the near-copy
-	Into       string   `json:"into,omitempty"`   // fold: the role it would become a copy of
-	Listed     []string `json:"listed,omitempty"` // damaged: the files in items/damaged/ it is about
-	Gate       string   `json:"gate,omitempty"`
-	Question   string   `json:"question"`
-	Evidence   []string `json:"evidence"`
-	Choices    []string `json:"choices,omitempty"`
-	Answer     string   `json:"answer"` // yes | no | other
-	Text       string   `json:"text,omitempty"`
-	AnsweredAt string   `json:"answeredAt"`
-	Used       bool     `json:"used,omitempty"` // the run has acted on the answer
+	ID     string   `json:"id"`
+	Kind   string   `json:"kind"`             // gate | merge | limit | route | ask | talk | spend | link | fold | approve | damaged | retro | branches
+	From   string   `json:"from,omitempty"`   // ask: the role whose copy asked; fold: the near-copy
+	Into   string   `json:"into,omitempty"`   // fold: the role it would become a copy of
+	Listed []string `json:"listed,omitempty"` // damaged: the files in items/damaged/ it is about
+	// Branches are the branches a card of kind branches asks about (branches.go).
+	Branches   []CardBranch `json:"branches,omitempty"`
+	Gate       string       `json:"gate,omitempty"`
+	Question   string       `json:"question"`
+	Evidence   []string     `json:"evidence"`
+	Choices    []string     `json:"choices,omitempty"`
+	Answer     string       `json:"answer"` // yes | no | other
+	Text       string       `json:"text,omitempty"`
+	AnsweredAt string       `json:"answeredAt"`
+	Used       bool         `json:"used,omitempty"` // the run has acted on the answer
 	// Stage is the stage a member asked a question in; that stage waits
 	// for the answer (asking.go). Empty for a question outside a stage.
 	Stage string `json:"stage,omitempty"`
@@ -1023,6 +1025,24 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 		d.Result = out
 	}
+	if d.Kind == "branches" {
+		// As for a retro: the branches first, then the answer (branches.go).
+		if d.doing {
+			f.mu.Unlock()
+			return errors.New("Your answer to this card is being carried out now.")
+		}
+		d.doing = true
+		on := append([]CardBranch(nil), d.Branches...)
+		f.mu.Unlock()
+		out, err := f.branchesDo(d.ID, answer, text, on)
+		f.mu.Lock()
+		d.doing = false
+		if err != nil {
+			f.mu.Unlock()
+			return errors.New(sentence(err.Error()))
+		}
+		d.Result = out
+	}
 	d.Answer, d.Text, d.AnsweredAt, d.By, d.To = answer, text, now(), by, ""
 	said := map[string]string{"yes": "Yes", "no": "No", "other": text}[answer]
 	if d.Kind == "retro" && answer == "no" && text != "" {
@@ -1054,7 +1074,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	case "fold":
 		f.setState(it, "done")
 		deliver = foldDo
-	case "retro":
+	case "retro", "branches":
 		f.setState(it, "done")
 		d.Used = true
 		it.Summary = d.Result
@@ -1229,6 +1249,8 @@ func (f *Factory) waiting() []Waiting {
 				kind = "Team change"
 			case "damaged":
 				kind = "Damaged files"
+			case "branches":
+				kind = "Unmerged branches"
 			case "approve":
 				kind = "The Lead asks"
 			case "retro":

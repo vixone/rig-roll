@@ -725,10 +725,13 @@ func (f *Factory) retroDo(card, args, answer, reason string) (string, error) {
 	return "", errors.New("The proposal on this card could not be read.")
 }
 
-// retroCard refuses the Lead what would take a proposal's card from the
-// owner's sight without an answer. Call with f.mu held.
+// retroCard refuses the Lead what would take a proposal's card, or the one
+// about unmerged branches, from the owner's sight without an answer. Call with f.mu held.
 func retroCard(it *Item) error {
 	for _, d := range it.Decisions {
+		if d.Kind == "branches" && d.Answer == "" && !d.Withdrawn {
+			return fmt.Errorf("%s holds the card about unmerged branches (%s) that only the owner answers; it closes when they do.", it.ID, d.ID)
+		}
 		if d.Kind == "retro" && d.Answer == "" && !d.Withdrawn {
 			return fmt.Errorf("%s holds a retro proposal (%s) that only the owner answers; it closes when they do.", it.ID, d.ID)
 		}

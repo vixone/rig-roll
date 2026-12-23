@@ -326,6 +326,7 @@ func (f *Factory) releaseMember(name, id string) {
 	}
 	f.free.Broadcast()
 	f.wakeScale()
+	f.tidyTask(id) // a task that ended meanwhile kept its folder for this copy
 }
 
 // releaseTask lets go of every member and every line a task still holds.
