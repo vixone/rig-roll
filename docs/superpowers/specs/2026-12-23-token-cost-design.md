@@ -61,6 +61,13 @@ Not in this spec: a reading rule in the members' prompts (it comes only if
 the cap leaves too much), these figures on the Analytics page, and the
 beta's defaults (mission-uu2h.16, after the trial).
 
+RTK, a program that shortens what shell commands print, was looked at and
+left out (mission-uu2h.27 to .29). It returns a file printed with `cat`
+unchanged and has no form for `sed`. Run on the Builder's recorded
+commands, version 1.4.0 would have saved 0.6% of the Builder's spend and
+1.8% at most. The owner decides on it again after the cap's first 20
+tasks.
+
 ## 4. The cap on a tool result
 
 ### 4.1 Where it sits
@@ -357,6 +364,11 @@ made them while writing this spec, and the owner approved all seven on
   the Dec 23 fixes is measured. Owner, 2026-12-23.
 - Decision: no MCP, plain files stay, and cache misses after idle gaps are
   left alone. Owner, 2026-12-23.
+- Decision: RTK stays out of rig-roll and out of the Sonnet trial, and is
+  decided again after the cap's first 20 tasks. The Pi package
+  pi-rtk-optimizer is never loaded, because it keeps only the head of a
+  long bash or grep result and tells the member nothing. Owner,
+  2026-12-23.
 - Finding: on the 5.6 models a task costs 1.6 to 1.9 times as much as on
   5.5 at the same prices, because they print whole files. 30% of the
   Builder's bash results are over 12,000 characters, against 1.6%.
@@ -365,3 +377,7 @@ made them while writing this spec, and the owner approved all seven on
 - Finding: with 20 tasks a side, cost per task cannot show a change under
   about a third. The ratio of means lies between 0.68 and 1.46 when
   nothing differs.
+- Finding: RTK 1.4.0, run on the Builder's recorded commands, saves 0.6%
+  of the Builder's spend and 1.8% at most, against a bound of 18.1% for
+  the cap. It returns a file printed with cat unchanged, has no form for
+  sed, and leaves a call with a heredoc or a redirect to a file alone.
