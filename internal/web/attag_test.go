@@ -88,6 +88,10 @@ console.log(row.kids.map((k) => k.kids[0] + (/flex: none/.test(style(k)) ? ' sta
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
+	// On a narrow window the pane itself must not grow to the long tag.
+	if !strings.Contains(fn(t, src, "listPane"), "max-width: 320px; min-width: 0;") {
+		t.Error("the list pane can grow past the window")
+	}
 	centre := fn(t, src, "centrePane")
 	for _, s := range []string{"sl = slOf(line || it)", "class: 'work-tag ellip', title: sl[0]"} {
 		if !strings.Contains(centre, s) {
