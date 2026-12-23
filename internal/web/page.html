@@ -1215,9 +1215,9 @@ function newConversation() {
 // chat), so an opened item and its card can be seen.
 function showColumns() { S.mode = 'tasks'; }
 // VIEWS are the entries of the top bar's switch, in order: the task list
-// with the chat, the board of lanes over the whole width, the chat alone,
+// with the chat, the chat alone, the board of lanes over the whole width,
 // the figures over the whole width.
-const VIEWS = [['tasks', 'Tasks'], ['board', 'Board'], ['chat', 'Chat'], ['analytics', 'Analytics']];
+const VIEWS = [['tasks', 'Tasks'], ['chat', 'Chat'], ['board', 'Board'], ['analytics', 'Analytics']];
 // viewOf reads the view from the address: an unknown name is Tasks.
 function viewOf(name) { return VIEWS.some((v) => v[0] === name) ? name : 'tasks'; }
 // setMode changes the view, puts it in the address and draws the page. The

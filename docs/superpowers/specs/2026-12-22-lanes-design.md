@@ -245,8 +245,8 @@ task gets exactly one lane and none is lost.
 The look is the mock the owner approved, kept as docs/mockup/board.html.
 What was built:
 
-- **The view.** Board is the middle entry of the factory's top-bar switch,
-  Tasks | Board | Chat, kept in the address as `?view=board`. It takes the
+- **The view.** Board is an entry of the factory's top-bar switch,
+  Tasks | Chat | Board, kept in the address as `?view=board`. It takes the
   full width: one column per lane, in the order of §2, with Backlog folded
   at the left (T-147) and Done and Stopped at the right as narrow rails
   that open on a click (an opened Done or Stopped draws its 30 newest cards
