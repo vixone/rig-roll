@@ -209,7 +209,7 @@ func (f *Factory) planClean(n int, t *LeadTurn, ans retroAnswer) *noteClean {
 		if raw, ok := by[r.Name]; ok {
 			delete(by, r.Name)
 			name := f.memberName(r.Name)
-			out, stay, err := cleanNotes(ns, raw, t.Listed[r.Name], at.Format(time.RFC3339))
+			out, stay, err := cleanNotes(ns, raw, t.NotesListed[r.Name], at.Format(time.RFC3339))
 			if rerr != nil {
 				err = fmt.Errorf("its notes could not be read: %w", rerr)
 			}

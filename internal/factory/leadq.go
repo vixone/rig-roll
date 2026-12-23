@@ -32,7 +32,7 @@ import (
 type LeadTurn struct {
 	ID     string `json:"id"`
 	Task   string `json:"task,omitempty"` // empty for a turn about no task
-	Kind   string `json:"kind"`           // size gate route report stage card member note owner retro
+	Kind   string `json:"kind"`           // size gate route report stage card member note owner retro backlog
 	Prompt string `json:"prompt"`
 	Owner  bool   `json:"owner,omitempty"` // the owner's own message: it goes ahead of task turns
 	// Follow is a second try of the turn just answered ("your reply did
@@ -53,9 +53,11 @@ type LeadTurn struct {
 	// it for the Lead in auto mode (cardturn.go): the turn goes once the
 	// card is answered or handed on.
 	Card string `json:"card,omitempty"`
-	// Listed are the notes a retro's turn lists, by member and id, with
+	// NotesListed are the notes a retro's turn lists, by member and id, with
 	// each note's sum (cleanup.go).
-	Listed map[string]map[string]string `json:"listed,omitempty"`
+	NotesListed map[string]map[string]string `json:"notesListed,omitempty"`
+	// Listed are the tasks a turn of kind backlog asks about.
+	Listed []ListedTask `json:"listed,omitempty"`
 }
 
 // LeadCut is a piece the Lead had been given and not answered when the
@@ -94,13 +96,13 @@ var turnStep = map[string]string{"size": "size", "brief": "size", "gate": "gates
 var kindWords = map[string]string{
 	"size": "size check", "brief": "brief", "gate": "gate question", "route": "route choice", "report": "report",
 	"stage": "stage", "card": "question card", "member": "message from a member", "note": "note from rig-roll",
-	"owner": "your message", "stuck": "stuck task", "retro": "retro",
+	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog",
 }
 
 // kindShort is the shorter word for the line "3 waiting on Lead: ...".
 var kindShort = map[string]string{
 	"size": "size", "brief": "brief", "gate": "gate", "route": "route", "report": "report", "stage": "stage",
-	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro",
+	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog",
 }
 
 func turnWords(kind string) string {
@@ -234,14 +236,14 @@ func (f *Factory) kickLead() {
 
 // leadOrder is the queue in the order the Lead takes it: the running turn,
 // follow-ups, the owner's messages, then the rest as they came, and a retro
-// (retro.go) last of all. Call with f.mu held.
+// (retro.go) or a look at the Backlog (backlogturn.go) last of all. Call with f.mu held.
 func (f *Factory) leadOrder() []*LeadTurn {
 	out := append([]*LeadTurn(nil), f.st.LeadQueue...)
 	class := func(t *LeadTurn) int {
 		switch {
 		case t.Running:
 			return 0
-		case t.Kind == "retro":
+		case lastOfAll(t.Kind):
 			return 4 // also when a restart cut it
 		case t.Follow, t.Cut:
 			return 1
@@ -260,9 +262,12 @@ func (f *Factory) leadOrder() []*LeadTurn {
 	return out
 }
 
+// lastOfAll says whether a kind of turn goes behind everything else.
+func lastOfAll(kind string) bool { return kind == "retro" || kind == "backlog" }
+
 // nextLeadTurn is the turn the Lead takes next, or nil. A task's turn
 // whose run has not asked again since a restart is passed over until it
-// does; a retro waits for it too. Call with f.mu held.
+// does; a retro or a look at the Backlog waits for it too. Call with f.mu held.
 func (f *Factory) nextLeadTurn() *LeadTurn {
 	held := false
 	for _, t := range f.leadOrder() {
@@ -273,7 +278,7 @@ func (f *Factory) nextLeadTurn() *LeadTurn {
 			held = true
 			continue
 		}
-		if held && t.Kind == "retro" {
+		if held && lastOfAll(t.Kind) {
 			return nil
 		}
 		return t
@@ -306,6 +311,13 @@ func (f *Factory) leadLoop() {
 				return
 			case <-f.leadWake:
 			}
+			continue
+		}
+		if t.Kind == "backlog" && !f.backlogTake(t) {
+			f.removeTurn(t.ID) // not idle any more; it is asked again
+			f.saveState()
+			f.mu.Unlock()
+			f.changed()
 			continue
 		}
 		t.Running = true
@@ -378,6 +390,8 @@ func (f *Factory) leadLoop() {
 		var after func()
 		if turn.Kind == "retro" {
 			after = f.retroEnded(&turn, res)
+		} else if turn.Kind == "backlog" {
+			after = f.backlogEnded(&turn, res)
 		}
 		f.saveState()
 		f.leadChanged(turn.Task)
@@ -387,9 +401,11 @@ func (f *Factory) leadLoop() {
 			ch <- res
 		} else if after != nil {
 			after()
-			f.notesMu.Unlock()
 		} else if res.err != nil && lead != nil {
 			f.emit(Event{Kind: "error", Member: lead.Name, Text: "The Lead could not take this message: " + res.err.Error()})
+		}
+		if turn.Kind == "retro" {
+			f.notesMu.Unlock()
 		}
 		if lead != nil && !f.isClosed() {
 			// The answer is handed over; past the limit, the Lead starts
@@ -456,6 +472,8 @@ func activityOf(t *LeadTurn) string {
 		return "Answering you"
 	case "retro":
 		return "Holding a retro"
+	case "backlog":
+		return "Going through the Backlog"
 	}
 	return "Reading a " + turnWords(t.Kind) + on
 }

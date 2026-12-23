@@ -171,7 +171,7 @@ func (f *Factory) startRetro(every int) (int, error) {
 	}
 	// retroMu keeps a second one out meanwhile.
 	f.st.Retro.Mark = merged
-	f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: f.nextID("L"), Kind: "retro", Prompt: prompt, At: at, Listed: listed})
+	f.st.LeadQueue = append(f.st.LeadQueue, &LeadTurn{ID: f.nextID("L"), Kind: "retro", Prompt: prompt, At: at, NotesListed: listed})
 	lead := f.def.Foreman
 	f.saveState()
 	f.mu.Unlock()
@@ -568,7 +568,7 @@ func changeWords(c RetroChange, name func(string) string) string {
 func (f *Factory) changeFull(c RetroChange) string {
 	switch c.kind() {
 	case "task":
-		return fmt.Sprintf("a task in the Backlog, which does not start by itself.\nTitle: %s\nText: %s", c.Title, c.Text)
+		return fmt.Sprintf("a task in the Backlog. In auto mode the Lead may start it once the line is empty.\nTitle: %s\nText: %s", c.Title, c.Text)
 	case "team_size":
 		s := fmt.Sprintf("%s runs at least %d and at most %d copies", f.memberName(c.Role), *c.Lowest, *c.Highest)
 		if r := f.role(c.Role); r != nil {

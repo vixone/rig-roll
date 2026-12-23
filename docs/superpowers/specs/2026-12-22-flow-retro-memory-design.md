@@ -156,6 +156,16 @@ nothing else: no branch, no seat, no cost. The owner or the Lead moves it
 to Waiting; then it is a task like any other. The board shows it as the
 first column, folded by default.
 
+It holds only ideas nobody has decided on (T-164). Agreed work goes to
+Waiting, or waits in Blocked for the tasks it needs. In auto mode, when
+nothing is in Waiting and a new task has room, the Lead gets one turn with
+every Backlog task it has not judged and answers for each: start, start
+after another task, keep with a reason, or close with a reason. rig-roll
+carries that out and tells the owner in one message. A task the owner put
+there is started or closed only by the owner. A kept task shows its reason
+and is asked about again only when its request changes. The details are in
+the hub design, §4.3.
+
 `task_create` takes `lane: backlog`. The moves table in the lanes design
 gains two moves: Backlog to Waiting, and Waiting to Backlog while nothing
 has started.

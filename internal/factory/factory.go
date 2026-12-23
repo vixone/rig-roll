@@ -328,6 +328,9 @@ type Factory struct {
 	// lastQueue is the line as the page was last told it, so each task
 	// whose place changes gets a new "In line N" tag. Guarded by mu.
 	lastQueue []string
+	// backlogAgain is when the Lead is asked about the Backlog again after
+	// a turn that failed (backlogturn.go). Guarded by mu.
+	backlogAgain time.Time
 	// drain is set while a rebuild waits: no new stage starts (drain.go).
 	// holdShown are the holds the Scaling list says now; holdGone when
 	// each went missing, so a hold that flickers between two stages writes
