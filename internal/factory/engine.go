@@ -92,6 +92,9 @@ type Run struct {
 	// Skipped are the stages a move by hand to the merge skipped; the merge
 	// card names them (lanes.go).
 	Skipped []string `json:"skipped,omitempty"`
+	// Checkout says what changed in the owner's checkout while stages ran
+	// (checkout.go); the merge card warns of it.
+	Checkout []string `json:"checkout,omitempty"`
 	// ShotAsked is set when a build stage of a page change was sent back
 	// once for a missing screenshot; ShotMissing when the last build
 	// stage still handed over without one, for the merge card (shots.go).
@@ -508,6 +511,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			note = fmt.Sprintf("rig-roll sent the %s stage of %s (%s) to this member again as %s (try %d of %d).", stage.Name, it.ID, it.Title, wi.ID, try, tries)
 		}
 		f.emit(Event{Kind: "note", Member: m.Name, Text: note, About: wi.ID})
+		seen := f.lookAtCheckout(it.ID)
 		if m.Name == lead {
 			// The Lead works the stage in its turn, in order with the
 			// other tasks' turns.
@@ -518,6 +522,7 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			m.activity = ""
 			m.mu.Unlock()
 		}
+		f.sawCheckout(it.ID, stage.Name, seen)
 		if err == errClosed || f.isClosed() {
 			return m, "", false, errClosed
 		}
@@ -1361,6 +1366,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if rewritten {
 			ev = append(ev, fmt.Sprintf("Warning: the branch no longer contains %s as it was when %s started (%s). A member rewrote the branch's history; read the diff before you merge.", base, conv, baseCommit[:min(10, len(baseCommit))]))
 		}
+		ev = append(ev, checkoutEvidence(r)...)
 		// The check's result is on the card itself (Decision.Check), where
 		// "Run the check again" keeps it current.
 		if check == nil && f.st.Config.Check == "" {

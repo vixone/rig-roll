@@ -573,6 +573,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			m.side = false
 			m.mu.Unlock()
 		}
+		f.noteCommand(m, t.Name, t.Args)
 		raw, _ := json.MarshalIndent(t.Args, "", "  ")
 		if code, ok := t.Args["code"].(string); ok {
 			raw = []byte(code)

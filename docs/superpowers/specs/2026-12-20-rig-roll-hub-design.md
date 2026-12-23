@@ -724,6 +724,28 @@ order).
   it is taken off a task's branch, unless such a task is open (4.9).
 - Not a git project: members work in the folder itself, and Factory config
   says so plainly.
+- **The fence (T-190).** Pi's `tool_call` hook (`rigroll-tools.ts`) asks
+  rig-roll (`guard`) before every `edit`, `write` and shell command of a
+  member; when it cannot ask, the call does not run. In a git project the
+  checkout is read only for every member, in tasks and in chats, but for
+  its worktree, its task's `conversations/<id>/`, its scratch folder and the
+  mocks folder. `edit` and `write` are refused after `..` and links are
+  followed, and the refusal names the same file in the worktree. A shell git
+  command that would commit, reset, switch, checkout, stash, merge, rebase,
+  cherry-pick, revert, restore, pull, am or clean there is refused, whether
+  it gets there by `cd`, `git -C`, `--git-dir` or the shell's own folder.
+  This stops mistakes; it is not a sandbox, and a shell can get round it
+  (a script, a redirect, a folder held in an unknown variable).
+- So rig-roll also looks: it reads the checkout's branch, commit and
+  uncommitted files before and after each try of a stage. When they differ
+  and a command of a member on that task ran in the checkout or named a file
+  there, other than to read it, the task and its merge card (a `Warning:`
+  line) say what changed. rig-roll undoes nothing: the owner may have made
+  the change.
+- A linked team's project folder (`Origin.project`, kept in `state.json` as
+  `linkedFolders`, also after the link is removed) is read only for the whole
+  receiving team in the same way, with or without git. A project without git
+  is not fenced otherwise.
 - **[default]** One task runs at a time per factory; others wait in
   order and show as "Queued". The worktree per task is the groundwork for
   running several at once (mission-vuhq.58), which is a later change.
