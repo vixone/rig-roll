@@ -389,7 +389,7 @@ only), and on "Tidy now".
 | I21 | Kept, one file per month (§3.4). | — |
 | I22 | Released at the stage's end as today; the watchdog also checks the other way: a busy copy whose task is not in that copy's work lane is released (§5 S1). | lanes.go |
 | I23 | The shared folder is put on a detached HEAD at the base when it next starts, so it holds no task's branch. | factory open |
-| backups | `.rig-roll/backups/format-*`: kept 90 days, the newest always kept. | tidy |
+| backups | `.rig-roll/backups/format-*` and `.rig-roll/backups/notes-*` (before a retro's notes clean-up): kept 90 days, the newest of each kind always kept. | tidy |
 
 Every removal is one line in `logs/tidy-<month>.jsonl`: time, what, the
 task, why ("merged 3 days ago"), and the result. A removal that fails

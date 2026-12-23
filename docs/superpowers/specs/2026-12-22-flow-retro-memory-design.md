@@ -176,7 +176,8 @@ has started.
   "Retro now" on the Flow page.
 - **What the Lead gets.** The Flow figures since the last retro, the same
   figures for the period before, the tasks sent back more than once, and
-  what the last retro proposed with the figure it was meant to move.
+  what the last retro proposed with the figure it was meant to move. It
+  also gets every member's notes, its own included.
 - **What the Lead gives.** At most three proposals. Each is a card to the
   owner with three lines: what the figures show, the change, and the
   figure that should move. A change is one of: a task for the Backlog, a
@@ -186,6 +187,12 @@ has started.
   proposed again.
 - The retro itself is one entry in the decisions log (kind `retro`), so
   the next one can say whether the last proposals worked.
+- **The notes are cleaned up too** (T-167). The Lead also says, per member,
+  which notes to remove and which new ones sum up what is worth keeping, with
+  about 10 per member as the goal. rig-roll saves a copy and carries that out
+  with no card, because it can be undone. Rules stay: they are the owner's.
+  The owner reads the figures and where the copy is in the Lead's chat; the
+  retro's entry has them too. The hub design, 8.10, has the details.
 - In auto mode the cards still go to the owner. The retro is the owner's
   lever on the team; the Lead does not approve its own proposals.
 

@@ -450,6 +450,9 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.seatLanes()
 	f.mendRefused()
 	f.loadEvents()
+	f.notesMu.Lock()
+	f.cleanUp() // a restart cut it
+	f.notesMu.Unlock()
 	f.resumeRuns()
 	f.freshenWaits()
 	f.dropOrphanTurns()
