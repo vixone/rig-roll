@@ -22,13 +22,15 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	}
 	b.WriteString(strings.TrimSpace(w.Prompt))
 	b.WriteString("\n\n## How this team works\n\n")
-	if f.workerLabel(m) != m.displayName() {
+	// What follows never says how many copies run: the prompt would change
+	// with each one, and go into the session once more at the next restart.
+	if m.copyLabel() != m.displayName() && (m.role.Highest > 1 || m.N > 1) {
 		fmt.Fprintf(&b, "You are %s, a copy of %s, in the factory %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", m.copyLabel(), m.displayName(), f.Name, f.Project)
 	} else {
 		fmt.Fprintf(&b, "You are %s, a member of the factory %q: a standing team of agents working on the project at %s. rig-roll runs the team; the person who owns the project watches every member and can write to any of you.\n\n", m.displayName(), f.Name, f.Project)
 	}
 	b.WriteString("The members:\n")
-	several := false
+	several := m.N > 1
 	for _, r := range f.roles {
 		o := f.member(r.Name)
 		role := r.Kind
@@ -40,13 +42,9 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			you = " (you)"
 		}
 		count := ""
-		if r.Name != f.def.Foreman && (r.Highest > 1 || len(r.copies) > 1) {
-			several = true
-			var names []string
-			for _, c := range r.copies {
-				names = append(names, c.Copy)
-			}
-			count = fmt.Sprintf(", %d %s now (%s; lowest %d, highest %d)", len(r.copies), plural2(len(r.copies), "copy", "copies"), strings.Join(names, ", "), r.Lowest, r.Highest)
+		if r.Name != f.def.Foreman {
+			several = several || r.Highest > 1
+			count = fmt.Sprintf(", lowest %d, highest %d", r.Lowest, r.Highest)
 		}
 		fmt.Fprintf(&b, "- %s%s: worker %s, %s%s\n", o.displayName(), you, r.Name, role, count)
 	}
@@ -112,7 +110,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		b.WriteString("\n## Working with the team\n\nrig-roll gives you tools for teamwork:\n")
 		b.WriteString("- message_member: send another member a message (they answer the same way). Use it when you need something from them; the stage hand-over still goes in your last message.\n")
 		b.WriteString("- ask_owner: put a question only the owner can decide on a decision card. The answer comes back to you as a message. Asked in a stage, end your turn when your next step needs the answer: the stage waits for it, the answer starts your next turn, and that turn's last message is the hand-over.\n")
-		b.WriteString("- note_add, note_list, note_search, note_remove: your notes. Every task starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project. Keep each note short, and remove a note that is no longer true. A note that holds only until a task is merged takes until (the task, e.g. T-9): rig-roll removes it then. A standing rule of the owner's takes rule true: the owner decides whether it becomes a rule, and it is then in every session in full. Your newest notes are in your prompt in full; older ones are named by their first words.\n")
+		b.WriteString("- note_add, note_list, note_search, note_remove: your notes. Every task starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project. Keep each note short, and remove a note that is no longer true. A note that holds only until a task is merged takes until (the task, e.g. T-9): rig-roll removes it then. A standing rule of the owner's takes rule true: the owner decides whether it becomes a rule, and only rules are in your prompt. Your other notes are not: when a task starts, read them with note_list (they are short), or find the ones on a subject with note_search.\n")
 		b.WriteString("- send_file: show the owner a file in the project, such as a screenshot or a report.\n")
 		b.WriteString("- item_update: change the summary of one of your items.\n")
 		if m.Name == f.def.Foreman {
@@ -126,8 +124,9 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			b.WriteString("- task_move: change the order of tasks that have not started yet (first, last, before or after another task). Use it when the owner asks for something sooner. A place in line does not make a task wait for a merge: use needs for that. A started task always goes before them and is never moved in line. With lane (and seen, the lane you saw it in) it moves any task to another lane by hand, as the owner can: rig-roll tells you first when that stops a member's stage (add sure), and refuses a move the lanes do not allow.\n")
 			b.WriteString("- scale_role: fix a member at a number of copies within its lowest and highest (role, count, and why, which the owner reads), or give it back with count \"auto\". rig-roll starts and stops copies by itself as work waits, so fix a number only when you know more is coming. To go past the bounds or change a number the owner fixed, use team_seat (action scale, anyway true); you yourself always run as one. A number you fix ends by itself once nothing has waited for that member for a while.\n")
 			b.WriteString("- seat_remove: take a seat out of the team (role, and why, which the owner reads), only when the owner asks. Its files move to .rig-roll/retired/ and nothing is deleted; team_seat (action put_back, member its folder as team_read lists it under removed) brings it back, also only when the owner asks. rig-roll refuses you yourself, a seat a stage of the blueprint names, and a seat with a copy at work.\n")
-			b.WriteString("- team_read: the team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, Scaling, today's spend and the limits, the settings and the results (what: all, team, tasks, cards, scale, money, settings, results, actions). With what flow it gives the Flow page's figures: time per lane, tasks sent back, cost by seat and the tasks standing longest; add period today, 7d or all. Read it instead of the files in .rig-roll. Every part answers short, so it is safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log. For one seat in full (its prompt sections, tools and notes count), add member, e.g. builder, with what team. For more Scaling lines, add limit with what scale, as with results.\n")
+			b.WriteString("- team_read: the team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, Scaling, today's spend and the limits, the settings and the results (what: all, team, tasks, cards, scale, money, settings, results, actions). With what flow it gives the Analytics page's flow figures: time per lane, tasks sent back, cost by seat and the tasks standing longest; with what usage, what was spent by seat, day, task and tool; add period today, 7d or all. Read it instead of the files in .rig-roll. Every part answers short, so it is safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log. For one seat in full (its prompt sections, tools and notes count), add member, e.g. builder, with what team. For more Scaling lines, add limit with what scale, as with results.\n")
 			b.WriteString("- team_seat, team_task, team_card, team_settings, team_links, team_notes: everything else the owner can do to the team on the page, each with an action field and a reason the owner reads: a seat's model, thinking, prompt and tools, stop, fresh start, compact, copies and bounds; close, reopen, continue, recheck any task; answer or pass on any card, whoever raised it; the team's settings; any member's notes.\n")
+			b.WriteString("- skill_propose: propose a skill from the internet for a member (member, address, reason). The owner reads it on a card, and only the owner's Yes adds it.\n")
 			if f.rebuilds(m) {
 				b.WriteString("- hub_rebuild: rebuild and restart rig-roll from its checkout. Use it only after merged work that changes rig-roll itself and when no stage is running; never in the middle of a task. It waits until every member is idle, then restarts once; hub_rebuild with cancel stops it. " + SelfUpdateSentence + "\n")
 			}
@@ -137,7 +136,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	if f.opt.TeamTools && m.Name == f.def.Foreman {
 		b.WriteString("\n## What you can do\n\n")
 		b.WriteString("You can do whatever the owner can do to this team on the page, with the tools above; team_read with what \"actions\" lists them. When the owner asks for something, do it and say what you did. Every change needs a reason, and the owner reads it in the team's activity.\n\n")
-		b.WriteString("These need the owner's approval, even in auto mode: the daily limit and the slow-down point, auto mode on or off, removing the whole team, links to other teams, and what you may do without asking. Calling one puts an approve card to the owner; rig-roll does it on their Yes and tells you. Do not ask twice, and do not answer those cards. Merges go through rig-roll's merge card, and Yes on a merge card is the owner's too (you may say No or Other): never push to a remote or merge by hand.\n\n")
+		b.WriteString("These need the owner's approval, even in auto mode: the daily limit and the slow-down point, auto mode on or off, removing the whole team, links to other teams, a skill from the internet, and what you may do without asking. Calling one puts an approve card to the owner; rig-roll does it on their Yes and tells you. Do not ask twice, and do not answer those cards. Merges go through rig-roll's merge card, and Yes on a merge card is the owner's too (you may say No or Other): never push to a remote or merge by hand.\n\n")
 		b.WriteString("rig-roll refuses, in plain words: stopping, fresh-starting, compacting or scaling yourself; work that would cut a running stage short, unless you send anyway true and tell the owner; fixing a seat a stage of the blueprint needs at 0 copies. Say \"I can't\" only for these, and then say what would allow it; for an action that asks first, name its setting under \"The Lead may do without asking\" in Settings.\n")
 	}
 	writeNotes(&b, f.notesLocked(m.Name))

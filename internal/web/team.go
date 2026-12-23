@@ -107,7 +107,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "note_search":
 		out = notesText(f.SearchNotes(member, in.Words), "None of your notes holds all of these words.")
 	case "note_remove":
-		if err = f.RemoveNote(member, in.ID); err == nil {
+		if err = f.RemoveOwnNote(member, in.ID); err == nil {
 			out = "Removed " + in.ID + "."
 		}
 	case "limit_seen":
@@ -332,17 +332,7 @@ func (s *Server) results(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, f.ResultsPage(limit))
 }
 
-// flow is the Flow page: ?period=today, 7d or all (none or a bad value:
-// all), computed on each read from the moves log and the task files.
-func (s *Server) flow(w http.ResponseWriter, r *http.Request) {
-	f := s.fac(w, r)
-	if f == nil {
-		return
-	}
-	reply(w, 200, f.Flow(r.URL.Query().Get("period")))
-}
-
-// retroNow is "Retro now" on the Flow page: the Lead's next retro, at once.
+// retroNow is "Retro now" on the Analytics page: the Lead's next retro, at once.
 func (s *Server) retroNow(w http.ResponseWriter, r *http.Request) {
 	f := s.fac(w, r)
 	if f == nil {

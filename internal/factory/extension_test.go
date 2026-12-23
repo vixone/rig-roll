@@ -17,6 +17,12 @@ import (
 // the script body against it; it skips when node cannot load TypeScript.
 func extRun(t *testing.T, extras, body string) string {
 	t.Helper()
+	return extRunAs(t, true, extras, body)
+}
+
+// extRunAs is extRun as the Lead or as another member.
+func extRunAs(t *testing.T, lead bool, extras, body string) string {
+	t.Helper()
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("node is not installed")
 	}
@@ -33,6 +39,9 @@ mod.default(pi);
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "RIGROLL_EXTRAS="+extras,
 		"RIGROLL_URL=http://127.0.0.1:1", "RIGROLL_TOKEN=t") // calls reach a stubbed fetch only
+	if lead {
+		cmd.Env = append(cmd.Env, "RIGROLL_LEAD=1")
+	}
 	out, err := cmd.Output()
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok && strings.Contains(string(ee.Stderr), "Unknown file extension") {
@@ -61,6 +70,44 @@ func TestTheExtensionRegistersOnlyTheExtrasAsked(t *testing.T) {
 	if got := extRun(t, "git,design", list); !strings.HasSuffix(got, ",git_view,design") {
 		t.Errorf("git and design: %s", got)
 	}
+}
+
+// A member that is not the Lead carries none of the Lead's tools: their
+// definitions would be sent with each of its requests for nothing. The gate
+// in the extension (a description that starts "Lead only.") and the list of
+// names for --tools agree.
+func TestOnlyTheLeadCarriesTheLeadsTools(t *testing.T) {
+	list := `console.log(Object.keys(tools).join(",") + "\n" + Object.values(tools).filter((t) => t.description.startsWith("Lead only.")).map((t) => t.name).join(","));`
+	if got := extRunAs(t, false, "", list); got != strings.Join(TeamToolNames, ",") {
+		t.Errorf("a member that is not the Lead got %s", got)
+	}
+	got := strings.Split(extRunAs(t, true, "", list), "\n")
+	if len(got) != 2 || got[0] != strings.Join(append(append([]string{}, TeamToolNames...), LeadToolNames...), ",") && !sameNames(got[0], append(append([]string{}, TeamToolNames...), LeadToolNames...)) {
+		t.Errorf("the Lead got %s", got)
+	}
+	if !sameNames(got[len(got)-1], LeadToolNames) {
+		t.Errorf("marked Lead only: %s\nLeadToolNames:    %s", got[len(got)-1], strings.Join(LeadToolNames, ","))
+	}
+	f := open(t, project(t, linear, "analyst:spec", "builder:implement"))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if el, eb := strings.Join(f.memberEnv(f.member("lead")), " "), strings.Join(f.memberEnv(f.member("builder")), " "); !strings.Contains(el, "RIGROLL_LEAD=1") || strings.Contains(eb, "RIGROLL_LEAD") {
+		t.Errorf("env: lead %q builder %q", el, eb)
+	}
+}
+
+// sameNames says whether a comma list holds exactly these names.
+func sameNames(list string, names []string) bool {
+	got := strings.Split(list, ",")
+	if len(got) != len(names) {
+		return false
+	}
+	for _, n := range names {
+		if !contains(got, n) {
+			return false
+		}
+	}
+	return true
 }
 
 // run_checks runs only go vet and go test, with a package inside the folder.

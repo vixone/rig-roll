@@ -127,23 +127,6 @@ func isFile(p string) bool {
 	return err == nil && !st.IsDir()
 }
 
-// designSkill is the impeccable folder to give a member's Pi with --skill:
-// only when its spec asks for design, the tool and the skill are switched
-// on, and the skill is installed.
-func (f *Factory) designSkill(m *Member, toolsOff []string) string {
-	if !f.opt.TeamTools || !contains(extOf(f.def.Workers[m.Name]).Extras, "design") {
-		return ""
-	}
-	if contains(toolsOff, "design") || contains(toolsOff, "skill:impeccable") {
-		return ""
-	}
-	dir, err := findImpeccable()
-	if err != nil {
-		return ""
-	}
-	return dir
-}
-
 // designRun is the team's mock site and impeccable's helper.
 type designRun struct {
 	mu   sync.Mutex
@@ -607,14 +590,4 @@ func (f *Factory) stopDesign(copy string) string {
 		return "No mock was shown."
 	}
 	return "The mock site and impeccable's helper stopped. The pages stay in " + f.mocksDir() + "."
-}
-
-// hasSkillArg says whether Pi's arguments already load a skill folder.
-func hasSkillArg(args []string, dir string) bool {
-	for i := 0; i+1 < len(args); i++ {
-		if a := filepath.Clean(args[i+1]); args[i] == "--skill" && (a == filepath.Clean(dir) || a == filepath.Join(dir, "SKILL.md")) {
-			return true
-		}
-	}
-	return false
 }

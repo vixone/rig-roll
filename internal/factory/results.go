@@ -129,7 +129,21 @@ type ResultsPage struct {
 
 // ResultsPage gives the newest limit rows (all when limit is 0 or less) and
 // totals over every finished conversation.
-func (f *Factory) ResultsPage(limit int) ResultsPage { return pageOf(f.Results(), limit) }
+// A task's cost is that of its conversations (usage.go).
+func (f *Factory) ResultsPage(limit int) ResultsPage {
+	rows := f.Results()
+	if costs := f.taskCosts(); costs != nil {
+		for i, r := range rows {
+			// One whose files are gone keeps the cost written down with it.
+			if c, ok := costs[r.ID]; ok {
+				x := *r.Result
+				x.Cost = c
+				rows[i].Result = &x
+			}
+		}
+	}
+	return pageOf(rows, limit)
+}
 
 func pageOf(rows []ResultRow, limit int) ResultsPage {
 	p := ResultsPage{Rows: rows, Total: len(rows)}

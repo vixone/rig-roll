@@ -4,3 +4,4 @@
 .testhub/
 /dist/
 .env
+.superpowers/
