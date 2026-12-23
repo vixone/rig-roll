@@ -349,13 +349,19 @@ func (f *Factory) Items() []*ItemSummary {
 }
 
 // changedAfter says whether a comes before b as the task changed last: the
-// newest Updated, then the newest Created, then the highest number. Times
-// are whole seconds, so ties are common, and a pick from the items map
-// without this order differs from call to call.
+// newest Updated, then newerItem's order.
 func changedAfter(a, b *Item) bool {
 	if a.Updated != b.Updated {
 		return a.Updated > b.Updated
 	}
+	return newerItem(a, b)
+}
+
+// newerItem is the order for two items with the same time: the newest
+// Created, then the highest number, then the id. Times are whole seconds,
+// so ties are common, and a pick or sort from the items map without this
+// order differs from call to call.
+func newerItem(a, b *Item) bool {
 	if a.Created != b.Created {
 		return a.Created > b.Created
 	}
