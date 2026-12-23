@@ -59,7 +59,7 @@ func TestAHeldTaskAndTheTopBarSayTheSame(t *testing.T) {
 	waitFor(t, "no longer held", func() bool { return f.Summary().HeldLine == "" })
 }
 
-// The three scaling fields of Factory config come back in the summary.
+// The three scaling fields come back in the summary.
 func TestTheScalingConfigIsInTheSummary(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
 	pitest.Use(t)

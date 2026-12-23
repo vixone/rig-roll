@@ -270,7 +270,7 @@ func (f *Factory) nextRunnable() string {
 		// One card at the limit is enough; the rest wait for its answer.
 		for _, it := range f.line() {
 			if waitingToStart(it.Summary) {
-				it.Summary = "Held: today's spend limit is reached. Raise it in Factory config, or answer the card."
+				it.Summary = "Held: today's spend limit is reached. Raise it in Settings, Spend, or answer the card."
 				f.saveItem(it)
 			}
 		}
@@ -598,13 +598,13 @@ func (f *Factory) step(id string) (bool, error) {
 	if r.Step != "merge" && f.overLimit() {
 		if f.spendCardOpen() {
 			// Another task asked already: this one holds until the answer.
-			it.Summary = "Held: today's spend limit is reached. Raise it in Factory config, or answer the card."
+			it.Summary = "Held: today's spend limit is reached. Raise it in Settings, Spend, or answer the card."
 			f.saveItem(it)
 			f.mu.Unlock()
 			return false, nil
 		}
 		f.raise(it, &Decision{Kind: "spend", Question: fmt.Sprintf("%s spent %s today, its limit. Raise the limit for today?", f.Name, usd(f.st.Spend[today()])),
-			Evidence: []string{fmt.Sprintf("Yes lets it spend %s more today, and the run goes on.", usd(f.st.Config.spendLimit())), "No leaves the factory stopped. Members finish the turn they are in; nothing new starts.", "The limit itself is in Factory config."}})
+			Evidence: []string{fmt.Sprintf("Yes lets it spend %s more today, and the run goes on.", usd(f.st.Config.spendLimit())), "No leaves the factory stopped. Members finish the turn they are in; nothing new starts.", "The limit itself is in Settings, Spend."}})
 		f.mu.Unlock()
 		return false, nil
 	}

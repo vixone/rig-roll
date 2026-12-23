@@ -16,8 +16,8 @@ func TestTheScalingSignInEachState(t *testing.T) {
 	r := func(lo, hi int) signRole { return signRole{Label: "Reviewer", Lowest: lo, Highest: hi} }
 	fix := func(s signRole, n int, by string) signRole { s.Pin = &Pin{N: n, By: by}; return s }
 	capHold := ScaleHold{Role: "builder", Kind: "cap", Short: "the team cap of 6", Wait: "Waiting for Builder: the team is at its cap of 6 copies. Raise it in Settings, Scaling, or it goes on when a copy is free."}
-	limitHold := ScaleHold{Role: "builder", Kind: "limit", Short: "the daily spend limit", Wait: "Waiting for Builder: today's spend limit is reached, so no extra copies start. Raise it in Factory config."}
-	slowHold := ScaleHold{Role: "builder", Kind: "slow", Short: "the daily limit is near", Wait: "Waiting for Builder: today's spend is 8.10 of 10.00 USD, so no extra copies start. Raise the limit in Factory config."}
+	limitHold := ScaleHold{Role: "builder", Kind: "limit", Short: "the daily spend limit", Wait: "Waiting for Builder: today's spend limit is reached, so no extra copies start. Raise it in Settings, Spend."}
+	slowHold := ScaleHold{Role: "builder", Kind: "slow", Short: "the daily limit is near", Wait: "Waiting for Builder: today's spend is 8.10 of 10.00 USD, so no extra copies start. Raise the limit in Settings, Spend."}
 	failHold := ScaleHold{Role: "builder", Kind: "failing", Short: "it cannot start", Wait: "Waiting for Builder: it cannot start."}
 	tests := []struct {
 		name        string

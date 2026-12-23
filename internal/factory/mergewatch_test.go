@@ -31,7 +31,7 @@ func newMergeRig(t *testing.T, auto bool) *mergeRig {
 	mergeRepair = func(f *Factory, id string) (bool, error) {
 		r.repairs = append(r.repairs, id)
 		if !r.moves {
-			return false, errors.New("This factory has no check command. Set one in Factory config.")
+			return false, errors.New("This factory has no check command. Set one in Settings, How work runs.")
 		}
 		f.mu.Lock()
 		f.items[id].Checking = true
