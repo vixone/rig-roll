@@ -21,7 +21,7 @@ func pickJS(t *testing.T) string {
 		t.Fatal("the number keys do not call pickMember")
 	}
 	code := ""
-	for _, name := range []string{"pickMember", "address", "curOpenId", "viewSwitcher", "shortModel", "money"} {
+	for _, name := range []string{"pickMember", "firstShown", "openHolds", "lineOrder", "address", "curOpenId", "viewSwitcher", "shortModel", "money"} {
 		code += fn(t, src, name)
 	}
 	return treeJS + code + `

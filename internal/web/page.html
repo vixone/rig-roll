@@ -497,7 +497,7 @@ function applyValue(n) {
 const S = {
   view: 'home', fid: '', m: '', open: {},
   hub: null, fac: null, items: {}, feeds: {}, partial: {}, models: null,
-  homeFilter: 'all', homeQuery: '', filter: 'all', mode: 'tasks',
+  homeFilter: 'all', homeQuery: '', filter: '', opened: '', mode: 'tasks',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
@@ -622,7 +622,7 @@ async function loadFactory() { if (!S.app) loadApp();
     S.fac = f;
     if (!S.m || !f.members.some((x) => x.name === S.m)) S.m = (f.members.find((x) => x.lead) || f.members[0] || {}).name || '';
     if (S.open[S.m] === undefined) {
-      const first = f.items.find((it) => it.member === S.m);
+      const first = firstShown(S.m);
       if (first) S.open[S.m] = first.id;
     }
     const o = S.open[S.m];
@@ -736,6 +736,8 @@ function readAddress() {
     S.view = 'factory'; const fid = decodeURIComponent(mm[1]);
     const other = fid !== S.fid;
     if (other) { S.fac = null; S.items = {}; S.open = {}; }
+    if (other || (q.get('m') || S.m) !== S.m) S.filter = '';
+    S.opened = q.get('open') || '';
     S.fid = fid; S.m = q.get('m') || S.m;
     if (q.get('open')) { S.open[S.m] = q.get('open'); }
     S.mode = viewOf(q.get('view')); S.moreOpen = false;
@@ -768,10 +770,10 @@ function enter() {
 function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
   if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; S.an = null; if (S.modal === 'skill') { S.sk = null; S.modal = null; } }
-  S.view = 'factory'; S.fid = id; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.filter = 'all'; S.otherOpen = false;
+  S.view = 'factory'; S.fid = id; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; S.filter = ''; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows all three
   // columns, so its card can be answered; a factory alone keeps the layout.
-  S.reveal = open || '';
+  S.reveal = S.opened = open || '';
   if (open) { showColumns(); if (!m) m = hubLead(id); }
   if (open && m) { S.m = m; S.open[m] = open; }
   syncAddress(true); enter();
@@ -938,7 +940,7 @@ async function send(mode) {
     const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, later: isNew && S.later, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
     S.drafts[key] = ''; S.atts[key] = []; if (isNew) S.later = false;
     const el = document.getElementById(reply ? 'reply' : 'say'); if (el) { el.value = ''; }
-    if (r && r.item) { S.open[S.m] = r.item; S.filter = 'all'; loadItem(r.item); syncAddress(); }
+    if (r && r.item) { S.open[S.m] = S.opened = r.item; if (S.filter !== 'all') S.filter = ''; loadItem(r.item); syncAddress(); }
     loadFactory();
   } catch (e) { toast(e.message); }
   S.sending = false; render();
@@ -1283,11 +1285,11 @@ function lateSign(f) {
   if (!f || !f.lateLine) return null;
   return h('button', { class: 'hv ellip', id: 'late-sign', title: f.lateLine + '. Open the board', onclick: () => setMode('board'), style: 'max-width: 360px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FBBF24; background: rgba(251,191,36,.12); font-family: inherit; cursor: pointer' }, f.lateLine);
 }
-function openItem(member, item) { showColumns(); S.reveal = item; S.open[member] = item; pickMember(member); }
+function openItem(member, item) { showColumns(); S.reveal = item; S.open[member] = item; pickMember(member); S.opened = item; }
 // pickMember chooses a member. On the Board it goes to the Tasks view with
 // that member, closing the board's panel and question; Back returns to it.
-function pickMember(name) { if (name !== S.m && promptKeep()) return; const fromBoard = S.mode === 'board'; if (fromBoard) { S.mode = 'tasks'; S.boardOpen = ''; S.boardAsk = null; } S.toBottom = true; S.m = name; S.moreOpen = false; S.filter = 'all'; S.otherOpen = false; S.edit = null; if (S.open[name] === undefined) { const f = itemsOf(name)[0]; if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(fromBoard); render(); }
-function pickItem(id) { S.toBottom = true; S.open[S.m] = id; S.otherOpen = false; S.edit = null; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
+function pickMember(name) { if (name !== S.m && promptKeep()) return; const fromBoard = S.mode === 'board'; if (fromBoard) { S.mode = 'tasks'; S.boardOpen = ''; S.boardAsk = null; } S.toBottom = true; S.m = name; S.moreOpen = false; S.filter = ''; if (!fromBoard) S.opened = ''; S.otherOpen = false; S.edit = null; if (S.open[name] === undefined) { const f = firstShown(name); if (f) S.open[name] = f.id; } const o = S.open[name]; if (o && !S.items[o]) loadItem(o); if (S.settings === 'prompt') loadPrompt(); syncAddress(fromBoard); render(); }
+function pickItem(id) { S.toBottom = true; S.open[S.m] = S.opened = id; S.otherOpen = false; S.edit = null; if (!S.items[id]) loadItem(id); else loadItem(id); syncAddress(); render(); }
 
 // ---------- hotkeys ----------
 document.addEventListener('keydown', (ev) => {
@@ -1875,17 +1877,31 @@ function viewRemove() {
 }
 
 // ---------- views: a factory ----------
-// listFilter is the pill pressed above the list. Only the Lead's list has a
-// Backlog pill: left on when another member's list opens, it counts as All.
-function listFilter() { return S.filter === 'backlog' && S.m !== lead() ? 'all' : S.filter; }
-// A task in the Backlog is not open yet: All and Backlog show it, Open does not.
+// listFilter is the pill pressed above the list. S.filter is empty while
+// the owner has pressed none: Open. Only the Lead's list has a Backlog pill:
+// left on when another member's list shows, it counts as All.
+function listFilter() { const f = S.filter || 'open'; return f === 'backlog' && S.m !== lead() ? 'all' : f; }
+// openHolds says whether Open shows a task: every unfinished one, so also
+// those waiting on a decision, but not the Backlog's.
+function openHolds(it) { return it.state !== 'done' && it.phase !== 'backlog'; }
+// findOpened moves the list to All when the task the owner just opened is not
+// in Open. It waits for a task that has not loaded yet; a pressed pill stays.
+function findOpened() {
+  const it = S.opened && itemsOf(S.m).find((x) => x.id === S.opened);
+  if (!it) return;
+  S.opened = '';
+  if (!S.filter && !openHolds(it)) { S.filter = 'all'; S.reveal = it.id; }
+}
+// firstShown is the task a member's tab opens with: the first one in Open,
+// else its newest.
+function firstShown(m) { return lineOrder(itemsOf(m).filter(openHolds))[0] || itemsOf(m)[0]; }
 function shownItems() {
   const f = listFilter();
   return lineOrder(itemsOf(S.m).filter((it) => {
-    const kept = it.phase === 'backlog';
     if (f === 'all') return true;
-    if (f === 'backlog') return kept;
-    return it.state === f && !(f === 'open' && kept);
+    if (f === 'open') return openHolds(it);
+    if (f === 'backlog') return it.phase === 'backlog';
+    return it.state === f;
   }));
 }
 // lineOrder puts what waits on the owner first, then the tasks waiting in
@@ -2129,7 +2145,7 @@ function openBoardChat(c) {
   let who = lead();
   const m = members().find((x) => !x.lead && (x.copies || []).some((k) => k.task === c.id && k.status === 'working'));
   if (m) { who = m.name; if ((m.copies || []).length > 1) S.copySel[who] = m.copies.find((k) => k.task === c.id).name; }
-  S.boardOpen = c.id; S.m = who; S.open[lead()] = c.id; S.toBottom = true; S.moreOpen = false;
+  S.boardOpen = c.id; S.m = who; S.open[lead()] = S.opened = c.id; S.toBottom = true; S.moreOpen = false;
   if (!S.items[c.id]) loadItem(c.id);
   syncAddress(); render();
 }
@@ -2340,6 +2356,7 @@ function olderPart(row) {
       : [O.items.map(row), O.total > O.items.length ? quiet('and ' + (O.total - O.items.length) + ' more: search to find one.') : null]);
 }
 function listPane(mem, lk) {
+  findOpened();
   const shown = shownItems(), openId = curOpenId(), filter = listFilter();
   // Tasks done long ago are in the archive: Done shows them on request.
   const older = filter === 'done' && mem.lead && S.fac && S.fac.older;
@@ -2363,7 +2380,7 @@ function listPane(mem, lk) {
       mem.lead ? h('button', { class: 'hv', onclick: newConversation, 'aria-pressed': String(!openId), style: 'display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (!openId ? lk.color : '#334056') + '; background: #161D2B; font-weight: 500; text-align: left' },
         icon(I.plus, 15, { sw: '2.2' }), h('span', { style: 'flex: 1' }, 'New task'), h('span', { 'aria-hidden': 'true', class: 'kbd' }, 'T')) : null,
       h('div', { style: 'display: flex; gap: 4px; flex-wrap: wrap' },
-        [['all', 'All'], ['open', 'Open'], ['waiting', 'Waiting'], mem.lead ? ['backlog', 'Backlog'] : null, ['done', 'Done']].filter(Boolean).map(([id, label]) => {
+        [['open', 'Open'], ['all', 'All'], ['waiting', 'Waiting'], mem.lead ? ['backlog', 'Backlog'] : null, ['done', 'Done']].filter(Boolean).map(([id, label]) => {
           const on = filter === id;
           return h('button', { class: 'hv', onclick: () => { S.filter = id; render(); }, 'aria-pressed': String(on), style: 'height: 30px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid ' + (on ? '#4A5870' : '#232C3D') + '; background: ' + (on ? '#1F2A3D' : 'transparent') + '; color: ' + (on ? '#E6EBF4' : '#9AA6BA') }, label);
         }))),
@@ -2371,7 +2388,7 @@ function listPane(mem, lk) {
       shown.map(row),
       shown.length === 0 && older ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, 'No task was done in the last 30 days.') : null,
       older ? olderPart(row) : null,
-      shown.length === 0 && !older ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, filter === 'backlog' ? 'Nothing in the Backlog. Tick “Later (Backlog)” on a new task to keep it for later.' : 'Nothing here yet. Ask ' + mem.displayName + ' for something in the box in the middle.') : null));
+      shown.length === 0 && !older ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, filter === 'backlog' ? 'Nothing in the Backlog. Tick “Later (Backlog)” on a new task to keep it for later.' : filter === 'open' && itemsOf(S.m).length ? 'Nothing open. All shows the ' + (itemsOf(S.m).every((it) => it.state === 'done') ? 'finished ones.' : 'rest.') : 'Nothing here yet. Ask ' + mem.displayName + ' for something in the box in the middle.') : null));
 }
 function blockTo(b) { if (!b.to) return ''; if (b.to === 'you') return 'to you'; return 'to ' + nameOf(b.to); }
 function blockColor(who) { if (who === 'you' || who === 'rig-roll') return who === 'rig-roll' ? '#9AA6BA' : '#E6EBF4'; const m = members().find((x) => x.name === who); return m ? memberLook(m).color : '#E6EBF4'; }
@@ -2413,7 +2430,7 @@ function centrePane(mem, lk) {
               h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, it.id),
               h('span', { style: 'font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0]),
               people.map((p) => { const m = members().find((x) => x.name === p); const l = m ? memberLook(m) : { color: '#9AA6BA', tint: 'transparent' }; return h('span', { class: 'mono', style: 'font-size: 11px; padding: 2px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, nameOf(p)); }),
-              it.parent ? h('button', { class: 'hv', onclick: () => { const lead = members().find((x) => x.lead); if (lead) { S.m = lead.name; pickItem(it.parent); } }, style: 'height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, 'Part of ' + it.parent) : null,
+              it.parent ? h('button', { class: 'hv', onclick: () => { const lead = members().find((x) => x.lead); if (lead) { if (S.m !== lead.name) S.filter = ''; S.m = lead.name; pickItem(it.parent); } }, style: 'height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, 'Part of ' + it.parent) : null,
               h('div', { style: 'flex: 1' }),
               moves.first ? moveBtn('Run next', 'Put this task first in line', 'first') : null,
               moves.up ? moveBtn('Move up', 'Put this task before ' + moves.up, 'before', moves.up) : null,

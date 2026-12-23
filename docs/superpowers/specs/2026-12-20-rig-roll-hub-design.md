@@ -470,10 +470,17 @@ while nothing has started, stopped to backlog (the branch is kept and the
 task goes on from it later; refused while a member's turn is still ending)
 and backlog to done (closed, nothing merged). Every other move, Continue,
 Reopen and a move in line are refused in plain words. Its title and text
-can be edited at any time. The pills above the Lead's task list are All,
-Open, Waiting, Backlog and Done (T-163): Backlog shows only the tasks kept
-here, All shows them among the rest, and Open leaves them out. The other
-members' lists hold no Backlog tasks and have no Backlog pill.
+can be edited at any time. The pills above the Lead's task list are Open,
+All, Waiting, Backlog and Done (T-163, T-172): Backlog shows only the tasks
+kept here, All shows them among the rest, and Open leaves them out. The other
+members' lists hold no Backlog tasks and have no Backlog pill. Open is
+pressed at the first load, on opening a team and on choosing a member, and
+shows every unfinished task outside the Backlog, those waiting on the owner
+first. A task Open does not hold, when the owner opens it (link, address,
+card, board, or a new task for the Backlog), moves the list to All; a pill he
+pressed stays until he chooses another member or team. A member's tab opens
+the first task in Open, or with none the newest one; if Open is then empty,
+the list says "Nothing open" and names All.
 
 **An idle team takes from the Backlog (T-164;
 `internal/factory/backlogturn.go`).** In auto mode the team never stands idle

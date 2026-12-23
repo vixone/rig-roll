@@ -10,11 +10,11 @@ import (
 // number at the top, empty(pane) the line of an empty list.
 func listJS(t *testing.T, src string) string {
 	js := wrapJS
-	for _, f := range []string{"listFilter", "shownItems", "lineOrder", "lineTag", "listPane"} {
+	for _, f := range []string{"listFilter", "openHolds", "findOpened", "shownItems", "lineOrder", "lineTag", "listPane"} {
 		js += fn(t, src, f)
 	}
 	return js + `
-const S = { m: 'lead', filter: 'all', fac: null };
+const S = { m: 'lead', filter: '', fac: null };
 const curOpenId = () => '', newConversation = () => {}, pickItem = () => {}, render = () => {}, lead = () => 'lead';
 const slOf = (it) => [it.state === 'waiting' ? 'Waiting on you' : 'Open', '#fff', '#000'];
 const lists = {
@@ -37,18 +37,18 @@ const press = (label) => { pillNodes(draw()).find((n) => n.kids[0] === label).at
 }
 
 // The Lead's list has a Backlog pill (T-163): it shows the Backlog's tasks
-// and nothing else, and the number at the top counts them. The other pills
-// show what they did before; Open leaves the Backlog out.
+// and nothing else, and the number at the top counts them. Open leaves the
+// Backlog out.
 func TestTheLeadsListHasABacklogPill(t *testing.T) {
 	js := listJS(t, pageScript(t)) + `
-for (const l of ['All', 'Open', 'Waiting', 'Backlog', 'Done']) { const p = press(l); console.log(pills(p) + ': ' + rows(p) + ' = ' + count(p)); }
+for (const l of ['Open', 'All', 'Waiting', 'Backlog', 'Done']) { const p = press(l); console.log(pills(p) + ': ' + rows(p) + ' = ' + count(p)); }
 `
 	want := strings.Join([]string{
-		"[All] Open Waiting Backlog Done: T-3 T-1 T-2 T-4 T-5 T-6 = 6",
-		"All [Open] Waiting Backlog Done: T-2 T-6 = 2",
-		"All Open [Waiting] Backlog Done: T-3 = 1",
-		"All Open Waiting [Backlog] Done: T-1 T-5 = 2",
-		"All Open Waiting Backlog [Done]: T-4 = 1",
+		"[Open] All Waiting Backlog Done: T-3 T-2 T-6 = 3",
+		"Open [All] Waiting Backlog Done: T-3 T-1 T-2 T-4 T-5 T-6 = 6",
+		"Open All [Waiting] Backlog Done: T-3 = 1",
+		"Open All Waiting [Backlog] Done: T-1 T-5 = 2",
+		"Open All Waiting Backlog [Done]: T-4 = 1",
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
@@ -62,7 +62,7 @@ func TestAMembersListHasNoBacklogPill(t *testing.T) {
 press('Backlog'); S.m = 'builder';
 const p = draw(); console.log(pills(p) + ': ' + rows(p) + ' = ' + count(p));
 `
-	if got := node(t, js); got != "[All] Open Waiting Done: S-1 S-2 = 2" {
+	if got := node(t, js); got != "Open [All] Waiting Done: S-1 S-2 = 2" {
 		t.Errorf("got %q", got)
 	}
 }

@@ -1293,7 +1293,7 @@ class Component extends DCLogic {
 state = {
 view: 'home', fid: 'notes-factory', m: 'lead',
 open: { lead: 'C-3', analyst: 'F-2', builder: 'T-4', reviewer: 'R-1' },
-filter: 'all', answers: {}, otherOpen: false, otherText: '',
+filter: 'open', answers: {}, otherOpen: false, otherText: '',
 extra: {}, draft: 'And this one jumps too [image-1]', replying: false,
 modal: false, tpl: 'starter', newName: '', newFolder: '~/code/', nameError: false, step: -1,
 made: [], mode: 'tasks',
@@ -1449,7 +1449,7 @@ const n = (this.allFactories().find((f) => f.id === fid) || {}).fresh ? 0 : 5;
 made = 'C-' + (n + (this.state.convs[fid] || []).length + 1);
 const title = text.split('\n')[0].replace(/[.!?]+$/, '');
 const conv = { id: made, title: title.length > 60 ? title.slice(0, 57) + '...' : title, state: 'open', backlog: !!this.state.later, summary: this.state.later ? 'In the Backlog, kept for later. Move it to Waiting to start it.' : 'Lead is planning it.', blocks: [{ who: 'You', text }] };
-this.setState((s) => ({ convs: Object.assign({}, s.convs, { [fid]: [conv].concat(s.convs[fid] || []) }), open: Object.assign({}, s.open, { lead: made }), composing: false, later: false, filter: 'all' }));
+this.setState((s) => ({ convs: Object.assign({}, s.convs, { [fid]: [conv].concat(s.convs[fid] || []) }), open: Object.assign({}, s.open, { lead: made }), composing: false, later: false, filter: s.later || s.filter === 'all' ? 'all' : 'open' }));
 about = made; inThread = false;
 }
 this.addChat(fid, m, [{ k: 'you', text: (about ? '[' + about + '] ' : '') + text, atts }]);
@@ -1595,7 +1595,7 @@ this.later(() => this.setState({ step: 2 }), 1400);
 this.later(() => {
 const id = this.slug(name) || 'factory';
 const f = { id, name, folder: this.state.newFolder.trim() || '~/code/' + id, tpl: this.state.tpl, fresh: true };
-this.setState((st) => ({ made: st.made.filter((x) => x.id !== id).concat([f]), modal: false, step: -1, view: 'factory', fid: id, m: 'lead', filter: 'all', newName: '', newFolder: '~/code/' }));
+this.setState((st) => ({ made: st.made.filter((x) => x.id !== id).concat([f]), modal: false, step: -1, view: 'factory', fid: id, m: 'lead', filter: 'open', newName: '', newFolder: '~/code/' }));
 }, 2200);
 }
 
@@ -1619,9 +1619,10 @@ if (it.decision && st.answers[it.id] !== undefined) { state = 'open'; summary = 
 if (st.closed[it.id]) { state = 'done'; summary = 'Closed by you.'; backlog = false; }
 return Object.assign({}, it, { state, summary, backlog });
 });
-// Only the Lead's list has a Backlog pill (T-163); All shows Backlog tasks too, Open does not.
+// Only the Lead's list has a Backlog pill (T-163). Open (T-172) is every unfinished task outside the Backlog, those waiting on you first.
 const filter = st.filter === 'backlog' && m !== 'lead' ? 'all' : st.filter;
-const shown = raw.filter((it) => filter === 'all' || (filter === 'backlog' ? it.backlog : it.state === filter && !(filter === 'open' && it.backlog)));
+const holds = (it) => filter === 'all' || (filter === 'backlog' ? it.backlog : filter === 'open' ? it.state !== 'done' && !it.backlog : it.state === filter);
+const shown = raw.filter(holds).sort((a, b) => (b.state === 'waiting') - (a.state === 'waiting'));
 const composing = st.composing && m === 'lead';
 const openId = composing ? null : st.open[m];
 const cur0 = raw.find((it) => it.id === openId) || null;
@@ -1652,7 +1653,7 @@ active: id === m,
 border: id === m ? R[id].color : '#232C3D',
 bg: id === m ? R[id].tint : '#0E131D',
 nameColor: id === m ? R[id].color : '#E6EBF4',
-pick: () => this.setState({ m: id, filter: 'all', otherOpen: false, draft: '' })
+pick: () => this.setState({ m: id, filter: 'open', otherOpen: false, draft: '' })
 }));
 
 const baseChat = fac.fresh
@@ -1739,7 +1740,7 @@ liveLinks.forEach((l) => { up[top(l.from)] = top(l.to); });
 const COL = ['#7DB7FF', '#B4A0FF', '#3DD6C3', '#F9A8D4', '#FF8A7A'], seen = {}; let n = 0;
 factories.forEach((f) => { if (!liveLinks.some((l) => l.from === f.id || l.to === f.id)) return; const g = top(f.id); if (!(g in seen)) seen[g] = COL[n++ % COL.length]; groupOf[f.id] = seen[g]; }); }
 const WHAT = { lead: 'Plans the work and talks to you', analyst: 'Reads the project and explains how it works', builder: 'Makes the changes', reviewer: 'Checks each change before it counts as done', investigator: 'Reproduces the bug and finds the cause', fixer: 'Fixes the cause and adds a test', researcher: 'Gathers sources and facts, with links', writer: 'Turns the findings into a report you can read', tester: 'Writes and runs tests for each change, and reports what fails', designer: 'Proposes how screens should look and work before they are built' };
-const openFac = (id, extra) => this.setState(Object.assign({ view: 'factory', fid: id, m: 'lead', filter: 'all', otherOpen: false, draft: '' }, extra || {}));
+const openFac = (id, extra) => this.setState(Object.assign({ view: 'factory', fid: id, m: 'lead', filter: 'open', otherOpen: false, draft: '' }, extra || {}));
 const homeAll = factories.map((f) => {
 const wait = !f.fresh && st.answers['C-3'] === undefined;
 const kind = f.fresh ? 'idle' : (wait ? 'waiting' : 'working');
@@ -1806,7 +1807,7 @@ const cards = this.homeCards || [];
 let hhit = true;
 if (hk === 'n') this.setState({ modal: true, step: -1, nameError: false, nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, newName: '', newFolder: '~/code/' });
 else if (hk === '/') { const el = document.getElementById('home-find'); if (el) el.focus(); }
-else if (hk >= '1' && hk <= '9' && cards[Number(hk) - 1]) this.setState({ view: 'factory', fid: cards[Number(hk) - 1], m: 'lead', filter: 'all', otherOpen: false, draft: '' });
+else if (hk >= '1' && hk <= '9' && cards[Number(hk) - 1]) this.setState({ view: 'factory', fid: cards[Number(hk) - 1], m: 'lead', filter: 'open', otherOpen: false, draft: '' });
 else hhit = false;
 if (hhit) ev.preventDefault();
 return;
@@ -1816,7 +1817,7 @@ const k = ev.key.toLowerCase();
 const wasG = this.gAt && Date.now() - this.gAt < 1500; this.gAt = 0;
 const focus = (id) => { const el = document.getElementById(id); if (el) el.focus(); };
 let hit = true;
-if (k >= '1' && k <= '9' && roleIds[Number(k) - 1]) this.setState({ m: roleIds[Number(k) - 1], filter: 'all', otherOpen: false, draft: '' });
+if (k >= '1' && k <= '9' && roleIds[Number(k) - 1]) this.setState({ m: roleIds[Number(k) - 1], filter: 'open', otherOpen: false, draft: '' });
 else if (k === '`' || k === '~') this.setState({ switcher: true, swFid: fac.id });
 else if ((k === 'j' || k === 'k') && shown.length) {
 const at = shown.findIndex((it) => it.id === openId);
@@ -2011,7 +2012,7 @@ status: statusFor(swFac, id), model: st.models[swFac.id + ':' + id] || R[id].mod
 listTitle: R[id].list, count: String(list.length),
 lines: list.length ? list.slice(0, 3).map((x) => ({ text: x.id + '  ' + x.title })) : [{ text: 'Nothing here yet' }],
 spend: (swFac.fresh ? '$0.00' : (spendOf[id] || '$0.00')) + ' today',
-go: () => this.setState({ switcher: false, view: 'factory', fid: swFac.id, m: id, filter: 'all', otherOpen: false, draft: '' })
+go: () => this.setState({ switcher: false, view: 'factory', fid: swFac.id, m: id, filter: 'open', otherOpen: false, draft: '' })
 };
 }),
 
@@ -2086,8 +2087,8 @@ keyRows: [['1 to 9', 'Switch to that member'], ['`', 'Open the factory and membe
 members,
 roleColor: role.color, memberName: role.name, memberModel: model, showScale: m !== 'lead',
 listTitle: role.list, listCount: String(shown.length), listEmpty: shown.length === 0,
-emptyLine: filter === 'backlog' ? 'Nothing in the Backlog. Tick “Later (Backlog)” on a new task to keep it for later.' : 'Nothing here yet. Ask ' + role.name + ' for something in the chat.',
-filters: [['all', 'All'], ['open', 'Open'], ['waiting', 'Waiting']].concat(m === 'lead' ? [['backlog', 'Backlog']] : [], [['done', 'Done']]).map((f) => ({
+emptyLine: filter === 'backlog' ? 'Nothing in the Backlog. Tick “Later (Backlog)” on a new task to keep it for later.' : filter === 'open' && raw.length ? 'Nothing open. All shows the ' + (raw.every((it) => it.state === 'done') ? 'finished ones.' : 'rest.') : 'Nothing here yet. Ask ' + role.name + ' for something in the chat.',
+filters: [['open', 'Open'], ['all', 'All'], ['waiting', 'Waiting']].concat(m === 'lead' ? [['backlog', 'Backlog']] : [], [['done', 'Done']]).map((f) => ({
 label: f[1], active: filter === f[0],
 border: filter === f[0] ? '#4A5870' : '#232C3D',
 bg: filter === f[0] ? '#1F2A3D' : 'transparent',
