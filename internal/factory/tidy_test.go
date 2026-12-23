@@ -824,6 +824,26 @@ func TestBackupsGoAfterNinetyDaysButTheNewestStays(t *testing.T) {
 	there(t, newest)
 }
 
+// Copies of the notes, made before a retro's clean-up, go after 90 days too.
+// The newest stays however old it is, and a newer backup of an upgrade does
+// not count as one, nor the other way round.
+func TestNotesCopiesGoAfterNinetyDaysButTheNewestStays(t *testing.T) {
+	f, _ := team(t)
+	b := func(name string) string { return filepath.Dir(put(t, f, "backups/"+name+"/lead.json", "[]", 0)) }
+	old, newest := b("notes-20261001T000000Z-3"), b("notes-20261120T000000Z-4")
+	upgrade := b("format-1-20261110T000000Z")
+	at(t, time.Date(2027, 1, 10, 0, 0, 0, 0, time.UTC))
+	want(t, tidy(t, f), "backups/notes-20261001T000000Z-3")
+	gone(t, old)
+	there(t, newest, upgrade)
+	at(t, time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC))
+	want(t, tidy(t, f))
+	there(t, newest, upgrade)
+	later := b("format-2-20290101T000000Z")
+	want(t, tidy(t, f), "backups/format-1-20261110T000000Z")
+	there(t, newest, later)
+}
+
 // leavings gives a team one leftover of each kind.
 func leavings(t *testing.T, f *Factory) {
 	t.Helper()

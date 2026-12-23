@@ -129,7 +129,7 @@ var (
 	mailFileRE    = regexp.MustCompile(`^(L-\d+)\.json$`)
 	uploadRE      = regexp.MustCompile(`^\d{8}-\d{6}-`)
 	tmpFileRE     = regexp.MustCompile(`^\..+\.\d+\.tmp$`)
-	backupRE      = regexp.MustCompile(`^format-\d+-(\d{8}T\d{6}Z)(-\d+)?$`)
+	backupRE      = regexp.MustCompile(`^(format-\d+|notes)-(\d{8}T\d{6}Z)(-\d+)?$`)
 	rawLogRE      = regexp.MustCompile(`-(\d{4}-\d{2})(\.\d+)?(\.jsonl|\.stderr\.log)$`)
 )
 
@@ -897,19 +897,21 @@ func (f *Factory) planLogs(p *tidyPlan) error {
 	return err
 }
 
-// planBackups removes the backups made before an upgrade once they are old,
-// never the newest, and none while an upgrade is not finished.
+// planBackups removes the backups made before an upgrade, and the copies of
+// the notes made before a retro's clean-up (cleanup.go), once they are old:
+// never the newest of each kind, and none while an upgrade is not finished.
 func (f *Factory) planBackups(p *tidyPlan) error {
 	entries, err := f.readDir("backups")
 	type backup struct {
-		name string
-		at   time.Time
+		name, kind string
+		at         time.Time
 	}
 	var all []backup
 	for _, e := range entries {
 		if m := backupRE.FindStringSubmatch(e.Name()); m != nil && e.IsDir() {
-			if at, err := time.Parse("20060102T150405Z", m[1]); err == nil {
-				all = append(all, backup{e.Name(), at})
+			if at, err := time.Parse("20060102T150405Z", m[2]); err == nil {
+				kind, _, _ := strings.Cut(m[1], "-")
+				all = append(all, backup{e.Name(), kind, at})
 			}
 		}
 	}
@@ -920,11 +922,13 @@ func (f *Factory) planBackups(p *tidyPlan) error {
 		}
 		return ""
 	}
-	for i, b := range all {
+	newest := map[string]string{"format": "it is the newest backup", "notes": "it is the newest copy of the notes"}
+	for _, b := range all {
 		path := filepath.Join(f.dir, "backups", b.name)
 		why := upgrading()
-		if i == 0 {
-			why = "it is the newest backup"
+		if first := newest[b.kind]; first != "" {
+			why = first
+			delete(newest, b.kind)
 		} else if why == "" && tidyClock().Sub(b.at) < backupAge {
 			why = "it goes on " + day(b.at.Add(backupAge))
 		}

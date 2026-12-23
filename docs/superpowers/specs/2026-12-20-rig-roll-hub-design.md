@@ -834,7 +834,7 @@ lock held. If anything cannot be read, nothing is removed.
 | `uploads/` | Older than 30 days and named nowhere in `.rig-roll`. |
 | Raw output and stderr in `logs/agents/` | Three months after their month ended. The chat's events and the moves are kept. |
 | `run/<copy>.prompt.md` | The copy's Pi does not run; each start writes it again. |
-| `backups/format-…` | After 90 days, never the newest, and none while an upgrade is unfinished. |
+| `backups/format-…` and `backups/notes-…` | After 90 days, never the newest of each kind, and none while an upgrade is unfinished. |
 | Temporary files of a save | Older than a minute; when the team opens, all. |
 
 A damaged task (4.3) loses nothing. When another team works in the same git
