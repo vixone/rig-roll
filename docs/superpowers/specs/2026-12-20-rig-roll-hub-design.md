@@ -935,7 +935,8 @@ settings, extensions or packages.
   stays small. The Docker image of slice 6 bakes Pi and Node in at a pinned
   version.
 - **First run** (`GET /api/setup`, a "Set up" panel at the top of the hub
-  while anything is missing):
+  and of an open factory while anything is missing; the page looks again every
+  5 s meanwhile):
   - Pi missing or older than the tested version (1.11.0): the panel names
     the install command, `npm install -g --ignore-scripts
     @earendil-works/pi-coding-agent`, and runs it after the owner's Yes
@@ -948,7 +949,15 @@ settings, extensions or packages.
     resolved file, so refreshes from both directories are safe (finding
     .43). Otherwise the panel gives the sign-in command, `pi --agent-dir
     ~/.rig-roll/pi-agent` then `/login`; a provider key in the server's
-    environment also works.
+    environment also works, and so does a provider's key in rig-roll's own
+    `models.json`. A linked login whose file is gone or signed out counts as
+    none.
+  - A member that cannot work for this (T-183): Pi's error about a missing,
+    expired or refused sign-in is said in plain words with the same command,
+    without Pi's file paths, in the chat, the stopped task and its card on
+    the board, which is not cut short. The stage is not tried again, and the
+    member's Pi starts again before its next turn, so Continue runs the task
+    once the owner has signed in. Every other fault keeps its own words.
 - **Extra skills, extensions and MCP servers** come in only through the
   factory's own settings (passed as `--skill` and `-e`), so a factory behaves
   the same wherever it is imported. Pi is always started with `--no-skills`,
