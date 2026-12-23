@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Analytics mock</title>
+<style>
+html,body{margin:0;background:#0B0F17;color:#E6EBF4;font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:14px}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.dim{color:#9AA6BA}.link{color:#7DB7FF;cursor:pointer;text-decoration:underline}
+.top{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid #1C2536;position:sticky;top:0;background:#0B0F17;z-index:5}
+.pill{display:flex;background:#111827;border:1px solid #232D3F;border-radius:10px;padding:3px}
+.pill button{height:30px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:#9AA6BA;font:inherit;font-size:13px;cursor:pointer}
+.pill button.on{background:#1F2A3D;color:#E6EBF4;font-weight:600}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 18px 60px}
+.card{background:#111827;border:1px solid #232D3F;border-radius:10px;padding:16px 18px}
+.grid{display:grid;gap:14px}
+h2{font-size:20px;margin:0}h3{font-size:14px;margin:0 0 10px;font-weight:600}
+.kpi .l{font-size:12px;color:#9AA6BA}.kpi .v{font-size:20px;font-weight:600;margin-top:4px}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;text-align:right;border-top:1px solid #1C2536;font-size:13px}
+th{color:#9AA6BA;font-weight:500;border-top:0;font-size:12px}td:first-child,th:first-child{text-align:left}
+tr.row{cursor:pointer}tr.row:hover{background:#161F30}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:8px}
+.bar{height:8px;border-radius:4px;background:#1C2536;overflow:hidden;display:flex}
+.note{background:#1a2233;border:1px dashed #3C4960;border-radius:8px;padding:8px 12px;color:#C9D2E3;font-size:13px;margin-bottom:14px}
+details.cat{border:1px solid #232D3F;border-radius:8px;margin-top:6px;background:#0F1522}
+details.cat>summary{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;list-style:none}
+details.cat>summary::before{content:'›';color:#9AA6BA;width:10px}details.cat[open]>summary::before{content:'⌄'}
+details.cat[open]{background:#131B2B}
+.item{display:flex;gap:10px;align-items:center;padding:6px 12px 6px 30px;border-top:1px solid #1C2536;font-size:13px}
+.item .n{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{font-size:11px;padding:1px 7px;border-radius:5px;background:#232D3F;color:#C9D2E3}
+.pre{margin:0 12px 10px 30px;padding:10px;background:#0B0F17;border:1px solid #232D3F;border-radius:6px;font-size:12px;white-space:pre-wrap;color:#C9D2E3;max-height:150px;overflow:auto}
+.hide{display:none}
+</style></head><body>
+<div class="top">
+  <b>rig-roll ⌄</b>
+  <div class="pill"><button>Tasks</button><button>Board</button><button>Chat</button><button class="on">Analytics</button></div>
+  <span style="flex:1"></span>
+  <span class="dim" style="font-size:12px">mock screen:</span>
+  <div class="pill" id="sw"><button class="on" data-s="team">1 · Team</button><button data-s="seat">2 · One seat's context</button></div>
+</div>
+
+<!-- ============ TEAM ============ -->
+<div class="wrap" id="team">
+  <div class="note">Mock with the team's real figures, summed from <span class="mono">.rig-roll/sessions</span> and the moves log. Click a seat row to open screen 2.</div>
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+    <h2>Analytics</h2><span style="flex:1"></span>
+    <div class="pill"><button>Today</button><button>7 days</button><button class="on">All</button></div>
+  </div>
+  <div class="grid" style="grid-template-columns:repeat(6,1fr);margin-bottom:14px">
+    <div class="card kpi"><div class="l">Spend</div><div class="v mono">$658</div></div>
+    <div class="card kpi"><div class="l">Merged tasks</div><div class="v mono">135</div></div>
+    <div class="card kpi"><div class="l">Per merged task</div><div class="v mono">$4.87</div></div>
+    <div class="card kpi"><div class="l">Request to merge (median)</div><div class="v mono">1h 15m</div></div>
+    <div class="card kpi"><div class="l">Of that time was work</div><div class="v mono">30 %</div></div>
+    <div class="card kpi"><div class="l">Read from cache</div><div class="v mono">96 %</div></div>
+  </div>
+
+  <div class="grid" style="grid-template-columns:5fr 7fr;margin-bottom:14px">
+    <div class="card"><h3>Spend per day</h3><div id="days_" style="display:flex;align-items:flex-end;gap:22px;height:170px;padding:0 8px"></div>
+      <div id="legend" class="dim" style="font-size:12px;margin-top:10px"></div></div>
+    <div class="card"><h3>Seats</h3>
+      <table><tr><th>Seat</th><th>Spend</th><th>Per task</th><th>Conversations</th><th>From cache</th><th style="width:190px;text-align:left">Context now</th></tr>
+      <tbody id="seats"></tbody></table>
+      <div class="dim" style="font-size:12px;margin-top:8px">The mark on each bar is the handover limit (175k). Click a seat to see what its context holds.</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;display:flex;align-items:center;gap:14px">
+    <div style="flex:1"><h3 style="margin-bottom:4px">Retro</h3><span class="dim">The Lead looks at these figures and proposes at most three changes, each on a card for you. It comes after every 20 merged tasks.</span></div>
+    <button style="height:34px;padding:0 14px;border-radius:8px;border:1px solid #334056;background:#111827;color:#E6EBF4">Retro now</button>
+  </div>
+
+  <div class="card" style="margin-bottom:14px"><h3>Flow <span class="dim" style="font-weight:400">· where tasks stand and for how long</span></h3>
+    <table><tr><th>Lane</th><th>Now</th><th style="text-align:left">Oldest</th><th>Median</th><th>9 in 10 under</th><th>Total</th></tr>
+    <tr><td>Waiting to start</td><td class="mono">1</td><td style="text-align:left"><span class="link mono">T-165</span> <span class="mono dim">4m 5s</span></td><td class="mono">11s</td><td class="mono">1h 12m</td><td class="mono">30h 1m</td></tr>
+    <tr><td>Blocked by another task</td><td class="mono">6</td><td style="text-align:left"><span class="link mono">T-153</span> <span class="mono dim">14m 15s</span></td><td class="mono">55m 0s</td><td class="mono">4h 39m</td><td class="mono">15h 12m</td></tr>
+    <tr><td>Building</td><td class="mono">4</td><td style="text-align:left"><span class="link mono">T-159</span> <span class="mono dim">11m 51s</span></td><td class="mono">16m 23s</td><td class="mono">43m 23s</td><td class="mono">34h 17m</td></tr>
+    <tr><td>Reviewing</td><td class="mono">1</td><td style="text-align:left"><span class="link mono">T-163</span> <span class="mono dim">8m 29s</span></td><td class="mono">8m 55s</td><td class="mono">29m 36s</td><td class="mono">15h 31m</td></tr>
+    <tr style="color:#FBBF24;background:rgba(251,191,36,.07)"><td><b>Merging and check</b> <span style="font-size:11px">most time</span></td><td class="mono">0</td><td style="text-align:left">-</td><td class="mono">1s</td><td class="mono">33m 38s</td><td class="mono">70h 35m</td></tr>
+    <tr><td class="dim" colspan="6">… the other lanes, and Sent back, as on today's Flow page</td></tr></table>
+  </div>
+
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="card"><h3>Costliest tasks</h3><table><tr><th>Task</th><th>Spend</th><th>Sent back</th></tr>
+      <tr class="row"><td><span class="link mono">T-149</span></td><td class="mono">$15.79</td><td class="mono">×1</td></tr>
+      <tr class="row"><td><span class="link mono">T-136</span></td><td class="mono">$13.98</td><td class="mono">-</td></tr>
+      <tr class="row"><td><span class="link mono">T-138</span></td><td class="mono">$13.81</td><td class="mono">×2</td></tr>
+      <tr class="row"><td><span class="link mono">T-126</span></td><td class="mono">$12.55</td><td class="mono">×3</td></tr>
+      <tr class="row"><td><span class="link mono">T-133</span></td><td class="mono">$11.83</td><td class="mono">×2</td></tr></table></div>
+    <div class="card"><h3>Tools</h3><table><tr><th>Tool</th><th>Calls</th><th>Failed</th></tr>
+      <tr><td class="mono">bash</td><td class="mono">6,294</td><td class="mono">221 · 3.5 %</td></tr>
+      <tr><td class="mono">read</td><td class="mono">3,039</td><td class="mono">25 · 0.8 %</td></tr>
+      <tr><td class="mono">browser</td><td class="mono">2,082</td><td class="mono" style="color:#FBBF24">273 · 13 %</td></tr>
+      <tr><td class="mono">grep</td><td class="mono">2,044</td><td class="mono">17 · 0.8 %</td></tr>
+      <tr><td class="mono">note_add</td><td class="mono">432</td><td class="mono" style="color:#FBBF24">65 · 15 %</td></tr></table></div>
+  </div>
+</div>
+
+<!-- ============ SEAT ============ -->
+<div class="wrap hide" id="seat">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+    <span class="link" id="back">‹ Analytics</span>
+    <span class="dot" id="sdot" style="background:#F87171;margin:0"></span>
+    <select id="spick" aria-label="Seat" style="background:#111827;border:1px solid #232D3F;border-radius:8px;height:36px;color:#E6EBF4;padding:0 10px;font-size:16px;font-weight:600"><option value="lead">Lead</option><option value="analyst">Analyst ×2</option><option value="builder">Builder ×4</option><option value="reviewer">Reviewer</option></select>
+    <select id="cpick" aria-label="Conversation" style="background:#111827;border:1px solid #232D3F;border-radius:8px;height:36px;color:#E6EBF4;padding:0 8px"><option>Conversation 37 · since 06:14 today · live</option><option>Conversation 36 · yesterday 22:10 to 06:14</option></select>
+    <span style="flex:1"></span><span class="dim mono">claude-opus-5-6 · thinking high · $6.30 today</span>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <div style="display:flex;align-items:baseline;gap:10px"><h3 style="margin:0">Context over time</h3><span class="dim" style="font-size:12px">one bar per request · click a bar to see the context as it was then</span><span style="flex:1"></span><span class="dim mono" style="font-size:12px">123 requests · 3h 2m</span></div>
+    <div style="position:relative;margin-top:14px">
+      <div style="position:absolute;left:0;right:0;top:5px;border-top:1px dashed #F87171"></div><span class="mono" style="position:absolute;right:0;top:-12px;font-size:11px;color:#F87171">hands over at 175k</span>
+      <div id="tl" style="display:flex;align-items:flex-end;gap:2px;height:180px"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><h3 style="margin:0">What the context holds</h3>
+      <select style="background:#0F1522;border:1px solid #232D3F;border-radius:8px;height:30px;color:#E6EBF4;padding:0 8px"><option>Now (next request)</option><option>Request 122</option></select>
+      <span style="flex:1"></span><span class="dim mono">estimated ≈ 178.4k · Pi reports 180.1k of 200k</span></div>
+    <div class="bar" id="cbar" style="height:12px;border-radius:6px"></div>
+    <div id="cats_" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<script>
+const C={lead:'#F87171',builder:'#34D399',analyst:'#38BDF8',reviewer:'#A78BFA'};
+const days=[['20 Dec',{lead:17.7,builder:42.4,analyst:6.6,reviewer:3.7}],['21 Dec',{lead:65,builder:165.7,analyst:12.3,reviewer:9.4}],['22 Dec',{lead:64.5,builder:189.1,analyst:14,reviewer:24.4}],['23 Dec',{lead:6.3,builder:20.2,analyst:3.6,reviewer:4.1}]];
+const mx=292;
+days.forEach(([d,v])=>{const t=Object.values(v).reduce((a,b)=>a+b,0);
+  days_.insertAdjacentHTML('beforeend',`<div style="flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end"><span class="mono dim" style="font-size:11px">$${t.toFixed(0)}</span><div style="width:100%;max-width:64px;border-radius:5px 5px 0 0;overflow:hidden;display:flex;flex-direction:column-reverse;height:${t/mx*130}px">${Object.entries(v).map(([s,x])=>`<div title="${s} $${x}" style="background:${C[s]};height:${x/t*100}%"></div>`).join('')}</div><span class="dim" style="font-size:12px;margin-top:6px">${d}</span></div>`)});
+legend.innerHTML=Object.entries(C).map(([s,c])=>`<span style="margin-right:14px"><span class="dot" style="background:${c}"></span>${s[0].toUpperCase()+s.slice(1)}</span>`).join('');
+[['Builder ×4','builder','$417.35','$3.09',169,'97 %',[112,64,31,88]],['Lead','lead','$153.41','$1.14',38,'95 %',[34]],['Reviewer','reviewer','$41.59','$0.31',133,'91 %',[22]],['Analyst ×2','analyst','$36.56','$0.27',131,'86 %',[9,41]]].forEach(r=>{
+  seats.insertAdjacentHTML('beforeend',`<tr class="row" data-k="${r[1]}"><td><span class="dot" style="background:${C[r[1]]}"></span>${r[0]}</td><td class="mono">${r[2]}</td><td class="mono">${r[3]}</td><td class="mono">${r[4]}</td><td class="mono">${r[5]}</td><td>${r[6].map(k=>`<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><div class="bar" style="flex:1;position:relative;overflow:visible"><div style="width:${k/2}%;background:${C[r[1]]};border-radius:4px"></div><div style="position:absolute;left:87.5%;top:-2px;bottom:-2px;width:1px;background:#9AA6BA"></div></div><span class="mono dim" style="font-size:11px;width:30px">${k}k</span></div>`).join('')}</td></tr>`)});
+const convs={lead:['Chat 37 · since 06:14 today · live','Chat 36 · yesterday 22:10 to 06:14'],analyst:['T-165 · copy 1 · live','T-163 · today 07:02'],builder:['T-159 · copy 1 · live','T-153 · copy 2 · live','T-143 · yesterday 20:42, 16 min'],reviewer:['T-163 · live','T-162 · today 06:40']};
+function pick(k){spick.value=k;sdot.style.background=C[k];cpick.innerHTML=convs[k].map(c=>`<option>${c}</option>`).join('')}
+spick.onchange=()=>pick(spick.value);pick('lead');
+seats.onclick=e=>{const r=e.target.closest('tr');if(r){pick(r.dataset.k);show('seat')}}; back.onclick=()=>show('team');
+function show(s){team.classList.toggle('hide',s!='team');seat.classList.toggle('hide',s!='seat');[...sw.children].forEach(b=>b.classList.toggle('on',b.dataset.s==s));scrollTo(0,0)}
+sw.onclick=e=>e.target.dataset.s&&show(e.target.dataset.s);
+
+const cats=[['Pi system prompt','#6366F1',1.6,'8 parts'],['Tool definitions','#F59E0B',6.8,'27 tools'],['rig-roll prompt','#A78BFA',10.1,'6 parts'],['Messages in','#34D399',21.4,'64 items'],['Lead\'s replies','#60A5FA',58.2,'123 items'],['Tool results','#2DD4BF',80.3,'211 items']];
+const tot=cats.reduce((a,c)=>a+c[2],0);
+cbar.innerHTML=cats.map(c=>`<div title="${c[0]}" style="background:${c[1]};width:${c[2]/tot*100}%"></div>`).join('');
+const inner={
+ 'rig-roll prompt':`<div class="item"><span class="n">Role: Lead</span><span class="chip">factory/lead.md</span><span class="mono dim">≈2.9k</span></div><div class="item"><span class="n">Rules for every member</span><span class="chip">rig-roll</span><span class="mono dim">≈1.2k</span></div><div class="item"><span class="n">Notes (14)</span><span class="chip">notes/lead.json</span><span class="mono dim">≈3.4k</span></div><div class="item"><span class="n">The line: tasks as rig-roll knows them</span><span class="chip">rig-roll</span><span class="mono dim">≈1.8k</span></div><div class="item"><span class="n">Skills offered (5)</span><span class="chip">skills</span><span class="mono dim">≈0.4k</span></div><div class="item"><span class="n">Project context: AGENTS.md</span><span class="chip">project</span><span class="mono dim">≈0.4k</span></div>`,
+ 'Tool definitions':`<div class="item"><input placeholder="Filter by name…" style="flex:1;background:#0B0F17;border:1px solid #232D3F;border-radius:6px;height:26px;padding:0 8px"><div class="pill" style="padding:2px"><button style="height:22px;font-size:12px">By size</button><button class="on" style="height:22px;font-size:12px">By calls</button></div></div><div class="item"><span class="n mono">bash</span><span class="chip">Pi</span><span class="mono dim">×41 ≈815</span></div><div class="item"><span class="n mono">task_create</span><span class="chip">rig-roll</span><span class="mono dim">×12 ≈640</span></div><div class="item"><span class="n mono">message_member</span><span class="chip">rig-roll</span><span class="mono dim">×9 ≈210</span></div><div class="item"><span class="n mono">browser</span><span class="chip">rig-roll</span><span class="mono dim" style="color:#FBBF24">×0 ≈1.1k · never called</span></div><div class="item dim">… 23 more</div>`,
+ 'Tool results':`<div class="item"><span class="n mono">bash · git log --oneline | head -40</span><span class="chip">request 88</span><span class="mono dim">≈1.9k</span></div><div class="item" style="background:#161F30"><span class="n mono">read · internal/web/page.html</span><span class="chip">request 61</span><span class="mono dim" style="color:#FBBF24">≈14.2k · largest</span></div><pre class="pre mono">&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+… 2,000 lines, shown in full here</pre><div class="item dim">… 209 more, largest first</div>`};
+cats_.innerHTML=cats.map(c=>`<details class="cat" ${c[0]=='rig-roll prompt'?'open':''}><summary><span class="dot" style="background:${c[1]};margin:0"></span><b>${c[0]}</b><span class="dim">${c[3]}</span><span style="flex:1"></span><span class="mono dim">≈${c[2]}k</span><span class="mono dim" style="width:40px;text-align:right">${Math.round(c[2]/tot*100)}%</span></summary>${inner[c[0]]||'<div class="item dim">items listed here, each opens to its full text</div>'}</details>`).join('');
+
+const s=[14,53,56,57,59,59,64,64,67,69,71,71,72,74,75,78,80,83,86,89,90,93,96,97,98,98,99,101,102,105,108,111,113,115,118,120,124,124,129,130,133,135,139,141,143,146,148,150,153,156,158,162,165,168,170,171,172,175,176,178,179,180];
+tl.innerHTML=s.map((k,i)=>{const fix=18.5,msg=(k-fix)*.12,rep=(k-fix)*.36,res=(k-fix)*.52,H=k/180*175;if(k<fix)return `<div style="flex:1;height:${H}px;background:#6366F1;border-radius:2px 2px 0 0"></div>`;
+ return `<div title="request ${i*2+1}: ${k}k" style="flex:1;height:${H}px;display:flex;flex-direction:column-reverse;border-radius:2px 2px 0 0;overflow:hidden;cursor:pointer;${i==s.length-1?'outline:2px solid #E6EBF4':''}"><div style="background:#6366F1;height:${1.6/k*100}%"></div><div style="background:#F59E0B;height:${6.8/k*100}%"></div><div style="background:#A78BFA;height:${10.1/k*100}%"></div><div style="background:#34D399;height:${msg/k*100}%"></div><div style="background:#60A5FA;height:${rep/k*100}%"></div><div style="background:#2DD4BF;height:${res/k*100}%"></div></div>`}).join('');
+</script>
+</body></html>
