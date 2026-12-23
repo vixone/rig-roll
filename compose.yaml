@@ -30,6 +30,8 @@ services:
     volumes:
       - state:/home/rigroll/.rig-roll
       - pi:/home/rigroll/.pi
+      # The engine impeccable downloads on first use.
+      - impeccable:/home/rigroll/.impeccable
       - ${RIGROLL_PROJECTS:-projects}:/projects
     # Stopping waits for the members to stop.
     stop_grace_period: 60s
@@ -38,4 +40,5 @@ services:
 volumes:
   state:
   pi:
+  impeccable:
   projects:

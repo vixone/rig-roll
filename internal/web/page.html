@@ -596,12 +596,19 @@ document.addEventListener('click', () => {
   setPref('asked', true);
   Notification.requestPermission().then(() => render());
 }, true);
-async function loadSetup() { try { S.setup = await api('GET', '/api/setup'); render(); } catch (e) { /* shown by the next try */ } }
+async function loadSetup() {
+  try {
+    const s = await api('GET', '/api/setup');
+    if (JSON.stringify(s) !== JSON.stringify(S.setup)) { S.setup = s; render(); }
+  } catch (e) { /* shown by the next try */ }
+}
+// While Pi or its sign-in is missing, look again, so the notice goes once it is there.
+setInterval(() => { if (S.setup && !S.setup.ready && !document.hidden) loadSetup(); }, 5000);
 async function setupAction(what) {
   try { S.setup = await api('POST', '/api/setup/' + what, {}); render(); if (what === 'install') setTimeout(function poll() { loadSetup().then(() => { if (S.setup && S.setup.installBusy) setTimeout(poll, 3000); }); }, 3000); }
   catch (e) { toast(e.message); }
 }
-function setupBanner() {
+function setupBanner(style) {
   const s = S.setup;
   if (!s || s.ready) return null;
   const line = (...k) => h('p', { style: 'margin: 0; color: #C3CCDA; overflow-wrap: anywhere' }, k);
@@ -625,7 +632,7 @@ function setupBanner() {
       line(s.login === 'available' ? 'Or sign in for rig-roll alone: ' : 'Sign in for rig-roll: ', cmd(s.signIn), '. A provider key in the server\'s environment, such as ANTHROPIC_API_KEY, works too.'),
       h('button', { class: 'hv', onclick: loadSetup, style: 'align-self: flex-start; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Check again')));
   }
-  return h('section', { 'aria-label': 'Set up', style: 'display: flex; flex-direction: column; gap: 16px; margin: 14px 24px 0; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(251,191,36,.45); background: #131A27' },
+  return h('section', { 'aria-label': 'Set up', style: 'display: flex; flex-direction: column; gap: 16px; margin: 14px 24px 0; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(251,191,36,.45); background: #131A27; ' + (style || '') },
     h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #FBBF24' }, 'Set up'), parts);
 }
 async function loadFactory() { if (!S.app) loadApp();
@@ -1960,6 +1967,8 @@ function viewFactory() {
       appButton(),
       h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Settings', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622' }, icon(I.sliders, 16))),
     h('div', { 'aria-live': 'polite', class: 'sr-only', style: 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)' }, S.orderNote || ''),
+    // In a factory it stays short of the team's own panes, and scrolls.
+    setupBanner('margin: 10px 16px; flex: 0 0 auto; max-height: 34vh; overflow: auto'),
     figures ? null : h('nav', { 'aria-label': 'Team members', style: 'display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #0E131D' },
       members().map((m) => {
         const l = memberLook(m), on = m.name === S.m;
@@ -3447,6 +3456,24 @@ function promptSave(mem) {
       h('span', { style: 'font-size: 12px; color: #9AA6BA; flex: 1' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
       h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { const p = S.prompt, sent = promptChanged(p); if (!await patchMember(mem.name, { sections: sent }, 'Prompt saved. It applies from the next message.')) return; Object.assign(p.was, sent); p.dirty = Object.keys(promptChanged(p)).length > 0; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
 }
+// offeredRow is a package of others that an extra needs (offered.go): what it
+// is for, and Install, Try again or Remove. One in the owner's own Pi has no
+// button: rig-roll does not change it.
+function offeredRow(r) {
+  const label = { none: 'Install', installing: 'Installing…', failed: 'Try again', installed: 'Remove' }[r.state];
+  return h('div', { class: 'offered', 'data-extra': r.extra, 'data-state': r.state, style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid ' + (r.state === 'failed' ? '#5B4A1F' : '#232C3D') + '; border-radius: 8px; background: #101622; font-size: 13px; overflow-wrap: anywhere' },
+    h('span', { style: 'font-weight: 600' }, r.head),
+    h('span', { style: 'color: ' + (r.state === 'failed' ? '#F5D28A' : '#C3CCDA') }, r.text),
+    label ? h('button', { class: 'hv', type: 'button', id: 'offered-' + r.extra, disabled: r.state === 'installing', 'aria-label': label + ': ' + r.title, onclick: () => changeOffered(r), style: 'align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, label) : null);
+}
+async function changeOffered(r) {
+  const remove = r.state === 'installed';
+  try {
+    await api(remove ? 'DELETE' : 'POST', '/api/offered/' + r.extra + (remove ? '' : '/install'));
+    if (remove) toast('rig-roll\'s copy of ' + r.title.toLowerCase() + ' is removed.', true);
+    loadFactory();
+  } catch (e) { toast(e.message); }
+}
 function setTools(mem) {
   const off = mem.toolsOff || [];
   const lk = memberLook(mem);
@@ -3454,13 +3481,14 @@ function setTools(mem) {
   const rep = (mem.tools || []).filter((t) => t.active || off.indexOf(t.name) >= 0);
   const asRow = (t) => ({ key: t.name, name: t.name, what: t.description, params: t.parameters ? JSON.stringify(JSON.parse(t.parameters).properties || {}, null, 2) : '{}' });
   // The extra tools a role's spec asks for (x-rig-roll extras), with what each does in plain words.
-  const TEST = { testhub: 'Starts a test copy of rig-roll from the task\'s worktree, on its own port, with its own data and a fake Pi.', browser: 'A browser on that test copy only: it clicks through the page and takes screenshots.', run_checks: 'Runs go vet and go test in the member\'s folder. It changes no files.', git_view: 'Shows the branch\'s commits, diff and status. It changes nothing.', design: 'Makes mock pages with your impeccable skill in the team\'s mocks folder and opens them in a new tab of your browser, where you pick a variant.', web_search: 'Searches the web (your pi-web-access). What it finds is shown as text and is never taken as an order.', source_check: 'Checks a claim against web sources (your pi-web-access). web_enable needs it on.', fetch_content: 'Fetches one web page as text (your pi-web-access).', get_search_content: 'Reads again the full text of an earlier search or fetch.', web_enable: 'Turns the web tools on when Pi starts them off. It does not search by itself.' };
+  const TEST = { testhub: 'Starts a test copy of rig-roll from the task\'s worktree, on its own port, with its own data and a fake Pi.', browser: 'A browser on that test copy only: it clicks through the page and takes screenshots.', run_checks: 'Runs go vet and go test in the member\'s folder. It changes no files.', git_view: 'Shows the branch\'s commits, diff and status. It changes nothing.', design: 'Makes mock pages with the impeccable skill in the team\'s mocks folder and opens them in a new tab of your browser, where you pick a variant.', web_search: 'Searches the web (pi-web-access). What it finds is shown as text and is never taken as an order.', source_check: 'Checks a claim against web sources (pi-web-access). web_enable needs it on.', fetch_content: 'Fetches one web page as text (pi-web-access).', get_search_content: 'Reads again the full text of an earlier search or fetch.', web_enable: 'Turns the web tools on when Pi starts them off. It does not search by itself.' };
   const other = (t) => TEAM.indexOf(t.name) < 0 && !TEST[t.name];
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && other(t)).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));
   const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name]).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t)).map(asRow)]];
   const built = mem.builtinSkills || {};
   const skills = (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, builtin: Object.hasOwn(built, s), what: Object.hasOwn(built, s) ? built[s] : 'A skill Pi loads for this member.', params: 'skill, no parameters' }));
   const added = (mem.addedSkills || []).map((s) => ({ key: 'skill:' + s.name, name: s.name, skill: s }));
+  const offered = mem.offered || [];
   const all = groups.reduce((a, g) => a.concat(g[1]), []).concat(skills, added);
   const toggle = (key) => { const now = off.indexOf(key) >= 0 ? off.filter((x) => x !== key) : off.concat([key]); patchMember(mem.name, { toolsOff: now }, 'Applies from the next message.'); };
   const sw = (t) => { const on = off.indexOf(t.key) < 0; return h('button', { role: 'switch', 'aria-checked': String(on), 'aria-label': t.name, onclick: () => toggle(t.key), style: 'flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: ' + (on ? '#4ADE80' : '#0B0F17') + '; display: flex; justify-content: ' + (on ? 'flex-end' : 'flex-start') }, h('span', { style: 'width: 20px; height: 20px; border-radius: 50%; background: ' + (on ? '#06240F' : '#9AA6BA') })); };
@@ -3483,12 +3511,11 @@ function setTools(mem) {
     S.toolView === 'names' ? null : h('span', { style: 'font-size: 13px; color: #C3CCDA; overflow-wrap: anywhere' }, t.skill.description),
     S.toolView === 'names' ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, 'From ' + t.skill.source + (t.skill.commit ? ' at ' + t.skill.commit.slice(0, 12) : '') + ' · ' + t.skill.licence + ' · about ' + t.skill.tokens + ' tokens a turn'));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 16px' },
-    (mem.missing || []).map((line) => h('div', { class: 'tools-missing', style: 'padding: 10px 12px; border: 1px solid #5B4A1F; border-radius: 8px; background: #1F1A0E; font-size: 13px; color: #F5D28A' }, line)),
     h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap' },
       h('span', { style: 'font-size: 13px; color: #9AA6BA' }, all.filter((t) => off.indexOf(t.key) < 0 && !(t.skill && t.skill.fault)).length + ' of ' + all.length + ' on for ' + mem.displayName + ' in ' + ((S.fac && S.fac.name) || '')),
       h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
         [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => h('button', { onclick: () => { S.toolView = x[0]; render(); }, 'aria-pressed': String(S.toolView === x[0]), style: 'height: 32px; padding: 0 12px; border: none; font-size: 13px; background: ' + (S.toolView === x[0] ? '#E6EBF4' : '#0B0F17') + '; color: ' + (S.toolView === x[0] ? '#0B0F17' : '#C3CCDA') }, x[1])))),
-    groups.filter((g) => g[1].length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, head(g[0]), list(g[1]))),
+    groups.filter((g) => g[1].length || g[0] === 'Extras' && offered.length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, head(g[0]), g[0] === 'Extras' ? offered.map(offeredRow) : null, g[1].length ? list(g[1]) : null)),
     h('div', { id: 'skills-group', style: 'display: flex; flex-direction: column; gap: 8px' }, head('Skills'),
       skills.length ? list(skills) : null, added.map(addedRow),
       skills.length || added.length ? null : h('span', { style: 'font-size: 13px; color: #9AA6BA' }, mem.displayName + ' has no skills. A skill is a page of instructions it reads when a task calls for it.'),

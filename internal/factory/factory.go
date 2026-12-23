@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"rigroll/internal/offered"
 	"rigroll/internal/ofs"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
@@ -32,6 +33,7 @@ type Options struct {
 	HubHome      string            // the hub's own data folder; a test hub may never use it
 	TierModels   map[string]string // model per x-rig-roll tier, for new members
 	TeamTools    bool              // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
+	SignIn       string            // the command that signs Pi in, for a member with no sign-in (signin.go)
 	// CanRebuild gives the Lead hub_rebuild: the factory works on
 	// rig-roll's own checkout, and the server can build it.
 	CanRebuild bool
@@ -48,6 +50,9 @@ type Options struct {
 	// on its approve card (kind "approve"), outside the lock. It returns
 	// what came of it for the card.
 	OnApprove func(f *Factory, action, args string) (string, error)
+	// Offered holds the packages rig-roll installed; nil means there are
+	// none, and only the owner's own Pi is looked in.
+	Offered *offered.Store
 }
 
 // Done is a task that ended as done, as a link passes it on.

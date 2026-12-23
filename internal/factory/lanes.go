@@ -515,7 +515,7 @@ func (f *Factory) refresh(it *Item) {
 	}
 	f.derive(it)
 	it.LaneOwner = f.ownerOf(it, it.Lane)
-	if s := clip(firstLine(it.Summary), 300); s != "" {
+	if s := f.laneWords(it.Summary); s != "" {
 		it.LaneWhy = s
 	} else if it.LaneWhy == "" {
 		it.LaneWhy = "The run went on to " + it.Run.Step + "."

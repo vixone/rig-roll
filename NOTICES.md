@@ -46,3 +46,17 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Installed on your click, not included
+
+rig-roll ships neither of these. It installs one from npm only when you press
+Install (or say Yes to the Lead), into its own folder on your computer, at the
+version it was tested with:
+
+- **pi-web-access** 0.49.0 by Nico Bailon
+  (<https://github.com/nicobailon/pi-web-access>), MIT licence. Installed on your
+  click, not included.
+- **@herbertgao/pi-impeccable** 0.8.0 by Herbert Gao
+  (<https://github.com/HerbertGao/pi-extensions>), which carries Impeccable by
+  Paul Bakaus (<https://github.com/pbakaus/impeccable>), Apache-2.0 licence; its
+  `LICENSE` and `NOTICE.md` come with it. Installed on your click, not included.

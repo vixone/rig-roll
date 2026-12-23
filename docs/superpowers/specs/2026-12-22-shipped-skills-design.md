@@ -265,6 +265,31 @@ mission was removed), editing a built-in skill and its "new version" row,
 refusing an unknown name in toolsOff, the notices under Settings → About,
 the offered packages (B2) and the folder rename (B3).
 
+### As built (T-184)
+
+Where this part and §4 and §5 point 4 differ, this part holds.
+
+- The two packages are `npm:pi-web-access@0.49.0` and
+  `npm:@herbertgao/pi-impeccable@0.8.0` (`internal/offered`). Install runs
+  `pi --agent-dir ~/.rig-roll/offered/.<extra>.new install <source>`, and the
+  folder takes its place as `offered/<extra>` only when the package is there,
+  so a failed install leaves nothing behind.
+- A copy in the owner's own Pi still counts: rig-roll's copy wins, else his is
+  used as it is. Its row says "installed in your Pi" and has no button:
+  rig-roll never changes his Pi.
+- The rows are under Extras on a member's Tools and skills page, only for a
+  member with the extra. Their sizes are what the install takes on disk:
+  web search about 70 MB with what it needs, mock pages about 2 MB.
+- After an install or Remove, the members with the extra start their Pi again
+  when they are next idle; a member at work is not cut.
+- A failed install's line is kept until the next try or until rig-roll stops.
+- The Lead asks with `extra_install` (extra, reason); it always puts an approve
+  card to the owner, in auto mode too. Remove is the owner's alone.
+- In Docker the packages are in the volume `state`, and `~/.impeccable`, where
+  impeccable's engine goes, is the volume `impeccable`.
+- A later rig-roll that fixes a newer version has no update button: Remove,
+  then Install.
+
 ## 6. Defaults per team
 
 What each role gets out of the box. "Offered" works once the owner clicked
