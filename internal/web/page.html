@@ -504,7 +504,7 @@ const S = {
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
-  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false, older: null
+  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false, older: null, listNo: 0
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Tasks'],
@@ -632,6 +632,7 @@ async function loadFactory() { if (!S.app) loadApp();
     render();
   } catch (e) {
     if (S.rm && S.rm.busy) return; // it is being removed here: the window says how that goes
+    if (!e.status && S.fac) return; // no answer, as while rig-roll restarts: keep what is shown
     const fid = S.fid;
     if (e.status === 404 && hubFactory(fid)) { await loadHub(); if (S.fid !== fid || S.view !== 'factory') return; } // removed meanwhile: loadHub left it
     S.fac = { error: e.message, members: [], items: [] }; render();
@@ -648,6 +649,24 @@ async function loadPrompt() {
   try { const d = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m)); S.prompt = { sections: d.sections || {}, path: d.promptPath, dirty: false }; S.promptFor = m; render(); } catch (e) { toast(e.message); }
 }
 
+// rereadList reads again everything on screen that shows a task's lane: the
+// team's list, the board and the open task. The page may have missed a
+// change. What the owner has open and typed is kept elsewhere in S.
+function rereadList() {
+  if (S.view !== 'factory') return;
+  const shown = [curOpenId(), S.boardOpen];
+  for (const id in S.items) { if (shown.includes(id)) loadItem(id); else delete S.items[id]; } // the rest is read when it is opened
+  soon('fac', loadFactory, 250);
+}
+// A tab hidden for a minute or more reads the list again when it is shown.
+let hiddenAt = document.hidden ? Date.now() : 0;
+function tabSeen() {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (hiddenAt && Date.now() - hiddenAt >= 60000) rereadList();
+  hiddenAt = 0;
+}
+document.addEventListener('visibilitychange', tabSeen);
+
 let hubES = null, facES = null;
 function connectHub() {
   if (hubES) return;
@@ -659,11 +678,12 @@ function connectHub() {
 function connectFactory() {
   if (facES && facES.__fid === S.fid) return;
   if (facES) facES.close();
-  S.feeds = {}; S.partial = {};
+  S.feeds = {}; S.partial = {}; S.listNo = 0;
+  let lost = false;
   facES = new EventSource('/api/f/' + encodeURIComponent(S.fid) + '/events');
   facES.__fid = S.fid;
-  facES.onopen = loadApp;
-  facES.onerror = followApp;
+  facES.onopen = () => { loadApp(); if (lost) { lost = false; rereadList(); } };
+  facES.onerror = () => { lost = true; followApp(); };
   facES.onmessage = (msg) => {
     let e; try { e = JSON.parse(msg.data); } catch (x) { return; }
     onFactoryEvent(e);
@@ -682,7 +702,7 @@ function feedText(f, e) {
 }
 function onFactoryEvent(e) {
   switch (e.kind) {
-    case 'reset': S.feeds = {}; S.partial = {}; break;
+    case 'reset': S.feeds = {}; S.partial = {}; S.listNo = 0; rereadList(); break; // a new server numbers from 1
     case 'delta': { if (e.about) break; const pk = e.member + '\u0000' + (e.copy || ''); S.partial[pk] = (S.partial[pk] || '') + e.text; break; }
     case 'text': delete S.partial[e.member + '\u0000' + (e.copy || '')]; feedText(feed(e.member), e); break;
     case 'tool': feed(e.member).push({ k: 'tool', tool: e.tool, text: e.text, raw: e.raw, id: e.id, copy: e.copy }); break;
@@ -698,7 +718,9 @@ function onFactoryEvent(e) {
     case 'error': if (e.member) feed(e.member).push({ k: 'error', text: e.text, copy: e.copy }); else toast(e.text); break;
     case 'member': soon('fac', loadFactory, 250); break;
     case 'item':
-      if (e.item && S.items[e.item.id]) loadItem(e.item.id);
+      if (S.listNo && e.list !== S.listNo + 1) rereadList(); // one was missed
+      else if (e.item && S.items[e.item.id]) loadItem(e.item.id);
+      S.listNo = e.list;
       soon('fac', loadFactory, 250);
       break;
   }
@@ -2023,7 +2045,7 @@ async function boardMove(c, to, sure, need) {
     await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(c.id) + '/lane', body);
   } catch (e) {
     if (e.data && e.data.stops) { S.boardAsk = { card: c, to, text: e.data.question || e.message, need }; render(); focusAfterDraw('board-ask-yes'); return; }
-    toast(e.message);
+    toast(e.message); rereadList(); return; // the board may be old: show the lane it is in now
   }
   loadBoard();
 }

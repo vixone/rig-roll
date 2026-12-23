@@ -1121,7 +1121,7 @@ under an open task.
 | `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}` |
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
 | `GET /api/f/{id}/items/{item}` | One item in full |
-| `GET /api/f/{id}/events` | SSE for one factory, resumable with `Last-Event-ID`: member state, text deltas, finished text, tool start and end, item changes |
+| `GET /api/f/{id}/events` | SSE for one factory, resumable with `Last-Event-ID`: member state, text deltas, finished text, tool start and end, item changes. Each item change carries `list`, one higher per item change of the team; when a number is missing, and after a reset, a lost connection or 60 s in a hidden tab, the page reads the list, the board and the open task again |
 | `POST /api/f/{id}/say` | `{member, text, about}`; with `new` and `later` the new task goes to the Backlog |
 | `POST /api/f/{id}/stop` | `{member}` |
 | `POST /api/f/{id}/decisions/{d}` | `{answer: "yes"|"no"|"other", text}` |
@@ -1143,7 +1143,7 @@ under an open task.
 | `GET /api/f/{id}/removal` | What removing the factory stops and takes along: `{name, project, folder, running, links, unsaved, refused}`; works for one that cannot start |
 | `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
 | `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order, each with its `id`, `name`, `kind` (park, line, work, ask, merge, end), the `role` that works it, who `acts` and whether it is folded at first (`fold`), and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to and what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) |
-| `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure` |
+| `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure`. One whose `seen` is not the task's lane now is refused with the lane it is in, and the page reads the list again |
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 
