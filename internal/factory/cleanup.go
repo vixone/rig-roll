@@ -371,6 +371,10 @@ func (f *Factory) cleanUp() {
 	said := c.Failed
 	if c.changes() {
 		said = strings.TrimSpace(fmt.Sprintf("Retro %d cleaned up the notes. %s To put a member's notes back, copy its file from there to .rig-roll/notes/. %s", c.N, figures, said))
+	} else if said != "" {
+		// The number tells this retro's message from the last one's, so that a
+		// fault that stays is said each time.
+		said = fmt.Sprintf("Retro %d: %s", c.N, said)
 	}
 	if said != "" && !f.saidOnce(said) {
 		kind := "note"

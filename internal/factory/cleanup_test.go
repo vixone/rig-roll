@@ -260,6 +260,17 @@ func TestNoCopyNoCleanUp(t *testing.T) {
 	if noteIDs(f.Notes("builder")) != "N-1 N-2" || !said(f, why) || said(f, "cleaned up the notes") || !strings.Contains(e.Why, why) || len(retroCards(f)) != 1 {
 		t.Fatalf("notes %s, entry %q", noteIDs(f.Notes("builder")), e.Why)
 	}
+	// The same fault at the next retro is said again.
+	if _, err := f.RetroNow(); err != nil {
+		t.Fatal(err)
+	}
+	retroEntries(t, f, 2)
+	waitFor(t, "the second clean-up to end", func() bool { return retroState(f).Clean == nil })
+	for _, want := range []string{"Retro 1: " + why, "Retro 2: " + why} {
+		if !said(f, want) {
+			t.Errorf("the owner was not told %q", want)
+		}
+	}
 }
 
 // Wherever a stop of the hub cuts the clean-up, the next start ends it: each
