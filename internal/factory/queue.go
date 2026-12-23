@@ -241,6 +241,7 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 	if it.Kind == "conversation" {
 		s.LeadWait = f.leadWaitOf(it.ID)
 		s.Stuck = f.stuckOf(it)
+		s.AtWork = f.atWorkOf(it)
 		if it.Lane != LaneDone {
 			s.Needs = f.needsOf(it)
 		}
