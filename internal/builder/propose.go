@@ -210,7 +210,7 @@ func checkMember(m MemberSpec) error {
 	return nil
 }
 
-// writeWorker writes workers/<name>/worker.md in the six standard sections.
+// writeWorker writes workers/<name>/worker.md in the standard sections.
 func writeWorker(def string, m MemberSpec) error {
 	body := factory.FormatSections(map[string]string{"role": strings.TrimSpace(m.Job), "does": m.Does, "never": m.Never, "report": m.Report, "done": m.Done})
 	dir := filepath.Join(def, "workers", m.Name)

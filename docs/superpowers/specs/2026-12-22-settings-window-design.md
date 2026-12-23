@@ -61,4 +61,4 @@ The owner uses each slice before the next one is built.
 - Decision: in settings, switches, pickers and minus and plus apply at once, typed fields save on Enter or on leaving the field, and only Prompt keeps Save.
 - Decision: a number field is a compact minus, number and plus with its unit after it in a slot of one width, so the fields of a group line up. The owner asked for the alignment and turned down a wide box with the unit inside, 2026-12-22.
 - Decision: the log of every start and stop ("What changed") is not shown in the settings window. It was long and is a record, not a setting. The Lead still reads it with team_read. Chosen by the owner over a Scaling log page under Records and over a short list with Show all, 2026-12-22.
-- Decision: Results and Decisions log stay in the settings window for now, under Records.
+- Decision: Results and Decisions log stay in the settings window for now, under Records. Replaced on 2026-12-23: see 2026-12-23-settings-trim-design.md.

@@ -271,7 +271,7 @@ func TestAnArchivedTaskIsFoundAndNotReopened(t *testing.T) {
 		"to member":  func() error { _, err := f.MessageMember("builder", "lead", "Hello", merged); return err },
 		"to owner":   func() error { _, err := f.AskOwner("builder", "What?", nil, merged); return err },
 		"work item":  func() error { return f.SetItemState("S-71", "open") },
-		"note until": func() error { _, err := f.AddNoteWith("builder", "x", merged, false); return err },
+		"note until": func() error { _, err := f.AddNoteWith("builder", "x", merged); return err },
 	} {
 		err := try()
 		if err == nil || strings.Contains(err.Error(), "There is no ") {
@@ -333,7 +333,7 @@ func TestTheChangesOfAnArchivedTaskAreShown(t *testing.T) {
 	}
 }
 
-// figures is everything the Flow page, Results, Analytics, the spend and the
+// figures is everything the Flow page, Analytics, the spend and the
 // retro's count say.
 func figures(t *testing.T, f *Factory) string {
 	t.Helper()
@@ -346,7 +346,6 @@ func figures(t *testing.T, f *Factory) string {
 		fmt.Fprintf(&b, "%s: %s\n", what, j)
 	}
 	add("flow", f.Flow("all"))
-	add("results", f.Results())
 	add("analytics", f.Analytics("all", ""))
 	add("costs", f.taskCosts())
 	spent, ok := f.spendBetween(time.Time{}, time.Now().Add(days(1)))

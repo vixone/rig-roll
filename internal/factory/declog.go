@@ -18,8 +18,8 @@ import (
 // The decisions log: one per team, in .rig-roll/decisions.jsonl, one JSON
 // object per line, appended only (hub design, section 9, "The decisions
 // log"). Every member reads it with log_search; the Lead writes with
-// log_add; the owner adds and reads on the page. Entries imported from
-// the old mission store keep their source.
+// log_add, and a No to a retro proposal goes in as the owner's. There is no
+// page for it. Entries imported from the old mission store keep their source.
 
 // LogEntry is one entry of the decisions log.
 type LogEntry struct {
@@ -53,6 +53,7 @@ type LogQuery struct {
 	Task  string
 	ID    string // one entry
 	Limit int    // 0: all
+	Now   bool   // leave out the entries a later one replaced; ID still finds one
 }
 
 // LogPage is a search's answer: the newest Limit matches, how many match
@@ -244,7 +245,8 @@ func logSearch(entries []LogEntry, q LogQuery) LogPage {
 	id := strings.ToUpper(strings.TrimSpace(q.ID))
 	var hits []LogEntry
 	for _, e := range entries {
-		if (kind != "" && e.Kind != kind) || (task != "" && e.Task != task) || (id != "" && e.ID != id) {
+		if (kind != "" && e.Kind != kind) || (task != "" && e.Task != task) || (id != "" && e.ID != id) ||
+			(q.Now && id == "" && e.ReplacedBy != "") {
 			continue
 		}
 		hay := strings.ToLower(e.ID + "\n" + e.Title + "\n" + e.Why + "\n" + e.Task)
@@ -301,7 +303,8 @@ func (f *Factory) LogAddTool(member string, in LogIn) (string, error) {
 }
 
 // LogSearchTool is log_search, as text for a member: at most 100 entries,
-// 20 by default; with id, that one entry in full.
+// 20 by default, without those a later one replaced; with id, that one entry
+// in full.
 func (f *Factory) LogSearchTool(q LogQuery) (string, error) {
 	switch {
 	case q.Limit <= 0:
@@ -309,6 +312,7 @@ func (f *Factory) LogSearchTool(q LogQuery) (string, error) {
 	case q.Limit > 100:
 		q.Limit = 100
 	}
+	q.Now = true
 	p, err := f.LogSearch(q)
 	if err != nil {
 		return "", err
@@ -333,6 +337,12 @@ func (f *Factory) LogSearchTool(q LogQuery) (string, error) {
 		b.WriteString("\n")
 	}
 	return strings.TrimRight(b.String(), "\n"), nil
+}
+
+// SearchLog is log_search on a project's team from outside the hub, for the
+// command line. It only reads.
+func SearchLog(project string, q LogQuery) (string, error) {
+	return (&Factory{dir: filepath.Join(project, ".rig-roll")}).LogSearchTool(q)
 }
 
 // logText is one entry for a member; full gives the whole why.
@@ -366,7 +376,7 @@ func logText(e LogEntry, full bool) string {
 	why := e.Why
 	if !full {
 		if r := []rune(why); len(r) > 300 {
-			why = string(r[:300]) + "… (log_search with id " + e.ID + " for all of it)"
+			why = string(r[:300]) + "… (ask for the id " + e.ID + " to read all of it)"
 		}
 	}
 	if why != "" {

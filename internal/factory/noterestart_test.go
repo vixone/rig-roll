@@ -93,21 +93,19 @@ func (n *noteTeam) task(title string) string {
 }
 
 // A member's own notes, and one that ends with its merged task, restart no
-// Pi. A fresh session's prompt has none of them either: only rules are in a
-// prompt.
+// Pi. A fresh session's prompt has none of them either.
 func TestAMembersOwnNoteRestartsNoPi(t *testing.T) {
 	for _, member := range []string{"lead", "builder"} {
 		t.Run(member, func(t *testing.T) {
 			n := openNoteTeam(t, "builder:implement")
 			task := n.task("Add a thing")
 			n.turn(member)
-			own := func(text, until string, propose bool) func() error {
-				return func() error { _, err := n.AddNoteWith(member, text, until, propose); return err }
+			own := func(text, until string) func() error {
+				return func() error { _, err := n.AddNoteWith(member, text, until); return err }
 			}
-			n.after("a new note", member, false, own("Run make first.", "", false))
-			n.after("a second note", member, false, own("The old path.", "", false))
-			n.after("a proposed rule", member, false, own("Never push.", "", true))
-			n.after("a note with an end", member, false, own("Skip the slow test.", task, false))
+			n.after("a new note", member, false, own("Run make first.", ""))
+			n.after("a second note", member, false, own("The old path.", ""))
+			n.after("a note with an end", member, false, own("Skip the slow test.", task))
 			n.after("a removed note", member, false, func() error { return n.RemoveOwnNote(member, "N-2") })
 			n.after("a merged task", member, false, func() error { return n.endTask(task) })
 			p := n.after("a fresh session", member, true, func() error {
@@ -115,7 +113,7 @@ func TestAMembersOwnNoteRestartsNoPi(t *testing.T) {
 				waitFor(t, "a fresh session", func() bool { return n.Member(member).Fresh("the test asks") == nil })
 				return nil
 			})
-			for text, want := range map[string]bool{"Run make first.": false, "Never push.": false, "The old path.": false, "Skip the slow test.": false, "## Your notes": false} {
+			for text, want := range map[string]bool{"Run make first.": false, "The old path.": false, "Skip the slow test.": false, "## Your notes": false} {
 				if strings.Contains(p, text) != want {
 					t.Errorf("the fresh prompt has %q: %v, want %v", text, !want, want)
 				}
@@ -124,11 +122,12 @@ func TestAMembersOwnNoteRestartsNoPi(t *testing.T) {
 	}
 }
 
-// A rule someone else adds, makes or removes is in the member's prompt at
-// its next request. A plain note from others is not in the prompt, so it
-// restarts no Pi.
+// A rule is in the member's prompt at its next request, and no other
+// member's Pi starts again for it. A note from others is not in the prompt,
+// so it restarts no Pi.
 func TestOnlyARuleFromOthersRestartsAPi(t *testing.T) {
 	n := openNoteTeam(t, "builder:implement")
+	n.turn("lead")
 	n.turn("builder")
 	has := func(p, text string, want bool) {
 		t.Helper()
@@ -136,11 +135,15 @@ func TestOnlyARuleFromOthersRestartsAPi(t *testing.T) {
 			t.Fatalf("the prompt has %q: %v, want %v", text, !want, want)
 		}
 	}
-	has(n.after("a rule", "builder", true, func() error { _, err := n.AddRule("builder", "Never push."); return err }), "(N-1) Never push.", true)
+	has(n.after("a rule", "builder", true, func() error { return n.AddRule("builder", "Never push.") }), "## Rules\n\n- Never push.\n", true)
+	n.after("the Builder's rule", "lead", false, func() error { return nil })
+	n.after("the same rule again", "builder", false, func() error { return n.AddRule("builder", "Never push.") })
+	n.after("the Lead's Rules box", "lead", true, func() error { return n.SetPromptSections("lead", map[string]string{"rules": "- Ask first."}) })
+	n.after("the Lead's rule", "builder", false, func() error { return nil })
 	has(n.after("a note from others", "builder", false, func() error { _, err := n.AddNote("builder", "Use make."); return err }), "Use make.", false)
 	n.after("no change", "builder", false, func() error { return nil })
-	has(n.after("a note made a rule", "builder", true, func() error { return n.RuleNote("builder", "N-2", true) }), "- (N-2) Use make.", true)
-	has(n.after("a note removed by others", "builder", true, func() error { return n.RemoveNote("builder", "N-2") }), "Use make.", false)
+	n.after("a note removed by others", "builder", false, func() error { return n.RemoveNote("builder", "N-1") })
+	has(n.after("a rule removed", "builder", true, func() error { return n.SetPromptSections("builder", map[string]string{"rules": ""}) }), "Never push.", false)
 }
 
 // The prompt names the bounds, so a copy that starts or stops changes
@@ -209,14 +212,14 @@ func TestALeadSessionIsSentItsPromptAgainOnlyForARule(t *testing.T) {
 	updates := 0
 	scale := func(copies int) func() error { return func() error { n.scale("builder", copies); return nil } }
 	for _, do := range []func() error{
-		func() error { _, err := n.AddNoteWith("lead", "Run make first.", "", false); return err },
-		func() error { _, err := n.AddNoteWith("lead", "Watch the merge.", task, false); return err },
+		func() error { _, err := n.AddNoteWith("lead", "Run make first.", ""); return err },
+		func() error { _, err := n.AddNoteWith("lead", "Watch the merge.", task); return err },
 		scale(2),
-		func() error { _, err := n.AddNoteWith("lead", "Builder-2 has the page.", "", false); return err },
+		func() error { _, err := n.AddNoteWith("lead", "Builder-2 has the page.", ""); return err },
 		scale(1),
 		func() error { return n.RemoveOwnNote("lead", "N-3") },
 		func() error { return n.endTask(task) },
-		func() error { _, err := n.AddRule("lead", "Never merge on a Friday."); return err },
+		func() error { return n.AddRule("lead", "Never merge on a Friday.") },
 	} {
 		if err := do(); err != nil {
 			t.Fatal(err)

@@ -146,36 +146,3 @@ console.log([show('work', cs), show('merge', cs, card('merge', cs)), show('work'
 		t.Errorf("a card that is no merge card shows the criteria:\n%s", ask)
 	}
 }
-
-// Results has a column for each; a task from before T-140 has empty cells,
-// a new one without criteria only its count.
-func TestResultsShowCriteriaAndSendBacks(t *testing.T) {
-	src := pageScript(t)
-	js := escJS + fn(t, src, "shortModel") + fn(t, src, "money") + fn(t, src, "dur") + fn(t, src, "stat") + fn(t, src, "moreLabel") + fn(t, src, "resCols") + fn(t, src, "setResults") + `
-let width = 1440;
-const matchMedia = (q) => ({ matches: width <= +/max-width: (\d+)px/.exec(q)[1] });
-const res = (more) => Object.assign({ seconds: 5, cost: 0, check: 'none', merged: true }, more);
-const S = { fid: 'f', resOpen: { 'T-1': true, 'T-3': true }, results: { fid: 'f', total: 3, totals: { tasks: 3 }, rows: [
-  { id: 'T-3', title: 'new', result: res({ criteria: '2/3', sentBack: 1 }) }, { id: 'T-2', title: 'none set', result: res({ sentBack: 0 }) }, { id: 'T-1', title: 'old', result: res() }] } };
-console.log(String(setResults()));
-console.log([1440, 1040, 760].map((w) => { width = w; return /colspan="(\d)"/.exec(String(setResults()))[1]; }).join(' '));
-`
-	out, spans, _ := strings.Cut(node(t, js), "\n")
-	if spans != "8 6 4" {
-		t.Errorf("an opened row spans %s columns, want 8 6 4", spans)
-	}
-	if !strings.Contains(out, `<th class="rs-crit">Criteria met</th><th class="rs-crit">Sent back</th>`) || strings.Count(out, `colspan="8"`) != 2 {
-		t.Errorf("the columns are not there:\n%s", out)
-	}
-	cells := regexp.MustCompile(`none</span></td><td class="mono ellip rs-crit">([^<]*)</td><td class="mono ellip rs-crit">([^<]*)</td>`).FindAllStringSubmatch(out, -1)
-	var got []string
-	for _, c := range cells {
-		got = append(got, c[1]+","+c[2])
-	}
-	if strings.Join(got, "|") != "2/3,1|,0|," {
-		t.Errorf("cells %q", got)
-	}
-	if strings.Count(out, "Criteria met 2/3 · Sent back 1") != 1 || strings.Count(out, "Sent back ") != 1 {
-		t.Errorf("the opened rows:\n%s", out)
-	}
-}
