@@ -28,10 +28,19 @@ type Call struct {
 	Width  int    `json:"width"`  // resize
 	Height int    `json:"height"` // resize
 	Full   bool   `json:"full"`   // screenshot: the whole page, not only what shows
+	Steps  []Call `json:"steps"`  // steps: the calls to run in order
 }
 
+// MaxSteps is how many calls one steps call may hold.
+const MaxSteps = 30
+
+// Settle is run by eval before a screenshot, so that it shows the last
+// change: wait until the page's content has been quiet for 250 ms (3 s at
+// most, for a page that never is), then until two frames are drawn.
+const Settle = `() => new Promise(done => { let quiet; const end = () => { seen.disconnect(); clearTimeout(quiet); clearTimeout(most); requestAnimationFrame(() => requestAnimationFrame(() => done())); }; const wait = () => { clearTimeout(quiet); quiet = setTimeout(end, 250); }; const seen = new MutationObserver(wait); const most = setTimeout(end, 3000); seen.observe(document, { subtree: true, childList: true, attributes: true, characterData: true }); wait(); })`
+
 // Actions are the browser actions a member may use; nothing else runs.
-var Actions = []string{"open", "goto", "snapshot", "click", "fill", "type", "press", "hover", "select", "check", "uncheck", "screenshot", "eval", "resize", "reload", "back", "console", "close"}
+var Actions = []string{"open", "goto", "snapshot", "click", "fill", "type", "press", "hover", "select", "check", "uncheck", "screenshot", "eval", "resize", "reload", "back", "console", "close", "steps"}
 
 // Command is the program that drives the browser; a variable for tests.
 var Command = "playwright-cli"
@@ -210,14 +219,22 @@ func WriteConfig(path, outDir string, allowed []string) error {
 
 // Run runs playwright-cli in dir and returns what it said.
 func Run(dir string, args []string) (string, error) {
+	return RunContext(context.Background(), dir, args)
+}
+
+// RunContext is Run that also gives up when parent is done.
+func RunContext(parent context.Context, dir string, args []string) (string, error) {
 	if _, err := exec.LookPath(Command); err != nil {
 		return "", errors.New("The browser needs Playwright's command line, which is not installed here. The owner can install it with: npm install -g @playwright/cli, then: playwright-cli install-browser")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), browserTimeout)
+	ctx, cancel := context.WithTimeout(parent, browserTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, Command, args...)
 	cmd.Dir, cmd.Env = dir, env()
 	out, err := cmd.CombinedOutput()
+	if parent.Err() != nil {
+		return "", errors.New("The browser ran out of time for this call; do the rest in another one.")
+	}
 	if ctx.Err() != nil {
 		return output(out), fmt.Errorf("The browser did not answer within %s.", browserTimeout)
 	}

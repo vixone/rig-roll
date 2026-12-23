@@ -288,7 +288,8 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `logs/agents/<role>.events-<year>-<month>.jsonl`: every page event for
   that role, appended. The last 2,000 are loaded at start, from as many
   months as that takes, so the live session pane has history.
-- `logs/agents/<copy>-<year>-<month>.jsonl`, `….stderr.log`: raw Pi output.
+- `logs/agents/<copy>-<year>-<month>-<day>.jsonl`, `….stderr.log`: raw Pi
+  output, one file per day (UTC), kept 7 days (4.9).
 - `hub.lock`: the rig-roll that has the team open (below).
 - `backups/format-<n>-<UTC time>/`: the files before an upgrade (below).
 - `backups/notes-<UTC time>-<retro>/`: all members' notes before a retro's
@@ -342,7 +343,8 @@ the backup back as below. To go back to one from before formats: stop rig-roll a
 old one. It reads items/ and state.json as they are; only the moves and the
 chats' history are not found until the logs are put back: join
 `logs/moves-*.jsonl` into `moves.log` and move `logs/agents/*` to `agents/`
-without the month in their names. Remove `backups/upgrading` too, which an
+without the month or day in their names, joining a copy's day files oldest
+first. Remove `backups/upgrading` too, which an
 upgrade that stopped midway leaves: with it there, the next upgrade reuses that
 backup and makes no fresh one. A rig-roll from before T-143 also keeps the
 small route and auto mode in state.json, where they are not any more: set both
@@ -949,7 +951,7 @@ lock held. If anything cannot be read, nothing is removed.
 | A done task's file and its work items | Done more than 30 days ago: to `items/archive/` (4.10). |
 | The sessions of an archived task and their entries in state.json | With the archive (4.10). |
 | `uploads/` | Older than 30 days and named nowhere in `.rig-roll`. |
-| Raw output and stderr in `logs/agents/` | Three months after their month ended. The chat's events and the moves are kept. |
+| Raw output and stderr in `logs/agents/` | 7 days after the day of the file ended; a month file from before, 7 days after its last write. The chat's events and the moves are kept. |
 | `run/<copy>.prompt.md` | The copy's Pi does not run; each start writes it again. |
 | `backups/format-…` and `backups/notes-…` | After 90 days, never the newest of each kind, and none while an upgrade is unfinished. |
 | Temporary files of a save | Older than a minute; when the team opens, all. |
@@ -1948,7 +1950,7 @@ seen as a picture by the member who made it and by one other member before
 the merge card:
 
 1. **The member sees its screenshot.** The `browser` tool's answer to a
-   screenshot carries the PNG as an image block (Pi tools may return
+   screenshot asked for alone carries the PNG as an image block (Pi tools may return
    `{type: "image", data, mimeType}`), so the model sees it in the same turn.
    A file over 3.5 MB, or one that cannot be read, comes back as a line
    telling the member to open it with read.
@@ -1977,6 +1979,21 @@ the merge card:
    never small, so a Reviewer always sees it. The end report (rig-roll's own
    and the Lead's) lists the task's screenshots by path. The Lead has no
    browser (`redef.go` says why); it opens the pictures with read.
+
+**One call, several steps (T-176).** The action `steps` takes a list of the
+tool's other calls, at most 30, and runs them in order, each with the checks
+of a call of its own (the test hub's page only, the limits on eval, plain
+file names); a `steps` inside it is refused. The answer is one line per step,
+with what eval, snapshot and console gave back (about 60,000 bytes in all) and the
+path of each screenshot, but no pictures: the member opens those it wants
+with read. A step that fails ends the run; the answer names it, the error and
+the steps not run, and what was done before stays. A run has 4 minutes.
+Every screenshot, alone or in steps, first waits until the page's content
+has been quiet for 250 ms (3 s at most) and two frames are drawn. One
+member's browser calls run one after another: the tool is
+`executionMode: "sequential"`, so calls sent in one block run in the order
+sent, and the hub locks each copy's browser. The tool's description asks for
+`steps` for a set of screenshots, with an example.
 
 The Builder's Pi loads the hub's own `rigroll-tools.ts`, so a change to the
 tools takes effect only after the hub is rebuilt and members restart.
