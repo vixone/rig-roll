@@ -25,6 +25,20 @@ licence, Copyright (c) 2026 Warp. Each folder's `SOURCE.md` names the commit:
 - `internal/ofs/schemas/0.2.0/`: version 0.2.0, commit
   `131a6e04ef01c287967a0470a55a9cf48b05b907`
 
+## Installed on your click, not included
+
+rig-roll ships neither of these. It installs one from npm only when you press
+Install (or say Yes to the Lead), into its own folder on your computer, at the
+version it was tested with:
+
+- **pi-web-access** 0.49.0 by Nico Bailon
+  (<https://github.com/nicobailon/pi-web-access>), MIT licence. Installed on your
+  click, not included.
+- **@herbertgao/pi-impeccable** 0.8.0 by Herbert Gao
+  (<https://github.com/HerbertGao/pi-extensions>), which carries Impeccable by
+  Paul Bakaus (<https://github.com/pbakaus/impeccable>), Apache-2.0 licence; its
+  `LICENSE` and `NOTICE.md` come with it. Installed on your click, not included.
+
 ## MIT License
 
 The licence each of the works above is under, with its own copyright line:

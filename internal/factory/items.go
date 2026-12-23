@@ -1361,9 +1361,10 @@ type MemberInfo struct {
 	Removable bool   `json:"removable"`
 	NearOf    string `json:"nearOf,omitempty"`
 	// Missing are plain lines, one per extra of the role's spec that needs
-	// something not installed in the owner's Pi (impeccable,
-	// pi-web-access), with how to install it.
-	Missing []string `json:"missing,omitempty"`
+	// a package not installed (impeccable, pi-web-access), with how to
+	// install it; Offered the rows of those packages (offered.go).
+	Missing []string     `json:"missing,omitempty"`
+	Offered []OfferedRow `json:"offered,omitempty"`
 	// RunsOn is the line on the tab while a copy runs on a fallback model
 	// because its own is near its usage limit (fallback.go).
 	RunsOn string `json:"runsOn,omitempty"`
@@ -1415,7 +1416,8 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{},
 		Waits: f.waitsFor(r.Name)}
 	if f.opt.TeamTools {
-		info.Missing = extraMissing(extOf(f.def.Workers[r.Name]).Extras)
+		extras := extOf(f.def.Workers[r.Name]).Extras
+		info.Missing, info.Offered = f.extraMissing(extras), f.offeredRows(extras)
 	}
 	if !info.Lead {
 		info.Removable = f.stageNaming(r.Name) == ""

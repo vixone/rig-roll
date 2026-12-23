@@ -99,6 +99,7 @@ type actArgs struct {
 	ID, Card, Answer, Text, Title, Add      string
 	Where, Ref, About, Wait, Instructions   string
 	Model, Thinking, DisplayName            *string
+	Extra                                   string
 	ToolsOff, Needs                         *[]string
 	Sections                                map[string]string
 	Order                                   []string
@@ -701,6 +702,8 @@ func init() {
 		{Name: "page.rule_set", Route: "POST /api/f/{id}/members/{m}/notes/{n}/rule", Why: "Only the owner makes a note a rule, or a plain note again."},
 		{Name: "page.skill_look", Route: "POST /api/f/{id}/skills/preview", Why: "It shows the owner a skill before he adds it, and changes nothing. skill_propose reads the skill the same way and puts it to him on a card."},
 		{Name: "page.skill_remove", Route: "DELETE /api/f/{id}/members/{m}/skills/{name}", Why: "The owner added the skill, so he takes it away; the Lead switches it off with team_seat set, toolsOff skill:<name>."},
+		extraInstall,
+		{Name: "page.extra_remove", Route: "DELETE /api/offered/{extra}", Why: "It takes a package away from every team on this computer, which the owner does himself; the Lead switches a member's web search or mock pages off with team_seat set, toolsOff."},
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer, which the owner picks on the hub; it is not a change to this team."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},

@@ -168,6 +168,10 @@ func Main(args []string) {
 		fmt.Println("1.10.0")
 		return
 	}
+	if len(args) == 4 && args[0] == "--agent-dir" && args[2] == "install" {
+		install(args[1], args[3])
+		return
+	}
 	var record []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]

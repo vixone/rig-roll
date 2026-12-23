@@ -121,6 +121,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/skills/preview", s.skillLook)
 	m.HandleFunc("POST /api/f/{id}/skills", s.skillAdd)
 	m.HandleFunc("DELETE /api/f/{id}/members/{m}/skills/{name}", s.skillRemove)
+	m.HandleFunc("POST /api/offered/{extra}/install", s.offeredInstall)
+	m.HandleFunc("DELETE /api/offered/{extra}", s.offeredRemove)
 	m.HandleFunc("PATCH /api/f/{id}/config", s.patchConfig)
 	m.HandleFunc("GET /api/f/{id}/scale", s.scale)
 	m.HandleFunc("GET /api/f/{id}/actions", s.leadActions)

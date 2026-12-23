@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"rigroll/internal/offered"
 	"rigroll/internal/ofs"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
@@ -47,6 +48,9 @@ type Options struct {
 	// on its approve card (kind "approve"), outside the lock. It returns
 	// what came of it for the card.
 	OnApprove func(f *Factory, action, args string) (string, error)
+	// Offered holds the packages rig-roll installed; nil means there are
+	// none, and only the owner's own Pi is looked in.
+	Offered *offered.Store
 }
 
 // Done is a task that ended as done, as a link passes it on.

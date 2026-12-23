@@ -207,7 +207,7 @@ func TestAMissingImpeccableIsSaidPlainly(t *testing.T) {
 	f.mu.Lock()
 	p := f.composePrompt(f.member("lead"), f.work)
 	f.mu.Unlock()
-	if !strings.Contains(p, "design cannot run: impeccable is not installed") || !strings.Contains(p, "pi install npm:@herbertgao/pi-impeccable") {
+	if !strings.Contains(p, "design cannot run: impeccable is not installed") || !strings.Contains(p, "extra_install (extra design)") {
 		t.Fatalf("the prompt does not say impeccable is missing:\n%s", p)
 	}
 	if _, err := f.Design("lead", "status", "", "", nil); err == nil || !strings.Contains(err.Error(), "impeccable is not installed") {

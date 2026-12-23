@@ -500,6 +500,25 @@ export default function (pi: any) {
 	});
 
 	registerTool({
+		name: "extra_install",
+		label: "Ask to install a package",
+		description:
+			"Lead only. Ask to install on this computer the package an extra needs: web (web search) or design (mock pages). The owner decides on a card; only his Yes installs it, and every member with the extra has it at its next start.",
+		promptSnippet: "Ask to install web search or mock pages",
+		parameters: {
+			type: "object",
+			properties: {
+				extra: str("web or design"),
+				reason: str("Why the team needs it, in a few plain words; the owner reads it on the card"),
+			},
+			required: ["extra", "reason"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("extra_install", p));
+		},
+	});
+
+	registerTool({
 		name: "team_read",
 		label: "See the team as the owner does",
 		description:
