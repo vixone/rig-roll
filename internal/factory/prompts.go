@@ -587,7 +587,7 @@ func extrasText(extras []string, scratch string) string {
 			b.WriteString("3. " + mockBarWords + "\n")
 			b.WriteString("4. Where the skill or impeccable's output says to run `impeccable <verb> <arguments>` (or .pi/skills/impeccable/scripts/impeccable), call design with action run and args [verb, arguments…], e.g. [\"live-poll\"] or [\"live-generate\", \"--selector\", \".hero\", \"--action\", \"bolder\", \"--count\", \"3\", \"--boot\", \"--wait-for-browser\", \"60000\"]. Where it says to edit the page, read the file and write it whole with design write. Skip the skill's context step; nothing else is to be run.\n")
 			b.WriteString("5. The owner clicks an element on the page, says what to change and presses Go, or cycles your variants and presses Accept. live-poll waits up to four minutes for that and gives the event: generate (write the variants, then reply), accept (variantId is the one the owner picked) or timeout (poll again; after three, tell the owner the page stays open and end your turn). Tell the owner and the team which variant was picked.\n")
-			b.WriteString("6. design stop when you are done; the mock stops by itself when your Pi ends or the team closes.\n\n")
+			b.WriteString("6. design stop when you are done; the mock also stops by itself when unused (step 3), when your Pi ends or the team closes. Shown again with design start or open, it has the 2 hours once more.\n\n")
 		case "writing":
 			b.WriteString("Before you write or edit a task (task_create, task_edit, team_task create or edit), a message that briefs a member, or a prompt section, read the skill task-writing and apply it: each of those is a document another agent acts on.\n\n")
 		case "shell":
