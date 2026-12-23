@@ -6,6 +6,10 @@
 //     check (members on a fake Pi, so no sign-in is needed), the page offers
 //     no Rebuild and hub_rebuild says why, and after docker compose down and
 //     up the team, its task and the sign-in files are still there;
+//   - the image's own Pi: a team runs one task from the owner's message to
+//     the merge in /projects, the models played by a stand-in server inside
+//     the container (./standin), which has the Builder write and commit a
+//     file and call note_add. No sign-in and no provider;
 //   - the development way: a string changed in the checkout is served after
 //     Rebuild by the same container, and again after down and up.
 //
@@ -13,7 +17,7 @@
 // of its own and port 4697, and removes its containers and volumes at the
 // end (not with -keep).
 //
-//	go run ./scripts/dockertest [-port 4697] [-only user|dev] [-keep] [-limit 10m]
+//	go run ./scripts/dockertest [-port 4697] [-only user|pi|dev] [-keep] [-limit 10m]
 package main
 
 import (
@@ -37,7 +41,7 @@ import (
 
 var (
 	port  = flag.Int("port", 4697, "the port on 127.0.0.1 the tries publish")
-	only  = flag.String("only", "", "run only the user or the dev part")
+	only  = flag.String("only", "", "run only the user, pi or dev part")
 	keep  = flag.Bool("keep", false, "leave the containers, volumes and clone behind")
 	limit = flag.Duration("limit", 10*time.Minute, "how long a Rebuild may take")
 )
@@ -60,6 +64,13 @@ type try struct {
 }
 
 func run() error {
+	if *only != "" && *only != "user" && *only != "pi" && *only != "dev" {
+		return fmt.Errorf("-only is user, pi or dev, not %q", *only)
+	}
+	// compose.yaml passes these on; no part of the test signs in.
+	for _, k := range []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY"} {
+		os.Unsetenv(k)
+	}
 	repo, err := sh("", "git", "rev-parse", "--show-toplevel")
 	if err != nil {
 		return fmt.Errorf("run it inside rig-roll's checkout: %w", err)
@@ -84,7 +95,7 @@ func run() error {
 	say("a fresh clone of %s at %s", branch, head)
 	stamp := strconv.FormatInt(time.Now().Unix(), 36)
 	host := "127.0.0.1:" + strconv.Itoa(*port)
-	if *only != "dev" {
+	if *only == "" || *only == "user" {
 		// The projects are a folder of this computer, as with
 		// RIGROLL_PROJECTS=C:\code on Windows.
 		projects := filepath.Join(work, "projects")
@@ -99,7 +110,19 @@ func run() error {
 		}
 		t.down(true)
 	}
-	if *only != "user" {
+	if *only == "" || *only == "pi" {
+		t := &try{dir: clone, project: "rigroll-test-pi-" + stamp, files: []string{"compose.yaml"}, host: host}
+		if !*keep {
+			defer t.down(true)
+		}
+		if err := t.realPi(work); err != nil {
+			t.logs()
+			t.piLogs()
+			return fmt.Errorf("with the image's Pi: %w", err)
+		}
+		t.down(true)
+	}
+	if *only == "" || *only == "dev" {
 		t := &try{dir: clone, project: "rigroll-test-dev-" + stamp, files: []string{"compose.yaml", "compose.dev.yaml"}, host: host}
 		if !*keep {
 			defer t.down(true)
@@ -118,8 +141,7 @@ func run() error {
 func (t *try) fake(work string) error {
 	fake := filepath.Join(work, "fake")
 	os.MkdirAll(fake, 0o755)
-	arch, _ := sh("", "docker", "version", "-f", "{{.Server.Arch}}")
-	if _, err := shEnv(t.dir, []string{"GOOS=linux", "GOARCH=" + arch, "CGO_ENABLED=0"}, "go", "build", "-o", filepath.Join(fake, "fakepi"), "./internal/pirun/fakepi"); err != nil {
+	if err := t.linuxBuild(filepath.Join(fake, "fakepi"), "./internal/pirun/fakepi"); err != nil {
 		return err
 	}
 	rules := `[
