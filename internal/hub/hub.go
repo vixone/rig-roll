@@ -486,7 +486,7 @@ func (h *Hub) Create(req CreateRequest) (_ *Created, failed error) {
 		}
 		out.Dropped = rep.Dropped
 		if err := factory.SaveImportReport(project, rep); err != nil {
-			out.Notes = append(out.Notes, fmt.Sprintf("The import's report could not be kept, so Settings > Factory config will not list what was left out: %v.", err))
+			out.Notes = append(out.Notes, fmt.Sprintf("The import's report could not be kept, so Settings, Definition will not list what was left out: %v.", err))
 		}
 	}
 	h.dmu.Lock() // until it is open, so a removal meanwhile stops it too
@@ -525,7 +525,7 @@ func (h *Hub) Create(req CreateRequest) (_ *Created, failed error) {
 		return out, fmt.Errorf("The factory was registered, but it cannot start: %w", err)
 	}
 	if f.Config().Auto {
-		out.Notes = append(out.Notes, "Auto mode is on, as the team's folder says: the team goes on without asking, except when really blocked. Switch it off with the Auto button on the team's page or in Factory config.")
+		out.Notes = append(out.Notes, "Auto mode is on, as the team's folder says: the team goes on without asking, except when really blocked. Switch it off with the Auto button on the team's page or in Settings, How work runs.")
 	}
 	h.notify()
 	return out, nil

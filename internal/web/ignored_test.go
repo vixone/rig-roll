@@ -139,7 +139,7 @@ func TestTheIgnoredListIsCutForTheLead(t *testing.T) {
 		sum.ImportLeftOut = append(sum.ImportLeftOut, fmt.Sprint(i, strings.Repeat("é", 300)))
 	}
 	got := shortIgnored(sum)
-	if len(got) != 16 || got[0] != "first" || got[15] != "and 6 more, in Settings > Factory config" {
+	if len(got) != 16 || got[0] != "first" || got[15] != "and 6 more, in Settings, Definition" {
 		t.Fatalf("%d lines: %q", len(got), got)
 	}
 	if n := len([]rune(got[1])); n != 200 || !strings.HasSuffix(got[1], "é…") {

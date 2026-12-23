@@ -18,7 +18,8 @@ import (
 // scaleTick is the loop's slow timer, for the idle wait.
 var scaleTick = 30 * time.Second
 
-// Defaults of the three Factory config fields for scaling.
+// Defaults of the three scaling fields: the team cap, the idle stop and the
+// slow-down point.
 const (
 	DefaultTeamCap     = 6
 	DefaultIdleSeconds = 600.0
@@ -906,7 +907,7 @@ func (f *Factory) leadTeamLine() string {
 // ScalingSign is the top bar's sign of whether scaling is on, worked out
 // from the real state (spec 2026-12-20-autoscaling-design.md, section 16).
 type ScalingSign struct {
-	Enabled bool   `json:"enabled"` // the switch in Factory config
+	Enabled bool   `json:"enabled"` // the switch in Settings, Scaling
 	State   string `json:"state"`   // off | noroom | fixed | held | on
 	Text    string `json:"text"`    // the sign
 	Hint    string `json:"hint"`    // what to change, or what it means

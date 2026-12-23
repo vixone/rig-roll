@@ -537,7 +537,7 @@ func init() {
 			run: func(c *actCtx) (string, error) { return c.f.DefinitionPreview(c.a.Dir, c.a.Prompts) }},
 		{Name: "settings.def_update", Tool: "team_settings", Verb: "definition_update", Route: "POST /api/f/{id}/definition/update",
 			Say: "update the team's definition from its source folder", Ask: "It changes what each member can do.",
-			Undo: "team_settings action definition_undo, or Undo the last update on Factory config",
+			Undo: "team_settings action definition_undo, or Undo the last update in Settings, Definition",
 			run:  func(c *actCtx) (string, error) { return c.f.DefinitionUpdate(c.a.Dir, c.a.Prompts) },
 			did: func(c *actCtx) string {
 				if c.a.Prompts {
@@ -1202,7 +1202,7 @@ func shortIgnored(sum factory.Summary) []string {
 		}
 	}
 	if more > 0 {
-		lines = append(lines, fmt.Sprintf("and %d more, in Settings > Factory config", more))
+		lines = append(lines, fmt.Sprintf("and %d more, in Settings, Definition", more))
 	}
 	return lines
 }
