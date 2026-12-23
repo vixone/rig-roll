@@ -763,7 +763,11 @@ func lanIP() string {
 
 // --- commands ---
 
-func say(f string, a ...any) { fmt.Printf("ok: "+f+"\n", a...) }
+func say(f string, a ...any) {
+	if stopped.Err() == nil { // no ok lines while cleaning up after Ctrl-C
+		fmt.Printf("ok: "+f+"\n", a...)
+	}
+}
 
 func sh(dir string, name string, args ...string) (string, error) {
 	return shEnv(dir, nil, name, args...)
