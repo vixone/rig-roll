@@ -18,7 +18,8 @@ import (
 // was free (T-105, T-111 on Dec 22).
 func TestATaskParkedForARebuildGoesOnAfterTheRestart(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement:1:2", "reviewer:review")
-	slowBuild(t, 400, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right."})
+	// The review takes a while, so the Reviewer is seen busy with it.
+	slowBuild(t, 400, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 400})
 	f := open(t, dir)
 	gate, check := gateCheck(t)
 	f.PatchConfig(ConfigPatch{Check: &check})

@@ -893,7 +893,7 @@ settings, extensions or packages.
 - **First run** (`GET /api/setup`, a "Set up" panel at the top of the hub
   and of an open factory while anything is missing; the page looks again every
   5 s meanwhile):
-  - Pi missing or older than the tested version (1.10.0): the panel names
+  - Pi missing or older than the tested version (1.11.0): the panel names
     the install command, `npm install -g --ignore-scripts
     @earendil-works/pi-coding-agent`, and runs it after the owner's Yes
     (`POST /api/setup/install`). Without Node.js 22.19 it says to install

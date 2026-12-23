@@ -16,7 +16,7 @@ import (
 )
 
 // TestedPi is the Pi version rig-roll was built and checked against.
-const TestedPi = "1.10.0"
+const TestedPi = "1.11.0"
 
 // MinNode is the Node.js version Pi needs.
 const MinNode = "22.19.0"
