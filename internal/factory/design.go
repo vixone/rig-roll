@@ -20,8 +20,8 @@ import (
 	"rigroll/internal/worktree"
 )
 
-// The extra "design": impeccable, the design skill the owner installed in
-// his own Pi (the package npm:@herbertgao/pi-impeccable), for a member
+// The extra "design": impeccable, the design skill of the package
+// pi-impeccable (offered.go), for a member
 // that only reads, such as the Lead. Its Pi gets the skill with --skill,
 // and the tool design runs the skill's launcher with fixed verbs, in the
 // team's mocks folder (<project>/.rig-roll/mocks) and nowhere else, and
@@ -50,77 +50,6 @@ var designRunMost = 280 * time.Second
 
 // designPollMost is the longest live-poll waits, in milliseconds.
 const designPollMost = 240000
-
-const impeccablePackage = "npm:@herbertgao/pi-impeccable"
-
-// errNoImpeccable says in plain words that the skill is not installed.
-var errNoImpeccable = errors.New("impeccable is not installed in the owner's Pi on this computer (no package in ~/.pi/agent/settings.json holds the impeccable skill). The owner installs it in a terminal with: pi install " + impeccablePackage)
-
-// findImpeccable finds the impeccable skill's folder in the packages the
-// owner's Pi settings list. It only reads.
-func findImpeccable() (string, error) {
-	base := ownerPiDir()
-	for _, src := range ownerPackages(base) {
-		if dir := packageDir(base, src); dir != "" {
-			if skill := impeccableIn(dir); skill != "" {
-				return skill, nil
-			}
-		}
-	}
-	return "", errNoImpeccable
-}
-
-// packageDir is where Pi keeps a package named in its settings.
-func packageDir(base, src string) string {
-	src = strings.TrimSpace(src)
-	switch {
-	case strings.HasPrefix(src, "npm:"):
-		name := strings.TrimPrefix(src, "npm:")
-		if i := strings.LastIndex(name, "@"); i > 0 {
-			name = name[:i] // a pinned version
-		}
-		if name == "" || strings.Contains(name, "..") {
-			return ""
-		}
-		return filepath.Join(base, "npm", "node_modules", filepath.FromSlash(name))
-	case strings.HasPrefix(src, "~/"):
-		home, _ := os.UserHomeDir()
-		return filepath.Join(home, src[2:])
-	case filepath.IsAbs(src):
-		return src
-	case strings.HasPrefix(src, "./") || strings.HasPrefix(src, "../"):
-		return filepath.Join(base, src)
-	}
-	return ""
-}
-
-// impeccableIn is the impeccable skill's folder in a package, or "".
-func impeccableIn(dir string) string {
-	var pkg struct {
-		Pi struct {
-			Skills []string `json:"skills"`
-		} `json:"pi"`
-	}
-	if raw, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
-		json.Unmarshal(raw, &pkg)
-	}
-	skills := pkg.Pi.Skills
-	if len(skills) == 0 {
-		skills = []string{"skills"}
-	}
-	for _, s := range skills {
-		root := filepath.Join(dir, filepath.FromSlash(s))
-		for _, d := range []string{filepath.Join(root, "impeccable"), root} {
-			if filepath.Base(d) != "impeccable" {
-				continue
-			}
-			if isFile(filepath.Join(d, "SKILL.md")) && isFile(filepath.Join(d, "scripts", "impeccable")) {
-				return d
-			}
-		}
-	}
-	return ""
-}
 
 func isFile(p string) bool {
 	st, err := os.Stat(p)
@@ -337,7 +266,7 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 	if err != nil {
 		return "", err
 	}
-	skill, err := findImpeccable()
+	skill, err := f.findImpeccable()
 	if err != nil {
 		return "", err
 	}
@@ -566,7 +495,7 @@ func (f *Factory) stopDesign(copy string) string {
 	}
 	if live {
 		dir := f.mocksDir()
-		if skill, err := findImpeccable(); err == nil {
+		if skill, err := f.findImpeccable(); err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			cmd := exec.CommandContext(ctx, filepath.Join(skill, "scripts", "impeccable"), "live-server", "stop")
 			cmd.Dir = dir

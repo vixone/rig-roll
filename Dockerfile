@@ -52,7 +52,7 @@ RUN if [ -n "$RIGROLL_PACKAGES" ]; then apt-get update && apt-get install -y --n
 # owned by root there. UID and GID can be set to the host user's.
 RUN groupadd -g ${GID} rigroll \
  && useradd -m -u ${UID} -g ${GID} -s /bin/bash rigroll \
- && mkdir -p /projects /home/rigroll/.rig-roll /home/rigroll/.pi /home/rigroll/bin /home/rigroll/go /home/rigroll/.cache \
+ && mkdir -p /projects /home/rigroll/.rig-roll /home/rigroll/.pi /home/rigroll/.impeccable /home/rigroll/bin /home/rigroll/go /home/rigroll/.cache \
  && chown -R rigroll:rigroll /projects /home/rigroll
 
 COPY --from=build /out/rig-roll /usr/local/bin/rig-roll
