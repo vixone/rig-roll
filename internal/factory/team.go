@@ -436,8 +436,9 @@ func (f *Factory) CreateTask(member, title, text, about string) (string, error) 
 }
 
 // CreateTaskIn is CreateTask into a lane: waiting (or "") puts the task in
-// line, backlog keeps it for later.
-func (f *Factory) CreateTaskIn(member, title, text, about, lane string) (string, error) {
+// line, backlog keeps it for later. While a task it needs is not merged, one
+// for the line sits in Blocked (needs.go).
+func (f *Factory) CreateTaskIn(member, title, text, about, lane string, needs ...string) (string, error) {
 	if member != f.def.Foreman {
 		return "", errors.New("Only the Lead can create tasks.")
 	}
@@ -459,7 +460,13 @@ func (f *Factory) CreateTaskIn(member, title, text, about, lane string) (string,
 			title = strings.SplitN(text, "\n\n", 2)[1]
 		}
 	}
-	id := f.newConversationIn(lane, text, title, member, nil, nil)
+	f.mu.Lock()
+	needs, err = f.checkNeeds("", needs)
+	f.mu.Unlock()
+	if err != nil {
+		return "", err
+	}
+	id := f.newConversationIn(lane, text, title, member, nil, nil, needs...)
 	it, _ := f.Item(id)
 	sum := ""
 	if it != nil {
