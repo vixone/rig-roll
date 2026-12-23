@@ -1,0 +1,88 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+One developer on their own computer, who runs standing teams of Pi agents on their own project folders. They tell the Lead what they want, watch any member work, write to a member while it works, and answer the cards the team puts to them.
+
+Today the only user is the owner. The owner intends to release rig-roll as open source so that other developers can use it. Nothing is published yet.
+
+## Product Purpose
+
+rig-roll is a local hub for software factories. A factory is a standing team of Pi agents that works on one project folder. It has a Lead who talks to the user, and members who plan, build and review. Each request becomes a task that runs through the team's stages. One browser page lists every factory and lets the user watch and steer each one.
+
+Success is a team that works unattended while the user only answers cards.
+
+## Positioning
+
+- It runs only on 127.0.0.1 and loads nothing from another host.
+- Nothing reaches the user's checkout without their Yes on the merge card. Nothing is pushed.
+- A team is an Open Factory Spec folder, so it can be exported and imported.
+
+## Operating Context
+
+- rig-roll is one Go binary. It runs on macOS and Linux, and in Docker on Windows, macOS and Linux. `rig-roll up` starts the server and the hub opens at http://127.0.0.1:4600. Each factory has its own address, `/f/<id>`.
+- Agents run on Pi (`pi --mode rpc`) with the user's Pi sign-in.
+- In a git project each task gets its own branch in a worktree. rig-roll runs the factory's check command itself and shows the result on the merge card.
+- The hub page lists the factories. A factory's page has a top bar, the member tabs and three panes: the list of tasks, the conversation between the members and the user, and the selected member's live session. Settings open in a window over the page.
+- The tab title counts the cards that wait on the user, and the browser can notify of each new one.
+- The first factory is the team that develops rig-roll itself, so the owner uses rig-roll to build rig-roll.
+
+## Capabilities and Constraints
+
+What it does:
+
+- A factory is made from a description, for which a builder agent proposes a team, or from a template: Starter team, Debug and fix, Solo, or rig-roll's own team.
+- A team's folder can be imported, exported and updated from the folder it came from.
+- The user reads and writes in any member's live session, and answers cards with Yes, No or Other.
+- The Lead can do with its tools what the user can do on the page. A few things ask the user first on a card, even in auto mode.
+- A seat can run several copies within its bounds, under a team cap.
+- Each factory has a daily spend limit. At the limit it pauses and asks.
+
+What holds for every change:
+
+- The page is one HTML file inside the binary. It has no build step.
+- The server listens only on 127.0.0.1 and checks the Host and Origin of every request.
+- The page has a strict content policy. Fonts and scripts ship in the binary, because nothing may load from another host.
+
+Words the product uses: hub, factory, team, member, seat, copies, Lead, task, card, stage, blueprint (the stages in order), check command, merge card, retro, decisions log. A conversation is called a task.
+
+Not built yet: links between factories hand nothing over, and there are no schedules and no members sealed in a container. A member with shell access has the user's rights on the computer. The worktree is a place to work, not a sandbox.
+
+The licence is MIT (`LICENSE`). Undecided: the date of the open-source release.
+
+## Brand Commitments
+
+- The name is rig-roll, in lower case, also at the start of a sentence.
+- The look and layout are fixed by decision E-2 in the decisions log and by the clickable mockup `docs/mockup/hub-and-factory.dc.html`. Read both before design work.
+- E-2 rules out animations, themes, preferences, nav bars and native select dropdowns.
+- The hotkeys of E-2 must work.
+
+## Evidence on Hand
+
+- `README.md`: what a factory does, in the words shown to users.
+- `docs/mockup/`: the agreed mockups (`hub-and-factory.dc.html`, `board.html`, `analytics.html`).
+- `docs/superpowers/specs/`: one design per slice, each approved by the owner before it was built.
+- `docs/acceptance/`: the acceptance notes of the first slices.
+- `.rig-roll/decisions.jsonl` in the owner's checkout, not in git: the decisions and findings. `rig-roll log WORDS` searches it.
+
+There are no users besides the owner, no testimonials, no published release, no prices and no usage figures beyond the owner's own teams. Do not invent any.
+
+## Product Principles
+
+1. The user decides what lands. Work stays on its branch until Yes on the merge card.
+2. Everything stays on the user's computer.
+3. The team works without the user and asks only on cards.
+4. The user sees what every member does as it happens, and can step in.
+5. A team is a folder the user can read, export and import.
+
+## Accessibility & Inclusion
+
+- The page works from the keyboard.
+- Every settings field has a label.
+- No standard such as WCAG is set.
