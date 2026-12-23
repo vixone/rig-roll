@@ -261,6 +261,9 @@ func (m *Member) start() error {
 			return err
 		}
 	}
+	if err := f.writeBuiltinSkills(); err != nil {
+		return err
+	}
 	promptFile := filepath.Join(run, m.Copy+".prompt.md")
 	if err := store.WriteFile(promptFile, []byte(prompt)); err != nil {
 		return err

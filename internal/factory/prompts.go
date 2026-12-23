@@ -78,11 +78,6 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			b.WriteString("Right now design cannot run: " + err.Error() + " Tell the owner so if a mock is asked for.\n\n")
 		}
 	}
-	if contains(extras, "writing") {
-		if _, err := findWritingSkill(); err != nil {
-			b.WriteString("Right now the skill writing-for-agents cannot load: " + err.Error() + " Write as well as you can without it.\n\n")
-		}
-	}
 	if contains(extras, "web") {
 		if _, err := findWebAccess(); err != nil {
 			b.WriteString("Right now web_search and fetch_content cannot run: " + err.Error() + " Say so in your hand-over when a question needs the web.\n\n")
@@ -591,7 +586,7 @@ func extrasText(extras []string, scratch string) string {
 			b.WriteString("5. The owner clicks an element on the page, says what to change and presses Go, or cycles your variants and presses Accept. live-poll waits up to four minutes for that and gives the event: generate (write the variants, then reply), accept (variantId is the one the owner picked) or timeout (poll again; after three, tell the owner the page stays open and end your turn). Tell the owner and the team which variant was picked.\n")
 			b.WriteString("6. design stop when you are done; the mock stops by itself when your Pi ends or the team closes.\n\n")
 		case "writing":
-			b.WriteString("Before you write or edit a task (task_create, task_edit, team_task create or edit), a message that briefs a member, or a prompt section, read the skill writing-for-agents and apply it: each of those is a document another agent acts on.\n\n")
+			b.WriteString("Before you write or edit a task (task_create, task_edit, team_task create or edit), a message that briefs a member, or a prompt section, read the skill task-writing and apply it: each of those is a document another agent acts on.\n\n")
 		case "shell":
 			b.WriteString(fmt.Sprintf(ShellRule, scratch) + "\n\n")
 		case "web":
