@@ -164,7 +164,7 @@ func skillJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	js := panelJS(t)
-	for _, n := range []string{"setTools", "openSkill", "openSkillCard", "closeSkill", "lookSkill", "addSkill", "removeSkill", "viewSkill"} {
+	for _, n := range []string{"setTools", "skillsGroup", "openSkill", "openSkillCard", "closeSkill", "skillFocus", "lookSkill", "addSkill", "removeSkill", "undoSkill", "viewSkill"} {
 		js += fn(t, src, n)
 	}
 	return js + `
@@ -194,19 +194,19 @@ mem.addedSkills = [{ name: 'tidy', description: 'Keep it <b>small</b>.', source:
   { name: 'loud', description: 'x', source: 'pasted text', licence: 'MIT', tokens: 9, fault: 'Not loaded: its files on this computer changed after you added it.' }];
 console.log(text(group()));
 S.toolView = 'desc';
-const rows = all(group(), (n) => n.props.class === 'added-skill');
+const rows = all(group(), (n) => /added-skill/.test(n.props.class || ''));
 console.log(rows.map(text).join('\n'));
 console.log(all(group(), (n) => n.props.role === 'switch').map((n) => n.props['aria-label'] + ' ' + n.props['aria-checked']).join(', '));
 find(rows[0], (n) => n.tag === 'button' && text(n) === 'Remove').props.onclick();
 console.log(calls.join());
 `)
-	want := `SkillsBuilder has no skills. A skill is a page of instructions it reads when a task calls for it.Add a skill
+	want := `SkillsAdd a skillA skill is a page of instructions Builder reads when a task calls for it.Builder has no skills yet.
 skill builder sk-text
-SkillsrigstidyRemoveloudRemoveNot loaded: its files on this computer changed after you added it.Add a skill
-tidyRemoveKeep it <b>small</b>.From github.com/ann/tools/skills/tidy at cccccccccccc · MIT · about 41 tokens a turn
-loudRemoveNot loaded: its files on this computer changed after you added it.xFrom pasted text · MIT · about 9 tokens a turn
-rigs true, tidy true, loud false
-DELETE /api/f/f/members/builder/skills/tidy`
+SkillsAdd a skillA skill is a page of instructions Builder reads when a task calls for it.loudPasted textRemoveNot loaded: its files on this computer changed after you added it.rigsFound by Builder's Pitidygithub.com/ann/toolsRemove
+loudPasted textRemoveNot loaded: its files on this computer changed after you added it.xFrom pasted text · MIT · about 9 tokens a turn
+tidygithub.com/ann/toolsRemoveKeep it <b>small</b>.From github.com/ann/tools/skills/tidy at cccccccccccc · MIT · about 41 tokens a turn
+loud false, rigs true, tidy true
+DELETE /api/f/f/members/builder/skills/loud`
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -241,7 +241,7 @@ const fail = (m) => { throw new Error(m); };
   console.log('REFUSED ' + text(byId(viewSkill(), 'sk-error')) + ' ' + S.modal);
   answer = async () => ({ result: 'Added.' });
   await addSkill();
-  console.log('ADDED ' + calls[calls.length - 1] + ' ' + S.modal + ' ' + S.focusNext + ' ' + toasts.join());
+  console.log('ADDED ' + calls[calls.length - 1] + ' ' + S.modal + ' ' + S.revealNext + ' ' + toasts.join());
   // From the Lead's card: the pinned files, only to read.
   answer = async () => ({ skill: SKILL, source: 'x' });
   await openSkillCard({ args: JSON.stringify({ address: 'ann/tools', path: 'skills/tidy', commit: 'c1', hash: 'h1', member: 'builder' }) });
@@ -253,14 +253,14 @@ const fail = (m) => { throw new Error(m); };
 `)
 	want := `OPEN true true
 FAIL alert rig-roll cannot reach github.com. skill
-PICK tidyskills/tidy, loudskills/loud sk-pick-0
+PICK tidy, loud sk-pick-0
 SENT POST /api/f/f/skills/preview {"from":"ann/tools","member":"builder","path":"skills/tidy"}
 TITLE tidy sk-title
 FACTS Fromgithub.com/ann/tools/skills/tidy | Commit` + strings.Repeat("c", 40) + ` | LicenceNo licence found | CostAbout 41 tokens on every turn, and about 300 when a member reads it
 TEXT 1 true true true 0
 FOR Add to Builder, Reviewer true
 REFUSED Builder already has a skill called tidy. skill
-ADDED POST /api/f/f/skills {"from":"ann/tools","path":"skills/tidy","commit":"` + strings.Repeat("c", 40) + `","hash":"h1","members":["builder","reviewer"]} null skill-add ok Added.
+ADDED POST /api/f/f/skills {"from":"ann/tools","path":"skills/tidy","commit":"` + strings.Repeat("c", 40) + `","hash":"h1","members":["builder","reviewer"]} null skill-row-tidy 
 CARD POST /api/f/f/skills/preview {"from":"ann/tools","member":"builder","path":"skills/tidy","commit":"c1","hash":"h1"} true true Close
 CLOSED null null sk-read`
 	if got != want {

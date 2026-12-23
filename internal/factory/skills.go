@@ -28,6 +28,13 @@ import (
 //
 // The switch of each is skill:<name> in the member's toolsOff.
 
+// removedSkill is what a Remove took, kept in memory until rig-roll stops so
+// that Undo can put it back without a fetch.
+type removedSkill struct {
+	skill AddedSkill
+	off   bool
+}
+
 // AddedSkill is a skill added from the internet and the roles that have it.
 type AddedSkill struct {
 	SkillRow
@@ -337,6 +344,10 @@ func (f *Factory) RemoveSkill(member, name string) error {
 		if a.Name != name || !contains(a.Roles, role) {
 			continue
 		}
+		if f.removed == nil {
+			f.removed = map[string]removedSkill{}
+		}
+		f.removed[role+"/"+name] = removedSkill{skill: *a, off: contains(f.toolsOff(role), "skill:"+name)}
 		if ms := f.st.Members[role]; ms != nil {
 			ms.ToolsOff = without(f.toolsOff(role), "skill:"+name)
 		}
@@ -349,6 +360,46 @@ func (f *Factory) RemoveSkill(member, name string) error {
 		return nil
 	}
 	return fmt.Errorf("%s has no added skill called %s.", member, name)
+}
+
+// UndoSkill puts back the skill RemoveSkill last took from a member by this
+// name: the same files and commit, switched as it was.
+func (f *Factory) UndoSkill(member, name string) error {
+	role := f.RoleOf(member)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	was, ok := f.removed[role+"/"+name]
+	if !ok {
+		return fmt.Errorf("There is nothing to undo: rig-roll keeps a removed skill only until it stops. Add %s again.", name)
+	}
+	for _, s := range f.skillsOf(role, f.work) {
+		if s.name == name {
+			return fmt.Errorf("%s has a skill called %s again, so the removed one is not put back.", f.memberName(role), name)
+		}
+	}
+	var a *AddedSkill
+	for _, x := range f.st.AddedSkills {
+		if x.Folder == was.skill.Folder && x.Hash == was.skill.Hash {
+			a = x
+		}
+	}
+	if a == nil {
+		a = &was.skill
+		a.Roles = nil
+		f.st.AddedSkills = append(f.st.AddedSkills, a)
+	}
+	a.Roles = append(a.Roles, role)
+	if ms := f.st.Members[role]; ms != nil {
+		ms.ToolsOff = without(f.toolsOff(role), "skill:"+name)
+		if was.off {
+			ms.ToolsOff = append(ms.ToolsOff, "skill:"+name)
+		}
+	}
+	delete(f.removed, role+"/"+name)
+	f.restartIdle(role)
+	f.saveState()
+	f.changed()
+	return nil
 }
 
 // restartIdle has a role's copies start their Pi again when they are next

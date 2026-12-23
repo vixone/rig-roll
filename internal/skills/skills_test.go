@@ -177,7 +177,7 @@ func TestSeveralSkillsAreListed(t *testing.T) {
 	source(t, map[string]string{"skills/tidy/SKILL.md": skillMD, "skills/two/SKILL.md": other, ".claude/skills/tidy/SKILL.md": skillMD})
 	_, err := read("ann/tools")
 	var several *Several
-	if !errors.As(err, &several) || len(several.Choices) != 2 || several.Choices[0] != (Choice{"tidy", "skills/tidy"}) || several.Choices[1].Path != "skills/two" {
+	if !errors.As(err, &several) || len(several.Choices) != 2 || several.Choices[0] != (Choice{"tidy", "skills/tidy", "Keep it <b>small</b>."}) || several.Choices[1].Path != "skills/two" {
 		t.Fatalf("%v", err)
 	}
 	s, err := Read(context.Background(), "/h", Request{From: "ann/tools", Path: "skills/two"})
