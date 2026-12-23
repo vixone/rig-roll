@@ -217,6 +217,18 @@ func TestLinkedReportLeavesOutRigRollsLines(t *testing.T) {
 	}
 }
 
+// The Lead's fixed instructions ask for a CRITERIA block, which would make
+// the answer be ignored: they name the exception.
+func TestLeadPromptAllowsNothingToDoWithoutCriteria(t *testing.T) {
+	f, _ := held(t, linear, "analyst:spec", "builder:implement")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	const want = "The one exception: when the turn offers NOTHING TO DO and that is your answer, end with that line instead, with no CRITERIA: block."
+	if p := f.composePrompt(f.member("lead"), f.work); !strings.Contains(p, want) {
+		t.Fatalf("the Lead's prompt lacks the exception:\n%s", p)
+	}
+}
+
 func TestForOthers(t *testing.T) {
 	for _, c := range []struct {
 		in, want         string
@@ -228,6 +240,7 @@ func TestForOthers(t *testing.T) {
 		{in: "1: met in the old sense.\n1: met", want: "1: met in the old sense.\n1: met"},
 		{in: "Criteria for names are in a.go.\n\n2: not met – no.\n\nAll five criteria are met.\n\nEnd.", want: "Criteria for names are in a.go.\n\nEnd.", criteria: true},
 		{in: "VERDICT: ready", want: ""},
+		{in: "**Criteria (all met)**\n## Criteria judgement\nCriteria (see a.go) moved.", want: "Criteria (see a.go) moved.", criteria: true},
 	} {
 		if got := forOthers(c.in, c.criteria, c.merged); got != c.want {
 			t.Errorf("forOthers(%q) = %q, want %q", c.in, got, c.want)

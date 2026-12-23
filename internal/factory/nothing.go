@@ -17,7 +17,7 @@ var (
 
 	// A report's lines on the criteria, beside the marks (markLine): a
 	// "Criteria" heading or summary, not a sentence that starts with the word.
-	criteriaSaid = regexp.MustCompile("(?i)^[ \\t>#*_-]*(?:(?:acceptance[ \\t]+)?criteri(?:a|on)[ \\t]*(?:\\d|all\\b|met\\b|[:*_–—-]|$)|all[ \\t]+(?:\\w+[ \\t]+)?criteria[ \\t]+(?:are[ \\t]+)?met\\b)")
+	criteriaSaid = regexp.MustCompile("(?i)^[ \\t>#*_-]*(?:(?:acceptance[ \\t]+)?criteri(?:a|on)[ \\t]*(?:\\d|all\\b|met\\b|judge?ment\\b|\\((?:all|met|\\d)|[:*_–—-]|$)|all[ \\t]+(?:\\w+[ \\t]+)?criteria[ \\t]+(?:are[ \\t]+)?met\\b)")
 	mergeReady   = regexp.MustCompile(`(?i)(\bnot[ \t]+)?\bready[ \t]+(?:for[ \t]+(?:the[ \t]+)?|to[ \t]+(?:be[ \t]+)?)merg(?:ed|ing|e)\b`)
 	blankRun     = regexp.MustCompile(`\n{3,}`)
 )
