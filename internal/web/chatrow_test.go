@@ -23,16 +23,18 @@ const itemsOf = (pane) => all(menuOf(pane), (n) => n.props.role === 'menuitem');
 `
 }
 
-// One row stands above the messages, the same in Tasks and full screen:
+// One row stands above the messages, the same in Tasks and full screen but
+// for the context, which full screen shows under it (chatbar_test.go):
 // the copy (one runs, or one is chosen) or the member, its task and stage or
-// its state, the model, the context, More and full screen. A second row
+// its state, the model, the context, More and full screen. Another row
 // shows only for several copies, none, a hold or another model.
 func TestAMembersChatHasOneCalmRow(t *testing.T) {
 	js := chatRowJS(t) + `
 const hold = { wait: 'Held: 1 is the highest.', kind: 'highest' };
 const line = (what, mem) => {
-  const [a, b] = [false, true].map((full) => rows(draw(mem, full)).map(text).join(' / '));
-  console.log(what + ': ' + a + (a === b ? '' : ' BUT FULL ' + b));
+  const [a, b] = [false, true].map((full) => rows(draw(mem, full)).filter((r) => r.props.class !== 'ctx-row').map(text).join(' / '));
+  const want = a.replace(' · 12k of 1M', '');
+  console.log(what + ': ' + a + (b === want ? '' : ' BUT FULL ' + b));
 };
 line('lead', LEAD);
 line('lead at work', Object.assign({}, LEAD, { status: 'working', working: 1, copies: [{ name: 'lead', displayName: 'Lead', status: 'working' }] }));

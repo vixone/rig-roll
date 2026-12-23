@@ -17,7 +17,7 @@ func boardJS(t *testing.T) string {
 	}
 	code := strings.Join(consts, "\n") + "\n"
 	for _, name := range []string{"ageText", "pastLate", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "needPills", "boardCard", "boardLane", "boardLanes", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton",
-		"panelTask", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "moreMenu", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor"} {
+		"panelTask", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "moreMenu", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor", "ctxActs"} {
 		code += fn(t, src, name)
 	}
 	return treeJS + code + `

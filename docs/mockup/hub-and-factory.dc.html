@@ -508,12 +508,12 @@ Models
 
 <sc-if value="{{ effChat }}" hint-placeholder-val="{{ true }}">
 <aside class="pane" style="flex: {{ chatFlex }}; max-width: {{ chatMax }}; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: #0E131D">
-<!-- One calm row above the messages, in Tasks and full screen (T-169), drawn by the same code as the second row of the Board's panel: the colour dot; the name (the copy when one runs or one is chosen below, else the member); the task and stage ("T-105 build"), else working, idle or ended; the short model and the context as one quiet line (amber, then red, as the fresh start nears); More (⋯); full screen. In a narrow row the model is cut first, never the context. -->
+<!-- One calm row above the messages, in Tasks and full screen (T-169), drawn by the same code as the second row of the Board's panel: the colour dot; the name (the copy when one runs or one is chosen below, else the member); the task and stage ("T-105 build"), else working, idle or ended; the short model and the context as one quiet line (amber, then red, as the fresh start nears); More (⋯); full screen. In a narrow row the model is cut first, never the context. Full screen leaves the context out of this row and draws the context row under it (T-170). -->
 <div style="position: relative; display: flex; align-items: center; gap: 6px; padding: 6px {{ chatPad }}; border-bottom: 1px solid #232C3D; background: #101622; font-size: 13px">
 <span style="flex: none; width: 9px; height: 9px; border-radius: 3px; background: {{ roleColor }}"></span>
 <span style="font-weight: 600; white-space: nowrap">{{ memberName }}</span>
 <span style="color: {{ rowStateColor }}; white-space: nowrap">{{ rowState }}</span>
-<span style="flex: 1 1 0; display: flex; white-space: pre; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #6B778C"><span style="flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right">{{ memberModel }}</span><span style="flex: none"> · 12k of 1M</span></span>
+<span style="flex: 1 1 0; display: flex; white-space: pre; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #6B778C"><span style="flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right">{{ memberModel }}</span><sc-if value="{{ rowCtx }}" hint-placeholder-val="{{ true }}"><span style="flex: none"> · 12k of 1M</span></sc-if></span>
 <button class="hv" onClick="{{ toggleMore }}" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="{{ moreOpen }}" style="flex: none; width: 32px; height: 32px; padding: 0; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-size: 16px; line-height: 1; color: #C3CCDA">⋯</button>
 <!-- Full screen from the chat itself (T-90): Tasks → Chat, Chat → Tasks; the same view as the switch. -->
 <button class="hv" onClick="{{ toggleFull }}" title="{{ fullWord }}" aria-label="{{ fullWord }}" aria-pressed="{{ chatFull }}" style="flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2B3548; background: {{ fullBtnBg }}">
@@ -534,6 +534,22 @@ Models
 </div>
 </sc-if>
 </div>
+<!-- Full screen only (T-170), within the 1000px column: the thin context bar with its mark where the fresh start comes, then the numbers, Compact and Fresh start (the More menu's: the same copy, greyed at the same times with the same reason). Bar and numbers turn amber, then red, as the fresh start nears. With no figures yet the row keeps its height: an empty bar and "No context figures yet". -->
+<sc-if value="{{ chatFull }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 6px {{ chatPad }} 4px; border-bottom: 1px solid #232C3D">
+<div role="img" aria-label="Context 12k of 1M tokens; fresh start at 175k" style="position: relative; height: 3px; border-radius: 999px; background: #1C2433; overflow: hidden">
+<div style="height: 100%; width: 1%; background: #4ADE80"></div>
+<div style="position: absolute; top: 0; bottom: 0; width: 1px; left: 17.5%; background: #5B6678"></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px">
+<span style="flex: 1 1 auto; min-width: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA">12k / 1M · fresh start at 175k</span>
+<span style="display: flex; gap: 4px; margin-left: auto">
+<button class="hv" style="height: 22px; padding: 0 6px; border: none; border-radius: 5px; background: transparent; font-size: 11px; color: #9AA6BA; white-space: nowrap">Compact</button>
+<button class="hv" style="height: 22px; padding: 0 6px; border: none; border-radius: 5px; background: transparent; font-size: 11px; color: #9AA6BA; white-space: nowrap">Fresh start</button>
+</span>
+</div>
+</div>
+</sc-if>
 <!-- The second row shows only when it has something to say: the chips when two or more copies run (drawn here), one short line while work is held for the seat (amber, red when failing), the line for a member running on another model, or, with no copy running, "No copy runs now. One starts when work comes for Builder." With one copy and none of these there is no second row. Not on the Lead. -->
 <sc-if value="{{ showScale }}" hint-placeholder-val="{{ true }}">
 <div aria-label="Copies of {{ memberName }}" style="display: flex; flex-direction: column; gap: 4px; padding: 6px {{ chatPad }}; border-bottom: 1px solid #232C3D">
@@ -1934,7 +1950,7 @@ scaleHint: fac.fresh ? 'rig-roll starts and stops copies of Builder and Reviewer
 scaleBorder: fac.fresh ? 'rgba(74,222,128,.5)' : 'rgba(251,191,36,.5)', scaleColor: fac.fresh ? '#4ADE80' : '#FCD34D', scaleBg: fac.fresh ? 'rgba(74,222,128,.12)' : 'rgba(251,191,36,.12)',
 heldShown: !fac.fresh, heldText: '1 task held. Waiting for Reviewer: the team is at its cap of 6 copies. Raise it in Factory config, or it goes on when a copy is free.',
 spend: fac.fresh ? '$0.00' : '$1.84',
-effList: !full && !board, showCentre: !full && !board, effChat: !board, chatFull: full,
+effList: !full && !board, showCentre: !full && !board, effChat: !board, chatFull: full, rowCtx: !full,
 scaleShown: !fac.fresh, waitShown: !fac.fresh,
 tasksOn: !full && !board, chatOn: full, boardOn: board,
 boardBg: board ? '#1F2A3D' : 'transparent', boardColor: board ? '#E6EBF4' : '#9AA6BA', boardWeight: board ? '600' : '400',
