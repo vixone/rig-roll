@@ -31,8 +31,9 @@ const NotesInPrompt = 8000
 // stubLen is how much of a note that is not in full the prompt shows.
 const stubLen = 90
 
-// AddNoteWith keeps a note with an end, a rule the member proposes, or both
-// left out a plain note. until is the task whose merge ends the note.
+// AddNoteWith keeps a member's own note: one with an end, a rule it
+// proposes, or both left out a plain note. until is the task whose merge
+// ends the note. The member has it in its session, so its Pi goes on as it is.
 func (f *Factory) AddNoteWith(member, text, until string, propose bool) (Note, error) {
 	until = strings.ToUpper(strings.TrimSpace(until))
 	if until != "" {
@@ -50,13 +51,13 @@ func (f *Factory) AddNoteWith(member, text, until string, propose bool) (Note, e
 			return Note{}, err
 		}
 	}
-	return f.addNote(member, Note{Text: text, Until: until, Proposed: propose})
+	return f.addNote(member, Note{Text: text, Until: until, Proposed: propose}, false)
 }
 
 // AddRule keeps a rule for a member: the owner's own words, in every
 // prompt in full.
 func (f *Factory) AddRule(member, text string) (Note, error) {
-	return f.addNote(member, Note{Text: text, Rule: true})
+	return f.addNote(member, Note{Text: text, Rule: true}, true)
 }
 
 // RuleNote makes one of a member's notes a rule, or a plain note again.
@@ -129,7 +130,8 @@ func noteMark(n Note) string {
 // notesEnded ends the notes that waited for a task, in every member's
 // notes: a merged task takes its notes with it; a task that ended any
 // other way leaves them as plain notes, since what they worked around is
-// still there. The Lead is told at the start of its next turn.
+// still there. The Lead is told at the start of its next turn. No Pi starts
+// again for it.
 func (f *Factory) notesEnded(task string) {
 	if f.isClosed() {
 		return
@@ -176,7 +178,6 @@ func (f *Factory) notesEnded(task string) {
 			f.saveState()
 			f.mu.Unlock()
 		}
-		f.restartWhenIdle(member)
 	}
 	f.changed()
 }
@@ -279,8 +280,9 @@ func writeNotes(b *strings.Builder, ns []Note) {
 	}
 }
 
-// addNote writes a new note with the next id.
-func (f *Factory) addNote(member string, note Note) (Note, error) {
+// addNote writes a new note with the next id; restart has the member's Pi
+// start again with it.
+func (f *Factory) addNote(member string, note Note, restart bool) (Note, error) {
 	note.Text = strings.TrimSpace(note.Text)
 	if note.Text == "" {
 		return Note{}, errors.New("The note is empty.")
@@ -318,6 +320,8 @@ func (f *Factory) addNote(member string, note Note) (Note, error) {
 		said = "Kept a note until " + note.Until + " is merged (" + note.ID + "): "
 	}
 	f.emit(Event{Kind: "note", Member: member, Text: said + clip(note.Text, 300)})
-	f.restartWhenIdle(member)
+	if restart {
+		f.restartWhenIdle(member)
+	}
 	return note, nil
 }

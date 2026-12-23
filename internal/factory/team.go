@@ -53,13 +53,25 @@ func (f *Factory) Notes(member string) []Note {
 	return ns
 }
 
-// AddNote keeps a plain note for a member.
+// AddNote keeps a plain note someone else (the owner or the Lead) gives a
+// member, which has it before its next request.
 func (f *Factory) AddNote(member, text string) (Note, error) {
-	return f.addNote(member, Note{Text: text})
+	return f.addNote(member, Note{Text: text}, true)
 }
 
-// RemoveNote drops one of a member's notes.
+// RemoveNote drops one of a member's notes for someone else, the owner or
+// the Lead: it is out of the member's prompt before its next request.
 func (f *Factory) RemoveNote(member, id string) error {
+	return f.removeNote(member, id, true)
+}
+
+// RemoveOwnNote drops a note the member removes itself. It knows that from
+// its session, so its Pi goes on as it is.
+func (f *Factory) RemoveOwnNote(member, id string) error {
+	return f.removeNote(member, id, false)
+}
+
+func (f *Factory) removeNote(member, id string, restart bool) error {
 	f.notesMu.Lock()
 	defer f.notesMu.Unlock()
 	ns := f.Notes(member)
@@ -78,13 +90,16 @@ func (f *Factory) RemoveNote(member, id string) error {
 	if err := store.WriteJSON(f.notesPath(member), out); err != nil {
 		return err
 	}
-	f.restartWhenIdle(member)
+	if restart {
+		f.restartWhenIdle(member)
+	}
 	f.changed()
 	return nil
 }
 
 // restartWhenIdle has a member's Pi start again with a fresh composed prompt
-// before its next request; its session continues.
+// before its next request; its session continues. The whole prompt then goes
+// into the session once more, so a note the member knows of restarts nothing.
 func (f *Factory) restartWhenIdle(member string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
