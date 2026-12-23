@@ -4480,7 +4480,7 @@ function anHints(c) {
 }
 // anConvs is the seat's conversations, the one used last first.
 function anConvs(list) {
-  const A = an(), hand = anHand(), mx = Math.max(hand, 1, ...list.map((x) => x.peak || 0)), shown = A.more.convs ? list : list.slice(0, 40);
+  const A = an(), hand = anHand(), most = Math.max(hand, 1, ...list.map((x) => x.peak || 0)), shown = A.more.convs ? list : list.slice(0, 40);
   return h('div', { class: 'an-card an-convs', id: 'an-convs' },
     h('div', { style: 'padding: 6px 10px; font-size: 12px; color: #9AA6BA' }, list.length + (list.length === 1 ? ' conversation' : ' conversations, newest first')),
     shown.map((x) => h('button', { class: 'an-conv', 'aria-current': String(x.id === A.conv), onclick: () => { if (x.id !== A.conv) anGo(A.seat, x.id); } },
@@ -4489,7 +4489,7 @@ function anConvs(list) {
         h('b', { class: 'mono', style: 'font-size: 13px; font-weight: 600' }, anConvName(x)), h('span', { style: 'flex: 1' }), h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, anMoney(x.cost))),
       x.title ? h('div', { class: 'ellip', style: 'font-size: 13px; color: #C3CCDA' }, x.title) : null,
       h('div', { style: 'font-size: 12px; color: #9AA6BA' }, anSpan(x.from, x.to) + (x.copy ? ' · ' + x.copy : '')),
-      h('div', { class: 'an-track', title: 'The most its context held: ' + anTk(x.peak || 0) }, h('i', { style: 'width: ' + Math.min(100, (x.peak || 0) / mx * 100) + '%' + (hand && x.peak >= hand ? '; background: #FBBF24' : '') })))),
+      h('div', { class: 'an-track', title: 'The most its context held: ' + anTk(x.peak || 0) }, h('i', { style: 'width: ' + Math.min(100, (x.peak || 0) / most * 100) + '%' + (hand && x.peak >= hand ? '; background: #FBBF24' : '') })))),
     list.length > 40 && !A.more.convs ? h('button', { class: 'an-time', onclick: () => { A.more.convs = true; render(); }, style: 'margin: 6px 10px; font-size: 13px' }, 'Show all ' + list.length) : null);
 }
 // anSeat is one seat: its conversations at the left, the chosen one at the
