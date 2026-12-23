@@ -833,7 +833,7 @@ func TestI22ACopyIsLetGoWhenItsTaskMovesOn(t *testing.T) {
 	f.mu.Lock()
 	f.busy["builder-1"] = id
 	f.mu.Unlock()
-	owned, err := f.owns("")
+	owned, _, err := f.owns("")
 	if err != nil || len(owned[id].Copies) != 1 {
 		t.Fatalf("owns names %v (%v)", owned[id].Copies, err)
 	}
@@ -1058,7 +1058,7 @@ func TestOwnsNamesEverythingOfATask(t *testing.T) {
 	f.st.LeadQueue = []*LeadTurn{{ID: "L-5", Task: id, Kind: "note"}}
 	f.busy["builder-1"] = id
 	f.mu.Unlock()
-	all, err := f.owns("")
+	all, _, err := f.owns("")
 	if err != nil {
 		t.Fatal(err)
 	}
