@@ -597,25 +597,37 @@ export default function (pi: any) {
 				return text(await call("testhub", p));
 			},
 		});
+		// One call's fields; a steps call takes a list of them.
+		const one = {
+			url: opt("open, goto: an address of the test hub"),
+			target: opt("an element ref from the snapshot, e.g. e15, or a selector"),
+			text: opt("fill, select, type: the text"),
+			key: opt("press: the key"),
+			name: opt("screenshot: a file name without .png, e.g. settings-window"),
+			code: opt("eval: a function that reads the page"),
+			width: int("resize: width in pixels"),
+			height: int("resize: height in pixels"),
+			full: { type: "boolean", description: "screenshot: the whole page, not only what shows" },
+		};
+		const actions = "open, goto, snapshot, click, fill, type, press, hover, select, check, uncheck, screenshot, eval, resize, reload, back, console or close";
 		registerTool({
 			name: "browser",
 			label: "Browser",
 			description:
-				"A browser on your test hub's page (Playwright, no window, a fresh profile). It opens only the test hub and addresses on this computer the owner allowed. Actions: open (url optional: the test hub), goto (url), snapshot (the page as text with element refs such as e15), click, hover, check, uncheck (target: a ref or a selector), fill and select (target, text), type (text), press (key, e.g. Enter, Escape), screenshot (name; target for one element; full for the whole page), eval (code: a function that reads the page, e.g. () => document.title), resize (width, height), reload, back, console, close. A screenshot is saved in your task's folder and comes back in the answer as a picture: look at it.",
+				'A browser on your test hub\'s page (Playwright, no window, a fresh profile). It opens only the test hub and addresses on this computer the owner allowed. Actions: open (url optional: the test hub), goto (url), snapshot (the page as text with element refs such as e15), click, hover, check, uncheck (target: a ref or a selector), fill and select (target, text), type (text), press (key, e.g. Enter, Escape), screenshot (name; target for one element; full for the whole page), eval (code: a function that reads the page, e.g. () => document.title), resize (width, height), reload, back, console, close, steps (a list of these calls, at most 30, run in order in one call). A screenshot waits until the page has drawn, is saved in your task\'s folder and, asked for alone, comes back as a picture: look at it. For a set of screenshots use steps: it answers a line per step with each screenshot\'s path and no pictures, so open those you want with read; the first failing step ends it. Example, two sizes and two states: {"action":"steps","steps":[{"action":"resize","width":1440,"height":900},{"action":"screenshot","name":"list-1440"},{"action":"resize","width":400,"height":900},{"action":"screenshot","name":"list-400"},{"action":"click","target":"e15"},{"action":"screenshot","name":"open-400"},{"action":"resize","width":1440,"height":900},{"action":"screenshot","name":"open-1440"}]}',
 			promptSnippet: "Click through the test hub's page and take screenshots",
+			// Calls sent in one block run in the order sent, not side by side.
+			executionMode: "sequential",
 			parameters: {
 				type: "object",
 				properties: {
-					action: str("open, goto, snapshot, click, fill, type, press, hover, select, check, uncheck, screenshot, eval, resize, reload, back, console or close"),
-					url: opt("open, goto: an address of the test hub"),
-					target: opt("an element ref from the snapshot, e.g. e15, or a selector"),
-					text: opt("fill, select, type: the text"),
-					key: opt("press: the key"),
-					name: opt("screenshot: a file name without .png, e.g. settings-window"),
-					code: opt("eval: a function that reads the page"),
-					width: int("resize: width in pixels"),
-					height: int("resize: height in pixels"),
-					full: { type: "boolean", description: "screenshot: the whole page, not only what shows" },
+					action: str(actions + ", or steps"),
+					...one,
+					steps: {
+						type: "array",
+						description: "steps: the calls to run in order, at most 30",
+						items: { type: "object", properties: { action: str(actions), ...one }, required: ["action"] },
+					},
 				},
 				required: ["action"],
 			},
