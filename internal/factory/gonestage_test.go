@@ -364,3 +364,95 @@ func TestAGoneStageIsToldOnReload(t *testing.T) {
 		t.Errorf("in %s", it.Lane)
 	}
 }
+
+// A run the owner said No to needs no stage: its end is reached as before.
+func TestAGoneStageOfADeclinedTask(t *testing.T) {
+	for _, step := range []string{"gates", "route"} {
+		f, id := goneTask(t, goneAfter, func(f *Factory, it *Item) {
+			it.Run.Declined = true
+			f.advance(it, step, "build")
+		})
+		for i := 0; i < 2 && item(t, f, id).Run.Step != "report"; i++ {
+			stepOn(t, f, id)
+		}
+		if it := item(t, f, id); it.Run.Step != "report" || !it.Run.Declined {
+			t.Errorf("%s: at %s, declined %v", step, it.Run.Step, it.Run.Declined)
+		}
+		f.Close()
+	}
+}
+
+// A stage taken out while its task waits, for an answer, a free copy or
+// rig-roll's check, gets no turn: the task starts again as it said.
+func TestAStageGoneDuringItsWait(t *testing.T) {
+	for _, c := range []struct {
+		name, role, words string
+		set               func(f *Factory, it *Item)
+		end               func(f *Factory) error
+	}{
+		{"answer", "implement", "Waiting for your answer on D-90.", func(f *Factory, it *Item) {
+			it.Run.Asking = true
+			it.Decisions = append(it.Decisions, &Decision{ID: "D-90", Kind: "ask", From: "builder", Stage: "build", Question: "Which name?"})
+		}, func(f *Factory) error { return f.Answer("D-90", "other", "Blue") }},
+		{"copy", "implement", "Waiting for ", func(f *Factory, it *Item) {
+			f.busy[f.member("builder").Copy] = "T-99"
+		}, func(f *Factory) error {
+			f.mu.Lock()
+			f.releaseTask("T-99")
+			f.mu.Unlock()
+			return nil
+		}},
+		{"check", "review", "rig-roll is checking the work", func(f *Factory, it *Item) {
+			f.st.Config.Check = "sleep 2"
+		}, func(f *Factory) error { return nil }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f, dir := held(t, goneBefore, "analyst:spec", "builder:"+c.role, "reviewer:review")
+			id := newTask(f, "Wait")
+			hand(t, f, id, LaneBuilding, HandMove{})
+			f.mu.Lock()
+			it := f.items[id]
+			it.Run.Handover = "The plan."
+			f.keepHandover(it, "understand", "analyst", "The plan.")
+			c.set(f, it)
+			f.mu.Unlock()
+			type out struct {
+				ok  bool
+				err error
+			}
+			done := make(chan out, 1)
+			go func() {
+				ok, err := f.step(id)
+				done <- out{ok, err}
+			}()
+			waitFor(t, c.words, func() bool { return strings.HasPrefix(item(t, f, id).Summary, c.words) })
+			setBlueprint(t, dir, goneAfter)
+			if c.name == "copy" { // its worker goes too
+				os.RemoveAll(filepath.Join(DefDir(dir), "workers", "builder"))
+			}
+			if err := f.Reload(); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.end(f); err != nil {
+				t.Fatal(err)
+			}
+			if o := <-done; !o.ok || o.err != nil {
+				t.Fatalf("the step: %v %v", o.ok, o.err)
+			}
+			if r := item(t, f, id).Run; r.Stage != "build" || r.Step != "work" || r.WorkItem != "" || r.Visits["build"] != 0 {
+				t.Errorf("the gone stage got a turn: at %s %q, work item %q, visits %v", r.Step, r.Stage, r.WorkItem, r.Visits)
+			}
+			stepOn(t, f, id)
+			stepOn(t, f, id)
+			it = atFirst(t, f, id)
+			if c.name == "answer" && !strings.Contains(strings.Join(it.Run.Notes, "\n"), `("Which name?"): Blue`) {
+				t.Errorf("the answer is lost: %q", it.Run.Notes)
+			}
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if len(f.busy) > 0 {
+				t.Errorf("held: %v", f.busy)
+			}
+		})
+	}
+}

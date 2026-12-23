@@ -688,6 +688,12 @@ func (f *Factory) step(id string) (bool, error) {
 				return true, nil
 			}
 		}
+		if f.goneStage(it) {
+			// It left the team during the check or the wait: the next step
+			// takes the task on (gone.go).
+			f.mu.Unlock()
+			return true, nil
+		}
 		counted := !r.Fresh && !asking
 		if counted {
 			r.Visits[stage.Name]++
@@ -711,6 +717,14 @@ func (f *Factory) step(id string) (bool, error) {
 			held, err = f.takeMember(it, stage)
 		}
 		waited := time.Since(asked).Round(time.Second).Seconds()
+		if f.goneStage(it) {
+			// It left the team during the wait for a copy.
+			if counted {
+				r.Visits[stage.Name]--
+			}
+			f.mu.Unlock()
+			return true, nil
+		}
 		if err == errDrain {
 			if counted {
 				r.Visits[stage.Name]--
