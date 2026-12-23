@@ -10,8 +10,16 @@ import (
 	"strings"
 )
 
-// Root is the top folder of the repository dir is in, or "".
+// Root is the top folder of the repository dir is in, as git names it with
+// symbolic links followed, or "".
 func Root(dir string) string {
+	if _, ok := placeOf(dir); ok {
+		if abs, err := filepath.Abs(dir); err == nil {
+			if root, err := filepath.EvalSymlinks(abs); err == nil {
+				return root
+			}
+		}
+	}
 	out, err := git(dir, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return ""
@@ -29,16 +37,7 @@ type Checkout struct {
 // Look reads the checkout of project and changes nothing: not even git's
 // index is refreshed. The files under the folder skip are left out.
 func Look(project, skip string) (Checkout, error) {
-	// The top folder as git names it, with symbolic links followed.
-	root := ""
-	if _, ok := placeOf(project); ok {
-		if abs, err := filepath.Abs(project); err == nil {
-			root, _ = filepath.EvalSymlinks(abs)
-		}
-	}
-	if root == "" {
-		root = Root(project)
-	}
+	root := Root(project)
 	c := Checkout{Files: map[string]string{}}
 	out, err := git(project, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
 	if err != nil {

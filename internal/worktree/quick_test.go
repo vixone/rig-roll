@@ -16,6 +16,7 @@ import (
 func answers(project, dir string, names []string) map[string]string {
 	a := map[string]string{
 		"IsRepo":        fmt.Sprint(IsRepo(dir)),
+		"Root":          Root(dir),
 		"CheckoutError": fmt.Sprint(CheckoutError(dir) == nil),
 		"isWorktreeOf":  fmt.Sprint(isWorktreeOf(project, dir)),
 		"onBranch":      onBranch(dir),
