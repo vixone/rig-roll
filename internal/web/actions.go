@@ -38,6 +38,8 @@ import (
 //   - Yes on a merge card (card.merge): a merge changes the owner's
 //     checkout. This is a setting only; the Lead's team_card answer checks
 //     it.
+//   - Giving a member a skill from the internet (skill.propose), always: it
+//     is text from strangers that the member acts on.
 //   - The list of what the Lead may do without asking (settings.lead_free),
 //     always.
 //
@@ -77,6 +79,9 @@ type action struct {
 	// present tense ("update the team's definition from factory/"); every
 	// action that can ask has one. did stays the past-tense activity line.
 	want func(c *actCtx) string
+	// before runs before the owner is asked. It gives lines for the approve
+	// card and the call the card keeps in place of the Lead's own.
+	before func(c *actCtx) (evidence []string, args string, err error)
 }
 
 func (a *action) key() string {
@@ -105,6 +110,7 @@ type actArgs struct {
 	Ask                                     *bool
 	Limit                                   int
 	Period                                  string
+	Address, Path, Commit, Hash             string
 }
 
 // actCtx is one call of an action.
@@ -637,7 +643,12 @@ func init() {
 				if err := c.needTarget(); err != nil {
 					return "", err
 				}
-				n, err := c.f.AddNote(c.f.RoleOf(c.target()), c.a.Text)
+				role := c.f.RoleOf(c.target())
+				add := c.f.AddNote
+				if role == c.lead() { // the Lead's own note
+					add = func(m, text string) (factory.Note, error) { return c.f.AddNoteWith(m, text, "", false) }
+				}
+				n, err := add(role, c.a.Text)
 				if err != nil {
 					return "", err
 				}
@@ -649,12 +660,20 @@ func init() {
 				if err := c.needTarget(); err != nil {
 					return "", err
 				}
-				if err := c.f.RemoveNote(c.f.RoleOf(c.target()), c.a.ID); err != nil {
+				role := c.f.RoleOf(c.target())
+				remove := c.f.RemoveNote
+				if role == c.lead() { // the Lead's own note
+					remove = c.f.RemoveOwnNote
+				}
+				if err := remove(role, c.a.ID); err != nil {
 					return "", err
 				}
 				return "Removed " + c.a.ID + " from " + c.name() + "'s notes.", nil
 			},
 			did: func(c *actCtx) string { return "removed " + c.a.ID + " from " + c.name() + "'s notes" }},
+
+		// --- skills from the internet (skills.go) ---
+		skillPropose,
 
 		// --- what the owner sees ---
 		{Name: "team.read", Tool: "team_read", Read: true, Say: "see the team as the owner does: seats and copies, tasks, cards, holds, spend, results, flow, settings",
@@ -663,6 +682,8 @@ func init() {
 		// --- page routes with no Lead tool ---
 		{Name: "page.rule_add", Route: "POST /api/f/{id}/members/{m}/rules", Why: "A rule is the owner's own voice in every session; a member proposes one with note_add, rule true, and the owner makes it a rule."},
 		{Name: "page.rule_set", Route: "POST /api/f/{id}/members/{m}/notes/{n}/rule", Why: "Only the owner makes a note a rule, or a plain note again."},
+		{Name: "page.skill_look", Route: "POST /api/f/{id}/skills/preview", Why: "It shows the owner a skill before he adds it, and changes nothing. skill_propose reads the skill the same way and puts it to him on a card."},
+		{Name: "page.skill_remove", Route: "DELETE /api/f/{id}/members/{m}/skills/{name}", Why: "The owner added the skill, so he takes it away; the Lead switches it off with team_seat set, toolsOff skill:<name>."},
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer, which the owner picks on the hub; it is not a change to this team."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},
@@ -757,18 +778,25 @@ func (s *Server) leadAct(f *factory.Factory, caller, tool string, raw []byte) (s
 		return "", fmt.Errorf("You are the Lead: you cannot %s.", a.self)
 	}
 	if a.Ask != "" && (a.Always || !f.LeadMay(a.key())) {
+		args, facts := string(raw), []string(nil)
+		if a.before != nil {
+			var err error
+			if facts, args, err = a.before(c); err != nil {
+				return "", err
+			}
+		}
 		q := a.Say
 		if a.want != nil {
 			q = a.want(c)
 		}
-		ev := []string{"Why it asks you: " + a.Ask}
+		ev := append([]string{"Why it asks you: " + a.Ask}, facts...)
 		if a.Name == "settings.def_update" {
 			ev = append(ev, defEvidence(c)...)
 		}
 		if !a.Always {
 			ev = append(ev, "To let the Lead do this without asking, turn on \""+capital(askByKey(a.key()).Say)+"\" under \"The Lead may do without asking\" in Settings.")
 		}
-		return f.AskApproval(a.Name, q, c.reason(), string(raw), ev)
+		return f.AskApproval(a.Name, q, c.reason(), args, ev)
 	}
 	return s.runAction(c, a)
 }
@@ -1198,8 +1226,8 @@ func shortTasks(f *factory.Factory) map[string]any {
 
 // teamRead is the team as the owner's page shows it at a glance, for the
 // Lead: every part short. member with what team gives one seat in full,
-// limit more Scaling lines or results rows; period the Flow page's
-// period (today, 7d or all) with what flow.
+// limit more Scaling lines or results rows; period the Analytics
+// page's period (today, 7d or all) with what flow or usage.
 func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, period string) (string, error) {
 	what = strings.ToLower(strings.TrimSpace(what))
 	if what == "" && member != "" {
@@ -1259,6 +1287,12 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 	if what == "flow" {
 		out["flow"] = f.Flow(period)
 	}
+	// What was spent, by seat, day, task and tool, of the Analytics page.
+	if what == "usage" {
+		p := f.Analytics(period, "")
+		p.Flow, p.Tools = nil, p.Tools[:min(15, len(p.Tools))]
+		out["usage"] = p
+	}
 	if want("actions") {
 		var rows []map[string]string
 		for _, a := range actions {
@@ -1274,7 +1308,7 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 		out["actions"] = rows
 	}
 	if len(out) == 0 {
-		return "", errors.New("what is one of all, team, tasks, cards, scale, money, settings, results, flow, actions.")
+		return "", errors.New("what is one of all, team, tasks, cards, scale, money, settings, results, flow, usage, actions.")
 	}
 	b, err := json.Marshal(out)
 	return string(b), err

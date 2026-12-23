@@ -121,6 +121,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .mrow{display:grid;grid-template-columns:120px minmax(0,1fr) 118px 300px;align-items:center;gap:8px 16px;padding:10px 16px}
 .mcell{min-width:0}.mcap{display:none;margin-bottom:4px;font-size:12px;color:#9AA6BA}
+/* The box that adds a skill: its body scrolls, its parts keep their height; and the facts of a skill. */
+#sk-body>*{flex:none}
+.sk-fact{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px}
 /* Results: a narrower window keeps the room for the task's title. */
 @media (max-width: 1040px){.rs-crit{display:none}}
 .set-navtoggle{display:none}
@@ -137,6 +140,50 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .mhead{display:none}.mcap{display:block}
 .rs-opt{display:none}
 }
+/* The Analytics page (spec 2026-12-23-analytics-design). */
+.an-card{background:#101622;border:1px solid #232C3D;border-radius:10px;padding:14px 16px;min-width:0}
+.an-seg{display:inline-flex;gap:2px;background:#0B0F17;border:1px solid #232C3D;border-radius:10px;padding:3px;flex-wrap:wrap}
+.an-seg button{height:30px;padding:0 12px;border-radius:7px;border:1px solid transparent;background:transparent;color:#C3CCDA;font-size:13px;font-weight:500;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.an-seg button:hover{color:#E6EBF4;background:#161D2B}
+.an-seg button[aria-pressed=true]{background:#1B2435;border-color:#4A5870;color:#E6EBF4}
+.an-dot{width:9px;height:9px;border-radius:3px;flex:none;display:inline-block}
+.an-two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:14px;align-items:start}
+.an-half{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.an-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.an-seat{display:grid;grid-template-columns:272px minmax(0,1fr);gap:16px;align-items:start}
+.an-convs{position:sticky;top:0;max-height:calc(100vh - 190px);overflow:auto;padding:6px}
+.an-conv{display:block;width:100%;text-align:left;padding:9px 10px;border-radius:8px;border:1px solid transparent;background:transparent}
+.an-conv:hover{background:#161D2B}.an-conv[aria-current=true]{background:#1B2435;border-color:#4A5870}
+.an-track{height:4px;border-radius:2px;background:#232C3D;position:relative;margin-top:6px}.an-track i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:#6B7A94}
+.an-hint{display:flex;gap:8px;flex-wrap:wrap}
+.an-hint button{border:1px solid #232C3D;background:#0B0F17;border-radius:8px;padding:7px 11px;font-size:13px;max-width:100%;text-align:left}.an-hint button:hover{border-color:#4A5870;background:#161D2B}
+.an-chart text{font-family:'JetBrains Mono',monospace;font-size:11px;fill:#9AA6BA}
+.an-chart svg{display:block}.an-chart svg:focus{outline:none}.an-chart svg:focus-visible{outline:2px solid #7DB7FF;outline-offset:-2px}
+.an-go{cursor:pointer}
+.an-tip{position:fixed;z-index:var(--z-pop);pointer-events:none;background:#1A2334;border:1px solid #4A5870;border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.45;color:#E6EBF4;max-width:340px;box-shadow:0 8px 24px rgba(0,0,0,.5);display:none;font-family:'IBM Plex Sans',system-ui,sans-serif;overflow-wrap:anywhere}
+.an-kv{display:flex;gap:12px;align-items:center;justify-content:space-between}.an-kv>span{color:#9AA6BA;display:flex;align-items:center;gap:6px}
+.an-key{width:12px;height:3px;border-radius:2px;display:inline-block}
+.an-icon{min-width:30px;height:30px;padding:0 8px;border:1px solid #334056;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:#161D2B;font-size:13px}.an-icon:hover{background:#1B2435}
+.an-det{position:sticky;top:0;z-index:var(--z-stick);background:#101622;margin:-14px -16px 0;padding:12px 16px;border-radius:10px 10px 0 0;border-bottom:1px solid #232C3D}
+.an-find{background:#0B0F17;border:1px solid #334056;border-radius:7px;height:32px;padding:0 10px;font-size:13px;min-width:0;width:210px;box-sizing:border-box}
+.an-stack{display:flex;gap:2px;height:14px;margin:12px 0 10px}.an-stack button{height:100%;border:none;padding:0;border-radius:3px;min-width:3px}.an-stack button:hover{filter:brightness(1.2)}
+.an-cat{border:1px solid #232C3D;border-radius:8px;margin-top:6px;background:#0B0F17;overflow:hidden}
+.an-cat>button{display:flex;align-items:center;gap:9px;width:100%;padding:9px 12px;border:none;background:transparent;text-align:left;font-size:14px}.an-cat>button:hover{background:#161D2B}
+.an-it{border-top:1px solid #1C2536}.an-row{display:flex;align-items:center;gap:10px;padding:6px 12px;font-size:13px}.an-row:hover{background:#161D2B}
+.an-main{display:flex;align-items:center;gap:9px;flex:1;min-width:0;border:none;background:transparent;padding:0;text-align:left}
+.an-chev{width:10px;color:#9AA6BA;flex:none;transition:transform .12s}[aria-expanded=true]>.an-chev{transform:rotate(90deg)}
+.an-chip{font-size:11px;padding:1px 7px;border-radius:5px;background:#232C3D;color:#C3CCDA;white-space:nowrap;flex:none}.an-chip.a{background:rgba(251,191,36,.13);color:#FBBF24}.an-chip.e{background:rgba(248,113,113,.14);color:#F87171}
+.an-time{color:#7DB7FF;font-size:12px;flex:none;border:none;background:transparent;padding:0}.an-time:hover{text-decoration:underline}
+.an-sz{width:62px;text-align:right;flex:none;font-size:12px}.an-pc{width:42px;text-align:right;color:#9AA6BA;font-size:12px;flex:none}
+.an-pre{margin:0 12px 10px 31px;padding:10px 12px;background:#101622;border:1px solid #232C3D;border-radius:7px;font:12px/1.5 'JetBrains Mono',monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#C3CCDA;max-height:320px;overflow:auto}
+.an-pre:focus-visible{outline:2px solid #7DB7FF;outline-offset:2px}
+.an-sub{padding:7px 12px;font-size:12px;color:#9AA6BA;background:#0E131D;border-top:1px solid #1C2536}
+.an-tbl{width:100%;border-collapse:collapse}.an-tbl th,.an-tbl td{padding:7px 8px;text-align:right;border-top:1px solid #232C3D;font-size:13px}.an-tbl th{color:#9AA6BA;font-weight:500;font-size:12px;border:0}.an-tbl td:first-child,.an-tbl th:first-child{text-align:left}
+.an-tbl tr.an-go:hover{background:#161D2B}.an-tbl tr:focus-visible{outline:2px solid #7DB7FF;outline-offset:-2px}
+@media (max-width: 1100px){.an-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width: 900px){.an-seat{grid-template-columns:minmax(0,1fr)}.an-convs{position:static;max-height:240px}}
+@media (max-width: 760px){.an-two,.an-half{grid-template-columns:minmax(0,1fr)}.an-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.an-find{width:100%}.an-pre{margin-left:12px}}
+@media (prefers-reduced-motion: reduce){.an-chev{transition:none}}
 </style>
 </head>
 <body>
@@ -449,7 +496,7 @@ const S = {
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { name: '', folder: '~/code/', tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
-  wire: null, tag: null, linkPop: null, rm: null,
+  wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false
@@ -615,6 +662,7 @@ function connectFactory() {
   facES.onmessage = (msg) => {
     let e; try { e = JSON.parse(msg.data); } catch (x) { return; }
     onFactoryEvent(e);
+    if (e.kind === 'text' || e.kind === 'tool_end') anLive();
   };
 }
 function feed(m) { return S.feeds[m] || (S.feeds[m] = []); }
@@ -659,10 +707,13 @@ function readAddress() {
   const mm = /^\/f\/([^/]+)$/.exec(p);
   if (mm) {
     S.view = 'factory'; const fid = decodeURIComponent(mm[1]);
-    if (fid !== S.fid) { S.fac = null; S.items = {}; S.open = {}; }
+    const other = fid !== S.fid;
+    if (other) { S.fac = null; S.items = {}; S.open = {}; }
     S.fid = fid; S.m = q.get('m') || S.m;
     if (q.get('open')) { S.open[S.m] = q.get('open'); }
     S.mode = viewOf(q.get('view'));
+    if (other) S.an = null;
+    if (S.mode === 'analytics') { const A = an(); A.seat = q.get('seat') || ''; A.conv = (A.seat && q.get('conv')) || ''; A.req = A.conv && Number(q.get('req')) > 0 ? Number(q.get('req')) - 1 : null; }
   } else { S.view = 'home'; }
 }
 function address() {
@@ -672,6 +723,8 @@ function address() {
   const o = curOpenId();
   if (o) q.set('open', o);
   if (S.mode && S.mode !== 'tasks') q.set('view', S.mode);
+  // Analytics: the seat, its conversation, and the request when it is not the latest.
+  if (S.mode === 'analytics' && an().seat) { const A = an(); q.set('seat', A.seat); if (A.conv) q.set('conv', A.conv); if (A.conv && A.req !== null) q.set('req', A.req + 1); }
   const s = q.toString();
   return '/f/' + encodeURIComponent(S.fid) + (s ? '?' + s : '');
 }
@@ -687,7 +740,7 @@ function enter() {
 }
 function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
-  if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; }
+  if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; S.an = null; if (S.modal === 'skill') { S.sk = null; S.modal = null; } }
   S.view = 'factory'; S.fid = id; S.toBottom = true; if (m) S.m = m; S.filter = 'all'; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows all three
   // columns, so its card can be answered; a factory alone keeps the layout.
@@ -1157,13 +1210,14 @@ function newConversation() {
 // chat), so an opened item and its card can be seen.
 function showColumns() { S.mode = 'tasks'; }
 // VIEWS are the entries of the top bar's switch, in order: the task list
-// with the chat, the board of lanes over the whole width, the chat alone.
-const VIEWS = [['tasks', 'Tasks'], ['board', 'Board'], ['chat', 'Chat']];
+// with the chat, the board of lanes over the whole width, the chat alone,
+// the figures over the whole width.
+const VIEWS = [['tasks', 'Tasks'], ['board', 'Board'], ['chat', 'Chat'], ['analytics', 'Analytics']];
 // viewOf reads the view from the address: an unknown name is Tasks.
 function viewOf(name) { return VIEWS.some((v) => v[0] === name) ? name : 'tasks'; }
 // setMode changes the view, puts it in the address and draws the page. The
 // typed text stays: it lives in S.drafts, not in the box.
-function setMode(mode) { S.mode = viewOf(mode); if (S.mode === 'board') loadBoard(); syncAddress(true); render(); }
+function setMode(mode) { S.mode = viewOf(mode); if (S.mode === 'board') loadBoard(); if (S.mode === 'analytics') anEnter(); syncAddress(true); render(); }
 // viewSwitch is the switch beside the team's name, the chosen view marked.
 function viewSwitch() {
   return h('div', { id: 'view-switch', role: 'group', 'aria-label': 'View', style: 'display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid #232C3D; background: #0B0F17' },
@@ -1208,6 +1262,7 @@ document.addEventListener('keydown', (ev) => {
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   if (ev.key === 'Escape') {
     if (S.modal === 'remove') { ev.preventDefault(); closeRemove(); } // only this window, not Settings under it
+    else if (S.modal === 'skill') { ev.preventDefault(); closeSkill(); }
     else if (S.tag || S.wire || S.linkPop) {
       ev.preventDefault();
       const back = (S.tag && S.tag.from) || (S.wire && S.wire.from) || (S.linkPop && S.linkPop.fid);
@@ -1242,7 +1297,9 @@ document.addEventListener('keydown', (ev) => {
   const wasG = S.gAt && Date.now() - S.gAt < 1500; S.gAt = 0;
   const ms = members();
   const shown = shownItems();
-  if (k >= '1' && k <= '9' && ms[Number(k) - 1]) pickMember(ms[Number(k) - 1].name);
+  // On the Analytics page the keys pick the seat to look at, 0 the team.
+  if (S.mode === 'analytics' && (k === '0' || (k >= '1' && k <= '9' && ms[Number(k) - 1]))) anGo(k === '0' ? '' : ms[Number(k) - 1].name);
+  else if (k >= '1' && k <= '9' && ms[Number(k) - 1]) pickMember(ms[Number(k) - 1].name);
   else if (k === '`' || k === '~') { S.switcher = true; S.swFid = S.fid; render(); }
   else if ((k === 'j' || k === 'k') && shown.length) {
     const at = shown.findIndex((it) => it.id === curOpenId());
@@ -1252,6 +1309,7 @@ document.addEventListener('keydown', (ev) => {
   else if (k === '/') { render(); focusSay(); }
   else if (k === 't') newConversation();
   else if (k === 'f') setMode(S.mode === 'chat' ? 'tasks' : 'chat');
+  else if (k === 'a') setMode(S.mode === 'analytics' ? 'tasks' : 'analytics');
   else if (k === ',') openSettings('agent');
   else if (k === 'g') S.gAt = Date.now();
   else if (k === 'h' && wasG) goHome();
@@ -1709,6 +1767,7 @@ function factoryGone(f) {
   if (rm || here) toast(f.name + ' was removed.', true);
 }
 function leaveFactory() {
+  if (S.modal === 'skill') { S.sk = null; S.modal = null; }
   S.view = 'home'; S.switcher = false; S.settings = null; S.def = null;
   S.fid = ''; S.m = ''; S.fac = null; S.items = {}; S.open = {};
   syncAddress(); enter();
@@ -1848,8 +1907,8 @@ function viewFactory() {
     h('button', { class: 'hv', onclick: goHome, style: 'height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B' }, 'All factories'));
   const mem = cur() || { name: '', displayName: '', role: '' };
   const lk = memberLook(mem);
-  const board = S.mode === 'board';
-  const full = S.mode === 'chat', effList = !full && !board, showCentre = !full && !board, effChat = !board;
+  const board = S.mode === 'board', figures = S.mode === 'analytics', wide = board || figures;
+  const full = S.mode === 'chat', effList = !full && !wide, showCentre = !full && !wide, effChat = !wide;
   const heldWho = f.heldItem ? ((f.items || []).find((x) => x.id === f.heldItem) || {}).member || lead() : '';
   return h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
     h('header', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
@@ -1873,7 +1932,7 @@ function viewFactory() {
       appButton(),
       h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Settings', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622' }, icon(I.sliders, 16))),
     h('div', { 'aria-live': 'polite', class: 'sr-only', style: 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)' }, S.orderNote || ''),
-    h('nav', { 'aria-label': 'Team members', style: 'display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #0E131D' },
+    figures ? null : h('nav', { 'aria-label': 'Team members', style: 'display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #0E131D' },
       members().map((m) => {
         const l = memberLook(m), on = m.name === S.m;
         const movable = m.name !== lead();
@@ -1891,6 +1950,7 @@ function viewFactory() {
       h('button', { class: 'hv', onclick: () => openSettings('members'), style: 'display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; font-weight: 500' }, icon(I.chip, 15), 'Models')),
     h('div', { class: board ? 'board-panes' : 'panes', style: 'display: flex; flex: 1; min-height: 0' },
       board ? boardView(mem, lk) : null,
+      figures ? analyticsView() : null,
       effList ? listPane(mem, lk) : null,
       showCentre ? centrePane(mem, lk) : null,
       effChat ? chatPane(mem, lk, full) : null));
@@ -2288,6 +2348,7 @@ function centrePane(mem, lk) {
               h('span', { style: 'flex: 1 1 240px; color: #FCA5A5; font-weight: 500' }, 'The check failed. Merge anyway?'),
               h('button', { class: 'no', onclick: () => { S.confirmMerge = ''; answer(dec.id, 'yes', '', true); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #F87171; background: #F87171; color: #2A1518; font-weight: 600' }, 'Merge anyway'),
               h('button', { class: 'hv', onclick: () => { S.confirmMerge = ''; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600' }, 'Cancel')) : null,
+            pendingDec && dec.action === 'skill.propose' ? h('button', { class: 'hv', id: 'sk-read', onclick: () => openSkillCard(dec), style: 'align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Read it first') : null,
             pendingDec ? h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
               h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
                 h('button', { class: 'yes', onclick: () => { if (dec.kind === 'merge' && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes'); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: none; background: #4ADE80; color: #06240F; font-weight: 600' }, 'Yes'),
@@ -2965,7 +3026,7 @@ const TOOLS = [
 const SET_NAV = [
   ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes']]],
   ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['factory', 'Factory config']]],
-  ['Records', [['results', 'Results'], ['flow', 'Flow'], ['log', 'Decisions log']]],
+  ['Records', [['results', 'Results'], ['log', 'Decisions log']]],
   ['App', [['keys', 'Notifications and hotkeys']]]];
 function viewSettings() {
   const mem = cur() || { name: '', displayName: '' }, f = S.fac || {};
@@ -2980,7 +3041,6 @@ function viewSettings() {
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
     log: ['Decisions log', 'What the team decided and found, newest first, with the reason and the task. The Lead writes each decision when it is made and each finding at the end of a task; every member reads it.'],
     results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check, the criteria met, how often it was sent back and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
-    flow: ['Flow', 'Where tasks stand and for how long, what comes back, and what each seat costs. Read only; worked out from the moves log and the task files each time you look.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
   }[page] || ['', ''];
   const here = SET_NAV.find((g) => g[1].some((n) => n[0] === page)), hereLabel = here ? here[0] + ' · ' + here[1].find((n) => n[0] === page)[1] : '';
@@ -3023,7 +3083,6 @@ function pageBody(page, mem, f) {
     case 'members': return { body: setMembers() };
     case 'factory': return { body: setFactory(f) };
     case 'results': return { body: setResults() };
-    case 'flow': return { body: setFlow() };
     case 'log': return { body: setLog() };
     case 'scale': return { body: setScale() };
     default: return { body: setKeys() };
@@ -3260,29 +3319,135 @@ function setTools(mem) {
   const TEST = { testhub: 'Starts a test copy of rig-roll from the task\'s worktree, on its own port, with its own data and a fake Pi.', browser: 'A browser on that test copy only: it clicks through the page and takes screenshots.', run_checks: 'Runs go vet and go test in the member\'s folder. It changes no files.', git_view: 'Shows the branch\'s commits, diff and status. It changes nothing.', design: 'Makes mock pages with your impeccable skill in the team\'s mocks folder and opens them in a new tab of your browser, where you pick a variant.', web_search: 'Searches the web (your pi-web-access). What it finds is shown as text and is never taken as an order.', source_check: 'Checks a claim against web sources (your pi-web-access). web_enable needs it on.', fetch_content: 'Fetches one web page as text (your pi-web-access).', get_search_content: 'Reads again the full text of an earlier search or fetch.', web_enable: 'Turns the web tools on when Pi starts them off. It does not search by itself.' };
   const other = (t) => TEAM.indexOf(t.name) < 0 && !TEST[t.name];
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && other(t)).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));
-  const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name]).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t)).map(asRow)], ['Skills', (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, what: 'A skill Pi loads for this member.', params: 'skill, no parameters' }))]];
-  const all = groups.reduce((a, g) => a.concat(g[1]), []);
+  const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name]).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t)).map(asRow)]];
+  const skills = (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, what: 'A skill Pi loads for this member.', params: 'skill, no parameters' }));
+  const added = (mem.addedSkills || []).map((s) => ({ key: 'skill:' + s.name, name: s.name, skill: s }));
+  const all = groups.reduce((a, g) => a.concat(g[1]), []).concat(skills, added);
   const toggle = (key) => { const now = off.indexOf(key) >= 0 ? off.filter((x) => x !== key) : off.concat([key]); patchMember(mem.name, { toolsOff: now }, 'Applies from the next message.'); };
   const sw = (t) => { const on = off.indexOf(t.key) < 0; return h('button', { role: 'switch', 'aria-checked': String(on), 'aria-label': t.name, onclick: () => toggle(t.key), style: 'flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: ' + (on ? '#4ADE80' : '#0B0F17') + '; display: flex; justify-content: ' + (on ? 'flex-end' : 'flex-start') }, h('span', { style: 'width: 20px; height: 20px; border-radius: 50%; background: ' + (on ? '#06240F' : '#9AA6BA') })); };
+  const nameOf = (t) => h('span', { class: 'mono' + (S.toolView === 'names' ? ' ellip' : ''), title: t.name, style: 'font-size: 13px; min-width: 0; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name);
+  const head = (title) => h('span', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: #131A27; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, title);
+  const list = (ts) => S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px' },
+    ts.map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' }, nameOf(t), sw(t))))
+    : ts.map((t) => h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
+      h('div', { style: 'display: flex; align-items: flex-start; gap: 14px' },
+        h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0' }, nameOf(t), h('span', { style: 'font-size: 13px; color: #C3CCDA' }, t.what)), sw(t)),
+      S.toolView === 'params' ? h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border: 1px solid #232C3D; border-radius: 6px; background: #0B0F17; font-size: 12px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word' }, t.params) : null));
+  // A skill the owner added from the internet: where it is from, Remove, and
+  // why it is not loaded when its files changed.
+  const addedRow = (t) => h('div', { class: 'added-skill', style: 'display: flex; flex-direction: column; gap: 6px; padding: ' + (S.toolView === 'names' ? '8px 10px 8px 12px' : '12px 14px') + '; border: 1px solid ' + (t.skill.fault ? '#5B4A1F' : '#232C3D') + '; border-radius: 8px; background: #101622' },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px' }, h('span', { style: 'display: flex; flex: 1; min-width: 0' }, nameOf(t)),
+      h('button', { class: 'hv', type: 'button', 'aria-label': 'Remove the skill ' + t.name + ' from ' + mem.displayName, onclick: () => removeSkill(mem, t.name), style: 'flex: none; height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA' }, 'Remove'), sw(t)),
+    t.skill.fault ? h('span', { class: 'skill-fault', style: 'font-size: 13px; color: #F5D28A' }, t.skill.fault) : null,
+    S.toolView === 'names' ? null : h('span', { style: 'font-size: 13px; color: #C3CCDA; overflow-wrap: anywhere' }, t.skill.description),
+    S.toolView === 'names' ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, 'From ' + t.skill.source + (t.skill.commit ? ' at ' + t.skill.commit.slice(0, 12) : '') + ' · ' + t.skill.licence + ' · about ' + t.skill.tokens + ' tokens a turn'));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 16px' },
     (mem.missing || []).map((line) => h('div', { class: 'tools-missing', style: 'padding: 10px 12px; border: 1px solid #5B4A1F; border-radius: 8px; background: #1F1A0E; font-size: 13px; color: #F5D28A' }, line)),
     h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap' },
-      h('span', { style: 'font-size: 13px; color: #9AA6BA' }, all.filter((t) => off.indexOf(t.key) < 0).length + ' of ' + all.length + ' on for ' + mem.displayName + ' in ' + ((S.fac && S.fac.name) || '')),
+      h('span', { style: 'font-size: 13px; color: #9AA6BA' }, all.filter((t) => off.indexOf(t.key) < 0 && !(t.skill && t.skill.fault)).length + ' of ' + all.length + ' on for ' + mem.displayName + ' in ' + ((S.fac && S.fac.name) || '')),
       h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
         [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => h('button', { onclick: () => { S.toolView = x[0]; render(); }, 'aria-pressed': String(S.toolView === x[0]), style: 'height: 32px; padding: 0 12px; border: none; font-size: 13px; background: ' + (S.toolView === x[0] ? '#E6EBF4' : '#0B0F17') + '; color: ' + (S.toolView === x[0] ? '#0B0F17' : '#C3CCDA') }, x[1])))),
-    groups.filter((g) => g[1].length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
-      h('span', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: #131A27; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, g[0]),
-      S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px' },
-        g[1].map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
-          h('span', { class: 'mono ellip', style: 'font-size: 13px; min-width: 0; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name), sw(t))))
-        : g[1].map((t) => h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
-          h('div', { style: 'display: flex; align-items: flex-start; gap: 14px' },
-            h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0' },
-              h('span', { class: 'mono', style: 'font-size: 13px; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name),
-              h('span', { style: 'font-size: 13px; color: #C3CCDA' }, t.what)), sw(t)),
-          S.toolView === 'params' ? h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border: 1px solid #232C3D; border-radius: 6px; background: #0B0F17; font-size: 12px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word' }, t.params) : null)))),
-    (mem.skills || []).length ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Skills are listed once the member has started; Pi reports them then.'),
+    groups.filter((g) => g[1].length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, head(g[0]), list(g[1]))),
+    h('div', { id: 'skills-group', style: 'display: flex; flex-direction: column; gap: 8px' }, head('Skills'),
+      skills.length ? list(skills) : null, added.map(addedRow),
+      skills.length || added.length ? null : h('span', { style: 'font-size: 13px; color: #9AA6BA' }, mem.displayName + ' has no skills. A skill is a page of instructions it reads when a task calls for it.'),
+      h('button', { class: 'hv', type: 'button', id: 'skill-add', onclick: () => openSkill(mem), style: 'align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add a skill')),
     rep.length ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'The full list, with rig-roll\'s team tools and any from Pi extensions, appears once ' + mem.displayName + '\'s Pi has started.'));
+}
+// ---------- a skill from the internet (shipped-skills design, §9) ----------
+// openSkill opens the box where the owner pastes an address or a SKILL.md.
+// S.sk is that box: text, the choices when a repository has several skills,
+// then the skill itself, to read before Add.
+function openSkill(mem) {
+  S.sk = { member: mem.name, from: 'skill-add', text: '', ticks: {}, busy: '', error: '', choices: null, skill: null, source: '', card: false };
+  S.modal = 'skill';
+  focusAfterDraw('sk-text');
+}
+// openSkillCard shows the skill a card of the Lead's proposes, only to read:
+// the owner answers on the card.
+function openSkillCard(dec) {
+  const a = JSON.parse(dec.args);
+  openSkill({ name: a.member });
+  Object.assign(S.sk, { from: 'sk-read', text: a.address, card: true });
+  return lookSkill({ path: a.path, commit: a.commit, hash: a.hash });
+}
+function closeSkill() {
+  const sk = S.sk;
+  if (!sk || sk.busy === 'add') return;
+  S.sk = null; S.modal = null;
+  focusAfterDraw(sk.from);
+}
+async function lookSkill(pin) {
+  const sk = S.sk;
+  if (!sk || sk.busy || !sk.text.trim()) return;
+  sk.busy = 'look'; sk.error = ''; render();
+  try {
+    const out = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/skills/preview', Object.assign({ from: sk.text, member: sk.member }, pin));
+    if (S.sk !== sk) return; // the box was closed meanwhile
+    if (out.choices) sk.choices = out.choices;
+    sk.skill = out.skill || null; sk.source = out.source || '';
+  } catch (e) { if (S.sk !== sk) return; sk.error = e.message; }
+  sk.busy = '';
+  focusAfterDraw(sk.skill ? 'sk-title' : sk.error || !sk.choices ? 'sk-text' : 'sk-pick-0');
+}
+async function addSkill() {
+  const sk = S.sk;
+  if (!sk || sk.busy || !sk.skill || sk.card) return;
+  sk.busy = 'add'; sk.error = ''; render();
+  try {
+    const out = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/skills', { from: sk.text, path: sk.skill.path, commit: sk.skill.commit, hash: sk.skill.hash,
+      members: [sk.member].concat(Object.keys(sk.ticks).filter((n) => sk.ticks[n])) });
+    S.sk = null; S.modal = null;
+    loadFactory(); focusAfterDraw(sk.from); toast(out.result, true);
+  } catch (e) { sk.busy = ''; sk.error = e.message; focusAfterDraw('sk-cancel'); }
+}
+async function removeSkill(mem, name) {
+  try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/skills/' + encodeURIComponent(name)); toast(name + ' is removed from ' + mem.displayName + '. It goes at its next start.', true); loadFactory(); }
+  catch (e) { toast(e.message); }
+}
+function viewSkill() {
+  const sk = S.sk, s = sk.skill, mem = members().find((m) => m.name === sk.member) || { name: sk.member, displayName: sk.member };
+  const others = members().filter((m) => m.name !== mem.name);
+  const fact = (label, value, warn) => h('div', { class: 'sk-fact' }, h('span', { style: 'color: #9AA6BA' }, label), h('span', { style: 'min-width: 0; overflow-wrap: anywhere' + (warn ? '; color: #FCD34D' : '') }, value));
+  const btn = (id, label, run, off) => h('button', { class: 'hv', type: 'button', id, disabled: !!off, onclick: run, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, label);
+  const main = (id, label, run, off) => h('button', { class: 'pri', type: 'button', id, disabled: !!off, onclick: run, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, label);
+  const wait = (t) => h('p', { role: 'status', style: 'margin: 0; font-size: 13px; color: #C3CCDA' }, t);
+  const paste = () => [
+    h('label', { for: 'sk-text', style: 'font-weight: 500' }, 'Paste an address, or the text of a SKILL.md'),
+    h('textarea', { id: 'sk-text', rows: '5', value: sk.text, spellcheck: 'false', disabled: !!sk.busy, 'aria-describedby': 'sk-help',
+      oninput: (ev) => { sk.text = ev.target.value; sk.error = ''; sk.choices = null; render(); },
+      onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !/^\s*---|\n/.test(sk.text)) { ev.preventDefault(); lookSkill(); } },
+      placeholder: 'www.skills.sh/owner/repo/skill', style: 'box-sizing: border-box; width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }),
+    h('span', { id: 'sk-help', style: SET_HELP }, 'An address is a skills.sh page, owner/repo/skill, or a GitHub link to a skill\'s folder or its SKILL.md. You see all of it before anything is added.'),
+    sk.choices ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, h('span', { style: 'font-weight: 500' }, 'This repository has ' + sk.choices.length + ' skills. Pick one:'),
+      sk.choices.map((c, i) => h('button', { class: 'hv sk-pick', type: 'button', id: 'sk-pick-' + i, disabled: !!sk.busy, onclick: () => lookSkill({ path: c.path }), style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left' },
+        h('span', { class: 'mono', style: 'font-size: 13px; overflow-wrap: anywhere' }, c.name), h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, c.path)))) : null];
+  const look = () => [
+    h('p', { style: 'margin: 0; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, s.description),
+    h('div', { style: 'display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622; font-size: 13px' },
+      fact('From', sk.source), s.commit ? fact('Commit', s.commit) : null,
+      fact('Licence', s.licence, s.licence === 'No licence found'),
+      fact('Cost', (s.tokens ? 'About ' + s.tokens + ' tokens on every turn' : 'Nothing on a turn, as it is only read when it is called by name') + ', and about ' + s.bodyTokens + ' when a member reads it')),
+    sk.card || !others.length ? null : h('div', { role: 'group', 'aria-label': 'Who gets it', style: 'display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px' }, h('span', { style: 'color: #9AA6BA' }, 'For'),
+      [mem].concat(others).map((m) => h('label', { style: 'display: inline-flex; align-items: center; gap: 7px' },
+        h('input', { type: 'checkbox', id: 'sk-for-' + m.name, checked: m === mem || !!sk.ticks[m.name], disabled: m === mem || !!sk.busy, onchange: (ev) => { sk.ticks[m.name] = ev.target.checked; render(); }, style: 'margin: 0' }), m.displayName))),
+    h('p', { style: 'margin: 0; font-size: 13px; color: #FCD34D' }, 'This is text from the internet, and members act on it. Read it first.'),
+    s.files.map((f) => h('div', { class: 'sk-file', style: 'display: flex; flex-direction: column; gap: 6px' },
+      h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, f.path + (f.binary ? ' · ' + f.size + ' bytes · not text, so it is not shown' : '')),
+      f.binary ? null : h('pre', { class: 'mono', tabindex: '0', 'aria-label': f.path, style: 'margin: 0; padding: 10px 12px; max-height: 340px; overflow-y: auto; border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17; font-size: 12px; line-height: 1.55; color: #D5DCE8; white-space: pre-wrap; overflow-wrap: anywhere' }, f.text)))];
+  const give = [mem].concat(others.filter((m) => sk.ticks[m.name])).map((m) => m.displayName).join(', ');
+  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: hidden' },
+    h('div', { id: 'sk-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sk-title', style: 'width: 100%; max-width: 720px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
+      h('h2', { id: 'sk-title', tabindex: '-1', style: 'flex: none; margin: 0; padding: 18px 24px 14px; border-bottom: 1px solid #232C3D; font-size: 20px; font-weight: 600; outline: none; overflow-wrap: anywhere' }, s ? s.name : sk.card ? 'The skill the Lead proposes' : 'Add a skill to ' + mem.displayName),
+      h('div', { id: 'sk-body', style: 'flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px' }, s ? look() : sk.card ? null : paste(),
+        sk.busy === 'look' ? wait('Fetching the skill. This can take a minute.') : null),
+      h('div', { style: 'flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 24px; border-top: 1px solid #232C3D' },
+        sk.error ? h('p', { id: 'sk-error', role: 'alert', style: 'margin: 0; max-height: 30vh; overflow-y: auto; font-size: 13px; line-height: 1.5; color: #FCA5A5; overflow-wrap: anywhere' }, sk.error) : null,
+        sk.busy === 'add' ? wait('Adding the skill…') : null,
+        h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+          s && !sk.card ? btn('sk-back', 'Back', () => { sk.skill = null; sk.error = ''; focusAfterDraw('sk-text'); }, sk.busy) : null,
+          btn('sk-cancel', sk.card ? 'Close' : 'Cancel', closeSkill, sk.busy === 'add'),
+          sk.card ? null : s ? main('sk-add', 'Add to ' + give, addSkill, sk.busy) : main('sk-look', 'Look at it', () => lookSkill(), sk.busy || !sk.text.trim())))));
 }
 // setMembers is Settings → Members: one row per member with its model, its
 // thinking level and how many copies it runs. A row opens one editor under
@@ -3498,7 +3663,7 @@ function setFactory(f) {
       row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000', { label: 'Fresh start at (tokens)', min: '0', buttons: false }), 'cfg-handover'),
       row('Sessions', 'Working members start a new Pi session for each task; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. The Lead, or a member in its own chat, that ends a turn past the limit starts fresh by itself while idle, so its next turn starts at once. Below that, Pi summarises older messages on its own when the context is nearly full.'),
       row('Retro after', input('cfg-retro', String(f.retroEvery === undefined ? 20 : f.retroEvery), 'cfgRetro', '20', { label: 'Retro after (merged tasks)', min: '0' }), 'cfg-retro'),
-      row('', 'Merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Flow page asks for one at any time.'),
+      row('', 'Merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Analytics page asks for one at any time.'),
       row('Agent runner', 'pi --mode rpc'),
       ignoredList(f) ? row('Ignored', ignoredList(f), null, true) : null),
     leadFreeCard(f),
@@ -3643,38 +3808,348 @@ function setResults() {
         })))),
     left > 0 ? h('button', { class: 'hv', disabled: !!S.resultsLoading, onclick: () => loadResults(rows.length + 20), style: 'align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, S.resultsLoading ? 'Loading…' : moreLabel(left)) : null);
 }
-// ---------- the Flow page ----------
-// Where tasks stand, for how long, what comes back and what each seat
-// costs, for one period. Read only: the hub works it out on each read. A
-// failed load waits for Try again; an answer for another period or team is
-// dropped.
+// ---------- the Analytics page ----------
+// What the team used, over the whole width: the team's figures, or one
+// seat's conversations and what each request held (spec
+// 2026-12-23-analytics-design). Read only: the hub works it out from the
+// session files on each read. A failed load waits for Try again; an answer
+// for another period, team or conversation is dropped. Every text of a
+// conversation goes in as text, never as HTML.
 const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];
-function loadFlow(period) {
+// The six parts of a context, in the order they are stacked. The colours are
+// checked to stay apart for every kind of colour vision on the card's
+// background.
+const AN_CATS = [['Pi system prompt', '#338ced'], ['Tool definitions', '#e76624'], ['rig-roll prompt', '#00a888'], ['Messages in', '#d28e05'], ['Its own replies', '#e24d8b'], ['Tool results', '#0aac23']];
+const AN_PROMPT = 2, AN_TOOLS = 1, AN_IN = 3, AN_OUT = 4, AN_RES = 5;
+// an is what the page shows: the seat ('' for the team), its conversation,
+// the request (null for the latest) and what is open.
+function an() { return S.an || (S.an = { seat: '', conv: '', req: null, tab: 'new', open: {}, cat: {}, more: {}, mode: 'total', sort: 'size', q: '', day: '' }); }
+function anPath(rest) { return '/api/f/' + encodeURIComponent(S.fid) + '/analytics' + (rest || ''); }
+// loadFlow loads the team's figures for a period, or for one day of it.
+// quiet is a refresh: it shows no Loading and no error.
+function loadFlow(period, day, quiet) {
   const fid = S.fid, seq = S.flowSeq = (S.flowSeq || 0) + 1;
-  S.flowPeriod = period; S.flowLoading = true; S.flowFailed = false;
-  api('GET', '/api/f/' + encodeURIComponent(fid) + '/flow?period=' + encodeURIComponent(period)).then((p) => {
+  day = day || '';
+  S.flowPeriod = period; an().day = day; S.flowFailed = false;
+  if (!quiet) S.flowLoading = true;
+  api('GET', anPath('?period=' + encodeURIComponent(period) + (day ? '&day=' + encodeURIComponent(day) : ''))).then((a) => {
     if (seq !== S.flowSeq) return;
-    S.flow = { fid, period, p: p || {} }; S.flowLoading = false; render();
-  }, (e) => { if (seq !== S.flowSeq) return; S.flowLoading = false; S.flowFailed = true; toast(e.message); render(); });
+    a = a || {};
+    S.flow = { fid, period, day, a, p: a.flow || {} }; S.flowLoading = false; render();
+    // The hub is still reading the files: ask again for the rest.
+    if (a.read < a.total) setTimeout(() => { if (seq === S.flowSeq && S.fid === fid && S.mode === 'analytics') loadFlow(period, day, true); }, 1500);
+  }, (e) => { if (seq !== S.flowSeq) return; S.flowLoading = false; if (quiet) return; S.flowFailed = true; toast(e.message); render(); });
+}
+// loadConvs loads the chosen seat's conversations, and opens the newest
+// when none is chosen.
+function loadConvs(quiet) {
+  const A = an(), fid = S.fid, seat = A.seat, seq = S.anSeq = (S.anSeq || 0) + 1;
+  if (!quiet) { S.anLoading = true; S.anFailed = false; }
+  api('GET', anPath('/seats/' + encodeURIComponent(seat))).then((r) => {
+    if (seq !== S.anSeq) return;
+    S.anConvs = { fid, seat, list: (r && r.convs) || [] }; S.anLoading = false;
+    if (!A.conv && S.anConvs.list.length) { A.conv = S.anConvs.list[0].id; syncAddress(); loadConv(); }
+    render();
+  }, (e) => { if (seq !== S.anSeq) return; S.anLoading = false; if (quiet) return; S.anFailed = true; toast(e.message); render(); });
+}
+// loadConv loads the chosen conversation: its requests and what each held,
+// without the texts.
+function loadConv(quiet) {
+  const A = an(), fid = S.fid, id = A.conv, seq = S.anConvSeq = (S.anConvSeq || 0) + 1;
+  if (!quiet) { S.anConvLoading = true; S.anConvFailed = false; S.anText = {}; S.anFound = null; }
+  api('GET', anPath('/conv/' + encodeURIComponent(id))).then((c) => {
+    if (seq !== S.anConvSeq) return;
+    S.anConv = { fid, id, c: anPrep(c || {}) }; S.anConvLoading = false; A.show = !quiet; render();
+  }, (e) => { if (seq !== S.anConvSeq) return; S.anConvLoading = false; if (quiet) return; S.anConvFailed = true; toast(e.message); render(); });
+}
+// anPrep works out once what the drawing asks for often: the turns with
+// their last request, what came in with each request, and when each tool
+// was called.
+function anPrep(c) {
+  c.requests = c.requests || []; c.items = c.items || []; c.marks = c.marks || [];
+  const n = c.requests.length, t = c.marks.filter((m) => m.kind === 'turn' && m.request < n);
+  c.turns = t.map((m, i) => ({ m, from: m.request, to: i + 1 < t.length ? t[i + 1].request : n })).filter((x) => x.to > x.from);
+  c.news = c.requests.map(() => []); c.calls = {};
+  c.items.forEach((it) => {
+    if (it.from < n) c.news[it.from].push(it);
+    if (it.kind === 'call' && it.tool) (c.calls[it.tool] = c.calls[it.tool] || []).push(it.from);
+  });
+  return c;
+}
+// anLive asks again a little after a seat did something, while the page is
+// shown. The selection stays where it is.
+function anLive() {
+  if (S.mode !== 'analytics' || S.view !== 'factory' || anLive.t) return;
+  anLive.t = setTimeout(() => {
+    anLive.t = 0;
+    if (S.mode !== 'analytics' || S.view !== 'factory' || document.hidden) return;
+    const A = an();
+    if (!A.seat) { if (!S.flowLoading) loadFlow(S.flowPeriod || 'all', A.day, true); return; }
+    loadConvs(true);
+    const cur = S.anConvs && S.anConvs.list.find((x) => x.id === A.conv);
+    if (cur && cur.copy && !S.anConvLoading) loadConv(true);
+  }, 8000);
+}
+// anEnter loads what the address names.
+function anEnter() { const A = an(); if (A.seat) { loadConvs(); if (A.conv) loadConv(); } else loadFlow(S.flowPeriod || 'all', A.day); }
+// anGo shows the team (no seat) or a seat, and there a conversation and a
+// request of it.
+function anGo(seat, conv, req) {
+  const A = an();
+  tipHide();
+  A.seat = seat || ''; A.conv = conv || ''; A.req = req === undefined ? null : req; A.open = {}; A.cat = {}; A.more = {}; A.q = '';
+  syncAddress(true); anEnter(); render();
+  const el = document.getElementById('analytics'); if (el) el.scrollTop = 0;
+}
+// anReq is the number of the chosen request.
+function anReq(c) { const A = an(), n = c.requests.length; return A.req === null || A.req >= n ? n - 1 : Math.max(0, A.req); }
+function anPick(i, tab) {
+  const A = an(), c = S.anConv && S.anConv.c; if (!c) return;
+  const n = c.requests.length; i = Math.max(0, Math.min(n - 1, i));
+  A.req = i === n - 1 ? null : i; if (tab) A.tab = tab; A.open = {}; A.show = true;
+  tipHide(); syncAddress(); render();
+}
+// anOpen opens an item's text, which is fetched then, not before.
+function anOpen(id) {
+  const A = an(), conv = A.conv, k = conv + ' ' + id;
+  if (A.open[id]) { delete A.open[id]; render(); return; }
+  A.open[id] = true;
+  if (!S.anText) S.anText = {};
+  if (S.anText[k] === undefined) {
+    S.anText[k] = null;
+    api('GET', anPath('/conv/' + encodeURIComponent(conv) + '/item/' + id)).then((r) => { S.anText[k] = (r && r.text) || ''; render(); },
+      (e) => { delete S.anText[k]; delete A.open[id]; toast(e.message); render(); });
+  }
+  render();
+}
+// anFind looks for the words in the names at once and asks the hub for the
+// texts.
+function anFind(q) {
+  const A = an(), conv = A.conv;
+  A.q = q; S.anFound = null; render();
+  if (!q.trim()) return;
+  soon('anfind', () => api('GET', anPath('/conv/' + encodeURIComponent(conv) + '/find?q=' + encodeURIComponent(q))).then((r) => {
+    if (A.q !== q || A.conv !== conv) return;
+    const ids = {}; ((r && r.items) || []).forEach((i) => { ids[i] = true; });
+    S.anFound = ids; render();
+  }, () => {}), 250);
+}
+function anHit(it) { const q = an().q.trim().toLowerCase(); return !q || (it.label || '').toLowerCase().includes(q) || !!(S.anFound && S.anFound[it.id]); }
+
+// ---- words and figures
+function an2(n) { return String(n).padStart(2, '0'); }
+function anHM(ms) { const d = new Date(ms); return an2(d.getHours()) + ':' + an2(d.getMinutes()); }
+function anHMS(ms) { return anHM(ms) + ':' + an2(new Date(ms).getSeconds()); }
+function anDayKey(ms) { const d = new Date(ms); return d.getFullYear() + '-' + an2(d.getMonth() + 1) + '-' + an2(d.getDate()); }
+function anDay(ms) {
+  const k = anDayKey(ms), now = Date.now();
+  if (k === anDayKey(now)) return 'today';
+  if (k === anDayKey(now - 864e5)) return 'yesterday';
+  return new Date(ms).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+}
+function anSpan(a, b) { return anDay(a) + ' ' + anHM(a) + ' to ' + (anDayKey(a) === anDayKey(b) ? '' : anDay(b) + ' ') + anHM(b); }
+// anGap says a pause in short: 40 s, 16 min, 5 h 11 min.
+function anGap(ms) { const s = Math.round(ms / 1000); if (s < 60) return s + ' s'; const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); }
+// anTk says a number of tokens in short: 950, 4.2k, 175k.
+function anTk(n) { const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e4 ? Math.round(a / 1e3) + 'k' : a >= 1e3 ? (a / 1e3).toFixed(1) + 'k' : String(Math.round(a))); }
+function anPct(a, b) { return b ? Math.round(a / b * 100) + '%' : '0%'; }
+function anHand() { return (S.fac && S.fac.handoverTokens) || 0; }
+function anSeatColor(seat) { const m = members().find((x) => x.name === seat); return m ? memberLook(m).color : '#6B7A94'; }
+function anSeatName(seat) { const m = members().find((x) => x.name === seat); return m ? m.displayName || m.name : seat || 'Other'; }
+// anConvName names a conversation: its task, or the Lead's chat by the
+// number in its session id; a later part after a fresh start says so.
+function anConvName(x) {
+  if (x.task) return x.task + (x.n ? ' · part ' + (x.n + 1) : '');
+  const m = members().find((y) => y.name === an().seat);
+  if (m && m.lead) return x.n ? 'Chat ' + x.n : 'First chat';
+  return 'No task' + (x.n ? ' · part ' + (x.n + 1) : '');
+}
+
+// ---- the hint beside the pointer
+// An element says what the hint shows with ontip (a function that gives the
+// nodes), and which request of the chart it belongs to with onpoint. The
+// hint is drawn outside the page's tree, so a redraw leaves it alone.
+let tipEl = null;
+function tipHide() { if (tipEl) tipEl.style.display = 'none'; anHov(null); anMark(null); }
+function tipShow(ev, kids) {
+  if (!tipEl) { tipEl = h('div', { class: 'an-tip', role: 'status' }); document.body.appendChild(tipEl); }
+  while (tipEl.firstChild) tipEl.removeChild(tipEl.firstChild);
+  add(tipEl, kids);
+  tipEl.style.display = 'block';
+  const r = tipEl.getBoundingClientRect();
+  let x = ev.clientX + 16, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 16;
+  if (y + r.height > innerHeight - 8) y = innerHeight - r.height - 8;
+  tipEl.style.left = Math.max(8, x) + 'px'; tipEl.style.top = Math.max(8, y) + 'px';
+}
+function anPointer(ev) {
+  let n = ev.target, tip = null, point = null;
+  while (n && n !== document) {
+    const o = n.__on;
+    if (o) { if (!tip && o.tip) tip = o.tip; if (point === null && o.point !== undefined) point = o.point; }
+    n = n.parentNode;
+  }
+  anHov(null); anMark(point);
+  const kids = tip ? tip(ev) : null;
+  if (kids) tipShow(ev, kids); else if (tipEl) tipEl.style.display = 'none';
+}
+document.addEventListener('pointermove', anPointer);
+document.addEventListener('pointerdown', () => { if (tipEl) tipEl.style.display = 'none'; });
+document.addEventListener('scroll', () => { if (tipEl) tipEl.style.display = 'none'; }, true);
+document.documentElement.addEventListener('pointerleave', tipHide);
+addEventListener('resize', () => { if (S.mode === 'analytics' && S.view === 'factory') render(); });
+function anKV(k, v, colour) { return h('div', { class: 'an-kv' }, h('span', null, colour ? h('i', { class: 'an-key', style: 'background: ' + colour }) : null, k), h('b', { class: 'mono' }, v)); }
+
+// ---- drawings
+// sv is h for a drawing: the same props, in the SVG namespace.
+function sv(tag, props) {
+  const el = document.createElementNS(SVGNS, tag);
+  const kids = Array.prototype.slice.call(arguments, 2);
+  if (props) for (const k in props) {
+    const v = props[k];
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith('on')) { (el.__on || (el.__on = {}))[k.slice(2).toLowerCase()] = v; continue; }
+    el.setAttribute(k, v === true ? '' : String(v));
+  }
+  add(el, kids);
+  return el;
+}
+// AN_W is the room each drawing has, measured after a draw; a drawing that
+// was made for another width is drawn again.
+const AN_W = {};
+// anGeo is where the bars of the conversation's chart are, for the pointer.
+let anGeo = null;
+function anAfter() {
+  if (S.view !== 'factory' || S.mode !== 'analytics') { if (tipEl) tipEl.style.display = 'none'; return; }
+  let again = false;
+  [['spend', 'an-spend'], ['main', 'an-main']].forEach(([k, id]) => {
+    const el = document.getElementById(id); if (!el) return;
+    const w = Math.floor(el.clientWidth);
+    if (w > 0 && Math.abs((AN_W[k] || 0) - w) > 2) { AN_W[k] = w; again = true; }
+  });
+  if (again) { render(); return; }
+  // A request chosen with the keys or a button is scrolled into view when
+  // the bars are wider than the page.
+  const A = an(), el = document.getElementById('an-main');
+  if (A.show && el && anGeo && S.anConv) {
+    A.show = false;
+    const x = anGeo.x[anReq(S.anConv.c)];
+    if (x !== undefined && (x < el.scrollLeft + 50 || x + anGeo.bw > el.scrollLeft + el.clientWidth - 10)) el.scrollLeft = Math.max(0, x - el.clientWidth / 2);
+  }
+}
+// anHov lights the bar under the pointer, anMark points at the bar of the
+// request an item came in with. Both change the drawing in place.
+function anHov(i) {
+  const el = document.getElementById('an-hov'); if (!el) return;
+  if (i === null || !anGeo || anGeo.x[i] === undefined) { el.setAttribute('visibility', 'hidden'); return; }
+  el.setAttribute('x', anGeo.x[i]); el.setAttribute('visibility', 'visible');
+}
+function anMark(i) {
+  const el = document.getElementById('an-from'); if (!el) return;
+  const g = anGeo, ok = i !== null && g && g.x[i] !== undefined;
+  el.setAttribute('d', ok ? 'M' + (g.x[i] + g.bw / 2 - 5) + ' ' + (g.T + g.PH + 1) + 'l5 -7l5 7z' : 'M0 0');
+}
+// anStep gives the step of a scale with about four lines up to max.
+function anStep(span) { const raw = span / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw); }
+
+// ---- the team
+function anTile(label, value, sub) {
+  return h('div', { class: 'an-card', style: 'padding: 10px 14px; display: flex; flex-direction: column; gap: 2px' },
+    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, label), h('span', { class: 'mono', style: 'font-size: 18px; font-weight: 600' }, value),
+    h('span', { class: 'ellip', style: 'font-size: 12px; color: #9AA6BA' }, sub || '\u00a0'));
+}
+// anSpend is the spend per day, or per hour of one day, stacked by seat. A
+// day opens to its hours.
+function anSpend(a) {
+  const bars = a.bars || [], seats = a.seats || [], hourly = !!a.hourly, period = S.flowPeriod || 'all';
+  const tot = (b) => seats.reduce((s, x) => s + ((b.seats || {})[x.seat] || 0), 0);
+  const L = 44, T = 18, PH = 170, avail = Math.max(240, AN_W.spend || 620), sw = Math.max(hourly ? 12 : 24, (avail - L) / Math.max(1, bars.length)), W = Math.round(L + sw * bars.length), bw = Math.max(2, Math.min(56, sw - 2));
+  const max = Math.max(0.01, ...bars.map(tot)) * 1.12, y = (v) => T + PH * (1 - v / max), st = anStep(max);
+  const kids = [];
+  for (let v = 0; v <= max; v += st) kids.push(sv('line', { x1: L, x2: W, y1: y(v), y2: y(v), stroke: v ? '#1C2536' : '#3C4960' }), sv('text', { x: L - 7, y: y(v) + 4, 'text-anchor': 'end' }, '$' + (st < 1 ? v.toFixed(st < 0.1 ? 2 : 1) : v)));
+  const every = Math.max(1, Math.ceil((hourly ? 46 : 52) / sw));
+  bars.forEach((b, i) => {
+    const x = L + i * sw + (sw - bw) / 2;
+    let v = 0;
+    seats.forEach((s) => {
+      const z = (b.seats || {})[s.seat]; if (!z) return;
+      const H = y(v) - y(v + z);
+      kids.push(sv('rect', { x, width: bw, y: y(v + z), height: Math.max(0.5, H - (H > 5 ? 2 : 0)), fill: anSeatColor(s.seat) }));
+      v += z;
+    });
+    if (!hourly && sw >= 44 && v > 0) kids.push(sv('text', { x: x + bw / 2, y: y(v) - 5, 'text-anchor': 'middle' }, anMoney(v)));
+    if (i % every === 0) kids.push(sv('text', { x: x + bw / 2, y: T + PH + 17, 'text-anchor': 'middle' }, hourly ? an2(new Date(b.at).getHours()) + ':00' : new Date(b.at).toLocaleDateString([], { day: 'numeric', month: 'short' })));
+    kids.push(sv('rect', { x: L + i * sw, y: T, width: sw, height: PH + 22, fill: 'transparent', class: hourly ? null : 'an-go',
+      onclick: hourly ? null : () => { tipHide(); loadFlow(period, anDayKey(b.at)); },
+      ontip: () => [h('b', null, hourly ? anHM(b.at) + ' to ' + an2((new Date(b.at).getHours() + 1) % 24) + ':00' : anDay(b.at)),
+        seats.filter((s) => (b.seats || {})[s.seat]).map((s) => anKV(s.name, money(b.seats[s.seat]), anSeatColor(s.seat))), anKV('Total', money(tot(b))),
+        hourly ? null : h('div', { style: 'margin-top: 4px; color: #9AA6BA' }, 'Click for this day, hour by hour')] }));
+  });
+  const title = a.day ? 'Spend per hour, ' + anDay(new Date(a.day + 'T12:00').getTime()) : hourly ? 'Spend per hour, today' : 'Spend per day';
+  return h('div', { class: 'an-card' },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px; margin-bottom: 8px' }, h('span', { style: 'flex: 1; font-weight: 600' }, title),
+      a.day ? h('button', { class: 'an-time', id: 'an-days', onclick: () => loadFlow(period), style: 'font-size: 13px' }, 'Back to all days') : null),
+    h('div', { class: 'an-chart', id: 'an-spend', style: 'overflow-x: auto' },
+      sv('svg', { width: W, height: T + PH + 24, viewBox: '0 0 ' + W + ' ' + (T + PH + 24), role: 'img', 'aria-label': title + ', stacked by seat' }, kids)),
+    h('div', { style: 'display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #9AA6BA; margin-top: 8px' },
+      seats.filter((s) => s.spend > 0 || s.seat).map((s) => h('span', { style: 'display: inline-flex; align-items: center; gap: 6px' }, h('i', { class: 'an-dot', style: 'background: ' + anSeatColor(s.seat) }), s.name))));
+}
+function anMoney(v) { return '$' + (v >= 100 ? v.toFixed(0) : v.toFixed(2)); }
+// anSeats is one row per seat; a click opens the seat.
+function anSeats(a) {
+  const seats = (a.seats || []).filter((s) => s.seat || s.spend > 0), hand = a.handoverTokens || 0;
+  return h('div', { class: 'an-card' },
+    h('div', { style: 'font-weight: 600; margin-bottom: 6px' }, 'Seats'),
+    h('div', { style: 'overflow-x: auto' }, h('table', { class: 'an-tbl', id: 'an-seats' },
+      h('thead', null, h('tr', null, ['Seat', 'Spend', 'Share', 'From cache', 'Active now, context'].map((t) => h('th', null, t)))),
+      h('tbody', null, seats.map((s) => {
+        const act = s.active || [], go = s.seat ? () => anGo(s.seat) : null;
+        return h('tr', { class: go ? 'an-go' : null, tabindex: go ? '0' : null, onclick: go, onkeydown: go ? (ev) => { if (ev.key === 'Enter') go(); } : null },
+          h('td', null, h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' }, h('i', { class: 'an-dot', style: 'background: ' + anSeatColor(s.seat) }), s.name)),
+          h('td', { class: 'mono' }, money(s.spend)), h('td', { class: 'mono', style: 'color: #9AA6BA' }, anPct(s.spend, a.spend)), h('td', { class: 'mono' }, anPct(s.cached, 1)),
+          h('td', { class: 'mono' }, act.length ? act.map((x) => h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' }, h('span', { style: 'color: #9AA6BA' }, x.task || 'chat'),
+            h('span', { style: hand && x.context >= hand ? 'color: #FBBF24' : null }, anTk(x.context)))) : h('span', { style: 'color: #9AA6BA' }, 'idle')));
+      })))),
+    h('div', { style: 'font-size: 12px; color: #9AA6BA; margin-top: 8px' }, 'Click a seat to see what fills its context.' + (hand ? ' Amber is past the handover limit of ' + anTk(hand) + '.' : '')));
+}
+function anTasks(a) {
+  const tasks = a.tasks || [];
+  return h('div', { class: 'an-card' },
+    h('div', { style: 'font-weight: 600; margin-bottom: 6px' }, 'Costliest tasks'),
+    tasks.length ? h('table', { class: 'an-tbl', id: 'an-tasks' }, h('tbody', null, tasks.map((t) => h('tr', null,
+      h('td', null, h('span', { style: 'display: flex; align-items: baseline; gap: 10px; min-width: 0' }, flowTask(t.id), h('span', { class: 'ellip', style: 'min-width: 0; color: #C3CCDA' }, t.title || ''))),
+      h('td', { style: 'color: #9AA6BA; white-space: nowrap; font-size: 12px' }, t.sentBack ? 'sent back ×' + t.sentBack : ''),
+      h('td', { class: 'mono' }, money(t.spend))))))
+      : h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'No task has spent anything in this period.'),
+    h('div', { style: 'font-size: 12px; color: #9AA6BA; margin-top: 8px' }, 'A task\'s cost is that of the conversations that carry its id. The Lead\'s own chat belongs to no single task.'));
+}
+function anTools(a) {
+  const A = an(), all = a.tools || [], tools = A.tools ? all : all.slice(0, 10);
+  return h('div', { class: 'an-card' },
+    h('div', { style: 'font-weight: 600; margin-bottom: 6px' }, 'Tools'),
+    all.length ? h('table', { class: 'an-tbl', id: 'an-tools' },
+      h('thead', null, h('tr', null, ['Tool', 'Calls', 'Failed'].map((t) => h('th', null, t)))),
+      h('tbody', null, tools.map((t) => h('tr', null, h('td', { class: 'mono', style: 'font-size: 12px' }, t.name), h('td', { class: 'mono' }, t.calls.toLocaleString('en')),
+        h('td', { class: 'mono', style: t.failed / t.calls >= 0.1 ? 'color: #FBBF24' : null }, t.failed ? t.failed + ' · ' + (t.failed / t.calls * 100).toFixed(1) + '%' : '–')))))
+      : h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'No tool was called in this period.'),
+    all.length > 10 && !A.tools ? h('button', { class: 'an-time', onclick: () => { A.tools = true; render(); }, style: 'margin-top: 8px; font-size: 13px' }, 'Show all ' + all.length) : null);
 }
 // flowTime is a lane time: a dash when there is none.
 function flowTime(s) { return s > 0 ? dur(s) : '-'; }
 // flowShare is a share as a whole percent.
 function flowShare(x) { return Math.round((x || 0) * 100) + ' %'; }
-// openFlowTask leaves Settings and opens a task, as a click on one does
-// everywhere else.
-function openFlowTask(id) { if (promptKeep()) return; S.settings = null; openItem(lead(), id); }
+// openFlowTask opens a task, as a click on one does everywhere else.
+function openFlowTask(id) { openItem(lead(), id); }
 function flowTask(id, label) {
   return h('button', { class: 'hv mono', title: 'Open ' + id, onclick: () => openFlowTask(id), style: 'flex: none; padding: 0; border: none; background: transparent; white-space: nowrap; font-size: 12px; color: #7DB7FF; cursor: pointer; text-decoration: underline; text-underline-offset: 2px' }, label || id);
 }
 function flowSwitch(period) {
-  return h('div', { role: 'group', 'aria-label': 'Period', style: 'display: inline-flex; gap: 4px; padding: 3px; border: 1px solid #232C3D; border-radius: 10px; background: #0B0F17; align-self: flex-start' },
-    FLOW_PERIODS.map(([k, label]) => h('button', { class: 'hv', id: 'flow-' + k, 'aria-pressed': String(k === period), onclick: () => loadFlow(k),
-      style: 'height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid ' + (k === period ? '#4A5870' : 'transparent') + '; background: ' + (k === period ? '#1B2435' : 'transparent') + '; color: ' + (k === period ? '#E6EBF4' : '#C3CCDA') + '; font-size: 13px; font-weight: 500' }, label)));
+  return h('div', { role: 'group', 'aria-label': 'Period', class: 'an-seg' },
+    FLOW_PERIODS.map(([k, label]) => h('button', { id: 'flow-' + k, 'aria-pressed': String(k === period && !an().day), onclick: () => loadFlow(k) }, label)));
 }
 // noReason is the reason typed for a No on this card, never another card's.
 function noReason(id) { return S.noText && S.noText.id === id ? S.noText.text : ''; }
-// retroRow is the Lead's retro on the Flow page: when it comes, and Retro
+// retroRow is the Lead's retro on the Analytics page: when it comes, and Retro
 // now, which waits while one is with the Lead.
 function retroRow() {
   const f = S.fac || {}, every = f.retroEvery === undefined ? 20 : f.retroEvery;
@@ -3693,29 +4168,49 @@ async function retroNow() {
   await loadFactory();
   S.retroAsking = false; render();
 }
-function setFlow() {
+// anNav is the first row: the team, then every seat, one click away from
+// anywhere on the page; the period at the right, for the team.
+function anNav() {
+  const A = an();
+  return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
+    h('h1', { class: 'sr' }, 'Analytics'),
+    h('div', { role: 'group', 'aria-label': 'Team or seat', class: 'an-seg', id: 'an-nav' },
+      h('button', { 'aria-pressed': String(!A.seat), onclick: () => anGo('') }, 'Team'),
+      members().map((m) => h('button', { 'aria-pressed': String(A.seat === m.name), onclick: () => anGo(m.name) },
+        h('i', { class: 'an-dot', style: 'background: ' + memberLook(m).color }), (m.displayName || m.name) + ((m.copies || []).length > 1 ? ' ×' + m.copies.length : '')))),
+    h('span', { style: 'flex: 1' }),
+    A.seat ? null : flowSwitch(S.flowPeriod || 'all'));
+}
+// analyticsView is the page under the top bar; it scrolls as one.
+function analyticsView() {
+  return h('div', { id: 'analytics', style: 'flex: 1; min-width: 0; overflow-y: auto' },
+    h('div', { style: 'max-width: 1480px; margin: 0 auto; padding: 16px 18px 60px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px' },
+      anNav(), an().seat ? anSeat() : anTeam()));
+}
+function anTeam() {
   const F = S.flow, period = S.flowPeriod || 'all';
   if ((!F || F.fid !== S.fid || F.period !== period) && S.flowFailed) return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-    h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Could not load the flow.'),
-    h('button', { class: 'hv', onclick: () => loadFlow(period), style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Try again'));
-  if (!F || F.fid !== S.fid) { if (!S.flowLoading) loadFlow(period); return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…'); }
-  const p = F.p, lanes = p.lanes || [], back = p.sentBack || [], seats = p.seats || [], longest = p.longest || [];
+    h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Could not load the figures.'),
+    h('button', { class: 'hv', onclick: () => loadFlow(period, an().day), style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Try again'));
+  if (!F || F.fid !== S.fid) { if (!S.flowLoading) loadFlow(period, an().day); return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…'); }
+  const p = F.p, a = F.a || {}, lanes = p.lanes || [], back = p.sentBack || [], longest = p.longest || [];
   const th = (t, w, cls, right) => h('th', { class: cls || null, style: 'width: ' + (w || 'auto') + '; text-align: ' + (right ? 'right' : 'left') + '; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #9AA6BA; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap' }, t);
   const td = (v, cls, right, style) => h('td', { class: 'mono' + (cls ? ' ' + cls : ''), style: 'padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #232C3D; white-space: nowrap; text-align: ' + (right ? 'right' : 'left') + (style ? '; ' + style : '') }, v);
-  // A box in the row of two shares the row; the one below stands alone.
-  const box = (title, ...kids) => h('div', { style: 'flex: ' + (title === 'Standing longest now' ? 'none' : '1 1 260px') + '; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
-    h('span', { style: 'font-weight: 600' }, title), kids);
+  const box = (title, ...kids) => h('div', { class: 'an-card', style: 'display: flex; flex-direction: column; gap: 8px' }, h('span', { style: 'font-weight: 600' }, title), kids);
   const line = (...kids) => h('div', { style: 'display: flex; align-items: baseline; gap: 10px; font-size: 13px; min-width: 0' }, kids);
   const backName = { reviewing: 'Review → Building', merging: 'Merging → Building' };
   return h('div', { id: 'flow', style: 'display: flex; flex-direction: column; gap: 14px' },
-    retroRow(),
-    flowSwitch(F.period),
     S.flowLoading ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Loading…') : null,
-    h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
-      stat('Merged tasks', String(p.merged || 0)),
-      stat('Request to merge (median)', p.merged ? dur(p.toMerge) : '-'),
-      stat('Of that time was work', p.ended ? flowShare(p.workShare) : '-'),
-      stat('Per merged task', p.merged ? money(p.perMerged) : '-')),
+    a.read < a.total ? h('span', { id: 'an-reading', role: 'status', style: 'font-size: 13px; color: #FBBF24' }, 'Still reading ' + (a.total - a.read) + ' of ' + a.total + ' conversations. The figures below are of the ones read so far.') : null,
+    h('div', { class: 'an-tiles' },
+      anTile('Spend', money(a.spend || 0), (a.requests || 0).toLocaleString('en') + ' requests'),
+      anTile('Merged tasks', String(p.merged || 0), a.day ? 'on this day' : ''),
+      anTile('Per merged task', p.merged ? money(a.perMerged || 0) : '-', 'all spend, the Lead included'),
+      anTile('Request to merge (median)', p.merged ? dur(p.toMerge) : '-', ''),
+      anTile('Of that time was work', p.ended ? flowShare(p.workShare) : '-', ''),
+      anTile('Read from cache', anPct(a.cached || 0, 1), 'of what the seats sent')),
+    h('div', { class: 'an-two' }, anSpend(a), anSeats(a)),
+    retroRow(),
     h('div', { style: 'border: 1px solid #232C3D; border-radius: 10px; background: #101622; overflow-x: auto' },
       h('table', { id: 'flow-lanes', style: 'width: 100%; border-collapse: collapse' },
         h('thead', null, h('tr', null, th('Lane'), th('Now', '48px', null, true), th('Oldest', 'auto', 'rs-opt'), th('Median', '80px', 'rs-opt', true), th('9 in 10 under', '104px', 'rs-opt', true), th('Total', '80px', null, true))),
@@ -3728,22 +4223,310 @@ function setFlow() {
             td(r.oldest ? [flowTask(r.oldest), ' ' + dur(r.oldestSeconds)] : '-', 'rs-opt'),
             td(flowTime(r.median), 'rs-opt', true, fg), td(flowTime(r.under90), 'rs-opt', true, fg), td(flowTime(r.total), null, true, fg));
         })))),
-    h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
+    h('div', { class: 'an-half' },
       box('Sent back',
         back.map((b) => line(h('span', { style: 'flex: 1 1 auto; color: #C3CCDA' }, backName[b.from] || b.from), h('span', { class: 'mono', style: 'font-size: 12px' }, String(b.count || 0)),
           b.worst ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, '(', flowTask(b.worst), ' ×' + b.times + ')') : null)),
         line(h('span', { style: 'flex: 1 1 auto; color: #C3CCDA' }, 'Check failed'), h('span', { class: 'mono', style: 'font-size: 12px' }, String(p.checkFailed || 0)))),
-      box('Cost by seat',
-        seats.length ? seats.map((x) => line(h('span', { class: 'ellip', style: 'flex: 1 1 auto; min-width: 0; color: #C3CCDA' }, x.name || x.seat), h('span', { class: 'mono', style: 'font-size: 12px' }, money(x.cost)),
-          x.perMerged ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, money(x.perMerged) + ' per task') : null))
-          : h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Nothing spent yet.'),
-        h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Over all time, whatever the period: the spend is not kept per period.'))),
-    box('Standing longest now',
-      longest.length ? longest.map((t) => h('div', { style: 'display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 2px; font-size: 13px; min-width: 0' },
-        flowTask(t.id), h('span', { style: 'flex: 0 0 auto; color: #C3CCDA' }, t.name || t.lane), h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px' }, dur(t.seconds)),
-        h('span', { class: 'ellip', style: 'flex: 1 1 180px; min-width: 0; color: #9AA6BA' }, t.title)))
-        : h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'No task is open.')),
-    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Lane times count from the moves log, so tasks from before it began are left out. Median and 9 in 10 are over the stays that ended in the period; the total counts open stays up to now.'));
+      box(a.day ? 'Standing longest' : 'Standing longest now',
+        longest.length ? longest.map((t) => h('div', { style: 'display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 2px; font-size: 13px; min-width: 0' },
+          flowTask(t.id), h('span', { style: 'flex: 0 0 auto; color: #C3CCDA' }, t.name || t.lane), h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px' }, dur(t.seconds)),
+          h('span', { class: 'ellip', style: 'flex: 1 1 180px; min-width: 0; color: #9AA6BA' }, t.title)))
+          : h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'No task is open.'))),
+    h('div', { class: 'an-half' }, anTasks(a), anTools(a)),
+    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Spend is every request the seats made, by the time it was made, read from their conversation files. Lane times count from the moves log, so tasks from before it began are left out. Median and 9 in 10 are over the stays that ended in the period; the total counts open stays up to now.'));
+}
+
+// ---- a seat
+function anHeld(c, i) { return c.items.filter((x) => x.from <= i && (x.until < 0 || x.until > i)); }
+function anSize(c, it, i) { return it.size * c.requests[i].scale; }
+function anTurnName(m) { return m.why === 'owner' ? 'you' : m.task ? m.task : m.why === 'handover' ? 'handover' : m.why || 'message'; }
+function anTurnLong(m) {
+  const why = { size: 'new task', report: 'task finished', merge: 'merge', verdict: 'judging' }, full = { you: 'your message', retro: 'the retro', handover: 'handover note' }, n = anTurnName(m);
+  return (full[n] || n) + (m.task && why[m.why] ? ', ' + why[m.why] : '');
+}
+// anCalled counts the calls of a tool up to request i.
+function anCalled(c, tool, i) { return (c.calls[tool] || []).filter((r) => r <= i).length; }
+// anCause says what mostly made request i bigger.
+function anCause(c, i) {
+  const n = (c.news[i] || []).filter((x) => x.size > 0); if (!n.length) return null;
+  const ps = n.filter((x) => x.cat === AN_PROMPT).reduce((a, x) => a + x.size, 0);
+  const big = n.filter((x) => x.cat !== AN_PROMPT).sort((a, b) => b.size - a.size)[0];
+  if (ps > (big ? big.size : 0)) return i ? 'rig-roll prompt sent again' : 'the prompt and the tools';
+  return (big.cat === AN_RES ? 'result of ' : big.cat === AN_IN ? 'message: ' : '') + big.label;
+}
+// anChart draws the conversation: one bar per request, stacked by what the
+// context held. A pause of more than five minutes is a gap. The bars keep a
+// width a pointer can hit, so a long conversation scrolls sideways.
+function anChart(c) {
+  const A = an(), R = c.requests, n = R.length, hand = anHand(), sel = anReq(c);
+  const L = 44, Rp = 8, T = 44, PH = 210, B = 46, GW = 30, H = T + PH + B;
+  const gap = (i) => i > 0 && R[i].at - R[i - 1].at > 5 * 6e4;
+  let gaps = 0; for (let i = 0; i < n; i++) if (gap(i)) gaps++;
+  const avail = Math.max(320, AN_W.main || 900), bw = Math.max(5, Math.min(34, (avail - L - Rp - gaps * GW) / n)), W = Math.round(Math.max(avail, L + Rp + gaps * GW + bw * n));
+  const x = []; let at = L; for (let i = 0; i < n; i++) { if (gap(i)) at += GW; x.push(at); at += bw; }
+  const added = A.mode === 'added', delta = (i) => R[i].context - (i ? R[i - 1].context : 0);
+  let max, min = 0;
+  if (added) { let hi = 1000, lo = 0; for (let i = 1; i < n; i++) { const d = delta(i); if (d > hi) hi = d; if (d < lo) lo = d; } max = hi * 1.08; min = lo * 1.08; }
+  else { max = hand * 1.06; R.forEach((q) => { if (q.context * 1.03 > max) max = q.context * 1.03; }); }
+  const y = (v) => T + PH * (1 - (v - min) / (max - min)), step = anStep(max - min);
+  anGeo = { x, bw, T, PH, n, min, max };
+  const kids = [];
+  for (let v = Math.ceil(min / step) * step; v <= max; v += step) kids.push(sv('line', { x1: L, x2: W - Rp, y1: y(v), y2: y(v), stroke: v ? '#1C2536' : '#3C4960' }), sv('text', { x: L - 7, y: y(v) + 4, 'text-anchor': 'end' }, anTk(v)));
+  kids.push(sv('rect', { id: 'an-hov', x: 0, y: T - 6, height: PH + 6, width: bw, fill: '#fff', 'fill-opacity': 0.06, visibility: 'hidden' }));
+  kids.push(sv('rect', { id: 'an-sel', x: x[sel], y: T - 6, width: bw, height: PH + 6, fill: '#7DB7FF', 'fill-opacity': 0.16 }));
+  const px = bw > 5 ? 2 : 1, w = Math.max(1, bw - px);
+  R.forEach((q, i) => {
+    const o = i === sel ? 1 : 0.82;
+    if (added) {
+      const d = i ? delta(i) : 0;
+      if (d < 0) kids.push(sv('rect', { x: x[i], width: w, y: y(0), height: y(d) - y(0), fill: '#6B7A94', opacity: o }));
+      else if (d > 0) {
+        const by = [0, 0, 0, 0, 0, 0]; c.news[i].forEach((it) => { by[it.cat] += it.size; });
+        const s = by.reduce((a, b) => a + b, 0) || 1; let v = 0;
+        by.forEach((e, k) => { const z = d * e / s; if (z <= 0) return; kids.push(sv('rect', { x: x[i], width: w, y: y(v + z), height: Math.max(0.5, y(v) - y(v + z)), fill: AN_CATS[k][1], opacity: o })); v += z; });
+      }
+    } else {
+      let v = 0;
+      q.by.forEach((z, k) => { if (!z) return; const hh = y(v) - y(v + z); kids.push(sv('rect', { x: x[i], width: w, y: y(v + z), height: Math.max(0.5, hh - (hh > 4 ? 1 : 0)), fill: AN_CATS[k][1], opacity: o })); v += z; });
+    }
+    if (gap(i)) {
+      const gx = x[i] - GW / 2;
+      kids.push(sv('line', { x1: gx, x2: gx, y1: T, y2: T + PH, stroke: '#3C4960', 'stroke-dasharray': '2 4' }),
+        sv('text', { x: gx, y: T + PH / 2, 'text-anchor': 'middle', transform: 'rotate(-90 ' + gx + ' ' + (T + PH / 2) + ')', style: 'paint-order: stroke; stroke: #101622; stroke-width: 5px' }, anGap(q.at - R[i - 1].at) + ' idle'));
+    }
+  });
+  if (!added && hand) kids.push(sv('line', { x1: L, x2: W - Rp, y1: y(hand), y2: y(hand), stroke: '#F87171', 'stroke-dasharray': '4 4' }),
+    // The words stand on a patch of the card's colour, so they read over the bars.
+    sv('rect', { x: L + 4, y: y(hand) - 8, width: ('handover limit ' + anTk(hand)).length * 6.7 + 10, height: 16, rx: 4, fill: '#101622', stroke: '#F87171', 'stroke-opacity': 0.5 }),
+    sv('text', { x: L + 9, y: y(hand) + 4, style: 'fill: #F87171' }, 'handover limit ' + anTk(hand)));
+  // The clock under the axis, where there is room for it.
+  let last = -99;
+  for (let i = 0; i < n; i++) {
+    const lab = anHM(R[i].at);
+    if (x[i] - last >= 62 && (i === 0 || anHM(R[i - 1].at) !== lab || gap(i))) { kids.push(sv('line', { x1: x[i], x2: x[i], y1: T + PH, y2: T + PH + 4, stroke: '#3C4960' }), sv('text', { x: x[i], y: T + PH + 16 }, lab)); last = x[i]; }
+  }
+  // One area over all the bars takes the pointer: which bar, and which
+  // colour of it.
+  const barAt = (ev, el) => {
+    const b = (el || ev.target).ownerSVGElement.getBoundingClientRect(), px = ev.clientX - b.left, py = ev.clientY - b.top;
+    let i = -1; for (let k = 0; k < n; k++) { if (px >= x[k] && px < x[k] + bw) { i = k; break; } }
+    return { i, v: max - (py - T) / PH * (max - min) };
+  };
+  kids.push(sv('rect', { x: L, y: T - 6, width: W - L - Rp, height: PH + 22, fill: 'transparent', class: 'an-go',
+    onclick: (ev, el) => {
+      const at = barAt(ev, el); if (at.i < 0) return;
+      const q = R[at.i]; let tab = 'new';
+      if (!added && at.v > 0 && at.v <= q.context) { let s = 0; const k = q.by.findIndex((z) => (s += z) >= at.v); if (k >= 0) { tab = 'all'; A.cat = {}; A.cat[k] = true; } }
+      anPick(at.i, tab);
+    },
+    ontip: (ev) => {
+      const i = barAt(ev).i; if (i < 0) return null;
+      const q = R[i], d = i ? delta(i) : q.context, why = anCause(c, i);
+      anHov(i);
+      return [h('div', { style: 'margin-bottom: 5px' }, h('b', { class: 'mono' }, anHMS(q.at)), h('span', { style: 'color: #9AA6BA' }, '  request ' + (i + 1) + ' of ' + n)),
+        anKV('In context', anTk(q.context)), anKV('Added', (d > 0 ? '+' : '') + anTk(d)),
+        why ? h('div', { class: 'ellip', style: 'max-width: 310px; margin: 2px 0 6px; color: #9AA6BA' }, 'mostly ' + why) : null,
+        AN_CATS.map((k, j) => anKV(k[0], '≈' + anTk(q.by[j]), k[1])).reverse(),
+        h('div', { style: 'margin-top: 5px' }, anKV('Cost', '$' + q.cost.toFixed(q.cost < 0.1 ? 3 : 2))),
+        h('div', { style: 'margin-top: 5px; color: #9AA6BA' }, added ? 'Click to see what came in' : 'Click a colour to open what is in it')];
+    } }));
+  // The turns under the clock: what the seat was working on.
+  c.turns.forEach((t) => {
+    const a = x[t.from], b = x[t.to - 1] + bw, on = sel >= t.from && sel < t.to, tw = b - a - 2, nm = anTurnName(t.m);
+    kids.push(sv('g', { class: 'an-go', onclick: () => anPick(t.from, 'new'),
+      ontip: () => [h('b', null, anHMS(t.m.at) + ' · ' + anTurnLong(t.m)), h('div', { style: 'margin: 4px 0' }, t.m.text || ''), h('div', { style: 'color: #9AA6BA' }, (t.to - t.from) + (t.to - t.from > 1 ? ' requests' : ' request') + ' · click for the first')] },
+      sv('rect', { x: a, y: T + PH + 22, width: Math.max(2, tw), height: 18, rx: 4, fill: on ? '#2B3A54' : '#1A2334' }),
+      tw > nm.length * 6.8 + 6 ? sv('text', { x: a + tw / 2, y: T + PH + 35, 'text-anchor': 'middle', style: 'fill: ' + (on ? '#E6EBF4' : '#9AA6BA') }, nm) : null));
+  });
+  // What happened, above the bars: the prompt sent again, a compaction, a
+  // tool that failed.
+  const ev = {};
+  c.marks.forEach((m) => { if ((m.kind === 'resend' || m.kind === 'compact') && m.request < n) (ev[m.request] = ev[m.request] || []).push(m.kind); });
+  c.items.forEach((it) => { if (it.failed && it.from < n) { const a = ev[it.from] = ev[it.from] || []; if (!a.includes('err')) a.push('err'); } });
+  const EV = { resend: ['P', '#00a888', 'rig-roll prompt sent again'], compact: ['C', '#7DB7FF', 'context compacted'], err: ['!', '#F87171', 'a tool failed'] };
+  Object.keys(ev).forEach((k) => ev[k].forEach((kind, j) => {
+    const i = Number(k), cx = x[i] + bw / 2, cy = T - 16 - j * 15, e = EV[kind];
+    kids.push(sv('g', { class: 'an-go', onclick: () => anPick(i, 'new'), ontip: () => [h('b', { class: 'mono' }, anHMS(R[i].at)), h('div', null, e[2])] },
+      sv('rect', { x: cx - 8, y: cy - 8, width: 16, height: 16, fill: 'transparent' }), sv('circle', { cx, cy, r: 6.5, fill: '#101622', stroke: e[1], 'stroke-width': 1.5 }),
+      sv('text', { x: cx, y: cy + 3.5, 'text-anchor': 'middle', style: 'font-size: 9px; font-weight: 700; fill: ' + e[1] }, e[0])));
+  }));
+  kids.push(sv('path', { id: 'an-from', d: 'M0 0', fill: '#7DB7FF' }));
+  return h('div', { class: 'an-chart', id: 'an-main', style: 'overflow-x: auto; margin-top: 6px' },
+    sv('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, tabindex: '0', role: 'group', id: 'an-bars', onkeydown: anKeys,
+      'aria-label': 'Context over time, one bar per request. Request ' + (sel + 1) + ' of ' + n + ' is chosen. Left and right arrows move between requests, with Shift between turns.' }, kids));
+}
+// The arrows step through the requests, with Shift from turn to turn; Home
+// and End go to the ends.
+function anKeys(ev) {
+  const c = S.anConv && S.anConv.c; if (!c) return;
+  const cur = anReq(c), n = c.requests.length, t = c.turns;
+  let i = null;
+  if (ev.key === 'ArrowRight') i = ev.shiftKey ? (t.find((m) => m.from > cur) || { from: n - 1 }).from : cur + 1;
+  else if (ev.key === 'ArrowLeft') i = ev.shiftKey ? (t.slice().reverse().find((m) => m.from < cur) || { from: 0 }).from : cur - 1;
+  else if (ev.key === 'Home') i = 0;
+  else if (ev.key === 'End') i = n - 1;
+  if (i === null) return;
+  ev.preventDefault(); anPick(i);
+}
+// anRow is one item: a click opens its text; its time goes to the request
+// it came in with.
+function anRow(c, it, i, opt) {
+  const A = an(), open = !!A.open[it.id], n = opt.tok !== undefined ? opt.tok : anSize(c, it, i), isNew = it.from === i;
+  const calls = it.cat === AN_TOOLS ? anCalled(c, it.label, i) : null, mono = it.cat === AN_TOOLS || it.cat === AN_RES || it.kind === 'call';
+  const text = (S.anText || {})[A.conv + ' ' + it.id];
+  return h('div', { class: 'an-it', onpoint: Math.min(it.from, c.requests.length - 1) },
+    h('div', { class: 'an-row' },
+      h('button', { class: 'an-main', 'aria-expanded': String(open), onclick: () => anOpen(it.id) }, h('span', { class: 'an-chev' }, '›'),
+        opt.dot ? h('i', { class: 'an-dot', style: 'background: ' + AN_CATS[it.cat][1] }) : null,
+        h('span', { class: 'ellip' + (mono ? ' mono' : ''), style: mono ? 'font-size: 12px' : null }, it.label || '(empty)')),
+      it.kind === 'thinking' ? h('span', { class: 'an-chip' }, 'thinking') : null,
+      it.task ? h('span', { class: 'an-chip mono' }, it.task) : null,
+      it.cat === AN_IN && it.kind === 'owner' ? h('span', { class: 'an-chip' }, 'from you') : null,
+      it.failed ? h('span', { class: 'an-chip e' }, 'failed') : null,
+      it.cat === AN_PROMPT && it.copy > 1 ? (it.changed ? h('span', { class: 'an-chip a' }, 'changed') : h('span', { class: 'an-chip' }, 'same as before')) : null,
+      calls === null ? null : calls ? h('span', { class: 'an-chip mono' }, 'called ×' + calls) : h('span', { class: 'an-chip a' }, 'not called'),
+      // Pi only adds to a conversation: a tool taken away, or defined again, keeps its first definition in the context.
+      calls !== null && it.removed && it.removed - 1 <= i ? h('span', { class: 'an-chip', title: 'The tool was taken away at ' + anHMS(c.requests[Math.min(it.removed - 1, c.requests.length - 1)].at) + '. Its definition stays in the context.' }, 'taken away, still held') : null,
+      calls !== null && c.items.some((x) => x.cat === AN_TOOLS && x.label === it.label && x.id > it.id && x.from <= i) ? h('span', { class: 'an-chip', title: 'A newer definition came later. This one stays in the context.' }, 'older copy, still held') : null,
+      opt.answer ? null : isNew ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, anHMS(it.at))
+        : h('button', { class: 'an-time mono', title: 'Go to the request it came in with', onclick: () => anPick(it.from, 'new') }, anHMS(it.at)),
+      h('span', { class: 'an-sz mono' }, '≈' + anTk(n)), h('span', { class: 'an-pc mono' }, anPct(n, c.requests[i].context))),
+    open ? h('pre', { class: 'an-pre', tabindex: '0' }, text === null || text === undefined ? 'Loading…' : text || 'The model did not show this text.') : null);
+}
+// anList shows the first twelve of a list and a Show all.
+function anList(c, its, i, key, opt) {
+  const A = an(), all = A.more[key], out = its.slice(0, all ? its.length : 12).map((x) => anRow(c, x, i, opt || {}));
+  if (its.length > 12 && !all) out.push(h('div', { class: 'an-sub' }, h('button', { class: 'an-time', onclick: () => { A.more[key] = true; render(); } }, 'Show all ' + its.length)));
+  return out;
+}
+function anSort(a) { const bySize = an().sort === 'size'; return a.slice().sort(bySize ? (x, y) => y.size - x.size : (x, y) => y.at - x.at || y.id - x.id); }
+function anSeg(label, opts, cur, set) {
+  return h('div', { class: 'an-seg', role: 'group', 'aria-label': label }, opts.map(([k, w]) => h('button', { 'aria-pressed': String(cur === k), onclick: () => set(k) }, w)));
+}
+// anDetail is the chosen request: what came in with it, or everything the
+// context held then.
+function anDetail(c) {
+  const A = an(), i = anReq(c), R = c.requests, q = R[i], n = R.length, prev = i ? R[i - 1] : null, d = q.context - (prev ? prev.context : 0);
+  const now = anHeld(c, i), nw = c.news[i], ans = c.items.filter((x) => x.cat === AN_OUT && x.from === i + 1 && x.at === q.at), t = c.turns.find((m) => i >= m.from && i < m.to);
+  const head = h('div', { class: 'an-det' },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
+      h('button', { class: 'an-icon', 'aria-label': 'Previous request', disabled: !i, onclick: () => anPick(i - 1) }, '‹'),
+      h('button', { class: 'an-icon', 'aria-label': 'Next request', disabled: i === n - 1, onclick: () => anPick(i + 1) }, '›'),
+      h('div', { style: 'min-width: 0; flex: 1 1 260px' },
+        h('div', { style: 'display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap' }, h('b', { class: 'mono', style: 'font-size: 16px' }, anHMS(q.at)),
+          h('span', { style: 'color: #9AA6BA' }, 'request ' + (i + 1) + ' of ' + n), t ? h('button', { class: 'an-time', style: 'font-size: 13px', onclick: () => anPick(t.from) }, anTurnLong(t.m)) : null),
+        h('div', { class: 'mono', style: 'font-size: 12px; margin-top: 2px; color: #9AA6BA' }, (prev ? anGap(q.at - prev.at) + ' after the one before' : 'the first request') + ' · $' + q.cost.toFixed(q.cost < 0.1 ? 3 : 2) + ' · ' + Math.round(q.cached * 100) + '% from cache · answered ' + anTk(q.output) + ' tokens')),
+      h('div', { style: 'text-align: right' }, h('div', { class: 'mono', style: 'font-size: 18px; font-weight: 600' }, anTk(q.context)),
+        h('div', { class: 'mono', style: 'font-size: 12px; color: ' + (prev && d > 15000 ? '#FBBF24' : '#9AA6BA') }, prev ? (d >= 0 ? '+' : '') + anTk(d) + ' in this request' : 'in context')),
+      i < n - 1 ? h('button', { class: 'an-icon', onclick: () => anPick(n - 1) }, 'Latest') : null),
+    h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px' },
+      anSeg('What to list', [['new', 'New in this request (' + nw.length + ')'], ['all', 'Everything in context (' + now.length + ')']], A.tab, (k) => { A.tab = k; render(); }),
+      h('span', { style: 'flex: 1' }),
+      h('input', { class: 'an-find', id: 'an-find', type: 'search', placeholder: 'Find in names and text', 'aria-label': 'Find in names and text', value: A.q, oninput: (ev) => anFind(ev.target.value) }),
+      anSeg('Order', [['size', 'Largest'], ['time', 'Newest']], A.sort, (k) => { A.sort = k; render(); })));
+  const body = [];
+  if (A.tab === 'new') {
+    const a = anSort(nw.filter(anHit)), es = nw.reduce((s, x) => s + x.size, 0) || 1, tokOf = (x) => prev && d > 0 ? d * x.size / es : anSize(c, x, i);
+    const pr = i ? a.filter((x) => x.cat === AN_PROMPT) : [], rest = a.filter((x) => !pr.includes(x));
+    body.push(h('div', { class: 'an-cat', style: 'margin-top: 12px' }, h('div', { class: 'an-sub', style: 'border: 0' }, 'What came in before this request'),
+      pr.length ? [h('div', { class: 'an-sub', style: 'color: #FBBF24' }, 'rig-roll prompt sent again (' + pr[0].copy + ' times so far): ' + pr.filter((x) => x.changed).length + ' of ' + pr.length + ' parts changed, all of it was added. ≈' + anTk(pr.reduce((s, x) => s + tokOf(x), 0))),
+        anList(c, pr.slice().sort((x, y) => (y.changed ? 1 : 0) - (x.changed ? 1 : 0) || y.size - x.size), i, 'pr', { dot: 1 })] : null,
+      rest.length ? anList(c, rest, i, 'new', { dot: 1 }) : pr.length ? null : h('div', { class: 'an-sub' }, A.q ? 'Nothing here matches.' : 'Nothing new: the seat went on from its own reply.')));
+    body.push(h('div', { class: 'an-cat' }, h('div', { class: 'an-sub', style: 'border: 0' }, 'What it answered at ' + anHMS(q.at)),
+      ans.filter(anHit).map((x) => anRow(c, x, i, { dot: 1, answer: 1 })), ans.length ? null : h('div', { class: 'an-sub' }, 'No text and no tool call.')));
+  } else {
+    const by = q.by;
+    body.push(h('div', { class: 'an-stack' }, AN_CATS.map((k, j) => by[j] ? h('button', { style: 'background: ' + k[1] + '; flex: ' + by[j] + ' 0 0', 'aria-label': k[0] + ', ' + anPct(by[j], q.context), onclick: () => { A.cat = {}; A.cat[j] = true; render(); },
+      ontip: () => [anKV(k[0], '≈' + anTk(by[j]) + ' · ' + anPct(by[j], q.context), k[1])] }) : null)));
+    AN_CATS.forEach((k, j) => {
+      const its = now.filter((x) => x.cat === j); if (!its.length) return;
+      const f = its.filter(anHit), open = !!A.cat[j] || (!!A.q.trim() && f.length > 0);
+      const copies = j === AN_PROMPT ? Array.from(new Set(its.map((x) => x.copy))).sort((a, b) => b - a) : [];
+      const un = j === AN_TOOLS ? its.filter((x) => !anCalled(c, x.label, i)) : [];
+      body.push(h('div', { class: 'an-cat' },
+        h('button', { 'aria-expanded': String(open), onclick: () => { if (A.cat[j]) delete A.cat[j]; else A.cat[j] = true; render(); } },
+          h('span', { class: 'an-chev' }, '›'), h('i', { class: 'an-dot', style: 'background: ' + k[1] }), h('b', { style: 'font-weight: 600' }, k[0]),
+          h('span', { style: 'color: #9AA6BA; font-size: 13px' }, A.q.trim() ? f.length + ' of ' + its.length + ' match' : its.length + (its.length > 1 ? ' items' : ' item')),
+          copies.length > 1 ? h('span', { class: 'an-chip a' }, copies.length + ' copies') : null,
+          un.length ? h('span', { class: 'an-chip a' }, un.length + ' not called, ≈' + anTk(un.reduce((s, x) => s + anSize(c, x, i), 0))) : null,
+          h('span', { style: 'flex: 1' }), h('span', { class: 'mono', style: 'font-size: 13px' }, '≈' + anTk(by[j])), h('span', { class: 'an-pc mono' }, anPct(by[j], q.context))),
+        !open ? null : copies.length > 1 ? copies.map((s, z) => {
+          const g = f.filter((x) => x.copy === s); if (!g.length) return null;
+          return [h('div', { class: 'an-sub' }, h('button', { class: 'an-time mono', onclick: () => anPick(g[0].from, 'new') }, anHMS(g[0].at)),
+            '  copy ' + s + (z === 0 ? ', the one in force' : ', out of date') + ' · ≈' + anTk(g.reduce((a, x) => a + anSize(c, x, i), 0)) + (s > 1 ? ' · ' + g.filter((x) => x.changed).length + ' of ' + g.length + ' parts changed' : '')),
+            anList(c, anSort(g), i, 'p' + s)];
+        }) : anList(c, anSort(f), i, 'c' + j)));
+    });
+  }
+  return h('div', { class: 'an-card', id: 'an-detail' }, head, body);
+}
+// anHints are the facts that stand out, each a button to the place.
+function anHints(c) {
+  const A = an(), R = c.requests, n = R.length, hand = anHand(), out = [];
+  const b = (kids, f) => h('button', { onclick: f }, kids), dim = (t) => h('span', { style: 'color: #9AA6BA' }, t);
+  const cat = (k) => { A.cat = {}; A.cat[k] = true; anPick(n - 1, 'all'); };
+  let best = null; for (let i = 1; i < n; i++) { const d = R[i].context - R[i - 1].context; if (!best || d > best.d) best = { i, d }; }
+  if (best && best.d > 5000) out.push(b([dim('Biggest jump '), h('b', { class: 'mono' }, '+' + anTk(best.d)), dim(' at ' + anHM(R[best.i].at) + ', '), (anCause(c, best.i) || '').slice(0, 60)], () => anPick(best.i, 'new')));
+  const now = anHeld(c, n - 1), pr = now.filter((x) => x.cat === AN_PROMPT), k = new Set(pr.map((x) => x.copy)).size;
+  if (k > 1) out.push(b([h('b', null, k + ' copies'), dim(' of the rig-roll prompt fill '), h('b', { class: 'mono' }, anPct(pr.reduce((s, x) => s + anSize(c, x, n - 1), 0), R[n - 1].context)), dim(' at the end')], () => cat(AN_PROMPT)));
+  const un = now.filter((x) => x.cat === AN_TOOLS && !(c.calls[x.label] || []).length);
+  if (un.length) out.push(b([h('b', null, un.length + (un.length > 1 ? ' tools' : ' tool')), dim(un.length > 1 ? ' were never called, ' : ' was never called, '), h('b', { class: 'mono' }, '≈' + anTk(un.reduce((s, x) => s + anSize(c, x, n - 1), 0)))], () => cat(AN_TOOLS)));
+  const er = c.items.filter((x) => x.failed);
+  if (er.length) out.push(b([h('b', null, er.length + (er.length > 1 ? ' tool calls' : ' tool call')), dim(' failed, the first at ' + anHM(er[0].at))], () => anPick(Math.min(er[0].from, n - 1), 'new')));
+  const over = hand ? R.findIndex((q) => q.context >= hand) : -1;
+  if (over >= 0) out.push(b([dim('Passed ' + anTk(hand) + ' at '), h('b', { class: 'mono' }, anHM(R[over].at)), dim(', then ' + (n - 1 - over) + ' more ' + (n - 1 - over === 1 ? 'request' : 'requests'))], () => anPick(over, 'new')));
+  return out.length ? h('div', { class: 'an-hint', id: 'an-hints' }, out) : null;
+}
+// anConvs is the seat's conversations, the one used last first.
+function anConvs(list) {
+  const A = an(), hand = anHand(), mx = Math.max(hand, 1, ...list.map((x) => x.peak || 0)), shown = A.more.convs ? list : list.slice(0, 40);
+  return h('div', { class: 'an-card an-convs', id: 'an-convs' },
+    h('div', { style: 'padding: 6px 10px; font-size: 12px; color: #9AA6BA' }, list.length + (list.length === 1 ? ' conversation' : ' conversations, newest first')),
+    shown.map((x) => h('button', { class: 'an-conv', 'aria-current': String(x.id === A.conv), onclick: () => { if (x.id !== A.conv) anGo(A.seat, x.id); } },
+      h('div', { style: 'display: flex; align-items: center; gap: 7px' },
+        x.copy ? h('i', { class: 'live', title: 'Live', style: 'width: 7px; height: 7px; border-radius: 50%; background: #4ADE80; flex: none' }) : null,
+        h('b', { class: 'mono', style: 'font-size: 13px; font-weight: 600' }, anConvName(x)), h('span', { style: 'flex: 1' }), h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, anMoney(x.cost))),
+      x.title ? h('div', { class: 'ellip', style: 'font-size: 13px; color: #C3CCDA' }, x.title) : null,
+      h('div', { style: 'font-size: 12px; color: #9AA6BA' }, anSpan(x.from, x.to) + (x.copy ? ' · ' + x.copy : '')),
+      h('div', { class: 'an-track', title: 'The most its context held: ' + anTk(x.peak || 0) }, h('i', { style: 'width: ' + Math.min(100, (x.peak || 0) / mx * 100) + '%' + (hand && x.peak >= hand ? '; background: #FBBF24' : '') })))),
+    list.length > 40 && !A.more.convs ? h('button', { class: 'an-time', onclick: () => { A.more.convs = true; render(); }, style: 'margin: 6px 10px; font-size: 13px' }, 'Show all ' + list.length) : null);
+}
+// anSeat is one seat: its conversations at the left, the chosen one at the
+// right.
+function anSeat() {
+  const A = an(), L = S.anConvs, again = (f) => h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
+    h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Could not load it.'),
+    h('button', { class: 'hv', onclick: f, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Try again'));
+  if (!L || L.fid !== S.fid || L.seat !== A.seat) {
+    if (S.anFailed) return again(() => loadConvs());
+    if (!S.anLoading) loadConvs();
+    return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…');
+  }
+  if (!L.list.length) return h('p', { id: 'an-none', style: 'margin: 0; color: #9AA6BA' }, anSeatName(A.seat) + ' has no conversation yet.');
+  const C = S.anConv, cur = L.list.find((x) => x.id === A.conv) || { id: A.conv };
+  let main;
+  if (!C || C.fid !== S.fid || C.id !== A.conv) {
+    if (S.anConvFailed) main = again(() => loadConv());
+    else { if (!S.anConvLoading && A.conv) loadConv(); main = h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…'); }
+  } else if (!C.c.requests.length) main = h('p', { style: 'margin: 0; color: #9AA6BA' }, 'This conversation has no request yet.');
+  else {
+    const c = C.c, R = c.requests, n = R.length;
+    main = [h('div', { class: 'an-card' },
+      h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
+        h('div', { style: 'min-width: 0; flex: 1 1 300px' },
+          h('h2', { class: 'ellip', style: 'margin: 0; font-size: 18px; font-weight: 600' }, anConvName(cur) + (cur.title ? ' · ' + cur.title : '')),
+          h('div', { style: 'font-size: 13px; margin-top: 2px; color: #9AA6BA' }, anSpan(R[0].at, R[n - 1].at) + ' · ' + n + (n === 1 ? ' request' : ' requests') + ' · ' + anMoney(c.cost || 0) + (c.model ? ' · ' + shortModel(c.model).replace('claude-', '') : '') + (c.thinking ? ', thinking ' + c.thinking : '') + (cur.copy ? ' · live, run by ' + cur.copy : ''))),
+        anSeg('What the bars show', [['total', 'In context'], ['added', 'Added per request']], A.mode, (k) => { A.mode = k; render(); })),
+      h('div', { style: 'margin: 12px 0' }, anHints(c)),
+      anChart(c),
+      h('div', { style: 'display: flex; align-items: center; gap: 6px 16px; margin-top: 8px; font-size: 12px; flex-wrap: wrap; color: #9AA6BA' },
+        AN_CATS.map((k) => h('span', { style: 'display: inline-flex; align-items: center; gap: 6px' }, h('i', { class: 'an-dot', style: 'background: ' + k[1] }), k[0])), h('span', { style: 'flex: 1' }),
+        [['P', 'prompt sent again'], ['C', 'compacted'], ['!', 'tool failed'], ['← →', 'step'], ['Shift ← →', 'next turn']].map((k) => h('span', { style: 'white-space: nowrap' }, h('b', { class: 'mono', style: 'color: #C3CCDA' }, k[0]), ' ' + k[1])))),
+    anDetail(c),
+    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Sizes marked ≈ are estimated from the length of each text and scaled to the total; the totals are what the model reported.')];
+  }
+  return h('div', { class: 'an-seat' }, anConvs(L.list), h('div', { style: 'min-width: 0; display: flex; flex-direction: column; gap: 14px' }, main));
 }
 // ---------- the decisions log ----------
 // The team's decisions and findings, newest first, 20 at a time; the search
@@ -4026,7 +4809,7 @@ function setKeys() {
     keyRows());
 }
 function keyRows() {
-  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new task with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Switch between Tasks and Chat'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
+  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory; on Analytics: that seat, and 0 the team)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new task with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Switch between Tasks and Chat'], ['A', 'Open Analytics, or go back to Tasks'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
   return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
     rows.map((r) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #232C3D' },
       h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 12px; border: 1px solid #334056; border-radius: 5px; padding: 2px 8px; background: #0B0F17' }, r[0])),
@@ -4085,10 +4868,12 @@ function draw() {
     S.switcher ? viewSwitcher() : null,
     S.settings && S.view === 'factory' ? under(viewSettings()) : null,
     S.modal === 'remove' && S.rm ? viewRemove() : null,
+    S.modal === 'skill' && S.sk ? viewSkill() : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');
   keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); });
   fitBoxes();
+  anAfter();
   const fe = document.getElementById('feed');
   if (fe && stick) fe.scrollTop = fe.scrollHeight;
   // An item opens at its latest point (its decision card, when it has one)
@@ -4136,8 +4921,8 @@ function keepFocus(drawIt) {
 // behind makes the page under an open dialog inert, so keys and focus
 // cannot reach it.
 function behind(view) { if (S.modal || S.switcher || (S.settings && S.view === 'factory')) view.setAttribute('inert', ''); return view; }
-// under makes the settings window inert while the remove window is over it.
-function under(win) { if (S.modal === 'remove') win.setAttribute('inert', ''); return win; }
+// under makes the settings window inert while another window is over it.
+function under(win) { if (S.modal === 'remove' || S.modal === 'skill') win.setAttribute('inert', ''); return win; }
 // focusAfterDraw focuses an element once the next draw has put it there.
 function focusAfterDraw(id) { S.focusNext = id; render(); }
 readAddress();

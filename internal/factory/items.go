@@ -1287,7 +1287,8 @@ type MemberInfo struct {
 	Cost           float64      `json:"cost"`
 	ToolsOff       []string     `json:"toolsOff"`
 	Skills         []string     `json:"skills"`
-	Tools          []ToolInfo   `json:"tools"` // as the member's Pi reported them; empty until it has started
+	AddedSkills    []SkillRow   `json:"addedSkills"` // added from the internet (skills.go)
+	Tools          []ToolInfo   `json:"tools"`       // as the member's Pi reported them; empty until it has started
 	Running        bool         `json:"running"`
 	Lead           bool         `json:"lead"`
 	Session        string       `json:"session"`
@@ -1357,7 +1358,7 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		ms = &MemberState{}
 	}
 	info := MemberInfo{Name: r.Name, Role: r.Kind, Key: r.Index + 1, Status: "idle", Cost: ms.Cost,
-		ToolsOff: append([]string{}, ms.ToolsOff...), Thinking: ms.Thinking, Lead: r.Name == f.def.Foreman,
+		ToolsOff: f.toolsOff(r.Name), Skills: []string{}, AddedSkills: []SkillRow{}, Thinking: ms.Thinking, Lead: r.Name == f.def.Foreman,
 		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{},
 		Waits: f.waitsFor(r.Name)}
 	if f.opt.TeamTools {
@@ -1423,10 +1424,16 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 	if ms.Model != nil {
 		info.Model = ms.Model.String()
 	}
-	for n := range ms.Skills {
-		info.Skills = append(info.Skills, n)
+	for _, s := range f.skillsOf(r.Name, f.work) {
+		if s.added == nil {
+			info.Skills = append(info.Skills, s.name)
+			continue
+		}
+		row := s.added.SkillRow
+		// shortcut: the files are hashed on every look (at most 2 MB a skill); keep the answer for a moment if a page gets slow.
+		row.Fault = f.skillFault(s)
+		info.AddedSkills = append(info.AddedSkills, row)
 	}
-	sort.Strings(info.Skills)
 	switch {
 	case info.Status == "ended":
 		info.StatusText = "Ended"

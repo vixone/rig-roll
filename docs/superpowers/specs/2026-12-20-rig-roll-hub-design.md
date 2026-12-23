@@ -241,6 +241,8 @@ Server-wide, in `~/.rig-roll/`:
 - `registry.json`: factories `{id, name, project, created}`.
 - `server.json`: pid and address of the running server. `serve.log`.
 - `links.json` (slice 4), `builder/` (slice 3).
+- `skills/`: the files of the skills added from the internet, one folder per
+  skill and commit, shared by all teams (T-165; 6.5).
 
 Per factory, in `<project>/.rig-roll/` (already in `.gitignore`; rig-roll also
 adds it to `.git/info/exclude` when the project is a git repository):
@@ -264,7 +266,9 @@ adds it to `.git/info/exclude` when the project is a git repository):
   out; a team made on a `factory/` that was already there keeps the one it has.
 - `state.json`: the files' format number (below); per member `{worker,
   displayName, model:{provider,id}, thinking, toolsOff, sessionId}`; factory
-  config, without the small route and auto mode; counters for item ids. A
+  config, without the small route and auto mode; counters for item ids;
+  `addedSkills`, the skills added from the internet with their source, commit,
+  hash and members (6.5). A
   state.json from before T-143 still holds those two: at the team's first open they are written into
   `factory.yaml`, over what it says, because the team ran on them. The mark
   `switchesInFolder` then keeps it from happening again. It says nothing of
@@ -473,8 +477,9 @@ so each part can be tested alone:
 | `internal/ofs` | Reads, checks and writes spec folders; new `Import` for other dialects | nothing |
 | `internal/pirun` | One Pi child: start, send commands with ids, match responses, deliver events, stop | nothing |
 | `internal/store` | Reads and writes the files in 4.3 | nothing |
-| `internal/factory` | A factory in memory: members, items, events, settings, and the blueprint engine of section 5 (`engine.go`) | `pirun`, `store`, `ofs`, `worktree` |
+| `internal/factory` | A factory in memory: members, items, events, settings, and the blueprint engine of section 5 (`engine.go`) | `pirun`, `store`, `ofs`, `worktree`, `skills` |
 | `internal/worktree` | Git worktree, branch, merge | nothing |
+| `internal/skills` | Reads a skill from GitHub or pasted text, keeps it with its hash (T-165) | `platform` |
 | `internal/hub` | Registry, templates, starting and stopping factories | `factory` |
 | `internal/web` | HTTP handlers, SSE, the security checks, the embedded page and fonts | `hub` |
 | `internal/platform` | Process groups, background start, opening a browser or file manager; one file per operating system behind build tags | nothing |
@@ -498,6 +503,7 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
    --append-system-prompt <project>/.rig-roll/run/<member>.prompt.md
    --model <provider>/<id> --thinking <level>
    [--exclude-tools a,b,c]
+   --no-skills [--skill <SKILL.md>]...
 ```
 
 - Working folder: `<project>/.rig-roll/work` for a git project, else the
@@ -513,6 +519,17 @@ pi --mode rpc --agent-dir ~/.rig-roll/pi-agent
 - A changed prompt or tool switch restarts that member's Pi the next time it is
   idle; the session continues. Model and thinking change at once through RPC
   and are saved.
+- Such a restart puts the whole prompt into the running session once more, so
+  what the member knows already causes none (T-166): a note it adds or removes
+  itself, and a note that ends with its task, are in its prompt from the next
+  fresh session, or the next restart for another reason. A rule, and a note
+  the owner or the Lead adds to or removes from another member, restart it as
+  above. Switching auto mode restarts no one either.
+- For the same reason the prompt names each member with its lowest and highest
+  number of copies, never the copies running now. The Lead gets those in the
+  Team line at the start of a turn. Another member needs only the member's
+  name (`message_member` finds the copy on the task); to answer one copy, its
+  name is in the message, "From Builder-2 (builder-2)".
 - A request from an extension for input (`extension_ui_request` of kind
   select, confirm, input, editor) is cancelled at once, as today.
 - If a member's Pi exits unexpectedly: the member shows "Ended", the last
@@ -765,7 +782,8 @@ settings, extensions or packages.
     environment also works.
 - **Extra skills, extensions and MCP servers** come in only through the
   factory's own settings (passed as `--skill` and `-e`), so a factory behaves
-  the same wherever it is imported.
+  the same wherever it is imported. Pi is always started with `--no-skills`,
+  so a skill nobody chose never loads (T-165).
 
 ## 5. The run engine (slice 1)
 
@@ -915,6 +933,9 @@ under an open task.
 | `POST /api/f/{id}/items/{item}/state` | `{state: "done"|"open"}` |
 | `GET /api/models` | From `get_available_models`, cached for the life of the server; refreshed on request |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
+| `POST /api/f/{id}/skills/preview` | `{from, member, path, commit, hash}`: read a skill from an address or from the text of a SKILL.md (`from`). Answers `{skill, source}` with every file's text, or `{repo, choices}` when the repository has several; keeps nothing |
+| `POST /api/f/{id}/skills` | `{from, path, commit, hash, members}`: add the skill that was shown |
+| `DELETE /api/f/{id}/members/{m}/skills/{name}` | Take an added skill from a member |
 | `PATCH /api/f/{id}/config` | Name, handover limit, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery`; `tasksAtOnce` (a whole number, 1 or more; `""` or `"auto"`: rig-roll decides) |
 | `POST /api/f/{id}/retro` | Retro now: the Lead's next retro at once (8.10); 409 while one is with the Lead |
 | `GET /api/f/{id}/scale` | The Team size list: roles with copies, bounds, pins and waiting work; holds; changes newest first |
@@ -1030,6 +1051,18 @@ is no RPC command that lists a session's tools, but an extension can (finding
 `pi.getActiveTools()` when a session starts, and the page lists the active
 ones (plus those the owner switched off) in three groups: Coding, Team and
 From Pi extensions. `--exclude-tools` switches extension tools off too.
+
+**Skills (T-165; shipped-skills design §9, "As built").** The Skills group is
+always there and ends with "Add a skill": a box takes a skills.sh page,
+`owner/repo/skill`, a GitHub link or the text of a SKILL.md, shows where it is
+from, its licence, its tokens and the text of every file, and adds it to the
+open member and any others ticked. An added skill's row has the switch and
+Remove, and says why when it is not loaded because its files changed on this
+computer. rig-roll no longer takes the list of skills from `get_commands`: it
+starts Pi with `--no-skills` and one `--skill` for each skill that is on. The
+skills a member had until then stay as they were. A switch is stored as
+`skill:<name>` in toolsOff; one of a member's skills stored there without
+`skill:` is read as that skill.
 
 ## 7. The repository's own factory (slice 1)
 
@@ -1166,7 +1199,8 @@ on the mission.
   messages in one task without a word from the owner, delivery pauses
   and the owner gets a card.
 - Notes: `.rig-roll/notes/<member>.json`, shown on the Notes settings page
-  with Remove, and added to the member's composed prompt at start.
+  with Remove, and added to the member's composed prompt at start (which
+  changes restart a running member: 4.5).
   Because working members start a new session for every task (4.7),
   the notes are what carries over; the handover prompt asks the member to
   save lasting facts with `note_add` first.
@@ -1553,7 +1587,7 @@ Agentic access parity: whatever the owner can do to a team through the
 page, the Lead can do through a tool. One table of actions in
 `internal/web/actions.go` says, for every page route that changes
 something and for every member tool, which Lead tool does the same, or why
-there is none (uploads, Reveal, the hub's builder chat, Pi setup, new
+there is none (uploads, Reveal, removing an added skill, the hub's builder chat, Pi setup, new
 teams, the command line's stop). A test walks every non-GET route in the
 web package and every tool in `rigroll-tools.ts` and fails on one that is
 not in the table, so a new page action needs its Lead tool.
@@ -1569,7 +1603,8 @@ remove), `team_notes` (list,
 add, remove) and `team_read`, which gives the page's picture: seats and
 copies with what each does, tasks and the line, open cards with who they
 wait on, holds, Team size, today's spend and the limits, settings, results
-and which actions ask first. The older tools (`task_*`, `scale_role`,
+and which actions ask first. `skill_propose` proposes a skill from the
+internet for a member. The older tools (`task_*`, `scale_role`,
 `card_answer`, `hub_rebuild`) keep working. Every change needs a reason; it
 goes into the team's activity as "The Lead …: reason.", with how to undo
 it where it can be undone.
@@ -1588,6 +1623,9 @@ same card, and neither auto mode nor the Lead answers it:
 - Yes on a merge card (the Lead may say No or Other): a merge changes the
   owner's checkout, and auto mode already says Yes when the check passed
   and the branch does not go into main;
+- a skill from the internet, always: it is text from strangers that members
+  act on. The card pins the commit and the files' hash, and "Read it first"
+  shows every file (T-165);
 - the list of what the Lead may do without asking, always.
 
 Merges keep going through the merge card;
