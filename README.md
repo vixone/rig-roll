@@ -11,6 +11,8 @@ The server listens only on 127.0.0.1, checks the Host and Origin of every reques
     rig-roll stop    # stop the server and every team
     rig-roll list    # factories and what they are doing
 
+In a team member's shell, `stop`, `new`, `import` and `remove` refuse the rig-roll that runs that member, so a member cannot stop or change it by mistake. They still work on a test server started with its own `RIGROLL_HOME`.
+
 ## A factory
 
 - **Making one.** Press *New factory* and describe the work: a builder agent proposes a team, or you pick a template yourself.
@@ -25,7 +27,9 @@ The server listens only on 127.0.0.1, checks the Host and Origin of every reques
   - `git`: `git_view` reads the branch's commits, diff and status, and changes nothing.
   - `checks`: `run_checks` runs `go vet ./...` and `go test` in the member's folder, and nothing else.
   - `browser`: `testhub` builds rig-roll from the task's worktree and starts it on a free port, with its own data folder (`.testhub/` in the worktree) and a fake Pi, never your hub or your data; `browser` clicks through that copy's page with your Playwright command line (`playwright-cli`) and saves screenshots in the task's folder, which the member can show you. The browser opens only the test hub and addresses on this computer you allow (`browserAllow` in the factory's settings); the browser's own settings block every other address too.
-  - `design`: the impeccable design skill from your own Pi (`pi install npm:@herbertgao/pi-impeccable`), and the tool `design`, which writes mock pages only in the team's mocks folder (`.rig-roll/mocks`), shows one in a new tab of your browser on 127.0.0.1 with impeccable's live mode, and tells the member which variant you picked. Each mock page has a "Tell the Lead" bar at the bottom: type an answer and press Send, or press "Pick A" for a choice the Lead marked; it reaches the Lead as your message. The mock stops when the member's Pi ends or the team closes. If impeccable is not installed, the member still starts and says so.
+  - `web`: web search and page reading, with the package pi-web-access. It is not part of rig-roll: press *Install* on its row, on a member's *Tools and skills* page, and rig-roll installs it from npm into its own folder, for every team on this computer. A copy you installed in your own Pi is used as it is.
+  - `design`: the impeccable design skill (the package pi-impeccable, installed the same way, from the *Mock pages* row), and the tool `design`, which writes mock pages only in the team's mocks folder (`.rig-roll/mocks`), shows one in a new tab of your browser on 127.0.0.1 with impeccable's live mode, and tells the member which variant you picked. Each mock page has a "Tell the Lead" bar at the bottom: type an answer and press Send, or press "Pick A" for a choice the Lead marked; it reaches the Lead as your message. The mock stops when the member's Pi ends or the team closes. If impeccable is not installed, the member still starts and says so.
+  - The Lead may ask to install either package; it is installed only on your Yes.
   - In rig-roll's own team the Builder and the Reviewer have the first three, the Analyst has `git`, and the Lead has `git` and `design`. In the Starter team the Analyst and the Reviewer have `git`.
 - **Skills from the internet.** On a member's *Tools and skills* page, *Add a skill* takes a skills.sh page, `owner/repo/skill`, a GitHub link, or the text of a SKILL.md. You see where it comes from, its licence, what it costs per turn and the text of every file before you add it, for this member and any others you tick. Only public repositories on github.com are fetched, and nothing in them is run. The files are kept in `~/.rig-roll/skills` at the commit you saw; if they change on your computer, the skill is not loaded and its row says so. A member loads only the skills on that page, never others it finds on your computer. The Lead can propose a skill; only your Yes adds it.
 - **Small work.** The Lead may send a small request straight to the Builder, then the check and the merge card.
@@ -68,6 +72,7 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 | The program | `~/.local/bin/rig-roll` | `~/.local/bin/rig-roll` | in the image |
 | rig-roll's own data | `~/.rig-roll` | `~/.rig-roll` | the volume `state` |
 | Pi and its sign-in | `~/.pi/agent` | `~/.pi/agent` | the volume `state` (`pi-agent`) |
+| Packages you install on the page | `~/.rig-roll/offered` | `~/.rig-roll/offered` | the volume `state`; impeccable's engine in the volume `impeccable` |
 | In each project | `<project>/.rig-roll/` (the team and the task worktrees) | same | same; projects are under `/projects` |
 | Also needed | git, Node 22.19 or newer, Pi | same | Docker, and git for the clone |
 
@@ -111,7 +116,7 @@ On Linux, add `RIGROLL_UID=$(id -u) RIGROLL_GID=$(id -g)` in front the first tim
 
 then type `/login` and follow it. Where Pi offers a *device code* or a code to paste, take that: a sign-in that waits for your browser to come back to a port on your computer cannot reach the container. The sign-in is kept in the volume `state`, never in the image or in this folder. A provider key works instead: set `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) in your shell before `docker compose up`, or in a file `.env` beside `compose.yaml` (`ANTHROPIC_API_KEY=…`; git and Docker ignore it).
 
-**Where things live.** rig-roll's data (the teams, their state, the sign-in) is in the volume `state`, Pi's own folder in the volume `pi`, the projects in `/projects` as above. They all stay when the container stops or is removed.
+**Where things live.** rig-roll's data (the teams, their state, the sign-in) is in the volume `state`, Pi's own folder in the volume `pi`, the engine impeccable downloads in the volume `impeccable`, the projects in `/projects` as above. They all stay when the container stops or is removed.
 
 **Stop and start.** `docker compose stop` stops it, waiting for the members to stop; `docker compose start` starts it again. `docker compose down` removes the container and keeps the volumes; `docker compose down -v` deletes the volumes too, with the teams, the sign-in and the `projects` volume.
 

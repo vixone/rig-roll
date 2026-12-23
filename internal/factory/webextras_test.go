@@ -114,7 +114,7 @@ func TestAMissingWebPackageIsSaidPlainly(t *testing.T) {
 		t.Fatalf("the builder's args: %s", a)
 	}
 	m := memberOf(f, "builder")
-	if len(m.Missing) != 1 || !strings.Contains(m.Missing[0], "pi install npm:pi-web-access") {
+	if len(m.Missing) != 1 || !strings.Contains(m.Missing[0], "extra_install (extra web)") {
 		t.Fatalf("Settings' missing lines: %v", m.Missing)
 	}
 	f.mu.Lock()
