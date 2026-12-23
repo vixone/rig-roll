@@ -17,7 +17,7 @@ func openListJS(t *testing.T) string {
 		t.Fatal("the page lacks the keys or the Part of link")
 	}
 	js := wrapJS
-	for _, f := range []string{"listFilter", "openHolds", "shownItems", "findOpened", "firstShown", "lineOrder", "lineTag", "listPane",
+	for _, f := range []string{"listFilter", "openHolds", "shownItems", "firstShown", "lineOrder", "lineTag", "listPane",
 		"pickMember", "pickItem", "showColumns", "openItem", "openFactory", "readAddress", "address", "syncAddress", "viewOf",
 		"loadFactory", "openBoardChat", "closeBoardChat", "showOlder", "openOlder", "send"} {
 		js += fn(t, src, f)
@@ -43,7 +43,7 @@ let sent = null;
 const api = async (method) => method === 'POST' ? sent : { members: MS, items: ITEMS() };
 const render = () => {}, loadItem = () => {}, newConversation = () => {}, enter = () => {}, loadApp = () => {}, syncBox = () => {}, loadPrompt = () => {};
 const promptKeep = () => false, hubLead = () => 'lead', toast = (m) => console.log('toast ' + m), focusAfterDraw = () => {}, loadOlder = () => {};
-const fresh = () => { Object.assign(S, { view: 'factory', fid: 'a', m: 'lead', mode: 'tasks', filter: '', open: {}, opened: '', reveal: '', boardOpen: '', app: 1, fac: { members: MS, items: ITEMS() } }); };
+const fresh = () => { Object.assign(S, { view: 'factory', fid: 'a', m: 'lead', mode: 'tasks', filter: '', open: {}, reveal: '', boardOpen: '', app: 1, fac: { members: MS, items: ITEMS() } }); };
 fresh();
 const draw = () => listPane(cur(), { color: '#fff', list: 'Tasks' });
 const all = (n, pred, out = []) => { if (n && typeof n === 'object') { if (pred(n)) out.push(n); n.kids.forEach((k) => all(k, pred, out)); } return out; };
@@ -113,44 +113,9 @@ fresh(); S.fac.items = []; console.log(empty());
 	}
 }
 
-// A task Open does not hold, opened from a link, the address, a card, the
-// board or the thread, moves the list to All; one it holds does not.
-func TestOpeningATaskOpenDoesNotHoldGoesToAll(t *testing.T) {
-	js := openListJS(t) + `
-const show = (name, f) => { fresh(); f(); console.log(name, pressed(draw()), curOpenId(), rows(draw()).split(' ').includes(curOpenId()), S.reveal); };
-for (const id of ['T-4', 'T-1', 'T-2']) {
-	show('sign ' + id, () => openItem('lead', id));
-	show('link ' + id, () => openFactory('a', '', id));
-	show('address ' + id, () => { location.pathname = '/f/a'; location.search = '?m=lead&open=' + id; readAddress(); });
-	show('thread ' + id, () => pickItem(id));
-}
-show('part of', () => { S.m = 'builder'; S.filter = 'done'; part('T-1'); });
-show('finished member', () => openItem('builder', 'S-2'));
-show('card', () => { S.mode = 'board'; openBoardChat({ id: 'T-4' }); closeBoardChat(); pickMember('lead'); });
-show('card open', () => { S.mode = 'board'; openBoardChat({ id: 'T-1' }); pickMember('lead'); });
-`
-	want := []string{}
-	for _, c := range []struct{ id, pill string }{{"T-4", "All"}, {"T-1", "All"}, {"T-2", "Open"}} {
-		for _, way := range []string{"sign", "link", "address", "thread"} {
-			reveal := c.id
-			if way == "thread" && c.pill == "Open" {
-				reveal = ""
-			}
-			if c.pill == "Open" && way == "address" {
-				reveal = ""
-			}
-			want = append(want, way+" "+c.id+" "+c.pill+" "+c.id+" true "+reveal)
-		}
-	}
-	want = append(want, "part of All T-1 true T-1", "finished member All S-2 true S-2", "card All T-4 true T-4", "card open All T-1 true T-1")
-	if got := node(t, js); got != strings.TrimSpace(strings.Join(want, "\n")) {
-		t.Errorf("got\n%s\nwant\n%s", got, strings.Join(want, "\n"))
-	}
-}
-
-// A task that loads after it was opened is found when it comes; a pill the
-// owner pressed stays; another team or member by address presses Open.
-func TestAPressedPillStaysAndALateTaskIsFound(t *testing.T) {
+// A task that loads after it was opened leaves the pill; a pill the owner
+// pressed stays; another team or member by address presses Open.
+func TestAPressedPillStays(t *testing.T) {
 	js := openListJS(t) + `
 openItem('lead', 'T-9'); console.log(pressed(draw()));
 S.fac.items.push(task('T-9', 'lead', 'done', 'done')); console.log(state());
@@ -159,14 +124,13 @@ location.pathname = '/f/a'; location.search = '?m=builder'; readAddress(); conso
 press('All'); location.search = '?m=builder&view=chat'; readAddress(); console.log(pressed(draw()));
 location.pathname = '/f/b'; readAddress(); S.fac = { items: [] }; console.log(pressed(draw()));
 `
-	want := "Open\nAll T-9: T-3 T-1 T-2 T-4 T-9\nWaiting\nOpen\nDone\nOpen\nAll\nOpen"
+	want := "Open\nOpen T-9: T-3 T-2\nWaiting\nOpen\nDone\nOpen\nAll\nOpen"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
-// A new task stays on Open; one kept for the Backlog goes to All once it is
-// there. All stays All.
+// A new task stays on Open, also one that is in the Backlog. All stays All.
 func TestSendingANewTask(t *testing.T) {
 	js := openListJS(t) + `
 (async () => {
@@ -180,7 +144,7 @@ fresh(); press('Done'); await make('not-started');
 `
 	want := strings.Join([]string{
 		"Open", "Open T-9: T-3 T-2 T-9",
-		"Open", "All T-9: T-3 T-1 T-2 T-4 T-9",
+		"Open", "Open T-9: T-3 T-2",
 		"All", "All T-9: T-3 T-1 T-2 T-4 T-9",
 		"Open", "Open T-9: T-3 T-2 T-9",
 	}, "\n")

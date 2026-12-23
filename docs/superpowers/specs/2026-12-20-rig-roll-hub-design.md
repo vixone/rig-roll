@@ -476,9 +476,10 @@ kept here, All shows them among the rest, and Open leaves them out. The other
 members' lists hold no Backlog tasks and have no Backlog pill. Open is
 pressed at the first load, on opening a team and on choosing a member, and
 shows every unfinished task outside the Backlog, those waiting on the owner
-first. A task Open does not hold, when the owner opens it (link, address,
-card, board, or a new task for the Backlog), moves the list to All; a pill he
-pressed stays until he chooses another member or team. A member's tab opens
+first. Opening a task never changes the pill (T-173): only a press on a pill
+and "Show older" on the board (to Done) leave Open, and a pressed pill stays
+until he chooses another member or team. After a new task is sent, a pressed
+pill stays if it holds that task, else the list goes to Open. A member's tab opens
 the first task in Open, or with none the newest one; if Open is then empty,
 the list says "Nothing open" and names All.
 
