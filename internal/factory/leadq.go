@@ -204,13 +204,6 @@ func (f *Factory) orphan(t *LeadTurn) bool {
 	if it == nil || it.Run == nil || it.State == "done" || it.Run.Paused != "" {
 		return true
 	}
-	if it.Lane == "" {
-		// Not seated yet (a task made by hand in a test): the old rule.
-		if !inList(f.st.Queue, t.Task) && !inList(f.st.Active, t.Task) {
-			return true
-		}
-		return turnStep[t.Kind] != it.Run.Step
-	}
 	// A run's turn is kept while its task sits in the lane the turn is
 	// for, at that step; the watchdog sees that the run asks it (lanes).
 	if t.Kind == "stage" {

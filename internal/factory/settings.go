@@ -312,6 +312,9 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 						if s, _ := askWait(it); s != "" {
 							it.Summary = s // a stage waits for it (asking.go)
 						}
+						if runKinds[d.Kind] {
+							f.seatCard(it)
+						}
 						f.saveItem(it)
 					}
 				}
@@ -353,11 +356,8 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 				}
 				d.Answer, d.Text, d.AnsweredAt, d.Used = "other", "The limit was changed in Factory config.", now(), true
 				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The spend limit was changed in Factory config, so the run goes on.", At: now()})
-				it.Run.Paused, it.State, it.Summary = "", "open", "Going on under the new spend limit."
-				if it.pending() != nil {
-					it.State = "waiting"
-				}
-				f.enqueue(it.ID)
+				it.Summary = "Going on under the new spend limit."
+				f.seatCard(it)
 				f.saveItem(it)
 			}
 		}

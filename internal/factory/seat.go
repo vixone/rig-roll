@@ -127,7 +127,8 @@ func (f *Factory) RemoveSeat(by, role, why string) (string, error) {
 			// The fold card about this seat has nothing left to ask.
 			d.Withdrawn, d.Used = true, true
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: label + " was removed.", At: now()})
-			it.State, it.Summary = "done", label+" was removed."
+			it.Summary = label + " was removed."
+			f.setState(it, "done")
 			f.saveItem(it)
 		}
 	}

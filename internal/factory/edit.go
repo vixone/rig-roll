@@ -137,9 +137,9 @@ func (f *Factory) canEdit(id string) (started bool, err error) {
 		return false, nil
 	case f.isActive(id) || it.Run.Step != "start" || len(it.Run.Log) > 0 || it.Branch != "":
 		return true, fmt.Errorf("%s has already started, so its text is locked. Its title can still be changed. Send the change to the member working on it, or stop it.", id)
-	case it.Run.Paused != "":
+	case it.Lane == LaneStopped:
 		return true, fmt.Errorf("%s is stopped. Continue it first if it should run, or start a new task. Its title can still be changed.", id)
-	case !inList(f.st.Queue, id):
+	case it.Lane != LaneWaiting:
 		return true, fmt.Errorf("%s is not waiting in line. Its title can still be changed.", id)
 	}
 	return false, nil

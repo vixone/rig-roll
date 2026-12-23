@@ -253,7 +253,7 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	r.Conflict = &ConflictFix{Target: r.Base, Files: files, Before: before, Phase: "build", When: when, Resume: r.Stage}
 	who := f.heldName(it, impl)
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Clash with work merged meanwhile: %s %s, and merging it into the task's branch conflicts in %s. Sending it back to %s to resolve before %s, so the clash does not reach your merge. Nothing was changed in your checkout.", r.Base, did, fileList(files), who, next), At: now()})
-	r.Stage, r.Step, r.Gate, r.WorkItem = impl.Name, "work", 0, ""
+	f.advance(it, "work", impl.Name)
 	it.Summary = "Fixing a clash with " + r.Base + " in " + fileList(files) + "."
 	return true
 }

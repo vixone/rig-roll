@@ -87,7 +87,7 @@ func TestLanesHoldUnderRandomMoves(t *testing.T) {
 		}
 	}
 	t.Logf("%d moves by hand made", byHand)
-	for _, op := range []string{"hand", "refused", "take", "handover", "ask", "answer", "card", "reply", "stop", "continue", "restart", "merge"} {
+	for _, op := range []string{"hand", "refused", "take", "handover", "ask", "answer", "card", "reply", "stop", "continue", "restart", "reorder", "merge"} {
 		if counts[op] == 0 {
 			t.Errorf("the run never did %s", op)
 		}
@@ -95,7 +95,7 @@ func TestLanesHoldUnderRandomMoves(t *testing.T) {
 }
 
 func (s *laneSim) pick() string {
-	ops := []string{"hand", "hand", "hand", "refused", "take", "take", "handover", "handover", "ask", "ask", "answer", "answer",
+	ops := []string{"hand", "hand", "hand", "refused", "take", "take", "handover", "handover", "ask", "ask", "answer", "answer", "reorder",
 		"card", "reply", "reply", "stop", "continue", "merge", "merge"}
 	if s.step%250 == 0 {
 		return "restart"
@@ -172,7 +172,7 @@ func (s *laneSim) do(op string) {
 		if f.moved(it, st.gen, "stage hand-over") {
 			s.late()
 		} else {
-			it.Run.Step, it.Run.Gate = "gates", 0
+			f.advance(it, "gates", it.Run.Stage)
 			f.saveItem(it)
 		}
 		f.mu.Unlock()
@@ -211,7 +211,7 @@ func (s *laneSim) do(op string) {
 		case ch == nil || f.moved(it, tu.gen, "Lead answer"):
 			s.late()
 		case it.Run.Step == "report":
-			it.Run.Step = "merge"
+			f.advance(it, "merge", it.Run.Stage)
 			f.saveItem(it)
 		default:
 			next := []string{"understand", "build", "review", "end"}[s.rnd.Intn(4)]
@@ -259,7 +259,7 @@ func (s *laneSim) do(op string) {
 		it := f.items[id]
 		if d := lastKind(it, "merge"); it.Lane == LaneMerging && it.Run.Step == "merge" && d != nil && d.Answer == "yes" && !d.Used {
 			d.Used = true
-			it.Run.Step, it.State, it.Ended = "done", "done", EndMerged
+			f.finish(it, EndMerged)
 			f.dropWork(it)
 			f.saveItem(it)
 		}
@@ -268,7 +268,47 @@ func (s *laneSim) do(op string) {
 		f.stopTask(s.any(), "you", "the random test")
 	case "continue":
 		f.Continue(s.any())
+	case "reorder":
+		// The owner moves a new task in line: only that order changes.
+		f.mu.Lock()
+		line := idsOf(f.newLine())
+		f.mu.Unlock()
+		if len(line) < 2 {
+			return
+		}
+		a, b := s.rnd.Intn(len(line)), s.rnd.Intn(len(line)-1)
+		if b >= a {
+			b++
+		}
+		where := []string{"first", "last", "before", "after"}[s.rnd.Intn(4)]
+		if _, err := f.MoveTaskByOwner(line[a], where, line[b]); err != nil {
+			t.Fatalf("step %d: %s %s %s: %v", s.step, line[a], where, line[b], err)
+		}
+		f.mu.Lock()
+		now := idsOf(f.newLine())
+		f.mu.Unlock()
+		at := map[string]int{}
+		for i, id := range now {
+			at[id] = i
+		}
+		if where == "first" && at[line[a]] != 0 || where == "last" && at[line[a]] != len(now)-1 ||
+			where == "before" && at[line[a]] != at[line[b]]-1 || where == "after" && at[line[a]] != at[line[b]]+1 {
+			t.Fatalf("step %d: %s %s %s gave %v", s.step, line[a], where, line[b], now)
+		}
 	case "restart":
+		f.mu.Lock()
+		line, merges := fmt.Sprint(idsOf(f.line())), fmt.Sprint(idsOf(f.mergeLine()))
+		f.mu.Unlock()
+		defer func() {
+			s.f.mu.Lock()
+			defer s.f.mu.Unlock()
+			if now := fmt.Sprint(idsOf(s.f.line())); now != line {
+				t.Fatalf("step %d: the line was %s and is %s after a restart", s.step, line, now)
+			}
+			if now := fmt.Sprint(idsOf(s.f.mergeLine())); now != merges {
+				t.Fatalf("step %d: the merge line was %s and is %s after a restart", s.step, merges, now)
+			}
+		}()
 		f.Close()
 		s.stages, s.turns = nil, nil
 		s.f = heldOpen(t, s.dir)
@@ -327,8 +367,24 @@ func (s *laneSim) invariants(op string) {
 		if !isLane(it.Lane) {
 			t.Fatalf("%s: %s has no lane", where, id)
 		}
-		if now := f.laneNow(it); now != it.Lane {
+		if now := laneSays(f, it); now != it.Lane {
 			t.Fatalf("%s: %s is in %s, its run says %s (step %s, paused %q, state %s)", where, id, it.Lane, now, it.Run.Step, it.Run.Paused, it.State)
+		}
+	}
+	// 7. The line is the lanes: each open task has a rank of its own, the
+	// parked ones have none, and the ones that wait on no card are in line.
+	ranks := map[float64]string{}
+	for _, id := range all {
+		it := f.items[id]
+		if parked(it.Lane) != (it.Rank == 0) {
+			t.Fatalf("%s: %s in %s has rank %v", where, id, it.Lane, it.Rank)
+		}
+		if o := ranks[it.Rank]; it.Rank != 0 && o != "" {
+			t.Fatalf("%s: %s and %s share rank %v", where, o, id, it.Rank)
+		}
+		ranks[it.Rank] = id
+		if in := !parked(it.Lane) && it.Lane != LaneOwner && runCard(it) == nil; in != f.inLine(it) {
+			t.Fatalf("%s: %s in %s: in line %v, want %v", where, id, it.Lane, f.inLine(it), in)
 		}
 	}
 	if len(f.laneRefused) > 0 {
@@ -383,7 +439,7 @@ func (s *laneSim) invariants(op string) {
 	// The watchdog's own moves keep invariant 1.
 	for _, id := range all {
 		it := f.items[id]
-		if now := f.laneNow(it); now != it.Lane {
+		if now := laneSays(f, it); now != it.Lane {
 			t.Fatalf("%s: after the watchdog %s is in %s, its run says %s", where, id, it.Lane, now)
 		}
 	}

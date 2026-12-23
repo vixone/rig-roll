@@ -12,7 +12,7 @@ import (
 // The Backlog lane (T-147; flow design §6): work for later. A task there
 // has its title and its request and nothing else: no branch of its own (one
 // parked from Stopped keeps the branch it had), no seat, no place in line.
-// Its run is paused as "backlog", so nothing starts it, and it is left out
+// The line does not read its lane, so nothing starts it, and it is left out
 // of the open tasks, the watchdog and the scaling. Only the owner or the
 // Lead moves a task in or out (lanes.go, handMove).
 
@@ -21,7 +21,7 @@ const backlogText = "In the Backlog, kept for later. Move it to Waiting to start
 
 // inBacklog says whether a task is kept for later.
 func inBacklog(it *Item) bool {
-	return it != nil && it.Run != nil && it.Run.Paused == "backlog" && it.State != "done"
+	return isTask(it) && it.Lane == LaneBacklog
 }
 
 // unstarted says whether nothing of a task has begun: no step of its run,

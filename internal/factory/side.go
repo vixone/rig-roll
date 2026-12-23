@@ -2,7 +2,6 @@ package factory
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -42,7 +41,7 @@ func (f *Factory) shared(it *Item) bool {
 
 // sharedActive says whether a running task works in the shared worktree.
 func (f *Factory) sharedActive() bool {
-	for _, id := range f.st.Active {
+	for _, id := range f.active {
 		if f.shared(f.items[id]) {
 			return true
 		}
@@ -52,7 +51,7 @@ func (f *Factory) sharedActive() bool {
 
 // isActive says whether a task is being driven now. The caller holds f.mu.
 func (f *Factory) isActive(id string) bool {
-	for _, a := range f.st.Active {
+	for _, a := range f.active {
 		if a == id {
 			return true
 		}
@@ -61,24 +60,26 @@ func (f *Factory) isActive(id string) bool {
 }
 
 func (f *Factory) dropActive(id string) {
-	a := f.st.Active[:0]
-	for _, x := range f.st.Active {
+	a := f.active[:0]
+	for _, x := range f.active {
 		if x != id {
 			a = append(a, x)
 		}
 	}
-	f.st.Active = a
+	f.active = a
 }
 
 // queuedText is the summary of a new task that waits in line, or "" when it
-// starts at once. It says why it cannot run beside the others. The caller
-// holds f.mu.
-func (f *Factory) queuedText() string {
+// starts at once. It says why it cannot run beside the others, and counts
+// the new tasks in line before it: all of them when it is not in line yet.
+// The caller holds f.mu.
+func (f *Factory) queuedText(it *Item) string {
 	ahead := 0
-	for _, q := range f.st.Queue {
-		if it := f.items[q]; openTask(it) && !started(it) && it.Run.Paused == "" && !f.isActive(q) {
-			ahead++
+	for _, x := range f.newLine() {
+		if x == it {
+			break
 		}
+		ahead++
 	}
 	later, n, held := f.newTaskHold(ahead)
 	if !held && !f.sharedActive() && !f.drain {
@@ -221,7 +222,7 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 		if r == nil {
 			return nil, fmt.Errorf("the team has no %s any more", f.memberName(key))
 		}
-		line := f.lines[key]
+		line := f.roleLine(key)
 		if len(line) == 0 || line[0] == it.ID {
 			if m := f.freeCopy(it, r); m != nil {
 				f.busy[m.Copy] = it.ID
@@ -233,9 +234,8 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 				return m, nil
 			}
 		}
-		if !inList(line, it.ID) {
-			f.lines[key] = append(line, it.ID)
-			f.lineAt[key+"/"+it.ID] = time.Now()
+		if f.lineAt[lineKey(key, it.ID)].IsZero() {
+			f.lineAt[lineKey(key, it.ID)] = time.Now()
 			f.wakeScale() // a stage waits: the loop may start a copy
 		}
 		if s := f.waitText(it.ID, r); it.Summary != s {
@@ -285,7 +285,7 @@ func (f *Factory) waitText(id string, r *Role) string {
 		}
 	}
 	who := f.memberName(r.Name)
-	if line := f.lines[r.Name]; !all && len(line) > 0 && line[0] != id {
+	if line := f.roleLine(r.Name); !all && len(line) > 0 && line[0] != id {
 		return fmt.Sprintf("Waiting for %s: %s is first in line.", who, line[0])
 	}
 	if h, ok := f.holds[r.Name]; ok && h.Kind != "highest" {
@@ -309,19 +309,7 @@ func (f *Factory) waitText(id string, r *Role) string {
 
 // leaveLine takes a task out of a role's line and lets the others look again.
 func (f *Factory) leaveLine(key, id string) {
-	line := f.lines[key]
-	out := line[:0]
-	for _, x := range line {
-		if x != id {
-			out = append(out, x)
-		}
-	}
-	if len(out) == 0 {
-		delete(f.lines, key)
-	} else {
-		f.lines[key] = out
-	}
-	delete(f.lineAt, key+"/"+id)
+	delete(f.lineAt, lineKey(key, id))
 	f.free.Broadcast()
 }
 
@@ -352,8 +340,8 @@ func (f *Factory) releaseTask(id string) {
 			}
 		}
 	}
-	for key := range f.lines {
-		f.leaveLine(key, id)
+	for _, r := range f.roles {
+		delete(f.lineAt, lineKey(r.Name, id))
 	}
 	f.free.Broadcast()
 	f.wakeScale()
@@ -388,34 +376,10 @@ func (f *Factory) mergeAhead(it *Item) string {
 	if !f.git || it.Run == nil || it.Run.Step != "merge" {
 		return ""
 	}
-	holds := func(x *Item) bool {
-		return x != nil && x.Kind == "conversation" && x.Run != nil && x.Run.Step == "merge" && x.State != "done" &&
-			(x.Run.Paused == "" || x.Run.Paused == "decision")
-	}
-	line := f.merges[:0]
-	for _, id := range f.merges {
-		if holds(f.items[id]) {
-			line = append(line, id)
-		}
-	}
-	// A merge card already open, from before a restart, keeps its turn.
-	var open []string
-	for id, x := range f.items {
-		if holds(x) && !inList(line, id) {
-			for _, d := range x.Decisions {
-				if d.Kind == "merge" && d.Answer == "" && !d.Withdrawn {
-					open = append(open, id)
-					break
-				}
-			}
-		}
-	}
-	sort.Slice(open, func(i, j int) bool { return idNum(open[i]) < idNum(open[j]) })
-	line = append(open, line...)
+	line := idsOf(f.mergeLine())
 	if !inList(line, it.ID) {
 		line = append(line, it.ID)
 	}
-	f.merges = line
 	if line[0] != it.ID {
 		// The tasks of a shared check that passed raise their cards while
 		// the first of them holds the turn, and merge in the line's order
@@ -490,11 +454,7 @@ func (f *Factory) Busy() []string {
 		}
 		return false
 	}
-	ids := append([]string(nil), f.st.Active...)
-	if f.st.Running != "" {
-		ids = append(ids, f.st.Running)
-	}
-	for _, id := range ids {
+	for _, id := range f.active {
 		it := f.items[id]
 		if it == nil || it.Run == nil || it.Run.Paused != "" || it.State == "done" {
 			continue

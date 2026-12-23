@@ -28,7 +28,7 @@ func handMadeAs(t *testing.T, roles []string, items ...*Item) *Factory {
 	t.Helper()
 	dir := project(t, buildReview, roles...)
 	pitest.Use(t)
-	f := open(t, dir)
+	f := heldOpen(t, dir)
 	f.mu.Lock()
 	for _, it := range items {
 		f.items[it.ID] = it
@@ -36,7 +36,7 @@ func handMadeAs(t *testing.T, roles []string, items ...*Item) *Factory {
 	f.mu.Unlock()
 	t.Cleanup(func() {
 		f.mu.Lock()
-		f.st.Active, f.st.Queue, f.lines = nil, nil, map[string][]string{}
+		f.active, f.lineAt = nil, map[string]time.Time{}
 		for _, it := range items {
 			delete(f.items, it.ID)
 		}
@@ -57,8 +57,7 @@ func TestAStartedTaskGoesBeforeNewOnes(t *testing.T) {
 	owner.Decisions = []*Decision{{ID: "D-1", Kind: "merge", Question: "Merge?"}}
 	f := handMade(t, newA, newB, back, fresh, owner)
 	f.mu.Lock()
-	f.st.Active = []string{"T-3", "T-4"}
-	f.st.Queue = []string{"T-5", "T-2", "T-1"}
+	lineUp(f, []string{"T-3", "T-4"}, "T-5", "T-2", "T-1")
 	f.mu.Unlock()
 	if id := f.nextRunnable(); id != "T-1" {
 		t.Fatalf("started %q, want T-1: a started task goes first", id)
@@ -71,7 +70,7 @@ func TestAStartedTaskGoesBeforeNewOnes(t *testing.T) {
 	}
 	// One task finishes: still 2 open (T-1 and T-4), so T-5 waits.
 	f.mu.Lock()
-	newA.State, newA.Run.Step = "done", "done"
+	f.finish(newA, EndMerged)
 	f.dropActive("T-3")
 	f.mu.Unlock()
 	if id := f.nextRunnable(); id != "" {
@@ -80,7 +79,7 @@ func TestAStartedTaskGoesBeforeNewOnes(t *testing.T) {
 	// A second one finishes: T-5 begins. T-2 waits only for the owner, so
 	// it does not hold a place.
 	f.mu.Lock()
-	newB.State, newB.Run.Step = "done", "done"
+	f.finish(newB, EndMerged)
 	f.dropActive("T-4")
 	f.mu.Unlock()
 	if id := f.nextRunnable(); id != "T-5" {
@@ -105,9 +104,8 @@ func TestTaskListPageAndTeamSizeAgree(t *testing.T) {
 	stopped.Run.Paused, stopped.Summary = "stopped", "Stopped by you."
 	f := handMade(t, running, forRev, merge, goesOn, newer, newest, stopped)
 	f.mu.Lock()
-	f.st.Active = []string{"T-1", "T-2"}
-	f.st.Queue = []string{"T-5", "T-3", "T-6", "T-4"}
-	f.lines["reviewer"] = []string{"T-2"}
+	lineUp(f, []string{"T-1", "T-2"}, "T-5", "T-3", "T-6", "T-4")
+	askFor(f, "reviewer", "T-2")
 	f.busy["builder-1"] = "T-1"
 	f.mu.Unlock()
 
@@ -224,9 +222,8 @@ func TestTheHoldNamesTheNarrowSeat(t *testing.T) {
 	f := handMade(t, a, b, c)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.st.Active = []string{"T-1", "T-2"}
-	f.st.Queue = []string{"T-3"}
-	f.lines["reviewer"] = []string{"T-1", "T-2"}
+	lineUp(f, []string{"T-1", "T-2"}, "T-3")
+	askFor(f, "reviewer", "T-1", "T-2")
 	r := f.role("builder")
 	r.Highest = 1 // one copy runs: the builder is at its highest
 	defer func() { r.Highest = 2 }()
@@ -296,8 +293,7 @@ func TestAnIdleBuilderTakesTheNextTask(t *testing.T) {
 		taskAt("T-1", "build", "work"), taskAt("T-2", "review", "work"), taskAt("T-3", "review", "work"),
 		taskAt("T-4", "review", "merge"), task71("T-5", "start"))
 	f.mu.Lock()
-	f.st.Active = []string{"T-1"}
-	f.st.Queue = []string{"T-2", "T-3", "T-4", "T-5"}
+	lineUp(f, []string{"T-1"}, "T-2", "T-3", "T-4", "T-5")
 	f.st.Pins = nil
 	if n := f.openTasks(); n != 4 {
 		f.mu.Unlock()
@@ -307,14 +303,13 @@ func TestAnIdleBuilderTakesTheNextTask(t *testing.T) {
 		f.mu.Unlock()
 		t.Fatalf("%d tasks count against Builder, want 1", n)
 	}
-	if s := f.queuedText(); s != "" {
+	if s := f.queuedText(f.items["T-5"]); s != "" {
 		f.mu.Unlock()
 		t.Fatalf("a new task would wait: %q", s)
 	}
 	// Nothing in line for the Reviewer is taken by nextRunnable here: the
 	// started ones go first, so let them be driven.
-	f.st.Active = []string{"T-1", "T-2", "T-3", "T-4"}
-	f.st.Queue = []string{"T-5"}
+	lineUp(f, []string{"T-1", "T-2", "T-3", "T-4"}, "T-5")
 	f.mu.Unlock()
 	if id := f.nextRunnable(); id != "T-5" {
 		t.Fatalf("started %q, want T-5", id)
@@ -326,17 +321,15 @@ func TestAnIdleBuilderTakesTheNextTask(t *testing.T) {
 func TestFourTasksAtOrBeforeTheBuilderHoldTheLine(t *testing.T) {
 	owner := taskAt("T-6", "build", "work")
 	owner.Run.Paused = "decision"
-	owner.Decisions = []*Decision{{ID: "D-1", Kind: "ask", Question: "Which colour?"}}
+	owner.Decisions = []*Decision{{ID: "D-1", Kind: "limit", Question: "Run it again?"}}
 	f := handMadeAs(t, limitTeam,
-		taskAt("T-1", "build", "work"), taskAt("T-2", "build", "gates"), taskAt("T-3", "", "route"),
+		taskAt("T-1", "build", "work"), taskAt("T-2", "build", "work"), taskAt("T-3", "", "route"),
 		taskAt("T-4", "build", "work"), task71("T-5", "start"), owner, taskAt("T-7", "review", "work"))
 	f.mu.Lock()
-	f.st.Active = []string{"T-1", "T-2", "T-3", "T-4", "T-7"}
-	f.st.Queue = []string{"T-6"} // a new task's words are made before it joins the line
+	lineUp(f, []string{"T-1", "T-2", "T-3", "T-4", "T-7"}, "T-6")
 	f.st.Pins = nil
 	n := f.limitCount()
-	s := f.queuedText()
-	f.st.Queue = []string{"T-5", "T-6"}
+	s := f.queuedText(f.items["T-5"])
 	f.mu.Unlock()
 	if n != 4 {
 		t.Fatalf("%d tasks count against Builder, want 4", n)
@@ -350,7 +343,7 @@ func TestFourTasksAtOrBeforeTheBuilderHoldTheLine(t *testing.T) {
 	// A task sent back from review to build counts again; one in review
 	// that is done with build does not, so one leaving frees a place.
 	f.mu.Lock()
-	f.items["T-4"].Run.Stage = "review"
+	f.advance(f.items["T-4"], "work", "review")
 	f.mu.Unlock()
 	if id := f.nextRunnable(); id != "T-5" {
 		t.Fatalf("started %q, want T-5 once T-4 went on to review", id)
@@ -362,13 +355,12 @@ func TestFourTasksAtOrBeforeTheBuilderHoldTheLine(t *testing.T) {
 func TestAFullReviewerHoldsTheLine(t *testing.T) {
 	f := handMadeAs(t, limitTeam,
 		taskAt("T-1", "build", "work"), taskAt("T-2", "review", "work"), taskAt("T-3", "review", "work"),
-		taskAt("T-4", "review", "work"), taskAt("T-5", "review", "gates"), taskAt("T-6", "review", "work"),
+		taskAt("T-4", "review", "work"), taskAt("T-5", "review", "work"), taskAt("T-6", "review", "work"),
 		task71("T-7", "start"))
 	f.mu.Lock()
-	f.st.Active = []string{"T-1", "T-2", "T-3", "T-4", "T-5", "T-6"}
-	f.st.Queue = []string{"T-7"}
+	lineUp(f, []string{"T-1", "T-2", "T-3", "T-4", "T-5", "T-6"}, "T-7")
 	f.st.Pins = nil
-	s := f.queuedText()
+	s := f.queuedText(f.items["T-7"])
 	f.mu.Unlock()
 	if want := "Queued: 5 tasks are at the Reviewer, and 2 is Reviewer's highest. It starts when fewer wait there."; s != want {
 		t.Fatalf("queued text %q\nwant %q", s, want)
@@ -377,7 +369,7 @@ func TestAFullReviewerHoldsTheLine(t *testing.T) {
 		t.Fatalf("started %q with 5 tasks at the Reviewer", id)
 	}
 	f.mu.Lock()
-	f.items["T-6"].Run.Step = "report" // past the review
+	f.advance(f.items["T-6"], "report", "review") // past the review
 	f.mu.Unlock()
 	if id := f.nextRunnable(); id != "T-7" {
 		t.Fatalf("started %q, want T-7 with 4 at the Reviewer", id)

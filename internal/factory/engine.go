@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 
@@ -18,6 +17,9 @@ import (
 
 // Run is where a conversation stands in the factory's blueprint. It is saved
 // after every step, so a restarted server continues from the same point.
+// Step and Stage are the engine's bookmark inside the task's lane; Paused is
+// worked out from the lane for older readers. Only lanes.go sets the Step
+// and Paused.
 type Run struct {
 	Step     string         `json:"step"` // start restart size work gates conflict route report merge done
 	Stage    string         `json:"stage,omitempty"`
@@ -169,49 +171,6 @@ func waitingToStart(s string) bool {
 	return strings.HasPrefix(s, "Queued") || s == "Starting." || strings.HasPrefix(s, "Going back to the team")
 }
 
-func (f *Factory) enqueue(id string) {
-	if inBacklog(f.items[id]) {
-		return // it waits until someone moves it to Waiting
-	}
-	for _, q := range f.st.Queue {
-		if q == id {
-			return
-		}
-	}
-	if f.isActive(id) {
-		return
-	}
-	f.st.Queue = append(f.st.Queue, id)
-	f.wakeScale() // the loop says when the line is held at a highest
-}
-
-// requeue puts a task back in line by its number: ahead of every newer
-// task, so one opened while it was stopping does not take its turn. A task
-// already in line keeps its place.
-func (f *Factory) requeue(id string) {
-	if f.isActive(id) || inList(f.st.Queue, id) {
-		return
-	}
-	n := idNum(id)
-	for i, q := range f.st.Queue {
-		if idNum(q) > n {
-			f.st.Queue = append(f.st.Queue[:i], append([]string{id}, f.st.Queue[i:]...)...)
-			return
-		}
-	}
-	f.st.Queue = append(f.st.Queue, id)
-}
-
-func (f *Factory) dequeue(id string) {
-	q := f.st.Queue[:0]
-	for _, x := range f.st.Queue {
-		if x != id {
-			q = append(q, x)
-		}
-	}
-	f.st.Queue = q
-}
-
 func (f *Factory) wakeEngine() {
 	select {
 	case f.wake <- struct{}{}:
@@ -219,46 +178,19 @@ func (f *Factory) wakeEngine() {
 	}
 }
 
-// resumeRuns puts conversations that were mid-run when the server stopped
-// back in line. A stage that was sent and not answered is sent again.
+// resumeRuns tells the tasks whose stage was sent and not answered when the
+// server stopped: the stage is sent again. Their lanes put them back in line
+// by themselves (line.go).
 func (f *Factory) resumeRuns() {
-	var was []string
-	if r := f.st.Running; r != "" {
-		was = append(was, r)
-		f.st.Running = ""
-	}
-	was = append(was, f.st.Active...)
-	f.st.Active = nil
-	f.st.Queue = append(was, f.st.Queue...)
-	// Any conversation that is not finished belongs in line, in id order
-	// after those already waiting, even if the queue was not saved in time.
-	var rest []string
-	for id, it := range f.items {
-		if it.Kind == "conversation" && it.Run != nil && it.Run.Step != "done" && it.State != "done" && it.Run.Paused != "closed" && !inBacklog(it) {
-			rest = append(rest, id)
-		}
-	}
-	sort.Slice(rest, func(i, j int) bool { return idNum(rest[i]) < idNum(rest[j]) })
-	seen := map[string]bool{}
-	q := []string{}
-	for _, id := range append(append([]string{}, f.st.Queue...), rest...) {
-		it := f.items[id]
-		if seen[id] || it == nil || it.Run == nil || it.Run.Step == "done" || it.State == "done" && it.Run.Step != "restart" || inBacklog(it) {
-			continue
-		}
-		seen[id] = true
+	for _, it := range f.line() {
 		if it.Run.Fresh {
 			if !f.resumeAsking(it) {
 				it.Run.Notes = append(it.Run.Notes, "You were interrupted, continue.")
 			}
 			f.saveItem(it)
 		}
-		q = append(q, id)
 	}
-	f.st.Queue = q
-	if len(q) > 0 {
-		f.wakeEngine()
-	}
+	f.wakeEngine()
 }
 
 func (f *Factory) loop() {
@@ -307,8 +239,8 @@ func (f *Factory) nextRunnable() string {
 	}
 	if f.overLimit() && (f.spendCardOpen() || f.st.Config.StoppedOn == today()) {
 		// One card at the limit is enough; the rest wait for its answer.
-		for _, id := range f.st.Queue {
-			if it := f.items[id]; it != nil && it.Run != nil && it.Run.Paused == "" && waitingToStart(it.Summary) {
+		for _, it := range f.line() {
+			if waitingToStart(it.Summary) {
 				it.Summary = "Held: today's spend limit is reached. Raise it in Factory config, or answer the card."
 				f.saveItem(it)
 			}
@@ -321,13 +253,8 @@ func (f *Factory) nextRunnable() string {
 		if !begun && !room {
 			return ""
 		}
-		for _, id := range append([]string(nil), f.st.Queue...) {
-			it := f.items[id]
-			if it == nil || it.Run == nil || it.State == "done" && it.Run.Step != "restart" {
-				f.dequeue(id)
-				continue
-			}
-			if started(it) != begun || it.Run.Paused != "" || f.shared(it) && len(f.st.Active) > 0 {
+		for _, it := range f.line() {
+			if started(it) != begun || f.shared(it) && len(f.active) > 0 {
 				continue
 			}
 			if ahead := f.mergeAhead(it); ahead != "" {
@@ -337,10 +264,9 @@ func (f *Factory) nextRunnable() string {
 				}
 				continue
 			}
-			f.dequeue(id)
-			f.st.Active = append(f.st.Active, id)
-			f.saveState()
-			return id
+			f.active = append(f.active, it.ID)
+			f.saveState() // the page hears of the places that changed
+			return it.ID
 		}
 	}
 	return ""
@@ -353,21 +279,9 @@ func (f *Factory) drive(id string) {
 		f.mu.Lock()
 		f.dropActive(id)
 		f.releaseTask(id)
-		if it := f.items[id]; it != nil && it.Run != nil && it.Run.Paused != "" && it.Run.Paused != "closed" && it.Run.Step != "done" {
-			// Keep it in line for when the owner answers.
-			if it.Run.Paused == "decision" {
-				f.requeue(id)
-			}
-		} else if it != nil && it.Run != nil && it.Run.Paused == "" && it.Run.Step != "done" && it.State != "done" && !f.isClosed() {
-			// The owner answered while the run was still stopping (its
-			// answer's enqueue was skipped because the run counted as
-			// running), or auto mode answered a card itself: it keeps its
-			// place at the front of the line.
-			f.enqueue(id)
-			f.dequeue(id)
-			f.st.Queue = append([]string{id}, f.st.Queue...)
-			defer f.wakeEngine()
-		}
+		// The task's lane says whether it is still in line: one that waits
+		// for a rebuild, or that the owner answered while its run was
+		// stopping, is taken on again.
 		// A conversation that ran to its end leaves a record for Results.
 		var done *Done
 		if it := f.items[id]; it != nil && it.State == "done" && it.Run != nil && it.Run.Step == "done" && it.Result == nil {
@@ -389,13 +303,10 @@ func (f *Factory) drive(id string) {
 				}
 			}
 		}
-		for _, q := range f.st.Queue {
+		for _, qi := range f.line() {
 			// The task just driven keeps its own summary: the owner's
 			// answer may have set it while the run was stopping.
-			if q == id {
-				continue
-			}
-			if qi := f.items[q]; qi != nil && qi.Run != nil && qi.Run.Paused == "" && waitingToStart(qi.Summary) && qi.Summary != "Starting." {
+			if qi.ID != id && waitingToStart(qi.Summary) && qi.Summary != "Starting." {
 				qi.Summary = "Starting."
 				f.saveItem(qi)
 				break
@@ -449,7 +360,7 @@ func (f *Factory) drive(id string) {
 			f.mu.Lock()
 			if it := f.items[id]; it != nil && it.Run != nil && !stoppedByHand(it) {
 				if err != errClosed {
-					it.Run.Paused = "stopped"
+					f.park(it, LaneStopped, "")
 					it.Summary = "Stopped: " + err.Error()
 					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run stopped: " + err.Error() + " Press Continue to go on, or send a message about this task.", At: now()})
 					f.saveItem(it)
@@ -681,21 +592,20 @@ func (f *Factory) step(id string) (bool, error) {
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This team has no Lead, so no criteria were set.", At: now()})
 		}
 		if r.Step == "start" && (f.sizeAsked() || f.briefAsked()) {
-			r.Step = "size"
+			f.advance(it, "size", r.Stage)
 			f.saveItem(it)
 			f.mu.Unlock()
 			return true, nil
 		}
 		if len(first) == 1 && first[0].When == "" {
-			r.Stage, r.Step = first[0].Stage, "work"
+			f.advance(it, "work", first[0].Stage)
 			first := f.memberName(f.stageOf(r.Stage).Worker)
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Started %s. %s goes first (%s).%s", it.ID, first, r.Stage, branchLine(it, f)), At: now()})
 			f.saveItem(it)
 			f.mu.Unlock()
 			return true, nil
 		}
-		r.Step = "route"
-		r.Stage = ""
+		f.advance(it, "route", "")
 		f.saveItem(it)
 		f.mu.Unlock()
 		return true, nil
@@ -709,7 +619,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if d := lastKind(it, "limit"); d != nil && d.Answer != "" && !d.Used {
 			d.Used = true
 			if d.Answer == "no" {
-				r.Step = "report"
+				f.advance(it, "report", r.Stage)
 				f.saveItem(it)
 				f.mu.Unlock()
 				return true, nil
@@ -871,7 +781,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if aborted {
 			r.Fresh = false
 			r.noAsk()
-			r.Paused = "stopped"
+			f.park(it, LaneStopped, "")
 			it.Summary = fmt.Sprintf("Stopped at %s. Press Continue to go on.", stage.Name)
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Stopped at %s. Press Continue to go on, or send a message about %s.", stage.Name, it.ID), At: now()})
 			wi.Summary = "Stopped."
@@ -884,7 +794,7 @@ func (f *Factory) step(id string) (bool, error) {
 			// for the owner; it does not move on and is not done.
 			r.Fresh = false
 			r.noAsk()
-			r.Paused = "stopped"
+			f.park(it, LaneStopped, "")
 			name := f.memberName(m.Name)
 			text := fmt.Sprintf("%s could not answer %s: %s. Fix the model in Settings, Members, then press Continue.", name, times(stageTries()), why)
 			if err == nil {
@@ -909,7 +819,8 @@ func (f *Factory) step(id string) (bool, error) {
 			}
 			r.Notes = []string{shotMissing + " Take one with the browser on your test hub, look at it, and list it in your hand-over."}
 			r.WorkItem = ""
-			wi.State, wi.Summary = "done", firstLine(reply)
+			wi.Summary = firstLine(reply)
+			f.setState(wi, "done")
 			wi.Blocks = append(wi.Blocks, Block{Who: who, To: lead, Text: reply, At: now()})
 			it.Blocks = append(it.Blocks, Block{Who: who, To: lead, Text: reply, At: now()},
 				Block{Who: "rig-roll", To: "you", Text: shotMissing + " " + stage.Name + " goes back to " + f.memberName(who) + " once.", At: now()})
@@ -926,7 +837,8 @@ func (f *Factory) step(id string) (bool, error) {
 		if m.Kind == "implement" && f.git && r.Conflict == nil {
 			f.clashWarning(it)
 		}
-		wi.State, wi.Summary = "done", firstLine(reply)
+		wi.Summary = firstLine(reply)
+		f.setState(wi, "done")
 		// The stage is over: its member no longer has the task. The next
 		// step (gates, route, the next stage's wait) says who has it.
 		it.Summary = stageDone(stage.Name)
@@ -936,7 +848,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		wi.Blocks = append(wi.Blocks, Block{Who: who, To: to, Text: reply, At: now()})
 		it.Blocks = append(it.Blocks, Block{Who: who, To: to, Text: reply, At: now()})
-		r.Step, r.Gate = "gates", 0
+		f.advance(it, "gates", r.Stage)
 		f.saveItem(wi)
 		f.saveItem(it)
 		return true, nil
@@ -944,14 +856,14 @@ func (f *Factory) step(id string) (bool, error) {
 	case "gates":
 		if r.Conflict != nil {
 			// Fixing a merge conflict: no gates, rig-roll checks the work.
-			r.Step = "conflict"
+			f.advance(it, "conflict", r.Stage)
 			f.saveItem(it)
 			f.mu.Unlock()
 			return true, nil
 		}
 		stage := f.stageOf(r.Stage)
 		if stage == nil || r.Gate >= len(stage.Gates) {
-			r.Step = "route"
+			f.advance(it, "route", r.Stage)
 			f.saveItem(it)
 			f.mu.Unlock()
 			return true, nil
@@ -967,7 +879,7 @@ func (f *Factory) step(id string) (bool, error) {
 				r.Gate = len(stage.Gates)
 				if !conditional(stage.To) {
 					r.Declined = true
-					r.Step = "report"
+					f.advance(it, "report", r.Stage)
 				}
 			case "other":
 				// The owner's own words are the gate's answer: a choice the
@@ -990,6 +902,7 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return true, nil
 		}
+		f.seatCard(it) // auto mode may have been switched off meanwhile
 		prompt := f.gatePrompt(it, stage, g)
 		gen := it.Gen
 		it.Summary = "The Lead is looking at " + g.Name + "."
@@ -1049,10 +962,10 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Route = route
 		if route == "small" {
 			st := f.implementStage()
-			r.Stage, r.Step, r.Gate = st.Name, "work", 0
+			f.advance(it, "work", st.Name)
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Started %s. The Lead judged it small, so it goes straight to %s (%s), then rig-roll's check and the merge card.%s", it.ID, f.memberName(st.Worker), st.Name, branchLine(it, f)), At: now()})
 		} else {
-			r.Step = "restart" // the normal start, without asking again
+			f.advance(it, "restart", r.Stage) // the normal start, without asking again
 			r.Visits = map[string]int{}
 		}
 		f.saveItem(it)
@@ -1075,7 +988,7 @@ func (f *Factory) step(id string) (bool, error) {
 			from = r.Stage
 		}
 		if r.Declined {
-			r.Step = "report"
+			f.advance(it, "report", r.Stage)
 			f.saveItem(it)
 			f.mu.Unlock()
 			return true, nil
@@ -1171,7 +1084,7 @@ func (f *Factory) step(id string) (bool, error) {
 			// Nothing to judge: rig-roll writes the report itself.
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
 			it.Summary = sum
-			r.Step = "merge"
+			f.advance(it, "merge", r.Stage)
 			f.saveItem(it)
 			f.mu.Unlock()
 			return true, nil
@@ -1193,24 +1106,22 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, err
 		}
 		if aborted {
-			r.Paused = "stopped"
+			f.park(it, LaneStopped, "")
 			it.Summary = "Stopped while the Lead wrote the report. Press Continue to go on."
 			f.saveItem(it)
 			return false, nil
 		}
 		it.Blocks = append(it.Blocks, Block{Who: lead, To: "you", Text: reply, At: now()})
 		it.Summary = firstLine(reply)
-		r.Step = "merge"
-		if judge {
-			f.accept(it, reply)
+		if !judge || !f.accept(it, reply) {
+			f.advance(it, "merge", r.Stage)
 		}
 		f.saveItem(it)
 		return true, nil
 
 	case "merge":
 		if !f.git {
-			r.Step = "done"
-			it.State = "done"
+			f.finish(it, it.Ended)
 			f.saveItem(it)
 			f.mu.Unlock()
 			return false, nil
@@ -1260,9 +1171,8 @@ func (f *Factory) step(id string) (bool, error) {
 				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
 				it.Summary = "Merged into " + r.Base + "."
 				r.Skipped = nil
-				it.Ended = EndMerged
 				it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
-				r.Step, it.State = "done", "done"
+				f.finish(it, EndMerged)
 				f.dropWork(it)
 				f.saveItem(it)
 				f.mu.Unlock()
@@ -1270,8 +1180,7 @@ func (f *Factory) step(id string) (bool, error) {
 			case "no":
 				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Not merged. The branch " + it.Branch + " is kept.", At: now()})
 				it.Summary = notMerged
-				it.Ended = EndNotMerged
-				r.Step, it.State = "done", "done"
+				f.finish(it, EndNotMerged)
 				f.dropWork(it)
 				f.saveItem(it)
 				f.mu.Unlock()
@@ -1287,7 +1196,7 @@ func (f *Factory) step(id string) (bool, error) {
 					who = "The Lead"
 				}
 				r.Notes = append(r.Notes, who+" did not merge and said instead:\n"+d.Text)
-				r.Step, r.Stage, r.WorkItem = "restart", "", ""
+				f.advance(it, "restart", "")
 				f.saveItem(it)
 				f.mu.Unlock()
 				return true, nil
@@ -1345,7 +1254,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if n == 0 {
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: noCommits, At: now()})
-			r.Step, it.State, it.Ended = "done", "done", EndNothingBuilt
+			f.finish(it, EndNothingBuilt)
 			f.dropWork(it)
 			f.saveItem(it)
 			return false, nil
@@ -1495,13 +1404,11 @@ func routeCard(from string, edges []ofs.Edge, why string) *Decision {
 }
 
 func (f *Factory) goTo(it *Item, next string) {
-	r := it.Run
-	r.WorkItem = ""
 	if next == "end" {
-		r.Step = "report"
+		f.advance(it, "report", it.Run.Stage)
 		return
 	}
-	r.Stage, r.Step, r.Gate = next, "work", 0
+	f.advance(it, "work", next)
 }
 
 // raise puts a card in front of the owner and pauses the run. Call with f.mu held.
@@ -1513,14 +1420,14 @@ func (f *Factory) raise(it *Item, d *Decision) {
 	it.Decisions = append(it.Decisions, d)
 	if f.autoAnswer(it, d) {
 		// The run is not paused; the engine goes on with it.
+		f.seatCard(it)
 		f.saveItem(it)
 		f.saveState()
 		return
 	}
-	it.State = "waiting"
 	it.Summary = d.Question
-	it.Run.Paused = "decision"
 	f.holdForLead(it, d) // auto mode: the Lead settles it if it may
+	f.seatCard(it)
 	f.saveItem(it)
 	f.saveState()
 }
@@ -1576,9 +1483,7 @@ func (f *Factory) autoAnswer(it *Item, d *Decision) bool {
 		it.Talk = 0
 	}
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "Auto mode answered for you: " + d.Question + " → Yes", At: now()})
-	if it.State == "waiting" && it.pending() == nil {
-		it.State = "open"
-	}
+	f.derive(it)
 	it.Summary = "Auto mode answered: " + d.Question
 	return true
 }

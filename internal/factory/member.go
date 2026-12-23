@@ -728,9 +728,9 @@ func (m *Member) refreshStats() {
 		// The cost goes to the task the member works for: the one task
 		// running, or with several side by side, the member's own.
 		var it *Item
-		if len(f.st.Active) == 1 {
-			it = f.items[f.st.Active[0]]
-		} else if len(f.st.Active) > 1 {
+		if len(f.active) == 1 {
+			it = f.items[f.active[0]]
+		} else if len(f.active) > 1 {
 			it = f.currentConversation(m, "")
 		}
 		if it != nil {

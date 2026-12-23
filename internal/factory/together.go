@@ -209,24 +209,16 @@ func (f *Factory) solo(it *Item) bool {
 // mergeGroup is the tasks behind it in the merge line that its shared
 // check takes: at the merge step with no card yet, not being driven, into
 // the same base, not fixing a conflict and not going on their own. The
-// caller holds f.mu and has just called f.mergeAhead(it).
+// caller holds f.mu.
 func (f *Factory) mergeGroup(it *Item) []*Item {
-	// Tasks in line that reached the merge but were not looked at yet (the
-	// engine took this one first, as after a restart) join the line now.
-	for _, id := range f.st.Queue {
-		if x := f.items[id]; x != nil && x.Run != nil && x.Run.Step == "merge" && !inList(f.merges, id) {
-			f.merges = append(f.merges, id)
-		}
-	}
 	var out []*Item
 	seen := false
-	for _, id := range f.merges {
-		if id == it.ID {
+	for _, x := range f.mergeLine() {
+		if x == it {
 			seen = true
 			continue
 		}
-		x := f.items[id]
-		if !seen || x == nil || !openTask(x) || x.Run.Step != "merge" || x.Run.Paused != "" || f.isActive(id) ||
+		if !seen || !f.inLine(x) ||
 			x.Branch == "" || x.Run.Base != it.Run.Base || x.Run.Conflict != nil || x.Merging || f.shared(x) {
 			continue
 		}
@@ -239,29 +231,6 @@ func (f *Factory) mergeGroup(it *Item) []*Item {
 		out = append(out, x)
 	}
 	return out
-}
-
-// putFirst puts ids at the front of the merge line, in their order, so
-// the tasks of a shared check merge one after another.
-func (f *Factory) putFirst(ids []string) {
-	line := append([]string(nil), ids...)
-	for _, id := range f.merges {
-		if !inList(ids, id) {
-			line = append(line, id)
-		}
-	}
-	f.merges = line
-}
-
-// putLast puts a task at the end of the merge line.
-func (f *Factory) putLast(id string) {
-	line := make([]string, 0, len(f.merges))
-	for _, x := range f.merges {
-		if x != id {
-			line = append(line, x)
-		}
-	}
-	f.merges = append(line, id)
 }
 
 // checkTogether runs the shared check for it, the task whose turn to
@@ -314,7 +283,7 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		x.Summary = togetherWords(x)
 		f.saveItem(x)
 	}
-	f.putFirst(ids)
+	f.mergeFirst(ids)
 	base := it.Run.Base
 	f.mu.Unlock()
 	f.changed()
@@ -384,7 +353,7 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 			continue
 		}
 		f.goSolo(x)
-		f.putLast(x.ID)
+		x.Rank = f.nextRank() // at the end of the merge line
 		x.Summary = mergeWait(it.ID)
 		x.Blocks = append(x.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("This branch conflicts with %s in the shared check before the merge, so it was left out of it. It goes on its own once they merged: the clash then goes back to its Builder.", strings.Join(in, ", ")), At: now()})
 		f.saveItem(x)

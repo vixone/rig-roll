@@ -12,18 +12,13 @@ import (
 func queued(f *Factory, id string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for _, q := range f.st.Queue {
-		if q == id {
-			return true
-		}
-	}
-	return false
+	return f.inLine(f.items[id])
 }
 
 func running(f *Factory) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.st.Running
+	return strings.Join(f.active, " ")
 }
 
 func starts(it *Item, id string) int {
