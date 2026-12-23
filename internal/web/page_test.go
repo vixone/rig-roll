@@ -1315,7 +1315,7 @@ console.log([pageNext('', 'a', false), pageNext('a', 'a', false), pageNext('a', 
 		t.Fatalf("pageNext: got %q, want %q", got, want)
 	}
 	// The page checks after the server comes back, not only once a minute.
-	for _, want := range []string{"hubES.onopen = loadApp", "facES.onopen = loadApp", "id: 'stale-page'"} {
+	for _, want := range []string{"hubES.onopen = loadApp", "facES.onopen = () => { loadApp();", "id: 'stale-page'"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}

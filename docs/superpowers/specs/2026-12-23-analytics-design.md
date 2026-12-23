@@ -19,7 +19,7 @@ only knows about tasks and lanes.
 
 The owner's words, 2026-12-23:
 
-- A page of its own, in the top switch beside Tasks, Board and Chat.
+- A page of its own, in the top switch beside Tasks, Chat and Board.
 - Not named after dsh-context; a usage analytics page.
 - Flow probably leaves Settings and becomes part of it.
 - Leave out the parts of dsh-context that are no use to rig-roll.
@@ -63,7 +63,7 @@ The owner's words, 2026-12-23:
   with `get_session_stats`; the handover limit is `handoverTokens`.
 - **Spend**: `state.json` keeps one running total per seat, per day
   (`spend`) and per task (`Item.Cost`), fed by the same Pi call.
-- **The top switch**: `VIEWS` in `page.html` (`tasks`, `board`, `chat`),
+- **The top switch**: `VIEWS` in `page.html` (`tasks`, `chat`, `board`),
   kept in the address as `?view=`.
 
 One fault found while reading: the two sources of spend disagree. The

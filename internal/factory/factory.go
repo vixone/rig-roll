@@ -704,6 +704,7 @@ type Event struct {
 	Bad    bool         `json:"bad,omitempty"`
 	About  string       `json:"about,omitempty"`
 	Item   *ItemSummary `json:"item,omitempty"`
+	List   int64        `json:"list,omitempty"` // item: its list number, one higher per item event of the team
 	At     string       `json:"at"`
 }
 
@@ -719,6 +720,7 @@ func (e Event) kept() bool {
 type eventLog struct {
 	mu     sync.Mutex
 	seq    int64
+	list   int64 // the last item event's list number
 	events []Event
 	subs   map[chan struct{}]struct{}
 	dir    string
@@ -795,6 +797,10 @@ func (l *eventLog) add(e Event) Event {
 	l.mu.Lock()
 	l.seq++
 	e.Seq = l.seq
+	if e.Kind == "item" {
+		l.list++
+		e.List = l.list
+	}
 	if e.At == "" {
 		e.At = now()
 	}

@@ -841,7 +841,9 @@ mission-vuhq.40.
    session with a random id.
 4. **On the page.** The row above a member's chat shows the context in
    figures ("12k of 1M"), amber from 80% of the limit and red at the limit.
-   Its More menu (⋯) has two entries for an idle member: **Compact** (RPC
+   The full-screen chat shows them in a context row under it instead
+   (section 6). Its More menu (⋯) has two entries for an idle member:
+   **Compact** (RPC
    `compact`) and **Fresh start** (handover note, then a new session as in
    point 2). Agent settings keep the larger meter.
 5. **Short hand-overs.** Stage briefs end by asking for a hand-over under
@@ -1128,7 +1130,7 @@ under an open task.
 | `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}` |
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
 | `GET /api/f/{id}/items/{item}` | One item in full |
-| `GET /api/f/{id}/events` | SSE for one factory, resumable with `Last-Event-ID`: member state, text deltas, finished text, tool start and end, item changes |
+| `GET /api/f/{id}/events` | SSE for one factory, resumable with `Last-Event-ID`: member state, text deltas, finished text, tool start and end, item changes. Each item change carries `list`, one higher per item change of the team; when a number is missing, and after a reset, a lost connection or 60 s in a hidden tab, the page reads the list, the board and the open task again |
 | `POST /api/f/{id}/say` | `{member, text, about}`; with `new` and `later` the new task goes to the Backlog |
 | `POST /api/f/{id}/stop` | `{member}` |
 | `POST /api/f/{id}/decisions/{d}` | `{answer: "yes"|"no"|"other", text}` |
@@ -1150,7 +1152,7 @@ under an open task.
 | `GET /api/f/{id}/removal` | What removing the factory stops and takes along: `{name, project, folder, running, links, unsaved, refused}`; works for one that cannot start |
 | `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
 | `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order, each with its `id`, `name`, `kind` (park, line, work, ask, merge, end), the `role` that works it, who `acts` and whether it is folded at first (`fold`), and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to and what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) |
-| `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure` |
+| `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure`. One whose `seen` is not the task's lane now is refused with the lane it is in, and the page reads the list again |
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 
@@ -1159,7 +1161,7 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 - Hub: top bar with counts, the "waiting for you" strip, factory cards with
   filters and the find box, the Templates column, New factory as the plain
   form (name, folder, template), home hotkeys `1`-`9`, `N`, `/`.
-- Factory page: top bar with the view switch Tasks | Board | Chat (the
+- Factory page: top bar with the view switch Tasks | Chat | Board (the
   Board is every task as a card in its lane, T-99; Backlog is its first
   column, folded until clicked, as Done and Stopped are at the right), member tabs, the three
   panes, chat full screen, the factory and member switcher, the "About" chip, Send, Steer
@@ -1185,6 +1187,11 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   member), its task and stage ("T-31 build"), else working, idle or ended,
   the short model and the context as one quiet line, More (⋯) and full
   screen. In a narrow row the model is cut first; the context never is.
+  Full screen leaves the context out of that row and has a slim context row
+  directly under it, within the same 1000px column (T-170): the thin bar
+  with its mark where the fresh start comes, then "144k / 1M · fresh start
+  at 175k", Compact and Fresh start, which are More's own. With no figures
+  yet it keeps its height: an empty bar and "No context figures yet".
   More holds Change model, Compact and Fresh start (for the copy the row
   names, greyed while it works), How many copies ("rig-roll decides, 2 to
   4"; not on the Lead) and Settings for the member, and works as on the

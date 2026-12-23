@@ -25,7 +25,7 @@ func viewsJS(t *testing.T, src string) string {
 	return v + "\n" + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "viewSwitch") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "an") + fn(t, src, "curOpenId")
 }
 
-// The switch beside the team's name has the words Tasks, Board, Chat and
+// The switch beside the team's name has the words Tasks, Chat, Board and
 // Analytics, marks the chosen one, and a click on it changes the
 // view and the address.
 func TestTheViewSwitchHasWordsAndMarksTheView(t *testing.T) {
@@ -49,9 +49,9 @@ console.log(S.mode + ' ' + pushed[2]);
 `
 	got := strings.Split(node(t, js), "\n")
 	want := []string{
-		"group View | Tasks=true,Board=false,Chat=false,Analytics=false",
-		"chat 1 /f/team?m=lead&open=T-3&view=chat push | Tasks=false,Board=false,Chat=true,Analytics=false",
-		"board 1 /f/team?m=lead&open=T-3&view=board push | Tasks=false,Board=true,Chat=false,Analytics=false",
+		"group View | Tasks=true,Chat=false,Board=false,Analytics=false",
+		"chat 1 /f/team?m=lead&open=T-3&view=chat push | Tasks=false,Chat=true,Board=false,Analytics=false",
+		"board 1 /f/team?m=lead&open=T-3&view=board push | Tasks=false,Chat=false,Board=true,Analytics=false",
 		"tasks /f/team?m=lead&open=T-3 push",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {

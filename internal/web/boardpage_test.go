@@ -17,7 +17,7 @@ func boardJS(t *testing.T) string {
 	}
 	code := strings.Join(consts, "\n") + "\n"
 	for _, name := range []string{"ageText", "pastLate", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "needPills", "boardCard", "boardLane", "boardLanes", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton",
-		"panelTask", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "moreMenu", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor"} {
+		"panelTask", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "moreMenu", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor", "ctxActs"} {
 		code += fn(t, src, name)
 	}
 	return treeJS + code + `
@@ -27,6 +27,7 @@ function toast(m) { toasts.push(m); }
 function syncAddress() {}
 function focusAfterDraw(id) { focused = id; }
 function loadItem() {}
+function rereadList() {}
 const document = { querySelector: () => null };
 const MEMBERS = [{ name: 'lead', lead: true, displayName: 'Lead', copies: [] }, { name: 'builder', displayName: 'Builder', copies: [{ name: 'builder-1', task: 'T-5', status: 'working' }] }];
 function members() { return MEMBERS; }
