@@ -74,10 +74,21 @@ func tidyPreviewText(p factory.TidyPlan) string {
 			b.WriteString("\n")
 		}
 	}
-	if len(p.Remove) == 0 {
+	var moves, goes []factory.TidyEntry
+	for _, e := range p.Remove {
+		if e.Group == "archive" {
+			moves = append(moves, e)
+		} else {
+			goes = append(goes, e)
+		}
+	}
+	if len(goes) == 0 {
 		b.WriteString("The next tidy-up removes nothing.\n")
 	} else {
-		list(fmt.Sprintf("The next tidy-up removes %d (%s):", len(p.Remove), sizeWords(p.Size)), p.Remove)
+		list(fmt.Sprintf("The next tidy-up removes %d (%s):", len(goes), sizeWords(p.Size)), goes)
+	}
+	if len(moves) > 0 {
+		list(fmt.Sprintf("It moves %d to the archive, items/archive/, where each can still be read:", len(moves)), moves)
 	}
 	if len(p.Keep) > 0 {
 		list(fmt.Sprintf("It keeps %d:", len(p.Keep)), p.Keep)
@@ -91,26 +102,36 @@ func tidyPreviewText(p factory.TidyPlan) string {
 // tidyDoneText is what a sweep did, for the Lead.
 func tidyDoneText(lines []factory.TidyLine) string {
 	var failed []string
-	n, size := 0, int64(0)
+	n, moved, size := 0, 0, int64(0)
 	for _, l := range lines {
 		if l.Failed {
 			failed = append(failed, l.What+" ("+strings.TrimPrefix(l.Result, "failed: ")+")")
+			continue
+		}
+		if l.Group == "archive" {
+			moved++
 			continue
 		}
 		n++
 		size += l.Size
 	}
 	out := "Nothing was left over."
-	if n > 0 {
-		out = fmt.Sprintf("Removed %d (%s). Each is a line in .rig-roll/logs/tidy-<month>.jsonl.", n, sizeWords(size))
-	} else if len(failed) > 0 {
+	const each = " Each is a line in .rig-roll/logs/tidy-<month>.jsonl."
+	switch {
+	case n > 0 && moved > 0:
+		out = fmt.Sprintf("Removed %d (%s) and moved %d to the archive.", n, sizeWords(size), moved) + each
+	case n > 0:
+		out = fmt.Sprintf("Removed %d (%s).", n, sizeWords(size)) + each
+	case moved > 0:
+		out = fmt.Sprintf("Moved %d to the archive.", moved) + each
+	case len(failed) > 0:
 		out = "Nothing was removed."
 	}
 	if len(failed) > 0 {
 		if k := len(failed) - tidyMost; k > 0 {
 			failed = append(failed[:tidyMost], fmt.Sprintf("and %d more", k))
 		}
-		out += " Could not remove: " + strings.Join(failed, "; ") + "."
+		out += " Could not remove or move: " + strings.Join(failed, "; ") + "."
 	}
 	return out
 }

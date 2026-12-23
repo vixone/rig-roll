@@ -184,6 +184,10 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 		f.mu.Unlock()
 		return "", err
 	}
+	if err := f.closedTo(about); err != nil {
+		f.mu.Unlock()
+		return "", err
+	}
 	conv := f.currentConversation(src, about)
 	skip := ""
 	if direct == nil && dstRole == src.role {
@@ -297,6 +301,10 @@ func (f *Factory) AskOwner(member, question string, evidence []string, about str
 	}
 	member = m.Name // the card belongs to the role: any copy can take its answer
 	f.mu.Lock()
+	if err := f.closedTo(about); err != nil {
+		f.mu.Unlock()
+		return "", err
+	}
 	conv := f.currentConversation(m, about)
 	target := conv
 	if target == nil && about != "" {
@@ -418,7 +426,7 @@ func (f *Factory) UpdateItem(member, id, state, summary string) (string, error) 
 	defer f.mu.Unlock()
 	it := f.items[id]
 	if it == nil {
-		return "", fmt.Errorf("There is no item %s.", id)
+		return "", f.noItem("item", id)
 	}
 	if it.Member != member && member != f.def.Foreman {
 		return "", fmt.Errorf("%s belongs to %s; only it or the Lead can change it.", id, it.Member)

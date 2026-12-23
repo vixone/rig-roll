@@ -504,7 +504,7 @@ const S = {
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
-  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false
+  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false, older: null
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Tasks'],
@@ -2024,10 +2024,10 @@ async function boardMove(c, to, sure, need) {
 // Reopen or Run it; more work is a new task. A stopped one keeps them.
 function doneForGood(it) { return !!it && it.lane === 'done'; }
 // stateButton names the task's Stop, Close or Reopen button, or '' for
-// none: a finished task in Done has no Reopen, but one still open there (a
-// stuck one) keeps Close, so the owner can end it.
+// none: a finished task in Done, or in the archive, has no Reopen, but one
+// still open there (a stuck one) keeps Close, so the owner can end it.
 function stateButton(it) {
-  if (it.state === 'done' && doneForGood(it)) return '';
+  if (it.archived || (it.state === 'done' && doneForGood(it))) return '';
   return it.active ? 'Stop' : it.state === 'done' ? 'Reopen' : 'Close';
 }
 function moveMenu(c) {
@@ -2085,7 +2085,8 @@ function boardLane(col, now) {
     h('div', { style: 'display: flex; flex-direction: column; gap: 8px; min-height: 60px' },
       shown.map((c) => boardCard(c, now, col.late)),
       col.cards.length === 0 ? h('p', { style: 'margin: 0; padding: 8px 4px; font-size: 12px; color: #9AA6BA' }, 'Nothing here.') : null,
-      col.cards.length > shown.length ? h('p', { style: 'margin: 8px 4px 0; font-size: 12px; color: #9AA6BA' }, 'and ' + (col.cards.length - shown.length) + ' older ones') : null));
+      col.cards.length > shown.length ? h('p', { style: 'margin: 8px 4px 0; font-size: 12px; color: #9AA6BA' }, 'and ' + (col.cards.length - shown.length) + ' older ones') : null,
+      col.id === 'done' && S.fac && S.fac.older ? h('button', { class: 'hv', id: 'board-older', title: 'Tasks done more than 30 days ago', onclick: showOlder, style: 'min-height: 32px; margin-top: 4px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, 'Show older · ' + S.fac.older) : null));
 }
 // openBoardChat opens a card's chat as a panel on the right, the board
 // behind it: the chat of the copy at work on the task, else the Lead's,
@@ -2269,8 +2270,50 @@ function boardView(mem, lk) {
       h('div', { style: 'flex: 1; min-height: 0; display: flex' }, chatPane(mem, lk, false, true))) : null,
     S.boardAsk ? boardAskBox() : null);
 }
+// loadOlder reads the archived tasks that hold the words in S.older.q.
+function loadOlder() {
+  const O = S.older, seq = O.seq = (O.seq || 0) + 1;
+  O.n = (S.fac && S.fac.older) || 0; O.failed = false;
+  return api('GET', '/api/f/' + encodeURIComponent(O.fid) + '/archive?words=' + encodeURIComponent(O.q)).then((r) => {
+    if (seq !== O.seq) return;
+    if (!O.items) S.revealNext = 'older-q'; // the first ones have come: scroll to them
+    O.items = r.items || []; O.total = r.total || 0; O.found = O.q.trim(); render();
+  }, (e) => { if (seq !== O.seq) return; O.failed = true; toast(e.message); render(); });
+}
+// openOlder opens the older tasks under Done, the search box ready.
+function openOlder() { S.older = { fid: S.fid, q: '', found: '', items: null, total: 0 }; loadOlder(); focusAfterDraw('older-q'); }
+// showOlder goes there from the board's Done lane.
+function showOlder() { pickMember(lead()); if (S.m !== lead()) return; S.filter = 'done'; openOlder(); }
+// olderPart is the end of the Lead's Done list: "Show older", then a search
+// box and the archived tasks, drawn by row as the others are.
+function olderPart(row) {
+  const O = S.older && S.older.fid === S.fid ? S.older : null, n = S.fac.older;
+  const quiet = (...text) => h('p', { role: 'status', style: 'margin: 8px; color: #9AA6BA; font-size: 13px; overflow-wrap: anywhere' }, text);
+  if (O && O.n !== n) loadOlder(); // the daily tidy-up moved more there
+  return h('div', { id: 'older', style: 'display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding-top: 12px; border-top: 1px solid #232C3D' },
+    h('button', { class: 'hv', id: 'older-btn', 'aria-expanded': String(!!O), title: 'Tasks done more than 30 days ago', onclick: () => { if (O) { S.older = null; render(); } else openOlder(); }, style: 'flex: none; height: 36px; margin: 0 4px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500' }, (O ? 'Hide older' : 'Show older') + ' · ' + n),
+    O ? h('input', { id: 'older-q', type: 'search', value: O.q, 'aria-label': 'Search older tasks', placeholder: 'Search id, title or messages', oninput: (ev) => { O.q = ev.target.value; soon('older', loadOlder, 250); }, style: 'flex: none; height: 36px; margin: 4px; min-width: 0; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }) : null,
+    !O ? null : O.failed ? h('button', { class: 'hv', onclick: loadOlder, style: 'flex: none; height: 36px; margin: 4px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Could not load them. Try again')
+      : !O.items ? quiet('Loading…')
+      : !O.items.length ? quiet(O.found ? 'No older task holds “' + O.found + '”.' : 'Nothing here.')
+      : [O.items.map(row), O.total > O.items.length ? quiet('and ' + (O.total - O.items.length) + ' more: search to find one.') : null]);
+}
 function listPane(mem, lk) {
   const shown = shownItems(), openId = curOpenId(), filter = listFilter();
+  // Tasks done long ago are in the archive: Done shows them on request.
+  const older = filter === 'done' && mem.lead && S.fac && S.fac.older;
+  const row = (it) => {
+    const on = it.id === openId, sl = slOf(it);
+    return h('button', { class: 'hv', onclick: () => pickItem(it.id), 'aria-pressed': String(on), 'data-item': it.id, style: 'display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? lk.color : 'transparent') + '; background: ' + (on ? '#161D2B' : 'transparent') },
+      h('span', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px' },
+        h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' },
+          h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, it.id),
+          lineTag(it) ? h('span', { class: 'line-tag', style: 'font-size: 11px; color: #C3CCDA; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056' }, lineTag(it)) : null),
+        h('span', { style: 'font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0])),
+      h('span', { class: 'item-title', style: 'font-weight: 500; overflow-wrap: anywhere' }, it.title),
+      h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, it.summary),
+      it.leadWait ? h('span', { class: 'lead-wait', style: 'font-size: 12px; color: #7DB7FF; overflow-wrap: anywhere' }, it.leadWait) : null);
+  };
   return h('aside', { class: 'pane', style: 'flex: 0 0 320px; max-width: 320px; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D; background: #0E131D' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 10px' },
       h('div', { style: 'display: flex; align-items: baseline; justify-content: space-between' },
@@ -2284,19 +2327,10 @@ function listPane(mem, lk) {
           return h('button', { class: 'hv', onclick: () => { S.filter = id; render(); }, 'aria-pressed': String(on), style: 'height: 30px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid ' + (on ? '#4A5870' : '#232C3D') + '; background: ' + (on ? '#1F2A3D' : 'transparent') + '; color: ' + (on ? '#E6EBF4' : '#9AA6BA') }, label);
         }))),
     h('div', { id: 'task-list', style: 'flex: 1; overflow-x: hidden; overflow-y: auto; padding: 0 8px 12px; display: flex; flex-direction: column; gap: 4px' },
-      shown.map((it) => {
-        const on = it.id === openId, sl = slOf(it);
-        return h('button', { class: 'hv', onclick: () => pickItem(it.id), 'aria-pressed': String(on), 'data-item': it.id, style: 'display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? lk.color : 'transparent') + '; background: ' + (on ? '#161D2B' : 'transparent') },
-          h('span', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px' },
-            h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' },
-              h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, it.id),
-              lineTag(it) ? h('span', { class: 'line-tag', style: 'font-size: 11px; color: #C3CCDA; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056' }, lineTag(it)) : null),
-            h('span', { style: 'font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0])),
-          h('span', { class: 'item-title', style: 'font-weight: 500; overflow-wrap: anywhere' }, it.title),
-          h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, it.summary),
-          it.leadWait ? h('span', { class: 'lead-wait', style: 'font-size: 12px; color: #7DB7FF; overflow-wrap: anywhere' }, it.leadWait) : null);
-      }),
-      shown.length === 0 ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, filter === 'backlog' ? 'Nothing in the Backlog. Tick “Later (Backlog)” on a new task to keep it for later.' : 'Nothing here yet. Ask ' + mem.displayName + ' for something in the box in the middle.') : null));
+      shown.map(row),
+      shown.length === 0 && older ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, 'No task was done in the last 30 days.') : null,
+      older ? olderPart(row) : null,
+      shown.length === 0 && !older ? h('p', { style: 'margin: 12px 8px; color: #9AA6BA; font-size: 13px' }, filter === 'backlog' ? 'Nothing in the Backlog. Tick “Later (Backlog)” on a new task to keep it for later.' : 'Nothing here yet. Ask ' + mem.displayName + ' for something in the box in the middle.') : null));
 }
 function blockTo(b) { if (!b.to) return ''; if (b.to === 'you') return 'to you'; return 'to ' + nameOf(b.to); }
 function blockColor(who) { if (who === 'you' || who === 'rig-roll') return who === 'rig-roll' ? '#9AA6BA' : '#E6EBF4'; const m = members().find((x) => x.name === who); return m ? memberLook(m).color : '#E6EBF4'; }
@@ -4606,7 +4640,7 @@ function setLog() {
 // ---------- tidy ----------
 // What the next tidy-up removes, what it keeps and why, and Tidy now. Paths,
 // branches and reasons go in as text.
-const TIDY_GROUPS = [['folders', 'Worktrees'], ['branches', 'Branches'], ['sessions', 'Sessions'], ['files', 'Files']];
+const TIDY_GROUPS = [['archive', 'To the archive'], ['folders', 'Worktrees'], ['branches', 'Branches'], ['sessions', 'Sessions'], ['files', 'Files']];
 function loadTidy() {
   const fid = S.fid, seq = S.tidySeq = (S.tidySeq || 0) + 1;
   S.tidyLoading = true; S.tidyFailed = false;
@@ -4645,7 +4679,7 @@ function tidyList(key, list, most) {
     if (!rows.length) return null;
     const size = rows.reduce((n, e) => n + (e.size || 0), 0);
     return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-      h('span', { style: 'font-size: 12px; font-weight: 600; color: #9AA6BA' }, g[1] + ' · ' + rows.length + (size ? ' · ' + sizeWords(size) : '')),
+      h('span', { style: 'font-size: 12px; font-weight: 600; color: #9AA6BA' }, (key === 'keep' && g[0] === 'archive' ? 'Not to the archive yet' : g[1]) + ' · ' + rows.length + (size ? ' · ' + sizeWords(size) : '')),
       h('div', { class: 'sgrp' }, (all ? rows : rows.slice(0, most)).map((e) => tidyRow(e.what, e.why, e.size, e.failed ? 'The last try failed: ' + e.failed : ''))),
       rows.length > most ? h('button', { class: 'hv', id, 'aria-expanded': String(all), onclick: () => { S.tidyOpen[id] = !all; render(); }, style: 'align-self: flex-start; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, all ? 'Show fewer' : 'Show all ' + rows.length) : null);
   });
@@ -4656,21 +4690,21 @@ function setTidy() {
     h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Could not work out what is left over.'),
     h('button', { class: 'hv', onclick: loadTidy, style: btn }, 'Try again'));
   if (!T || T.fid !== S.fid) { if (!S.tidyLoading) loadTidy(); return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Looking for what is left over…'); }
-  const p = T.p, remove = p.remove || [], keep = p.keep || [], n = remove.length, off = !!S.tidying;
+  const p = T.p, remove = p.remove || [], keep = p.keep || [], goes = remove.filter((e) => e.group !== 'archive'), n = goes.length, moves = remove.length - n, off = !!S.tidying;
   const done = (T.lines || []).filter((l) => !l.failed), failed = (T.lines || []).filter((l) => l.failed);
   const part = (title, text, body) => h('div', { style: 'display: flex; flex-direction: column; gap: 12px' }, setHead(title, text), body);
   return h('div', { style: 'display: flex; flex-direction: column; gap: 24px; min-width: 0' },
     h('div', { class: 'sgrp' }, setRow({ id: 'tidy-now-row',
-      label: n ? 'The next tidy-up ' + (remove.every((e) => e.failed) ? 'tries again to remove ' : 'removes ') + n + (n === 1 ? ' thing' : ' things') + (p.size ? ', ' + sizeWords(p.size) : '') : 'Nothing is left over',
-      help: (p.last ? 'Last tidied: ' + scaleTime(p.last) + '. ' : '') + 'What it removes is gone for good; each removal is a line in .rig-roll/logs/tidy-<month>.jsonl. A task\'s record always stays.',
+      label: remove.length ? 'The next tidy-up ' + [n ? (goes.every((e) => e.failed) ? 'tries again to remove ' : 'removes ') + n + (n === 1 ? ' thing' : ' things') + (p.size ? ', ' + sizeWords(p.size) : '') : '', moves ? 'moves ' + moves + (moves === 1 ? ' file' : ' files') + ' to the archive' : ''].filter(Boolean).join(', and ') : 'Nothing is left over',
+      help: (p.last ? 'Last tidied: ' + scaleTime(p.last) + '. ' : '') + 'What it removes is gone for good; a task\'s record always stays, and moves to the archive 30 days after the task was done. Each step is a line in .rig-roll/logs/tidy-<month>.jsonl.',
       ctl: h('button', { class: 'hv', id: 'tidy-now', disabled: off, onclick: tidyNow, style: btn + (off ? '; opacity: 0.5' : '') }, off ? 'Tidying…' : 'Tidy now') })),
     p.card ? h('div', { id: 'tidy-card', style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border: 1px solid rgba(251,191,36,.45); border-radius: 10px; background: #131A27' },
       h('span', { style: 'flex: 1 1 240px; font-size: 13px; color: #FCD34D' }, 'Some branches were never merged. They go only if you say so.'),
       h('button', { class: 'hv', id: 'tidy-open-card', onclick: () => { S.settings = null; openFlowTask(p.cardItem); }, style: btn }, 'Open the card')) : null,
     (T.lines || []).length ? h('div', { id: 'tidy-done', role: 'status', style: 'display: flex; flex-direction: column; gap: 24px' },
-      failed.length ? part('Could not be removed · ' + failed.length, 'It stays, and the next tidy-up tries again.', tidyList('failed', failed.map((l) => ({ group: l.group, what: l.what, why: l.result.replace(/^failed: /, '') })), 5)) : null,
-      done.length ? part('Removed just now · ' + done.length, '', tidyList('done', done, 5)) : null) : null,
-    n ? h('div', { id: 'tidy-remove' }, part('Removed next', '', tidyList('remove', remove, 8))) : null,
+      failed.length ? part('Could not be done · ' + failed.length, 'It stays, and the next tidy-up tries again.', tidyList('failed', failed.map((l) => ({ group: l.group, what: l.what, why: l.result.replace(/^failed: /, '') })), 5)) : null,
+      done.length ? part('Done just now · ' + done.length, '', tidyList('done', done, 5)) : null) : null,
+    remove.length ? h('div', { id: 'tidy-remove' }, part(moves ? 'Moved or removed next' : 'Removed next', '', tidyList('remove', remove, 8))) : null,
     keep.length ? h('div', { id: 'tidy-keep' }, part('Kept', 'What stays, and why.', tidyList('keep', keep, 8))) : null);
 }
 // ---------- build and restart ----------

@@ -102,8 +102,15 @@ const usageWait = 1500 * time.Millisecond
 // retro): it waits for all of them, within reason.
 const costWait = 20 * time.Second
 
+// usageArchive holds the figures of the session files the sweep deleted.
+const usageArchive = "usage-archive"
+
+func (f *Factory) usageDirs() {
+	f.usage.Dir, f.usage.Removed = filepath.Join(f.dir, "sessions"), filepath.Join(f.dir, usageArchive)
+}
+
 func (f *Factory) sessions(wait time.Duration) ([]*usage.Session, int, int) {
-	f.usageOnce.Do(func() { f.usage.Dir = filepath.Join(f.dir, "sessions") })
+	f.usageOnce.Do(f.usageDirs)
 	return f.usage.Sessions(wait)
 }
 
@@ -243,6 +250,7 @@ func (f *Factory) Analytics(period, day string) AnalyticsPage {
 	all, read, total := f.sessions(usageWait)
 	p.Read, p.Total = read, total
 	whose, alive := f.owners(), f.alive()
+	f.loadArchive()
 
 	seats, order := map[string]*UsageSeat{}, []string{}
 	seat := func(name string) *UsageSeat {
@@ -255,7 +263,7 @@ func (f *Factory) Analytics(period, day string) AnalyticsPage {
 	f.mu.Lock()
 	p.Handover = f.st.Config.handoverAt()
 	titles, back := map[string]string{}, map[string]int{}
-	for _, it := range f.items {
+	for _, it := range f.withArchived() {
 		titles[it.ID] = it.Title
 		if it.Run != nil {
 			back[it.ID] = f.sentBack(it.Run.Log)
@@ -418,7 +426,7 @@ func (f *Factory) UsageConvs(seat string) []UsageConv {
 			continue
 		}
 		c := UsageConv{ID: s.ID, Task: task, N: n, From: s.First.UnixMilli(), To: s.Last.UnixMilli(), Cost: s.Cost, Requests: s.Requests, Context: s.Context, Peak: s.Peak, Copy: on[s.ID]}
-		if it := f.items[task]; it != nil {
+		if it := f.find(task); it != nil {
 			c.Title = it.Title
 		}
 		out = append(out, c)
@@ -429,6 +437,6 @@ func (f *Factory) UsageConvs(seat string) []UsageConv {
 
 // Conversation reads one of the team's conversations in full.
 func (f *Factory) Conversation(id string) (*usage.Conv, error) {
-	f.usageOnce.Do(func() { f.usage.Dir = filepath.Join(f.dir, "sessions") })
+	f.usageOnce.Do(f.usageDirs)
 	return f.usage.Conversation(id)
 }

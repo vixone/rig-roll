@@ -715,7 +715,7 @@ func isDoneErr(err error) bool {
 func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, error) {
 	it := f.items[id]
 	if it == nil {
-		return "", nil, fmt.Errorf("There is no task %s.", id)
+		return "", nil, f.noItem("task", id)
 	}
 	if it.Kind != "conversation" {
 		return "", nil, fmt.Errorf("%s is a piece of work, not a task. Move the task it belongs to.", id)
@@ -775,7 +775,7 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	}
 	need := taskID(o.Need)
 	if to == LaneBlocked {
-		n := f.items[need]
+		n := f.find(need)
 		switch {
 		case need == "":
 			return "", nil, fmt.Errorf("Name the task %s waits for (need).", id)

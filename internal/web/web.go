@@ -158,6 +158,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/f/{id}/analytics/conv/{conv}/item/{item}", s.analyticsItem)
 	m.HandleFunc("GET /api/f/{id}/analytics/conv/{conv}/find", s.analyticsFind)
 	m.HandleFunc("POST /api/f/{id}/retro", s.retroNow)
+	m.HandleFunc("GET /api/f/{id}/archive", s.archived)
 	m.HandleFunc("GET /api/f/{id}/tidy", s.tidyPlan)
 	m.HandleFunc("POST /api/f/{id}/tidy", s.tidyNow)
 	m.HandleFunc("GET /api/f/{id}/log", s.decisionLog)

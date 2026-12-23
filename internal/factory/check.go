@@ -426,7 +426,7 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 // ItemDiff lists a conversation's changed files with their diffs.
 func (f *Factory) ItemDiff(id string) ([]FileDiff, error) {
 	f.mu.Lock()
-	it := f.items[id]
+	it := f.find(id)
 	var branch, base, merge string
 	if it != nil && it.Run != nil {
 		branch, base, merge = it.Branch, it.Run.Base, it.MergeCommit

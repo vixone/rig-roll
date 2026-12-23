@@ -49,7 +49,7 @@ func (f *Factory) proofOf(it *Item) (bool, string) {
 // Call with f.mu held.
 func (f *Factory) needsGone(it *Item) string {
 	for _, n := range it.Needs {
-		if f.items[n] == nil {
+		if f.find(n) == nil {
 			return n
 		}
 	}

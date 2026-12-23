@@ -285,8 +285,9 @@ func (f *Factory) SetItemStateBy(id, state, who, reason string) error {
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil {
+		err := f.noItem("item", id)
 		f.mu.Unlock()
-		return fmt.Errorf("There is no item %s.", id)
+		return err
 	}
 	if err := retroCard(it); err != nil {
 		f.mu.Unlock()

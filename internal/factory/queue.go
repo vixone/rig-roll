@@ -46,8 +46,9 @@ func (f *Factory) moveTask(who, id, where, ref string) (string, error) {
 			return "", fmt.Errorf("A task cannot go %s itself.", where)
 		}
 		if it := f.items[ref]; it == nil || it.Kind != "conversation" {
+			err := f.noItem("task", ref)
 			f.mu.Unlock()
-			return "", fmt.Errorf("There is no task %s.", ref)
+			return "", err
 		}
 		if x := f.items[ref]; !f.inLine(x) || started(x) {
 			f.mu.Unlock()
@@ -102,7 +103,7 @@ func (f *Factory) canMove(id string) error {
 	it := f.items[id]
 	switch {
 	case it == nil || it.Kind != "conversation":
-		return fmt.Errorf("There is no task %s.", id)
+		return f.noItem("task", id)
 	case it.State == "done" || it.Run == nil || it.Run.Step == "done" || it.Run.Paused == "closed":
 		return fmt.Errorf("%s is finished, so it cannot be moved.", id)
 	case inBacklog(it):
