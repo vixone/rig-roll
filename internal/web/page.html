@@ -87,6 +87,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .panes{flex-wrap:wrap}
 .pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important;border-bottom:1px solid #232C3D}
 .addr{display:none !important}
+/* The top bar wraps, so the button under Rebuild's panels can sit at the left. */
+.appwrap{position:static !important}
+.apppop{top:auto !important;left:12px;right:auto !important;box-sizing:border-box;width:min(400px,calc(100% - 24px)) !important}
 }
 .setnav>*{flex:none}
 /* The board (lanes spec §8): cards in lanes, as in docs/mockup/board.html. */
@@ -5005,10 +5008,10 @@ const DOCKER_BROWSER = 'rig-roll runs inside Docker, so it cannot open a browser
 // imageButton stands for Rebuild in a container that has no rig-roll
 // source: updating there means rebuilding the image.
 function imageButton() {
-  return h('div', { style: 'position: relative' },
+  return h('div', { class: 'appwrap', style: 'position: relative' },
     h('button', { class: 'hv', id: 'app-image', onclick: () => { S.appOpen = !S.appOpen; render(); }, 'aria-expanded': String(!!S.appOpen), title: DOCKER_UPDATE,
       style: 'display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid #334056; color: #9AA6BA; background: #101622' }, 'In Docker'),
-    S.appOpen ? h('div', { role: 'dialog', 'aria-label': 'rig-roll in Docker', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
+    S.appOpen ? h('div', { class: 'apppop', role: 'dialog', 'aria-label': 'rig-roll in Docker', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
       h('div', { style: 'font-weight: 600' }, 'rig-roll in Docker'),
       h('div', { id: 'docker-update', style: 'font-size: 13px' }, 'Update by rebuilding the image: ', h('code', { class: 'mono', style: 'white-space: nowrap' }, 'git pull'), ', then ', h('code', { class: 'mono', style: 'white-space: nowrap' }, 'docker compose up --build'), '.'),
       h('div', { id: 'docker-browser', style: 'font-size: 12px; color: #9AA6BA' }, DOCKER_BROWSER),
@@ -5018,10 +5021,10 @@ function imageButton() {
 // howtoButton stands for Rebuild in a ready-made program, which has no
 // source: the server's words say how to update it.
 function howtoButton(a) {
-  return h('div', { style: 'position: relative' },
+  return h('div', { class: 'appwrap', style: 'position: relative' },
     h('button', { class: 'hv', id: 'app-howto', onclick: () => { S.appOpen = !S.appOpen; render(); }, 'aria-expanded': String(!!S.appOpen),
       style: 'display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid #334056; color: #9AA6BA; background: #101622' }, 'How to update'),
-    S.appOpen ? h('div', { role: 'dialog', 'aria-label': 'How to update rig-roll', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
+    S.appOpen ? h('div', { class: 'apppop', role: 'dialog', 'aria-label': 'How to update rig-roll', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
       h('div', { style: 'font-weight: 600' }, 'How to update rig-roll'),
       h('div', { id: 'ready-update', style: 'font-size: 13px; overflow-wrap: anywhere' }, a.error),
       h('div', { style: 'display: flex; justify-content: flex-end' },
@@ -5036,7 +5039,7 @@ function appButton() {
   const fresh = a.newer > 0 || a.dirty;
   const label = busy ? rebuildStep(a, stepSecs(a.step || a.state)) : a.state === 'failed' ? 'Build failed' : a.pending ? rebuildWaits(a) : a.newer > 0 ? 'Update · ' + a.newer + ' new' : 'Rebuild';
   const col = a.state === 'failed' ? '#F87171' : fresh || busy || a.pending ? '#FBBF24' : '#9AA6BA';
-  return h('div', { style: 'position: relative' },
+  return h('div', { class: 'appwrap', style: 'position: relative' },
     h('button', { class: 'hv', id: 'app-button', onclick: () => { S.appOpen = !S.appOpen; if (S.appOpen) loadApp(); render(); }, 'aria-expanded': String(!!S.appOpen), title: 'Build rig-roll from its checkout and restart',
       style: 'display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (fresh || busy || a.state === 'failed' ? col : '#334056') + '; color: ' + col + '; background: #101622' },
       h('span', { class: busy ? 'live' : '', style: 'width: 7px; height: 7px; border-radius: 50%; background: ' + col }), label),
@@ -5045,7 +5048,7 @@ function appButton() {
 function appPanel(a, busy) {
   const row = (k, v) => h('div', { style: 'display: flex; gap: 10px; font-size: 13px' }, h('span', { style: 'flex: 0 0 92px; color: #9AA6BA' }, k), h('span', { class: 'mono', style: 'flex: 1; min-width: 0; overflow-wrap: anywhere' }, v));
   const working = workingCount();
-  return h('div', { role: 'dialog', 'aria-label': 'Build and restart', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
+  return h('div', { class: 'apppop', role: 'dialog', 'aria-label': 'Build and restart', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
     h('div', { style: 'font-weight: 600' }, 'Build and restart rig-roll'),
     a.error ? h('div', { style: 'font-size: 13px; color: #FBBF24' }, a.error) : null,
     row('Running', a.version || 'unknown'),
