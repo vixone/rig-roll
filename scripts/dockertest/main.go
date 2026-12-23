@@ -17,8 +17,9 @@
 //     down and up --build, with the new image's rig-roll and Pi.
 //
 // It needs Docker with compose, git and Go. It uses compose project names
-// of its own and port 4697, and removes its containers and volumes at the
-// end (not with -keep).
+// and image names of its own and port 4697, so it never builds over
+// rig-roll:local. At the end, also after a failure or Ctrl-C, it removes the
+// containers, volumes, images and clone of this run (not with -keep).
 //
 //	go run ./scripts/dockertest [-port 4697] [-only user|pi|dev|tools] [-keep] [-limit 10m]
 package main
@@ -36,26 +37,125 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 )
 
 var (
 	port  = flag.Int("port", 4697, "the port on 127.0.0.1 the tries publish")
 	only  = flag.String("only", "", "run only the user, pi, dev or tools part")
-	keep  = flag.Bool("keep", false, "leave the containers, volumes and clone behind")
+	keep  = flag.Bool("keep", false, "leave the containers, volumes, images and clone behind")
 	limit = flag.Duration("limit", 10*time.Minute, "how long a Rebuild may take")
+)
+
+var (
+	work  string // the folder of this run: the clone and the files beside it
+	tries []*try // every try begun, for cleanUp
+
+	// stopped is done when the run is stopped with Ctrl-C.
+	stopped = context.Background()
+	// busy is held for reading while the tries run a command; main takes it
+	// for good before cleanUp, so none of theirs still runs or starts.
+	busy sync.RWMutex
 )
 
 func main() {
 	flag.Parse()
-	if err := run(); err != nil {
+	var done context.CancelFunc
+	stopped, done = signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer done()
+	ran := make(chan error, 1)
+	go func() { ran <- run() }()
+	var err error
+	select {
+	case err = <-ran:
+	case <-stopped.Done():
+	}
+	if stopped.Err() != nil {
+		err = errors.New("stopped")
+		fmt.Println("stopped, cleaning up")
+	} else if err != nil {
 		fmt.Fprintln(os.Stderr, "FAILED:", err)
+	}
+	busy.Lock()
+	if cerr := cleanUp(); cerr != nil {
+		fmt.Fprintln(os.Stderr, "FAILED: cleaning up:", cerr)
+		os.Exit(1)
+	}
+	if err != nil {
 		os.Exit(1)
 	}
 	fmt.Println("All Docker tries passed.")
+}
+
+// newTry gives a try an image name of its own, so that rig-roll:local, the
+// owner's, is never built over, and notes it for cleanUp.
+func newTry(t *try) (*try, error) {
+	busy.RLock()
+	defer busy.RUnlock()
+	own := filepath.Join(work, t.project+".image.yaml")
+	if err := os.WriteFile(own, []byte("services:\n  rig-roll:\n    image: "+t.project+":test\n"), 0o644); err != nil {
+		return nil, err
+	}
+	t.files = append(t.files, own)
+	tries = append(tries, t)
+	return t, nil
+}
+
+// finish frees the port for the next try.
+func (t *try) finish() {
+	if *keep {
+		t.compose("stop")
+		return
+	}
+	t.down(true)
+}
+
+// cleanUp removes what this run made: each try's containers, volumes and
+// images, found by the compose project label, and the clone. Nothing is
+// pruned, so images of other projects and of earlier runs stay. With -keep it
+// removes nothing and says what stayed.
+func cleanUp() error {
+	if work == "" {
+		return nil
+	}
+	if *keep {
+		fmt.Printf("-keep: the clone and the test's files stay in %s\n", work)
+		for _, t := range tries {
+			fmt.Printf("-keep: the containers, volumes and images of %[1]s stay; to remove them:\n"+
+				"  docker compose -p %[1]s down -v\n"+
+				"  docker image rm $(docker images -a -q --filter label=com.docker.compose.project=%[1]s)\n", t.project)
+		}
+		return nil
+	}
+	// Not through shEnv: main holds busy, and Ctrl-C has ended stopped.
+	docker := func(dir string, env []string, args ...string) (string, error) {
+		return command(context.Background(), dir, env, "docker", args...)
+	}
+	var errs []error
+	for _, t := range tries {
+		env, args := t.composeArgs("down", "-v")
+		_, err := docker(t.dir, env, args...)
+		errs = append(errs, err)
+		out, err := docker("", nil, "images", "-a", "-q", "--no-trunc", "--filter", "label=com.docker.compose.project="+t.project)
+		errs = append(errs, err)
+		ids := strings.Fields(out)
+		slices.Sort(ids)
+		for _, id := range slices.Compact(ids) {
+			if strings.HasPrefix(id, "sha256:") { // not a warning docker printed
+				_, err := docker("", nil, "image", "rm", id)
+				errs = append(errs, err)
+			}
+		}
+	}
+	errs = append(errs, os.RemoveAll(work))
+	return errors.Join(errs...)
 }
 
 type try struct {
@@ -82,14 +182,10 @@ func run() error {
 	if _, err := sh("", "docker", "compose", "version"); err != nil {
 		return errors.New("Docker with compose is needed, and it must be running")
 	}
-	work, err := os.MkdirTemp("", "rigroll-dockertest-")
-	if err != nil {
+	if work, err = os.MkdirTemp("", "rigroll-dockertest-"); err != nil {
 		return err
 	}
 	work, _ = filepath.EvalSymlinks(work)
-	if !*keep {
-		defer os.RemoveAll(work)
-	}
 	branch, _ := sh(repo, "git", "rev-parse", "--abbrev-ref", "HEAD")
 	clone := filepath.Join(work, "rig-roll")
 	if _, err := sh("", "git", "clone", "-q", "--branch", branch, repo, clone); err != nil {
@@ -104,55 +200,56 @@ func run() error {
 		// RIGROLL_PROJECTS=C:\code on Windows.
 		projects := filepath.Join(work, "projects")
 		os.MkdirAll(projects, 0o755)
-		t := &try{dir: clone, project: "rigroll-test-user-" + stamp, files: []string{"compose.yaml"}, host: host, env: []string{"RIGROLL_PROJECTS=" + projects}}
-		if !*keep {
-			defer t.down(true)
+		t, err := newTry(&try{dir: clone, project: "rigroll-test-user-" + stamp, files: []string{"compose.yaml"}, host: host, env: []string{"RIGROLL_PROJECTS=" + projects}})
+		if err != nil {
+			return err
 		}
 		if err := t.user(work); err != nil {
 			t.logs()
 			return fmt.Errorf("the user's way: %w", err)
 		}
-		t.down(true)
+		t.finish()
 	}
 	if *only == "" || *only == "pi" {
-		t := &try{dir: clone, project: "rigroll-test-pi-" + stamp, files: []string{"compose.yaml"}, host: host}
-		if !*keep {
-			defer t.down(true)
+		t, err := newTry(&try{dir: clone, project: "rigroll-test-pi-" + stamp, files: []string{"compose.yaml"}, host: host})
+		if err != nil {
+			return err
 		}
 		if err := t.realPi(work); err != nil {
 			t.logs()
 			t.piLogs()
 			return fmt.Errorf("with the image's Pi: %w", err)
 		}
-		t.down(true)
+		t.finish()
 	}
 	if *only == "" || *only == "dev" {
-		t := &try{dir: clone, project: "rigroll-test-dev-" + stamp, files: []string{"compose.yaml", "compose.dev.yaml"}, host: host}
-		if !*keep {
-			defer t.down(true)
+		t, err := newTry(&try{dir: clone, project: "rigroll-test-dev-" + stamp, files: []string{"compose.yaml", "compose.dev.yaml"}, host: host})
+		if err != nil {
+			return err
 		}
 		if err := t.dev(work); err != nil {
 			t.logs()
 			return fmt.Errorf("the development way: %w", err)
 		}
-		t.down(true)
+		t.finish()
 	}
 	for _, dev := range []bool{false, true} {
 		if *only != "" && *only != "tools" {
 			break
 		}
-		t := &try{dir: clone, project: fmt.Sprintf("rigroll-test-tools%v-%s", dev, stamp), files: []string{"compose.yaml"}, host: host}
+		files := []string{"compose.yaml"}
 		if dev {
-			t.files = append(t.files, "compose.dev.yaml")
+			files = append(files, "compose.dev.yaml")
 		}
-		if !*keep {
-			defer t.down(true)
+		t, err := newTry(&try{dir: clone, project: fmt.Sprintf("rigroll-test-tools%v-%s", dev, stamp), files: files, host: host})
+		if err != nil {
+			return err
 		}
 		if err := t.kept(work, dev); err != nil {
 			t.logs()
 			return fmt.Errorf("tools, development %v: %w", dev, err)
 		}
-		t.down(true)
+		t.finish()
 	}
 	return nil
 }
@@ -521,11 +618,17 @@ func (t *try) waitFor(mark string, d time.Duration) error {
 // --- compose ---
 
 func (t *try) compose(args ...string) (string, error) {
-	a := []string{"compose", "-p", t.project}
+	env, a := t.composeArgs(args...)
+	return shEnv(t.dir, env, "docker", a...)
+}
+
+// composeArgs is the environment and arguments of docker for this try.
+func (t *try) composeArgs(args ...string) (env, a []string) {
+	a = []string{"compose", "-p", t.project}
 	for _, f := range t.files {
 		a = append(a, "-f", f)
 	}
-	return shEnv(t.dir, append([]string{"RIGROLL_PORT=" + strconv.Itoa(*port)}, t.env...), "docker", append(a, args...)...)
+	return append([]string{"RIGROLL_PORT=" + strconv.Itoa(*port)}, t.env...), append(a, args...)
 }
 
 func (t *try) up(build bool) error {
@@ -660,14 +763,27 @@ func lanIP() string {
 
 // --- commands ---
 
-func say(f string, a ...any) { fmt.Printf("ok: "+f+"\n", a...) }
+func say(f string, a ...any) {
+	if stopped.Err() == nil { // no ok lines while cleaning up after Ctrl-C
+		fmt.Printf("ok: "+f+"\n", a...)
+	}
+}
 
 func sh(dir string, name string, args ...string) (string, error) {
 	return shEnv(dir, nil, name, args...)
 }
 
 func shEnv(dir string, env []string, name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...)
+	busy.RLock()
+	defer busy.RUnlock()
+	return command(stopped, dir, env, name, args...)
+}
+
+// command runs a program; when ctx ends it is interrupted, as by Ctrl-C.
+func command(ctx context.Context, dir string, env []string, name string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = 30 * time.Second
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
 	var out bytes.Buffer
