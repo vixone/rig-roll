@@ -905,7 +905,7 @@ settings, extensions or packages.
   version.
 - **First run** (`GET /api/setup`, a "Set up" panel at the top of the hub
   while anything is missing):
-  - Pi missing or older than the tested version (1.10.0): the panel names
+  - Pi missing or older than the tested version (1.11.0): the panel names
     the install command, `npm install -g --ignore-scripts
     @earendil-works/pi-coding-agent`, and runs it after the owner's Yes
     (`POST /api/setup/install`). Without Node.js 22.19 it says to install
