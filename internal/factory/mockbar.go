@@ -175,6 +175,13 @@ const barTemplate = `<div id="rigroll-bar-space" style="height:64px"></div>
   st.setAttribute("role", "status");
   bar.appendChild(st);
   root.appendChild(bar);
+  // impeccable's toolbar sits at the bottom too: keep it above this bar.
+  if (window.ResizeObserver) {
+    var lift = document.head.appendChild(document.createElement("style"));
+    new ResizeObserver(function () {
+      lift.textContent = "#impeccable-live-global-bar{bottom:" + (bar.offsetHeight + 14) + "px!important}";
+    }).observe(bar);
+  }
   function busy(on) {
     var bs = bar.querySelectorAll("button");
     for (var i = 0; i < bs.length; i++) bs[i].disabled = on;
