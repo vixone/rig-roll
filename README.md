@@ -13,16 +13,14 @@ You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and g
        git clone https://github.com/<owner>/rig-roll.git
        cd rig-roll
 
-2. **Start.** `~/code` is the folder your projects are in. The first build downloads about 2 GB and takes a few minutes. **On Linux only,** run this once first. It saves your user and group numbers in `.env`, which every later `up` reads, so your files stay yours:
+2. **Start.** `~/code` is the folder your projects are in; the first build downloads about 2 GB. **On Linux,** run this once first. It saves your user's numbers in `.env` for every later `up`, so your files stay yours:
 
        printf 'RIGROLL_UID=%s\nRIGROLL_GID=%s\n' "$(id -u)" "$(id -g)" >> .env
 
-   Then:
+   Then (in PowerShell: `mkdir C:\code`, then `$env:RIGROLL_PROJECTS="C:\code"; docker compose up --build -d`):
 
        mkdir -p ~/code
        RIGROLL_PROJECTS=~/code docker compose up --build -d
-
-   In PowerShell use `mkdir C:\code`, then `$env:RIGROLL_PROJECTS="C:\code"; docker compose up --build -d`.
 
 3. **Sign in.** Run this, type `/login` and follow it, then type `/quit`:
 
@@ -32,7 +30,7 @@ You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and g
 
 5. **First task.** Press *New task*, say what you want and press *Send*. Say Yes on the cards: first the plan, then the merge.
 
-**Update:** in the clone, `git pull`, then the start command of step 2 again (the Linux line is not needed again: `.env` keeps it). More under [With Docker](#with-docker-windows-macos-linux).
+**Update:** in the clone, `git pull`, then the start command of step 2 again, without the Linux line. More under [With Docker](#with-docker-windows-macos-linux).
 
 ## Quick start without Docker (macOS, Linux)
 
