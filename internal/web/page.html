@@ -1157,13 +1157,14 @@ function newConversation() {
 // chat), so an opened item and its card can be seen.
 function showColumns() { S.mode = 'tasks'; }
 // VIEWS are the entries of the top bar's switch, in order: the task list
-// with the chat, the board of lanes over the whole width, the chat alone.
-const VIEWS = [['tasks', 'Tasks'], ['board', 'Board'], ['chat', 'Chat']];
+// with the chat, the board of lanes over the whole width, the chat alone,
+// the figures over the whole width.
+const VIEWS = [['tasks', 'Tasks'], ['board', 'Board'], ['chat', 'Chat'], ['analytics', 'Analytics']];
 // viewOf reads the view from the address: an unknown name is Tasks.
 function viewOf(name) { return VIEWS.some((v) => v[0] === name) ? name : 'tasks'; }
 // setMode changes the view, puts it in the address and draws the page. The
 // typed text stays: it lives in S.drafts, not in the box.
-function setMode(mode) { S.mode = viewOf(mode); if (S.mode === 'board') loadBoard(); syncAddress(true); render(); }
+function setMode(mode) { S.mode = viewOf(mode); if (S.mode === 'board') loadBoard(); if (S.mode === 'analytics') loadFlow(S.flowPeriod || 'all'); syncAddress(true); render(); }
 // viewSwitch is the switch beside the team's name, the chosen view marked.
 function viewSwitch() {
   return h('div', { id: 'view-switch', role: 'group', 'aria-label': 'View', style: 'display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid #232C3D; background: #0B0F17' },
@@ -1252,6 +1253,7 @@ document.addEventListener('keydown', (ev) => {
   else if (k === '/') { render(); focusSay(); }
   else if (k === 't') newConversation();
   else if (k === 'f') setMode(S.mode === 'chat' ? 'tasks' : 'chat');
+  else if (k === 'a') setMode(S.mode === 'analytics' ? 'tasks' : 'analytics');
   else if (k === ',') openSettings('agent');
   else if (k === 'g') S.gAt = Date.now();
   else if (k === 'h' && wasG) goHome();
@@ -1848,8 +1850,8 @@ function viewFactory() {
     h('button', { class: 'hv', onclick: goHome, style: 'height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B' }, 'All factories'));
   const mem = cur() || { name: '', displayName: '', role: '' };
   const lk = memberLook(mem);
-  const board = S.mode === 'board';
-  const full = S.mode === 'chat', effList = !full && !board, showCentre = !full && !board, effChat = !board;
+  const board = S.mode === 'board', figures = S.mode === 'analytics', wide = board || figures;
+  const full = S.mode === 'chat', effList = !full && !wide, showCentre = !full && !wide, effChat = !wide;
   const heldWho = f.heldItem ? ((f.items || []).find((x) => x.id === f.heldItem) || {}).member || lead() : '';
   return h('div', { style: 'display: flex; flex-direction: column; flex: 1; min-height: 0' },
     h('header', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
@@ -1873,7 +1875,7 @@ function viewFactory() {
       appButton(),
       h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Settings', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622' }, icon(I.sliders, 16))),
     h('div', { 'aria-live': 'polite', class: 'sr-only', style: 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)' }, S.orderNote || ''),
-    h('nav', { 'aria-label': 'Team members', style: 'display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #0E131D' },
+    figures ? null : h('nav', { 'aria-label': 'Team members', style: 'display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #0E131D' },
       members().map((m) => {
         const l = memberLook(m), on = m.name === S.m;
         const movable = m.name !== lead();
@@ -1891,6 +1893,7 @@ function viewFactory() {
       h('button', { class: 'hv', onclick: () => openSettings('members'), style: 'display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; font-weight: 500' }, icon(I.chip, 15), 'Models')),
     h('div', { class: board ? 'board-panes' : 'panes', style: 'display: flex; flex: 1; min-height: 0' },
       board ? boardView(mem, lk) : null,
+      figures ? analyticsView() : null,
       effList ? listPane(mem, lk) : null,
       showCentre ? centrePane(mem, lk) : null,
       effChat ? chatPane(mem, lk, full) : null));
@@ -2964,7 +2967,7 @@ const TOOLS = [
 const SET_NAV = [
   ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes']]],
   ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['factory', 'Factory config']]],
-  ['Records', [['results', 'Results'], ['flow', 'Flow'], ['log', 'Decisions log']]],
+  ['Records', [['results', 'Results'], ['log', 'Decisions log']]],
   ['App', [['keys', 'Notifications and hotkeys']]]];
 function viewSettings() {
   const mem = cur() || { name: '', displayName: '' }, f = S.fac || {};
@@ -2979,7 +2982,6 @@ function viewSettings() {
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
     log: ['Decisions log', 'What the team decided and found, newest first, with the reason and the task. The Lead writes each decision when it is made and each finding at the end of a task; every member reads it.'],
     results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check, the criteria met, how often it was sent back and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
-    flow: ['Flow', 'Where tasks stand and for how long, what comes back, and what each seat costs. Read only; worked out from the moves log and the task files each time you look.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
   }[page] || ['', ''];
   const here = SET_NAV.find((g) => g[1].some((n) => n[0] === page)), hereLabel = here ? here[0] + ' · ' + here[1].find((n) => n[0] === page)[1] : '';
@@ -3022,7 +3024,6 @@ function pageBody(page, mem, f) {
     case 'members': return { body: setMembers() };
     case 'factory': return { body: setFactory(f) };
     case 'results': return { body: setResults() };
-    case 'flow': return { body: setFlow() };
     case 'log': return { body: setLog() };
     case 'scale': return { body: setScale() };
     default: return { body: setKeys() };
@@ -3497,7 +3498,7 @@ function setFactory(f) {
       row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000', { label: 'Fresh start at (tokens)', min: '0', buttons: false }), 'cfg-handover'),
       row('Sessions', 'Working members start a new Pi session for each task; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. The Lead, or a member in its own chat, that ends a turn past the limit starts fresh by itself while idle, so its next turn starts at once. Below that, Pi summarises older messages on its own when the context is nearly full.'),
       row('Retro after', input('cfg-retro', String(f.retroEvery === undefined ? 20 : f.retroEvery), 'cfgRetro', '20', { label: 'Retro after (merged tasks)', min: '0' }), 'cfg-retro'),
-      row('', 'Merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Flow page asks for one at any time.'),
+      row('', 'Merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Analytics page asks for one at any time.'),
       row('Agent runner', 'pi --mode rpc'),
       ignoredList(f) ? row('Ignored', ignoredList(f), null, true) : null),
     leadFreeCard(f),
@@ -3642,8 +3643,8 @@ function setResults() {
         })))),
     left > 0 ? h('button', { class: 'hv', disabled: !!S.resultsLoading, onclick: () => loadResults(rows.length + 20), style: 'align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, S.resultsLoading ? 'Loading…' : moreLabel(left)) : null);
 }
-// ---------- the Flow page ----------
-// Where tasks stand, for how long, what comes back and what each seat
+// ---------- the Analytics page ----------
+// The team's figures over the whole width. Flow first: where tasks stand, for how long, what comes back and what each seat
 // costs, for one period. Read only: the hub works it out on each read. A
 // failed load waits for Try again; an answer for another period or team is
 // dropped.
@@ -3660,9 +3661,8 @@ function loadFlow(period) {
 function flowTime(s) { return s > 0 ? dur(s) : '-'; }
 // flowShare is a share as a whole percent.
 function flowShare(x) { return Math.round((x || 0) * 100) + ' %'; }
-// openFlowTask leaves Settings and opens a task, as a click on one does
-// everywhere else.
-function openFlowTask(id) { if (promptKeep()) return; S.settings = null; openItem(lead(), id); }
+// openFlowTask opens a task, as a click on one does everywhere else.
+function openFlowTask(id) { openItem(lead(), id); }
 function flowTask(id, label) {
   return h('button', { class: 'hv mono', title: 'Open ' + id, onclick: () => openFlowTask(id), style: 'flex: none; padding: 0; border: none; background: transparent; white-space: nowrap; font-size: 12px; color: #7DB7FF; cursor: pointer; text-decoration: underline; text-underline-offset: 2px' }, label || id);
 }
@@ -3673,7 +3673,7 @@ function flowSwitch(period) {
 }
 // noReason is the reason typed for a No on this card, never another card's.
 function noReason(id) { return S.noText && S.noText.id === id ? S.noText.text : ''; }
-// retroRow is the Lead's retro on the Flow page: when it comes, and Retro
+// retroRow is the Lead's retro on the Analytics page: when it comes, and Retro
 // now, which waits while one is with the Lead.
 function retroRow() {
   const f = S.fac || {}, every = f.retroEvery === undefined ? 20 : f.retroEvery;
@@ -3692,7 +3692,14 @@ async function retroNow() {
   await loadFactory();
   S.retroAsking = false; render();
 }
-function setFlow() {
+// analyticsView is the page under the top bar; it scrolls as one.
+function analyticsView() {
+  return h('div', { id: 'analytics', style: 'flex: 1; min-width: 0; overflow-y: auto' },
+    h('div', { style: 'max-width: 1480px; margin: 0 auto; padding: 16px 18px 60px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px' },
+      h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' }, h('h1', { style: 'flex: 1; margin: 0; font-size: 18px; font-weight: 600' }, 'Analytics'), flowSwitch(S.flowPeriod || 'all')),
+      anTeam()));
+}
+function anTeam() {
   const F = S.flow, period = S.flowPeriod || 'all';
   if ((!F || F.fid !== S.fid || F.period !== period) && S.flowFailed) return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
     h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Could not load the flow.'),
@@ -3708,7 +3715,6 @@ function setFlow() {
   const backName = { reviewing: 'Review → Building', merging: 'Merging → Building' };
   return h('div', { id: 'flow', style: 'display: flex; flex-direction: column; gap: 14px' },
     retroRow(),
-    flowSwitch(F.period),
     S.flowLoading ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Loading…') : null,
     h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
       stat('Merged tasks', String(p.merged || 0)),
@@ -4025,7 +4031,7 @@ function setKeys() {
     keyRows());
 }
 function keyRows() {
-  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new task with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Switch between Tasks and Chat'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
+  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new task with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Switch between Tasks and Chat'], ['A', 'Open Analytics, or go back to Tasks'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
   return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
     rows.map((r) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #232C3D' },
       h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 12px; border: 1px solid #334056; border-radius: 5px; padding: 2px 8px; background: #0B0F17' }, r[0])),

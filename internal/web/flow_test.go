@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// The Flow page's route gives every part for each period; a bad period is
+// The Analytics page's route gives every part for each period; a bad period is
 // all.
 func TestTheFlowRouteGivesEveryPeriod(t *testing.T) {
 	e := start(t)
@@ -55,11 +55,11 @@ func TestTheLeadReadsTheFlow(t *testing.T) {
 	}
 }
 
-// flowJS cuts the Flow page's functions out of the page.
+// flowJS cuts the Analytics page's functions out of the page.
 func flowJS(t *testing.T) string {
 	src := pageScript(t)
 	js := tagJS + "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];\n"
-	for _, name := range []string{"money", "dur", "stat", "loadFlow", "flowTime", "flowShare", "openFlowTask", "flowTask", "flowSwitch", "retroRow", "setFlow"} {
+	for _, name := range []string{"money", "dur", "stat", "loadFlow", "flowTime", "flowShare", "openFlowTask", "flowTask", "flowSwitch", "retroRow", "analyticsView", "anTeam"} {
 		js += fn(t, src, name)
 	}
 	if !strings.Contains(src, "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];") {
@@ -75,17 +75,20 @@ function lead() { return 'lead'; } function openItem(m, id) { opened.push(m + ' 
 `
 }
 
-// The Flow tab sits beside Results and shows the tiles, the lane table
+// The Analytics view, not Settings, shows the tiles, the lane table
 // with the amber lane, the sent-back counts, the seats and the tasks
 // standing longest.
 func TestTheFlowPageShowsEveryPart(t *testing.T) {
 	src := pageScript(t)
-	if !strings.Contains(src, "[['results', 'Results'], ['flow', 'Flow'], ['log', 'Decisions log']]") || !strings.Contains(src, "case 'flow': return { body: setFlow() };") {
-		t.Fatal("no Flow tab beside Results")
+	if !strings.Contains(src, "['analytics', 'Analytics']") || !strings.Contains(src, "figures ? analyticsView() : null") {
+		t.Fatal("no Analytics view in the top bar's switch")
+	}
+	if strings.Contains(src, "['flow', 'Flow']") || strings.Contains(src, "case 'flow'") {
+		t.Fatal("Settings still has a Flow page")
 	}
 	js := flowJS(t) + `
 const S = { fid: 'f', flow: null };
-setFlow();
+anTeam();
 const lane = (lane, name, x) => Object.assign({ lane, name, now: 0, median: 0, under90: 0, total: 0 }, x);
 S.flow = { fid: 'f', period: '7d', p: { period: '7d', merged: 41, ended: 45, toMerge: 2280, workShare: 0.27, perMerged: 4.3,
   lanes: [lane('waiting', 'Waiting to start', { now: 3, oldest: 'T-131', oldestSeconds: 3120, median: 2340, under90: 7800, total: 68400 }),
@@ -97,7 +100,7 @@ S.flow = { fid: 'f', period: '7d', p: { period: '7d', merged: 41, ended: 45, toM
   seats: [{ seat: 'builder', name: 'Builder', cost: 310, perMerged: 3.07 }],
   longest: [{ id: 'T-101', lane: 'owner', name: 'Waiting on the owner', seconds: 10800, title: 'Board: drag a card' }] } };
 S.flowPeriod = '7d'; S.flowLoading = false;
-const out = setFlow();
+const out = analyticsView();
 console.log(calls.join(',') + '\n' + out);
 `
 	got := node(t, js)
@@ -119,7 +122,7 @@ console.log(calls.join(',') + '\n' + out);
 		"Standing longest now", ">T-101<", "Waiting on the owner", "3h 0m", "Board: drag a card",
 	} {
 		if !strings.Contains(out, want) {
-			t.Errorf("the Flow page lacks %q:\n%s", want, out)
+			t.Errorf("the Analytics page lacks %q:\n%s", want, out)
 		}
 	}
 	if strings.Count(out, "data-amber") != 1 {
@@ -131,14 +134,14 @@ console.log(calls.join(',') + '\n' + out);
 // an empty team says so; a task opens as everywhere.
 func TestTheFlowPageLoadsFailsAndOpens(t *testing.T) {
 	js := flowJS(t) + `
-const S = { fid: 'f', flow: null, settings: 'flow' };
+const S = { fid: 'f', flow: null, settings: null };
 answer = Promise.reject(new Error('down'));
 loadFlow('today');
 setTimeout(() => {
-  const failed = setFlow();
+  const failed = anTeam();
   S.flowFailed = false;
   S.flow = { fid: 'f', period: 'all', p: { lanes: [], sentBack: [], seats: [], longest: [] } }; S.flowPeriod = 'all';
-  const empty = setFlow();
+  const empty = anTeam();
   openFlowTask('T-7');
   console.log(calls.join(',') + '\n' + failed + '\n' + empty + '\n' + opened.join(',') + ' ' + S.settings);
 }, 10);

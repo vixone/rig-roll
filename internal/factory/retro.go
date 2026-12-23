@@ -578,7 +578,7 @@ func (f *Factory) retroEnded(t *LeadTurn, res leadResult) func() {
 		f.emit(Event{Kind: kind, Member: lead, Text: text})
 		f.changed()
 	}
-	again := " Press Retro now on the Flow page to try again."
+	again := " Press Retro now on the Analytics page to try again."
 	if res.err != nil || res.aborted {
 		why := "its turn was stopped"
 		if res.err != nil {

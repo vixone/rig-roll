@@ -25,8 +25,8 @@ func viewsJS(t *testing.T, src string) string {
 	return v + "\n" + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "viewSwitch") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "curOpenId")
 }
 
-// The switch beside the team's name has the words Tasks, Board and Chat,
-// Board in the middle, marks the chosen one, and a click on it changes the
+// The switch beside the team's name has the words Tasks, Board, Chat and
+// Analytics, marks the chosen one, and a click on it changes the
 // view and the address.
 func TestTheViewSwitchHasWordsAndMarksTheView(t *testing.T) {
 	src := pageScript(t)
@@ -49,9 +49,9 @@ console.log(S.mode + ' ' + pushed[2]);
 `
 	got := strings.Split(node(t, js), "\n")
 	want := []string{
-		"group View | Tasks=true,Board=false,Chat=false",
-		"chat 1 /f/team?m=lead&open=T-3&view=chat push | Tasks=false,Board=false,Chat=true",
-		"board 1 /f/team?m=lead&open=T-3&view=board push | Tasks=false,Board=true,Chat=false",
+		"group View | Tasks=true,Board=false,Chat=false,Analytics=false",
+		"chat 1 /f/team?m=lead&open=T-3&view=chat push | Tasks=false,Board=false,Chat=true,Analytics=false",
+		"board 1 /f/team?m=lead&open=T-3&view=board push | Tasks=false,Board=true,Chat=false,Analytics=false",
 		"tasks /f/team?m=lead&open=T-3 push",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
@@ -67,12 +67,12 @@ func TestLoadingTheAddressOpensItsView(t *testing.T) {
 const location = { pathname: '/f/team', search: '' };
 const S = { view: 'home', fid: '', m: '', open: {}, mode: 'tasks' };
 const out = [];
-for (const q of ['?m=lead&view=chat', '?m=lead&open=T-3', '?view=nope', '?view=chat', '?view=board']) {
+for (const q of ['?m=lead&view=chat', '?m=lead&open=T-3', '?view=nope', '?view=chat', '?view=board', '?view=analytics']) {
   location.search = q; readAddress(); out.push(S.view + ':' + S.mode);
 }
 console.log(out.join(' '));
 `
-	if got := node(t, js); got != "factory:chat factory:tasks factory:tasks factory:chat factory:board" {
+	if got := node(t, js); got != "factory:chat factory:tasks factory:tasks factory:chat factory:board factory:analytics" {
 		t.Fatalf("views read from the address: %s", got)
 	}
 }
