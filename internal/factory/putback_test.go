@@ -230,6 +230,7 @@ func TestASeatWithOldNamedLogsComesBack(t *testing.T) {
 	rr := filepath.Join(dir, ".rig-roll")
 	retired := filepath.Join(rr, "retired", "helper")
 	month, when := monthOf(""), time.Date(2026, 10, 9, 8, 0, 0, 0, time.UTC)
+	at(t, when.AddDate(0, 0, 1)) // the sweep at open takes raw output that is 7 days old (I19)
 	want := map[string]string{}
 	for old, name := range map[string]string{
 		"helper.events.jsonl": "helper.events-2026-10.jsonl",
