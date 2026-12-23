@@ -3979,7 +3979,7 @@ function defCard(f) {
   return setPart('Update the team\'s definition', 'Bring each member\'s worker.md up to date from the folder the team came from, such as factory/ in the project; an older factory.yaml moves to the folder\'s spec version. Your bounds and each member\'s prompt are kept; models, thinking and switched-off tools are not in these files. Members get new tools at their next start; nothing that is working is restarted. The old files are kept, so you can undo it.',
     h('div', { class: 'sgrp' },
       setRow({ label: 'Source folder', forId: 'def-dir',
-        ctl: h('input', { id: 'def-dir', value: d.dir, oninput: (ev) => { d.dir = ev.target.value; stale(); }, placeholder: 'the project\'s factory/ folder', spellcheck: 'false', autocomplete: 'off', style: SET_FIELD + '; width: 320px; max-width: 100%; font-family: \'JetBrains Mono\', monospace' }) }),
+        ctl: h('input', { id: 'def-dir', value: d.dir, oninput: (ev) => { d.dir = ev.target.value; stale(); }, placeholder: 'the project\'s factory/ folder', spellcheck: 'false', autocomplete: 'off', style: SET_FIELD + '; width: 560px; max-width: 100%; font-family: \'JetBrains Mono\', monospace' }) }),
       setRow({ sw: true, label: 'Take the folder\'s prompt text too', help: 'It replaces each member\'s own prompt.',
         ctl: setSwitch({ id: 'def-prompts', on: d.prompts, label: 'Take the folder\'s prompt text too', onSet: (on) => { d.prompts = on; stale(); } }) }),
       h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 16px' },
