@@ -2,6 +2,65 @@
 
 A local hub for software factories: standing teams of [Pi](https://pi.dev) agents, each working on one project folder, watched and steered from one browser page.
 
+rig-roll is a beta in a private repository. You build it from a clone, in Docker or directly on macOS or Linux.
+
+## Quick start with Docker (Windows, macOS, Linux)
+
+You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and git. Ports 4600 and 4610 to 4617 on your computer must be free.
+
+1. **Clone.** The repository is private, so sign in to GitHub first: run `gh auth login` (answer Yes when it offers to set up git), or add an SSH key to your account and use `git@github.com:<owner>/rig-roll.git` below. `<owner>` is the account that holds the repository.
+
+       git clone https://github.com/<owner>/rig-roll.git
+       cd rig-roll
+
+2. **Start.** `~/code` is the folder your projects are in. The first build downloads about 2 GB and takes a few minutes.
+
+       mkdir -p ~/code
+       RIGROLL_PROJECTS=~/code docker compose up --build -d
+
+   On Linux, write `RIGROLL_UID=$(id -u) RIGROLL_GID=$(id -g)` in front of the last line. In PowerShell use `mkdir C:\code`, then `$env:RIGROLL_PROJECTS="C:\code"; docker compose up --build -d`.
+
+3. **Sign in.** Run this, type `/login` and follow it, then type `/quit`:
+
+       docker compose exec -it rig-roll pi --agent-dir /home/rigroll/.rig-roll/pi-agent
+
+4. **First team.** Open http://127.0.0.1:4600. Press *New factory*, then *Pick a template or import a folder*. Type `/projects/demo` as the project folder (it is made for you, as `~/code/demo` on your computer), give the team a name, pick *Starter team* and press *Launch factory*.
+
+5. **First task.** Press *New task*, say what you want and press *Send*. Say Yes on the cards: first the plan, then the merge.
+
+**Update:** in the clone, `git pull`, then the start command of step 2 again. More under [With Docker](#with-docker-windows-macos-linux).
+
+## Quick start without Docker (macOS, Linux)
+
+You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodejs.org) 22.19 or newer. Linux distributions often have older ones, so take them from those two pages.
+
+1. **Clone.** The repository is private, so sign in to GitHub first: run `gh auth login` (answer Yes when it offers to set up git), or add an SSH key to your account and use `git@github.com:<owner>/rig-roll.git` below. `<owner>` is the account that holds the repository.
+
+       git clone https://github.com/<owner>/rig-roll.git
+       cd rig-roll
+
+2. **Install.** Pi runs the team members; skip the first line if `pi --version` already says 1.11.0 or newer. Members commit with git, so give it your name if you never did.
+
+       npm install -g --ignore-scripts --prefix "$HOME/.local" @earendil-works/pi-coding-agent
+       export PATH="$HOME/.local/bin:$PATH"
+       go build -o ~/.local/bin/rig-roll .
+       git config --global user.name "Your Name"
+       git config --global user.email you@example.com
+
+   Add the `export` line to `~/.profile` (`~/.zshrc` on macOS) so that new terminals find both programs.
+
+3. **Sign in.** Run `pi`, type `/login` and follow it, then type `/quit`.
+
+4. **Start.** `rig-roll up` opens http://127.0.0.1:4600, or prints the address. If the page shows *Set up*, press *Yes, use my Pi login*.
+
+5. **First team.** Press *New factory*, then *Pick a template or import a folder*. Type `~/code/demo` as the project folder (it is made for you), give the team a name, pick *Starter team* and press *Launch factory*.
+
+6. **First task.** Press *New task*, say what you want and press *Send*. Say Yes on the cards: first the plan, then the merge.
+
+**Update:** in the clone, `git pull`, `go build -o ~/.local/bin/rig-roll .`, `rig-roll stop`, `rig-roll up`. More under [Install](#install).
+
+## Using it
+
     rig-roll up --model anthropic/claude-haiku-4-5
 
 The hub opens at http://127.0.0.1:4600. Each factory is a team on one folder: a Lead who talks to you, and members who plan, build and review. You tell the Lead what you want. Each request becomes a task that runs through the team's blueprint, and you watch any member's live session and can write to it while it works.
@@ -65,7 +124,7 @@ A team that is already on version `"0.2.0"` does not start if its folder gets ho
 
 ## Install
 
-rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see *With Docker* below; this is the way for Windows). Nothing is published yet: you build it from a clone of this repository.
+rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see *With Docker* below; this is the way for Windows). You build it from a clone of its private repository (see the quick starts above).
 
 | | macOS | Linux | Docker (Windows, macOS, Linux) |
 |---|---|---|---|
@@ -75,9 +134,9 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 | Packages you install on the page | `~/.rig-roll/offered` | `~/.rig-roll/offered` | the volume `state`; impeccable's engine in the volume `impeccable` |
 | In each project | `<project>/.rig-roll/` (the team and the task worktrees) | same | same; projects are under `/projects` |
 | Languages and tools | what the computer has | same | the image, your `.env` and the volume `home` (below) |
-| Also needed | git, Node 22.19 or newer, Pi | same | Docker, and git for the clone |
+| Also needed | git, Go 1.27 or newer, Node 22.19 or newer, Pi 1.11.0 or newer | same | Docker, and git for the clone |
 
-**macOS and Linux.** Install git, Node and Pi, sign in to Pi once (`pi`, then `/login`), then in a clone:
+**macOS and Linux.** Install git, Go, Node and Pi, sign in to Pi once (`pi`, then `/login`), then in a clone:
 
     go build -o ~/.local/bin/rig-roll .     # or: go install .
 
