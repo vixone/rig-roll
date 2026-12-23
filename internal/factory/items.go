@@ -102,6 +102,9 @@ type Item struct {
 	// Archived is set, never saved, on an item read from items/archive/:
 	// it is done for good and its file is not written again (archive.go).
 	Archived bool `json:"archived,omitempty"`
+	// missed is on how many watchdog passes in a row a driven task had no
+	// proof (watch.go).
+	missed int
 	// moves are the lines of the moves log since the task was last saved.
 	moves []MoveLine
 }
@@ -624,7 +627,7 @@ func (f *Factory) carryOn(it *Item) {
 	switch {
 	case !f.resume(it):
 		it.Summary = f.blockedText(it)
-	case r.Stage != "":
+	case r.Stage != "" && !f.goneStage(it):
 		it.Summary = "Continuing at " + r.Stage + "."
 	default:
 		it.Summary = "Continuing."

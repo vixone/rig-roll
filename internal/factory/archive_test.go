@@ -179,6 +179,27 @@ func TestATaskSomethingWaitsForIsNotArchived(t *testing.T) {
 	}
 }
 
+// A task may wait for one that ended without a merge and is in the archive
+// now. That one is not gone, so the watchdog repairs nothing and asks nothing.
+func TestTheWatchdogFindsANeedInTheArchive(t *testing.T) {
+	f := watched(t)
+	need := newTask(f, "Closed long ago")
+	end(t, f, need, EndClosed)
+	at(t, time.Now().Add(days(31)))
+	tidy(t, f)
+	if !exists(filepath.Join(f.Dir(), "items", "archive", need+".json")) {
+		t.Fatal(need + " was not archived")
+	}
+	id := newTask(f, "Waits")
+	hand(t, f, id, LaneBlocked, HandMove{Need: need})
+	for range 4 {
+		pass(f, id, nil)
+	}
+	if it := item(t, f, id); it.Lane != LaneBlocked || it.Repairs != 0 || len(openCards(it)) != 0 {
+		t.Fatalf("lane %s, %d repairs, %d cards: %s", it.Lane, it.Repairs, len(openCards(it)), it.LaneWhy)
+	}
+}
+
 // An archived task is found by its id, in the list and by a search in what
 // was said; nothing starts, moves or changes it.
 func TestAnArchivedTaskIsFoundAndNotReopened(t *testing.T) {

@@ -386,9 +386,35 @@ always first: the engine moves a task with `advance` (a step of its run),
 (stopped, blocked, done), `finish` and `resume`; moves by hand (the Lead's
 `task_move` with `lane`, the owner's board) go through `moveByHand`. All
 check one table of allowed moves, and the task's file is written before the
-line of the move is in the moves log. A watchdog checks each lane's proof
-every 30 s. The table, the hand-move rules and the build order are in
-[the lanes spec](2026-12-22-lanes-design.md).
+line of the move is in the moves log. The table, the hand-move rules and the
+build order are in [the lanes spec](2026-12-22-lanes-design.md).
+
+**The watchdog (T-157, build L3; `internal/factory/watch.go`).** Every 30 s,
+and once when the team opens, before any task starts, each task outside
+backlog, stopped and done must have its lane's proof that somebody will act:
+
+| Kind (lanes) | Proof | Repair |
+|---|---|---|
+| park (blocked) | a needed task is not merged, and every needed task exists | all merged: it starts at once. One that is gone cannot be mended, so the passes are only counted. A stopped need is a proof: the Lead is told once (S9) |
+| line (waiting) | in line, or driven and worked on | put back in line |
+| work (each stage) | in line, or driven and worked on | put back in line; a run that waits for nothing is let go first, with its copy |
+| ask (lead) | an open card for the Lead, in line, or driven and worked on; a Lead turn over 20 minutes (`leadPatience`) is no proof | as for work; a late turn is only counted |
+| ask (owner) | an open card for the owner | the card itself, at once: "Nothing was asked about T-n; what next?" |
+| merge (merging) | an open merge card, in line, or driven and worked on | put back in the merge line; mergewatch.go then makes no repair of its own in this stay |
+
+"In line" means the engine may take it on, also while a limit or a rebuild
+holds the line. "Worked on" means a copy has it or is stopping, it waits for
+a copy or an answer, a check or its merge runs, or the Lead has a turn of its
+run. An open card counts only in the card's own lane; else the task goes
+there. A driven task must miss on two passes in a row, since a run
+between two steps has no owner for a moment, and is left alone while a
+rebuild waits. After two repairs in one stay (`Item.Repairs`) the third miss
+moves the task to the owner with one card. A task that says how it
+ended is never run again: it goes to done. Each repair is a line in the
+moves log. The other way round, a copy held for a task that is not in that
+copy's own work lane (it moved on, ended, was stopped or is gone) is let go;
+if its turn on the task still runs, that is stopped first. A task in merging
+that is in line and stands still is mergewatch.go's (§8.6).
 
 The lanes come from the team's blueprint (`teamlanes.go`, `teamLanes`): one
 work lane per stage, in file order, between blocked and lead. Its id is the
@@ -398,7 +424,12 @@ merging lane: a move into merging ends in done there, and the merge step ends
 the run from the lane it is in. When the Lead works a stage itself, as in Solo,
 its lane reads "Waiting on Solo". The table of moves has one row for all work
 lanes. A task whose stage has left the blueprint stays in line, may go
-wherever a work lane may, and stops with a line that names the stage.
+wherever a work lane may, and says once that its stage is no longer in the
+team and what happens next (`gone.go`). When it goes on, it keeps its branch
+and hand-overs and is routed again from the blueprint's start: to the first
+stage, or, when there are several ways, where the Lead chooses, or the owner
+on a card in a team with no Lead. A No the owner gave before still ends it.
+A task at its report or merge needs no stage and goes on as it is.
 Format 4 (`laneupgrade.go`) carried over the three names every team had
 before, planning, building and reviewing; the moves logs keep them, and the
 Flow page and the retro count them for the first stage of that kind. Both
