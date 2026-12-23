@@ -615,7 +615,7 @@ func (f *Factory) carryOn(it *Item) {
 	switch {
 	case !f.resume(it):
 		it.Summary = f.blockedText(it)
-	case r.Stage != "":
+	case r.Stage != "" && !f.goneStage(it):
 		it.Summary = "Continuing at " + r.Stage + "."
 	default:
 		it.Summary = "Continuing."

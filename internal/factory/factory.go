@@ -457,6 +457,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.tidyAtOpen()
 	f.seatLanes()
+	f.tellGoneStages()
 	f.mendRefused()
 	f.loadEvents()
 	f.notesMu.Lock()
@@ -654,6 +655,7 @@ func (f *Factory) Reload() error {
 		m.needRestart = true
 		m.mu.Unlock()
 	}
+	f.tellGoneStages()
 	f.saveState()
 	f.wakeScale()
 	f.mu.Unlock()
