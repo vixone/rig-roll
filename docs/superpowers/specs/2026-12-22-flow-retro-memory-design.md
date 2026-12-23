@@ -163,7 +163,7 @@ every Backlog task it has not judged and answers for each: start, start
 after another task, keep with a reason, or close with a reason. rig-roll
 carries that out and tells the owner in one message. A task the owner put
 there is started or closed only by the owner. A kept task shows its reason
-and is asked about again only when its request changes. The details are in
+and is asked about again when its request changes, or after 30 days (T-160). The details are in
 the hub design, §4.3.
 
 `task_create` takes `lane: backlog`. The moves table in the lanes design

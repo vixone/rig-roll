@@ -177,13 +177,15 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		if rs := f.reviewStage(); rs != nil {
 			next += " and " + f.memberName(rs.Worker) + " reviews the resolution"
 		}
-		if c.When == "review" && c.Resume != "" {
-			// Found before the review: the review that was due now sees
-			// the whole task with the merge in it.
-			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s resolved the clash with %s in %s and committed the merge. The review goes on as planned.", who, target, strings.Join(files, ", ")), At: now()})
-			r.Notes = append(r.Notes, fmt.Sprintf("Before this review, %s changed the same files as this task; the Builder merged it into the branch and resolved the conflict in %s. Judge the task with that merge in it.", target, strings.Join(files, ", ")))
-			r.Conflict = nil
-			f.advance(it, "work", c.Resume)
+		if c.atStage() {
+			// Found before the review or another stage: the one that was
+			// due now sees the whole task with the merge in it.
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s resolved the clash with %s in %s and committed the merge. %s goes on as planned.", who, target, strings.Join(files, ", "), capital(c.nextStep())), At: now()})
+			this, then := "review", "Judge the task with that merge in it."
+			if c.When == "stage" {
+				this, then = "stage", "Work with that merge in it."
+			}
+			f.resumeStage(it, fmt.Sprintf("Before this %s, %s changed the same files as this task; the Builder merged it into the branch and resolved the conflict in %s. %s", this, target, strings.Join(files, ", "), then))
 			break
 		}
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s resolved the merge conflict with %s in %s and committed the merge. %s before a new merge card.", who, target, strings.Join(files, ", "), next), At: now()})
@@ -195,12 +197,11 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		if undo == nil {
 			c.Warning += " rig-roll undid the unfinished merge in the worktree, so merging will be refused again."
 		}
-		if c.When == "review" && c.Resume != "" {
-			// The review that was due still happens; the warning goes on
-			// the merge card.
-			r.Notes = append(r.Notes, c.Warning)
-			r.Conflict = nil
-			f.advance(it, "work", c.Resume)
+		if c.atStage() {
+			// What was due still happens; the same clash is not tried
+			// again at the next stage.
+			r.GaveUp, _ = worktree.Head(f.Project, target)
+			f.resumeStage(it, c.Warning)
 			break
 		}
 		f.advance(it, "merge", r.Stage)
@@ -251,12 +252,8 @@ func (f *Factory) conflictPrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	fmt.Fprintf(&b, "# %s: %s\n\nStage %q of the blueprint, recorded as %s. Work on the branch %s in %s.\n\n", it.ID, it.Title, s.Name, wi.ID, it.Branch, f.workOf(it))
 	b.WriteString("## Fix the merge conflict\n\n")
 	switch c.When {
-	case "review", "card":
-		next := "the review"
-		if c.When == "card" {
-			next = "the merge card"
-		}
-		fmt.Fprintf(&b, "Before %s, rig-roll found that %s changed files this task changes too, since the task began (another task was merged meanwhile). Merging %s into this task's branch conflicts in %s. Resolve it now, so the clash does not reach the owner's merge. Nothing was changed in the owner's checkout.\n\n", next, c.Target, c.Target, strings.Join(c.Files, ", "))
+	case "review", "card", "stage":
+		fmt.Fprintf(&b, "Before %s, rig-roll found that %s changed files this task changes too, since the task began (another task was merged meanwhile). Merging %s into this task's branch conflicts in %s. Resolve it now, so the clash does not reach the owner's merge. Nothing was changed in the owner's checkout.\n\n", c.nextStep(), c.Target, c.Target, strings.Join(c.Files, ", "))
 	default:
 		fmt.Fprintf(&b, "The owner said yes to merging this task's branch into %s, and the merge was refused: both sides changed the same lines in %s. Nothing was changed in the owner's checkout.\n\n", c.Target, strings.Join(c.Files, ", "))
 	}

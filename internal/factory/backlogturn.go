@@ -12,7 +12,8 @@ import (
 // waits to start and a new task has room, the Lead gets one turn of kind
 // backlog that lists every Backlog task it has not judged. It answers one
 // line per task and rig-roll carries the lines out. A task it keeps has its
-// reason (Item.Kept) and is listed again only once its request changed.
+// reason (Item.Kept) and is listed again once its request changed; the weekly
+// look (stale.go) asks about it after 30 days.
 //
 // The question (judgeAsk), its answer lines (parseJudgements) and what they
 // do (judge) say nothing about why the Lead is asked, so another look at the
@@ -111,15 +112,9 @@ func (f *Factory) backlogTake(t *LeadTurn) bool {
 // held, the turn out of the queue.
 func (f *Factory) backlogEnded(t *LeadTurn, res leadResult) func() {
 	kind, text := "note", ""
+	why := noAnswer(res)
 	switch {
-	case res.err != nil || res.aborted || strings.TrimSpace(res.reply) == "":
-		why := "the Lead gave no answer"
-		if res.aborted {
-			why = "its turn was stopped"
-		}
-		if res.err != nil {
-			why = strings.TrimRight(res.err.Error(), ".")
-		}
+	case why != "":
 		f.backlogAgain = time.Now().Add(backlogRetry)
 		kind, text = "error", "The Lead did not get through the Backlog: "+why+". It is asked again in 15 minutes."
 	case !f.st.Config.Auto:
@@ -136,6 +131,19 @@ func (f *Factory) backlogEnded(t *LeadTurn, res leadResult) func() {
 		f.emit(Event{Kind: kind, Member: lead, Text: text})
 		f.changed()
 	}
+}
+
+// noAnswer says why a turn of the Lead's brought no answer, or "".
+func noAnswer(res leadResult) string {
+	switch {
+	case res.err != nil:
+		return strings.TrimRight(res.err.Error(), ".")
+	case res.aborted:
+		return "its turn was stopped"
+	case strings.TrimSpace(res.reply) == "":
+		return "the Lead gave no answer"
+	}
+	return ""
 }
 
 // --- the question and its answer lines ---
@@ -187,12 +195,12 @@ func (f *Factory) judgeAsk(tasks []*Item) string {
 		}
 		b.WriteString("\n\n> " + strings.ReplaceAll(text, "\n", "\n> ") + "\n")
 	}
-	b.WriteString("\n## Your answer\n\nOne line for each task above, in exactly one of these forms, which rig-roll reads:\n\n" +
+	b.WriteString("\n## Your answer\n\nOne line for each task of the Backlog above, in exactly one of these forms, which rig-roll reads:\n\n" +
 		"T-n: start\n" +
 		"T-n: start after T-m, T-k\n" +
 		"T-n: keep: the reason, in one short sentence\n" +
 		"T-n: close: the reason, in one short sentence\n\n" +
-		"start puts it in line. start after holds it in Blocked until those tasks are merged. keep leaves it in the Backlog; the owner reads your reason, and you are asked about it again only when its request changes. close ends it for good, for work nobody needs. A task with no such line stays and counts as kept. " +
+		"start puts it in line. start after holds it in Blocked until those tasks are merged. keep leaves it in the Backlog; the owner reads your reason, and you are asked about it again when its request changes, or after 30 days. close ends it for good, for work nobody needs. A task with no such line stays and counts as kept. " +
 		"rig-roll refuses start and close for a task the owner put in the Backlog: when you think it should start or close, put that to the owner with ask_owner (about T-n), and keep it with that as the reason. The answer comes to you as a message.")
 	return b.String()
 }
@@ -362,7 +370,11 @@ func ownerEdited(it *Item, n int) bool {
 // lines count. In any other turn the owner may have asked for it. Call with
 // f.mu held.
 func (f *Factory) ownersInBacklog(it *Item) error {
-	if t := f.leadTurnOf("backlog"); t == nil || !t.Running || !inBacklog(it) || f.filedBy(it) != "owner" {
+	t := f.leadTurnOf("backlog")
+	if t == nil || !t.Running {
+		t = f.leadTurnOf("look")
+	}
+	if t == nil || !t.Running || !inBacklog(it) || f.filedBy(it) != "owner" {
 		return nil
 	}
 	return fmt.Errorf("The owner put %s in the Backlog, so only the owner starts or closes it. Put it to them with ask_owner (about %s).", it.ID, it.ID)

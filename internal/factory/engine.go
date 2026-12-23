@@ -67,6 +67,9 @@ type Run struct {
 	// counts how often a merge was sent back for one in this task.
 	Conflict *ConflictFix `json:"conflict,omitempty"`
 	Fixes    int          `json:"fixes,omitempty"`
+	// GaveUp is the base's commit whose clash the Builder could not fix: no
+	// stage start tries that one again (clash.go).
+	GaveUp string `json:"gaveUp,omitempty"`
 	// Members is the copy the task had for each role, by role (builder:
 	// builder-2), so a later stage of the role goes back to it when it is
 	// free.
@@ -115,11 +118,17 @@ type ConflictFix struct {
 	Warning string   `json:"warning,omitempty"`  // put on the merge card
 	Solved  bool     `json:"resolved,omitempty"` // the merge is committed and checked
 	// When is set for a clash rig-roll found itself, before the owner's
-	// merge Yes (clash.go): "review" before the review stage, "card"
-	// before the merge card. Resume is the stage that comes after a clash
-	// found before the review.
-	When   string `json:"when,omitempty"`
-	Resume string `json:"resume,omitempty"`
+	// merge Yes (clash.go): "review" before the review stage, "stage"
+	// before any other, "card" before the merge card. Resume is the stage
+	// that goes on after the clash; Handover and From are what a "stage"
+	// was to start from.
+	When     string `json:"when,omitempty"`
+	Resume   string `json:"resume,omitempty"`
+	Handover string `json:"handover,omitempty"`
+	From     string `json:"from,omitempty"`
+	// Notes are what the fix's briefs took of Run.Notes: the stage that was
+	// due gets them back.
+	Notes []string `json:"notes,omitempty"`
 }
 
 // ConflictRounds is how often a conflict's resolution may go back to the
@@ -188,7 +197,7 @@ func (f *Factory) resumeRuns() {
 	for _, it := range f.line() {
 		if it.Run.Fresh && !f.goneStage(it) {
 			if !f.resumeAsking(it) {
-				it.Run.Notes = append(it.Run.Notes, "You were interrupted, continue.")
+				it.Run.Notes = append(it.Run.Notes, interrupted)
 			}
 			f.saveItem(it)
 		}
@@ -648,7 +657,16 @@ func (f *Factory) step(id string) (bool, error) {
 				r.Notes = append(r.Notes, "The owner said: "+d.Text)
 			}
 		}
-		if wm := f.member(stage.Worker); wm != nil && wm.Kind == "review" && f.git && !r.Fresh && !r.Asking {
+		wm := f.member(stage.Worker)
+		reviews := wm != nil && wm.Kind == "review"
+		if !reviews && !r.Fresh && !r.Asking && f.syncBase(it, "stage") {
+			// The branch was far behind and clashes with what was merged
+			// meanwhile: the Builder fixes that first (clash.go).
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
+		if reviews && f.git && !r.Fresh && !r.Asking {
 			if f.syncBase(it, "review") {
 				// Work merged meanwhile clashes with this task's: back to
 				// the Builder before the review (clash.go).
@@ -762,6 +780,7 @@ func (f *Factory) step(id string) (bool, error) {
 			r.Started, r.Worked, r.Waited = now(), 0, 0
 		}
 		r.Waited += waited
+		r.keepNotes()
 		r.Notes = nil
 		r.Fresh = true
 		began := time.Now()
