@@ -15,7 +15,10 @@ RUN go mod download
 COPY . .
 # -trimpath: the image never takes its build folder for a checkout, so a
 # container without rig-roll's source mounted offers no Rebuild.
-RUN CGO_ENABLED=0 go build -trimpath -o /out/rig-roll .
+# The version comes from .git here. Without one that git can read (a download
+# with no git, or a git worktree) the image builds and says "unknown".
+RUN vcs=auto; git status >/dev/null 2>&1 || vcs=false; \
+    CGO_ENABLED=0 go build -trimpath -buildvcs=$vcs -o /out/rig-roll .
 
 # --- the image ---
 FROM golang:${GO_VERSION}-bookworm

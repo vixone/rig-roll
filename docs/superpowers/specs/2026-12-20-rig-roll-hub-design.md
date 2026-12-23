@@ -197,7 +197,16 @@ rig-roll list               factories and their state
 rig-roll remove ID [--delete-files]
                             stop and forget a factory; its files stay, or with
                             --delete-files its .rig-roll folder goes too
+rig-roll version            what this program was built from
 ```
+
+**Version (T-186).** `version`, Settings > Notifications and hotkeys and the
+Rebuild panel say the same words, from Go's build information: the commit's
+version tag, else the short commit, else `unknown`, and "with uncommitted
+changes" when the source had them. The Docker build reads `.git` from its
+context (the final image holds only the program). A program built by
+`scripts/release.sh` has no Rebuild; where it would be, the page says how to
+update.
 
 `up` and `serve` take `--port N` and `--model provider/id`, the model for
 members that have none set (default: Pi's own). `new --from` takes a
