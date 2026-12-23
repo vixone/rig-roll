@@ -467,6 +467,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.startLead()
 	f.migrateSessions()
 	f.buildRoles()
+	f.dropOldWriting()
 	if err := f.loadItems(); err != nil {
 		return nil, err
 	}
