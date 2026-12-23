@@ -1228,8 +1228,10 @@ Stop
 <button type="button" onClick="{{ skMode }}" style="align-self: flex-start; padding: 4px 0; border: none; background: transparent; font-size: 13px; color: #7DB7FF; text-decoration: underline">{{ skModeLabel }}</button>
 </sc-if>
 <sc-if value="{{ skSeveral }}" hint-placeholder-val="{{ false }}">
-<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 500">dietrichgebert/ponytail has 2 skills. Pick one:</span>
-<sc-for list="{{ skChoices }}" as="sc" hint-placeholder-count="2"><button class="hv" onClick="{{ sc.pick }}" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left; font-family: 'JetBrains Mono', monospace"><span style="font-size: 13px">{{ sc.name }}</span><span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; color: #C3CCDA">{{ sc.what }}</span></button></sc-for>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 500">dietrichgebert/ponytail has 8 skills. Pick one:</span>
+<sc-if value="{{ skFilterOn }}" hint-placeholder-val="{{ true }}"><input id="sk-filter" type="search" value="{{ skFilter }}" onChange="{{ onSkFilter }}" aria-label="Narrow the list" placeholder="Narrow by name or by what it does" style="box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px"></sc-if>
+<sc-if value="{{ skNoMatch }}" hint-placeholder-val="{{ false }}"><span role="status" style="font-size: 13px; color: #9AA6BA">No skill matches.</span></sc-if>
+<sc-for list="{{ skChoices }}" as="sc" hint-placeholder-count="8"><button class="hv" onClick="{{ sc.pick }}" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left; font-family: 'JetBrains Mono', monospace"><span style="font-size: 13px">{{ sc.name }}</span><span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; color: #C3CCDA">{{ sc.what }}</span></button></sc-for>
 </div>
 </sc-if>
 </div>
@@ -1277,7 +1279,7 @@ extra: {}, draft: 'And this one jumps too [image-1]', replying: false,
 modal: false, tpl: 'starter', newName: '', newFolder: '', nfBrowse: '', folderMissing: false, nameError: false, step: -1,
 made: [], mode: 'tasks',
 settings: null, switcher: false, swFid: null,
-names: {}, models: {}, think: {}, prompts: {}, toolsOff: {}, skAdded: {}, skNew: '', skGone: '', sk: null,
+names: {}, models: {}, think: {}, prompts: {}, toolsOff: {}, skAdded: {}, skNew: '', skSays: '', skGone: '', sk: null,
 threadExtra: {}, closed: {}, post: '', toolView: 'names', mentionIdx: 0, mentionHide: false, atts: [{ name: 'Pasted image', isImage: true, n: 1, url: this.sampleShot() }], revealed: {}, secs: {},
 links: [{ from: 'notes-research', to: 'notes-factory', ask: true, prompt: 'When Notes Research finishes a report, have Notes Factory turn it into tasks.' }], lkFrom: null, lkTag: null, lkPop: null, bd: null, added: {}, linkForm: false, lfFrom: 'notes-research', lfTo: 'rig-roll-site', lfError: '',
 nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, homeFilter: 'all', homeQuery: '', aboutOff: {}, convs: {}, composing: false
@@ -1713,12 +1715,15 @@ toggle: () => this.setState((s) => ({ toolsOff: Object.assign({}, s.toolsOff, { 
 };
 const PONY = ['ponytail', 'Lazy senior dev mode: the smallest change that fully solves the task.', ''];
 const skillRow = (t, from) => Object.assign(toolRow(t), { row: true, gone: false, from, added: false, fresh: false, edge: '#232C3D' });
-const skillRows = SKILLS.map((t) => skillRow(t, 'Built in')).concat(st.skAdded[mk] ? [Object.assign(skillRow(PONY, 'github.com/dietrichgebert/ponytail'), { added: true, fresh: st.skNew === mk, edge: st.skNew === mk ? '#2F6B47' : '#232C3D', says: role.name + ' has it from its next start; a copy at work finishes without it.', full: 'From github.com/dietrichgebert/ponytail/skills/ponytail at c01848810e99 · MIT (the repository\'s LICENSE) · about 172 tokens a turn', remove: () => this.setState((s) => ({ skAdded: Object.assign({}, s.skAdded, { [mk]: false }), skNew: '', skGone: mk })) })] : st.skGone === mk ? [{ name: 'ponytail', row: false, gone: true, says: 'ponytail is removed from ' + role.name + '. It goes at its next start.', undo: () => this.setState((s) => ({ skAdded: Object.assign({}, s.skAdded, { [mk]: true }), skGone: '' })) }] : []).sort((a, b) => a.name.localeCompare(b.name));
+const skillRows = SKILLS.map((t) => skillRow(t, 'Built in')).concat(st.skAdded[mk] ? [Object.assign(skillRow(PONY, 'github.com/dietrichgebert/ponytail'), { added: true, fresh: st.skNew === mk, edge: st.skNew === mk ? '#2F6B47' : '#232C3D', says: st.skSays, full: 'From github.com/dietrichgebert/ponytail/skills/ponytail at c01848810e99 · MIT (the repository\'s LICENSE) · about 172 tokens a turn', remove: () => this.setState((s) => ({ skAdded: Object.assign({}, s.skAdded, { [mk]: false }), skNew: '', skGone: mk })) })] : st.skGone === mk ? [{ name: 'ponytail', row: false, gone: true, says: 'ponytail is removed from ' + role.name + '. It goes at its next start.', undo: () => this.setState((s) => ({ skAdded: Object.assign({}, s.skAdded, { [mk]: true }), skGone: '' })) }] : []).sort((a, b) => a.name.localeCompare(b.name));
 const toolGroups = TOOLS.map((g) => ({ title: g[0], tools: g[1].map(toolRow) }));
 const toolAll = toolGroups.reduce((a, g) => a.concat(g.tools), []).concat(skillRows.filter((r) => r.row));
 const sk = st.sk || { step: 'paste', text: '', ticks: {}, error: false };
 const setSk = (x) => this.setState({ sk: Object.assign({}, sk, x) });
 const skKey = (id) => mk.slice(0, mk.length - m.length) + id;
+const skTo = [m].concat(roleIds.filter((id) => id !== m && sk.ticks[id])), skNames = skTo.map((id) => R[id].name);
+const skAll = [['ponytail', 'The smallest change that fully solves the task.'], ['ponytail-audit', 'Look over the whole code for what can go.'], ['ponytail-debt', 'List the shortcuts left for later.'], ['ponytail-gain', 'Show what the smaller changes saved.'], ['ponytail-help', 'How to use ponytail.'], ['ponytail-plan', 'Cut a plan down before it is built.'], ['ponytail-review', 'Review a change for what can go.'], ['ponytail-test', 'Keep one small check for new logic.']];
+const skFound = skAll.filter((c) => (c[0] + ' ' + c[1]).toLowerCase().includes((sk.filter || '').trim().toLowerCase()));
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
 const nameOf = (id) => (factories.find((f) => f.id === id) || { name: id }).name;
 const liveLinks = st.links.filter((l) => factories.some((f) => f.id === l.from) && factories.some((f) => f.id === l.to));
@@ -1783,7 +1788,7 @@ const tag = (ev.target && ev.target.tagName) || '';
 const typing = tag === 'INPUT' || tag === 'TEXTAREA';
 if (ev.key === 'Escape') {
 if (st.lkFrom || st.lkTag || st.lkPop) { ev.preventDefault(); this.setState({ lkFrom: null, lkTag: null, lkPop: null }); }
-else if (st.sk) { ev.preventDefault(); this.setState({ sk: null }); }
+else if (st.sk) { ev.preventDefault(); this.setState({ sk: ev.target.id === 'sk-filter' && st.sk.filter ? Object.assign({}, st.sk, { filter: '' }) : null }); }
 else if (st.moreOpen) { ev.preventDefault(); this.setState({ moreOpen: false }); }
 else if (st.modal && st.nfBrowse) { ev.preventDefault(); this.setState({ nfBrowse: '' }); }
 else if (st.settings || st.switcher || (st.modal && st.step < 0)) { ev.preventDefault(); this.setState({ settings: null, switcher: false, modal: false }); }
@@ -2058,7 +2063,7 @@ skOpen: !!st.sk, skPaste: sk.step === 'paste', skLook: sk.step === 'look', skErr
 skTitle: sk.step === 'look' ? 'ponytail' : 'Add a skill to ' + role.name,
 skAdd: () => this.setState({ sk: { step: 'paste', text: '', ticks: {}, error: false } }),
 onSkText: (ev) => setSk({ text: ev.target.value, error: false, several: false }),
-skSeveral: !!sk.several, skNotList: !sk.several, skChoices: [['ponytail', 'The smallest change that fully solves the task.'], ['ponytail-review', 'Review a change for what can go.']].map((c) => ({ name: c[0], what: c[1], pick: () => setSk({ step: 'look', several: false }) })),
+skSeveral: !!sk.several, skNotList: !sk.several, skFilterOn: skAll.length > 7, skFilter: sk.filter || '', skNoMatch: !skFound.length, onSkFilter: (ev) => setSk({ filter: ev.target.value }), skChoices: skFound.map((c) => ({ name: c[0], what: c[1], pick: () => setSk({ step: 'look', several: false }) })),
 skArea: !!sk.area, skLine: !sk.area, skLabel: sk.area ? 'The text of a SKILL.md' : 'Address or command', skMode: () => setSk({ area: !sk.area }), skModeLabel: sk.area ? 'Paste an address instead' : 'Paste a SKILL.md\'s text instead',
 skHelp: sk.area ? 'It starts with a block between two --- lines that gives its name and description. You see all of it before anything is added.' : 'A skills.sh page or the npx skills add command it shows, owner/repo/skill, or a GitHub link. rig-roll never runs the command. You see all of it before anything is added.',
 skGo: !sk.card && !sk.several,
@@ -2066,8 +2071,8 @@ skAsk: !sk.card, skCanBack: (sk.step === 'look' && !sk.card) || !!sk.several, sk
 skBack: () => setSk({ step: 'paste', several: false }), skCancel: () => this.setState({ sk: null }),
 skFor: [m].concat(roleIds.filter((id) => id !== m)).map((id) => ({ name: R[id].name, own: id === m, on: id === m || !!sk.ticks[id], toggle: () => setSk({ ticks: Object.assign({}, sk.ticks, { [id]: !sk.ticks[id] }) }) })),
 skFile: '---\nname: ponytail\ndescription: >\n  Lazy senior dev mode: the smallest change that fully solves the task ...\nlicense: MIT\n---\n\n# Ponytail\n\nYou are a lazy senior developer. The best code is the code never written.',
-skNextLabel: sk.step === 'look' ? 'Add to ' + [m].concat(roleIds.filter((id) => id !== m && sk.ticks[id])).map((id) => R[id].name).join(', ') : 'Look at it',
-skNext: () => { if (sk.step === 'look') { const got = {}; [m].concat(Object.keys(sk.ticks).filter((id) => sk.ticks[id])).forEach((id) => { got[skKey(id)] = true; }); this.setState((s) => ({ sk: null, skNew: mk, skGone: '', skAdded: Object.assign({}, s.skAdded, got) })); } else if (/nope/.test(sk.text)) setSk({ error: true }); else if (/several/.test(sk.text)) setSk({ several: true }); else if (sk.text.trim()) setSk({ step: 'look' }); },
+skNextLabel: sk.step === 'look' ? 'Add to ' + (skNames.length > 2 ? skNames.length + ' members' : skNames.join(', ')) : 'Look at it',
+skNext: () => { if (sk.step === 'look') { const got = {}; skTo.forEach((id) => { got[skKey(id)] = true; }); this.setState((s) => ({ sk: null, skNew: mk, skSays: skNames.length === 1 ? skNames[0] + ' has it from its next start; a copy at work finishes without it.' : skNames.slice(0, -1).join(', ') + ' and ' + skNames[skNames.length - 1] + ' have it from their next start; a copy at work finishes without it.', skGone: '', skAdded: Object.assign({}, s.skAdded, got) })); } else if (/nope/.test(sk.text)) setSk({ error: true }); else if (/several/.test(sk.text)) setSk({ several: true }); else if (sk.text.trim()) setSk({ step: 'look' }); },
 toolsOnLine: toolAll.filter((t) => t.on).length + ' of ' + toolAll.length + ' on for ' + role.name + ' in ' + fac.name,
 toolsCompact: st.toolView === 'names', toolsDetail: st.toolView !== 'names', toolsParams: st.toolView === 'params',
 toolViews: [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => ({
