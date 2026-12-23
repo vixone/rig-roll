@@ -585,7 +585,7 @@
     "keyCharacteristics": [
       "Dark surfaces in small steps, separated by 1px borders.",
       "A near-white main button.",
-      "Amber, green, red and blue with one meaning each.",
+      "Amber, green, red and blue, each with set meanings.",
       "One colour for each role, the same wherever that role appears.",
       "IBM Plex Sans for words, JetBrains Mono for ids, paths, commands and amounts.",
       "Almost no motion."
@@ -593,7 +593,7 @@
     "rules": [
       {
         "name": "The Lit Signal Rule",
-        "body": "Amber means it waits on you or is held back. If nobody has to act and nothing is held, it is not amber. Today the page also uses amber for warnings, such as uncommitted changes in the checkout or a high token count on Analytics. Whether the rule should cover warnings is open.",
+        "body": "Amber means it waits on you or is held back. It also marks a warning, such as uncommitted changes in the checkout or a high token count on Analytics. Anything else is not amber.",
         "section": "colors"
       },
       {
@@ -618,7 +618,7 @@
       }
     ],
     "dos": [
-      "Do use Amber (#FBBF24) only for what waits on the owner or is held back.",
+      "Do use Amber (#FBBF24) only for what waits on the owner, what is held back, and warnings.",
       "Do give a role its own colour everywhere it appears: tab, name, square and tint.",
       "Do put the state in words beside its colour.",
       "Do use the main button (#E6EBF4 on #0B0F17) for the action that finishes the job, such as Save or Launch.",
@@ -640,6 +640,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "acb9083927009120535ef51cf218ce8c8b88ce31096125fa1bb5739c526d8035"
+    "digest": "5a52419e59e3b3fdc83145f3e3c4da74f118de0d00b929af3f752c62d566c5b5"
   }
 }

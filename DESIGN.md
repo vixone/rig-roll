@@ -176,7 +176,7 @@ The names in this file are for talking about the design. The page, `internal/web
 **Key Characteristics:**
 - Dark surfaces in small steps, separated by 1px borders.
 - A near-white main button.
-- Amber, green, red and blue with one meaning each.
+- Amber, green, red and blue, each with set meanings.
 - One colour for each role, the same wherever that role appears.
 - IBM Plex Sans for words, JetBrains Mono for ids, paths, commands and amounts.
 - Almost no motion.
@@ -190,7 +190,7 @@ The palette is blue-black surfaces with near-white text and four signal colours.
 
 ### Secondary
 The four signals.
-- **Amber** (#FBBF24): it waits on you, or something holds it back. Amber Text (#FCD34D) is the lighter one for a sentence or a held state.
+- **Amber** (#FBBF24): it waits on you, something holds it back, or it is a warning. Amber Text (#FCD34D) is the lighter one for a sentence or a held state.
 - **Green** (#4ADE80): yes, on, passed, saved or working now. Text on a green fill is Green Ink (#06240F). The rig-roll logo is green too.
 - **Red** (#F87171): failed, refused or destructive. Red Text (#FCA5A5) is for words.
 - **Blue** (#7DB7FF): links, the focus ring, open work, and a task that waits on the Lead.
@@ -224,7 +224,7 @@ Borders and text.
 - **Muted Ink** (#9AA6BA): help, times, ids and labels.
 
 ### Named Rules
-**The Lit Signal Rule.** Amber means it waits on you or is held back. If nobody has to act and nothing is held, it is not amber. Today the page also uses amber for warnings, such as uncommitted changes in the checkout or a high token count on Analytics. Whether the rule should cover warnings is open.
+**The Lit Signal Rule.** Amber means it waits on you or is held back. It also marks a warning, such as uncommitted changes in the checkout or a high token count on Analytics. Anything else is not amber.
 
 **The No Decoration Rule.** Colour is never decoration. Every coloured thing states a signal or a role, and the words beside it say the same.
 
@@ -336,7 +336,7 @@ A dot or square that pulses while a member works (1.6s, down to 35% opacity). It
 ## Do's and Don'ts
 
 ### Do:
-- **Do** use Amber (#FBBF24) only for what waits on the owner or is held back.
+- **Do** use Amber (#FBBF24) only for what waits on the owner, what is held back, and warnings.
 - **Do** give a role its own colour everywhere it appears: tab, name, square and tint.
 - **Do** put the state in words beside its colour.
 - **Do** use the main button (#E6EBF4 on #0B0F17) for the action that finishes the job, such as Save or Launch.
