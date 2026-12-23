@@ -41,7 +41,10 @@ type rule struct {
 	Write *struct {
 		Path, Text string
 	} `json:"write"`
-	used bool
+	// LingerMs keeps the turn ending for so long: a steer is refused
+	// already and a prompt still.
+	LingerMs int `json:"lingerMs,omitempty"`
+	used     bool
 }
 
 type session struct {
@@ -63,6 +66,8 @@ var (
 	sessDir   string
 	sess      session
 	streaming bool
+	ending    bool          // the run takes no more steering
+	linger    time.Duration // the rule's LingerMs
 	steering  []string
 	abortCh   chan struct{}
 	lastText  string
@@ -197,7 +202,11 @@ func Main(args []string) {
 		os.MkdirAll(sessDir, 0o755)
 		cwd, _ := os.Getwd()
 		b, _ := json.Marshal(map[string]any{"args": record, "env": os.Getenv("RIGROLL_MEMBER"), "cwd": cwd})
-		os.WriteFile(filepath.Join(sessDir, "fake_"+sessID+".args.json"), b, 0o644)
+		// Written whole under another name and then renamed, so a test that
+		// waits for the file never reads it half written.
+		argsPath := filepath.Join(sessDir, "fake_"+sessID+".args.json")
+		os.WriteFile(argsPath+".tmp", b, 0o644)
+		os.Rename(argsPath+".tmp", argsPath)
 		if b, err := os.ReadFile(sessPath()); err == nil {
 			json.Unmarshal(b, &sess)
 		}
@@ -288,7 +297,7 @@ func command(line []byte) {
 		go run(msg)
 	case "steer", "follow_up":
 		mu.Lock()
-		if streaming {
+		if streaming && !ending {
 			steering = append(steering, msg)
 			mu.Unlock()
 			respond(id, typ, true, map[string]any{"disposition": "queued"}, "")
@@ -413,6 +422,8 @@ func run(msg string) {
 		}
 		mu.Lock()
 		if len(steering) == 0 {
+			// From here on a steer is refused: taken, it would be lost.
+			ending = true
 			mu.Unlock()
 			break
 		}
@@ -421,8 +432,9 @@ func run(msg string) {
 		mu.Unlock()
 	}
 	emit(map[string]any{"type": "agent_end", "messages": []any{}, "willRetry": false})
+	time.Sleep(linger)
 	mu.Lock()
-	streaming = false
+	streaming, ending, linger = false, false, 0
 	mu.Unlock()
 	emit(map[string]any{"type": "agent_settled", "aborted": aborted})
 }
@@ -447,6 +459,7 @@ func turn(msg string) bool {
 			os.Exit(3)
 		}
 		reply = r.Reply
+		linger = time.Duration(r.LingerMs) * time.Millisecond
 		if r.Fail != "" {
 			// A model call that fails at once, as with a lapsed subscription.
 			emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "error", "errorMessage": r.Fail}})

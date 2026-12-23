@@ -593,9 +593,7 @@ func (f *Factory) close() {
 	f.shut = true
 	f.mu.Unlock()
 	// A late event is still shown, but no longer written.
-	f.log.mu.Lock()
-	f.log.dir = ""
-	f.log.mu.Unlock()
+	f.log.close()
 	f.lock.release(f.dir) // last: nothing is written after it
 }
 
@@ -615,6 +613,9 @@ func (f *Factory) Reload() error {
 	f.def = def
 	f.copySwitches()
 	dropped := f.buildRoles()
+	for _, r := range f.roles {
+		f.log.restore(r.Name)
+	}
 	for _, m := range f.members {
 		m.mu.Lock()
 		m.needRestart = true
@@ -671,6 +672,69 @@ type eventLog struct {
 	events []Event
 	subs   map[chan struct{}]struct{}
 	dir    string
+
+	// fileMu is held while an event is written to its member's file and
+	// while a retired seat's files move. retired gives, by member, the
+	// folder a retired seat's files moved to: an event that comes late (the
+	// scaling loop's note, a stopped copy's last words) goes there and does
+	// not make the seat's file in logs/agents/ again.
+	fileMu  sync.Mutex
+	retired map[string]string
+	shut    bool // the factory has closed: its files are no longer written
+}
+
+// close ends the writing of events to files: a goroutine that finishes after
+// Close writes nothing.
+func (l *eventLog) close() {
+	l.fileMu.Lock()
+	l.shut = true
+	l.fileMu.Unlock()
+}
+
+// retire runs move, which moves a member's files into dir, while no event is
+// written, and sends the member's later events to dir.
+func (l *eventLog) retire(member, dir string, move func() error) error {
+	l.fileMu.Lock()
+	defer l.fileMu.Unlock()
+	if err := move(); err != nil {
+		return err
+	}
+	if l.retired == nil {
+		l.retired = map[string]string{}
+	}
+	l.retired[member] = dir
+	return nil
+}
+
+// putBack runs move, which moves a retired member's files back to
+// logs/agents/,
+// while no event is written, and sends the member's later events there too.
+// The undo it returns takes both back.
+func (l *eventLog) putBack(member string, move func() (undo func() error, err error)) (func() error, error) {
+	l.fileMu.Lock()
+	defer l.fileMu.Unlock()
+	undo, err := move()
+	if err != nil {
+		return nil, err
+	}
+	was, had := l.retired[member]
+	delete(l.retired, member)
+	return func() error {
+		l.fileMu.Lock()
+		defer l.fileMu.Unlock()
+		if had {
+			l.retired[member] = was
+		}
+		return undo()
+	}, nil
+}
+
+// restore sends a member's events to its files in logs/agents/ again: the seat is
+// in the team (its folder put back by hand, or its removal failed).
+func (l *eventLog) restore(member string) {
+	l.fileMu.Lock()
+	delete(l.retired, member)
+	l.fileMu.Unlock()
 }
 
 const keepEvents = 6000
@@ -707,7 +771,14 @@ func (l *eventLog) add(e Event) Event {
 	dir := l.dir
 	l.mu.Unlock()
 	if e.kept() && dir != "" {
-		store.Append(filepath.Join(dir, eventsName(e.Member, monthOf(e.At))), e)
+		l.fileMu.Lock()
+		if to := l.retired[e.Member]; to != "" {
+			dir = to
+		}
+		if !l.shut {
+			store.Append(filepath.Join(dir, eventsName(e.Member, monthOf(e.At))), e)
+		}
+		l.fileMu.Unlock()
 	}
 	return e
 }

@@ -110,6 +110,62 @@ func TestASeatWithARefusedFoldCanBeRemoved(t *testing.T) {
 	}
 }
 
+// An event of a removed seat that comes after its files moved (the scaling
+// loop's "Stopped Builder2-1" in the check that failed) goes to the moved
+// file and does not make the seat's file in logs/agents/ again. Its month is
+// the event's own.
+func TestALateEventOfARemovedSeatFollowsItsFiles(t *testing.T) {
+	dir := builder2Team(t)
+	f := open(t, dir)
+	f.emit(Event{Kind: "note", Member: "builder2", Text: "before the move"})
+	if _, err := f.RemoveSeat("owner", "builder2", ""); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	f.scaleNote("builder2", "after the move")
+	f.mu.Unlock()
+	f.emit(Event{Kind: "note", Member: "builder2", Text: "the month after", At: "2031-02-01T00:00:01Z"})
+	logs := agentLogs(filepath.Join(dir, ".rig-roll"))
+	moved := filepath.Join(dir, ".rig-roll", "retired", "builder2", "agents")
+	this, next := eventsName("builder2", monthOf("")), eventsName("builder2", "2031-02")
+	gone(t, filepath.Join(logs, this))
+	gone(t, filepath.Join(logs, next))
+	if b := read(t, filepath.Join(moved, this)); !strings.Contains(b, "before the move") || !strings.Contains(b, "after the move") || strings.Contains(b, "the month after") {
+		t.Fatalf("the moved file:\n%s", b)
+	}
+	if b := read(t, filepath.Join(moved, next)); !strings.Contains(b, "the month after") {
+		t.Fatalf("the next month's file:\n%s", b)
+	}
+
+	// Put back by hand, the seat writes to its own file again.
+	if err := os.Rename(filepath.Join(dir, ".rig-roll", "retired", "builder2", "worker"), filepath.Join(DefDir(dir), "workers", "builder2")); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	f.emit(Event{Kind: "note", Member: "builder2", Text: "back again"})
+	if b, _ := os.ReadFile(filepath.Join(logs, this)); !strings.Contains(string(b), "back again") {
+		t.Fatalf("after it was put back: %q", b)
+	}
+}
+
+// An event that comes after Close writes nothing, as state and items do not.
+func TestAnEventAfterCloseIsNotWritten(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	pitest.Use(t)
+	f := open(t, dir)
+	f.emit(Event{Kind: "note", Member: "builder", Text: "while open"})
+	f.Close()
+	file := filepath.Join(agentLogs(filepath.Join(dir, ".rig-roll")), eventsName("builder", monthOf("")))
+	if b, _ := os.ReadFile(file); !strings.Contains(string(b), "while open") {
+		t.Fatalf("before Close: %q", b)
+	}
+	os.Remove(file)
+	f.emit(Event{Kind: "note", Member: "builder", Text: "late"})
+	gone(t, file)
+}
+
 // A seat that is no near-copy keeps its notes in the retired folder.
 func TestRemoveASeatThatIsNoNearCopy(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement", "helper:verify")

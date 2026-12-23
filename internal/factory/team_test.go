@@ -71,6 +71,30 @@ func TestTalkPausesAfterTheLimit(t *testing.T) {
 	}
 }
 
+// A message that arrives while the member's turn is ending, when Pi refuses
+// both a steer and a prompt, is given as soon as the turn is over.
+func TestAMessageAtTheEndOfATurnIsDelivered(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	pitest.Use(t, pitest.Rule{Match: "slow to end", Reply: "First.", LingerMs: 300})
+	f := open(t, dir)
+	if _, err := f.Say("builder", "slow to end", ""); err != nil {
+		t.Fatal(err)
+	}
+	said := func(text string) bool {
+		for _, e := range f.Since(0) {
+			if e.Kind == "text" && e.Member == "builder" && strings.Contains(e.Text, text) {
+				return true
+			}
+		}
+		return false
+	}
+	waitFor(t, "the first answer", func() bool { return said("First.") })
+	if _, err := f.Say("builder", "the second message", ""); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the second answer", func() bool { return said("Done: the second message") })
+}
+
 func TestAskOwnerSendsTheAnswerBack(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	log := pitest.Use(t)
