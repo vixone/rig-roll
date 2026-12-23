@@ -6,6 +6,7 @@ package factory
 import (
 	"errors"
 	"regexp"
+	"strings"
 )
 
 // noProvider is the provider and model Pi names while it has no sign-in at
@@ -40,6 +41,15 @@ func signInWhy(said, command string) string {
 		return "the sign-in has expired or was refused. To sign in again, run: " + command + "."
 	}
 	return ""
+}
+
+// laneWords is what a lane card says: the summary's first line, clipped,
+// unless it holds the sign-in command, which the owner copies from there.
+func (f *Factory) laneWords(summary string) string {
+	if c := f.opt.SignIn; c != "" && strings.Contains(summary, c) {
+		return summary
+	}
+	return clip(firstLine(summary), 300)
 }
 
 // signInError is a fault that only signing in mends: it is not tried again.

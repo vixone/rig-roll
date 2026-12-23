@@ -157,7 +157,7 @@ func (h *Hub) CheckSetup() Setup {
 	h.imu.Lock()
 	s.InstallBusy, s.InstallLog = h.installing, h.installLog
 	h.imu.Unlock()
-	s.Ready = s.PiOK && (s.Login == "linked" || s.Login == "own" || envKey())
+	s.Ready = s.PiOK && (s.Login == "linked" || s.Login == "own" || envKey() || modelsKey(h.AgentDir()))
 	return s
 }
 

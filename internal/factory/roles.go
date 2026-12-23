@@ -496,7 +496,7 @@ func (f *Factory) deliverLater(w *waitMsg) {
 		}
 		f.mu.Unlock()
 		if m != nil {
-			if err := m.sayWith(w.text, w.replyTo, w.images); err != nil {
+			if err := m.sayWith(w.text, w.replyTo, w.images); err != nil && !isSignIn(err) {
 				f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "A message waiting for a free copy could not be given: " + err.Error()})
 			}
 			return

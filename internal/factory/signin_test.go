@@ -216,3 +216,41 @@ func TestASavedUnknownModelIsForgotten(t *testing.T) {
 		t.Fatalf("kept: model %v, thinking %q", ms.Model, ms.Thinking)
 	}
 }
+
+// The lane card holds the whole command too: the owner copies it from there.
+func TestTheLaneKeepsTheWholeSignInCommand(t *testing.T) {
+	const command = "docker compose exec -it rig-roll pi --agent-dir /home/rigroll/.rig-roll/pi-agent   (then type /login)"
+	for name, rule := range map[string]pitest.Rule{
+		"missing": {SignIn: filepath.Join(t.TempDir(), "auth.json")},
+		"renew":   {Fail: "OAuth refresh failed for anthropic: Anthropic token refresh request failed."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := project(t, linear, "analyst:spec", "builder:implement")
+			rule.Match = `Stage "build"`
+			pitest.Use(t, rule)
+			f, err := Open(Options{ID: "test", Name: "Test", Project: dir, SignIn: command})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(f.Close)
+			it := stopped(t, f)
+			if it.LaneWhy != it.Summary || !strings.Contains(it.LaneWhy, command) {
+				t.Fatalf("the lane says:\n%s\nthe task:\n%s", it.LaneWhy, it.Summary)
+			}
+		})
+	}
+}
+
+// A message that waited for a free copy and meets no sign-in is one error in
+// the chat, not two.
+func TestAWaitingMessageSaysTheSignInOnce(t *testing.T) {
+	f, _ := openSigned(t, nativeSignIn, "", "")
+	w := &waitMsg{id: "W-1", role: "builder", text: "hello"}
+	f.mu.Lock()
+	f.waits[w.id], f.msgWait[w.role] = w, 1
+	f.mu.Unlock()
+	f.deliverLater(w)
+	if feed := errorsInFeed(f); len(feed) != 1 {
+		t.Fatalf("the chat's errors: %q", feed)
+	}
+}

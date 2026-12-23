@@ -3,6 +3,7 @@ package hub
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -58,4 +59,52 @@ func TestALinkToNoLoginIsNotSignedIn(t *testing.T) {
 	if got := h.CheckSetup().Login; got != "none" {
 		t.Errorf("file gone: %q", got)
 	}
+}
+
+// A team whose only sign-in is a provider's key in models.json works, so it
+// is not told to sign in. Pi offers no provider without a key.
+func TestAKeyInModelsJSONIsASignIn(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in Pi is a shell script")
+	}
+	h, _ := newHub(t)
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "pi"), []byte("#!/bin/sh\necho "+TestedPi+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("RIGROLL_PI", "pi") // not a fake one: that counts as signed in
+	t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
+	for _, k := range []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "T183_NO_KEY"} {
+		t.Setenv(k, "")
+	}
+	t.Setenv("T183_KEY", "k")
+	if err := os.MkdirAll(h.AgentDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	provider := func(rest string) string {
+		return `{"providers": {"local": {"baseUrl": "http://localhost:1/v1"` + rest + `}}}`
+	}
+	ready := func(models string, want bool) {
+		t.Helper()
+		if models != "" {
+			if err := os.WriteFile(filepath.Join(h.AgentDir(), "models.json"), []byte(models), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := h.CheckSetup().Ready; got != want {
+			t.Errorf("ready with %q: %v", models, got)
+		}
+	}
+	ready("", false)
+	ready(provider(`, "apiKey": "ollama"`), true)
+	// Comments and trailing commas, as Pi reads the file.
+	ready("// mine\n"+provider(`, "apiKey": "!pass show key", // from the store
+	`), true)
+	ready(provider(`, "apiKey": "$T183_KEY"`), true)
+	ready(provider(`, "apiKey": "${T183_NO_KEY}"`), false)
+	ready(provider(""), false)
+	ready(provider(` // "apiKey": "x"
+	`), false)
+	ready("not JSON", false)
 }

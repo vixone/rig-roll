@@ -905,14 +905,15 @@ settings, extensions or packages.
     resolved file, so refreshes from both directories are safe (finding
     .43). Otherwise the panel gives the sign-in command, `pi --agent-dir
     ~/.rig-roll/pi-agent` then `/login`; a provider key in the server's
-    environment also works. A linked login whose file is gone or signed out
-    counts as none.
+    environment also works, and so does a provider's key in rig-roll's own
+    `models.json`. A linked login whose file is gone or signed out counts as
+    none.
   - A member that cannot work for this (T-183): Pi's error about a missing,
     expired or refused sign-in is said in plain words with the same command,
-    without Pi's file paths, in the chat and the stopped task. The stage is
-    not tried again, and the member's Pi starts again before its next turn,
-    so Continue runs the task once the owner has signed in. Every other
-    fault keeps its own words.
+    without Pi's file paths, in the chat, the stopped task and its card on
+    the board, which is not cut short. The stage is not tried again, and the
+    member's Pi starts again before its next turn, so Continue runs the task
+    once the owner has signed in. Every other fault keeps its own words.
 - **Extra skills, extensions and MCP servers** come in only through the
   factory's own settings (passed as `--skill` and `-e`), so a factory behaves
   the same wherever it is imported. Pi is always started with `--no-skills`,
