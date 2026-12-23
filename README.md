@@ -18,7 +18,7 @@ The server listens only on 127.0.0.1, checks the Host and Origin of every reques
   - *Debug and fix*: Lead, Investigator, Fixer.
   - *Solo*: one agent with all the tools.
   - *rig-roll's own team*: the team that develops rig-roll.
-- **Where it works.** In a git worktree of your project. Each task gets its own branch, and nothing reaches your checkout until you say Yes on the merge card. Nothing is pushed. Once it is merged, rig-roll deletes the branch and the worktree; a branch that was never merged goes only when you say so on a card. *Settings, Tidy* shows what is left over, what is kept and why.
+- **Where it works.** In a git worktree of your project. Each task gets its own branch, and nothing reaches your checkout until you say Yes on the merge card. Nothing is pushed. Once it is merged, rig-roll deletes the branch and the worktree; a branch that was never merged goes only when you say so on a card. *Settings, Tidy* shows what is left over, what is kept and why. A member that tries to edit or write a file in your checkout is refused and sent to the same file in its worktree, and so is a shell git command that would commit, reset, switch, stash or merge there. If your checkout still changed while a member worked on it, the task and its merge card say what changed; rig-roll does not undo it. A linked team's project folder is read only for the team that gets its work. A project without git has no worktree: the team works in the folder itself.
 - **The merge card** shows the files the branch changed, with their diffs, and the result of the factory's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout, not a member. A failed check needs a second Yes.
 - **Seats that only read.** In the templates only the Builder (or Fixer) can change files or run any command. The Reviewer judges rig-roll's check and the full diff, and sends the work back when changes are needed.
 - **Extra tools, only where a role's spec asks.** A worker's `x-rig-roll` can list `extras`; no other team gets them. Each shows under *Test tools* on the member's *Tools and skills* page, where you can switch it off, and stays as you left it after a restart.
@@ -57,7 +57,7 @@ A team that is already on version `"0.2.0"` does not start if its folder gets ho
 
 - In a project folder without git, one task runs at a time. With git, each Builder copy builds its own task (Settings > Scaling sets how many copies).
 - Links between factories: the list in the hub and the marks on factory cards exist, but nothing is handed over yet and there is no link builder. Schedules and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
-- A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox.
+- A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox: rig-roll stops the usual mistakes, and a shell (a script, a redirect) can still get round it and change your checkout or a linked team's folder.
 
 ## Install
 
