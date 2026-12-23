@@ -145,6 +145,13 @@ func (f *Factory) editTask(who, id string, e TaskEdit) (string, error) {
 	}
 	it.Edits = append(it.Edits, old)
 	it.Title = newTitle
+	if it.Kept != nil && request != old.Text {
+		it.Kept = nil // the Lead judges the new words
+		if strings.HasPrefix(it.Summary, keptPrefix) {
+			it.Summary = backlogText
+		}
+		f.wakeEngine()
+	}
 	it.Run.Request = request
 	if len(it.Blocks) > 0 && it.Blocks[0].Who != "rig-roll" {
 		it.Blocks[0].Text = request

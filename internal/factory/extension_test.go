@@ -177,13 +177,19 @@ console.log([p("task_create").lane.enum, p("team_task").lane.enum, p("task_move"
 	if got != "waiting,backlog|waiting,backlog|true|boolean|waiting,backlog" {
 		t.Fatalf("schemas: %s", got)
 	}
+	got = extRun(t, "", `console.log(tools.task_create.description + "|" + tools.task_move.description);`)
+	for i, want := range []string{"Agreed work goes to waiting (the default), or waits for the tasks it needs", "The Backlog is only for ideas still to be decided: agreed work goes to waiting"} {
+		if !strings.Contains(strings.Split(got, "|")[i], want) {
+			t.Fatalf("no %q in %s", want, got)
+		}
+	}
 	pitest.Use(t)
 	f, err := Open(Options{ID: "test", Name: "Test", Project: project(t, buildOnly, "builder:implement"), TeamTools: true, Env: func(string) []string { return nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.Close)
-	const line = "The Backlog: the lane for work nobody wants started yet"
+	const line = "The Backlog: the lane for ideas still to be decided, and nothing else. Work that is agreed never sits there"
 	if !strings.Contains(f.composePrompt(f.member("lead"), f.work), line) || strings.Contains(f.composePrompt(f.member("builder"), f.work), line) {
 		t.Fatal("the Lead's prompt alone must say when to use the Backlog")
 	}

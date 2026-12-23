@@ -154,6 +154,10 @@ func (f *Factory) StopTask(member, id, reason string) (string, error) {
 	if !stoppable(it) && it.State != "done" && !f.isActive(id) {
 		// Open, but there is no run to stop: a stuck task. The Lead may
 		// close it; it still cannot merge.
+		if err := f.ownersInBacklog(it); err != nil {
+			f.mu.Unlock()
+			return "", err
+		}
 		f.closeTask(it, "the Lead", reason)
 		f.mu.Unlock()
 		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "The Lead closed " + id + "."})

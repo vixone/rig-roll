@@ -84,6 +84,10 @@ type Item struct {
 	NeedTold []string `json:"needTold,omitempty"`
 	// Parked is how many seconds it was in the Backlog, over its past stays.
 	Parked float64 `json:"parked,omitempty"`
+	// Filed is who put it in the Backlog, "owner" or "lead"; Kept is set
+	// while the Lead has said that it stays there (backlogturn.go).
+	Filed string `json:"filed,omitempty"`
+	Kept  *Kept  `json:"kept,omitempty"`
 	// The Merging lane's watchdog (mergewatch.go), all cleared on every
 	// move: AgeTold is the LaneAt the Lead was told for (once per stay),
 	// MergeIdle when the task was first seen not moving, MergeRepaired when
@@ -742,7 +746,10 @@ func (f *Factory) newConversationIn(lane, text, titleText, who string, pictures 
 		lane = LaneBlocked
 	}
 	if lane == LaneBacklog {
-		it.Summary = backlogText
+		it.Summary, it.Filed = backlogText, "owner"
+		if who == f.def.Foreman {
+			it.Filed = "lead"
+		}
 	} else if lane == LaneBlocked {
 		it.Summary = f.blockedText(it)
 		f.tellLost(it)
@@ -1066,6 +1073,9 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		// A link card waits on a task that may be done: it keeps its state.
 		f.setState(it, "open")
 		it.Summary = summary + said
+		if it.Kept != nil {
+			it.Summary = keptPrefix + it.Kept.Why // it stays there, answered or not
+		}
 	}
 	var deliver func()
 	switch d.Kind {

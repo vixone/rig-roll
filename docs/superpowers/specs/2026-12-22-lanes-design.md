@@ -72,7 +72,7 @@ blueprint, by the stage's name (task architecture spec, §2).
 
 | Lane | Owner | Moves out when |
 |---|---|---|
-| `backlog` Backlog (T-147) | the owner or the Lead | one of them moves it to Waiting, or closes it; rig-roll never does |
+| `backlog` Backlog (T-147) | the owner or the Lead | one of them moves it to Waiting, or closes it; rig-roll never does by itself, but in auto mode it asks the Lead when the line is empty and carries out the answer (T-164) |
 | `waiting` Waiting to start | rig-roll | a slot and a copy of the first stage's role are free |
 | `blocked` Blocked by another task | rig-roll | every task it needs is merged |
 | `planning` Planning | the Analyst copy | the stage hands over |
