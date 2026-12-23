@@ -112,12 +112,19 @@ func TestAutoModeOffQuestionGoesToTheOwner(t *testing.T) {
 
 func TestOwnerAnsweringFirstBeatsTheLead(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	log := pitest.Use(t)
+	// The task stays open, on its merge card, and the Lead's turn for the
+	// question is still running when the owner answers.
+	log := pitest.Use(t,
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
+		pitest.Rule{Match: "asks (card", Reply: "One moment.", DelayMs: 1500},
+	)
 	f := open(t, dir)
 	conversation(t, f)
+	mergeCard(t, f, "T-1")
 	autoOn(t, f)
 	f.AskOwner("builder", "Keep the old name?", nil, "T-1")
 	d := askCard(t, f, "T-1")
+	waitFor(t, "the question with the Lead", func() bool { return logHas(t, log, "asks (card") })
 	if err := f.Answer(d.ID, "no", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -127,9 +134,22 @@ func TestOwnerAnsweringFirstBeatsTheLead(t *testing.T) {
 	if _, err := f.CardAnswer("lead", d.ID, "yes", ""); err == nil || err.Error() != "This was already answered by the owner." {
 		t.Fatalf("Lead after the owner: %v", err)
 	}
-	waitFor(t, "both told", func() bool {
-		return logHas(t, log, "The owner answered your question "+d.ID, "The owner answered "+d.ID+" themselves")
-	})
+	waitFor(t, "the asker told", func() bool { return logHas(t, log, "The owner answered your question "+d.ID) })
+	// The line for the Lead starts no turn: it goes with the next one.
+	themselves := "The owner answered " + d.ID + " themselves"
+	f.mu.Lock()
+	held := len(f.st.HeldNotes)
+	for _, x := range f.st.LeadQueue {
+		if strings.Contains(x.Prompt, themselves) {
+			t.Errorf("a turn for the line: %+v", x)
+		}
+	}
+	f.mu.Unlock()
+	if held != 1 || logHas(t, log, themselves) {
+		t.Fatalf("%d held lines", held)
+	}
+	f.TellLead("Hello.")
+	waitFor(t, "the Lead told", func() bool { return logHas(t, log, themselves, "Hello.") })
 	if err := f.Answer(d.ID, "yes", ""); err == nil || err.Error() != "This was already answered by you." {
 		t.Fatalf("owner twice: %v", err)
 	}
