@@ -8,6 +8,9 @@ each of the three is measured. The owner decided all three on 2026-12-23,
 in two rounds of questions. This spec settles how they work, and he
 approved it the same day with the calls of section 10.
 
+Line numbers are those of commit 3c14466 on `hub` (Dec 23). Later merges
+move them by a few lines.
+
 ## 1. Why
 
 rig-roll's team spent 273.05 USD on Dec 21 and 243.43 USD on Dec 22 (API
