@@ -30,7 +30,7 @@ const long = 'Fix the flaky test ' + 'TestAMessageToARoleReachesTheCopyOnTheTask
 // list scrolls up and down only.
 func TestALongTaskTitleWrapsInTheList(t *testing.T) {
 	src := pageScript(t)
-	js := wrapJS + fn(t, src, "listPane") + fn(t, src, "lineTag") + `
+	js := wrapJS + fn(t, src, "listPane") + fn(t, src, "findOpened") + fn(t, src, "lineTag") + `
 const item = { id: 'T-9', title: long, summary: 'short', state: 'open' };
 const S = { filter: 'all', fac: null };
 const shownItems = () => [item], listFilter = () => 'all', curOpenId = () => '', slOf = () => ['Open', '#fff', '#000'];

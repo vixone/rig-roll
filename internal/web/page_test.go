@@ -1204,7 +1204,7 @@ func TestTheLeadsTabHasNoMailbox(t *testing.T) {
 			t.Errorf("the page still has %q", gone)
 		}
 	}
-	js := wrapJS + fn(t, src, "listPane") + fn(t, src, "lineTag") + `
+	js := wrapJS + fn(t, src, "listPane") + fn(t, src, "findOpened") + fn(t, src, "lineTag") + `
 const item = { id: 'T-9', title: 'A task', summary: 'short', state: 'open' };
 const shownItems = () => [item], listFilter = () => 'all', curOpenId = () => '', slOf = () => ['Open', '#fff', '#000'];
 const newConversation = () => {}, pickItem = () => {};
