@@ -119,6 +119,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sgrp>*+*{border-top:1px solid #232C3D}
 .tidy-row{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr) 72px;gap:4px 16px;padding:8px 16px}
 .tidy-size{text-align:right}
+.wstage{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:2px 16px;padding:10px 16px}
+.dfact{display:grid;grid-template-columns:140px minmax(0,1fr);align-items:baseline;gap:2px 16px;padding:10px 16px}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 24px;padding:12px 16px}
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .mrow{display:grid;grid-template-columns:120px minmax(0,1fr) 118px 300px;align-items:center;gap:8px 16px;padding:10px 16px}
@@ -137,6 +139,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .tidy-row{grid-template-columns:minmax(0,1fr)}
 .tidy-size{text-align:left}
 .tidy-size:empty{display:none}
+.wstage{grid-template-columns:20px minmax(0,1fr)}
+.wstage>:nth-child(n+3){grid-column:2}
+.wstage>:empty{display:none}
+.dfact{grid-template-columns:minmax(0,1fr)}
 .srow.sw{grid-template-columns:minmax(0,1fr) auto}
 .srow:not(.sw)>.sctl{justify-content:flex-start;flex-wrap:wrap}
 .mrow{grid-template-columns:minmax(0,1fr)}
@@ -1963,7 +1969,7 @@ function viewFactory() {
       f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => openItem(heldWho, f.heldItem) : null, style: SIGN_FLEX + 'height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); font-family: inherit; cursor: ' + (f.heldItem ? 'pointer' : 'default') },
         h('span', { class: 'ellip', style: 'display: block; max-width: 336px' }, f.heldLine)) : null,
       h('button', { class: 'hv', id: 'auto-toggle', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked', style: 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (f.auto ? '#4ADE80' : '#334056') + '; color: ' + (f.auto ? '#4ADE80' : '#9AA6BA') + '; background: ' + (f.auto ? 'rgba(74,222,128,.12)' : '#101622') }, f.auto ? 'Auto: on' : 'Auto'),
-      h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, money(f.spend) + ' today'),
+      h('button', { class: 'hv mono', id: 'spend-open', title: 'Spend and its limits', 'aria-label': money(f.spend) + ' spent today. Open Settings, Spend', onclick: () => openSettings('spend'), style: 'flex: none; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font-size: 12px; color: #9AA6BA' }, money(f.spend) + ' today'),
       appButton(),
       h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Settings', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622' }, icon(I.sliders, 16))),
     h('div', { 'aria-live': 'polite', class: 'sr-only', style: 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)' }, S.orderNote || ''),
@@ -3170,7 +3176,8 @@ const TOOLS = [
 // in each the pages as [page, label].
 const SET_NAV = [
   ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills']]],
-  ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['factory', 'Factory config'], ['tidy', 'Tidy']]],
+  ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['spend', 'Spend'], ['work', 'How work runs']]],
+  ['Factory', [['definition', 'Definition'], ['tidy', 'Tidy']]],
   ['App', [['keys', 'Notifications and hotkeys']]]];
 function viewSettings() {
   const mem = cur() || { name: '', displayName: '' }, f = S.fac || {};
@@ -3179,7 +3186,9 @@ function viewSettings() {
     agent: [mem.displayName + ' settings', 'What this member runs on. Model and thinking apply at once; a new name applies from its next message.'],
     prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with. The Rules are yours: no member can change them, and a retro adds one only with your Yes.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
-    factory: ['Factory config', 'Set when the factory was launched.'],
+    spend: ['Spend', 'What ' + (f.name || 'the team') + ' spent today, and the limits that slow it down and pause it.'],
+    work: ['How work runs', 'The stages every task goes through, what holds for each task, and what the Lead does without asking you.'],
+    definition: ['Definition', 'What ' + (f.name || 'this factory') + ' is: its name, where it works, and the folder its team came from.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
     tidy: ['Tidy', 'What ended tasks left behind. rig-roll removes it by itself: when it starts, once a day, and when a task ends.'],
@@ -3222,7 +3231,9 @@ function pageBody(page, mem, f) {
     case 'prompt': return { body: setPrompt(mem), footer: promptSave(mem) };
     case 'tools': return { body: setTools(mem) };
     case 'members': return { body: setMembers() };
-    case 'factory': return { body: setFactory(f) };
+    case 'spend': return { body: setSpend(f) };
+    case 'work': return { body: setWork(f) };
+    case 'definition': return { body: setDefinition(f) };
     case 'tidy': return { body: setTidy() };
     case 'scale': return { body: setScale() };
     default: return { body: setKeys() };
@@ -3233,6 +3244,13 @@ function card(...kids) { return h('div', { style: 'display: flex; flex-direction
 function cardWith(attrs, ...kids) { return h('div', Object.assign({}, attrs, { style: 'display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; ' + (attrs.style || '') }), kids); }
 // ---- the settings window's shared pieces (spec 2026-12-22-settings-window-design, rule 5) ----
 const SET_HELP = 'font-size: 13px; color: #9AA6BA';
+// A button and a text field of a settings page.
+const SET_BTN = 'flex: none; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500';
+const SET_FIELD = 'min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px';
+// setLink is a link in a line of help that opens another settings page.
+function setLink(txt, page) {
+  return h('button', { class: 'hv', type: 'button', onclick: () => openSettings(page), style: 'padding: 0; border: 0; border-radius: 4px; background: transparent; font-size: 13px; color: #7DB7FF; text-decoration: underline; text-underline-offset: 2px' }, txt);
+}
 // setHead is the heading above a group, with an optional line under it.
 function setHead(title, text) {
   return h('div', { style: 'display: flex; flex-direction: column; gap: 2px' },
@@ -3320,25 +3338,28 @@ function setMember(name) {
 // the next value, a typed one goes on Enter or when the cursor leaves the
 // field. A value outside the range is refused in words and the field goes
 // back to the saved one. o: id, key (the draft in S), saved, label, unit,
-// min, max, any (fractions allowed), range (in words), patch(n).
+// min, max, any (fractions allowed), range (in words), patch(n). empty
+// lets the field stay empty and is what it then shows (patch gets '');
+// wide is a wider field without minus and plus, for a large number.
 function cfgStep(o) {
   const saved = String(o.saved);
-  if (S[o.key] != null && Number(S[o.key]) === Number(saved)) S[o.key] = null; // the server has it now
+  const same = (a, b) => { a = String(a).trim(); b = String(b).trim(); return a === b || (a !== '' && b !== '' && Number(a) === Number(b)); };
+  if (S[o.key] != null && same(S[o.key], saved)) S[o.key] = null; // the server has it now
   const back = () => { S[o.key] = null; const el = document.getElementById(o.id); if (el) el.value = saved; render(); };
   const send = (v) => {
     S[o.key] = v; render();
     soon('step-' + o.key, async () => {
-      const raw = String(S[o.key] == null ? '' : S[o.key]).trim(), n = Number(raw);
-      if (raw === '' || isNaN(n) || (!o.any && !Number.isInteger(n)) || n < o.min || (o.max != null && n > o.max)) { toast(o.label + ' takes ' + o.range + '. Kept ' + saved + '.'); back(); return; }
-      if (n === Number(saved)) { back(); return; }
-      if (!(await patchConfig(o.patch(n)))) back();
+      const raw = String(S[o.key] == null ? saved : S[o.key]).trim(), n = Number(raw), blank = raw === '' && !!o.empty;
+      if (!blank && (raw === '' || isNaN(n) || (!o.any && !Number.isInteger(n)) || n < o.min || (o.max != null && n > o.max))) { toast(o.label + ' takes ' + o.range + '. Kept ' + (saved === '' ? 'it empty' : saved) + '.'); back(); return; }
+      if (same(raw, saved)) { back(); return; }
+      if (!(await patchConfig(o.patch(blank ? '' : n)))) back();
       else soon('drop-' + o.key, () => { S[o.key] = null; render(); }, 3000);
     }, 400);
   };
   // The unit stands after the field in a slot of one width, so the fields
   // of a group line up whatever their units are.
   return h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' },
-    numField({ id: o.id, value: S[o.key] != null ? S[o.key] : saved, label: o.label, width: '64px', size: 36, min: o.min, max: o.max, step: o.any ? 'any' : '1',
+    numField({ id: o.id, value: S[o.key] != null ? S[o.key] : saved, label: o.label, width: o.wide ? '144px' : '64px', buttons: o.wide ? false : undefined, placeholder: o.empty || undefined, size: 36, min: o.min, max: o.max, step: o.any ? 'any' : '1',
       onSet: (v) => { S[o.key] = v; render(); }, onStep: send, onCommit: send }),
     h('span', { style: 'flex: 0 0 ' + (o.unitWidth || '52px') + '; font-size: 13px; color: #9AA6BA' }, o.unit));
 }
@@ -3732,7 +3753,6 @@ function setScale() {
   if (!v) return h('span', { style: 'color: #9AA6BA' }, 'Reading the scaling state…');
   const cell = (txt, extra) => h('span', { style: 'font-size: 13px; color: #C3CCDA; ' + (extra || '') }, txt);
   const sg = f.scaling, idle = f.idleMinutes === undefined ? 10 : f.idleMinutes;
-  const link = (txt, page) => h('button', { class: 'hv', type: 'button', onclick: () => openSettings(page), style: 'padding: 0; border: 0; border-radius: 4px; background: transparent; font-size: 13px; color: #7DB7FF; text-decoration: underline; text-underline-offset: 2px' }, txt);
   const list = (...kids) => h('div', { class: 'sgrp' }, kids);
   return h('div', { style: 'display: flex; flex-direction: column; gap: 20px' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
@@ -3743,8 +3763,10 @@ function setScale() {
         setRow({ label: 'Team cap', forId: 'cfg-cap', help: 'The most copies the whole team runs at once, the Lead included. No seat goes past it, fixed or not.',
           ctl: cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap || 6, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) }) }),
         setRow({ label: 'Stop idle copies after', forId: 'cfg-idle', help: 'A copy with nothing to do stops after this long, down to its seat\'s Lowest.',
-          ctl: cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: idle, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }) })),
-      h('span', { style: SET_HELP }, 'Each seat\'s own copies are in ', link('Members', 'members'), '. The spend limit and the slow-down point, which also hold scaling back, are in ', link('Factory config', 'factory'), '.')),
+          ctl: cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: idle, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }) }),
+        setRow({ label: 'Tasks started at once', forId: 'cfg-atonce', help: 'Empty means rig-roll decides, from the highest number of copies of the members that build. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : ' This folder has no git, so it is always one.'),
+          ctl: cfgStep({ id: 'cfg-atonce', key: 'cfgAtOnce', saved: f.tasksAtOnce || '', label: 'Tasks started at once', unit: 'tasks', min: 1, empty: 'auto', range: 'a whole number, 1 or more, or nothing for rig-roll to decide', patch: (n) => ({ tasksAtOnce: n }) }) })),
+      h('span', { style: SET_HELP }, 'Each seat\'s own copies are in ', setLink('Members', 'members'), '. The spend limit and the slow-down point, which also hold scaling back, are in ', setLink('Spend', 'spend'), '.')),
     (v.notes || []).map((x) => h('span', { class: 'scale-note', style: 'font-size: 13px; color: #FCD34D' }, x)),
     (v.tasks || []).length ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
       setHead('Tasks now', 'A task that has started goes on before any task that has not.'),
@@ -3768,29 +3790,138 @@ function scaleHelp(f) {
     'Money: past ' + slow + '% of the daily limit no extra copies start; at the limit the factory pauses and asks you.',
     'You can change anything, even past Highest after a confirm. The Lead can only fix a number inside the range, and cannot change what you fixed.'];
 }
-// numOr sends a number field as typed; an empty or broken one as -1, so
-// the server refuses it in plain words instead of keeping the old value.
-function numOr(n) { return isNaN(n) ? -1 : n; }
-// cfgInput is a Factory config field with its own Save. num makes it a
-// number field (numField): label, min, max, step, buttons.
-// atOnceOf is what "Tasks started at once" sends: a number, or the text as
-// typed (empty: rig-roll decides), so the server can refuse a wrong one.
-function atOnceOf(v) { const s = String(v).trim(); return /^\d+$/.test(s) ? Number(s) : s; }
-function cfgInput(id, val, key, ph, num) {
-  const cur = S[key] !== null && S[key] !== undefined ? S[key] : val;
-  return h('div', { style: 'flex: 1 1 200px; display: flex; align-items: center; gap: 8px' },
-    num ? numField(Object.assign({ id, value: cur, placeholder: ph || '', size: 36, width: num.buttons === false ? null : '88px', onSet: (v) => { S[key] = v; render(); } }, num))
-      : h('input', { id, value: cur, oninput: (ev) => { S[key] = ev.target.value; }, placeholder: ph || '', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }),
-    num && num.buttons !== false ? h('span', { style: 'flex: 1' }) : null,
-    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null && S[key] !== undefined ? S[key] : val; patchConfig(({ cfgName: { name: v }, cfgCheck: { check: v }, cfgLimit: { spendLimit: parseFloat(v) || 0 }, cfgSlow: { slowAtPercent: numOr(parseInt(v, 10)) }, cfgRetro: { retroEvery: numOr(parseInt(v, 10)) }, cfgAtOnce: { tasksAtOnce: atOnceOf(v) } })[key] || { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
+// cfgText is a text setting without a Save button: it is sent on Enter or
+// when the cursor leaves the field, and a refused one goes back to the
+// saved text. o: id, key (the draft in S), saved, placeholder, mono, width,
+// patch(text).
+function cfgText(o) {
+  const saved = String(o.saved || '');
+  if (S[o.key] === saved) S[o.key] = null; // the server has it now
+  const send = async (v) => {
+    if (v.trim() === saved.trim()) { S[o.key] = null; render(); return; }
+    S[o.key] = v;
+    if (await patchConfig(o.patch(v.trim()))) soon('drop-' + o.key, () => { if (S[o.key] === v) { S[o.key] = null; render(); } }, 3000);
+    else { S[o.key] = null; const el = document.getElementById(o.id); if (el) el.value = saved; render(); }
+  };
+  return h('input', { id: o.id, value: S[o.key] != null ? S[o.key] : saved, placeholder: o.placeholder || '', spellcheck: 'false', autocomplete: 'off',
+    oninput: (ev) => { S[o.key] = ev.target.value; }, onchange: (ev) => send(ev.target.value),
+    style: SET_FIELD + '; width: ' + (o.width || '320px') + '; max-width: 100%' + (o.mono ? '; font-family: \'JetBrains Mono\', monospace' : '') });
 }
-// limitFields are the two money limits that hold scaling back, each as
-// [id, label, field, what it does], for Factory config. The team cap and
-// the idle stop are on Scaling.
-function limitFields(f) {
-  return [
-    ['cfg-slow', 'Slow down at (% of the daily limit)', cfgInput('cfg-slow', String(f.slowAtPercent || 80), 'cfgSlow', '80', { label: 'Slow down at (% of the daily limit)', min: '1', max: '100' }), 'Past this share of the spend limit no extra copies start; the ones running go on.'],
-    ['cfg-limit', 'Spend limit', cfgInput('cfg-limit', String(f.baseLimit === undefined ? 10 : f.baseLimit), 'cfgLimit', '10', { label: 'Spend limit (USD per day)', min: '0', step: 'any' }), 'USD per day; 0 for none. Today: ' + money(f.spend || 0) + ' of ' + (f.spendLimit ? money(f.spendLimit) : 'no limit') + '. At the limit the factory pauses and asks you.']];
+// setPart is a heading with the groups under it.
+function setPart(title, text, ...body) {
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; min-width: 0' }, setHead(title, text), body);
+}
+// setSpend is Settings → Spend: what the team spent today against today's
+// limit, then the limit and the slow-down point. The money in the top bar
+// opens it.
+function setSpend(f) {
+  const spent = f.spend || 0, limit = f.spendLimit || 0, base = f.baseLimit === undefined ? 10 : f.baseLimit, slow = f.slowAtPercent || 80;
+  const share = limit ? Math.min(100, spent / limit * 100) : 0, at = limit > 0 && spent >= limit, past = limit > 0 && !at && share >= slow;
+  const now = !limit ? 'No limit is set.' : at ? 'The limit is reached: the factory pauses and asks you.' : past ? 'Past the slow-down point: no extra copies start.' : 'No extra copies start past ' + money(limit * slow / 100) + '.';
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 24px' },
+    h('div', { class: 'sgrp' },
+      h('div', { id: 'spend-today', style: 'display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px' },
+        h('div', { style: 'display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap' },
+          h('span', null, h('span', { class: 'mono', style: 'font-size: 18px; font-weight: 600' }, money(spent)), h('span', { style: SET_HELP }, limit ? ' of ' + money(limit) + ' today' : ' today')),
+          h('span', { id: 'spend-now', style: 'font-size: 13px; color: ' + (at ? '#FCA5A5' : past ? '#FCD34D' : '#9AA6BA') }, now)),
+        limit ? h('div', { role: 'meter', 'aria-label': 'Spent today', 'aria-valuemin': '0', 'aria-valuemax': String(limit), 'aria-valuenow': String(spent), 'aria-valuetext': money(spent) + ' of ' + money(limit),
+          style: 'position: relative; height: 8px; border-radius: 4px; background: #0B0F17; box-shadow: inset 0 0 0 1px #232C3D' },
+          h('span', { style: 'position: absolute; left: 0; top: 0; bottom: 0; width: ' + share + '%; border-radius: 4px; background: ' + (at ? '#F87171' : past ? '#FCD34D' : '#4ADE80') }),
+          h('span', { title: 'Slow-down point, ' + slow + '%', style: 'position: absolute; top: -3px; bottom: -3px; left: calc(' + slow + '% - 1px); width: 2px; border-radius: 1px; background: #C3CCDA' })) : null,
+        limit > base && base > 0 ? h('span', { id: 'spend-raised', style: SET_HELP }, 'Today\'s limit is the spend limit of ' + money(base) + ' and ' + money(limit - base) + ' more that you allowed on a card.') : null)),
+    h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
+      h('div', { class: 'sgrp' },
+        setRow({ label: 'Spend limit', forId: 'cfg-limit', help: 'For one day. 0 means no limit. At the limit the factory pauses and asks you.',
+          ctl: cfgStep({ id: 'cfg-limit', key: 'cfgLimit', saved: base, label: 'Spend limit', unit: 'USD a day', unitWidth: '72px', min: 0, any: true, range: 'an amount in USD, 0 or more', patch: (n) => ({ spendLimit: n }) }) }),
+        setRow({ label: 'Slow down at', forId: 'cfg-slow', help: 'A share of the spend limit. Past it no extra copies start; the ones running go on.',
+          ctl: cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100, range: 'a whole number from 1 to 100', patch: (n) => ({ slowAtPercent: n }) }) })),
+      h('span', { style: SET_HELP }, 'The team cap and the idle stop, which also hold copies back, are in ', setLink('Scaling', 'scale'), '.')));
+}
+// stageParts reads one line of f.stages, such as "build (builder), gate
+// check": the stage's name, its member and its gates.
+function stageParts(line) {
+  const m = /^(\S+) \(([^)]*)\)(?:, gate (.*))?$/.exec(line);
+  return m ? { name: m[1], worker: m[2], gates: m[3] || '' } : { name: line, worker: '', gates: '' };
+}
+// setWork is Settings → How work runs: the stages every task goes through,
+// what holds for each task, when a session starts fresh and a retro comes,
+// and what the Lead does without asking.
+function setWork(f) {
+  const st = f.stages || [], ms = members();
+  const stage = (x, i) => {
+    const p = stageParts(x), m = ms.find((y) => y.name === p.worker);
+    return h('div', { class: 'wstage' },
+      h('span', { style: SET_HELP }, String(i + 1)),
+      h('span', { class: 'mono', style: 'min-width: 0; font-size: 13px; overflow-wrap: anywhere' }, p.name),
+      h('span', { style: 'display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px' },
+        m ? h('span', { style: 'flex: none; width: 10px; height: 10px; border-radius: 3px; background: ' + memberLook(m).color }) : null,
+        h('span', { class: 'ellip' }, m ? m.displayName : p.worker)),
+      h('span', { style: SET_HELP + '; min-width: 0; overflow-wrap: anywhere' }, p.gates ? 'Gate: ' + p.gates : ''));
+  };
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 24px' },
+    setPart('Stages', 'The order every task runs through.',
+      st.length ? h('div', { class: 'sgrp', id: 'work-stages' }, st.map(stage)) : h('span', { style: SET_HELP }, 'This team\'s definition has no stages.'),
+      stageForm(f)),
+    setPart('For each task', '',
+      h('div', { class: 'sgrp' },
+        setRow({ label: 'Check command', forId: 'cfg-check', help: 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.',
+          ctl: cfgText({ id: 'cfg-check', key: 'cfgCheck', saved: f.check || '', placeholder: 'go test ./... && go vet ./...', mono: true, patch: (v) => ({ check: v }) }) }),
+        setRow({ sw: true, label: 'Small route', help: 'The Lead may send small work straight to the builder and the check.',
+          ctl: setSwitch({ id: 'cfg-route', on: !!f.route, label: 'Small route', onSet: (on) => patchConfig({ route: on }) }) }),
+        setRow({ sw: true, label: 'Auto mode', help: 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck).',
+          ctl: setSwitch({ id: 'cfg-auto', on: !!f.auto, label: 'Auto mode', onSet: (on) => patchConfig({ auto: on }) }) }))),
+    setPart('Sessions and retros', '',
+      h('div', { class: 'sgrp' },
+        setRow({ label: 'Fresh start at', forId: 'cfg-handover', help: 'When a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.',
+          ctl: cfgStep({ id: 'cfg-handover', key: 'cfgHandover', saved: f.handoverTokens === undefined ? 175000 : f.handoverTokens, label: 'Fresh start at', unit: 'tokens', wide: true, min: 0, range: 'a whole number of tokens, 0 or more', patch: (n) => ({ handoverTokens: n }) }) }),
+        setRow({ label: 'Retro after', forId: 'cfg-retro', help: 'Counted in merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Analytics page asks for one at any time.',
+          ctl: cfgStep({ id: 'cfg-retro', key: 'cfgRetro', saved: f.retroEvery === undefined ? 20 : f.retroEvery, label: 'Retro after', unit: 'tasks', min: 0, range: 'a whole number, 0 or more', patch: (n) => ({ retroEvery: n }) }) })),
+      h('details', { id: 'work-help', style: 'padding: 10px 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; font-size: 13px; color: #C3CCDA' },
+        h('summary', { style: 'cursor: pointer; font-weight: 600' }, 'How sessions work'),
+        h('ul', { style: 'margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px' }, [
+          'Working members start a new Pi session for each task; the Lead keeps one.',
+          'The Lead, or a member in its own chat, that ends a turn past the limit starts fresh by itself while idle, so its next turn starts at once.',
+          'Below the limit, Pi summarises older messages on its own when the context is nearly full.'].map((x) => h('li', null, x))))),
+    leadFreeCard(f));
+}
+// stageForm is Add a stage, under the list of stages. Closed, it is one
+// button. Open, it asks which stage the new one follows, which member
+// works it, its name and what the member does there. The server gets the
+// name of the stage to follow, not its line in the list.
+function stageForm(f) {
+  const st = f.stages || [], ms = members(), sf = S.sf;
+  if (!st.length) return null;
+  if (!sf) return h('button', { class: 'hv', id: 'sf-open', onclick: () => { S.sf = { after: '', worker: '', name: '', prompt: '' }; focusAfterDraw('sf-after'); }, style: SET_BTN + '; align-self: flex-start' }, 'Add a stage');
+  const after = sf.after || stageParts(st[st.length - 1]).name, worker = sf.worker || (ms[ms.length - 1] || {}).name || '';
+  const close = () => { S.sf = null; S.pick = ''; focusAfterDraw('sf-open'); };
+  const add = async () => {
+    try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/stages', { after, worker, name: sf.name.trim(), prompt: sf.prompt.trim() }); }
+    catch (e) { toast(e.message); return; }
+    S.saved = 'Stage added.'; soon('saved', () => { S.saved = ''; render(); }, 2500); loadFactory(); close();
+  };
+  return h('div', { class: 'sgrp', id: 'sf-form' },
+    setRow({ label: 'Add a stage after', help: 'The new stage comes right after the one you pick.',
+      ctl: setPicker({ id: 'sf-after', value: after, label: 'Add a stage after', width: '260px', right: true, options: st.map((x) => [stageParts(x).name, x]), onPick: (v) => { sf.after = v; } }) }),
+    setRow({ label: 'Worked by',
+      ctl: setPicker({ id: 'sf-worker', value: worker, label: 'Worked by', width: '260px', right: true, options: ms.map((m) => [m.name, m.displayName, memberLook(m).color]), onPick: (v) => { sf.worker = v; } }) }),
+    setRow({ label: 'Name', forId: 'sf-name', help: 'Lower-case letters, digits and dashes.',
+      ctl: h('input', { id: 'sf-name', value: sf.name, oninput: (ev) => { sf.name = ev.target.value; }, placeholder: 'test', spellcheck: 'false', autocomplete: 'off', style: SET_FIELD + '; width: 260px; max-width: 100%; font-family: \'JetBrains Mono\', monospace' }) }),
+    h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px 16px' },
+      h('label', { for: 'sf-prompt', style: 'font-weight: 500' }, 'What the member does in this stage'),
+      h('textarea', { id: 'sf-prompt', rows: '3', value: sf.prompt, oninput: (ev) => { sf.prompt = ev.target.value; }, placeholder: 'Write tests for the change and run them all; report what fails.', style: 'width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px; line-height: 1.45' })),
+    h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 16px' },
+      h('button', { class: 'hv', id: 'sf-cancel', onclick: close, style: SET_BTN }, 'Cancel'),
+      h('button', { class: 'pri', id: 'sf-add', onclick: add, style: 'flex: none; height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-size: 13px; font-weight: 600' }, 'Add stage')));
+}
+// leadFreeCard is "The Lead may do without asking", on How work runs: the
+// Lead can do what you can, and these few ask you first on a card unless
+// you switch them on here.
+function leadFreeCard(f) {
+  const list = f.leadAsk || [];
+  if (!list.length) return null;
+  return setPart('The Lead may do without asking', 'The Lead can do what you can do on the team\'s page. These few ask you first, on a card, even in auto mode. Switch one on to let the Lead do it without asking; you still see each one in the team\'s activity.',
+    h('div', { class: 'sgrp' }, list.map((a) => setRow({ sw: true, label: a.say, help: a.ask,
+      ctl: setSwitch({ id: 'lead-free-' + a.key, on: !!a.free, label: a.say, onSet: (on) => patchConfig({ leadFree: { [a.key]: on } }) }) }))));
 }
 // ignoredList is what the team's folder asks for and rig-roll does not do:
 // settings that were ignored, parts it does not use, and what the import left
@@ -3799,70 +3930,63 @@ function ignoredList(f) {
   const lines = (xs, color) => (xs || []).length ? h('ul', { style: 'margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; color: ' + color }, xs.map((x) => h('li', null, x))) : null;
   const left = f.importLeftOut || [];
   if (!(f.warnings || []).length && !(f.ignored || []).length && !left.length) return null;
-  return h('div', { id: 'cfg-ignored', style: 'flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.5' },
+  return h('div', { id: 'cfg-ignored', style: 'min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; font-size: 13px; line-height: 1.5' },
     lines(f.warnings, '#FBBF24'), lines(f.ignored, '#D5DCE8'),
     left.length ? h('span', { style: 'color: #9AA6BA' }, 'Left out when the folder was imported:') : null, lines(left, '#D5DCE8'));
 }
-function setFactory(f) {
-  // A row with a field (forId) gets a real label: clicking it puts the
-  // cursor in the field, and the field is named by it. top puts the name
-  // beside the first line of a long value.
-  const row = (k, v, forId, top) => h('div', { style: 'display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
-    h(forId ? 'label' : 'span', { for: forId || null, style: 'flex: 0 0 140px; color: #9AA6BA; font-size: 13px; line-height: 1.5' + (top ? '; align-self: flex-start' : '') }, k), v instanceof Node ? v : h('span', { class: 'mono', style: 'flex: 1 1 240px; min-width: 0; font-size: 13px; word-break: break-word' }, v));
-  const input = cfgInput;
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-    h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
-      row('Name', input('cfg-name', f.name || '', 'cfgName'), 'cfg-name'),
-      row('Address', f.address || ''),
-      row('Project folder', f.project || ''),
-      row('Works in', f.git ? (f.work + ' (a git worktree; each task gets its own branch)') : f.project + ' itself: it is not a git repository, so there is no branch to review and no merge card.'),
-      row('State folder', f.stateDir || ''),
-      row('Template', f.template || ''),
-      row('Blueprint', (f.stages || []).join(' → ')),
-      row('Members', members().map((m) => m.name).join(', ')),
-      row('Check command', input('cfg-check', f.check || '', 'cfgCheck', 'go test ./... && go vet ./...'), 'cfg-check'),
-      row('', 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.'),
-      limitFields(f).map((x) => [row(x[1], x[2], x[0]), row('', x[3])]),
-      row('Tasks started at once', input('cfg-atonce', f.tasksAtOnce ? String(f.tasksAtOnce) : '', 'cfgAtOnce', 'rig-roll decides'), 'cfg-atonce'),
-      row('', 'A whole number, 1 or more. Empty means rig-roll decides, from the highest number of copies of the members that build. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : ' This folder has no git, so it is always one.')),
-      row('', 'The Scaling switch, the team cap and the idle stop are in Settings, Scaling. Each seat\'s copies are in Settings, Members.'),
-      row('Auto mode', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-auto', checked: !!f.auto, onchange: (ev) => patchConfig({ auto: ev.target.checked }) }), 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck)')),
-      row('Small route', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-route', checked: !!f.route, onchange: (ev) => patchConfig({ route: ev.target.checked }) }), 'The Lead may send small work straight to the builder and the check')),
-      row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000', { label: 'Fresh start at (tokens)', min: '0', buttons: false }), 'cfg-handover'),
-      row('Sessions', 'Working members start a new Pi session for each task; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. The Lead, or a member in its own chat, that ends a turn past the limit starts fresh by itself while idle, so its next turn starts at once. Below that, Pi summarises older messages on its own when the context is nearly full.'),
-      row('Retro after', input('cfg-retro', String(f.retroEvery === undefined ? 20 : f.retroEvery), 'cfgRetro', '20', { label: 'Retro after (merged tasks)', min: '0' }), 'cfg-retro'),
-      row('', 'Merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Analytics page asks for one at any time.'),
-      row('Agent runner', 'pi --mode rpc'),
-      ignoredList(f) ? row('Ignored', ignoredList(f), null, true) : null),
-    leadFreeCard(f),
-    stageForm(f),
-    card(h('span', { style: 'font-weight: 600' }, 'Export'),
-      h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Write this factory\'s definition to a new folder as an Open Factory Spec folder.'),
-      h('div', { style: 'display: flex; gap: 8px' },
-        h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, placeholder: '~/factories/' + (S.fid || 'factory'), style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
-        h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/export', { dir: S.exportDir }); S.saved = 'Exported.'; S.exportDir = ''; soon('saved', () => { S.saved = ''; render(); }, 3000); render(); } catch (e) { toast(e.message); } }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Export'))),
+// setDefinition is Settings → Definition: what the factory is. Its name,
+// what was set when it was launched, what its folder asks for in vain,
+// Export, Update the team's definition, and Remove factory last.
+function setDefinition(f) {
+  const fact = (k, v, mono) => h('div', { class: 'dfact' }, h('span', { style: SET_HELP }, k), h('span', { class: mono ? 'mono' : null, style: 'min-width: 0; font-size: 13px; overflow-wrap: anywhere' }, v));
+  const ign = ignoredList(f);
+  const exportNow = async () => {
+    try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/export', { dir: S.exportDir }); }
+    catch (e) { toast(e.message); return; }
+    S.saved = 'Exported.'; S.exportDir = ''; soon('saved', () => { S.saved = ''; render(); }, 3000); render();
+  };
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 24px' },
+    h('div', { class: 'sgrp' },
+      setRow({ label: 'Name', forId: 'cfg-name', ctl: cfgText({ id: 'cfg-name', key: 'cfgName', saved: f.name || '', patch: (v) => ({ name: v }) }) })),
+    setPart('Set when the factory was launched', '',
+      h('div', { class: 'sgrp', id: 'def-facts' },
+        fact('Address', f.address || '', true),
+        fact('Project folder', f.project || '', true),
+        fact('Works in', f.git ? [h('span', { class: 'mono' }, f.work), ' (a git worktree; each task gets its own branch)'] : [h('span', { class: 'mono' }, f.project), ' itself: it is not a git repository, so there is no branch to review and no merge card.']),
+        fact('State folder', f.stateDir || '', true),
+        f.template ? fact('Template', f.template) : null,
+        fact('Members', members().map((m) => m.displayName).join(', ')),
+        fact('Agent runner', 'pi --mode rpc', true))),
+    ign ? setPart('Ignored', 'What the team\'s folder asks for and rig-roll does not do.', h('div', { class: 'sgrp' }, ign)) : null,
+    setPart('Export', 'Write this factory\'s definition to a new folder as an Open Factory Spec folder.',
+      h('div', { class: 'sgrp' },
+        setRow({ label: 'New folder', forId: 'cfg-export',
+          ctl: [h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') exportNow(); }, placeholder: '~/factories/' + (S.fid || 'factory'), spellcheck: 'false', autocomplete: 'off', style: SET_FIELD + '; width: 320px; max-width: 100%; font-family: \'JetBrains Mono\', monospace' }),
+            h('button', { class: 'hv', id: 'cfg-export-go', onclick: exportNow, style: SET_BTN }, 'Export')] }))),
     defCard(f),
-    card(h('span', { style: 'font-weight: 600' }, 'Remove this factory'),
-      h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Stops the team and takes it off the hub. You choose whether its files stay, so that it can come back, or are deleted too.'),
-      h('button', { class: 'no', id: 'cfg-remove', onclick: () => openRemove({ id: S.fid, name: f.name, project: f.project }, 'cfg-remove'), style: 'align-self: flex-start; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-size: 13px; font-weight: 500' }, 'Remove factory…')));
+    h('div', { class: 'sgrp' },
+      setRow({ label: 'Remove this factory', help: 'Stops the team and takes it off the hub. You choose whether its files stay, so that it can come back, or are deleted too.',
+        ctl: h('button', { class: 'no', id: 'cfg-remove', onclick: () => openRemove({ id: S.fid, name: f.name, project: f.project }, 'cfg-remove'), style: 'flex: none; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-size: 13px; font-weight: 500' }, 'Remove factory…') })));
 }
-// defCard is "Update the team's definition": bring the team's live
-// definition up to date from the folder it came from. It shows what would
-// change first; Update is offered only for the preview on screen. The
-// server's text goes in as text.
+// defCard is "Update the team's definition", on Definition: bring the
+// team's live definition up to date from the folder it came from. It shows
+// what would change first; Update is offered only for the preview on
+// screen. The server's text goes in as text.
 function defCard(f) {
   const d = S.def && S.def.fid === S.fid ? S.def : (S.def = { fid: S.fid, dir: f.project ? f.project + '/factory' : '', prompts: false, text: '', shown: false, busy: false });
-  const btn = (label, id, onclick, dis) => h('button', { class: 'hv', id: id, onclick: onclick, disabled: dis || d.busy, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' + (dis || d.busy ? '; opacity: 0.5' : '') }, label);
-  return card(h('span', { style: 'font-weight: 600' }, 'Update the team\'s definition'),
-    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Bring each member\'s worker.md up to date from the folder the team came from, such as factory/ in the project; an older factory.yaml moves to the folder\'s spec version. Your bounds and each member\'s prompt are kept; models, thinking and switched-off tools are not in these files. Members get new tools at their next start; nothing that is working is restarted. The old files are kept, so you can undo it.'),
-    h('div', { style: 'display: flex; gap: 8px' },
-      h('input', { id: 'def-dir', value: d.dir, oninput: (ev) => { d.dir = ev.target.value; d.shown = false; d.text = ''; render(); }, placeholder: 'the project\'s factory/ folder', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' })),
-    h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'def-prompts', checked: d.prompts, onchange: (ev) => { d.prompts = ev.target.checked; d.shown = false; d.text = ''; render(); } }), 'Take the folder\'s prompt text too (replaces each member\'s own)'),
-    h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
-      btn('Show what would change', 'def-preview', () => defDo('preview')),
-      btn('Update', 'def-update', () => defDo('update'), !d.shown || /^Already up to date/.test(d.text)),
-      btn('Undo the last update', 'def-undo', () => defDo('undo'))),
-    d.text ? h('pre', { id: 'def-text', class: 'mono', style: 'margin: 0; white-space: pre-wrap; font-size: 12px; color: #C9D2E0; max-height: 320px; overflow: auto' }, d.text) : null);
+  const btn = (label, id, onclick, dis) => h('button', { class: 'hv', id: id, onclick: onclick, disabled: dis || d.busy, style: SET_BTN + (dis || d.busy ? '; opacity: 0.5' : '') }, label);
+  const stale = () => { d.shown = false; d.text = ''; render(); };
+  return setPart('Update the team\'s definition', 'Bring each member\'s worker.md up to date from the folder the team came from, such as factory/ in the project; an older factory.yaml moves to the folder\'s spec version. Your bounds and each member\'s prompt are kept; models, thinking and switched-off tools are not in these files. Members get new tools at their next start; nothing that is working is restarted. The old files are kept, so you can undo it.',
+    h('div', { class: 'sgrp' },
+      setRow({ label: 'Source folder', forId: 'def-dir',
+        ctl: h('input', { id: 'def-dir', value: d.dir, oninput: (ev) => { d.dir = ev.target.value; stale(); }, placeholder: 'the project\'s factory/ folder', spellcheck: 'false', autocomplete: 'off', style: SET_FIELD + '; width: 320px; max-width: 100%; font-family: \'JetBrains Mono\', monospace' }) }),
+      setRow({ sw: true, label: 'Take the folder\'s prompt text too', help: 'It replaces each member\'s own prompt.',
+        ctl: setSwitch({ id: 'def-prompts', on: d.prompts, label: 'Take the folder\'s prompt text too', onSet: (on) => { d.prompts = on; stale(); } }) }),
+      h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 16px' },
+        btn('Show what would change', 'def-preview', () => defDo('preview')),
+        btn('Update', 'def-update', () => defDo('update'), !d.shown || /^Already up to date/.test(d.text)),
+        btn('Undo the last update', 'def-undo', () => defDo('undo'))),
+      d.text ? h('pre', { id: 'def-text', class: 'mono', style: 'margin: 0; padding: 12px 16px; white-space: pre-wrap; font-size: 12px; color: #C9D2E0; max-height: 320px; overflow: auto' }, d.text) : null));
 }
 async function defDo(what) {
   const d = S.def;
@@ -3875,42 +3999,6 @@ async function defDo(what) {
     d.text = e.message; d.shown = false;
   }
   d.busy = false; render();
-}
-// leadFreeCard is "The Lead may do without asking": the Lead can do what you
-// can on this page, and these few ask you first on a card unless you tick
-// them here.
-function leadFreeCard(f) {
-  const list = f.leadAsk || [];
-  if (!list.length) return null;
-  return card(h('span', { style: 'font-weight: 600' }, 'The Lead may do without asking'),
-    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'The Lead can do what you can do on this page. These few ask you first, on a card, even in auto mode. Tick one to let the Lead do it without asking; you still see each one in the team\'s activity.'),
-    h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, list.map((a) =>
-      h('label', { style: 'display: flex; gap: 8px; align-items: flex-start; font-size: 13px' },
-        h('input', { type: 'checkbox', id: 'lead-free-' + a.key, checked: !!a.free, onchange: (ev) => patchConfig({ leadFree: { [a.key]: ev.target.checked } }) }),
-        h('span', null, a.say, h('span', { style: 'color: #9AA6BA' }, ' ' + a.ask))))));
-}
-function stageForm(f) {
-  const st = f.stages || [], ms = members();
-  if (!st.length) return null;
-  const sf = S.sf || (S.sf = { after: '', worker: '', name: '', prompt: '' });
-  const after = sf.after || st[st.length - 1];
-  const worker = sf.worker || (ms[ms.length - 1] || {}).name || '';
-  const sel = 'height: 36px; box-sizing: border-box; padding: 0 8px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17';
-  return card(h('span', { style: 'font-weight: 600' }, 'Add a stage'),
-    h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Put a member into the order every task runs through. The new stage comes right after the one you pick.'),
-    h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap; align-items: center' },
-      h('label', { for: 'sf-after', style: 'font-size: 13px; color: #9AA6BA' }, 'After'),
-      h('select', { id: 'sf-after', value: after, onchange: (ev) => { sf.after = ev.target.value; }, style: sel }, st.map((x) => h('option', { value: x, selected: x === after }, x))),
-      h('label', { for: 'sf-worker', style: 'font-size: 13px; color: #9AA6BA' }, 'worked by'),
-      h('select', { id: 'sf-worker', value: worker, onchange: (ev) => { sf.worker = ev.target.value; }, style: sel }, ms.map((m) => h('option', { value: m.name, selected: m.name === worker }, m.displayName))),
-      h('label', { for: 'sf-name', style: 'font-size: 13px; color: #9AA6BA' }, 'named'),
-      h('input', { id: 'sf-name', value: sf.name, oninput: (ev) => { sf.name = ev.target.value; }, placeholder: 'test', style: sel + '; width: 120px; font-family: \'JetBrains Mono\', monospace; font-size: 13px' })),
-    h('label', { for: 'sf-prompt', class: 'sr' }, 'What the member does in this stage'),
-    h('textarea', { id: 'sf-prompt', rows: '2', value: sf.prompt, oninput: (ev) => { sf.prompt = ev.target.value; }, placeholder: 'What the member does in this stage, e.g. Write tests for the change and run them all; report what fails.', style: 'width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; line-height: 1.45' }),
-    h('button', { class: 'hv', onclick: async () => {
-      try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/stages', { after, worker, name: sf.name.trim(), prompt: sf.prompt.trim() }); S.sf = null; S.saved = 'Stage added.'; soon('saved', () => { S.saved = ''; render(); }, 2500); loadFactory(); }
-      catch (e) { toast(e.message); }
-    }, style: 'align-self: flex-start; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add stage'));
 }
 function dur(s) { s = Math.round(s || 0); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm'; }
 // ---------- the Analytics page ----------
@@ -4263,7 +4351,7 @@ function retroRow() {
     h('div', { style: 'flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px' },
       h('span', { style: 'font-weight: 600' }, 'Retro'),
       h('span', { style: 'font-size: 13px; color: #9AA6BA' }, turn ? (turn.running ? 'The Lead is holding a retro now.' : 'A retro waits for the Lead, behind your messages and the tasks.') + ' Its proposals come to you as cards.'
-        : 'The Lead looks at these figures and proposes at most three changes, each on a card for you. ' + (every ? 'It comes after every ' + (every === 1 ? 'merged task' : every + ' merged tasks') + '; ' : 'By itself it is off; ') + 'change that in Factory config.')),
+        : 'The Lead looks at these figures and proposes at most three changes, each on a card for you. ' + (every ? 'It comes after every ' + (every === 1 ? 'merged task' : every + ' merged tasks') + '; ' : 'By itself it is off; ') + 'change that in Settings, How work runs.')),
     h('button', { class: 'hv', id: 'retro-now', disabled: off, onclick: retroNow, style: 'flex: none; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500' + (off ? '; opacity: 0.5' : '') }, 'Retro now'));
 }
 async function retroNow() {

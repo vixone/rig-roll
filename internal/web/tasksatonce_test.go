@@ -1,6 +1,7 @@
 package web
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -48,37 +49,45 @@ func TestTasksStartedAtOnceByRouteAndTool(t *testing.T) {
 	e.activity("tasks started at once: rig-roll decides")
 }
 
-// The field shows the number or stays empty, and Save sends a number, or
-// the text as typed for the server to judge.
+// The field on Scaling shows the number, or stays empty with "auto" in it.
+// A change sends the number, and an emptied field sends "" for rig-roll to
+// decide. The page refuses what is not a whole number from 1 and sends
+// nothing.
 func TestTheTasksStartedAtOnceField(t *testing.T) {
 	src := pageScript(t)
+	scale := fn(t, src, "setScale")
+	call := regexp.MustCompile(`cfgStep\(\{ id: 'cfg-atonce', [^\n]*?tasksAtOnce: n \}\) \}\)`).FindString(scale)
+	if call == "" {
+		t.Fatal("Scaling has no Tasks started at once field")
+	}
 	js := `
-const sent = [], kids = [];
-function h(tag, props, ...k) { const n = { tag, props }; kids.push(n); return n; }
-function patchConfig(p) { sent.push(JSON.stringify(p)); }
-function numOr(n) { return n; }
-const S = {};
-` + fn(t, src, "atOnceOf") + fn(t, src, "cfgInput") + `
-const save = (saved, typed) => {
-  kids.length = 0;
-  cfgInput('cfg-atonce', saved, 'cfgAtOnce', 'rig-roll decides');
-  const field = kids.find((n) => n.tag === 'input'), button = kids.find((n) => n.tag === 'button');
-  if (typed !== null) field.props.oninput({ target: { value: typed } });
-  button.props.onclick();
-  return field.props.value;
+const sent = [], said = [], waits = []; let field = null;
+const S = {}, document = { getElementById: () => null };
+function render() {} function h() { return null; }
+function toast(m) { said.push(m); }
+function soon(key, fn) { if (key.startsWith('step-')) waits.push(fn()); }
+async function patchConfig(p) { sent.push(JSON.stringify(p)); return true; }
+function numField(o) { field = o; return null; }
+` + fn(t, src, "cfgStep") + `
+const type = async (saved, typed) => {
+  const f = { tasksAtOnce: saved }; S.cfgAtOnce = null;
+  ` + call + `;
+  const shown = '[' + field.value + '] ' + field.placeholder;
+  if (typed !== null) { field.onCommit(typed); await Promise.all(waits.splice(0)); }
+  return shown;
 };
-const shown = [save('', '4'), save('4', null), save('4', ' '), save('4', 'two'), save('4', '-1'), save('4', '0')];
-console.log(shown.join(',') + '|' + sent.join(''));
+(async () => {
+  const shown = [];
+  for (const [saved, typed] of [[0, '4'], [4, null], [4, ' '], [4, '4'], [4, 'two'], [4, '-1'], [4, '0'], [4, '1.5']]) shown.push(await type(saved, typed));
+  console.log(shown.slice(0, 2).join(', ') + '|' + sent.join('') + '|' + said.length + ' ' + said[0]);
+})();
 `
-	if got, want := node(t, js), `,4,4,4,4,4|{"tasksAtOnce":4}{"tasksAtOnce":4}{"tasksAtOnce":""}{"tasksAtOnce":"two"}{"tasksAtOnce":"-1"}{"tasksAtOnce":0}`; got != want {
+	if got, want := node(t, js), `[] auto, [4] auto|{"tasksAtOnce":4}{"tasksAtOnce":""}|4 Tasks started at once takes a whole number, 1 or more, or nothing for rig-roll to decide. Kept 4.`; got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
-	for _, want := range []string{
-		"row('Tasks started at once', input('cfg-atonce', f.tasksAtOnce ? String(f.tasksAtOnce) : '', 'cfgAtOnce', 'rig-roll decides'), 'cfg-atonce')",
-		"Empty means rig-roll decides",
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the page lacks %q", want)
+	for _, want := range []string{"label: 'Tasks started at once', forId: 'cfg-atonce'", "Empty means rig-roll decides"} {
+		if !strings.Contains(scale, want) {
+			t.Errorf("Scaling lacks %q", want)
 		}
 	}
 }

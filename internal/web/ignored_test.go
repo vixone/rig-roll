@@ -14,15 +14,16 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
-// ignoredRow draws Settings > Factory config for a state the server gave and
-// returns its Ignored row, "" when there is none.
+// ignoredRow draws Settings > Definition for a state the server gave and
+// returns its Ignored part, "" when there is none.
 func ignoredRow(t *testing.T, state string) string {
 	t.Helper()
 	src := pageScript(t)
-	out := node(t, escJS+fn(t, src, "ignoredList")+fn(t, src, "setFactory")+`
-const Node = Tag, S = {}, f = `+state+`;
-const none = () => null, members = () => f.members, limitFields = () => [], cfgInput = none, leadFreeCard = none, stageForm = none, defCard = none, card = none;
-const page = String(setFactory(f)), at = page.indexOf('>Ignored<');
+	out := node(t, escJS+fn(t, src, "ignoredList")+fn(t, src, "setHead")+fn(t, src, "setPart")+fn(t, src, "setRow")+fn(t, src, "setDefinition")+`
+const Node = Tag, S = { exportDir: '' }, f = `+state+`;
+const SET_HELP = '', SET_BTN = '', SET_FIELD = '';
+const none = () => null, members = () => f.members, cfgText = none, defCard = none, openRemove = none;
+const page = String(setDefinition(f)), at = page.indexOf('>Ignored<');
 console.log(at < 0 ? '' : page.slice(at).replace(/\n/g, ' '));
 `)
 	return strings.TrimSpace(out)

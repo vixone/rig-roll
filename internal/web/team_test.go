@@ -387,7 +387,7 @@ func TestScaleRoleIsForTheLeadWithinHighest(t *testing.T) {
 	}
 }
 
-// The three scaling fields of Factory config are patched and read back on
+// The three scaling fields of the factory's config are patched and read back on
 // the factory, and bad values are refused in plain words.
 func TestScalingConfigRoundTrips(t *testing.T) {
 	e := start(t)
