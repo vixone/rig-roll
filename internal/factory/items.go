@@ -1490,6 +1490,9 @@ type Summary struct {
 	Fallbacks []FallbackInfo `json:"fallbacks"`
 	// RetroEvery is how many merged tasks a retro comes after; 0 is off.
 	RetroEvery int `json:"retroEvery"`
+	// TasksAtOnce is the owner's limit on tasks started at once; 0 means
+	// it is empty and rig-roll decides.
+	TasksAtOnce int `json:"tasksAtOnce"`
 	// Removed are the seats taken out of the team that can be put back
 	// (putback.go), for Settings > Members.
 	Removed []RemovedSeat `json:"removed,omitempty"`
@@ -1553,6 +1556,9 @@ func (f *Factory) Summary() Summary {
 	c := f.st.Config
 	s.TeamCap, s.IdleMinutes, s.SlowAtPercent = c.teamCap(), c.idleWait().Minutes(), c.slowAt()
 	s.RetroEvery = c.retroEvery()
+	if c.TasksAtOnce != nil {
+		s.TasksAtOnce = *c.TasksAtOnce
+	}
 	s.HeldLine, s.HeldItem = f.heldLine()
 	s.Scaling = f.scalingSign()
 	s.Removed = f.removedSeats()
