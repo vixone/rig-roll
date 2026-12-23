@@ -349,3 +349,32 @@ func TestTheSignSaysAutoModeSetTheRebuild(t *testing.T) {
 	wait(t, "the self-update dropped", func() bool { return e.srv.pendingRebuild() == nil && !e.hub.Draining() })
 	never(t, "built after auto mode went off", 300*time.Millisecond, func() bool { return u.count() > 0 })
 }
+
+// A self-update holds the teams for SelfUpdateWait at most. A stage that
+// runs on keeps its turn: the rebuild gives way, the line goes on, and
+// auto mode sets the next one SelfUpdateGap later.
+func TestASelfUpdateGivesWayToAStageThatRunsOn(t *testing.T) {
+	u := &fakeUpdater{newer: 1, head: "first-merge"}
+	e, c := startAuto(t, u, pitest.Rule{Match: "slow", Reply: "ok", DelayMs: 5000})
+	e.hub.Factory("other").SayWith("builder", "slow", "", nil, false)
+	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
+	setAuto(t, e, "self", true)
+	wait(t, "the self-update set", func() bool { return e.srv.pendingRebuild() != nil && e.hub.Draining() })
+
+	c.add(SelfUpdateWait - time.Second)
+	never(t, "the rebuild gave way before its time", 300*time.Millisecond, func() bool { return e.srv.pendingRebuild() == nil })
+	c.add(time.Second)
+	wait(t, "the rebuild to give way", func() bool { return e.srv.pendingRebuild() == nil && !e.hub.Draining() })
+	if u.count() != 0 {
+		t.Fatal("it built instead of giving way")
+	}
+
+	// The gap to the next one counts from here.
+	c.add(SelfUpdateGap - time.Minute)
+	never(t, "a self-update was set again inside the gap", 300*time.Millisecond, func() bool { return e.srv.pendingRebuild() != nil })
+	if len(e.hub.Busy()) == 0 {
+		t.Fatal("the stage ended, so the test showed nothing about the gap")
+	}
+	c.add(time.Minute)
+	wait(t, "the next self-update", func() bool { return e.srv.pendingRebuild() != nil })
+}

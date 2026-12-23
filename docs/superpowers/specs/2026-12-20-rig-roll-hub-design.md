@@ -1510,7 +1510,11 @@ on the mission.
   `hub_rebuild` (the drain, then the wait for every team to be idle): at
   once when no stage, check or merge runs or waits in any team; while
   teams work, only once no check or merge runs or waits, and at most one
-  in 30 minutes (`SelfUpdateGap`). Any waiting rebuild, the Lead's too,
+  in 30 minutes (`SelfUpdateGap`). A self-update holds the teams for 10
+  minutes at most (`SelfUpdateWait`): if a stage still runs then, it
+  gives way, the drain ends, and the next one is set `SelfUpdateGap`
+  later, or at once when every team is quiet. A rebuild the Lead set waits
+  as long as it takes. Any waiting rebuild, the Lead's too,
   starts only when no check and no merge runs in any team; success is one
   line in the team's activity, and a failed build is told to the Lead
   once and not tried again for the same head.

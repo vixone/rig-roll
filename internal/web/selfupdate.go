@@ -13,10 +13,21 @@ import "time"
 // waits to run, and at most one self-update in SelfUpdateGap, so the drain
 // does not hold the Builders after every merge. A rebuild already set or
 // building is left alone, and a head whose build failed is not tried again.
+//
+// How long it holds the teams: SelfUpdateWait at most. A stage can run for
+// an hour, and while the drain is on no other stage starts in any team. A
+// self-update that still waits after SelfUpdateWait gives way: the drain
+// ends, the line goes on, and the next one is set SelfUpdateGap later, or
+// at once when every team is quiet. A rebuild the Lead set waits as long as
+// it takes; the Lead can cancel it.
 
 // SelfUpdateGap is the least time between two self-updates while the
 // teams work.
 const SelfUpdateGap = 30 * time.Minute
+
+// SelfUpdateWait is how long a self-update may hold the teams while a
+// stage still runs.
+const SelfUpdateWait = 10 * time.Minute
 
 // selfBy names auto mode where the page names the Lead who set a rebuild.
 const selfBy = "auto mode"
@@ -111,4 +122,15 @@ func (s *Server) cancelled(p *pendingRebuild) {
 	s.rmu.Lock()
 	s.skipHead = head
 	s.rmu.Unlock()
+}
+
+// giveWay ends a self-update that has held the teams for SelfUpdateWait
+// while a stage still runs. The gap to the next one counts from now.
+func (s *Server) giveWay(p *pendingRebuild) {
+	if !s.dropPending(p) {
+		return
+	}
+	s.Hub.SaveSelfUpdate(s.now())
+	s.Hub.SetDrain(false)
+	s.Hub.Notify()
 }
