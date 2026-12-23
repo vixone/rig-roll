@@ -1206,7 +1206,7 @@ func TestTheLeadsTabHasNoMailbox(t *testing.T) {
 	}
 	js := wrapJS + fn(t, src, "listPane") + fn(t, src, "lineTag") + `
 const item = { id: 'T-9', title: 'A task', summary: 'short', state: 'open' };
-const shownItems = () => [item], curOpenId = () => '', slOf = () => ['Open', '#fff', '#000'];
+const shownItems = () => [item], listFilter = () => 'all', curOpenId = () => '', slOf = () => ['Open', '#fff', '#000'];
 const newConversation = () => {}, pickItem = () => {};
 const S = { filter: 'all', fac: { leadQueue: [] } };
 const queues = [[], [

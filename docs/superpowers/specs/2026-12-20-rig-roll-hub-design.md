@@ -408,7 +408,10 @@ while nothing has started, stopped to backlog (the branch is kept and the
 task goes on from it later; refused while a member's turn is still ending)
 and backlog to done (closed, nothing merged). Every other move, Continue,
 Reopen and a move in line are refused in plain words. Its title and text
-can be edited at any time.
+can be edited at any time. The pills above the Lead's task list are All,
+Open, Waiting, Backlog and Done (T-163): Backlog shows only the tasks kept
+here, All shows them among the rest, and Open leaves them out. The other
+members' lists hold no Backlog tasks and have no Backlog pill.
 
 **Needs (T-152, build L4; `internal/factory/needs.go`).** A task can name the
 tasks it needs (`Item.Needs`): `needs` in `task_create`, `task_edit` and
@@ -552,6 +555,16 @@ order).
   pile up in front of a later seat. The old rule, where every open task
   counted, kept Builders idle (Dec 22: three of four idle, five tasks in
   line). Without git every open task counts, as tasks share one folder.
+- **[default]** The owner may set that number (T-154): "Tasks started at
+  once" in Settings, Factory config (`Config.TasksAtOnce`), or the Lead with
+  `team_settings`. Empty, the default, is the limit seat's highest as above.
+  A number replaces it, lower or higher; the members' highest numbers, the
+  rule for later seats and what counts as started stay the same, and
+  without git it stays one. It applies at once. Lowering it stops nothing:
+  started tasks go on, and new ones wait until the count is under it. Such
+  a task says "Queued: 3 tasks are ahead of it, and "Tasks started at once"
+  is set to 2 in Settings. It starts when a place is free." The Scaling list
+  does not blame a member's highest for it.
 - When a run ends with commits on its branch, rig-roll itself raises a
   decision card: "Merge `<branch>` into `<current branch>`?" with the commit
   count and changed files. Yes: rig-roll merges in the owner's checkout.
@@ -865,7 +878,7 @@ under an open task.
 | `POST /api/f/{id}/items/{item}/state` | `{state: "done"|"open"}` |
 | `GET /api/models` | From `get_available_models`, cached for the life of the server; refreshed on request |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
-| `PATCH /api/f/{id}/config` | Name, handover limit, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery` |
+| `PATCH /api/f/{id}/config` | Name, handover limit, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery`; `tasksAtOnce` (a whole number, 1 or more; `""` or `"auto"`: rig-roll decides) |
 | `POST /api/f/{id}/retro` | Retro now: the Lead's next retro at once (8.10); 409 while one is with the Lead |
 | `GET /api/f/{id}/scale` | The Team size list: roles with copies, bounds, pins and waiting work; holds; changes newest first |
 | `PUT /api/f/{id}/roles/{role}/scale` | `{pin: n|null, anyway, why}` or `{lowest, highest}`. A pin past highest without `anyway` answers 400 with `confirm`, the question the page asks |

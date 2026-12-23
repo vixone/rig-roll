@@ -355,13 +355,19 @@ func (f *Factory) Items() []*ItemSummary {
 }
 
 // changedAfter says whether a comes before b as the task changed last: the
-// newest Updated, then the newest Created, then the highest number. Times
-// are whole seconds, so ties are common, and a pick from the items map
-// without this order differs from call to call.
+// newest Updated, then newerItem's order.
 func changedAfter(a, b *Item) bool {
 	if a.Updated != b.Updated {
 		return a.Updated > b.Updated
 	}
+	return newerItem(a, b)
+}
+
+// newerItem is the order for two items with the same time: the newest
+// Created, then the highest number, then the id. Times are whole seconds,
+// so ties are common, and a pick or sort from the items map without this
+// order differs from call to call.
+func newerItem(a, b *Item) bool {
 	if a.Created != b.Created {
 		return a.Created > b.Created
 	}
@@ -1503,6 +1509,9 @@ type Summary struct {
 	Fallbacks []FallbackInfo `json:"fallbacks"`
 	// RetroEvery is how many merged tasks a retro comes after; 0 is off.
 	RetroEvery int `json:"retroEvery"`
+	// TasksAtOnce is the owner's limit on tasks started at once; 0 means
+	// it is empty and rig-roll decides.
+	TasksAtOnce int `json:"tasksAtOnce"`
 	// Removed are the seats taken out of the team that can be put back
 	// (putback.go), for Settings > Members.
 	Removed []RemovedSeat `json:"removed,omitempty"`
@@ -1566,6 +1575,9 @@ func (f *Factory) Summary() Summary {
 	c := f.st.Config
 	s.TeamCap, s.IdleMinutes, s.SlowAtPercent = c.teamCap(), c.idleWait().Minutes(), c.slowAt()
 	s.RetroEvery = c.retroEvery()
+	if c.TasksAtOnce != nil {
+		s.TasksAtOnce = *c.TasksAtOnce
+	}
 	s.HeldLine, s.HeldItem = f.heldLine()
 	s.Scaling = f.scalingSign()
 	s.Removed = f.removedSeats()

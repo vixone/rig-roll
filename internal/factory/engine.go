@@ -249,6 +249,9 @@ func (f *Factory) nextRunnable() string {
 	}
 	_, _, held := f.newTaskHold(0)
 	room := !held
+	if held && f.st.Config.TasksAtOnce != nil {
+		f.freshenLine() // say the limit, and how many are ahead now
+	}
 	for _, begun := range []bool{true, false} {
 		if !begun && !room {
 			return ""

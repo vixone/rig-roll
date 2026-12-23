@@ -84,17 +84,28 @@ type ResultRow struct {
 	Result *Result `json:"result"`
 }
 
-// Results lists the records of finished conversations, newest first.
+// Results lists the records of finished conversations, newest first; those
+// that ended in the same second go in newerItem's order.
 func (f *Factory) Results() []ResultRow {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	rows := []ResultRow{}
+	var ended []*Item
 	for _, it := range f.items {
 		if it.Kind == "conversation" && it.Result != nil {
-			rows = append(rows, ResultRow{ID: it.ID, Title: it.Title, Result: it.Result})
+			ended = append(ended, it)
 		}
 	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].Result.Ended > rows[j].Result.Ended })
+	sort.Slice(ended, func(i, j int) bool {
+		a, b := ended[i], ended[j]
+		if a.Result.Ended != b.Result.Ended {
+			return a.Result.Ended > b.Result.Ended
+		}
+		return newerItem(a, b)
+	})
+	rows := make([]ResultRow, len(ended))
+	for i, it := range ended {
+		rows[i] = ResultRow{ID: it.ID, Title: it.Title, Result: it.Result}
+	}
 	return rows
 }
 
