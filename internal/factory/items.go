@@ -209,6 +209,8 @@ type ItemSummary struct {
 	// line and nothing will run it.
 	Ended string `json:"ended,omitempty"`
 	Stuck bool   `json:"stuck,omitempty"`
+	// AtWork is who works on the task now (atwork.go).
+	AtWork *AtWork `json:"atWork,omitempty"`
 	// Needs are the tasks an unfinished task needs, each with where it is.
 	Needs []Need `json:"needs,omitempty"`
 	// Archived says it is in items/archive/ and can only be read.

@@ -483,6 +483,22 @@ pill stays if it holds that task, else the list goes to Open. A member's tab ope
 the first task in Open, or with none the newest one; if Open is then empty,
 the list says "Nothing open" and names All.
 
+**A task's tag (T-174; `internal/factory/atwork.go`).** The tag of an open
+task, in the list and at the top of the open task, says who works on it now:
+"Checking", then "Checking · 2 min", while rig-roll runs its check (before the
+review, before the merge card, or run again; counted from when that check's
+command began, and going up on the open page); the copy and its stage
+("Builder · build", "Builder-2 · build" when the seat runs several copies)
+while a member works; "Lead" during a turn of the Lead; "Merging" during the
+merge. With nobody at work it reads Open, next to the small tag that says what
+it waits for. Waiting on you, Waiting on the Lead, Not in line, Backlog and how
+a finished task ended come first. One case goes before the waiting tags: a
+check run again while the merge card is the task's only open card reads
+Checking; the task keeps its place in the list and its pill. The server says
+who is at work (`ItemSummary.atWork`), the page only draws it, and the Board's
+card names the same one (rig-roll for a check or a merge). A long tag is cut
+with … and the task's id stays on the row.
+
 **An idle team takes from the Backlog (T-164;
 `internal/factory/backlogturn.go`).** In auto mode the team never stands idle
 while the Backlog holds work the Lead has not judged.

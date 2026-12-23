@@ -121,6 +121,12 @@ func (f *Factory) boardOwner(it *Item) (string, string) {
 	if it.Lane == LaneBacklog {
 		return laneActs[LaneBacklog], ""
 	}
+	if a := f.atWorkOf(it); a != nil { // the same name as the task's tag
+		if a.role == "" {
+			return "rig-roll", ""
+		}
+		return a.Name, a.role
+	}
 	o := f.ownerOf(it, it.Lane)
 	switch o {
 	case "":

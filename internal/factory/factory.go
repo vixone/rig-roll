@@ -376,6 +376,7 @@ type Factory struct {
 	// Guarded by mu.
 	ending      map[string]string
 	checkStop   map[string]func()
+	underCheck  map[string]*checkRun // by task (atwork.go)
 	laneRefused []MoveLine
 }
 
