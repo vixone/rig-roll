@@ -1,6 +1,6 @@
 # Analytics: a page for what the team spends and what each seat carries
 
-Date: 2026-12-23 · Status: design, waiting for the owner's approval · Mission: mission-vuhq (.130, .131)
+Date: 2026-12-23 · Status: approved by the owner on 2026-12-23 (mock v4); all three slices built on branch `analytics-design` · Mission: mission-vuhq (.130, .131)
 
 The agreed behaviour is in the mock, `docs/mockup/analytics.html` (open it
 in a browser; version 4). It works: the figures are the team's own of
@@ -138,7 +138,8 @@ for every model).
   colour and number of copies. Any seat is one click away from anywhere
   on the page.
 - A hotkey in the style of the others, shown on Notifications and
-  hotkeys. The builder picks a free key.
+  hotkeys: A opens Analytics or goes back to Tasks. On the page, 1 to 9
+  pick the seat and 0 the team.
 - The Settings window loses the `flow` page. Everything that says "on the
   Flow page" (the retro's messages, the Factory config help text, the
   Lead's prompt) says "on the Analytics page".
@@ -249,7 +250,7 @@ request, and pointing at the item marks its bar in the chart.
 
 ## 6. The parts behind it
 
-### 6.1 The usage index (`internal/factory/usage.go`, new)
+### 6.1 The usage index (`internal/usage`, new; the team's figures in `internal/factory/usage.go`)
 
 - For each session file a summary: session id, seat, task, start
   and end, model, and per request the time, the four token counts and
@@ -318,11 +319,12 @@ All read only, behind the same Host, Origin and token checks as
 |---|---|
 | `GET /api/f/{id}/analytics?period=` | the team view: the Flow figures as today, plus days, seats, tasks, tools, and how far the index has read |
 | `GET /api/f/{id}/analytics/seats/{seat}` | the seat's conversations for the picker |
-| `GET /api/f/{id}/analytics/conv/{session}` | one conversation: its requests with size by category, and the categories with their items (name, size, id; no text) at `?at=<request>` or now |
+| `GET /api/f/{id}/analytics/conv/{session}` | one conversation: its requests with size by category, and every item (name, size, id, the request it came in with and the first it was gone from; no text). The page works out what a request held |
 | `GET /api/f/{id}/analytics/conv/{session}/item/{item}` | one item's full text |
 | `GET /api/f/{id}/analytics/conv/{session}/find?q=` | the ids of the items whose name or text holds the words |
 
-`/api/f/{id}/flow` stays until the page no longer calls it, then goes.
+`/api/f/{id}/flow` is gone: the team view's answer carries the Flow
+figures. `?day=2026-12-23` instead of a period gives one day by the hour.
 The session id in a route is checked against the files in the factory's
 own `sessions` folder; nothing outside it can be read.
 
@@ -379,6 +381,12 @@ takes the other's change to the Settings list into account.
   Results changes to match.
 - Every resend of the prompt is listed, not only the latest.
 - Past conversations do not say which copy ran them.
+- A task whose conversation files are gone keeps the cost stored with it;
+  a team with no file that has a cost (a test team) keeps all stored costs.
+- The seats keep the colours they have everywhere on the page, not the
+  mock's.
+- The Costliest tasks list opens the task, as the spec says; the mock
+  opened its conversation.
 
 ## For the decisions log:
 

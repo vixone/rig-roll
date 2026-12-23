@@ -22,7 +22,7 @@ func viewsJS(t *testing.T, src string) string {
 	if v == "" {
 		t.Fatal("the page has no VIEWS")
 	}
-	return v + "\n" + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "viewSwitch") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "curOpenId")
+	return v + "\n" + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "viewSwitch") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "an") + fn(t, src, "curOpenId")
 }
 
 // The switch beside the team's name has the words Tasks, Board, Chat and
@@ -70,9 +70,15 @@ const out = [];
 for (const q of ['?m=lead&view=chat', '?m=lead&open=T-3', '?view=nope', '?view=chat', '?view=board', '?view=analytics']) {
   location.search = q; readAddress(); out.push(S.view + ':' + S.mode);
 }
+// Analytics keeps the seat, its conversation and the request in the address;
+// a request without a conversation, or a conversation without a seat, is dropped.
+for (const q of ['?m=lead&view=analytics&seat=builder&conv=team-builder-T-7&req=12', '?m=lead&view=analytics&seat=builder', '?m=lead&view=analytics&conv=x&req=3', '?m=lead&view=analytics']) {
+  location.search = q; readAddress(); const A = S.an; out.push([A.seat, A.conv, A.req].join('/') + '>' + address().replace(/^.*view=analytics/, ''));
+}
+location.search = '?m=lead&view=chat&seat=builder'; readAddress(); out.push(address());
 console.log(out.join(' '));
 `
-	if got := node(t, js); got != "factory:chat factory:tasks factory:tasks factory:chat factory:board factory:analytics" {
+	if got := node(t, js); got != "factory:chat factory:tasks factory:tasks factory:chat factory:board factory:analytics builder/team-builder-T-7/11>&seat=builder&conv=team-builder-T-7&req=12 builder//>&seat=builder //> //> /f/team?m=lead&open=T-3&view=chat" {
 		t.Fatalf("views read from the address: %s", got)
 	}
 }
