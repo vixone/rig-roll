@@ -668,7 +668,8 @@ async function loadFactory() { if (!S.app) loadApp();
     const o = S.open[S.m];
     if (o && !S.items[o]) loadItem(o);
     if (S.settings === 'scale' || S.settings === 'members') loadScale();
-    if (S.mode === 'board') loadBoard();
+    // The member's row takes its task's lane and time from the board.
+    if (S.mode === 'board' || f.members.some((x) => (x.copies || []).some((c) => c.task))) loadBoard();
     render();
   } catch (e) {
     if (S.rm && S.rm.busy) return; // it is being removed here: the window says how that goes
@@ -775,7 +776,7 @@ function readAddress() {
   if (mm) {
     S.view = 'factory'; const fid = decodeURIComponent(mm[1]);
     const other = fid !== S.fid;
-    if (other) { S.fac = null; S.items = {}; S.open = {}; }
+    if (other) { S.fac = null; S.board = null; S.items = {}; S.open = {}; }
     const open = q.get('open') || '';
     if (other || (!open && (q.get('m') || S.m) !== S.m)) S.filter = '';
     S.reveal = open;
@@ -810,7 +811,7 @@ function enter() {
 }
 function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
-  if (id !== S.fid) { S.fac = null; S.items = {}; S.open = {}; S.m = ''; S.an = null; S.filter = ''; if (S.modal === 'skill') { S.sk = null; S.modal = null; } }
+  if (id !== S.fid) { S.fac = null; S.board = null; S.items = {}; S.open = {}; S.m = ''; S.an = null; S.filter = ''; if (S.modal === 'skill') { S.sk = null; S.modal = null; } }
   S.view = 'factory'; S.fid = id; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; if (!open) S.filter = ''; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows all three
   // columns, so its card can be answered; a factory alone keeps the layout.
@@ -1813,7 +1814,7 @@ function factoryGone(f) {
 function leaveFactory() {
   if (S.modal === 'skill') { S.sk = null; S.modal = null; }
   S.view = 'home'; S.switcher = false; S.settings = null; S.def = null;
-  S.fid = ''; S.m = ''; S.fac = null; S.items = {}; S.open = {};
+  S.fid = ''; S.m = ''; S.fac = null; S.board = null; S.items = {}; S.open = {};
   syncAddress(); enter();
 }
 // openRemove opens the one confirm window, from a card or from Factory
@@ -2020,8 +2021,13 @@ function viewFactory() {
 // before it sends it again with sure.
 const BOARD_SHOWN = 30; // the cards an opened Done or Stopped draws, newest first
 async function loadBoard() {
-  if (!S.fid) return;
-  try { S.board = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/board'); render(); } catch (e) { toast(e.message); }
+  const fid = S.fid;
+  if (!fid) return;
+  try {
+    const board = await api('GET', '/api/f/' + encodeURIComponent(fid) + '/board');
+    if (S.fid !== fid) return; // another team's by now: its task ids are not ours
+    S.board = board; render();
+  } catch (e) { toast(e.message); }
 }
 // ageText is how long a card has been in its lane.
 function ageText(since, now) {
@@ -2213,8 +2219,10 @@ function boardLanes(cols, now) {
     .concat([h('p', { id: 'board-empty', role: 'status', style: 'flex: 1 1 auto; margin: auto; padding: 24px; text-align: center; color: #9AA6BA; line-height: 1.5' }, line)],
       rails.filter((c) => !left(c)).map((c) => boardLane(c, now)));
 }
-// panelTask is the board's task whose panel is open, or null.
-function panelTask() { return ((S.board && S.board.tasks) || []).find((t) => t.id === S.boardOpen) || null; }
+// boardTask is the board's task of this id, panelTask the one whose panel is
+// open; or null.
+function boardTask(id) { return ((S.board && S.board.tasks) || []).find((t) => t.id === id) || null; }
+function panelTask() { return boardTask(S.boardOpen); }
 // panelCopy is the copy of a member that is on a task, or null.
 function panelCopy(mem, id) { return (mem.copies || []).find((c) => c.task === id) || null; }
 // panelModel is a model's short name for the panel: no provider, no
@@ -2226,31 +2234,41 @@ function chatCopy(mem) {
   const cs = mem.copies || [];
   return cs.length === 1 ? cs[0] : cs.find((c) => c.name === S.copySel[mem.name]) || null;
 }
-// chatState is what that copy (or the member) does now, for its row: the
-// task and stage, else working, idle or ended.
-function chatState(mem, cp) {
-  if (cp && cp.task) return cp.task + (cp.stage ? ' ' + cp.stage : '');
+// taskState is where a task is and for how long: "build · 1 h".
+function taskState(t, now) {
+  const age = ageText(t.since, now).replace(/ here$/, '').replace(/^just now$/, 'now');
+  return laneWord(t.lane).toLowerCase() + (age ? ' · ' + age : '');
+}
+// chatState is what that copy (or the member) does now, for its row: its
+// task's state (the copy's stage while the board lacks the task), else
+// working, idle or ended. The task's id stands in front unless it is here,
+// the one a title row already names.
+function chatState(mem, cp, now, here) {
+  if (cp && cp.task) {
+    const t = boardTask(cp.task), what = t ? taskState(t, now) : cp.stage || '';
+    return cp.task === here ? what : cp.task + (what ? ' ' + what : '');
+  }
   const st = (cp || mem).status;
   if (st === 'working') return cp || !mem.working ? 'working' : mem.working + ' working';
   return st === 'ended' ? 'ended' : 'idle';
 }
 // panelWho is the one row about who a chat is with: the colour dot, the
-// copy, its state, the model and the context as one quiet line, and More
-// (⋯). On the Board it is the panel's second row, about the copy on the
-// task (the member, for the Lead) in the task's words with the time. own is
-// for a member's own chat, in Tasks and full screen: its side padding (pad),
-// what stands after More (tail) and whether it is full screen (full), which
-// leaves the context to ctxRow. In a narrow row the model is cut first, then
-// the name and the state; the context never is.
-function panelWho(mem, lk, t, now, own) {
-  const cp = own ? chatCopy(mem) : panelCopy(mem, S.boardOpen), name = cp ? cp.displayName : mem.displayName;
-  const age = t ? ageText(t.since, now).replace(/ here$/, '').replace(/^just now$/, 'now') : '';
-  const state = own ? chatState(mem, cp) : t ? laneWord(t.lane).toLowerCase() + (age ? ' · ' + age : '') : '';
+// copy, its state, the model and the context as one quiet line, More (⋯)
+// and full screen. It is the same row on the Board (the panel's second row,
+// about the copy on the task, else the seat's only one) and, with own, in a member's own
+// chat in Tasks and full screen: its side padding (pad), what stands after
+// More (tail) and whether it is full screen (full), which leaves the context
+// to ctxRow. In a narrow row the model is cut first, then the name and the
+// state; the context never is.
+function panelWho(mem, lk, now, own) {
+  const only = (mem.copies || []).length === 1 ? mem.copies[0] : null;
+  const cp = own ? chatCopy(mem) : panelCopy(mem, S.boardOpen) || only, name = cp ? cp.displayName : mem.displayName;
+  const state = chatState(mem, cp, now, own ? '' : S.boardOpen), pad = own ? own.pad : '16px';
   const busy = cp ? cp.status === 'working' : mem.status === 'working';
   const c = mem.context || {}, col = ctxColor(mem);
   const ctx = c.window && !(own && own.full) ? tokensText(c.tokens) + ' of ' + tokensText(c.window) : '';
   const open = !!S.moreOpen;
-  return h('div', { class: 'panel-row', 'data-row': 'who', style: 'position: relative; display: flex; align-items: center; gap: 6px; padding: ' + (own ? '6px ' + own.pad : '6px 10px 6px 16px') + '; border-bottom: 1px solid #232C3D; background: #101622; font-size: 13px' },
+  return h('div', { class: 'panel-row', 'data-row': 'who', style: 'position: relative; display: flex; align-items: center; gap: 6px; padding: 6px ' + pad + '; border-bottom: 1px solid #232C3D; background: #101622; font-size: 13px' },
     h('span', { 'aria-hidden': 'true', style: 'flex: none; width: 9px; height: 9px; border-radius: 3px; background: ' + lk.color }),
     h('span', { class: 'panel-name ellip', title: name, style: 'flex: 0 1 auto; min-width: 0; font-weight: 600' }, name),
     state ? h('span', { class: 'panel-state ellip', title: state, style: 'flex: 0 1 auto; min-width: 0; color: ' + (busy ? '#4ADE80' : '#9AA6BA') }, state) : null,
@@ -2260,7 +2278,7 @@ function panelWho(mem, lk, t, now, own) {
     h('button', { class: 'hv', id: 'more-btn', type: 'button', 'aria-label': 'More', title: 'More', 'aria-haspopup': 'menu', 'aria-expanded': String(open), 'aria-controls': open ? 'more-menu' : null,
       onclick: () => { S.moreOpen = !open; if (S.moreOpen) focusAfterDraw('more-0'); else render(); },
       style: 'flex: none; width: 32px; height: 32px; padding: 0; border-radius: 6px; border: 1px solid ' + (open ? '#4A5870' : '#2B3548') + '; background: ' + (open ? '#1F2A3D' : '#0B0F17') + '; font-size: 16px; line-height: 1; color: #C3CCDA' }, '⋯'),
-    own ? own.tail : null,
+    own ? own.tail : fullButton(false),
     open ? moreMenu(mem, cp, own) : null);
 }
 // ctxActs are Compact and Fresh start, for the More menu and ctxRow. They
@@ -2315,7 +2333,7 @@ function moreKey(ev, box) {
 function moreMenu(mem, cp, own) {
   let k = 0;
   return h('div', { id: 'more-menu', role: 'menu', 'aria-label': 'More for ' + (cp || mem).displayName, onkeydown: moreKey,
-    style: 'position: absolute; right: ' + (own ? own.pad : '8px') + '; top: calc(100% + 4px); z-index: var(--z-menu); width: 250px; max-width: calc(100% - 16px); box-sizing: border-box; display: flex; flex-direction: column; padding: 6px; border-radius: 9px; border: 1px solid #334056; background: #131A27; box-shadow: 0 10px 30px rgba(0,0,0,.45)' },
+    style: 'position: absolute; right: ' + (own ? own.pad : '16px') + '; top: calc(100% + 4px); z-index: var(--z-menu); width: 250px; max-width: calc(100% - 16px); box-sizing: border-box; display: flex; flex-direction: column; padding: 6px; border-radius: 9px; border: 1px solid #334056; background: #131A27; box-shadow: 0 10px 30px rgba(0,0,0,.45)' },
     moreEntries(mem, own, cp).map((e) => e === '-' ? h('div', { role: 'separator', style: 'height: 1px; margin: 5px 4px; background: #232C3D' })
       : h('button', { class: 'hv', role: 'menuitem', id: 'more-' + (k++), type: 'button', tabindex: '-1', 'aria-disabled': e.off ? 'true' : null, title: e.title || null, onclick: () => morePick(e),
         style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; color: ' + (e.off ? '#5B6678' : '#C3CCDA') + '; cursor: ' + (e.off ? 'default' : 'pointer') },
@@ -2344,12 +2362,11 @@ function boardView(mem, lk) {
       cols ? boardLanes(cols, now) : h('p', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the board…')),
     S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: var(--z-panel); width: 400px; max-width: 100%; display: flex; flex-direction: column; border-left: 1px solid #334056; background: #0E131D; box-shadow: -12px 0 32px rgba(0,0,0,.5)' },
       // Two rows, then the chat (T-112): the task, and the copy on it.
-      h('div', { class: 'panel-row', 'data-row': 'task', style: 'display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
+      h('div', { class: 'panel-row', 'data-row': 'task', style: 'display: flex; align-items: flex-start; gap: 8px; padding: 10px 16px; border-bottom: 1px solid #232C3D; background: #101622' },
         h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA; padding-top: 6px' }, S.boardOpen),
         h('span', { id: 'panel-title', style: 'flex: 1; min-width: 0; padding-top: 4px; font-weight: 500; overflow-wrap: anywhere' }, panelTask() ? panelTask().title : ''),
-        fullButton(false),
         h('button', { class: 'hv', id: 'board-close', onclick: closeBoardChat, 'aria-label': 'Close the chat', title: 'Close (Escape)', style: 'flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17' }, icon(I.x, 14, { sw: '2.2' }))),
-      panelWho(mem, lk, panelTask(), now),
+      panelWho(mem, lk, now),
       h('div', { style: 'flex: 1; min-height: 0; display: flex' }, chatPane(mem, lk, false, true))) : null,
     S.boardAsk ? boardAskBox() : null);
 }
@@ -2991,7 +3008,7 @@ function chatPane(mem, lk, full, board) {
   const partial = Object.keys(S.partial).filter((k) => k.startsWith(S.m + '\u0000') && (!sel || k === S.m + '\u0000' + sel)).map((k) => S.partial[k]).join('\n\n');
   const tail = f.length > 400 ? f.slice(-400) : f;
   return h('aside', { class: 'pane', style: 'flex: ' + (full ? '1 1 auto' : '0 0 400px') + '; max-width: ' + (full ? 'none' : '400px') + '; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: #0E131D' },
-    board ? null : panelWho(mem, lk, null, 0, { pad, tail: fullButton(full), full }),
+    board ? null : panelWho(mem, lk, Date.now(), { pad, tail: fullButton(full), full }),
     full ? ctxRow(mem, cp, pad) : null,
     mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid #232C3D; background: #1F1A0E; font-size: 12px; color: #F5D28A' }, mem.runsOn) : null,
     board ? null : copyChips(mem, pad),

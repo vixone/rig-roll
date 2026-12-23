@@ -37,11 +37,11 @@ S.mode = 'board'; S.boardOpen = 'T-5';
 console.log(!!bar(panelOf(BUILDER)) + ' ' + text(byData(panelOf(BUILDER), 'row', 'who')));
 `
 	want := "who,ctx-row\n" +
-		"Builder-1T-5 buildopus-5-5⋯ | claude-opus-5-5\n" +
+		"Builder-1T-5 building · 2 hopus-5-5⋯ | claude-opus-5-5\n" +
 		"true\n" +
 		"more-btn,chat-full\n" +
 		"who,ctx-row,runs-on,copies\n" +
-		"false Builder-1T-5 buildopus-5-5 · 144k of 1M⋯\n" +
+		"false Builder-1T-5 building · 2 hopus-5-5 · 144k of 1M⋯\n" +
 		"false Builder-1building · 2 hopus-5-5 · 12k of 1M⋯"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)

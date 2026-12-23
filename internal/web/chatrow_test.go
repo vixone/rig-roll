@@ -25,8 +25,8 @@ const itemsOf = (pane) => all(menuOf(pane), (n) => n.props.role === 'menuitem');
 
 // One row stands above the messages, the same in Tasks and full screen but
 // for the context, which full screen shows under it (chatbar_test.go):
-// the copy (one runs, or one is chosen) or the member, its task and stage or
-// its state, the model, the context, More and full screen. Another row
+// the copy (one runs, or one is chosen) or the member, its task, stage and
+// time or its state, the model, the context, More and full screen. Another row
 // shows only for several copies, none, a hold or another model.
 func TestAMembersChatHasOneCalmRow(t *testing.T) {
 	js := chatRowJS(t) + `
@@ -66,7 +66,7 @@ for (const full of [false, true]) {
 }
 // The same code draws the Board's row.
 S.mode = 'board'; S.boardOpen = 'T-5';
-console.log(text(panelWho(BUILDER, LK, panelTask(), NOW)));
+console.log(text(panelWho(BUILDER, LK, NOW)));
 S.boardOpen = '';
 // The context keeps its colours, and only the model gives way to it.
 const ctx = (tokens) => cls(draw(seat(1, { context: { tokens, window: 1000000 } })), 'panel-ctx').props.style;
@@ -78,13 +78,13 @@ console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.
 		"lead at work: Leadworkingopus-5-5 · 12k of 1M⋯\n" +
 		"none: Builderidleopus-5-5⋯ / No copy runs now. One starts when work comes for Builder.\n" +
 		"off: Builderidleopus-5-5⋯ / Off: fixed at 0 copies by you. No work goes to this seat.\n" +
-		"one: Builder-1T-5 buildopus-5-5 · 12k of 1M⋯\n" +
+		"one: Builder-1T-5 building · 2 hopus-5-5 · 12k of 1M⋯\n" +
 		"one idle: Builder-3idleopus-5-5 · 12k of 1M⋯\n" +
 		"one ended: Builder-1endedopus-5-5 · 12k of 1M⋯\n" +
-		"held: Builder-1T-5 buildopus-5-5 · 12k of 1M⋯ / Held: 1 is the highest.\n" +
-		"other model: Builder-1T-5 buildopus-5-5 · 12k of 1M⋯ / Runs on sonnet until 14:00.\n" +
+		"held: Builder-1T-5 building · 2 hopus-5-5 · 12k of 1M⋯ / Held: 1 is the highest.\n" +
+		"other model: Builder-1T-5 building · 2 hopus-5-5 · 12k of 1M⋯ / Runs on sonnet until 14:00.\n" +
 		"two: Builder2 workingopus-5-5 · 12k of 1M⋯ / All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 build\n" +
-		"two, one chosen: Builder-2T-6 buildopus-5-5 · 12k of 1M⋯ / All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 buildHeld: 1 is the highest.\n" +
+		"two, one chosen: Builder-2T-6 waiting on you · 5 minopus-5-5 · 12k of 1M⋯ / All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 buildHeld: 1 is the highest.\n" +
 		"chosen copy gone: Builder2 workingopus-5-5 · 12k of 1M⋯ / All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 build\n" +
 		"a,b\n" +
 		"Builder-1 is working, Builder is working, none\n" +
@@ -182,7 +182,7 @@ for (const full of [false, true]) {
 }
 // The Board's panel names the copy on its task, chosen chip or not.
 S.mode = 'board'; S.m = 'builder'; S.boardOpen = 'T-6'; S.copySel.builder = 'builder-1';
-console.log(act(panelWho(seat(3, { status: 'idle', copies: idle }), LK, panelTask(), NOW)));
+console.log(act(panelWho(seat(3, { status: 'idle', copies: idle }), LK, NOW)));
 `
 	own := "More for Builder-2: Waits until Builder-2 is not working\n" +
 		"More for Builder-3: builder-3/compact {}, builder-3/fresh {}\n" +
