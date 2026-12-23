@@ -923,7 +923,7 @@ func (f *Factory) leaveLane(it *Item, from, to, who, stage string) []*Member {
 		if f.git {
 			worktree.AbortMerge(f.workOf(it))
 		}
-		r.Conflict = nil
+		r.dropConflict()
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The half-made merge of " + c.Target + " in the task's worktree was undone, since the task was moved by hand.", At: now()})
 	}
 	f.free.Broadcast()
@@ -1157,7 +1157,7 @@ func (f *Factory) freshStart(it *Item, why string) {
 	r := it.Run
 	f.dropWork(it) // the old branch's folder goes; the branch is kept
 	r.Notes = append(r.Notes, why+" It starts again on a new branch from today's base. The Lead's report then:\n"+lastFrom(it, f.def.Foreman))
-	r.Base, r.BaseCommit, r.Conflict, r.Fixes, r.Members, r.Route, r.Skipped = "", "", nil, 0, nil, "", nil
+	r.Base, r.BaseCommit, r.Conflict, r.Fixes, r.Members, r.Route, r.Skipped, r.GaveUp = "", "", nil, 0, nil, "", nil, ""
 	r.Visits = map[string]int{}
 	r.Fresh, r.Declined, r.Answers = false, false, nil
 	r.noAsk()
@@ -1216,5 +1216,6 @@ func (f *Factory) watchLoop() {
 		f.mu.Unlock()
 		f.watchMerging()
 		f.backlogAsk()
+		f.watchAges()
 	}
 }

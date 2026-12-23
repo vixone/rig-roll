@@ -501,8 +501,9 @@ while the Backlog holds work the Lead has not judged.
   meanwhile is left alone and is listed again if it is still there.
 - **Kept.** `Item.Kept` holds the reason and when. The task, its line in the
   list and its board card say "Kept in the Backlog: <reason>". It is cleared
-  when the request changes or the task leaves the Backlog; until then the
-  task is not listed again, also after a restart.
+  when the request changes or the task leaves the Backlog; until then this
+  turn does not list the task again, also after a restart. The weekly look
+  below does, 30 days after it was kept.
 - **What the owner reads.** One message in the Lead's chat: what was started,
   closed, and what stayed and why. A turn that failed or was stopped judges
   nothing, says so, and comes again after 15 minutes. When auto mode was
@@ -510,6 +511,43 @@ while the Backlog holds work the Lead has not judged.
 - **A rebuild.** While one waits no such turn starts, a waiting one is
   dropped, and it is no stage the rebuild waits for; one the Lead is on ends
   first. It comes back when the rebuild is over.
+
+**Old tasks (T-160, build W1; `internal/factory/stale.go`).** Nothing stands
+for weeks with nobody told.
+
+- **Ages (S4).** Each lane has a limit (`laneLimit`), fixed, with no setting:
+  Waiting 3 days, Blocked 14 days, a work lane 24 hours, the Lead's 1 hour,
+  the owner's 7 days, Merging as in §8.6, Stopped 30 days; Backlog and Done
+  have none. Past it the card's age turns amber. The top bar counts the tasks
+  that waited on the owner over 7 days, in his lane or in Merging with a card
+  for him: "3 tasks waited on you over 7 days"; a click opens the board.
+- **The weekly look (S5).** A Lead turn of kind `look`, last in the queue,
+  asked by the watchdog at least 7 days after the last one (`State.LookAt`),
+  while the Lead has no other turn, no rebuild waits and today's limit is not
+  reached; auto mode on or off. It lists the tasks past their limit in
+  Waiting, Blocked, a work lane, the Lead's lane or Merging, once per stay
+  (`Item.AgeTold`), and the Backlog tasks more than 30 days old, or kept over
+  30 days ago, with the question and the answer lines above. With nothing to
+  list there is no turn. One that failed or was stopped counts as none and
+  comes again after 15 minutes, unless it had only notes. An answer that starts, closes or keeps
+  Backlog tasks gives the owner one message.
+- **No Lead.** One card for the owner instead, "Old tasks": Yes keeps the
+  listed Backlog tasks for 30 days, No changes nothing and it asks again in a
+  week. There is no Other. The tasks in other lanes come after those, under a
+  line that says the answer changes nothing about them.
+- **Notes.** What the Lead is only to know (`State.NotesTold`) makes no turn
+  of its own: it is saved and goes at the head of its next turn. Notes no
+  turn took for 7 days are a reason for a look.
+- **How old a request is (S7).** The Lead's size or brief turn, or without a
+  Lead the first stage's prompt, names the tasks merged since the request was
+  written or last changed (the newest 20): "Since this task was written, T-89
+  (Lanes) was merged." A Backlog card says "Written 41 days ago, 12 merges
+  since". Merges are those of rig-roll's tasks, archived ones too (4.10), by
+  time; a new title alone is no new request.
+- **Apart from the other regular turns.** What the idle team's turn above is
+  about to ask is left out of the look. The retro (8.10) is about the team's
+  figures and the members' notes, and never lists a task that stands still.
+  Each is a turn of its own kind.
 
 **Needs (T-152, build L4; `internal/factory/needs.go`).** A task can name the
 tasks it needs (`Item.Needs`): `needs` in `task_create`, `task_edit` and
@@ -1568,7 +1606,8 @@ decision.
   `stuck` with the task, how long it stood, the last check and what
   rig-roll tried; once per stay (`Item.AgeTold`). With auto mode off no
   turn is made; the card waits on the owner as before. A card past 45
-  minutes shows its age in amber on the board.
+  minutes shows its age in amber on the board, as in every lane with a limit
+  (§4.3, Old tasks).
 
 **Daily spend limit (`.53` point 2).**
 - Factory config has a limit in USD per day: 10 by default, 0 for none.
@@ -1728,6 +1767,17 @@ What changes, in code:
 - The conflict fixer merges the target into the task's branch in the
   task's worktree, and the Builder resolves it there. The worktree is kept
   until the fix ends and the task is merged or closed.
+- Clashes are looked for early (T-71, `clash.go`): at the start of every
+  stage, and before the merge card, rig-roll merges the base into the task's
+  branch when both changed the same files, uncommitted work counted. At the
+  start of a stage, the review among them, it does so too when the base is
+  50 commits ahead or its oldest commit the branch lacks is over 3 days old
+  (T-160). What is not committed is committed first, and if that fails there
+  is no merge. A branch with no commits of its own only moves up. A clash
+  goes to the Builder once; then the stage goes on from the hand-over it was
+  due, with the notes that waited for it, such as the owner's words
+  (`ConflictFix.Notes`). One the Builder could not fix is not tried again at the next stage
+  unless the base moved (`Run.GaveUp`).
 
 Risk: Pi resumes a session by id only from the folder the session was
 made in (with another folder it starts an empty session under the same

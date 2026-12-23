@@ -22,7 +22,7 @@ type BoardLane struct {
 	// Acts is who moves a task on from this lane, in a few words.
 	Acts string `json:"acts,omitempty"`
 	// Late is the age in minutes past which a card's age turns amber
-	// (Merging: mergeLimits.InLane); 0 for none.
+	// (laneLimit, stale.go); 0 for none.
 	Late int `json:"late,omitempty"`
 }
 
@@ -46,6 +46,10 @@ type BoardCard struct {
 	ForYou bool `json:"forYou,omitempty"`
 	// Needs are the tasks it needs, each with where it is; none in Done.
 	Needs []Need `json:"needs,omitempty"`
+	// In the Backlog: when its request was written, and how many tasks were
+	// merged since (stale.go).
+	Written string `json:"written,omitempty"`
+	Merges  int    `json:"merges,omitempty"`
 }
 
 // Board is the whole board.
@@ -74,9 +78,7 @@ func (f *Factory) Board() Board {
 	b := Board{Tasks: []*BoardCard{}}
 	for _, l := range f.lanes() {
 		bl := BoardLane{ID: l.ID, Name: f.boardName(l.ID), Kind: l.Kind, Role: l.Worker, Fold: l.Kind == KindEnd || l.ID == LaneBacklog, Acts: f.laneActs(l)}
-		if l.ID == LaneMerging {
-			bl.Late = int(mergeLimits.InLane / time.Minute)
-		}
+		bl.Late = int(laneLimit(l) / time.Minute)
 		b.Lanes = append(b.Lanes, bl)
 	}
 	for _, it := range f.items {
@@ -95,6 +97,9 @@ func (f *Factory) Board() Board {
 			c.MayGo = append(c.MayGo, l)
 		}
 		c.ForYou = it.Lane != LaneDone && it.Lane != LaneStopped && it.ownerPending() != nil
+		if it.Lane == LaneBacklog && it.Run != nil {
+			c.Written, c.Merges = writtenAt(it), len(f.mergedSince(it))
+		}
 		if it.Lane != LaneDone {
 			c.Needs = f.needsOf(it)
 		}

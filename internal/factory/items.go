@@ -89,8 +89,8 @@ type Item struct {
 	Filed string `json:"filed,omitempty"`
 	Kept  *Kept  `json:"kept,omitempty"`
 	// The Merging lane's watchdog (mergewatch.go), all cleared on every
-	// move: AgeTold is the LaneAt the Lead was told for (once per stay),
-	// MergeIdle when the task was first seen not moving, MergeRepaired when
+	// move: AgeTold is the LaneAt the Lead was told for (once per stay, in any
+	// lane: stale.go), MergeIdle when the task was first seen not moving, MergeRepaired when
 	// rig-roll ran its check again, MergeTried what came of that.
 	AgeTold       string `json:"ageTold,omitempty"`
 	MergeIdle     string `json:"mergeIdle,omitempty"`
@@ -121,10 +121,10 @@ type Block struct {
 // Decision is a card waiting for the owner's Yes, No or Other.
 type Decision struct {
 	ID     string   `json:"id"`
-	Kind   string   `json:"kind"`             // gate | merge | limit | route | ask | talk | spend | link | fold | approve | damaged | retro | branches
+	Kind   string   `json:"kind"`             // gate | merge | limit | route | ask | talk | spend | link | fold | approve | damaged | retro | branches | look
 	From   string   `json:"from,omitempty"`   // ask: the role whose copy asked; fold: the near-copy
 	Into   string   `json:"into,omitempty"`   // fold: the role it would become a copy of
-	Listed []string `json:"listed,omitempty"` // damaged: the files in items/damaged/ it is about
+	Listed []string `json:"listed,omitempty"` // damaged: the files in items/damaged/ it is about; look: the Backlog's tasks
 	// Branches are the branches a card of kind branches asks about (branches.go).
 	Branches   []CardBranch `json:"branches,omitempty"`
 	Gate       string       `json:"gate,omitempty"`
@@ -1085,6 +1085,13 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 		d.Result = out
 	}
+	if d.Kind == "look" {
+		if answer == "other" {
+			f.mu.Unlock()
+			return errors.New("Answer this card with Yes or No. To start or close one of the tasks, move it on the board.")
+		}
+		d.Result = f.lookAnswered(d, answer)
+	}
 	d.Answer, d.Text, d.AnsweredAt, d.By, d.To = answer, text, now(), by, ""
 	said := map[string]string{"yes": "Yes", "no": "No", "other": text}[answer]
 	if d.Kind == "retro" && answer == "no" && text != "" {
@@ -1119,7 +1126,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	case "fold":
 		f.setState(it, "done")
 		deliver = foldDo
-	case "retro", "branches":
+	case "retro", "branches", "look":
 		f.setState(it, "done")
 		d.Used = true
 		it.Summary = d.Result
@@ -1296,6 +1303,8 @@ func (f *Factory) waiting() []Waiting {
 				kind = "Damaged files"
 			case "branches":
 				kind = "Unmerged branches"
+			case "look":
+				kind = "Old tasks"
 			case "approve":
 				kind = "The Lead asks"
 			case "retro":
@@ -1543,6 +1552,9 @@ type Summary struct {
 	// says what waits on it: "3 waiting on Lead: T-41 gate, T-42 report, …".
 	LeadQueue []LeadTurnInfo `json:"leadQueue"`
 	LeadLine  string         `json:"leadLine,omitempty"`
+	// LateLine counts the tasks that waited long on the owner: "3 tasks
+	// waited on you over 7 days" (stale.go).
+	LateLine string `json:"lateLine,omitempty"`
 	// Warnings are settings in the team's spec file that were ignored,
 	// such as a scale written on the Lead.
 	Warnings []string `json:"warnings,omitempty"`
@@ -1626,6 +1638,7 @@ func (f *Factory) Summary() Summary {
 		s.Waiting = []Waiting{}
 	}
 	s.LeadQueue, s.LeadLine = f.leadQueueInfo()
+	s.LateLine = f.lateLine()
 	s.Warnings = append([]string(nil), f.def.Warnings...)
 	s.Ignored, s.ImportLeftOut = f.def.Ignored, f.leftOut // never changed in place
 	c := f.st.Config

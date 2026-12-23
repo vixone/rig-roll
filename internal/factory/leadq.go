@@ -32,7 +32,7 @@ import (
 type LeadTurn struct {
 	ID     string `json:"id"`
 	Task   string `json:"task,omitempty"` // empty for a turn about no task
-	Kind   string `json:"kind"`           // size gate route report stage card member note owner retro backlog
+	Kind   string `json:"kind"`           // size gate route report stage card member note owner retro backlog look
 	Prompt string `json:"prompt"`
 	Owner  bool   `json:"owner,omitempty"` // the owner's own message: it goes ahead of task turns
 	// Follow is a second try of the turn just answered ("your reply did
@@ -56,8 +56,11 @@ type LeadTurn struct {
 	// NotesListed are the notes a retro's turn lists, by member and id, with
 	// each note's sum (cleanup.go).
 	NotesListed map[string]map[string]string `json:"notesListed,omitempty"`
-	// Listed are the tasks a turn of kind backlog asks about.
-	Listed []ListedTask `json:"listed,omitempty"`
+	// Listed are the Backlog's tasks a turn of kind backlog or look asks
+	// about; Ages the other tasks a look names, with the LaneAt of the stay it
+	// tells of (stale.go).
+	Listed []ListedTask      `json:"listed,omitempty"`
+	Ages   map[string]string `json:"ages,omitempty"`
 }
 
 // LeadCut is a piece the Lead had been given and not answered when the
@@ -96,13 +99,13 @@ var turnStep = map[string]string{"size": "size", "brief": "size", "gate": "gates
 var kindWords = map[string]string{
 	"size": "size check", "brief": "brief", "gate": "gate question", "route": "route choice", "report": "report",
 	"stage": "stage", "card": "question card", "member": "message from a member", "note": "note from rig-roll",
-	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog",
+	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks",
 }
 
 // kindShort is the shorter word for the line "3 waiting on Lead: ...".
 var kindShort = map[string]string{
 	"size": "size", "brief": "brief", "gate": "gate", "route": "route", "report": "report", "stage": "stage",
-	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog",
+	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look",
 }
 
 func turnWords(kind string) string {
@@ -236,7 +239,8 @@ func (f *Factory) kickLead() {
 
 // leadOrder is the queue in the order the Lead takes it: the running turn,
 // follow-ups, the owner's messages, then the rest as they came, and a retro
-// (retro.go) or a look at the Backlog (backlogturn.go) last of all. Call with f.mu held.
+// (retro.go), a look at the Backlog (backlogturn.go) or the weekly look
+// (stale.go) last of all. Call with f.mu held.
 func (f *Factory) leadOrder() []*LeadTurn {
 	out := append([]*LeadTurn(nil), f.st.LeadQueue...)
 	class := func(t *LeadTurn) int {
@@ -263,7 +267,7 @@ func (f *Factory) leadOrder() []*LeadTurn {
 }
 
 // lastOfAll says whether a kind of turn goes behind everything else.
-func lastOfAll(kind string) bool { return kind == "retro" || kind == "backlog" }
+func lastOfAll(kind string) bool { return kind == "retro" || kind == "backlog" || kind == "look" }
 
 // nextLeadTurn is the turn the Lead takes next, or nil. A task's turn
 // whose run has not asked again since a restart is passed over until it
@@ -313,8 +317,8 @@ func (f *Factory) leadLoop() {
 			}
 			continue
 		}
-		if t.Kind == "backlog" && !f.backlogTake(t) {
-			f.removeTurn(t.ID) // not idle any more; it is asked again
+		if t.Kind == "backlog" && !f.backlogTake(t) || t.Kind == "look" && !f.lookTake(t) {
+			f.removeTurn(t.ID) // not due any more; it is asked again
 			f.saveState()
 			f.mu.Unlock()
 			f.changed()
@@ -392,6 +396,8 @@ func (f *Factory) leadLoop() {
 			after = f.retroEnded(&turn, res)
 		} else if turn.Kind == "backlog" {
 			after = f.backlogEnded(&turn, res)
+		} else if turn.Kind == "look" {
+			after = f.lookEnded(&turn, res)
 		}
 		f.saveState()
 		f.leadChanged(turn.Task)
@@ -474,6 +480,8 @@ func activityOf(t *LeadTurn) string {
 		return "Holding a retro"
 	case "backlog":
 		return "Going through the Backlog"
+	case "look":
+		return "Taking the weekly look at old tasks"
 	}
 	return "Reading a " + turnWords(t.Kind) + on
 }

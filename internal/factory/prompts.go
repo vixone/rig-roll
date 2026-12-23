@@ -195,6 +195,12 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 		fmt.Fprintf(&b, "## What this stage takes in\n\n%s\n\n", v)
 	}
 	fmt.Fprintf(&b, "## What the owner asked\n\n%s\n\n", strings.TrimSpace(r.Request))
+	if !f.leadLike() && len(r.Log) == 0 {
+		// No Lead's turn told it (stale.go).
+		if since := f.sinceWritten(it); since != "" {
+			b.WriteString(strings.TrimSpace(since) + " Where it does not, say so in your hand-over.\n\n")
+		}
+	}
 	b.WriteString(f.sideBySide(it))
 	if r.Handover != "" {
 		fmt.Fprintf(&b, "## Handed to you by %s\n\n%s\n\n", f.memberName(r.From), strings.TrimSpace(r.Handover))
