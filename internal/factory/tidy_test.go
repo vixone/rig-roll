@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -17,6 +18,11 @@ import (
 
 // The tests of the tidy-up are named after the rows of the task-architecture
 // design's inventory (§1) and rules (§4.2).
+
+// No test sweeps the machine's own Go build cache.
+var realGoCache = goCache
+
+func init() { goCache = func(string) string { return "" } }
 
 // at sets the sweep's clock.
 func at(t *testing.T, now time.Time) {
@@ -180,6 +186,67 @@ func TestI4TemporaryFilesOfACutWriteGo(t *testing.T) {
 	there(t, others...)
 	if l := tidyLog(t, f); l[len(l)-1].What != "items/.T-3.json.55.tmp" || l[len(l)-1].Result != "removed" {
 		t.Fatalf("the tidy log ends with %+v", l[len(l)-1])
+	}
+}
+
+// Go's build cache: a file no build has used for three hours goes, also when
+// only one task is swept. A newer one, a folder (a program that may be
+// running) and what is not an entry stay.
+func TestGoCacheFilesNoBuildUsesGo(t *testing.T) {
+	f, _ := team(t)
+	cache := t.TempDir()
+	goCache = func(string) string { return cache }
+	t.Cleanup(func() { goCache = func(string) string { return "" } })
+	file := func(rel string, age time.Duration) string {
+		p := filepath.Join(cache, filepath.FromSlash(rel))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte("12345"), 0o644)
+		when := time.Now().Add(-age)
+		if err := os.Chtimes(p, when, when); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	old := []string{file("0a/0a11-a", 4*time.Hour), file("0a/0a22-d", days(2)), file("ff/ff33-d", 4*time.Hour)}
+	stay := []string{
+		file("0a/0a44-a", 2*time.Hour),
+		file("0b/0b55-d/program", 4*time.Hour),
+		file("trim.txt", days(2)),
+		file("0a/notes", days(2)),
+		file("fuzz/x-a", days(2)),
+	}
+	p, err := f.TidyPlan()
+	if err != nil || len(p.Remove) != 1 || p.Remove[0].Size != 15 || !strings.HasPrefix(p.Remove[0].Why, "3 files of Go's build cache") {
+		t.Fatalf("%+v %v", p.Remove, err)
+	}
+	there(t, old...)
+	want(t, tidy(t, f), filepath.ToSlash(cache))
+	for _, o := range old {
+		gone(t, o)
+	}
+	there(t, stay...)
+	want(t, tidy(t, f))
+
+	one := file("0a/0a66-a", 4*time.Hour)
+	if lines, err := f.sweep("T-1"); err != nil || len(lines) != 1 || lines[0].Failed {
+		t.Fatalf("%+v %v", lines, err)
+	}
+	gone(t, one)
+}
+
+// Only a Go project has a build cache to sweep, and it is where go says.
+func TestGoCacheIsOnlyAGoProjects(t *testing.T) {
+	dir := t.TempDir()
+	if got := realGoCache(dir); got != "" {
+		t.Fatalf("no go.mod, yet %q", got)
+	}
+	out, err := exec.Command("go", "env", "GOCACHE").Output()
+	if err != nil {
+		t.Skip("go is not on PATH")
+	}
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n"), 0o644)
+	if got, want := realGoCache(dir), strings.TrimSpace(string(out)); got != want || !filepath.IsAbs(got) {
+		t.Fatalf("got %q, go says %q", got, want)
 	}
 }
 
