@@ -19,8 +19,7 @@ func doneTasks(t *testing.T, f *Factory) (closed, merged string) {
 	f.mu.Lock()
 	x := f.items[merged]
 	f.releaseTask(merged)
-	f.dequeue(merged)
-	x.Run.Step, x.State, x.Ended = "done", "done", EndMerged
+	f.finish(x, EndMerged)
 	f.dropWork(x)
 	f.saveItem(x)
 	f.mu.Unlock()
@@ -160,17 +159,14 @@ func TestAStoppedTaskKeepsItsDoors(t *testing.T) {
 	}
 }
 
-// A stuck task whose run is finished sits in Done while still open: Run it
-// is refused, but Close ends it (T-100 review).
-func TestAStuckTaskInDoneCanStillBeClosed(t *testing.T) {
+// A task of an old team whose run was finished but which was set open is
+// done, as its lane says: there is nothing left to run or close.
+func TestAFinishedRunSetOpenIsDone(t *testing.T) {
 	dir := builder2Team(t)
 	f := open(t, dir)
 	g := stage(t, dir, f, conv("T-1", "open", "Reopened by you.", &Run{Step: "done"}))
-	if l := laneOfTask(g, "T-1"); l != LaneDone {
-		t.Fatalf("lane %s", l)
-	}
-	if !hasBlock(item(t, g, "T-1"), "Press Close to end it; more work is a new task.") {
-		t.Error("the stuck line still offers Run it")
+	if it := item(t, g, "T-1"); it.Lane != LaneDone || it.State != "done" || it.Stuck {
+		t.Fatalf("lane %s, state %s", it.Lane, it.State)
 	}
 	wantDone(t, "Run it", "T-1", g.Continue("T-1"))
 	if err := g.SetItemState("T-1", "done"); err != nil {

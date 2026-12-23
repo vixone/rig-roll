@@ -22,7 +22,7 @@ func stoppable(it *Item) bool {
 // engine checks it after every wait, so it does not undo the stop. The
 // caller holds f.mu.
 func stoppedByHand(it *Item) bool {
-	return it.Run != nil && it.Run.Paused == "stopped" && it.State == "done" && it.Run.Step != "done"
+	return isTask(it) && it.Lane == LaneStopped && it.Ended == EndStopped && it.Run.Step != "done"
 }
 
 // where names the point a run goes on from, in plain words.
@@ -42,13 +42,8 @@ func (f *Factory) activeOf(it *Item) string {
 	if f.isActive(it.ID) {
 		return "running"
 	}
-	if it.Run == nil || it.Run.Paused != "" || it.State == "done" {
-		return ""
-	}
-	for _, q := range f.st.Queue {
-		if q == it.ID {
-			return "queued"
-		}
+	if f.inLine(it) {
+		return "queued"
 	}
 	return ""
 }
@@ -66,15 +61,13 @@ func (f *Factory) stopTask(id, who, reason string) error {
 		return fmt.Errorf("%s is already finished.", id)
 	}
 	r := it.Run
-	f.dequeue(id)
-	r.Paused = "stopped"
 	r.noAsk()
-	it.State, it.Ended = "done", EndStopped
 	for _, d := range it.Decisions {
 		if d.Answer == "" && !d.Withdrawn {
 			d.Withdrawn = true
 		}
 	}
+	f.park(it, LaneStopped, EndStopped)
 	said := "Stopped by " + who
 	if reason = strings.TrimRight(strings.TrimSpace(reason), "."); reason != "" {
 		said += ": " + reason
@@ -133,17 +126,18 @@ func (f *Factory) stopTask(id, who, reason string) error {
 	return nil
 }
 
-// reopen puts a stopped task back in line at the stage it stopped at. note
-// is passed on to the next prompt. The caller holds f.mu and saves.
+// reopen takes a stopped task on at the stage it stopped at. note is passed
+// on to the next prompt. The caller holds f.mu and saves.
 func (f *Factory) reopen(it *Item, note string) {
-	r := it.Run
 	if note != "" {
-		r.Notes = append(r.Notes, note)
+		it.Run.Notes = append(it.Run.Notes, note)
 	}
-	r.Paused = ""
-	f.st.Config.StoppedOn = ""
-	it.State, it.Ended = "open", ""
-	f.enqueue(it.ID)
+	f.resume(it)
+}
+
+// blockedText is the summary of a task that waits for others.
+func blockedText(it *Item) string {
+	return "Blocked: it needs " + strings.Join(it.Needs, ", ") + " merged first."
 }
 
 // StopTask lets the Lead stop a task.

@@ -178,9 +178,7 @@ func (f *Factory) waitForAnswers(it *Item) (bool, error) {
 			return false, nil
 		}
 		if s == "" {
-			if it.State == "waiting" && it.pending() == nil {
-				it.State = "open" // its card was withdrawn
-			}
+			f.derive(it) // its card may have been withdrawn
 			return true, nil
 		}
 		f.free.Wait()

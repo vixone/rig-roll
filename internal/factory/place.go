@@ -52,32 +52,36 @@ func openTask(it *Item) bool {
 // the team (a stage, the Lead, rig-roll's merge step) rather than for the
 // owner or a stop. The caller holds f.mu.
 func (f *Factory) teamOwes(it *Item) bool {
-	if !started(it) || !openTask(it) || f.shared(it) {
-		// A task in the shared worktree waits to run alone.
+	// A task in the shared worktree waits to run alone.
+	return started(it) && !f.shared(it) && f.inLine(it) && f.mergeAhead(it) == ""
+}
+
+// freesPlace says whether a task holds no place although it may be driven:
+// it waits on the owner, or on the Lead after a stage (its gates, the choice
+// of what comes next, the report, or a card the Lead holds). The Lead's
+// first turns on a new task (size, brief, the first route) keep the place,
+// so the whole line does not start at once; so does a stage the Lead works
+// itself. Without git, and in the shared folder, tasks take turns in one
+// folder: nothing is freed. The caller holds f.mu.
+func (f *Factory) freesPlace(it *Item) bool {
+	if !f.git || f.shared(it) {
 		return false
 	}
-	switch it.Run.Paused {
-	case "":
-		return f.mergeAhead(it) == ""
-	case "decision":
-		d := it.pending()
-		return d != nil && d.To == "lead" && it.ownerPending() == nil
+	switch it.Lane {
+	case LaneOwner:
+		return true
+	case LaneLead:
+		return it.Run.Stage != "" && (it.Run.Step != "work" || runCard(it) != nil)
 	}
 	return false
 }
 
 // openTasks is how many tasks count against the limit on open tasks: those
-// being driven, and the started ones the team still owes work. A task that
-// waits only for the owner (a card, or another task's merge card) does not
-// count, so the team is not idle while the owner is away. The caller
-// holds f.mu.
+// that hold the team (owed). The caller holds f.mu.
 func (f *Factory) openTasks() int {
 	n := 0
 	for id, it := range f.items {
-		if it.Kind != "conversation" {
-			continue
-		}
-		if f.isActive(id) || f.teamOwes(it) {
+		if f.owed(id, it) {
 			n++
 		}
 	}
@@ -91,7 +95,7 @@ func (f *Factory) openTasks() int {
 // more than twice its highest waiting for it or at work on it. So an idle
 // Builder takes the next task while others wait for the Reviewer or the
 // merge, and begun work still cannot pile up in front of a later seat.
-// Tasks that wait only for the owner never count. Without git tasks share
+// Tasks that wait on the owner, or on the Lead after a stage, never count. Without git tasks share
 // one folder, so every open task counts there, as before.
 
 // stageIndex is a stage's place in the blueprint, in the order of its
@@ -128,9 +132,10 @@ func (f *Factory) limitLast() int {
 }
 
 // owed says whether a task holds the team: driven now, or started and
-// owed work by the team. The caller holds f.mu.
+// owed work by the team, and not waiting on the Lead or the owner
+// (freesPlace). The caller holds f.mu.
 func (f *Factory) owed(id string, it *Item) bool {
-	return it != nil && it.Kind == "conversation" && it.Run != nil && (f.isActive(id) || f.teamOwes(it))
+	return isTask(it) && !f.freesPlace(it) && (f.isActive(id) || f.teamOwes(it))
 }
 
 // pastStages says whether a run's step is past every stage: the report,
@@ -260,17 +265,15 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 		if who == "you" {
 			p.Phase, p.Short = PhaseWaitsOwner, "Waits for you"
 		}
-	case r.Paused == "closed":
-		p.Phase, p.Short, p.Text = PhaseStopped, "Stuck", "Stuck: closed, but its run is still open."
-	case r.Paused == "stopped" || r.Paused == "declined":
+	case it.Lane == LaneStopped:
 		p.Phase, p.Short = PhaseStopped, "Stopped"
-	case r.Paused == "blocked":
+	case it.Lane == LaneBlocked:
 		p.Phase, p.Short = PhaseStopped, "Blocked"
-	case r.Paused == "decision":
+	case f.stuckOf(it):
+		p.Phase, p.Short, p.Text = PhaseStopped, "Stuck", "Stuck: its card is gone."
+	case runCard(it) != nil:
 		d := it.pending()
 		switch {
-		case d == nil:
-			p.Phase, p.Short, p.Text = PhaseStopped, "Stuck", "Stuck: its card is gone."
 		case d.To == "lead" && it.ownerPending() == nil:
 			p.Phase, p.Short, p.Text = PhaseWaitsLead, "Waits for the Lead", "Waiting for the Lead to answer "+d.ID+"."
 		case d.Kind == "merge":
@@ -280,9 +283,9 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 		}
 	case f.isActive(it.ID):
 		role := ""
-		for key, l := range f.lines {
-			if inList(l, it.ID) {
-				role = key
+		for _, r := range f.roles {
+			if f.waitsForRole(r.Name, it.ID) {
+				role = r.Name
 			}
 		}
 		switch lw := f.leadWaitOf(it.ID); {
@@ -331,15 +334,9 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 func (f *Factory) places() []TaskPlace {
 	var run, wait, line []TaskPlace
 	seen := map[string]bool{}
-	n := 0
-	for _, id := range f.st.Queue {
-		it := f.items[id]
-		if !openTask(it) || started(it) || f.isActive(id) || it.Run.Paused != "" {
-			continue
-		}
-		n++
-		seen[id] = true
-		line = append(line, f.taskPlace(it, n))
+	for i, it := range f.newLine() {
+		seen[it.ID] = true
+		line = append(line, f.taskPlace(it, i+1))
 	}
 	var rest []string
 	for id, it := range f.items {

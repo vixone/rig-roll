@@ -245,9 +245,11 @@ adds it to `.git/info/exclude` when the project is a git repository):
   config, without the small route and auto mode; counters for item ids. A
   state.json from before T-143 still holds those two: at the team's first open they are written into
   `factory.yaml`, over what it says, because the team ran on them. The mark
-  `switchesInFolder` then keeps it from happening again.
+  `switchesInFolder` then keeps it from happening again. It says nothing of
+  where a task is: `queue`, `active` and `running` are gone since format 3.
 - `items/<id>.json`: one task or work item (see 5.2), with the format
-  number. `items/damaged/`: item files that could not be read (below).
+  number; a task's lane and its place in line (`rank`) are here and nowhere
+  else. `items/damaged/`: item files that could not be read (below).
 - `logs/moves-<year>-<month>.jsonl`: one JSON line per move of a task from
   one lane to another, or per move refused, late answer dropped and watchdog
   repair (lanes, below). This is "the moves log".
@@ -271,12 +273,12 @@ Every write of a state file goes to a temporary file and is renamed, so a
 crash never leaves half a file.
 
 **The files' format (T-142, build F1; `internal/factory/format.go`).** Item
-files and state.json carry `"format": 2`; a file without a number is format
+files and state.json carry `"format": 3`; a file without a number is format
 1. When a team opens, before anything else is written:
 
 1. A file with a higher number than this rig-roll knows stops the open. The
-   page says "This team's files are from a newer rig-roll (format 3; this one
-   reads up to 2). Update rig-roll." Nothing is written, not even the lock.
+   page says "This team's files are from a newer rig-roll (format 4; this one
+   reads up to 3). Update rig-roll." Nothing is written, not even the lock.
 2. The lock is taken.
 3. With a lower number in any file, items/ (not its archive), state.json and
    the moves logs are copied to `backups/format-<n>-<UTC time>/`. A backup
@@ -287,12 +289,18 @@ files and state.json carry `"format": 2`; a file without a number is format
    `backups/upgrading` names the backup already made, so the one of the
    untouched files is kept. Step 1 to 2 splits `moves.log` by month, moves
    each file of `agents/` whole into the month it was last written in, and
-   writes the number into each item, with every field kept.
+   writes the number into each item, with every field kept. Step 2 to 3
+   (T-138, build L2) gives each task in line its `rank` from the order in
+   state.json (the running tasks, then the queue), and the last write takes
+   `queue`, `active` and `running` out of state.json. The lists are read,
+   not changed, until then, so a second run after a crash gives the same
+   ranks. A task no list named gets a rank at the end when the team opens.
 
 The Flow figures are the same before and after. serve.log has one line with
 the time it took and the backup's folder.
 
-*To go back* to a rig-roll from before formats: stop rig-roll and start the
+*To go back* to a rig-roll of format 2, which refuses files of format 3: put
+the backup back as below. To go back to one from before formats: stop rig-roll and start the
 old one. It reads items/ and state.json as they are; only the moves and the
 chats' history are not found until the logs are put back: join
 `logs/moves-*.jsonl` into `moves.log` and move `logs/agents/*` to `agents/`
@@ -328,23 +336,47 @@ at each start). A rebuild closes its teams, and with them the locks, before
 the new build starts. A hub in a container and one outside it do not see
 each other's processes, so the lock does not tell them apart.
 
-**Lanes (T-89, build L1).** Every task sits in exactly one lane with one
-owner: `Item.Lane` (backlog, waiting, blocked, planning, building, reviewing, lead,
-owner, merging, done, stopped), with `LaneWhy` (plain words), `LaneOwner`
-(a copy, a role, the Lead, you or rig-roll), `LaneAt`, `LanePrev` (the lane
-it was stopped in) and `Gen` (raised by every move; an answer from before
-the last move is dropped). Only `internal/factory/lanes.go` sets them: the
-engine's steps through `track`, which every save of a task calls, and moves
-by hand (the Lead's `task_move` with `lane`, later the owner's board)
-through `moveByHand`. Both check one table of allowed moves and write a
-line to the moves log. A watchdog checks each lane's proof every 30 s. The
-table, the hand-move rules and the build order are in
+**Lanes (T-89, build L1; T-138, build L2).** Every task sits in exactly one
+lane with one owner: `Item.Lane` (backlog, waiting, blocked, planning,
+building, reviewing, lead, owner, merging, done, stopped), with `LaneWhy`
+(plain words), `LaneOwner` (a copy, a role, the Lead, you or rig-roll),
+`LaneAt`, `LanePrev` (the lane it was stopped in) and `Gen` (raised by every
+move; an answer from before the last move is dropped). The lane is the one
+saved store of where a task is. Only `internal/factory/lanes.go` sets it, and
+always first: the engine moves a task with `advance` (a step of its run),
+`seatCard` (a card of the run was raised, answered or changed hands), `park`
+(stopped, blocked, done), `finish` and `resume`; moves by hand (the Lead's
+`task_move` with `lane`, the owner's board) go through `moveByHand`. All
+check one table of allowed moves, and the task's file is written before the
+line of the move is in the moves log. A watchdog checks each lane's proof
+every 30 s. The table, the hand-move rules and the build order are in
 [the lanes spec](2026-12-22-lanes-design.md).
+
+What else says where a task is follows from the lane:
+
+- `Run.Paused` and a task's `State` are worked out (`derive`) at every move
+  and save, for the page and for older readers. A task in Done is done, also
+  one whose member asks a question later: its card waits on you all the same.
+  A task stopped by hand is done; one stopped by a fault or by your No is
+  open, with Continue. Work and team items have no lane and keep their state.
+- `Run.Step` and `Run.Stage` are the engine's bookmark inside the lane.
+- **The line** (`line.go`) is a view: the tasks in waiting, a work lane, lead
+  or merging that no card holds and nothing drives now, by `Item.Rank`. So no
+  open task can be out of line. A task gets the last rank when it enters an
+  open lane without one, keeps it while it waits on you, and loses it when
+  it is stopped, blocked, put in the Backlog or done. A move in line
+  (`task_move` first, last, before, after) changes the moved task's rank only.
+- **The merge line** is the tasks at the merge step: an open merge card first,
+  with the tasks of its shared check, then by rank. A task that comes to the
+  merge gets the last rank, so merges go in the order they got there.
+- **A role's line** is the tasks whose stage waits for a free copy, by when
+  each came into its lane.
+- Which tasks are driven now is kept in memory only.
 
 **Backlog (T-147, flow design §6; `internal/factory/backlog.go`).** The
 lane before Waiting, for work that should not start yet. A task there has
-its title and its text: no branch, no seat, no cost, no place in line. Its
-run is paused as `backlog`, so nothing starts it, also after a restart, and
+its title and its text: no branch, no seat, no cost, no place in line. The
+line does not read its lane, so nothing starts it, also after a restart, and
 it is left out of the open counts, the watchdog, the scaling and the Flow
 page's lanes; its time there (`Item.Parked`) is not counted in how long the
 task took. rig-roll never moves a task in or out: only the owner (Move to
@@ -474,8 +506,14 @@ order).
   only while fewer tasks have not got past the limit seat's last stage
   (or were sent back to it) than its highest, and while no later seat has
   more than twice its highest waiting for it or at work on it (rig-roll's
-  own team: more than 4 at the Reviewer). Tasks that wait only for the
-  owner never count. Reason: an idle Builder takes the next task while
+  own team: more than 4 at the Reviewer). A task in the lane Waiting on the
+  owner does not count, nor one that waits on the Lead after a stage (a gate,
+  the choice of what comes next, the report, or a card the Lead holds)
+  (T-138, `freesPlace`). These still count: a stage that waits for the answer
+  to its own member's question (`ask_owner`), whoever must answer, because
+  the task stays in its work lane and keeps its copy; the Lead's first turns
+  on a new task (size, brief, the first route), or the whole line would start
+  at once; and a stage the Lead works itself. Reason: an idle Builder takes the next task while
   others wait for the Reviewer or the merge, and begun work still cannot
   pile up in front of a later seat. The old rule, where every open task
   counted, kept Builders idle (Dec 22: three of four idle, five tasks in
@@ -728,10 +766,10 @@ Every member has a list in the left pane. In slice 1:
  "run":{"stage":"understand","handover":"...","visits":{"understand":1},"paused":"gate"}}
 ```
 
-States: `open`, `waiting` (a card needs the owner), `done`. Close and Reopen
-on a task set the state by hand.
-A task's place on the board is its lane (`lane`, `laneWhy`, `laneOwner`,
-`laneAt`, `lanePrev`, `gen`; see 4.3 and the lanes spec).
+States: `open`, `waiting` (a card needs an answer), `done`. A task's state and
+`run.paused` are worked out from its lane; its place is the lane (`lane`,
+`laneWhy`, `laneOwner`, `laneAt`, `lanePrev`, `rank`, `gen`; see 4.3 and the
+lanes spec).
 
 ### 5.3 Talking to members
 
@@ -972,20 +1010,22 @@ on the mission.
   and a rebuild does not wait for it.
 - `task_list` shows what the owner's page shows: the tasks running, the
   line, the open tasks that are not in line (stopped, needing the owner's
-  Continue, or stuck), and every open card with who it waits on, the
+  Continue, blocked, or stuck), and every open card with who it waits on, the
   owner or the Lead. The Backlog is one line, "Backlog: 7 tasks, the
   oldest 3 days"; `backlog: true` names its tasks. With nothing open it says "No task is stuck and no
   card is waiting."
 - `task_stop` stops a running or queued task. On an open task with no run
   left to stop (a stuck task) it closes the task instead: "Closed by the
   Lead: <reason>." Nothing is merged and the branch is kept.
-- A stuck task is open, yet neither running, in line, stopped with a
-  Continue, nor waiting on a card. Reopen and a message on a finished task
-  always put it back in line (a run that ended starts again from the Lead;
-  one stopped part way goes on where it stopped), so none is made any
-  more. On start rig-roll mends older ones (a waiting task with no card
-  goes back to open; a task whose card went goes on) and marks the rest
-  "Not in line. Run it or close it.", with Run it and Close on the page.
+- A stuck task is open, yet nothing will run it. Since the lane is the line
+  (4.3) only two are left: one in Waiting on the owner whose card is gone,
+  which the watchdog gives a card within 30 s, and an old task with no run
+  at all. Both have Run it and Close on the page.
+- Continue works on every stopped task, whichever lane it was stopped in and
+  whoever or whatever stopped it: it goes on at the step it stopped at, and
+  one stopped while blocked is blocked again while a task it needs is not
+  merged. Reopen and a message on a stopped task do the same. On a task that
+  a hand or the watchdog moved to the owner, Continue is the Yes of its card.
 - A finished task records how it ended (`Item.ended`: merged,
   not-merged, nothing-built, stopped, closed; `refused` only on tasks
   from before T-130, when a merge git refused ended the task). The page's pill reads

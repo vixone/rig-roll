@@ -14,15 +14,14 @@ func TestOneNewTaskWaitsForAFreeBuilder(t *testing.T) {
 	f := handMadeAs(t, []string{"builder:implement:4:4", "reviewer:review"}, a, b, c, d, e)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.st.Active = []string{"T-1", "T-2", "T-3", "T-4"}
-	f.st.Queue = []string{"T-5"}
+	lineUp(f, []string{"T-1", "T-2", "T-3", "T-4"}, "T-5")
 	f.st.Pins = nil
 	r := f.role("builder")
 	if len(r.copies) != 4 {
 		t.Fatalf("%d builders", len(r.copies))
 	}
 	for i, m := range r.copies {
-		f.busy[m.Copy] = f.st.Active[i]
+		f.busy[m.Copy] = f.active[i]
 	}
 	h, ok := f.highestHold(r)
 	if !ok {
@@ -41,8 +40,7 @@ func TestTasksWaitForTheLead(t *testing.T) {
 	f := handMade(t, a, b, c)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.st.Active = []string{"T-1", "T-2"}
-	f.st.Queue = []string{"T-3"}
+	lineUp(f, []string{"T-1", "T-2"}, "T-3")
 	f.st.Pins = nil
 	saved := f.st.LeadQueue
 	defer func() { f.st.LeadQueue = saved }()
@@ -73,10 +71,9 @@ func TestNewTasksAndStartedTasksAreCountedApart(t *testing.T) {
 	f := handMade(t, a, b, c, d)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.st.Active = []string{"T-1", "T-2"}
-	f.st.Queue = []string{"T-3", "T-4"}
+	lineUp(f, []string{"T-1", "T-2"}, "T-3", "T-4")
 	f.st.Pins = nil
-	f.lines["reviewer"] = []string{"T-1", "T-2"}
+	askFor(f, "reviewer", "T-1", "T-2")
 	r := f.role("builder")
 	r.Highest = 1
 	defer func() { r.Highest = 2 }()
@@ -96,9 +93,8 @@ func TestNoNarrowPointInTheWords(t *testing.T) {
 	c := task71("T-3", "start")
 	f := handMade(t, a, c)
 	f.mu.Lock()
-	f.st.Active = []string{"T-1"}
-	f.st.Queue = []string{"T-3"}
-	f.lines["reviewer"] = []string{"T-1"}
+	lineUp(f, []string{"T-1"}, "T-3")
+	askFor(f, "reviewer", "T-1")
 	r := f.role("builder")
 	r.Highest = 1
 	text := f.openLimitText()
@@ -116,8 +112,7 @@ func TestTheBuilderFullHoldsTheLine(t *testing.T) {
 		task71("T-4", "start"), task71("T-5", "start"))
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.st.Active = []string{"T-1", "T-2", "T-3"}
-	f.st.Queue = []string{"T-4", "T-5"}
+	lineUp(f, []string{"T-1", "T-2", "T-3"}, "T-4", "T-5")
 	f.st.Pins = nil
 	f.busy[f.role("builder").copies[0].Copy] = "T-1"
 	h, ok := f.highestHold(f.role("builder"))
@@ -141,8 +136,7 @@ func TestTheReviewerFullHoldsTheLine(t *testing.T) {
 		task71("T-7", "start"), task71("T-8", "start"))
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.st.Active = []string{"T-1", "T-2", "T-3", "T-4", "T-5", "T-6"}
-	f.st.Queue = []string{"T-7", "T-8"}
+	lineUp(f, []string{"T-1", "T-2", "T-3", "T-4", "T-5", "T-6"}, "T-7", "T-8")
 	f.st.Pins = nil
 	f.busy[f.role("builder").copies[0].Copy] = "T-1"
 	h, ok := f.highestHold(f.role("builder"))
@@ -174,8 +168,7 @@ func TestNoHoldWhileABuilderIsIdle(t *testing.T) {
 		taskAt("T-4", "review", "work"), taskAt("T-5", "review", "merge"), task71("T-6", "start"))
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.st.Active = []string{"T-1", "T-2", "T-3", "T-4", "T-5"}
-	f.st.Queue = []string{"T-6"}
+	lineUp(f, []string{"T-1", "T-2", "T-3", "T-4", "T-5"}, "T-6")
 	f.st.Pins = nil
 	f.busy[f.role("builder").copies[0].Copy] = "T-1"
 	if h, ok := f.highestHold(f.role("builder")); ok {
@@ -184,8 +177,7 @@ func TestNoHoldWhileABuilderIsIdle(t *testing.T) {
 	if s := f.openLimitText(); s != "" {
 		t.Fatalf("text %q", s)
 	}
-	f.st.Queue = nil // a new task's words are made before it joins the line
-	if s := f.queuedText(); s != "" {
+	if s := f.queuedText(f.items["T-6"]); s != "" {
 		t.Fatalf("queued %q", s)
 	}
 }

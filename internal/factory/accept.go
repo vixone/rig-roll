@@ -203,10 +203,11 @@ func (f *Factory) acceptPrompt(it *Item) string {
 }
 
 // accept acts on the Lead's reply to the acceptance turn: it records the
-// marks, and sends the task back or on to the merge. Call with f.mu held.
-func (f *Factory) accept(it *Item, reply string) {
+// marks, and reports whether it sent the task back; else the task goes on
+// to the merge. Call with f.mu held.
+func (f *Factory) accept(it *Item, reply string) bool {
 	r := it.Run
-	r.Step, r.Refused = "merge", ""
+	r.Refused = ""
 	marks, _ := parseMarks(reply, r.Criteria)
 	back, n, ok := parseAcceptance(reply)
 	if !ok || back != "" && (n < 1 || n > len(marks)) {
@@ -215,11 +216,11 @@ func (f *Factory) accept(it *Item, reply string) {
 			marks[i].Mark, marks[i].Why = MarkUnproven, "The Lead's verdict could not be read."
 		}
 		r.Criteria = marks
-		return
+		return false
 	}
 	if back == "" {
 		r.Criteria = marks
-		return
+		return false
 	}
 	c := &marks[n-1]
 	if c.Mark != MarkNotMet {
@@ -249,7 +250,7 @@ func (f *Factory) accept(it *Item, reply string) {
 		r.Criteria = marks
 		r.Refused = fmt.Sprintf("Warning: the Lead wanted to send this back to %s because criterion %d was not met. rig-roll did not: %s.", back, n, no)
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: strings.TrimPrefix(r.Refused, "Warning: "), At: now()})
-		return
+		return false
 	}
 	r.SentBack++
 	note := fmt.Sprintf("The Lead sent this back: criterion %d was not met: %s.", n, why)
@@ -263,6 +264,7 @@ func (f *Factory) accept(it *Item, reply string) {
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Lead sent it back to %s (%s): criterion %d not met: %s.", f.memberName(to.Worker), to.Name, n, why), At: now()})
 	it.Summary = fmt.Sprintf("Sent back to %s: criterion %d was not met.", to.Name, n)
 	f.goTo(it, to.Name)
+	return true
 }
 
 // metCount says how many criteria are met, and whether any was judged.

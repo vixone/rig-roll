@@ -1,6 +1,9 @@
 package factory
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -10,7 +13,7 @@ import (
 func queueOf(f *Factory) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return strings.Join(f.st.Queue, " ")
+	return strings.Join(idsOf(f.line()), " ")
 }
 
 func movedLines(it *Item) []string {
@@ -30,7 +33,7 @@ func heldQueue(t *testing.T) (*Factory, string) {
 	t.Helper()
 	dir := project(t, buildOnly, "builder:implement")
 	pitest.Use(t)
-	f := open(t, dir)
+	f := heldOpen(t, dir)
 	f.mu.Lock()
 	for _, id := range []string{"T-1", "T-2", "T-3", "T-4", "T-5", "T-6"} {
 		it := &Item{ID: id, Kind: "conversation", Member: "lead", Title: "Task " + id, State: "open", Summary: "Queued. Another task is running.",
@@ -41,13 +44,12 @@ func heldQueue(t *testing.T) (*Factory, string) {
 		f.items[id] = it
 		f.saveItem(it)
 	}
-	f.st.Active = []string{"T-1"}
-	f.st.Queue = []string{"T-2", "T-3", "T-4", "T-5"}
+	lineUp(f, []string{"T-1"}, "T-2", "T-3", "T-4", "T-5")
 	f.saveState()
 	f.mu.Unlock()
 	t.Cleanup(func() {
 		f.mu.Lock()
-		f.st.Active, f.st.Queue = nil, nil
+		f.active = nil
 		f.mu.Unlock()
 	})
 	return f, dir
@@ -148,30 +150,69 @@ func TestMoveTaskRefusesAndChangesNothing(t *testing.T) {
 }
 
 func TestMovedOrderIsKeptAfterARestart(t *testing.T) {
-	dir := project(t, buildOnly, "builder:implement")
-	pitest.Use(t)
-	f := open(t, dir)
-	f.mu.Lock()
-	for _, id := range []string{"T-1", "T-2", "T-3"} {
-		// Stopped tasks are not started, so the line stays as it is.
-		it := &Item{ID: id, Kind: "conversation", Member: "lead", Title: "Task " + id, State: "open", Summary: "Stopped.",
-			Run: &Run{Step: "start", Paused: "stopped", Visits: map[string]int{}}}
-		f.items[id] = it
-		f.saveItem(it)
+	f, dir := held(t, buildOnly, "builder:implement")
+	for _, s := range []string{"Alpha", "Beta", "Gamma", "Delta"} {
+		newTask(f, s)
 	}
-	f.st.Queue = []string{"T-1", "T-2", "T-3"}
-	f.saveState()
-	f.mu.Unlock()
 	if _, err := f.MoveTask("lead", "T-3", "first", ""); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := f.MoveTask("lead", "T-1", "after", "T-4"); err != nil {
+		t.Fatal(err)
+	}
 	f.Close()
-	g := open(t, dir)
-	if got := queueOf(g); got != "T-3 T-1 T-2" {
+	b, err := os.ReadFile(filepath.Join(dir, ".rig-roll", "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state map[string]any
+	json.Unmarshal(b, &state)
+	for _, k := range []string{"queue", "active", "running"} {
+		if _, ok := state[k]; ok {
+			t.Errorf("state.json has %q", k)
+		}
+	}
+	g := heldOpen(t, dir)
+	if got := queueOf(g); got != "T-3 T-2 T-4 T-1" {
 		t.Fatalf("after a restart the queue is %s", got)
 	}
 	if got := movedLines(item(t, g, "T-3")); len(got) != 1 {
 		t.Fatalf("T-3 lines %q", got)
+	}
+}
+
+// A move writes the moved task alone, until no number is left between two
+// neighbours: then every rank is written anew, and the order holds.
+func TestAMoveWritesOneTaskAndNeverRunsOutOfRoom(t *testing.T) {
+	f, _ := held(t, buildOnly, "builder:implement")
+	for _, s := range []string{"Alpha", "Beta", "Gamma"} {
+		newTask(f, s)
+	}
+	ranks := func() map[string]float64 {
+		out := map[string]float64{}
+		for _, id := range []string{"T-1", "T-2", "T-3"} {
+			out[id] = item(t, f, id).Rank
+		}
+		return out
+	}
+	old := ranks()
+	if _, err := f.MoveTask("lead", "T-3", "before", "T-2"); err != nil {
+		t.Fatal(err)
+	}
+	if now := ranks(); now["T-1"] != old["T-1"] || now["T-2"] != old["T-2"] || now["T-3"] == old["T-3"] {
+		t.Fatalf("ranks %v, were %v", now, old)
+	}
+	want := []string{"T-1", "T-3", "T-2"}
+	for i := 0; i < 200; i++ {
+		// The last one goes between the first two, each time in a gap half
+		// as wide.
+		if _, err := f.MoveTask("lead", want[2], "after", want[0]); err != nil {
+			t.Fatal(err)
+		}
+		want[1], want[2] = want[2], want[1]
+		if got := queueOf(f); got != strings.Join(want, " ") {
+			t.Fatalf("move %d: line %s, want %v", i, got, want)
+		}
 	}
 }
 

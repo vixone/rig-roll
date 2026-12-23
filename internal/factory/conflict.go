@@ -57,7 +57,7 @@ func (f *Factory) sendBack(it *Item, ce *worktree.ConflictError) bool {
 		f.afterResolved(it)
 	} else {
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("The merge was refused: both sides changed the same lines in %s. Sending it back to %s to fix: rig-roll started merging %s into %s in the team's worktree. Nothing was changed in your checkout.", where, who, ce.Target, it.Branch), At: now()})
-		r.Stage, r.Step, r.Gate, r.WorkItem = impl.Name, "work", 0, ""
+		f.advance(it, "work", impl.Name)
 	}
 	it.Summary = "Fixing a merge conflict in " + where + "."
 	return true
@@ -80,10 +80,10 @@ func (f *Factory) afterResolved(it *Item) {
 	r := it.Run
 	if rs := f.reviewStage(); rs != nil {
 		r.Conflict.Phase = "review"
-		r.Stage, r.Step, r.Gate, r.WorkItem = rs.Name, "work", 0, ""
+		f.advance(it, "work", rs.Name)
 		return
 	}
-	r.Step = "merge"
+	f.advance(it, "merge", r.Stage)
 }
 
 // verdictLineRE finds a VERDICT line; verdictRE is one that counts: the
@@ -117,7 +117,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 	c := r.Conflict
 	impl := f.implementStage()
 	if c == nil || impl == nil {
-		r.Step = "merge"
+		f.advance(it, "merge", r.Stage)
 		f.saveItem(it)
 		f.mu.Unlock()
 		return true, nil
@@ -126,7 +126,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 	again := func(problem string) {
 		c.Round++
 		c.Phase, c.Problem = "build", problem
-		r.Stage, r.Step, r.Gate, r.WorkItem = impl.Name, "work", 0, ""
+		f.advance(it, "work", impl.Name)
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s Sending it back to %s (try %d of %d).", problem, who, c.Round, ConflictRounds), At: now()})
 	}
 	if c.Phase == "review" {
@@ -134,12 +134,12 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		c.Verdict = v
 		switch {
 		case v == "ready":
-			r.Step = "merge"
+			f.advance(it, "merge", r.Stage)
 		case c.Round < ConflictRounds:
 			again("The Reviewer did not approve the resolution of the merge conflict.")
 		default:
 			c.Warning = "Warning: the Reviewer did not approve the resolution of the merge conflict. Read the merge commit before you merge."
-			r.Step = "merge"
+			f.advance(it, "merge", r.Stage)
 		}
 		f.saveItem(it)
 		f.mu.Unlock()
@@ -183,7 +183,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s resolved the clash with %s in %s and committed the merge. The review goes on as planned.", who, target, strings.Join(files, ", ")), At: now()})
 			r.Notes = append(r.Notes, fmt.Sprintf("Before this review, %s changed the same files as this task; the Builder merged it into the branch and resolved the conflict in %s. Judge the task with that merge in it.", target, strings.Join(files, ", ")))
 			r.Conflict = nil
-			r.Stage, r.Step, r.Gate, r.WorkItem = c.Resume, "work", 0, ""
+			f.advance(it, "work", c.Resume)
 			break
 		}
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s resolved the merge conflict with %s in %s and committed the merge. %s before a new merge card.", who, target, strings.Join(files, ", "), next), At: now()})
@@ -195,14 +195,15 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 		if undo == nil {
 			c.Warning += " rig-roll undid the unfinished merge in the worktree, so merging will be refused again."
 		}
-		r.Step = "merge"
 		if c.When == "review" && c.Resume != "" {
 			// The review that was due still happens; the warning goes on
 			// the merge card.
 			r.Notes = append(r.Notes, c.Warning)
-			r.Stage, r.Step, r.Gate, r.WorkItem = c.Resume, "work", 0, ""
 			r.Conflict = nil
+			f.advance(it, "work", c.Resume)
+			break
 		}
+		f.advance(it, "merge", r.Stage)
 	}
 	f.saveItem(it)
 	return true, nil

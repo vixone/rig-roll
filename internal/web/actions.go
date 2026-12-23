@@ -391,7 +391,7 @@ func init() {
 			did: func(c *actCtx) string { return "stopped " + c.a.ID }, Undo: "Reopen on the task goes on from where it stopped"},
 		{Name: "task.continue", Tool: "team_task", Verb: "continue", Route: "POST /api/f/{id}/items/{item}/continue", Say: "go on with a task that stopped",
 			run: func(c *actCtx) (string, error) {
-				if err := c.f.Continue(strings.TrimSpace(c.a.ID)); err != nil {
+				if err := c.f.ContinueBy("lead", strings.TrimSpace(c.a.ID)); err != nil {
 					return "", err
 				}
 				return c.a.ID + " goes on.", nil

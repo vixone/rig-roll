@@ -32,8 +32,8 @@ func (f *Factory) SetDrain(on bool) {
 		f.scaleLogLine("", fmt.Sprintf("A rebuild of rig-roll waits: no new stage starts. It waits for %s.", stagesWord(f.drainStages())))
 	} else {
 		f.scaleLogLine("", "The rebuild no longer waits: the line goes on.")
-		for _, id := range f.st.Queue {
-			if it := f.items[id]; it != nil && it.Run != nil && drainWords(it.Summary) {
+		for _, it := range f.line() {
+			if drainWords(it.Summary) {
 				f.goOnWords(it)
 			}
 		}
@@ -121,11 +121,11 @@ func (f *Factory) staleWait(it *Item) bool {
 
 // goOnWords gives a task whose wait is over the words that are true now:
 // "Going on." once it has started, else its place in line. Its lane reason
-// follows (track). Call with f.mu held.
+// follows (refresh). Call with f.mu held.
 func (f *Factory) goOnWords(it *Item) {
 	if started(it) {
 		it.Summary = "Going on."
-	} else if it.Summary = f.queuedText(); it.Summary == "" {
+	} else if it.Summary = f.queuedText(it); it.Summary == "" {
 		it.Summary = "Starting."
 	}
 	f.saveItem(it)
@@ -137,8 +137,8 @@ func (f *Factory) goOnWords(it *Item) {
 // restart reads stale words too. Both get the words that are true now; the
 // engine drives them on as soon as a copy is free. Call with f.mu held.
 func (f *Factory) freshenWaits() {
-	for _, id := range f.st.Queue {
-		if it := f.items[id]; openTask(it) && f.staleWait(it) {
+	for _, it := range f.line() {
+		if f.staleWait(it) {
 			f.goOnWords(it)
 		}
 	}

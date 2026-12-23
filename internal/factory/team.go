@@ -195,12 +195,6 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 				conv.Decisions = append(conv.Decisions, d)
 				f.autoAnswer(conv, d)
 				conv.Talk = 1 // this message counts toward the next round
-				if conv.State != "done" {
-					conv.State = "open"
-					if conv.pending() != nil {
-						conv.State = "waiting"
-					}
-				}
 			} else {
 				f.raiseCard(conv, d)
 				f.mu.Unlock()
@@ -265,7 +259,7 @@ func idOf(it *Item) string {
 func (f *Factory) raiseCard(it *Item, d *Decision) {
 	d.ID = f.nextID("D")
 	it.Decisions = append(it.Decisions, d)
-	it.State = "waiting"
+	f.setState(it, "waiting")
 	it.Summary = d.Question
 	f.holdForLead(it, d) // auto mode: the Lead settles it if it may
 	f.saveItem(it)
@@ -422,7 +416,7 @@ func (f *Factory) UpdateItem(member, id, state, summary string) (string, error) 
 		if err := retroCard(it); err != nil {
 			return "", err
 		}
-		it.State = state
+		f.setState(it, state)
 	default:
 		return "", errors.New("The state is open or done.")
 	}

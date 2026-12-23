@@ -22,13 +22,14 @@ import (
 // team with a higher one does not open, and nothing is written.
 
 // FileFormat is the format this rig-roll writes, and the newest it reads.
-const FileFormat = 2
+const FileFormat = 3
 
 // upgradeSteps take a team's files from one format to the next, by the
 // format they start from. Every step can run again over its own half-done
 // work: what is at the new format already is passed over.
 var upgradeSteps = map[int]func(u *upgrade) error{
 	1: (*upgrade).toFormat2,
+	2: (*upgrade).toFormat3,
 }
 
 // formatOf reads only the format number of a saved file.
@@ -138,6 +139,9 @@ type upgrade struct {
 	dir string
 	// at, set by a test, is called before every change to a file.
 	at func(what string)
+	// gone are the fields of state.json no step's format has any more;
+	// they go with its last write.
+	gone []string
 }
 
 func (u *upgrade) next(what string) {
@@ -175,7 +179,7 @@ func (u *upgrade) run() error {
 	state := filepath.Join(u.dir, "state.json")
 	if b, err := os.ReadFile(state); err == nil {
 		u.next("state.json")
-		if err := setFormat(state, b, FileFormat); err != nil {
+		if err := setFields(state, b, FileFormat, nil, u.gone); err != nil {
 			return u.failed(kept, err)
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -298,6 +302,12 @@ func (u *upgrade) toFormat2() error {
 	if err := u.moveAgentLogs(); err != nil {
 		return err
 	}
+	return u.eachItem(2, func(*Item) map[string]json.RawMessage { return nil })
+}
+
+// eachItem gives every item file below format n that number, and the fields
+// set returns for it.
+func (u *upgrade) eachItem(n int, set func(it *Item) map[string]json.RawMessage) error {
 	names, err := itemFiles(u.dir)
 	if err != nil {
 		return err
@@ -308,29 +318,71 @@ func (u *upgrade) toFormat2() error {
 		if err != nil {
 			return err
 		}
-		if _, bad := parseItem(b); bad != nil {
+		it, bad := parseItem(b)
+		if bad != nil {
 			continue // left as it is: loadItems puts it in items/damaged/
 		}
-		if n, err := formatOf(b); err != nil || n >= 2 {
+		if has, err := formatOf(b); err != nil || has >= n {
 			continue
 		}
 		u.next("items/" + name)
-		if err := setFormat(p, b, 2); err != nil {
+		if err := setFields(p, b, n, set(it), nil); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// setFormat writes a saved file back with another number and every other
-// field as it was, also those this rig-roll does not know.
-func setFormat(path string, b []byte, n int) error {
+// toFormat3 moves the order of the line from state.json into the tasks: a
+// task's rank (Item.Rank) is its place among the tasks that ran and those in
+// line, the running ones first, as the last start put them. The lists are
+// only read here and leave state.json with its last write, so a second run
+// gives the same ranks. A task whose lane is out of the line gets none, and
+// one the lists missed gets its rank when the team opens (seatLanes).
+func (u *upgrade) toFormat3() error {
+	var st struct {
+		Queue   []string `json:"queue"`
+		Active  []string `json:"active"`
+		Running string   `json:"running"`
+	}
+	b, err := os.ReadFile(filepath.Join(u.dir, "state.json"))
+	if err == nil {
+		err = json.Unmarshal(b, &st)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	ranks := map[string]int{}
+	for _, id := range append(append([]string{st.Running}, st.Active...), st.Queue...) {
+		if id != "" && ranks[id] == 0 {
+			ranks[id] = len(ranks) + 1
+		}
+	}
+	u.gone = append(u.gone, "queue", "active", "running")
+	return u.eachItem(3, func(it *Item) map[string]json.RawMessage {
+		if ranks[it.ID] == 0 || !isTask(it) || parked(it.Lane) {
+			return nil
+		}
+		return map[string]json.RawMessage{"rank": json.RawMessage(fmt.Sprint(ranks[it.ID]))}
+	})
+}
+
+// setFields writes a saved file back with another number, some fields set
+// and some gone, and every other field as it was, also those this rig-roll
+// does not know.
+func setFields(path string, b []byte, n int, set map[string]json.RawMessage, gone []string) error {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(b, &m); err != nil {
 		return err
 	}
 	if m == nil {
 		m = map[string]json.RawMessage{}
+	}
+	for k, v := range set {
+		m[k] = v
+	}
+	for _, k := range gone {
+		delete(m, k)
 	}
 	m["format"] = json.RawMessage(fmt.Sprint(n))
 	return store.WriteJSON(path, m)

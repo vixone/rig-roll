@@ -136,8 +136,7 @@ func repairOn(t *testing.T, f *Factory, dir, text string) (base string, at func(
 	}
 	it.Decisions = kept
 	it.LaneAt = t0.Format(time.RFC3339)
-	it.Run.Paused = ""
-	f.dequeue("T-1")
+	f.drain = true // the engine takes nothing up: the task stands still
 	f.saveItem(it)
 	f.mu.Unlock()
 	if l := item(t, f, "T-1").Lane; l != LaneMerging {
@@ -160,6 +159,9 @@ func TestTheWatchdogsRepairBringsTheBaseInFirst(t *testing.T) {
 		t.Fatalf("repair: %q", it.MergeTried)
 	}
 	waitFor(t, "the repair's check", func() bool { it := item(t, f, "T-1"); return !it.Checking && it.Check != nil })
+	f.mu.Lock()
+	f.drain = false
+	f.mu.Unlock()
 	at(3*time.Minute + 30*time.Second) // the merge step raises the card
 	d := mergeCard(t, f, "T-1")
 	holdsBase(t, dir, d, base)

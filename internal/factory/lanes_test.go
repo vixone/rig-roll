@@ -105,7 +105,7 @@ func snapshot(f *Factory) string {
 		Queue []string
 		Lead  []*LeadTurn
 		Busy  map[string]string
-	}{f.items, f.st.Queue, f.st.LeadQueue, f.busy})
+	}{f.items, idsOf(f.line()), f.st.LeadQueue, f.busy})
 	return string(b)
 }
 
@@ -182,7 +182,7 @@ func TestEveryHandMoveInTheTableWorks(t *testing.T) {
 			hand(t, f, id, to, HandMove{Need: need})
 			f.mu.Lock()
 			it := f.items[id]
-			now := f.laneNow(it)
+			now := laneSays(f, it)
 			f.mu.Unlock()
 			if it.Lane != to || now != to {
 				t.Fatalf("%s → %s: lane %s, the run says %s (step %s, paused %q)", from, to, it.Lane, now, it.Run.Step, it.Run.Paused)
@@ -247,7 +247,7 @@ func TestTodaysTeamLoadsIntoLanes(t *testing.T) {
 		if !isLane(it.Lane) {
 			t.Errorf("%s has no lane: %q", it.ID, it.Lane)
 		}
-		if now := f.laneNow(it); now != it.Lane {
+		if now := laneSays(f, it); now != it.Lane {
 			t.Errorf("%s is in %s, its run says %s", it.ID, it.Lane, now)
 		}
 		if open[it.ID] && (it.Lane == LaneDone || it.Lane == LaneStopped) {
@@ -287,28 +287,27 @@ func t62(t *testing.T, dir string) {
 	os.WriteFile(filepath.Join(dir, ".rig-roll", "state.json"), []byte(`{"counters":{"T":1}}`), 0o644)
 }
 
-// The T-62 replay, first half: one watchdog pass puts the task back where
-// the run asks the Lead again.
-func TestT62ReplayOneWatchPassAsksAgain(t *testing.T) {
+// The T-62 replay, first half: on Dec 21 the task was open and out of line,
+// and nothing ran it. The lane is the line now: it is taken on by itself.
+func TestT62ReplayTheLaneIsTheLine(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	pitest.Use(t)
 	t62(t, dir)
 	f := heldOpen(t, dir)
 	f.mu.Lock()
-	f.dequeue("T-1") // out of line, as on Dec 21
 	it := f.items["T-1"]
-	if ok, _ := f.proofOf(it); ok {
-		t.Fatal("the stuck task has a proof")
-	}
-	f.watchOnce()
 	ok, what := f.proofOf(it)
+	in, lane := f.inLine(it), it.Lane
 	f.mu.Unlock()
-	if !ok || it.Lane != LaneLead {
-		t.Fatalf("after one pass: %v %s, lane %s", ok, what, it.Lane)
+	if !ok || !in || lane != LaneLead {
+		t.Fatalf("in line %v, lane %s, proof %v %s", in, lane, ok, what)
 	}
-	if !movesHave(t, f, "Repair 1 of 2: no turn of the Lead was asked") {
-		t.Fatal("the repair is not in the moves log")
+	if id := f.nextRunnable(); id != "T-1" {
+		t.Fatalf("the engine takes %q", id)
 	}
+	f.mu.Lock()
+	f.active = nil
+	f.mu.Unlock()
 }
 
 // The T-62 replay, second half: on a real engine the report turn is asked
@@ -708,7 +707,7 @@ func TestHandMovesRefusedForOtherReasons(t *testing.T) {
 	old := conv("T-50", "open", "", &Run{Step: "work", Stage: "build"})
 	f.items["T-50"] = old
 	f.shift(old, LaneOwner, "test", "old task")
-	f.st.Active = append(f.st.Active, id)
+	f.active = append(f.active, id)
 	f.mu.Unlock()
 	if _, err := f.MoveLaneByOwner("S-9", LaneDone, HandMove{Seen: ""}); err == nil || !strings.Contains(err.Error(), "piece of work") {
 		t.Fatalf("%v", err)
@@ -720,7 +719,7 @@ func TestHandMovesRefusedForOtherReasons(t *testing.T) {
 		t.Fatal("a builder moved a task")
 	}
 	f.mu.Lock()
-	f.st.Active = nil
+	f.active = nil
 	f.mu.Unlock()
 }
 
@@ -730,7 +729,6 @@ func TestClosingFromAWorkLaneGoesThroughStopped(t *testing.T) {
 	id := newTask(f, "Close")
 	hand(t, f, id, LaneBuilding, HandMove{})
 	f.mu.Lock()
-	f.dequeue(id)
 	f.closeTask(f.items[id], "the Lead", "")
 	f.mu.Unlock()
 	if got := laneOfTask(f, id); got != LaneDone {
