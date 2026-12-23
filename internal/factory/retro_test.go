@@ -407,8 +407,8 @@ func TestTheOwnersYesCarriesEachKindOut(t *testing.T) {
 	if w := f.Def().Workers["builder"]; w.Lowest != 1 || w.Highest != 3 {
 		t.Fatalf("builder %d-%d", w.Lowest, w.Highest)
 	}
-	if ns := f.Notes("builder"); len(ns) != 1 || !ns[0].Rule || ns[0].Text != "A changed behaviour has a test." {
-		t.Fatalf("notes %+v", ns)
+	if got := rulesOf(f, "builder"); got != "- A changed behaviour has a test." || len(f.Notes("builder")) != 0 {
+		t.Fatalf("rules %q", got)
 	}
 	if _, d := f.findDecision(cards[0].ID); d.By != "you" || !strings.Contains(d.Result, "Created T-1") {
 		t.Fatalf("card %+v", d)
@@ -449,8 +449,9 @@ func TestModelAndCheckAndAYesThatFails(t *testing.T) {
 	if model != "fake/other" || f.Config().Check != "go vet ./...\ngo test ./..." {
 		t.Fatalf("model %s, check %q", model, f.Config().Check)
 	}
-	// A folder in the way of the notes: the rule cannot be kept.
-	if err := os.MkdirAll(f.notesPath("builder"), 0o755); err != nil {
+	// The member's prompt cannot be read: the rule cannot be kept.
+	prompt := f.workerPath("builder")
+	if err := os.Rename(prompt, prompt+".away"); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.Answer(cards[2].ID, "yes", ""); err == nil || !strings.HasSuffix(err.Error(), "The card stays open.") {
@@ -459,7 +460,9 @@ func TestModelAndCheckAndAYesThatFails(t *testing.T) {
 	if open := retroCards(f); len(open) != 1 || open[0].ID != cards[2].ID {
 		t.Fatalf("open %+v", open)
 	}
-	os.Remove(f.notesPath("builder"))
+	if err := os.Rename(prompt+".away", prompt); err != nil {
+		t.Fatal(err)
+	}
 	if err := f.Answer(cards[2].ID, "yes", ""); err != nil {
 		t.Fatalf("again: %v", err)
 	}

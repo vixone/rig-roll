@@ -60,9 +60,9 @@ func TestOnlyAChangedRuleRestartsAPi(t *testing.T) {
 		{"team_notes add on the Builder", "builder", "builder-1", false, own("lead", "team_notes", map[string]any{"action": "add", "member": "builder", "text": "Use make.", "reason": "x"})},
 		{"team_notes remove on the Builder", "builder", "builder-1", false, own("lead", "team_notes", map[string]any{"action": "remove", "member": "builder", "id": "N-1", "reason": "x"})},
 		{"the owner's rule", "lead", "lead", true, func() {
-			e.do("POST", "/api/f/"+e.id+"/members/lead/rules", e.origin(), map[string]any{"text": "Never push."}, nil)
+			e.do("PATCH", "/api/f/"+e.id+"/members/lead", e.origin(), map[string]any{"sections": map[string]string{"rules": "- Never push."}}, nil)
 		}},
-		{"the owner's Remove", "lead", "lead", true, func() { e.do("DELETE", "/api/f/"+e.id+"/members/lead/notes/N-1", e.origin(), nil, nil) }},
+		{"the same, for the Builder", "builder", "builder-1", false, func() {}},
 	} {
 		c.do()
 		if got := turn(c.member, c.copyName); got != c.restart {

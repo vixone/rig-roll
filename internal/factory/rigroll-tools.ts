@@ -126,7 +126,6 @@ export default function (pi: any) {
 			properties: {
 				text: str("The note, at most a few lines"),
 				until: str("Optional: a task, e.g. T-9. The note holds only until that task is merged; rig-roll removes it then"),
-				rule: { type: "boolean", description: "Optional: true for a standing rule of the owner's. The owner decides whether it becomes a rule; a rule is in every session in full" },
 			},
 			required: ["text"],
 		},
@@ -380,7 +379,7 @@ export default function (pi: any) {
 			thinking: opt("set: off, minimal, low, medium, high, xhigh or max"),
 			displayName: opt("set: the name shown"),
 			toolsOff: { type: "array", items: { type: "string" }, description: "set: the tools to switch off" },
-			sections: { type: "object", additionalProperties: { type: "string" }, description: "set: the prompt sections to change, name → new text. The six, by key (heading), either one in any case: role (Role), does (What it does), never (What it must not do), report (How it reports), done (When the work counts as done), facts (Project facts). The sections you do not send are kept; empty text removes a section; any other name is refused" },
+			sections: { type: "object", additionalProperties: { type: "string" }, description: "set: the prompt sections to change, name → new text. By key (heading), either one in any case: role (Role), does (What it does), never (What it must not do), report (How it reports), done (When the work counts as done), facts (Project facts). The sections you do not send are kept; empty text removes a section; any other name is refused. The section rules (Rules) is the owner's: a change to it is refused" },
 			order: { type: "array", items: { type: "string" }, description: "order: the members in tab order" },
 			count: { anyOf: [{ type: "integer", minimum: 0 }, { type: "string", enum: ["auto"] }], description: "scale: copies, or \"auto\"" },
 			lowest: num("bounds: lowest copies"),
@@ -530,14 +529,14 @@ export default function (pi: any) {
 		name: "team_read",
 		label: "See the team as the owner does",
 		description:
-			"Lead only. The team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, the Scaling list, today's spend and the limits, the settings, the results, the Analytics page's flow figures, and which of your actions ask the owner first. Read this instead of the files in .rig-roll. Every part is short and safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log. what: all (the default), team, tasks, cards, scale, money, settings, results, flow, usage or actions; all leaves out flow and usage. usage: what was spent by seat, day, task and tool, and how much was read from the cache. member: with what team, that one seat (or a copy's seat) in full: its prompt sections, its tools and the ones switched off, and how many notes it has. limit: with what scale, how many Scaling lines; with what results, how many rows (10 each by default). period: with what flow or usage, today, 7d or all (the default).",
+			"Lead only. The team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, the Scaling list, today's spend and the limits, the settings, the Analytics page's flow figures, and which of your actions ask the owner first. Read this instead of the files in .rig-roll. Every part is short and safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log. what: all (the default), team, tasks, cards, scale, money, settings, flow, usage or actions; all leaves out flow and usage. usage: what was spent by seat, day, task and tool, and how much was read from the cache. member: with what team, that one seat (or a copy's seat) in full: its prompt sections, its tools and the ones switched off, and how many notes it has. limit: with what scale, how many Scaling lines (10 by default). period: with what flow or usage, today, 7d or all (the default).",
 		promptSnippet: "See the team as the owner does",
 		parameters: {
 			type: "object",
 			properties: {
-				what: opt("all, team, tasks, cards, scale, money, settings, results, flow, usage or actions"),
+				what: opt("all, team, tasks, cards, scale, money, settings, flow, usage or actions"),
 				member: opt("team: one seat or copy in full, e.g. builder: its prompt sections, tools and notes count"),
-				limit: num("scale: how many Scaling lines (10); results: how many rows (10)"),
+				limit: num("scale: how many Scaling lines (10)"),
 				period: opt("flow, usage: today, 7d or all (the default)"),
 			},
 		},
@@ -552,7 +551,7 @@ export default function (pi: any) {
 		name: "log_search",
 		label: "Search the decisions log",
 		description:
-			"Search the team's decisions log: the decisions and findings the team has recorded, newest first. words: all must match, any case, in the id, title, reason and task; no words lists the latest. kind: decision, finding or retro. task: e.g. T-12. id: one entry, e.g. E-7, in full. limit: how many (20, at most 100). An entry a later one replaced says so: follow the later one.",
+			"Search the team's decisions log: the decisions and findings the team has recorded, newest first. words: all must match, any case, in the id, title, reason and task; no words lists the latest. kind: decision, finding or retro. task: e.g. T-12. id: one entry, e.g. E-7, in full. limit: how many (20, at most 100). An entry a later one replaced is left out; id still finds it.",
 		promptSnippet: "Search the team's decisions log",
 		parameters: {
 			type: "object",

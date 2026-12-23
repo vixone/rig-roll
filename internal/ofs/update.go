@@ -20,7 +20,8 @@ import (
 // worker.md. The new worker.md is the source's front matter, with the live
 // x-rig-roll.scale kept when the live file has one (the owner's bounds),
 // and the live prompt body kept unless Prompts is asked for (the owner's
-// prompt sections are written into that body). Workers in only one of the
+// prompt sections are written into that body). The Rules section is the
+// owner's own and is kept either way. Workers in only one of the
 // two folders and factory.yaml's blueprint and settings are left alone; the
 // preview names them. factory.yaml changes only when the source is written
 // in "0.2.0" and the live one in "0.1": it then says "0.2.0", and the two
@@ -242,8 +243,13 @@ func mergeWorker(name, rel string, src, live []byte, prompts bool) (*FileUpdate,
 		return nil, err
 	}
 	body := lbody
+	lrest, rules := cutRules(lbody)
+	srest, _ := cutRules(sbody)
 	if prompts {
 		body = sbody
+		if rules != "" {
+			body = strings.TrimRight(srest, "\n") + "\n\n" + rules
+		}
 	}
 	out := "---\n" + front + "---\n" + body
 	norm := strings.ReplaceAll(string(live), "\r\n", "\n")
@@ -255,9 +261,29 @@ func mergeWorker(name, rel string, src, live []byte, prompts bool) (*FileUpdate,
 	if prompts {
 		fu.Lines = append(fu.Lines, diffLines(lbody, body)...)
 	} else {
-		fu.PromptKept = strings.TrimSpace(lbody) != strings.TrimSpace(sbody)
+		fu.PromptKept = strings.TrimSpace(lrest) != strings.TrimSpace(srest)
 	}
 	return fu, nil
+}
+
+// RulesHeading is the heading of the section of a worker's prompt that
+// holds the owner's rules.
+const RulesHeading = "Rules"
+
+// cutRules takes the Rules section, its heading included, out of a prompt.
+func cutRules(body string) (rest, rules string) {
+	in := false
+	for _, line := range strings.SplitAfter(body, "\n") {
+		if h, ok := strings.CutPrefix(line, "## "); ok {
+			in = strings.EqualFold(strings.TrimSpace(h), RulesHeading)
+		}
+		if in {
+			rules += line
+		} else {
+			rest += line
+		}
+	}
+	return rest, rules
 }
 
 // keepScale is the source's front matter with the live x-rig-roll.scale in

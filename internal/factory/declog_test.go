@@ -93,6 +93,18 @@ func TestALaterEntryReplacesAnEarlierOne(t *testing.T) {
 	if !strings.Contains(out, "REPLACED by E-2") {
 		t.Fatalf("the tool: %s", out)
 	}
+	// A member's search leaves the replaced one out, and so does the command
+	// line, which reads the file; the clean-up and the retro still see it.
+	fromFile, err := SearchLog(f.Project, LogQuery{Words: "ids are"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := f.LogSearchTool(LogQuery{Words: "ids are"}); out != fromFile || !strings.Contains(out, "Ids are E-n") || strings.Contains(out, "Ids are D-n") {
+		t.Fatalf("the tool: %s\nthe file: %s", out, fromFile)
+	}
+	if p, _ := f.LogSearch(LogQuery{Words: "ids are"}); p.Total != 2 {
+		t.Fatalf("all entries: %d", p.Total)
+	}
 	// The earlier line is never edited.
 	data, _ := os.ReadFile(f.logPath())
 	if strings.Contains(string(data), "replacedBy") {

@@ -94,11 +94,7 @@ func TestEndedConversationLeavesAResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "the record", func() bool { return item(t, f, "T-1").Result != nil })
-	rows := f.Results()
-	if len(rows) != 1 || rows[0].ID != "T-1" {
-		t.Fatalf("results: %+v", rows)
-	}
-	r := rows[0].Result
+	r := item(t, f, "T-1").Result
 	if !r.Merged || r.Check != "passed" || len(r.Stages) != 2 || r.Stages[0].Stage != "understand" || r.Stages[1].Member != "builder" || r.Visits["build"] != 1 {
 		t.Fatalf("record: %+v", r)
 	}

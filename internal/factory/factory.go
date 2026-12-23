@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -455,6 +456,20 @@ func Open(opt Options) (_ *Factory, err error) {
 	if err := (&upgrade{dir: f.dir, def: def, git: f.git}).run(); err != nil {
 		return nil, err
 	}
+	moved := false
+	for name := range def.Workers {
+		ok, err := f.moveRules(name)
+		if err != nil {
+			return nil, err
+		}
+		moved = moved || ok
+	}
+	if moved {
+		if def, err = ofs.Load(DefDir(opt.Project)); err != nil {
+			return nil, err
+		}
+		f.def = def
+	}
 	f.leftOut = importLeftOut(f.dir)
 	f.work = opt.Project
 	if f.git {
@@ -668,8 +683,14 @@ func (f *Factory) close() {
 	f.lock.release(f.dir) // last: nothing is written after it
 }
 
-// Reload reads the factory's definition again after a settings edit.
-func (f *Factory) Reload() error {
+// Reload reads the factory's definition again after a settings edit. Every
+// member's Pi starts again the next time it is idle.
+func (f *Factory) Reload() error { return f.reload(true) }
+
+// reload is Reload; without all, only the members whose own worker.md
+// changed start again. A restart puts the whole prompt into a session once
+// more, so an edit of one member's prompt must not cost the others that.
+func (f *Factory) reload(all bool) error {
 	// Read under the lock, so a switch flipped meanwhile is not undone by
 	// an older reading of factory.yaml.
 	f.mu.Lock()
@@ -681,6 +702,7 @@ func (f *Factory) Reload() error {
 		f.mu.Unlock()
 		return err
 	}
+	old := f.def
 	f.def = def
 	f.copySwitches()
 	dropped := f.buildRoles()
@@ -688,6 +710,9 @@ func (f *Factory) Reload() error {
 		f.log.restore(r.Name)
 	}
 	for _, m := range f.members {
+		if !all && reflect.DeepEqual(old.Workers[m.Name], def.Workers[m.Name]) {
+			continue
+		}
 		m.mu.Lock()
 		m.needRestart = true
 		m.mu.Unlock()
