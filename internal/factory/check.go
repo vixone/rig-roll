@@ -60,7 +60,7 @@ func (f *Factory) convDir(id string) string { return filepath.Join(f.dir, "conve
 // restart. merge says the check is for a merge card: it goes before the
 // checks for reviews that wait for the check worktree too.
 func (f *Factory) runCheck(conv, command, commit string, merge bool) *CheckResult {
-	return f.runCheckOn(conv, command, merge, func(dir string) (string, []string, error) {
+	return f.runCheckOn([]string{conv}, command, merge, func(dir string) (string, []string, error) {
 		if err := worktree.CheckOut(f.Project, dir, commit); err != nil {
 			return commit, nil, fmt.Errorf("rig-roll could not check out the branch for the check: %w", err)
 		}
@@ -70,12 +70,15 @@ func (f *Factory) runCheck(conv, command, commit string, merge bool) *CheckResul
 
 // runCheckOn takes the check worktree, lets prepare make it ready (it
 // returns the commit made ready and the conversations whose folders get the
-// output), and runs the check command there once. conv is the task whose
-// move by hand stops the check. Called without f.mu held; nil when a
+// output), and runs the check command there once. ids are the tasks it is
+// for, the first the one whose move by hand stops the check. Called without f.mu held; nil when a
 // restart or a move stopped it.
-func (f *Factory) runCheckOn(conv, command string, merge bool, prepare func(dir string) (string, []string, error)) *CheckResult {
+func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare func(dir string) (string, []string, error)) *CheckResult {
 	r := &CheckResult{Command: command, At: now()}
 	dir := filepath.Join(f.dir, "check")
+	conv := ids[0]
+	mark := f.markCheck(ids) // the page says so (atwork.go)
+	defer f.dropCheck(mark, nil)
 	f.checkMu.Lock(merge)
 	defer f.checkMu.Unlock()
 	if f.isClosed() {
@@ -84,6 +87,7 @@ func (f *Factory) runCheckOn(conv, command string, merge bool, prepare func(dir 
 	f.checks.Add(1)
 	defer f.checks.Add(-1)
 	start := time.Now()
+	f.startCheck(mark)
 	commit, convs, err := prepare(dir)
 	r.Commit = commit
 	if err != nil {
@@ -91,6 +95,7 @@ func (f *Factory) runCheckOn(conv, command string, merge bool, prepare func(dir 
 		r.Code = -1
 		return r
 	}
+	f.dropCheck(mark, convs) // a shared check may leave some out
 	ctx, cancel := context.WithTimeout(context.Background(), CheckTimeout)
 	defer cancel()
 	// A move by hand stops the task's check (lanes.go, rule e).
