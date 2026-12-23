@@ -95,6 +95,9 @@ type Item struct {
 	// Merging is set, never saved, while rig-roll merges the branch into
 	// the owner's checkout: no move is made meanwhile.
 	Merging bool `json:"-"`
+	// missed is on how many watchdog passes in a row a driven task had no
+	// proof (watch.go).
+	missed int
 	// moves are the lines of the moves log since the task was last saved.
 	moves []MoveLine
 }

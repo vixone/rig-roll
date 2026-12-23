@@ -139,18 +139,22 @@ returns, and the answer moves it on.
 
 ## 4. Never stuck
 
-A watchdog (`f.watch`, every 30 s and once at start) checks each open task
-for proof that its lane's owner will act:
+A watchdog (`internal/factory/watch.go`, every 30 s and once at start)
+checks each open task for proof that its lane's owner will act (built in
+T-157; what the words mean is in the hub design, §4.3):
 
-| Lane | Proof | When it is missing |
+| Kind (lanes) | Proof | Repair |
 |---|---|---|
-| waiting, blocked | rig-roll's own rule (slot free, needs merged) | re-run the rule now |
-| planning / building / reviewing | a copy holds the task and the stage runs, or the task is in that role's wait | put it back in the role's wait |
-| lead | a `LeadTurn` for this task of the kind `Run.Step` needs, or an open card with `To=="lead"` | queue the turn again |
-| owner | an open card with `To=="you"` | move to `owner` with a new card "Nothing was asked; what next?" |
-| merging | a merge running, an open merge card, or a place in the merge line | ask the merge card again |
+| park (blocked) | a needed task is not merged, and every needed task exists | all merged: it starts at once. One that is gone cannot be mended, so the passes are only counted. A stopped need is a proof: the Lead is told once (S9) |
+| line (waiting) | in line, or driven and worked on | put back in line |
+| work (each stage) | in line, or driven and worked on | put back in line; a run that waits for nothing is let go first, with its copy |
+| ask (lead) | an open card for the Lead, in line, or driven and worked on; a Lead turn over 20 minutes (`leadPatience`) is no proof | as for work; a late turn is only counted |
+| ask (owner) | an open card for the owner | the card itself, at once: "Nothing was asked about T-n; what next?" |
+| merge (merging) | an open merge card, in line, or driven and worked on | put back in the merge line; mergewatch.go then makes no repair of its own in this stay |
 
-A repair is tried twice. If the proof is still missing after the second,
+A copy held for a task that is not in that copy's own work lane is let go.
+
+A repair is tried twice in one stay in a lane. If the proof is still missing after the second,
 the task moves to `owner` with a plain `LaneWhy` ("The Lead did not answer
 the report turn twice. Continue, or move it by hand.") and a card. So the
 worst case is a card for the owner, never silence. Each repair is a line in
@@ -519,7 +523,7 @@ Every one of these goes through `track` in L1 (it is followed by a
   become views; `drive` frees its slot on `lead`/`owner`. Tests: a started
   task is never listed behind a new one; the three lists agree on a mixed
   team; Continue works on a watchdog-moved task.
-- **L3. The watchdog per lane.** Proofs and repairs of §4. Tests: one per
+- **L3. The watchdog per lane.** Built in T-157 (§4). Proofs and repairs of §4. Tests: one per
   lane, removing the proof and seeing the repair, then the owner card.
 - **L4. Dependencies.** Built in T-152 (§5). `Needs`, cycle check, tool
   fields, Edit form.
