@@ -30,7 +30,7 @@ var ExtraTools = map[string][]string{
 	"checks":  {"run_checks"},         // go test and go vet in the member's folder
 	"git":     {"git_view"},           // git log, diff and status, read only
 	"design":  {"design"},             // the owner's impeccable skill, for mocks the owner picks from
-	"writing": {},                     // the owner's writing-for-agents skill, no tool (webextras.go)
+	"writing": {},                     // rig-roll's own task-writing skill, no tool (skills.go)
 	"web":     WebToolNames,           // the owner's pi-web-access package (webextras.go)
 	"shell":   {"bash"},               // Pi's bash, for looking things up and checks (ShellRule)
 }

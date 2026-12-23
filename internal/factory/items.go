@@ -1361,11 +1361,14 @@ type MemberInfo struct {
 	NearOf    string `json:"nearOf,omitempty"`
 	// Missing are plain lines, one per extra of the role's spec that needs
 	// something not installed in the owner's Pi (impeccable,
-	// writing-for-agents, pi-web-access), with how to install it.
+	// pi-web-access), with how to install it.
 	Missing []string `json:"missing,omitempty"`
 	// RunsOn is the line on the tab while a copy runs on a fallback model
 	// because its own is near its usage limit (fallback.go).
 	RunsOn string `json:"runsOn,omitempty"`
+	// BuiltinSkills are those of Skills that rig-roll carries, by name, each
+	// with its description.
+	BuiltinSkills map[string]string `json:"builtinSkills,omitempty"`
 }
 
 // copyInfo describes one copy. Call with f.mu held.
@@ -1475,7 +1478,7 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 	}
 	for _, s := range f.skillsOf(r.Name, f.work) {
 		if s.added == nil {
-			info.Skills = append(info.Skills, s.name)
+			info.addSkill(s)
 			continue
 		}
 		row := s.added.SkillRow

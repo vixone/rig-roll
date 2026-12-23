@@ -1,0 +1,48 @@
+# Notices
+
+What in rig-roll comes from others' work, with their licences.
+
+## writing-for-agents
+
+The built-in skill `task-writing` (`internal/skills/skills/task-writing/`) is
+rig-roll's own text. It takes its ideas from the skill writing-for-agents by
+Matt Pocock (<https://github.com/mattpocock/skills>), MIT licence, Copyright (c)
+2026 Matt Pocock.
+
+## superpowers
+
+`task-writing` also takes ideas from the skill writing-skills in superpowers by
+Jesse Vincent (<https://github.com/obra/superpowers>), MIT licence, Copyright
+(c) 2025 Jesse Vincent.
+
+## Open Factory Spec schemas
+
+The schemas in `internal/ofs/schemas/` are from Open Factory Spec by Warp
+(<https://github.com/warpdotdev/open-factory-spec>), copied unchanged, MIT
+licence, Copyright (c) 2026 Warp. Each folder's `SOURCE.md` names the commit:
+
+- `internal/ofs/schemas/`: commit `a2e08ab586c0c962b19a74cec89781c8bd6f88fa`
+- `internal/ofs/schemas/0.2.0/`: version 0.2.0, commit
+  `131a6e04ef01c287967a0470a55a9cf48b05b907`
+
+## MIT License
+
+The licence each of the works above is under, with its own copyright line:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

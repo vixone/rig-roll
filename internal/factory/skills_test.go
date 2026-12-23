@@ -243,7 +243,7 @@ func TestTheSkillsOfTodayStay(t *testing.T) {
 	if got := strings.Join(argsNow(t, f, dir, "builder"), " "); got != house+" "+notes {
 		t.Fatalf("builder: %s", got)
 	}
-	if got := strings.Join(argsNow(t, f, dir, "lead"), " "); got != notes+" "+writing {
+	if got := strings.Join(argsNow(t, f, dir, "lead"), " "); got != notes+" "+builtInSkill(dir) {
 		t.Fatalf("lead: %s", got)
 	}
 	m := memberOf(f, "builder")

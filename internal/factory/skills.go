@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
 	"rigroll/internal/skills"
+	"rigroll/internal/store"
 )
 
 // Which skills a member's Pi loads. rig-roll always starts Pi with
@@ -18,7 +20,8 @@ import (
 //
 //   - the ones its Pi found on this computer until T-165 (MemberState.Skills):
 //     they stay as they were, and no new one is found;
-//   - the ones its spec's extras bring (design, writing);
+//   - the ones its spec's extras bring: design the owner's impeccable,
+//     writing rig-roll's own task-writing, carried in the binary;
 //   - the ones the owner added from the internet (State.AddedSkills), whose
 //     files are the hub's (internal/skills). One whose files changed on this
 //     computer is not loaded.
@@ -47,10 +50,60 @@ type SkillRow struct {
 	Fault string `json:"fault,omitempty"`
 }
 
-// memberSkill is one skill of a role: Path is what Pi gets with --skill.
+// memberSkill is one skill of a role: Path is what Pi gets with --skill,
+// about the description of one rig-roll carries, "" otherwise.
 type memberSkill struct {
-	name, path string
-	added      *AddedSkill
+	name, path, about string
+	added             *AddedSkill
+}
+
+const (
+	// taskWriting is the built-in skill of the extra "writing".
+	taskWriting = "task-writing"
+	// oldWriting is the owner's skill that extra brought until T-181.
+	oldWriting = "writing-for-agents"
+)
+
+// builtinFolder is where a built-in skill is written for Pi to load.
+func (f *Factory) builtinFolder(name string) string {
+	return filepath.Join(f.dir, "run", "skills", name)
+}
+
+// writeBuiltinSkills writes the built-in skills from the binary. Every member
+// start does it, so a new rig-roll brings the new text.
+func (f *Factory) writeBuiltinSkills() error {
+	text, _ := skills.Builtin(taskWriting)
+	return store.WriteFile(filepath.Join(f.builtinFolder(taskWriting), "SKILL.md"), text)
+}
+
+// dropOldWriting moves a seat with the extra "writing" from the owner's
+// writing-for-agents to task-writing: switched off stays off, and the copy its
+// Pi had found is forgotten. One the owner added himself stays as it is.
+func (f *Factory) dropOldWriting() {
+	for role, ms := range f.st.Members {
+		if !f.opt.TeamTools || !contains(extOf(f.def.Workers[role]).Extras, "writing") ||
+			slices.ContainsFunc(f.st.AddedSkills, func(a *AddedSkill) bool { return a.Name == oldWriting && contains(a.Roles, role) }) {
+			continue
+		}
+		delete(ms.Skills, oldWriting)
+		for i, t := range ms.ToolsOff {
+			if strings.TrimPrefix(t, "skill:") == oldWriting {
+				ms.ToolsOff[i] = "skill:" + taskWriting
+			}
+		}
+	}
+}
+
+// addSkill puts a skill that was not added from the internet in Settings' rows.
+func (info *MemberInfo) addSkill(s memberSkill) {
+	info.Skills = append(info.Skills, s.name)
+	if s.about == "" {
+		return
+	}
+	if info.BuiltinSkills == nil {
+		info.BuiltinSkills = map[string]string{}
+	}
+	info.BuiltinSkills[s.name] = s.about
 }
 
 // skillsOf are a role's skills, on or off, by name within each kind. dir is
@@ -64,7 +117,7 @@ func (f *Factory) skillsOf(role, dir string) []memberSkill {
 			extra["impeccable"], _ = findImpeccable()
 		}
 		if contains(extras, "writing") {
-			extra[writingSkillName], _ = findWritingSkill()
+			extra[taskWriting] = f.builtinFolder(taskWriting)
 		}
 	}
 	if ms := f.st.Members[role]; ms != nil {
@@ -82,7 +135,11 @@ func (f *Factory) skillsOf(role, dir string) []memberSkill {
 	}
 	for n, p := range extra {
 		if p != "" {
-			out = append(out, memberSkill{name: n, path: p})
+			s := memberSkill{name: n, path: p}
+			if n == taskWriting {
+				_, s.about = skills.Builtin(n)
+			}
+			out = append(out, s)
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
