@@ -107,7 +107,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "note_search":
 		out = notesText(f.SearchNotes(member, in.Words), "None of your notes holds all of these words.")
 	case "note_remove":
-		if err = f.RemoveNote(member, in.ID); err == nil {
+		if err = f.RemoveOwnNote(member, in.ID); err == nil {
 			out = "Removed " + in.ID + "."
 		}
 	case "limit_seen":
