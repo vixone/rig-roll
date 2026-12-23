@@ -3414,11 +3414,23 @@ function limitFields(f) {
     ['cfg-slow', 'Slow down at (% of the daily limit)', cfgInput('cfg-slow', String(f.slowAtPercent || 80), 'cfgSlow', '80', { label: 'Slow down at (% of the daily limit)', min: '1', max: '100' }), 'Past this share of the spend limit no extra copies start; the ones running go on.'],
     ['cfg-limit', 'Spend limit', cfgInput('cfg-limit', String(f.baseLimit === undefined ? 10 : f.baseLimit), 'cfgLimit', '10', { label: 'Spend limit (USD per day)', min: '0', step: 'any' }), 'USD per day; 0 for none. Today: ' + money(f.spend || 0) + ' of ' + (f.spendLimit ? money(f.spendLimit) : 'no limit') + '. At the limit the factory pauses and asks you.']];
 }
+// ignoredList is what the team's folder asks for and rig-roll does not do:
+// settings that were ignored, parts it does not use, and what the import left
+// out. Null when there is nothing to list.
+function ignoredList(f) {
+  const lines = (xs, color) => (xs || []).length ? h('ul', { style: 'margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; color: ' + color }, xs.map((x) => h('li', null, x))) : null;
+  const left = f.importLeftOut || [];
+  if (!(f.warnings || []).length && !(f.ignored || []).length && !left.length) return null;
+  return h('div', { id: 'cfg-ignored', style: 'flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.5' },
+    lines(f.warnings, '#FBBF24'), lines(f.ignored, '#D5DCE8'),
+    left.length ? h('span', { style: 'color: #9AA6BA' }, 'Left out when the folder was imported:') : null, lines(left, '#D5DCE8'));
+}
 function setFactory(f) {
   // A row with a field (forId) gets a real label: clicking it puts the
-  // cursor in the field, and the field is named by it.
-  const row = (k, v, forId) => h('div', { style: 'display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
-    h(forId ? 'label' : 'span', { for: forId || null, style: 'flex: 0 0 140px; color: #9AA6BA; font-size: 13px' }, k), v instanceof Node ? v : h('span', { class: 'mono', style: 'flex: 1 1 240px; min-width: 0; font-size: 13px; word-break: break-word' }, v));
+  // cursor in the field, and the field is named by it. top puts the name
+  // beside the first line of a long value.
+  const row = (k, v, forId, top) => h('div', { style: 'display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-bottom: 1px solid #232C3D' },
+    h(forId ? 'label' : 'span', { for: forId || null, style: 'flex: 0 0 140px; color: #9AA6BA; font-size: 13px; line-height: 1.5' + (top ? '; align-self: flex-start' : '') }, k), v instanceof Node ? v : h('span', { class: 'mono', style: 'flex: 1 1 240px; min-width: 0; font-size: 13px; word-break: break-word' }, v));
   const input = cfgInput;
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
@@ -3441,7 +3453,7 @@ function setFactory(f) {
       row('Retro after', input('cfg-retro', String(f.retroEvery === undefined ? 20 : f.retroEvery), 'cfgRetro', '20', { label: 'Retro after (merged tasks)', min: '0' }), 'cfg-retro'),
       row('', 'Merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Flow page asks for one at any time.'),
       row('Agent runner', 'pi --mode rpc'),
-      (f.warnings || []).length ? row('Ignored', h('span', { style: 'font-size: 13px; color: #FBBF24' }, f.warnings.join(' '))) : null),
+      ignoredList(f) ? row('Ignored', ignoredList(f), null, true) : null),
     leadFreeCard(f),
     stageForm(f),
     card(h('span', { style: 'font-weight: 600' }, 'Export'),

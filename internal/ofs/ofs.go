@@ -93,11 +93,15 @@ type Factory struct {
 	// Warnings are things in the tree that were ignored, in plain words.
 	Warnings []string
 
-	Runners, Automations, Scorers, Webhooks, Benchmarks []string
+	Runners, Automations, Scorers, Webhooks, Benchmarks, Skills, Routers []string
 
 	// Advisories are parts of the tree that are read and checked but not
 	// acted on, sorted by where they are.
 	Advisories []Advisory
+
+	// Ignored says in plain words which parts of the tree rig-roll does not
+	// use, one sentence per kind (ignored.go).
+	Ignored []string
 }
 
 // Worker is a path-named worker and its Markdown instructions.
@@ -210,6 +214,7 @@ func Load(root string) (*Factory, error) {
 		})
 		return nil, &InvalidError{Problems: l.problems}
 	}
+	l.f.Ignored = l.f.ignored()
 	return l.f, nil
 }
 
@@ -264,6 +269,7 @@ func (l *loader) scan(schemas schemaSet) {
 	})
 	// A lexical sort of full paths is different from walking directories in order.
 	sort.Strings(names)
+	l.findSkills(names)
 	h := sha256.New()
 	for _, name := range names {
 		info := l.files[name]

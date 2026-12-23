@@ -20,7 +20,8 @@ func (l *loader) advise(where, feature string) {
 func (l *loader) collectAdvisories() {
 	collect := func(where string, values map[string]any, keys ...string) {
 		for _, key := range keys {
-			if values[key] != nil {
+			// An empty network policy still asks for something: no network.
+			if v := values[key]; !empty(v) || (key == "networkPolicy" && v != nil) {
 				l.advise(where, key)
 			}
 		}

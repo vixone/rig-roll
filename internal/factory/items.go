@@ -1471,6 +1471,10 @@ type Summary struct {
 	// Warnings are settings in the team's spec file that were ignored,
 	// such as a scale written on the Lead.
 	Warnings []string `json:"warnings,omitempty"`
+	// Ignored are the parts of the team's folder rig-roll does not use, one
+	// plain sentence per kind; ImportLeftOut is what the import left out.
+	Ignored       []string `json:"ignored,omitempty"`
+	ImportLeftOut []string `json:"importLeftOut,omitempty"`
 	// HeldLine is the top bar's note when the scaling loop holds work back,
 	// in the same words as the held task's line; HeldItem the first held
 	// task, which the note opens.
@@ -1545,6 +1549,7 @@ func (f *Factory) Summary() Summary {
 	}
 	s.LeadQueue, s.LeadLine = f.leadQueueInfo()
 	s.Warnings = append([]string(nil), f.def.Warnings...)
+	s.Ignored, s.ImportLeftOut = f.def.Ignored, f.leftOut // never changed in place
 	c := f.st.Config
 	s.TeamCap, s.IdleMinutes, s.SlowAtPercent = c.teamCap(), c.idleWait().Minutes(), c.slowAt()
 	s.RetroEvery = c.retroEvery()
