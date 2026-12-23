@@ -113,23 +113,6 @@ func extraMissing(extras []string) []string {
 	return out
 }
 
-// writingSkill is the writing-for-agents folder to give a member's Pi with
-// --skill: only when its spec asks for writing, the skill is switched on
-// and installed.
-func (f *Factory) writingSkill(m *Member, toolsOff []string) string {
-	if !f.opt.TeamTools || !contains(extOf(f.def.Workers[m.Name]).Extras, "writing") {
-		return ""
-	}
-	if contains(toolsOff, "skill:"+writingSkillName) {
-		return ""
-	}
-	dir, err := findWritingSkill()
-	if err != nil {
-		return ""
-	}
-	return dir
-}
-
 // webExtension is the pi-web-access folder to give a member's Pi with -e:
 // only when its spec asks for web and the package is installed. Its tools
 // switched off in Settings go to --exclude-tools like any other.
