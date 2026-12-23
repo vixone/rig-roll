@@ -1,11 +1,12 @@
 # Fewer tokens per task: a cap on tool results, notes that wait, and a trial of Sonnet as the Builder
 
-Date: 2026-12-23 · Status: draft, waits for the owner's approval · Mission: mission-vuhq (map mission-uu2h)
+Date: 2026-12-23 · Status: approved by the owner on 2026-12-23; nothing built yet · Mission: mission-vuhq (map mission-uu2h)
 
 Nothing here is built yet. Sections 4 and 5 are two builds for rig-roll's
 own team, section 6 is a trial that needs no build, and section 7 says how
 each of the three is measured. The owner decided all three on 2026-12-23,
-in two rounds of questions. This spec settles how they work.
+in two rounds of questions. This spec settles how they work, and he
+approved it the same day with the calls of section 10.
 
 ## 1. Why
 
@@ -255,10 +256,10 @@ now the same model; the 20 tasks were not filed when the trial was
 agreed; and Sonnet's record as the Builder was one hour on Dec 20.
 
 The builds of sections 4 and 5 are filed when the 20th Sonnet task has
-merged, or after three days. This spec proposes that the three days count
-from the switch, so they end at 11:12Z on Dec 26, and that a trial cut
-short is read with the limits for its size: 0.59 and 1.57 with 10 Sonnet
-tasks, 0.65 and 1.50 with 15. Under 10 tasks it says nothing.
+merged, or after three days. The three days count from the switch, so
+they end at 11:12Z on Dec 26. A trial cut short is read with the limits
+for its size: 0.59 and 1.57 with 10 Sonnet tasks, 0.65 and 1.50 with 15.
+Under 10 tasks it says nothing.
 
 ## 7. How each is measured
 
@@ -317,7 +318,11 @@ B. The cap (section 4). The handler in the extension, with tests in
   that a result Pi had already cut still names Pi's file after the second
   cut.
 
-## 10. Calls the agent made (the owner did not decide these)
+## 10. Calls the agent made
+
+The owner did not decide these in his two rounds of answers. The agent
+made them while writing this spec, and the owner approved all seven on
+2026-12-23.
 
 - The cap skips rig-roll's own tools, a task's papers and skills.
 - A bash result keeps its head and its tail, 8,000 and 4,000 characters.
