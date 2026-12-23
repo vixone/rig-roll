@@ -163,7 +163,11 @@ func handoverText(fromName, project string, d factory.Done, prompt string) strin
 		fmt.Fprintf(&b, "\nTheir project folder: %s\n", project)
 	}
 	if d.Branch != "" {
-		fmt.Fprintf(&b, "\nBranch: %s\n", d.Branch)
+		fmt.Fprintf(&b, "\nBranch: %s", d.Branch)
+		if d.MergeCommit != "" {
+			b.WriteString(" (deleted once merged: read the commit instead)")
+		}
+		b.WriteString("\n")
 	}
 	if d.MergeCommit != "" {
 		fmt.Fprintf(&b, "Merged as %s\n", d.MergeCommit)

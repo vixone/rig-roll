@@ -154,6 +154,7 @@ func TestStageStopIsNotTriedAgain(t *testing.T) {
 	if n := prompts(t, log, `Stage \"understand\"`); n != 1 {
 		t.Fatalf("a stopped stage was sent %d times", n)
 	}
+	pitest.Use(t) // the stop took its folder, so a new Pi goes on
 	if err := f.Continue("T-1"); err != nil {
 		t.Fatal(err)
 	}

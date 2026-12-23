@@ -107,6 +107,7 @@ func TestMessageResumesStoppedTask(t *testing.T) {
 	waitFor(t, "analyst working", func() bool { return f.Member("analyst").Busy() })
 	f.SetItemState("T-1", "done")
 	waitFor(t, "engine let go", func() bool { return running(f) == "" })
+	pitest.Use(t) // the stop took its folder, so a new Pi goes on
 	if _, err := f.Say("lead", "Go on after all", "T-1"); err != nil {
 		t.Fatal(err)
 	}

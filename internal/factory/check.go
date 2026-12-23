@@ -427,13 +427,19 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 func (f *Factory) ItemDiff(id string) ([]FileDiff, error) {
 	f.mu.Lock()
 	it := f.items[id]
-	var branch, base string
+	var branch, base, merge string
 	if it != nil && it.Run != nil {
-		branch, base = it.Branch, it.Run.Base
+		branch, base, merge = it.Branch, it.Run.Base, it.MergeCommit
 	}
 	f.mu.Unlock()
 	if branch == "" || !f.git {
 		return nil, fmt.Errorf("%s has no branch.", id)
+	}
+	if !worktree.BranchExists(f.Project, branch) {
+		if merge == "" {
+			return nil, fmt.Errorf("%s's branch %s was deleted, so its changes cannot be shown.", id, branch)
+		}
+		branch, base = merge+"^2", merge+"^1" // what the merge brought in
 	}
 	files, err := worktree.Numstat(f.Project, base, branch)
 	if err != nil {

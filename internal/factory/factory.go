@@ -131,6 +131,8 @@ type State struct {
 	AddedSkills []*AddedSkill `json:"addedSkills,omitempty"`
 	// Retro is what is kept between the Lead's retros (retro.go).
 	Retro *Retro `json:"retro,omitempty"`
+	// Tidy is what is kept between sweeps (tidy.go).
+	Tidy *TidyState `json:"tidy,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
@@ -275,6 +277,13 @@ type Factory struct {
 	// retroMu keeps two retros from being asked for at once; it is taken
 	// before mu.
 	retroMu sync.Mutex
+	// tidyMu keeps one sweep at a time; it is taken before mu.
+	tidyMu sync.Mutex
+	// tidyFailed is what the last try to remove a thing said, by its name;
+	// tidyQuiet, in a test that moves the tasks itself, starts no sweep.
+	// Guarded by mu.
+	tidyFailed map[string]string
+	tidyQuiet  bool
 	// leadLineKey is the line as the Lead was last told it, with the
 	// session it was told in (memory.go).
 	leadLineKey string
@@ -379,6 +388,7 @@ func Open(opt Options) (_ *Factory, err error) {
 		busy: map[string]string{}, ending: map[string]string{}, checkStop: map[string]func(){},
 		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, holdGone: map[string]time.Time{}, fails: map[string]*startFail{},
 		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}, tests: testHubs{hubs: map[string]*testhub.Hub{}, starting: map[string]bool{}}}
+	f.tidyFailed, f.tidyQuiet = map[string]string{}, holdEngine
 	f.free = sync.NewCond(&f.mu)
 	f.log.init()
 	def, err := ofs.Load(DefDir(opt.Project))
@@ -436,13 +446,13 @@ func Open(opt Options) (_ *Factory, err error) {
 	if err := f.loadItems(); err != nil {
 		return nil, err
 	}
+	f.tidyAtOpen()
 	f.seatLanes()
 	f.mendRefused()
 	f.loadEvents()
 	f.notesMu.Lock()
 	f.cleanUp() // a restart cut it
 	f.notesMu.Unlock()
-	f.tidyWork()
 	f.resumeRuns()
 	f.freshenWaits()
 	f.dropOrphanTurns()
@@ -461,6 +471,9 @@ func Open(opt Options) (_ *Factory, err error) {
 	go f.scaleLoop()
 	go f.watchLoop()
 	f.wakeScale()
+	f.mu.Lock()
+	f.tidyDaily(true)
+	f.mu.Unlock()
 	f.retroDue() // the merge that made it due may have been the last thing before the stop
 	return f, nil
 }

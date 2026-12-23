@@ -117,6 +117,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
    control at the right edge, so the controls of a page line up. */
 .sgrp{display:flex;flex-direction:column;border:1px solid #232C3D;border-radius:10px;background:#101622}
 .sgrp>*+*{border-top:1px solid #232C3D}
+.tidy-row{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr) 72px;gap:4px 16px;padding:8px 16px}
+.tidy-size{text-align:right}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 24px;padding:12px 16px}
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .mrow{display:grid;grid-template-columns:120px minmax(0,1fr) 118px 300px;align-items:center;gap:8px 16px;padding:10px 16px}
@@ -134,6 +136,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .setnav>.set-navlist{display:none !important}
 .setnav.open>.set-navlist{display:flex !important;max-height:50vh;overflow-y:auto;padding-top:8px}
 .srow{grid-template-columns:minmax(0,1fr)}
+.tidy-row{grid-template-columns:minmax(0,1fr)}
+.tidy-size{text-align:left}
+.tidy-size:empty{display:none}
 .srow.sw{grid-template-columns:minmax(0,1fr) auto}
 .srow:not(.sw)>.sctl{justify-content:flex-start;flex-wrap:wrap}
 .mrow{grid-template-columns:minmax(0,1fr)}
@@ -1012,7 +1017,7 @@ function promptKeep() {
   if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
   S.promptLeave = true; render(); return true;
 }
-function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.flow = null; S.flowFailed = false; S.noteOpen = {}; S.log = null; S.logFailed = false; S.logQ = ''; S.logAdd = null; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); if (page === 'scale' || page === 'members') loadScale(); render(); }
+function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.flow = null; S.flowFailed = false; S.noteOpen = {}; S.log = null; S.logFailed = false; S.logQ = ''; S.logAdd = null; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); if (page === 'scale' || page === 'members') loadScale(); render(); }
 async function loadNotes() {
   const m = S.m;
   try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
@@ -2321,7 +2326,7 @@ function centrePane(mem, lk) {
             editing ? editForm() : h('h1', { id: 'item-title', style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere' }, it.title),
             needs.length && !editing ? needPills(needs) : null,
             it.kept && it.lane === 'backlog' && !editing ? h('p', { id: 'kept-why', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, 'Kept in the Backlog: ' + it.kept.why) : null,
-            it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Branch ' + it.branch) : null,
+            it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, (it.ended === 'merged' ? 'Merged from ' : 'Branch ') + it.branch) : null,
             it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory(it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),
           (it.blocks || []).map((b, i) => {
             const crit = i === 0 && r.criteria ? criteriaBox(it.id, r.criteria, judged) : null; // under the request
@@ -2359,7 +2364,7 @@ function centrePane(mem, lk) {
                 h('input', { id: 'no-reason', value: noReason(dec.id), oninput: (ev) => { S.noText = { id: dec.id, text: ev.target.value }; }, placeholder: 'The reason for a No', style: 'width: 100%; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' })) : null,
               S.otherOpen && dec.kind !== 'retro' ? h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
                 h('label', { for: 'other-answer', class: 'sr' }, 'Your answer'),
-                h('input', { id: 'other-answer', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: dec.kind === 'link' ? 'A note to send along with it' : 'Say what you want instead', style: 'flex: 1 1 240px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
+                h('input', { id: 'other-answer', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: dec.kind === 'link' ? 'A note to send along with it' : dec.kind === 'branches' ? 'keep T-4, T-9 (the others are deleted)' : 'Say what you want instead', style: 'flex: 1 1 240px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
                 h('button', { class: 'pri', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Send answer')) : null)
               : dec.withdrawn ? h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'rig-roll' && dec.text ? 'Closed, not answered: ' + dec.text + '.' : 'Closed, not answered: the task was stopped.')
               : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
@@ -2401,7 +2406,7 @@ function criteriaBox(key, cs, marks) {
 function decHead(dec, pending, nameOf) {
   const onLead = pending && dec.to === 'lead';
   if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on the Lead' : '');
-  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : '';
+  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : '';
   if (onLead) return (what || 'Decision') + ', waiting on the Lead';
   if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by the Lead';
   return what || 'Decision for you';
@@ -3025,7 +3030,7 @@ const TOOLS = [
 // in each the pages as [page, label].
 const SET_NAV = [
   ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes']]],
-  ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['factory', 'Factory config']]],
+  ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['factory', 'Factory config'], ['tidy', 'Tidy']]],
   ['Records', [['results', 'Results'], ['log', 'Decisions log']]],
   ['App', [['keys', 'Notifications and hotkeys']]]];
 function viewSettings() {
@@ -3039,6 +3044,7 @@ function viewSettings() {
     factory: ['Factory config', 'Set when the factory was launched.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
+    tidy: ['Tidy', 'What ended tasks left behind. rig-roll removes it by itself: when it starts, once a day, and when a task ends.'],
     log: ['Decisions log', 'What the team decided and found, newest first, with the reason and the task. The Lead writes each decision when it is made and each finding at the end of a task; every member reads it.'],
     results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check, the criteria met, how often it was sent back and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
@@ -3084,6 +3090,7 @@ function pageBody(page, mem, f) {
     case 'factory': return { body: setFactory(f) };
     case 'results': return { body: setResults() };
     case 'log': return { body: setLog() };
+    case 'tidy': return { body: setTidy() };
     case 'scale': return { body: setScale() };
     default: return { body: setKeys() };
   }
@@ -4601,6 +4608,76 @@ function setLog() {
       : list.length === 0 ? h('p', { style: 'margin: 0; color: #9AA6BA' }, 'No entry matches “' + L.q + '”.')
       : list.map(logEntry),
     left > 0 ? h('button', { class: 'hv', disabled: !!S.logLoading, onclick: () => loadLog(list.length + 20), style: 'align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, S.logLoading ? 'Loading…' : moreLabel(left)) : null);
+}
+// ---------- tidy ----------
+// What the next tidy-up removes, what it keeps and why, and Tidy now. Paths,
+// branches and reasons go in as text.
+const TIDY_GROUPS = [['folders', 'Worktrees'], ['branches', 'Branches'], ['sessions', 'Sessions'], ['files', 'Files']];
+function loadTidy() {
+  const fid = S.fid, seq = S.tidySeq = (S.tidySeq || 0) + 1;
+  S.tidyLoading = true; S.tidyFailed = false;
+  return api('GET', '/api/f/' + encodeURIComponent(fid) + '/tidy').then((p) => {
+    if (seq !== S.tidySeq) return;
+    S.tidy = { fid, p: p || {}, lines: S.tidy && S.tidy.fid === fid ? S.tidy.lines : null }; S.tidyLoading = false; render();
+  }, (e) => { if (seq !== S.tidySeq) return; S.tidyLoading = false; S.tidyFailed = true; toast(e.message); render(); });
+}
+async function tidyNow() {
+  if (S.tidying) return;
+  const fid = S.fid;
+  S.tidying = true; render();
+  try {
+    const r = await api('POST', '/api/f/' + encodeURIComponent(fid) + '/tidy');
+    if (S.tidy && S.tidy.fid === fid) S.tidy.lines = r.lines || [];
+  } catch (e) { toast(e.message); }
+  S.tidying = false;
+  if (S.fid === fid) await loadTidy(); else render();
+}
+// sizeWords is a number of bytes for a person: 12 KB, 3.4 MB.
+function sizeWords(n) {
+  if (!n) return '';
+  return n < 1e3 ? n + ' bytes' : n < 1e6 ? Math.round(n / 1e3) + ' KB' : n < 1e9 ? (n / 1e6).toFixed(1) + ' MB' : (n / 1e9).toFixed(1) + ' GB';
+}
+function tidyRow(what, why, size, bad) {
+  return h('div', { class: 'tidy-row' },
+    h('span', { class: 'mono', style: 'font-size: 12px; line-height: 1.5; color: #E6EBF4; min-width: 0; overflow-wrap: anywhere' }, what),
+    h('span', { style: 'font-size: 13px; line-height: 1.5; color: #9AA6BA; min-width: 0; overflow-wrap: anywhere' }, why, bad ? h('span', { style: 'display: block; color: #FCA5A5' }, bad) : null),
+    h('span', { class: 'tidy-size', style: 'font-size: 12px; line-height: 1.5; color: #9AA6BA; white-space: nowrap' }, sizeWords(size)));
+}
+// tidyList is one list of the plan by group. A group shows its first rows
+// and a button for the rest; key keeps the two lists apart.
+function tidyList(key, list, most) {
+  return TIDY_GROUPS.map((g) => {
+    const rows = list.filter((e) => e.group === g[0]), id = 'tidy-' + key + '-' + g[0], all = !!S.tidyOpen[id];
+    if (!rows.length) return null;
+    const size = rows.reduce((n, e) => n + (e.size || 0), 0);
+    return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+      h('span', { style: 'font-size: 12px; font-weight: 600; color: #9AA6BA' }, g[1] + ' · ' + rows.length + (size ? ' · ' + sizeWords(size) : '')),
+      h('div', { class: 'sgrp' }, (all ? rows : rows.slice(0, most)).map((e) => tidyRow(e.what, e.why, e.size, e.failed ? 'The last try failed: ' + e.failed : ''))),
+      rows.length > most ? h('button', { class: 'hv', id, 'aria-expanded': String(all), onclick: () => { S.tidyOpen[id] = !all; render(); }, style: 'align-self: flex-start; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, all ? 'Show fewer' : 'Show all ' + rows.length) : null);
+  });
+}
+function setTidy() {
+  const T = S.tidy, btn = 'flex: none; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500';
+  if ((!T || T.fid !== S.fid) && S.tidyFailed) return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
+    h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Could not work out what is left over.'),
+    h('button', { class: 'hv', onclick: loadTidy, style: btn }, 'Try again'));
+  if (!T || T.fid !== S.fid) { if (!S.tidyLoading) loadTidy(); return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Looking for what is left over…'); }
+  const p = T.p, remove = p.remove || [], keep = p.keep || [], n = remove.length, off = !!S.tidying;
+  const done = (T.lines || []).filter((l) => !l.failed), failed = (T.lines || []).filter((l) => l.failed);
+  const part = (title, text, body) => h('div', { style: 'display: flex; flex-direction: column; gap: 12px' }, setHead(title, text), body);
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 24px; min-width: 0' },
+    h('div', { class: 'sgrp' }, setRow({ id: 'tidy-now-row',
+      label: n ? 'The next tidy-up ' + (remove.every((e) => e.failed) ? 'tries again to remove ' : 'removes ') + n + (n === 1 ? ' thing' : ' things') + (p.size ? ', ' + sizeWords(p.size) : '') : 'Nothing is left over',
+      help: (p.last ? 'Last tidied: ' + scaleTime(p.last) + '. ' : '') + 'What it removes is gone for good; each removal is a line in .rig-roll/logs/tidy-<month>.jsonl. A task\'s record always stays.',
+      ctl: h('button', { class: 'hv', id: 'tidy-now', disabled: off, onclick: tidyNow, style: btn + (off ? '; opacity: 0.5' : '') }, off ? 'Tidying…' : 'Tidy now') })),
+    p.card ? h('div', { id: 'tidy-card', style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border: 1px solid rgba(251,191,36,.45); border-radius: 10px; background: #131A27' },
+      h('span', { style: 'flex: 1 1 240px; font-size: 13px; color: #FCD34D' }, 'Some branches were never merged. They go only if you say so.'),
+      h('button', { class: 'hv', id: 'tidy-open-card', onclick: () => { S.settings = null; openFlowTask(p.cardItem); }, style: btn }, 'Open the card')) : null,
+    (T.lines || []).length ? h('div', { id: 'tidy-done', role: 'status', style: 'display: flex; flex-direction: column; gap: 24px' },
+      failed.length ? part('Could not be removed · ' + failed.length, 'It stays, and the next tidy-up tries again.', tidyList('failed', failed.map((l) => ({ group: l.group, what: l.what, why: l.result.replace(/^failed: /, '') })), 5)) : null,
+      done.length ? part('Removed just now · ' + done.length, '', tidyList('done', done, 5)) : null) : null,
+    n ? h('div', { id: 'tidy-remove' }, part('Removed next', '', tidyList('remove', remove, 8))) : null,
+    keep.length ? h('div', { id: 'tidy-keep' }, part('Kept', 'What stays, and why.', tidyList('keep', keep, 8))) : null);
 }
 // ---------- build and restart ----------
 // The running build against rig-roll's checkout, and the button that builds
