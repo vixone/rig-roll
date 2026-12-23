@@ -195,8 +195,9 @@ func TestI4TemporaryFilesOfACutWriteGo(t *testing.T) {
 func TestGoCacheFilesNoBuildUsesGo(t *testing.T) {
 	f, _ := team(t)
 	cache := t.TempDir()
-	goCache = func(string) string { return cache }
-	t.Cleanup(func() { goCache = func(string) string { return "" } })
+	tmp := t.TempDir() // the real one may hold a killed go command's folder
+	goCache, goTmp = func(string) string { return cache }, func() string { return tmp }
+	t.Cleanup(func() { goCache, goTmp = func(string) string { return "" }, os.TempDir })
 	file := func(rel string, age time.Duration) string {
 		p := filepath.Join(cache, filepath.FromSlash(rel))
 		os.MkdirAll(filepath.Dir(p), 0o755)
