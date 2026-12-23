@@ -106,6 +106,27 @@ func TestAnUpdateCanTakeThePromptsToo(t *testing.T) {
 	}
 }
 
+// The Rules are the owner's: they stay when the prompts are taken from the
+// source, and alone they do not make a prompt the owner's own.
+func TestAnUpdateKeepsTheOwnersRules(t *testing.T) {
+	const front, rules = "---\nworkerRole: implement\n---\n", "## Rules\n\n- Never push.\n"
+	merge := func(src, live string, prompts bool) *FileUpdate {
+		t.Helper()
+		fu, err := mergeWorker("builder", "workers/builder/worker.md", []byte(front+src), []byte(front+live), prompts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fu
+	}
+	fu := merge("## Role\n\nNew.\n\n## Rules\n\n- The template's.\n", "## Role\n\nOld.\n\n"+rules, true)
+	if want := front + "## Role\n\nNew.\n\n" + rules; fu == nil || string(fu.New) != want {
+		t.Fatalf("got %+v, want\n%s", fu, want)
+	}
+	if fu := merge("## Role\n\nSame.\n", "## Role\n\nSame.\n\n"+rules, false); fu != nil && fu.PromptKept {
+		t.Error("a prompt that differs by its rules alone is named as the owner's own")
+	}
+}
+
 func TestABrokenSourceChangesNothing(t *testing.T) {
 	src, live, backups := twoDefs(t)
 	write(t, src, "workers/builder/worker.md", "---\nworkerRole: implement\nx-rig-roll:\n  scale:\n    lowest: 3\n    highest: 1\n---\nx\n")

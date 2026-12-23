@@ -1047,6 +1047,30 @@ Stop
 </sc-for>
 </div>
 </div>
+<!-- Skills (T-192, shipped-skills design §9): the first group, one kind of row in all three views. -->
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA">Skills</span><button class="pri" onClick="{{ skAdd }}" style="height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">+ Add a skill</button></div>
+<span style="font-size: 13px; color: #9AA6BA">{{ skillsHelp }}</span>
+<sc-for list="{{ skillRows }}" as="sr" hint-placeholder-count="4">
+<sc-if value="{{ sr.gone }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; padding: 10px 12px; border: 1px dashed #334056; border-radius: 8px; font-size: 13px; color: #C3CCDA"><span style="flex: 1 1 200px; min-width: 0">{{ sr.says }}</span><button class="hv" onClick="{{ sr.undo }}" style="height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Undo</button></div>
+</sc-if>
+<sc-if value="{{ sr.row }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid {{ sr.edge }}; border-radius: 8px; background: #101622">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0">
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; min-width: 0; overflow-wrap: anywhere; color: {{ sr.nameColor }}">{{ sr.name }}</span><sc-if value="{{ sr.fresh }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: #10251A; border: 1px solid #2F6B47; color: #86EFAC">New</span></sc-if></span>
+<span style="font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere">{{ sr.from }}</span>
+</div>
+<sc-if value="{{ sr.added }}" hint-placeholder-val="{{ false }}"><button class="hv" onClick="{{ sr.remove }}" aria-label="Remove the skill {{ sr.name }}" style="flex: none; height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA">Remove</button></sc-if>
+<button role="switch" aria-checked="{{ sr.on }}" aria-label="{{ sr.name }}" onClick="{{ sr.toggle }}" style="flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: {{ sr.track }}; display: flex; justify-content: {{ sr.side }}"><span style="width: 20px; height: 20px; border-radius: 50%; background: {{ sr.knob }}"></span></button>
+</div>
+<sc-if value="{{ sr.fresh }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #86EFAC">{{ sr.says }}</span></sc-if>
+<sc-if value="{{ toolsDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #C3CCDA">{{ sr.what }}</span><sc-if value="{{ sr.added }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #9AA6BA">{{ sr.full }}</span></sc-if></sc-if>
+</div>
+</sc-if>
+</sc-for>
+</div>
 <sc-if value="{{ toolsCompact }}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
 <sc-for list="{{ toolGroups }}" as="tg" hint-placeholder-count="4">
@@ -1062,17 +1086,6 @@ Stop
 </div>
 </sc-for>
 </div>
-<sc-for list="{{ tg.added }}" as="ad" hint-placeholder-count="1">
-<div style="display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622">
-<div style="display: flex; align-items: center; gap: 10px">
-<span style="flex: 1; min-width: 0; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: {{ ad.nameColor }}">{{ ad.name }}</span>
-<button class="hv" onClick="{{ ad.remove }}" aria-label="Remove the skill {{ ad.name }}" style="height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA">Remove</button>
-<button role="switch" aria-checked="{{ ad.on }}" aria-label="{{ ad.name }}" onClick="{{ ad.toggle }}" style="flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: {{ ad.track }}; display: flex; justify-content: {{ ad.side }}"><span style="width: 20px; height: 20px; border-radius: 50%; background: {{ ad.knob }}"></span></button>
-</div>
-<sc-if value="{{ toolsDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #C3CCDA">{{ ad.what }}</span><span style="font-size: 12px; color: #9AA6BA">{{ ad.from }}</span></sc-if>
-</div>
-</sc-for>
-<sc-if value="{{ tg.isSkills }}" hint-placeholder-val="{{ false }}"><button class="hv" onClick="{{ skAdd }}" style="align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Add a skill</button></sc-if>
 </div>
 </sc-for>
 </div>
@@ -1098,17 +1111,6 @@ Stop
 </sc-if>
 </div>
 </sc-for>
-<sc-for list="{{ tg.added }}" as="ad" hint-placeholder-count="1">
-<div style="display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622">
-<div style="display: flex; align-items: center; gap: 10px">
-<span style="flex: 1; min-width: 0; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: {{ ad.nameColor }}">{{ ad.name }}</span>
-<button class="hv" onClick="{{ ad.remove }}" aria-label="Remove the skill {{ ad.name }}" style="height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA">Remove</button>
-<button role="switch" aria-checked="{{ ad.on }}" aria-label="{{ ad.name }}" onClick="{{ ad.toggle }}" style="flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: {{ ad.track }}; display: flex; justify-content: {{ ad.side }}"><span style="width: 20px; height: 20px; border-radius: 50%; background: {{ ad.knob }}"></span></button>
-</div>
-<sc-if value="{{ toolsDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #C3CCDA">{{ ad.what }}</span><span style="font-size: 12px; color: #9AA6BA">{{ ad.from }}</span></sc-if>
-</div>
-</sc-for>
-<sc-if value="{{ tg.isSkills }}" hint-placeholder-val="{{ false }}"><button class="hv" onClick="{{ skAdd }}" style="align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Add a skill</button></sc-if>
 </div>
 </sc-for>
 </div>
@@ -1183,61 +1185,6 @@ Stop
 </div>
 </sc-if>
 
-<sc-if value="{{ setNotes }}" hint-placeholder-val="{{ false }}">
-<!-- One line per note, newest first; a click opens the whole note. -->
-<div style="display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622">
-<sc-for list="{{ notes }}" as="nt" hint-placeholder-count="2">
-<div style="display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px 4px 0; border-bottom: 1px solid #232C3D">
-<button class="hv" aria-expanded="false" style="flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: none; border-radius: 8px; background: #101622; text-align: left">
-<span style="flex: 0 0 auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px">{{ nt.id }}</span>
-<span style="flex: 1; min-width: 0; color: #D5DCE8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ nt.title }}</span>
-<span style="flex: 0 0 auto; font-size: 12px; color: #9AA6BA">3 Jan</span>
-</button>
-<button class="hv" onClick="{{ nt.remove }}" aria-label="Delete note" style="display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA">
-<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
-</button>
-</div>
-</sc-for>
-</div>
-<sc-if value="{{ notesEmpty }}" hint-placeholder-val="{{ false }}">
-<p style="margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA">No notes yet. {{ memberName }} writes one when it learns something worth keeping.</p>
-</sc-if>
-</sc-if>
-
-<sc-if value="{{ setResults }}" hint-placeholder-val="{{ false }}">
-<!-- Six tiles over every task, then one line per task, newest first, 20 at a time. The header row stays while the content scrolls; a click opens a task's stages. Criteria met and Sent back (T-140) are empty for a task from before them; a window under 1040 px hides the two, and the opened task repeats them. -->
-<div style="display: flex; flex-direction: column; gap: 14px">
-<div style="display: flex; gap: 10px; flex-wrap: wrap">
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Tasks</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">23</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Merged</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">19 of 23</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Check passed</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">20 of 22</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Average time</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">38m 12s</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Average cost</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">$1.84</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px"><span style="font-size: 12px; color: #9AA6BA">Total cost</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">$42.32</span></div>
-</div>
-<div style="border: 1px solid #232C3D; border-radius: 10px; background: #101622">
-<table style="width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px">
-<thead><tr>
-<th style="position: sticky; top: 0; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; border-top-left-radius: 9px">Task</th>
-<th style="position: sticky; top: 0; width: 46px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Route</th>
-<th style="position: sticky; top: 0; width: 56px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Time</th>
-<th style="position: sticky; top: 0; width: 52px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Cost</th>
-<th style="position: sticky; top: 0; width: 46px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D">Check</th>
-<th style="position: sticky; top: 0; width: 72px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap">Criteria met</th>
-<th style="position: sticky; top: 0; width: 58px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap">Sent back</th>
-<th style="position: sticky; top: 0; width: 48px; text-align: left; padding: 8px 10px; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; border-top-right-radius: 9px">Merged</th>
-</tr></thead>
-<tbody style="font-family: 'JetBrains Mono', monospace">
-<tr style="background: #161D2B"><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9AA6BA">T-23</span> <span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px">Settings window: fixed size, scroll inside</span></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">full</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">41m 3s</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">$2.10</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; color: #4ADE80">passed</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">3/3</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">1</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">yes</td></tr>
-<tr><td colspan="8" style="padding: 8px 10px 12px 30px; border-bottom: 1px solid #232C3D; background: #0E131D; color: #C3CCDA; line-height: 1.6">Criteria met 3/3 · Sent back 1<br>understand · analyst · opus · 6m 2s<br>build · builder · opus · 28m 40s<br>review · reviewer · gpt-5 · 6m 21s</td></tr>
-<tr><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9AA6BA">T-22</span> <span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px">Let the Lead reorder the queue of tasks</span></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">full</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">55m 9s</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">$2.64</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D; color: #4ADE80">passed</td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D"></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D"></td><td style="padding: 8px 10px; border-bottom: 1px solid #232C3D">yes</td></tr>
-</tbody>
-</table>
-</div>
-<button class="hv" style="align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px">Show the last 3</button>
-</div>
-</sc-if>
-
 <sc-if value="{{ setKeys }}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622">
 <sc-for list="{{ keyRows }}" as="kr" hint-placeholder-count="6">
@@ -1262,19 +1209,29 @@ Stop
 </div>
 </sc-if>
 
-<!-- Add a skill (T-165, shipped-skills design §9): paste an address or a SKILL.md, read all of it, then Add. In this mockup the address is always answered with ponytail; an address with "nope" shows a failure, one with "several" a repository with several skills. The card of conversation C-5 is a skill the Lead proposes. -->
+<!-- Add a skill (T-165, shipped-skills design §9): paste an address or the npx skills add command (rig-roll reads it and never runs it), or a SKILL.md's text one step away; read all of it, then Add. In this mockup the address is always answered with ponytail; an address with "nope" shows a failure, one with "several" a repository with several skills. The card of conversation C-5 is a skill the Lead proposes. -->
 <sc-if value="{{ skOpen }}" hint-placeholder-val="{{ false }}">
 <div style="position: absolute; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: hidden">
 <div role="dialog" aria-modal="true" aria-label="Add a skill" style="width: 100%; max-width: 720px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden">
 <h2 style="flex: none; margin: 0; padding: 18px 24px 14px; border-bottom: 1px solid #232C3D; font-size: 20px; font-weight: 600">{{ skTitle }}</h2>
 <sc-if value="{{ skPaste }}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; gap: 12px; padding: 16px 24px">
-<label for="sk-text" style="font-weight: 500">Paste an address, or the text of a SKILL.md</label>
-<textarea id="sk-text" rows="5" value="{{ skText }}" onChange="{{ onSkText }}" placeholder="www.skills.sh/owner/repo/skill" style="box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px"></textarea>
-<span style="font-size: 13px; color: #9AA6BA">An address is a skills.sh page, owner/repo/skill, or a GitHub link to a skill's folder or its SKILL.md. You see all of it before anything is added.</span>
+<sc-if value="{{ skNotList }}" hint-placeholder-val="{{ true }}">
+<label for="sk-text" style="font-weight: 500">{{ skLabel }}</label>
+<sc-if value="{{ skArea }}" hint-placeholder-val="{{ false }}">
+<textarea id="sk-text" rows="10" value="{{ skText }}" onChange="{{ onSkText }}" placeholder="www.skills.sh/owner/repo/skill" style="box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px"></textarea>
+</sc-if>
+<sc-if value="{{ skLine }}" hint-placeholder-val="{{ true }}">
+<input id="sk-text" type="text" value="{{ skText }}" onChange="{{ onSkText }}" placeholder="www.skills.sh/owner/repo/skill" style="box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px">
+</sc-if>
+<span style="font-size: 13px; color: #9AA6BA">{{ skHelp }}</span>
+<button type="button" onClick="{{ skMode }}" style="align-self: flex-start; padding: 4px 0; border: none; background: transparent; font-size: 13px; color: #7DB7FF; text-decoration: underline">{{ skModeLabel }}</button>
+</sc-if>
 <sc-if value="{{ skSeveral }}" hint-placeholder-val="{{ false }}">
-<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 500">This repository has 2 skills. Pick one:</span>
-<sc-for list="{{ skChoices }}" as="sc" hint-placeholder-count="2"><button class="hv" onClick="{{ sc.pick }}" style="display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left; font-family: 'JetBrains Mono', monospace"><span style="font-size: 13px">{{ sc.name }}</span><span style="font-size: 12px; color: #9AA6BA">{{ sc.path }}</span></button></sc-for>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 500">dietrichgebert/ponytail has 8 skills. Pick one:</span>
+<sc-if value="{{ skFilterOn }}" hint-placeholder-val="{{ true }}"><input id="sk-filter" type="search" value="{{ skFilter }}" onChange="{{ onSkFilter }}" aria-label="Narrow the list" placeholder="Narrow by name or by what it does" style="box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px"></sc-if>
+<sc-if value="{{ skNoMatch }}" hint-placeholder-val="{{ false }}"><span role="status" style="font-size: 13px; color: #9AA6BA">No skill matches.</span></sc-if>
+<sc-for list="{{ skChoices }}" as="sc" hint-placeholder-count="8"><button class="hv" onClick="{{ sc.pick }}" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left; font-family: 'JetBrains Mono', monospace"><span style="font-size: 13px">{{ sc.name }}</span><span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; color: #C3CCDA">{{ sc.what }}</span></button></sc-for>
 </div>
 </sc-if>
 </div>
@@ -1303,7 +1260,7 @@ Stop
 <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap">
 <sc-if value="{{ skCanBack }}" hint-placeholder-val="{{ false }}"><button class="hv" onClick="{{ skBack }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Back</button></sc-if>
 <button class="hv" onClick="{{ skCancel }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">{{ skCancelLabel }}</button>
-<sc-if value="{{ skAsk }}" hint-placeholder-val="{{ true }}"><button class="pri" onClick="{{ skNext }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">{{ skNextLabel }}</button></sc-if>
+<sc-if value="{{ skGo }}" hint-placeholder-val="{{ true }}"><button class="pri" onClick="{{ skNext }}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">{{ skNextLabel }}</button></sc-if>
 </div>
 </div>
 </div>
@@ -1322,8 +1279,8 @@ extra: {}, draft: 'And this one jumps too [image-1]', replying: false,
 modal: false, tpl: 'starter', newName: '', newFolder: '', nfBrowse: '', folderMissing: false, nameError: false, step: -1,
 made: [], mode: 'tasks',
 settings: null, switcher: false, swFid: null,
-names: {}, models: {}, think: {}, prompts: {}, toolsOff: {}, skAdded: {}, sk: null,
-threadExtra: {}, closed: {}, post: '', notesGone: {}, toolView: 'names', mentionIdx: 0, mentionHide: false, atts: [{ name: 'Pasted image', isImage: true, n: 1, url: this.sampleShot() }], revealed: {}, secs: {},
+names: {}, models: {}, think: {}, prompts: {}, toolsOff: {}, skAdded: {}, skNew: '', skSays: '', skGone: '', sk: null,
+threadExtra: {}, closed: {}, post: '', toolView: 'names', mentionIdx: 0, mentionHide: false, atts: [{ name: 'Pasted image', isImage: true, n: 1, url: this.sampleShot() }], revealed: {}, secs: {},
 links: [{ from: 'notes-research', to: 'notes-factory', ask: true, prompt: 'When Notes Research finishes a report, have Notes Factory turn it into tasks.' }], lkFrom: null, lkTag: null, lkPop: null, bd: null, added: {}, linkForm: false, lfFrom: 'notes-research', lfTo: 'rig-roll-site', lfError: '',
 nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, homeFilter: 'all', homeQuery: '', aboutOff: {}, convs: {}, composing: false
 };
@@ -1739,17 +1696,15 @@ prompt: [role.name + ' prompt', 'The standing instructions this member starts ev
 tools: [role.name + ' tools and skills', 'Everything this member can call in this factory. Turning one off applies from its next message.'],
 factory: ['Factory config', 'Set when the factory was launched.'],
 models: ['Team models', 'Which model each member of ' + fac.name + ' runs on.'],
-notes: [role.name + ' notes', 'Short notes this member keeps for itself. They survive restarts and new contexts.'],
 scale: ['Team size', 'How many copies each member runs, and every start, stop, fixed number and hold with its reason, newest first.'],
-results: ['Results', 'Every task that ended, newest first. Click a task to see which stages ran on which model.'],
 keys: ['Hotkeys', 'They work when you are not typing in a box. In this mockup, click the page once first.']
 }[page] || ['', ''];
 const TOOLS = [
 ['Coding', [['read', 'Read a file in the project folder.', '{ path: string, offset?: number, limit?: number }'], ['write', 'Create or overwrite a file.', '{ path: string, content: string }'], ['edit', 'Replace part of a file.', '{ path: string, old: string, new: string }'], ['bash', 'Run a shell command in the project folder.', '{ command: string, timeout?: number }'], ['grep', 'Search file contents.', '{ pattern: string, path?: string }']]],
 ['Team', [['send_message', 'Message another member, or everyone in a conversation.', '{ to: string, text: string, conversation?: string }'], ['raise_decision', 'Ask you a Yes / No / Other question with evidence.', '{ question: string, evidence: string[] }'], ['report_status', 'Set the status line you see for this member.', '{ text: string }']]],
-['Notes', [['note_save', 'Keep a short note for later sessions.', '{ title: string, lines: string[] }'], ['note_list', 'List the notes this member has kept.', '{}'], ['note_delete', 'Remove a note.', '{ id: string }']]],
-['Skills', [['brainstorming', 'Turn an idea into a design before any code.', 'skill, no parameters'], ['test-driven-development', 'Write the failing test first.', 'skill, no parameters'], ['systematic-debugging', 'Find the cause before proposing a fix.', 'skill, no parameters'], ['code-review', 'Review a change for bugs.', 'skill, no parameters']]]
+['Notes', [['note_save', 'Keep a short note for later sessions.', '{ title: string, lines: string[] }'], ['note_list', 'List the notes this member has kept.', '{}'], ['note_delete', 'Remove a note.', '{ id: string }']]]
 ];
+const SKILLS = [['brainstorming', 'Turn an idea into a design before any code.'], ['test-driven-development', 'Write the failing test first.'], ['systematic-debugging', 'Find the cause before proposing a fix.'], ['code-review', 'Review a change for bugs.']];
 const readOnly = m === 'analyst' || m === 'reviewer' || m === 'investigator' || m === 'lead';
 const toolRow = (t) => {
 const k = mk + ':' + t[0];
@@ -1759,21 +1714,17 @@ track: off ? '#0B0F17' : '#4ADE80', knob: off ? '#9AA6BA' : '#06240F', side: off
 toggle: () => this.setState((s) => ({ toolsOff: Object.assign({}, s.toolsOff, { [k]: !off }) })) };
 };
 const PONY = ['ponytail', 'Lazy senior dev mode: the smallest change that fully solves the task.', ''];
-const pony = !st.skAdded[mk] ? [] : [Object.assign(toolRow(PONY), { from: 'From github.com/dietrichgebert/ponytail/skills/ponytail at c01848810e99 · MIT (the repository\'s LICENSE) · about 172 tokens a turn', remove: () => this.setState((s) => ({ skAdded: Object.assign({}, s.skAdded, { [mk]: false }) })) })];
-const toolGroups = TOOLS.map((g) => ({ title: g[0], isSkills: g[0] === 'Skills', added: g[0] === 'Skills' ? pony : [], tools: g[1].map(toolRow) }));
-const toolAll = toolGroups.reduce((a, g) => a.concat(g.tools, g.added), []);
+const skillRow = (t, from) => Object.assign(toolRow(t), { row: true, gone: false, from, added: false, fresh: false, edge: '#232C3D' });
+const skillRows = SKILLS.map((t) => skillRow(t, 'Built in')).concat(st.skAdded[mk] ? [Object.assign(skillRow(PONY, 'github.com/dietrichgebert/ponytail'), { added: true, fresh: st.skNew === mk, edge: st.skNew === mk ? '#2F6B47' : '#232C3D', says: st.skSays, full: 'From github.com/dietrichgebert/ponytail/skills/ponytail at c01848810e99 · MIT (the repository\'s LICENSE) · about 172 tokens a turn', remove: () => this.setState((s) => ({ skAdded: Object.assign({}, s.skAdded, { [mk]: false }), skNew: '', skGone: mk })) })] : st.skGone === mk ? [{ name: 'ponytail', row: false, gone: true, says: 'ponytail is removed from ' + role.name + '. It goes at its next start.', undo: () => this.setState((s) => ({ skAdded: Object.assign({}, s.skAdded, { [mk]: true }), skGone: '' })) }] : []).sort((a, b) => a.name.localeCompare(b.name));
+const toolGroups = TOOLS.map((g) => ({ title: g[0], tools: g[1].map(toolRow) }));
+const toolAll = toolGroups.reduce((a, g) => a.concat(g.tools), []).concat(skillRows.filter((r) => r.row));
 const sk = st.sk || { step: 'paste', text: '', ticks: {}, error: false };
 const setSk = (x) => this.setState({ sk: Object.assign({}, sk, x) });
 const skKey = (id) => mk.slice(0, mk.length - m.length) + id;
+const skTo = [m].concat(roleIds.filter((id) => id !== m && sk.ticks[id])), skNames = skTo.map((id) => R[id].name);
+const skAll = [['ponytail', 'The smallest change that fully solves the task.'], ['ponytail-audit', 'Look over the whole code for what can go.'], ['ponytail-debt', 'List the shortcuts left for later.'], ['ponytail-gain', 'Show what the smaller changes saved.'], ['ponytail-help', 'How to use ponytail.'], ['ponytail-plan', 'Cut a plan down before it is built.'], ['ponytail-review', 'Review a change for what can go.'], ['ponytail-test', 'Keep one small check for new logic.']];
+const skFound = skAll.filter((c) => (c[0] + ' ' + c[1]).toLowerCase().includes((sk.filter || '').trim().toLowerCase()));
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
-const NOTES = fac.fresh ? {} : {
-lead: [
-{ id: 'note-1', title: 'How this person likes to work', lines: ['Wants a plan and a Yes before any build starts.', 'Short reports: what changed and what is left.'] },
-{ id: 'note-2', title: 'Project facts', lines: ['Tests run with go test ./...', 'Front end is plain JavaScript in ui/, with no build step.'] }
-],
-builder: [{ id: 'note-1', title: 'Before handing off', lines: ['Run go test ./... and paste the result into the task.', 'Reviewer wants one task per change.'] }]
-};
-const notes = (NOTES[m] || []).filter((n) => !st.notesGone[mk + ':' + n.id]);
 const nameOf = (id) => (factories.find((f) => f.id === id) || { name: id }).name;
 const liveLinks = st.links.filter((l) => factories.some((f) => f.id === l.from) && factories.some((f) => f.id === l.to));
 // One outline colour per linked group of factories.
@@ -1837,7 +1788,7 @@ const tag = (ev.target && ev.target.tagName) || '';
 const typing = tag === 'INPUT' || tag === 'TEXTAREA';
 if (ev.key === 'Escape') {
 if (st.lkFrom || st.lkTag || st.lkPop) { ev.preventDefault(); this.setState({ lkFrom: null, lkTag: null, lkPop: null }); }
-else if (st.sk) { ev.preventDefault(); this.setState({ sk: null }); }
+else if (st.sk) { ev.preventDefault(); this.setState({ sk: ev.target.id === 'sk-filter' && st.sk.filter ? Object.assign({}, st.sk, { filter: '' }) : null }); }
 else if (st.moreOpen) { ev.preventDefault(); this.setState({ moreOpen: false }); }
 else if (st.modal && st.nfBrowse) { ev.preventDefault(); this.setState({ nfBrowse: '' }); }
 else if (st.settings || st.switcher || (st.modal && st.step < 0)) { ev.preventDefault(); this.setState({ settings: null, switcher: false, modal: false }); }
@@ -2064,7 +2015,7 @@ go: () => this.setState({ switcher: false, view: 'factory', fid: swFac.id, m: id
 settingsOpen: !!page, setTitle: pageMeta[0], setSub: pageMeta[1],
 openSettings: () => this.setState({ settings: 'agent', moreOpen: false }),
 openModels: () => this.setState({ settings: 'models' }),
-setModels: page === 'models', setNotes: page === 'notes',
+setModels: page === 'models',
 teamModels: roleIds.map((id) => {
 const k = fac.id + ':' + id, cur = st.models[k] || R[id].model;
 return { name: R[id].name, color: R[id].color, choices: MODELS.map((mo) => ({
@@ -2073,12 +2024,9 @@ border: cur === mo ? R[id].color : '#334056', bg: cur === mo ? R[id].tint : '#0B
 pick: () => this.setState((s) => ({ models: Object.assign({}, s.models, { [k]: mo }) }))
 })) };
 }),
-notes: notes.map((n) => ({ id: n.id, title: n.title, lines: n.lines.map((t) => ({ text: t })),
-remove: () => this.setState((s) => ({ notesGone: Object.assign({}, s.notesGone, { [mk + ':' + n.id]: true }) })) })),
-notesEmpty: notes.length === 0,
 closeSettings: () => this.setState({ settings: null }),
-setAgent: page === 'agent', setPrompt: page === 'prompt', setTools: page === 'tools', setFactory: page === 'factory', setKeys: page === 'keys', setResults: page === 'results', setScale: page === 'scale',
-navItems: [['h', 'Member: ' + role.name], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes'], ['h', 'Factory'], ['models', 'Team models'], ['scale', 'Team size'], ['results', 'Results'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']].map((n) => ({
+setAgent: page === 'agent', setPrompt: page === 'prompt', setTools: page === 'tools', setFactory: page === 'factory', setKeys: page === 'keys', setScale: page === 'scale',
+navItems: [['h', 'Member: ' + role.name], ['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['h', 'Factory'], ['models', 'Team models'], ['scale', 'Team size'], ['factory', 'Factory config'], ['h', 'App'], ['keys', 'Hotkeys']].map((n) => ({
 isHead: n[0] === 'h', isItem: n[0] !== 'h', label: n[1], active: n[0] === page,
 border: n[0] === page ? '#4A5870' : 'transparent', bg: n[0] === page ? '#1B2435' : '#101622', color: n[0] === page ? '#E6EBF4' : '#C3CCDA',
 pick: () => this.setState({ settings: n[0] })
@@ -2102,25 +2050,29 @@ promptSecs: [
 ['never', 'What it must not do', 3, '- Never start a build without a Yes from the person\n- Never change files outside the project folder'],
 ['report', 'How it reports', 3, 'Say what changed, what is left and what you need from the person. Keep a report under ten lines.'],
 ['done', 'When the work counts as done', 2, 'The tests pass, the reviewer has approved, and the person has been told.'],
-['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.']
+['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.'],
+['rules', 'Rules', 3, '- Never push to main\n- Ask me before you add a dependency']
 ].map((d) => {
 const k = mk + ':' + d[0];
 const val = st.secs[k] !== undefined ? st.secs[k] : (d[0] === 'role' ? this.defaultPrompt(m) : '');
 const set = (v) => this.setState((s) => ({ secs: Object.assign({}, s.secs, { [k]: v }) }));
 return { fid: 'ps-' + d[0], label: d[1], rows: String(d[2]), ghost: d[3], value: val, empty: !val, change: (ev) => set(ev.target.value), use: () => set(d[3]) };
 }),
-toolGroups,
+toolGroups, skillRows, skillsHelp: 'A skill is a page of instructions ' + role.name + ' reads when a task calls for it.',
 skOpen: !!st.sk, skPaste: sk.step === 'paste', skLook: sk.step === 'look', skError: sk.error, skText: sk.text,
 skTitle: sk.step === 'look' ? 'ponytail' : 'Add a skill to ' + role.name,
 skAdd: () => this.setState({ sk: { step: 'paste', text: '', ticks: {}, error: false } }),
 onSkText: (ev) => setSk({ text: ev.target.value, error: false, several: false }),
-skSeveral: !!sk.several, skChoices: ['ponytail', 'ponytail-review'].map((n) => ({ name: n, path: 'skills/' + n, pick: () => setSk({ step: 'look', several: false }) })),
-skAsk: !sk.card, skCanBack: sk.step === 'look' && !sk.card, skCancelLabel: sk.card ? 'Close' : 'Cancel',
-skBack: () => setSk({ step: 'paste' }), skCancel: () => this.setState({ sk: null }),
+skSeveral: !!sk.several, skNotList: !sk.several, skFilterOn: skAll.length > 7, skFilter: sk.filter || '', skNoMatch: !skFound.length, onSkFilter: (ev) => setSk({ filter: ev.target.value }), skChoices: skFound.map((c) => ({ name: c[0], what: c[1], pick: () => setSk({ step: 'look', several: false }) })),
+skArea: !!sk.area, skLine: !sk.area, skLabel: sk.area ? 'The text of a SKILL.md' : 'Address or command', skMode: () => setSk({ area: !sk.area }), skModeLabel: sk.area ? 'Paste an address instead' : 'Paste a SKILL.md\'s text instead',
+skHelp: sk.area ? 'It starts with a block between two --- lines that gives its name and description. You see all of it before anything is added.' : 'A skills.sh page or the npx skills add command it shows, owner/repo/skill, or a GitHub link. rig-roll never runs the command. You see all of it before anything is added.',
+skGo: !sk.card && !sk.several,
+skAsk: !sk.card, skCanBack: (sk.step === 'look' && !sk.card) || !!sk.several, skCancelLabel: sk.card ? 'Close' : 'Cancel',
+skBack: () => setSk({ step: 'paste', several: false }), skCancel: () => this.setState({ sk: null }),
 skFor: [m].concat(roleIds.filter((id) => id !== m)).map((id) => ({ name: R[id].name, own: id === m, on: id === m || !!sk.ticks[id], toggle: () => setSk({ ticks: Object.assign({}, sk.ticks, { [id]: !sk.ticks[id] }) }) })),
 skFile: '---\nname: ponytail\ndescription: >\n  Lazy senior dev mode: the smallest change that fully solves the task ...\nlicense: MIT\n---\n\n# Ponytail\n\nYou are a lazy senior developer. The best code is the code never written.',
-skNextLabel: sk.step === 'look' ? 'Add to ' + [m].concat(roleIds.filter((id) => id !== m && sk.ticks[id])).map((id) => R[id].name).join(', ') : 'Look at it',
-skNext: () => { if (sk.step === 'look') { const got = {}; [m].concat(Object.keys(sk.ticks).filter((id) => sk.ticks[id])).forEach((id) => { got[skKey(id)] = true; }); this.setState((s) => ({ sk: null, skAdded: Object.assign({}, s.skAdded, got) })); } else if (/nope/.test(sk.text)) setSk({ error: true }); else if (/several/.test(sk.text)) setSk({ several: true }); else if (sk.text.trim()) setSk({ step: 'look' }); },
+skNextLabel: sk.step === 'look' ? 'Add to ' + (skNames.length > 2 ? skNames.length + ' members' : skNames.join(', ')) : 'Look at it',
+skNext: () => { if (sk.step === 'look') { const got = {}; skTo.forEach((id) => { got[skKey(id)] = true; }); this.setState((s) => ({ sk: null, skNew: mk, skSays: skNames.length === 1 ? skNames[0] + ' has it from its next start; a copy at work finishes without it.' : skNames.slice(0, -1).join(', ') + ' and ' + skNames[skNames.length - 1] + ' have it from their next start; a copy at work finishes without it.', skGone: '', skAdded: Object.assign({}, s.skAdded, got) })); } else if (/nope/.test(sk.text)) setSk({ error: true }); else if (/several/.test(sk.text)) setSk({ several: true }); else if (sk.text.trim()) setSk({ step: 'look' }); },
 toolsOnLine: toolAll.filter((t) => t.on).length + ' of ' + toolAll.length + ' on for ' + role.name + ' in ' + fac.name,
 toolsCompact: st.toolView === 'names', toolsDetail: st.toolView !== 'names', toolsParams: st.toolView === 'params',
 toolViews: [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => ({

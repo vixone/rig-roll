@@ -18,16 +18,12 @@ func cleanReply(notes string, proposals ...string) string {
 	return "```json\n{\"proposals\": [" + strings.Join(proposals, ", ") + "], \"last\": \"None.\", \"notes\": " + notes + "}\n```"
 }
 
-// putNotes gives a member n notes, N-1 to N-n; those in rules are rules.
-func putNotes(t *testing.T, f *Factory, member string, n int, rules ...int) []Note {
+// putNotes gives a member n notes, N-1 to N-n.
+func putNotes(t *testing.T, f *Factory, member string, n int) []Note {
 	t.Helper()
 	var ns []Note
 	for i := 1; i <= n; i++ {
-		x := Note{ID: fmt.Sprintf("N-%d", i), Text: fmt.Sprintf("%s note %d", member, i), At: "2026-12-20T10:00:00Z"}
-		for _, r := range rules {
-			x.Rule = x.Rule || r == i
-		}
-		ns = append(ns, x)
+		ns = append(ns, Note{ID: fmt.Sprintf("N-%d", i), Text: fmt.Sprintf("%s note %d", member, i), At: "2026-12-20T10:00:00Z"})
 	}
 	if err := store.WriteJSON(f.notesPath(member), ns); err != nil {
 		t.Fatal(err)
@@ -60,22 +56,21 @@ func cleaned(t *testing.T, f *Factory) LogEntry {
 	return e
 }
 
-// The turn lists every member's notes, the Lead's too, with id, date, text
-// and rules marked, and asks for about 10.
+// The turn lists every member's notes, the Lead's too, with id, date, end
+// and text, and asks for about 10.
 func TestTheRetroListsEveryMembersNotes(t *testing.T) {
 	f, log, _ := retroRig(t, retroReply(""))
 	putNotes(t, f, "lead", 1)
-	putNotes(t, f, "builder", 3, 2)
+	putNotes(t, f, "builder", 3)
 	ns := f.Notes("builder")
-	ns[0].Until, ns[2].Proposed = "T-9", true
+	ns[0].Until = "T-9"
 	store.WriteJSON(f.notesPath("builder"), ns)
 	f.RetroNow()
 	cleaned(t, f)
 	p := retroPrompts(t, log)[0]
 	for _, want := range []string{
 		"Aim at about 10 per member", "how to run and test things, standing wishes of the owner, traps no code shows, and what an open task needs", "what a finished task changed",
-		"### lead (Lead): 1 note\n\n- N-1, 2026-12-20: lead note 1\n", "### analyst (Analyst): 0 notes", "### builder (Builder): 3 notes\n\n- N-2, 2026-12-20 (the owner's rule): builder note 2\n",
-		"- N-1, 2026-12-20 (until T-9 is merged): builder note 1\n", "- N-3, 2026-12-20 (proposed as a rule; the owner decides): builder note 3\n",
+		"### lead (Lead): 1 note\n\n- N-1, 2026-12-20: lead note 1\n", "### analyst (Analyst): 0 notes", "### builder (Builder): 3 notes\n\n- N-1, 2026-12-20 (until T-9 is merged): builder note 1\n- N-2, 2026-12-20: builder note 2\n- N-3, 2026-12-20: builder note 3\n",
 		`"notes": {"builder": {"remove": ["N-3", "N-7"], "add": [`,
 	} {
 		if !strings.Contains(p, want) {
@@ -89,11 +84,11 @@ func TestTheRetroListsEveryMembersNotes(t *testing.T) {
 }
 
 // Beyond the limit the newest notes are left out, the turn says how many,
-// and rules and other members' notes are still listed.
+// and other members' notes are still listed.
 func TestTheListOfNotesHasALimit(t *testing.T) {
 	f, _ := held(t, linear, "analyst:spec", "builder:implement", "reviewer:review")
 	for _, m := range []string{"lead", "analyst", "builder"} {
-		ns := putNotes(t, f, m, 100, 100)
+		ns := putNotes(t, f, m, 100)
 		for i := range ns {
 			ns[i].Text = strings.Repeat("é", 1900)
 		}
@@ -106,7 +101,7 @@ func TestTheListOfNotesHasALimit(t *testing.T) {
 	}
 	for _, m := range []string{"lead", "analyst", "builder"} {
 		n := len(listed[m])
-		if n < 30 || listed[m]["N-100"] == "" || listed[m]["N-1"] == "" || listed[m]["N-99"] != "" {
+		if n < 30 || listed[m]["N-1"] == "" || listed[m]["N-100"] != "" {
 			t.Errorf("%s: %d listed", m, n)
 		}
 		if want := fmt.Sprintf("The newest %d are not listed here, because the list is full. They stay.", 100-n); !strings.Contains(text, want) {
@@ -122,16 +117,16 @@ func TestTheListOfNotesHasALimit(t *testing.T) {
 }
 
 // A member with 100 notes ends with what the answer keeps: a copy first,
-// then removed and added in one step, with no card. A rule named for removal
-// and notes not named stay. The chat and the entry have the same figures.
+// then removed and added in one step, with no card. Notes not named stay.
+// The chat and the entry have the same figures.
 func TestTheRetroCleansUpNotes(t *testing.T) {
 	f, _, _ := retroRig(t, cleanReply(`{"builder": {"remove": `+idsUpTo(1, 95)+`, "add": ["Run make.", "Mind the lock."]}, "lead": {"remove": ["n-1"]}}`, proposal(taskChange)))
-	old := putNotes(t, f, "builder", 100, 7)
+	old := putNotes(t, f, "builder", 100)
 	putNotes(t, f, "lead", 2)
 	f.RetroNow()
 	e := cleaned(t, f)
 	ns := f.Notes("builder")
-	if got := noteIDs(ns); got != "N-7 N-96 N-97 N-98 N-99 N-100 N-101 N-102" || !ns[0].Rule || ns[6].Text != "Run make." || ns[7].Text != "Mind the lock." || ns[6].At == "" {
+	if got := noteIDs(ns); got != "N-96 N-97 N-98 N-99 N-100 N-101 N-102" || ns[5].Text != "Run make." || ns[6].Text != "Mind the lock." || ns[5].At == "" {
 		t.Fatalf("builder %+v", ns)
 	}
 	if got := noteIDs(f.Notes("lead")); got != "N-2" {
@@ -145,14 +140,14 @@ func TestTheRetroCleansUpNotes(t *testing.T) {
 	if _, err := store.ReadJSON(filepath.Join(dirs[0], "builder.json"), &kept); err != nil || !reflect.DeepEqual(kept, old) {
 		t.Fatalf("the copy: %v, %d notes", err, len(kept))
 	}
-	figures := "Notes per member: Lead: 2, now 1; Analyst: 0, unchanged; Builder: 100, now 8. The copy from before is in .rig-roll/backups/" + filepath.Base(dirs[0]) + "/."
-	if !strings.Contains(e.Why, figures) || !strings.Contains(e.Why, "N-7 stays, because rules") || !strings.Contains(e.Why, "1. File the task") {
+	figures := "Notes per member: Lead: 2, now 1; Analyst: 0, unchanged; Builder: 100, now 7. The copy from before is in .rig-roll/backups/" + filepath.Base(dirs[0]) + "/."
+	if !strings.Contains(e.Why, figures) || !strings.Contains(e.Why, "1. File the task") {
 		t.Errorf("the entry: %s", e.Why)
 	}
 	if !said(f, "Retro 1 cleaned up the notes. "+figures+" To put a member's notes back,") {
 		t.Error("the owner was not told the figures")
 	}
-	if got := toldLead(f); !strings.Contains(got, "Builder: N-7 stays, because rules and proposed rules are the owner's") {
+	if got := toldLead(f); got != "" {
 		t.Errorf("the Lead was told %q", got)
 	}
 	if n := len(retroCards(f)); n != 1 { // the proposal's
@@ -177,8 +172,8 @@ func TestANoteAddedMeanwhileStays(t *testing.T) {
 	f.RetroNow()
 	for _, do := range []func() error{
 		func() error { return f.RemoveNote("builder", "N-3") },
-		func() error { _, err := f.AddNoteWith("builder", "Took the id.", "", false); return err },
-		func() error { _, err := f.AddNoteWith("analyst", "New.", "", false); return err },
+		func() error { _, err := f.AddNoteWith("builder", "Took the id.", ""); return err },
+		func() error { _, err := f.AddNoteWith("analyst", "New.", ""); return err },
 	} {
 		if err := do(); err != nil {
 			t.Fatal(err)
@@ -279,7 +274,7 @@ func TestARestartEndsTheCleanUp(t *testing.T) {
 	for _, step := range []string{"copy lead", "copy builder", "write lead", "write analyst", "write builder", "log", "say", "end"} {
 		t.Run(step, func(t *testing.T) {
 			dir := project(t, linear, "analyst:spec", "builder:implement")
-			pitest.Use(t, pitest.Rule{Match: retroMatch, Reply: cleanReply(`{"builder": {"remove": ["N-1", "N-2", "N-3"], "add": ["Sum."]}, "lead": {"remove": ["N-1"], "add": ["Lead's."]}, "analyst": {"add": ["First."]}}`, proposal(taskChange))})
+			pitest.Use(t, pitest.Rule{Match: retroMatch, Reply: cleanReply(`{"builder": {"remove": ["N-1", "N-3"], "add": ["Sum."]}, "lead": {"remove": ["N-1"], "add": ["Lead's."]}, "analyst": {"add": ["First."]}, "nobody": {"remove": ["N-1"]}}`, proposal(taskChange))})
 			hit := make(chan bool, 1)
 			cleanCut = func(s string) bool {
 				if s == step {
@@ -289,7 +284,7 @@ func TestARestartEndsTheCleanUp(t *testing.T) {
 			}
 			t.Cleanup(func() { cleanCut = nil })
 			f := open(t, dir)
-			old := map[string][]Note{"builder": putNotes(t, f, "builder", 3, 2), "lead": putNotes(t, f, "lead", 1)}
+			old := map[string][]Note{"builder": putNotes(t, f, "builder", 3), "lead": putNotes(t, f, "lead", 1)}
 			f.RetroNow()
 			<-hit
 			f.Close()
@@ -327,7 +322,7 @@ func TestARestartEndsTheCleanUp(t *testing.T) {
 					n++
 				}
 			}
-			if n != 1 || len(retroCards(g)) != 1 || strings.Count(toldLead(g), "N-2 stays") != 1 {
+			if n != 1 || len(retroCards(g)) != 1 || strings.Count(toldLead(g), "the team has no such member") != 1 {
 				t.Errorf("%d messages, %d cards, told %q", n, len(retroCards(g)), toldLead(g))
 			}
 		})
@@ -383,24 +378,24 @@ func TestTheCleanUpRestartsNoPiAndCutsNoStage(t *testing.T) {
 	}
 }
 
-// Rules do not count towards the 100 notes: the owner's Yes on a rule works
-// on a full list, and a plain note is refused in words that help.
+// A rule is no note: the owner's Yes on one works on a full list, and a note
+// is refused there in words that help.
 func TestAFullListTakesARule(t *testing.T) {
 	f, _, _ := retroRig(t, retroReply("", proposal(ruleChange)))
 	f.RetroNow()
 	retroEntries(t, f, 1)
 	putNotes(t, f, "builder", 100)
-	if _, err := f.AddNote("builder", "one more"); err == nil || !strings.Contains(err.Error(), "not counting the owner's rules") || !strings.Contains(err.Error(), "delete some in Settings, Notes") {
+	if _, err := f.AddNote("builder", "one more"); err == nil || !strings.Contains(err.Error(), "note_remove") {
 		t.Fatalf("a note too many: %v", err)
 	}
 	if err := f.Answer(retroCards(f)[0].ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
-	if ns := f.Notes("builder"); len(ns) != 101 || !ns[100].Rule {
-		t.Fatalf("%d notes", len(ns))
+	if n := len(f.Notes("builder")); n != 100 || rulesOf(f, "builder") != "- A changed behaviour has a test." {
+		t.Fatalf("%d notes, rules %q", n, rulesOf(f, "builder"))
 	}
 	f.RemoveNote("builder", "N-1")
 	if _, err := f.AddNote("builder", "the hundredth"); err != nil {
-		t.Fatalf("99 notes and a rule: %v", err)
+		t.Fatalf("99 notes: %v", err)
 	}
 }

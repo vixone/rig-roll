@@ -24,8 +24,7 @@ import (
 // starts again for it: a member has its new list from its next session.
 
 const (
-	// notesMax is how many notes a member may keep, the owner's rules not
-	// counted; noteLen is the most characters of one.
+	// notesMax is how many notes a member may keep; noteLen is the most characters of one.
 	notesMax = 100
 	noteLen  = 4000
 	// cleanListMax is the most characters the list of notes takes in the
@@ -59,17 +58,6 @@ type cleanSeat struct {
 // stop of the hub would.
 var cleanCut func(step string) bool
 
-// plainNotes is how many notes count towards notesMax.
-func plainNotes(ns []Note) int {
-	n := 0
-	for _, x := range ns {
-		if !x.Rule {
-			n++
-		}
-	}
-	return n
-}
-
 // noteSum tells a note from a later one that got the same id.
 func noteSum(n Note) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(n.At+"\x00"+n.Text)))
@@ -77,7 +65,7 @@ func noteSum(n Note) string {
 
 // notesList is every member's notes for the retro's turn, and the sum of
 // each note listed, by member and id. Members take turns with one note each,
-// rules first and then the oldest, until the list is full.
+// the oldest first, until the list is full.
 func (f *Factory) notesList() (string, map[string]map[string]string) {
 	f.mu.Lock()
 	var roles, heads []string
@@ -95,7 +83,6 @@ func (f *Factory) notesList() (string, map[string]map[string]string) {
 		ns := f.Notes(role)
 		heads[i] += fmt.Sprintf(": %d %s\n\n", len(ns), plural2(len(ns), "note", "notes"))
 		left -= utf8.RuneCountInString(heads[i]) + 100 // and the line of what is not listed
-		sort.SliceStable(ns, func(a, b int) bool { return ns[a].Rule && !ns[b].Rule })
 		notes[i], listed[role] = ns, map[string]string{}
 	}
 	for more := true; more; {
@@ -105,12 +92,8 @@ func (f *Factory) notesList() (string, map[string]map[string]string) {
 				continue
 			}
 			n := notes[i][len(lines[i])]
-			mark := noteMark(n)
-			if n.Proposed {
-				mark += " (proposed as a rule; the owner decides)"
-			}
 			day, _, _ := strings.Cut(n.At, "T")
-			line := fmt.Sprintf("- %s, %s%s: %s\n", n.ID, day, mark, clipRunes(oneLine(n.Text), cleanNoteMax))
+			line := fmt.Sprintf("- %s, %s%s: %s\n", n.ID, day, noteMark(n), clipRunes(oneLine(n.Text), cleanNoteMax))
 			size := utf8.RuneCountInString(line)
 			if size > left {
 				full[i] = true
@@ -134,7 +117,7 @@ func (f *Factory) notesList() (string, map[string]map[string]string) {
 
 const cleanAsk = "\n## The notes to clean up\n\n" +
 	"Below are every member's notes, your own included. Which are still needed? Aim at about 10 per member. Worth keeping: how to run and test things, standing wishes of the owner, traps no code shows, and what an open task needs. Not worth keeping: what a finished task changed; git and the decisions log hold that. " +
-	"Rules and proposed rules are the owner's and stay whatever you say. A long note is cut here and ends in …; team_notes lists it in full.\n\n"
+	"A long note is cut here and ends in …; team_notes lists it in full.\n\n"
 
 const cleanForm = "\n\nnotes is the clean-up, by the seat names above: the ids to remove, and new notes that sum up what is worth keeping from them (at most 4,000 characters each). rig-roll saves a copy of all notes, then removes and adds. A note you do not name stays, and a member you do not name keeps all of them. If nothing is to go, leave notes out."
 
@@ -267,23 +250,18 @@ func cleanNotes(ns []Note, part json.RawMessage, listed map[string]string, at st
 	for id := range listed {
 		top = max(top, idNum(id))
 	}
-	var rules, other []string
+	var other []string
 	out = []Note{}
 	for _, n := range ns {
 		top = max(top, idNum(n.ID))
 		switch {
 		case !drop[n.ID]:
-		case n.Rule || n.Proposed:
-			rules = append(rules, n.ID)
 		case noteSum(n) != listed[n.ID]:
 			other = append(other, n.ID)
 		default:
 			continue
 		}
 		out = append(out, n)
-	}
-	if len(rules) > 0 {
-		stay = append(stay, strings.Join(rules, ", ")+" "+plural2(len(rules), "stays", "stay")+", because rules and proposed rules are the owner's")
 	}
 	if len(other) > 0 {
 		stay = append(stay, strings.Join(other, ", ")+" "+plural2(len(other), "stays", "stay")+", because a new note has that id now")
@@ -296,7 +274,7 @@ func cleanNotes(ns []Note, part json.RawMessage, listed map[string]string, at st
 		top++
 		out = append(out, Note{ID: fmt.Sprintf("N-%d", top), Text: text, At: at})
 	}
-	if n := plainNotes(out); len(in.Add) > 0 && n > notesMax {
+	if n := len(out); len(in.Add) > 0 && n > notesMax {
 		return nil, nil, fmt.Errorf("it would have %d notes, and %d is the most", n, notesMax)
 	}
 	if len(in.Add) == 0 && len(out) == len(ns) {

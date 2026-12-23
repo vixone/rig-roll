@@ -19,9 +19,14 @@ if [ -n "${RIGROLL_SOURCE:-}" ]; then
 	fi
 fi
 
-# Members commit in the task worktrees; give git a name when none is set.
-git config --global user.name >/dev/null 2>&1 || git config --global user.name "${RIGROLL_GIT_NAME:-rig-roll}"
-git config --global user.email >/dev/null 2>&1 || git config --global user.email "${RIGROLL_GIT_EMAIL:-rig-roll@localhost}"
+# Members commit in the task worktrees; give git a name when none is set. The
+# home folder is kept, so a name given now replaces the one kept there.
+if [ -n "${RIGROLL_GIT_NAME:-}" ] || ! git config --global user.name >/dev/null 2>&1; then
+	git config --global user.name "${RIGROLL_GIT_NAME:-rig-roll}"
+fi
+if [ -n "${RIGROLL_GIT_EMAIL:-}" ] || ! git config --global user.email >/dev/null 2>&1; then
+	git config --global user.email "${RIGROLL_GIT_EMAIL:-rig-roll@localhost}"
+fi
 
 # A server file left by the last container points at a process that is gone.
 rm -f "${RIGROLL_HOME:-$HOME/.rig-roll}/server.json"
@@ -36,6 +41,15 @@ stop() {
 	exit 0
 }
 trap stop TERM INT
+# The owner's own command, for what installs into the home folder. It runs as
+# a child, so that a stop reaches it.
+if [ -n "${RIGROLL_SETUP:-}" ]; then
+	echo "rig-roll-docker: running RIGROLL_SETUP"
+	sh -c "$RIGROLL_SETUP" &
+	child=$!
+	wait "$child" || echo "rig-roll-docker: RIGROLL_SETUP failed (exit $?); rig-roll starts all the same"
+	child=
+fi
 while :; do
 	"$bin" "$@" &
 	child=$!

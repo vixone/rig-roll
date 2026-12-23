@@ -22,12 +22,8 @@ type Note struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
 	At   string `json:"at"`
-	// Rule: the owner made it a rule; it is in every prompt in full.
-	// Proposed: the member asks the owner to make it one. Until: the task whose merge ends
-	// the note (memory.go).
-	Rule     bool   `json:"rule,omitempty"`
-	Proposed bool   `json:"proposed,omitempty"`
-	Until    string `json:"until,omitempty"`
+	// Until: the task whose merge ends the note (memory.go).
+	Until string `json:"until,omitempty"`
 }
 
 // ToolInfo is one tool a member's Pi has, as the member's Pi reported it.
@@ -60,7 +56,7 @@ func (f *Factory) AddNote(member, text string) (Note, error) {
 }
 
 // RemoveNote drops one of a member's notes for someone else, the owner or
-// the Lead: a rule is out of the member's prompt before its next request.
+// the Lead: see noteFromOthers.
 func (f *Factory) RemoveNote(member, id string) error {
 	return f.removeNote(member, id, true)
 }
@@ -92,25 +88,10 @@ func (f *Factory) removeNote(member, id string, others bool) error {
 		return err
 	}
 	if others {
-		f.noteFromOthers(member, gone.Rule, "Your note "+id+" was removed: "+clip(gone.Text, 200))
+		f.noteFromOthers(member, "Your note "+id+" was removed: "+clip(gone.Text, 200))
 	}
 	f.changed()
 	return nil
-}
-
-// restartWhenIdle has a member's Pi start again with a fresh composed prompt
-// before its next request; its session continues. The whole prompt then goes
-// into the session once more, so a note the member knows of restarts nothing.
-func (f *Factory) restartWhenIdle(member string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if r := f.role(f.roleOf(member)); r != nil {
-		for _, m := range r.copies {
-			m.mu.Lock()
-			m.needRestart = true
-			m.mu.Unlock()
-		}
-	}
 }
 
 // conversationOf finds the conversation an item belongs to.
@@ -510,9 +491,6 @@ func (f *Factory) SetTools(member string, tools []ToolInfo) {
 	f.mu.Unlock()
 	f.changed()
 }
-
-// notesLocked reads a member's notes while the caller holds f.mu.
-func (f *Factory) notesLocked(member string) []Note { return f.Notes(member) }
 
 // MaxUpload is the largest file the owner can attach.
 const MaxUpload = 20 << 20

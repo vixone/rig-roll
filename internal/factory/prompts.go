@@ -3,7 +3,6 @@ package factory
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -22,6 +21,9 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	}
 	b.WriteString(strings.TrimSpace(w.Prompt))
 	b.WriteString("\n\n## How this team works\n\n")
+	if ParseSections(w.Prompt)["rules"] != "" {
+		b.WriteString("The " + RulesHeading + " above are the owner's. They hold in every task until the owner changes them.\n\n")
+	}
 	// What follows never says how many copies run: the prompt would change
 	// with each one, and go into the session once more at the next restart.
 	if m.copyLabel() != m.displayName() && (m.role.Highest > 1 || m.N > 1) {
@@ -101,11 +103,12 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		}
 	}
 	b.WriteString("The owner may write to you directly. What the owner says outranks this prompt.\n")
+	b.WriteString(f.containerSection())
 	if f.opt.TeamTools {
 		b.WriteString("\n## Working with the team\n\nrig-roll gives you tools for teamwork:\n")
 		b.WriteString("- message_member: send another member a message (they answer the same way). Use it when you need something from them; the stage hand-over still goes in your last message.\n")
 		b.WriteString("- ask_owner: put a question only the owner can decide on a decision card. The answer comes back to you as a message. Asked in a stage, end your turn when your next step needs the answer: the stage waits for it, the answer starts your next turn, and that turn's last message is the hand-over.\n")
-		b.WriteString("- note_add, note_list, note_search, note_remove: your notes. Every task starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project. Keep each note short, and remove a note that is no longer true. A note that holds only until a task is merged takes until (the task, e.g. T-9): rig-roll removes it then. A standing rule of the owner's takes rule true: the owner decides whether it becomes a rule, and only rules are in your prompt. Your other notes are not: when a task starts, read them with note_list (they are short), or find the ones on a subject with note_search.\n")
+		b.WriteString("- note_add, note_list, note_search, note_remove: your notes. Every task starts you in a fresh session, so keep in notes what you will need again: how to build and test, facts about the project. Keep each note short, and remove a note that is no longer true. A note that holds only until a task is merged takes until (the task, e.g. T-9): rig-roll removes it then. Your notes are not in your prompt: when a task starts, read them with note_list (they are short), or find the ones on a subject with note_search.\n")
 		b.WriteString("- send_file: show the owner a file in the project, such as a screenshot or a report.\n")
 		b.WriteString("- item_update: change the summary of one of your items.\n")
 		if m.Name == f.def.Foreman {
@@ -119,7 +122,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			b.WriteString("- task_move: change the order of tasks that have not started yet (first, last, before or after another task). Use it when the owner asks for something sooner. A place in line does not make a task wait for a merge: use needs for that. A started task always goes before them and is never moved in line. With lane (and seen, the lane you saw it in) it moves any task to another lane by hand, as the owner can: rig-roll tells you first when that stops a member's stage (add sure), and refuses a move the lanes do not allow.\n")
 			b.WriteString("- scale_role: fix a member at a number of copies within its lowest and highest (role, count, and why, which the owner reads), or give it back with count \"auto\". rig-roll starts and stops copies by itself as work waits, so fix a number only when you know more is coming. To go past the bounds or change a number the owner fixed, use team_seat (action scale, anyway true); you yourself always run as one. A number you fix ends by itself once nothing has waited for that member for a while.\n")
 			b.WriteString("- seat_remove: take a seat out of the team (role, and why, which the owner reads), only when the owner asks. Its files move to .rig-roll/retired/ and nothing is deleted; team_seat (action put_back, member its folder as team_read lists it under removed) brings it back, also only when the owner asks. rig-roll refuses you yourself, a seat a stage of the blueprint names, and a seat with a copy at work.\n")
-			b.WriteString("- team_read: the team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, Scaling, today's spend and the limits, the settings and the results (what: all, team, tasks, cards, scale, money, settings, results, actions). With what flow it gives the Analytics page's flow figures: time per lane, tasks sent back, cost by seat and the tasks standing longest; with what usage, what was spent by seat, day, task and tool; add period today, 7d or all. Read it instead of the files in .rig-roll. Every part answers short, so it is safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log. For one seat in full (its prompt sections, tools and notes count), add member, e.g. builder, with what team. For more Scaling lines, add limit with what scale, as with results.\n")
+			b.WriteString("- team_read: the team as the owner's page shows it: every seat with its copies and what each is doing, the tasks and the line, every open card with who it waits on, holds, Scaling, today's spend and the limits, and the settings (what: all, team, tasks, cards, scale, money, settings, actions). With what flow it gives the Analytics page's flow figures: time per lane, tasks sent back, cost by seat and the tasks standing longest; with what usage, what was spent by seat, day, task and tool; add period today, 7d or all. Read it instead of the files in .rig-roll. Every part answers short, so it is safe to call at any time: seats without their prompts and tools, and the newest 10 lines of the Scaling log. For one seat in full (its prompt sections, tools and notes count), add member, e.g. builder, with what team. For more Scaling lines, add limit with what scale.\n")
 			b.WriteString("- team_seat, team_task, team_card, team_settings, team_links, team_notes: everything else the owner can do to the team on the page, each with an action field and a reason the owner reads: a seat's model, thinking, prompt and tools, stop, fresh start, compact, copies and bounds; close, reopen, continue, recheck any task; answer or pass on any card, whoever raised it; the team's settings; any member's notes.\n")
 			b.WriteString("- skill_propose: propose a skill from the internet for a member (member, address, reason). The owner reads it on a card, and only the owner's Yes adds it.\n")
 			b.WriteString("- extra_install: ask to install web search (extra web) or mock pages (extra design) on this computer (extra, reason), when a member's extra needs it and it is not installed. Only the owner's Yes installs it.\n")
@@ -135,7 +138,6 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		b.WriteString("These need the owner's approval, even in auto mode: the daily limit and the slow-down point, auto mode on or off, removing the whole team, links to other teams, a skill from the internet, and what you may do without asking. Calling one puts an approve card to the owner; rig-roll does it on their Yes and tells you. Do not ask twice, and do not answer those cards. Merges go through rig-roll's merge card, and Yes on a merge card is the owner's too (you may say No or Other): never push to a remote or merge by hand.\n\n")
 		b.WriteString("rig-roll refuses, in plain words: stopping, fresh-starting, compacting or scaling yourself; work that would cut a running stage short, unless you send anyway true and tell the owner; fixing a seat a stage of the blueprint needs at 0 copies. Say \"I can't\" only for these, and then say what would allow it; for an action that asks first, name its setting under \"The Lead may do without asking\" in Settings.\n")
 	}
-	writeNotes(&b, f.notesLocked(m.Name))
 	if note := m.sess().Handover; note != "" {
 		fmt.Fprintf(&b, "\n## Your handover note from your previous session\n\n%s\n", strings.TrimSpace(note))
 	}
@@ -151,7 +153,7 @@ func (f *Factory) logSection(m *Member) string {
 	}
 	var b strings.Builder
 	b.WriteString("\n## The decisions log\n\n")
-	b.WriteString("The team's decisions log keeps the decisions and findings the team has recorded, each with its date, its reason and the task it came from: the team's memory across tasks and sessions. Search it with log_search (words, kind, task; id for one entry in full); it lists the newest first. An entry a later one replaced says so: follow the later one.\n\n")
+	b.WriteString("The team's decisions log keeps the decisions and findings the team has recorded, each with its date, its reason and the task it came from: the team's memory across tasks and sessions. Search it with log_search (words, kind, task; id for one entry in full); it lists the newest first. An entry a later one replaced is left out; id still finds it.\n\n")
 	b.WriteString("When to look:\n")
 	b.WriteString("- Before you plan or build anything an earlier decision touches.\n")
 	b.WriteString("- Before you ask the Lead or the owner something that may be decided already.\n")
@@ -315,7 +317,7 @@ func (f *Factory) reportPrompt(it *Item) string {
 	return b.String()
 }
 
-// --- the six prompt sections of worker.md ---
+// --- the prompt sections of worker.md ---
 
 // Sections are the headings the prompt editor writes, in order.
 var Sections = []struct{ Key, Heading string }{
@@ -325,9 +327,10 @@ var Sections = []struct{ Key, Heading string }{
 	{"report", "How it reports"},
 	{"done", "When the work counts as done"},
 	{"facts", "Project facts"},
+	{"rules", RulesHeading},
 }
 
-// ParseSections splits a worker prompt into the six sections. A prompt
+// ParseSections splits a worker prompt into its sections. A prompt
 // without those headings goes whole into "What it does", text before the
 // first heading goes into Role, and a heading given twice keeps both texts.
 func ParseSections(body string) map[string]string {
@@ -392,7 +395,7 @@ func FormatSections(sec map[string]string) string {
 	return b.String()
 }
 
-// sectionNames lists the six sections as a caller may name them.
+// sectionNames lists the sections as a caller may name them.
 func sectionNames() string {
 	var names []string
 	for _, s := range Sections {
@@ -508,7 +511,7 @@ func (f *Factory) PromptSections(member string) (map[string]string, string, erro
 	if w == nil {
 		return nil, "", fmt.Errorf("There is no member %q.", member)
 	}
-	return ParseSections(w.Prompt), filepath.Join(DefDir(f.Project), "workers", member, "worker.md"), nil
+	return ParseSections(w.Prompt), f.workerPath(member), nil
 }
 
 // PromptChange says what SetPromptSections would do with these sections,
@@ -528,7 +531,7 @@ func (f *Factory) promptChange(member string, sent map[string]string) (path, bod
 	if !ok {
 		return "", "", nil, fmt.Errorf("There is no member %q.", member)
 	}
-	path = filepath.Join(DefDir(f.Project), "workers", member, "worker.md")
+	path = f.workerPath(member)
 	_, old, _, err := readPrompt(path)
 	if err != nil {
 		return "", "", nil, err
@@ -539,7 +542,7 @@ func (f *Factory) promptChange(member string, sent map[string]string) (path, bod
 
 // SetPromptSections puts the sections sent into a member's prompt, keeps
 // the others, and reloads the definition; the member's Pi restarts with it
-// the next time it is idle.
+// the next time it is idle, and no other member's does.
 func (f *Factory) SetPromptSections(member string, sent map[string]string) error {
 	f.yamlMu.Lock()
 	defer f.yamlMu.Unlock()
@@ -550,7 +553,7 @@ func (f *Factory) SetPromptSections(member string, sent map[string]string) error
 	if err := WritePrompt(path, body); err != nil {
 		return err
 	}
-	return f.Reload()
+	return f.reload(false)
 }
 
 func plural2(n int, one, many string) string {
