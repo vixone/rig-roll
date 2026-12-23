@@ -121,7 +121,7 @@ func (f *Factory) clashWarning(it *Item) {
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
 		lead := f.def.Foreman
 		f.emit(Event{Kind: "note", Member: lead, Text: text})
-		go f.queueLeadNote("", "note", text, "", false, nil) // it takes f.mu
+		f.holdNote(text, it.ID, x.ID) // no turn of its own
 	}
 	if changed {
 		f.saveState()

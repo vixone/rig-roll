@@ -1438,6 +1438,15 @@ on the mission.
   waiting."). "Waiting on you" on the page only ever means the owner; a
   task whose only open cards wait on the Lead reads "Waiting on the
   Lead".
+- Two lines for the Lead ask nothing of it and start no turn (T-177): that
+  two open tasks change the same files (`clash.go`), and that the owner
+  answered a card the Lead held. The page shows the clash line as it arises,
+  and the answer as the task's "Decision" and the Lead feed's "You
+  answered". Both lines wait in `state.json` (`heldNotes`: text, tasks named, time) and go in
+  front of the Lead's next turn of any kind, after the team, cards and notes
+  lines, under "For your information, nothing here needs an answer or a tool
+  call:", and are then forgotten. A line whose tasks have all ended is
+  dropped untold. Every other line, and every `TellLead`, starts a turn.
 - Self-update, in auto mode (T-125): while the team on rig-roll's own
   checkout has auto mode on and the checkout has commits the running
   binary lacks, rig-roll sets a rebuild itself through the path of
