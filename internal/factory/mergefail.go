@@ -100,7 +100,11 @@ func (f *Factory) mendRefused() {
 			if x.ID == it.ID {
 				continue
 			}
-			if worktree.Contains(f.Project, x.Branch, tip) {
+			in := x.Branch
+			if !worktree.BranchExists(f.Project, in) {
+				in = x.MergeCommit // the branch went after the merge (tidy.go)
+			}
+			if in != "" && worktree.Contains(f.Project, in, tip) {
 				by = x.ID
 				break
 			}

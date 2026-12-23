@@ -385,6 +385,7 @@ func TestStopAndContinue(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "stopped", func() bool { return strings.HasPrefix(item(t, f, "T-1").Summary, "Stopped at understand") })
+	pitest.Use(t) // the stop took its folder, so a new Pi goes on
 	if _, err := f.Say("lead", "Carry on, but keep it short", "T-1"); err != nil {
 		t.Fatal(err)
 	}

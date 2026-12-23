@@ -1,0 +1,189 @@
+package worktree
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// What the tidy-up (factory/tidy.go) needs of git: the branches rig-roll
+// made, taking one away, and taking a worktree off its branch.
+
+// Branch is one branch rig-roll made (rig-roll/...).
+type Branch struct {
+	Name string
+	Tip  string    // the commit it points at
+	At   time.Time // when that commit was made
+	// Merged: every commit on it is in the branch the owner's checkout is
+	// on, which is what `git branch -d` asks for.
+	Merged bool
+	// Out is the folder it is checked out in, or "".
+	Out string
+}
+
+const headsPrefix = "refs/heads/"
+
+// Branches lists the branches under rig-roll/ in project's repository.
+func Branches(project string) ([]Branch, error) {
+	out, err := git(project, "for-each-ref", "--format=%(refname) %(objectname) %(committerdate:unix)", headsPrefix+"rig-roll/")
+	if err != nil {
+		return nil, fmt.Errorf("could not list the branches: %w", err)
+	}
+	merged := map[string]bool{}
+	// Without a commit to compare with, none counts as merged.
+	if m, err := git(project, "for-each-ref", "--merged=HEAD", "--format=%(refname)", headsPrefix+"rig-roll/"); err == nil {
+		for _, r := range strings.Fields(m) {
+			merged[r] = true
+		}
+	}
+	at, err := checkouts(project)
+	if err != nil {
+		return nil, err
+	}
+	var all []Branch
+	for _, line := range strings.Split(out, "\n") {
+		p := strings.Fields(line)
+		if len(p) != 3 {
+			continue
+		}
+		sec, _ := strconv.ParseInt(p[2], 10, 64)
+		name := strings.TrimPrefix(p[0], headsPrefix)
+		all = append(all, Branch{Name: name, Tip: p[1], At: time.Unix(sec, 0), Merged: merged[p[0]], Out: at[name]})
+	}
+	return all, nil
+}
+
+// checkouts gives, by branch, the folder it is checked out in.
+func checkouts(project string) (map[string]string, error) {
+	out, err := git(project, "worktree", "list", "--porcelain")
+	if err != nil {
+		return nil, fmt.Errorf("could not list the worktrees: %w", err)
+	}
+	at, dir := map[string]string{}, ""
+	for _, line := range strings.Split(out, "\n") {
+		if p, ok := strings.CutPrefix(line, "worktree "); ok {
+			dir = p
+		} else if b, ok := strings.CutPrefix(line, "branch "+headsPrefix); ok {
+			at[b] = dir
+		}
+	}
+	return at, nil
+}
+
+// DeleteMerged deletes a branch with `git branch -d`, so git itself makes
+// sure that it is merged and checked out nowhere.
+func DeleteMerged(project, branch string) error {
+	_, said, err := gitRaw(project, "-c", "advice.forceDeleteBranch=false", "branch", "-d", "--", branch)
+	if err != nil {
+		return &gitError{what: "git kept the branch", output: said, err: err}
+	}
+	return nil
+}
+
+// DeleteUnmerged deletes a branch with `git branch -D`, merged or not, but
+// only while it still points at tip.
+func DeleteUnmerged(project, branch, tip string) error {
+	now, err := Head(project, headsPrefix+branch)
+	if err != nil {
+		return fmt.Errorf("the branch %s is gone already", branch)
+	}
+	if now != tip {
+		return fmt.Errorf("the branch %s has moved since", branch)
+	}
+	_, err = git(project, "branch", "-D", "--", branch)
+	return err
+}
+
+// teamFolderRE matches the worktrees rig-roll makes for a team.
+var teamFolderRE = regexp.MustCompile(`/\.rig-roll/(work|check|tasks/[^/]+)$`)
+
+// OtherTeams says whether another team of rig-roll's works in the same
+// repository: one of its worktrees lies in a .rig-roll folder that is not
+// dir. Its branches are named like this team's.
+func OtherTeams(project, dir string) (bool, error) {
+	out, err := git(project, "worktree", "list", "--porcelain")
+	if err != nil {
+		return false, err
+	}
+	for _, line := range strings.Split(out, "\n") {
+		p, ok := strings.CutPrefix(line, "worktree ")
+		if ok && teamFolderRE.MatchString(filepath.ToSlash(p)) && !Inside(dir, filepath.FromSlash(p)) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// Merging says whether a merge is half done in the worktree at dir.
+func Merging(dir string) bool { return merging(dir) }
+
+// Gone lists git's records of worktrees inside dir whose folders are gone.
+func Gone(project, dir string) []string {
+	var out []string
+	for _, p := range Under(project, dir) {
+		if _, err := os.Lstat(filepath.FromSlash(p)); errors.Is(err, os.ErrNotExist) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// Detach takes the worktree at work off its branch: what was left
+// uncommitted is committed there first, then the folder is put on commit,
+// on no branch.
+func Detach(work, commit, message string) error {
+	if merging(work) {
+		return fmt.Errorf("a merge is half done in %s", work)
+	}
+	if _, err := CommitAll(work, message); err != nil {
+		return err
+	}
+	_, err := git(work, "checkout", "--quiet", "--detach", commit)
+	return err
+}
+
+// keepLoose puts the worktree at dir on a branch of its own when it is on
+// none and holds something no branch has: a change not committed, or a
+// commit made there. Without it that work would go with the folder.
+func keepLoose(dir string) error {
+	if out, _, err := gitRaw(dir, "symbolic-ref", "--quiet", "HEAD"); err == nil && trim(out) != "" {
+		return nil
+	}
+	dirty, err := isDirty(dir)
+	if err != nil {
+		return err
+	}
+	if !dirty {
+		on, err := git(dir, "for-each-ref", "--count=1", "--contains=HEAD", headsPrefix)
+		if err != nil || trim(on) != "" {
+			return err
+		}
+	}
+	base := "rig-roll/saved-" + strconv.FormatInt(time.Now().Unix(), 10)
+	name := base
+	for n := 2; branchExists(dir, name); n++ {
+		name = fmt.Sprintf("%s-%d", base, n)
+	}
+	_, err = git(dir, "checkout", "--quiet", "-b", name)
+	return err
+}
+
+// Commits counts the commits branch has that base does not; without such a
+// base it counts against the commit the owner's checkout is on.
+func Commits(project, branch, base string) int {
+	for _, b := range []string{base, "HEAD"} {
+		if b == "" {
+			continue
+		}
+		if out, err := git(project, "rev-list", "--count", b+".."+headsPrefix+branch, "--"); err == nil {
+			n, _ := strconv.Atoi(trim(out))
+			return n
+		}
+	}
+	return 0
+}
