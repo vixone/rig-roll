@@ -102,7 +102,7 @@ clicks['tidy-open-card'](); /* Settings closes first, or it covers the card */ c
 const p = clicks['tidy-now'](); clicks['tidy-now']();
 console.log(has('disabled="true"', 'Tidying…'));
 await p; await tick();
-console.log(has('Nothing is left over', 'Removed just now · 1', 'Could not be removed · 1', 'it is locked', 'Removed next'));
+console.log(has('Nothing is left over', 'Done just now · 1', 'Could not be done · 1', 'it is locked', 'Removed next'));
 console.log(calls.join(' | '));
 S.tidy = null; fails = true; setTidy(); await tick(); await tick();
 console.log(has('Could not work out what is left over.', 'Try again'));

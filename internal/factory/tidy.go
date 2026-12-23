@@ -1228,6 +1228,7 @@ func (f *Factory) sweep(only string) ([]TidyLine, error) {
 		f.mu.Unlock()
 		return lines, err
 	}
+	moved := false
 	for _, r := range p.remove {
 		f.mu.Lock()
 		if f.isClosed() || tidyCut != nil && tidyCut() {
@@ -1236,6 +1237,7 @@ func (f *Factory) sweep(only string) ([]TidyLine, error) {
 		}
 		if r.keep() == "" {
 			lines = append(lines, f.tidied(r.TidyEntry, r.do()))
+			moved = moved || r.Group == "archive"
 		}
 		f.mu.Unlock()
 	}
@@ -1243,6 +1245,9 @@ func (f *Factory) sweep(only string) ([]TidyLine, error) {
 	defer f.mu.Unlock()
 	if f.isClosed() {
 		return lines, nil
+	}
+	if moved {
+		f.emit(Event{Kind: "item"}) // an open page reads its lists again
 	}
 	if only == "" {
 		f.askBranches(p.ask)

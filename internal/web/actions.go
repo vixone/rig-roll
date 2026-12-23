@@ -214,7 +214,7 @@ func init() {
 		// The owner's board moves a task to another lane by hand; the Lead's
 		// side is task_move with a lane (lanes.go moveByHand).
 		{Name: "task.lane", Tool: "task_move", Route: "POST /api/f/{id}/items/{item}/lane", Say: "move a task to another lane by hand"},
-		{Name: "task.list_old", Tool: "task_list", Read: true, Say: "see the line of tasks"},
+		{Name: "task.list_old", Tool: "task_list", Read: true, Say: "see the line of tasks, or find one in the archive"},
 		{Name: "seat.scale_old", Tool: "scale_role", Say: "fix a member at a number of copies within its lowest and highest"},
 		// T-55's Remove this seat; seat_remove checks the guards itself
 		// (not the Lead, not a seat a stage names, no copy at work).

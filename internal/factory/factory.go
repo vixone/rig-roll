@@ -134,6 +134,9 @@ type State struct {
 	// MergedOld are the archived tasks that were merged, which the retro's
 	// count still counts without reading the archive (archive.go).
 	MergedOld []string `json:"mergedOld,omitempty"`
+	// WorkOld are the archived work items with a task's kind of id, from
+	// before tasks: they are not counted as done tasks.
+	WorkOld []string `json:"workOld,omitempty"`
 	// Tidy is what is kept between sweeps (tidy.go).
 	Tidy *TidyState `json:"tidy,omitempty"`
 }

@@ -106,7 +106,7 @@ func TestTheSecondHubSaysWhereTheTeamIsOpen(t *testing.T) {
 	}
 	fourth, _, get := hubOn(t, home())
 	fourth.Start()
-	if got := shownError(t, get("/api/hub")); !strings.Contains(got, "from a newer rig-roll (format 7; this one reads up to 4). Update rig-roll.") {
+	if got := shownError(t, get("/api/hub")); !strings.Contains(got, "from a newer rig-roll (format 7; this one reads up to 5). Update rig-roll.") {
 		t.Fatalf("a newer team: %q", got)
 	}
 	if b, _ := os.ReadFile(p); string(b) != `{"format": 7}` {

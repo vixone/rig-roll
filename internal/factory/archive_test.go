@@ -485,3 +485,139 @@ func TestAFileInTheArchiveIsNotOverwritten(t *testing.T) {
 		t.Fatal("one of the files changed")
 	}
 }
+
+// A few work items from before tasks have a task's kind of id: the archive
+// does not count or list them as tasks, also after a restart.
+func TestAnOldWorkItemWithATasksIdIsNoTask(t *testing.T) {
+	f, dir := team(t)
+	putItem(f, conv("C-3", "done", "An old talk about plums.", nil))
+	workItem(f, "T-95", "C-3", "builder")
+	at(t, time.Now().Add(days(31)))
+	tidy(t, f)
+	check := func(when string) {
+		if s := f.Summary(); s.Done != 1 || s.Older != 1 {
+			t.Fatalf("%s: done %d, older %d", when, s.Done, s.Older)
+		}
+		if list, n := f.Archived("", 9); n != 1 || list[0].ID != "C-3" {
+			t.Fatalf("%s: %d %+v", when, n, list)
+		}
+	}
+	check("after the sweep")
+	f.Close()
+	f = open(t, dir)
+	check("after a restart")
+}
+
+// An open page hears of it when a sweep has moved a task, and only then.
+func TestAPageHearsOfTheArchive(t *testing.T) {
+	f, _, _, _, _ := agedTeam(t)
+	told := func() (n int) {
+		for _, e := range f.Since(0) {
+			if e.Kind == "item" && e.Item == nil {
+				n++
+			}
+		}
+		return n
+	}
+	at(t, time.Now().Add(days(29)))
+	tidy(t, f)
+	before := told()
+	at(t, time.Now().Add(days(32)))
+	tidy(t, f)
+	if after := told(); before != 0 || after != 1 {
+		t.Fatalf("told %d times before, %d after", before, after)
+	}
+}
+
+// With RIGROLL_ARCHIVE_COPY=<a copy of a project> (made as for
+// TestTidyPlanOfACopyOfARealTeam), this sweeps the copy with the clock 31
+// days ahead: every item file is still there once, and every figure stays.
+func TestArchiveOfACopyOfARealTeam(t *testing.T) {
+	dir := os.Getenv("RIGROLL_ARCHIVE_COPY")
+	if dir == "" {
+		t.Skip("set RIGROLL_ARCHIVE_COPY to a copy of a project")
+	}
+	if exists(filepath.Join(dir, ".git", "worktrees")) || exists(filepath.Join(dir, ".rig-roll", "tasks")) {
+		t.Fatal("the copy still names the worktrees of the original")
+	}
+	fixed, old := time.Now(), flowNow
+	flowNow = func() time.Time { return fixed }
+	defer func() { flowNow = old }()
+	f := heldOpen(t, dir)
+	stands := map[string]string{}
+	count := func(when string) {
+		n := map[string]int{}
+		for _, p := range files(t, f) {
+			id := strings.TrimSuffix(filepath.Base(p), ".json")
+			where := "in " + filepath.Dir(p)
+			n[where]++
+			if strings.HasPrefix(id, "T-") {
+				it, _ := f.Item(id)
+				if it == nil {
+					t.Errorf("%s: %s is lost", when, id)
+					continue
+				}
+				n[string(it.Lane)+" tasks "+where]++
+				if s := stands[id]; s != "" && s != it.Lane {
+					t.Errorf("%s: %s was in %s, now %s", when, id, s, it.Lane)
+				}
+				stands[id] = it.Lane
+			}
+		}
+		n["sessions"] = len(mustGlob(t, f, "sessions/*.jsonl"))
+		n["kept figures"] = len(mustGlob(t, f, usageArchive+"/*.json"))
+		f.mu.Lock()
+		n["loaded"] = len(f.items)
+		f.mu.Unlock()
+		t.Logf("%s: %v", when, n)
+	}
+	same := func(before, after, when string) {
+		a, b := strings.Split(before, "\n"), strings.Split(after, "\n")
+		for i := range a {
+			if a[i] != b[i] {
+				k := 0
+				for k < len(a[i]) && k < len(b[i]) && a[i][k] == b[i][k] {
+					k++
+				}
+				t.Errorf("%s, the figures differ:\n%.400s\n%.400s", when, a[i][max(0, k-150):], b[i][max(0, k-150):])
+			}
+		}
+	}
+	count("before")
+	ids, before := files(t, f), figures(t, f)
+	at(t, time.Now().Add(days(31)))
+	start := time.Now()
+	lines, err := f.TidyNow()
+	if err != nil {
+		t.Fatal(err)
+	}
+	did := map[string]int{}
+	for _, l := range lines {
+		did[l.Group+" "+l.Result]++
+	}
+	t.Logf("swept in %s: %v", time.Since(start), did)
+	count("after")
+	left := map[string]int{}
+	for _, p := range files(t, f) {
+		left[filepath.Base(p)]++
+	}
+	for _, p := range ids { // the sweep may add the branches card's item
+		if left[filepath.Base(p)] != 1 {
+			t.Errorf("%s has %d files now", filepath.Base(p), left[filepath.Base(p)])
+		}
+	}
+	same(before, figures(t, f), "after the sweep")
+	f.Close()
+	f = heldOpen(t, dir)
+	count("after a restart")
+	same(before, figures(t, f), "after a restart")
+}
+
+func mustGlob(t *testing.T, f *Factory, pattern string) []string {
+	t.Helper()
+	out, err := filepath.Glob(filepath.Join(f.Dir(), pattern))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}

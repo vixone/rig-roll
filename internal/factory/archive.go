@@ -108,13 +108,18 @@ func (f *Factory) closedTo(about string) error {
 	return fmt.Errorf("%s was done long ago and is in the archive: it can be read, not written to. Leave out about, or name an open task.", about)
 }
 
-// archivedIDs are the tasks and conversations in the archive, by file name.
+// taskName says whether an id is a task's or a conversation's. In a team
+// from before tasks, a few old work items have one too (WorkOld).
+func taskName(id string) bool { return strings.HasPrefix(id, "T-") || strings.HasPrefix(id, "C-") }
+
+// archivedIDs are the tasks and conversations in the archive, by file name. Call
+// with f.mu held.
 func (f *Factory) archivedIDs() []string {
 	entries, _ := f.readDir("items", "archive")
 	var out []string
 	for _, e := range entries {
 		id, ok := strings.CutSuffix(e.Name(), ".json")
-		if ok && itemIDRE.MatchString(id) && (strings.HasPrefix(id, "T-") || strings.HasPrefix(id, "C-")) {
+		if ok && itemIDRE.MatchString(id) && taskName(id) && !inList(f.st.WorkOld, id) {
 			out = append(out, id)
 		}
 	}
@@ -125,9 +130,8 @@ func (f *Factory) archivedIDs() []string {
 // archived. Called without f.mu held.
 func (f *Factory) loadArchive() {
 	var fresh []string
-	ids := f.archivedIDs()
 	f.mu.Lock()
-	for _, id := range ids {
+	for _, id := range f.archivedIDs() {
 		if f.items[id] == nil && f.arch[id] == nil {
 			fresh = append(fresh, id)
 		}
@@ -344,10 +348,14 @@ func (f *Factory) archive(id string) error {
 		}
 		return err
 	}
-	if it.Kind == "conversation" && it.Result != nil && it.Result.Merged && !inList(f.st.MergedOld, id) {
-		// Saved before the move, and counted once while both hold it
-		// (mergedCount): a crash in between leaves the count as it is.
-		f.st.MergedOld = append(f.st.MergedOld, id)
+	// Saved before the move, and counted once while both hold it
+	// (mergedCount): a crash in between leaves the counts as they are.
+	list := &f.st.MergedOld
+	if it.Kind != "conversation" {
+		list = &f.st.WorkOld
+	}
+	if (it.Kind == "conversation" && it.Result != nil && it.Result.Merged || it.Kind != "conversation" && taskName(id)) && !inList(*list, id) {
+		*list = append(*list, id)
 		if err := f.writeState(); err != nil {
 			return err
 		}
