@@ -7,34 +7,15 @@ import (
 	"path/filepath"
 )
 
-// Two extras from the owner's own Pi, read only, as design reads impeccable:
-//
-//   - "writing": the skill writing-for-agents in ~/.pi/agent/skills, given
-//     to the member's Pi with --skill. It has no tool of its own; its switch
-//     is the skill's row (skill:writing-for-agents) in Settings.
-//   - "web": the package npm:pi-web-access, whose extension folder is given
-//     to the member's Pi with -e. Members run with rig-roll's own Pi folder,
-//     which loads none of the owner's packages.
+// The extra "web" comes from the owner's own Pi, read only, as design reads
+// impeccable: the package npm:pi-web-access, whose extension folder is given
+// to the member's Pi with -e. Members run with rig-roll's own Pi folder,
+// which loads none of the owner's packages.
 
-const (
-	writingSkillName = "writing-for-agents"
-	webPackage       = "npm:pi-web-access"
-)
-
-// errNoWriting says in plain words that the skill is not installed.
-var errNoWriting = errors.New("writing-for-agents is not installed in the owner's Pi on this computer (no SKILL.md in ~/.pi/agent/skills/writing-for-agents). The owner installs it by copying the skill's folder there.")
+const webPackage = "npm:pi-web-access"
 
 // errNoWebAccess says in plain words that the package is not installed.
 var errNoWebAccess = errors.New("web search is not installed in the owner's Pi on this computer (no package " + webPackage + " in ~/.pi/agent/settings.json). The owner installs it in a terminal with: pi install " + webPackage)
-
-// findWritingSkill is the folder of the owner's writing-for-agents skill.
-func findWritingSkill() (string, error) {
-	dir := filepath.Join(ownerPiDir(), "skills", writingSkillName)
-	if !isFile(filepath.Join(dir, "SKILL.md")) {
-		return "", errNoWriting
-	}
-	return dir, nil
-}
 
 // findWebAccess is the folder of the owner's pi-web-access package, which
 // Pi loads with -e through the extensions its package.json names.
@@ -101,8 +82,6 @@ func extraMissing(extras []string) []string {
 		switch e {
 		case "design":
 			_, err = findImpeccable()
-		case "writing":
-			_, err = findWritingSkill()
 		case "web":
 			_, err = findWebAccess()
 		}

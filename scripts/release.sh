@@ -16,6 +16,8 @@ for os in darwin linux; do
 		echo "  $out"
 	done
 done
+cp NOTICES.md dist/
+echo "  dist/NOTICES.md"
 cd dist
 if command -v sha256sum >/dev/null 2>&1; then
 	sha256sum rig-roll-* > SHA256SUMS
