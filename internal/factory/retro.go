@@ -554,7 +554,7 @@ func changeWords(c RetroChange, name func(string) string) string {
 func (f *Factory) changeFull(c RetroChange) string {
 	switch c.kind() {
 	case "task":
-		return fmt.Sprintf("a task in the Backlog, which does not start by itself.\nTitle: %s\nText: %s", c.Title, c.Text)
+		return fmt.Sprintf("a task in the Backlog. In auto mode the Lead may start it once the line is empty.\nTitle: %s\nText: %s", c.Title, c.Text)
 	case "team_size":
 		s := fmt.Sprintf("%s runs at least %d and at most %d copies", f.memberName(c.Role), *c.Lowest, *c.Highest)
 		if r := f.role(c.Role); r != nil {

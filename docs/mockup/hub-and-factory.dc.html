@@ -292,7 +292,7 @@ Models
 
 <div class="panes" style="position: relative; display: flex; flex: 1; min-height: 0">
 
-<!-- The board (T-99, lanes L5; the full look is docs/mockup/board.html): one column per lane the server lists, in its order and with its names; the work lanes are the stages of the team's blueprint, one each (T-153), so a Solo team has Work and Waiting on Solo; Backlog folded at the left (T-147: work for later; nothing there starts by itself), Done and Stopped folded at the right. A card shows its id, age in the lane, title, who acts next and why; one that waits on the owner has a yellow edge. Move to, in the card's top row, lists only the lanes a move by hand may take it to; a move that stops a member's stage asks first. A click on a card opens its chat as a panel on the right, with the full-screen button in its header. -->
+<!-- The board (T-99, lanes L5; the full look is docs/mockup/board.html): one column per lane the server lists, in its order and with its names; the work lanes are the stages of the team's blueprint, one each (T-153), so a Solo team has Work and Waiting on Solo; Backlog folded at the left (T-147: ideas still to be decided; nothing there starts by itself. T-164: in auto mode, when the line is empty, the Lead judges each one, and a kept task's card says why: "Kept in the Backlog: it needs a design first."), Done and Stopped folded at the right. A card shows its id, age in the lane, title, who acts next and why; one that waits on the owner has a yellow edge. Move to, in the card's top row, lists only the lanes a move by hand may take it to; a move that stops a member's stage asks first. A click on a card opens its chat as a panel on the right, with the full-screen button in its header. -->
 <sc-if value="{{ boardOn }}" hint-placeholder-val="{{ false }}">
 <main aria-label="Board" style="flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px">
 <section style="flex: 0 0 44px"><button style="writing-mode: vertical-rl; width: 44px; min-height: 190px; border: 1px solid #232C3D; border-radius: 8px; background: #0E131D; color: #9AA6BA">Backlog 7</button></section>
@@ -402,6 +402,10 @@ Models
 </sc-if>
 </div>
 <h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em">{{ cur.title }}</h1>
+<!-- T-164: a task the Lead kept in the Backlog says why. -->
+<sc-if value="{{ cur.kept }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere">Kept in the Backlog: {{ cur.kept }}</p>
+</sc-if>
 </div>
 
 <!-- An open task is a read view (T-134): the title, the blocks, the card with Yes / No / Other and the Other field, the files. No box under it: the owner talks to the team in the Lead's chat and answers cards with their buttons. -->
@@ -1308,6 +1312,10 @@ return [
 seed() {
 return {
 lead: [
+{ id: 'C-5', title: 'Notes: links between notes', state: 'open', backlog: true, kept: 'it needs a design first.', summary: 'Kept in the Backlog: it needs a design first.',
+blocks: [
+{ who: 'Lead', role: 'lead', text: 'Show which notes point to the open one.' }
+] },
 { id: 'C-4', title: 'Notes: show a word count', state: 'done', summary: 'Merged into main.',
 blocks: [
 { who: 'You', text: 'Show how many words a note has.', criteria: [{ text: 'The count stands under each note and follows every key press', mark: 'met', why: 'Seen in the diff; the test covers typing and deleting.' }, { text: 'Text in code blocks is not counted', mark: 'not met', why: 'Fenced blocks are left out, but indented ones are still counted.' }, { text: 'The label can be read in the light theme', mark: 'could not verify', why: 'No screenshot of the light theme was handed over.' }] },
@@ -1416,7 +1424,7 @@ if (!text && !atts.length) return;
 const fid = this.state.fid, m = this.state.m;
 let made = null;
 if (fresh && text) {
-const n = (this.allFactories().find((f) => f.id === fid) || {}).fresh ? 0 : 4;
+const n = (this.allFactories().find((f) => f.id === fid) || {}).fresh ? 0 : 5;
 made = 'C-' + (n + (this.state.convs[fid] || []).length + 1);
 const title = text.split('\n')[0].replace(/[.!?]+$/, '');
 const conv = { id: made, title: title.length > 60 ? title.slice(0, 57) + '...' : title, state: 'open', backlog: !!this.state.later, summary: this.state.later ? 'In the Backlog, kept for later. Move it to Waiting to start it.' : 'Lead is planning it.', blocks: [{ who: 'You', text }] };
