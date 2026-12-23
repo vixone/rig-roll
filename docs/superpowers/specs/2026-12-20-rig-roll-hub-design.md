@@ -1094,9 +1094,10 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   member), its task and stage ("T-31 build"), else working, idle or ended,
   the short model and the context as one quiet line, More (⋯) and full
   screen. In a narrow row the model is cut first; the context never is.
-  More holds Change model, Compact and Fresh start (greyed while the member
-  works), How many copies ("rig-roll decides, 2 to 4"; not on the Lead) and
-  Settings for the member, and works as on the Board. How many copies opens
+  More holds Change model, Compact and Fresh start (for the copy the row
+  names, greyed while it works), How many copies ("rig-roll decides, 2 to
+  4"; not on the Lead) and Settings for the member, and works as on the
+  Board. How many copies opens
   Settings → Members with that seat's card in view and its first field
   focused: the scale control (who decides, the range or the fixed number)
   and Remove this seat live there only (T-112). A second row shows only

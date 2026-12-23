@@ -107,7 +107,7 @@ const say = (pane) => find(pane, (n) => n.props.id === 'say').props.value;
 const names = (pane) => itemsOf(pane).map((b) => text(b) + (b.props['aria-disabled'] ? ' (off)' : '')).join(' | ');
 for (const full of [false, true]) {
   S.moreOpen = false; settings = []; actions = [];
-  const busy = seat(1), idle = seat(1, { status: 'idle' });
+  const busy = seat(1), idle = seat(1, { status: 'idle', copies: [BUILDER.copies[2]] });
   console.log(!!menuOf(draw(busy, full)));
   find(draw(busy, full), (n) => n.props.id === 'more-btn').props.onclick();
   console.log(S.moreOpen + ' ' + focused + ' ' + menuOf(draw(busy, full)).props.style.includes('right: ' + (full ? 'max(16px, calc(50% - 500px));' : '16px;')) + ' ' + (menuOf(draw(busy, full)).props.onkeydown === moreKey));
@@ -152,5 +152,44 @@ for (const full of [false, true]) {
 	}
 	if strings.Contains(src, "contextMeter") || strings.Contains(src, "'live session'") {
 		t.Error("the old header or context bar is still in the page")
+	}
+}
+
+// Compact and Fresh start act on the copy the row names, and wait only for
+// that copy: never on the seat's first copy while another one is chosen.
+func TestCompactAndFreshStartActOnTheCopyTheRowNames(t *testing.T) {
+	js := chatRowJS(t) + fn(t, pageScript(t), "memberAction") + `
+function loadFactory() {}
+const act = (pane) => {
+  calls = [];
+  const two = itemsOf(pane).filter((b) => /^(Compact|Fresh start)/.test(text(b)));
+  two.forEach((b) => { S.moreOpen = true; b.props.onclick(); });
+  S.moreOpen = true;
+  return menuOf(pane).props['aria-label'] + ': ' + (calls.map((c) => c.replace('POST /api/f/team/members/', '')).join(', ') || two[1].props.title);
+};
+S.moreOpen = true;
+const idle = BUILDER.copies.map((c) => Object.assign({}, c, { status: 'idle' }));
+for (const full of [false, true]) {
+  for (const name of ['builder-2', 'builder-3', '']) {
+    S.copySel.builder = name;
+    console.log(act(draw(seat(3), full)));
+  }
+  console.log(act(draw(seat(3, { status: 'idle', copies: idle }), full)));
+  console.log(act(draw(seat(1, { status: 'idle', copies: [idle[2]] }), full)));
+  console.log(act(draw(LEAD, full)));
+}
+// The Board's panel names the copy on its task, chosen chip or not.
+S.mode = 'board'; S.m = 'builder'; S.boardOpen = 'T-6'; S.copySel.builder = 'builder-1';
+console.log(act(panelWho(seat(3, { status: 'idle', copies: idle }), LK, panelTask(), NOW)));
+`
+	own := "More for Builder-2: Waits until Builder-2 is not working\n" +
+		"More for Builder-3: builder-3/compact {}, builder-3/fresh {}\n" +
+		"More for Builder: Waits until Builder is not working\n" +
+		"More for Builder: builder/compact {}, builder/fresh {}\n" +
+		"More for Builder-3: builder-3/compact {}, builder-3/fresh {}\n" +
+		"More for Lead: lead/compact {}, lead/fresh {}\n"
+	want := own + own + "More for Builder-2: builder-2/compact {}, builder-2/fresh {}"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }

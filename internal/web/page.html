@@ -2184,22 +2184,25 @@ function panelWho(mem, lk, t, now, own) {
       onclick: () => { S.moreOpen = !open; if (S.moreOpen) focusAfterDraw('more-0'); else render(); },
       style: 'flex: none; width: 32px; height: 32px; padding: 0; border-radius: 6px; border: 1px solid ' + (open ? '#4A5870' : '#2B3548') + '; background: ' + (open ? '#1F2A3D' : '#0B0F17') + '; font-size: 16px; line-height: 1; color: #C3CCDA' }, '⋯'),
     own ? own.tail : null,
-    open ? moreMenu(mem, name, own) : null);
+    open ? moreMenu(mem, cp, own) : null);
 }
-// moreEntries are the More menu's entries, in order; '-' is a divider. off
-// greys an entry out: Compact and Fresh start wait while the copy works.
-// own is a member's own chat (panelWho): no Show in Tasks there, but How
-// many copies, which opens the seat's scale control in Settings, Members.
-function moreEntries(mem, own) {
-  const c = mem.context || {}, at = (S.fac && S.fac.handoverTokens) || 0, off = mem.status === 'working';
+// moreEntries are the More menu's entries, in order; '-' is a divider.
+// Compact and Fresh start act on cp, the copy the row names (null: the
+// member). off greys them out while it works; on the Board, while any copy
+// of the member works. own is a member's own chat (panelWho): no Show in
+// Tasks there, but How many copies, which opens the seat's scale control in
+// Settings, Members.
+function moreEntries(mem, own, cp) {
+  const who = cp || mem, waits = own ? who : mem, off = waits.status === 'working';
+  const c = mem.context || {}, at = (S.fac && S.fac.handoverTokens) || 0;
   const used = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) + ' used' : '';
   const fresh = at ? 'fresh start at ' + tokensText(at) : '';
   return [
     own ? null : { label: 'Show in Tasks', act: () => { const id = S.boardOpen; S.boardOpen = ''; openItem(lead(), id); } },
     { label: 'Change model', small: shortModel(mem.model), act: () => { S.revealNext = 'model-q'; openSettings('agent'); } },
     '-',
-    { label: 'Compact', small: [used, fresh].filter(Boolean).join(' · '), off, title: off ? 'Waits until ' + mem.displayName + ' is not working' : 'Have Pi summarise older messages now', act: () => memberAction('compact', 'Compacting…') },
-    { label: 'Fresh start', off, title: off ? 'Waits until ' + mem.displayName + ' is not working' : 'Write a handover note, then continue in a new session', act: () => memberAction('fresh', 'Writing a handover note…') },
+    { label: 'Compact', small: [used, fresh].filter(Boolean).join(' · '), off, title: off ? 'Waits until ' + waits.displayName + ' is not working' : 'Have Pi summarise older messages now', act: () => memberAction(who.name, 'compact', 'Compacting…') },
+    { label: 'Fresh start', off, title: off ? 'Waits until ' + waits.displayName + ' is not working' : 'Write a handover note, then continue in a new session', act: () => memberAction(who.name, 'fresh', 'Writing a handover note…') },
     '-',
     own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem), act: () => openSeatCopies(mem.name) } : null,
     { label: 'Settings for ' + mem.displayName, act: () => openSettings('agent') }
@@ -2226,11 +2229,11 @@ function moreKey(ev, box) {
   ev.preventDefault(); ev.stopImmediatePropagation();
   items[j].focus();
 }
-function moreMenu(mem, name, own) {
+function moreMenu(mem, cp, own) {
   let k = 0;
-  return h('div', { id: 'more-menu', role: 'menu', 'aria-label': 'More for ' + name, onkeydown: moreKey,
+  return h('div', { id: 'more-menu', role: 'menu', 'aria-label': 'More for ' + (cp || mem).displayName, onkeydown: moreKey,
     style: 'position: absolute; right: ' + (own ? own.pad : '8px') + '; top: calc(100% + 4px); z-index: var(--z-menu); width: 250px; max-width: calc(100% - 16px); box-sizing: border-box; display: flex; flex-direction: column; padding: 6px; border-radius: 9px; border: 1px solid #334056; background: #131A27; box-shadow: 0 10px 30px rgba(0,0,0,.45)' },
-    moreEntries(mem, own).map((e) => e === '-' ? h('div', { role: 'separator', style: 'height: 1px; margin: 5px 4px; background: #232C3D' })
+    moreEntries(mem, own, cp).map((e) => e === '-' ? h('div', { role: 'separator', style: 'height: 1px; margin: 5px 4px; background: #232C3D' })
       : h('button', { class: 'hv', role: 'menuitem', id: 'more-' + (k++), type: 'button', tabindex: '-1', 'aria-disabled': e.off ? 'true' : null, title: e.title || null, onclick: () => morePick(e),
         style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; color: ' + (e.off ? '#5B6678' : '#C3CCDA') + '; cursor: ' + (e.off ? 'default' : 'pointer') },
         h('span', null, e.label), e.small ? h('small', { class: 'mono', style: 'font-size: 11px; color: ' + (e.off ? '#4A5466' : '#6B778C') + '; overflow-wrap: anywhere' }, e.small) : null)));
@@ -2829,9 +2832,11 @@ function ctxColor(mem) {
   if (at > 0 && t >= at * 0.8) return '#FBBF24';
   return '#4ADE80';
 }
-async function memberAction(what, busyText) {
+// memberAction runs compact or fresh for a member, or for one copy by its
+// own name (builder-2); a member's name alone means its first copy.
+async function memberAction(name, what, busyText) {
   S.saved = busyText; render();
-  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(S.m) + '/' + what, {}); }
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(name) + '/' + what, {}); }
   catch (e) { toast(e.message); }
   S.saved = ''; loadFactory();
 }

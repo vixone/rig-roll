@@ -519,7 +519,7 @@ Models
 <button class="hv" onClick="{{ toggleFull }}" title="{{ fullWord }}" aria-label="{{ fullWord }}" aria-pressed="{{ chatFull }}" style="flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2B3548; background: {{ fullBtnBg }}">
 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
 </button>
-<!-- The More menu: Compact and Fresh start are greyed while the member works. How many copies opens Settings → Members on this seat's scale control; the Lead has no such entry. It closes on Escape (only the menu), a click outside and a choice, and the arrow keys move in it. -->
+<!-- The More menu: Compact and Fresh start act on the copy the row names and are greyed while it works. How many copies opens Settings → Members on this seat's scale control; the Lead has no such entry. It closes on Escape (only the menu), a click outside and a choice, and the arrow keys move in it. -->
 <sc-if value="{{ moreOpen }}" hint-placeholder-val="{{ false }}">
 <div role="menu" aria-label="More for {{ memberName }}" style="position: absolute; right: {{ chatPad }}; top: calc(100% + 4px); z-index: 5; box-sizing: border-box; width: 250px; max-width: calc(100% - 16px); padding: 6px; border-radius: 9px; border: 1px solid #334056; background: #131A27; box-shadow: 0 10px 30px rgba(0,0,0,.45); font-size: 13px">
 <div role="menuitem" onClick="{{ openSettings }}" style="padding: 6px 8px; color: #C3CCDA">Change model<small style="display: block; font-size: 11px; color: #6B778C">{{ memberModel }}</small></div>
