@@ -1157,7 +1157,7 @@ func (f *Factory) freshStart(it *Item, why string) {
 	r := it.Run
 	f.dropWork(it) // the old branch's folder goes; the branch is kept
 	r.Notes = append(r.Notes, why+" It starts again on a new branch from today's base. The Lead's report then:\n"+lastFrom(it, f.def.Foreman))
-	r.Base, r.BaseCommit, r.Conflict, r.Fixes, r.Members, r.Route, r.Skipped = "", "", nil, 0, nil, "", nil
+	r.Base, r.BaseCommit, r.Conflict, r.Fixes, r.Members, r.Route, r.Skipped, r.GaveUp = "", "", nil, 0, nil, "", nil, ""
 	r.Visits = map[string]int{}
 	r.Fresh, r.Declined, r.Answers = false, false, nil
 	r.noAsk()

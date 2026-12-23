@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"rigroll/internal/worktree"
 )
@@ -16,11 +17,12 @@ import (
 //     ("Side by side"), so the team can keep clear of them.
 //   - When a Builder hands over, rig-roll says so on the task and tells
 //     the Lead if another open task changes the same files.
-//   - Before the review, and again before the merge card, rig-roll merges
-//     the branch the task merges into into the task's branch when that
-//     branch changed the same files meanwhile. A clean merge is only
-//     noted; a conflict goes back to the Builder (sendEarly), sharing the
-//     ConflictRounds limit with conflicts found at the merge.
+//   - At the start of a stage, and again before the merge card, rig-roll
+//     merges the branch the task merges into into the task's branch when
+//     that branch changed the same files meanwhile. At a stage start it does
+//     so too when the task's branch is far behind (baseBehind, baseAge). A
+//     clean merge is only noted; a conflict goes back to the Builder,
+//     sharing the ConflictRounds limit with conflicts found at the merge.
 
 // branchFiles is the files a task's branch changes against its base, or
 // nil. The caller holds f.mu.
@@ -182,9 +184,11 @@ func hasBlockText(it *Item, text string) bool {
 
 // syncBase merges the branch the task merges into into the task's branch
 // when that branch changed files this task changes too since the task
-// branched or last merged it. when is "review" or "card": what comes next,
-// or "recheck": a second check at the merge, which brings the branch in
-// whichever files it changed, so the result is about its newest commit.
+// branched or last merged it. when is "stage", "review" or "card": what
+// comes next, or "recheck": a second check at the merge, which brings the
+// branch in whichever files it changed, so the result is about its newest
+// commit. At the start of a stage, the review among them, a branch far
+// behind (far) takes it too.
 // With no fix rounds left (ConflictRounds) a recheck still takes a clean
 // merge; a clash is undone, and the task says its check lacks the branch.
 // It reports true when the task goes back to its Builder with a conflict;
@@ -207,30 +211,60 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	if err != nil || n == 0 {
 		return false
 	}
+	head, err := worktree.Head(f.Project, r.Base)
+	if err != nil || when != "card" && head == r.GaveUp {
+		return false // the Builder could not fix this very clash
+	}
 	if err := f.prepareWork(it); err != nil {
 		return false
 	}
 	work := f.workOf(it)
 	// What the team left uncommitted counts too, as checkBranch does.
-	worktree.CommitAll(work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", it.ID, it.Title))
-	both := overlap(f.branchFiles(it), moved)
-	if len(both) == 0 && !always {
+	loose, err := worktree.Uncommitted(work)
+	if err != nil {
+		return false
+	}
+	both := overlap(append(f.branchFiles(it), loose...), moved)
+	behind := ""
+	if when != "card" {
+		behind = f.farBehind(it)
+	}
+	if len(both) == 0 && behind == "" && !always {
 		return false // the merge will be clean; nothing to do now
+	}
+	if _, err := worktree.CommitAll(work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", it.ID, it.Title)); err != nil {
+		return false // no merge over work that is not safe
 	}
 	before, err := worktree.Head(work, "HEAD")
 	if err != nil {
 		return false
 	}
 	next := "the review"
-	if when == "card" {
-		next = "the merge card"
-	}
-	if always {
+	switch {
+	case always:
 		next = "the check runs again"
+	case when == "card":
+		next = "the merge card"
+	case when == "stage":
+		next = "the stage " + r.Stage
 	}
 	did := "changed " + fileList(both) + " meanwhile, as this task does"
-	if len(both) == 0 {
+	switch {
+	case len(both) > 0:
+	case behind != "":
+		did = behind
+	default:
 		did = "moved on meanwhile"
+	}
+	if own, _, err := worktree.Ahead(f.Project, it.Branch, r.Base); err == nil && own == 0 {
+		// Nothing was built yet: the branch only moves up to its base. A
+		// merge commit would look like work of the task's own.
+		text := fmt.Sprintf("%s %s. rig-roll moved the task's branch, which has no commits of its own yet, up to %s before %s.", r.Base, did, r.Base, next)
+		if err := worktree.FastForward(work, r.Base); err != nil {
+			text = fmt.Sprintf("%s %s. rig-roll could not move the task's branch up to it before %s: %s", r.Base, did, next, err.Error())
+		}
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+		return false
 	}
 	files, err := worktree.BeginMerge(work, r.Base)
 	if err != nil {
@@ -251,9 +285,64 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	}
 	r.Fixes++
 	r.Conflict = &ConflictFix{Target: r.Base, Files: files, Before: before, Phase: "build", When: when, Resume: r.Stage}
+	if when == "stage" {
+		r.Conflict.Handover, r.Conflict.From = r.Handover, r.From
+	}
 	who := f.heldName(it, impl)
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Clash with work merged meanwhile: %s %s, and merging it into the task's branch conflicts in %s. Sending it back to %s to resolve before %s, so the clash does not reach your merge. Nothing was changed in your checkout.", r.Base, did, fileList(files), who, next), At: now()})
 	f.advance(it, "work", impl.Name)
 	it.Summary = "Fixing a clash with " + r.Base + " in " + fileList(files) + "."
 	return true
+}
+
+// A branch this far behind its base takes it in at the start of a stage,
+// whichever files changed (row S6 of the task design).
+const (
+	baseBehind = 50
+	baseAge    = 3 * 24 * time.Hour
+)
+
+// farBehind says what the base did meanwhile when the task's branch is far
+// behind it, or "". The caller holds f.mu.
+func (f *Factory) farBehind(it *Item) string {
+	n, since, err := worktree.Behind(f.Project, it.Branch, it.Run.Base)
+	switch {
+	case err != nil || n == 0:
+		return ""
+	case n >= baseBehind:
+		return fmt.Sprintf("is %d commits ahead of the task's branch", n)
+	case !since.IsZero() && staleNow().Sub(since) > baseAge:
+		return fmt.Sprintf("moved on more than %d days ago", int(baseAge.Hours()/24))
+	}
+	return ""
+}
+
+// resumeStage goes on with the stage a clash found at its start held up:
+// the review, or any other stage, which gets back the hand-over it was to
+// start from. note tells its member what happened. The caller holds f.mu.
+func (f *Factory) resumeStage(it *Item, note string) {
+	r, c := it.Run, it.Run.Conflict
+	if c.When == "stage" {
+		r.Handover, r.From = c.Handover, c.From
+	}
+	r.Notes = append(r.Notes, note)
+	r.Conflict = nil
+	f.advance(it, "work", c.Resume)
+}
+
+// atStage says whether the clash was found at the start of a stage, which
+// goes on after it.
+func (c *ConflictFix) atStage() bool {
+	return (c.When == "review" || c.When == "stage") && c.Resume != ""
+}
+
+// nextStep names what the clash held up.
+func (c *ConflictFix) nextStep() string {
+	switch c.When {
+	case "card":
+		return "the merge card"
+	case "stage":
+		return "the stage " + c.Resume
+	}
+	return "the review"
 }
