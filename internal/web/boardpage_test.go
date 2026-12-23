@@ -27,6 +27,7 @@ function toast(m) { toasts.push(m); }
 function syncAddress() {}
 function focusAfterDraw(id) { focused = id; }
 function loadItem() {}
+function rereadList() {}
 const document = { querySelector: () => null };
 const MEMBERS = [{ name: 'lead', lead: true, displayName: 'Lead', copies: [] }, { name: 'builder', displayName: 'Builder', copies: [{ name: 'builder-1', task: 'T-5', status: 'working' }] }];
 function members() { return MEMBERS; }
