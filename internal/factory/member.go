@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -241,7 +240,7 @@ func (m *Member) start() error {
 	}
 	prompt := f.composePrompt(m, dir)
 	ms := *m.state()
-	ms.ToolsOff = append([]string(nil), ms.ToolsOff...)
+	toolsOff, skillArgs := f.toolsOff(m.Name), f.skillArgs(m.Name, dir)
 	sessionID := m.sess().ID
 	var scratch string
 	if f.opt.TeamTools && contains(extOf(f.def.Workers[m.Name]).Extras, "shell") {
@@ -275,11 +274,9 @@ func (m *Member) start() error {
 	if ms.Thinking != "" {
 		args = append(args, "--thinking", ms.Thinking)
 	}
-	var tools, skillsOff []string
-	for _, t := range ms.ToolsOff {
-		if name, ok := strings.CutPrefix(t, "skill:"); ok {
-			skillsOff = append(skillsOff, name)
-		} else {
+	var tools []string
+	for _, t := range toolsOff {
+		if !strings.HasPrefix(t, "skill:") {
 			tools = append(tools, t)
 		}
 	}
@@ -306,28 +303,7 @@ func (m *Member) start() error {
 	if len(tools) > 0 {
 		args = append(args, "--exclude-tools", strings.Join(tools, ","))
 	}
-	if len(skillsOff) > 0 && len(ms.Skills) > 0 {
-		// Pi has no switch for one skill, so the rest are loaded by hand.
-		args = append(args, "--no-skills")
-		var names []string
-		for n := range ms.Skills {
-			names = append(names, n)
-		}
-		sort.Strings(names)
-		for _, n := range names {
-			if !contains(skillsOff, n) {
-				args = append(args, "--skill", ms.Skills[n])
-			}
-		}
-	}
-	if skill := f.designSkill(m, ms.ToolsOff); skill != "" && !hasSkillArg(args, skill) {
-		// The owner's impeccable, from his own Pi's packages (design.go).
-		args = append(args, "--skill", skill)
-	}
-	if skill := f.writingSkill(m, ms.ToolsOff); skill != "" && !hasSkillArg(args, skill) {
-		// The owner's writing-for-agents, from his own Pi's skills (webextras.go).
-		args = append(args, "--skill", skill)
-	}
+	args = append(args, skillArgs...)
 	if webExt != "" {
 		// The owner's pi-web-access: Pi loads the extensions its package.json names.
 		args = append(args, "-e", webExt)
@@ -405,27 +381,6 @@ func (m *Member) start() error {
 			return fmt.Errorf("%s's Pi ended as it started. %s", m.Copy, m.stderrTail())
 		default:
 		}
-	}
-	if resp, err := p.Call(ctx, map[string]any{"type": "get_commands"}); err == nil {
-		var c struct {
-			Commands []struct {
-				Name, Source string
-				SourceInfo   struct{ Path string } `json:"sourceInfo"`
-			}
-		}
-		json.Unmarshal(resp.Data, &c)
-		skills := map[string]string{}
-		for _, cmd := range c.Commands {
-			if cmd.Source == "skill" {
-				skills[strings.TrimPrefix(cmd.Name, "skill:")] = cmd.SourceInfo.Path
-			}
-		}
-		f.mu.Lock()
-		if len(skillsOff) == 0 || len(m.state().Skills) == 0 {
-			m.state().Skills = skills
-		}
-		f.saveState()
-		f.mu.Unlock()
 	}
 	go m.refreshStats()
 	f.emitMember(m)

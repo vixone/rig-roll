@@ -126,6 +126,9 @@ type State struct {
 	// folder. A state.json without it is from before they moved there, and
 	// its own values are written to the folder once (folderSwitches).
 	SwitchesInFolder bool `json:"switchesInFolder,omitempty"`
+	// AddedSkills are the skills the owner added from the internet, with the
+	// roles that have each (skills.go).
+	AddedSkills []*AddedSkill `json:"addedSkills,omitempty"`
 	// Retro is what is kept between the Lead's retros (retro.go).
 	Retro *Retro `json:"retro,omitempty"`
 }
@@ -150,8 +153,10 @@ type MemberState struct {
 	Work        string             `json:"work,omitempty"`
 	// Tools is every tool the member's Pi has, as rig-roll's extension
 	// reported it from pi.getAllTools().
-	Tools  []ToolInfo        `json:"tools,omitempty"`
-	Skills map[string]string `json:"skills,omitempty"` // skill name to path, as Pi reported them
+	Tools []ToolInfo `json:"tools,omitempty"`
+	// Skills are the skills its Pi found on this computer by itself, name to
+	// path, until T-165; they stay its own and no new one is found (skills.go).
+	Skills map[string]string `json:"skills,omitempty"`
 }
 
 // ModelRef names one model.
