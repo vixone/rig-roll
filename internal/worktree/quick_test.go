@@ -293,6 +293,62 @@ func TestBranchesAreListedInOneStartOfGit(t *testing.T) {
 	}
 }
 
+func TestWhatIsKeptAboutCommitsFollowsTheBranches(t *testing.T) {
+	project, _ := newFactory(t)
+	task := filepath.Join(project, ".rig-roll", "tasks", "T-1")
+	if err := AddTask(project, task, "rig-roll/T-1-x", "main"); err != nil {
+		t.Fatal(err)
+	}
+	first := run(t, project, "rev-parse", "HEAD")
+	ask := func() string {
+		tip, _ := Head(project, "rig-roll/T-1-x")
+		n, files, err := Ahead(project, "rig-roll/T-1-x", "main")
+		back, theirs, err2 := Ahead(project, "main", "rig-roll/T-1-x")
+		said := fmt.Sprint(n, files, err, back, theirs, err2, Contains(project, "main", tip), Contains(project, "rig-roll/T-1-x", first),
+			Contains(project, "main", "nope"), Commits(project, "rig-roll/T-1-x", "main"), Commits(project, "rig-roll/T-1-x", ""))
+		// What a caller does to its list must not show in the next answer.
+		for i := range files {
+			files[i] = "changed by the caller"
+		}
+		return said
+	}
+	same := func(what string) {
+		t.Helper()
+		quick = false
+		said := ask()
+		quick = true
+		// The second answer is the one that was kept.
+		for _, when := range []string{"first", "kept"} {
+			if read := ask(); read != said {
+				t.Errorf("%s, %s: got %s, and git says %s", what, when, read, said)
+			}
+		}
+	}
+	same("a branch at its base")
+	held.Lock()
+	kept := len(held.answers)
+	held.Unlock()
+	if kept == 0 {
+		t.Error("nothing was kept")
+	}
+	for _, name := range []string{"a.txt", "b.txt"} {
+		write(t, filepath.Join(task, name), "x\n")
+		if _, err := CommitAll(task, "add "+name); err != nil {
+			t.Fatal(err)
+		}
+		same("the branch with " + name)
+	}
+	write(t, filepath.Join(project, "main.txt"), "x\n")
+	if _, err := CommitAll(project, "main moves"); err != nil {
+		t.Fatal(err)
+	}
+	same("the base moved")
+	if err := Merge(project, "rig-roll/T-1-x"); err != nil {
+		t.Fatal(err)
+	}
+	same("merged")
+}
+
 func TestIdentityFillsInOnlyWhatIsNotSet(t *testing.T) {
 	project := newRepo(t)
 	name, email := []string{"-c", "user.name=" + authorName}, []string{"-c", "user.email=" + authorEmail}

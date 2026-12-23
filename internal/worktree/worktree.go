@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -421,28 +422,36 @@ func CommitAll(work, message string) (bool, error) {
 // Ahead returns how many commits branch has that base does not, and the
 // files those commits change.
 func Ahead(repo, branch, base string) (int, []string, error) {
-	out, err := git(repo, "rev-list", "--count", base+".."+branch, "--")
-	if err != nil {
-		return 0, nil, fmt.Errorf("could not count the commits on %s that are not on %s: %w", branch, base, err)
+	type ahead struct {
+		n     int
+		files []string
 	}
-	n, err := strconv.Atoi(trim(out))
-	if err != nil {
-		return 0, nil, fmt.Errorf("git gave an unexpected commit count %q", trim(out))
-	}
-	if n == 0 {
-		return 0, nil, nil
-	}
-	out, err = git(repo, "diff", "--name-only", "-z", base+"..."+branch, "--")
-	if err != nil {
-		return 0, nil, fmt.Errorf("could not list the files changed on %s: %w", branch, err)
-	}
-	var files []string
-	for _, f := range strings.Split(out, "\x00") {
-		if f != "" {
-			files = append(files, f)
+	got, err := ofCommits("ahead", repo, base, branch, func(from, to string) (ahead, error) {
+		out, err := git(repo, "rev-list", "--count", from+".."+to, "--")
+		if err != nil {
+			return ahead{}, fmt.Errorf("could not count the commits on %s that are not on %s: %w", branch, base, err)
 		}
-	}
-	return n, files, nil
+		n, err := strconv.Atoi(trim(out))
+		if err != nil {
+			return ahead{}, fmt.Errorf("git gave an unexpected commit count %q", trim(out))
+		}
+		if n == 0 {
+			return ahead{}, nil
+		}
+		out, err = git(repo, "diff", "--name-only", "-z", from+"..."+to, "--")
+		if err != nil {
+			return ahead{}, fmt.Errorf("could not list the files changed on %s: %w", branch, err)
+		}
+		var files []string
+		for _, f := range strings.Split(out, "\x00") {
+			if f != "" {
+				files = append(files, f)
+			}
+		}
+		return ahead{n, files}, nil
+	})
+	// The caller may add to the list, and the kept one must stay as it is.
+	return got.n, slices.Clone(got.files), err
 }
 
 // Uncommitted lists the files changed in work and not yet committed,
@@ -753,8 +762,17 @@ func CheckOut(project, dir, commit string) error {
 
 // Contains says whether commit is in the history of branch.
 func Contains(repo, branch, commit string) bool {
-	_, err := git(repo, "merge-base", "--is-ancestor", commit, branch)
-	return err == nil
+	in, _ := ofCommits("contains", repo, commit, branch, func(commit, branch string) (bool, error) {
+		_, err := git(repo, "merge-base", "--is-ancestor", commit, branch)
+		// Git ends with 1 for a plain no; anything else is a failure,
+		// which may pass.
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return false, nil
+		}
+		return err == nil, err
+	})
+	return in
 }
 
 // Tree returns the tree a commit or branch points at: two merges that give
