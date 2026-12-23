@@ -178,7 +178,7 @@ console.log(out.join('\n'));
 		"image app-image | Update by rebuilding the image: git pull, then docker compose up --build",
 		"open app-image,docker-update,docker-browser | Update by rebuilding the image: git pull, then docker compose up --build.",
 		"row /projects/a/x.mdShow in folder does not work inside Docker. Open the project folder on your computer.",
-		"dev app-button,docker-browser,app-rebuild | rig-roll runs inside Docker, so it cannot open a browser for you. Open the addresses members give you in your own browser; of the container, only this page's address reaches it.",
+		"dev app-button,docker-browser,app-rebuild | rig-roll runs inside Docker, so it cannot open a browser for you. Open the addresses members give you in your own browser: design mocks open there, other pages served inside the container do not.",
 		"mac app-button,app-rebuild",
 		"row /p/x.mdShow in Finder",
 		`nodesk "/p/x.md"`,
