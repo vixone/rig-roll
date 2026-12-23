@@ -403,3 +403,35 @@ takes the other's change to the Settings list into account.
 - Finding: of 393 resends of rig-roll's prompt, 176 came from a change in
   "Your notes" alone; about a third of every resend is text that did not
   change. A change in the notes sends the whole prompt again.
+- Finding: Pi only adds to a conversation. A prompt sent again, a tool
+  defined again and a tool taken away are all added in place, and what was
+  there stays in the context. A tool a seat should not carry must be
+  absent when its Pi starts.
+- Finding: a member with no tool list carried every tool of rig-roll: 37
+  definitions and about 35,000 characters in a Builder, of which 16 were
+  the Lead's (about 62%), never called and refused by the hub anyway.
+- Decision: only the Lead's Pi registers the Lead's tools. Owner,
+  2026-12-23 ("not called tool definitions should not be taking up
+  builder context").
+- Decision: only the owner's rules are in a prompt. A member reads its
+  other notes with note_list and note_search. Owner, 2026-12-23.
+- Finding: of 399 resends of rig-roll's prompt, 310 came with a change in
+  "Your notes" and 218 with a change in the team list: which copy this is
+  and how many copies run now. T-166 took the running copies out of the
+  prompt; it names each role's bounds, which change only in Settings.
+- Decision: only a changed rule has a member's Pi start again. A plain
+  note is not in the prompt, so a restart for one would put the same
+  prompt into the session once more. The Lead is told of a plain note
+  someone else keeps or removes in one line at its next turn; the other
+  members read their notes when a task starts. This changes T-166, where
+  a plain note from someone else restarted the Pi. Proposed by Claude, to
+  be confirmed by the owner in use.
+- Finding: the handover limit was checked between turns only, and a stage
+  is one turn. One build passed 175,000 tokens and went on for 69 calls
+  to 526,000. Its tool results were ordinary searching and reading (about
+  two thirds of them grep, sed and cat), so no single result is to blame.
+- Decision: a member's stage that passes the limit is asked, by a steer,
+  for a handover note and goes on in a fresh session with the stage's
+  request sent again; at most 4 times in one stage. The Lead keeps its
+  fresh starts between turns. Proposed by Claude, to be confirmed by the
+  owner in use.
