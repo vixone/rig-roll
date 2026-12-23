@@ -194,9 +194,9 @@ func TestI4TemporaryFilesOfACutWriteGo(t *testing.T) {
 // running) and what is not an entry stay.
 func TestGoCacheFilesNoBuildUsesGo(t *testing.T) {
 	f, _ := team(t)
-	cache := t.TempDir()
-	tmp := t.TempDir() // the real one may hold a killed go command's folder
-	goCache, goTmp = func(string) string { return cache }, func() string { return tmp }
+	cache, tmp := t.TempDir(), t.TempDir()
+	goCache = func(string) string { return cache }
+	goTmp = func() string { return tmp } // else the real temp folder's leftovers are swept
 	t.Cleanup(func() { goCache, goTmp = func(string) string { return "" }, os.TempDir })
 	file := func(rel string, age time.Duration) string {
 		p := filepath.Join(cache, filepath.FromSlash(rel))
