@@ -338,7 +338,7 @@ func init() {
 				}
 				return fmt.Sprintf("set %s's lowest to %d and highest to %d", c.name(), *c.a.Lowest, *c.a.Highest)
 			}, Undo: "Settings, Members sets them back"},
-		{Name: "seat.put_back", Tool: "team_seat", Verb: "put_back", Route: "POST /api/f/{id}/retired/{folder}", Say: "put a removed seat back in the team, only when the owner asks",
+		{Name: "seat.put_back", Tool: "team_seat", Verb: "put_back", Say: "put a removed seat back in the team, only when the owner asks",
 			run: func(c *actCtx) (string, error) {
 				if c.target() == "" {
 					return "", errors.New("Name the removed seat (member): its folder, as team_read lists it under removed.")
