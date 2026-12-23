@@ -1198,8 +1198,8 @@ func shortTasks(f *factory.Factory) map[string]any {
 
 // teamRead is the team as the owner's page shows it at a glance, for the
 // Lead: every part short. member with what team gives one seat in full,
-// limit more Scaling lines or results rows; period the Flow page's
-// period (today, 7d or all) with what flow.
+// limit more Scaling lines or results rows; period the Analytics
+// page's period (today, 7d or all) with what flow or usage.
 func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, period string) (string, error) {
 	what = strings.ToLower(strings.TrimSpace(what))
 	if what == "" && member != "" {
@@ -1259,6 +1259,12 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 	if what == "flow" {
 		out["flow"] = f.Flow(period)
 	}
+	// What was spent, by seat, day, task and tool, of the Analytics page.
+	if what == "usage" {
+		p := f.Analytics(period, "")
+		p.Flow, p.Tools = nil, p.Tools[:min(15, len(p.Tools))]
+		out["usage"] = p
+	}
 	if want("actions") {
 		var rows []map[string]string
 		for _, a := range actions {
@@ -1274,7 +1280,7 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 		out["actions"] = rows
 	}
 	if len(out) == 0 {
-		return "", errors.New("what is one of all, team, tasks, cards, scale, money, settings, results, flow, actions.")
+		return "", errors.New("what is one of all, team, tasks, cards, scale, money, settings, results, flow, usage, actions.")
 	}
 	b, err := json.Marshal(out)
 	return string(b), err

@@ -193,10 +193,10 @@ func (f *Factory) retroPrompt(r Retro, at string) string {
 	} else {
 		fmt.Fprintf(&b, "## The figures since the last retro (%s)\n\n", r.At)
 	}
-	b.WriteString(flowText(flowBetween(since, end, moves, tasks), true))
+	b.WriteString(flowText(f.flowSpent(flowBetween(since, end, moves, tasks), since, end), true))
 	if r.At != "" {
 		fmt.Fprintf(&b, "\n## The same figures for the period before (%s to %s)\n\n", firstNonEmpty(r.Prev, "the beginning"), r.At)
-		b.WriteString(flowText(flowBetween(retroFrom(r.Prev), logTime(r.At), moves, tasks), false))
+		b.WriteString(flowText(f.flowSpent(flowBetween(retroFrom(r.Prev), logTime(r.At), moves, tasks), retroFrom(r.Prev), logTime(r.At)), false))
 	}
 
 	b.WriteString("\n## Tasks sent back more than once\n\n")
@@ -253,7 +253,7 @@ func firstNonEmpty(a, b string) string {
 // stand now, which says nothing about a period that is over.
 func flowText(p FlowPage, live bool) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "- Tasks merged: %d (of %d that ended). Spend of the tasks that ended: $%.2f.\n", p.Merged, p.Ended, p.Spend)
+	fmt.Fprintf(&b, "- Tasks merged: %d (of %d that ended). Spend, the Lead included: $%.2f.\n", p.Merged, p.Ended, p.Spend)
 	if p.Merged > 0 {
 		fmt.Fprintf(&b, "- Request to merge, median: %s. Spend per merged task: $%.2f.\n", flowDur(p.ToMerge), p.PerMerged)
 	}
