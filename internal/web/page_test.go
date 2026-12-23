@@ -953,8 +953,9 @@ console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeat
 // with plain words for each, and can be switched off like any tool.
 func TestTheToolsPageShowsTheTestTools(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "setTools") + fn(t, src, "offeredRow") + `
+	js := tagJS + fn(t, src, "setTools") + fn(t, src, "skillsGroup") + fn(t, src, "offeredRow") + `
 function memberLook() { return { color: 'c' }; } function patchMember() {}
+function icon() { return ''; } const I = {}, SET_HELP = '';
 const TOOLS = [];
 const S = { toolView: 'desc', fac: { name: 'F' } };
 const tool = (name, source) => ({ name, source, active: true, description: 'd', parameters: '{"properties":{}}' });

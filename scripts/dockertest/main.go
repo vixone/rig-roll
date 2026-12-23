@@ -11,13 +11,16 @@
 //     the container (./standin), which has the Builder write and commit a
 //     file and call note_add. No sign-in and no provider;
 //   - the development way: a string changed in the checkout is served after
-//     Rebuild by the same container, and again after down and up.
+//     Rebuild by the same container, and again after down and up;
+//   - tools, both ways: a package named in .env, what RIGROLL_SETUP installs,
+//     and what a member installs with cargo, npm -g and pip still run after
+//     down and up --build, with the new image's rig-roll and Pi.
 //
 // It needs Docker with compose, git and Go. It uses compose project names
 // of its own and port 4697, and removes its containers and volumes at the
 // end (not with -keep).
 //
-//	go run ./scripts/dockertest [-port 4697] [-only user|pi|dev] [-keep] [-limit 10m]
+//	go run ./scripts/dockertest [-port 4697] [-only user|pi|dev|tools] [-keep] [-limit 10m]
 package main
 
 import (
@@ -41,7 +44,7 @@ import (
 
 var (
 	port  = flag.Int("port", 4697, "the port on 127.0.0.1 the tries publish")
-	only  = flag.String("only", "", "run only the user, pi or dev part")
+	only  = flag.String("only", "", "run only the user, pi, dev or tools part")
 	keep  = flag.Bool("keep", false, "leave the containers, volumes and clone behind")
 	limit = flag.Duration("limit", 10*time.Minute, "how long a Rebuild may take")
 )
@@ -64,11 +67,12 @@ type try struct {
 }
 
 func run() error {
-	if *only != "" && *only != "user" && *only != "pi" && *only != "dev" {
-		return fmt.Errorf("-only is user, pi or dev, not %q", *only)
+	if *only != "" && *only != "user" && *only != "pi" && *only != "dev" && *only != "tools" {
+		return fmt.Errorf("-only is user, pi, dev or tools, not %q", *only)
 	}
-	// compose.yaml passes these on; no part of the test signs in.
-	for _, k := range []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY"} {
+	// compose.yaml passes these on; no part of the test signs in, and the
+	// tools part names its own packages and command.
+	for _, k := range []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "RIGROLL_PACKAGES", "RIGROLL_SETUP"} {
 		os.Unsetenv(k)
 	}
 	repo, err := sh("", "git", "rev-parse", "--show-toplevel")
@@ -131,6 +135,24 @@ func run() error {
 			t.logs()
 			return fmt.Errorf("the development way: %w", err)
 		}
+		t.down(true)
+	}
+	for _, dev := range []bool{false, true} {
+		if *only != "" && *only != "tools" {
+			break
+		}
+		t := &try{dir: clone, project: fmt.Sprintf("rigroll-test-tools%v-%s", dev, stamp), files: []string{"compose.yaml"}, host: host}
+		if dev {
+			t.files = append(t.files, "compose.dev.yaml")
+		}
+		if !*keep {
+			defer t.down(true)
+		}
+		if err := t.kept(work, dev); err != nil {
+			t.logs()
+			return fmt.Errorf("tools, development %v: %w", dev, err)
+		}
+		t.down(true)
 	}
 	return nil
 }
