@@ -10,7 +10,7 @@ import (
 // number at the top, empty(pane) the line of an empty list.
 func listJS(t *testing.T, src string) string {
 	js := wrapJS
-	for _, f := range []string{"listFilter", "openHolds", "findOpened", "shownItems", "lineOrder", "lineTag", "listPane"} {
+	for _, f := range []string{"listFilter", "openHolds", "shownItems", "lineOrder", "lineTag", "listPane"} {
 		js += fn(t, src, f)
 	}
 	return js + `

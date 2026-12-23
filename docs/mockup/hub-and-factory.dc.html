@@ -1449,7 +1449,7 @@ const n = (this.allFactories().find((f) => f.id === fid) || {}).fresh ? 0 : 5;
 made = 'C-' + (n + (this.state.convs[fid] || []).length + 1);
 const title = text.split('\n')[0].replace(/[.!?]+$/, '');
 const conv = { id: made, title: title.length > 60 ? title.slice(0, 57) + '...' : title, state: 'open', backlog: !!this.state.later, summary: this.state.later ? 'In the Backlog, kept for later. Move it to Waiting to start it.' : 'Lead is planning it.', blocks: [{ who: 'You', text }] };
-this.setState((s) => ({ convs: Object.assign({}, s.convs, { [fid]: [conv].concat(s.convs[fid] || []) }), open: Object.assign({}, s.open, { lead: made }), composing: false, later: false, filter: s.later || s.filter === 'all' ? 'all' : 'open' }));
+this.setState((s) => ({ convs: Object.assign({}, s.convs, { [fid]: [conv].concat(s.convs[fid] || []) }), open: Object.assign({}, s.open, { lead: made }), composing: false, later: false, filter: s.filter === 'all' || (s.filter === 'backlog' && s.later) ? s.filter : 'open' }));
 about = made; inThread = false;
 }
 this.addChat(fid, m, [{ k: 'you', text: (about ? '[' + about + '] ' : '') + text, atts }]);
@@ -1779,7 +1779,7 @@ const homeShown = homeAll.filter((f) => (st.homeFilter === 'all' || f.kind === s
 this.homeCards = homeShown.map((f) => f.id);
 const waiting = homeAll.filter((f) => f.kind === 'waiting').map((f) => ({
 factory: f.name, id: 'C-3', kind: 'Decision from Lead', question: 'Start building tags?',
-open: () => openFac(f.id, { open: Object.assign({}, st.open, { lead: 'C-3' }) })
+open: () => openFac(f.id, { open: Object.assign({}, st.open, { lead: 'C-3' }), filter: st.fid === f.id ? st.filter : 'open' })
 }));
 const bd = st.bd;
 const bdP = bd && bd.prop;
