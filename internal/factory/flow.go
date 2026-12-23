@@ -183,10 +183,11 @@ func (f *Factory) Flow(period string) FlowPage {
 // moves between them, and what is needed of each task.
 func (f *Factory) flowInputs() ([]teamLane, []MoveLine, []flowTask) {
 	moves, costs := f.readMoves(), f.taskCosts()
+	f.loadArchive()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var tasks []flowTask
-	for _, it := range f.items {
+	for _, it := range f.withArchived() {
 		if it.Kind != "conversation" {
 			continue
 		}

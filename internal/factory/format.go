@@ -21,9 +21,13 @@ import (
 // field means raises FileFormat by one and adds a step to upgradeSteps. A
 // team with a lower number is backed up and upgraded once, when it opens; a
 // team with a higher one does not open, and nothing is written.
+//
+// The files in items/archive/ keep the number they had when they were moved
+// there: a later build that changes what a field means reads the old form
+// there too (readArchived).
 
 // FileFormat is the format this rig-roll writes, and the newest it reads.
-const FileFormat = 4
+const FileFormat = 5
 
 // upgradeSteps take a team's files from one format to the next, by the
 // format they start from. Every step can run again over its own half-done
@@ -32,6 +36,7 @@ var upgradeSteps = map[int]func(u *upgrade) error{
 	1: (*upgrade).toFormat2,
 	2: (*upgrade).toFormat3,
 	3: (*upgrade).toFormat4, // laneupgrade.go
+	4: (*upgrade).toFormat5,
 }
 
 // formatOf reads only the format number of a saved file.
@@ -309,6 +314,12 @@ func (u *upgrade) toFormat2() error {
 		return err
 	}
 	return u.eachItem(2, func(*Item, []byte) (map[string]json.RawMessage, error) { return nil, nil })
+}
+
+// toFormat5 only gives the files the number: from here on done tasks move to
+// items/archive/, which an older rig-roll does not look into.
+func (u *upgrade) toFormat5() error {
+	return u.eachItem(5, func(*Item, []byte) (map[string]json.RawMessage, error) { return nil, nil })
 }
 
 // eachItem gives every item file below format n that number, and the fields

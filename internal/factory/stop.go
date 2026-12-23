@@ -53,8 +53,9 @@ func (f *Factory) stopTask(id, who, reason string) error {
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil || it.Kind != "conversation" {
+		err := f.noItem("task", id)
 		f.mu.Unlock()
-		return fmt.Errorf("There is no task %s.", id)
+		return err
 	}
 	if !stoppable(it) {
 		f.mu.Unlock()
@@ -142,10 +143,10 @@ func (f *Factory) StopTask(member, id, reason string) (string, error) {
 	}
 	id = strings.TrimSpace(id)
 	f.mu.Lock()
-	it := f.items[id]
+	it, none := f.items[id], f.noItem("task", id)
 	f.mu.Unlock()
 	if it == nil {
-		return "", fmt.Errorf("There is no task %s.", id)
+		return "", none
 	}
 	if it.Kind != "conversation" {
 		return "", fmt.Errorf("%s is a piece of work, not a task. Stop the task it belongs to.", id)

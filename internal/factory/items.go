@@ -99,6 +99,9 @@ type Item struct {
 	// Merging is set, never saved, while rig-roll merges the branch into
 	// the owner's checkout: no move is made meanwhile.
 	Merging bool `json:"-"`
+	// Archived is set, never saved, on an item read from items/archive/:
+	// it is done for good and its file is not written again (archive.go).
+	Archived bool `json:"archived,omitempty"`
 	// missed is on how many watchdog passes in a row a driven task had no
 	// proof (watch.go).
 	missed int
@@ -208,6 +211,8 @@ type ItemSummary struct {
 	Stuck bool   `json:"stuck,omitempty"`
 	// Needs are the tasks an unfinished task needs, each with where it is.
 	Needs []Need `json:"needs,omitempty"`
+	// Archived says it is in items/archive/ and can only be read.
+	Archived bool `json:"archived,omitempty"`
 }
 
 func (it *Item) summary() *ItemSummary {
@@ -277,6 +282,9 @@ func (f *Factory) loadItems() error {
 
 // saveItem writes one item and tells the page. Call with f.mu held.
 func (f *Factory) saveItem(it *Item) {
+	if it.Archived {
+		return // done for good, and its file is in the archive
+	}
 	it.Updated = now()
 	it.Format = FileFormat
 	f.refresh(it)
@@ -296,6 +304,9 @@ func (f *Factory) Item(id string) (*Item, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	it := f.items[id]
+	if it == nil {
+		it = f.readArchived(id)
+	}
 	if it == nil {
 		return nil, false
 	}
@@ -516,8 +527,9 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 	f.mu.Lock()
 	it := f.items[about]
 	if it == nil {
+		err := f.noItem("item", about)
 		f.mu.Unlock()
-		return "", fmt.Errorf("There is no item %s.", about)
+		return "", err
 	}
 	title, isConv := it.Title, it.Kind == "conversation"
 	replyTo := ""
@@ -633,8 +645,9 @@ func (f *Factory) ContinueBy(by, id string) error {
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil {
+		err := f.noItem("item", id)
 		f.mu.Unlock()
-		return fmt.Errorf("There is no item %s.", id)
+		return err
 	}
 	if it.Kind == "conversation" && it.Lane == LaneDone {
 		f.mu.Unlock()
@@ -720,7 +733,7 @@ func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handov
 	defer f.mu.Unlock()
 	it := f.items[id]
 	if it == nil {
-		return "", fmt.Errorf("There is no item %s.", id)
+		return "", f.noItem("item", id)
 	}
 	h.Chain = append([]string(nil), h.Chain...)
 	d := &Decision{ID: f.nextID("D"), Kind: "link", Question: question, Evidence: evidence, Handover: &h}
@@ -776,7 +789,7 @@ func (f *Factory) SetItemState(id, state string) error {
 	defer f.mu.Unlock()
 	it := f.items[id]
 	if it == nil {
-		return fmt.Errorf("There is no item %s.", id)
+		return f.noItem("item", id)
 	}
 	if state == "done" && stoppable(it) {
 		f.mu.Unlock()
@@ -1521,6 +1534,7 @@ type Summary struct {
 	Members    []MemberInfo `json:"members"`
 	Open       int          `json:"open"`
 	Done       int          `json:"done"`
+	Older      int          `json:"older,omitempty"` // of the done ones, those in the archive
 	Waiting    []Waiting    `json:"waiting"`
 	Spend      float64      `json:"spend"`
 	Git        bool         `json:"git"`
@@ -1651,7 +1665,8 @@ func (f *Factory) Summary() Summary {
 			working = true
 		}
 	}
-	convs := 0
+	convs := f.archN
+	s.Done, s.Older = f.archN, f.archN
 	for _, it := range f.items {
 		if it.Kind != "conversation" {
 			continue

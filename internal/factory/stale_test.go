@@ -540,6 +540,39 @@ func TestS7ABacklogCardShowsHowOldItsTextIs(t *testing.T) {
 	}
 }
 
+// S7: a merged task still counts, and is still named, once it is in the
+// archive, also after a restart.
+func TestS7AnArchivedMergeStillCounts(t *testing.T) {
+	f, dir := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
+	id := later(t, f, "lead", "Idea", "Think.")
+	wrote(f, id, 60*dayLong)
+	mergedAgo(f, "First", 40*dayLong)
+	mergedAgo(f, "Second", 10*dayLong)
+	check := func(when string) {
+		t.Helper()
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if s := f.sinceWritten(f.items[id]); !strings.Contains(s, "T-2 (First), T-3 (Second) were merged") {
+			t.Fatalf("%s: %q", when, s)
+		}
+	}
+	check("before")
+	f.mu.Lock()
+	f.items["T-2"].Result.Merged = true // as finish sets it
+	f.saveItem(f.items["T-2"])
+	f.saveItem(f.items["T-3"])
+	f.saveItem(f.items[id])
+	err := f.archive("T-2")
+	f.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("archived")
+	f.Close()
+	f = heldOpen(t, dir)
+	check("after a restart")
+}
+
 // Notes for the Lead make no turn of their own: they wait at the head of
 // its next turn, over a restart too, and only after a week come as the look.
 func TestNotesRideOnTheLeadsNextTurn(t *testing.T) {

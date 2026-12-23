@@ -135,6 +135,12 @@ type State struct {
 	AddedSkills []*AddedSkill `json:"addedSkills,omitempty"`
 	// Retro is what is kept between the Lead's retros (retro.go).
 	Retro *Retro `json:"retro,omitempty"`
+	// MergedOld are the archived tasks that were merged, which the retro's
+	// count still counts without reading the archive (archive.go).
+	MergedOld []string `json:"mergedOld,omitempty"`
+	// WorkOld are the archived work items with a task's kind of id, from
+	// before tasks: they are not counted as done tasks.
+	WorkOld []string `json:"workOld,omitempty"`
 	// Tidy is what is kept between sweeps (tidy.go).
 	Tidy *TidyState `json:"tidy,omitempty"`
 }
@@ -287,7 +293,11 @@ type Factory struct {
 	// tidyQuiet, in a test that moves the tasks itself, starts no sweep.
 	// Guarded by mu.
 	tidyFailed map[string]string
-	tidyQuiet  bool
+	// arch are the archived items read so far, in short, and archN how many
+	// tasks and conversations the archive holds (archive.go).
+	arch      map[string]*Item
+	archN     int
+	tidyQuiet bool
 	// leadLineKey is the line as the Lead was last told it, with the
 	// session it was told in (memory.go).
 	leadLineKey string
@@ -455,6 +465,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	if err := f.loadItems(); err != nil {
 		return nil, err
 	}
+	f.archN = len(f.archivedIDs())
 	f.tidyAtOpen()
 	f.seatLanes()
 	f.tellGoneStages()
@@ -562,14 +573,18 @@ func (f *Factory) member(name string) *Member {
 func (f *Factory) Lead() string { return f.def.Foreman }
 
 func (f *Factory) saveState() {
+	if err := f.writeState(); err != nil {
+		f.log.add(Event{Kind: "error", Text: "State could not be saved: " + err.Error()})
+	}
+}
+
+func (f *Factory) writeState() error {
 	if f.shut {
-		return
+		return nil
 	}
 	f.queueMoved()
 	f.st.Format = FileFormat
-	if err := store.WriteJSON(filepath.Join(f.dir, "state.json"), f.st); err != nil {
-		f.log.add(Event{Kind: "error", Text: "State could not be saved: " + err.Error()})
-	}
+	return store.WriteJSON(filepath.Join(f.dir, "state.json"), f.st)
 }
 
 // SaveState writes state.json now.

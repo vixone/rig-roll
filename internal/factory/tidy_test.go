@@ -474,7 +474,7 @@ func TestI8TheBranchesCardIsTheOwnersAlone(t *testing.T) {
 		t.Fatal("asked before a month was over")
 	}
 	at(t, time.Now().Add(days(31)))
-	want(t, tidy(t, f))
+	want(t, tidy(t, f), "items/"+ids[0]+".json", "items/"+ids[1]+".json") // to the archive
 	it, d := card(f)
 	if d == nil || len(d.Branches) != 4 || d.Question != "Delete 4 branches that were never merged?" || d.To != "" {
 		t.Fatalf("the card: %+v", d)

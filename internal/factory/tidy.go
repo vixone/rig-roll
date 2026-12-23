@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"rigroll/internal/store"
+	"rigroll/internal/usage"
 	"rigroll/internal/worktree"
 )
 
@@ -58,7 +59,7 @@ type TidyState struct {
 
 // TidyEntry is one thing the next sweep removes, or keeps and why.
 type TidyEntry struct {
-	Group string `json:"group"` // folders | branches | sessions | files
+	Group string `json:"group"` // archive | folders | branches | sessions | files
 	What  string `json:"what"`  // a path in .rig-roll, a branch, or an entry of state.json
 	Task  string `json:"task,omitempty"`
 	Why   string `json:"why"`
@@ -86,7 +87,7 @@ type TidyLine struct {
 	Task   string `json:"task,omitempty"`
 	Why    string `json:"why"`
 	Size   int64  `json:"size,omitempty"`
-	Result string `json:"result"` // "removed", or "failed: ..."
+	Result string `json:"result"` // "removed", "moved" (to the archive), or "failed: ..."
 	Failed bool   `json:"failed,omitempty"`
 }
 
@@ -323,13 +324,13 @@ type standing struct {
 
 // stands says where the task with this id stands now. Call with f.mu held.
 func (f *Factory) stands(id string, a aside) standing {
-	it := f.items[id]
+	it := f.find(id)
 	now := tidyClock()
 	switch {
 	case a.damaged[id]:
 		return standing{known: true, open: id + "'s file is in items/damaged/"}
 	case it == nil && a.archived[id]:
-		return standing{known: true, words: id + " is in the archive"}
+		return standing{known: true, words: id + " is in the archive"} // its file cannot be read
 	case it == nil:
 		return standing{words: "there is no task " + id}
 	case it.Kind != "conversation":
@@ -468,15 +469,35 @@ func (f *Factory) planTidy(only string) (*tidyPlan, error) {
 	})
 	kept := TidyEntry{Group: "sessions"}
 	keptN := 0
-	for _, id := range ids {
+	archived := func(id string) bool {
 		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.archivedOnly(id, a)
+	}
+	for _, id := range ids {
+		o := all[id]
+		f.mu.Lock()
+		if f.items[id] == nil && a.archived[id] && !a.damaged[id] && o.settled() {
+			f.mu.Unlock()
+			continue // its file is not read for nothing
+		}
 		s := f.stands(id, a)
 		f.mu.Unlock()
-		o := all[id]
 		// Worktree before branch: git keeps a branch that is checked out.
 		goes := f.planFolder(p, id, o, s, a)
 		f.planBranches(p, id, o, s, a, shared, goes)
 		f.planTurns(p, id, o, s)
+		// The rows of an archived task, and of one that this sweep moves
+		// there: its sessions go, the rest stays with its record.
+		if s.known && only == "" && (f.planArchive(p, id, s.words, a) || archived(id)) {
+			f.planSessions(p, id, o, s.words, func() string {
+				if !f.archivedOnly(id, a) {
+					return id + " is not in the archive"
+				}
+				return ""
+			})
+			continue
+		}
 		if s.known {
 			for _, x := range o.Sessions {
 				kept.Size += sizeOf(filepath.Join(f.dir, x))
@@ -548,7 +569,7 @@ func (f *Factory) planBranches(p *tidyPlan, id string, o *Owned, s standing, a a
 	now := tidyClock()
 	for _, b := range o.Branches {
 		f.mu.Lock()
-		it := f.items[id]
+		it := f.find(id)
 		mine := it != nil && it.Branch == b.Name
 		title, base := "", ""
 		if it != nil {
@@ -675,8 +696,8 @@ func (f *Factory) planTurns(p *tidyPlan, id string, o *Owned, s standing) {
 
 // planOrphan is I5 and I10 to I12 for an id with no task at all: its
 // hand-overs, Pi sessions and their entries in state.json. The file of a
-// session goes before its entry. (A task that has ended keeps these with
-// its record.)
+// session goes before its entry. (A task that has ended keeps the hand-overs
+// with its record, and the sessions until it is archived.)
 func (f *Factory) planOrphan(p *tidyPlan, id string, o *Owned, s standing, a aside) {
 	keep := func() string {
 		if f.stands(id, a).known {
@@ -684,29 +705,54 @@ func (f *Factory) planOrphan(p *tidyPlan, id string, o *Owned, s standing, a asi
 		}
 		return ""
 	}
-	inUse := func(session string) func() string {
-		return func() string {
-			for _, m := range f.members {
-				if k := m.sessKey(); k == session || f.st.Sessions[k] != nil && f.st.Sessions[k].ID == session {
-					return f.workerLabel(m) + " is on it"
-				}
-			}
-			return keep()
-		}
-	}
 	if o.Conversation != "" {
 		path := filepath.Join(f.dir, o.Conversation)
 		p.drop("files", o.Conversation, id, s.words, sizeOf(path), keep, func() error { return os.RemoveAll(path) })
 	}
+	f.planSessions(p, id, o, s.words, keep)
+}
+
+// planSessions is I10 to I12: the Pi sessions of an id and their entries in
+// state.json, unless keep says why not. What a session cost is written down
+// before its file goes (usage/removed.go), so no figure changes.
+func (f *Factory) planSessions(p *tidyPlan, id string, o *Owned, words string, keep func() string) {
+	user := func(session string) string {
+		for _, m := range f.members {
+			if k := m.sessKey(); k == session || f.st.Sessions[k] != nil && f.st.Sessions[k].ID == session {
+				return f.workerLabel(m) + " is on it"
+			}
+		}
+		return ""
+	}
+	drop := func(what, session, why string, size int64, do func() error) {
+		f.mu.Lock()
+		on := user(session)
+		f.mu.Unlock()
+		if on != "" {
+			p.stay("sessions", what, id, on, size)
+			return
+		}
+		p.drop("sessions", what, id, why, size, func() string {
+			if on := user(session); on != "" {
+				return on
+			}
+			return keep()
+		}, do)
+	}
 	for _, x := range o.Sessions {
 		path := filepath.Join(f.dir, x)
-		p.drop("sessions", x, id, s.words, sizeOf(path), inUse(sessionIn(filepath.Base(x))), func() error { return remove(path) })
+		drop(x, sessionIn(filepath.Base(x)), words, sizeOf(path), func() error {
+			if err := usage.Keep(path, filepath.Join(f.dir, usageArchive)); err != nil {
+				return err
+			}
+			return remove(path)
+		})
 	}
 	for _, key := range o.Entries {
-		p.drop("sessions", "state.json: the session "+key, id, s.words, 0, inUse(key), func() error { delete(f.st.Sessions, key); return nil })
+		drop("state.json: the session "+key, key, words, 0, func() error { delete(f.st.Sessions, key); return nil })
 	}
 	for _, c := range o.Costs {
-		p.drop("sessions", "state.json: the cost of "+c[1], id, s.words+"; it is counted in the member's cost", 0, inUse(c[1]), func() error {
+		drop("state.json: the cost of "+c[1], c[1], words+"; it is counted in the member's cost", 0, func() error {
 			if ms := f.st.Members[c[0]]; ms != nil {
 				delete(ms.SessionCost, c[1])
 			}
@@ -1186,6 +1232,7 @@ func (f *Factory) sweep(only string) ([]TidyLine, error) {
 		f.mu.Unlock()
 		return lines, err
 	}
+	moved := false
 	for _, r := range p.remove {
 		f.mu.Lock()
 		if f.isClosed() || tidyCut != nil && tidyCut() {
@@ -1194,6 +1241,7 @@ func (f *Factory) sweep(only string) ([]TidyLine, error) {
 		}
 		if r.keep() == "" {
 			lines = append(lines, f.tidied(r.TidyEntry, r.do()))
+			moved = moved || r.Group == "archive"
 		}
 		f.mu.Unlock()
 	}
@@ -1201,6 +1249,9 @@ func (f *Factory) sweep(only string) ([]TidyLine, error) {
 	defer f.mu.Unlock()
 	if f.isClosed() {
 		return lines, nil
+	}
+	if moved {
+		f.emit(Event{Kind: "item"}) // an open page reads its lists again
 	}
 	if only == "" {
 		f.askBranches(p.ask)
@@ -1219,6 +1270,9 @@ func (f *Factory) tidied(e TidyEntry, err error) TidyLine {
 		l.Result, l.Failed = "failed: "+oneLine(err.Error()), true
 		f.tidyFailed[e.What] = oneLine(err.Error())
 	} else {
+		if e.Group == "archive" {
+			l.Result = "moved"
+		}
 		delete(f.tidyFailed, e.What)
 		if f.st.Tidy != nil {
 			delete(f.st.Tidy.Kept, e.What)

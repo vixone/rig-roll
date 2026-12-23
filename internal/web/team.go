@@ -64,8 +64,10 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		// task_create and task_edit: the tasks it waits for; nil leaves them.
 		Needs   *[]string
 		Backlog bool // task_list: name the tasks in the Backlog too
-		Full    bool
-		Args    []string
+		// task_list: the tasks in the archive that hold Words.
+		Archived bool
+		Full     bool
+		Args     []string
 		// limit_seen: one model response's rate-limit headers.
 		Provider, Model string
 		Status          int
@@ -140,8 +142,13 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		if member != f.Lead() {
 			err = errors.New("Only the Lead can see the line of tasks.")
 		} else {
-			if out = f.QueueList(); in.Backlog {
+			switch {
+			case in.Archived:
+				out = f.ArchiveList(in.Words)
+			case in.Backlog:
 				out = f.QueueListBacklog()
+			default:
+				out = f.QueueList()
 			}
 		}
 	case "scale_role":

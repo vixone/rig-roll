@@ -87,10 +87,11 @@ type ResultRow struct {
 // Results lists the records of finished conversations, newest first; those
 // that ended in the same second go in newerItem's order.
 func (f *Factory) Results() []ResultRow {
+	f.loadArchive()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var ended []*Item
-	for _, it := range f.items {
+	for _, it := range f.withArchived() {
 		if it.Kind == "conversation" && it.Result != nil {
 			ended = append(ended, it)
 		}

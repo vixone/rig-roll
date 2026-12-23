@@ -365,7 +365,7 @@ func writtenAt(it *Item) string {
 }
 
 // mergedSince is the tasks merged since a task's request was written, the
-// oldest first. Call with f.mu held.
+// oldest first, those in the archive too. Call with f.mu held.
 func (f *Factory) mergedSince(it *Item) []*Item {
 	if it.Run == nil {
 		return nil
@@ -376,9 +376,17 @@ func (f *Factory) mergedSince(it *Item) []*Item {
 	}
 	ended := func(x *Item) time.Time { t, _ := parseAt(x.Result.Ended); return t }
 	var out []*Item
-	for _, x := range f.items {
-		if x != it && x.Ended == EndMerged && x.Result != nil && ended(x).After(at) {
+	add := func(x *Item) {
+		if x != nil && x != it && x.Ended == EndMerged && x.Result != nil && ended(x).After(at) {
 			out = append(out, x)
+		}
+	}
+	for _, x := range f.items {
+		add(x)
+	}
+	for _, id := range f.st.MergedOld {
+		if f.items[id] == nil {
+			add(f.find(id))
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {

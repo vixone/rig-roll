@@ -276,6 +276,10 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `items/<id>.json`: one task or work item (see 5.2), with the format
   number; a task's lane and its place in line (`rank`) are here and nowhere
   else. `items/damaged/`: item files that could not be read (below).
+- `items/archive/<id>.json`: tasks done more than 30 days ago, with their
+  work items; not loaded at start (4.10).
+- `usage-archive/`: what each deleted session file cost, one small file per
+  session file (4.10).
 - `logs/moves-<year>-<month>.jsonl`: one JSON line per move of a task from
   one lane to another, or per move refused, late answer dropped and watchdog
   repair (lanes, below). This is "the moves log".
@@ -303,12 +307,12 @@ Every write of a state file goes to a temporary file and is renamed, so a
 crash never leaves half a file.
 
 **The files' format (T-142, build F1; `internal/factory/format.go`).** Item
-files and state.json carry `"format": 3`; a file without a number is format
+files and state.json carry `"format": 5`; a file without a number is format
 1. When a team opens, before anything else is written:
 
 1. A file with a higher number than this rig-roll knows stops the open. The
-   page says "This team's files are from a newer rig-roll (format 4; this one
-   reads up to 3). Update rig-roll." Nothing is written, not even the lock.
+   page says "This team's files are from a newer rig-roll (format 6; this one
+   reads up to 5). Update rig-roll." Nothing is written, not even the lock.
 2. The lock is taken.
 3. With a lower number in any file, items/ (not its archive), state.json and
    the moves logs are copied to `backups/format-<n>-<UTC time>/`. A backup
@@ -325,6 +329,10 @@ files and state.json carry `"format": 3`; a file without a number is format
    `queue`, `active` and `running` out of state.json. The lists are read,
    not changed, until then, so a second run after a crash gives the same
    ranks. A task no list named gets a rank at the end when the team opens.
+   Step 3 to 4 (build L6) puts each task in its team's own lane
+   (`laneupgrade.go`). Step 4 to 5 (T-158, build A1) only writes the number:
+   an older rig-roll does not look into items/archive/, so it must not open
+   the team. Files in the archive keep the number they were moved with.
 
 The Flow figures are the same before and after. serve.log has one line with
 the time it took and the backup's folder.
@@ -534,8 +542,8 @@ for weeks with nobody told.
   Lead the first stage's prompt, names the tasks merged since the request was
   written or last changed (the newest 20): "Since this task was written, T-89
   (Lanes) was merged." A Backlog card says "Written 41 days ago, 12 merges
-  since". Merges are those of rig-roll's tasks, by time; a new title alone is
-  no new request.
+  since". Merges are those of rig-roll's tasks, archived ones too (4.10), by
+  time; a new title alone is no new request.
 - **Apart from the other regular turns.** What the idle team's turn above is
   about to ask is left out of the look. The retro (8.10) is about the team's
   figures and the members' notes, and never lists a task that stands still.
@@ -900,6 +908,8 @@ lock held. If anything cannot be read, nothing is removed.
 | Branch `rig-roll/<id>-…` | Merged into the branch your checkout is on, and its task is done or there is none: `git branch -d`. If git refuses, it stays and Settings says why. Everything else stays (below). |
 | Hand-overs, sessions and their entries in state.json | There is no task with that id in items/, its archive or items/damaged/. |
 | The Lead's turns and `lead-mail/` | The task has ended and nothing waits for the turn; the owner's own words stay. A picture file goes with its turn. |
+| A done task's file and its work items | Done more than 30 days ago: to `items/archive/` (4.10). |
+| The sessions of an archived task and their entries in state.json | With the archive (4.10). |
 | `uploads/` | Older than 30 days and named nowhere in `.rig-roll`. |
 | Raw output and stderr in `logs/agents/` | Three months after their month ended. The chat's events and the moves are kept. |
 | `run/<copy>.prompt.md` | The copy's Pi does not run; each start writes it again. |
@@ -927,13 +937,48 @@ answer it, pass it or close its item. One card is open at a time.
 
 **What is seen.** Every removal, and every one that failed, is a line in
 `logs/tidy-<month>.jsonl`: time, thing, task, reason, size, result. Settings,
-Tidy shows what the next sweep removes with sizes, what it keeps and why, and
+Tidy shows what the next sweep moves and removes with sizes, what it keeps and why, and
 "Tidy now". The Lead has `team_settings` with `tidy_preview` and `tidy`. A
 merged task's changes are still shown after its branch is gone, from the
 merge commit.
 
-**Not yet (build A1).** Done tasks are not archived, and the sessions of a
-task that has ended stay with its record.
+### 4.10 The archive: old done tasks leave the lists (T-158, build A1)
+
+The code is `internal/factory/archive.go` and `internal/usage/removed.go`.
+
+**What moves.** The whole sweep (4.9: at start, once a day, "Tidy now") moves
+a task that has been done for more than 30 days, and an old C- conversation,
+from items/ to `items/archive/` with its work items. Open and stopped tasks
+stay. So does a done one with an open card, a turn of the Lead's, a copy
+still on it, or an open task that needs it; Settings, Tidy says which. Its
+hand-overs and pictures stay where they are.
+
+**The order.** One rename per file, the work items first and the task's own
+file last. After a crash the task is still in items/, and the next sweep
+moves the rest. No file is copied, so none is there twice.
+
+**Reading.** Archived files are not loaded at start. A list, a search, a
+figure or an id reads them, and a short form without the messages stays in
+memory. A sweep reads only those that left more than hand-overs, such as
+an unmerged branch. "Show older · n" at the end of the Lead's Done list, and in the
+board's Done lane, opens them with a search box: every word must be in the
+id, title, summary, request or messages. The Lead has `task_list` with
+`archived` and `words`. Members' own lists of work items do not show older
+ones; those are reached through their task or by id.
+
+**Done is final.** An archived task has no buttons and no reply box.
+Reopen, a move and a message are refused in plain words. Ids come from the
+counters in state.json and are never used again.
+
+**The figures stay the same.** Results, the Flow page and the spend read the
+archive too. The retro's count of merged tasks comes from `mergedOld` in
+state.json, saved before the move, so the archive is not read for it.
+`workOld` names old work items with a T- id, which are not tasks.
+
+**Sessions.** Once a task is in the archive, its session files go, and their
+entries in state.json. First what a session cost, when and on which tools is
+written to `usage-archive/`, so every figure still counts it once. Its text
+is gone: opening it says so. A session a copy still sits on stays.
 
 ## 5. The run engine (slice 1)
 
@@ -1088,6 +1133,7 @@ under an open task.
 | `DELETE /api/f/{id}/members/{m}/skills/{name}` | Take an added skill from a member |
 | `PATCH /api/f/{id}/config` | Name, handover limit, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery`; `tasksAtOnce` (a whole number, 1 or more; `""` or `"auto"`: rig-roll decides) |
 | `POST /api/f/{id}/retro` | Retro now: the Lead's next retro at once (8.10); 409 while one is with the Lead |
+| `GET /api/f/{id}/archive?words=` | The archived tasks that hold every word, the last one done first (4.10): `{items, total}`, at most 200 items |
 | `GET /api/f/{id}/tidy` | What the next tidy-up removes and keeps, with sizes and reasons (4.9): `{remove, keep, size, last, card, cardItem}`. It changes nothing |
 | `POST /api/f/{id}/tidy` | Tidy now: `{lines}`, the lines written to the tidy log |
 | `GET /api/f/{id}/scale` | The Team size list: roles with copies, bounds, pins and waiting work; holds; changes newest first |
@@ -1258,7 +1304,8 @@ on the mission.
   keeps an undecided idea with `lane: backlog` (default waiting), or holds it in
   Blocked until the tasks in `needs` are merged,
   `card_answer(card, answer, text)`, `task_move(id, where, ref)`, which
-  changes the order of waiting tasks, `task_list(backlog)`, `task_stop(id,
+  changes the order of waiting tasks, `task_list(backlog, archived,
+  words)`, `task_stop(id,
   reason)`, `scale_role(role, count, why)` and `hub_rebuild()`. The Lead
   cannot merge.
 - A stage waits for its question's answer (T-136). When the copy that
@@ -1283,7 +1330,8 @@ on the mission.
   Continue, blocked, or stuck), and every open card with who it waits on, the
   owner or the Lead. The Backlog is one line, "Backlog: 7 tasks, the
   oldest 3 days"; `backlog: true` names its tasks. With nothing open it says "No task is stuck and no
-  card is waiting."
+  card is waiting." `archived: true` lists the archived tasks instead, at
+  most 30, and `words` finds one (4.10).
 - `task_stop` stops a running or queued task. On an open task with no run
   left to stop (a stuck task) it closes the task instead: "Closed by the
   Lead: <reason>." Nothing is merged and the branch is kept.
