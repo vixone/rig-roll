@@ -131,6 +131,8 @@ type State struct {
 	// folder. A state.json without it is from before they moved there, and
 	// its own values are written to the folder once (folderSwitches).
 	SwitchesInFolder bool `json:"switchesInFolder,omitempty"`
+	// Retro is what is kept between the Lead's retros (retro.go).
+	Retro *Retro `json:"retro,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
@@ -216,6 +218,9 @@ type Config struct {
 	// ModelFallbacks are the owner's rules for models with a usage limit
 	// of their own (fallback.go); the spec's apply to models not named here.
 	ModelFallbacks []ModelFallback `json:"modelFallbacks,omitempty"`
+	// RetroEvery is how many merged tasks the Lead's retro comes after
+	// (retro.go): nil is DefaultRetroEvery, 0 means only on Retro now.
+	RetroEvery *int `json:"retroEvery,omitempty"`
 }
 
 // DefaultSpendLimit is a factory's daily spend limit unless set.
@@ -261,6 +266,9 @@ type Factory struct {
 	yamlMu  sync.Mutex
 	mu      sync.Mutex
 	notesMu sync.Mutex
+	// retroMu keeps two retros from being asked for at once; it is taken
+	// before mu.
+	retroMu sync.Mutex
 	// leadLineKey is the line as the Lead was last told it, with the
 	// session it was told in (memory.go).
 	leadLineKey string
@@ -429,6 +437,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.dropOrphanTurns()
 	f.watchOnce()
 	f.offerFolds()
+	f.initRetro()
 	f.offerDamaged()
 	f.saveState()
 	if holdEngine {
@@ -441,6 +450,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	go f.scaleLoop()
 	go f.watchLoop()
 	f.wakeScale()
+	f.retroDue() // the merge that made it due may have been the last thing before the stop
 	return f, nil
 }
 

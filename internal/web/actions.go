@@ -430,7 +430,7 @@ func init() {
 
 		// --- the team's settings ---
 		{Name: "settings.set", Tool: "team_settings", Verb: "set", Route: "PATCH /api/f/{id}/config",
-			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route",
+			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route, how often a retro comes",
 			run: func(c *actCtx) (string, error) {
 				p := c.a.ConfigPatch
 				if p.SpendLimit != nil || p.SlowAtPercent != nil {
@@ -447,6 +447,14 @@ func init() {
 			did: func(c *actCtx) string {
 				return "changed the team's settings (" + strings.Join(configFields(c.a.ConfigPatch), ", ") + ")"
 			}},
+		{Name: "team.retro", Tool: "team_settings", Verb: "retro", Route: "POST /api/f/{id}/retro", Say: "ask for a retro now",
+			run: func(c *actCtx) (string, error) {
+				if _, err := c.f.RetroNow(); err != nil {
+					return "", err
+				}
+				return "The retro comes to you as a turn of its own, after the owner's messages and the tasks' turns.", nil
+			},
+			did: func(c *actCtx) string { return "asked for a retro" }},
 		{Name: factory.ActMoney, Tool: "team_settings", Verb: "money", Route: "PATCH /api/f/{id}/config",
 			Say: "change the daily limit and the slow-down point", Ask: "The money is your hold on the team.",
 			run: func(c *actCtx) (string, error) {
@@ -934,6 +942,9 @@ func configFields(p factory.ConfigPatch) []string {
 	if p.Check != nil {
 		out = append(out, "check "+firstOf(*p.Check, "none"))
 	}
+	if p.RetroEvery != nil {
+		out = append(out, fmt.Sprintf("retro after %d merged tasks", *p.RetroEvery))
+	}
 	if p.Route != nil {
 		out = append(out, fmt.Sprintf("small route %v", *p.Route))
 	}
@@ -1194,7 +1205,7 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 	}
 	if want("settings") {
 		out["settings"] = map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
-			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "leadMayWithoutAsking": askList(f),
+			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "retroEvery": sum.RetroEvery, "leadMayWithoutAsking": askList(f),
 			"modelFallbacks": sum.Fallbacks}
 	}
 	if want("results") {

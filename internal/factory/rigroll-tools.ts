@@ -400,7 +400,7 @@ export default function (pi: any) {
 	group(
 		"team_card",
 		"Answer a card",
-		"Lead only. Answer any open card as the owner could, whoever raised it: members' questions, merge, gate, team change (fold) and conflict cards (answer yes, no or other with text; confirm true merges although the check failed). pass hands a card you hold to the owner, with reason saying why only the owner can decide it. Cards asking the owner to approve something you asked for are theirs alone; spend and link cards need the owner's leave in Settings.",
+		"Lead only. Answer any open card as the owner could, whoever raised it: members' questions, merge, gate, team change (fold) and conflict cards (answer yes, no or other with text; confirm true merges although the check failed). pass hands a card you hold to the owner, with reason saying why only the owner can decide it. Cards asking the owner to approve something you asked for, and your retro's proposals, are theirs alone; spend and link cards need the owner's leave in Settings.",
 		["answer", "pass"],
 		{
 			card: str("The card, e.g. D-12"),
@@ -413,8 +413,8 @@ export default function (pi: any) {
 	group(
 		"team_settings",
 		"Change the team's settings",
-		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route. export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. model_fallback (modelFallback: model, fallback, percent, on): when an Anthropic model with a usage limit of its own, such as Fable, reaches percent of that limit, its members run on the fallback model until it resets. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
-		["set", "money", "auto", "lead_free", "model_fallback", "export", "definition_preview", "definition_update", "definition_undo", "delete_team"],
+		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route, retroEvery. retro: ask for a retro now, when the owner wants one; it comes to you as a turn of its own. export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. model_fallback (modelFallback: model, fallback, percent, on): when an Anthropic model with a usage limit of its own, such as Fable, reaches percent of that limit, its members run on the fallback model until it resets. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
+		["set", "retro", "money", "auto", "lead_free", "model_fallback", "export", "definition_preview", "definition_update", "definition_undo", "delete_team"],
 		{
 			name: opt("set: the team's name"),
 			teamCap: num("set: the most copies the team runs, the Lead included"),
@@ -422,6 +422,7 @@ export default function (pi: any) {
 			handoverTokens: num("set: context tokens before a fresh start, 0 for never"),
 			check: opt("set: the check command, empty for none"),
 			route: bool("set: the small route on or off"),
+			retroEvery: num("set: how many merged tasks your retro comes after, 0 for never by itself"),
 			spendLimit: num("money: USD a day, 0 for none"),
 			slowAtPercent: num("money: percent of the daily limit to slow down at"),
 			auto: bool("auto: auto mode on or off"),
@@ -490,13 +491,13 @@ export default function (pi: any) {
 		name: "log_search",
 		label: "Search the decisions log",
 		description:
-			"Search the team's decisions log: the decisions and findings the team has recorded, newest first. words: all must match, any case, in the id, title, reason and task; no words lists the latest. kind: decision or finding. task: e.g. T-12. id: one entry, e.g. E-7, in full. limit: how many (20, at most 100). An entry a later one replaced says so: follow the later one.",
+			"Search the team's decisions log: the decisions and findings the team has recorded, newest first. words: all must match, any case, in the id, title, reason and task; no words lists the latest. kind: decision, finding or retro. task: e.g. T-12. id: one entry, e.g. E-7, in full. limit: how many (20, at most 100). An entry a later one replaced says so: follow the later one.",
 		promptSnippet: "Search the team's decisions log",
 		parameters: {
 			type: "object",
 			properties: {
 				words: opt("Words to search for (optional)"),
-				kind: opt("decision or finding (optional)"),
+				kind: opt("decision, finding or retro (optional)"),
 				task: opt("Only entries from this task, e.g. T-12 (optional)"),
 				id: opt("One entry, e.g. E-7 (optional)"),
 				limit: { type: "integer", description: "How many entries, 20 by default, at most 100" },

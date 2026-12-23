@@ -2242,7 +2242,7 @@ function centrePane(mem, lk) {
               pendingDec && dec.to === 'lead' ? h('span', { style: 'font-size: 13px; color: #9AA6BA' }, 'Auto mode is on, so the Lead decides this for you. You can still answer it yourself.') : null),
             dec.kind === 'merge' ? criteriaBox(dec.id, dec.criteria, true) : null,
             (dec.evidence || []).length ? h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px' },
-              dec.evidence.map((t) => h('li', { style: 'display: flex; gap: 10px; align-items: flex-start; color: #C3CCDA' }, icon(I.check, 16, { stroke: '#9AA6BA', style: 'flex: 0 0 auto; margin-top: 3px' }), h('span', { style: 'overflow-wrap: anywhere' }, linkify(t))))) : null,
+              dec.evidence.map((t) => h('li', { style: 'display: flex; gap: 10px; align-items: flex-start; color: #C3CCDA' }, icon(I.check, 16, { stroke: '#9AA6BA', style: 'flex: 0 0 auto; margin-top: 3px' }), h('span', { style: (dec.kind === 'retro' ? 'min-width: 0; white-space: pre-wrap; ' : '') + 'overflow-wrap: anywhere' }, linkify(t))))) : null,
             dec.kind === 'merge' ? checkBox(dec, it, pendingDec) : null,
             dec.kind === 'merge' && (dec.files || []).length ? filesBox(dec, it) : null,
             pendingDec && S.confirmMerge === dec.id ? h('div', { role: 'alert', style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border-radius: 8px; border: 1px solid #F87171; background: #2A1518' },
@@ -2252,15 +2252,18 @@ function centrePane(mem, lk) {
             pendingDec ? h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
               h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
                 h('button', { class: 'yes', onclick: () => { if (dec.kind === 'merge' && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes'); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: none; background: #4ADE80; color: #06240F; font-weight: 600' }, 'Yes'),
-                h('button', { class: 'no', onclick: () => answer(dec.id, 'no'), style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600' }, 'No'),
-                h('button', { class: 'hv', onclick: () => { S.otherOpen = !S.otherOpen; render(); setTimeout(() => { const el = document.getElementById('other-answer'); if (el) el.focus(); }, 0); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600' }, 'Other')),
-              S.otherOpen ? h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+                h('button', { class: 'no', onclick: () => answer(dec.id, 'no', dec.kind === 'retro' ? noReason(dec.id) : ''), style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600' }, 'No'),
+                dec.kind === 'retro' ? null : h('button', { class: 'hv', onclick: () => { S.otherOpen = !S.otherOpen; render(); setTimeout(() => { const el = document.getElementById('other-answer'); if (el) el.focus(); }, 0); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600' }, 'Other')),
+              dec.kind === 'retro' ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+                h('label', { for: 'no-reason', style: 'font-size: 13px; color: #9AA6BA' }, 'If No: why? Optional; it goes in the decisions log, and later retros are told.'),
+                h('input', { id: 'no-reason', value: noReason(dec.id), oninput: (ev) => { S.noText = { id: dec.id, text: ev.target.value }; }, placeholder: 'The reason for a No', style: 'width: 100%; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' })) : null,
+              S.otherOpen && dec.kind !== 'retro' ? h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
                 h('label', { for: 'other-answer', class: 'sr' }, 'Your answer'),
                 h('input', { id: 'other-answer', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: dec.kind === 'link' ? 'A note to send along with it' : 'Say what you want instead', style: 'flex: 1 1 240px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
                 h('button', { class: 'pri', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Send answer')) : null)
               : dec.withdrawn ? h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'rig-roll' && dec.text ? 'Closed, not answered: ' + dec.text + '.' : 'Closed, not answered: the task was stopped.')
               : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-                h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'lead' ? 'Answered by the Lead: ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : 'No')),
+                h('span', { style: 'font-weight: 500; color: #C3CCDA' }, dec.by === 'lead' ? 'Answered by the Lead: ' : (dec.by === 'auto' || dec.auto) ? 'Auto mode answered: ' : 'You answered: ', h('span', { style: 'color: #E6EBF4; font-weight: 600' }, dec.answer === 'other' ? dec.text : dec.answer === 'yes' ? 'Yes' : dec.kind === 'retro' && dec.text ? 'No. ' + dec.text : 'No')),
                 dec.answer === 'other' && it.state !== 'done' && dec.kind !== 'ask' && dec.kind !== 'talk' && it.summary ? h('span', { style: 'flex-basis: 100%; color: #93C5FD; font-weight: 500' }, it.summary) : null)) : null))));
 }
 // The marks of a criterion: the glyph, its words for a screen reader and its
@@ -2298,7 +2301,7 @@ function criteriaBox(key, cs, marks) {
 function decHead(dec, pending, nameOf) {
   const onLead = pending && dec.to === 'lead';
   if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on the Lead' : '');
-  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : '';
+  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : '';
   if (onLead) return (what || 'Decision') + ', waiting on the Lead';
   if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by the Lead';
   return what || 'Decision for you';
@@ -3401,7 +3404,7 @@ function cfgInput(id, val, key, ph, num) {
     num ? numField(Object.assign({ id, value: cur, placeholder: ph || '', size: 36, width: num.buttons === false ? null : '88px', onSet: (v) => { S[key] = v; render(); } }, num))
       : h('input', { id, value: cur, oninput: (ev) => { S[key] = ev.target.value; }, placeholder: ph || '', style: 'flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px' }),
     num && num.buttons !== false ? h('span', { style: 'flex: 1' }) : null,
-    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null && S[key] !== undefined ? S[key] : val; patchConfig(({ cfgName: { name: v }, cfgCheck: { check: v }, cfgLimit: { spendLimit: parseFloat(v) || 0 }, cfgSlow: { slowAtPercent: numOr(parseInt(v, 10)) } })[key] || { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
+    h('button', { class: 'hv', onclick: () => { const v = S[key] !== null && S[key] !== undefined ? S[key] : val; patchConfig(({ cfgName: { name: v }, cfgCheck: { check: v }, cfgLimit: { spendLimit: parseFloat(v) || 0 }, cfgSlow: { slowAtPercent: numOr(parseInt(v, 10)) }, cfgRetro: { retroEvery: numOr(parseInt(v, 10)) } })[key] || { handoverTokens: parseInt(v, 10) || 0 }); S[key] = null; }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Save'));
 }
 // limitFields are the two money limits that hold scaling back, each as
 // [id, label, field, what it does], for Factory config. The team cap and
@@ -3435,6 +3438,8 @@ function setFactory(f) {
       row('Small route', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-route', checked: !!f.route, onchange: (ev) => patchConfig({ route: ev.target.checked }) }), 'The Lead may send small work straight to the builder and the check')),
       row('Fresh start at', input('cfg-handover', String(f.handoverTokens === undefined ? 175000 : f.handoverTokens), 'cfgHandover', '175000', { label: 'Fresh start at (tokens)', min: '0', buttons: false }), 'cfg-handover'),
       row('Sessions', 'Working members start a new Pi session for each task; the Lead keeps one. When a session holds more tokens than the limit above (0 for never), the member writes a handover note and continues in a fresh session. The Lead, or a member in its own chat, that ends a turn past the limit starts fresh by itself while idle, so its next turn starts at once. Below that, Pi summarises older messages on its own when the context is nearly full.'),
+      row('Retro after', input('cfg-retro', String(f.retroEvery === undefined ? 20 : f.retroEvery), 'cfgRetro', '20', { label: 'Retro after (merged tasks)', min: '0' }), 'cfg-retro'),
+      row('', 'Merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Flow page asks for one at any time.'),
       row('Agent runner', 'pi --mode rpc'),
       (f.warnings || []).length ? row('Ignored', h('span', { style: 'font-size: 13px; color: #FBBF24' }, f.warnings.join(' '))) : null),
     leadFreeCard(f),
@@ -3608,6 +3613,27 @@ function flowSwitch(period) {
     FLOW_PERIODS.map(([k, label]) => h('button', { class: 'hv', id: 'flow-' + k, 'aria-pressed': String(k === period), onclick: () => loadFlow(k),
       style: 'height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid ' + (k === period ? '#4A5870' : 'transparent') + '; background: ' + (k === period ? '#1B2435' : 'transparent') + '; color: ' + (k === period ? '#E6EBF4' : '#C3CCDA') + '; font-size: 13px; font-weight: 500' }, label)));
 }
+// noReason is the reason typed for a No on this card, never another card's.
+function noReason(id) { return S.noText && S.noText.id === id ? S.noText.text : ''; }
+// retroRow is the Lead's retro on the Flow page: when it comes, and Retro
+// now, which waits while one is with the Lead.
+function retroRow() {
+  const f = S.fac || {}, every = f.retroEvery === undefined ? 20 : f.retroEvery;
+  const turn = (f.leadQueue || []).find((t) => t.kind === 'retro'), off = !!turn || !!S.retroAsking;
+  return h('div', { id: 'retro', style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
+    h('div', { style: 'flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px' },
+      h('span', { style: 'font-weight: 600' }, 'Retro'),
+      h('span', { style: 'font-size: 13px; color: #9AA6BA' }, turn ? (turn.running ? 'The Lead is holding a retro now.' : 'A retro waits for the Lead, behind your messages and the tasks.') + ' Its proposals come to you as cards.'
+        : 'The Lead looks at these figures and proposes at most three changes, each on a card for you. ' + (every ? 'It comes after every ' + (every === 1 ? 'merged task' : every + ' merged tasks') + '; ' : 'By itself it is off; ') + 'change that in Factory config.')),
+    h('button', { class: 'hv', id: 'retro-now', disabled: off, onclick: retroNow, style: 'flex: none; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500' + (off ? '; opacity: 0.5' : '') }, 'Retro now'));
+}
+async function retroNow() {
+  if (S.retroAsking) return;
+  S.retroAsking = true; render();
+  try { const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/retro'); toast((r && r.text) || 'The retro waits for the Lead.', true); } catch (e) { toast(e.message); }
+  await loadFactory();
+  S.retroAsking = false; render();
+}
 function setFlow() {
   const F = S.flow, period = S.flowPeriod || 'all';
   if ((!F || F.fid !== S.fid || F.period !== period) && S.flowFailed) return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
@@ -3623,6 +3649,7 @@ function setFlow() {
   const line = (...kids) => h('div', { style: 'display: flex; align-items: baseline; gap: 10px; font-size: 13px; min-width: 0' }, kids);
   const backName = { reviewing: 'Review → Building', merging: 'Merging → Building' };
   return h('div', { id: 'flow', style: 'display: flex; flex-direction: column; gap: 14px' },
+    retroRow(),
     flowSwitch(F.period),
     S.flowLoading ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Loading…') : null,
     h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
@@ -3707,7 +3734,7 @@ function logEntry(e) {
   const by = e.by === 'import' ? 'from ' + String(e.source || '').replace(/^mx:/, '') : e.by ? 'by ' + e.by : '';
   return h('div', { class: 'log-entry', style: 'display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 0' + (old ? '; opacity: 0.62' : '') },
     h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #9AA6BA' },
-      h('span', { class: 'mono' }, e.id), tag(e.kind === 'finding' ? 'Finding' : 'Decision', e.kind === 'finding' ? '#60A5FA' : '#A78BFA'),
+      h('span', { class: 'mono' }, e.id), tag(e.kind === 'finding' ? 'Finding' : e.kind === 'retro' ? 'Retro' : 'Decision', e.kind === 'finding' ? '#60A5FA' : e.kind === 'retro' ? '#4ADE80' : '#A78BFA'),
       h('span', { class: 'mono' }, logDay(e.at)), e.task ? h('span', { class: 'mono' }, e.task) : null, by ? h('span', null, by) : null,
       e.replaces ? h('span', null, 'Replaces ' + e.replaces) : null,
       old ? tag('Replaced by ' + e.replacedBy, '#F59E0B') : null),
