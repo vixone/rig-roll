@@ -159,6 +159,15 @@ so it cannot start that file (§3, gap W3).
 host's 127.0.0.1 only; volumes `state`, `pi`; projects at `/projects`, a
 host folder or a volume, so "same path inside" is dropped), and a
 development way (`compose.dev.yaml`) where Rebuild works in the container.
+
+**Added by T-185: tools and folders outlive the container.** The owner names
+Debian packages (`RIGROLL_PACKAGES`) and a start command (`RIGROLL_SETUP`) in
+`.env`. The home folder is a volume, `home`, so what members install for
+themselves is kept; the image's programs come first on `PATH`, so it never
+hides a newer rig-roll or Pi. A new factory's folder must be under `/projects`
+(or rig-roll's checkout in the development way), and every member's prompt
+says it runs in a container and what to ask the owner for.
+
 What follows is the first reading, kept as it was.
 
 It is not the main path. Each thing the hub reaches becomes a mount, or

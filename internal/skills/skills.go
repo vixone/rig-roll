@@ -60,8 +60,8 @@ var (
 	Protocol = "https"
 )
 
-// Request asks for one skill. From is what was pasted: an address or the
-// text of a SKILL.md. Path (a folder of the repository, "." for its top) and
+// Request asks for one skill. From is what was pasted: an address, an npx
+// skills add command (command.go) or the text of a SKILL.md. Path (a folder of the repository, "." for its top) and
 // Commit pin what was picked and shown; with Hash, Read refuses files that
 // are not the ones shown.
 type Request struct {
@@ -117,7 +117,12 @@ func (s *Skill) Source() string {
 type Choice struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
+	// Description is the SKILL.md's own, one line; "" when it cannot be read.
+	Description string `json:"description"`
 }
+
+// maxAbout is the most of a description the list of several carries.
+const maxAbout = 400
 
 // Several is the error when a repository holds more than one skill that
 // fits: the owner picks one.
@@ -143,10 +148,18 @@ func Read(ctx context.Context, home string, r Request) (*Skill, error) {
 	switch {
 	case from == "":
 		return nil, errors.New("Paste an address or the text of a SKILL.md first.")
+	case isCommand(from):
+		var a address
+		if a, err = parseCommand(from); err == nil {
+			s, err = fromRepo(ctx, a, r)
+		}
 	case strings.HasPrefix(from, "---") || strings.Contains(from, "\n"):
 		s, err = fromText(from + "\n")
 	default:
-		s, err = fromAddress(ctx, from, r)
+		var a address
+		if a, err = parseAddress(from); err == nil {
+			s, err = fromRepo(ctx, a, r)
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -191,7 +204,7 @@ var (
 	nameRE   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 )
 
-const addressHelp = "Paste a skills.sh page, owner/repo/skill, or a GitHub link to a skill's folder or its SKILL.md."
+const addressHelp = "Paste a skills.sh page or the npx skills add command it shows, owner/repo/skill, or a GitHub link to a skill's folder or its SKILL.md."
 
 // parseAddress takes apart a skills.sh page, owner/repo/skill or a GitHub
 // link.
@@ -253,16 +266,12 @@ func parseAddress(s string) (address, error) {
 
 var errTooBig = errors.New("too big")
 
-func fromAddress(ctx context.Context, from string, r Request) (*Skill, error) {
-	a, err := parseAddress(from)
-	if err != nil {
-		return nil, err
-	}
-	if r.Path != "" {
+func fromRepo(ctx context.Context, a address, r Request) (*Skill, error) {
+	if r.Path != "" { // a pick: the folder says which, whatever name was given
 		if !fs.ValidPath(r.Path) {
 			return nil, errors.New("The skill's folder is not a path inside the repository.")
 		}
-		a.path = r.Path
+		a.path, a.name = r.Path, ""
 	}
 	if r.Commit != "" {
 		if !commitRE.MatchString(r.Commit) {
@@ -463,16 +472,16 @@ func (g *repo) pick(a address) (string, error) {
 		where += "/" + a.path
 		found = nil
 		for _, d := range all {
-			if d == a.path {
+			if d == a.path && a.name == "" {
 				return d, nil
 			}
-			if a.path != "." && strings.HasPrefix(d, a.path+"/") {
+			if d == a.path || a.path != "." && strings.HasPrefix(d, a.path+"/") {
 				found = append(found, d)
 			}
 		}
 	}
-	if a.name != "" {
-		found = g.named(all, a.name)
+	if a.name != "" { // a command's --skill looks in the link's folder only
+		found = g.named(found, a.name)
 	}
 	// Tools keep copies of their skills in folders like .openclaw; the
 	// repository's own are meant.
@@ -499,11 +508,20 @@ func (g *repo) pick(a address) (string, error) {
 	}
 	e := &Several{Repo: g.name}
 	for _, d := range found {
-		n := path.Base(d)
+		c := Choice{Name: path.Base(d), Path: d}
 		if d == "." {
-			n = path.Base(g.name)
+			c.Name = path.Base(g.name)
 		}
-		e.Choices = append(e.Choices, Choice{Name: n, Path: d})
+		if fr, ok := g.front(d); ok {
+			if len(fr.name) <= 64 && nameRE.MatchString(fr.name) {
+				c.Name = fr.name
+			}
+			c.Description = shown(strings.Join(strings.Fields(fr.description), " "))
+			if about := []rune(c.Description); len(about) > maxAbout {
+				c.Description = string(about[:maxAbout]) + "…"
+			}
+		}
+		e.Choices = append(e.Choices, c)
 	}
 	return "", e
 }
@@ -521,18 +539,25 @@ func (g *repo) named(all []string, name string) []string {
 		return out
 	}
 	for _, d := range all {
-		for _, f := range g.files {
-			if f.path != path.Join(d, "SKILL.md") || f.size > int64(MaxFile) {
-				continue
-			}
-			if b, err := g.read(f); err == nil {
-				if fr, err := parseFront(b); err == nil && fr.name == name {
-					out = append(out, d)
-				}
-			}
+		if fr, ok := g.front(d); ok && fr.name == name {
+			out = append(out, d)
 		}
 	}
 	return out
+}
+
+// front is what the SKILL.md in folder dir says about itself.
+func (g *repo) front(dir string) (front, bool) {
+	for _, f := range g.files {
+		if f.path != path.Join(dir, "SKILL.md") || f.size > int64(MaxFile) {
+			continue
+		}
+		if b, err := g.read(f); err == nil {
+			fr, err := parseFront(b)
+			return fr, err == nil
+		}
+	}
+	return front{}, false
 }
 
 func (g *repo) read(f entry) ([]byte, error) {

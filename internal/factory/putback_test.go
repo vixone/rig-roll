@@ -519,3 +519,20 @@ func TestAnUndonePutBackSendsLateEventsToTheRetiredFolder(t *testing.T) {
 		t.Fatal("the late words are lost")
 	}
 }
+
+// A seat keeps its rules when it is removed and put back, those still kept
+// as notes when it was removed too.
+func TestASeatComesBackWithItsRules(t *testing.T) {
+	_, f, _ := helperTeam(t)
+	if err := f.AddRule("helper", "Ask first."); err != nil {
+		t.Fatal(err)
+	}
+	putOldNotes(t, f, "helper")
+	removeSeat(t, f, "helper")
+	if _, err := f.PutBackSeat("owner", "helper", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := rulesOf(f, "helper"); got != "- Ask first.\n"+oldRules || noteIDs(f.Notes("helper")) != "N-2 N-3" {
+		t.Fatalf("rules %q, notes %s", got, noteIDs(f.Notes("helper")))
+	}
+}

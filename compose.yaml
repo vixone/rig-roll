@@ -5,6 +5,11 @@
 #                   of your computer (C:\code, ~/code), or by default the
 #                   named volume "projects".
 # RIGROLL_PORT      the port on your computer (default 4600).
+# RIGROLL_PACKAGES  Debian packages your projects need, installed when the
+#                   image is built.
+# RIGROLL_SETUP     a command run in the container at each start, for tools
+#                   that install into the home folder; safe to repeat.
+# Each can be a line in a .env file beside this one, which git ignores.
 services:
   rig-roll:
     build:
@@ -12,6 +17,7 @@ services:
       args:
         UID: ${RIGROLL_UID:-1000}
         GID: ${RIGROLL_GID:-1000}
+        RIGROLL_PACKAGES: ${RIGROLL_PACKAGES:-}
     image: rig-roll:local
     # Only this computer reaches the page: the port is published on
     # 127.0.0.1, and rig-roll answers only for that address.
@@ -27,7 +33,10 @@ services:
       - OPENROUTER_API_KEY
       - RIGROLL_GIT_NAME
       - RIGROLL_GIT_EMAIL
+      - RIGROLL_SETUP
     volumes:
+      # What members and RIGROLL_SETUP install for themselves.
+      - home:/home/rigroll
       - state:/home/rigroll/.rig-roll
       - pi:/home/rigroll/.pi
       # The engine impeccable downloads on first use.
@@ -38,6 +47,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  home:
   state:
   pi:
   impeccable:

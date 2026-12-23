@@ -125,9 +125,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .mcell{min-width:0}.mcap{display:none;margin-bottom:4px;font-size:12px;color:#9AA6BA}
 /* The box that adds a skill: its body scrolls, its parts keep their height; and the facts of a skill. */
 #sk-body>*{flex:none}
+.sk-about{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.skill-row:focus{outline:none}.skill-row:focus-visible{outline:2px solid #7DB7FF;outline-offset:2px}
 .sk-fact{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px}
-/* Results: a narrower window keeps the room for the task's title. */
-@media (max-width: 1040px){.rs-crit{display:none}}
 .set-navtoggle{display:none}
 @media (max-width: 760px){
 .setwin{flex-direction:column !important}
@@ -503,7 +503,7 @@ const S = {
   nf: { name: '', folder: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
-  atts: {}, notes: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
+  atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false, older: null, listNo: 0
 };
 const ROLES = {
@@ -668,7 +668,7 @@ async function loadModels(refresh) {
 }
 async function loadPrompt() {
   const m = S.m;
-  try { const d = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m)); S.prompt = { sections: d.sections || {}, path: d.promptPath, dirty: false }; S.promptFor = m; render(); } catch (e) { toast(e.message); }
+  try { const d = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m)); S.prompt = { sections: d.sections || {}, was: Object.assign({}, d.sections), path: d.promptPath, dirty: false }; S.promptFor = m; render(); } catch (e) { toast(e.message); }
 }
 
 // rereadList reads again everything on screen that shows a task's lane: the
@@ -1066,11 +1066,7 @@ function promptKeep() {
   if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
   S.promptLeave = true; render(); return true;
 }
-function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.moreOpen = false; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.results = null; S.resultsFailed = false; S.resOpen = {}; S.flow = null; S.flowFailed = false; S.noteOpen = {}; S.log = null; S.logFailed = false; S.logQ = ''; S.logAdd = null; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'notes') loadNotes(); if (page === 'scale' || page === 'members') loadScale(); render(); }
-async function loadNotes() {
-  const m = S.m;
-  try { S.notes[m] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m) + '/notes'); render(); } catch (e) { toast(e.message); }
-}
+function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.moreOpen = false; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'scale' || page === 'members') loadScale(); render(); }
 function uploadURL(path) { return '/api/f/' + encodeURIComponent(S.fid) + '/uploads/' + encodeURIComponent(path.split(/[\\/]/).pop()); }
 // An image added to a message puts the marker [image-N] into its text, N
 // counting from 1 within the message. A paste puts it at the cursor; the
@@ -1215,46 +1211,6 @@ function fileRow(path) {
     !label ? (S.app && S.app.container ? h('span', { class: 'reveal-docker', style: 'font-size: 12px; color: #9AA6BA' }, DOCKER_REVEAL) : null) : h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/reveal', { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px' },
       (shown ? 'Shown in ' : 'Show in ') + label.replace(/^Show in /, '')));
 }
-// notesNewestFirst gives a copy of the notes with the newest first.
-function notesNewestFirst(list) {
-  return list.map((n, i) => [n, i]).sort((a, b) => (b[0].at || '').localeCompare(a[0].at || '') || b[1] - a[1]).map((x) => x[0]);
-}
-// setNotes shows the owner's rules first, then one line per note; a click
-// opens the whole text. The button beside a note makes it a rule, in every
-// session in full, or a plain note again.
-function setNotes(mem) {
-  const list = S.notes[mem.name];
-  if (!list) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…');
-  const base = '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name);
-  const addRule = async () => {
-    const text = (S.ruleDraft || '').trim(); if (!text) return;
-    try { await api('POST', base + '/rules', { text }); S.ruleDraft = ''; loadNotes(); } catch (e) { toast(e.message); }
-  };
-  const add = h('div', { style: 'display: flex; gap: 8px; align-items: flex-start' },
-    h('textarea', { id: 'rule-new', value: S.ruleDraft || '', 'aria-label': 'A rule for ' + mem.displayName, rows: '2', placeholder: 'A rule for ' + mem.displayName + ', in your words. It is in every session in full.', oninput: (e) => { S.ruleDraft = e.target.value; }, style: 'flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #2B3548; border-radius: 8px; background: #101622; color: #D5DCE8; font: inherit; resize: vertical' }),
-    h('button', { class: 'hv', onclick: addRule, style: 'flex: 0 0 auto; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #172033; color: #D5DCE8' }, 'Add rule'));
-  const open = S.noteOpen || (S.noteOpen = {});
-  const badge = (text, color) => h('span', { style: 'flex: 0 0 auto; font-size: 11px; color: ' + color + '; border: 1px solid ' + color + '; border-radius: 4px; padding: 1px 6px' }, text);
-  const row = (nt) => { const on = !!open[nt.id]; return h('div', { style: 'display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px 4px 0; border-bottom: 1px solid #232C3D' },
-    h('button', { class: 'hv', 'aria-expanded': String(on), onclick: () => { open[nt.id] = !open[nt.id]; render(); }, style: 'flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: none; border-radius: 8px; background: #101622; text-align: left' },
-      h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, nt.id),
-      nt.rule ? badge('Rule', '#FCD34D') : null,
-      nt.proposed ? badge('Proposed as a rule', '#7DD3FC') : null,
-      nt.until ? badge('Until ' + nt.until, '#9AA6BA') : null,
-      h('span', { style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px' },
-        h('span', { class: on ? null : 'ellip', style: 'color: #D5DCE8' + (on ? '; white-space: pre-wrap; overflow-wrap: anywhere' : '') }, nt.text),
-        on ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Kept ' + new Date(nt.at).toLocaleString()) : null),
-      on ? null : h('span', { style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA' }, new Date(nt.at).toLocaleDateString())),
-    h('button', { class: 'hv', 'aria-pressed': String(!!nt.rule), 'aria-label': (nt.rule ? 'Make a plain note again: rule ' : 'Make a rule: note ') + nt.id, title: nt.rule ? 'A rule: in every session in full. Click to make it a plain note.' : 'Make it a rule: in every session in full', onclick: async () => { try { await api('POST', base + '/notes/' + encodeURIComponent(nt.id) + '/rule', { on: !nt.rule }); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 84px; height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid ' + (nt.rule ? '#FCD34D' : '#232C3D') + '; background: #101622; color: ' + (nt.rule ? '#FCD34D' : '#9AA6BA') + '; font-size: 12px' }, nt.rule ? 'Plain note' : 'Make rule'),
-    h('button', { class: 'hv', 'aria-label': 'Delete note ' + nt.id, onclick: async () => { try { await api('DELETE', base + '/notes/' + encodeURIComponent(nt.id)); loadNotes(); } catch (e) { toast(e.message); } }, style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, icon(I.trash, 15))); };
-  const sorted = notesNewestFirst(list);
-  const rules = sorted.filter((n) => n.rule), rest = sorted.filter((n) => !n.rule);
-  const box = (rows) => h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; background: #101622; overflow: hidden' }, rows.map(row));
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-    add,
-    rules.length ? box(rules) : null,
-    rest.length ? box(rest) : h('p', { style: 'margin: 0; padding: 20px; border: 1px dashed #334056; border-radius: 10px; color: #9AA6BA' }, 'No notes yet. ' + mem.displayName + ' writes one when it learns something worth keeping.'));
-}
 function focusSay() { focusAfterDraw('say'); }
 function newConversation() {
   const lead = members().find((x) => x.lead); if (!lead) return;
@@ -1324,6 +1280,7 @@ document.addEventListener('keydown', (ev) => {
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   if (ev.key === 'Escape') {
     if (S.modal === 'remove') { ev.preventDefault(); closeRemove(); } // only this window, not Settings under it
+    else if (S.modal === 'skill' && ev.target.id === 'sk-filter' && S.sk.filter) { ev.preventDefault(); S.sk.filter = ev.target.value = ''; render(); }
     else if (S.modal === 'skill') { ev.preventDefault(); closeSkill(); }
     else if (S.tag || S.wire || S.linkPop) {
       ev.preventDefault();
@@ -3225,24 +3182,20 @@ const TOOLS = [
 // SET_NAV is the list on the left of the settings window: its groups, and
 // in each the pages as [page, label].
 const SET_NAV = [
-  ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills'], ['notes', 'Notes']]],
+  ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills']]],
   ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['factory', 'Factory config'], ['tidy', 'Tidy']]],
-  ['Records', [['results', 'Results'], ['log', 'Decisions log']]],
   ['App', [['keys', 'Notifications and hotkeys']]]];
 function viewSettings() {
   const mem = cur() || { name: '', displayName: '' }, f = S.fac || {};
   const page = S.settings;
   const meta = {
     agent: [mem.displayName + ' settings', 'What this member runs on. Model and thinking apply at once; a new name applies from its next message.'],
-    prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with.'],
+    prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with. The Rules are yours: no member can change them, and a retro adds one only with your Yes.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
-    notes: [mem.displayName + ' notes', 'Your rules for this member are in every session it starts, in full. Its own notes carry over between tasks: the newest in full, older ones by their first words. A note marked Until ends when that task is merged.'],
     factory: ['Factory config', 'Set when the factory was launched.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
     tidy: ['Tidy', 'What ended tasks left behind. rig-roll removes it by itself: when it starts, once a day, and when a task ends.'],
-    log: ['Decisions log', 'What the team decided and found, newest first, with the reason and the task. The Lead writes each decision when it is made and each finding at the end of a task; every member reads it.'],
-    results: ['Results', 'Every task that ended, newest first: how long it took, what it cost, the check, the criteria met, how often it was sent back and the merge. Click a task to see which stages ran on which model. Compare a team with Solo on real work.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
   }[page] || ['', ''];
   const here = SET_NAV.find((g) => g[1].some((n) => n[0] === page)), hereLabel = here ? here[0] + ' · ' + here[1].find((n) => n[0] === page)[1] : '';
@@ -3281,11 +3234,8 @@ function pageBody(page, mem, f) {
     case 'agent': return { body: setAgent(mem) };
     case 'prompt': return { body: setPrompt(mem), footer: promptSave(mem) };
     case 'tools': return { body: setTools(mem) };
-    case 'notes': return { body: setNotes(mem) };
     case 'members': return { body: setMembers() };
     case 'factory': return { body: setFactory(f) };
-    case 'results': return { body: setResults() };
-    case 'log': return { body: setLog() };
     case 'tidy': return { body: setTidy() };
     case 'scale': return { body: setScale() };
     default: return { body: setKeys() };
@@ -3378,7 +3328,6 @@ function setMember(name) {
   pickMember(name);
   if (S.m !== name) return; // unsaved prompt text kept the member
   if (SET_NAV[0][1].every((n) => n[0] !== S.settings)) openSettings('agent');
-  else if (S.settings === 'notes') loadNotes();
 }
 // cfgStep is a number setting that applies at once: minus and plus send
 // the next value, a typed one goes on Enter or when the cursor leaves the
@@ -3487,7 +3436,8 @@ const PROMPT_SECS = [
   ['never', 'What it must not do', 3, '- Never start a build without a Yes from the person\n- Never change files outside the project folder'],
   ['report', 'How it reports', 3, 'Say what changed, what is left and what you need from the person. Keep a report under ten lines.'],
   ['done', 'When the work counts as done', 2, 'The tests pass, the reviewer has approved, and the person has been told.'],
-  ['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.']
+  ['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.'],
+  ['rules', 'Rules', 3, '- Never push to main\n- Ask me before you add a dependency']
 ];
 const PROMPT_LEAVE = 'This prompt has changes that are not saved. Press Save prompt to keep them, or do the same again (Escape, Close, another page) to leave without saving.';
 function setPrompt(mem) {
@@ -3503,6 +3453,13 @@ function setPrompt(mem) {
         h('textarea', { id: 'ps-' + d[0], rows: String(Math.max(d[2], Math.min(14, val.split('\n').length + 1))), value: val, oninput: (ev) => { sec[d[0]] = ev.target.value; S.prompt.dirty = true; if (S.promptLeave) { S.promptLeave = false; render(); } else soon('pd', render, 300); }, placeholder: d[3], style: 'box-sizing: border-box; width: 100%; resize: vertical; max-height: 40vh; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }));
     }));
 }
+// promptChanged is the sections whose text differs from what was read. Only
+// they are sent, so a rule a retro added meanwhile is not written over.
+function promptChanged(p) {
+  const out = {};
+  PROMPT_SECS.forEach((d) => { if ((p.sections[d[0]] || '') !== (p.was[d[0]] || '')) out[d[0]] = p.sections[d[0]]; });
+  return out;
+}
 // promptSave is the Prompt page's footer: where it is saved and the Save.
 function promptSave(mem) {
   if (!S.prompt || S.promptFor !== mem.name) return null;
@@ -3510,7 +3467,7 @@ function promptSave(mem) {
   return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
       S.promptLeave && S.prompt.dirty ? h('span', { id: 'prompt-leave', role: 'alert', style: 'flex: 1 1 100%; font-size: 13px; color: #FCD34D' }, PROMPT_LEAVE) : null,
       h('span', { style: 'font-size: 12px; color: #9AA6BA; flex: 1' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
-      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { if (!await patchMember(mem.name, { sections: sec }, 'Prompt saved. It applies from the next message.')) return; S.prompt.dirty = false; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
+      h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { const p = S.prompt, sent = promptChanged(p); if (!await patchMember(mem.name, { sections: sent }, 'Prompt saved. It applies from the next message.')) return; Object.assign(p.was, sent); p.dirty = Object.keys(promptChanged(p)).length > 0; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
 }
 // offeredRow is a package of others that an extra needs (offered.go): what it
 // is for, and Install, Try again or Remove. One in the owner's own Pi has no
@@ -3542,48 +3499,73 @@ function setTools(mem) {
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && other(t)).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));
   const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name]).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t)).map(asRow)]];
   const built = mem.builtinSkills || {};
-  const skills = (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, builtin: Object.hasOwn(built, s), what: Object.hasOwn(built, s) ? built[s] : 'A skill Pi loads for this member.', params: 'skill, no parameters' }));
+  const skills = (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, builtin: Object.hasOwn(built, s), what: Object.hasOwn(built, s) ? built[s] : 'A skill Pi loads for this member.' }));
   const added = (mem.addedSkills || []).map((s) => ({ key: 'skill:' + s.name, name: s.name, skill: s }));
   const offered = mem.offered || [];
   const all = groups.reduce((a, g) => a.concat(g[1]), []).concat(skills, added);
   const toggle = (key) => { const now = off.indexOf(key) >= 0 ? off.filter((x) => x !== key) : off.concat([key]); patchMember(mem.name, { toolsOff: now }, 'Applies from the next message.'); };
   const sw = (t) => { const on = off.indexOf(t.key) < 0; return h('button', { role: 'switch', 'aria-checked': String(on), 'aria-label': t.name, onclick: () => toggle(t.key), style: 'flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: ' + (on ? '#4ADE80' : '#0B0F17') + '; display: flex; justify-content: ' + (on ? 'flex-end' : 'flex-start') }, h('span', { style: 'width: 20px; height: 20px; border-radius: 50%; background: ' + (on ? '#06240F' : '#9AA6BA') })); };
   const nameOf = (t) => h('span', { class: 'mono' + (S.toolView === 'names' ? ' ellip' : ''), title: t.name, style: 'font-size: 13px; min-width: 0; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name);
-  // A skill rig-roll carries says so under its name, where it crowds no switch.
-  const label = (t) => t.builtin ? h('span', { style: 'display: flex; flex-direction: column; min-width: 0' }, nameOf(t), h('span', { class: 'builtin-mark', style: 'font-size: 11px; color: #9AA6BA' }, 'built in')) : nameOf(t);
   const head = (title) => h('span', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: #131A27; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, title);
   const list = (ts) => S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px' },
-    ts.map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' }, label(t), sw(t))))
+    ts.map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' }, nameOf(t), sw(t))))
     : ts.map((t) => h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
       h('div', { style: 'display: flex; align-items: flex-start; gap: 14px' },
-        h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0' }, label(t), h('span', { style: 'font-size: 13px; color: #C3CCDA' }, t.what)), sw(t)),
+        h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0' }, nameOf(t), h('span', { style: 'font-size: 13px; color: #C3CCDA' }, t.what)), sw(t)),
       S.toolView === 'params' ? h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border: 1px solid #232C3D; border-radius: 6px; background: #0B0F17; font-size: 12px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word' }, t.params) : null));
-  // A skill the owner added from the internet: where it is from, Remove, and
-  // why it is not loaded when its files changed.
-  const addedRow = (t) => h('div', { class: 'added-skill', style: 'display: flex; flex-direction: column; gap: 6px; padding: ' + (S.toolView === 'names' ? '8px 10px 8px 12px' : '12px 14px') + '; border: 1px solid ' + (t.skill.fault ? '#5B4A1F' : '#232C3D') + '; border-radius: 8px; background: #101622' },
-    h('div', { style: 'display: flex; align-items: center; gap: 10px' }, h('span', { style: 'display: flex; flex: 1; min-width: 0' }, nameOf(t)),
-      h('button', { class: 'hv', type: 'button', 'aria-label': 'Remove the skill ' + t.name + ' from ' + mem.displayName, onclick: () => removeSkill(mem, t.name), style: 'flex: none; height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA' }, 'Remove'), sw(t)),
-    t.skill.fault ? h('span', { class: 'skill-fault', style: 'font-size: 13px; color: #F5D28A' }, t.skill.fault) : null,
-    S.toolView === 'names' ? null : h('span', { style: 'font-size: 13px; color: #C3CCDA; overflow-wrap: anywhere' }, t.skill.description),
-    S.toolView === 'names' ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, 'From ' + t.skill.source + (t.skill.commit ? ' at ' + t.skill.commit.slice(0, 12) : '') + ' · ' + t.skill.licence + ' · about ' + t.skill.tokens + ' tokens a turn'));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 16px' },
     h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap' },
       h('span', { style: 'font-size: 13px; color: #9AA6BA' }, all.filter((t) => off.indexOf(t.key) < 0 && !(t.skill && t.skill.fault)).length + ' of ' + all.length + ' on for ' + mem.displayName + ' in ' + ((S.fac && S.fac.name) || '')),
       h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
         [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => h('button', { onclick: () => { S.toolView = x[0]; render(); }, 'aria-pressed': String(S.toolView === x[0]), style: 'height: 32px; padding: 0 12px; border: none; font-size: 13px; background: ' + (S.toolView === x[0] ? '#E6EBF4' : '#0B0F17') + '; color: ' + (S.toolView === x[0] ? '#0B0F17' : '#C3CCDA') }, x[1])))),
+    skillsGroup(mem, skills.concat(added), off, sw, lk),
     groups.filter((g) => g[1].length || g[0] === 'Extras' && offered.length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, head(g[0]), g[0] === 'Extras' ? offered.map(offeredRow) : null, g[1].length ? list(g[1]) : null)),
-    h('div', { id: 'skills-group', style: 'display: flex; flex-direction: column; gap: 8px' }, head('Skills'),
-      skills.length ? list(skills) : null, added.map(addedRow),
-      skills.length || added.length ? null : h('span', { style: 'font-size: 13px; color: #9AA6BA' }, mem.displayName + ' has no skills. A skill is a page of instructions it reads when a task calls for it.'),
-      h('button', { class: 'hv', type: 'button', id: 'skill-add', onclick: () => openSkill(mem), style: 'align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add a skill')),
     rep.length ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'The full list, with rig-roll\'s team tools and any from Pi extensions, appears once ' + mem.displayName + '\'s Pi has started.'));
 }
+// skillsGroup is the Skills group of a member's Tools and skills page: the
+// same kind of row for every skill, by name. A skill just added is marked
+// new, and one just removed leaves a line with Undo in its place; both last
+// while Settings is open (S.skNew, S.skGone).
+function skillsGroup(mem, skills, off, sw, lk) {
+  const at = S.fid + '/' + mem.name + '/';
+  const gone = Object.keys(S.skGone || {}).filter((k) => k.startsWith(at)).map((k) => ({ name: k.slice(at.length), gone: true })).filter((g) => !skills.some((t) => t.name === g.name));
+  const rows = skills.concat(gone).sort((a, b) => a.name.localeCompare(b.name));
+  const small = 'height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA';
+  const origin = (t) => t.skill ? (t.skill.source === 'pasted text' ? 'Pasted text' : t.skill.source.split('/').slice(0, 3).join('/'))
+    : t.builtin ? 'Built in' : t.name === 'impeccable' && (mem.offered || []).some((r) => r.extra === 'design') ? 'Comes with mock pages' : 'Found by ' + mem.displayName + '\'s Pi';
+  const row = (t) => {
+    if (t.gone) return h('div', { class: 'skill-gone', style: 'display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; padding: 10px 12px; border: 1px dashed #334056; border-radius: 8px; font-size: 13px; color: #C3CCDA' },
+      h('span', { style: 'flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere' }, t.name + ' is removed from ' + mem.displayName + '. It goes at its next start.'),
+      h('button', { class: 'hv', type: 'button', id: 'skill-undo-' + t.name, 'aria-label': 'Undo: put ' + t.name + ' back', onclick: () => undoSkill(mem, t.name), style: 'flex: none; height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Undo'));
+    const fault = t.skill && t.skill.fault, now = off.indexOf(t.key) < 0 && !fault;
+    const fresh = S.skNew && S.skNew.fid === S.fid && S.skNew.name === t.name && t.skill && S.skNew.members.indexOf(mem.name) >= 0;
+    return h('div', { class: 'skill-row' + (t.skill ? ' added-skill' : ''), id: 'skill-row-' + t.name, tabindex: '-1', style: 'display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid ' + (fault ? '#5B4A1F' : fresh ? '#2F6B47' : '#232C3D') + '; border-radius: 8px; background: #101622' },
+      h('div', { style: 'display: flex; align-items: center; gap: 10px' },
+        h('div', { style: 'display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0' },
+          h('span', { style: 'display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px' },
+            h('span', { class: 'mono', style: 'font-size: 13px; min-width: 0; overflow-wrap: anywhere; color: ' + (now ? lk.color : '#9AA6BA') }, t.name),
+            fresh ? h('span', { class: 'skill-new', style: 'font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: #10251A; border: 1px solid #2F6B47; color: #86EFAC' }, 'New') : null),
+          h('span', { class: 'skill-from', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, origin(t))),
+        t.skill ? h('button', { class: 'hv', type: 'button', 'aria-label': 'Remove the skill ' + t.name + ' from ' + mem.displayName, onclick: () => removeSkill(mem, t.name), style: 'flex: none; ' + small }, 'Remove') : null,
+        sw(t)),
+      fresh ? h('span', { class: 'skill-when', style: 'font-size: 13px; color: #86EFAC' }, S.skNew.says) : null,
+      fault ? h('span', { class: 'skill-fault', style: 'font-size: 13px; color: #F5D28A' }, t.skill.fault) : null,
+      S.toolView === 'names' ? null : h('span', { style: 'font-size: 13px; color: #C3CCDA; overflow-wrap: anywhere' }, t.skill ? t.skill.description : t.what),
+      S.toolView === 'names' || !t.skill ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, 'From ' + t.skill.source + (t.skill.commit ? ' at ' + t.skill.commit.slice(0, 12) : '') + ' · ' + t.skill.licence + ' · about ' + t.skill.tokens + ' tokens a turn'));
+  };
+  return h('div', { id: 'skills-group', style: 'display: flex; flex-direction: column; gap: 8px' },
+    h('div', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: #131A27; display: flex; align-items: center; justify-content: space-between; gap: 12px' },
+      h('h3', { style: 'margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, 'Skills'),
+      h('button', { class: 'pri', type: 'button', id: 'skill-add', onclick: () => openSkill(mem), style: 'flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, icon(I.plus, 15, { sw: '2.4' }), 'Add a skill')),
+    h('span', { style: SET_HELP }, 'A skill is a page of instructions ' + mem.displayName + ' reads when a task calls for it.'),
+    rows.length ? rows.map(row) : h('span', { style: SET_HELP }, mem.displayName + ' has no skills yet.'));
+}
 // ---------- a skill from the internet (shipped-skills design, §9) ----------
-// openSkill opens the box where the owner pastes an address or a SKILL.md.
-// S.sk is that box: text, the choices when a repository has several skills,
-// then the skill itself, to read before Add.
+// openSkill opens the box where the owner pastes an address, a command or a
+// SKILL.md (area). S.sk is that box: text, the choices when a repository has
+// several skills, then the skill itself, to read before Add.
 function openSkill(mem) {
-  S.sk = { member: mem.name, from: 'skill-add', text: '', ticks: {}, busy: '', error: '', choices: null, skill: null, source: '', card: false };
+  S.sk = { member: mem.name, from: 'skill-add', text: '', area: false, repo: '', filter: '', picked: '', ticks: {}, busy: '', error: '', choices: null, skill: null, source: '', card: false };
   S.modal = 'skill';
   focusAfterDraw('sk-text');
 }
@@ -3601,33 +3583,63 @@ function closeSkill() {
   S.sk = null; S.modal = null;
   focusAfterDraw(sk.from);
 }
+// skillFocus is where the focus belongs on the box's step: the skill's name,
+// the choice that was picked (else the filter, else the first), or the field.
+function skillFocus(sk) {
+  if (sk.skill) return 'sk-title';
+  if (sk.choices) {
+    const i = sk.choices.findIndex((c) => c.path === sk.picked);
+    return i >= 0 ? 'sk-pick-' + i : sk.choices.length > 7 ? 'sk-filter' : 'sk-pick-0';
+  }
+  return sk.card ? 'sk-cancel' : 'sk-text';
+}
 async function lookSkill(pin) {
   const sk = S.sk;
   if (!sk || sk.busy || !sk.text.trim()) return;
-  sk.busy = 'look'; sk.error = ''; render();
+  sk.busy = 'look'; sk.error = '';
+  if (pin) sk.picked = pin.path;
+  render();
   try {
     const out = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/skills/preview', Object.assign({ from: sk.text, member: sk.member }, pin));
     if (S.sk !== sk) return; // the box was closed meanwhile
-    if (out.choices) sk.choices = out.choices;
+    if (out.choices) { sk.choices = out.choices; sk.repo = out.repo; sk.filter = ''; sk.picked = ''; }
     sk.skill = out.skill || null; sk.source = out.source || '';
+    S.skTop = true; // a new step starts at its top
   } catch (e) { if (S.sk !== sk) return; sk.error = e.message; }
   sk.busy = '';
-  focusAfterDraw(sk.skill ? 'sk-title' : sk.error || !sk.choices ? 'sk-text' : 'sk-pick-0');
+  focusAfterDraw(skillFocus(sk));
 }
 async function addSkill() {
   const sk = S.sk;
   if (!sk || sk.busy || !sk.skill || sk.card) return;
   sk.busy = 'add'; sk.error = ''; render();
   try {
-    const out = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/skills', { from: sk.text, path: sk.skill.path, commit: sk.skill.commit, hash: sk.skill.hash,
-      members: [sk.member].concat(Object.keys(sk.ticks).filter((n) => sk.ticks[n])) });
+    const to = [sk.member].concat(Object.keys(sk.ticks).filter((n) => sk.ticks[n]));
+    await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/skills', { from: sk.text, path: sk.skill.path, commit: sk.skill.commit, hash: sk.skill.hash, members: to });
     S.sk = null; S.modal = null;
-    loadFactory(); focusAfterDraw(sk.from); toast(out.result, true);
+    const names = to.map((n) => (members().find((m) => m.name === n) || { displayName: n }).displayName);
+    S.skNew = { fid: S.fid, name: sk.skill.name, members: to, says: names.length === 1 ? names[0] + ' has it from its next start; a copy at work finishes without it.'
+      : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ' have it from their next start; a copy at work finishes without it.' };
+    S.revealNext = 'skill-row-' + sk.skill.name; // once the list has it
+    loadFactory(); render();
   } catch (e) { sk.busy = ''; sk.error = e.message; focusAfterDraw('sk-cancel'); }
 }
 async function removeSkill(mem, name) {
-  try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/skills/' + encodeURIComponent(name)); toast(name + ' is removed from ' + mem.displayName + '. It goes at its next start.', true); loadFactory(); }
-  catch (e) { toast(e.message); }
+  const k = S.fid + '/' + mem.name + '/' + name;
+  S.skGone = Object.assign({}, S.skGone, { [k]: true }); // shows once the list has lost it
+  if (S.skNew && S.skNew.name === name) S.skNew.members = S.skNew.members.filter((m) => m !== mem.name);
+  try {
+    await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/skills/' + encodeURIComponent(name));
+    S.focusNext = 'skill-undo-' + name;
+    loadFactory(); render();
+  } catch (e) { toast(e.message); }
+}
+async function undoSkill(mem, name) {
+  try {
+    await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/skills/' + encodeURIComponent(name) + '/undo');
+    S.revealNext = 'skill-row-' + name;
+    loadFactory(); render();
+  } catch (e) { toast(e.message); }
 }
 function viewSkill() {
   const sk = S.sk, s = sk.skill, mem = members().find((m) => m.name === sk.member) || { name: sk.member, displayName: sk.member };
@@ -3636,16 +3648,39 @@ function viewSkill() {
   const btn = (id, label, run, off) => h('button', { class: 'hv', type: 'button', id, disabled: !!off, onclick: run, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, label);
   const main = (id, label, run, off) => h('button', { class: 'pri', type: 'button', id, disabled: !!off, onclick: run, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, label);
   const wait = (t) => h('p', { role: 'status', style: 'margin: 0; font-size: 13px; color: #C3CCDA' }, t);
+  const field = 'box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55';
+  const typed = (ev) => { sk.text = ev.target.value; sk.error = ''; sk.choices = null; render(); };
+  // Text of several lines does not fit the one line: a command broken with \
+  // is joined, anything else is taken for a SKILL.md.
+  const pasted = (ev) => {
+    const t = ((ev.clipboardData && ev.clipboardData.getData('text')) || '').trim();
+    if (!t.includes('\n')) return;
+    ev.preventDefault();
+    const one = t.replace(/\\\r?\n\s*/g, ' ');
+    sk.area = one.includes('\n'); sk.text = sk.area ? t : one; sk.error = ''; sk.choices = null;
+    ev.target.value = sk.text;
+    render();
+  };
   const paste = () => [
-    h('label', { for: 'sk-text', style: 'font-weight: 500' }, 'Paste an address, or the text of a SKILL.md'),
-    h('textarea', { id: 'sk-text', rows: '5', value: sk.text, spellcheck: 'false', disabled: !!sk.busy, 'aria-describedby': 'sk-help',
-      oninput: (ev) => { sk.text = ev.target.value; sk.error = ''; sk.choices = null; render(); },
-      onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !/^\s*---|\n/.test(sk.text)) { ev.preventDefault(); lookSkill(); } },
-      placeholder: 'www.skills.sh/owner/repo/skill', style: 'box-sizing: border-box; width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }),
-    h('span', { id: 'sk-help', style: SET_HELP }, 'An address is a skills.sh page, owner/repo/skill, or a GitHub link to a skill\'s folder or its SKILL.md. You see all of it before anything is added.'),
-    sk.choices ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, h('span', { style: 'font-weight: 500' }, 'This repository has ' + sk.choices.length + ' skills. Pick one:'),
-      sk.choices.map((c, i) => h('button', { class: 'hv sk-pick', type: 'button', id: 'sk-pick-' + i, disabled: !!sk.busy, onclick: () => lookSkill({ path: c.path }), style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left' },
-        h('span', { class: 'mono', style: 'font-size: 13px; overflow-wrap: anywhere' }, c.name), h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, c.path)))) : null];
+    h('label', { for: 'sk-text', style: 'font-weight: 500' }, sk.area ? 'The text of a SKILL.md' : 'Address or command'),
+    sk.area
+      ? h('textarea', { id: 'sk-text', rows: '10', value: sk.text, spellcheck: 'false', disabled: !!sk.busy, 'aria-describedby': 'sk-help', oninput: typed, placeholder: '---', style: field + '; resize: vertical' })
+      : h('input', { id: 'sk-text', type: 'text', value: sk.text, autocomplete: 'off', spellcheck: 'false', disabled: !!sk.busy, 'aria-describedby': 'sk-help', oninput: typed, onpaste: pasted,
+        onkeydown: (ev) => { if (ev.key === 'Enter' && !sk.choices) { ev.preventDefault(); lookSkill(); } }, placeholder: 'www.skills.sh/owner/repo/skill', style: field }),
+    h('span', { id: 'sk-help', style: SET_HELP }, sk.area ? 'It starts with a block between two --- lines that gives its name and description. You see all of it before anything is added.'
+      : 'A skills.sh page or the npx skills add command it shows, owner/repo/skill, or a GitHub link. rig-roll never runs the command. You see all of it before anything is added.'),
+    h('button', { type: 'button', id: 'sk-mode', disabled: !!sk.busy, onclick: () => { sk.area = !sk.area; if (!sk.area && sk.text.includes('\n')) sk.text = ''; sk.error = ''; focusAfterDraw('sk-text'); }, style: 'align-self: flex-start; padding: 4px 0; border: none; background: transparent; font-size: 13px; color: #7DB7FF; text-decoration: underline' }, sk.area ? 'Paste an address instead' : 'Paste a SKILL.md\'s text instead')];
+  const picks = () => {
+    const q = sk.filter.trim().toLowerCase(), all = sk.choices;
+    const found = all.map((c, i) => [c, i]).filter((x) => (x[0].name + ' ' + (x[0].description || '')).toLowerCase().includes(q));
+    return [h('span', { style: 'font-weight: 500; overflow-wrap: anywhere' }, sk.repo + ' has ' + all.length + ' skills. Pick one:'),
+      all.length > 7 ? h('input', { id: 'sk-filter', type: 'search', value: sk.filter, autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Narrow the list', placeholder: 'Narrow by name or by what it does', oninput: (ev) => { sk.filter = ev.target.value; render(); }, style: field }) : null,
+      found.length ? null : h('span', { role: 'status', style: SET_HELP }, 'No skill matches.'),
+      found.map(([c, i]) => h('button', { class: 'hv sk-pick', type: 'button', id: 'sk-pick-' + i, disabled: !!sk.busy, onclick: () => lookSkill({ path: c.path }), style: 'display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left' },
+        h('span', { class: 'mono', style: 'font-size: 13px; font-weight: 600; overflow-wrap: anywhere' }, c.name),
+        c.description ? h('span', { class: 'sk-about', style: 'font-size: 13px; color: #C3CCDA' }, c.description) : null,
+        all.some((o) => o !== c && o.name === c.name) ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, c.path) : null))];
+  };
   const look = () => [
     h('p', { style: 'margin: 0; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, s.description),
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622; font-size: 13px' },
@@ -3659,19 +3694,21 @@ function viewSkill() {
     s.files.map((f) => h('div', { class: 'sk-file', style: 'display: flex; flex-direction: column; gap: 6px' },
       h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, f.path + (f.binary ? ' · ' + f.size + ' bytes · not text, so it is not shown' : '')),
       f.binary ? null : h('pre', { class: 'mono', tabindex: '0', 'aria-label': f.path, style: 'margin: 0; padding: 10px 12px; max-height: 340px; overflow-y: auto; border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17; font-size: 12px; line-height: 1.55; color: #D5DCE8; white-space: pre-wrap; overflow-wrap: anywhere' }, f.text)))];
-  const give = [mem].concat(others.filter((m) => sk.ticks[m.name])).map((m) => m.displayName).join(', ');
+  const give = [mem].concat(others.filter((m) => sk.ticks[m.name])).map((m) => m.displayName);
+  const several = !s && !!sk.choices;
+  const back = () => { if (s) sk.skill = null; else { sk.choices = null; sk.picked = ''; } sk.error = ''; focusAfterDraw(skillFocus(sk)); };
   return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: hidden' },
-    h('div', { id: 'sk-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sk-title', style: 'width: 100%; max-width: 720px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
+    // A long list keeps the window's height while it is narrowed.
+    h('div', { id: 'sk-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sk-title', style: 'width: 100%; max-width: 720px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' + (several && sk.choices.length > 7 ? '; height: 100%' : '') },
       h('h2', { id: 'sk-title', tabindex: '-1', style: 'flex: none; margin: 0; padding: 18px 24px 14px; border-bottom: 1px solid #232C3D; font-size: 20px; font-weight: 600; outline: none; overflow-wrap: anywhere' }, s ? s.name : sk.card ? 'The skill the Lead proposes' : 'Add a skill to ' + mem.displayName),
-      h('div', { id: 'sk-body', style: 'flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px' }, s ? look() : sk.card ? null : paste(),
-        sk.busy === 'look' ? wait('Fetching the skill. This can take a minute.') : null),
+      h('div', { id: 'sk-body', style: 'flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px' }, s ? look() : sk.card ? null : several ? picks() : paste()),
       h('div', { style: 'flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 24px; border-top: 1px solid #232C3D' },
-        sk.error ? h('p', { id: 'sk-error', role: 'alert', style: 'margin: 0; max-height: 30vh; overflow-y: auto; font-size: 13px; line-height: 1.5; color: #FCA5A5; overflow-wrap: anywhere' }, sk.error) : null,
-        sk.busy === 'add' ? wait('Adding the skill…') : null,
+        sk.error ? h('p', { id: 'sk-error', role: 'alert', style: 'margin: 0; max-height: 30vh; overflow-y: auto; font-size: 13px; line-height: 1.5; color: #FCA5A5; overflow-wrap: anywhere' }, sk.error.replace(/--(?=\w)/g, '\u2011\u2011')) : null, // --skill stays on one line
+        sk.busy === 'look' ? wait('Fetching the skill. This can take a minute.') : sk.busy === 'add' ? wait('Adding the skill…') : null,
         h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
-          s && !sk.card ? btn('sk-back', 'Back', () => { sk.skill = null; sk.error = ''; focusAfterDraw('sk-text'); }, sk.busy) : null,
+          !sk.card && (s || several) ? btn('sk-back', 'Back', back, sk.busy) : null,
           btn('sk-cancel', sk.card ? 'Close' : 'Cancel', closeSkill, sk.busy === 'add'),
-          sk.card ? null : s ? main('sk-add', 'Add to ' + give, addSkill, sk.busy) : main('sk-look', 'Look at it', () => lookSkill(), sk.busy || !sk.text.trim())))));
+          sk.card || several ? null : s ? main('sk-add', 'Add to ' + (give.length > 2 ? give.length + ' members' : give.join(', ')), addSkill, sk.busy) : main('sk-look', 'Look at it', () => lookSkill(), sk.busy || !sk.text.trim())))));
 }
 // setMembers is Settings → Members: one row per member with its model, its
 // thinking level and how many copies it runs. A row opens one editor under
@@ -3969,69 +4006,6 @@ function stageForm(f) {
     }, style: 'align-self: flex-start; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add stage'));
 }
 function dur(s) { s = Math.round(s || 0); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm'; }
-// stat is one tile: a name and a figure.
-function stat(k, v) {
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 120px' },
-    h('span', { style: 'font-size: 12px; color: #9AA6BA' }, k), h('span', { class: 'mono', style: 'font-size: 16px; font-weight: 600' }, v));
-}
-// Results come 20 at a time, newest first; the tiles count every task.
-function loadResults(limit) {
-  if (S.resultsLoading) return;
-  S.resultsLoading = true; S.resultsFailed = false;
-  const fid = S.fid;
-  api('GET', '/api/f/' + encodeURIComponent(fid) + '/results?limit=' + limit).then((p) => { S.results = { fid, limit, rows: p.rows || [], total: p.total || 0, totals: p.totals || {} }; S.resultsLoading = false; render(); }, (e) => { S.resultsLoading = false; S.resultsFailed = true; toast(e.message); render(); });
-}
-function moreLabel(left) { return left > 20 ? 'Show 20 more (' + left + ' left)' : 'Show the last ' + left; }
-// resCols is how many columns of Results show at this width (.rs-crit and
-// .rs-opt hide the others): an opened row that spans more would add empty
-// ones and squeeze the title.
-function resCols() { return matchMedia('(max-width: 760px)').matches ? 4 : matchMedia('(max-width: 1040px)').matches ? 6 : 8; }
-['(max-width: 760px)', '(max-width: 1040px)'].forEach((q) => matchMedia(q).addEventListener('change', () => render()));
-function setResults() {
-  const R = S.results;
-  // A failed load waits for the owner to try again, so a hub that keeps
-  // failing is not asked on every draw.
-  if ((!R || R.fid !== S.fid) && S.resultsFailed) return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-    h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Could not load results.'),
-    h('button', { class: 'hv', onclick: () => loadResults(20), style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Try again'));
-  if (!R || R.fid !== S.fid) { loadResults(20); return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…'); }
-  const rows = R.rows || [], T = R.totals || {}, n = T.tasks || 0;
-  if (!rows.length) return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'No task has ended yet. Each one that ends leaves a line here.');
-  // The header row stays at the top of the scrolling content.
-  const th = (t, w, cls, corner) => h('th', { class: cls || null, style: 'position: sticky; top: 0; z-index: var(--z-stick); width: ' + (w || 'auto') + '; text-align: left; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #9AA6BA; background: #101622; box-shadow: inset 0 -1px 0 #232C3D; white-space: nowrap' + (corner ? '; border-top-' + corner + '-radius: 9px' : '') }, t);
-  const td = (v, cls) => h('td', { class: 'mono ellip' + (cls ? ' ' + cls : ''), style: 'padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #232C3D' }, v);
-  const chk = (c) => h('span', { style: 'color: ' + (c === 'passed' ? '#4ADE80' : c === 'failed' ? '#F87171' : '#9AA6BA') }, c);
-  const open = S.resOpen || (S.resOpen = {});
-  const left = (R.total || 0) - rows.length;
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-    h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
-      stat('Tasks', String(n)), stat('Merged', (T.merged || 0) + ' of ' + n),
-      stat('Check passed', T.checked ? (T.passed || 0) + ' of ' + T.checked : 'no check'),
-      stat('Average time', dur(n ? T.seconds / n : 0)), stat('Average cost', money(n ? T.cost / n : 0)), stat('Total cost', money(T.cost))),
-    h('div', { style: 'border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
-      h('table', { style: 'width: 100%; table-layout: fixed; border-collapse: collapse' },
-        h('thead', null, h('tr', null, th('Task', 'auto', null, 'left'), th('Route', '46px', 'rs-opt'), th('Time', '56px', 'rs-opt'), th('Cost', '52px'), th('Check', '46px'), th('Criteria met', '72px', 'rs-crit'), th('Sent back', '58px', 'rs-crit'), th('Merged', '48px', null, 'right'))),
-        h('tbody', null, rows.map((r) => {
-          const x = r.result || {}, on = !!open[r.id];
-          const line = h('tr', { class: 'hv', onclick: () => { open[r.id] = !open[r.id]; render(); }, style: 'cursor: pointer' + (on ? '; background: #161D2B' : '') },
-            h('td', { style: 'padding: 0; border-bottom: 1px solid #232C3D; min-width: 0' },
-              h('button', { 'aria-expanded': String(on), title: r.title, style: 'display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 10px; border: none; background: transparent; text-align: left; font-size: 13px' },
-                icon(on ? I.down : I.chev, 12, { stroke: '#9AA6BA', style: 'flex: 0 0 auto' }),
-                h('span', { class: 'mono', style: 'flex: 0 0 auto; font-size: 12px; color: #9AA6BA' }, r.id),
-                h('span', { class: 'ellip', style: 'min-width: 0' }, r.title))),
-            td(x.route || 'full', 'rs-opt'), td(dur(x.seconds), 'rs-opt'), td(money(x.cost)), td(chk(x.check)), td(x.criteria || '', 'rs-crit'), td(x.sentBack === undefined ? '' : String(x.sentBack), 'rs-crit'), td(x.merged ? 'yes' : 'no'));
-          if (!on) return line;
-          const st = x.stages || [];
-          return [line, h('tr', null, h('td', { colspan: String(resCols()), style: 'padding: 8px 10px 12px 30px; border-bottom: 1px solid #232C3D; background: #0E131D' },
-            h('div', { style: 'display: flex; flex-direction: column; gap: 4px; font-size: 13px' },
-              h('span', { style: 'color: #D5DCE8; overflow-wrap: anywhere' }, r.title),
-              // The two columns a narrow window hides.
-              x.sentBack === undefined ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, (x.criteria ? 'Criteria met ' + x.criteria + ' · ' : '') + 'Sent back ' + x.sentBack),
-              st.length ? st.map((s) => h('span', { class: 'mono', style: 'font-size: 12px; color: #C3CCDA; overflow-wrap: anywhere' }, s.stage + ' · ' + s.member + ' · ' + shortModel(s.model) + ' · ' + dur(s.seconds)))
-                : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'No stages were recorded.'))))];
-        })))),
-    left > 0 ? h('button', { class: 'hv', disabled: !!S.resultsLoading, onclick: () => loadResults(rows.length + 20), style: 'align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, S.resultsLoading ? 'Loading…' : moreLabel(left)) : null);
-}
 // ---------- the Analytics page ----------
 // What the team used, over the whole width: the team's figures, or one
 // seat's conversations and what each request held (spec
@@ -4751,81 +4725,6 @@ function anSeat() {
   }
   return h('div', { class: 'an-seat' }, anConvs(L.list), h('div', { style: 'min-width: 0; display: flex; flex-direction: column; gap: 14px' }, main));
 }
-// ---------- the decisions log ----------
-// The team's decisions and findings, newest first, 20 at a time; the search
-// runs on the server, and an answer to an older search is dropped. Entry
-// text goes in as text.
-function loadLog(limit) {
-  const fid = S.fid, q = S.logQ || '';
-  const seq = S.logSeq = (S.logSeq || 0) + 1;
-  S.logLoading = true; S.logFailed = false;
-  return api('GET', '/api/f/' + encodeURIComponent(fid) + '/log?limit=' + limit + '&q=' + encodeURIComponent(q)).then((p) => {
-    if (seq !== S.logSeq) return;
-    S.log = { fid, q, entries: p.entries || [], total: p.total || 0, all: p.all || 0 }; S.logLoading = false; render();
-  }, (e) => { if (seq !== S.logSeq) return; S.logLoading = false; S.logFailed = true; toast(e.message); render(); });
-}
-function logSearch(q) { S.logQ = q; return loadLog(20); }
-function logDay(at) { return String(at || '').slice(0, 10); }
-async function addLog() {
-  const a = S.logAdd || {};
-  try {
-    const e = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/log', { kind: a.kind || 'decision', title: (a.title || '').trim(), why: (a.why || '').trim(), task: (a.task || '').trim(), replaces: (a.replaces || '').trim() });
-    S.logAdd = null; S.saved = 'Added ' + e.id + '.'; soon('saved', () => { S.saved = ''; render(); }, 2500);
-    S.logQ = ''; loadLog(20);
-  } catch (e) { toast(e.message); }
-}
-function logForm() {
-  const a = S.logAdd, inp = 'width: 100%; box-sizing: border-box; height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17';
-  const lab = (id, t) => h('label', { for: id, style: 'font-size: 12px; color: #9AA6BA' }, t);
-  return card(
-    h('div', { style: 'display: flex; gap: 10px; flex-wrap: wrap' },
-      h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 0 0 140px' }, lab('log-kind', 'Kind'),
-        h('select', { id: 'log-kind', value: a.kind || 'decision', onchange: (ev) => { a.kind = ev.target.value; }, style: inp },
-          h('option', { value: 'decision', selected: (a.kind || 'decision') === 'decision' }, 'Decision'), h('option', { value: 'finding', selected: a.kind === 'finding' }, 'Finding'))),
-      h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 0 0 110px' }, lab('log-task', 'Task (optional)'),
-        h('input', { id: 'log-task', value: a.task || '', oninput: (ev) => { a.task = ev.target.value; }, placeholder: 'T-12', style: inp })),
-      h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 0 0 130px' }, lab('log-replaces', 'Replaces (optional)'),
-        h('input', { id: 'log-replaces', value: a.replaces || '', oninput: (ev) => { a.replaces = ev.target.value; }, placeholder: 'E-4', style: inp }))),
-    h('div', { style: 'display: flex; flex-direction: column; gap: 4px' }, lab('log-title', 'Title, one line'),
-      h('input', { id: 'log-title', value: a.title || '', maxlength: '160', oninput: (ev) => { a.title = ev.target.value; }, placeholder: 'What was decided or found', style: inp })),
-    h('div', { style: 'display: flex; flex-direction: column; gap: 4px' }, lab('log-why', 'Why: the reason or the evidence'),
-      h('textarea', { id: 'log-why', rows: '4', value: a.why || '', oninput: (ev) => { a.why = ev.target.value; }, style: 'width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; line-height: 1.45' })),
-    h('div', { style: 'display: flex; gap: 8px' },
-      h('button', { class: 'hv', onclick: addLog, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add'),
-      h('button', { class: 'hv', onclick: () => { S.logAdd = null; render(); }, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: #C3CCDA' }, 'Cancel')));
-}
-function logEntry(e) {
-  const old = !!e.replacedBy, tag = (t, c) => h('span', { style: 'flex: none; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid ' + c + '; color: ' + c }, t);
-  const by = e.by === 'import' ? 'from ' + String(e.source || '').replace(/^mx:/, '') : e.by ? 'by ' + e.by : '';
-  return h('div', { class: 'log-entry', style: 'display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; min-width: 0' + (old ? '; opacity: 0.62' : '') },
-    h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #9AA6BA' },
-      h('span', { class: 'mono' }, e.id), tag(e.kind === 'finding' ? 'Finding' : e.kind === 'retro' ? 'Retro' : 'Decision', e.kind === 'finding' ? '#60A5FA' : e.kind === 'retro' ? '#4ADE80' : '#A78BFA'),
-      h('span', { class: 'mono' }, logDay(e.at)), e.task ? h('span', { class: 'mono' }, e.task) : null, by ? h('span', null, by) : null,
-      e.replaces ? h('span', null, 'Replaces ' + e.replaces) : null,
-      old ? tag('Replaced by ' + e.replacedBy, '#F59E0B') : null),
-    h('div', { style: 'font-weight: 600; overflow-wrap: anywhere' + (old ? '; text-decoration: line-through' : '') }, e.title),
-    e.why ? h('div', { style: 'font-size: 13px; color: #C3CCDA; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45' }, e.why) : null);
-}
-function setLog() {
-  const L = S.log;
-  if ((!L || L.fid !== S.fid) && S.logFailed) return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
-    h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Could not load the decisions log.'),
-    h('button', { class: 'hv', onclick: () => loadLog(20), style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, 'Try again'));
-  if (!L || L.fid !== S.fid) { if (!S.logLoading) loadLog(20); return h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Loading…'); }
-  const list = L.entries || [], left = (L.total || 0) - list.length;
-  const count = L.all === 0 ? '' : L.q ? L.total + ' of ' + L.all + ' entries match' : L.all + (L.all === 1 ? ' entry' : ' entries');
-  return h('div', { style: 'display: flex; flex-direction: column; gap: 12px; min-width: 0' },
-    h('div', { style: 'display: flex; gap: 8px; align-items: center' },
-      h('label', { for: 'log-q', class: 'sr' }, 'Search the decisions log'),
-      h('input', { id: 'log-q', type: 'search', value: S.logQ || '', oninput: (ev) => { S.logQ = ev.target.value; soon('logq', () => logSearch(S.logQ), 250); }, placeholder: 'Search: words in the title, the reason or the task', style: 'flex: 1; min-width: 0; height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' }),
-      S.logAdd ? null : h('button', { class: 'hv', onclick: () => { S.logAdd = { kind: 'decision' }; render(); }, style: 'flex: none; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add an entry')),
-    S.logAdd ? logForm() : null,
-    count ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, count) : null,
-    L.all === 0 ? h('p', { style: 'margin: 0; color: #9AA6BA' }, 'Nothing is in the log yet. The Lead writes each decision when it is made and each finding at the end of a task; you can add one too.')
-      : list.length === 0 ? h('p', { style: 'margin: 0; color: #9AA6BA' }, 'No entry matches “' + L.q + '”.')
-      : list.map(logEntry),
-    left > 0 ? h('button', { class: 'hv', disabled: !!S.logLoading, onclick: () => loadLog(list.length + 20), style: 'align-self: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, S.logLoading ? 'Loading…' : moreLabel(left)) : null);
-}
 // ---------- tidy ----------
 // What the next tidy-up removes, what it keeps and why, and Tidy now. Paths,
 // branches and reasons go in as text.
@@ -5191,6 +5090,8 @@ function draw() {
   const setOpen = !!(S.settings && S.view === 'factory');
   document.documentElement.style.overflow = setOpen ? 'hidden' : '';
   if (S.settingsTop) { const sb = document.getElementById('set-body'); if (sb) sb.scrollTop = 0; S.settingsTop = false; }
+  if (S.skTop) { const b = document.getElementById('sk-body'); if (b) b.scrollTop = 0; S.skTop = false; }
+  if (!setOpen) S.skNew = S.skGone = null; // "New" and Undo last while Settings is open
   // A sign that opens a setting brings its field into view, once.
   if (S.revealNext) { const el = document.getElementById(S.revealNext); if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); S.revealNext = ''; } }
   // Change on a seat's chat opens Members on that seat's row, once the

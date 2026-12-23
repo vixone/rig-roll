@@ -279,3 +279,83 @@ func TestRemoveThroughTheRunningServer(t *testing.T) {
 		t.Errorf("an older server: %v", err)
 	}
 }
+
+// log reads the team named, else the one whose project holds the folder,
+// the innermost first, else the only one.
+func TestLogPicksItsTeam(t *testing.T) {
+	root := t.TempDir()
+	at := func(p string) string {
+		dir := filepath.Join(root, p)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	outer := hub.Entry{ID: "outer", Project: at("work")}
+	inner := hub.Entry{ID: "inner", Project: at("work/tool")}
+	both := []hub.Entry{outer, inner}
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(inner.Project, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		es            []hub.Entry
+		id, dir, want string
+		err           string
+	}{
+		{both, "", at("work/tool/src"), "inner", ""},
+		{both, "", link, "inner", ""},
+		{both, "", at("work"), "outer", ""},
+		{both, "", at("work/toolbox"), "outer", ""},
+		{both, "outer", at("work/tool"), "outer", ""},
+		{both, "nobody", at("work"), "", "There is no factory \"nobody\""},
+		{both, "", at("workshop"), "", "This folder has no team"},
+		{both[:1], "", at("workshop"), "outer", ""},
+		{nil, "", root, "", "No factories yet"},
+	} {
+		got, err := logTeam(c.es, c.id, c.dir)
+		if c.err != "" {
+			if err == nil || !strings.Contains(err.Error(), c.err) {
+				t.Errorf("%q in %s: %v, want %q", c.id, c.dir, err, c.err)
+			}
+		} else if err != nil || got.ID != c.want {
+			t.Errorf("%q in %s: %q %v, want %s", c.id, c.dir, got.ID, err, c.want)
+		}
+	}
+}
+
+func TestLogOnTheCommandLine(t *testing.T) {
+	project := removeEnv(t)
+	log := `{"id":"E-1","kind":"decision","at":"2026-12-01T10:00:00Z","title":"Ids are D-n"}
+{"id":"E-2","kind":"decision","at":"2026-12-02T10:00:00Z","title":"Ids are E-n","replaces":"E-1"}
+`
+	if err := os.WriteFile(filepath.Join(project, ".rig-roll", "decisions.jsonl"), []byte(log), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := os.Create(filepath.Join(t.TempDir(), "out"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer out.Close()
+		was := os.Stdout
+		os.Stdout = out
+		err = logCmd(args)
+		os.Stdout = was
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(out.Name())
+		return string(b)
+	}
+	if got := run("IDS", "are"); !strings.HasPrefix(got, "Team (team)\n") || !strings.Contains(got, "Ids are E-n") || strings.Contains(got, "Ids are D-n") {
+		t.Errorf("by words: %s", got)
+	}
+	if got := run("--team", "team", "e-1"); !strings.Contains(got, "Ids are D-n") || !strings.Contains(got, "REPLACED by E-2") {
+		t.Errorf("by id: %s", got)
+	}
+	if err := logCmd([]string{"--words", "x"}); err == nil || !strings.Contains(err.Error(), "Use: rig-roll log") {
+		t.Errorf("a wrong flag: %v", err)
+	}
+}

@@ -26,7 +26,7 @@ func (b *Builder) SetFolder(chat, folder string) (string, error) {
 	if c == nil {
 		return "", errors.New("This dialog is not for a new factory.")
 	}
-	dir, isNew, err := hub.Folder(folder)
+	dir, isNew, err := b.opt.Hub.Folder(folder)
 	if err != nil {
 		return "", err
 	}

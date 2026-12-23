@@ -110,7 +110,7 @@ func TestTheLeadReadsTheFlow(t *testing.T) {
 	if out := e.lead("team_read", map[string]any{}); strings.Contains(out, `"flow"`) {
 		t.Fatalf("team_read all carries flow: %.300s", out)
 	}
-	if c, out := e.call("lead", "team_read", map[string]any{"what": "nothing"}); c == 200 || !strings.Contains(out, "results, flow, usage, actions") {
+	if c, out := e.call("lead", "team_read", map[string]any{"what": "nothing"}); c == 200 || !strings.Contains(out, "settings, flow, usage, actions") {
 		t.Fatalf("unknown what: %d %s", c, out)
 	}
 }
