@@ -72,6 +72,9 @@ Dec 21 at 23:15. **Nothing** in the last column means no code removes it.
 
 ## 2. Lanes for every team (rule 3)
 
+Built in T-153 (build L6), `internal/factory/teamlanes.go` and
+`laneupgrade.go`.
+
 ### 2.1 The lanes a team gets
 
 The frame is fixed: `backlog`, `waiting`, `blocked`, `lead`, `owner`,
@@ -106,7 +109,8 @@ of the team's own:
   hand move to it is refused: "This team has no Lead."
 - `merging` exists when the project is a git repository (`f.git`). Without
   git, every move the table allows into `merging` goes to `done` instead,
-  as `step merge` already ends the run there. A hand move to it is refused:
+  as `step merge` already ends the run there; a run at that step stays in
+  the lane it is in until it has ended. A hand move to it is refused:
   "This project has no git, so nothing is merged."
 
 The lanes this gives, left to right:
@@ -119,8 +123,13 @@ The lanes this gives, left to right:
 | templates/solo | Backlog · Waiting to start · Blocked · Work (Solo) · Waiting on Solo · Waiting on you · Merging and check · Done · Stopped |
 | any team, project without git | as above with no Merging and check |
 
-L1 shows Solo's stage in "Waiting on the Lead" (`laneOfStage` puts a stage
-the foreman works in `lead`). With a lane per stage it gets its own lane;
+The lead lane has the foreman's own name when the foreman works a stage
+itself, as Solo does; in every other team it is "Waiting on the Lead". A lane
+is typed in any case (`task_move`), and a stage called as a frame lane in
+another case counts as the same name.
+
+L1 showed Solo's stage in "Waiting on the Lead" (`laneOfStage` put a stage
+the foreman works in `lead`). With a lane per stage it has its own lane;
 the rule of §9 a that a stage the Lead works itself is not cut still holds,
 because it asks who works the stage, not which lane it is in.
 
@@ -132,7 +141,7 @@ table for every team.
 
 | From | To |
 |---|---|
-| backlog | waiting, blocked, done |
+| backlog | waiting, done |
 | waiting | backlog, blocked, W, lead, owner, stopped |
 | blocked | waiting, owner, stopped |
 | W | W, lead, owner, merging, stopped |
@@ -140,10 +149,11 @@ table for every team.
 | owner | W, lead, merging, waiting, stopped |
 | merging | W, lead, owner, done, stopped |
 | stopped | backlog, waiting, blocked, W, lead, owner, merging, done |
-| done | waiting |
+| done | none: a finished task stays finished (T-100) |
 
 Plus the two rules of §2.1: a missing `lead` drops its row and column; a
-missing `merging` sends its moves to `done`.
+missing `merging` sends its moves to `done`. A lane the team does not have,
+because its stage was taken out of the blueprint, has the row W.
 
 **It gives the same answers as §9's table.** Put W = {planning, building,
 reviewing} and strike the three cells with `backlog`: every row is §9's
@@ -152,7 +162,7 @@ blocked: waiting, owner, stopped; a work lane: the other two, lead, owner,
 merging, stopped; lead: the three, owner, merging, done, stopped; owner:
 the three, lead, merging, waiting, stopped; merging: the three, lead,
 owner, done, stopped; stopped: waiting, blocked, the three, lead, owner,
-merging, done; done: waiting). L1's `laneMoves` in lanes.go is that same
+merging, done; done: none). L1's `laneMoves` in lanes.go is that same
 table. A test expands this table with L1's three names and compares it to
 `laneMoves` (build L6).
 
@@ -198,12 +208,19 @@ upgrade (§3.2), for each task:
    order, whose role has the kind L1 mapped to that lane (spec and triage
    to planning, review and verify to reviewing, the rest to building);
    else `owner` with "Moved to the team's own lanes; its stage is gone."
+   A task that takes another stage's lane gets that stage as its
+   `Run.Stage`; one that goes to `owner` goes on at the `route` step, and the
+   watchdog asks the owner with a card that gives this reason.
+   Two more cases, for the lanes of §2.1: a stage the foreman was working
+   (Solo) goes from `lead` to its own lane, and a task in `merging` of a
+   project without git goes to `lead`.
 2. `LanePrev` of a stopped task is mapped the same way.
 3. The rename is written as one line in the moves log (from `building` to
    `build`, who rig-roll, why "Lanes are named by the stages now") and does
    **not** raise `Gen`: nothing is in flight while a team opens, and a
    card stamped with the old `Gen` must still be answerable.
-4. Old lines in the moves logs keep the old names; they are history.
+4. Old lines in the moves logs keep the old names; they are history. The
+   Flow page and the retro read them as the first stage of that kind.
 
 ### 2.5 A small task that skips stages
 
@@ -481,7 +498,7 @@ end), each card with its team. It reads the hub's own list and events.
 | **T-99** (already filed) | The board on L1's lanes: list fields, the hand move route, Tasks \| Board \| Chat, cards, menu, chat panel, the mock copied. | L1 | As filed in T-99. |
 | **F1** Store | Format number, backup and one-time upgrade (§3.2); damaged files to items/damaged/ with a card; hub.lock (§3.6); logs per month: moves, tidy, agents (§3.4, I19). | L1 | Upgrade from a copy of today's .rig-roll keeps every task; a crash midway (killed between files) upgrades on the next start; a newer format refuses to open and writes nothing; a damaged file is moved and carded; a second hub on the folder is refused; moves.log split by month. |
 | **L2** One source | Built in T-138 (hub design §4.3, §4.6; the Lead's first turns on a new task keep their slot). As the lanes spec: every list reads `Lane`; `Queue`/`Active`/`f.lines`/`f.merges` are views; `drive` frees its slot in lead/owner; Continue on any stopped task. Plus `Item.Rank` for the line's order (§3.3), `Lane` written first and `Paused`/`State` derived (rule 2 turned round). Format 3. | F1 | As the lanes spec; T-38's reorder tests pass on `Rank`; state.json has no `queue`/`active` after the upgrade. |
-| **L6** Lanes per stage | §2: lane per stage, kinds, the table of §2.2, missing lead/merge, the carry-over of §2.4 (format 4), Solo's stage in its own lane. The board needs no change. | L2 | The table expanded with planning/building/reviewing equals L1's `laneMoves`; **L1's random invariants test runs once per template** (factory/, starter, debug, solo) and once with no git; lanes listed per team as in §2.1; carry-over of each old name, of `LanePrev`, of a gone stage; the rename keeps `Gen`; a hand move to `lead` on a team with no Lead is refused. |
+| **L6** Lanes per stage | Built in T-153. §2: lane per stage, kinds, the table of §2.2, missing lead/merge, the carry-over of §2.4 (format 4), Solo's stage in its own lane. The board folds the lanes the server marks. | L2 | The table expanded with planning/building/reviewing equals L1's `laneMoves`; **L1's random invariants test runs once per template** (factory/, starter, debug, solo) and once with no git; lanes listed per team as in §2.1; carry-over of each old name, of `LanePrev`, of a gone stage; the rename keeps `Gen`; a hand move to `lead` on a team with no Lead is refused. |
 | **L7** Backlog | §2.3: the lane, `task_create` lane, link "Into", the new-task box, task_list's line, not counted as open. | L6 | A backlog task never starts by itself; it does not take a slot; `task_create` files into it; a link lands there; only the owner or the Lead moves it out. |
 | **L3** Watchdog per lane | The lanes spec's L3, with proofs by kind; the busy-copy check both ways (S1, I22). | L6 | One per kind: remove the proof, see the repair, then the card; a busy copy on a moved task is released. |
 | **L4** Needs | As the lanes spec; S9's note rides on the next turn. | L2 | As the lanes spec; S9 told once. |
@@ -525,13 +542,13 @@ Once every build is in, these saved fields and this code can be deleted:
   `Run.Paused` and `Item.State` as stores (L2; derived for old readers,
   then dropped); `MemberState.SessionID`, `Handover`, `Fresh`, `Work`
   (old fields, read once); moves.log as one file (F1); L1's three lane
-  names (L6).
+  names (L6, gone).
 - Computed copies of the place: `Item.Stuck`, `Item.Active`, place.go's
   `TaskPlace` and `places()` (a reader of `Lane` instead), `f.lines` and
   `f.merges` as stores (views), `mergeAhead`'s scan of cards.
 - Code: stuck.go `sweepStuck`, `stuckOf`, `notInLine` (the watchdog and
   the lists cover them); `laneNow` and `track` (L2: the lane is written
-  first); `laneOfStage` and `workLanes` (L6); `resumeRuns` putting tasks
+  first); `laneOfStage` and `workLanes` (L6, gone); `resumeRuns` putting tasks
   back by number (seated from lanes); `dropOrphanTurns`' orphan test (the
   lane check, lanes spec §6); work.go `tidyWork` and `ended` (T1);
   `waitingToStart` reading `Summary`; `Queue`/`Active` in `QueueList`.

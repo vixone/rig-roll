@@ -982,7 +982,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		f.logMove(MoveLine{Task: it.ID, From: it.Lane, To: it.Lane, Who: "rig-roll", Gen: it.Gen,
 			Why: fmt.Sprintf("Dropped a late answer to %s: it belongs to count %d, and %s has moved since (now %d).", d.ID, d.Gen, it.ID, it.Gen)})
 		f.mu.Unlock()
-		return fmt.Errorf("%s moved since %s was asked, so the answer was dropped. It is in %s now.", it.ID, d.ID, LaneName(it.Lane))
+		return fmt.Errorf("%s moved since %s was asked, so the answer was dropped. It is in %s now.", it.ID, d.ID, f.laneName(it.Lane))
 	}
 	if by == "lead" {
 		if err := f.leadMayAnswer(d, answer, any); err != nil {

@@ -396,6 +396,7 @@ func Open(opt Options) (_ *Factory, err error) {
 		return nil, err
 	}
 	f.def = def
+	f.git = worktree.IsRepo(opt.Project)
 	// Files from a newer rig-roll: nothing is written, not even the lock.
 	if _, err := readFormat(f.dir); err != nil {
 		return nil, err
@@ -408,11 +409,10 @@ func Open(opt Options) (_ *Factory, err error) {
 			f.lock.release(f.dir)
 		}
 	}()
-	if err := (&upgrade{dir: f.dir}).run(); err != nil {
+	if err := (&upgrade{dir: f.dir, def: def, git: f.git}).run(); err != nil {
 		return nil, err
 	}
 	f.leftOut = importLeftOut(f.dir)
-	f.git = worktree.IsRepo(opt.Project)
 	f.work = opt.Project
 	if f.git {
 		f.work = filepath.Join(f.dir, "work")

@@ -65,7 +65,7 @@ func laneRow(t *testing.T, p FlowPage, lane string) FlowLane {
 
 func TestFlowGivesTheLaneTableTilesAndSendBacks(t *testing.T) {
 	moves, tasks := flowDay()
-	p := flowOf(FlowAll, flowAt(t, "2026-12-20T06:00:00Z"), moves, tasks)
+	p := flowOf(testLanes, FlowAll, flowAt(t, "2026-12-20T06:00:00Z"), moves, tasks)
 
 	if len(p.Lanes) != 8 {
 		t.Fatalf("lanes: %d rows, want 8 (no Done or Stopped): %+v", len(p.Lanes), p.Lanes)
@@ -118,7 +118,7 @@ func TestFlowNamesTheTaskSentBackMost(t *testing.T) {
 		mv("2026-12-20T05:10:00Z", "T-2", LaneReviewing, LaneBuilding),
 		mv("2026-12-20T05:20:00Z", "T-2", LaneBuilding, LaneMerging),
 		mv("2026-12-20T05:30:00Z", "T-2", LaneMerging, LaneBuilding))
-	p := flowOf(FlowAll, flowAt(t, "2026-12-20T06:00:00Z"), moves, tasks)
+	p := flowOf(testLanes, FlowAll, flowAt(t, "2026-12-20T06:00:00Z"), moves, tasks)
 	if b := p.SentBack[0]; b.Count != 3 || b.Worst != "T-2" || b.Times != 2 {
 		t.Errorf("review sent back: %+v", b)
 	}
@@ -141,8 +141,8 @@ func TestFlowPeriodsKeepOnlyTheTimeInside(t *testing.T) {
 		flowTask{id: "T-0", lane: LaneDone, ended: "2026-12-01T02:00:00Z", seconds: 7200, cost: 5, merged: true},
 		flowTask{id: "T-4", lane: LaneOwner, laneAt: "2026-12-10T06:00:00Z"})
 
-	all := flowOf(FlowAll, at, moves, tasks)
-	week := flowOf(FlowWeek, at, moves, tasks)
+	all := flowOf(testLanes, FlowAll, at, moves, tasks)
+	week := flowOf(testLanes, FlowWeek, at, moves, tasks)
 	if all.Merged != 2 || week.Merged != 1 || all.MergedEver != 2 || week.MergedEver != 2 {
 		t.Errorf("merged: all %d, 7d %d (ever %d %d)", all.Merged, week.Merged, all.MergedEver, week.MergedEver)
 	}
@@ -178,17 +178,17 @@ func TestFlowPeriodsKeepOnlyTheTimeInside(t *testing.T) {
 	stamp := func(d time.Duration) string { return since.Add(d).UTC().Format(time.RFC3339) }
 	today := []MoveLine{mv(stamp(-time.Hour), "T-5", "old", LaneMerging), mv(stamp(time.Minute), "T-5", LaneMerging, LaneDone)}
 	tt := []flowTask{{id: "T-5", lane: LaneDone, ended: stamp(time.Minute), seconds: 3660, merged: true}}
-	p := flowOf(FlowToday, at, today, tt)
+	p := flowOf(testLanes, FlowToday, at, today, tt)
 	if r := laneRow(t, p, LaneMerging); r.Total != 60 || r.Stays != 1 || r.Median != 3660 || p.Merged != 1 {
 		t.Errorf("today: %+v merged %d", r, p.Merged)
 	}
-	if p := flowOf(FlowToday, at, today, nil); p.Merged != 0 {
+	if p := flowOf(testLanes, FlowToday, at, today, nil); p.Merged != 0 {
 		t.Errorf("no task files: merged %d", p.Merged)
 	}
 }
 
 func TestFlowOfNothingIsEmptyNotBroken(t *testing.T) {
-	p := flowOf(FlowAll, time.Now(), nil, nil)
+	p := flowOf(testLanes, FlowAll, time.Now(), nil, nil)
 	if len(p.Lanes) != 8 || p.Amber != "" || len(p.SentBack) != 2 || p.Longest == nil || p.Seats == nil || p.WorkShare != 0 || p.PerMerged != 0 {
 		t.Fatalf("empty flow: %+v", p)
 	}
@@ -206,7 +206,7 @@ func TestFlowOfNothingIsEmptyNotBroken(t *testing.T) {
 
 func TestFlowReadsTheMovesLogAndTheSeats(t *testing.T) {
 	f := open(t, project(t, linear, "analyst:spec", "builder:implement"))
-	if p := f.Flow("all"); p.Amber != "" || len(p.Lanes) != 8 {
+	if p := f.Flow("all"); p.Amber != "" || len(p.Lanes) != 7 { // linear has two stages
 		t.Fatalf("no moves log: %+v", p)
 	}
 	at := time.Now().UTC().Truncate(time.Second)

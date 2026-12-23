@@ -1965,10 +1965,10 @@ function viewFactory() {
 // task with its lane, why, owner, time in the lane and the lanes a move by
 // hand may take it to (GET .../board). The page keeps no copy of the lanes
 // or of the table of moves: a lane it has never seen is a column like any
-// other. A move goes to POST .../items/{item}/lane with the lane the card
-// showed (seen); a move that would stop a member's stage comes back with
-// stops, and the page asks before it sends it again with sure.
-const BOARD_RAILS = ['backlog', 'done', 'stopped']; // folded at first, as a narrow rail
+// other, and one the server marks fold starts as a narrow rail. A move goes
+// to POST .../items/{item}/lane with the lane the card showed (seen); a move
+// that would stop a member's stage comes back with stops, and the page asks
+// before it sends it again with sure.
 const BOARD_SHOWN = 30; // the cards an opened Done or Stopped draws, newest first
 async function loadBoard() {
   if (!S.fid) return;
@@ -1987,7 +1987,7 @@ function ageText(since, now) {
 // boardColumns puts the cards in the server's lanes, in its order; a card
 // in a lane the list lacks gets a column of its own at the end.
 function boardColumns(b) {
-  const cols = ((b && b.lanes) || []).map((l) => ({ id: l.id, name: l.name || l.id, acts: l.acts || '', late: l.late || 0, cards: [] }));
+  const cols = ((b && b.lanes) || []).map((l) => ({ id: l.id, name: l.name || l.id, acts: l.acts || '', kind: l.kind || '', fold: !!l.fold, late: l.late || 0, cards: [] }));
   const at = {}; cols.forEach((c) => { at[c.id] = c; });
   for (const t of (b && b.tasks) || []) {
     if (!at[t.lane]) { at[t.lane] = { id: t.lane, name: t.lane, acts: '', cards: [] }; cols.push(at[t.lane]); }
@@ -2068,13 +2068,13 @@ function boardCard(c, now, late) {
     amber ? h('p', { class: 'blate' }, ageText(c.since, now) + ', past ' + late + ' min') : null);
 }
 function boardLane(col, now) {
-  const rail = BOARD_RAILS.indexOf(col.id) >= 0, open = !rail || !!S.boardUnfold[col.id];
+  const rail = col.fold, open = !rail || !!S.boardUnfold[col.id];
   const mine = col.id === 'owner' ? 0 : col.cards.filter(boardWaits).length;
   const n = h('span', { class: 'mono', style: 'color: #9AA6BA; font-weight: 400; font-size: 12px' }, String(col.cards.length));
   const fold = () => { S.boardUnfold[col.id] = !S.boardUnfold[col.id]; render(); };
   if (!open) return h('section', { class: 'blane', 'data-lane': col.id, 'aria-label': col.name, style: 'flex: 0 0 44px' },
     h('button', { class: 'bfold', type: 'button', 'aria-expanded': 'false', title: 'Open ' + col.name, onclick: fold }, h('span', null, col.name), n));
-  const shown = rail && col.id !== 'backlog' ? col.cards.slice(0, BOARD_SHOWN) : col.cards;
+  const shown = col.kind === 'end' ? col.cards.slice(0, BOARD_SHOWN) : col.cards;
   const yellow = col.id === 'owner';
   return h('section', { class: 'blane', 'data-lane': col.id, 'aria-label': col.name, style: 'flex: ' + (rail ? '0 0 200px' : '1 1 140px') + '; min-width: ' + (rail ? '200px' : '140px') + '; box-sizing: border-box; padding: 0 4px 8px; min-height: 100%' },
     h('header', { style: yellow ? 'border-bottom-color: rgba(251,191,36,.5)' : null },
@@ -2126,8 +2126,8 @@ function boardAskBox() {
 // stands in their place with the counts of the folded ones, so the board
 // never looks empty while Backlog, Done and Stopped hold tasks.
 function boardLanes(cols, now) {
-  const rails = cols.filter((c) => BOARD_RAILS.indexOf(c.id) >= 0);
-  const open = cols.filter((c) => BOARD_RAILS.indexOf(c.id) < 0);
+  const rails = cols.filter((c) => c.fold);
+  const open = cols.filter((c) => !c.fold);
   if (open.some((c) => c.cards.length)) return cols.map((c) => boardLane(c, now));
   const counts = rails.filter((c) => c.id !== 'backlog' || c.cards.length).map((c) => c.cards.length + ' ' + c.name.toLowerCase()).join(', ');
   const line = 'No task is open.' + (rails.some((c) => c.cards.length) ? ' ' + counts + ': click a folded column to open it.' : '');
@@ -4204,7 +4204,6 @@ function anTeam() {
   const td = (v, cls, right, style) => h('td', { class: 'mono' + (cls ? ' ' + cls : ''), style: 'padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #232C3D; white-space: nowrap; text-align: ' + (right ? 'right' : 'left') + (style ? '; ' + style : '') }, v);
   const box = (title, ...kids) => h('div', { class: 'an-card', style: 'display: flex; flex-direction: column; gap: 8px' }, h('span', { style: 'font-weight: 600' }, title), kids);
   const line = (...kids) => h('div', { style: 'display: flex; align-items: baseline; gap: 10px; font-size: 13px; min-width: 0' }, kids);
-  const backName = { reviewing: 'Review → Building', merging: 'Merging → Building' };
   return h('div', { id: 'flow', style: 'display: flex; flex-direction: column; gap: 14px' },
     S.flowLoading ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Loading…') : null,
     a.read < a.total ? h('span', { id: 'an-reading', role: 'status', style: 'font-size: 13px; color: #FBBF24' }, 'Still reading ' + (a.total - a.read) + ' of ' + a.total + ' conversations. The figures below are of the ones read so far.') : null,
@@ -4231,7 +4230,7 @@ function anTeam() {
         })))),
     h('div', { class: 'an-half' },
       box('Sent back',
-        back.map((b) => line(h('span', { style: 'flex: 1 1 auto; color: #C3CCDA' }, backName[b.from] || b.from), h('span', { class: 'mono', style: 'font-size: 12px' }, String(b.count || 0)),
+        back.map((b) => line(h('span', { style: 'flex: 1 1 auto; color: #C3CCDA' }, (b.fromName || b.from) + ' → ' + (b.toName || b.to)), h('span', { class: 'mono', style: 'font-size: 12px' }, String(b.count || 0)),
           b.worst ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, '(', flowTask(b.worst), ' ×' + b.times + ')') : null)),
         line(h('span', { style: 'flex: 1 1 auto; color: #C3CCDA' }, 'Check failed'), h('span', { class: 'mono', style: 'font-size: 12px' }, String(p.checkFailed || 0)))),
       box(a.day ? 'Standing longest' : 'Standing longest now',

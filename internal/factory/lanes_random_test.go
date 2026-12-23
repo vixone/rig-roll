@@ -8,8 +8,6 @@ import (
 	"sort"
 	"strconv"
 	"testing"
-
-	"rigroll/internal/pirun/pitest"
 )
 
 // The seeded random test of the lanes (§9): hand moves, stage hand-overs,
@@ -37,6 +35,8 @@ type laneSim struct {
 	f      *Factory
 	dir    string
 	rnd    *rand.Rand
+	lanes  []string // the team's
+	next   []string // its stages
 	tasks  []string
 	done   []string // tasks that reached Done: final, so they stay there
 	stages []simStage
@@ -45,7 +45,17 @@ type laneSim struct {
 	lates  int
 }
 
+// The same test for every template, and once for a project without git.
 func TestLanesHoldUnderRandomMoves(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		git  bool
+	}{{"factory", true}, {"starter", true}, {"debug", true}, {"solo", true}, {"starter", false}} {
+		t.Run(fmt.Sprintf("%s, git %v", c.name, c.git), func(t *testing.T) { randomMoves(t, template(t, c.name, c.git)) })
+	}
+}
+
+func randomMoves(t *testing.T, dir string) {
 	steps := 5000
 	if n, err := strconv.Atoi(os.Getenv("LANES_STEPS")); err == nil {
 		steps = n
@@ -54,10 +64,12 @@ func TestLanesHoldUnderRandomMoves(t *testing.T) {
 	if n, err := strconv.ParseInt(os.Getenv("LANES_SEED"), 10, 64); err == nil {
 		seed = n
 	}
-	dir := project(t, reviewed, "analyst:spec", "builder:implement:2:2", "reviewer:review")
-	pitest.Use(t)
 	s := &laneSim{t: t, dir: dir, rnd: rand.New(rand.NewSource(seed))}
 	s.f = heldOpen(t, dir)
+	s.lanes = laneIDs(s.f.lanes())
+	for _, st := range s.f.def.Blueprint.Root.Stages {
+		s.next = append(s.next, st.Name)
+	}
 	for i := 0; i < 6; i++ {
 		s.tasks = append(s.tasks, newTask(s.f, fmt.Sprintf("Random %d", i+1)))
 	}
@@ -81,7 +93,7 @@ func TestLanesHoldUnderRandomMoves(t *testing.T) {
 			}
 		}
 	}
-	for _, l := range Lanes {
+	for _, l := range s.lanes {
 		if !reached[l] {
 			t.Errorf("no task ever moved to %s", l)
 		}
@@ -119,7 +131,7 @@ func (s *laneSim) do(op string) {
 	switch op {
 	case "hand":
 		id := s.any()
-		to := Lanes[s.rnd.Intn(len(Lanes))]
+		to := s.lanes[s.rnd.Intn(len(s.lanes))]
 		o := HandMove{Seen: s.lane(id), Sure: s.rnd.Intn(4) > 0, Need: s.any()}
 		before := snapshot(f)
 		if _, err := f.MoveLaneByOwner(id, to, o); err != nil {
@@ -130,9 +142,9 @@ func (s *laneSim) do(op string) {
 		// the table does not allow: refused, nothing changed.
 		id := s.any()
 		from := s.lane(id)
-		o := HandMove{Seen: Lanes[s.rnd.Intn(len(Lanes))], Need: s.any()}
-		to := Lanes[s.rnd.Intn(len(Lanes))]
-		if o.Seen == from && laneAllowed(from, to) {
+		o := HandMove{Seen: s.lanes[s.rnd.Intn(len(s.lanes))], Need: s.any()}
+		to := s.lanes[s.rnd.Intn(len(s.lanes))]
+		if o.Seen == from && f.laneAllowed(from, to) {
 			o.Seen = "" // still refused: no seen
 		}
 		before := snapshot(f)
@@ -148,7 +160,18 @@ func (s *laneSim) do(op string) {
 		f.mu.Lock()
 		it := f.items[id]
 		if workLane(it.Lane) && it.Run.Step == "work" && f.holder(id) == nil && it.Run.Paused == "" {
-			if st := f.stageOf(it.Run.Stage); st != nil && st.Worker != f.def.Foreman {
+			st := f.stageOf(it.Run.Stage)
+			has := false
+			for _, l := range f.st.LeadQueue {
+				has = has || l.Task == id
+			}
+			if st != nil && st.Worker == f.def.Foreman && !has {
+				// A stage the Lead works itself is one of its turns.
+				l := &LeadTurn{ID: f.nextID("L"), Task: id, Kind: "stage", Prompt: "x", At: now()}
+				f.st.LeadQueue = append(f.st.LeadQueue, l)
+				f.leadWait[l.ID] = make(chan leadResult, 1)
+				s.turns = append(s.turns, simTurn{l.ID, id, it.Gen})
+			} else if st != nil && st.Worker != f.def.Foreman {
 				if m := f.freeCopy(it, f.role(st.Worker)); m != nil {
 					f.busy[m.Copy] = id
 					f.saveItem(it)
@@ -210,11 +233,14 @@ func (s *laneSim) do(op string) {
 		switch {
 		case ch == nil || f.moved(it, tu.gen, "Lead answer"):
 			s.late()
+		case it.Run.Step == "work": // a stage the Lead worked
+			f.advance(it, "gates", it.Run.Stage)
+			f.saveItem(it)
 		case it.Run.Step == "report":
 			f.advance(it, "merge", it.Run.Stage)
 			f.saveItem(it)
 		default:
-			next := []string{"understand", "build", "review", "end"}[s.rnd.Intn(4)]
+			next := append([]string{"end"}, s.next...)[s.rnd.Intn(len(s.next)+1)]
 			f.goTo(it, next)
 			f.saveItem(it)
 		}
@@ -234,7 +260,7 @@ func (s *laneSim) do(op string) {
 		case it.Lane == LaneMerging && it.Run.Step == "merge":
 			f.raise(it, &Decision{Kind: "merge", Question: "Merge?"})
 		case workLane(it.Lane) || it.Lane == LaneLead:
-			f.raise(it, &Decision{Kind: []string{"gate", "route", "limit"}[s.rnd.Intn(3)], Question: "Go on?", Choices: []string{"build"}})
+			f.raise(it, &Decision{Kind: []string{"gate", "route", "limit"}[s.rnd.Intn(3)], Question: "Go on?", Choices: s.next[:1]})
 		}
 		f.mu.Unlock()
 	case "reply":
@@ -257,6 +283,11 @@ func (s *laneSim) do(op string) {
 		id := s.any()
 		f.mu.Lock()
 		it := f.items[id]
+		if !f.git && it.Run.Step == "merge" && f.inLine(it) {
+			// Nothing to merge: the run ends.
+			f.finish(it, it.Ended)
+			f.saveItem(it)
+		}
 		if d := lastKind(it, "merge"); it.Lane == LaneMerging && it.Run.Step == "merge" && d != nil && d.Answer == "yes" && !d.Used {
 			d.Used = true
 			f.finish(it, EndMerged)
@@ -364,7 +395,7 @@ func (s *laneSim) invariants(op string) {
 	// 1. Each task has exactly one lane: a lane, and the one its run means.
 	for _, id := range all {
 		it := f.items[id]
-		if !isLane(it.Lane) {
+		if !f.hasLane(it.Lane) {
 			t.Fatalf("%s: %s has no lane", where, id)
 		}
 		if now := laneSays(f, it); now != it.Lane {
@@ -423,7 +454,7 @@ func (s *laneSim) invariants(op string) {
 		}
 	}
 	for _, l := range f.st.LeadQueue {
-		if it := f.items[l.Task]; it != nil && driven(l.Kind) && it.Lane != LaneLead {
+		if it := f.items[l.Task]; it != nil && driven(l.Kind) && (l.Kind == "stage" && !workLane(it.Lane) || l.Kind != "stage" && it.Lane != LaneLead) {
 			t.Fatalf("%s: Lead turn %s (%s) of %s, which is in %s", where, l.ID, l.Kind, l.Task, it.Lane)
 		}
 	}

@@ -11,8 +11,8 @@ import (
 func boardJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
-	consts := regexp.MustCompile(`(?m)^const (BOARD_RAILS|BOARD_SHOWN|VIEWS) = .*$`).FindAllString(src, -1)
-	if len(consts) != 3 {
+	consts := regexp.MustCompile(`(?m)^const (BOARD_SHOWN|VIEWS) = .*$`).FindAllString(src, -1)
+	if len(consts) != 2 {
 		t.Fatalf("the board's constants: %v", consts)
 	}
 	code := strings.Join(consts, "\n") + "\n"
@@ -44,8 +44,8 @@ async function api(method, path, body) {
   return a || BOARD;
 }
 const BOARD = {
-  lanes: [{ id: 'backlog', name: 'Backlog', acts: 'You or the Lead' }, { id: 'waiting', name: 'Waiting to start', acts: 'rig-roll starts it' }, { id: 'building', name: 'Building', acts: 'The Builder' },
-    { id: 'owner', name: 'Waiting on you', acts: 'You' }, { id: 'done', name: 'Done' }, { id: 'stopped', name: 'Stopped' }],
+  lanes: [{ id: 'backlog', name: 'Backlog', kind: 'park', fold: true, acts: 'You or the Lead' }, { id: 'waiting', name: 'Waiting to start', acts: 'rig-roll starts it' }, { id: 'building', name: 'Building', acts: 'The Builder' },
+    { id: 'owner', name: 'Waiting on you', acts: 'You' }, { id: 'done', name: 'Done', kind: 'end', fold: true }, { id: 'stopped', name: 'Stopped', kind: 'end', fold: true }],
   tasks: [
     { id: 'T-5', title: 'Make the parser <b>fast</b>', lane: 'building', why: 'Moved by you from Waiting to start to Building.', owner: 'Builder-1', ownerRole: 'builder', since: '2026-12-22T10:00:00Z', mayGo: ['planning', 'owner', 'stopped'], forYou: true },
     { id: 'T-6', title: 'Second', lane: 'owner', why: 'Its card D-3 waits on you.', owner: 'You', ownerRole: 'you', since: '2026-12-22T11:55:00Z', mayGo: ['building', 'stopped'], forYou: true },

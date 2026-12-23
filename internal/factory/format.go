@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"rigroll/internal/ofs"
 	"rigroll/internal/store"
 )
 
@@ -22,7 +23,7 @@ import (
 // team with a higher one does not open, and nothing is written.
 
 // FileFormat is the format this rig-roll writes, and the newest it reads.
-const FileFormat = 3
+const FileFormat = 4
 
 // upgradeSteps take a team's files from one format to the next, by the
 // format they start from. Every step can run again over its own half-done
@@ -30,6 +31,7 @@ const FileFormat = 3
 var upgradeSteps = map[int]func(u *upgrade) error{
 	1: (*upgrade).toFormat2,
 	2: (*upgrade).toFormat3,
+	3: (*upgrade).toFormat4, // laneupgrade.go
 }
 
 // formatOf reads only the format number of a saved file.
@@ -137,6 +139,10 @@ func readFormat(dir string) (int, error) {
 // upgrade is one team's files on their way to FileFormat.
 type upgrade struct {
 	dir string
+	// def is the team's definition, and git whether its project has git:
+	// they say which lanes the team has.
+	def *ofs.Factory
+	git bool
 	// at, set by a test, is called before every change to a file.
 	at func(what string)
 	// gone are the fields of state.json no step's format has any more;
@@ -302,12 +308,12 @@ func (u *upgrade) toFormat2() error {
 	if err := u.moveAgentLogs(); err != nil {
 		return err
 	}
-	return u.eachItem(2, func(*Item) map[string]json.RawMessage { return nil })
+	return u.eachItem(2, func(*Item, []byte) (map[string]json.RawMessage, error) { return nil, nil })
 }
 
 // eachItem gives every item file below format n that number, and the fields
-// set returns for it.
-func (u *upgrade) eachItem(n int, set func(it *Item) map[string]json.RawMessage) error {
+// set returns for it, given the task and its file.
+func (u *upgrade) eachItem(n int, set func(it *Item, b []byte) (map[string]json.RawMessage, error)) error {
 	names, err := itemFiles(u.dir)
 	if err != nil {
 		return err
@@ -326,7 +332,11 @@ func (u *upgrade) eachItem(n int, set func(it *Item) map[string]json.RawMessage)
 			continue
 		}
 		u.next("items/" + name)
-		if err := setFields(p, b, n, set(it), nil); err != nil {
+		fields, err := set(it, b)
+		if err != nil {
+			return err
+		}
+		if err := setFields(p, b, n, fields, nil); err != nil {
 			return err
 		}
 	}
@@ -359,11 +369,11 @@ func (u *upgrade) toFormat3() error {
 		}
 	}
 	u.gone = append(u.gone, "queue", "active", "running")
-	return u.eachItem(3, func(it *Item) map[string]json.RawMessage {
+	return u.eachItem(3, func(it *Item, _ []byte) (map[string]json.RawMessage, error) {
 		if ranks[it.ID] == 0 || !isTask(it) || parked(it.Lane) {
-			return nil
+			return nil, nil
 		}
-		return map[string]json.RawMessage{"rank": json.RawMessage(fmt.Sprint(ranks[it.ID]))}
+		return map[string]json.RawMessage{"rank": json.RawMessage(fmt.Sprint(ranks[it.ID]))}, nil
 	})
 }
 
