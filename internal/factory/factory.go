@@ -57,6 +57,10 @@ type Done struct {
 	MergeCommit string
 	// Chain is the factories the work came through before this one.
 	Chain []string
+	// Nothing is why the Lead found nothing to do, and Origin where the task
+	// came from: such work is only told to its sender (design 8.3).
+	Nothing string
+	Origin  *Origin
 }
 
 // Origin is where a task that came in through a link came from.

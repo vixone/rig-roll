@@ -10,6 +10,10 @@ import (
 // onDone passes a task that ended as done along the sending factory's links
 // (design 8.3). It never blocks the task: what goes wrong is said in it.
 func (h *Hub) onDone(from *factory.Factory, d factory.Done) {
+	if d.Nothing != "" {
+		h.tellNothing(from, d)
+		return
+	}
 	chain := append(append([]string(nil), d.Chain...), from.ID)
 	h.mu.Lock()
 	var links []Link
@@ -47,6 +51,18 @@ func (h *Hub) onDone(from *factory.Factory, d factory.Done) {
 		if _, err := from.RaiseLinkCard(d.ID, q, ev, ho); err != nil {
 			from.Note(d.ID, "Could not ask whether to send this to "+toName+": "+err.Error())
 		}
+	}
+}
+
+// tellNothing says in the sending team's task why this team did nothing with
+// its work. Such work goes no further.
+func (h *Hub) tellNothing(from *factory.Factory, d factory.Done) {
+	if d.Origin == nil {
+		return
+	}
+	if sender := h.Factory(d.Origin.Factory); sender != nil {
+		sender.Note(d.Origin.Task, fmt.Sprintf("%s %s had nothing to do: %s", h.nameOf(from.ID, from.Name), d.ID, d.Nothing))
+		h.notify()
 	}
 }
 
@@ -158,7 +174,11 @@ func handoverText(fromName, project string, d factory.Done, prompt string) strin
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, handoverFrame+"\n", fromName, d.ID, d.Title, prompt)
-	fmt.Fprintf(&b, "\nTheir report:\n%s\n", strings.TrimSpace(d.Report))
+	head := "Their report"
+	if d.MergeCommit != "" {
+		head += " (written before the merge; the work is merged now)"
+	}
+	fmt.Fprintf(&b, "\n%s:\n%s\n", head, strings.TrimSpace(d.Report))
 	if project != "" {
 		fmt.Fprintf(&b, "\nTheir project folder: %s\n", project)
 	}

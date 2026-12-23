@@ -40,6 +40,8 @@ type Run struct {
 	// size call (small or normal), empty when it was not asked.
 	Log   []StageRun `json:"log,omitempty"`
 	Route string     `json:"route,omitempty"`
+	// Nothing is the Lead's reason why a linked task needed nothing (nothing.go).
+	Nothing string `json:"nothing,omitempty"`
 	// Asking: the stage's member ended its turn with a question open, so
 	// the stage waits for the answer, which starts its next turn. Told are
 	// the questions whose answers the turn in flight was given (asking.go).
@@ -332,8 +334,13 @@ func (f *Factory) drive(id string) {
 				if done.Report == "(none)" {
 					done.Report = it.Summary
 				}
+				if done.Report = forOthers(done.Report, len(it.Run.Criteria) > 0, done.MergeCommit != ""); done.Report == "" {
+					done.Report = it.Summary
+				}
+				done.Nothing = it.Run.Nothing
 				if it.Origin != nil {
-					done.Chain = append([]string(nil), it.Origin.Chain...)
+					o := *it.Origin
+					done.Origin, done.Chain = &o, append([]string(nil), o.Chain...)
 				}
 			}
 		}
@@ -1023,6 +1030,10 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if err != nil {
 			return false, err
+		}
+		if why := parseNothing(reply); why != "" && nothingOffered(it) {
+			f.endNothing(it, why)
+			return false, nil
 		}
 		if !f.titleFromReply(it, reply) {
 			return false, nil
