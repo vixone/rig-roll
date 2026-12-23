@@ -112,7 +112,7 @@ func TestEditIsRefused(t *testing.T) {
 	}
 	// Not in line.
 	f.mu.Lock()
-	f.shift(f.items["T-4"], LaneBlocked, "test", "out of line")
+	f.shift(f.items["T-4"], LaneOwner, "test", "out of line")
 	f.mu.Unlock()
 	if _, err := f.EditTask("lead", "T-4", "", "x", ""); err == nil || err.Error() != "T-4 is not waiting in line. Its title can still be changed." {
 		t.Fatalf("out of line: %v", err)

@@ -189,6 +189,9 @@ func (f *Factory) queueList() string {
 		b.WriteString("Started, waiting (these go before any task that has not started):")
 		for _, p := range wait {
 			fmt.Fprintf(&b, "\n- %s %q: %s", p.ID, p.Title, p.Text)
+			if n := f.items[p.ID]; f.needsWords(n) != "" && !f.needsMet(n) {
+				b.WriteString(" It " + f.needsWords(n) + ".")
+			}
 		}
 		b.WriteString("\n")
 	}
@@ -197,7 +200,11 @@ func (f *Factory) queueList() string {
 	} else {
 		b.WriteString("In line, not started yet:")
 		for _, p := range line {
-			fmt.Fprintf(&b, "\n%d. %s %q (%s)", p.Line, p.ID, p.Title, "waiting")
+			state := "waiting"
+			if n := f.needsWords(f.items[p.ID]); n != "" {
+				state += "; " + n
+			}
+			fmt.Fprintf(&b, "\n%d. %s %q (%s)", p.Line, p.ID, p.Title, state)
 		}
 	}
 	if l := f.backlogLine(); l != "" {
@@ -233,6 +240,9 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 	if it.Kind == "conversation" {
 		s.LeadWait = f.leadWaitOf(it.ID)
 		s.Stuck = f.stuckOf(it)
+		if it.Lane != LaneDone {
+			s.Needs = f.needsOf(it)
+		}
 	}
 	if inBacklog(it) {
 		s.Phase, s.Place, s.PlaceText = PhaseBacklog, LaneName(LaneBacklog), it.Summary

@@ -266,7 +266,9 @@ func (f *Factory) highestHold(r *Role) (ScaleHold, bool) {
 		if atHighest {
 			h.Log = fmt.Sprintf("Held %s-%d: %d %s at the %s, so new tasks wait in line.", label, len(r.copies)+1, n, plural2(n, "task is", "tasks are"), f.memberName(later.Name))
 		}
-	case !atHighest:
+	case !atHighest, f.st.Config.TasksAtOnce != nil:
+		// The owner's own limit holds them, not this role's highest; the
+		// tasks in line say so.
 		return ScaleHold{}, false
 	default:
 		h.Log = fmt.Sprintf("Held %s-%d: %s, so new tasks wait in line.", label, len(r.copies)+1, f.slotsWhy())

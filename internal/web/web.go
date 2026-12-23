@@ -507,18 +507,22 @@ func (s *Server) itemLane(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]string{"result": out})
 }
 
-// itemEdit is the owner's Edit on a task that waits in line and has not
-// started: a new title and a new text for the whole request.
+// itemEdit is the owner's Edit on a task that waits in line or in Blocked
+// and has not started: a new title, a new text for the whole request and
+// the tasks it needs.
 func (s *Server) itemEdit(w http.ResponseWriter, r *http.Request) {
 	f := s.fac(w, r)
 	if f == nil {
 		return
 	}
-	var in struct{ Title, Text string }
+	var in struct {
+		Title, Text string
+		Needs       *[]string
+	}
 	if !read(w, r, &in) {
 		return
 	}
-	out, err := f.EditTaskByOwner(r.PathValue("item"), in.Title, in.Text)
+	out, err := f.EditTaskByOwnerWith(r.PathValue("item"), factory.TaskEdit{Title: in.Title, Text: in.Text, Needs: in.Needs})
 	if err != nil {
 		fail(w, http.StatusConflict, err)
 		return
