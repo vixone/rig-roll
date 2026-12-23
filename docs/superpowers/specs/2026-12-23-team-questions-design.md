@@ -76,11 +76,27 @@ card. It ends with one of two lines:
     CANNOT ANSWER: <why>
 
 (Not "NO:", which would read as the answer to a yes-or-no question.) A turn
-that ends with neither is asked once more. In a question task the Lead cannot
-use `team_ask` or `ask_owner`: if only the owner can say, it answers CANNOT
-ANSWER and says so, and the asking Lead takes it to the owner. So a team's
-answer is never an owner's Yes passed off as the team's. The asking team's
-folder is read only there, as for any linked work (T-190).
+that ends with neither is asked once more. The asking team's folder is read
+only there, as for any linked work (T-190). A link's Into setting does not
+apply: nothing waits in their line, so a question is answered over a Backlog
+link too.
+
+**The question turn can only read.** Its text comes from another team, so
+rig-roll enforces this; it is not left to the Lead.
+
+- Allowed: `read`, `grep`, `find`, `ls`, `log_search`, `team_read`,
+  `task_list`, `note_list`, `note_search`.
+- Every other tool is refused: the shell, editing, the web and browser,
+  messages, filing or changing tasks, answering cards, settings, links, notes
+  to keep, `team_ask` and `ask_owner`. The hook T-190 adds does the refusing,
+  widened to every tool for this one turn.
+- Nothing is steered into the turn. The owner's messages wait for its end.
+- It can still read any file the Lead can read, and the asking team sees what
+  the answer quotes.
+
+If only the owner can say, the Lead answers CANNOT ANSWER and says so, and the
+asking Lead takes it to the owner. So a team's answer is never an owner's Yes
+passed off as the team's.
 
 **A request** opens a normal linked task, with their gates, their check and
 their merge card. When it ends, rig-roll sends their report back:
@@ -150,8 +166,14 @@ and `team_ask`, and no team's answer is reported that did not come from it.
 **The rule to add.** When work that came over a link ends merged (in a team
 without git: done, and not "nothing to do"), and there is a link back to the
 team that sent it, that team gets it once, as a **follow-up**, with that
-link's prompt and its Ask me first switch. Only the direct sender; no link
-back means nothing is sent.
+link's prompt, its Ask me first switch and its Into setting (over a link set
+to Backlog it is kept there and starts nothing). Only the direct sender; no
+link back means nothing is sent.
+
+**What a follow-up carries.** The chain of the task it comes from, plus that
+team. Shop docs passes work to Shop API (chain: docs); the follow-up back
+carries docs, API. Its finished work goes along the team's other links like
+any finished work, except to a team in its chain, and never as a follow-up.
 
 **The rule that stops a loop: a reply is never replied to.**
 
@@ -161,14 +183,24 @@ back means nothing is sent.
   usual. A question task passes nothing on.
 - The rule of today stays: finished work is never passed to a team it has
   already been through (the chain).
-- A request never goes to a team already in the chain. A question may: it
-  builds nothing and cannot ask on.
-- A question task cannot ask at all.
-- A task can ask or request at most 3 times.
+- A request never goes to a team already in the chain. A question may: its
+  turn only reads.
+- A task the Lead files keeps the chain. This covers a task filed during a
+  turn about linked, request or follow-up work, or naming such a task in
+  `about`. It may send a follow-up only if the first task may. It never sends
+  a report back; only the request task does. (Today such a task starts with no
+  chain, so plain links can already send it back to where the work came from.)
+- A task and the tasks filed from it can ask or request at most 3 times
+  together.
 
-So every chain of work ends: each time work is passed on it reaches a team
-new to the chain, and each such step brings at most one follow-up back. The
-daily limit still caps the money.
+So work cannot go round between teams: each time it is passed on it reaches a
+team new to the chain, and a task brings at most one follow-up back. How many
+tasks a Lead files in its own team stays its own matter, as today, and the
+daily limit caps the money.
+
+Known limit: a task filed from a chat about no task has no chain, and linked
+work written into a task that already exists does not change that task's
+chain.
 
 A follow-up that needs nothing costs one Lead turn and ends there (T-189).
 
@@ -225,6 +257,9 @@ Estimates, not measured.
 
 Basis:
 
+- The tool's 250 tokens: about 1,000 characters of name, description and five
+  fields, at about 4 characters a token. `ask_owner` and `task_create` are
+  about 800 and 1,200 characters today.
 - A merged task costs 5.72 USD on this team, 2.19 of it the Lead (E-126).
 - A short Lead turn with no tool call cost 0.05 USD (E-141). A turn that
   reads files costs more, hence the range.
@@ -248,17 +283,17 @@ on a Lead to remember to tell them.
 
 ## 12. Build, in parts
 
-Each can be one task. Part 1 goes first; 2 to 4 change the same hand-over code
-(`internal/hub/handover.go`), so run them one after another, after T-189 and
-T-190 are merged.
+Each can be one task, after T-189 and T-190 are merged. Part 1 goes first; 2
+to 4 change the same hand-over code (`internal/hub/handover.go`), so run them
+one after another.
 
 1. **Question and answer:** `team_ask` (question), its row in the Lead's
-   actions table, the Ask me first card, the wait, the question task, and the
-   marking of section 6. The saved files change, so the file format goes up.
-2. **When it does not go well:** section 7, passing a member's card, and
-   ending a task that only asked.
+   actions table, the Ask me first card, the wait, the read-only question turn,
+   ending a task that only asked, and the marking of section 6. The saved files
+   change, so the file format goes up.
+2. **When it does not go well:** section 7 and passing a member's card.
 3. **Requests:** `team_ask` (request), the reply, releasing the copy, the
-   chain rule and the cap.
+   chain rule (filed tasks too) and the cap.
 4. **Follow-up:** section 8.
 
 Each part updates section 8.3 and the README for what it builds.
@@ -268,19 +303,22 @@ Each part updates section 8.3 and the README for what it builds.
 - "It is one-way" holds for finished work and links; answers, reports and one
   follow-up travel back.
 - "A handover … is not delivered to a factory already in that chain" gains the
-  follow-up to the direct sender.
+  follow-up to the direct sender, and tasks filed from linked work keep the
+  chain.
 - New: `team_ask`, question tasks, the replies and the rules of sections 5 to
   8. A link itself stores nothing new.
 - T-189: its "nothing to do" also ends a request (as No) and a follow-up; a
   request's reply has to be sent before it stops the links.
 - T-190: the other team's folder is read only for questions, requests and
-  follow-ups too.
+  follow-ups too. Its hook before a tool call also holds the question turn to
+  reading.
 
 ## 14. Calls the agent made
 
 - Only Leads talk across teams; a question opens no link.
 - "CANNOT ANSWER:" instead of "NO:".
-- No `ask_owner` inside a question task.
+- The question turn only reads, so it cannot ask the owner either.
+- A task the Lead files keeps the chain, and shares the cap of 3.
 - A request over a Backlog link is refused, not moved to Waiting against the
   link's setting.
 - The "was not asked" line, against the trial's failure.
