@@ -94,7 +94,7 @@ type actArgs struct {
 	ID, Card, Answer, Text, Title, Add      string
 	Where, Ref, About, Wait, Instructions   string
 	Model, Thinking, DisplayName            *string
-	ToolsOff                                *[]string
+	ToolsOff, Needs                         *[]string
 	Sections                                map[string]string
 	Order                                   []string
 	Count                                   json.RawMessage
@@ -202,7 +202,7 @@ func init() {
 
 		// --- the Lead's older tools, kept as they are ---
 		{Name: "task.create_old", Tool: "task_create", Say: "start a new task"},
-		{Name: "task.edit_old", Tool: "task_edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started, or the title of a started one"},
+		{Name: "task.edit_old", Tool: "task_edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started (its words and what it needs), or the title of a started one"},
 		{Name: "task.stop_old", Tool: "task_stop", Say: "stop a task"},
 		{Name: "task.move_old", Tool: "task_move", Route: "POST /api/f/{id}/items/{item}/move", Say: "move a task in line"},
 		// The owner's board moves a task to another lane by hand; the Lead's
@@ -359,7 +359,7 @@ func init() {
 		// --- tasks ---
 		{Name: "task.create", Tool: "team_task", Verb: "create", Say: "start a new task",
 			run: func(c *actCtx) (string, error) {
-				return c.f.CreateTaskIn(c.lead(), c.a.Title, c.a.Text, c.a.About, c.a.Lane)
+				return c.f.CreateTaskIn(c.lead(), c.a.Title, c.a.Text, c.a.About, c.a.Lane, deref(c.a.Needs)...)
 			},
 			did: func(c *actCtx) string {
 				if strings.EqualFold(strings.TrimSpace(c.a.Lane), factory.LaneBacklog) {
@@ -367,8 +367,10 @@ func init() {
 				}
 				return "started a new task: " + firstOf(c.a.Title, c.a.Text)
 			}},
-		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started, or the title of a started one",
-			run: func(c *actCtx) (string, error) { return c.f.EditTask(c.lead(), c.a.ID, c.a.Title, c.a.Text, c.a.Add) },
+		{Name: "task.edit", Tool: "team_task", Verb: "edit", Route: "POST /api/f/{id}/items/{item}/edit", Say: "edit a task that has not started (its words and what it needs), or the title of a started one",
+			run: func(c *actCtx) (string, error) {
+				return c.f.EditTaskWith(c.lead(), c.a.ID, factory.TaskEdit{Title: c.a.Title, Text: c.a.Text, Add: c.a.Add, Needs: c.a.Needs})
+			},
 			did: func(c *actCtx) string { return "edited " + c.a.ID }},
 		{Name: "task.close", Tool: "team_task", Verb: "close", Route: "POST /api/f/{id}/items/{item}/state", Say: "close any task or item; a running task stops",
 			run: func(c *actCtx) (string, error) {

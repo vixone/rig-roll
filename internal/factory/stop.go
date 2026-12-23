@@ -135,11 +135,6 @@ func (f *Factory) reopen(it *Item, note string) {
 	f.resume(it)
 }
 
-// blockedText is the summary of a task that waits for others.
-func blockedText(it *Item) string {
-	return "Blocked: it needs " + strings.Join(it.Needs, ", ") + " merged first."
-}
-
 // StopTask lets the Lead stop a task.
 func (f *Factory) StopTask(member, id, reason string) (string, error) {
 	if member != f.def.Foreman {

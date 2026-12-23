@@ -79,6 +79,9 @@ type Item struct {
 	Gen     int      `json:"gen,omitempty"`
 	Repairs int      `json:"repairs,omitempty"`
 	Needs   []string `json:"needs,omitempty"`
+	// NeedTold are the needs that were lost and the Lead was told of
+	// (needs.go), so it hears of each once.
+	NeedTold []string `json:"needTold,omitempty"`
 	// Parked is how many seconds it was in the Backlog, over its past stays.
 	Parked float64 `json:"parked,omitempty"`
 	// The Merging lane's watchdog (mergewatch.go), all cleared on every
@@ -194,6 +197,8 @@ type ItemSummary struct {
 	// line and nothing will run it.
 	Ended string `json:"ended,omitempty"`
 	Stuck bool   `json:"stuck,omitempty"`
+	// Needs are the tasks an unfinished task needs, each with where it is.
+	Needs []Need `json:"needs,omitempty"`
 }
 
 func (it *Item) summary() *ItemSummary {
@@ -292,6 +297,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 	c.Blocks = append([]Block(nil), it.Blocks...)
 	c.Edits = append([]Edit(nil), it.Edits...)
 	c.Needs = append([]string(nil), it.Needs...)
+	c.NeedTold = append([]string(nil), it.NeedTold...)
 	c.Decisions = nil
 	for _, d := range it.Decisions {
 		dc := *d
@@ -599,7 +605,7 @@ func (f *Factory) carryOn(it *Item) {
 	r := it.Run
 	switch {
 	case !f.resume(it):
-		it.Summary = blockedText(it)
+		it.Summary = f.blockedText(it)
 	case r.Stage != "":
 		it.Summary = "Continuing at " + r.Stage + "."
 	default:
@@ -720,16 +726,23 @@ func (f *Factory) newConversationFrom(text, titleText, who string, pictures []st
 }
 
 // newConversationIn opens a task in line, or in the Backlog, where nothing
-// starts it.
-func (f *Factory) newConversationIn(lane, text, titleText, who string, pictures []string, origin *Origin) string {
+// starts it, or in Blocked while a task it needs is not merged. The caller
+// has checked the needs.
+func (f *Factory) newConversationIn(lane, text, titleText, who string, pictures []string, origin *Origin, needs ...string) string {
 	title := titleOf(titleText)
 	f.mu.Lock()
 	id := f.nextID("T")
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, Created: now(),
 		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
-		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin}
+		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin, Needs: needs}
+	if lane == LaneWaiting && !f.needsMet(it) {
+		lane = LaneBlocked
+	}
 	if lane == LaneBacklog {
 		it.Summary = backlogText
+	} else if lane == LaneBlocked {
+		it.Summary = f.blockedText(it)
+		f.tellLost(it)
 	} else if it.Summary = f.queuedText(it); it.Summary == "" {
 		it.Summary = "Starting."
 	}

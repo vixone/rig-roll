@@ -61,9 +61,11 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		// in, the stage, the task it needs, and sure.
 		Lane, Seen, Stage, Need string
 		Sure                    bool
-		Backlog                 bool // task_list: name the tasks in the Backlog too
-		Full                    bool
-		Args                    []string
+		// task_create and task_edit: the tasks it waits for; nil leaves them.
+		Needs   *[]string
+		Backlog bool // task_list: name the tasks in the Backlog too
+		Full    bool
+		Args    []string
 		// limit_seen: one model response's rate-limit headers.
 		Provider, Model string
 		Status          int
@@ -123,11 +125,11 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "item_update":
 		out, err = f.UpdateItem(member, in.ID, in.State, in.Summary)
 	case "task_create":
-		out, err = f.CreateTaskIn(member, in.Title, in.Text, in.About, in.Lane)
+		out, err = f.CreateTaskIn(member, in.Title, in.Text, in.About, in.Lane, deref(in.Needs)...)
 	case "task_stop":
 		out, err = f.StopTask(member, in.ID, in.Reason)
 	case "task_edit":
-		out, err = f.EditTask(member, in.ID, in.Title, in.Text, in.Add)
+		out, err = f.EditTaskWith(member, in.ID, factory.TaskEdit{Title: in.Title, Text: in.Text, Add: in.Add, Needs: in.Needs})
 	case "task_move":
 		if strings.TrimSpace(in.Lane) != "" {
 			out, err = f.MoveLane(member, in.ID, in.Lane, factory.HandMove{Seen: in.Seen, Stage: in.Stage, Need: in.Need, Sure: in.Sure})
@@ -386,4 +388,12 @@ func (s *Server) decisionLogAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, 200, e)
+}
+
+// deref is the list behind p, or none.
+func deref(p *[]string) []string {
+	if p == nil {
+		return nil
+	}
+	return *p
 }

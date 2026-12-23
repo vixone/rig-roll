@@ -40,6 +40,8 @@ type BoardCard struct {
 	MayGo []string `json:"mayGo"`
 	// ForYou: a card of the task waits on the owner.
 	ForYou bool `json:"forYou,omitempty"`
+	// Needs are the tasks it needs, each with where it is; none in Done.
+	Needs []Need `json:"needs,omitempty"`
 }
 
 // Board is the whole board.
@@ -86,6 +88,9 @@ func (f *Factory) Board() Board {
 			c.MayGo = append(c.MayGo, l)
 		}
 		c.ForYou = it.Lane != LaneDone && it.Lane != LaneStopped && it.ownerPending() != nil
+		if it.Lane != LaneDone {
+			c.Needs = f.needsOf(it)
+		}
 		b.Tasks = append(b.Tasks, c)
 	}
 	sort.Slice(b.Tasks, func(i, j int) bool {

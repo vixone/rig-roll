@@ -413,6 +413,18 @@ Open, Waiting, Backlog and Done (T-163): Backlog shows only the tasks kept
 here, All shows them among the rest, and Open leaves them out. The other
 members' lists hold no Backlog tasks and have no Backlog pill.
 
+**Needs (T-152, build L4; `internal/factory/needs.go`).** A task can name the
+tasks it needs (`Item.Needs`): `needs` in `task_create`, `task_edit` and
+`team_task`, or the Needs field of the page's Edit form, while it has not
+started. It sits in Blocked until every one of them is merged (without git:
+until its run ended), then rig-roll puts it at the end of the line. An unknown
+id or a circle of needs is refused and nothing changes. The task, its board
+card and `task_list` name each needed task with the lane it is in now. A
+needed task that is stopped, closed or ends without a merge leaves this one in
+Blocked; the Lead is told once per task and need, at the head of its next turn
+(`State.NotesTold`). A move to Blocked by hand, with one task named, and
+"start anyway" work as before. The rules are in §5 of the lanes spec.
+
 ### 4.4 Code layout
 
 Today everything is `package main` (`main.go`, `rig.go`, `page.html`). Split it
@@ -874,7 +886,7 @@ under an open task.
 | `POST /api/f/{id}/export` | `{dir}` |
 | `GET /api/f/{id}/removal` | What removing the factory stops and takes along: `{name, project, folder, running, links, unsaved, refused}`; works for one that cannot start |
 | `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
-| `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order with their names, and each task's lane, why, owner, time in the lane and the lanes a move by hand may take it to |
+| `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order with their names, and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to and what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) |
 | `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure` |
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
@@ -1020,8 +1032,9 @@ on the mission.
   (a question asked inside a stage is different, see the next point),
   `note_add`, `note_list`, `note_remove`, `send_file(path, caption)`,
   `item_update(id, state, summary)`, and for the Lead only
-  `task_create(text, title, about, lane)`, which starts a new task, or
-  keeps it for later with `lane: backlog` (default waiting),
+  `task_create(text, title, about, lane, needs)`, which starts a new task, or
+  keeps it for later with `lane: backlog` (default waiting), or holds it in
+  Blocked until the tasks in `needs` are merged,
   `card_answer(card, answer, text)`, `task_move(id, where, ref)`, which
   changes the order of waiting tasks, `task_list(backlog)`, `task_stop(id,
   reason)`, `scale_role(role, count, why)` and `hub_rebuild()`. The Lead
