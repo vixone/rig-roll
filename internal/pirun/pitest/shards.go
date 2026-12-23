@@ -23,7 +23,8 @@ import (
 //
 // Every copy takes one of the machine's test places first (slots.go),
 // so several runs at once queue instead of overloading the machine.
-// RIGROLL_TEST_SLOTS sets the number of places; without it, as above.
+// RIGROLL_TEST_SLOTS sets the number of places; without it, as above, and
+// half of that while a Mac runs on its battery.
 
 const (
 	procsEnv = "RIGROLL_TEST_PROCS"
@@ -46,8 +47,25 @@ const (
 func procs() int { return countFrom(procsEnv) }
 
 // slots is the number of test copies the machine runs at once, over every
-// run on it.
-func slots() int { return countFrom(slotsEnv) }
+// run on it. On battery it is half, rounded up, unless RIGROLL_TEST_SLOTS
+// says: the runs take longer, and the machine draws less while they do.
+func slots() int {
+	n := countFrom(slotsEnv)
+	if os.Getenv(slotsEnv) == "" && onBattery() {
+		n = (n + 1) / 2
+	}
+	return n
+}
+
+// onBattery reports whether a Mac runs on its battery, asked once per test
+// program. Another system, or a Mac that does not say, counts as plugged in.
+var onBattery = sync.OnceValue(func() bool {
+	if runtime.GOOS != "darwin" {
+		return false
+	}
+	out, _ := exec.Command("pmset", "-g", "batt").Output()
+	return bytes.Contains(out, []byte("'Battery Power'"))
+})
 
 func countFrom(env string) int {
 	if v := os.Getenv(env); v != "" {

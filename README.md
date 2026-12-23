@@ -132,7 +132,7 @@ This clone is then mounted at `/rig-roll` (make the factory on `/rig-roll` with 
 
 `go test` also vets rig-roll for Linux and macOS; `go test -short` skips that, and so does a team member's own run, as the check before a merge does it.
 
-A package with many tests runs them in several copies of its test program side by side (half your processors, at most 8). `RIGROLL_TEST_PROCS=1 go test ./...` runs them one after another, and another number sets the copies. Runs on one machine share its test places: over all runs at once, no more copies run than `RIGROLL_TEST_SLOTS` (the same default), and the rest wait. A run that rig-roll starts as a check gets the places first, so a task waiting in Merging is not held up by a Builder's own run. Tests also skip the flush to disk on every save (`RIGROLL_NO_SYNC`); a hub that runs for real never does.
+A package with many tests runs them in several copies of its test program side by side (half your processors, at most 8). `RIGROLL_TEST_PROCS=1 go test ./...` runs them one after another, and another number sets the copies. Runs on one machine share its test places: over all runs at once, no more copies run than `RIGROLL_TEST_SLOTS` (the same default, and half of it while a Mac runs on its battery), and the rest wait. A run that rig-roll starts as a check gets the places first, so a task waiting in Merging is not held up by a Builder's own run. Tests also skip the flush to disk on every save (`RIGROLL_NO_SYNC`); a hub that runs for real never does.
 
 `scripts/linux-test.sh` runs the tests in a Linux container with Node (needs Docker); any arguments go to `go test`.
 
