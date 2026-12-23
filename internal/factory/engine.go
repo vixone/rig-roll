@@ -126,6 +126,9 @@ type ConflictFix struct {
 	Resume   string `json:"resume,omitempty"`
 	Handover string `json:"handover,omitempty"`
 	From     string `json:"from,omitempty"`
+	// Notes are what the fix's briefs took of Run.Notes: the stage that was
+	// due gets them back.
+	Notes []string `json:"notes,omitempty"`
 }
 
 // ConflictRounds is how often a conflict's resolution may go back to the
@@ -194,7 +197,7 @@ func (f *Factory) resumeRuns() {
 	for _, it := range f.line() {
 		if it.Run.Fresh && !f.goneStage(it) {
 			if !f.resumeAsking(it) {
-				it.Run.Notes = append(it.Run.Notes, "You were interrupted, continue.")
+				it.Run.Notes = append(it.Run.Notes, interrupted)
 			}
 			f.saveItem(it)
 		}
@@ -777,6 +780,7 @@ func (f *Factory) step(id string) (bool, error) {
 			r.Started, r.Worked, r.Waited = now(), 0, 0
 		}
 		r.Waited += waited
+		r.keepNotes()
 		r.Notes = nil
 		r.Fresh = true
 		began := time.Now()

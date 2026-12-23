@@ -521,11 +521,12 @@ for weeks with nobody told.
   (`Item.AgeTold`), and the Backlog tasks more than 30 days old, or kept over
   30 days ago, with the question and the answer lines above. With nothing to
   list there is no turn. One that failed or was stopped counts as none and
-  comes again after 15 minutes. An answer that starts, closes or keeps
+  comes again after 15 minutes, unless it had only notes. An answer that starts, closes or keeps
   Backlog tasks gives the owner one message.
 - **No Lead.** One card for the owner instead, "Old tasks": Yes keeps the
   listed Backlog tasks for 30 days, No changes nothing and it asks again in a
-  week. There is no Other.
+  week. There is no Other. The tasks in other lanes come after those, under a
+  line that says the answer changes nothing about them.
 - **Notes.** What the Lead is only to know (`State.NotesTold`) makes no turn
   of its own: it is saved and goes at the head of its next turn. Notes no
   turn took for 7 days are a reason for a look.
@@ -1726,7 +1727,8 @@ What changes, in code:
   (T-160). What is not committed is committed first, and if that fails there
   is no merge. A branch with no commits of its own only moves up. A clash
   goes to the Builder once; then the stage goes on from the hand-over it was
-  due. One the Builder could not fix is not tried again at the next stage
+  due, with the notes that waited for it, such as the owner's words
+  (`ConflictFix.Notes`). One the Builder could not fix is not tried again at the next stage
   unless the base moved (`Run.GaveUp`).
 
 Risk: Pi resumes a session by id only from the folder the session was

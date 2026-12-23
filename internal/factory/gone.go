@@ -87,7 +87,7 @@ func (f *Factory) reseatGone(it *Item) {
 		if f.git {
 			worktree.AbortMerge(f.workOf(it))
 		}
-		r.Conflict = nil
+		r.dropConflict()
 	}
 	next := f.goneAnswers(it)
 	if next == "end" {

@@ -250,7 +250,10 @@ func (f *Factory) lookEnded(t *LeadTurn, res leadResult) func() {
 	kind, text := "note", ""
 	if why := noAnswer(res); why != "" {
 		f.lookAgain = staleNow().Add(backlogRetry)
-		kind, text = "error", "The Lead did not get through the weekly look at old tasks: "+why+". It is asked again in 15 minutes."
+		kind, text = "error", "The Lead did not get through the weekly look at old tasks: "+why+"."
+		if f.hasOld() { // a look at notes alone has taken them
+			text += " It is asked again in 15 minutes."
+		}
 	} else {
 		f.looked(t.Ages)
 		if len(t.Listed) > 0 {
@@ -295,10 +298,6 @@ func (f *Factory) lookCard() {
 	still, old := f.stoodStill(), f.oldBacklog()
 	d := &Decision{Kind: "look"}
 	ages := map[string]string{}
-	for _, it := range still {
-		ages[it.ID] = it.LaneAt
-		d.Evidence = append(d.Evidence, f.stillLine(it))
-	}
 	for _, it := range old {
 		d.Listed = append(d.Listed, it.ID)
 		d.Evidence = append(d.Evidence, fmt.Sprintf("%s (%s): in the Backlog for %s.", it.ID, oneLine(it.Title), backlogAge(it)))
@@ -308,8 +307,15 @@ func (f *Factory) lookCard() {
 		d.Evidence = append(d.Evidence,
 			"Yes keeps "+plural2(n, "it", "them")+"; you are asked again in 30 days.",
 			"No changes nothing now: start or close the ones you want on the board. You are asked again in a week about those still there.")
-	} else {
-		n := len(still)
+		if n := len(still); n > 0 {
+			d.Evidence = append(d.Evidence, fmt.Sprintf("%s also stood still for long; Yes and No change nothing about %s:", plural2(n, "This task has", "These tasks have"), plural2(n, "it", "them")))
+		}
+	}
+	for _, it := range still {
+		ages[it.ID] = it.LaneAt
+		d.Evidence = append(d.Evidence, f.stillLine(it))
+	}
+	if n := len(still); len(old) == 0 {
 		d.Question = fmt.Sprintf("%d %s stood still for long. Close this card?", n, plural2(n, "task has", "tasks have"))
 		d.Evidence = append(d.Evidence, "Any answer closes this card and changes no task. Move a task by hand on the board if it needs it.")
 	}

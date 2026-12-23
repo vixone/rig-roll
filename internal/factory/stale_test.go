@@ -333,7 +333,7 @@ func TestS5ATeamWithNoLeadGetsOneCard(t *testing.T) {
 		atClock(t, start.Add(8*dayLong))
 		f.watchAges() // one card, however long it waits
 		c := cards()
-		if len(c) != 1 || c[0].Question != "Keep 1 task in the Backlog that has been there for over 30 days?" || !strings.HasPrefix(strings.Join(c[0].Evidence, "\n"), id+" (Stands still): in Waiting to start for 4 days.") {
+		if len(c) != 1 || c[0].Question != "Keep 1 task in the Backlog that has been there for over 30 days?" || !lookInOrder(c[0].Evidence, id) {
 			t.Fatalf("cards %+v", c)
 		}
 		if err := f.Answer(c[0].ID, "other", "hm"); err == nil {
@@ -359,6 +359,28 @@ func TestS5ATeamWithNoLeadGetsOneCard(t *testing.T) {
 		if n, want := len(cards()), map[string]int{"yes": 1, "no": 2}[answer]; n != want {
 			t.Fatalf("%s: %d cards a week later, want %d", answer, n, want)
 		}
+	}
+}
+
+// lookInOrder: the Backlog's task the question is about and what an answer
+// does come first, then the other task under a line of its own.
+func lookInOrder(ev []string, still string) bool {
+	return len(ev) == 5 && strings.HasPrefix(ev[0], "T-1 (Idea): in the Backlog for ") &&
+		strings.HasPrefix(ev[1], "Yes keeps it") && strings.HasPrefix(ev[2], "No changes nothing now") &&
+		ev[3] == "This task has also stood still for long; Yes and No change nothing about it:" &&
+		strings.HasPrefix(ev[4], still+" (Stands still): in Waiting to start for 4 days.")
+}
+
+// S5: a look at notes alone that failed does not say it is asked again: the
+// turn took the notes.
+func TestS5AFailedLookAtNotesAloneIsNotAskedAgain(t *testing.T) {
+	f := idleTeam(t)
+	f.mu.Lock()
+	f.st.NotesTold, f.st.NotesSince = []string{"A note ended."}, time.Now().Add(-8*dayLong).UTC().Format(time.RFC3339)
+	f.mu.Unlock()
+	f.watchAges()
+	if _, said := endLook(t, f, leadResult{err: fmt.Errorf("No credit.")}, nil); said != "The Lead did not get through the weekly look at old tasks: No credit." {
+		t.Fatalf("the owner reads %q", said)
 	}
 }
 

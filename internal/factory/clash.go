@@ -325,9 +325,32 @@ func (f *Factory) resumeStage(it *Item, note string) {
 	if c.When == "stage" {
 		r.Handover, r.From = c.Handover, c.From
 	}
+	r.dropConflict()
 	r.Notes = append(r.Notes, note)
-	r.Conflict = nil
 	f.advance(it, "work", c.Resume)
+}
+
+// interrupted is the note of a turn that a restart cut.
+const interrupted = "You were interrupted, continue."
+
+// keepNotes saves the notes a clash fix's prompt takes, for the stage the
+// clash held up. A restart gives late answers again; they are kept once.
+func (r *Run) keepNotes() {
+	c := r.Conflict
+	if c == nil || !c.atStage() {
+		return
+	}
+	for _, n := range r.Notes {
+		if n != interrupted && !inList(c.Notes, n) {
+			c.Notes = append(c.Notes, n)
+		}
+	}
+}
+
+// dropConflict ends a clash fix and gives the run its notes back.
+func (r *Run) dropConflict() {
+	r.Notes = append(r.Conflict.Notes, r.Notes...)
+	r.Conflict = nil
 }
 
 // atStage says whether the clash was found at the start of a stage, which

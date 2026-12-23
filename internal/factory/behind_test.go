@@ -180,6 +180,63 @@ func TestS6AClashAtAStageStartGoesToTheBuilderOnce(t *testing.T) {
 	}
 }
 
+// S6: what the owner said for the stage that was due, before the clash or
+// while it was fixed, is in that stage's brief once.
+func TestS6AClashKeepsTheOwnersWordsForTheStageThatWasDue(t *testing.T) {
+	for _, when := range []string{"stage", "review"} {
+		t.Run(when, func(t *testing.T) {
+			f, dir, it, work := branched(t)
+			if when == "review" {
+				it.Run.Stage = "review"
+			}
+			due := it.Run.Stage
+			os.WriteFile(filepath.Join(work, "README.md"), []byte("from the team\n"), 0o644)
+			moveBase(t, dir, "README.md", "from the owner\n")
+			it.Run.Notes = []string{"The owner said: use blue."}
+			if !syncAt(f, it, when) {
+				t.Fatalf("no clash: %q", lastSaid(it))
+			}
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			r := it.Run
+			// Two turns of the fix, the second after a restart.
+			for _, more := range []string{"The answer came late.", interrupted} {
+				r.Notes = append(r.Notes, more)
+				r.keepNotes()
+				r.Notes = []string{"The owner said: use blue."}
+			}
+			r.Notes = []string{"The owner says:\nand round."}
+			f.resumeStage(it, "The clash is fixed.")
+			if got, want := strings.Join(r.Notes, "|"), "The owner said: use blue.|The answer came late.|The owner says:\nand round.|The clash is fixed."; got != want || r.Stage != due {
+				t.Fatalf("%s starts with %q, want %q", r.Stage, got, want)
+			}
+		})
+	}
+}
+
+// S6: a task moved by hand out of a clash fix keeps those words too.
+func TestS6AMoveOutOfAClashFixKeepsTheOwnersWords(t *testing.T) {
+	r := &Run{Conflict: &ConflictFix{When: "stage", Resume: "build"}, Notes: []string{"The owner said: use blue."}}
+	r.keepNotes()
+	r.Notes = nil
+	r.dropConflict()
+	if r.Conflict != nil || len(r.Notes) != 1 {
+		t.Fatalf("notes %q", r.Notes)
+	}
+}
+
+// S6: through the whole run, the words are in the fix and in the build.
+func TestS6TheBuildAfterAClashReadsTheOwnersWords(t *testing.T) {
+	f, log := clashRun(t, pitest.Rule{Reply: "README.md: kept both lines.", Write: &pitest.Write{Path: "README.md", Text: both}})
+	f.mu.Lock()
+	f.items["T-1"].Run.Notes = append(f.items["T-1"].Run.Notes, "The owner said: use blue.")
+	f.mu.Unlock()
+	mergeCard(t, f, "T-1")
+	if n := promptsWith(t, log, `Stage "build" of the blueprint`, "Handed to you by Analyst", "The owner said: use blue."); n != 1 {
+		t.Fatalf("%d build briefs with the owner's words", n)
+	}
+}
+
 // S6: a clash the Builder could not fix holds nothing up, and the same one
 // is not tried again at the next stage.
 func TestS6AClashThatWasGivenUpIsNotTriedAgainAtTheNextStage(t *testing.T) {

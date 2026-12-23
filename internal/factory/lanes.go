@@ -923,7 +923,7 @@ func (f *Factory) leaveLane(it *Item, from, to, who, stage string) []*Member {
 		if f.git {
 			worktree.AbortMerge(f.workOf(it))
 		}
-		r.Conflict = nil
+		r.dropConflict()
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The half-made merge of " + c.Target + " in the task's worktree was undone, since the task was moved by hand.", At: now()})
 	}
 	f.free.Broadcast()
