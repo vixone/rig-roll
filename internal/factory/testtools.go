@@ -29,6 +29,8 @@ type testHubs struct {
 	// turns true when the copy is stopped meanwhile, so the new hub is
 	// stopped as soon as it is up.
 	starting map[string]bool
+	// browsers holds each copy's browser to one call at a time.
+	browsers map[string]*sync.Mutex
 }
 
 // startTestHub starts a test hub; tests replace it.
@@ -190,12 +192,27 @@ func (f *Factory) shotsDir(m *Member) string {
 	return filepath.Join(f.dir, "shots")
 }
 
-// Browser runs one browser action for a copy, on its test hub's page.
+// Browser runs one browser action for a copy, on its test hub's page. A
+// copy's calls run one after another.
 func (f *Factory) Browser(copy string, c testhub.Call) (string, error) {
 	m, dir, err := f.toolMember(copy, "browser")
 	if err != nil {
 		return "", err
 	}
+	defer f.lockBrowser(m)()
+	if c.Action == "steps" {
+		return f.browserSteps(m, dir, c.Steps)
+	}
+	out, err := f.browserCall(context.Background(), m, dir, c, false)
+	if err == nil && c.Action == "screenshot" {
+		return "Saved the screenshot as " + out + ". List it in your hand-over with what it shows.", nil
+	}
+	return out, err
+}
+
+// browserCall checks and runs one call; a screenshot answers with its path.
+// raw asks playwright-cli for the result alone.
+func (f *Factory) browserCall(ctx context.Context, m *Member, dir string, c testhub.Call, raw bool) (string, error) {
 	allowed := f.browserAllowed(m)
 	shots := f.shotsDir(m)
 	run := testhub.LayoutOf(dir).Dir
@@ -216,8 +233,14 @@ func (f *Factory) Browser(copy string, c testhub.Call) (string, error) {
 		if err := os.MkdirAll(shots, 0o755); err != nil {
 			return "", err
 		}
+		// A wait that fails must not stop the picture; a browser that is
+		// not there fails the screenshot with its own words.
+		testhub.RunContext(ctx, run, []string{args[0], "eval", testhub.Settle})
 	}
-	out, err := testhub.Run(run, args)
+	if raw {
+		args = append([]string{args[0], "--raw"}, args[1:]...)
+	}
+	out, err := testhub.RunContext(ctx, run, args)
 	if err != nil {
 		return "", err
 	}
@@ -226,8 +249,7 @@ func (f *Factory) Browser(copy string, c testhub.Call) (string, error) {
 		if c.Full {
 			p = args[len(args)-2]
 		}
-		p = strings.TrimPrefix(p, "--filename=")
-		return "Saved the screenshot as " + p + ". List it in your hand-over with what it shows.", nil
+		return strings.TrimPrefix(p, "--filename="), nil
 	}
 	return out, nil
 }
