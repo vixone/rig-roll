@@ -525,7 +525,8 @@ func (t *try) compose(args ...string) (string, error) {
 	for _, f := range t.files {
 		a = append(a, "-f", f)
 	}
-	return shEnv(t.dir, append([]string{"RIGROLL_PORT=" + strconv.Itoa(*port)}, t.env...), "docker", append(a, args...)...)
+	// Mock ports of its own too, so it runs beside the owner's container.
+	return shEnv(t.dir, append([]string{"RIGROLL_PORT=" + strconv.Itoa(*port), "RIGROLL_MOCK_PORTS=4680-4687"}, t.env...), "docker", append(a, args...)...)
 }
 
 func (t *try) up(build bool) error {

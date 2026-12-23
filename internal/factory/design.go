@@ -58,7 +58,9 @@ func isFile(p string) bool {
 
 // designRun is the team's mock site and impeccable's helper.
 type designRun struct {
-	mu   sync.Mutex
+	mu     sync.Mutex
+	helper int // the port impeccable's helper must use, in Docker only (mockports.go)
+
 	site *http.Server
 	url  string // http://127.0.0.1:port
 	// token is the mock site's own secret: its bar sends it back with each
@@ -318,6 +320,9 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 		page := site + "/" + filepath.ToSlash(p)
 		said := ""
 		if action == "start" {
+			if err := f.startHelper(m.Copy, launcher, dir); err != nil {
+				return "", err
+			}
 			if err := liveConfig(dir); err != nil {
 				said = pickOnIndexOnly + "\n\n"
 			}
@@ -332,7 +337,9 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 			said = out + "\n\n" + said
 		}
 		opened := "It opened in a new tab of the owner's browser."
-		if err := openInBrowser(page); err != nil {
+		if f.opt.Container {
+			opened = "rig-roll runs in Docker and did not open a tab: the owner opens the page by your link."
+		} else if err := openInBrowser(page); err != nil {
 			opened = "It could not open the owner's browser (" + err.Error() + ")."
 		}
 		return said + "The mock is at " + page + " . " + opened + " Give the owner this address in your reply as well, as a link; it is on this computer only. The owner can answer in the \"Tell the Lead\" bar at the bottom of the page; that comes to you as his message. To catch a pick made in impeccable's own controls, wait with action run and args [\"live-poll\"].", nil
@@ -346,6 +353,9 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 		}
 		if a[0] == "live" || a[0] == "live-generate" {
 			if _, err := f.mockSite(m.Copy, dir); err != nil {
+				return "", err
+			}
+			if err := f.startHelper(m.Copy, launcher, dir); err != nil {
 				return "", err
 			}
 		}
@@ -435,7 +445,7 @@ func (f *Factory) mockSite(copy, dir string) (string, error) {
 	if d.site != nil {
 		return d.url, nil
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, helper, err := f.mockListen()
 	if err != nil {
 		return "", err
 	}
@@ -473,6 +483,7 @@ func (f *Factory) mockSite(copy, dir string) (string, error) {
 	})}
 	go srv.Serve(ln)
 	d.site, d.url, d.by, d.token = srv, "http://127.0.0.1:"+port, copy, token
+	d.helper = helper
 	return d.url, nil
 }
 
