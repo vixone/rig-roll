@@ -49,7 +49,7 @@ func laneOnBoard(t *testing.T, e *env, fid, id string) string {
 
 // planningTask starts a team whose Analyst takes long over the plan, and
 // says a task: it waits until the Analyst's copy is at work on it, in
-// Planning.
+// Understand.
 func planningTask(t *testing.T) (*env, string, *factory.Factory) {
 	t.Helper()
 	e := start(t)
@@ -62,7 +62,7 @@ func planningTask(t *testing.T) (*env, string, *factory.Factory) {
 	waitUntil(t, "the Analyst at work on T-1", func() bool {
 		for _, task := range f.BusyWith() {
 			if task == "T-1" {
-				return laneOnBoard(t, e, fid, "T-1") == factory.LanePlanning
+				return laneOnBoard(t, e, fid, "T-1") == "understand"
 			}
 		}
 		return false
@@ -86,8 +86,8 @@ func TestTheBoardReadHasTheLanesInOrder(t *testing.T) {
 	for _, l := range b.Lanes {
 		ids = append(ids, l.ID)
 	}
-	if !reflect.DeepEqual(ids, factory.Lanes) {
-		t.Fatalf("lanes %v, want %v", ids, factory.Lanes)
+	if want := []string{"backlog", "waiting", "blocked", "understand", "build", "review", "lead", "owner", "merging", "done", "stopped"}; !reflect.DeepEqual(ids, want) {
+		t.Fatalf("lanes %v, want %v", ids, want)
 	}
 	if len(b.Tasks) != 1 {
 		t.Fatalf("tasks %+v", b.Tasks)
@@ -99,7 +99,7 @@ func TestTheBoardReadHasTheLanesInOrder(t *testing.T) {
 	if c.ID != "T-1" || c.Title == "" || c.Why == "" || c.Since == "" || !strings.HasPrefix(c.Owner, "Analyst") {
 		t.Fatalf("card %+v", c)
 	}
-	if !reflect.DeepEqual(c.MayGo, []string{"building", "reviewing", "lead", "owner", "merging", "stopped"}) {
+	if !reflect.DeepEqual(c.MayGo, []string{"build", "review", "lead", "owner", "merging", "stopped"}) {
 		t.Fatalf("may go %v", c.MayGo)
 	}
 }
@@ -108,11 +108,11 @@ func TestTheBoardReadHasTheLanesInOrder(t *testing.T) {
 // with its own sentence (stops) and changes nothing; with sure it goes.
 func TestRuleAOnTheBoardAMoveThatStopsAStageAsksFirst(t *testing.T) {
 	e, fid, f := planningTask(t)
-	code, out := moveOnBoard(e, fid, "T-1", map[string]any{"lane": "lead", "seen": "planning"})
+	code, out := moveOnBoard(e, fid, "T-1", map[string]any{"lane": "lead", "seen": "understand"})
 	if code != 409 || out["stops"] != true || !strings.Contains(out["error"].(string), "stops Analyst") || !strings.HasSuffix(out["question"].(string), "Move it to Waiting on the Lead anyway?") {
 		t.Fatalf("%d %v", code, out)
 	}
-	if laneOnBoard(t, e, fid, "T-1") != factory.LanePlanning {
+	if laneOnBoard(t, e, fid, "T-1") != "understand" {
 		t.Fatal("the refused move changed the lane")
 	}
 	holder := ""
@@ -124,7 +124,7 @@ func TestRuleAOnTheBoardAMoveThatStopsAStageAsksFirst(t *testing.T) {
 	if holder == "" {
 		t.Fatal("the refused move let the copy go")
 	}
-	code, out = moveOnBoard(e, fid, "T-1", map[string]any{"lane": "lead", "seen": "planning", "sure": true})
+	code, out = moveOnBoard(e, fid, "T-1", map[string]any{"lane": "lead", "seen": "understand", "sure": true})
 	if code != 200 || !strings.Contains(out["result"].(string), "was stopped") {
 		t.Fatalf("%d %v", code, out)
 	}
@@ -141,7 +141,7 @@ func TestRuleDOnTheBoardAStaleSeenChangesNothing(t *testing.T) {
 	e, fid, f := planningTask(t)
 	before, _ := f.Item("T-1")
 	code, out := moveOnBoard(e, fid, "T-1", map[string]any{"lane": "lead", "seen": "waiting", "sure": true})
-	if code != 409 || out["error"] != "T-1 is now in Planning." || out["stops"] != nil {
+	if code != 409 || out["error"] != "T-1 is now in Understand." || out["stops"] != nil {
 		t.Fatalf("%d %v", code, out)
 	}
 	after, _ := f.Item("T-1")
@@ -149,8 +149,8 @@ func TestRuleDOnTheBoardAStaleSeenChangesNothing(t *testing.T) {
 		t.Fatalf("the refused move changed the task: %+v", after)
 	}
 	// Any other refusal is its plain error too.
-	code, out = moveOnBoard(e, fid, "T-1", map[string]any{"lane": "done", "seen": "planning", "sure": true})
-	if code != 409 || !strings.Contains(out["error"].(string), "cannot go from Planning to Done") {
+	code, out = moveOnBoard(e, fid, "T-1", map[string]any{"lane": "done", "seen": "understand", "sure": true})
+	if code != 409 || !strings.Contains(out["error"].(string), "cannot go from Understand to Done") {
 		t.Fatalf("%d %v", code, out)
 	}
 }
@@ -159,7 +159,7 @@ func TestRuleDOnTheBoardAStaleSeenChangesNothing(t *testing.T) {
 // the moves log, and the line names the owner as the mover.
 func TestRuleLOnTheBoardTheMoveIsSavedThenLoggedWithTheOwner(t *testing.T) {
 	e, fid, f := planningTask(t)
-	if code, out := moveOnBoard(e, fid, "T-1", map[string]any{"lane": "stopped", "seen": "planning", "sure": true}); code != 200 {
+	if code, out := moveOnBoard(e, fid, "T-1", map[string]any{"lane": "stopped", "seen": "understand", "sure": true}); code != 200 {
 		t.Fatalf("%d %v", code, out)
 	}
 	var saved factory.Item
@@ -175,7 +175,7 @@ func TestRuleLOnTheBoardTheMoveIsSavedThenLoggedWithTheOwner(t *testing.T) {
 			last = m
 		}
 	}
-	if last.From != "planning" || last.To != "stopped" || last.Who != "owner" || last.Gen != saved.Gen {
+	if last.From != "understand" || last.To != "stopped" || last.Who != "owner" || last.Gen != saved.Gen {
 		t.Fatalf("the last line %+v (saved gen %d)", last, saved.Gen)
 	}
 }
@@ -183,7 +183,7 @@ func TestRuleLOnTheBoardTheMoveIsSavedThenLoggedWithTheOwner(t *testing.T) {
 // The write passes the same Host and Origin checks as every other change.
 func TestTheBoardMoveNeedsThePagesOrigin(t *testing.T) {
 	e, fid, _ := planningTask(t)
-	body := map[string]any{"lane": "stopped", "seen": "planning", "sure": true}
+	body := map[string]any{"lane": "stopped", "seen": "understand", "sure": true}
 	for _, origin := range []string{"", "http://evil.example", "null"} {
 		if resp, _ := e.do("POST", "/api/f/"+fid+"/items/T-1/lane", origin, body, nil); resp.StatusCode != 403 {
 			t.Errorf("Origin %q: %d, want 403", origin, resp.StatusCode)
@@ -201,7 +201,7 @@ func TestTheBoardMoveNeedsThePagesOrigin(t *testing.T) {
 	if resp.StatusCode != 403 {
 		t.Errorf("another Host: %d, want 403", resp.StatusCode)
 	}
-	if laneOnBoard(t, e, fid, "T-1") != factory.LanePlanning {
+	if laneOnBoard(t, e, fid, "T-1") != "understand" {
 		t.Fatal("a refused request moved the task")
 	}
 }
@@ -232,7 +232,7 @@ func TestATaskIsCreatedInTheBacklogFromTheToolAndThePage(t *testing.T) {
 	if out := e.lead("team_read", map[string]any{"what": "tasks"}); strings.Contains(out, "Another idea") || !strings.Contains(out, "Backlog: 3 tasks") {
 		t.Fatalf("team_read: %s", out)
 	}
-	if code, out := moveOnBoard(e.env, e.id, "T-3", map[string]any{"lane": "building", "seen": "backlog"}); code != 409 {
+	if code, out := moveOnBoard(e.env, e.id, "T-3", map[string]any{"lane": "build", "seen": "backlog"}); code != 409 {
 		t.Fatalf("to building: %d %v", code, out)
 	}
 	if code, out := moveOnBoard(e.env, e.id, "T-3", map[string]any{"lane": "waiting", "seen": "backlog"}); code != 200 {

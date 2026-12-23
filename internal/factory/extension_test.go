@@ -126,8 +126,8 @@ console.log(Object.keys(p).join(",") + "|" + p.member.description + "|" + p.limi
 // and task_list's backlog; the prompt says when to use the lane.
 func TestTheLeadsToolsAndPromptKnowTheBacklog(t *testing.T) {
 	got := extRun(t, "", `const p = (n) => tools[n].parameters.properties;
-console.log([p("task_create").lane.enum, p("team_task").lane.enum, p("task_move").lane.enum[0], p("task_list").backlog.type, p("team_links").into.enum].join("|"));`)
-	if got != "waiting,backlog|waiting,backlog|backlog|boolean|waiting,backlog" {
+console.log([p("task_create").lane.enum, p("team_task").lane.enum, p("task_move").lane.description.includes("backlog"), p("task_list").backlog.type, p("team_links").into.enum].join("|"));`)
+	if got != "waiting,backlog|waiting,backlog|true|boolean|waiting,backlog" {
 		t.Fatalf("schemas: %s", got)
 	}
 	pitest.Use(t)

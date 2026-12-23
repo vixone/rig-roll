@@ -133,7 +133,7 @@ func TestEveryMoveInTheTableWorksAndNoOther(t *testing.T) {
 			err := f.move(it, to, "test", "the table")
 			after, _ := json.Marshal(it)
 			f.mu.Unlock()
-			want := inList(laneMoves[from], to)
+			want := inList(f.movesFrom(from), to)
 			switch {
 			case want && err != nil:
 				t.Errorf("%s → %s refused: %v", from, to, err)
@@ -167,7 +167,7 @@ func TestEveryHandMoveInTheTableWorks(t *testing.T) {
 	for _, from := range Lanes {
 		still := reach("Refused from "+from, from)
 		for _, to := range Lanes {
-			if !inList(laneMoves[from], to) {
+			if !inList(f.movesFrom(from), to) {
 				before := snapshot(f)
 				_, err := f.MoveLaneByOwner(still, to, HandMove{Seen: from, Sure: true, Need: need})
 				if err == nil {
@@ -244,7 +244,7 @@ func TestTodaysTeamLoadsIntoLanes(t *testing.T) {
 			continue
 		}
 		seen++
-		if !isLane(it.Lane) {
+		if !f.hasLane(it.Lane) {
 			t.Errorf("%s has no lane: %q", it.ID, it.Lane)
 		}
 		if now := laneSays(f, it); now != it.Lane {
@@ -476,7 +476,7 @@ func TestAHandMoveNamesTheLaneItSaw(t *testing.T) {
 	hand(t, f, id, LaneBuilding, HandMove{})
 	before := snapshot(f)
 	_, err := f.MoveLaneByOwner(id, LaneLead, HandMove{Seen: LaneWaiting})
-	if err == nil || err.Error() != id+" is now in Building." {
+	if err == nil || err.Error() != id+" is now in Build." {
 		t.Fatalf("%v", err)
 	}
 	if snapshot(f) != before {
@@ -740,7 +740,7 @@ func TestClosingFromAWorkLaneGoesThroughStopped(t *testing.T) {
 			path = append(path, l.To)
 		}
 	}
-	if strings.Join(path, " ") != "waiting building stopped done" {
+	if strings.Join(path, " ") != "waiting build stopped done" {
 		t.Fatalf("path %v", path)
 	}
 }

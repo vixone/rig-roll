@@ -182,7 +182,7 @@ func (f *Factory) startRetro(every int) (int, error) {
 
 // retroPrompt is the turn of the retro after r, looking up to at.
 func (f *Factory) retroPrompt(r Retro, at string) string {
-	moves, tasks := f.flowInputs()
+	lanes, moves, tasks := f.flowInputs()
 	end := logTime(at)
 	var b strings.Builder
 	fmt.Fprintf(&b, "Retro %d. Look back at how the team worked and propose at most three changes that would help most, each with the figure behind it. The owner answers each on a card; nothing changes without their Yes. In this turn change nothing yourself: no tasks, no settings, no notes.\n\n", r.N+1)
@@ -193,14 +193,14 @@ func (f *Factory) retroPrompt(r Retro, at string) string {
 	} else {
 		fmt.Fprintf(&b, "## The figures since the last retro (%s)\n\n", r.At)
 	}
-	b.WriteString(flowText(flowBetween(since, end, moves, tasks), true))
+	b.WriteString(flowText(flowBetween(lanes, since, end, moves, tasks), true))
 	if r.At != "" {
 		fmt.Fprintf(&b, "\n## The same figures for the period before (%s to %s)\n\n", firstNonEmpty(r.Prev, "the beginning"), r.At)
-		b.WriteString(flowText(flowBetween(retroFrom(r.Prev), logTime(r.At), moves, tasks), false))
+		b.WriteString(flowText(flowBetween(lanes, retroFrom(r.Prev), logTime(r.At), moves, tasks), false))
 	}
 
 	b.WriteString("\n## Tasks sent back more than once\n\n")
-	if often := sentBackOften(moves, tasks, since, end); len(often) == 0 {
+	if often := sentBackOften(lanes, moves, tasks, since, end); len(often) == 0 {
 		b.WriteString("None in this period.\n")
 	} else {
 		for _, l := range often {
@@ -258,10 +258,10 @@ func flowText(p FlowPage, live bool) string {
 		fmt.Fprintf(&b, "- Request to merge, median: %s. Spend per merged task: $%.2f.\n", flowDur(p.ToMerge), p.PerMerged)
 	}
 	if p.Ended > 0 {
-		fmt.Fprintf(&b, "- Share of the lane time that was work (Planning, Building, Reviewing): %.0f %%.\n", p.WorkShare*100)
+		fmt.Fprintf(&b, "- Share of the lane time that was work (the stages' own lanes): %.0f %%.\n", p.WorkShare*100)
 	}
 	for _, s := range p.SentBack {
-		fmt.Fprintf(&b, "- Sent back from %s to %s: %d times", LaneName(s.From), LaneName(s.To), s.Count)
+		fmt.Fprintf(&b, "- Sent back from %s to %s: %d times", s.FromName, s.ToName, s.Count)
 		if s.Worst != "" {
 			fmt.Fprintf(&b, " (%s most, %d)", s.Worst, s.Times)
 		}
@@ -303,10 +303,14 @@ func flowDur(s float64) string {
 
 // sentBackOften names the tasks sent back in the period whose send-backs,
 // over all their time up to the period's end, are more than one.
-func sentBackOften(moves []MoveLine, tasks []flowTask, since, end time.Time) []string {
+func sentBackOften(lanes []teamLane, moves []MoveLine, tasks []flowTask, since, end time.Time) []string {
 	count, inside := map[string]int{}, map[string]bool{}
+	back := map[[2]string]bool{}
+	for _, b := range sendBacks(lanes) {
+		back[[2]string{b.From, b.To}] = true
+	}
 	for _, l := range moves {
-		if l.To != LaneBuilding || l.From != LaneReviewing && l.From != LaneMerging {
+		if !back[[2]string{l.From, l.To}] {
 			continue
 		}
 		t := logTime(l.At)
