@@ -212,8 +212,10 @@ type ItemSummary struct {
 	Stuck bool   `json:"stuck,omitempty"`
 	// AtWork is who works on the task now (atwork.go).
 	AtWork *AtWork `json:"atWork,omitempty"`
-	// Needs are the tasks an unfinished task needs, each with where it is.
+	// Needs are the tasks it needs, each with where it is; Held the task
+	// whose merge goes before this one's (needs.go).
 	Needs []Need `json:"needs,omitempty"`
+	Held  *Held  `json:"held,omitempty"`
 	// Archived says it is in items/archive/ and can only be read.
 	Archived bool `json:"archived,omitempty"`
 }

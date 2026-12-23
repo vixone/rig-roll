@@ -242,9 +242,7 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 		s.LeadWait = f.leadWaitOf(it.ID)
 		s.Stuck = f.stuckOf(it)
 		s.AtWork = f.atWorkOf(it)
-		if it.Lane != LaneDone {
-			s.Needs = f.needsOf(it)
-		}
+		s.Needs, s.Held = f.needsOf(it), f.heldOf(it)
 	}
 	if inBacklog(it) {
 		s.Phase, s.Place, s.PlaceText = PhaseBacklog, LaneName(LaneBacklog), it.Summary

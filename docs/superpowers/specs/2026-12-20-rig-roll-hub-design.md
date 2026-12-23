@@ -607,9 +607,15 @@ tasks it needs (`Item.Needs`): `needs` in `task_create`, `task_edit` and
 `team_task`, or the Needs field of the page's Edit form, while it has not
 started. It sits in Blocked until every one of them is merged (without git:
 until its run ended), then rig-roll puts it at the end of the line. An unknown
-id or a circle of needs is refused and nothing changes. The task, its board
-card and `task_list` name each needed task with the lane it is in now. A
-needed task that is stopped, closed or ends without a merge leaves this one in
+id or a circle of needs is refused and nothing changes. `task_list` names each
+needed task with the lane it is in now. The page shows one checklist in the
+board card and the task's view (T-198): "Waits for 1 of 2", the open tasks
+first, each with its lane, then the merged ones ("done" without git); a lost
+one is amber, with what to do. A wait for another task's merge stands in the
+same list as open, the heading saying why, in place of the card's sentence. A
+card with nothing left to wait for shows no list; the task's view lists every
+need. A click on a number finds that card on the board, or opens that task from
+the view. A needed task that is stopped, closed or ends without a merge leaves this one in
 Blocked; the Lead is told once per task and need, at the head of its next turn
 (`State.NotesTold`). A move to Blocked by hand, with one task named, and
 "start anyway" work as before. The rules are in §5 of the lanes spec.
@@ -1233,7 +1239,7 @@ under an open task.
 | `POST /api/f/{id}/export` | `{dir}` |
 | `GET /api/f/{id}/removal` | What removing the factory stops and takes along: `{name, project, folder, running, links, unsaved, refused}`; works for one that cannot start |
 | `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
-| `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order, each with its `id`, `name`, `kind` (park, line, work, ask, merge, end), the `role` that works it, who `acts` and whether it is folded at first (`fold`), and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to and what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) |
+| `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order, each with its `id`, `name`, `kind` (park, line, work, ask, merge, end), the `role` that works it, who `acts` and whether it is folded at first (`fold`), and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to, what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) and the task whose merge it waits for (`held`: `id`, `place`, and `clash`) |
 | `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure`. One whose `seen` is not the task's lane now is refused with the lane it is in, and the page reads the list again |
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
