@@ -342,8 +342,17 @@ func TestWhatATaskNeedsIsSaidWithItsLane(t *testing.T) {
 		t.Fatalf("task_list:\n%s", l)
 	}
 	mergeTask(f, id)
-	want = nil
-	see()
+	// A finished task keeps them on the list, for its view; not on the board.
+	for _, c := range f.Board().Tasks {
+		if c.ID == id && c.Needs != nil {
+			t.Fatalf("board: %+v", c.Needs)
+		}
+	}
+	for _, s := range f.Items() {
+		if s.ID == id {
+			same("list", s.Needs)
+		}
+	}
 }
 
 func TestTheLeadIsToldToUseNeeds(t *testing.T) {

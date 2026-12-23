@@ -101,10 +101,18 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .bwho{margin:0;font-size:12px;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .bdot{width:8px;height:8px;border-radius:2px;flex:none}
 .bwhy{margin:3px 0 0;font-size:12px;color:#9AA6BA;overflow-wrap:anywhere}
-.bneeds{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:4px;font-size:11px;line-height:1.45}
-.bneeds span{padding:1px 7px;border-radius:9px;border:1px solid rgba(125,183,255,.4);background:rgba(125,183,255,.08);color:#7DB7FF;overflow-wrap:anywhere}
-.bneeds .met{border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.08);color:#4ADE80}
-.bneeds .lost{border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.08);color:#FBBF24}
+.waits{margin-top:9px;padding-top:8px;border-top:1px solid #232C3D;font-size:12px;line-height:1.45;color:#9AA6BA;overflow-wrap:anywhere}
+.waits p{margin:0 0 4px}
+.waits ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.waits li{display:flex;align-items:flex-start;gap:7px}
+.waits svg{flex:none;margin-top:2px}
+.waits li>:nth-child(2){flex:none}
+.waits li>span:last-child{min-width:0}
+.waits button{padding:0;border:0;border-radius:4px;background:none;color:#7DB7FF}
+.waits button:hover{text-decoration:underline;text-underline-offset:2px}
+.waits .lost,.waits .lost button{color:#FBBF24}
+.waits p.lost{margin:6px 0 0}
+.bcard.found,.bcard.found:hover,.bcard.found:focus-within{border-color:#7DB7FF;background:#172438;scroll-margin:100px 0 16px} /* clear of the sticky lane header */
 .bcard select.moveto{position:absolute;right:8px;top:8px;max-width:calc(100% - 64px);height:22px;padding:0 4px;border-radius:6px;border:1px solid #334056;background:#101622;color:#9AA6BA;font-size:11px;opacity:0}
 .bcard:hover select.moveto,.bcard:focus-within select.moveto{opacity:1}
 @media (hover: none){.bcard select.moveto{opacity:1}.bcard .bage{visibility:hidden}.bcard .blate{display:block}}
@@ -502,7 +510,7 @@ const S = {
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
-  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false, older: null, listNo: 0
+  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', findNext: '', later: false, older: null, listNo: 0
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Tasks'],
@@ -2074,16 +2082,37 @@ function pastLate(since, now, late) {
   const t = Date.parse(since || '');
   return late > 0 && !isNaN(t) && now - t >= late * 60000;
 }
-// needPills are the tasks a task needs, one pill each with the lane it is
-// in now: green once it is merged, amber when it was lost (stopped, or ended
-// without a merge), so the wait goes on until someone changes it.
-function needPills(needs) {
-  return h('p', { class: 'bneeds' }, needs.map((n) => h('span', { class: n.lost ? 'lost' : n.met ? 'met' : null }, 'Needs ' + n.id + ' (' + n.place + ')')));
+// waitList is the checklist of what a task waits for: the open tasks first,
+// each with its lane, then the merged ones; a lost one (stopped, or ended
+// without a merge) is amber. held is the task whose merge goes first, though
+// it is not among the needs. go(n) is what a click on a number does, or
+// nothing for plain text.
+function waitList(needs, held, go) {
+  const all = held ? [held, ...needs.filter((n) => n.id !== held.id)] : needs;
+  const open = all.filter((n) => !n.met);
+  const head = !held ? 'Waits for ' + open.length + ' of ' + all.length
+    : 'Waits for ' + held.id + (held.clash ? ', as both change the same files' : ' to merge first');
+  const merged = S.fac && S.fac.git === false ? 'done' : 'merged';
+  const item = (n) => {
+    const click = go(n);
+    return h('li', { class: n.lost ? 'lost' : n.met ? 'met' : null },
+      n.met ? icon(I.check, 13, { sw: '2.6' }) : icon('circle:12,12,7.5', 13, { sw: '2.6', stroke: n.lost ? '#FBBF24' : '#7DB7FF' }),
+      click ? h('button', { type: 'button', onclick: click }, n.id) : h('span', null, n.id),
+      h('span', null, n.met ? merged : n.lost ? n.place.toLowerCase() : 'in ' + n.place));
+  };
+  return h('div', { class: 'waits' }, h('p', null, head),
+    h('ul', null, open.map(item), all.filter((n) => n.met).map(item)),
+    open.some((n) => n.lost) ? h('p', { class: 'lost' }, 'It will not merge by itself. Reopen it, or change what this task waits for.') : null);
 }
+// findCard marks the card of a task a checklist names and brings it into
+// view, opening its folded lane.
+function findCard(c) { S.boardFound = S.findNext = c.id; S.boardUnfold[c.lane] = true; render(); }
 function boardCard(c, now, late) {
   const needs = c.needs || [];
-  // "Blocked: it needs T-9 merged first." says no more than the pills.
-  const why = needs.length && /^Blocked: it needs /.test(c.why || '') ? '' : c.why;
+  // "Blocked: it needs T-9 merged first." and a merge wait say no more than
+  // the checklist.
+  const why = c.held || needs.length && /^Blocked: it needs /.test(c.why || '') ? '' : c.why;
+  const find = (n) => { const t = !n.met && ((S.board && S.board.tasks) || []).find((x) => x.id === n.id); return t ? () => findCard(t) : null; };
   const waits = boardWaits(c);
   const amber = pastLate(c.since, now, late);
   const open = () => openBoardChat(c);
@@ -2091,7 +2120,7 @@ function boardCard(c, now, late) {
   const past = amber ? span(late * 60000) : '';
   // In the Backlog: how old its request is, and what was merged since.
   const wrote = Date.parse(c.written || ''), old = isNaN(wrote) ? '' : span(Math.max(0, now - wrote));
-  return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : ''), tabindex: '0', 'data-card': c.id, 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
+  return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : '') + (S.boardFound === c.id ? ' found' : ''), tabindex: '0', 'data-card': c.id, 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
     onclick: open, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target === ev.currentTarget) { ev.preventDefault(); open(); } } },
     h('div', { class: 'brow' },
       h('span', { class: 'mono', style: 'color: #E6EBF4; font-weight: 500' }, c.id),
@@ -2101,7 +2130,7 @@ function boardCard(c, now, late) {
     h('p', { class: 'bwho' }, h('i', { class: 'bdot', style: 'background: ' + ownerColor(c.ownerRole) + (c.ownerRole === 'you' ? '; border-radius: 50%' : '') }), c.owner),
     why ? h('p', { class: 'bwhy' }, why) : null,
     old ? h('p', { class: 'bwhy bwritten' }, 'Written ' + old + (old === 'just now' ? '' : ' ago') + (c.merges ? ', ' + c.merges + (c.merges === 1 ? ' merge' : ' merges') + ' since' : '')) : null,
-    needs.length ? needPills(needs) : null,
+    c.held || needs.some((n) => !n.met) ? waitList(needs, c.held, find) : null,
     amber ? h('p', { class: 'blate' }, ageText(c.since, now) + ', past ' + past) : null);
 }
 function boardLane(col, now) {
@@ -2111,7 +2140,7 @@ function boardLane(col, now) {
   const fold = () => { S.boardUnfold[col.id] = !S.boardUnfold[col.id]; render(); };
   if (!open) return h('section', { class: 'blane', 'data-lane': col.id, 'aria-label': col.name, style: 'flex: 0 0 44px' },
     h('button', { class: 'bfold', type: 'button', 'aria-expanded': 'false', title: 'Open ' + col.name, onclick: fold }, h('span', null, col.name), n));
-  const shown = col.kind === 'end' ? col.cards.slice(0, BOARD_SHOWN) : col.cards;
+  const shown = col.kind === 'end' ? col.cards.filter((c, i) => i < BOARD_SHOWN || c.id === S.boardFound) : col.cards;
   const yellow = col.id === 'owner';
   return h('section', { class: 'blane', 'data-lane': col.id, 'aria-label': col.name, style: 'flex: ' + (rail ? '0 0 200px' : '1 1 140px') + '; min-width: ' + (rail ? '200px' : '140px') + '; box-sizing: border-box; padding: 0 4px 8px; min-height: 100%' },
     h('header', { style: yellow ? 'border-bottom-color: rgba(251,191,36,.5)' : null },
@@ -2132,7 +2161,7 @@ function openBoardChat(c) {
   let who = lead();
   const m = members().find((x) => !x.lead && (x.copies || []).some((k) => k.task === c.id && k.status === 'working'));
   if (m) { who = m.name; if ((m.copies || []).length > 1) S.copySel[who] = m.copies.find((k) => k.task === c.id).name; }
-  S.boardOpen = c.id; S.m = who; S.open[lead()] = S.reveal = c.id; S.toBottom = true; S.moreOpen = false;
+  S.boardOpen = c.id; S.boardFound = ''; S.m = who; S.open[lead()] = S.reveal = c.id; S.toBottom = true; S.moreOpen = false;
   if (!S.items[c.id]) loadItem(c.id);
   syncAddress(); render();
 }
@@ -2301,7 +2330,8 @@ function boardView(mem, lk) {
   const now = Date.now();
   const cols = S.board ? boardColumns(S.board) : null;
   return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
-    h('main', { id: 'board', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px; align-items: stretch' },
+    // An open chat panel lies over the board: a found card scrolls clear of it.
+    h('main', { id: 'board', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px; align-items: stretch' + (S.boardOpen && S.boardFound ? '; padding-right: 420px; scroll-padding-right: 416px' : '') },
       cols ? boardLanes(cols, now) : h('p', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the board…')),
     S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: var(--z-panel); width: 400px; max-width: 100%; display: flex; flex-direction: column; border-left: 1px solid #334056; background: #0E131D; box-shadow: -12px 0 32px rgba(0,0,0,.5)' },
       // Two rows, then the chat (T-112): the task, and the copy on it.
@@ -2404,7 +2434,7 @@ function centrePane(mem, lk) {
   const met = dec && dec.kind === 'merge' ? metWords(dec.criteria) : '';
   const moves = isConv ? lineMoves((S.fac && S.fac.items) || [], it.id) : {};
   const editable = canEditTask(it, (S.fac && S.fac.items) || []);
-  const needs = (((S.fac && S.fac.items) || []).find((x) => x.id === it.id) || {}).needs || [];
+  const needs = (line && line.needs) || [], held = line && line.held;
   const renamable = !editable && canRenameTask(it);
   const editing = !!(S.edit && S.edit.id === it.id && (S.edit.titleOnly ? renamable : editable));
   const moveBtn = (label, title, where, ref) => h('button', { class: 'hv', title, onclick: () => moveItem(it.id, where, ref || ''), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, label);
@@ -2429,7 +2459,7 @@ function centrePane(mem, lk) {
               isConv && it.run && it.run.paused === 'stopped' && it.state !== 'done' ? h('button', { class: 'hv', title: 'Go on where the run stopped', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Continue') : null,
               isConv && stateButton(it) ? h('button', { class: 'hv', onclick: () => { if (it.state === 'done') { setItemState(it.id, 'open'); return; } if (it.active === 'running' && !confirm('Stop ' + it.id + '? The work so far stays on its branch.')) return; setItemState(it.id, 'done'); }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, stateButton(it)) : null),
             editing ? editForm() : h('h1', { id: 'item-title', style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere' }, it.title),
-            needs.length && !editing ? needPills(needs) : null,
+            (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
             it.kept && it.lane === 'backlog' && !editing ? h('p', { id: 'kept-why', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, 'Kept in the Backlog: ' + it.kept.why) : null,
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, (it.ended === 'merged' ? 'Merged from ' : 'Branch ') + it.branch) : null,
             it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory(it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),
@@ -4987,6 +5017,8 @@ function draw() {
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
   // An item opened from home or a notification is scrolled into view in the list.
   if (S.reveal) { const li = document.querySelector('[data-item="' + CSS.escape(S.reveal) + '"]'); if (li) { li.scrollIntoView({ block: 'nearest' }); S.reveal = ''; } }
+  // The card a checklist's number asked for.
+  if (S.findNext) { const el = document.querySelector('[data-card="' + CSS.escape(S.findNext) + '"]'); if (el) { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); el.focus({ preventScroll: true }); S.findNext = ''; } }
   const nWait = ((S.hub && S.hub.waiting) || []).length;
   document.title = (nWait && pref('title', true) ? '(' + nWait + ') ' : '') + (S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll');
   // A picker that just opened puts the focus on its chosen line.

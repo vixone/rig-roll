@@ -74,6 +74,31 @@ func (f *Factory) needsOf(it *Item) []Need {
 	return out
 }
 
+// Held is the task whose merge a task waits for, for the page: it reads no
+// id out of the task's words.
+type Held struct {
+	ID    string `json:"id"`
+	Place string `json:"place"`           // as in Need
+	Clash bool   `json:"clash,omitempty"` // it clashed, and both change the same files
+}
+
+// heldOf is the task a task waits for at its merge, or nil: only while its
+// line says so (not while it is in a shared check). Call with f.mu held.
+func (f *Factory) heldOf(it *Item) *Held {
+	if it.Lane != LaneMerging || !waitsForMerge(it.Summary) {
+		return nil
+	}
+	ahead := f.mergeAhead(it)
+	if ahead == "" {
+		return nil
+	}
+	words := f.mergeWaitWords(it, ahead)
+	if !waitsForMerge(words) {
+		return nil
+	}
+	return &Held{ID: ahead, Place: f.needPlace(ahead, f.boardName), Clash: strings.HasSuffix(words, clashWait)}
+}
+
 // needPlace is where a needed task is, with lane names as name gives them.
 // Call with f.mu held.
 func (f *Factory) needPlace(id string, name func(string) string) string {
