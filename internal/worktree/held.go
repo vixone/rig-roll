@@ -39,6 +39,10 @@ func commitOf(repo, name string) (string, bool) {
 	return "", false
 }
 
+// sameCommit says that a and b are one commit, by their ids. What is asked
+// about a commit and itself needs no git.
+func sameCommit(a, b string) bool { return a == b && fullID.MatchString(a) }
+
 // ofCommits gives what ask says about a and b. When both can be read as
 // commits without git, ask gets their ids in place of their names, so its
 // answer is about those very commits, and the answer is kept under what.

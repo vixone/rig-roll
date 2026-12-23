@@ -427,6 +427,9 @@ func Ahead(repo, branch, base string) (int, []string, error) {
 		files []string
 	}
 	got, err := ofCommits("ahead", repo, base, branch, func(from, to string) (ahead, error) {
+		if sameCommit(from, to) {
+			return ahead{}, nil // a branch at its base
+		}
 		out, err := git(repo, "rev-list", "--count", from+".."+to, "--")
 		if err != nil {
 			return ahead{}, fmt.Errorf("could not count the commits on %s that are not on %s: %w", branch, base, err)
@@ -724,6 +727,14 @@ type FileChange struct {
 
 // Numstat lists the files a branch changed since it left base.
 func Numstat(repo, base, branch string) ([]FileChange, error) {
+	fs, err := ofCommits("numstat", repo, base, branch, func(base, branch string) ([]FileChange, error) {
+		return numstat(repo, base, branch)
+	})
+	// As in Ahead: the kept list stays as it is.
+	return slices.Clone(fs), err
+}
+
+func numstat(repo, base, branch string) ([]FileChange, error) {
 	out, err := git(repo, "diff", "--numstat", "--no-renames", base+"..."+branch)
 	if err != nil {
 		return nil, err
@@ -763,6 +774,9 @@ func CheckOut(project, dir, commit string) error {
 // Contains says whether commit is in the history of branch.
 func Contains(repo, branch, commit string) bool {
 	in, _ := ofCommits("contains", repo, commit, branch, func(commit, branch string) (bool, error) {
+		if sameCommit(commit, branch) {
+			return true, nil // the branch is at the commit
+		}
 		_, err := git(repo, "merge-base", "--is-ancestor", commit, branch)
 		// Git ends with 1 for a plain no; anything else is a failure,
 		// which may pass.

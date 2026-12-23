@@ -305,11 +305,15 @@ func TestWhatIsKeptAboutCommitsFollowsTheBranches(t *testing.T) {
 		tip, _ := Head(project, "rig-roll/T-1-x")
 		n, files, err := Ahead(project, "rig-roll/T-1-x", "main")
 		back, theirs, err2 := Ahead(project, "main", "rig-roll/T-1-x")
+		changes, err3 := Numstat(project, "main", "rig-roll/T-1-x")
 		said := fmt.Sprint(n, files, err, back, theirs, err2, Contains(project, "main", tip), Contains(project, "rig-roll/T-1-x", first),
-			Contains(project, "main", "nope"), Commits(project, "rig-roll/T-1-x", "main"), Commits(project, "rig-roll/T-1-x", ""))
+			Contains(project, "main", "nope"), Commits(project, "rig-roll/T-1-x", "main"), Commits(project, "rig-roll/T-1-x", ""), changes, err3)
 		// What a caller does to its list must not show in the next answer.
 		for i := range files {
 			files[i] = "changed by the caller"
+		}
+		for i := range changes {
+			changes[i].Path = "changed by the caller"
 		}
 		return said
 	}
