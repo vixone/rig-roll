@@ -205,9 +205,9 @@ type judgement struct {
 }
 
 var (
-	judgeRE  = regexp.MustCompile("(?im)^[ \t>*_`#-]*(?:\\d+[.)][ \t]*)?[*_`]*(T-\\d+)[*_`]*[ \t]*:[ \t*_`]*(start after|start|keep|close)\\b[ \t*_`]*(.*)$")
-	afterRE  = regexp.MustCompile(`(?i)^T-\d+(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)T-\d+)*\W*$`)
-	taskIDRE = regexp.MustCompile(`(?i)\bT-\d+`)
+	judgeRE   = regexp.MustCompile("(?im)^[ \t>*_`#-]*(?:\\d+[.)][ \t]*)?[*_`]*(T-\\d+)[*_`]*[ \t]*:[ \t*_`]*(start after|start|keep|close)\\b[ \t*_`]*(.*)$")
+	afterRE   = regexp.MustCompile(`(?i)^T-\d+(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)T-\d+)*\W*$`)
+	judgeIDRE = regexp.MustCompile(`(?i)\bT-\d+`)
 )
 
 // parseJudgements reads the answer lines of a reply, by task. The last
@@ -234,11 +234,11 @@ func parseJudgements(reply string) map[string]judgement {
 				continue
 			}
 			j.Do = "start"
-			for _, id := range taskIDRE.FindAllString(ids, -1) {
+			for _, id := range judgeIDRE.FindAllString(ids, -1) {
 				j.After = append(j.After, taskID(id))
 			}
 		case "start":
-			if !bare && !(marked && !taskIDRE.MatchString(reason)) {
+			if !bare && !(marked && !judgeIDRE.MatchString(reason)) {
 				continue
 			}
 		default:

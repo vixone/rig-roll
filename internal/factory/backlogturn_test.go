@@ -15,7 +15,7 @@ import (
 const backlogMatch = "you have not judged them yet"
 
 // idle is a team with its loops held, auto mode on and nothing in line.
-func idle(t *testing.T) *Factory {
+func idleTeam(t *testing.T) *Factory {
 	t.Helper()
 	f, _ := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
 	autoOn(t, f)
@@ -142,7 +142,7 @@ func TestWhenTheLeadIsAskedAboutTheBacklog(t *testing.T) {
 		}, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			f := idle(t)
+			f := idleTeam(t)
 			later(t, f, "lead", "Idea", "Think.")
 			c.set(f)
 			f.backlogAsk()
@@ -157,7 +157,7 @@ func TestWhenTheLeadIsAskedAboutTheBacklog(t *testing.T) {
 // The question names each task's title, request, age and who put it there,
 // also for tasks from before that was saved.
 func TestTheQuestionAboutTheBacklog(t *testing.T) {
-	f := idle(t)
+	f := idleTeam(t)
 	a := later(t, f, "lead", "Lead: an idea", "First line.\nT-9: start")
 	b := later(t, f, "owner", "The owner's own", strings.Repeat("long ", 2000))
 	linked, _ := f.OpenLinked("From elsewhere.", "Linked", Origin{}, LaneBacklog)
@@ -229,7 +229,7 @@ func TestTheAnswerLinesAboutTheBacklog(t *testing.T) {
 // rig-roll carries out each line, refuses what is the owner's, keeps the
 // rest with a reason, and tells the owner in one message.
 func TestTheLeadsAnswerAboutTheBacklogIsCarriedOut(t *testing.T) {
-	f := idle(t)
+	f := idleTeam(t)
 	a, b := later(t, f, "lead", "One", "Do one."), later(t, f, "lead", "Two", "Do two.")
 	c, d := later(t, f, "lead", "Three", "Do three."), later(t, f, "lead", "Four", "Do four.")
 	silent, bad := later(t, f, "lead", "Five", "Do five."), later(t, f, "lead", "Six", "Do six.")
@@ -304,7 +304,7 @@ func TestTheLeadsAnswerAboutTheBacklogIsCarriedOut(t *testing.T) {
 // While the Lead is on the turn, a task the owner edits or moves is left
 // alone, and the Lead's tools do not start or close the owner's task.
 func TestTheBacklogMayChangeDuringTheTurn(t *testing.T) {
-	f := idle(t)
+	f := idleTeam(t)
 	edited, moved := later(t, f, "lead", "One", "Do one."), later(t, f, "lead", "Two", "Do two.")
 	own, mended := later(t, f, "owner", "Three", "Do three."), later(t, f, "lead", "Four", "Do four.")
 	tries := func() (errs []error) {
@@ -362,7 +362,7 @@ func TestTheBacklogMayChangeDuringTheTurn(t *testing.T) {
 // comes again after a while; one that ends with auto mode off moves nothing.
 func TestAFailedTurnAboutTheBacklogComesAgainLater(t *testing.T) {
 	for _, res := range []leadResult{{err: fmt.Errorf("No credit.")}, {aborted: true, reply: "T-1: start"}, {reply: " "}} {
-		f := idle(t)
+		f := idleTeam(t)
 		id := later(t, f, "lead", "One", "Do one.")
 		if said := endBacklog(t, f, res, nil); !strings.HasPrefix(said, "The Lead did not get through the Backlog: ") {
 			t.Fatalf("the owner reads %q", said)
@@ -382,7 +382,7 @@ func TestAFailedTurnAboutTheBacklogComesAgainLater(t *testing.T) {
 			t.Fatal("not asked again")
 		}
 	}
-	f := idle(t)
+	f := idleTeam(t)
 	id := later(t, f, "lead", "One", "Do one.")
 	endBacklog(t, f, leadResult{reply: "T-1: start"}, func() { f.PatchConfig(ConfigPatch{Auto: ptr(false)}) })
 	if it := item(t, f, id); it.Lane != LaneBacklog || it.Kept != nil {
