@@ -66,6 +66,10 @@ One new field, `Item.Lane`, with `Item.LaneWhy` (plain text) and
 `Item.LaneOwner` (the copy or role, when there is one). It is the only
 source for the page, `task_list`, `team_read` and Team size.
 
+Since T-153 (build L6) `planning`, `building` and `reviewing`, here and in
+the tables below, stand for the team's own work lanes: one per stage of its
+blueprint, by the stage's name (task architecture spec, §2).
+
 | Lane | Owner | Moves out when |
 |---|---|---|
 | `backlog` Backlog (T-147) | the owner or the Lead | one of them moves it to Waiting, or closes it; rig-roll never does |

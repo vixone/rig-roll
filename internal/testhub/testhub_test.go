@@ -224,8 +224,8 @@ func checkLanes(t *testing.T, url string) {
 		}
 		return it
 	}
-	read("building")
-	read("reviewing")
+	read("build")
+	read("review")
 	if ds := read("merging").Decisions; len(ds) != 1 || ds[0].Kind != "merge" || ds[0].Answer != "" {
 		t.Errorf("no open merge card: %+v", ds)
 	}

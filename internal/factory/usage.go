@@ -340,8 +340,8 @@ func (f *Factory) Analytics(period, day string) AnalyticsPage {
 		return a.Calls > b.Calls || a.Calls == b.Calls && a.Name < b.Name
 	})
 
-	moves, list := f.flowInputs()
-	fl := flowBetween(since, end, moves, list)
+	lanes, moves, list := f.flowInputs()
+	fl := flowBetween(lanes, since, end, moves, list)
 	fl.Period = period
 	p.Flow, p.Merged = &fl, fl.Merged
 	if p.Merged > 0 {
