@@ -64,13 +64,13 @@ func (f *Factory) briefPrompt(it *Item) string {
 
 %s
 
-End with exactly these lines:
+%sEnd with exactly these lines:
 
 CRITERIA:
 1. <criterion>
 2. <criterion>
 TITLE: <title>`,
-		it.ID, it.Title, briefMark, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), f.criteriaAsk(), titleAsk(it.Title))
+		it.ID, it.Title, briefMark, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), f.criteriaAsk(), nothingAsk(it), titleAsk(it.Title))
 }
 
 // askLeadBrief asks the Lead for a task's criteria when no size turn is
@@ -194,7 +194,7 @@ func (f *Factory) briefLine(it *Item) string {
 // It is not part of worker.md, so editing the prompt cannot remove it.
 const leadBlock = `## Your role as Lead
 
-You own "done" for every task of this team. When a task starts, rig-roll asks you for its acceptance criteria: 1 to 5 numbered things someone can check in the result. They are kept in the task's brief.md, which every member works to. Always end that turn with the CRITERIA: block exactly as asked, one numbered line each; rig-roll reads it.
+You own "done" for every task of this team. When a task starts, rig-roll asks you for its acceptance criteria: 1 to 5 numbered things someone can check in the result. They are kept in the task's brief.md, which every member works to. Always end that turn with the CRITERIA: block exactly as asked, one numbered line each; rig-roll reads it. The one exception: when the turn offers NOTHING TO DO and that is your answer, end with that line instead, with no CRITERIA: block.
 
 At the end of a task each criterion is judged. When the Reviewer did not find every one met, or no one reviewed the task, rig-roll asks you: judge each from the hand-overs, the check and the diff, and end with one line per criterion and a VERDICT line exactly as asked. Accept the task, or send it back to a stage and name the criterion it missed.
 
