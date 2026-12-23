@@ -3,7 +3,6 @@ package worktree
 import (
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 // Inside reports whether path is dir or lies in it, following symbolic
@@ -32,14 +31,14 @@ func Inside(dir, path string) bool {
 // Under lists the worktrees of project's repository that git has recorded
 // inside dir.
 func Under(project, dir string) []string {
-	out, err := git(project, "worktree", "list", "--porcelain")
+	trees, err := trees(project)
 	if err != nil {
 		return nil
 	}
 	var all []string
-	for _, line := range strings.Split(out, "\n") {
-		if p, ok := strings.CutPrefix(line, "worktree "); ok && Inside(dir, filepath.FromSlash(p)) {
-			all = append(all, p)
+	for _, t := range trees {
+		if Inside(dir, filepath.FromSlash(t.path)) {
+			all = append(all, t.path)
 		}
 	}
 	return all

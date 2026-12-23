@@ -252,7 +252,7 @@ func Ensure(project, work string) error {
 	}
 	// Forget worktrees whose folders are gone, so that adding one at the
 	// same place again is allowed.
-	if _, err := git(project, "worktree", "prune"); err != nil {
+	if err := prune(project); err != nil {
 		return fmt.Errorf("could not clean up old worktrees: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(work), 0o755); err != nil {
@@ -295,6 +295,9 @@ func onBranch(dir string) string {
 func checkBranch(dir, name string) error {
 	if name == "" || strings.HasPrefix(name, "-") {
 		return fmt.Errorf("%q is not a valid branch name", name)
+	}
+	if quick && plainBranch(name) {
+		return nil
 	}
 	if _, err := git(dir, "check-ref-format", "--branch", name); err != nil {
 		return fmt.Errorf("%q is not a valid branch name", name)

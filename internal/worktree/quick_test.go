@@ -23,6 +23,8 @@ func answers(project, dir string, names []string) map[string]string {
 	}
 	cur, err := Current(dir)
 	a["Current"] = fmt.Sprint(cur, err == nil)
+	all, err := trees(dir)
+	a["trees"] = fmt.Sprint(all, err == nil)
 	if len(names) > 0 {
 		look, err := Look(dir, filepath.Join(dir, ".rig-roll"))
 		a["Look"] = fmt.Sprint(look.Branch, " ", look.Head, " ", len(look.Files), err == nil)
@@ -31,6 +33,8 @@ func answers(project, dir string, names []string) map[string]string {
 		id, err := Head(dir, n)
 		a["Head "+n] = fmt.Sprint(id, err == nil)
 		a["branchExists "+n] = fmt.Sprint(branchExists(dir, n))
+		a["checkBranch "+n] = fmt.Sprint(checkBranch(dir, n) == nil)
+		a["checkedOutAt "+n] = checkedOutAt(dir, n)
 	}
 	return a
 }
@@ -70,7 +74,9 @@ func TestAnswersWithoutGitAreGits(t *testing.T) {
 	// as a way to a commit.
 	names := []string{"main", "rig-roll/T-1-x", "nope", "HEAD", "refs/heads/main", "heads/main", "v1", "v2", "tags/v1",
 		"main~0", "main@{0}", "", "-x", "main..v1", "main.lock", "rig-roll", "rig-roll/", "./main", "../main",
-		id, id[:7], "x-0-g" + id[:7], "rig-roll/T-1-g" + id[:7], "MERGE_HEAD", "config", "objects", "bisect/x"}
+		id, id[:7], "x-0-g" + id[:7], "rig-roll/T-1-g" + id[:7], "MERGE_HEAD", "config", "objects", "bisect/x",
+		"a.", "a..b", "a/.b", ".a", "a.lock/b", "a//b", "/a", "a/", "a/-b", "@", "a@{1}", "@{-1}", "a b", "a~", "a^", "a:b", "a?", "a*",
+		"a[", "a\\b", "a\tb", "ü", "fix#1", "a/b.c-d_e", "refs/heads/x", "rig-roll/T-12-fix-the-thing", "rig-roll/saved-1798062136-2"}
 
 	// The plain cases are read without git, or the comparison shows nothing.
 	for _, d := range []string{project, work, task, unborn} {
@@ -139,6 +145,112 @@ func TestAnswersWithoutGitAreGits(t *testing.T) {
 		t.Fatal(err)
 	}
 	sameAsGit(t, "a worktree git has forgotten", project, task)
+}
+
+// pruneAgrees checks stale against a dry run of git worktree prune: it may
+// say yes when git finds nothing to do, and never no when git does.
+func pruneAgrees(t *testing.T, what, project string, want bool) {
+	t.Helper()
+	p, ok := placeOf(project)
+	if !ok {
+		t.Fatalf("%s: the project is not read without git", what)
+	}
+	out, said, err := gitRaw(project, "worktree", "prune", "-n", "-v")
+	if err != nil {
+		t.Fatal(err, said)
+	}
+	would := trim(out+said) != ""
+	if got := p.stale(); got != want || would && !got {
+		t.Errorf("%s: stale is %v, want %v; git worktree prune -n says %q", what, got, want, trim(out+said))
+	}
+}
+
+func TestWorktreeRecordsAreReadAsGitDoes(t *testing.T) {
+	project, work := newFactory(t)
+	one, two := filepath.Join(project, ".rig-roll", "tasks", "T-1"), filepath.Join(project, ".rig-roll", "tasks", "T-2")
+	if err := AddTask(project, one, "rig-roll/T-1-x", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddTask(project, two, "rig-roll/T-2-y", "main"); err != nil {
+		t.Fatal(err)
+	}
+	records := filepath.Join(project, ".git", "worktrees")
+	same := func(what string) {
+		t.Helper()
+		for _, d := range []string{project, work, one} {
+			sameAsGit(t, what, project, d, "main", "rig-roll/T-1-x", "rig-roll/T-2-y", "alias")
+		}
+	}
+	p, _ := placeOf(one)
+	if all, ok := p.trees(); !ok || len(all) != 4 || all[0].branch != "main" {
+		t.Errorf("the worktrees were not read without git: %v", all)
+	}
+	same("three worktrees")
+	pruneAgrees(t, "three worktrees", project, false)
+	run(t, project, "pack-refs", "--all")
+	same("with packed refs")
+
+	// A folder that is gone: still listed, and for prune to forget.
+	if err := os.RemoveAll(two); err != nil {
+		t.Fatal(err)
+	}
+	same("a worktree's folder gone")
+	pruneAgrees(t, "a worktree's folder gone", project, true)
+	write(t, filepath.Join(records, "T-2", "locked"), "kept\n")
+	same("gone and locked")
+	pruneAgrees(t, "gone and locked", project, false)
+	if err := os.Remove(filepath.Join(records, "T-2", "locked")); err != nil {
+		t.Fatal(err)
+	}
+	if err := prune(project); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(records, "T-2")); err == nil {
+		t.Error("prune left the record of the worktree that is gone")
+	}
+	pruneAgrees(t, "after the prune", project, false)
+
+	// A branch that only points at another one.
+	run(t, project, "symbolic-ref", "refs/heads/alias", "refs/heads/rig-roll/T-1-x")
+	run(t, one, "symbolic-ref", "HEAD", "refs/heads/alias")
+	same("on a branch that points at another")
+	run(t, one, "symbolic-ref", "HEAD", "refs/heads/rig-roll/T-1-x")
+	run(t, project, "symbolic-ref", "-d", "refs/heads/alias")
+
+	// A HEAD that names what git takes for no branch.
+	head := filepath.Join(records, "T-1", "HEAD")
+	for _, name := range []string{"a..b", "../heads/main", "main."} {
+		write(t, head, "ref: refs/heads/"+name+"\n")
+		same("HEAD on " + name)
+	}
+	write(t, head, "ref: refs/heads/rig-roll/T-1-x\n")
+
+	// A record that names its folder from where the record is.
+	gitdir := filepath.Join(records, "T-1", "gitdir")
+	whole, err := os.ReadFile(gitdir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel, err := filepath.Rel(filepath.Dir(gitdir), trim(string(whole)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, gitdir, rel+"\n")
+	same("a record with a relative path")
+	write(t, gitdir, string(whole))
+
+	// Things in the records folder that are no records.
+	write(t, filepath.Join(records, "stray"), "x\n")
+	same("a stray file among the records")
+	pruneAgrees(t, "a stray file among the records", project, true)
+	if err := os.Remove(filepath.Join(records, "stray")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(gitdir); err != nil {
+		t.Fatal(err)
+	}
+	same("a record without its gitdir file")
+	pruneAgrees(t, "a record without its gitdir file", project, true)
 }
 
 func TestExcludeFindsTheSharedFolderEitherWay(t *testing.T) {

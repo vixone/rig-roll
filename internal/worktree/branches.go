@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -60,19 +61,53 @@ func Branches(project string) ([]Branch, error) {
 
 // checkouts gives, by branch, the folder it is checked out in.
 func checkouts(project string) (map[string]string, error) {
-	out, err := git(project, "worktree", "list", "--porcelain")
+	all, err := trees(project)
 	if err != nil {
 		return nil, fmt.Errorf("could not list the worktrees: %w", err)
 	}
-	at, dir := map[string]string{}, ""
-	for _, line := range strings.Split(out, "\n") {
-		if p, ok := strings.CutPrefix(line, "worktree "); ok {
-			dir = p
-		} else if b, ok := strings.CutPrefix(line, "branch "+headsPrefix); ok {
-			at[b] = dir
+	at := map[string]string{}
+	for _, t := range all {
+		if t.branch != "" {
+			at[t.branch] = t.path
 		}
 	}
 	return at, nil
+}
+
+// trees lists the work trees of project's repository: the owner's checkout
+// first, then the worktrees by path.
+func trees(project string) ([]tree, error) {
+	all, read := []tree(nil), false
+	if p, ok := placeOf(project); ok {
+		all, read = p.trees()
+	}
+	if !read {
+		out, err := git(project, "worktree", "list", "--porcelain")
+		if err != nil {
+			return nil, err
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if path, ok := strings.CutPrefix(line, "worktree "); ok {
+				all = append(all, tree{path: path})
+			} else if b, ok := strings.CutPrefix(line, "branch "+headsPrefix); ok && len(all) > 0 {
+				all[len(all)-1].branch = b
+			}
+		}
+	}
+	if len(all) > 1 {
+		sort.Slice(all[1:], func(i, j int) bool { return all[i+1].path < all[j+1].path })
+	}
+	return all, nil
+}
+
+// prune forgets the worktrees whose folders are gone, as git worktree prune
+// does. Git is started only when there may be such a record.
+func prune(project string) error {
+	if p, ok := placeOf(project); ok && !p.stale() {
+		return nil
+	}
+	_, err := git(project, "worktree", "prune")
+	return err
 }
 
 // DeleteMerged deletes a branch with `git branch -d`, so git itself makes
@@ -106,13 +141,12 @@ var teamFolderRE = regexp.MustCompile(`/\.rig-roll/(work|check|tasks/[^/]+)$`)
 // repository: one of its worktrees lies in a .rig-roll folder that is not
 // dir. Its branches are named like this team's.
 func OtherTeams(project, dir string) (bool, error) {
-	out, err := git(project, "worktree", "list", "--porcelain")
+	all, err := trees(project)
 	if err != nil {
 		return false, err
 	}
-	for _, line := range strings.Split(out, "\n") {
-		p, ok := strings.CutPrefix(line, "worktree ")
-		if ok && teamFolderRE.MatchString(filepath.ToSlash(p)) && !Inside(dir, filepath.FromSlash(p)) {
+	for _, t := range all {
+		if teamFolderRE.MatchString(filepath.ToSlash(t.path)) && !Inside(dir, filepath.FromSlash(t.path)) {
 			return true, nil
 		}
 	}

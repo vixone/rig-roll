@@ -116,6 +116,12 @@ func plain(name string) bool {
 	return plainName.MatchString(name) && !strings.Contains(name+"/", ".lock/") && !fullID.MatchString(name)
 }
 
+// plainBranch reports whether name is surely one git takes for a branch.
+// Other names may be good too: git is asked about those.
+func plainBranch(name string) bool {
+	return plain(name) && !strings.Contains(name, "..") && !strings.HasSuffix(name, ".") && name != "HEAD"
+}
+
 // ref reads the commit a ref points at, by the ref's full name:
 // "refs/heads/x", or "HEAD" and the like, which each worktree has for
 // itself. found is false when there is no such ref.
@@ -183,14 +189,9 @@ func (p place) find(name string) (full, id string, found, ok bool) {
 // head reads what the checkout is on: the branch by its short name ("" on
 // a detached HEAD) and the commit ("" before the first commit).
 func (p place) head() (branch, id string, ok bool) {
-	data, err := os.ReadFile(filepath.Join(p.gitDir, "HEAD"))
-	s := strings.TrimRight(string(data), "\n")
-	if err == nil && fullID.MatchString(s) {
-		return "", s, true
-	}
-	branch, on := strings.CutPrefix(s, "ref: "+headsPrefix)
-	if err != nil || !on || !plain(branch) {
-		return "", "", false
+	branch, id, ok = p.on()
+	if !ok || branch == "" {
+		return "", id, ok
 	}
 	// Git prints a short name that a tag or the like has too as heads/<name>.
 	for _, at := range refPlaces {
@@ -202,6 +203,104 @@ func (p place) head() (branch, id string, ok bool) {
 	}
 	id, _, ok = p.ref(headsPrefix + branch)
 	return branch, id, ok
+}
+
+// tree is one work tree of a repository: the owner's checkout or a worktree.
+type tree struct {
+	path   string // its top folder as git prints it, with forward slashes
+	branch string // the branch it is on by its short name, or ""
+}
+
+// on reads the branch this work tree is on by its full name's end, as git
+// worktree list names it; on a detached HEAD it is "" and id is the commit.
+func (p place) on() (branch, id string, ok bool) {
+	data, err := os.ReadFile(filepath.Join(p.gitDir, "HEAD"))
+	s := strings.TrimRight(string(data), "\n")
+	if err != nil {
+		return "", "", false
+	}
+	if fullID.MatchString(s) {
+		return "", s, true
+	}
+	branch, named := strings.CutPrefix(s, "ref: "+headsPrefix)
+	if !named || !plainBranch(branch) {
+		return "", "", false
+	}
+	// A branch that only points at another one: git names that other one.
+	// A branch with no file of its own is packed or not born yet.
+	data, err = os.ReadFile(filepath.Join(p.common, filepath.FromSlash(headsPrefix+branch)))
+	if err == nil && !fullID.MatchString(strings.TrimRight(string(data), "\n")) ||
+		err != nil && !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR) {
+		return "", "", false
+	}
+	return branch, "", true
+}
+
+// trees lists the work trees git has on record for the repository, the
+// main one first, as git worktree list does. A worktree whose folder is
+// gone is still listed.
+func (p place) trees() (all []tree, ok bool) {
+	main, err := filepath.Abs(p.common)
+	if err == nil {
+		main, err = filepath.EvalSymlinks(main)
+	}
+	top, plain := strings.CutSuffix(filepath.ToSlash(main), "/.git")
+	branch, _, known := place{gitDir: p.common, common: p.common}.on()
+	if err != nil || !plain || !known {
+		return nil, false
+	}
+	all = []tree{{path: top, branch: branch}}
+	records := filepath.Join(p.common, "worktrees")
+	entries, err := os.ReadDir(records)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, false
+	}
+	for _, e := range entries {
+		gitDir := filepath.Join(records, e.Name())
+		data, err := os.ReadFile(filepath.Join(gitDir, "gitdir"))
+		at, plain := strings.CutSuffix(strings.TrimRight(string(data), " \t\r\n"), "/.git")
+		// A path written from the record's own folder, or a record
+		// without one: git has rules of its own for those.
+		if err != nil || !plain || !filepath.IsAbs(at) || strings.ContainsAny(at, "\r\n") {
+			return nil, false
+		}
+		branch, _, known := place{gitDir: gitDir, common: p.common}.on()
+		if !known {
+			return nil, false
+		}
+		all = append(all, tree{path: at, branch: branch})
+	}
+	return all, true
+}
+
+// stale reports whether git worktree prune may have something to do: a
+// record of a worktree that is not whole, that points at a folder which is
+// gone, or that points where another one does.
+func (p place) stale() bool {
+	records := filepath.Join(p.common, "worktrees")
+	entries, err := os.ReadDir(records)
+	if err != nil {
+		return !errors.Is(err, os.ErrNotExist)
+	}
+	seen := map[string]bool{strings.ToLower(filepath.Clean(p.common)): true}
+	for _, e := range entries {
+		// Git keeps a locked worktree whatever its state.
+		if _, err := os.Lstat(filepath.Join(records, e.Name(), "locked")); err == nil {
+			continue
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return true
+		}
+		data, err := os.ReadFile(filepath.Join(records, e.Name(), "gitdir"))
+		at := strings.TrimRight(string(data), "\r\n")
+		if err != nil || !filepath.IsAbs(at) {
+			return true
+		}
+		if _, err := os.Lstat(at); err != nil || seen[strings.ToLower(filepath.Clean(at))] {
+			return true
+		}
+		seen[strings.ToLower(filepath.Clean(at))] = true
+	}
+	return false
 }
 
 func isDir(path string) bool {
