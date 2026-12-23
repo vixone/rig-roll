@@ -8,7 +8,7 @@ rig-roll is a beta in a private repository. You build it from a clone, in Docker
 
 You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and git. Ports 4600 and 4610 to 4617 on your computer must be free.
 
-1. **Clone.** The repository is private, so sign in to GitHub first: run `gh auth login` (answer Yes when it offers to set up git), or add an SSH key to your account and use `git@github.com:<owner>/rig-roll.git` below. `<owner>` is the account that holds the repository.
+1. **Clone.** The repository is private, so sign in to GitHub first: run `gh auth login` of the [GitHub CLI](https://cli.github.com) (answer Yes when it offers to set up git), or add an SSH key to your account and use `git@github.com:<owner>/rig-roll.git` below. `<owner>` is the account that holds the repository.
 
        git clone https://github.com/<owner>/rig-roll.git
        cd rig-roll
@@ -34,7 +34,7 @@ You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and g
 
 You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodejs.org) 22.19 or newer. Linux distributions often have older ones, so take them from those two pages.
 
-1. **Clone.** The repository is private, so sign in to GitHub first: run `gh auth login` (answer Yes when it offers to set up git), or add an SSH key to your account and use `git@github.com:<owner>/rig-roll.git` below. `<owner>` is the account that holds the repository.
+1. **Clone.** The repository is private, so sign in to GitHub first: run `gh auth login` of the [GitHub CLI](https://cli.github.com) (answer Yes when it offers to set up git), or add an SSH key to your account and use `git@github.com:<owner>/rig-roll.git` below. `<owner>` is the account that holds the repository.
 
        git clone https://github.com/<owner>/rig-roll.git
        cd rig-roll
