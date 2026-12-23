@@ -2,10 +2,12 @@
 
 Date: 2026-12-23 · Status: design, waiting for the owner's approval · Mission: mission-vuhq (.130, .131)
 
-Mock the owner saw and accepted in outline:
-`.superpowers/brainstorm/46422-1798006739/content/analytics-v1.html`
-(two screens). `docs/mockup/analytics.html`, kept with this design, is the
-same mock with the seat picker he asked for.
+The agreed behaviour is in the mock, `docs/mockup/analytics.html` (open it
+in a browser; version 4). It works: the figures are the team's own of
+2026-12-23, with the text of the conversations left out of this copy. The
+owner found versions 1 to 3 too static ("make an actual ux effort", "can
+we show some timestamps", "can I click on the lines"); version 4 answers
+that and waits for his word.
 
 ## 1. Why
 
@@ -130,7 +132,11 @@ for every model).
 ### 5.1 Getting there
 
 - `VIEWS` gets a fourth entry: `['analytics', 'Analytics']`. Address:
-  `?view=analytics`; with a seat open, `&seat=<seat>&conv=<session id>`.
+  `?view=analytics`; with a seat open, `&seat=<seat>&conv=<session id>`
+  and `&req=<number>` when a request other than the latest is chosen.
+- The first row of the page is one switch: Team, then every seat with its
+  colour and number of copies. Any seat is one click away from anywhere
+  on the page.
 - A hotkey in the style of the others, shown on Notifications and
   hotkeys. The builder picks a free key.
 - The Settings window loses the `flow` page. Everything that says "on the
@@ -148,15 +154,15 @@ except "Context now".
 1. **Tiles**: Spend, Merged tasks, Per merged task, Request to merge
    (median), Of that time was work, Read from cache. "Read from cache" is
    `cacheRead / (input + cacheRead + cacheWrite)` over the period.
-2. **Spend per day**: one bar per day, stacked by seat in the seats'
-   colours, the day's total above it. Today and 7 days show up to 7 bars;
-   All shows every day, scrolling sideways past 30. Drawn by the page as
-   plain elements or inline SVG; nothing is loaded.
-3. **Seats**: one row per seat: spend, spend per merged task,
-   conversations, share read from cache, and "Context now": one bar per
-   running copy against its window, with a mark at the handover limit.
-   Spend here follows the period (today's Flow shows all time only). A
-   click on a row opens the seat view for that seat.
+2. **Spend per day**: one bar per day, stacked by seat, the day's total
+   above it. A hover gives the figure per seat. A click on a day shows
+   that day hour by hour and scopes the whole view to it, with "Back to
+   all days"; Today shows hours at once. All scrolls sideways past 30
+   days. Inline SVG drawn by the page; nothing is loaded.
+3. **Seats**: one row per seat: spend, share of the spend, share read from
+   cache, and the conversations active now with their task and context
+   size, amber past the handover limit. Spend follows the period (today's
+   Flow shows all time only). A click opens the seat view.
 4. **Retro**: the row as it is today.
 5. **Flow**: the lane table, Sent back and Standing longest, as today.
    "Cost by seat" is dropped: the Seats table replaces it.
@@ -171,46 +177,69 @@ wrap.
 
 ### 5.3 Seat view
 
-As on screen 2 of the mock, with the owner's change: the seat's name in
-the heading is a picker.
+Two columns: the seat's conversations on the left, the chosen one on the
+right. Under 900px the list goes on top.
 
-- **Heading**: a back link to the team view, a **seat picker** (every
-  seat of the team, in the team's order, with its colour), a
-  **conversation picker**, and at the right the model, thinking level and
-  the conversation's spend.
-- **Conversation picker**: the seat's conversations, newest first: its
-  own chat by handover ("Chat 37 · since 06:14 today · live") and its
-  tasks ("T-143 · yesterday 20:42, 16 min"). A seat with copies lists
-  them all; a live one says which copy runs it. Past ones do not: the
-  files do not record it. It opens on the live
-  conversation, or the newest when none is live. Typing filters it.
-- **Context over time**: one bar per request, as high as the context Pi
-  reported for it (`input + cacheRead + cacheWrite`), stacked by
-  category. A dashed line at the handover limit when one is set. A mark
-  where the context was compacted. A hover names the request, its time,
-  size and cost; a click selects it. Past about 150 requests the bars
-  scroll sideways.
-- **What the context holds**: for "Now" or the selected request. A bar
-  split by category, then one row per category with its item count, size
-  and share. A category opens to its items; an item opens to its full
-  text. The categories:
+**Conversations.** Newest first. Each has its name (the task id, or "Chat
+36" with the number rig-roll uses in the session id), the task's title,
+from when to when, its spend, a dot when it is live, and a thin bar for
+how full it got, amber past the limit. It opens on the newest. A live one
+says which copy runs it; past ones do not, the files do not record it.
+
+**What stands out.** Up to five short facts above the chart, each a
+button that goes to the place: the biggest jump, when, and what caused
+it; how many copies of the rig-roll prompt it holds and their share; how
+many tools were never called and what they cost; failed tool calls; when
+it passed the handover limit. A fact that does not apply is not shown.
+
+**Context over time.**
+
+- One bar per request, stacked by category, with a scale at the left and
+  the handover limit as a dashed line.
+- Clock times under the axis. A pause of more than 5 minutes is a gap in
+  the chart that says how long it was ("5 h 11 min idle").
+- Under the times, one block per turn: what the seat was working on (a
+  task id, "you", "retro", "handover"). A hover shows the message that
+  started it; a click goes to its first request.
+- Marks above the bars: P the prompt was sent again, C compacted, ! a tool
+  failed. Each is a button.
+- A hover on a bar shows the time to the second, the size, how much was
+  added and mostly by what, each category, and the cost.
+- A click on a bar chooses that request. The click also reads the colour
+  under it: a click on green opens Tool results as they were then.
+- Left and right arrows step, with Shift from turn to turn, Home and End
+  go to the ends.
+- A switch shows "Added per request" instead of the total, so a jump and
+  its colour stand alone.
+- Past about 150 requests the bars scroll sideways.
+
+**The chosen request.** Its time, number, turn, seconds since the one
+before, cost, cache share, size and what was added, with buttons to the
+previous, next and latest one. Under it two tabs:
+
+- **New in this request** (opens first): what came in before it, largest
+  first, and what the seat answered. When the prompt was sent again, one
+  line says how many of its parts changed.
+- **Everything in context**: a bar split by category, then one row per
+  category with its number of items, size and share. A category opens to
+  its items, an item to its full text.
+
+Both have a search over names and text, and Largest or Newest first.
+Every item shows the time it came in; a click on the time goes to that
+request, and pointing at the item marks its bar in the chart.
 
   | Category | Items | From |
   |---|---|---|
   | Pi system prompt | the sections other than `addendum` | the system message |
   | Tool definitions | one per tool: name, where it comes from (Pi or rig-roll), times called in this conversation, size | `toolsAdded` |
-  | rig-roll prompt | one group per time it was sent ("Sent at request 41, 3 of 5"), newest first; in it one item per `##` heading, with the file it comes from when rig-roll knows it | every system message with an `addendum` |
+  | rig-roll prompt | one group per time it was sent, newest first, saying which is in force and how many parts changed; in it one item per `##` heading, marked changed or same as before | every system message with an `addendum` |
   | Messages in | what the owner, rig-roll and other members sent | user messages |
-  | The seat's replies | text, thinking and tool calls; three chips filter them | assistant messages |
+  | The seat's replies | text, thinking and tool calls | assistant messages |
   | Tool results | tool, first line of the call, request number, size; failed ones marked | toolResult messages |
 
-  Inside a category the largest items come first; Tool definitions can
-  also sort by calls, so a tool that is never called but costs a
-  thousand tokens on every request stands out. A category shows its
-  first 50 items and a "Show all". An item's text is fetched when it is
-  opened, not before.
-- When the prompt was sent more than once the category says so in its row
-  ("sent 5 times"), and each resend has a mark on Context over time.
+  A category shows its first 12 items and a "Show all". An item's text is
+  fetched when it is opened, not before; the search asks the server.
+
 - Tools added later are items of Tool definitions from that request on. A
   message dropped by a `context_edit` is not listed after it.
 - After a compaction the context holds the summary and what came after
@@ -249,14 +278,15 @@ mark.
 Evidence, 2026-12-23: Pi's own reports for the Lead's 38 conversations
 sum to 153.81 USD. Adding every handed-over one a second time comes to
 within about 8 USD of the 299.34 USD in `state.json`. This is read from
-the code and matched on the totals; no test shows it yet.
+the code, matched on the totals, and shown by the test of the fix.
 
 What it touches: today's spend in the top bar, the spend limit (it stops
 the team too early), the cost on tasks, and Cost by seat and Per merged
 task on the Flow page.
 
-The fix is a task of its own, before slice 2: a failing test first, then
-book the cost under the session id Pi's answer carries (`sessionId`). The
+Fixed on 2026-12-23 (branch `fix-spend-counted-twice`, merged into
+`hub`): the cost is booked under the session id Pi's answer carries, with
+a test. The
 totals already in `state.json` are corrected once from the session files,
 with a backup, only after the owner's Yes. On the Analytics page every
 spend figure comes from the session files.
@@ -290,6 +320,7 @@ All read only, behind the same Host, Origin and token checks as
 | `GET /api/f/{id}/analytics/seats/{seat}` | the seat's conversations for the picker |
 | `GET /api/f/{id}/analytics/conv/{session}` | one conversation: its requests with size by category, and the categories with their items (name, size, id; no text) at `?at=<request>` or now |
 | `GET /api/f/{id}/analytics/conv/{session}/item/{item}` | one item's full text |
+| `GET /api/f/{id}/analytics/conv/{session}/find?q=` | the ids of the items whose name or text holds the words |
 
 `/api/f/{id}/flow` stays until the page no longer calls it, then goes.
 The session id in a route is checked against the files in the factory's
@@ -313,7 +344,7 @@ Each is built, then used by the owner, before the next.
 1. **The tab, with Flow and Retro moved.** The fourth view, the tiles
    Flow has today, Retro, the Flow tables. Settings loses its Flow page.
    No session files are read yet.
-2. **Usage figures.** After the fix of 6.2: the index, then Spend
+2. **Usage figures.** The index, then Spend
    and Read from cache tiles, Spend per day, Seats, Costliest tasks,
    Tools, and `team_read` usage.
 3. **A seat's context.** The seat view: pickers, Context over time, What
@@ -342,6 +373,8 @@ takes the other's change to the Settings list into account.
   together.
 - Members cannot read another seat's context through a tool.
 - Three slices, in the order above.
+- Everything in 5.3 that version 4 of the mock shows, until the owner has
+  tried it.
 - What each cost means (6.3): a task's cost leaves the Lead out, and
   Results changes to match.
 - Every resend of the prompt is listed, not only the latest.
@@ -359,3 +392,6 @@ takes the other's change to the Settings list into account.
 - Finding: rig-roll's prompt is sent again inside a conversation when it
   changed, and earlier copies stay: about 16,600 tokens each time for the
   Lead, up to 16 times in one conversation.
+- Finding: of 393 resends of rig-roll's prompt, 176 came from a change in
+  "Your notes" alone; about a third of every resend is text that did not
+  change. A change in the notes sends the whole prompt again.
