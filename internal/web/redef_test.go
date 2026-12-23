@@ -89,7 +89,7 @@ func TestTheOwnerUpdatesTheDefinition(t *testing.T) {
 // that folder, and the server's text shows as text.
 func TestThePageCardForTheDefinitionUpdate(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "card") + fn(t, src, "defCard") + "async " + fn(t, strings.ReplaceAll(src, "\nasync function defDo(", "\nfunction defDo("), "defDo") + `
+	js := tagJS + "const SET_HELP = '', SET_BTN = '', SET_FIELD = '';\n" + fn(t, src, "setHead") + fn(t, src, "setRow") + fn(t, src, "setSwitch") + fn(t, src, "setPart") + fn(t, src, "defCard") + "async " + fn(t, strings.ReplaceAll(src, "\nasync function defDo(", "\nfunction defDo("), "defDo") + `
 const S = { fid: 'f1', def: null };
 const calls = [];
 function render() {}

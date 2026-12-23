@@ -185,8 +185,8 @@ const fail = (msg, data) => { const e = new Error(msg); e.data = data; throw e; 
   console.log('2 ' + S.modal + ' ' + viewRemove().includes('One was removed') + ' ' + viewRemove().includes('What is left is in /p/one/.rig-roll.') + ' ' + viewRemove().includes('>Close<') + ' ' + viewRemove().includes('rm-go'));
   closeRemove();
   console.log('3 ' + S.modal + ' ' + toasts.length);
-  // From Factory config, with the files.
-  S.view = 'factory'; S.fid = 'one'; S.settings = 'factory'; S.hub = { factories: [one] };
+  // From Definition, with the files.
+  S.view = 'factory'; S.fid = 'one'; S.settings = 'definition'; S.hub = { factories: [one] };
   answer = async () => info;
   await openRemove(one, 'cfg-remove'); S.rm.files = true; calls.length = 0;
   answer = async (m) => m === 'DELETE' ? { deleted: true } : { factories: [] };
@@ -235,7 +235,7 @@ null null ok One was removed.
 // Remove is on every card, one that cannot start too, and never opens the
 // factory: not by the mouse, whose click goes to the nearest handler, nor
 // by the keyboard, whose keys the card takes only for itself.
-func TestRemoveIsOnTheCardAndInFactoryConfig(t *testing.T) {
+func TestRemoveIsOnTheCardAndInDefinition(t *testing.T) {
 	src := pageScript(t)
 	js := `
 const document = {}; const I = {}; let opened = '', removing = '';
@@ -265,10 +265,10 @@ for (const f of [{ id: 'ok', name: 'Ok', open: 0, done: 0 }, { id: 'bad', name: 
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	body := fn(t, src, "setFactory")
+	body := fn(t, src, "setDefinition")
 	i, j := strings.Index(body, "defCard(f)"), strings.Index(body, "id: 'cfg-remove'")
 	if i < 0 || j < i || !strings.Contains(body[j:], "openRemove({ id: S.fid") {
-		t.Error("Factory config does not end with Remove")
+		t.Error("Definition does not end with Remove")
 	}
 	if !strings.Contains(src, "if (S.modal === 'remove') { ev.preventDefault(); closeRemove(); }") || !strings.Contains(src, "under(viewSettings())") {
 		t.Error("Escape or the settings window under the remove window is not handled")

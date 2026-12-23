@@ -272,7 +272,7 @@ func (f *Factory) Recheck(id string) (back bool, err error) {
 	}
 	if f.st.Config.Check == "" {
 		f.mu.Unlock()
-		return false, errors.New("This factory has no check command. Set one in Factory config.")
+		return false, errors.New("This factory has no check command. Set one in Settings, How work runs.")
 	}
 	if it.Checking {
 		f.mu.Unlock()

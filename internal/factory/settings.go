@@ -393,8 +393,8 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 				if d.Answer != "" || d.Withdrawn || d.Kind != "spend" || it.Run == nil {
 					continue
 				}
-				d.Answer, d.Text, d.AnsweredAt, d.Used = "other", "The limit was changed in Factory config.", now(), true
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The spend limit was changed in Factory config, so the run goes on.", At: now()})
+				d.Answer, d.Text, d.AnsweredAt, d.Used = "other", "The limit was changed in Settings, Spend.", now(), true
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The spend limit was changed in Settings, Spend, so the run goes on.", At: now()})
 				it.Summary = "Going on under the new spend limit."
 				f.seatCard(it)
 				f.saveItem(it)

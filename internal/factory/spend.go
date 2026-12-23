@@ -21,7 +21,7 @@ func (f *Factory) overLimit() bool {
 
 // ErrSpendLimit refuses team work once the factory reached its limit.
 func (f *Factory) errSpendLimit() error {
-	return fmt.Errorf("%s reached today's spend limit of %.2f USD. The owner can raise it on the card, or in Factory config.", f.Name, f.limitToday())
+	return fmt.Errorf("%s reached today's spend limit of %.2f USD. The owner can raise it on the card, or in Settings, Spend.", f.Name, f.limitToday())
 }
 
 // spendCardOpen says whether a spend card waits for the owner. The caller
