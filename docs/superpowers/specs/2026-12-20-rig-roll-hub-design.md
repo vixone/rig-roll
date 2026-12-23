@@ -275,6 +275,8 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `logs/moves-<year>-<month>.jsonl`: one JSON line per move of a task from
   one lane to another, or per move refused, late answer dropped and watchdog
   repair (lanes, below). This is "the moves log".
+- `logs/tidy-<year>-<month>.jsonl`: one line per thing the tidy-up removed or
+  could not remove (4.9).
 - `logs/agents/<role>.events-<year>-<month>.jsonl`: every page event for
   that role, appended. The last 2,000 are loaded at start, from as many
   months as that takes, so the live session pane has history.
@@ -284,7 +286,7 @@ adds it to `.git/info/exclude` when the project is a git repository):
 - `sessions/`: Pi's `--session-dir`. Session id is `<factory-id>-<member>`.
 - `run/<member>.prompt.md`: the composed text passed to Pi (see 4.5).
 - `tasks/<item-id>/`: the git worktree of one task, removed when the task is
-  merged or closed (see 4.6).
+  merged, closed or stopped (see 4.6 and 4.9).
 - `work/`: the one shared worktree used before T-18; only old tasks still
   use it (see 4.6).
 - `uploads/`, `notes/` (slice 2).
@@ -496,17 +498,18 @@ order).
   task uses the project's shared folder (`.rig-roll/work`).
 - When a task is merged, or closed (No on the merge card, or closed by
   hand), rig-roll commits anything left in its worktree to the branch and
-  removes the worktree. The branch is kept, so nothing is lost. It is not
-  removed while a conflict fix is under way. A closed task that is reopened
+  removes the worktree. So it does for a task that is stopped, once the
+  member's turn on it has ended. The branch of a merged task then goes too,
+  with `git branch -d`; every other branch is kept, so nothing is lost (4.9).
+  A worktree is not removed while a conflict fix is under way. A closed task that is reopened
   or sent a message gets its worktree back from its branch. After a restart,
   a running task whose folder is missing gets it back the same way.
   Other on the merge card runs the blueprint again, so the worktree stays
-  until the task really ends. At start, rig-roll also removes the worktrees
-  of tasks that are already merged or closed (left behind by a crash).
+  until the task really ends. What a crash left behind goes with the next
+  tidy-up (4.9).
 - If removing a worktree fails (a locked or busy folder), the task says so
-  in plain words, and the merge or close goes ahead; the folder is tried
-  again the next time rig-roll starts. A folder a member is still working
-  in is kept the same way until the next start.
+  in plain words, and the merge or close goes ahead; the next tidy-up tries
+  again. A folder a member is still working in is kept until that turn ends.
 - If the owner's checkout is not on a branch (a detached HEAD), the task
   starts from the commit the checkout is on, and the merge card says it
   cannot merge into a checkout that is not on a branch, as today. A task's
@@ -516,7 +519,8 @@ order).
 - Restarting a member in another folder waits until it is idle, and keeps
   the messages waiting for it.
 - Old tasks, which have no `work` of their own, still load and continue in
-  `.rig-roll/work` as before. That folder is never removed.
+  `.rig-roll/work` as before. That folder is never removed. When a team opens
+  it is taken off a task's branch, unless such a task is open (4.9).
 - Not a git project: members work in the folder itself, and Factory config
   says so plainly.
 - **[default]** One task runs at a time per factory; others wait in
@@ -705,6 +709,67 @@ settings, extensions or packages.
   factory's own settings (passed as `--skill` and `-e`), so a factory behaves
   the same wherever it is imported.
 
+### 4.9 Tidy-up: an ended task leaves nothing behind (T-156, build T1)
+
+The rules are in the
+[task-architecture design](2026-12-22-task-architecture-design.md), §4;
+the code is `internal/factory/tidy.go` and `branches.go`. One function,
+`owns`, names everything a task has on disk, in git and in state.json: its
+**record** (item files, hand-overs, the pictures its words name) and its
+**work** (worktree, branches, Pi sessions, the Lead's turns, the copies on it).
+A sweep makes a plan of what no task, or no open task, owns, and removes it
+one thing at a time. The plan is never saved, so a sweep that is cut short is
+finished by the next one.
+
+**When.** When the team opens, once a day, on "Tidy now", and for one task
+when it goes to Done or Stopped, when its run ends, and when a copy's turn in
+its folder ends. Each removal checks its condition again with the team's
+lock held. If anything cannot be read, nothing is removed.
+
+**What goes, and when:**
+
+| Thing | Rule |
+|---|---|
+| Worktree `tasks/<id>` | Its task is done or stopped, or there is none. What is not committed is committed on its branch first; a worktree on no branch gets one, `rig-roll/saved-<time>`. Kept: while a copy's turn there runs, a merge is half done in it, or it is another repository. A test hub running from it is stopped. |
+| git's record of such a worktree | Its folder is gone. Only records inside `.rig-roll/tasks`: `git worktree prune` would also forget a worktree of yours on a disk that is not mounted. |
+| Branch `rig-roll/<id>-…` | Merged into the branch your checkout is on, and its task is done or there is none: `git branch -d`. If git refuses, it stays and Settings says why. Everything else stays (below). |
+| Hand-overs, sessions and their entries in state.json | There is no task with that id in items/, its archive or items/damaged/. |
+| The Lead's turns and `lead-mail/` | The task has ended and nothing waits for the turn; the owner's own words stay. A picture file goes with its turn. |
+| `uploads/` | Older than 30 days and named nowhere in `.rig-roll`. |
+| Raw output and stderr in `logs/agents/` | Three months after their month ended. The chat's events and the moves are kept. |
+| `run/<copy>.prompt.md` | The copy's Pi does not run; each start writes it again. |
+| `backups/format-…` | After 90 days, never the newest, and none while an upgrade is unfinished. |
+| Temporary files of a save | Older than a minute; when the team opens, all. |
+
+A damaged task (4.3) loses nothing. When another team works in the same git
+repository, only a branch that a task of this team names is touched. When a
+team opens, `work/` is put on a detached HEAD, what was left there committed
+first, so it holds no task's branch.
+
+`-d` compares with the branch your checkout is on, not with the one the
+task started from. After you switch the checkout, a branch merged into the
+other one stays until you switch back, or comes on the card.
+
+**The branches card.** Work that was never merged goes only by the owner's
+Yes. 30 days after a task ended (for a branch of no task: after its last
+commit), a sweep raises one card, kind `branches`, that lists every such
+branch with its task, its commits and the last one's day. Yes deletes them
+(`git branch -D`); No keeps them for another 30 days; Other is "keep" and the
+tasks or branches to keep, and any other word is refused, because the rest is
+deleted. A branch that moved, is checked out, or whose task goes on since
+the card was made stays. Auto mode does not answer it, and the Lead cannot
+answer it, pass it or close its item. One card is open at a time.
+
+**What is seen.** Every removal, and every one that failed, is a line in
+`logs/tidy-<month>.jsonl`: time, thing, task, reason, size, result. Settings,
+Tidy shows what the next sweep removes with sizes, what it keeps and why, and
+"Tidy now". The Lead has `team_settings` with `tidy_preview` and `tidy`. A
+merged task's changes are still shown after its branch is gone, from the
+merge commit.
+
+**Not yet (build A1).** Done tasks are not archived, and the sessions of a
+task that has ended stay with its record.
+
 ## 5. The run engine (slice 1)
 
 ### 5.1 One task is one run of the blueprint **[default, question .19]**
@@ -855,6 +920,8 @@ under an open task.
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
 | `PATCH /api/f/{id}/config` | Name, handover limit, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery` |
 | `POST /api/f/{id}/retro` | Retro now: the Lead's next retro at once (8.10); 409 while one is with the Lead |
+| `GET /api/f/{id}/tidy` | What the next tidy-up removes and keeps, with sizes and reasons (4.9): `{remove, keep, size, last, card, cardItem}`. It changes nothing |
+| `POST /api/f/{id}/tidy` | Tidy now: `{lines}`, the lines written to the tidy log |
 | `GET /api/f/{id}/scale` | The Team size list: roles with copies, bounds, pins and waiting work; holds; changes newest first |
 | `PUT /api/f/{id}/roles/{role}/scale` | `{pin: n|null, anyway, why}` or `{lowest, highest}`. A pin past highest without `anyway` answers 400 with `confirm`, the question the page asks |
 | `POST /api/f/{id}/waiting/{wait}/now` | `{copy}`: give an owner's message that waits for a free copy (W-n) to that copy at once |
@@ -1501,7 +1568,7 @@ put_back),
 `team_task` (create, edit, close, reopen, stop, continue, move, recheck),
 `team_card` (answer, pass: any open card, whoever raised it, fold and
 conflict cards included), `team_settings` (set, retro, money, auto, lead_free,
-export, delete_team), `team_links` (add with a prompt, ask, prompt,
+tidy_preview, tidy, export, delete_team), `team_links` (add with a prompt, ask, prompt,
 remove), `team_notes` (list,
 add, remove) and `team_read`, which gives the page's picture: seats and
 copies with what each does, tasks and the line, open cards with who they

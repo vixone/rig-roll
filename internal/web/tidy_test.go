@@ -102,7 +102,7 @@ clicks['tidy-open-card'](); console.log(opened.join());
 const p = clicks['tidy-now'](); clicks['tidy-now']();
 console.log(has('disabled="true"', 'Tidying…'));
 await p; await tick();
-console.log(has('Nothing is left over', 'Removed just now · 1', 'The last try failed: it is locked', 'Removed next'));
+console.log(has('Nothing is left over', 'Removed just now · 1', 'Could not be removed · 1', 'it is locked', 'Removed next'));
 console.log(calls.join(' | '));
 S.tidy = null; fails = true; setTidy(); await tick(); await tick();
 console.log(has('Could not work out what is left over.', 'Try again'));
@@ -113,7 +113,7 @@ true true false true
 true true
 C-9
 true true
-true true true false
+true true true true false
 GET /api/f/f/tidy | POST /api/f/f/tidy | GET /api/f/f/tidy
 true true`
 	if got != want {

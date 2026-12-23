@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -77,8 +78,11 @@ func checkouts(project string) (map[string]string, error) {
 // DeleteMerged deletes a branch with `git branch -d`, so git itself makes
 // sure that it is merged and checked out nowhere.
 func DeleteMerged(project, branch string) error {
-	_, err := git(project, "branch", "-d", "--", branch)
-	return err
+	_, said, err := gitRaw(project, "-c", "advice.forceDeleteBranch=false", "branch", "-d", "--", branch)
+	if err != nil {
+		return &gitError{what: "git kept the branch", output: said, err: err}
+	}
+	return nil
 }
 
 // DeleteUnmerged deletes a branch with `git branch -D`, merged or not, but
@@ -95,6 +99,9 @@ func DeleteUnmerged(project, branch, tip string) error {
 	return err
 }
 
+// teamFolderRE matches the worktrees rig-roll makes for a team.
+var teamFolderRE = regexp.MustCompile(`/\.rig-roll/(work|check|tasks/[^/]+)$`)
+
 // OtherTeams says whether another team of rig-roll's works in the same
 // repository: one of its worktrees lies in a .rig-roll folder that is not
 // dir. Its branches are named like this team's.
@@ -105,7 +112,7 @@ func OtherTeams(project, dir string) (bool, error) {
 	}
 	for _, line := range strings.Split(out, "\n") {
 		p, ok := strings.CutPrefix(line, "worktree ")
-		if ok && strings.Contains(filepath.ToSlash(p)+"/", "/.rig-roll/") && !Inside(dir, filepath.FromSlash(p)) {
+		if ok && teamFolderRE.MatchString(filepath.ToSlash(p)) && !Inside(dir, filepath.FromSlash(p)) {
 			return true, nil
 		}
 	}

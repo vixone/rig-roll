@@ -18,7 +18,7 @@ The server listens only on 127.0.0.1, checks the Host and Origin of every reques
   - *Debug and fix*: Lead, Investigator, Fixer.
   - *Solo*: one agent with all the tools.
   - *rig-roll's own team*: the team that develops rig-roll.
-- **Where it works.** In a git worktree of your project. Each task gets its own branch, and nothing reaches your checkout until you say Yes on the merge card. Nothing is pushed.
+- **Where it works.** In a git worktree of your project. Each task gets its own branch, and nothing reaches your checkout until you say Yes on the merge card. Nothing is pushed. Once it is merged, rig-roll deletes the branch and the worktree; a branch that was never merged goes only when you say so on a card. *Settings, Tidy* shows what is left over, what is kept and why.
 - **The merge card** shows the files the branch changed, with their diffs, and the result of the factory's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout, not a member. A failed check needs a second Yes.
 - **Seats that only read.** In the templates only the Builder (or Fixer) can change files or run any command. The Reviewer judges rig-roll's check and the full diff, and sends the work back when changes are needed.
 - **Extra tools, only where a role's spec asks.** A worker's `x-rig-roll` can list `extras`; no other team gets them. Each shows under *Test tools* on the member's *Tools and skills* page, where you can switch it off, and stays as you left it after a restart.
