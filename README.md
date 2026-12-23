@@ -79,7 +79,9 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 
 **Windows.** Use Docker (below): there is no Windows build.
 
-**Ready-made programs.** `scripts/release.sh` builds rig-roll for macOS and Linux, each for Intel and ARM, into `dist/` (with `SHA256SUMS`). Nothing is uploaded. Those programs do not know where their source is, so they have no *Build and restart*: replace the file and restart instead.
+**Ready-made programs.** `scripts/release.sh` builds rig-roll for macOS and Linux, each for Intel and ARM, into `dist/` (with `SHA256SUMS`). Nothing is uploaded. Those programs do not know where their source is, so they have no *Build and restart*, and the page says *How to update*: `git pull` in your clone, `scripts/release.sh`, `rig-roll stop`, put the new program in place of the old one, `rig-roll up`.
+
+**Which build is this?** `rig-roll version`, and *Settings* > *Notifications and hotkeys* for the running server: the release tag, or the commit when there is none, and whether the source had uncommitted changes.
 
 **A computer with no desktop** (a server over SSH). `rig-roll up` prints the address; open it yourself in a browser, for example through a tunnel from your own computer: `ssh -L 4600:127.0.0.1:4600 <server>`, then http://127.0.0.1:4600. The *Show in folder* buttons are hidden when nothing there can show a folder. A server that has `xdg-open` but no screen may still do nothing when rig-roll tries to open a page.
 
@@ -113,7 +115,7 @@ then type `/login` and follow it. Where Pi offers a *device code* or a code to p
 
 **Stop and start.** `docker compose stop` stops it, waiting for the members to stop; `docker compose start` starts it again. `docker compose down` removes the container and keeps the volumes; `docker compose down -v` deletes the volumes too, with the teams, the sign-in and the `projects` volume.
 
-**Update.** `git pull`, then `docker compose up --build -d` again (with the same `RIGROLL_PROJECTS`). The page shows *In Docker* where *Rebuild* would be, with that command.
+**Update.** `git pull`, then `docker compose up --build -d` again (with the same `RIGROLL_PROJECTS`). The page shows *In Docker* where *Rebuild* would be, with that command. The image reads its version from the clone's `.git`, so build from a git clone: without one (a downloaded zip, or a git worktree) the version is `unknown`.
 
 **What works another way inside.** rig-roll cannot open a browser or a folder on your computer from inside: open the page and the links members give you yourself, and open project files from your folder (*Show in folder* is not offered). A page a member serves on another port inside the container (a design mock, a test hub) does not reach your browser.
 

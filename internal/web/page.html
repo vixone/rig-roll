@@ -5015,10 +5015,23 @@ function imageButton() {
       h('div', { style: 'display: flex; justify-content: flex-end' },
         h('button', { class: 'hv', onclick: () => { S.appOpen = false; render(); }, style: 'height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #101622; color: #E6EBF4' }, 'Close'))) : null);
 }
+// howtoButton stands for Rebuild in a ready-made program, which has no
+// source: the server's words say how to update it.
+function howtoButton(a) {
+  return h('div', { style: 'position: relative' },
+    h('button', { class: 'hv', id: 'app-howto', onclick: () => { S.appOpen = !S.appOpen; render(); }, 'aria-expanded': String(!!S.appOpen),
+      style: 'display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid #334056; color: #9AA6BA; background: #101622' }, 'How to update'),
+    S.appOpen ? h('div', { role: 'dialog', 'aria-label': 'How to update rig-roll', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
+      h('div', { style: 'font-weight: 600' }, 'How to update rig-roll'),
+      h('div', { id: 'ready-update', style: 'font-size: 13px; overflow-wrap: anywhere' }, a.error),
+      h('div', { style: 'display: flex; justify-content: flex-end' },
+        h('button', { class: 'hv', onclick: () => { S.appOpen = false; render(); }, style: 'height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #101622; color: #E6EBF4' }, 'Close'))) : null);
+}
 function appButton() {
   const a = S.app;
   if (!a) return null;
   if (a.container && !a.source) return imageButton();
+  if (a.readyMade && !a.source) return howtoButton(a);
   const busy = a.state === 'building' || a.state === 'restarting';
   const fresh = a.newer > 0 || a.dirty;
   const label = busy ? rebuildStep(a, stepSecs(a.step || a.state)) : a.state === 'failed' ? 'Build failed' : a.pending ? rebuildWaits(a) : a.newer > 0 ? 'Update · ' + a.newer + ' new' : 'Rebuild';
@@ -5035,7 +5048,7 @@ function appPanel(a, busy) {
   return h('div', { role: 'dialog', 'aria-label': 'Build and restart', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
     h('div', { style: 'font-weight: 600' }, 'Build and restart rig-roll'),
     a.error ? h('div', { style: 'font-size: 13px; color: #FBBF24' }, a.error) : null,
-    row('Running', short(a.running && a.running.revision) + (a.running && a.running.modified ? ' with changes' : '')),
+    row('Running', a.version || 'unknown'),
     a.source ? row('Checkout', a.source) : null,
     a.head ? row('Latest', (a.branch || '') + ' at ' + short(a.head) + (a.newer > 0 ? ', ' + a.newer + ' commit' + (a.newer === 1 ? '' : 's') + ' newer' : a.newer === 0 ? ', the same' : '')) : null,
     a.dirty ? h('div', { style: 'font-size: 12px; color: #FBBF24' }, 'The checkout has uncommitted changes. They are built too.') : null,
@@ -5059,6 +5072,9 @@ function setKeys() {
     h('input', { type: 'checkbox', id, checked: pref(k, true), onchange: (ev) => { setPref(k, ev.target.checked); if (k === 'notify' && ev.target.checked && perm === 'default') Notification.requestPermission().then(() => render()); } }),
     h('label', { for: id, style: 'display: flex; flex-direction: column; gap: 2px; flex: 1' }, h('span', null, label), h('span', { style: 'font-size: 12px; color: #9AA6BA' }, note)));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    h('div', { id: 'app-version', style: 'display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
+      h('span', { style: 'flex: 0 0 110px' }, 'rig-roll version'),
+      h('span', { class: 'mono', style: 'flex: 1; min-width: 0; overflow-wrap: anywhere' }, S.app ? S.app.version || 'unknown' : '…')),
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
       sw('pref-title', 'title', 'Count in the tab title', 'The tab reads (2) rig-roll while two cards wait on you.'),
       sw('pref-notify', 'notify', 'Desktop notification', perm === 'granted' ? 'A notification for each new card that waits on you. Clicking it opens the factory.' : perm === 'denied' ? 'The browser blocks notifications for this page; allow them in its site settings.' : perm === 'unsupported' ? 'This browser has no desktop notifications.' : 'The browser asks once whether this page may notify you.')),

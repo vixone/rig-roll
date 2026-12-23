@@ -63,6 +63,7 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
                               --delete-files the team's own folder, .rig-roll in the
                               project, is deleted too: tasks, chats, notes, worktrees.
                               The project's files and git branches stay
+  rig-roll version            what this program was built from
 
 Options for up and serve:
   --port N        the port on 127.0.0.1 (default 4600; 0 takes a free one)
@@ -107,6 +108,8 @@ func main() {
 		err = list()
 	case "remove":
 		err = remove(args)
+	case "version", "--version":
+		fmt.Println(update.Running().Words())
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
