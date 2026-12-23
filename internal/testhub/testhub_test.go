@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestTheBrowserOpensOnlyTheTestHub(t *testing.T) {
@@ -158,9 +159,79 @@ func TestTheTestHubStartsOnAFreePortWithItsOwnData(t *testing.T) {
 	if got := body("/api/f/" + fid.Factories[0].ID + "/members/builder/notes"); !strings.Contains(got, "go vet") {
 		t.Errorf("the seed notes are missing: %s", got)
 	}
+	checkLanes(t, h.URL)
+	// The stages that stay running do not hold up the stop.
+	at := time.Now()
 	h.Stop()
 	if h.Alive() {
 		t.Fatal("the test hub did not stop")
+	}
+	if d := time.Since(at); d > 20*time.Second {
+		t.Errorf("the test hub took %s to stop", d)
+	}
+	// Started again, it keeps its tasks and its stages run on.
+	if h, err = Start(work, owner); err != nil {
+		t.Fatal(err)
+	}
+	defer h.Stop()
+	a, err := seedAPIAt(h.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.wait(time.Now().Add(seedTimeout), laneSeeds...); err != nil {
+		t.Errorf("after a restart: %v", err)
+	}
+	checkLanes(t, h.URL)
+}
+
+// checkLanes looks for a task in each lane past the plan approval: one
+// being built, one being reviewed, one with an open merge card and one done
+// with its criteria marked.
+func checkLanes(t *testing.T, url string) {
+	t.Helper()
+	a, err := seedAPIAt(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := a.board()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range seedTasks {
+		if c := b[title]; c.Lane != "owner" || !c.ForYou {
+			t.Errorf("%q does not wait at its plan card: %+v", title, c)
+		}
+	}
+	in := map[string]string{}
+	for _, c := range b {
+		if c.Lane != "owner" {
+			in[c.Lane] = c.ID
+		}
+	}
+	if len(b) != 8 || len(in) != 4 {
+		t.Fatalf("the board: %+v", b)
+	}
+	type item struct {
+		Decisions []struct{ Kind, Answer string }
+		Run       struct{ Criteria []struct{ Text, Mark string } }
+	}
+	read := func(lane string) (it item) {
+		if in[lane] == "" {
+			t.Fatalf("no task in %s: %+v", lane, b)
+		}
+		if err := a.call("GET", a.team+"/items/"+in[lane], nil, &it); err != nil {
+			t.Fatal(err)
+		}
+		return it
+	}
+	read("building")
+	read("reviewing")
+	if ds := read("merging").Decisions; len(ds) != 1 || ds[0].Kind != "merge" || ds[0].Answer != "" {
+		t.Errorf("no open merge card: %+v", ds)
+	}
+	cs := read("done").Run.Criteria
+	if len(cs) != 2 || cs[0].Mark != "met" || cs[1].Mark != "met" {
+		t.Errorf("the done task's criteria: %+v", cs)
 	}
 }
 

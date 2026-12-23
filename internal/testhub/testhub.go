@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"rigroll/internal/store"
 	"rigroll/internal/worktree"
 )
 
@@ -110,9 +111,6 @@ func run(ctx context.Context, dir string, env []string, name string, args ...str
 	return nil
 }
 
-// fakeScript is what the test hub's fake Pi answers to every message.
-const fakeScript = `[{"match": "", "reply": "This is the test hub's fake Pi. No model runs here; it answers every message with this line."}]`
-
 // Start builds rig-roll and the fake Pi from the worktree work and starts
 // the test hub on a free port. ownerHome is the owner's RIGROLL_HOME; the
 // test hub refuses to use it.
@@ -139,10 +137,12 @@ func Start(work, ownerHome string) (*Hub, error) {
 		return nil, fmt.Errorf("Building the fake Pi failed, so the test hub did not start: %w", err)
 	}
 	script := filepath.Join(l.Dir, "fakepi.json")
-	if err := os.WriteFile(script, []byte(fakeScript), 0o644); err != nil {
+	if err := os.WriteFile(script, fakeScript(), 0o644); err != nil {
 		return nil, err
 	}
-	henv := env("RIGROLL_HOME="+l.Home, "RIGROLL_PI="+fake, "FAKEPI_SCRIPT="+script)
+	// A test hub's data need not outlive a power cut, so its saves skip the
+	// flush to disk: the seed tasks save often.
+	henv := env(store.NoSyncEnv+"=1", "RIGROLL_HOME="+l.Home, "RIGROLL_PI="+fake, "FAKEPI_SCRIPT="+script)
 	fresh := false
 	if _, err := os.Stat(filepath.Join(l.Project, ".rig-roll")); err != nil {
 		fresh = true
@@ -204,9 +204,13 @@ func Start(work, ownerHome string) (*Hub, error) {
 			if resp.StatusCode == 200 {
 				h.URL = url
 				if fresh {
-					if err := seedTasksAt(url); err != nil {
+					err := seedTasksAt(url)
+					if err == nil {
+						err = seedLanesAt(url)
+					}
+					if err != nil {
 						h.Stop()
-						return nil, fmt.Errorf("The test hub started but its seed tasks could not be added: %w", err)
+						return nil, fmt.Errorf("The test hub started but its seed tasks did not get to their lanes, so it was stopped: %w. Start it again to use it with the tasks as they are.", err)
 					}
 				}
 				return h, nil
