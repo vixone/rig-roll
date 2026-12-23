@@ -324,11 +324,12 @@ task's history reads the months from its `Created` on.
   work items, from items/ to `items/archive/` (one rename per file, the
   task file last). This happens in the daily sweep (§4).
 - Archived files are not loaded at start and not in `f.items`. They are
-  read only when a list or a search asks for them: the page's "Show older"
-  under Done, `task_list` with `archived: true`, a search, and any id
-  lookup that misses `f.items` (a message to T-12, Reopen).
-- Reopening an archived task moves its files back first, then it is
-  reopened as any done task (§9 g).
+  read only when a list, a search or a figure asks for them: the page's
+  "Show older" under Done and its search, `task_list` with `archived: true`,
+  Results and the Flow page, and any id lookup that misses `f.items`.
+- Done is final (T-100), so an archived task is read and found, never
+  reopened, moved or written to: each is refused in plain words. Nothing
+  moves back from the archive.
 - `counters` in state.json keep ids from being used again.
 - conversations/T-n/ stays where it is: prompts name those files by path.
 - Stopped tasks are not archived; they wait for the branches card (§4).
@@ -375,7 +376,7 @@ only), and on "Tidy now".
 | I7 | With I6; `git worktree prune` once per sweep. | tidy |
 | I8 | **Merged**: at once, with `git branch -d` only, so git itself confirms it is merged into its base; if git refuses, it stays and the sweep says why. **Not merged**: kept. Kept longer than 30 days after its task ended: one card to the owner listing all such branches (task, title, last commit, commits ahead of base): Yes deletes them all (`git branch -D`), No keeps them all for another 30 days, Other names those to keep. This card always waits on the owner, also in auto mode: the Lead never answers it. A branch checked out in any worktree (I23) is never deleted. | merge step; tidy + owner |
 | I9 | With I6; the process when the copy's Pi ends, as today. | testtools.go |
-| I10 | 30 days after the task ended, with the archive; at once for a session of a task that no longer exists. | tidy |
+| I10 | With the archive, 30 days after the task was done, what it cost written down first; never for an open or stopped task; at once for a session of a task that no longer exists. | tidy |
 | I11 | With I10; at once for an entry whose task is not open and whose file is gone. | tidy |
 | I12 | With I10; its cost is already in `Cost`. | tidy |
 | I13 | As today (§9 c drops turns on a hand move); a turn whose task is in no open lane: dropped. | lanes.go, tidy |
@@ -505,7 +506,7 @@ end), each card with its team. It reads the hub's own list and events.
 | **L3** Watchdog per lane | Built in T-157 (hub design §4.3). The lanes spec's L3, with proofs by kind; the busy-copy check both ways (S1, I22). | L6 | One per kind: remove the proof, see the repair, then the card; a busy copy on a moved task is released. |
 | **L4** Needs | As the lanes spec; S9's note rides on the next turn. | L2 | As the lanes spec; S9 told once. |
 | **T1** Tidy | Built in T-156 (hub design §4.9; it says where the build differs: git's records are forgotten one by one, not with `prune`). §4: `owns`, `tidy`, every rule of §4.2, the branches card (owner only), the stop that drops the worktree (I6), the shared folder detached (I23), Settings Tidy and its calls and Lead verbs, the tidy log. | F1, L2 | Every row of §4.2 has a test named after it; a sweep killed halfway finishes on the next; a folder with a working copy is kept and listed, then removed when the turn ends; `git branch -d` refusing keeps the branch; the branches card is never answered by the Lead; tidy twice in a row removes nothing the second time; T-87's case (stopped while running) leaves no folder. |
-| **A1** Archive | §3.5, format 5; sessions with the archive (I10–I12). | T1 | A done task 31 days old is archived with its work items and not loaded; a list with older tasks, a search and a message to it read it; Reopen moves it back; ids are not reused. |
+| **A1** Archive | Built in T-158 (hub design §4.10). §3.5, format 5; sessions with the archive (I10–I12). | T1 | A done task 31 days old is archived with its work items and not loaded; a list with older tasks, a search and a look-up of its id read it; Reopen and a message to it are refused; ids are not reused; the figures stay the same; a move cut between two files is finished by the next sweep. |
 | **W1** Stale rules | §5: S4 ages and limits, S5 the weekly look, S6 at stage start, S7 `FiledAt` and the line, notes riding on the next turn. | L7, L3, T1 | One per row of §5 (named after the row); a team with 50 backlog tasks gets one Lead turn in a simulated week and none in a quiet one; told once per stay. |
 | **W2** Board in step | The list number on item events (S3), the 60 s re-read, the age in amber, Backlog first and the stage lanes (no page change beyond the age colour). | T-99, L2, W1 | A dropped item event makes the page re-read the list; a drag from an old board is refused with the lane it is in now. |
 | **Later** | The home-page board over all teams (§6). | W2 | — |

@@ -170,11 +170,11 @@ console.log(Object.keys(p).join(",") + "|" + p.member.description + "|" + p.limi
 }
 
 // The Lead's tools offer the Backlog: the lane of a new task and of a move,
-// and task_list's backlog; the prompt says when to use the lane.
+// and task_list's backlog and archive; the prompt says when to use the lane.
 func TestTheLeadsToolsAndPromptKnowTheBacklog(t *testing.T) {
 	got := extRun(t, "", `const p = (n) => tools[n].parameters.properties;
-console.log([p("task_create").lane.enum, p("team_task").lane.enum, p("task_move").lane.description.includes("backlog"), p("task_list").backlog.type, p("team_links").into.enum].join("|"));`)
-	if got != "waiting,backlog|waiting,backlog|true|boolean|waiting,backlog" {
+console.log([p("task_create").lane.enum, p("team_task").lane.enum, p("task_move").lane.description.includes("backlog"), p("task_list").backlog.type, p("task_list").archived.type, p("task_list").words.type, p("team_links").into.enum].join("|"));`)
+	if got != "waiting,backlog|waiting,backlog|true|boolean|boolean|string|waiting,backlog" {
 		t.Fatalf("schemas: %s", got)
 	}
 	got = extRun(t, "", `console.log(tools.task_create.description + "|" + tools.task_move.description);`)

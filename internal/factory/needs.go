@@ -36,7 +36,7 @@ func (f *Factory) needMet(x *Item) bool {
 // held.
 func (f *Factory) needsMet(it *Item) bool {
 	for _, n := range it.Needs {
-		if !f.needMet(f.items[n]) {
+		if !f.needMet(f.find(n)) {
 			return false
 		}
 	}
@@ -46,7 +46,7 @@ func (f *Factory) needsMet(it *Item) bool {
 // needLost says in words how a needed task ended without a merge ("was
 // stopped"), or "" while it may still be merged. Call with f.mu held.
 func (f *Factory) needLost(id string) string {
-	x := f.items[id]
+	x := f.find(id)
 	switch {
 	case x == nil:
 		return "is gone"
@@ -69,7 +69,7 @@ func (f *Factory) needLost(id string) string {
 func (f *Factory) needsOf(it *Item) []Need {
 	var out []Need
 	for _, id := range it.Needs {
-		out = append(out, Need{ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMet(f.items[id]), Lost: f.needLost(id) != ""})
+		out = append(out, Need{ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMet(f.find(id)), Lost: f.needLost(id) != ""})
 	}
 	return out
 }
@@ -77,7 +77,7 @@ func (f *Factory) needsOf(it *Item) []Need {
 // needPlace is where a needed task is, with lane names as name gives them.
 // Call with f.mu held.
 func (f *Factory) needPlace(id string, name func(string) string) string {
-	x := f.items[id]
+	x := f.find(id)
 	switch {
 	case x == nil:
 		return "gone"
@@ -109,7 +109,7 @@ func (f *Factory) needsWords(it *Item) string {
 func (f *Factory) blockedText(it *Item) string {
 	lost, open := "", []string{}
 	for _, id := range it.Needs {
-		if f.needMet(f.items[id]) {
+		if f.needMet(f.find(id)) {
 			continue
 		}
 		open = append(open, id)
@@ -139,7 +139,7 @@ func (f *Factory) checkNeeds(id string, needs []string) ([]string, error) {
 		if n == id {
 			return nil, fmt.Errorf("%s cannot wait for itself.", id)
 		}
-		if !isTask(f.items[n]) {
+		if !isTask(f.find(n)) {
 			return nil, fmt.Errorf("There is no task %s to wait for.", n)
 		}
 		if err := f.needCircle(id, n); err != nil {
@@ -156,7 +156,7 @@ func (f *Factory) checkNeeds(id string, needs []string) ([]string, error) {
 func (f *Factory) needCircle(id, need string) error {
 	from := map[string]string{need: ""}
 	for queue := []string{need}; len(queue) > 0; queue = queue[1:] {
-		x := f.items[queue[0]]
+		x := f.find(queue[0])
 		if x == nil || x.Lane == LaneDone {
 			continue
 		}

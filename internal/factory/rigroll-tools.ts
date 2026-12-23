@@ -310,11 +310,11 @@ export default function (pi: any) {
 	registerTool({
 		name: "task_list",
 		label: "See the line of tasks",
-		description: "Lead only. See the tasks running now, the started tasks and what each waits for (a member, the Lead, the merge or the owner; they go before any new task), and the tasks not started yet, in the order they start; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting. The Backlog (work kept for later) is one line with its count and the age of the oldest; backlog true names its tasks.",
+		description: "Lead only. See the tasks running now, the started tasks and what each waits for (a member, the Lead, the merge or the owner; they go before any new task), and the tasks not started yet, in the order they start; the open tasks that are not in line (stopped or stuck); and every open card with who it waits on, the owner or you. Check it before you say nothing is waiting. The Backlog (work kept for later) is one line with its count and the age of the oldest; backlog true names its tasks. Tasks done more than 30 days ago are in the archive and not in this list: archived true lists them instead, words finds one.",
 		promptSnippet: "See the line of tasks",
-		parameters: { type: "object", properties: { backlog: { type: "boolean", description: "Name every task in the Backlog too (optional)" } } },
+		parameters: { type: "object", properties: { backlog: { type: "boolean", description: "Name every task in the Backlog too (optional)" }, archived: { type: "boolean", description: "List the archived tasks instead: those done more than 30 days ago (optional)" }, words: { type: "string", description: "With archived: only tasks whose id, title or messages hold every one of these words (optional)" } } },
 		async execute(_id: string, p: any) {
-			return text(await call("task_list", { backlog: !!p?.backlog }));
+			return text(await call("task_list", { backlog: !!p?.backlog, archived: !!p?.archived, words: p?.words ?? "" }));
 		},
 	});
 

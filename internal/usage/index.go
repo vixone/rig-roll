@@ -1,6 +1,7 @@
 // Package usage reads the session files Pi keeps for a team: what each
-// request cost and carried. Nothing is stored on disk. Each file is read
-// once into a small summary in memory and again only when it changed.
+// request cost and carried. Each file is read once into a small summary in
+// memory and again only when it changed. Only the summary of a file that is
+// to be deleted is stored (removed.go).
 package usage
 
 import (
@@ -61,6 +62,9 @@ type Session struct {
 // Index holds the summaries of a folder of session files.
 type Index struct {
 	Dir string
+	// Removed is the folder with the summaries of the session files that
+	// were deleted (removed.go).
+	Removed string
 
 	mu       sync.Mutex
 	files    map[string]*file // by file name
@@ -115,22 +119,30 @@ func (x *Index) start() {
 	if x.files == nil {
 		x.files = map[string]*file{}
 	}
-	entries, _ := os.ReadDir(x.Dir)
 	here := map[string]bool{}
 	var todo []string
-	for _, e := range entries {
-		if e.IsDir() || SessionID(e.Name()) == "" {
-			continue
+	look := func(name string, e os.DirEntry) {
+		if e.IsDir() || SessionID(name) == "" || here[name] {
+			return
 		}
 		info, err := e.Info()
 		if err != nil {
-			continue
+			return
 		}
-		here[e.Name()] = true
-		if f := x.files[e.Name()]; f != nil && f.size == info.Size() && f.changed.Equal(info.ModTime()) {
-			continue
+		here[name] = true
+		if f := x.files[name]; f != nil && f.size == info.Size() && f.changed.Equal(info.ModTime()) {
+			return
 		}
-		todo = append(todo, e.Name())
+		todo = append(todo, name)
+	}
+	// The files first: one that is deleted meanwhile has its summary by
+	// then, and one whose file is still there counts once.
+	entries, _ := os.ReadDir(x.Dir)
+	for _, e := range entries {
+		look(e.Name(), e)
+	}
+	for _, e := range x.removed() {
+		look(sessionOf(e.Name()), e)
 	}
 	for n := range x.files {
 		if !here[n] {
@@ -156,6 +168,9 @@ func (x *Index) start() {
 			defer wg.Done()
 			for n := range jobs {
 				f := summarise(filepath.Join(x.Dir, n))
+				if f == nil {
+					f = x.readRemoved(n)
+				}
 				x.mu.Lock()
 				if f != nil {
 					x.files[n] = f
