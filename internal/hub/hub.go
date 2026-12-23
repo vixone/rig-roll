@@ -62,6 +62,9 @@ type Options struct {
 	// SelfSource is rig-roll's own checkout, when the server can build
 	// itself. The Lead of the factory on that folder may rebuild rig-roll.
 	SelfSource string
+	// Keeps are the folders a new factory's folder must be in, as in Docker,
+	// where the rest of the container is lost with it; none means anywhere.
+	Keeps []string
 }
 
 // AgentToken is the token a member's tools present to the server. Each
@@ -266,6 +269,7 @@ func (h *Hub) open(e Entry) (*factory.Factory, error) {
 		OnApprove:    h.onApprove,
 		TeamTools:    h.opt.URL != "" && len(h.opt.AgentKey) > 0,
 		CanRebuild:   h.opt.SelfSource != "" && same(e.Project, h.opt.SelfSource),
+		Container:    len(h.opt.Keeps) > 0, // only Docker keeps to some folders
 		Env: func(m string) []string {
 			var env []string
 			if h.opt.URL != "" && len(h.opt.AgentKey) > 0 {
@@ -411,7 +415,7 @@ func (h *Hub) Create(req CreateRequest) (_ *Created, failed error) {
 	if name == "" {
 		return nil, errors.New("Give the factory a name.")
 	}
-	project, isNew, err := Folder(req.Project)
+	project, isNew, err := h.Folder(req.Project)
 	if err != nil {
 		return nil, err
 	}

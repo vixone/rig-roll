@@ -343,7 +343,7 @@ func newHub(model string) (*hub.Hub, error) {
 // checkout, whose factory's Lead may rebuild rig-roll; "" when unknown.
 func newHubAt(model, url string, key []byte, tiers map[string]string, self string) (*hub.Hub, error) {
 	tpl, order := templates()
-	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, URL: url, AgentKey: key, SelfSource: self})
+	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, URL: url, AgentKey: key, SelfSource: self, Keeps: keptFolders()})
 }
 
 func serve(args []string) error {

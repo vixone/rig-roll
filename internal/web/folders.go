@@ -36,7 +36,7 @@ func (s *Server) folders(w http.ResponseWriter, r *http.Request) {
 	}
 	out := folderList{State: "empty"}
 	if strings.TrimSpace(in.Path) != "" {
-		dir, isNew, err := hub.Folder(in.Path)
+		dir, isNew, err := s.Hub.Folder(in.Path)
 		switch {
 		case err != nil:
 			out.State, out.Error = "bad", err.Error()
@@ -50,6 +50,10 @@ func (s *Server) folders(w http.ResponseWriter, r *http.Request) {
 		out.At = out.Path
 		if out.State != "exists" {
 			out.At = s.browseStart()
+			// A refused folder can still be looked into, on the way to a kept one.
+			if dir, isNew, err := hub.Folder(in.Path); err == nil && !isNew {
+				out.At = dir
+			}
 		}
 		if up := filepath.Dir(out.At); up != out.At {
 			out.Parent = up

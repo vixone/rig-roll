@@ -66,7 +66,7 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	if p.Name == "" {
 		return "", errors.New("Give the factory a name.")
 	}
-	folder, _, err := hub.Folder(p.Folder)
+	folder, _, err := b.opt.Hub.Folder(p.Folder)
 	if err != nil {
 		return "", err
 	}
