@@ -242,11 +242,11 @@ New factory
 {{ factoryName }}
 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA6BA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
 </button>
-<!-- One switch with words beside the team's name (T-90, design A of the owner's top-bar mock): Tasks is the list, the centre and the chat; Board (T-99, lanes L5) is every task as a card in its lane over the whole width; Chat is the chat alone. The view is in the address (?view=board, ?view=chat). The address pill is gone: the browser shows the address. -->
+<!-- One switch with words beside the team's name (T-90, design A of the owner's top-bar mock): Tasks is the list, the centre and the chat; Chat is the chat alone; Board (T-99, lanes L5) is every task as a card in its lane over the whole width. The view is in the address (?view=board, ?view=chat). The address pill is gone: the browser shows the address. -->
 <div role="group" aria-label="View" style="display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid #232C3D; background: #0B0F17">
 <button class="hv" onClick="{{ showTasks }}" aria-pressed="{{ tasksOn }}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-size: 13px; background: {{ tasksBg }}; color: {{ tasksColor }}; font-weight: {{ tasksWeight }}">Tasks</button>
-<button class="hv" onClick="{{ showBoard }}" aria-pressed="{{ boardOn }}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-size: 13px; background: {{ boardBg }}; color: {{ boardColor }}; font-weight: {{ boardWeight }}">Board</button>
 <button class="hv" onClick="{{ showChatView }}" aria-pressed="{{ chatOn }}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-size: 13px; background: {{ chatBg }}; color: {{ chatColor }}; font-weight: {{ chatWeight }}">Chat</button>
+<button class="hv" onClick="{{ showBoard }}" aria-pressed="{{ boardOn }}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-size: 13px; background: {{ boardBg }}; color: {{ boardColor }}; font-weight: {{ boardWeight }}">Board</button>
 </div>
 <div style="flex: 1"></div>
 <!-- The working sign ("3 working: …", "Idle") was taken out of the top bar at the owner's word (T-60); the member tabs show who works. -->

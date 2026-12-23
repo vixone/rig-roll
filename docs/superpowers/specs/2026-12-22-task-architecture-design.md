@@ -471,8 +471,8 @@ first build of it and is taken as it is filed.
 - **A click on a card** opens that task's chat as a panel on the right,
   the board still behind it; the panel's full-screen button opens the
   full-screen chat, one click away.
-- **The switch**: Board is the middle entry of the top bar's switch,
-  Tasks | Board | Chat (T-90 built Tasks | Chat; T-99 adds Board).
+- **The switch**: Board is an entry of the top bar's switch,
+  Tasks | Chat | Board (T-90 built Tasks | Chat; T-99 adds Board).
 - **Same data as the task list**: the board reads the same list call and
   the same events; it is another drawing of them.
 
@@ -498,7 +498,7 @@ end), each card with its team. It reads the hub's own list and events.
 | Build | What it carries | Merged before it | Its tests |
 |---|---|---|---|
 | **L1** (T-89, building) | As T-89 builds it: `Lane` and its fields, `shift`/`move`/`track`, `moveByHand` (§9), moves.log, `laneOf`, the watchdog pass. Unchanged by this spec. | T-70, T-71, T-73, T-74 | As in the lanes spec. |
-| **T-99** (already filed) | The board on L1's lanes: list fields, the hand move route, Tasks \| Board \| Chat, cards, menu, chat panel, the mock copied. | L1 | As filed in T-99. |
+| **T-99** (already filed) | The board on L1's lanes: list fields, the hand move route, Tasks \| Chat \| Board, cards, menu, chat panel, the mock copied. | L1 | As filed in T-99. |
 | **F1** Store | Format number, backup and one-time upgrade (§3.2); damaged files to items/damaged/ with a card; hub.lock (§3.6); logs per month: moves, tidy, agents (§3.4, I19). | L1 | Upgrade from a copy of today's .rig-roll keeps every task; a crash midway (killed between files) upgrades on the next start; a newer format refuses to open and writes nothing; a damaged file is moved and carded; a second hub on the folder is refused; moves.log split by month. |
 | **L2** One source | Built in T-138 (hub design §4.3, §4.6; the Lead's first turns on a new task keep their slot). As the lanes spec: every list reads `Lane`; `Queue`/`Active`/`f.lines`/`f.merges` are views; `drive` frees its slot in lead/owner; Continue on any stopped task. Plus `Item.Rank` for the line's order (§3.3), `Lane` written first and `Paused`/`State` derived (rule 2 turned round). Format 3. | F1 | As the lanes spec; T-38's reorder tests pass on `Rank`; state.json has no `queue`/`active` after the upgrade. |
 | **L6** Lanes per stage | Built in T-153. §2: lane per stage, kinds, the table of §2.2, missing lead/merge, the carry-over of §2.4 (format 4), Solo's stage in its own lane. The board folds the lanes the server marks. | L2 | The table expanded with planning/building/reviewing equals L1's `laneMoves`; **L1's random invariants test runs once per template** (factory/, starter, debug, solo) and once with no git; lanes listed per team as in §2.1; carry-over of each old name, of `LanePrev`, of a gone stage; the rename keeps `Gen`; a hand move to `lead` on a team with no Lead is refused. |
