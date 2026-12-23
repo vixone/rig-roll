@@ -94,9 +94,14 @@ EOF`); err != nil {
 	if err != nil || !strings.Contains(subjects, "Add the parser (stand-in)") {
 		return fmt.Errorf("the Builder's commit is not on main: %q %v", subjects, err)
 	}
-	var notes []struct{ Text string }
-	if err := t.call("GET", "/api/f/"+fid+"/members/builder/notes", nil, &notes); err != nil {
+	// The page no longer serves notes, so they are read where they are kept.
+	kept, err := t.exec(`cat /projects/demo/.rig-roll/notes/builder.json`)
+	if err != nil {
 		return err
+	}
+	var notes []struct{ Text string }
+	if err := json.Unmarshal([]byte(kept), &notes); err != nil {
+		return fmt.Errorf("the Builder's notes: %w: %s", err, kept)
 	}
 	if len(notes) != 1 || notes[0].Text != "The stand-in built the parser." {
 		return fmt.Errorf("the Builder's notes: %+v", notes)
