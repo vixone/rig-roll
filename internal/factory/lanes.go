@@ -463,7 +463,7 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 	}
 	it.LaneOwner = f.ownerOf(it, to)
 	it.Gen++
-	it.Repairs = 0
+	it.Repairs, it.missed = 0, 0
 	it.MergeIdle, it.MergeRepaired, it.MergeTried = "", "", ""
 	if to == LaneStopped && from != "" && from != LaneStopped {
 		it.LanePrev = from
@@ -1083,10 +1083,8 @@ func (f *Factory) handCard(it *Item, kind, question string, ev []string, resume 
 // held.
 func (f *Factory) toOwner(it *Item, question string, ev []string, resume, why string) {
 	f.dropDrivenTurns(it.ID)
-	if it.Lane == LaneOwner {
-		if c := runCard(it); c != nil {
-			c.Answer, c.Text, c.By, c.AnsweredAt, c.Used, c.Withdrawn = "other", "Replaced by rig-roll", "rig-roll", now(), true, true
-		}
+	if c := runCard(it); c != nil {
+		c.Answer, c.Text, c.By, c.AnsweredAt, c.Used, c.Withdrawn = "other", "Replaced by rig-roll", "rig-roll", now(), true, true
 	}
 	if it.Lane != LaneOwner && f.laneAllowed(it.Lane, LaneOwner) {
 		f.shift(it, LaneOwner, "rig-roll", why)
@@ -1181,7 +1179,7 @@ func (f *Factory) stopCheck(it *Item) {
 	}
 }
 
-// --- the watchdog (§4) ---
+// --- the watchdog (§4): its pass is in watch.go ---
 
 // watchEvery is how often the watchdog looks; leadPatience how long a Lead
 // turn of a run may run before it counts as no answer.
@@ -1218,91 +1216,5 @@ func (f *Factory) watchLoop() {
 		f.mu.Unlock()
 		f.watchMerging()
 		f.backlogAsk()
-	}
-}
-
-// proofOf says whether the owner of a task's lane will act, and what is
-// missing when not. Call with f.mu held.
-func (f *Factory) proofOf(it *Item) (bool, string) {
-	switch it.Lane {
-	case LaneBlocked:
-		return len(it.Needs) > 0 && !f.needsMet(it), "nothing it needs is still open"
-	case LaneLead:
-		if c := runCard(it); c != nil && c.To == "lead" {
-			return true, ""
-		}
-		if k := f.leadStale(it.ID); k != "" {
-			return false, "the Lead did not answer the " + turnWords(k)
-		}
-	case LaneOwner:
-		c := runCard(it)
-		return c != nil && c.To != "lead", "nothing was asked of you"
-	}
-	// Waiting, a work lane and Merging are the line: the engine takes a
-	// task there by itself.
-	return true, ""
-}
-
-// leadStale is the kind of a task's run turn the Lead has been on longer
-// than leadPatience, or "". Call with f.mu held.
-func (f *Factory) leadStale(task string) string {
-	for _, t := range f.st.LeadQueue {
-		if t.Task != task || !t.Running || !driven(t.Kind) || t.Kind == "stage" || t.Began == "" {
-			continue
-		}
-		if at, err := time.Parse(time.RFC3339Nano, t.Began); err == nil && time.Since(at) > leadPatience {
-			return t.Kind
-		}
-	}
-	return ""
-}
-
-// watchOnce checks every open task for its lane's proof and repairs what is
-// missing; after two repairs the task goes to the owner with a card. Call
-// with f.mu held.
-func (f *Factory) watchOnce() {
-	var ids []string
-	for id, it := range f.items {
-		if it.Kind == "conversation" && it.Run != nil && it.Lane != "" && it.Lane != LaneDone && it.Lane != LaneStopped && it.Lane != LaneBacklog {
-			ids = append(ids, id)
-		}
-	}
-	sort.Slice(ids, func(i, j int) bool { return idNum(ids[i]) < idNum(ids[j]) })
-	woke := false
-	for _, id := range ids {
-		it := f.items[id]
-		if it.Lane == LaneBlocked {
-			// rig-roll's own rule, run now (needs.go).
-			woke = f.lookAtNeeds(it) || woke
-			continue
-		}
-		ok, what := f.proofOf(it)
-		if ok {
-			continue
-		}
-		switch it.Lane {
-		case LaneOwner:
-			q := "Nothing was asked about " + id + "; what next?"
-			if it.LaneWhy == stageGone {
-				q = id + ": " + stageGone + " What next?" // laneupgrade.go
-			}
-			f.toOwner(it, fmt.Sprintf("%s Yes goes on at %s.", q, where(it.Run)),
-				[]string{"Yes goes on at " + where(it.Run) + ".", "No stops it; its branch is kept.", "Or move it by hand."}, "", "Nothing was asked of you.")
-			f.logMove(MoveLine{Task: id, From: it.Lane, To: it.Lane, Who: "rig-roll", Why: "Repair: " + what + "; asked you on a card.", Gen: it.Gen})
-			continue
-		}
-		it.Repairs++
-		if it.Repairs > 2 {
-			q := fmt.Sprintf("The Lead did not answer %s's %s twice. Go on (ask again)?", id, strings.TrimPrefix(what, "the Lead did not answer the "))
-			f.toOwner(it, q, []string{"Yes asks again at " + where(it.Run) + ".", "No stops it; its branch is kept.", "Or move it by hand."}, "",
-				capital(what)+" twice. Continue, or move it by hand.")
-			continue
-		}
-		f.logMove(MoveLine{Task: id, From: it.Lane, To: it.Lane, Who: "rig-roll", Why: fmt.Sprintf("Repair %d of 2: %s.", it.Repairs, what), Gen: it.Gen})
-		f.saveItem(it)
-	}
-	if woke {
-		f.saveState()
-		f.wakeEngine()
 	}
 }

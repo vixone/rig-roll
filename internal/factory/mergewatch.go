@@ -95,6 +95,9 @@ func (f *Factory) watchMerging() {
 	auto := f.st.Config.Auto
 	for _, id := range ids {
 		it := f.items[id]
+		if ok, _ := f.proofOf(it); !ok {
+			continue // the lanes' watchdog repairs it (watch.go)
+		}
 		if f.mergeMoving(it) {
 			if it.MergeIdle != "" {
 				it.MergeIdle = ""
@@ -127,7 +130,11 @@ func (f *Factory) watchMerging() {
 			}
 		default:
 			if d := stoodFor(it.MergeRepaired, t); d >= mergeLimits.Tell {
-				why = fmt.Sprintf("It is still not moving %s after rig-roll ran its check again.", minutes(d))
+				did := "ran its check again"
+				if it.Repairs > 0 {
+					did = "put it back in line" // watch.go
+				}
+				why = fmt.Sprintf("It is still not moving %s after rig-roll %s.", minutes(d), did)
 			} else if !it.Checking && it.Check != nil && it.Check.At >= it.MergeRepaired && f.inLine(it) {
 				// The repair's check ended: the merge step raises the card.
 				f.wakeEngine()
