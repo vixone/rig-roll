@@ -73,12 +73,15 @@ type TidyPlan struct {
 	Keep   []TidyEntry `json:"keep"`
 	Size   int64       `json:"size"`           // of everything in Remove
 	Last   string      `json:"last,omitempty"` // when the last whole sweep began
-	Card   string      `json:"card,omitempty"` // the open branches card
+	// Card is the open branches card, on the item CardItem.
+	Card     string `json:"card,omitempty"`
+	CardItem string `json:"cardItem,omitempty"`
 }
 
 // TidyLine is one line of the tidy log.
 type TidyLine struct {
 	At     string `json:"at"`
+	Group  string `json:"group,omitempty"`
 	What   string `json:"what"`
 	Task   string `json:"task,omitempty"`
 	Why    string `json:"why"`
@@ -1095,8 +1098,8 @@ func (f *Factory) TidyPlan() (TidyPlan, error) {
 	if f.st.Tidy != nil {
 		out.Last = f.st.Tidy.Last
 	}
-	if _, d := f.branchesCard(); d != nil {
-		out.Card = d.ID
+	if it, d := f.branchesCard(); d != nil {
+		out.Card, out.CardItem = d.ID, it.ID
 	}
 	return out, nil
 }
@@ -1207,7 +1210,7 @@ func (f *Factory) sweep(only string) ([]TidyLine, error) {
 // tidied notes what came of a removal: a line in the tidy log, and what a
 // failed one said, for Settings. Call with f.mu held.
 func (f *Factory) tidied(e TidyEntry, err error) TidyLine {
-	l := TidyLine{At: now(), What: e.What, Task: e.Task, Why: e.Why, Size: e.Size, Result: "removed"}
+	l := TidyLine{At: now(), Group: e.Group, What: e.What, Task: e.Task, Why: e.Why, Size: e.Size, Result: "removed"}
 	if err != nil {
 		l.Result, l.Failed = "failed: "+oneLine(err.Error()), true
 		f.tidyFailed[e.What] = oneLine(err.Error())
@@ -1232,7 +1235,7 @@ func (f *Factory) tidied(e TidyEntry, err error) TidyLine {
 // runs, after the items are loaded.
 func (f *Factory) tidyAtOpen() {
 	f.eachTmp(-time.Hour, func(path string, size int64) {
-		f.tidied(TidyEntry{What: filepath.ToSlash(f.rel(path)), Why: "a write that was cut short left it", Size: size}, remove(path))
+		f.tidied(TidyEntry{Group: "files", What: filepath.ToSlash(f.rel(path)), Why: "a write that was cut short left it", Size: size}, remove(path))
 	})
 	if !f.git {
 		return
@@ -1250,5 +1253,5 @@ func (f *Factory) tidyAtOpen() {
 	if err == nil {
 		err = worktree.Detach(f.work, head, "rig-roll: save changes left in the shared folder")
 	}
-	f.tidied(TidyEntry{What: "the shared folder work/ on the branch " + branch, Why: "it holds no task's branch, so that the branch can go"}, err)
+	f.tidied(TidyEntry{Group: "folders", What: "the shared folder work/ on the branch " + branch, Why: "it holds no task's branch, so that the branch can go"}, err)
 }

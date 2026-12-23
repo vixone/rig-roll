@@ -178,7 +178,7 @@ func (f *Factory) branchesDo(card, answer, text string, on []CardBranch) (string
 			if answer == "other" {
 				why2 = "never merged; you did not name it to keep on " + card
 			}
-			if l := f.tidied(TidyEntry{What: b.Name, Task: b.Task, Why: why2}, worktree.DeleteUnmerged(f.Project, b.Name, b.Tip)); l.Failed {
+			if l := f.tidied(TidyEntry{Group: "branches", What: b.Name, Task: b.Task, Why: why2}, worktree.DeleteUnmerged(f.Project, b.Name, b.Tip)); l.Failed {
 				why = strings.TrimPrefix(l.Result, "failed: ")
 			}
 		}

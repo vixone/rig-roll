@@ -94,7 +94,7 @@ func (f *Factory) dropWork(it *Item) {
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "rig-roll kept this task's worktree at " + dir + " for now, because " + m.displayName() + " is still working there. It is removed when that turn ends.", At: now()})
 		return
 	}
-	e := TidyEntry{What: filepath.ToSlash(it.Work), Task: it.ID, Why: firstLine(it.Summary), Size: sizeOf(dir)}
+	e := TidyEntry{Group: "folders", What: filepath.ToSlash(it.Work), Task: it.ID, Why: firstLine(it.Summary), Size: sizeOf(dir)}
 	if e.Why == "" {
 		e.Why = it.ID + " does not need it now"
 	}
