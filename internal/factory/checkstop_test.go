@@ -3,9 +3,12 @@ package factory
 import (
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/platform"
 	"rigroll/internal/store"
 )
 
@@ -71,6 +74,29 @@ func TestARecheckCutShortByARestartIsMarked(t *testing.T) {
 	if it := item(t, f, "T-1"); it.CheckStopped || it.Checking {
 		t.Fatalf("after the second run: stopped %v, checking %v", it.CheckStopped, it.Checking)
 	}
+}
+
+// A stopped check is interrupted before it is killed, so that go test can
+// remove its work folder; what does not go on the interrupt is killed.
+func TestAStoppedCheckIsInterruptedBeforeItIsKilled(t *testing.T) {
+	tmp := t.TempDir()
+	hang, pid, said := filepath.Join(tmp, "hang"), filepath.Join(tmp, "pid"), filepath.Join(tmp, "interrupted")
+	// The sleep in the background is deaf to an interrupt, as sh makes it.
+	check := "if [ -f " + hang + " ]; then trap 'touch " + said + "; exit 1' INT; sleep 60 & echo $! > " + pid + "; wait; fi; echo done"
+	f, _ := checked(t, check)
+	os.WriteFile(hang, nil, 0o644)
+	if _, err := f.Recheck("T-1"); err != nil {
+		t.Fatal(err)
+	}
+	var sleeper int
+	waitFor(t, "the check to hang", func() bool {
+		b, _ := os.ReadFile(pid)
+		sleeper, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+		return sleeper > 0
+	})
+	f.Close()
+	waitFor(t, "the interrupt", func() bool { return exists(said) })
+	waitFor(t, "the deaf child to be killed", func() bool { return !platform.Alive(sleeper) })
 }
 
 // cutCheck makes a task with an open merge card, cuts a recheck on it short

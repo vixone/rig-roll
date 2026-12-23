@@ -116,13 +116,18 @@ func (f *Factory) runCheckOn(conv, command string, merge bool, prepare func(dir 
 	// machine's test places (internal/pirun/pitest/slots.go).
 	cmd.Env = append(os.Environ(), FirstEnv+"=1")
 	// The check's own children (go test starts many) are stopped with it,
-	// and a child that keeps the output open cannot hold the check.
+	// and a child that keeps the output open cannot hold the check. A stop
+	// is an interrupt first, so that go test removes its work folder, and
+	// what has not gone two seconds later is killed.
 	platform.Group(cmd)
-	cmd.Cancel = func() error { return platform.Kill(cmd) }
+	cmd.Cancel = func() error { return platform.Interrupt(cmd) }
 	cmd.WaitDelay = 2 * time.Second
 	var out tailBuffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err = cmd.Run()
+	if ctx.Err() != nil {
+		platform.Kill(cmd)
+	}
 	if f.isClosed() || cut.Load() {
 		return nil // stopped: it runs again
 	}

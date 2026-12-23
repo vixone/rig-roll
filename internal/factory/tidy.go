@@ -808,6 +808,10 @@ func (f *Factory) planTmp(p *tidyPlan) error {
 
 func nothing() string { return "" }
 
+// goTmp is the temp folder, where a go command keeps its work folder
+// (go-build*) while it runs.
+var goTmp = os.TempDir
+
 // goCache is the folder of Go's build cache when the project is a Go one, or
 // "". A variable, so that no test sweeps the real one.
 var goCache = func(project string) string {
@@ -829,20 +833,46 @@ var goCache = func(project string) string {
 // removes a file only after five days. The cache is the whole machine's:
 // another Go project's first build after a pause is a slow one. What cannot
 // be read stays, and holds nothing else up.
+//
+// With it go the work folders in the temp folder that are as old: go removes
+// its own when it ends, but cannot when it is killed, as Pi does to a
+// member's command when its turn is stopped.
 func (f *Factory) planGoCache(p *tidyPlan) {
 	dir := goCache(f.Project)
 	if dir == "" {
 		return
 	}
-	n, size, _ := goCacheOld(dir, false)
-	if n == 0 {
-		return
+	if n, size, _ := goCacheOld(dir, false); n > 0 {
+		why := fmt.Sprintf("%d %s of Go's build cache that no build has used for %d hours", n, plural2(n, "file", "files"), int(goCacheAge.Hours()))
+		p.drop("files", dir, "", why, size, nothing, func() error {
+			_, _, err := goCacheOld(dir, true)
+			return err
+		})
 	}
-	why := fmt.Sprintf("%d %s of Go's build cache that no build has used for %d hours", n, plural2(n, "file", "files"), int(goCacheAge.Hours()))
-	p.drop("files", dir, "", why, size, nothing, func() error {
-		_, _, err := goCacheOld(dir, true)
-		return err
-	})
+	cutoff := tidyClock().Add(-goCacheAge)
+	entries, _ := os.ReadDir(goTmp())
+	for _, e := range entries {
+		path := filepath.Join(goTmp(), e.Name())
+		fi, err := e.Info()
+		if err != nil || !e.IsDir() || !strings.HasPrefix(e.Name(), "go-build") || !fi.ModTime().Before(cutoff) || goTmpUsed(path) != "" {
+			continue
+		}
+		p.drop("files", path, "", "a go command that was killed left its work folder", sizeOf(path), func() string { return goTmpUsed(path) }, func() error { return os.RemoveAll(path) })
+	}
+}
+
+// goTmpUsed says why a work folder of go's stays: a program started from it
+// still runs (a test, or what go run built), or that cannot be seen.
+func goTmpUsed(path string) string {
+	err := exec.Command("pgrep", "-f", path).Run()
+	var exit *exec.ExitError
+	if err == nil {
+		return "a program started from it runs"
+	}
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return "" // pgrep found none
+	}
+	return "rig-roll cannot see whether a program started from it runs"
 }
 
 // goCacheOld counts the files in Go's build cache that are due to go, and
