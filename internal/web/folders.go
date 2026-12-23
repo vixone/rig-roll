@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"rigroll/internal/hub"
+	"rigroll/internal/worktree"
 )
 
 // The Project folder line of the New factory window: whether the path in it
@@ -23,6 +24,7 @@ type folderList struct {
 	At      string   `json:"at,omitempty"`     // the folder shown by Browse
 	Parent  string   `json:"parent,omitempty"` // "" at the top
 	Folders []string `json:"folders,omitempty"`
+	NoGit   bool     `json:"noGit,omitempty"` // a folder that is there, without git
 }
 
 // folders is a POST, so that the Origin check holds for it too.
@@ -44,6 +46,7 @@ func (s *Server) folders(w http.ResponseWriter, r *http.Request) {
 			out.State, out.Path = "new", dir
 		default:
 			out.State, out.Path = "exists", dir
+			out.NoGit = !in.Browse && !worktree.IsRepo(dir)
 		}
 	}
 	if in.Browse {

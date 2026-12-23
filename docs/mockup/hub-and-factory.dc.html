@@ -761,10 +761,19 @@ Stop
 <sc-for list="{{ propRoles }}" as="pr" hint-placeholder-count="3">
 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
 <span style="flex: 0 0 110px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 3px 8px; border-radius: 5px; color: {{ pr.color }}; background: {{ pr.tint }}">{{ pr.name }}</span></span>
-<span style="flex: 1; min-width: 0; font-size: 13px; color: #C3CCDA">{{ pr.what }}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px">
+<span style="flex: 1 1 200px; min-width: 0; font-size: 13px; color: #C3CCDA">{{ pr.what }}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA; white-space: nowrap">{{ pr.copies }}</span>
+</span>
 </div>
 </sc-for>
 </div>
+<sc-if value="{{ propCap }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 12px; line-height: 1.5; color: #C3CCDA">Team cap: {{ propCap }} copies, the Lead included (usually 6).</span>
+</sc-if>
+<sc-if value="{{ propNoGit }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 12px; line-height: 1.5; color: #F5D28A">More copies won't help until this folder is a git repository.</span>
+</sc-if>
 <div style="display: flex; gap: 10px; flex-wrap: wrap">
 <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 200px">
 <label for="np-name" style="font-size: 13px; font-weight: 500">Name</label>
@@ -1342,6 +1351,7 @@ researcher: { name: 'Researcher', color: '#F5C451', tint: 'rgba(245,196,81,.14)'
 tester: { name: 'Tester', color: '#F9A8D4', tint: 'rgba(249,168,212,.14)', list: 'Test runs', model: 'claude-sonnet-5-5' },
 designer: { name: 'Designer', color: '#7DB7FF', tint: 'rgba(125,183,255,.14)', list: 'Designs', model: 'claude-sonnet-5-5' },
 writer: { name: 'Writer', color: '#7DB7FF', tint: 'rgba(125,183,255,.14)', list: 'Drafts', model: 'claude-sonnet-5-5' },
+worker: { name: 'Worker', color: '#3DD6C3', tint: 'rgba(61,214,195,.14)', list: 'Tasks', model: 'claude-sonnet-5-5' },
 fixer: { name: 'Fixer', color: '#3DD6C3', tint: 'rgba(61,214,195,.14)', list: 'Tasks', model: 'claude-sonnet-5-5' }
 };
 }
@@ -1350,7 +1360,8 @@ tpls() {
 return [
 { id: 'starter', name: 'Starter team', blurb: 'A lead who plans, an analyst who reads the project, a builder and a reviewer.', roles: ['lead', 'analyst', 'builder', 'reviewer'] },
 { id: 'debug', name: 'Debug and fix', blurb: 'For a project with a bug to chase: find the cause, fix it, report back.', roles: ['lead', 'investigator', 'fixer'] },
-{ id: 'custom-research', hidden: true, name: 'Research and report', blurb: '', roles: ['lead', 'researcher', 'writer'] }
+{ id: 'custom-research', hidden: true, name: 'Research and report', blurb: '', roles: ['lead', 'researcher', 'writer'] },
+{ id: 'custom-workers', hidden: true, name: 'A lead and workers', blurb: '', roles: ['lead', 'worker'] }
 ];
 }
 
@@ -1601,8 +1612,10 @@ const all = this.state.nfChat.filter((x) => x.k === 'you').map((x) => x.text).jo
 let tpl = 'starter', custom = false, say = 'This is ordinary build work, so the Starter team fits: a lead, someone to read the project, a builder and a reviewer.';
 if (/\b(bug|fix|debug|crash|broken|error)/.test(all)) { tpl = 'debug'; say = 'This is about chasing a fault, so the Debug and fix template fits: one member finds the cause and another fixes it.'; }
 else if (/\b(research|compare|investigat|report|survey|write up|look into)/.test(all)) { tpl = 'custom-research'; custom = true; say = 'No template covers this well, so I put together a custom team: a researcher who gathers the facts and a writer who turns them into a report.'; }
+const workers = /\b(\d+) workers\b/.exec(all);
+if (workers) { tpl = 'custom-workers'; custom = true; say = 'One worker that runs as up to ' + workers[1] + ' copies: rig-roll starts copies as work waits and stops them when they are idle, each copy on a task of its own.'; }
 const m = /(~|\/)[\w.\-\/]+/.exec(text);
-const next = { tpl, nfProposal: { custom }, nfThinking: false };
+const next = { tpl, nfProposal: { custom, workers: workers ? +workers[1] : 0 }, nfThinking: false };
 if (m) {
 const base = m[0].replace(/\/+$/, '').split('/').pop().replace(/[-_]+/g, ' ');
 next.newFolder = m[0];
@@ -1647,6 +1660,9 @@ const st = this.state, R = this.roles(), T = this.tpls();
 const factories = this.allFactories();
 const fac = factories.find((f) => f.id === st.fid) || factories[0];
 const tplOf = (id) => T.find((t) => t.id === id) || T[0];
+// A proposal's highest copies per member; the folders under ~/documents have no git.
+const most = (r) => r === 'worker' ? (st.nfProposal && st.nfProposal.workers) || 1 : { analyst: 2, builder: 3, reviewer: 2, fixer: 3 }[r] || 1;
+const capFor = tplOf(st.tpl).roles.reduce((n, r) => n + most(r), 0);
 const rolesOf = (f) => { const base = tplOf(f.tpl).roles; return base.concat((st.added[f.id] || []).filter((r) => base.indexOf(r) < 0)); };
 const roleIds = rolesOf(fac);
 const m = roleIds.indexOf(st.m) >= 0 ? st.m : 'lead';
@@ -1783,7 +1799,7 @@ factories.forEach((f) => { up[f.id] = f.id; });
 liveLinks.forEach((l) => { up[top(l.from)] = top(l.to); });
 const COL = ['#7DB7FF', '#B4A0FF', '#3DD6C3', '#F9A8D4', '#FF8A7A'], seen = {}; let n = 0;
 factories.forEach((f) => { if (!liveLinks.some((l) => l.from === f.id || l.to === f.id)) return; const g = top(f.id); if (!(g in seen)) seen[g] = COL[n++ % COL.length]; groupOf[f.id] = seen[g]; }); }
-const WHAT = { lead: 'Plans the work and talks to you', analyst: 'Reads the project and explains how it works', builder: 'Makes the changes', reviewer: 'Checks each change before it counts as done', investigator: 'Reproduces the bug and finds the cause', fixer: 'Fixes the cause and adds a test', researcher: 'Gathers sources and facts, with links', writer: 'Turns the findings into a report you can read', tester: 'Writes and runs tests for each change, and reports what fails', designer: 'Proposes how screens should look and work before they are built' };
+const WHAT = { lead: 'Plans the work and talks to you', analyst: 'Reads the project and explains how it works', builder: 'Makes the changes', reviewer: 'Checks each change before it counts as done', investigator: 'Reproduces the bug and finds the cause', fixer: 'Fixes the cause and adds a test', researcher: 'Gathers sources and facts, with links', writer: 'Turns the findings into a report you can read', tester: 'Writes and runs tests for each change, and reports what fails', designer: 'Proposes how screens should look and work before they are built', worker: 'Does one piece of the work' };
 const openFac = (id, extra) => this.setState(Object.assign({ view: 'factory', fid: id, m: 'lead', filter: 'open', otherOpen: false, draft: '' }, extra || {}));
 const homeAll = factories.map((f) => {
 const wait = !f.fresh && st.answers['C-3'] === undefined;
@@ -1985,7 +2001,9 @@ nfToForm: () => this.setState({ nfMode: 'form' }),
 hasProposal: !!st.nfProposal,
 propKind: st.nfProposal && st.nfProposal.custom ? 'Custom team, built for this' : 'Fits an existing template',
 propName: tplOf(st.tpl).name,
-propRoles: tplOf(st.tpl).roles.map((r) => ({ name: R[r].name, color: R[r].color, tint: R[r].tint, what: WHAT[r] })),
+propRoles: tplOf(st.tpl).roles.map((r) => ({ name: R[r].name, color: R[r].color, tint: R[r].tint, what: WHAT[r], copies: most(r) > 1 ? '1 to ' + most(r) + ' copies' : '1 copy' })),
+propCap: capFor > 6 ? capFor : 0,
+propNoGit: st.newFolder.startsWith('~/documents') && capFor > tplOf(st.tpl).roles.length,
 closeModal: () => { if (this.state.step < 0) this.setState({ modal: false }); },
 goHome: () => this.setState({ view: 'home' }),
 
