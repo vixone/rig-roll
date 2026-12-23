@@ -351,7 +351,7 @@ func newHub(model string) (*hub.Hub, error) {
 // checkout, whose factory's Lead may rebuild rig-roll; "" when unknown.
 func newHubAt(model, url string, key []byte, tiers map[string]string, self string) (*hub.Hub, error) {
 	tpl, order := templates()
-	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, URL: url, AgentKey: key, SelfSource: self})
+	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, URL: url, AgentKey: key, SelfSource: self, Keeps: keptFolders()})
 }
 
 func serve(args []string) error {
@@ -515,6 +515,20 @@ func supervised() bool { return os.Getenv("RIGROLL_SUPERVISED") == "1" }
 // inContainer says rig-roll runs in its Docker image, which sets
 // RIGROLL_DOCKER=1.
 func inContainer() bool { return os.Getenv("RIGROLL_DOCKER") == "1" }
+
+// keptFolders are where a factory's folder may be in the Docker image: what
+// is elsewhere in the container is lost with it. In the development way
+// rig-roll's own checkout is one too. Natively none, which means anywhere.
+func keptFolders() []string {
+	if !inContainer() {
+		return nil
+	}
+	keeps := []string{"/projects"}
+	if src := os.Getenv("RIGROLL_SOURCE"); src != "" {
+		keeps = append(keeps, src)
+	}
+	return keeps
+}
 
 // ownServer refuses a command that would stop or change the rig-roll that
 // runs the member whose shell this is: that shell's RIGROLL_URL is its

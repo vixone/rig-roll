@@ -37,6 +37,7 @@ type Options struct {
 	// CanRebuild gives the Lead hub_rebuild: the factory works on
 	// rig-roll's own checkout, and the server can build it.
 	CanRebuild bool
+	Container  bool                         // rig-roll runs in Docker; members are told what that means
 	OnChange   func(f *Factory)             // called when the factory's state, cards or items change
 	Env        func(member string) []string // extra environment for a member's Pi
 	ExtraArgs  func(member string) []string // extra flags for a member's Pi
@@ -297,6 +298,7 @@ type Factory struct {
 	leftOut           []string      // what the import left out, read once at Open (importreport.go)
 	usage             usage.Index   // the session files' figures (usage.go)
 	usageOnce         sync.Once
+	removed           map[string]removedSkill // what Remove took, for Undo (skills.go)
 
 	// yamlMu keeps two edits of the definition (factory.yaml, a worker.md)
 	// from overwriting each other; it is taken before mu.

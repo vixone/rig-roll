@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
-	"rigroll/internal/hub"
 )
 
 // Templates lists the templates for the builder, with their members.
@@ -22,7 +20,7 @@ func (b *Builder) Templates() string {
 // Inspect describes a project folder: what is in it, how it is built, and
 // whether a factory already works there. It reads only.
 func (b *Builder) Inspect(dir string) (string, error) {
-	folder, isNew, err := hub.Folder(dir)
+	folder, isNew, err := b.opt.Hub.Folder(dir)
 	if err != nil {
 		return "", err
 	}
