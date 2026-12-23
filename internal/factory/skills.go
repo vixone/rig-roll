@@ -20,7 +20,7 @@ import (
 //
 //   - the ones its Pi found on this computer until T-165 (MemberState.Skills):
 //     they stay as they were, and no new one is found;
-//   - the ones its spec's extras bring: design the owner's impeccable,
+//   - the ones its spec's extras bring: design impeccable (offered.go),
 //     writing rig-roll's own task-writing, carried in the binary;
 //   - the ones the owner added from the internet (State.AddedSkills), whose
 //     files are the hub's (internal/skills). One whose files changed on this
@@ -114,7 +114,7 @@ func (f *Factory) skillsOf(role, dir string) []memberSkill {
 	if f.opt.TeamTools {
 		extras := extOf(f.def.Workers[role]).Extras
 		if contains(extras, "design") {
-			extra["impeccable"], _ = findImpeccable()
+			extra["impeccable"], _ = f.findImpeccable()
 		}
 		if contains(extras, "writing") {
 			extra[taskWriting] = f.builtinFolder(taskWriting)

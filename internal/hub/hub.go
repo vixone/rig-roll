@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"rigroll/internal/factory"
+	"rigroll/internal/offered"
 	"rigroll/internal/ofs"
 	"rigroll/internal/pirun"
 	"rigroll/internal/store"
@@ -117,6 +118,9 @@ type Hub struct {
 	// meanwhile, starts no new stage (rebuild.go). Guarded by mu.
 	drain bool
 
+	// offered are the packages installed on the owner's click (offered.go).
+	offered *offered.Store
+
 	// approve runs an action the Lead asked for once the owner said Yes on
 	// its approve card; the server sets it (SetApprover).
 	amu     sync.Mutex
@@ -171,6 +175,7 @@ func New(opt Options) (*Hub, error) {
 	if err := h.ensureAgentDir(); err != nil {
 		return nil, err
 	}
+	h.offered = offered.NewStore(opt.Home, h.offeredChanged)
 	return h, nil
 }
 
@@ -264,6 +269,7 @@ func (h *Hub) open(e Entry) (*factory.Factory, error) {
 		OnDone:       h.onDone,
 		OnLinkAnswer: h.onLinkAnswer,
 		OnApprove:    h.onApprove,
+		Offered:      h.offered,
 		TeamTools:    h.opt.URL != "" && len(h.opt.AgentKey) > 0,
 		CanRebuild:   h.opt.SelfSource != "" && same(e.Project, h.opt.SelfSource),
 		Env: func(m string) []string {
@@ -665,6 +671,7 @@ func Export(project, dir string) error {
 
 // Close stops every factory, in order, and lets a removal under way finish.
 func (h *Hub) Close() {
+	h.offered.Close()
 	h.mu.Lock()
 	h.closing = true
 	fs := make([]*factory.Factory, 0, len(h.factories))
