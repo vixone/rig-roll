@@ -60,32 +60,34 @@ func (f *Factory) offeredRows(extras []string) []OfferedRow {
 		if !contains(extras, e.ID) {
 			continue
 		}
-		r := OfferedRow{Extra: e.ID, Title: e.Title, State: "none", Head: e.Title + " — not installed.", Text: e.Before + " " + e.About + "."}
+		state, head, text := "none", e.Title+" — not installed.", e.Before+" "+e.About+"."
 		path, version, own := f.findExtra(e.ID)
 		installing, failure := f.opt.Offered.Status(e.ID)
 		switch {
 		case installing:
-			r.State, r.Head = "installing", e.Title+" — installing…"
+			state, head = "installing", e.Title+" — installing…"
 		case path != "" && !own:
-			r.State, r.Head, r.Text = "installed", e.Title+" — installed ("+e.Name+" "+version+").", e.After
+			state, head, text = "installed", e.Title+" — installed ("+e.Name+" "+version+").", e.After
 		case failure != "":
-			r.State, r.Text = "failed", "The install failed: "+strings.TrimRight(failure, ".")+". Check that this computer is online, then try again."
+			state, text = "failed", "The install failed: "+strings.TrimRight(failure, ".")+". Check that this computer is online, then try again."
 			if own {
-				r.Head = e.Title + " — not installed by rig-roll."
+				head = e.Title + " — not installed by rig-roll."
 			}
 		case own:
-			r.State, r.Head, r.Text = "own", e.Title+" — installed in your Pi ("+e.Name+" "+version+").", "rig-roll uses that copy and does not change it. "+e.After
+			state, head, text = "own", e.Title+" — installed in your Pi ("+e.Name+" "+version+").", "rig-roll uses that copy and does not change it. "+e.After
 		}
-		out = append(out, r)
+		out = append(out, OfferedRow{Extra: e.ID, Title: e.Title, State: state, Head: head, Text: text})
 	}
 	return out
 }
 
-// OfferedChanged is called when what is installed of an extra changed: the
-// members with the extra start their Pi again when they are next idle.
-func (f *Factory) OfferedChanged(id string) {
+// OfferedChanged is called when an install or a removal of an extra begins
+// or ends, files true when what is installed may have changed: the members
+// with the extra then start their Pi again when they are next idle. The page
+// hears of every step.
+func (f *Factory) OfferedChanged(id string, files bool) {
 	f.mu.Lock()
-	if f.opt.TeamTools {
+	if files && f.opt.TeamTools {
 		for role, w := range f.def.Workers {
 			if contains(extOf(w).Extras, id) {
 				f.restartIdle(role)
@@ -93,6 +95,7 @@ func (f *Factory) OfferedChanged(id string) {
 		}
 	}
 	f.mu.Unlock()
+	f.emit(Event{Kind: "member"}) // the page's factory stream: read the team again
 	f.changed()
 }
 

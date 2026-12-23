@@ -18,11 +18,7 @@ func offeredTeam(t *testing.T, rules ...pitest.Rule) (*Factory, *offered.Store, 
 	pitest.Use(t, rules...)
 	home := t.TempDir()
 	var f *Factory
-	s := offered.NewStore(home, func(id string, files bool) {
-		if files {
-			f.OfferedChanged(id)
-		}
-	})
+	s := offered.NewStore(home, func(id string, files bool) { f.OfferedChanged(id, files) })
 	f, err := Open(Options{ID: "test", Name: "Test", Project: dir, TeamTools: true, Offered: s, Env: func(string) []string { return nil }})
 	if err != nil {
 		t.Fatal(err)
@@ -178,5 +174,33 @@ func TestTheRowOfAFailedInstall(t *testing.T) {
 	r := rowOf(f, "builder", "web")
 	if r.State != "failed" || r.Head != "Web search — not installed." || r.Text != "The install failed: Error: no network. Check that this computer is online, then try again." {
 		t.Fatalf("the row: %+v", r)
+	}
+}
+
+// The page reads the team again on its own events: an install that begins or
+// ends, well or not, is one, or the row would stay as it was.
+func TestThePageHearsOfEachStepOfAnInstall(t *testing.T) {
+	fakeOwnerPi(t, false, false)
+	f, s, _, _ := offeredTeam(t)
+	var seen []string // the row's state at each event
+	var seq int64
+	for _, e := range f.Since(0) {
+		seq = e.Seq
+	}
+	step := func() {
+		for _, e := range f.Since(seq) {
+			if seq = e.Seq; e.Kind == "member" {
+				seen = append(seen, rowOf(f, "builder", "web").State)
+			}
+		}
+	}
+	t.Setenv("FAKEPI_INSTALL_DELAY_MS", "300")
+	if err := s.Start("web"); err != nil {
+		t.Fatal(err)
+	}
+	step()
+	waitFor(t, "the event of the end", func() bool { step(); return len(seen) > 1 && seen[len(seen)-1] == "installed" })
+	if seen[0] != "installing" {
+		t.Fatalf("the states the page heard of: %v", seen)
 	}
 }

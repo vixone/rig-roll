@@ -12,16 +12,14 @@ func (h *Hub) Offered() *offered.Store { return h.offered }
 // offeredChanged tells the teams and the page what the store did: files is
 // true when what is installed may have changed.
 func (h *Hub) offeredChanged(id string, files bool) {
-	if files {
-		h.mu.Lock()
-		fs := make([]*factory.Factory, 0, len(h.factories))
-		for _, f := range h.factories {
-			fs = append(fs, f)
-		}
-		h.mu.Unlock()
-		for _, f := range fs {
-			f.OfferedChanged(id)
-		}
+	h.mu.Lock()
+	fs := make([]*factory.Factory, 0, len(h.factories))
+	for _, f := range h.factories {
+		fs = append(fs, f)
+	}
+	h.mu.Unlock()
+	for _, f := range fs {
+		f.OfferedChanged(id, files)
 	}
 	h.notify()
 }

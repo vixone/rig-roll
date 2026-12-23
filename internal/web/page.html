@@ -3448,7 +3448,7 @@ async function changeOffered(r) {
   const remove = r.state === 'installed';
   try {
     await api(remove ? 'DELETE' : 'POST', '/api/offered/' + r.extra + (remove ? '' : '/install'));
-    if (remove) toast(r.title + ' is removed from this computer.', true);
+    if (remove) toast('rig-roll\'s copy of ' + r.title.toLowerCase() + ' is removed.', true);
     loadFactory();
   } catch (e) { toast(e.message); }
 }
