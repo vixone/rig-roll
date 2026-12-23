@@ -1426,8 +1426,9 @@ on the mission.
   Lead".
 - Two lines for the Lead ask nothing of it and start no turn (T-177): that
   two open tasks change the same files (`clash.go`), and that the owner
-  answered a card the Lead held. The page shows them as they arise. They
-  wait in `state.json` (`heldNotes`: text, tasks named, time) and go in
+  answered a card the Lead held. The page shows the clash line as it arises,
+  and the answer as the task's "Decision" and the Lead feed's "You
+  answered". Both lines wait in `state.json` (`heldNotes`: text, tasks named, time) and go in
   front of the Lead's next turn of any kind, after the team, cards and notes
   lines, under "For your information, nothing here needs an answer or a tool
   call:", and are then forgotten. A line whose tasks have all ended is
