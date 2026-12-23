@@ -105,6 +105,12 @@ func (f *Factory) watchMerging() {
 			}
 			continue
 		}
+		if openMergeCard(it) == nil && f.clashAhead(it) != "" {
+			// It waits for a clashed task, which has its own time limit.
+			it.Run.HeldAt, it.MergeIdle = stamp, ""
+			f.saveItem(it)
+			continue
+		}
 		changed := false
 		if it.MergeIdle == "" {
 			it.MergeIdle, changed = stamp, true
@@ -140,7 +146,7 @@ func (f *Factory) watchMerging() {
 				f.wakeEngine()
 			}
 		}
-		if why == "" && stoodFor(it.LaneAt, t) >= mergeLimits.InLane {
+		if why == "" && stoodFor(max(it.LaneAt, it.Run.HeldAt), t) >= mergeLimits.InLane {
 			why = fmt.Sprintf("It has been in Merging for %s.", minutes(stoodFor(it.LaneAt, t)))
 		}
 		if why != "" && auto && it.AgeTold != it.LaneAt {

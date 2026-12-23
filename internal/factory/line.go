@@ -116,8 +116,8 @@ func (f *Factory) placeAt(it *Item, others []*Item, at int) {
 }
 
 // mergeLine is the tasks at the merge step, in the order they merge: one
-// whose merge card is open keeps its turn, and with it the tasks of its
-// shared check; then by rank. The caller holds f.mu.
+// whose merge card is open, or answered and not yet acted on, keeps its
+// turn, and with it the tasks of its shared check; then by rank. The caller holds f.mu.
 func (f *Factory) mergeLine() []*Item {
 	var out []*Item
 	for _, it := range f.items {
@@ -127,7 +127,7 @@ func (f *Factory) mergeLine() []*Item {
 	}
 	open := map[string]bool{}
 	for _, it := range out {
-		if openMergeCard(it) == nil {
+		if openMergeCard(it) == nil && !answered(lastKind(it, "merge")) {
 			continue
 		}
 		open[it.ID] = true

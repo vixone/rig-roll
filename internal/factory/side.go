@@ -403,7 +403,16 @@ func (f *Factory) mergeAhead(it *Item) string {
 	if !f.git || it.Run == nil || it.Run.Step != "merge" {
 		return ""
 	}
-	line := idsOf(f.mergeLine())
+	if a := f.clashAhead(it); a != "" {
+		return a
+	}
+	// A task held for a clashed one does not hold up those behind it.
+	var line []string
+	for _, x := range f.mergeLine() {
+		if x == it || openMergeCard(x) != nil || f.clashAhead(x) == "" {
+			line = append(line, x.ID)
+		}
+	}
 	if !inList(line, it.ID) {
 		line = append(line, it.ID)
 	}
@@ -489,7 +498,7 @@ func (f *Factory) Busy() []string {
 		if it.Merging {
 			continue // said below
 		}
-		if openCard(it) || openCard(f.items[it.Run.WorkItem]) || strings.HasPrefix(it.Summary, "Waiting for the merge of") {
+		if openCard(it) || openCard(f.items[it.Run.WorkItem]) || waitsForMerge(it.Summary) {
 			continue
 		}
 		out = append(out, fmt.Sprintf("%s %q is running", it.ID, it.Title))

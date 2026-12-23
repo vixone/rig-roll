@@ -557,6 +557,21 @@ func AbortMerge(work string) error {
 	return err
 }
 
+// AbortUntouched undoes a merge left open on a branch that already holds
+// head, with nothing in it resolved: rig-roll was cut off between starting
+// it and saving that it did, so committing it would commit the markers.
+func AbortUntouched(work, head string) {
+	if head != "" && merging(work) && Contains(work, "HEAD", head) && len(Markers(work, unmerged(work))) > 0 {
+		AbortMerge(work)
+	}
+}
+
+// LastMerge is the newest merge commit of the branch in work, shortened.
+func LastMerge(work string) (string, error) {
+	out, err := git(work, "log", "--merges", "-1", "--format=%h")
+	return trim(out), err
+}
+
 // Markers lists the files, of those named, that still hold conflict
 // markers (a line starting with <<<<<<< or >>>>>>>).
 func Markers(work string, files []string) []string {
