@@ -508,30 +508,39 @@ Models
 
 <sc-if value="{{ effChat }}" hint-placeholder-val="{{ true }}">
 <aside class="pane" style="flex: {{ chatFlex }}; max-width: {{ chatMax }}; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: #0E131D">
-<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px {{ chatPad }}; border-bottom: 1px solid #232C3D">
-<span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600">
-<span style="width: 10px; height: 10px; border-radius: 3px; background: {{ roleColor }}"></span>
-{{ memberName }}
-<span style="font-weight: 400; font-size: 12px; color: #9AA6BA">live session</span>
-</span>
-<button class="hv" onClick="{{ openSettings }}" aria-label="Change model" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #C3CCDA">
-pi · {{ memberModel }}
-<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
-</button>
+<!-- One calm row above the messages, in Tasks and full screen (T-169), drawn by the same code as the second row of the Board's panel: the colour dot; the name (the copy when one runs or one is chosen below, else the member); the task and stage ("T-105 build"), else working, idle or ended; the short model and the context as one quiet line (amber, then red, as the fresh start nears); More (⋯); full screen. In a narrow row the model is cut first, never the context. -->
+<div style="position: relative; display: flex; align-items: center; gap: 6px; padding: 6px {{ chatPad }}; border-bottom: 1px solid #232C3D; background: #101622; font-size: 13px">
+<span style="flex: none; width: 9px; height: 9px; border-radius: 3px; background: {{ roleColor }}"></span>
+<span style="font-weight: 600; white-space: nowrap">{{ memberName }}</span>
+<span style="color: {{ rowStateColor }}; white-space: nowrap">{{ rowState }}</span>
+<span style="flex: 1 1 0; display: flex; white-space: pre; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #6B778C"><span style="flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right">{{ memberModel }}</span><span style="flex: none"> · 12k of 1M</span></span>
+<button class="hv" onClick="{{ toggleMore }}" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="{{ moreOpen }}" style="flex: none; width: 32px; height: 32px; padding: 0; border-radius: 6px; border: 1px solid #2B3548; background: #0B0F17; font-size: 16px; line-height: 1; color: #C3CCDA">⋯</button>
 <!-- Full screen from the chat itself (T-90): Tasks → Chat, Chat → Tasks; the same view as the switch. -->
-<button class="hv" onClick="{{ toggleFull }}" title="{{ fullWord }}" aria-label="{{ fullWord }}" aria-pressed="{{ chatFull }}" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2B3548; background: {{ fullBtnBg }}">
+<button class="hv" onClick="{{ toggleFull }}" title="{{ fullWord }}" aria-label="{{ fullWord }}" aria-pressed="{{ chatFull }}" style="flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2B3548; background: {{ fullBtnBg }}">
 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
 </button>
+<!-- The More menu: Compact and Fresh start are greyed while the member works. How many copies opens Settings → Members on this seat's scale control; the Lead has no such entry. It closes on Escape (only the menu), a click outside and a choice, and the arrow keys move in it. -->
+<sc-if value="{{ moreOpen }}" hint-placeholder-val="{{ false }}">
+<div role="menu" aria-label="More for {{ memberName }}" style="position: absolute; right: {{ chatPad }}; top: calc(100% + 4px); z-index: 5; box-sizing: border-box; width: 250px; max-width: calc(100% - 16px); padding: 6px; border-radius: 9px; border: 1px solid #334056; background: #131A27; box-shadow: 0 10px 30px rgba(0,0,0,.45); font-size: 13px">
+<div role="menuitem" onClick="{{ openSettings }}" style="padding: 6px 8px; color: #C3CCDA">Change model<small style="display: block; font-size: 11px; color: #6B778C">{{ memberModel }}</small></div>
+<div role="separator" style="height: 1px; margin: 5px 4px; background: #232C3D"></div>
+<div role="menuitem" style="padding: 6px 8px; color: #C3CCDA">Compact<small style="display: block; font-size: 11px; color: #6B778C">12k of 1M used · fresh start at 175k</small></div>
+<div role="menuitem" style="padding: 6px 8px; color: #C3CCDA">Fresh start</div>
+<div role="separator" style="height: 1px; margin: 5px 4px; background: #232C3D"></div>
+<sc-if value="{{ showScale }}" hint-placeholder-val="{{ true }}">
+<div role="menuitem" onClick="{{ openSettings }}" style="padding: 6px 8px; color: #C3CCDA">How many copies<small style="display: block; font-size: 11px; color: #6B778C">rig-roll decides, 2 to 4</small></div>
+</sc-if>
+<div role="menuitem" onClick="{{ openSettings }}" style="padding: 6px 8px; color: #C3CCDA">Settings for {{ memberName }}</div>
 </div>
-<!-- A seat's copies (T-44; one row since T-112): the chips, then the saved choice in a few words, then Change, which opens Settings → Team size on this seat's card (its first field focused). The scale control lives there only. While work is held for the seat, one short amber line (red when failing) says why, in the words the task shows. Not on the Lead. -->
+</sc-if>
+</div>
+<!-- The second row shows only when it has something to say: the chips when two or more copies run (drawn here), one short line while work is held for the seat (amber, red when failing), the line for a member running on another model, or, with no copy running, "No copy runs now. One starts when work comes for Builder." With one copy and none of these there is no second row. Not on the Lead. -->
 <sc-if value="{{ showScale }}" hint-placeholder-val="{{ true }}">
 <div aria-label="Copies of {{ memberName }}" style="display: flex; flex-direction: column; gap: 4px; padding: 6px {{ chatPad }}; border-bottom: 1px solid #232C3D">
 <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center">
 <span style="height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #93C5FD; font-size: 12px; color: #C3CCDA">All copies</span>
 <span style="height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #2B3548; font-size: 12px; color: #C3CCDA">{{ memberName }}-1 · T-105 build</span>
 <span style="height: 26px; line-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #2B3548; font-size: 12px; color: #C3CCDA">{{ memberName }}-2 · idle</span>
-<span style="font-size: 12px; color: #9AA6BA">rig-roll decides, 2 to 4</span>
-<button class="hv" onClick="{{ openSettings }}" aria-label="Change how many copies of {{ memberName }} run, in Settings, Team size" style="height: 26px; padding: 0 6px; border: 0; background: transparent; font-size: 12px; color: #C3CCDA; text-decoration: underline">Change</button>
 </div>
 <span style="font-size: 12px; color: #FCD34D">Waiting for {{ memberName }}: all 4 copies are busy (T-101, T-103, T-105, T-106), and 4 is {{ memberName }}'s highest. It goes on when one is free.</span>
 </div>
@@ -634,10 +643,6 @@ Starts a new conversation</span>
 <label for="say" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Message</label>
 <textarea id="say" rows="2" value="{{ draft }}" onChange="{{ onDraft }}" onKeyDown="{{ onDraftKey }}" onPaste="{{ onPaste }}" placeholder="{{ sayPlaceholder }}" style="width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border-radius: 8px; border: 1px solid {{ sayBorder }}; background: #0B0F17; line-height: 1.45"></textarea>
 <div style="display: flex; align-items: center; gap: 8px">
-<button class="hv" onClick="{{ openSettings }}" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0E131D; font-size: 13px; color: #9AA6BA">
-<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10"></path><circle cx="15" cy="6" r="2.5"></circle><circle cx="9" cy="12" r="2.5"></circle><circle cx="17" cy="18" r="2.5"></circle></svg>
-Settings
-</button>
 <label class="hv" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: #0E131D; font-size: 13px; color: #9AA6BA; cursor: pointer">
 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.5 3.5 0 0 1 5 5L10 17.5a2 2 0 0 1-3-3l7.5-7.5"></path></svg>
 Attach
@@ -1772,6 +1777,7 @@ const typing = tag === 'INPUT' || tag === 'TEXTAREA';
 if (ev.key === 'Escape') {
 if (st.lkFrom || st.lkTag || st.lkPop) { ev.preventDefault(); this.setState({ lkFrom: null, lkTag: null, lkPop: null }); }
 else if (st.sk) { ev.preventDefault(); this.setState({ sk: null }); }
+else if (st.moreOpen) { ev.preventDefault(); this.setState({ moreOpen: false }); }
 else if (st.settings || st.switcher || (st.modal && st.step < 0)) { ev.preventDefault(); this.setState({ settings: null, switcher: false, modal: false }); }
 else if (typing) ev.target.blur();
 return;
@@ -1940,7 +1946,9 @@ showTasks: () => this.setState({ mode: 'tasks' }), showChatView: () => this.setS
 fullWord: full ? 'Back to tasks' : 'Full screen', fullBtnBg: full ? '#1F2A3D' : '#0B0F17',
 toggleFull: () => this.setState((s) => ({ mode: s.mode === 'chat' ? 'tasks' : 'chat' })),
 chatFlex: full ? '1 1 auto' : '0 0 400px', chatMax: full ? 'none' : '400px',
-chatPad: full ? 'max(16px, calc(50% - 380px))' : '16px',
+chatPad: full ? 'max(16px, calc(50% - 500px))' : '16px',
+moreOpen: !!st.moreOpen, toggleMore: () => this.setState((s) => ({ moreOpen: !s.moreOpen })),
+rowState: st.replying ? 'working' : 'idle', rowStateColor: st.replying ? '#4ADE80' : '#9AA6BA',
 sayBorder: st.replying ? role.color : '#334056', sendLabel: st.replying ? 'Steer' : 'Send',
 stop: () => this.stop(),
 
@@ -1992,7 +2000,7 @@ go: () => this.setState({ switcher: false, view: 'factory', fid: swFac.id, m: id
 }),
 
 settingsOpen: !!page, setTitle: pageMeta[0], setSub: pageMeta[1],
-openSettings: () => this.setState({ settings: 'agent' }),
+openSettings: () => this.setState({ settings: 'agent', moreOpen: false }),
 openModels: () => this.setState({ settings: 'models' }),
 setModels: page === 'models', setNotes: page === 'notes',
 teamModels: roleIds.map((id) => {
