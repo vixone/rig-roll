@@ -261,6 +261,9 @@ func (m *Member) start() error {
 			return err
 		}
 	}
+	if err := f.writeBuiltinSkills(); err != nil {
+		return err
+	}
 	promptFile := filepath.Join(run, m.Copy+".prompt.md")
 	if err := store.WriteFile(promptFile, []byte(prompt)); err != nil {
 		return err
@@ -320,11 +323,11 @@ func (m *Member) start() error {
 		args = append(args, f.opt.ExtraArgs(m.Copy)...)
 	}
 	env := f.memberEnv(m)
-	raw, err := openMonthFile(agents, m.Copy, ".jsonl")
+	raw, err := openDayFile(agents, m.Copy, ".jsonl")
 	if err != nil {
 		return err
 	}
-	errLog, err := openMonthFile(agents, m.Copy, ".stderr.log")
+	errLog, err := openDayFile(agents, m.Copy, ".stderr.log")
 	if err != nil {
 		raw.Close()
 		return err

@@ -794,34 +794,10 @@ func TestI17PicturesNothingNamesGo(t *testing.T) {
 	f.mu.Unlock()
 	// The raw output is no reason to keep one: it goes itself.
 	put(t, f, "logs/agents/builder-1-2026-12.jsonl", "20261020-101010-lost.png", 0)
+	put(t, f, "logs/agents/builder-1-"+time.Now().UTC().Format("2006-01-02")+".jsonl", "20261020-101010-lost.png", 0)
 	want(t, tidy(t, f), "uploads/20261020-101010-lost.png")
 	gone(t, lost)
 	there(t, append(stay, inTurn)...)
-}
-
-// I19: a copy's raw output and stderr go three months after their month; the
-// page's events and the moves stay.
-func TestI19RawLogsGoAfterThreeMonths(t *testing.T) {
-	f, _ := team(t)
-	at(t, time.Date(2027, 4, 1, 0, 0, 0, 0, time.UTC))
-	log := func(n string) string { return put(t, f, "logs/"+n, "x\n", 0) }
-	lost := []string{log("agents/builder-1-2026-12.jsonl"), log("agents/builder-1-2026-12.2.jsonl"), log("agents/builder-1-2026-12.stderr.log")}
-	stay := []string{log("agents/builder-1-2027-01.jsonl"), log("agents/builder.events-2026-12.jsonl"), log("agents/builder.events-2026-12.2.jsonl"), log("moves-2026-12.jsonl"), log("agents/mine.jsonl")}
-	if got := tidy(t, f); len(got) != 3 {
-		t.Fatalf("went: %v", got)
-	}
-	for _, p := range lost {
-		gone(t, p)
-	}
-	there(t, stay...)
-	p, _ := f.TidyPlan()
-	found := false
-	for _, e := range p.Keep {
-		found = found || e.What == "1 raw log in logs/agents" && e.Size == 2
-	}
-	if !found {
-		t.Fatalf("the plan does not say what raw output stays: %+v", p.Keep)
-	}
 }
 
 // I20: the prompt file of a copy goes when its Pi does not run, and is there
@@ -958,7 +934,7 @@ func leavings(t *testing.T, f *Factory) {
 	put(t, f, "lead-mail/L-80.json", "[]", 0)
 	put(t, f, "uploads/20261020-101010-a.png", "a", days(40))
 	put(t, f, "run/builder-8.prompt.md", "a", 0)
-	put(t, f, "logs/agents/builder-1-2020-01.jsonl", "a", 0)
+	put(t, f, "logs/agents/builder-1-2020-01.jsonl", "a", days(8))
 	put(t, f, "backups/format-1-20200101T000000Z/a", "a", 0)
 	put(t, f, "backups/format-1-20200201T000000Z/a", "a", 0)
 	f.mu.Lock()

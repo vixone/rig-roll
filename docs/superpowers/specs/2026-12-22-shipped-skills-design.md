@@ -8,6 +8,8 @@ only: no code changes with this file.
 (§9, "As built"). The owner wanted it before B1 and B2, so it carried over
 from B1 what it needs: `--no-skills` always, one `--skill` per skill that is
 on, and the reading of unprefixed names in toolsOff (§1).
+**(T-181):** `task-writing`, the first built-in skill, and NOTICES.md (§5,
+"As built").
 
 The aim: a new user's team works as well as this one from the first run.
 Today the team's best helpers come from the owner's own Pi and are missing
@@ -235,6 +237,33 @@ in the `writing` extra. The owner can still add Pocock's full skill through
 | `writing` | Missing line: "writing-for-agents is not installed in the owner's Pi on this computer (no SKILL.md in ~/.pi/agent/skills/writing-for-agents). The owner installs it by copying the skill's folder there." | Row "Writing for agents — built in", on. Nothing to install. | Same. |
 | `design` | Missing line: "impeccable is not installed in the owner's Pi on this computer (…). The owner installs it in a terminal with: pi install npm:@herbertgao/pi-impeccable" | Same as today. | Row "Mock pages — not installed … [Install]"; after the click "Mock pages — installed (pi-impeccable 0.7.7)". |
 | `web` | Missing line: "web search is not installed in the owner's Pi on this computer (no package npm:pi-web-access in ~/.pi/agent/settings.json). The owner installs it in a terminal with: pi install npm:pi-web-access" | Same as today. | Row "Web search — not installed … [Install]"; after the click "Web search — installed (pi-web-access 0.49.0)". |
+
+### As built (T-181)
+
+Where this part and §4 to §6 differ, this part holds.
+
+- `task-writing` is in `internal/skills/skills/task-writing/SKILL.md` and in
+  the binary. The extra `writing` gives it on every computer, to any role
+  that asks for it; the owner's writing-for-agents is not looked for any
+  more, so there is no missing line. The owner can still add it with "Add a
+  skill" (§9). The Lead's prompt names `task-writing`.
+- Every member start writes it to
+  `<project>/.rig-roll/run/skills/task-writing/SKILL.md`, and Pi gets that
+  folder with `--skill`.
+- Its row on Tools and skills is under Skills, with its description and the
+  words "built in", and has the same switch as any skill. Its pointer is
+  about 70 tokens a turn, counted as Settings counts an added skill (§4
+  estimated 62).
+- A seat with the extra that had writing-for-agents switched off starts with
+  `task-writing` off. The copy of writing-for-agents its Pi had found before
+  T-165 is forgotten when the team is opened; one the owner added stays.
+- `NOTICES.md` credits writing-for-agents, superpowers and the Open Factory
+  Spec schemas; `scripts/release.sh` copies it to `dist/`.
+
+Not built: `page-check` (its prompt section stays), `mission-store` (the
+mission was removed), editing a built-in skill and its "new version" row,
+refusing an unknown name in toolsOff, the notices under Settings → About,
+the offered packages (B2) and the folder rename (B3).
 
 ## 6. Defaults per team
 
