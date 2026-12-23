@@ -508,7 +508,34 @@ func supervised() bool { return os.Getenv("RIGROLL_SUPERVISED") == "1" }
 // RIGROLL_DOCKER=1.
 func inContainer() bool { return os.Getenv("RIGROLL_DOCKER") == "1" }
 
+// ownServer refuses a command that would stop or change the rig-roll that
+// runs the member whose shell this is: that shell's RIGROLL_URL is its
+// address. It stops mistakes, not a member that wants to get round it.
+func ownServer(command string) error {
+	u, err := url.Parse(os.Getenv("RIGROLL_URL"))
+	if err != nil || u.Host == "" {
+		return nil
+	}
+	// server.json is read directly: a server that does not answer now is
+	// refused too.
+	var si serverInfo
+	if ok, _ := store.ReadJSON(infoPath(), &si); !ok || si.Addr != u.Host {
+		return nil
+	}
+	const whose = "This shell belongs to a member of a team that this rig-roll runs, "
+	if command == "stop" {
+		return errors.New(whose + "so rig-roll did not stop it. Only the owner stops it, in their own terminal. " +
+			"To stop a test server of your own, give the RIGROLL_HOME you started it with: RIGROLL_HOME=<folder> rig-roll stop")
+	}
+	return fmt.Errorf(whose+"so rig-roll %s changed nothing. Make or remove teams on the page, or ask your Lead. "+
+		"To try the command, start a test server of your own with RIGROLL_HOME=<folder> rig-roll up --port 0, "+
+		"then put the same RIGROLL_HOME=<folder> before the command.", command)
+}
+
 func stop() error {
+	if err := ownServer("stop"); err != nil {
+		return err
+	}
 	si, ok := running()
 	if !ok {
 		fmt.Println("rig-roll is not running.")
@@ -556,6 +583,9 @@ func newCmd(args []string, isImport bool) error {
 			return errors.New("Name the folder to import: rig-roll import DIR --project DIR")
 		}
 		src, args = args[0], args[1:]
+	}
+	if err := ownServer(name); err != nil {
+		return err
 	}
 	fl := flag.NewFlagSet(name, flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
@@ -688,6 +718,9 @@ func list() error {
 }
 
 func remove(args []string) error {
+	if err := ownServer("remove"); err != nil {
+		return err
+	}
 	id, files := "", false
 	for _, a := range args {
 		switch {
