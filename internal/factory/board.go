@@ -80,6 +80,9 @@ func (f *Factory) Board() Board {
 			continue
 		}
 		c := &BoardCard{ID: it.ID, Title: it.Title, LaneID: it.Lane, Why: it.LaneWhy, Since: it.LaneAt, MayGo: []string{}}
+		if it.Kept != nil {
+			c.Why = keptPrefix + it.Kept.Why // also while a card on it is open
+		}
 		c.Owner, c.OwnerRole = f.boardOwner(it)
 		for _, l := range laneMoves[it.Lane] {
 			if l == LaneBacklog && it.Lane == LaneWaiting && (!unstarted(it) || f.isActive(it.ID)) {

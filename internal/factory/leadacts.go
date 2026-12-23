@@ -290,6 +290,10 @@ func (f *Factory) SetItemStateBy(id, state, who, reason string) error {
 		return err
 	}
 	if state == "done" && it.Kind == "conversation" && it.State != "done" && !stoppable(it) && !f.isActive(id) {
+		if err := f.ownersInBacklog(it); err != nil {
+			f.mu.Unlock()
+			return err
+		}
 		f.closeTask(it, who, reason)
 		f.mu.Unlock()
 		f.wakeEngine()

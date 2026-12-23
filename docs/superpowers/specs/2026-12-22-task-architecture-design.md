@@ -173,7 +173,9 @@ and the weekly look (S5).
 
 - A task in `backlog` never starts by itself. Only the owner (page) or the
   Lead (`task_move` with a lane, the weekly look of §5) moves it to
-  `waiting`; rig-roll never moves into or out of it.
+  `waiting`; rig-roll never moves into or out of it by itself. Since T-164
+  it asks the Lead about it in auto mode when the line is empty (hub design,
+  §4.3).
 - It does not count as open: not in `openTasks`, `slots()`, `teamOwes`,
   the watchdog or the top bar's counts.
 - `task_create` gains `lane: "backlog"` (default `waiting`); the owner's

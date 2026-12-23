@@ -469,6 +469,7 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 	from := it.Lane
 	if from == LaneBacklog {
 		it.Parked += ageOf(it.LaneAt, time.Now())
+		it.Kept = nil
 	}
 	it.Lane, it.LaneWhy, it.LaneAt = to, clip(why, 300), now()
 	switch to {
@@ -644,6 +645,7 @@ type HandMove struct {
 	Stage string // into a work lane: the stage (default: the lane's first)
 	Need  string // into blocked: the task it waits for
 	Sure  bool   // go on although a copy's stage stops
+	quiet bool   // no line in the Lead's chat: the caller writes one
 }
 
 // ErrMoveStops is a hand move that would stop a copy's stage: the mover is
@@ -758,6 +760,11 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 		}
 		return "", nil, fmt.Errorf("%s cannot go from %s to %s. From %s it can go to: %s.", id, LaneName(from), LaneName(to), LaneName(from), strings.Join(can, ", "))
 	}
+	if who == "lead" {
+		if err := f.ownersInBacklog(it); err != nil {
+			return "", nil, err
+		}
+	}
 	if to == LaneBacklog {
 		switch {
 		case from == LaneWaiting && !unstarted(it) || f.isActive(id) && from != LaneStopped:
@@ -826,7 +833,9 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	}
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said, At: now()})
 	f.saveItem(it)
-	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: said + " (" + id + ")"})
+	if !o.quiet {
+		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: said + " (" + id + ")"})
+	}
 	return said, stop, nil
 }
 
@@ -982,7 +991,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 	note := fmt.Sprintf("You were moved here by %s.", map[string]string{"owner": "the owner", "lead": "the Lead"}[who])
 	switch to {
 	case LaneBacklog:
-		it.Summary = backlogText
+		it.Summary, it.Filed = backlogText, who
 		if it.Branch != "" {
 			it.Summary += " Its work so far stays on the branch " + it.Branch + "."
 		}
@@ -1226,6 +1235,7 @@ func (f *Factory) watchLoop() {
 		}
 		f.mu.Unlock()
 		f.watchMerging()
+		f.backlogAsk()
 	}
 }
 

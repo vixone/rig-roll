@@ -181,14 +181,14 @@ export default function (pi: any) {
 	pi.registerTool({
 		name: "task_create",
 		label: "Create a task",
-		description: "Lead only. Start a new task for the team. Use it when the owner asked for several separate things in one message: make one task per thing, each with a full, self-contained description. With lane backlog the task is kept for later: it is not in line and never starts by itself, until you or the owner move it to waiting (task_move). When it needs other tasks merged first, name them in needs, not in the text: it sits in Blocked and goes to waiting by itself once they are all merged.",
+		description: "Lead only. Start a new task for the team. Use it when the owner asked for several separate things in one message: make one task per thing, each with a full, self-contained description. Agreed work goes to waiting (the default), or waits for the tasks it needs: name them in needs, not in the text, and it sits in Blocked and goes to waiting by itself once they are all merged. Lane backlog is only for an idea still to be decided: it is not in line and never starts by itself; you decide it later (task_move), and in auto mode rig-roll asks you about it when nothing waits to start.",
 		parameters: {
 			type: "object",
 			properties: {
 				text: str("What the task is, with all the context it needs"),
 				title: opt("A short title (optional)"),
 				about: opt("The task this one is split from, e.g. T-14 (optional)"),
-				lane: { type: "string", enum: ["waiting", "backlog"], description: "waiting (the default) puts it in line; backlog keeps it for later" },
+				lane: { type: "string", enum: ["waiting", "backlog"], description: "waiting (the default) puts it in line; backlog is only for an idea still to be decided" },
 				needs: needs("The tasks that must be merged before it starts, e.g. [\"T-9\"] (optional)"),
 			},
 			required: ["text"],
@@ -277,7 +277,7 @@ export default function (pi: any) {
 		name: "task_move",
 		label: "Move a task in line",
 		description:
-			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order. With lane instead of where, move a task to another lane by hand (backlog, waiting, blocked, planning, building, reviewing, lead, owner, merging, done, stopped): say the lane you saw it in as seen; a move that would stop a member's stage is refused until you add sure true; blocked needs need, the task it waits for; a work lane takes stage, or its first stage. Into backlog goes only a task in waiting that has not started, or a stopped one (its branch is kept); from backlog a task goes to waiting, or to done to close it.",
+			"Lead only. Change the order of tasks that have not started yet: put one first, last, or before or after another such task. A task that has started is never in line: it goes on before every task that has not started. Use it when the owner asks for something sooner, or when a task needs another one merged first. The answer shows the line in its new order. With lane instead of where, move a task to another lane by hand (backlog, waiting, blocked, planning, building, reviewing, lead, owner, merging, done, stopped): say the lane you saw it in as seen; a move that would stop a member's stage is refused until you add sure true; blocked needs need, the task it waits for; a work lane takes stage, or its first stage. The Backlog is only for ideas still to be decided: agreed work goes to waiting, or to blocked behind the task it needs. Into backlog goes only a task in waiting that has not started, or a stopped one (its branch is kept); from backlog a task goes to waiting, or to done to close it.",
 		promptSnippet: "Change the order of waiting tasks",
 		parameters: {
 			type: "object",
@@ -395,7 +395,7 @@ export default function (pi: any) {
 			add: opt("edit: a small dated correction"),
 			needs: needs("create, edit: the tasks that must be merged before it starts; on edit the whole new list, [] drops them"),
 			about: opt("create: the task it comes from"),
-			lane: { type: "string", enum: ["waiting", "backlog"], description: "create: waiting (the default) puts it in line; backlog keeps it for later" },
+			lane: { type: "string", enum: ["waiting", "backlog"], description: "create: waiting (the default) puts it in line; backlog is only for an idea still to be decided" },
 			where: opt("move: first, last, before or after"),
 			ref: opt("move: the other task"),
 		},
