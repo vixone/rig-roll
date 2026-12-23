@@ -61,7 +61,7 @@ func (f *Factory) teamOwes(it *Item) bool {
 // of what comes next, the report, or a card the Lead holds). The Lead's
 // first turns on a new task (size, brief, the first route) keep the place,
 // so the whole line does not start at once; so does a stage the Lead works
-// itself. Without git, and in the shared folder, tasks take turns in one
+// itself, which has a lane of its own. Without git, and in the shared folder, tasks take turns in one
 // folder: nothing is freed. The caller holds f.mu.
 func (f *Factory) freesPlace(it *Item) bool {
 	if !f.git || f.shared(it) {
@@ -71,7 +71,7 @@ func (f *Factory) freesPlace(it *Item) bool {
 	case LaneOwner:
 		return true
 	case LaneLead:
-		return it.Run.Stage != "" && (it.Run.Step != "work" || runCard(it) != nil)
+		return it.Run.Stage != ""
 	}
 	return false
 }

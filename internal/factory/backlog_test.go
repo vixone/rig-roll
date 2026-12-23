@@ -162,8 +162,8 @@ func TestWhatTheBacklogRefuses(t *testing.T) {
 			t.Fatalf("%s: %v", what, err)
 		}
 	}
-	_, err := f.MoveLane("lead", id, "building", HandMove{Seen: "backlog"})
-	refused("to Building", "T-1 cannot go from Backlog to Building. From Backlog it can go to: waiting, done.", err)
+	_, err := f.MoveLane("lead", id, "build", HandMove{Seen: "backlog"})
+	refused("to Build", "T-1 cannot go from Backlog to Build. From Backlog it can go to: waiting, done.", err)
 	_, err = f.MoveTask("lead", id, "first", "")
 	refused("in line", "is in the Backlog. Move it to Waiting", err)
 	refused("Continue", "is in the Backlog. Move it to Waiting", f.Continue(id))

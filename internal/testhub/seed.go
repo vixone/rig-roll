@@ -49,8 +49,8 @@ type laneSeed struct {
 // small, so the held review is the only one and none waits for a Reviewer.
 var laneSeeds = []laneSeed{
 	{title: "Docs: the README names the check command", criteria: [2]string{"The README names the check command.", "The command runs as it is written there."}, small: true, file: "docs/check.md", lane: "done"},
-	{title: "Chat: Send is off while the box is empty", criteria: [2]string{"Send is off in an empty box.", "Send is on after the first letter."}, small: true, hold: "build", lane: "building", why: "is building"},
-	{title: "Cards: evidence keeps its line breaks", criteria: [2]string{"A fact with two lines shows two lines.", "HTML in a fact shows as text."}, file: "docs/cards.md", hold: "review", lane: "reviewing", why: "is reviewing"},
+	{title: "Chat: Send is off while the box is empty", criteria: [2]string{"Send is off in an empty box.", "Send is on after the first letter."}, small: true, hold: "build", lane: "build", why: "is building"},
+	{title: "Cards: evidence keeps its line breaks", criteria: [2]string{"A fact with two lines shows two lines.", "HTML in a fact shows as text."}, file: "docs/cards.md", hold: "review", lane: "review", why: "is reviewing"},
 	{title: "Top bar: the last page is kept", criteria: [2]string{"A reload opens the page seen last.", "A new browser opens Tasks."}, small: true, file: "docs/top-bar.md", lane: "merging"},
 }
 

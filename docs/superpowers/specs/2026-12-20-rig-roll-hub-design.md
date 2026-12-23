@@ -362,9 +362,9 @@ at each start). A rebuild closes its teams, and with them the locks, before
 the new build starts. A hub in a container and one outside it do not see
 each other's processes, so the lock does not tell them apart.
 
-**Lanes (T-89, build L1; T-138, build L2).** Every task sits in exactly one
-lane with one owner: `Item.Lane` (backlog, waiting, blocked, planning,
-building, reviewing, lead, owner, merging, done, stopped), with `LaneWhy`
+**Lanes (T-89, build L1; T-138, build L2; T-153, build L6).** Every task sits
+in exactly one lane with one owner: `Item.Lane` (backlog, waiting, blocked, a
+stage's own lane, lead, owner, merging, done, stopped), with `LaneWhy`
 (plain words), `LaneOwner` (a copy, a role, the Lead, you or rig-roll),
 `LaneAt`, `LanePrev` (the lane it was stopped in) and `Gen` (raised by every
 move; an answer from before the last move is dropped). The lane is the one
@@ -377,6 +377,20 @@ check one table of allowed moves, and the task's file is written before the
 line of the move is in the moves log. A watchdog checks each lane's proof
 every 30 s. The table, the hand-move rules and the build order are in
 [the lanes spec](2026-12-22-lanes-design.md).
+
+The lanes come from the team's blueprint (`teamlanes.go`, `teamLanes`): one
+work lane per stage, in file order, between blocked and lead. Its id is the
+stage's name (`<name>-stage` when the frame has that name), shown with a
+capital. A team with no Lead has no lead lane, and a project without git no
+merging lane: a move into merging ends in done there, and the merge step ends
+the run from the lane it is in. When the Lead works a stage itself, as in Solo,
+its lane reads "Waiting on Solo". The table of moves has one row for all work
+lanes. A task whose stage has left the blueprint stays in line, may go
+wherever a work lane may, and stops with a line that names the stage.
+Format 4 (`laneupgrade.go`) carried over the three names every team had
+before, planning, building and reviewing; the moves logs keep them, and the
+Flow page and the retro count them for the first stage of that kind. Both
+count as sent back a move from a review stage or merging to an implement stage.
 
 What else says where a task is follows from the lane:
 
@@ -567,7 +581,7 @@ order).
   to its own member's question (`ask_owner`), whoever must answer, because
   the task stays in its work lane and keeps its copy; the Lead's first turns
   on a new task (size, brief, the first route), or the whole line would start
-  at once; and a stage the Lead works itself. Reason: an idle Builder takes the next task while
+  at once; and a stage the Lead works itself, which has a lane of its own. Reason: an idle Builder takes the next task while
   others wait for the Reviewer or the merge, and begun work still cannot
   pile up in front of a later seat. The old rule, where every open task
   counted, kept Builders idle (Dec 22: three of four idle, five tasks in
@@ -907,7 +921,7 @@ under an open task.
 | `POST /api/f/{id}/export` | `{dir}` |
 | `GET /api/f/{id}/removal` | What removing the factory stops and takes along: `{name, project, folder, running, links, unsaved, refused}`; works for one that cannot start |
 | `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
-| `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order with their names, and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to and what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) |
+| `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order, each with its `id`, `name`, `kind` (park, line, work, ask, merge, end), the `role` that works it, who `acts` and whether it is folded at first (`fold`), and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to and what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) |
 | `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure` |
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.

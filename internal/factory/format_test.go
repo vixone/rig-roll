@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"rigroll/internal/ofs"
 	"rigroll/internal/pirun/pitest"
 	"rigroll/internal/worktree"
 )
@@ -169,8 +170,8 @@ func toBackUp(old map[string]string) map[string]string {
 }
 
 // sameButFormat says whether two saved files differ only in what the upgrade
-// to today's format changes: the number, a task's rank, and the lists that
-// left state.json.
+// to today's format changes: the number, a task's rank, the lists that left
+// state.json, and a work lane of the three old ones (laneupgrade_test.go).
 func sameButFormat(t *testing.T, old, now string) bool {
 	t.Helper()
 	var a, b map[string]any
@@ -185,6 +186,12 @@ func sameButFormat(t *testing.T, old, now string) bool {
 			return false
 		}
 		delete(a, k)
+	}
+	for _, k := range []string{"lane", "lanePrev"} {
+		if inList([]string{oldPlanning, oldBuilding, oldReviewing}, fmt.Sprint(a[k])) && b[k] != nil {
+			delete(a, k)
+			delete(b, k)
+		}
 	}
 	for _, k := range []string{"format", "rank"} {
 		delete(a, k)
@@ -230,7 +237,7 @@ func sameLine(t *testing.T, f *Factory, old map[string]string) {
 			t.Errorf("%s is lost", p)
 			continue
 		}
-		if now.Lane != it.Lane {
+		if to, _ := carry(teamLanes(f.def, f.git), &it, it.Lane); now.Lane != to || !f.hasLane(now.Lane) {
 			t.Errorf("%s is in %s, was in %s", it.ID, now.Lane, it.Lane)
 		}
 		if now.State != it.State || it.Run != nil && now.Run.Paused != it.Run.Paused {
@@ -306,7 +313,7 @@ func TestTheUpgradeKeepsEveryFileAndRunsOnce(t *testing.T) {
 	fillOld(t, rr, 0)
 	old := tree(t, rr)
 	first := ""
-	u := &upgrade{dir: rr, at: func(what string) {
+	u := &upgrade{def: testDef, git: true, dir: rr, at: func(what string) {
 		if !strings.HasPrefix(what, "backup") && first == "" {
 			first = what
 			// Nothing was touched before the backup was whole.
@@ -331,7 +338,7 @@ func TestTheUpgradeKeepsEveryFileAndRunsOnce(t *testing.T) {
 	now := tree(t, rr)
 	checkUpgraded(t, "upgraded", old, now)
 
-	again := &upgrade{dir: rr, at: func(what string) { t.Errorf("a second run writes %s", what) }}
+	again := &upgrade{def: testDef, git: true, dir: rr, at: func(what string) { t.Errorf("a second run writes %s", what) }}
 	if err := again.run(); err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +358,7 @@ func TestAKillBetweenAnyTwoFilesIsFinishedByTheNextStart(t *testing.T) {
 				}
 			}
 		}()
-		u := &upgrade{dir: rr, at: func(what string) {
+		u := &upgrade{def: testDef, git: true, dir: rr, at: func(what string) {
 			steps++
 			last = what
 			if steps == stop {
@@ -418,7 +425,7 @@ func TestATeamFromANewerRigRollDoesNotOpen(t *testing.T) {
 			old := tree(t, rr)
 			exclude, _ := os.ReadFile(filepath.Join(dir, ".git", "info", "exclude"))
 			_, err = Open(Options{ID: "test", Name: "Test", Project: dir})
-			if err == nil || err.Error() != "This team's files are from a newer rig-roll (format 9; this one reads up to 3). Update rig-roll." {
+			if err == nil || err.Error() != "This team's files are from a newer rig-roll (format 9; this one reads up to 4). Update rig-roll." {
 				t.Fatalf("opened: %v", err)
 			}
 			sameTree(t, "a refused team", tree(t, rr), old)
@@ -458,7 +465,7 @@ func TestTheLineMovesFromTheStateIntoTheTasks(t *testing.T) {
 			os.MkdirAll(filepath.Dir(filepath.Join(rr, name)), 0o755)
 			os.WriteFile(filepath.Join(rr, name), b, 0o644)
 		}
-		for id, lane := range map[string]string{"T-1": LaneBuilding, "T-2": LaneWaiting, "T-3": LaneWaiting, "T-4": LaneMerging,
+		for id, lane := range map[string]string{"T-1": oldBuilding, "T-2": LaneWaiting, "T-3": LaneWaiting, "T-4": LaneMerging,
 			"T-5": LaneOwner, "T-6": LaneDone, "T-7": LaneLead, "T-8": LaneStopped} {
 			put("items/"+id+".json", map[string]any{"format": 2, "id": id, "kind": "conversation", "lane": lane, "run": map[string]any{"step": "start"}, "own": "kept"})
 		}
@@ -468,7 +475,7 @@ func TestTheLineMovesFromTheStateIntoTheTasks(t *testing.T) {
 	}
 	run := func(rr string, stop int) (steps int) {
 		defer func() { recover() }()
-		if err := (&upgrade{dir: rr, at: func(string) {
+		if err := (&upgrade{def: testDef, git: true, dir: rr, at: func(string) {
 			if steps++; steps == stop {
 				panic("killed")
 			}
@@ -517,7 +524,7 @@ func TestAnOldTeamOpensWithItsTasksItsChatAndTheSameFlow(t *testing.T) {
 	rr := filepath.Join(dir, ".rig-roll")
 	old := tree(t, rr)
 	before := parseMoves([]byte(old["moves.log"]))
-	if err := (&upgrade{dir: rr}).run(); err != nil {
+	if err := (&upgrade{def: testDef, git: true, dir: rr}).run(); err != nil {
 		t.Fatal(err)
 	}
 	if after := (&Factory{dir: rr}).readMoves(); !reflect.DeepEqual(after, before) || len(after) < 50 {
@@ -541,7 +548,7 @@ func TestAnOldTeamOpensWithItsTasksItsChatAndTheSameFlow(t *testing.T) {
 	at := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
 	made := f.readMoves()[:len(before)] // opening adds lines of its own
 	for _, period := range []string{FlowToday, FlowWeek, FlowAll} {
-		a, b := flowOf(period, at, before, tasks), flowOf(period, at, made, tasks)
+		a, b := flowOf(testLanes, period, at, before, tasks), flowOf(testLanes, period, at, made, tasks)
 		if !reflect.DeepEqual(a, b) {
 			t.Errorf("%s: %+v, was %+v", period, b, a)
 		}
@@ -608,7 +615,7 @@ func TestALaterMovesLogJoinsItsMonth(t *testing.T) {
 	fi, _ := os.Stat(raw)
 	month := fi.ModTime().UTC().Format(monthLayout)
 	os.WriteFile(filepath.Join(agentLogs(rr), "lead-"+month+".jsonl"), []byte("there"), 0o644)
-	if err := (&upgrade{dir: rr}).run(); err != nil {
+	if err := (&upgrade{def: testDef, git: true, dir: rr}).run(); err != nil {
 		t.Fatal(err)
 	}
 	tr := tree(t, rr)
@@ -662,7 +669,11 @@ func TestUpgradeACopyOfARealTeam(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	if err := (&upgrade{dir: rr}).run(); err != nil {
+	def, err := ofs.Load(DefDir(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (&upgrade{def: def, git: true, dir: rr}).run(); err != nil {
 		t.Fatal(err)
 	}
 	took := time.Since(start)
@@ -677,7 +688,7 @@ func TestUpgradeACopyOfARealTeam(t *testing.T) {
 			}
 		case p == "moves.log", strings.HasPrefix(p, "agents/"):
 		default:
-			if now[p] != b {
+			if now[p] != b && !strings.HasPrefix(p, "logs/moves-") {
 				t.Errorf("%s changed", p)
 			}
 		}
@@ -694,17 +705,31 @@ func TestUpgradeACopyOfARealTeam(t *testing.T) {
 	if a, b := logs(old), logs(now); !reflect.DeepEqual(a, b) {
 		t.Errorf("the agents' logs changed: %d files, were %d", len(b), len(a))
 	}
-	if after := (&Factory{dir: rr}).readMoves(); !reflect.DeepEqual(after, before) {
+	after, renamed := (&Factory{dir: rr}).readMoves(), 0
+	for len(after) > 0 && after[len(after)-1].Why == lanesRenamed {
+		after, renamed = after[:len(after)-1], renamed+1
+	}
+	if !reflect.DeepEqual(after, before) {
 		t.Errorf("%d moves after, %d before", len(after), len(before))
 	}
 	t.Logf("format %d: %d item files and state.json, %d moves and %d agents' logs upgraded in %s", from, items-1, len(before), len(logs(now)), took)
 
 	start = time.Now()
 	f := heldOpen(t, dir)
-	t.Logf("opened in %s", time.Since(start))
+	t.Logf("opened in %s; %d tasks had a lane renamed", time.Since(start), renamed)
 	sameLine(t, f, old)
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	count := map[string]int{}
+	for id, it := range f.items {
+		if isTask(it) {
+			count[it.Lane]++
+			if !f.hasLane(it.Lane) {
+				t.Errorf("%s is in %q, which the team does not have", id, it.Lane)
+			}
+		}
+	}
+	t.Logf("%d items; tasks by lane: %v", len(f.items), count)
 	if len(f.items) < items-1 {
 		t.Errorf("%d items open, %d files", len(f.items), items-1)
 	}

@@ -69,7 +69,7 @@ func (f *Factory) needLost(id string) string {
 func (f *Factory) needsOf(it *Item) []Need {
 	var out []Need
 	for _, id := range it.Needs {
-		out = append(out, Need{ID: id, Place: f.needPlace(id, BoardName), Met: f.needMet(f.items[id]), Lost: f.needLost(id) != ""})
+		out = append(out, Need{ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMet(f.items[id]), Lost: f.needLost(id) != ""})
 	}
 	return out
 }
@@ -98,7 +98,7 @@ func (f *Factory) needsWords(it *Item) string {
 	}
 	var out []string
 	for _, id := range it.Needs {
-		out = append(out, id+" ("+f.needPlace(id, LaneName)+")")
+		out = append(out, id+" ("+f.needPlace(id, f.laneName)+")")
 	}
 	return "needs " + strings.Join(out, ", ")
 }

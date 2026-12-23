@@ -26,71 +26,58 @@ import (
 // the merge line, task_list, the page, Team size) are views over the lanes:
 // line, mergeLine, places.
 
-// The lanes, in the board's order.
+// The lanes every team has. Between Blocked and Lead stands one work lane
+// per stage of the team's blueprint (teamlanes.go).
 const (
-	LaneBacklog   = "backlog"
-	LaneWaiting   = "waiting"
-	LaneBlocked   = "blocked"
-	LanePlanning  = "planning"
-	LaneBuilding  = "building"
-	LaneReviewing = "reviewing"
-	LaneLead      = "lead"
-	LaneOwner     = "owner"
-	LaneMerging   = "merging"
-	LaneDone      = "done"
-	LaneStopped   = "stopped"
+	LaneBacklog = "backlog"
+	LaneWaiting = "waiting"
+	LaneBlocked = "blocked"
+	LaneLead    = "lead"
+	LaneOwner   = "owner"
+	LaneMerging = "merging"
+	LaneDone    = "done"
+	LaneStopped = "stopped"
 )
 
-// Lanes are every lane, in the board's order.
-var Lanes = []string{LaneBacklog, LaneWaiting, LaneBlocked, LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneMerging, LaneDone, LaneStopped}
-
 var laneNames = map[string]string{
-	LaneBacklog: "Backlog", LaneWaiting: "Waiting to start", LaneBlocked: "Blocked by another task", LanePlanning: "Planning",
-	LaneBuilding: "Building", LaneReviewing: "Reviewing", LaneLead: "Waiting on the Lead",
+	LaneBacklog: "Backlog", LaneWaiting: "Waiting to start", LaneBlocked: "Blocked by another task", LaneLead: "Waiting on the Lead",
 	LaneOwner: "Waiting on the owner", LaneMerging: "Merging and check", LaneDone: "Done", LaneStopped: "Stopped",
 }
 
-// LaneName is a lane in words.
+// LaneName is a lane in words: a work lane is its stage's name.
 func LaneName(l string) string {
 	if n := laneNames[l]; n != "" {
 		return n
 	}
-	return l
+	return capital(l)
 }
 
-var workLanes = []string{LanePlanning, LaneBuilding, LaneReviewing}
+// laneWork stands for any work lane in the table of moves.
+const laneWork = "W"
 
-// laneMoves is the table of allowed moves (§3, with the additions of §9 n).
+// laneMoves is the table of allowed moves (§3, with the additions of §9 n),
+// the same for every team; movesFrom (teamlanes.go) puts the team's own work
+// lanes in for laneWork.
 // Done has none: a finished task stays finished, and more work on it is a
 // new task (T-100). Stopped may still go back to Waiting. Backlog (T-147,
 // flow design §6) is only entered and left by hand: from Waiting while
 // nothing has started (handMove), and from Stopped.
 var laneMoves = map[string][]string{
-	LaneBacklog:   {LaneWaiting, LaneDone},
-	LaneWaiting:   {LaneBacklog, LaneBlocked, LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneStopped},
-	LaneBlocked:   {LaneWaiting, LaneOwner, LaneStopped},
-	LanePlanning:  {LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneMerging, LaneStopped},
-	LaneBuilding:  {LanePlanning, LaneReviewing, LaneLead, LaneOwner, LaneMerging, LaneStopped},
-	LaneReviewing: {LanePlanning, LaneBuilding, LaneLead, LaneOwner, LaneMerging, LaneStopped},
-	LaneLead:      {LanePlanning, LaneBuilding, LaneReviewing, LaneOwner, LaneMerging, LaneDone, LaneStopped},
-	LaneOwner:     {LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneMerging, LaneWaiting, LaneStopped},
-	LaneMerging:   {LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneDone, LaneStopped},
-	LaneStopped:   {LaneBacklog, LaneWaiting, LaneBlocked, LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneOwner, LaneMerging, LaneDone},
-	LaneDone:      {},
+	LaneBacklog: {LaneWaiting, LaneDone},
+	LaneWaiting: {LaneBacklog, LaneBlocked, laneWork, LaneLead, LaneOwner, LaneStopped},
+	LaneBlocked: {LaneWaiting, LaneOwner, LaneStopped},
+	laneWork:    {laneWork, LaneLead, LaneOwner, LaneMerging, LaneStopped},
+	LaneLead:    {laneWork, LaneOwner, LaneMerging, LaneDone, LaneStopped},
+	LaneOwner:   {laneWork, LaneLead, LaneMerging, LaneWaiting, LaneStopped},
+	LaneMerging: {laneWork, LaneLead, LaneOwner, LaneDone, LaneStopped},
+	LaneStopped: {LaneBacklog, LaneWaiting, LaneBlocked, laneWork, LaneLead, LaneOwner, LaneMerging, LaneDone},
+	LaneDone:    {},
 }
 
-// laneAllowed says whether the table allows a move. A lane to itself is no
-// move.
-func laneAllowed(from, to string) bool {
-	if from == to {
-		return false
-	}
-	return inList(laneMoves[from], to)
-}
-
-func workLane(l string) bool { return inList(workLanes, l) }
-
-func isLane(l string) bool { return laneNames[l] != "" }
+// workLane says whether a lane is a stage's: every lane outside the frame,
+// also one whose stage has left the blueprint, so its tasks stay in line and
+// the engine says what is wrong.
+func workLane(l string) bool { return l != "" && laneNames[l] == "" }
 
 // runKinds are the cards that pause a run and hold its place: the card is
 // the task's lane (owner, lead or merging). A member's question (ask), a
@@ -105,30 +92,6 @@ func runCard(it *Item) *Decision {
 		}
 	}
 	return nil
-}
-
-// laneOfStage is the work lane of a stage: by its role, Planning for spec
-// and triage, Reviewing for review and verify, Waiting on the Lead for the
-// Lead's own stage, Building for the rest. Call with f.mu held.
-func (f *Factory) laneOfStage(name string) string {
-	s := f.stageOf(name)
-	if s == nil {
-		return LaneBuilding
-	}
-	if s.Worker == f.def.Foreman {
-		return LaneLead
-	}
-	kind := ""
-	if m := f.member(s.Worker); m != nil {
-		kind = m.Kind
-	}
-	switch kind {
-	case "spec", "triage":
-		return LanePlanning
-	case "review", "verify":
-		return LaneReviewing
-	}
-	return LaneBuilding
 }
 
 // routeAsks says whether the route step after stage asks the Lead (or a card). Call
@@ -152,8 +115,16 @@ func (f *Factory) routeAsks(it *Item, stage string) bool {
 	return conditional(edges)
 }
 
-// cardLane is the lane an open card of the run puts its task in.
-func cardLane(c *Decision) string {
+// cardLane is the lane an open card of the run puts its task in: the
+// owner's when the team has no other for it. Call with f.mu held.
+func (f *Factory) cardLane(c *Decision) string {
+	if l := laneOfCard(c); f.hasLane(l) {
+		return l
+	}
+	return LaneOwner
+}
+
+func laneOfCard(c *Decision) string {
 	switch {
 	case c.Failed:
 		return LaneMerging // git refused the merge: it stays in Merging, whoever holds the card (mergefail.go)
@@ -166,13 +137,22 @@ func cardLane(c *Decision) string {
 }
 
 // laneOfStep is the lane a step of the run is worked in. Steps that pass on
-// at once (restart, a route with one way) keep the lane the task is in. Call
-// with f.mu held.
+// at once (restart, a route with one way) keep the lane the task is in, and
+// so does one whose lane the team does not have: the merge step without git,
+// which ends the run. Call with f.mu held.
 func (f *Factory) laneOfStep(it *Item, step, stage string) string {
+	lanes := teamLanes(f.def, f.git)
+	l := f.stepLane(it, step, stage, lanes)
+	if l == LaneMerging && !f.git && workLane(it.Lane) {
+		l = it.Lane
+	}
+	return realLane(lanes, l, stage)
+}
+
+func (f *Factory) stepLane(it *Item, step, stage string, lanes []teamLane) string {
 	r := it.Run
 	keep := func(def string) string {
-		switch it.Lane {
-		case LaneWaiting, LanePlanning, LaneBuilding, LaneReviewing, LaneLead, LaneMerging:
+		if workLane(it.Lane) || it.Lane == LaneWaiting || it.Lane == LaneLead || it.Lane == LaneMerging {
 			return it.Lane
 		}
 		return def
@@ -200,7 +180,7 @@ func (f *Factory) laneOfStep(it *Item, step, stage string) string {
 	case "conflict", "merge":
 		return LaneMerging
 	case "work":
-		return f.laneOfStage(stage)
+		return stageLane(lanes, stage)
 	case "done":
 		return LaneDone
 	}
@@ -211,7 +191,7 @@ func (f *Factory) laneOfStep(it *Item, step, stage string) string {
 // its run's open card, else the one of its step. Call with f.mu held.
 func (f *Factory) laneMeant(it *Item) string {
 	if c := runCard(it); c != nil {
-		return cardLane(c)
+		return f.cardLane(c)
 	}
 	return f.laneOfStep(it, it.Run.Step, it.Run.Stage)
 }
@@ -239,9 +219,9 @@ func (f *Factory) goLane(it *Item, to string) {
 	from := it.Lane
 	switch {
 	case !isTask(it) || to == from:
-	case from == "" || laneAllowed(from, to):
+	case from == "" || f.laneAllowed(from, to):
 		f.shift(it, to, "rig-roll", "")
-	case to == LaneDone && laneAllowed(from, LaneStopped):
+	case to == LaneDone && f.laneAllowed(from, LaneStopped):
 		// A close from a lane that cannot end at once goes through Stopped.
 		f.shift(it, LaneStopped, "rig-roll", "Stopped on the way to being closed.")
 		f.shift(it, LaneDone, "rig-roll", "")
@@ -382,8 +362,7 @@ func (f *Factory) holder(id string) *Member {
 
 // ownerOf is who acts next in a lane. Call with f.mu held.
 func (f *Factory) ownerOf(it *Item, lane string) string {
-	switch lane {
-	case LanePlanning, LaneBuilding, LaneReviewing:
+	if workLane(lane) {
 		switch _, who := askWait(it); who {
 		case "lead":
 			return f.def.Foreman
@@ -400,6 +379,8 @@ func (f *Factory) ownerOf(it *Item, lane string) string {
 			return s.Worker
 		}
 		return ""
+	}
+	switch lane {
 	case LaneLead:
 		return f.def.Foreman
 	case LaneOwner, LaneStopped:
@@ -540,8 +521,8 @@ func (f *Factory) refresh(it *Item) {
 // move makes one move the table allows, by rig-roll or by hand, and saves
 // the task. Call with f.mu held.
 func (f *Factory) move(it *Item, to, who, why string) error {
-	if !laneAllowed(it.Lane, to) {
-		err := fmt.Errorf("%s cannot go from %s to %s.", it.ID, LaneName(it.Lane), LaneName(to))
+	if !f.laneAllowed(it.Lane, to) {
+		err := fmt.Errorf("%s cannot go from %s to %s.", it.ID, f.laneName(it.Lane), f.laneName(to))
 		f.logMove(MoveLine{Task: it.ID, From: it.Lane, To: to, Who: who, Why: "Refused: " + err.Error(), Gen: it.Gen, Refused: true})
 		return err
 	}
@@ -568,6 +549,11 @@ func (f *Factory) moved(it *Item, g int, what string) bool {
 // laneOf is the lane of a task saved before lanes, read once from what its
 // run said then. A rank says it was in line (format.go, toFormat3).
 func (f *Factory) laneOf(it *Item) (string, string) {
+	lane, why := f.oldPlace(it)
+	return realLane(teamLanes(f.def, f.git), lane, it.Run.Stage), why
+}
+
+func (f *Factory) oldPlace(it *Item) (string, string) {
 	r := it.Run
 	switch {
 	case r.Step != "done" && (r.Paused == "stopped" || r.Paused == "declined" || r.Paused == "closed"):
@@ -586,7 +572,7 @@ func (f *Factory) laneOf(it *Item) (string, string) {
 			if c.To == "lead" {
 				who = "waits on the Lead"
 			}
-			return cardLane(c), "its card " + c.ID + " " + who
+			return f.cardLane(c), "its card " + c.ID + " " + who
 		}
 	}
 	switch r.Step {
@@ -595,14 +581,14 @@ func (f *Factory) laneOf(it *Item) (string, string) {
 	case "size", "route", "gates", "report":
 		return LaneLead, "it was at the Lead's " + r.Step + " step"
 	case "work":
-		return f.laneOfStage(r.Stage), "it was at the stage " + r.Stage
+		return stageLane(teamLanes(f.def, f.git), r.Stage), "it was at the stage " + r.Stage
 	case "start", "restart":
 		if it.Rank > 0 || r.Step == "start" {
 			return LaneWaiting, "it was in line"
 		}
 	}
 	if it.Rank > 0 && r.Stage != "" {
-		return f.laneOfStage(r.Stage), "it was running at " + r.Stage
+		return stageLane(teamLanes(f.def, f.git), r.Stage), "it was running at " + r.Stage
 	}
 	return LaneOwner, "Moved to lanes; its place was unclear."
 }
@@ -641,7 +627,7 @@ func (f *Factory) seatLanes() {
 // HandMove is what a move by hand says besides the lane.
 type HandMove struct {
 	Seen  string // the lane the mover saw the task in (required)
-	Stage string // into a work lane: the stage (default: the lane's first)
+	Stage string // into a work lane: its stage (may be left out)
 	Need  string // into blocked: the task it waits for
 	Sure  bool   // go on although a copy's stage stops
 }
@@ -677,8 +663,9 @@ func whoWords(who string) string {
 }
 
 func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
-	id, to = taskID(id), strings.ToLower(strings.TrimSpace(to))
+	id = taskID(id)
 	f.mu.Lock()
+	to = f.laneNamed(to)
 	out, stop, err := f.handMove(who, id, to, o)
 	if err != nil {
 		// A task in Done is final: asking to move it changes nothing, not
@@ -731,32 +718,28 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	if it.Run == nil {
 		return "", nil, fmt.Errorf("%s has no run to move.", id)
 	}
-	if !isLane(to) {
-		return "", nil, fmt.Errorf("There is no lane %q. The lanes are: %s.", to, strings.Join(Lanes, ", "))
+	if !f.hasLane(to) {
+		return "", nil, errors.New(f.noLane(to))
 	}
 	from := it.Lane
 	if from == LaneDone {
 		return "", nil, errDone(id)
 	}
-	seen := strings.ToLower(strings.TrimSpace(o.Seen))
+	seen := strings.TrimSpace(o.Seen)
 	if seen == "" {
 		return "", nil, fmt.Errorf("Say which lane you saw %s in (seen), so a task that moved meanwhile is not moved twice.", id)
 	}
-	if seen != from {
-		return "", nil, fmt.Errorf("%s is now in %s.", id, LaneName(from))
+	if !strings.EqualFold(seen, from) {
+		return "", nil, fmt.Errorf("%s is now in %s.", id, f.laneName(from))
 	}
 	if to == from {
-		return "", nil, fmt.Errorf("%s is in %s already.", id, LaneName(from))
+		return "", nil, fmt.Errorf("%s is in %s already.", id, f.laneName(from))
 	}
 	if it.Merging {
 		return "", nil, fmt.Errorf("%s is being merged now. Wait for it to end.", id)
 	}
-	if !laneAllowed(from, to) {
-		var can []string
-		for _, l := range laneMoves[from] {
-			can = append(can, l)
-		}
-		return "", nil, fmt.Errorf("%s cannot go from %s to %s. From %s it can go to: %s.", id, LaneName(from), LaneName(to), LaneName(from), strings.Join(can, ", "))
+	if !f.laneAllowed(from, to) {
+		return "", nil, fmt.Errorf("%s cannot go from %s to %s. From %s it can go to: %s.", id, f.laneName(from), f.laneName(to), f.laneName(from), strings.Join(f.movesFrom(from), ", "))
 	}
 	if to == LaneBacklog {
 		switch {
@@ -769,7 +752,7 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	stage := ""
 	if workLane(to) {
 		var err error
-		if stage, err = f.laneStage(it, to, o.Stage); err != nil {
+		if stage, err = f.laneStage(to, o.Stage); err != nil {
 			return "", nil, err
 		}
 	}
@@ -801,7 +784,7 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	if h != nil && !o.Sure {
 		stageName := it.Run.Stage
 		stops := fmt.Sprintf("Moving %s stops %s's stage %s. Its work so far stays on the branch.", id, f.workerLabel(h), stageName)
-		return "", nil, &ErrMoveStops{Text: stops + " Move it again with sure to go on.", Ask: stops + " Move it to " + BoardName(to) + " anyway?"}
+		return "", nil, &ErrMoveStops{Text: stops + " Move it again with sure to go on.", Ask: stops + " Move it to " + f.boardName(to) + " anyway?"}
 	}
 	if runs && !started(it) {
 		if err := f.begin(it); err != nil {
@@ -810,7 +793,7 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	}
 	// Checked: the move is made.
 	stop := f.leaveLane(it, from, to, who, stage)
-	why := fmt.Sprintf("Moved by %s from %s to %s.", whoWords(who), LaneName(from), LaneName(to))
+	why := fmt.Sprintf("Moved by %s from %s to %s.", whoWords(who), f.laneName(from), f.laneName(to))
 	if from == LaneBlocked && to == LaneWaiting {
 		why = fmt.Sprintf("Started anyway by %s: moved out of Blocked although it needs %s.", whoWords(who), strings.Join(it.Needs, ", "))
 	}
@@ -830,28 +813,23 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	return said, stop, nil
 }
 
-// laneStage is the stage a move into a work lane starts: the one named, or
-// the task's own stage when it is of that lane, or the lane's first in the
-// blueprint. Call with f.mu held.
-func (f *Factory) laneStage(it *Item, lane, name string) (string, error) {
-	if name = strings.TrimSpace(name); name != "" {
-		if f.stageOf(name) == nil {
-			return "", fmt.Errorf("The blueprint has no stage %q.", name)
-		}
-		if l := f.laneOfStage(name); l != lane {
-			return "", fmt.Errorf("%s is a stage of %s, not of %s.", name, LaneName(l), LaneName(lane))
-		}
-		return name, nil
-	}
-	if s := it.Run.Stage; s != "" && f.stageOf(s) != nil && f.laneOfStage(s) == lane {
-		return s, nil
-	}
-	for _, s := range f.def.Blueprint.Root.Stages {
-		if f.laneOfStage(s.Name) == lane {
-			return s.Name, nil
+// laneStage is the stage a move into a work lane starts; name, when it is
+// given, must be that lane's stage. Call with f.mu held.
+func (f *Factory) laneStage(lane, name string) (string, error) {
+	lanes, stage := f.lanes(), ""
+	for _, l := range lanes {
+		if l.ID == lane {
+			stage = l.Stage
 		}
 	}
-	return "", fmt.Errorf("The blueprint has no stage in %s.", LaneName(lane))
+	if name = strings.TrimSpace(name); name == "" || name == stage {
+		return stage, nil
+	}
+	of := stageLane(lanes, name)
+	if of == "" {
+		return "", fmt.Errorf("The blueprint has no stage %q.", name)
+	}
+	return "", fmt.Errorf("%s is a stage of %s, not of %s.", name, f.laneName(of), f.laneName(lane))
 }
 
 // begin gives a task that has not started its branch and worktree, as the
@@ -1008,11 +986,6 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 			it.Needs = append(it.Needs, need)
 		}
 		it.Summary = f.blockedText(it)
-	case LanePlanning, LaneBuilding, LaneReviewing:
-		r.Step, r.Stage, r.Gate, r.WorkItem = "work", stage, 0, ""
-		r.Skipped = dropName(r.Skipped, stage)
-		r.Notes = append(r.Notes, note)
-		it.Summary = fmt.Sprintf("Moved to %s (%s) by %s.", LaneName(to), stage, by)
 	case LaneLead:
 		switch r.Step {
 		case "size", "gates", "route", "report":
@@ -1053,6 +1026,11 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		if !f.isActive(it.ID) {
 			f.dropWork(it)
 		}
+	default: // a work lane
+		r.Step, r.Stage, r.Gate, r.WorkItem = "work", stage, 0, ""
+		r.Skipped = dropName(r.Skipped, stage)
+		r.Notes = append(r.Notes, note)
+		it.Summary = fmt.Sprintf("Moved to %s by %s.", f.laneName(to), by)
 	}
 }
 
@@ -1098,7 +1076,7 @@ func (f *Factory) toOwner(it *Item, question string, ev []string, resume, why st
 			c.Answer, c.Text, c.By, c.AnsweredAt, c.Used, c.Withdrawn = "other", "Replaced by rig-roll", "rig-roll", now(), true, true
 		}
 	}
-	if it.Lane != LaneOwner && laneAllowed(it.Lane, LaneOwner) {
+	if it.Lane != LaneOwner && f.laneAllowed(it.Lane, LaneOwner) {
 		f.shift(it, LaneOwner, "rig-roll", why)
 	}
 	f.handCard(it, "lane", question, ev, resume)
@@ -1154,7 +1132,7 @@ func (f *Factory) skippedEvidence(it *Item) []string {
 			continue
 		}
 		who := f.memberName(s.Worker)
-		if f.laneOfStage(n) == LaneReviewing {
+		if m := f.member(s.Worker); m != nil && (m.Kind == "review" || m.Kind == "verify") {
 			ev = append(ev, fmt.Sprintf("Not reviewed: %s (%s) did not run; %s was moved to the merge by hand.", n, who, it.ID))
 		} else {
 			ev = append(ev, fmt.Sprintf("Not run: %s (%s); %s was moved to the merge by hand.", n, who, it.ID))
@@ -1290,7 +1268,11 @@ func (f *Factory) watchOnce() {
 		}
 		switch it.Lane {
 		case LaneOwner:
-			f.toOwner(it, fmt.Sprintf("Nothing was asked about %s; what next? Yes goes on at %s.", id, where(it.Run)),
+			q := "Nothing was asked about " + id + "; what next?"
+			if it.LaneWhy == stageGone {
+				q = id + ": " + stageGone + " What next?" // laneupgrade.go
+			}
+			f.toOwner(it, fmt.Sprintf("%s Yes goes on at %s.", q, where(it.Run)),
 				[]string{"Yes goes on at " + where(it.Run) + ".", "No stops it; its branch is kept.", "Or move it by hand."}, "", "Nothing was asked of you.")
 			f.logMove(MoveLine{Task: id, From: it.Lane, To: it.Lane, Who: "rig-roll", Why: "Repair: " + what + "; asked you on a card.", Gen: it.Gen})
 			continue

@@ -43,8 +43,8 @@ func TestTheBoardListsTheLanesInOrderAndTheTablesMoves(t *testing.T) {
 	b = f.Board()
 	for _, id := range []string{one, two} {
 		c := boardCard(t, b, id)
-		if !reflect.DeepEqual(c.MayGo, laneMoves[c.LaneID]) {
-			t.Errorf("%s in %s may go to %v, want %v", id, c.LaneID, c.MayGo, laneMoves[c.LaneID])
+		if !reflect.DeepEqual(c.MayGo, f.movesFrom(c.LaneID)) {
+			t.Errorf("%s in %s may go to %v, want %v", id, c.LaneID, c.MayGo, f.movesFrom(c.LaneID))
 		}
 		if c.Since == "" || c.Why == "" || c.Title == "" {
 			t.Errorf("card %+v lacks since, why or title", c)
