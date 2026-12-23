@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -40,6 +41,9 @@ const (
 	branchAge   = 30 * 24 * time.Hour // from a task's end to the branches card, and from a No to the next
 	backupAge   = 90 * 24 * time.Hour
 	rawLogMonth = 3 // months a copy's raw output is kept
+	// Go marks a cache file it uses at most once an hour, so less than a few
+	// hours could take a file a running build still needs.
+	goCacheAge = 3 * time.Hour
 )
 
 // tidyClock is the sweep's clock; tidyCut, set by a test, is asked before
@@ -507,6 +511,7 @@ func (f *Factory) planTidy(only string) (*tidyPlan, error) {
 		}
 		f.planOrphan(p, id, o, s, a)
 	}
+	f.planGoCache(p) // also when one task ends: its folder's compiles are of no use to another
 	if only != "" {
 		return p, nil
 	}
@@ -802,6 +807,77 @@ func (f *Factory) planTmp(p *tidyPlan) error {
 }
 
 func nothing() string { return "" }
+
+// goCache is the folder of Go's build cache when the project is a Go one, or
+// "". A variable, so that no test sweeps the real one.
+var goCache = func(project string) string {
+	if !exists(filepath.Join(project, "go.mod")) {
+		return ""
+	}
+	cmd := exec.Command("go", "env", "GOCACHE")
+	cmd.Dir = project
+	out, _ := cmd.Output()
+	if dir := strings.TrimSpace(string(out)); filepath.IsAbs(dir) {
+		return dir
+	}
+	return "" // no go, or the cache is off
+}
+
+// planGoCache: the files of Go's build cache that no build has used for
+// goCacheAge. Go compiles a package once for each folder it lies in, so a
+// team with a worktree per task fills tens of gigabytes a day, and Go itself
+// removes a file only after five days. The cache is the whole machine's:
+// another Go project's first build after a pause is a slow one. What cannot
+// be read stays, and holds nothing else up.
+func (f *Factory) planGoCache(p *tidyPlan) {
+	dir := goCache(f.Project)
+	if dir == "" {
+		return
+	}
+	n, size, _ := goCacheOld(dir, false)
+	if n == 0 {
+		return
+	}
+	why := fmt.Sprintf("%d %s of Go's build cache that no build has used for %d hours", n, plural2(n, "file", "files"), int(goCacheAge.Hours()))
+	p.drop("files", dir, "", why, size, nothing, func() error {
+		_, _, err := goCacheOld(dir, true)
+		return err
+	})
+}
+
+// goCacheOld counts the files in Go's build cache that are due to go, and
+// removes them when rm is set. As Go's own trim does, it looks only at the
+// entries (...-a and ...-d) in the cache's 256 folders. An entry that is a
+// folder holds a program that may be running, so it is left to Go.
+func goCacheOld(dir string, rm bool) (n int, size int64, err error) {
+	cutoff := tidyClock().Add(-goCacheAge)
+	subs, _ := os.ReadDir(dir)
+	for _, sub := range subs {
+		if !sub.IsDir() || len(sub.Name()) != 2 {
+			continue
+		}
+		entries, _ := os.ReadDir(filepath.Join(dir, sub.Name()))
+		for _, e := range entries {
+			name := e.Name()
+			if !e.Type().IsRegular() || !strings.HasSuffix(name, "-a") && !strings.HasSuffix(name, "-d") {
+				continue
+			}
+			fi, ferr := e.Info()
+			if ferr != nil || !fi.ModTime().Before(cutoff) {
+				continue
+			}
+			if rm {
+				if rerr := os.Remove(filepath.Join(dir, sub.Name(), name)); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
+					err = rerr
+					continue
+				}
+			}
+			n++
+			size += fi.Size()
+		}
+	}
+	return n, size, err
+}
 
 // eachTmp calls fn for each temporary file of a save older than age. The
 // worktrees and the Lead's scratch folder are not rig-roll's own files.
