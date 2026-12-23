@@ -282,6 +282,11 @@ func (f *Factory) Recheck(id string) (back bool, err error) {
 		f.mu.Unlock()
 		return false, errors.New("This team is stopping, so no check starts now.")
 	}
+	if ahead := f.clashAhead(it); ahead != "" && openMergeCard(it) == nil {
+		words := f.mergeWaitWords(it, ahead)
+		f.mu.Unlock()
+		return false, errors.New(words)
+	}
 	if f.syncOpenCard(it) {
 		f.mu.Unlock()
 		f.changed()

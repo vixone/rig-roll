@@ -237,6 +237,7 @@ func (f *Factory) goLane(it *Item, to string) {
 func (f *Factory) advance(it *Item, step, stage string) {
 	r := it.Run
 	r.Gate = 0
+	delete(f.clashFiles, it.ID)
 	f.goLane(it, f.laneOfStep(it, step, stage))
 	if step == "merge" && r.Step != "merge" {
 		it.Rank = f.nextRank()
@@ -1176,6 +1177,7 @@ func (f *Factory) freshStart(it *Item, why string) {
 	r.Notes = append(r.Notes, why+" It starts again on a new branch from today's base. The Lead's report then:\n"+lastFrom(it, f.def.Foreman))
 	r.Base, r.BaseCommit, r.Conflict, r.Fixes, r.Members, r.Route, r.Skipped, r.GaveUp = "", "", nil, 0, nil, "", nil, ""
 	r.Visits = map[string]int{}
+	r.ClashedAt, r.HeldAt = "", ""
 	r.Fresh, r.Declined, r.Answers = false, false, nil
 	r.noAsk()
 	it.Branch, it.Work, it.Check, it.CheckStopped = "", "", nil, false
@@ -1232,6 +1234,7 @@ func (f *Factory) watchLoop() {
 		}
 		f.mu.Unlock()
 		f.watchMerging()
+		f.wakeEngine() // a wait for a clashed task may be over (clashhold.go)
 		f.backlogAsk()
 		f.watchAges()
 	}

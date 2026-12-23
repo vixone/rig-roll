@@ -2,6 +2,7 @@ package factory
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -94,9 +95,12 @@ func togetherWords(it *Item) string {
 }
 
 // mergeWaitWords is the line of a task waiting at the merge step for
-// ahead: its shared check when ahead is in it, else the wait for ahead's
-// merge.
-func mergeWaitWords(it *Item, ahead string) string {
+// ahead: that ahead clashed (clashhold.go), its shared check when ahead is
+// in it, or else the wait for ahead's merge.
+func (f *Factory) mergeWaitWords(it *Item, ahead string) string {
+	if f.clashAhead(it) == ahead {
+		return ahead + clashWait
+	}
 	if it.Run != nil && len(it.Run.Together) > 1 && inList(it.Run.Together, ahead) {
 		return togetherWords(it)
 	}
@@ -219,7 +223,7 @@ func (f *Factory) mergeGroup(it *Item) []*Item {
 			continue
 		}
 		if !seen || !f.inLine(x) ||
-			x.Branch == "" || x.Run.Base != it.Run.Base || x.Run.Conflict != nil || x.Merging || f.shared(x) {
+			x.Branch == "" || x.Run.Base != it.Run.Base || x.Run.Conflict != nil || x.Merging || f.shared(x) || f.clashAhead(x) != "" {
 			continue
 		}
 		if d := lastKind(x, "merge"); d != nil && !d.Used && !d.Withdrawn {
@@ -261,6 +265,12 @@ func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 		}
 		kept = append(kept, x)
 	}
+	// A clash just found may hold back tasks of the group, or it itself.
+	if f.clashAhead(it) != "" {
+		f.wakeEngine()
+		return true, true
+	}
+	kept = slices.DeleteFunc(kept, func(x *Item) bool { return f.clashAhead(x) != "" })
 	if len(kept) == 0 {
 		f.wakeEngine()
 		return false, false
