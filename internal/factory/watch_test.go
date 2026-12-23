@@ -58,8 +58,9 @@ func repairLines(t *testing.T, f *Factory, id string) (n int) {
 }
 
 // oneCard checks that the task is with the owner on one card of rig-roll's
-// own, also after more passes, and that Yes on it takes the task on.
-func oneCard(t *testing.T, f *Factory, id string, words ...string) {
+// own that says what Yes does, also after more passes, and that Yes on it
+// takes the task on.
+func oneCard(t *testing.T, f *Factory, id, yes string, words ...string) {
 	t.Helper()
 	pass(f, id, nil)
 	pass(f, id, nil)
@@ -67,6 +68,9 @@ func oneCard(t *testing.T, f *Factory, id string, words ...string) {
 	cards := openCards(it)
 	if it.Lane != LaneOwner || len(cards) != 1 || cards[0].Kind != "lane" {
 		t.Fatalf("lane %s with %d cards", it.Lane, len(cards))
+	}
+	if ev := cards[0].Evidence; len(ev) == 0 || ev[0] != yes {
+		t.Errorf("the card says %q, want first %q", ev, yes)
 	}
 	for _, w := range words {
 		if !strings.Contains(cards[0].Question, w) {
@@ -79,6 +83,14 @@ func oneCard(t *testing.T, f *Factory, id string, words ...string) {
 	if it = item(t, f, id); it.Lane == LaneOwner || it.Lane == LaneDone || it.Run.Paused != "" {
 		t.Fatalf("Yes left it in %s, paused %q", it.Lane, it.Run.Paused)
 	}
+}
+
+// yesWords is what Yes does on the card of a task stuck in a lane.
+var yesWords = map[string]string{
+	LaneWaiting:  "Yes puts it back in line to start.",
+	LaneBuilding: "Yes tries again at build.",
+	LaneLead:     "Yes hands it to the Lead again.",
+	LaneMerging:  "Yes tries the merge again.",
 }
 
 // Per kind of lane: the proof is taken away before every pass; two repairs
@@ -120,7 +132,7 @@ func TestATaskOutOfLineIsRepairedTwiceThenAsked(t *testing.T) {
 			}
 			pass(f, id, c.harm)
 			words := "stands still in " + LaneName(c.lane)
-			oneCard(t, f, id, id, words)
+			oneCard(t, f, id, yesWords[c.lane], id, words)
 		})
 	}
 }
@@ -147,7 +159,7 @@ func TestABlockedTaskWhoseNeedIsGoneEndsWithTheOwner(t *testing.T) {
 		}
 	}
 	pass(f, b, nil)
-	oneCard(t, f, b, b+" waits for "+a+", which is gone")
+	oneCard(t, f, b, "Yes starts it without waiting for "+a+".", b+" waits for "+a+", which is gone")
 	pass(f, b, nil)
 	if got := laneOfTask(f, b); got != LaneWaiting {
 		t.Fatalf("Yes put it in %s", got)
@@ -158,7 +170,7 @@ func TestATaskWithTheOwnerAndNoCardGetsOneAtOnce(t *testing.T) {
 	f := watched(t)
 	id := in(t, f, "Unasked", LaneOwner)
 	pass(f, id, func(it *Item) { it.Decisions, it.Run.Step = nil, "done" })
-	oneCard(t, f, id, "Nothing was asked about "+id)
+	oneCard(t, f, id, "Yes goes on at the start.", "Nothing was asked about "+id)
 }
 
 // A card whose task stands in another lane: the task goes to the card's
@@ -201,7 +213,7 @@ func TestADrivenTaskNobodyWorksOnIsRepaired(t *testing.T) {
 			}
 			pass(f, id, nil)
 			pass(f, id, nil)
-			oneCard(t, f, id, "stands still in "+LaneName(lane))
+			oneCard(t, f, id, yesWords[lane], "stands still in "+LaneName(lane))
 		})
 	}
 }

@@ -240,6 +240,14 @@ func (f *Factory) askOwnerOn(it *Item, what string, late bool) {
 	id, at := it.ID, where(it.Run)
 	q := fmt.Sprintf("%s stands still in %s, and two repairs did not help. Go on (try again)?", id, f.laneName(it.Lane))
 	yes := "Yes tries again at " + at + "."
+	switch it.Lane { // the run's stage is the last one worked, not what comes next
+	case LaneWaiting:
+		yes = "Yes puts it back in line to start."
+	case LaneLead:
+		yes = "Yes hands it to the Lead again."
+	case LaneMerging:
+		yes = "Yes tries the merge again."
+	}
 	why := capital(what) + ". Two repairs did not help."
 	switch {
 	case it.Lane == LaneBlocked:
