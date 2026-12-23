@@ -35,12 +35,12 @@ import (
 // Deleting is for good, so in doubt a thing is kept and the plan says why.
 
 const (
-	tidyEvery   = 24 * time.Hour
-	tmpAge      = time.Minute         // a write that takes longer was cut short
-	uploadAge   = 30 * 24 * time.Hour // a picture no one named
-	branchAge   = 30 * 24 * time.Hour // from a task's end to the branches card, and from a No to the next
-	backupAge   = 90 * 24 * time.Hour
-	rawLogMonth = 3 // months a copy's raw output is kept
+	tidyEvery  = 24 * time.Hour
+	tmpAge     = time.Minute         // a write that takes longer was cut short
+	uploadAge  = 30 * 24 * time.Hour // a picture no one named
+	branchAge  = 30 * 24 * time.Hour // from a task's end to the branches card, and from a No to the next
+	backupAge  = 90 * 24 * time.Hour
+	rawLogDays = 7 // days a copy's raw output is kept
 	// Go marks a cache file it uses at most once an hour, so less than a few
 	// hours could take a file a running build still needs.
 	goCacheAge = 3 * time.Hour
@@ -135,7 +135,7 @@ var (
 	uploadRE      = regexp.MustCompile(`^\d{8}-\d{6}-`)
 	tmpFileRE     = regexp.MustCompile(`^\..+\.\d+\.tmp$`)
 	backupRE      = regexp.MustCompile(`^(format-\d+|notes)-(\d{8}T\d{6}Z)(-\d+)?$`)
-	rawLogRE      = regexp.MustCompile(`-(\d{4}-\d{2})(\.\d+)?(\.jsonl|\.stderr\.log)$`)
+	rawLogRE      = regexp.MustCompile(`-(\d{4}-\d{2})(-\d{2})?(\.\d+)?(\.jsonl|\.stderr\.log)$`)
 )
 
 // sessionTask is the task a session belongs to, by its id, or "".
@@ -1021,8 +1021,9 @@ func (f *Factory) planRuns(p *tidyPlan) error {
 	return err
 }
 
-// planLogs is I19: a month of a copy's raw output and stderr, three months
-// after that month ended. The page's own events and the moves are kept.
+// planLogs is I19: a copy's raw output and stderr, 7 days after the day of
+// the file ended, or, for a month file from before, 7 days after its last
+// write. The page's own events and the moves are kept.
 func (f *Factory) planLogs(p *tidyPlan) error {
 	entries, err := f.readDir(f.rel(agentLogs(f.dir)))
 	now, n, size := tidyClock().UTC(), 0, int64(0)
@@ -1031,20 +1032,30 @@ func (f *Factory) planLogs(p *tidyPlan) error {
 		if m == nil || e.IsDir() || strings.Contains(e.Name(), ".events-") {
 			continue
 		}
-		month, err := time.Parse(monthLayout, m[1])
-		if err != nil {
-			continue
+		var end time.Time // when the last of it was written
+		if m[2] != "" {
+			day, err := time.Parse(dayLayout, m[1]+m[2])
+			if err != nil {
+				continue
+			}
+			end = day.AddDate(0, 0, 1)
+		} else {
+			fi, err := e.Info()
+			if err != nil {
+				continue
+			}
+			end = fi.ModTime()
 		}
 		path := filepath.Join(agentLogs(f.dir), e.Name())
-		if now.Before(month.AddDate(0, 1+rawLogMonth, 0)) {
+		if now.Before(end.AddDate(0, 0, rawLogDays)) {
 			n++
 			size += sizeOf(path)
 			continue
 		}
-		p.drop("files", f.rel(path), "", fmt.Sprintf("raw output older than %d months", rawLogMonth), sizeOf(path), nothing, func() error { return remove(path) })
+		p.drop("files", f.rel(path), "", fmt.Sprintf("raw output older than %d days", rawLogDays), sizeOf(path), nothing, func() error { return remove(path) })
 	}
 	if n > 0 {
-		p.stay("files", fmt.Sprintf("%d raw %s in logs/agents", n, plural2(n, "log", "logs")), "", fmt.Sprintf("raw output is kept for %d months", rawLogMonth), size)
+		p.stay("files", fmt.Sprintf("%d raw %s in logs/agents", n, plural2(n, "log", "logs")), "", fmt.Sprintf("raw output is kept for %d days", rawLogDays), size)
 	}
 	return err
 }

@@ -385,7 +385,7 @@ only), and on "Tidy now".
 | I16 | As today. | stuck.go |
 | I17 | When no item (open or archived), no Lead turn and no events log names it, and it is older than 30 days. | tidy |
 | I18 | Not a task's; left alone. A check worktree left dirty by a crash is reset by the next check, as today. | — |
-| I19 | One file per month (`logs/agents/<copy>-2026-12.jsonl`, `.stderr.log`); raw output and stderr older than 3 months removed. `logs/agents/<role>.events-<month>.jsonl` (the chat the page shows) kept. The page reads the last 2,000 lines, from as many months as that takes. | tidy |
+| I19 | Raw output and stderr: one file per day (`logs/agents/<copy>-2026-12-23.jsonl`, `.stderr.log`), removed 7 days after its day ended; a month file from before T-178, 7 days after its last write. `logs/agents/<role>.events-<month>.jsonl` (the chat the page shows): one file per month, kept. The page reads the last 2,000 lines, from as many months as that takes. | tidy |
 | I20 | The prompt file of a copy that does not run. | tidy |
 | I21 | Kept, one file per month (§3.4). | — |
 | I22 | Released at the stage's end as today; the watchdog also checks the other way: a busy copy whose task is not in that copy's work lane is released (§5 S1). Built in T-157. | watch.go |
@@ -499,7 +499,7 @@ end), each card with its team. It reads the hub's own list and events.
 |---|---|---|---|
 | **L1** (T-89, building) | As T-89 builds it: `Lane` and its fields, `shift`/`move`/`track`, `moveByHand` (§9), moves.log, `laneOf`, the watchdog pass. Unchanged by this spec. | T-70, T-71, T-73, T-74 | As in the lanes spec. |
 | **T-99** (already filed) | The board on L1's lanes: list fields, the hand move route, Tasks \| Chat \| Board, cards, menu, chat panel, the mock copied. | L1 | As filed in T-99. |
-| **F1** Store | Format number, backup and one-time upgrade (§3.2); damaged files to items/damaged/ with a card; hub.lock (§3.6); logs per month: moves, tidy, agents (§3.4, I19). | L1 | Upgrade from a copy of today's .rig-roll keeps every task; a crash midway (killed between files) upgrades on the next start; a newer format refuses to open and writes nothing; a damaged file is moved and carded; a second hub on the folder is refused; moves.log split by month. |
+| **F1** Store | Format number, backup and one-time upgrade (§3.2); damaged files to items/damaged/ with a card; hub.lock (§3.6); logs per month: moves, tidy, agents (§3.4, I19; raw output and stderr per day, kept 7 days, since T-178). | L1 | Upgrade from a copy of today's .rig-roll keeps every task; a crash midway (killed between files) upgrades on the next start; a newer format refuses to open and writes nothing; a damaged file is moved and carded; a second hub on the folder is refused; moves.log split by month. |
 | **L2** One source | Built in T-138 (hub design §4.3, §4.6; the Lead's first turns on a new task keep their slot). As the lanes spec: every list reads `Lane`; `Queue`/`Active`/`f.lines`/`f.merges` are views; `drive` frees its slot in lead/owner; Continue on any stopped task. Plus `Item.Rank` for the line's order (§3.3), `Lane` written first and `Paused`/`State` derived (rule 2 turned round). Format 3. | F1 | As the lanes spec; T-38's reorder tests pass on `Rank`; state.json has no `queue`/`active` after the upgrade. |
 | **L6** Lanes per stage | Built in T-153. §2: lane per stage, kinds, the table of §2.2, missing lead/merge, the carry-over of §2.4 (format 4), Solo's stage in its own lane. The board folds the lanes the server marks. | L2 | The table expanded with planning/building/reviewing equals L1's `laneMoves`; **L1's random invariants test runs once per template** (factory/, starter, debug, solo) and once with no git; lanes listed per team as in §2.1; carry-over of each old name, of `LanePrev`, of a gone stage; the rename keeps `Gen`; a hand move to `lead` on a team with no Lead is refused. |
 | **L7** Backlog | §2.3: the lane, `task_create` lane, link "Into", the new-task box, task_list's line, not counted as open. | L6 | A backlog task never starts by itself; it does not take a slot; `task_create` files into it; a link lands there; only the owner or the Lead moves it out. |
@@ -528,7 +528,7 @@ Every rule and row, with its build:
 | I10, I11, I12 | A1 (with the archive), T1 (orphans) |
 | I15 | L2 |
 | I16, I18, I21 | as today (I21 per month in F1) |
-| I19 | F1 (per month), T1 (removal) |
+| I19 | F1 (per month), T1 (removal), T-178 (raw output and stderr per day, kept 7 days) |
 | I22 (busy copy check) | L3 |
 | S1 | L1, L3 |
 | S2 | L1 |
