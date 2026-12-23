@@ -2197,16 +2197,17 @@ function chatState(mem, cp) {
 // copy, its state, the model and the context as one quiet line, and More
 // (⋯). On the Board it is the panel's second row, about the copy on the
 // task (the member, for the Lead) in the task's words with the time. own is
-// for a member's own chat, in Tasks and full screen: its side padding (pad)
-// and what stands after More (tail). In a narrow row the model is cut
-// first, then the name and the state; the context never is.
+// for a member's own chat, in Tasks and full screen: its side padding (pad),
+// what stands after More (tail) and whether it is full screen (full), which
+// leaves the context to ctxRow. In a narrow row the model is cut first, then
+// the name and the state; the context never is.
 function panelWho(mem, lk, t, now, own) {
   const cp = own ? chatCopy(mem) : panelCopy(mem, S.boardOpen), name = cp ? cp.displayName : mem.displayName;
   const age = t ? ageText(t.since, now).replace(/ here$/, '').replace(/^just now$/, 'now') : '';
   const state = own ? chatState(mem, cp) : t ? laneWord(t.lane).toLowerCase() + (age ? ' · ' + age : '') : '';
   const busy = cp ? cp.status === 'working' : mem.status === 'working';
   const c = mem.context || {}, col = ctxColor(mem);
-  const ctx = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) : '';
+  const ctx = c.window && !(own && own.full) ? tokensText(c.tokens) + ' of ' + tokensText(c.window) : '';
   const open = !!S.moreOpen;
   return h('div', { class: 'panel-row', 'data-row': 'who', style: 'position: relative; display: flex; align-items: center; gap: 6px; padding: ' + (own ? '6px ' + own.pad : '6px 10px 6px 16px') + '; border-bottom: 1px solid #232C3D; background: #101622; font-size: 13px' },
     h('span', { 'aria-hidden': 'true', style: 'flex: none; width: 9px; height: 9px; border-radius: 3px; background: ' + lk.color }),
@@ -2221,23 +2222,29 @@ function panelWho(mem, lk, t, now, own) {
     own ? own.tail : null,
     open ? moreMenu(mem, cp, own) : null);
 }
-// moreEntries are the More menu's entries, in order; '-' is a divider.
-// Compact and Fresh start act on cp, the copy the row names (null: the
-// member). off greys them out while it works; on the Board, while any copy
-// of the member works. own is a member's own chat (panelWho): no Show in
+// ctxActs are Compact and Fresh start, for the More menu and ctxRow. They
+// act on cp, the copy the row names (null: the member). off greys them out
+// while it works; on the Board, while any copy of the member works.
+function ctxActs(mem, own, cp) {
+  const who = cp || mem, waits = own ? who : mem, off = waits.status === 'working';
+  const act = (label, title, what, busy) => ({ label, off, title: off ? 'Waits until ' + waits.displayName + ' is not working' : title, act: () => memberAction(who.name, what, busy) });
+  return [act('Compact', 'Have Pi summarise older messages now', 'compact', 'Compacting…'),
+    act('Fresh start', 'Write a handover note, then continue in a new session', 'fresh', 'Writing a handover note…')];
+}
+// moreEntries are the More menu's entries, in order; '-' is a divider. own is a member's own chat (panelWho): no Show in
 // Tasks there, but How many copies, which opens the seat's scale control in
 // Settings, Members.
 function moreEntries(mem, own, cp) {
-  const who = cp || mem, waits = own ? who : mem, off = waits.status === 'working';
   const c = mem.context || {}, at = (S.fac && S.fac.handoverTokens) || 0;
+  const [compact, freshStart] = ctxActs(mem, own, cp);
   const used = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) + ' used' : '';
   const fresh = at ? 'fresh start at ' + tokensText(at) : '';
   return [
     own ? null : { label: 'Show in Tasks', act: () => { const id = S.boardOpen; S.boardOpen = ''; openItem(lead(), id); } },
     { label: 'Change model', small: shortModel(mem.model), act: () => { S.revealNext = 'model-q'; openSettings('agent'); } },
     '-',
-    { label: 'Compact', small: [used, fresh].filter(Boolean).join(' · '), off, title: off ? 'Waits until ' + waits.displayName + ' is not working' : 'Have Pi summarise older messages now', act: () => memberAction(who.name, 'compact', 'Compacting…') },
-    { label: 'Fresh start', off, title: off ? 'Waits until ' + waits.displayName + ' is not working' : 'Write a handover note, then continue in a new session', act: () => memberAction(who.name, 'fresh', 'Writing a handover note…') },
+    Object.assign(compact, { small: [used, fresh].filter(Boolean).join(' · ') }),
+    freshStart,
     '-',
     own && !mem.lead ? { label: 'How many copies', small: scaleChoice(mem), act: () => openSeatCopies(mem.name) } : null,
     { label: 'Settings for ' + mem.displayName, act: () => openSettings('agent') }
@@ -2900,6 +2907,24 @@ function ctxColor(mem) {
   if (at > 0 && t >= at * 0.8) return '#FBBF24';
   return '#4ADE80';
 }
+// ctxRow is the full-screen chat's context row, under the calm row: the bar
+// with its mark where the fresh start comes, then the numbers, Compact and
+// Fresh start. With no figures it keeps its place, the bar empty.
+function ctxRow(mem, cp, pad) {
+  const c = mem.context || {}, at = (S.fac && S.fac.handoverTokens) || 0, k = tokensText;
+  const col = c.window ? ctxColor(mem) : '#4ADE80';
+  const figures = c.window ? k(c.tokens) + ' / ' + k(c.window) + (at ? ' · fresh start at ' + k(at) : '') : 'No context figures yet';
+  const label = c.window ? 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? '; fresh start at ' + k(at) : '') : figures;
+  return h('div', { class: 'ctx-row', style: 'display: flex; flex-direction: column; gap: 4px; padding: 6px ' + pad + ' 4px; border-bottom: 1px solid #232C3D' },
+    h('div', { role: 'img', 'aria-label': label, title: label, style: 'position: relative; height: 3px; border-radius: 999px; background: #1C2433; overflow: hidden' },
+      h('div', { style: 'height: 100%; width: ' + (c.window ? Math.min(100, c.percent || 0) : 0) + '%; background: ' + col }),
+      c.window && at ? h('div', { style: 'position: absolute; top: 0; bottom: 0; width: 1px; left: ' + Math.min(100, at / c.window * 100) + '%; background: #5B6678' }) : null),
+    h('div', { style: 'display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px' },
+      h('span', { class: 'mono', style: 'flex: 1 1 auto; min-width: 0; font-size: 11px; color: ' + (col === '#4ADE80' ? '#9AA6BA' : col) }, figures),
+      h('span', { style: 'display: flex; gap: 4px; margin-left: auto' },
+        ctxActs(mem, true, cp).map((e, i) => h('button', { class: 'hv', id: i ? 'ctx-fresh' : 'ctx-compact', type: 'button', 'aria-disabled': e.off ? 'true' : null, title: e.title, onclick: () => morePick(e),
+          style: 'height: 22px; padding: 0 6px; border: none; border-radius: 5px; background: transparent; font-size: 11px; white-space: nowrap; color: ' + (e.off ? '#5B6678' : '#9AA6BA') + '; cursor: ' + (e.off ? 'default' : 'pointer') }, e.label)))));
+}
 // memberAction runs compact or fresh for a member, or for one copy by its
 // own name (builder-2); a member's name alone means its first copy.
 async function memberAction(name, what, busyText) {
@@ -2909,7 +2934,7 @@ async function memberAction(name, what, busyText) {
   S.saved = ''; loadFactory();
 }
 // chatPane is a member's live chat, under one row that says who it is with
-// (panelWho). board: the Board's task panel, whose own two rows stand above
+// (panelWho); full screen adds the context row (ctxRow). board: the Board's task panel, whose own two rows stand above
 // it, so no row or chips here, and the feed shows only the copy on the task.
 function chatPane(mem, lk, full, board) {
   // Full screen, the messages and the box keep to a 1000px column.
@@ -2923,7 +2948,8 @@ function chatPane(mem, lk, full, board) {
   const partial = Object.keys(S.partial).filter((k) => k.startsWith(S.m + '\u0000') && (!sel || k === S.m + '\u0000' + sel)).map((k) => S.partial[k]).join('\n\n');
   const tail = f.length > 400 ? f.slice(-400) : f;
   return h('aside', { class: 'pane', style: 'flex: ' + (full ? '1 1 auto' : '0 0 400px') + '; max-width: ' + (full ? 'none' : '400px') + '; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: #0E131D' },
-    board ? null : panelWho(mem, lk, null, 0, { pad, tail: fullButton(full) }),
+    board ? null : panelWho(mem, lk, null, 0, { pad, tail: fullButton(full), full }),
+    full ? ctxRow(mem, cp, pad) : null,
     mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid #232C3D; background: #1F1A0E; font-size: 12px; color: #F5D28A' }, mem.runsOn) : null,
     board ? null : copyChips(mem, pad),
     h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 16px ' + pad + '; display: flex; flex-direction: column; gap: 10px; min-height: 160px' },
