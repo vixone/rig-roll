@@ -118,6 +118,9 @@ type State struct {
 	// weekly look was done (stale.go).
 	NotesSince string `json:"notesSince,omitempty"`
 	LookAt     string `json:"lookAt,omitempty"`
+	// HeldNotes are lines for the Lead that wait for its next turn
+	// (heldnotes.go).
+	HeldNotes []HeldNote `json:"heldNotes,omitempty"`
 	// Told are the cards waiting on the owner that the Lead was told of,
 	// by card id (stuck.go, leadCardsLine).
 	Told map[string]bool `json:"told,omitempty"`

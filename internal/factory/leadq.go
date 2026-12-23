@@ -360,6 +360,13 @@ func (f *Factory) leadLoop() {
 			team += cut
 			f.st.LeadCut = nil
 		}
+		// Last, so nothing else stands under its heading.
+		if held := f.leadHeldNotes(); held != "" {
+			if team != "" {
+				team += "\n\n"
+			}
+			team += held
+		}
 		if team != "" {
 			f.saveState()
 			team += "\n\n"
