@@ -98,3 +98,53 @@ func TestNoAtTheSpendLimitStops(t *testing.T) {
 	waitFor(t, "T-2 ends", func() bool { s := item(t, f, "T-2").State; return s == "done" || s == "waiting" })
 	f.Close()
 }
+
+// A cost report that arrives after the member moved on to its next session
+// belongs to the session Pi names in it: it is not counted again under the
+// new one, and its context size is not taken for the new session's.
+func TestALateCostReportStaysWithItsSession(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement")
+	pitest.Use(t, pitest.Rule{Match: "lead words", Reply: "The Lead answers."})
+	f := open(t, dir)
+	if _, _, err := f.Member("lead").ask("lead words"); err != nil {
+		t.Fatal(err)
+	}
+	m := f.Member("lead")
+	m.refreshStats()
+	total := func() (seat, day float64, sessions map[string]float64) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		sessions = map[string]float64{}
+		for k, v := range m.state().SessionCost {
+			sessions[k] = v
+		}
+		return m.state().Cost, f.st.Spend[today()], sessions
+	}
+	seat, day, _ := total()
+	if seat <= 0 || day <= 0 {
+		t.Fatalf("nothing counted: seat %v, day %v", seat, day)
+	}
+	// What a fresh start does while Pi still runs the old session.
+	f.mu.Lock()
+	old := m.sess().ID
+	m.sess().ID = old + ".1"
+	f.mu.Unlock()
+	m.mu.Lock()
+	m.ctx = ContextUsage{}
+	m.mu.Unlock()
+
+	m.refreshStats()
+	seat2, day2, sessions := total()
+	if seat2 != seat || day2 != day {
+		t.Errorf("the old session was counted again: seat %v then %v, day %v then %v", seat, seat2, day, day2)
+	}
+	if v, ok := sessions[old+".1"]; ok {
+		t.Errorf("the new session was given the old one's cost %v", v)
+	}
+	m.mu.Lock()
+	tokens := m.ctx.Tokens
+	m.mu.Unlock()
+	if tokens != 0 {
+		t.Errorf("the new session was given the old one's context size %d", tokens)
+	}
+}
