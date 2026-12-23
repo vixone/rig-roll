@@ -222,6 +222,7 @@ func (f *Factory) loop() {
 				f.wakeEngine() // a place is free
 			}()
 		}
+		f.backlogAsk()
 	}
 }
 

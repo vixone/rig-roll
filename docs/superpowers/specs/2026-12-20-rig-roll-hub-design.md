@@ -419,14 +419,15 @@ What else says where a task is follows from the lane:
 - Which tasks are driven now is kept in memory only.
 
 **Backlog (T-147, flow design §6; `internal/factory/backlog.go`).** The
-lane before Waiting, for work that should not start yet. A task there has
+lane before Waiting, for ideas still to be decided: agreed work goes to
+Waiting, or gets the tasks it needs (T-164). A task there has
 its title and its text: no branch, no seat, no cost, no place in line. The
 line does not read its lane, so nothing starts it, also after a restart, and
 it is left out of the open counts, the watchdog, the scaling and the Flow
 page's lanes; its time there (`Item.Parked`) is not counted in how long the
-task took. rig-roll never moves a task in or out: only the owner (Move to
-on the board, "Move to Waiting" on the task, Close) or the Lead
-(`task_move`) does. The moves are backlog to waiting, waiting to backlog
+task took. rig-roll never moves a task in or out by itself: only the owner
+(Move to on the board, "Move to Waiting" on the task, Close) or the Lead
+(`task_move`, or its answer below) does. The moves are backlog to waiting, waiting to backlog
 while nothing has started, stopped to backlog (the branch is kept and the
 task goes on from it later; refused while a member's turn is still ending)
 and backlog to done (closed, nothing merged). Every other move, Continue,
@@ -435,6 +436,42 @@ can be edited at any time. The pills above the Lead's task list are All,
 Open, Waiting, Backlog and Done (T-163): Backlog shows only the tasks kept
 here, All shows them among the rest, and Open leaves them out. The other
 members' lists hold no Backlog tasks and have no Backlog pill.
+
+**An idle team takes from the Backlog (T-164;
+`internal/factory/backlogturn.go`).** In auto mode the team never stands idle
+while the Backlog holds work the Lead has not judged.
+
+- **When.** Auto mode is on, no task is in Waiting, there is room for one
+  more (`newTaskHold`, `place.go`), today's limit is not reached, the team has a
+  Lead, and a Backlog task is not judged. The engine looks each time it
+  finds nothing more to start, so also when the team opens and when auto
+  mode is switched on; the watchdog looks every 30 s.
+- **The turn.** A Lead turn of kind `backlog`, about no task, last in the
+  Lead's queue with the retro. Its prompt is written when the Lead takes it;
+  when it is not due any more it is dropped. It lists each task not judged
+  yet: title, request (cut at 4,000 characters, less in a long Backlog), days
+  in the Backlog, and who put it there (`Item.Filed`; work from a link counts
+  as the owner's, and so does an older task that does not say).
+- **The answer.** One line per task: `T-n: start`, `T-n: start after T-m`
+  (Blocked with that need), `T-n: keep: why` or `T-n: close: why`. rig-roll
+  carries them out. A task with no readable line stays and counts as kept. So
+  does one with a need that does not exist or makes a circle, a close with no
+  reason, and a start or close of a task the owner put there: that is the
+  owner's alone, and the Lead, told so in its next turn, can put it to them
+  with `ask_owner`. During this turn `task_move`, `task_stop` and
+  `team_task` refuse it as well. A task that the owner edited or that moved
+  meanwhile is left alone and is listed again if it is still there.
+- **Kept.** `Item.Kept` holds the reason and when. The task, its line in the
+  list and its board card say "Kept in the Backlog: <reason>". It is cleared
+  when the request changes or the task leaves the Backlog; until then the
+  task is not listed again, also after a restart.
+- **What the owner reads.** One message in the Lead's chat: what was started,
+  closed, and what stayed and why. A turn that failed or was stopped judges
+  nothing, says so, and comes again after 15 minutes. When auto mode was
+  switched off meanwhile nothing is moved.
+- **A rebuild.** While one waits no such turn starts, a waiting one is
+  dropped, and it is no stage the rebuild waits for; one the Lead is on ends
+  first. It comes back when the rebuild is over.
 
 **Needs (T-152, build L4; `internal/factory/needs.go`).** A task can name the
 tasks it needs (`Item.Needs`): `needs` in `task_create`, `task_edit` and
@@ -1085,7 +1122,7 @@ on the mission.
   `note_add`, `note_list`, `note_remove`, `send_file(path, caption)`,
   `item_update(id, state, summary)`, and for the Lead only
   `task_create(text, title, about, lane, needs)`, which starts a new task, or
-  keeps it for later with `lane: backlog` (default waiting), or holds it in
+  keeps an undecided idea with `lane: backlog` (default waiting), or holds it in
   Blocked until the tasks in `needs` are merged,
   `card_answer(card, answer, text)`, `task_move(id, where, ref)`, which
   changes the order of waiting tasks, `task_list(backlog)`, `task_stop(id,
