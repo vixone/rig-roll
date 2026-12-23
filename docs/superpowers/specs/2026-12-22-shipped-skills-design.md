@@ -373,18 +373,33 @@ others without a terminal.
 Where this part and the parts below differ, this part holds. Searching
 skills.sh, npm packages and updating an added skill are not built.
 
-- **The box.** Settings, Tools and skills, the Skills group of a member:
-  "Add a skill". One field takes an address (a skills.sh page,
-  `owner/repo/skill`, `owner/repo`, a GitHub `tree` or `blob` link) or the
-  text of a SKILL.md. "Look at it" shows name, description, source, commit,
+- **The group** (T-192). Settings, Tools and skills: Skills is the first
+  group, above the tools, with one sentence on what a skill is and "Add a
+  skill" at the right of its heading. Every skill has the same full-width row
+  in all three views, by name: the full name, where it comes from (built in,
+  its repository, pasted text, found by the member's Pi, or coming with mock
+  pages), its switch, and Remove on added ones. A skill just added is scrolled
+  to and marked "New", with when the member has it. Remove leaves a line with
+  Undo in the row's place. Both marks last while Settings is open.
+- **The box.** "Add a skill" opens a one-line field that takes an address (a
+  skills.sh page, `owner/repo/skill`, `owner/repo`, a GitHub `tree` or `blob`
+  link) or the `npx skills add` command; "Paste a SKILL.md's text instead"
+  turns it into a box, and pasting several lines does so by itself. "Look at
+  it" shows name, description, source, commit,
   licence, tokens and the text of every file; files that are not text (not
   UTF-8) are named, and characters that do not show or turn text around, a
   NUL too, are named in place. A SKILL.md that is not UTF-8 is refused, so
   the owner always sees all of it. Then Add, for the open member and any others ticked, Back or Cancel.
-  A repository with several skills lists them to pick from; skills in
+  A repository with several skills lists them to pick from, each with its
+  description, and more than seven can be narrowed by typing; skills in
   dot-folders (`.openclaw/`) count only when nothing else fits or they are
   asked for by path. A branch whose name has a `/` in it is not understood in
   a link.
+- **The command** (T-192). `npx`, `bunx`, `pnpm dlx` and `yarn dlx` forms of
+  `skills add <source>`, with `--skill`/`-s`, `owner/repo@skill`, quotes and
+  `\` line breaks. It is only read for the repository and the skill, never
+  run. Refused in plain words: two skills, `*`, `--all`, other options, a
+  second source, shell operators, folders of this computer and other hosts.
 - **The fetch** (`internal/skills`). The hub runs git, never the browser:
   `git fetch --depth=1` of one commit into a bare folder in the system's temp
   folder, which is always removed. Only https (`GIT_ALLOW_PROTOCOL`) and only
@@ -409,6 +424,8 @@ skills.sh, npm packages and updating an added skill are not built.
   differ or are gone the skill is not loaded and its row says why. Add and
   Remove take effect at the member's next start and cut no turn. Remove takes
   the skill from the open member; the files stay for other members and teams.
+  Undo puts back the same commit, files and switch with no new fetch, until
+  rig-roll stops (T-192).
 - **The skills a member had** (the ones Pi found by itself until T-165) stay
   on or off as they were. No new one is found: a new member has only its
   extras' skills and the ones added to it. One whose file is gone has no

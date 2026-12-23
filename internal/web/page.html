@@ -87,6 +87,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .panes{flex-wrap:wrap}
 .pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important;border-bottom:1px solid #232C3D}
 .addr{display:none !important}
+/* The top bar wraps, so the button under Rebuild's panels can sit at the left. */
+.appwrap{position:static !important}
+.apppop{top:auto !important;left:12px;right:auto !important;box-sizing:border-box;width:min(400px,calc(100% - 24px)) !important}
 }
 .setnav>*{flex:none}
 /* The board (lanes spec §8): cards in lanes, as in docs/mockup/board.html. */
@@ -101,10 +104,19 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .bwho{margin:0;font-size:12px;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .bdot{width:8px;height:8px;border-radius:2px;flex:none}
 .bwhy{margin:3px 0 0;font-size:12px;color:#9AA6BA;overflow-wrap:anywhere}
-.bneeds{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:4px;font-size:11px;line-height:1.45}
-.bneeds span{padding:1px 7px;border-radius:9px;border:1px solid rgba(125,183,255,.4);background:rgba(125,183,255,.08);color:#7DB7FF;overflow-wrap:anywhere}
-.bneeds .met{border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.08);color:#4ADE80}
-.bneeds .lost{border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.08);color:#FBBF24}
+.waits{margin-top:9px;padding-top:8px;border-top:1px solid #232C3D;font-size:12px;line-height:1.45;color:#9AA6BA;overflow-wrap:anywhere}
+.waits p{margin:0 0 4px}
+.waits ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.waits li{display:flex;align-items:flex-start;gap:7px}
+.waits svg{flex:none;margin-top:2px}
+.waits li>:nth-child(2){flex:none}
+.waits li>span:last-child{min-width:0}
+.waits button{padding:0;border:0;border-radius:4px;background:none;color:#7DB7FF}
+.waits button:hover{text-decoration:underline;text-underline-offset:2px}
+.waits .met button{color:inherit}
+.waits .lost,.waits .lost button{color:#FBBF24}
+.waits p.lost{margin:6px 0 0}
+.bcard.found,.bcard.found:hover,.bcard.found:focus-within{border-color:#7DB7FF;background:#172438;scroll-margin:100px 8px 16px} /* clear of the sticky lane header */
 .bcard select.moveto{position:absolute;right:8px;top:8px;max-width:calc(100% - 64px);height:22px;padding:0 4px;border-radius:6px;border:1px solid #334056;background:#101622;color:#9AA6BA;font-size:11px;opacity:0}
 .bcard:hover select.moveto,.bcard:focus-within select.moveto{opacity:1}
 @media (hover: none){.bcard select.moveto{opacity:1}.bcard .bage{visibility:hidden}.bcard .blate{display:block}}
@@ -125,6 +137,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .mcell{min-width:0}.mcap{display:none;margin-bottom:4px;font-size:12px;color:#9AA6BA}
 /* The box that adds a skill: its body scrolls, its parts keep their height; and the facts of a skill. */
 #sk-body>*{flex:none}
+.sk-about{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.skill-row:focus{outline:none}.skill-row:focus-visible{outline:2px solid #7DB7FF;outline-offset:2px}
 .sk-fact{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px}
 .set-navtoggle{display:none}
 @media (max-width: 760px){
@@ -502,7 +516,7 @@ const S = {
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
-  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, later: false, older: null, listNo: 0
+  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', findNext: '', later: false, older: null, listNo: 0
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Tasks'],
@@ -1278,6 +1292,7 @@ document.addEventListener('keydown', (ev) => {
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   if (ev.key === 'Escape') {
     if (S.modal === 'remove') { ev.preventDefault(); closeRemove(); } // only this window, not Settings under it
+    else if (S.modal === 'skill' && ev.target.id === 'sk-filter' && S.sk.filter) { ev.preventDefault(); S.sk.filter = ev.target.value = ''; render(); }
     else if (S.modal === 'skill') { ev.preventDefault(); closeSkill(); }
     else if (S.tag || S.wire || S.linkPop) {
       ev.preventDefault();
@@ -2074,16 +2089,37 @@ function pastLate(since, now, late) {
   const t = Date.parse(since || '');
   return late > 0 && !isNaN(t) && now - t >= late * 60000;
 }
-// needPills are the tasks a task needs, one pill each with the lane it is
-// in now: green once it is merged, amber when it was lost (stopped, or ended
-// without a merge), so the wait goes on until someone changes it.
-function needPills(needs) {
-  return h('p', { class: 'bneeds' }, needs.map((n) => h('span', { class: n.lost ? 'lost' : n.met ? 'met' : null }, 'Needs ' + n.id + ' (' + n.place + ')')));
+// waitList is the checklist of what a task waits for: the open tasks first,
+// each with its lane, then the merged ones; a lost one (stopped, or ended
+// without a merge) is amber. held is the task whose merge goes first, though
+// it is not among the needs. go(n) is what a click on a number does, or
+// nothing for plain text.
+function waitList(needs, held, go) {
+  const all = held ? [held, ...needs.filter((n) => n.id !== held.id)] : needs;
+  const open = all.filter((n) => !n.met);
+  const head = !held ? 'Waits for ' + open.length + ' of ' + all.length
+    : 'Waits for ' + held.id + (held.clash ? ', as both change the same files' : ' to merge first');
+  const merged = S.fac && S.fac.git === false ? 'done' : 'merged';
+  const item = (n) => {
+    const click = go(n);
+    return h('li', { class: n.lost ? 'lost' : n.met ? 'met' : null },
+      n.met ? icon(I.check, 13, { sw: '2.6' }) : icon('circle:12,12,7.5', 13, { sw: '2.6', stroke: n.lost ? '#FBBF24' : '#7DB7FF' }),
+      click ? h('button', { type: 'button', onclick: click }, n.id) : h('span', null, n.id),
+      h('span', null, n.met ? merged : n.lost ? n.place.toLowerCase() : 'in ' + n.place));
+  };
+  return h('div', { class: 'waits' }, h('p', null, head),
+    h('ul', null, open.map(item), all.filter((n) => n.met).map(item)),
+    open.some((n) => n.lost) ? h('p', { class: 'lost' }, 'It will not merge by itself. Reopen it, or change what this task waits for.') : null);
 }
+// findCard marks the card of a task a checklist names and brings it into
+// view, opening its folded lane.
+function findCard(c) { S.boardFound = S.findNext = c.id; S.boardUnfold[c.lane] = true; render(); }
 function boardCard(c, now, late) {
   const needs = c.needs || [];
-  // "Blocked: it needs T-9 merged first." says no more than the pills.
-  const why = needs.length && /^Blocked: it needs /.test(c.why || '') ? '' : c.why;
+  // "Blocked: it needs T-9 merged first." and a merge wait say no more than
+  // the checklist.
+  const why = c.held || needs.length && /^Blocked: it needs /.test(c.why || '') ? '' : c.why;
+  const find = (n) => { const t = !n.met && ((S.board && S.board.tasks) || []).find((x) => x.id === n.id); return t ? () => findCard(t) : null; };
   const waits = boardWaits(c);
   const amber = pastLate(c.since, now, late);
   const open = () => openBoardChat(c);
@@ -2091,7 +2127,7 @@ function boardCard(c, now, late) {
   const past = amber ? span(late * 60000) : '';
   // In the Backlog: how old its request is, and what was merged since.
   const wrote = Date.parse(c.written || ''), old = isNaN(wrote) ? '' : span(Math.max(0, now - wrote));
-  return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : ''), tabindex: '0', 'data-card': c.id, 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
+  return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : '') + (S.boardFound === c.id ? ' found' : ''), tabindex: '0', 'data-card': c.id, 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
     onclick: open, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target === ev.currentTarget) { ev.preventDefault(); open(); } } },
     h('div', { class: 'brow' },
       h('span', { class: 'mono', style: 'color: #E6EBF4; font-weight: 500' }, c.id),
@@ -2101,7 +2137,7 @@ function boardCard(c, now, late) {
     h('p', { class: 'bwho' }, h('i', { class: 'bdot', style: 'background: ' + ownerColor(c.ownerRole) + (c.ownerRole === 'you' ? '; border-radius: 50%' : '') }), c.owner),
     why ? h('p', { class: 'bwhy' }, why) : null,
     old ? h('p', { class: 'bwhy bwritten' }, 'Written ' + old + (old === 'just now' ? '' : ' ago') + (c.merges ? ', ' + c.merges + (c.merges === 1 ? ' merge' : ' merges') + ' since' : '')) : null,
-    needs.length ? needPills(needs) : null,
+    c.held || needs.some((n) => !n.met) ? waitList(needs, c.held, find) : null,
     amber ? h('p', { class: 'blate' }, ageText(c.since, now) + ', past ' + past) : null);
 }
 function boardLane(col, now) {
@@ -2111,7 +2147,7 @@ function boardLane(col, now) {
   const fold = () => { S.boardUnfold[col.id] = !S.boardUnfold[col.id]; render(); };
   if (!open) return h('section', { class: 'blane', 'data-lane': col.id, 'aria-label': col.name, style: 'flex: 0 0 44px' },
     h('button', { class: 'bfold', type: 'button', 'aria-expanded': 'false', title: 'Open ' + col.name, onclick: fold }, h('span', null, col.name), n));
-  const shown = col.kind === 'end' ? col.cards.slice(0, BOARD_SHOWN) : col.cards;
+  const shown = col.kind === 'end' ? col.cards.filter((c, i) => i < BOARD_SHOWN || c.id === S.boardFound) : col.cards;
   const yellow = col.id === 'owner';
   return h('section', { class: 'blane', 'data-lane': col.id, 'aria-label': col.name, style: 'flex: ' + (rail ? '0 0 200px' : '1 1 140px') + '; min-width: ' + (rail ? '200px' : '140px') + '; box-sizing: border-box; padding: 0 4px 8px; min-height: 100%' },
     h('header', { style: yellow ? 'border-bottom-color: rgba(251,191,36,.5)' : null },
@@ -2132,7 +2168,7 @@ function openBoardChat(c) {
   let who = lead();
   const m = members().find((x) => !x.lead && (x.copies || []).some((k) => k.task === c.id && k.status === 'working'));
   if (m) { who = m.name; if ((m.copies || []).length > 1) S.copySel[who] = m.copies.find((k) => k.task === c.id).name; }
-  S.boardOpen = c.id; S.m = who; S.open[lead()] = S.reveal = c.id; S.toBottom = true; S.moreOpen = false;
+  S.boardOpen = c.id; S.boardFound = ''; S.m = who; S.open[lead()] = S.reveal = c.id; S.toBottom = true; S.moreOpen = false;
   if (!S.items[c.id]) loadItem(c.id);
   syncAddress(); render();
 }
@@ -2301,7 +2337,8 @@ function boardView(mem, lk) {
   const now = Date.now();
   const cols = S.board ? boardColumns(S.board) : null;
   return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
-    h('main', { id: 'board', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px; align-items: stretch' },
+    // An open chat panel lies over the board: a found card scrolls clear of it.
+    h('main', { id: 'board', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px; align-items: stretch' + (S.boardOpen && S.boardFound ? '; padding-right: 420px; scroll-padding-right: 416px' : '') },
       cols ? boardLanes(cols, now) : h('p', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the board…')),
     S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: var(--z-panel); width: 400px; max-width: 100%; display: flex; flex-direction: column; border-left: 1px solid #334056; background: #0E131D; box-shadow: -12px 0 32px rgba(0,0,0,.5)' },
       // Two rows, then the chat (T-112): the task, and the copy on it.
@@ -2404,7 +2441,7 @@ function centrePane(mem, lk) {
   const met = dec && dec.kind === 'merge' ? metWords(dec.criteria) : '';
   const moves = isConv ? lineMoves((S.fac && S.fac.items) || [], it.id) : {};
   const editable = canEditTask(it, (S.fac && S.fac.items) || []);
-  const needs = (((S.fac && S.fac.items) || []).find((x) => x.id === it.id) || {}).needs || [];
+  const needs = (line && line.needs) || [], held = line && line.held;
   const renamable = !editable && canRenameTask(it);
   const editing = !!(S.edit && S.edit.id === it.id && (S.edit.titleOnly ? renamable : editable));
   const moveBtn = (label, title, where, ref) => h('button', { class: 'hv', title, onclick: () => moveItem(it.id, where, ref || ''), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, label);
@@ -2429,7 +2466,7 @@ function centrePane(mem, lk) {
               isConv && it.run && it.run.paused === 'stopped' && it.state !== 'done' ? h('button', { class: 'hv', title: 'Go on where the run stopped', onclick: () => continueItem(it.id), style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #4ADE80; background: #12301F; color: #4ADE80; font-size: 13px; font-weight: 500' }, 'Continue') : null,
               isConv && stateButton(it) ? h('button', { class: 'hv', onclick: () => { if (it.state === 'done') { setItemState(it.id, 'open'); return; } if (it.active === 'running' && !confirm('Stop ' + it.id + '? The work so far stays on its branch.')) return; setItemState(it.id, 'done'); }, style: 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, stateButton(it)) : null),
             editing ? editForm() : h('h1', { id: 'item-title', style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere' }, it.title),
-            needs.length && !editing ? needPills(needs) : null,
+            (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
             it.kept && it.lane === 'backlog' && !editing ? h('p', { id: 'kept-why', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, 'Kept in the Backlog: ' + it.kept.why) : null,
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, (it.ended === 'merged' ? 'Merged from ' : 'Branch ') + it.branch) : null,
             it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory(it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),
@@ -3103,19 +3140,29 @@ function proposalCard(p) {
   const bd = S.bd;
   const rows = p.members.map((m, i) => { const l = look(m.name, m.role, i + 1); return h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
     h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 11px; padding: 3px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, titleCase(m.name))),
-    h('span', { style: 'flex: 1; min-width: 0; font-size: 13px; color: #C3CCDA' }, m.job || '')); });
-  const inp = 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; background: #0B0F17; border: 1px solid #334056';
+    h('span', { style: 'flex: 1 1 160px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px' },
+      h('span', { style: 'flex: 1 1 200px; min-width: 0; font-size: 13px; color: #C3CCDA' }, m.job || ''),
+      h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; white-space: nowrap; min-width: 15ch' }, copiesText(m)))); });
+  const note = (color, text) => h('span', { style: 'font-size: 12px; line-height: 1.5; color: ' + color }, text);
+  const noGit = S.nf.check && S.nf.check.noGit && p.members.some((m) => m.highest > 1);
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid rgba(74,222,128,.4); border-radius: 12px; background: #101622' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 4px' },
       h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, p.custom ? 'Custom team, built for this' : 'Fits an existing template'),
       h('span', { style: 'font-size: 17px; font-weight: 600' }, p.custom ? (p.description || p.name) : (((S.hub && S.hub.templates) || []).find((t) => t.id === p.template) || { name: p.template }).name)),
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, rows),
     p.custom && (p.stages || []).length ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '')).join(' → ')) : null,
+    p.cap ? note('#C3CCDA', 'Team cap: ' + p.cap + ' copies, the Lead included (usually 6).') : null,
+    noGit ? note('#F5D28A', 'More copies won\'t help until this folder is a git repository.') : null,
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
       h('label', { for: 'np-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
       h('input', { id: 'np-name', value: bd.name, oninput: (ev) => { bd.name = ev.target.value; bd.nameTouched = true; }, style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; background: #0B0F17; border: 1px solid #334056' })),
     h('div', { style: 'display: flex; justify-content: flex-end' },
       h('button', { class: 'pri', onclick: bdConfirm, disabled: bd.busy, style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, bd.busy ? 'Launching…' : 'Launch this factory')));
+}
+// copiesText is a proposed member's numbers of copies in plain words.
+function copiesText(m) {
+  if (m.lowest === m.highest) return m.highest + (m.highest === 1 ? ' copy' : ' copies');
+  return m.lowest + ' to ' + m.highest + ' copies';
 }
 function titleCase(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 // ---------- the switcher ----------
@@ -3486,48 +3533,73 @@ function setTools(mem) {
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && other(t)).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));
   const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name]).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t)).map(asRow)]];
   const built = mem.builtinSkills || {};
-  const skills = (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, builtin: Object.hasOwn(built, s), what: Object.hasOwn(built, s) ? built[s] : 'A skill Pi loads for this member.', params: 'skill, no parameters' }));
+  const skills = (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, builtin: Object.hasOwn(built, s), what: Object.hasOwn(built, s) ? built[s] : 'A skill Pi loads for this member.' }));
   const added = (mem.addedSkills || []).map((s) => ({ key: 'skill:' + s.name, name: s.name, skill: s }));
   const offered = mem.offered || [];
   const all = groups.reduce((a, g) => a.concat(g[1]), []).concat(skills, added);
   const toggle = (key) => { const now = off.indexOf(key) >= 0 ? off.filter((x) => x !== key) : off.concat([key]); patchMember(mem.name, { toolsOff: now }, 'Applies from the next message.'); };
   const sw = (t) => { const on = off.indexOf(t.key) < 0; return h('button', { role: 'switch', 'aria-checked': String(on), 'aria-label': t.name, onclick: () => toggle(t.key), style: 'flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: ' + (on ? '#4ADE80' : '#0B0F17') + '; display: flex; justify-content: ' + (on ? 'flex-end' : 'flex-start') }, h('span', { style: 'width: 20px; height: 20px; border-radius: 50%; background: ' + (on ? '#06240F' : '#9AA6BA') })); };
   const nameOf = (t) => h('span', { class: 'mono' + (S.toolView === 'names' ? ' ellip' : ''), title: t.name, style: 'font-size: 13px; min-width: 0; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name);
-  // A skill rig-roll carries says so under its name, where it crowds no switch.
-  const label = (t) => t.builtin ? h('span', { style: 'display: flex; flex-direction: column; min-width: 0' }, nameOf(t), h('span', { class: 'builtin-mark', style: 'font-size: 11px; color: #9AA6BA' }, 'built in')) : nameOf(t);
   const head = (title) => h('span', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: #131A27; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, title);
   const list = (ts) => S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px' },
-    ts.map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' }, label(t), sw(t))))
+    ts.map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' }, nameOf(t), sw(t))))
     : ts.map((t) => h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
       h('div', { style: 'display: flex; align-items: flex-start; gap: 14px' },
-        h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0' }, label(t), h('span', { style: 'font-size: 13px; color: #C3CCDA' }, t.what)), sw(t)),
+        h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0' }, nameOf(t), h('span', { style: 'font-size: 13px; color: #C3CCDA' }, t.what)), sw(t)),
       S.toolView === 'params' ? h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border: 1px solid #232C3D; border-radius: 6px; background: #0B0F17; font-size: 12px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word' }, t.params) : null));
-  // A skill the owner added from the internet: where it is from, Remove, and
-  // why it is not loaded when its files changed.
-  const addedRow = (t) => h('div', { class: 'added-skill', style: 'display: flex; flex-direction: column; gap: 6px; padding: ' + (S.toolView === 'names' ? '8px 10px 8px 12px' : '12px 14px') + '; border: 1px solid ' + (t.skill.fault ? '#5B4A1F' : '#232C3D') + '; border-radius: 8px; background: #101622' },
-    h('div', { style: 'display: flex; align-items: center; gap: 10px' }, h('span', { style: 'display: flex; flex: 1; min-width: 0' }, nameOf(t)),
-      h('button', { class: 'hv', type: 'button', 'aria-label': 'Remove the skill ' + t.name + ' from ' + mem.displayName, onclick: () => removeSkill(mem, t.name), style: 'flex: none; height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA' }, 'Remove'), sw(t)),
-    t.skill.fault ? h('span', { class: 'skill-fault', style: 'font-size: 13px; color: #F5D28A' }, t.skill.fault) : null,
-    S.toolView === 'names' ? null : h('span', { style: 'font-size: 13px; color: #C3CCDA; overflow-wrap: anywhere' }, t.skill.description),
-    S.toolView === 'names' ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, 'From ' + t.skill.source + (t.skill.commit ? ' at ' + t.skill.commit.slice(0, 12) : '') + ' · ' + t.skill.licence + ' · about ' + t.skill.tokens + ' tokens a turn'));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 16px' },
     h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap' },
       h('span', { style: 'font-size: 13px; color: #9AA6BA' }, all.filter((t) => off.indexOf(t.key) < 0 && !(t.skill && t.skill.fault)).length + ' of ' + all.length + ' on for ' + mem.displayName + ' in ' + ((S.fac && S.fac.name) || '')),
       h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
         [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => h('button', { onclick: () => { S.toolView = x[0]; render(); }, 'aria-pressed': String(S.toolView === x[0]), style: 'height: 32px; padding: 0 12px; border: none; font-size: 13px; background: ' + (S.toolView === x[0] ? '#E6EBF4' : '#0B0F17') + '; color: ' + (S.toolView === x[0] ? '#0B0F17' : '#C3CCDA') }, x[1])))),
+    skillsGroup(mem, skills.concat(added), off, sw, lk),
     groups.filter((g) => g[1].length || g[0] === 'Extras' && offered.length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, head(g[0]), g[0] === 'Extras' ? offered.map(offeredRow) : null, g[1].length ? list(g[1]) : null)),
-    h('div', { id: 'skills-group', style: 'display: flex; flex-direction: column; gap: 8px' }, head('Skills'),
-      skills.length ? list(skills) : null, added.map(addedRow),
-      skills.length || added.length ? null : h('span', { style: 'font-size: 13px; color: #9AA6BA' }, mem.displayName + ' has no skills. A skill is a page of instructions it reads when a task calls for it.'),
-      h('button', { class: 'hv', type: 'button', id: 'skill-add', onclick: () => openSkill(mem), style: 'align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Add a skill')),
     rep.length ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'The full list, with rig-roll\'s team tools and any from Pi extensions, appears once ' + mem.displayName + '\'s Pi has started.'));
 }
+// skillsGroup is the Skills group of a member's Tools and skills page: the
+// same kind of row for every skill, by name. A skill just added is marked
+// new, and one just removed leaves a line with Undo in its place; both last
+// while Settings is open (S.skNew, S.skGone).
+function skillsGroup(mem, skills, off, sw, lk) {
+  const at = S.fid + '/' + mem.name + '/';
+  const gone = Object.keys(S.skGone || {}).filter((k) => k.startsWith(at)).map((k) => ({ name: k.slice(at.length), gone: true })).filter((g) => !skills.some((t) => t.name === g.name));
+  const rows = skills.concat(gone).sort((a, b) => a.name.localeCompare(b.name));
+  const small = 'height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA';
+  const origin = (t) => t.skill ? (t.skill.source === 'pasted text' ? 'Pasted text' : t.skill.source.split('/').slice(0, 3).join('/'))
+    : t.builtin ? 'Built in' : t.name === 'impeccable' && (mem.offered || []).some((r) => r.extra === 'design') ? 'Comes with mock pages' : 'Found by ' + mem.displayName + '\'s Pi';
+  const row = (t) => {
+    if (t.gone) return h('div', { class: 'skill-gone', style: 'display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; padding: 10px 12px; border: 1px dashed #334056; border-radius: 8px; font-size: 13px; color: #C3CCDA' },
+      h('span', { style: 'flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere' }, t.name + ' is removed from ' + mem.displayName + '. It goes at its next start.'),
+      h('button', { class: 'hv', type: 'button', id: 'skill-undo-' + t.name, 'aria-label': 'Undo: put ' + t.name + ' back', onclick: () => undoSkill(mem, t.name), style: 'flex: none; height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Undo'));
+    const fault = t.skill && t.skill.fault, now = off.indexOf(t.key) < 0 && !fault;
+    const fresh = S.skNew && S.skNew.fid === S.fid && S.skNew.name === t.name && t.skill && S.skNew.members.indexOf(mem.name) >= 0;
+    return h('div', { class: 'skill-row' + (t.skill ? ' added-skill' : ''), id: 'skill-row-' + t.name, tabindex: '-1', style: 'display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid ' + (fault ? '#5B4A1F' : fresh ? '#2F6B47' : '#232C3D') + '; border-radius: 8px; background: #101622' },
+      h('div', { style: 'display: flex; align-items: center; gap: 10px' },
+        h('div', { style: 'display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0' },
+          h('span', { style: 'display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px' },
+            h('span', { class: 'mono', style: 'font-size: 13px; min-width: 0; overflow-wrap: anywhere; color: ' + (now ? lk.color : '#9AA6BA') }, t.name),
+            fresh ? h('span', { class: 'skill-new', style: 'font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: #10251A; border: 1px solid #2F6B47; color: #86EFAC' }, 'New') : null),
+          h('span', { class: 'skill-from', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, origin(t))),
+        t.skill ? h('button', { class: 'hv', type: 'button', 'aria-label': 'Remove the skill ' + t.name + ' from ' + mem.displayName, onclick: () => removeSkill(mem, t.name), style: 'flex: none; ' + small }, 'Remove') : null,
+        sw(t)),
+      fresh ? h('span', { class: 'skill-when', style: 'font-size: 13px; color: #86EFAC' }, S.skNew.says) : null,
+      fault ? h('span', { class: 'skill-fault', style: 'font-size: 13px; color: #F5D28A' }, t.skill.fault) : null,
+      S.toolView === 'names' ? null : h('span', { style: 'font-size: 13px; color: #C3CCDA; overflow-wrap: anywhere' }, t.skill ? t.skill.description : t.what),
+      S.toolView === 'names' || !t.skill ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, 'From ' + t.skill.source + (t.skill.commit ? ' at ' + t.skill.commit.slice(0, 12) : '') + ' · ' + t.skill.licence + ' · about ' + t.skill.tokens + ' tokens a turn'));
+  };
+  return h('div', { id: 'skills-group', style: 'display: flex; flex-direction: column; gap: 8px' },
+    h('div', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: #131A27; display: flex; align-items: center; justify-content: space-between; gap: 12px' },
+      h('h3', { style: 'margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, 'Skills'),
+      h('button', { class: 'pri', type: 'button', id: 'skill-add', onclick: () => openSkill(mem), style: 'flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, icon(I.plus, 15, { sw: '2.4' }), 'Add a skill')),
+    h('span', { style: SET_HELP }, 'A skill is a page of instructions ' + mem.displayName + ' reads when a task calls for it.'),
+    rows.length ? rows.map(row) : h('span', { style: SET_HELP }, mem.displayName + ' has no skills yet.'));
+}
 // ---------- a skill from the internet (shipped-skills design, §9) ----------
-// openSkill opens the box where the owner pastes an address or a SKILL.md.
-// S.sk is that box: text, the choices when a repository has several skills,
-// then the skill itself, to read before Add.
+// openSkill opens the box where the owner pastes an address, a command or a
+// SKILL.md (area). S.sk is that box: text, the choices when a repository has
+// several skills, then the skill itself, to read before Add.
 function openSkill(mem) {
-  S.sk = { member: mem.name, from: 'skill-add', text: '', ticks: {}, busy: '', error: '', choices: null, skill: null, source: '', card: false };
+  S.sk = { member: mem.name, from: 'skill-add', text: '', area: false, repo: '', filter: '', picked: '', ticks: {}, busy: '', error: '', choices: null, skill: null, source: '', card: false };
   S.modal = 'skill';
   focusAfterDraw('sk-text');
 }
@@ -3545,33 +3617,63 @@ function closeSkill() {
   S.sk = null; S.modal = null;
   focusAfterDraw(sk.from);
 }
+// skillFocus is where the focus belongs on the box's step: the skill's name,
+// the choice that was picked (else the filter, else the first), or the field.
+function skillFocus(sk) {
+  if (sk.skill) return 'sk-title';
+  if (sk.choices) {
+    const i = sk.choices.findIndex((c) => c.path === sk.picked);
+    return i >= 0 ? 'sk-pick-' + i : sk.choices.length > 7 ? 'sk-filter' : 'sk-pick-0';
+  }
+  return sk.card ? 'sk-cancel' : 'sk-text';
+}
 async function lookSkill(pin) {
   const sk = S.sk;
   if (!sk || sk.busy || !sk.text.trim()) return;
-  sk.busy = 'look'; sk.error = ''; render();
+  sk.busy = 'look'; sk.error = '';
+  if (pin) sk.picked = pin.path;
+  render();
   try {
     const out = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/skills/preview', Object.assign({ from: sk.text, member: sk.member }, pin));
     if (S.sk !== sk) return; // the box was closed meanwhile
-    if (out.choices) sk.choices = out.choices;
+    if (out.choices) { sk.choices = out.choices; sk.repo = out.repo; sk.filter = ''; sk.picked = ''; }
     sk.skill = out.skill || null; sk.source = out.source || '';
+    S.skTop = true; // a new step starts at its top
   } catch (e) { if (S.sk !== sk) return; sk.error = e.message; }
   sk.busy = '';
-  focusAfterDraw(sk.skill ? 'sk-title' : sk.error || !sk.choices ? 'sk-text' : 'sk-pick-0');
+  focusAfterDraw(skillFocus(sk));
 }
 async function addSkill() {
   const sk = S.sk;
   if (!sk || sk.busy || !sk.skill || sk.card) return;
   sk.busy = 'add'; sk.error = ''; render();
   try {
-    const out = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/skills', { from: sk.text, path: sk.skill.path, commit: sk.skill.commit, hash: sk.skill.hash,
-      members: [sk.member].concat(Object.keys(sk.ticks).filter((n) => sk.ticks[n])) });
+    const to = [sk.member].concat(Object.keys(sk.ticks).filter((n) => sk.ticks[n]));
+    await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/skills', { from: sk.text, path: sk.skill.path, commit: sk.skill.commit, hash: sk.skill.hash, members: to });
     S.sk = null; S.modal = null;
-    loadFactory(); focusAfterDraw(sk.from); toast(out.result, true);
+    const names = to.map((n) => (members().find((m) => m.name === n) || { displayName: n }).displayName);
+    S.skNew = { fid: S.fid, name: sk.skill.name, members: to, says: names.length === 1 ? names[0] + ' has it from its next start; a copy at work finishes without it.'
+      : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ' have it from their next start; a copy at work finishes without it.' };
+    S.revealNext = 'skill-row-' + sk.skill.name; // once the list has it
+    loadFactory(); render();
   } catch (e) { sk.busy = ''; sk.error = e.message; focusAfterDraw('sk-cancel'); }
 }
 async function removeSkill(mem, name) {
-  try { await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/skills/' + encodeURIComponent(name)); toast(name + ' is removed from ' + mem.displayName + '. It goes at its next start.', true); loadFactory(); }
-  catch (e) { toast(e.message); }
+  const k = S.fid + '/' + mem.name + '/' + name;
+  S.skGone = Object.assign({}, S.skGone, { [k]: true }); // shows once the list has lost it
+  if (S.skNew && S.skNew.name === name) S.skNew.members = S.skNew.members.filter((m) => m !== mem.name);
+  try {
+    await api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/skills/' + encodeURIComponent(name));
+    S.focusNext = 'skill-undo-' + name;
+    loadFactory(); render();
+  } catch (e) { toast(e.message); }
+}
+async function undoSkill(mem, name) {
+  try {
+    await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(mem.name) + '/skills/' + encodeURIComponent(name) + '/undo');
+    S.revealNext = 'skill-row-' + name;
+    loadFactory(); render();
+  } catch (e) { toast(e.message); }
 }
 function viewSkill() {
   const sk = S.sk, s = sk.skill, mem = members().find((m) => m.name === sk.member) || { name: sk.member, displayName: sk.member };
@@ -3580,16 +3682,39 @@ function viewSkill() {
   const btn = (id, label, run, off) => h('button', { class: 'hv', type: 'button', id, disabled: !!off, onclick: run, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, label);
   const main = (id, label, run, off) => h('button', { class: 'pri', type: 'button', id, disabled: !!off, onclick: run, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, label);
   const wait = (t) => h('p', { role: 'status', style: 'margin: 0; font-size: 13px; color: #C3CCDA' }, t);
+  const field = 'box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55';
+  const typed = (ev) => { sk.text = ev.target.value; sk.error = ''; sk.choices = null; render(); };
+  // Text of several lines does not fit the one line: a command broken with \
+  // is joined, anything else is taken for a SKILL.md.
+  const pasted = (ev) => {
+    const t = ((ev.clipboardData && ev.clipboardData.getData('text')) || '').trim();
+    if (!t.includes('\n')) return;
+    ev.preventDefault();
+    const one = t.replace(/\\\r?\n\s*/g, ' ');
+    sk.area = one.includes('\n'); sk.text = sk.area ? t : one; sk.error = ''; sk.choices = null;
+    ev.target.value = sk.text;
+    render();
+  };
   const paste = () => [
-    h('label', { for: 'sk-text', style: 'font-weight: 500' }, 'Paste an address, or the text of a SKILL.md'),
-    h('textarea', { id: 'sk-text', rows: '5', value: sk.text, spellcheck: 'false', disabled: !!sk.busy, 'aria-describedby': 'sk-help',
-      oninput: (ev) => { sk.text = ev.target.value; sk.error = ''; sk.choices = null; render(); },
-      onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !/^\s*---|\n/.test(sk.text)) { ev.preventDefault(); lookSkill(); } },
-      placeholder: 'www.skills.sh/owner/repo/skill', style: 'box-sizing: border-box; width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }),
-    h('span', { id: 'sk-help', style: SET_HELP }, 'An address is a skills.sh page, owner/repo/skill, or a GitHub link to a skill\'s folder or its SKILL.md. You see all of it before anything is added.'),
-    sk.choices ? h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, h('span', { style: 'font-weight: 500' }, 'This repository has ' + sk.choices.length + ' skills. Pick one:'),
-      sk.choices.map((c, i) => h('button', { class: 'hv sk-pick', type: 'button', id: 'sk-pick-' + i, disabled: !!sk.busy, onclick: () => lookSkill({ path: c.path }), style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left' },
-        h('span', { class: 'mono', style: 'font-size: 13px; overflow-wrap: anywhere' }, c.name), h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, c.path)))) : null];
+    h('label', { for: 'sk-text', style: 'font-weight: 500' }, sk.area ? 'The text of a SKILL.md' : 'Address or command'),
+    sk.area
+      ? h('textarea', { id: 'sk-text', rows: '10', value: sk.text, spellcheck: 'false', disabled: !!sk.busy, 'aria-describedby': 'sk-help', oninput: typed, placeholder: '---', style: field + '; resize: vertical' })
+      : h('input', { id: 'sk-text', type: 'text', value: sk.text, autocomplete: 'off', spellcheck: 'false', disabled: !!sk.busy, 'aria-describedby': 'sk-help', oninput: typed, onpaste: pasted,
+        onkeydown: (ev) => { if (ev.key === 'Enter' && !sk.choices) { ev.preventDefault(); lookSkill(); } }, placeholder: 'www.skills.sh/owner/repo/skill', style: field }),
+    h('span', { id: 'sk-help', style: SET_HELP }, sk.area ? 'It starts with a block between two --- lines that gives its name and description. You see all of it before anything is added.'
+      : 'A skills.sh page or the npx skills add command it shows, owner/repo/skill, or a GitHub link. rig-roll never runs the command. You see all of it before anything is added.'),
+    h('button', { type: 'button', id: 'sk-mode', disabled: !!sk.busy, onclick: () => { sk.area = !sk.area; if (!sk.area && sk.text.includes('\n')) sk.text = ''; sk.error = ''; focusAfterDraw('sk-text'); }, style: 'align-self: flex-start; padding: 4px 0; border: none; background: transparent; font-size: 13px; color: #7DB7FF; text-decoration: underline' }, sk.area ? 'Paste an address instead' : 'Paste a SKILL.md\'s text instead')];
+  const picks = () => {
+    const q = sk.filter.trim().toLowerCase(), all = sk.choices;
+    const found = all.map((c, i) => [c, i]).filter((x) => (x[0].name + ' ' + (x[0].description || '')).toLowerCase().includes(q));
+    return [h('span', { style: 'font-weight: 500; overflow-wrap: anywhere' }, sk.repo + ' has ' + all.length + ' skills. Pick one:'),
+      all.length > 7 ? h('input', { id: 'sk-filter', type: 'search', value: sk.filter, autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Narrow the list', placeholder: 'Narrow by name or by what it does', oninput: (ev) => { sk.filter = ev.target.value; render(); }, style: field }) : null,
+      found.length ? null : h('span', { role: 'status', style: SET_HELP }, 'No skill matches.'),
+      found.map(([c, i]) => h('button', { class: 'hv sk-pick', type: 'button', id: 'sk-pick-' + i, disabled: !!sk.busy, onclick: () => lookSkill({ path: c.path }), style: 'display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; text-align: left' },
+        h('span', { class: 'mono', style: 'font-size: 13px; font-weight: 600; overflow-wrap: anywhere' }, c.name),
+        c.description ? h('span', { class: 'sk-about', style: 'font-size: 13px; color: #C3CCDA' }, c.description) : null,
+        all.some((o) => o !== c && o.name === c.name) ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, c.path) : null))];
+  };
   const look = () => [
     h('p', { style: 'margin: 0; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, s.description),
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622; font-size: 13px' },
@@ -3603,19 +3728,21 @@ function viewSkill() {
     s.files.map((f) => h('div', { class: 'sk-file', style: 'display: flex; flex-direction: column; gap: 6px' },
       h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, f.path + (f.binary ? ' · ' + f.size + ' bytes · not text, so it is not shown' : '')),
       f.binary ? null : h('pre', { class: 'mono', tabindex: '0', 'aria-label': f.path, style: 'margin: 0; padding: 10px 12px; max-height: 340px; overflow-y: auto; border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17; font-size: 12px; line-height: 1.55; color: #D5DCE8; white-space: pre-wrap; overflow-wrap: anywhere' }, f.text)))];
-  const give = [mem].concat(others.filter((m) => sk.ticks[m.name])).map((m) => m.displayName).join(', ');
+  const give = [mem].concat(others.filter((m) => sk.ticks[m.name])).map((m) => m.displayName);
+  const several = !s && !!sk.choices;
+  const back = () => { if (s) sk.skill = null; else { sk.choices = null; sk.picked = ''; } sk.error = ''; focusAfterDraw(skillFocus(sk)); };
   return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: hidden' },
-    h('div', { id: 'sk-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sk-title', style: 'width: 100%; max-width: 720px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
+    // A long list keeps the window's height while it is narrowed.
+    h('div', { id: 'sk-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sk-title', style: 'width: 100%; max-width: 720px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' + (several && sk.choices.length > 7 ? '; height: 100%' : '') },
       h('h2', { id: 'sk-title', tabindex: '-1', style: 'flex: none; margin: 0; padding: 18px 24px 14px; border-bottom: 1px solid #232C3D; font-size: 20px; font-weight: 600; outline: none; overflow-wrap: anywhere' }, s ? s.name : sk.card ? 'The skill the Lead proposes' : 'Add a skill to ' + mem.displayName),
-      h('div', { id: 'sk-body', style: 'flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px' }, s ? look() : sk.card ? null : paste(),
-        sk.busy === 'look' ? wait('Fetching the skill. This can take a minute.') : null),
+      h('div', { id: 'sk-body', style: 'flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px' }, s ? look() : sk.card ? null : several ? picks() : paste()),
       h('div', { style: 'flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 24px; border-top: 1px solid #232C3D' },
-        sk.error ? h('p', { id: 'sk-error', role: 'alert', style: 'margin: 0; max-height: 30vh; overflow-y: auto; font-size: 13px; line-height: 1.5; color: #FCA5A5; overflow-wrap: anywhere' }, sk.error) : null,
-        sk.busy === 'add' ? wait('Adding the skill…') : null,
+        sk.error ? h('p', { id: 'sk-error', role: 'alert', style: 'margin: 0; max-height: 30vh; overflow-y: auto; font-size: 13px; line-height: 1.5; color: #FCA5A5; overflow-wrap: anywhere' }, sk.error.replace(/--(?=\w)/g, '\u2011\u2011')) : null, // --skill stays on one line
+        sk.busy === 'look' ? wait('Fetching the skill. This can take a minute.') : sk.busy === 'add' ? wait('Adding the skill…') : null,
         h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
-          s && !sk.card ? btn('sk-back', 'Back', () => { sk.skill = null; sk.error = ''; focusAfterDraw('sk-text'); }, sk.busy) : null,
+          !sk.card && (s || several) ? btn('sk-back', 'Back', back, sk.busy) : null,
           btn('sk-cancel', sk.card ? 'Close' : 'Cancel', closeSkill, sk.busy === 'add'),
-          sk.card ? null : s ? main('sk-add', 'Add to ' + give, addSkill, sk.busy) : main('sk-look', 'Look at it', () => lookSkill(), sk.busy || !sk.text.trim())))));
+          sk.card || several ? null : s ? main('sk-add', 'Add to ' + (give.length > 2 ? give.length + ' members' : give.join(', ')), addSkill, sk.busy) : main('sk-look', 'Look at it', () => lookSkill(), sk.busy || !sk.text.trim())))));
 }
 // setMembers is Settings → Members: one row per member with its model, its
 // thinking level and how many copies it runs. A row opens one editor under
@@ -3824,7 +3951,7 @@ function setFactory(f) {
       row('', 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.'),
       limitFields(f).map((x) => [row(x[1], x[2], x[0]), row('', x[3])]),
       row('Tasks started at once', input('cfg-atonce', f.tasksAtOnce ? String(f.tasksAtOnce) : '', 'cfgAtOnce', 'rig-roll decides'), 'cfg-atonce'),
-      row('', 'A whole number, 1 or more. Empty means rig-roll decides, from the highest number of copies of the members that build. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : ' This folder has no git, so it is always one.')),
+      row('', 'A whole number, 1 or more. Empty means rig-roll decides, from the highest number of copies of the members that build. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : ' This folder has no git, so it is always one.')),
       row('', 'The Scaling switch, the team cap and the idle stop are in Settings, Scaling. Each seat\'s copies are in Settings, Members.'),
       row('Auto mode', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-auto', checked: !!f.auto, onchange: (ev) => patchConfig({ auto: ev.target.checked }) }), 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck)')),
       row('Small route', h('label', { style: 'display: inline-flex; gap: 8px; align-items: center; font-size: 13px' }, h('input', { type: 'checkbox', id: 'cfg-route', checked: !!f.route, onchange: (ev) => patchConfig({ route: ev.target.checked }) }), 'The Lead may send small work straight to the builder and the check')),
@@ -4848,13 +4975,25 @@ const DOCKER_BROWSER = 'rig-roll runs inside Docker, so it cannot open a browser
 // imageButton stands for Rebuild in a container that has no rig-roll
 // source: updating there means rebuilding the image.
 function imageButton() {
-  return h('div', { style: 'position: relative' },
+  return h('div', { class: 'appwrap', style: 'position: relative' },
     h('button', { class: 'hv', id: 'app-image', onclick: () => { S.appOpen = !S.appOpen; render(); }, 'aria-expanded': String(!!S.appOpen), title: DOCKER_UPDATE,
       style: 'display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid #334056; color: #9AA6BA; background: #101622' }, 'In Docker'),
-    S.appOpen ? h('div', { role: 'dialog', 'aria-label': 'rig-roll in Docker', style: 'position: fixed; right: 12px; top: 50px; z-index: var(--z-topbar); width: 400px; max-width: calc(100vw - 54px); display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
+    S.appOpen ? h('div', { class: 'apppop', role: 'dialog', 'aria-label': 'rig-roll in Docker', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
       h('div', { style: 'font-weight: 600' }, 'rig-roll in Docker'),
       h('div', { id: 'docker-update', style: 'font-size: 13px' }, 'Update by rebuilding the image: ', h('code', { class: 'mono', style: 'white-space: nowrap' }, 'git pull'), ', then ', h('code', { class: 'mono', style: 'white-space: nowrap' }, 'docker compose up --build'), '.'),
       h('div', { id: 'docker-browser', style: 'font-size: 12px; color: #9AA6BA' }, DOCKER_BROWSER),
+      h('div', { style: 'display: flex; justify-content: flex-end' },
+        h('button', { class: 'hv', onclick: () => { S.appOpen = false; render(); }, style: 'height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #101622; color: #E6EBF4' }, 'Close'))) : null);
+}
+// howtoButton stands for Rebuild in a ready-made program, which has no
+// source: the server's words say how to update it.
+function howtoButton(a) {
+  return h('div', { class: 'appwrap', style: 'position: relative' },
+    h('button', { class: 'hv', id: 'app-howto', onclick: () => { S.appOpen = !S.appOpen; render(); }, 'aria-expanded': String(!!S.appOpen),
+      style: 'display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid #334056; color: #9AA6BA; background: #101622' }, 'How to update'),
+    S.appOpen ? h('div', { class: 'apppop', role: 'dialog', 'aria-label': 'How to update rig-roll', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
+      h('div', { style: 'font-weight: 600' }, 'How to update rig-roll'),
+      h('div', { id: 'ready-update', style: 'font-size: 13px; overflow-wrap: anywhere' }, a.error),
       h('div', { style: 'display: flex; justify-content: flex-end' },
         h('button', { class: 'hv', onclick: () => { S.appOpen = false; render(); }, style: 'height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #101622; color: #E6EBF4' }, 'Close'))) : null);
 }
@@ -4862,11 +5001,12 @@ function appButton() {
   const a = S.app;
   if (!a) return null;
   if (a.container && !a.source) return imageButton();
+  if (a.readyMade && !a.source) return howtoButton(a);
   const busy = a.state === 'building' || a.state === 'restarting';
   const fresh = a.newer > 0 || a.dirty;
   const label = busy ? rebuildStep(a, stepSecs(a.step || a.state)) : a.state === 'failed' ? 'Build failed' : a.pending ? rebuildWaits(a) : a.newer > 0 ? 'Update · ' + a.newer + ' new' : 'Rebuild';
   const col = a.state === 'failed' ? '#F87171' : fresh || busy || a.pending ? '#FBBF24' : '#9AA6BA';
-  return h('div', { style: 'position: relative' },
+  return h('div', { class: 'appwrap', style: 'position: relative' },
     h('button', { class: 'hv', id: 'app-button', onclick: () => { S.appOpen = !S.appOpen; if (S.appOpen) loadApp(); render(); }, 'aria-expanded': String(!!S.appOpen), title: 'Build rig-roll from its checkout and restart',
       style: 'display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (fresh || busy || a.state === 'failed' ? col : '#334056') + '; color: ' + col + '; background: #101622' },
       h('span', { class: busy ? 'live' : '', style: 'width: 7px; height: 7px; border-radius: 50%; background: ' + col }), label),
@@ -4875,10 +5015,10 @@ function appButton() {
 function appPanel(a, busy) {
   const row = (k, v) => h('div', { style: 'display: flex; gap: 10px; font-size: 13px' }, h('span', { style: 'flex: 0 0 92px; color: #9AA6BA' }, k), h('span', { class: 'mono', style: 'flex: 1; min-width: 0; overflow-wrap: anywhere' }, v));
   const working = workingCount();
-  return h('div', { role: 'dialog', 'aria-label': 'Build and restart', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
+  return h('div', { class: 'apppop', role: 'dialog', 'aria-label': 'Build and restart', style: 'position: absolute; right: 0; top: 38px; z-index: var(--z-topbar); width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 10px; background: #131A27; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; font-weight: 400; color: #E6EBF4' },
     h('div', { style: 'font-weight: 600' }, 'Build and restart rig-roll'),
     a.error ? h('div', { style: 'font-size: 13px; color: #FBBF24' }, a.error) : null,
-    row('Running', short(a.running && a.running.revision) + (a.running && a.running.modified ? ' with changes' : '')),
+    row('Running', a.version || 'unknown'),
     a.source ? row('Checkout', a.source) : null,
     a.head ? row('Latest', (a.branch || '') + ' at ' + short(a.head) + (a.newer > 0 ? ', ' + a.newer + ' commit' + (a.newer === 1 ? '' : 's') + ' newer' : a.newer === 0 ? ', the same' : '')) : null,
     a.dirty ? h('div', { style: 'font-size: 12px; color: #FBBF24' }, 'The checkout has uncommitted changes. They are built too.') : null,
@@ -4902,6 +5042,9 @@ function setKeys() {
     h('input', { type: 'checkbox', id, checked: pref(k, true), onchange: (ev) => { setPref(k, ev.target.checked); if (k === 'notify' && ev.target.checked && perm === 'default') Notification.requestPermission().then(() => render()); } }),
     h('label', { for: id, style: 'display: flex; flex-direction: column; gap: 2px; flex: 1' }, h('span', null, label), h('span', { style: 'font-size: 12px; color: #9AA6BA' }, note)));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
+    h('div', { id: 'app-version', style: 'display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
+      h('span', { style: 'flex: 0 0 110px' }, 'rig-roll version'),
+      h('span', { class: 'mono', style: 'flex: 1; min-width: 0; overflow-wrap: anywhere' }, S.app ? S.app.version || 'unknown' : '…')),
     h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
       sw('pref-title', 'title', 'Count in the tab title', 'The tab reads (2) rig-roll while two cards wait on you.'),
       sw('pref-notify', 'notify', 'Desktop notification', perm === 'granted' ? 'A notification for each new card that waits on you. Clicking it opens the factory.' : perm === 'denied' ? 'The browser blocks notifications for this page; allow them in its site settings.' : perm === 'unsupported' ? 'This browser has no desktop notifications.' : 'The browser asks once whether this page may notify you.')),
@@ -4987,6 +5130,8 @@ function draw() {
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
   // An item opened from home or a notification is scrolled into view in the list.
   if (S.reveal) { const li = document.querySelector('[data-item="' + CSS.escape(S.reveal) + '"]'); if (li) { li.scrollIntoView({ block: 'nearest' }); S.reveal = ''; } }
+  // The card a checklist's number asked for.
+  if (S.findNext) { const el = document.querySelector('[data-card="' + CSS.escape(S.findNext) + '"]'); if (el) { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); el.focus({ preventScroll: true }); S.findNext = ''; } }
   const nWait = ((S.hub && S.hub.waiting) || []).length;
   document.title = (nWait && pref('title', true) ? '(' + nWait + ') ' : '') + (S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll');
   // A picker that just opened puts the focus on its chosen line.
@@ -4997,6 +5142,8 @@ function draw() {
   const setOpen = !!(S.settings && S.view === 'factory');
   document.documentElement.style.overflow = setOpen ? 'hidden' : '';
   if (S.settingsTop) { const sb = document.getElementById('set-body'); if (sb) sb.scrollTop = 0; S.settingsTop = false; }
+  if (S.skTop) { const b = document.getElementById('sk-body'); if (b) b.scrollTop = 0; S.skTop = false; }
+  if (!setOpen) S.skNew = S.skGone = null; // "New" and Undo last while Settings is open
   // A sign that opens a setting brings its field into view, once.
   if (S.revealNext) { const el = document.getElementById(S.revealNext); if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); S.revealNext = ''; } }
   // Change on a seat's chat opens Members on that seat's row, once the

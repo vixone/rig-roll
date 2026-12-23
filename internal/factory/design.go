@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -28,7 +29,7 @@ import (
 // writes only page files there. rig-roll serves that folder on 127.0.0.1
 // so the owner opens the mock in a tab of his own browser, never inside
 // rig-roll's page; the helper and that server stop when the member's Pi
-// ends or the team closes.
+// ends or the team closes, and by themselves when nobody uses them.
 
 // ownerPiDir is the owner's own Pi folder, read only; tests replace it,
 // and RIGROLL_OWNER_PI names another one (pitest.Main sets it, so no
@@ -56,6 +57,13 @@ func isFile(p string) bool {
 	return err == nil && !st.IsDir()
 }
 
+// mockIdle is how long after its last use an unused mock stops, and
+// mockPickedIdle the same once an option is picked; tests shorten them.
+var (
+	mockIdle       = 2 * time.Hour
+	mockPickedIdle = 10 * time.Minute
+)
+
 // designRun is the team's mock site and impeccable's helper.
 type designRun struct {
 	mu     sync.Mutex
@@ -68,6 +76,79 @@ type designRun struct {
 	token string
 	live  bool   // the helper may run
 	by    string // the copy that started them
+
+	picked bool      // the owner picked an option of the page shown
+	last   time.Time // the last use
+	busy   int       // design actions running now
+	timer  *time.Timer
+	// stopping is held for the whole of a stop, and as an action starts, so
+	// a late stop never kills the helper that action starts.
+	stopping sync.Mutex
+}
+
+// idleFor is how long the mock may stay unused. Call with d.mu held.
+func (d *designRun) idleFor() time.Duration {
+	if d.picked {
+		return mockPickedIdle
+	}
+	return mockIdle
+}
+
+// mockTouch notes a use of the mock, so its unused time starts again. Call
+// with f.design.mu held.
+func (f *Factory) mockTouch() {
+	d := &f.design
+	if d.site == nil {
+		return
+	}
+	d.last = time.Now()
+	if d.timer == nil {
+		d.timer = time.AfterFunc(d.idleFor(), f.mockIdleStop)
+	} else {
+		d.timer.Reset(d.idleFor())
+	}
+}
+
+// mockUsed is mockTouch for a page load or what the owner sends, and notes
+// a pick.
+func (f *Factory) mockUsed(pick bool) {
+	d := &f.design
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.picked = d.picked || pick
+	f.mockTouch()
+}
+
+// mockBusy keeps the mock while a design action runs; call what it gives
+// when the action ends.
+func (f *Factory) mockBusy() func() {
+	d := &f.design
+	d.stopping.Lock()
+	defer d.stopping.Unlock()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.busy++
+	return func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.busy--
+		f.mockTouch()
+	}
+}
+
+// mockIdleStop stops a mock that was left unused for its time.
+func (f *Factory) mockIdleStop() {
+	d := &f.design
+	d.stopping.Lock()
+	defer d.stopping.Unlock()
+	d.mu.Lock()
+	// A use since the timer fired has set it again, as has the end of an
+	// action still running.
+	due := d.site != nil && d.busy == 0 && time.Since(d.last) >= d.idleFor()
+	d.mu.Unlock()
+	if due {
+		f.stopDesignLocked("")
+	}
 }
 
 // mocksDir is the team's mocks folder.
@@ -282,6 +363,7 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 		return "", err
 	}
 	launcher := filepath.Join(skill, "scripts", "impeccable")
+	defer f.mockBusy()()
 	switch action {
 	case "write":
 		p, err := mockPath(file)
@@ -317,6 +399,9 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 		if err != nil {
 			return "", err
 		}
+		f.design.mu.Lock()
+		f.design.picked = false
+		f.design.mu.Unlock()
 		page := site + "/" + filepath.ToSlash(p)
 		said := ""
 		if action == "start" {
@@ -359,7 +444,11 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 				return "", err
 			}
 		}
-		return f.runLauncher(m.Copy, launcher, dir, a)
+		out, err := f.runLauncher(m.Copy, launcher, dir, a)
+		if a[0] == "live-poll" && acceptEvent.MatchString(out) {
+			f.mockUsed(true) // a pick in impeccable's own controls
+		}
+		return out, err
 	case "status", "":
 		d := &f.design
 		d.mu.Lock()
@@ -375,6 +464,9 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 	}
 	return "", fmt.Errorf("design has no action %q; use write, start, open, run, status or stop.", action)
 }
+
+// acceptEvent is live-poll's event for a variant the owner accepted.
+var acceptEvent = regexp.MustCompile(`"type"\s*:\s*"accept"`)
 
 // runLauncher runs impeccable's launcher in the mocks folder, no shell,
 // and gives back what it said, with the launcher's long path shortened to
@@ -475,6 +567,7 @@ func (f *Factory) mockSite(copy, dir string) (string, error) {
 				return
 			}
 		}
+		f.mockUsed(false)
 		w.Header().Set("Cache-Control", "no-store")
 		if servePage(w, r, dir, token) {
 			return
@@ -490,6 +583,13 @@ func (f *Factory) mockSite(copy, dir string) (string, error) {
 // stopDesign stops the mock site and impeccable's helper: all of them, or
 // only when copy started them.
 func (f *Factory) stopDesign(copy string) string {
+	f.design.stopping.Lock()
+	defer f.design.stopping.Unlock()
+	return f.stopDesignLocked(copy)
+}
+
+// stopDesignLocked is stopDesign with f.design.stopping held.
+func (f *Factory) stopDesignLocked(copy string) string {
 	d := &f.design
 	d.mu.Lock()
 	if copy != "" && d.by != copy {
@@ -497,7 +597,11 @@ func (f *Factory) stopDesign(copy string) string {
 		return ""
 	}
 	site, live := d.site, d.live
-	d.site, d.url, d.live, d.by, d.token = nil, "", false, "", ""
+	d.site, d.url, d.live, d.by, d.token, d.picked = nil, "", false, "", "", false
+	if d.timer != nil {
+		d.timer.Stop()
+		d.timer = nil
+	}
 	d.mu.Unlock()
 	if site != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

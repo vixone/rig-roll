@@ -13,7 +13,8 @@ import (
 )
 
 // The page's side of adding a skill from the internet: look at it, add it,
-// remove it (factory/skills.go), and the Lead's skill_propose.
+// remove it, undo the Remove (factory/skills.go), and the Lead's
+// skill_propose.
 
 // skillLook is POST /api/f/{id}/skills/preview: the whole skill, or choices
 // when the repository has several. It keeps nothing.
@@ -68,6 +69,18 @@ func (s *Server) skillRemove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := f.RemoveSkill(r.PathValue("m"), r.PathValue("name")); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	reply(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) skillUndo(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	if err := f.UndoSkill(r.PathValue("m"), r.PathValue("name")); err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
 	}

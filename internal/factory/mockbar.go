@@ -44,7 +44,7 @@ const mockSayMost = 8 << 10
 // mockBarWords tell the Lead how to mark choices and how the owner's
 // answers come. The design tool's description and factory/workers/lead
 // say the same words.
-const mockBarWords = "Mark each choice on a page with data-pick=\"A\", data-pick=\"B\" and so on; every mock page has a \"Tell the Lead\" bar at the bottom with a box, Send and one \"Pick A\" button per mark, and what the owner sends there reaches you as his own message (\"On the mock topbar.html: …\" or \"Picked A on topbar.html\"), so you need not poll for it."
+const mockBarWords = "Mark each choice on a page with data-pick=\"A\", data-pick=\"B\" and so on; every mock page has a \"Tell the Lead\" bar at the bottom with a box, Send and one \"Pick A\" button per mark, and what the owner sends there reaches you as his own message (\"On the mock topbar.html: …\" or \"Picked A on topbar.html\"), so you need not poll for it. The mock stops by itself 10 minutes after its last use once an option is picked, and 2 hours after when none is; design start or open shows the page again."
 
 // pickOnIndexOnly is what design start says when it could not set up
 // impeccable's pick-on-page mode for every page.
@@ -134,16 +134,21 @@ const barTemplate = `<div id="rigroll-bar-space" style="height:64px"></div>
   css.textContent = ":host{all:initial}" +
     ".bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#1f2328;color:#f3f4f6;font:14px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 -2px 8px rgba(0,0,0,.25)}" +
     ".lbl{font-weight:600;white-space:nowrap}" +
-    "input{flex:1;min-width:180px;padding:7px 9px;border-radius:6px;border:1px solid #555;background:#fff;color:#111;font:inherit}" +
+    "input{flex:1 1 280px;min-width:180px;padding:7px 9px;border-radius:6px;border:1px solid #555;background:#fff;color:#111;font:inherit}" +
     "button{padding:7px 12px;border-radius:6px;border:1px solid #888;background:#f3f4f6;color:#111;font:inherit;cursor:pointer}" +
     "button.pick{background:#dbeafe;border-color:#93c5fd}" +
     "button:disabled{opacity:.6;cursor:default}" +
-    ".st{white-space:nowrap}";
+    ".done{flex-basis:100%;padding:8px 10px;border-radius:6px;background:#dcfce7;color:#14532d;font-weight:600;overflow-wrap:anywhere}" +
+    ".done:empty{display:none}";
   root.appendChild(css);
   var bar = document.createElement("div");
   bar.className = "bar";
   bar.setAttribute("role", "region");
   bar.setAttribute("aria-label", "Tell the Lead");
+  var done = document.createElement("div");
+  done.className = "done";
+  done.setAttribute("role", "status");
+  bar.appendChild(done);
   var label = document.createElement("span");
   label.className = "lbl";
   label.textContent = "Tell the Lead";
@@ -175,6 +180,9 @@ const barTemplate = `<div id="rigroll-bar-space" style="height:64px"></div>
   st.setAttribute("role", "status");
   bar.appendChild(st);
   root.appendChild(bar);
+  // The space under the page is as high as the bar, so the bar covers none of it.
+  var space = document.getElementById("rigroll-bar-space");
+  if (space && window.ResizeObserver) new ResizeObserver(function () { space.style.height = bar.offsetHeight + "px"; }).observe(bar);
   // impeccable's toolbar sits at the bottom too: keep it above this bar.
   if (window.ResizeObserver) {
     var lift = document.head.appendChild(document.createElement("style"));
@@ -190,6 +198,7 @@ const barTemplate = `<div id="rigroll-bar-space" style="height:64px"></div>
     var body = { page: RR.page };
     if (what.pick) body.pick = what.pick; else body.text = what.text;
     busy(true);
+    if (what.pick) done.textContent = "";
     st.textContent = "Sending…";
     fetch(RR.route, {
       method: "POST",
@@ -199,13 +208,16 @@ const barTemplate = `<div id="rigroll-bar-space" style="height:64px"></div>
       return r.text().then(function (t) {
         if (r.ok) {
           st.textContent = "Sent to the Lead";
-          if (!what.pick) box.value = "";
+          if (what.pick) done.textContent = "You picked " + what.pick + ". The Lead has it. You can close this tab. You can still change your pick or send a comment.";
+          else box.value = "";
         } else {
+          done.textContent = "";
           st.textContent = "Not sent: " + (t.trim() || ("the team answered " + r.status));
         }
       });
     }, function () {
-      st.textContent = "Not sent: rig-roll could not be reached. Is the team still running?";
+      done.textContent = "";
+      st.textContent = "This mock has closed. Write to the Lead in the chat, or ask for the page again.";
     }).then(function () { busy(false); });
   }
   function typed() {
@@ -267,6 +279,7 @@ func (f *Factory) mockSayHTTP(w http.ResponseWriter, r *http.Request, dir, port,
 		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		return
 	}
+	f.mockUsed(strings.TrimSpace(in.Pick) != "")
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	io.WriteString(w, "Sent to the Lead.")
 }

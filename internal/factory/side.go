@@ -135,8 +135,9 @@ const noGitWhy = "this folder has no git, so tasks cannot run side by side."
 const noGitNote = "Tasks run one at a time: " + noGitWhy
 
 // slotsRoles are the roles whose copies set how many tasks run at once:
-// those with the implement role that a blueprint stage names. The caller
-// holds f.mu.
+// those with the implement role that a blueprint stage names, or the one
+// other seat that may run more copies than they may (copiesSeat). The
+// caller holds f.mu.
 func (f *Factory) slotsRoles() []*Role {
 	used := map[string]bool{}
 	if f.def.Blueprint != nil {
@@ -150,7 +151,7 @@ func (f *Factory) slotsRoles() []*Role {
 			out = append(out, r)
 		}
 	}
-	return out
+	return f.copiesSeat(out)
 }
 
 // slotsWhy says what sets the number of tasks that run at once, as slots

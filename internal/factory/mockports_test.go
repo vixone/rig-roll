@@ -276,3 +276,34 @@ func TestTheMockPortsSettingIsReadOrRefused(t *testing.T) {
 		}
 	}
 }
+
+// The stop of an unused mock frees its place as design stop does.
+func TestAnUnusedMockInDockerGivesItsPlaceBack(t *testing.T) {
+	oldIdle := mockIdle
+	// Registered first, so it runs after the teams have closed.
+	t.Cleanup(func() { mockIdle = oldIdle })
+	skill := fakeImpeccable(t)
+	os.WriteFile(filepath.Join(skill, "scripts", "impeccable"), []byte(portLauncher), 0o755)
+	_, first := dockerPorts(t)
+	pitest.Use(t)
+	a, _ := dockerTeam(t)
+	mockIdle = 200 * time.Millisecond
+	at := "http://127.0.0.1:" + strconv.Itoa(first) + "/index.html"
+	if out, err := a.Design("lead", "start", "", "", nil); err != nil || !strings.Contains(out, at) {
+		t.Fatalf("the first team: %q %v", out, err)
+	}
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(first))
+		if err == nil {
+			ln.Close()
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("the unused mock kept its port")
+		}
+	}
+	b, _ := dockerTeam(t)
+	if out, err := b.Design("lead", "start", "", "", nil); err != nil || !strings.Contains(out, at) {
+		t.Fatalf("after the idle stop: %q %v", out, err)
+	}
+}
