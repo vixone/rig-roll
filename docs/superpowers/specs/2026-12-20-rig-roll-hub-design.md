@@ -386,7 +386,12 @@ merging lane: a move into merging ends in done there, and the merge step ends
 the run from the lane it is in. When the Lead works a stage itself, as in Solo,
 its lane reads "Waiting on Solo". The table of moves has one row for all work
 lanes. A task whose stage has left the blueprint stays in line, may go
-wherever a work lane may, and stops with a line that names the stage.
+wherever a work lane may, and says once that its stage is no longer in the
+team and what happens next (`gone.go`). When it goes on, it keeps its branch
+and hand-overs and is routed again from the blueprint's start: to the first
+stage, or, when there are several ways, where the Lead chooses, or the owner
+on a card in a team with no Lead. A No the owner gave before still ends it.
+A task at its report or merge needs no stage and goes on as it is.
 Format 4 (`laneupgrade.go`) carried over the three names every team had
 before, planning, building and reviewing; the moves logs keep them, and the
 Flow page and the retro count them for the first stage of that kind. Both

@@ -94,6 +94,9 @@ type Run struct {
 	// See together.go.
 	Together []string `json:"together,omitempty"`
 	Solo     string   `json:"solo,omitempty"`
+	// GoneTold is the stage the task has said is no longer in the team
+	// (gone.go).
+	GoneTold string `json:"goneTold,omitempty"`
 }
 
 // ConflictFix is a merge that was refused for a conflict and sent back to
@@ -183,7 +186,7 @@ func (f *Factory) wakeEngine() {
 // by themselves (line.go).
 func (f *Factory) resumeRuns() {
 	for _, it := range f.line() {
-		if it.Run.Fresh {
+		if it.Run.Fresh && !f.goneStage(it) {
 			if !f.resumeAsking(it) {
 				it.Run.Notes = append(it.Run.Notes, "You were interrupted, continue.")
 			}
@@ -569,6 +572,12 @@ func (f *Factory) step(id string) (bool, error) {
 			Evidence: []string{fmt.Sprintf("Yes lets it spend %s more today, and the run goes on.", usd(f.st.Config.spendLimit())), "No leaves the factory stopped. Members finish the turn they are in; nothing new starts.", "The limit itself is in Factory config."}})
 		f.mu.Unlock()
 		return false, nil
+	}
+	if f.goneStage(it) {
+		f.reseatGone(it)
+		f.saveItem(it)
+		f.mu.Unlock()
+		return true, nil
 	}
 	switch r.Step {
 	case "start", "restart":
@@ -967,9 +976,12 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		f.setBrief(it, reply)
+		st := f.implementStage()
+		if st == nil {
+			route = "normal" // it left the team during the Lead's turn
+		}
 		r.Route = route
 		if route == "small" {
-			st := f.implementStage()
 			f.advance(it, "work", st.Name)
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Started %s. The Lead judged it small, so it goes straight to %s (%s), then rig-roll's check and the merge card.%s", it.ID, f.memberName(st.Worker), st.Name, branchLine(it, f)), At: now()})
 		} else {
@@ -989,17 +1001,17 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return true, nil
 		}
-		if r.Stage == "" {
-			edges = f.def.Blueprint.Root.Start
-		} else {
-			edges = f.stageOf(r.Stage).To
-			from = r.Stage
-		}
 		if r.Declined {
 			f.advance(it, "report", r.Stage)
 			f.saveItem(it)
 			f.mu.Unlock()
 			return true, nil
+		}
+		if r.Stage == "" {
+			edges = f.def.Blueprint.Root.Start
+		} else {
+			edges = f.stageOf(r.Stage).To
+			from = r.Stage
 		}
 		// An answer to a "where next" card.
 		if d := lastKind(it, "route"); d != nil && d.Answer != "" && !d.Used {
@@ -1011,7 +1023,7 @@ func (f *Factory) step(id string) (bool, error) {
 				next = "end"
 			}
 			d.Used = true
-			if !validNext(edges, next) {
+			if d.Answer != "no" && !validNext(edges, next) {
 				f.raise(it, routeCard(from, edges, fmt.Sprintf("%q is not one of the choices.", next)))
 				f.mu.Unlock()
 				return false, nil
@@ -1034,6 +1046,11 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return true, nil
 		}
+		if !f.leadLike() {
+			f.raise(it, routeCard(from, edges, "This team has no Lead to choose."))
+			f.mu.Unlock()
+			return false, nil
+		}
 		prompt := f.routePrompt(it, from, edges)
 		gen := it.Gen
 		if from != "start" {
@@ -1054,6 +1071,9 @@ func (f *Factory) step(id string) (bool, error) {
 		if next == "" {
 			f.raise(it, routeCard(from, edges, "The Lead did not name a next stage."))
 			return false, nil
+		}
+		if next != "end" && f.stageOf(next) == nil {
+			return true, nil // it left the team during the Lead's turn: ask again
 		}
 		text := fmt.Sprintf("The Lead chose: next is %s.", next)
 		if from == "start" && next != "end" {
