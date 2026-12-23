@@ -56,6 +56,16 @@ export default function (pi: any) {
 	});
 
 	pi.registerTool({
+		name: "set_folder",
+		label: "Set the project folder",
+		description: "Put a folder the owner named in the chat into the dialog's Project folder line.",
+		parameters: { type: "object", properties: { folder: str("Full path of the folder, may start with ~") }, required: ["folder"] },
+		async execute(_id: string, p: any) {
+			return text(await call("set_folder", p));
+		},
+	});
+
+	pi.registerTool({
 		name: "propose_factory",
 		label: "Propose a factory",
 		description:
@@ -64,7 +74,7 @@ export default function (pi: any) {
 			type: "object",
 			properties: {
 				name: str("Short name in sentence case"),
-				folder: str("Full path of the project folder, may start with ~"),
+				folder: str("The Project folder line's folder; if it is empty and the owner named none, one you propose. Full path, may start with ~"),
 				template: str("A template id, when a template fits"),
 				description: str("One sentence: what this team is for (custom teams)"),
 				members: { type: "array", items: member, description: "Custom team: the members, exactly one with role foreman" },

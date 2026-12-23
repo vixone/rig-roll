@@ -699,6 +699,38 @@ Stop
 </button>
 </div>
 
+<!-- One Project folder line, above the chat and the plain form. Browse lists folders only, never files; a folder that is not there is made on Launch. -->
+<sc-if value="{{ folderLineOpen }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="nf-folder" style="font-size: 13px; font-weight: 500">Project folder</label>
+<div style="display: flex; gap: 8px">
+<input id="nf-folder" value="{{ newFolder }}" onChange="{{ onFolder }}" placeholder="~/code/my-project" style="flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px">
+<button class="hv" onClick="{{ browseToggle }}" aria-expanded="{{ browsing }}" style="height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Browse</button>
+</div>
+<sc-if value="{{ browsing }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="Folders on this computer" style="display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17">
+<div style="display: flex; align-items: center; gap: 10px">
+<button class="hv" onClick="{{ browseUp }}" disabled="{{ browseTop }}" style="height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Up</button>
+<span style="flex: 1; min-width: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; overflow-wrap: anywhere; color: #C3CCDA">{{ browseAt }}</span>
+</div>
+<div style="display: flex; flex-direction: column; max-height: 220px; overflow: auto; border-top: 1px solid #232C3D; border-bottom: 1px solid #232C3D; padding: 4px 0">
+<sc-for list="{{ browseList }}" as="bf" hint-placeholder-count="0">
+<button class="hv" onClick="{{ bf.open }}" style="flex: 0 0 auto; height: 36px; padding: 0 8px; text-align: left; border: none; border-radius: 6px; background: #0B0F17; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ bf.name }}/</button>
+</sc-for>
+<sc-if value="{{ browseNone }}" hint-placeholder-val="{{ false }}">
+<span style="padding: 6px 8px; font-size: 13px; color: #9AA6BA">There are no folders in this one.</span>
+</sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px">
+<button class="hv" onClick="{{ browseClose }}" style="height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500">Close list</button>
+<button class="pri" onClick="{{ browseUse }}" style="height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600">Use this folder</button>
+</div>
+</div>
+</sc-if>
+<span style="font-size: 12px; line-height: 1.5; color: {{ folderColor }}">{{ folderNote }}</span>
+</div>
+</sc-if>
+
 <sc-if value="{{ nfChatOpen }}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 14px">
 <div style="display: flex; flex-direction: column; gap: 10px; max-height: 240px; overflow: auto">
@@ -738,10 +770,6 @@ Stop
 <label for="np-name" style="font-size: 13px; font-weight: 500">Name</label>
 <input id="np-name" value="{{ newName }}" onChange="{{ onName }}" placeholder="Notes research" style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; background: #0B0F17; border: 1px solid {{ nameBorder }}">
 </div>
-<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 240px">
-<label for="np-folder" style="font-size: 13px; font-weight: 500">Project folder</label>
-<input id="np-folder" value="{{ newFolder }}" onChange="{{ onFolder }}" style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; background: #0B0F17; border: 1px solid #334056; font-family: 'JetBrains Mono', monospace; font-size: 13px">
-</div>
 </div>
 <sc-if value="{{ nameError }}" hint-placeholder-val="{{ false }}">
 <span style="font-size: 13px; color: #FCA5A5">Give the factory a name.</span>
@@ -770,11 +798,6 @@ Stop
 <span style="font-size: 13px; color: #FCA5A5">Give the factory a name.</span>
 </sc-if>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA6BA">{{ newAddress }}</span>
-</div>
-<div style="display: flex; flex-direction: column; gap: 6px">
-<label for="nf-folder" style="font-size: 13px; font-weight: 500">Project folder</label>
-<input id="nf-folder" value="{{ newFolder }}" onChange="{{ onFolder }}" style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: 'JetBrains Mono', monospace; font-size: 13px">
-<span style="font-size: 12px; color: #9AA6BA">The team reads and changes files in this folder.</span>
 </div>
 <div style="display: flex; flex-direction: column; gap: 8px">
 <span style="font-size: 13px; font-weight: 500">Template</span>
@@ -1296,7 +1319,7 @@ view: 'home', fid: 'notes-factory', m: 'lead',
 open: { lead: 'C-3', analyst: 'F-2', builder: 'T-4', reviewer: 'R-1' },
 filter: 'open', answers: {}, otherOpen: false, otherText: '',
 extra: {}, draft: 'And this one jumps too [image-1]', replying: false,
-modal: false, tpl: 'starter', newName: '', newFolder: '~/code/', nameError: false, step: -1,
+modal: false, tpl: 'starter', newName: '', newFolder: '', nfBrowse: '', folderMissing: false, nameError: false, step: -1,
 made: [], mode: 'tasks',
 settings: null, switcher: false, swFid: null,
 names: {}, models: {}, think: {}, prompts: {}, toolsOff: {}, skAdded: {}, sk: null,
@@ -1584,7 +1607,7 @@ if (m) {
 const base = m[0].replace(/\/+$/, '').split('/').pop().replace(/[-_]+/g, ' ');
 next.newFolder = m[0];
 if (!this.state.newName && base) next.newName = base.charAt(0).toUpperCase() + base.slice(1);
-}
+} else if (!this.state.newFolder) next.newFolder = '~/code/my-project';
 this.setState((s) => Object.assign({ nfChat: s.nfChat.concat([{ k: 'agent', text: say + ' Check the name and folder below, then launch it, or tell me what to change.' }]) }, next));
 }, 1000);
 }
@@ -1592,14 +1615,31 @@ this.setState((s) => Object.assign({ nfChat: s.nfChat.concat([{ k: 'agent', text
 launch() {
 const name = this.state.newName.trim();
 if (!name) { this.setState({ nameError: true }); return; }
-this.setState({ step: 0, nameError: false });
+if (!this.state.newFolder.trim()) { this.setState({ folderMissing: true }); return; }
+this.setState({ step: 0, nameError: false, nfBrowse: '' });
 this.later(() => this.setState({ step: 1 }), 700);
 this.later(() => this.setState({ step: 2 }), 1400);
 this.later(() => {
 const id = this.slug(name) || 'factory';
-const f = { id, name, folder: this.state.newFolder.trim() || '~/code/' + id, tpl: this.state.tpl, fresh: true };
-this.setState((st) => ({ made: st.made.filter((x) => x.id !== id).concat([f]), modal: false, step: -1, view: 'factory', fid: id, m: 'lead', filter: 'open', newName: '', newFolder: '~/code/' }));
+const f = { id, name, folder: this.state.newFolder.trim(), tpl: this.state.tpl, fresh: true };
+this.setState((st) => ({ made: st.made.filter((x) => x.id !== id).concat([f]), modal: false, step: -1, view: 'factory', fid: id, m: 'lead', filter: 'open', newName: '', newFolder: '', nfBrowse: '', folderMissing: false }));
 }, 2200);
+}
+
+// The folder line: a few folders stand in for this computer's.
+folderVals(st) {
+const tree = { '~': ['code', 'documents'], '~/code': ['my-team', 'notes-research', 'web'], '~/documents': [], '~/code/my-team': [], '~/code/notes-research': [], '~/code/web': [] };
+const path = st.newFolder.trim().replace(/(.)\/+$/, '$1'), at = st.nfBrowse, list = tree[at] || [];
+const go = (p) => () => this.setState({ nfBrowse: p });
+const isNew = !!path && !tree[path];
+return {
+folderLineOpen: st.step < 0, browsing: !!at, browseAt: at, browseTop: at === '~',
+browseList: list.map((name) => ({ name, open: go(at + '/' + name) })), browseNone: !!at && !list.length,
+browseToggle: go(at ? '' : tree[path] ? path : '~'), browseUp: go(at.replace(/\/[^/]*$/, '')), browseClose: go(''),
+browseUse: () => this.setState({ newFolder: at, nfBrowse: '', folderMissing: false }),
+folderColor: st.folderMissing ? '#FCA5A5' : isNew ? '#F5D28A' : '#9AA6BA',
+folderNote: st.folderMissing ? 'Name the project folder at the top, or press Browse to pick one.' : isNew ? 'This folder does not exist yet. It is made when you launch, as a git repository of its own.' : 'The team reads and changes files in this folder. In a git repository it works on its own branches in a worktree.' + (st.nfMode === 'chat' ? ' Leave it empty and the builder proposes one.' : '')
+};
 }
 
 renderVals() {
@@ -1799,6 +1839,7 @@ if (ev.key === 'Escape') {
 if (st.lkFrom || st.lkTag || st.lkPop) { ev.preventDefault(); this.setState({ lkFrom: null, lkTag: null, lkPop: null }); }
 else if (st.sk) { ev.preventDefault(); this.setState({ sk: null }); }
 else if (st.moreOpen) { ev.preventDefault(); this.setState({ moreOpen: false }); }
+else if (st.modal && st.nfBrowse) { ev.preventDefault(); this.setState({ nfBrowse: '' }); }
 else if (st.settings || st.switcher || (st.modal && st.step < 0)) { ev.preventDefault(); this.setState({ settings: null, switcher: false, modal: false }); }
 else if (typing) ev.target.blur();
 return;
@@ -1809,7 +1850,7 @@ if (st.view === 'home') {
 const hk = ev.key.toLowerCase();
 const cards = this.homeCards || [];
 let hhit = true;
-if (hk === 'n') this.setState({ modal: true, step: -1, nameError: false, nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, newName: '', newFolder: '~/code/' });
+if (hk === 'n') this.setState({ modal: true, step: -1, nameError: false, nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, newName: '', newFolder: '', nfBrowse: '', folderMissing: false });
 else if (hk === '/') { const el = document.getElementById('home-find'); if (el) el.focus(); }
 else if (hk >= '1' && hk <= '9' && cards[Number(hk) - 1]) this.setState({ view: 'factory', fid: cards[Number(hk) - 1], m: 'lead', filter: 'open', otherOpen: false, draft: '' });
 else hhit = false;
@@ -1932,7 +1973,7 @@ bdConfirm: () => {
 if (!bdP) return;
 this.setState((s) => ({ bd: null, links: s.links.filter((x) => !(x.from === bdP.from && x.to === bdP.to)).concat([{ from: bdP.from, to: bdP.to, ask: true, when: bdP.when, why: bdP.why }]) }));
 },
-openModal: () => this.setState({ modal: true, step: -1, nameError: false, nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, newName: '', newFolder: '~/code/' }),
+openModal: () => this.setState({ modal: true, step: -1, nameError: false, nfMode: 'chat', nfChat: [], nfDraft: '', nfProposal: null, nfThinking: false, newName: '', newFolder: '', nfBrowse: '', folderMissing: false }),
 nfChatOpen: st.step < 0 && st.nfMode === 'chat',
 nfFeed: st.nfChat.map((x) => ({ isAgent: x.k === 'agent', isYou: x.k === 'you', text: x.text })),
 nfThinking: st.nfThinking, nfDraft: st.nfDraft,
@@ -2138,10 +2179,11 @@ onPickFiles: (ev) => { this.addFiles(ev.target.files); ev.target.value = ''; },
 
 modal: st.modal, formOpen: st.step < 0 && st.nfMode === 'form', launching: st.step >= 0,
 newName: st.newName, newFolder: st.newFolder, nameError: st.nameError,
+...this.folderVals(st),
 nameBorder: st.nameError ? '#F87171' : '#334056',
 newAddress: '127.0.0.1:4600/f/' + (slug || 'your-factory'),
 onName: (ev) => this.setState({ newName: ev.target.value, nameError: false }),
-onFolder: (ev) => this.setState({ newFolder: ev.target.value }),
+onFolder: (ev) => this.setState({ newFolder: ev.target.value, folderMissing: false }),
 tplChoices: T.filter((t) => !t.hidden).map((t) => ({
 name: t.name, roleLine: t.roles.join(' · '), active: st.tpl === t.id,
 border: st.tpl === t.id ? '#7DB7FF' : '#334056',
