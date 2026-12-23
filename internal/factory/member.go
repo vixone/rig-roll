@@ -320,11 +320,11 @@ func (m *Member) start() error {
 		args = append(args, f.opt.ExtraArgs(m.Copy)...)
 	}
 	env := f.memberEnv(m)
-	raw, err := openMonthFile(agents, m.Copy, ".jsonl")
+	raw, err := openDayFile(agents, m.Copy, ".jsonl")
 	if err != nil {
 		return err
 	}
-	errLog, err := openMonthFile(agents, m.Copy, ".stderr.log")
+	errLog, err := openDayFile(agents, m.Copy, ".stderr.log")
 	if err != nil {
 		raw.Close()
 		return err

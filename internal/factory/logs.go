@@ -17,22 +17,28 @@ import (
 	"rigroll/internal/store"
 )
 
-// The logs under .rig-roll/logs/, one file per month (UTC), so an old month
-// can be read or removed as one file (task-architecture design §3.4, I19):
+// The logs under .rig-roll/logs/, one file per month or per day (UTC), so an
+// old one can be read or removed as one file (task-architecture design §3.4,
+// I19):
 //
 //	logs/moves-2026-12.jsonl                   every move of a task
 //	logs/agents/builder.events-2026-12.jsonl   the page's events of a role
-//	logs/agents/builder-1-2026-12.jsonl        a copy's raw Pi output
-//	logs/agents/builder-1-2026-12.stderr.log   and what it wrote on stderr
+//	logs/agents/builder-1-2026-12-23.jsonl        a copy's raw Pi output
+//	logs/agents/builder-1-2026-12-23.stderr.log   and what it wrote on stderr
 //
-// A file the upgrade could not put there because the month had one already
-// gets a number: builder-1-2026-12.2.jsonl.
+// Raw output from before it was kept by day is in month files,
+// builder-1-2026-12.jsonl. A file the upgrade could not put there because the
+// month had one already gets a number: builder-1-2026-12.2.jsonl.
 
-const monthLayout = "2006-01"
+const (
+	monthLayout = "2006-01"
+	dayLayout   = "2006-01-02"
+)
 
 var (
 	monthRE    = regexp.MustCompile(`^\d{4}-\d{2}$`)
-	monthLogRE = regexp.MustCompile(`-\d{4}-\d{2}(\.\d+)?(\.jsonl|\.stderr\.log)$`)
+	monthLogRE = regexp.MustCompile(`-\d{4}-\d{2}(-\d{2})?(\.\d+)?(\.jsonl|\.stderr\.log)$`)
+	logDateRE  = regexp.MustCompile(`-\d{4}-\d{2}(-\d{2})?$`)
 )
 
 // monthOf is the month of a saved time; of now when it has none.
@@ -114,53 +120,50 @@ func tailEvents(dir, role string, n int) [][]byte {
 }
 
 // logSeat is the role or copy an agents' log belongs to: builder-1 for
-// builder-1-2026-12.jsonl, builder for builder.events-2026-12.jsonl.
+// builder-1-2026-12-23.jsonl, builder for builder.events-2026-12.jsonl.
 func logSeat(file string) string {
 	base, _, _ := strings.Cut(file, ".")
-	if i := len(base) - len("-"+monthLayout); i > 0 && base[i] == '-' && monthRE.MatchString(base[i+1:]) {
-		return base[:i]
-	}
-	return base
+	return logDateRE.ReplaceAllString(base, "")
 }
 
-// monthFile is a log that goes on in a new file when the month changes.
-type monthFile struct {
-	dir, name, ext string // <dir>/<name>-<month><ext>
+// dayFile is a log that goes on in a new file when the day changes.
+type dayFile struct {
+	dir, name, ext string // <dir>/<name>-<day><ext>
 	now            func() time.Time
 
 	mu     sync.Mutex
-	month  string
+	day    string
 	f      *os.File
 	closed bool
 }
 
-func openMonthFile(dir, name, ext string) (*monthFile, error) {
-	w := &monthFile{dir: dir, name: name, ext: ext, now: time.Now}
+func openDayFile(dir, name, ext string) (*dayFile, error) {
+	w := &dayFile{dir: dir, name: name, ext: ext, now: time.Now}
 	if err := w.turn(); err != nil {
 		return nil, err
 	}
 	return w, nil
 }
 
-// turn opens the file of the month it is now.
-func (w *monthFile) turn() error {
-	month := w.now().UTC().Format(monthLayout)
-	if w.f != nil && month == w.month {
+// turn opens the file of the day it is now.
+func (w *dayFile) turn() error {
+	day := w.now().UTC().Format(dayLayout)
+	if w.f != nil && day == w.day {
 		return nil
 	}
-	f, err := os.OpenFile(filepath.Join(w.dir, w.name+"-"+month+w.ext), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(filepath.Join(w.dir, w.name+"-"+day+w.ext), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
 	}
 	if w.f != nil {
 		w.f.Close()
 	}
-	w.f, w.month = f, month
+	w.f, w.day = f, day
 	return nil
 }
 
 // Write appends one whole record.
-func (w *monthFile) Write(b []byte) (int, error) {
+func (w *dayFile) Write(b []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.closed {
@@ -170,7 +173,7 @@ func (w *monthFile) Write(b []byte) (int, error) {
 	return w.f.Write(b)
 }
 
-func (w *monthFile) Close() error {
+func (w *dayFile) Close() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.closed = true
@@ -284,7 +287,7 @@ func freeMonthName(dir, file string, at time.Time, taken map[string]bool) (strin
 	}
 }
 
-// hasMonth says whether an agents' log has its month in its name.
+// hasMonth says whether an agents' log has its month, or day, in its name.
 func hasMonth(file string) bool { return monthLogRE.MatchString(file) }
 
 // moveAgentLogs moves the logs of format 1 from agents/ to logs/agents/,
