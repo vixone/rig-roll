@@ -11,7 +11,7 @@ import (
 // A task's worktree: every task works in a folder of its own
 // (<project>/.rig-roll/tasks/<id>) on a branch of its own. The worktree is
 // made from the branch the owner's checkout is on and removed when the task
-// ends; its branch is always kept.
+// ends; its branch stays until the tidy-up (factory/tidy.go) finds it merged.
 
 // IsTask reports whether dir is a worktree of the repository at project.
 func IsTask(project, dir string) bool {
@@ -106,6 +106,9 @@ func RemoveTask(project, dir, message string) error {
 	}
 	if message == "" {
 		message = "rig-roll: save changes left in the task's worktree"
+	}
+	if err := keepLoose(dir); err != nil {
+		return fmt.Errorf("could not save what was left in the worktree, so rig-roll kept it: %w", err)
 	}
 	if _, err := CommitAll(dir, message); err != nil {
 		return fmt.Errorf("could not save what was left in the worktree, so rig-roll kept it: %w", err)

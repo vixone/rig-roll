@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/worktree"
 )
 
 // cwdOf is the folder the fake Pi of a session last started in.
@@ -92,7 +93,10 @@ func TestATaskGetsItsOwnWorktreeAndLosesItOnMerge(t *testing.T) {
 	}
 	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
 	gone(t, task)
-	git(t, dir, "rev-parse", "--verify", c.Branch)
+	waitFor(t, "the merged branch to go", func() bool { return !worktree.BranchExists(dir, c.Branch) })
+	if diff, err := f.ItemDiff("T-1"); err != nil || len(diff) != 1 || diff[0].Path != "new.txt" {
+		t.Fatalf("the changes of a merged task: %+v %v", diff, err)
+	}
 	if _, err := os.Stat(filepath.Join(dir, "new.txt")); err != nil {
 		t.Fatal("not merged")
 	}
@@ -274,8 +278,7 @@ func TestAFailedRemovalIsToldAndDoesNotBlock(t *testing.T) {
 	f.Close()
 	git(t, dir, "worktree", "unlock", task)
 	open(t, dir)
-	gone(t, task)
-	git(t, dir, "rev-parse", "--verify", c.Branch)
+	waitFor(t, "the folder and the merged branch to go", func() bool { return !exists(task) && !worktree.BranchExists(dir, c.Branch) })
 }
 
 // A member restarted in another task's folder goes back to that task's

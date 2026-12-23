@@ -283,6 +283,7 @@ func (f *Factory) drive(id string) {
 		f.mu.Lock()
 		f.dropActive(id)
 		f.releaseTask(id)
+		f.tidyTask(id) // stopped while it ran, or done: its folder and branch
 		// The task's lane says whether it is still in line: one that waits
 		// for a rebuild, or that the owner answered while its run was
 		// stopping, is taken on again.

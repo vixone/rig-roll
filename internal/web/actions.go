@@ -551,6 +551,23 @@ func init() {
 			Say: "undo the last update of the team's definition", Undo: "update the team's definition again",
 			run: func(c *actCtx) (string, error) { return c.f.DefinitionUndo() },
 			did: func(c *actCtx) string { return "undid the last update of the team's definition" }},
+		{Name: "team.tidy_preview", Tool: "team_settings", Verb: "tidy_preview", Read: true, Say: "show what the next tidy-up removes and keeps",
+			run: func(c *actCtx) (string, error) {
+				p, err := c.f.TidyPlan()
+				if err != nil {
+					return "", err
+				}
+				return tidyPreviewText(p), nil
+			}},
+		{Name: "team.tidy", Tool: "team_settings", Verb: "tidy", Route: "POST /api/f/{id}/tidy", Say: "tidy up now: remove what ended tasks left behind",
+			run: func(c *actCtx) (string, error) {
+				lines, err := c.f.TidyNow()
+				if err != nil {
+					return "", err
+				}
+				return tidyDoneText(lines), nil
+			},
+			did: func(c *actCtx) string { return "tidied up what ended tasks left behind" }},
 		{Name: "team.delete", Tool: "team_settings", Verb: "delete_team", Route: "DELETE /api/f/{id}",
 			Say: "remove the whole team from rig-roll (its files stay)", Ask: "It ends the team, the Lead included.",
 			run: func(c *actCtx) (string, error) {
