@@ -127,6 +127,10 @@ func (f *Factory) memberEnv(m *Member) []string {
 		// The copy's own name: its tools act as that copy, of its role.
 		env = append(env, f.opt.Env(m.Copy)...)
 	}
+	if m.Name == f.def.Foreman {
+		// The extension registers the Lead's own tools for the Lead alone.
+		env = append(env, "RIGROLL_LEAD=1")
+	}
 	if f.rebuilds(m) {
 		env = append(env, "RIGROLL_CAN_REBUILD=1")
 	}
