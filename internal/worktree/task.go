@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // A task's worktree: every task works in a folder of its own
@@ -57,10 +58,16 @@ func AddTask(project, dir, branch, base string) error {
 		}
 		return nil
 	}
-	if _, err := Head(project, base); err != nil {
-		return fmt.Errorf("could not find %q to start branch %s from", base, branch)
+	// A base that starts with a dash would be read as an option.
+	err = errors.New("not a commit")
+	if !strings.HasPrefix(base, "-") {
+		_, err = git(project, "worktree", "add", "--no-track", "-b", branch, "--", dir, base)
 	}
-	if _, err := git(project, "worktree", "add", "--no-track", "-b", branch, dir, base); err != nil {
+	if err != nil {
+		// Whether the base is there is asked only now: nearly always it is.
+		if _, missing := Head(project, base); missing != nil {
+			return fmt.Errorf("could not find %q to start branch %s from", base, branch)
+		}
 		return fmt.Errorf("could not make the task's worktree at %s with a new branch %s: %w", dir, branch, err)
 	}
 	return nil
