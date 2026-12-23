@@ -24,7 +24,7 @@ import (
 // LogEntry is one entry of the decisions log.
 type LogEntry struct {
 	ID       string `json:"id"`
-	Kind     string `json:"kind"` // decision | finding
+	Kind     string `json:"kind"` // decision | finding | retro (rig-roll's own, retro.go)
 	At       string `json:"at"`   // RFC 3339, UTC
 	Title    string `json:"title"`
 	Why      string `json:"why,omitempty"`
@@ -42,12 +42,14 @@ type LogIn struct {
 	Kind, Title, Why, Task, Replaces string
 	// Set only by the import.
 	At, Source string
+	// retro lets rig-roll itself write an entry of kind retro.
+	retro bool
 }
 
 // LogQuery is a search of the log.
 type LogQuery struct {
 	Words string // all must match, any case, in id, title, why and task
-	Kind  string // decision | finding | "" for both
+	Kind  string // decision | finding | retro | "" for all
 	Task  string
 	ID    string // one entry
 	Limit int    // 0: all
@@ -130,7 +132,7 @@ func logNum(id string) int {
 // logClean checks an add and gives it back tidied.
 func logClean(in LogIn, entries []LogEntry) (LogIn, error) {
 	in.Kind = strings.ToLower(strings.TrimSpace(in.Kind))
-	if in.Kind != "decision" && in.Kind != "finding" {
+	if in.Kind != "decision" && in.Kind != "finding" && !(in.retro && in.Kind == "retro") {
 		return in, errors.New("The kind is decision or finding.")
 	}
 	in.Title = strings.TrimSpace(in.Title)
@@ -169,7 +171,7 @@ func logClean(in LogIn, entries []LogEntry) (LogIn, error) {
 	return in, nil
 }
 
-// LogAdd adds an entry for by (a member, "owner" or "import") and gives it
+// LogAdd adds an entry for by (a member, "owner", "rig-roll" or "import") and gives it
 // back. Who may add is checked by the callers (LogAddTool, the page).
 func (f *Factory) LogAdd(by string, in LogIn) (LogEntry, error) {
 	f.logMu.Lock()
