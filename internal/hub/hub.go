@@ -388,6 +388,9 @@ type CreateRequest struct {
 	// WithoutHooks is the owner's word that SpecDir may be imported without
 	// its hooks, which rig-roll does not run.
 	WithoutHooks bool `json:"withoutHooks,omitempty"`
+	// FitCap raises the new team's cap to what its members' highest numbers
+	// need, as the builder's card says. The page's form cannot set it.
+	FitCap bool `json:"-"`
 }
 
 // HooksError stops an import of a folder with hooks. The same request with
@@ -527,6 +530,11 @@ func (h *Hub) Create(req CreateRequest) (_ *Created, failed error) {
 		}
 		h.notify()
 		return out, fmt.Errorf("The factory was registered, but it cannot start: %w", err)
+	}
+	if req.FitCap {
+		if note := fitCap(f); note != "" {
+			out.Notes = append(out.Notes, note)
+		}
 	}
 	if f.Config().Auto {
 		out.Notes = append(out.Notes, "Auto mode is on, as the team's folder says: the team goes on without asking, except when really blocked. Switch it off with the Auto button on the team's page or in Factory config.")
