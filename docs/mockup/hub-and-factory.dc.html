@@ -368,9 +368,10 @@ Models
 <div style="flex: 1; overflow: auto; padding: 0 8px 12px; display: flex; flex-direction: column; gap: 4px">
 <sc-for list="{{ items }}" as="it" hint-placeholder-count="3">
 <button class="hv" onClick="{{ it.pick }}" aria-pressed="{{ it.active }}" style="display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid {{ it.border }}; background: {{ it.bg }}">
-<span style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA">{{ it.id }}</span>
-<span style="font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: {{ it.stateColor }}; background: {{ it.stateBg }}">{{ it.stateLabel }}</span>
+<span style="display: flex; align-items: center; gap: 8px">
+<span style="flex: none; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA6BA">{{ it.id }}</span>
+<!-- The tag (T-174): who works on an open task now. A long one is cut with … and the id stays. -->
+<span title="{{ it.stateLabel }}" style="margin-left: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: {{ it.stateColor }}; background: {{ it.stateBg }}">{{ it.stateLabel }}</span>
 </span>
 <span style="font-weight: 500">{{ it.title }}</span>
 <span style="font-size: 12px; color: #9AA6BA">{{ it.summary }}</span>
@@ -1352,7 +1353,9 @@ decision: { question: 'Start building tags?', evidence: ['No change to how notes
 { id: 'C-5', title: 'A skill for Builder', state: 'waiting', summary: 'The Lead proposes a skill.',
 blocks: [{ who: 'You', text: 'Find Builder something that keeps its changes small.' }],
 decision: { skill: true, question: 'The Lead asks: give Builder the skill ponytail?', evidence: ['From github.com/dietrichgebert/ponytail/skills/ponytail at commit c01848810e99. Licence: MIT (the repository\'s LICENSE).', 'It costs about 172 tokens on every turn, and about 874 more when it is read. Files: 1.'] } },
-{ id: 'C-2', title: 'Search is slow on large vaults', state: 'open', summary: 'Builder is on T-4.',
+{ id: 'C-6', title: 'Export a note as PDF', state: 'open', work: 'Checking · 2 min', summary: 'rig-roll is checking the work before the review.',
+blocks: [{ who: 'You', text: 'I want to send a note as a PDF.' }] },
+{ id: 'C-2', title: 'Search is slow on large vaults', state: 'open', work: 'Builder · build', summary: 'Builder is on T-4.',
 blocks: [
 { who: 'You', text: 'Search takes seconds once I have a few thousand notes.', criteria: [{ text: 'A search over 4,000 notes answers within 200 ms' }, { text: 'A note saved a moment ago is found' }] },
 { who: 'Lead', role: 'lead', text: 'Analyst found the cause (F-2): every key press scans every file. Two fixes are agreed. Wait for a pause in typing before searching (T-3, done, in review as R-1), and keep an index that updates when a note is saved (T-4, in progress).' }
@@ -1626,7 +1629,8 @@ const shown = raw.filter(holds).sort((a, b) => (b.state === 'waiting') - (a.stat
 const composing = st.composing && m === 'lead';
 const openId = composing ? null : st.open[m];
 const cur0 = raw.find((it) => it.id === openId) || null;
-const deco = (it) => Object.assign({}, it, { stateLabel: SL[it.state][0], stateColor: SL[it.state][1], stateBg: SL[it.state][2] });
+// An open task somebody works on says who (T-174): "Checking" and then "Checking · 2 min", "Builder · build", "Builder-2 · build", "Lead" or "Merging". What it waits for comes first.
+const deco = (it) => Object.assign({}, it, { stateLabel: it.state === 'open' && it.work ? it.work : SL[it.state][0], stateColor: SL[it.state][1], stateBg: SL[it.state][2] });
 const items = shown.map((it) => Object.assign(deco(it), {
 active: it.id === openId,
 border: it.id === openId ? role.color : 'transparent',

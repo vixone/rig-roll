@@ -533,17 +533,32 @@ const SL = { open: ['Open', '#7DB7FF', 'rgba(125,183,255,.14)'], waiting: ['Wait
 // mode waits on the Lead, not on you.
 // A finished task says how it ended: only a merged one reads Merged, in
 // grey; one that ended with nothing merged reads so in amber. An open task
-// that nothing will run reads Not in line.
+// that nothing will run reads Not in line. An open task that somebody
+// works on says who (it.atWork, from the server).
 const ENDED = { merged: 'Merged', refused: 'Not merged', 'not-merged': 'Not merged', 'nothing-built': 'Nothing built', stopped: 'Stopped', closed: 'Closed' };
 function slOf(it) {
   const open = (it.decisions || []).filter((x) => !x.answer && !x.withdrawn);
   const onLead = open.length > 0 && open.every((x) => x.to === 'lead');
+  const at = it.atWork, busy = () => [workTag(at)].concat(SL.open.slice(1));
+  if (at && at.over && it.state === 'waiting') return busy(); // a check run again by hand
   if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on the Lead', '#7DB7FF', 'rgba(125,183,255,.14)'];
   if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' ? [ENDED[it.ended], '#9AA6BA', 'rgba(154,166,186,.14)'] : [ENDED[it.ended], '#FBBF24', 'rgba(251,191,36,.14)'];
   if (it.phase === 'backlog' || (it.lane === 'backlog' && it.state === 'open')) return ['Backlog', '#9AA6BA', 'rgba(154,166,186,.14)'];
   if (it.state !== 'done' && it.stuck) return ['Not in line', '#FBBF24', 'rgba(251,191,36,.14)'];
+  if (at && it.state === 'open') return busy();
   return SL[it.state] || SL.open;
 }
+// workTag names who is at work: rig-roll's check with its minutes or its
+// merge, the copy and its stage, or the Lead.
+function workTag(a) {
+  if (a.kind === 'merge') return 'Merging';
+  if (a.kind !== 'check') return a.stage ? a.name + ' · ' + a.stage : a.name;
+  const min = Math.floor((Date.now() - Date.parse(a.since)) / 60000);
+  return min >= 1 ? 'Checking · ' + min + ' min' : 'Checking';
+}
+// A check's minutes go up on the open page.
+function tickChecks() { if (S.view === 'factory' && ((S.fac && S.fac.items) || []).some((it) => it.atWork && it.atWork.since)) render(); }
+setInterval(tickChecks, 10000);
 const STATUS = { waiting: ['Waiting on you', '#FBBF24', 'rgba(251,191,36,.12)'], working: ['Working', '#4ADE80', 'rgba(74,222,128,.12)'], idle: ['Idle', '#9AA6BA', 'rgba(154,166,186,.12)'] };
 
 // ---------- talking to the server ----------
@@ -1904,7 +1919,8 @@ function shownItems() {
 // lineOrder puts what waits on the owner first, then the tasks waiting in
 // line, in the order they start; the rest keep their order, newest first.
 function lineOrder(items) {
-  const you = (it) => slOf(it)[0] === 'Waiting on you';
+  // Who is at work moves no task: a check on its card keeps it on top.
+  const you = (it) => slOf(Object.assign({}, it, { atWork: null }))[0] === 'Waiting on you';
   const rest = items.filter((it) => !you(it));
   const q = rest.filter((it) => it.queue > 0).sort((a, b) => a.queue - b.queue);
   return items.filter(you).concat(q, rest.filter((it) => !(it.queue > 0)));
@@ -2359,16 +2375,15 @@ function listPane(mem, lk) {
   const row = (it) => {
     const on = it.id === openId, sl = slOf(it);
     return h('button', { class: 'hv', onclick: () => pickItem(it.id), 'aria-pressed': String(on), 'data-item': it.id, style: 'display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? lk.color : 'transparent') + '; background: ' + (on ? '#161D2B' : 'transparent') },
-      h('span', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px' },
-        h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' },
-          h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA' }, it.id),
-          lineTag(it) ? h('span', { class: 'line-tag', style: 'font-size: 11px; color: #C3CCDA; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056' }, lineTag(it)) : null),
-        h('span', { style: 'font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0])),
+      h('span', { style: 'display: flex; align-items: center; gap: 8px' },
+        h('span', { class: 'mono', style: 'flex: none; font-size: 11px; color: #9AA6BA' }, it.id),
+        lineTag(it) ? h('span', { class: 'line-tag ellip', title: lineTag(it), style: 'min-width: 0; font-size: 11px; color: #C3CCDA; padding: 1px 6px; border-radius: 4px; border: 1px solid #334056' }, lineTag(it)) : null,
+        h('span', { class: 'work-tag ellip', title: sl[0], style: 'margin-left: auto; min-width: 0; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0])),
       h('span', { class: 'item-title', style: 'font-weight: 500; overflow-wrap: anywhere' }, it.title),
       h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, it.summary),
       it.leadWait ? h('span', { class: 'lead-wait', style: 'font-size: 12px; color: #7DB7FF; overflow-wrap: anywhere' }, it.leadWait) : null);
   };
-  return h('aside', { class: 'pane', style: 'flex: 0 0 320px; max-width: 320px; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D; background: #0E131D' },
+  return h('aside', { class: 'pane', style: 'flex: 0 0 320px; max-width: 320px; min-width: 0; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D; background: #0E131D' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 10px' },
       h('div', { style: 'display: flex; align-items: baseline; justify-content: space-between' },
         h('h2', { style: 'margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: ' + lk.color }, lk.list),
@@ -2400,7 +2415,9 @@ function centrePane(mem, lk) {
         openId ? null : h('p', { style: 'margin: 0; color: #9AA6BA' }, lead ? 'A task is one thing you ask the team to do. Say what you want in the box below. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.')),
       !openId && lead ? replyBox() : null);
   }
-  const sl = slOf(it);
+  // The list's line, so both name the same one at work.
+  const line = ((S.fac && S.fac.items) || []).find((x) => x.id === openId);
+  const sl = slOf(line || it);
   const isConv = it.kind === 'conversation';
   const people = []; (it.blocks || []).forEach((b) => { if (b.who !== 'you' && b.who !== 'rig-roll' && people.indexOf(b.who) < 0) people.push(b.who); });
   if (isConv && people.indexOf(it.member) < 0) people.unshift(it.member);
@@ -2424,7 +2441,7 @@ function centrePane(mem, lk) {
           h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
             h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
               h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, it.id),
-              h('span', { style: 'font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0]),
+              h('span', { class: 'work-tag ellip', title: sl[0], style: 'max-width: 100%; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0]),
               people.map((p) => { const m = members().find((x) => x.name === p); const l = m ? memberLook(m) : { color: '#9AA6BA', tint: 'transparent' }; return h('span', { class: 'mono', style: 'font-size: 11px; padding: 2px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, nameOf(p)); }),
               it.parent ? h('button', { class: 'hv', onclick: () => { const lead = members().find((x) => x.lead); if (lead) { S.m = lead.name; pickItem(it.parent); } }, style: 'height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, 'Part of ' + it.parent) : null,
               h('div', { style: 'flex: 1' }),

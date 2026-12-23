@@ -483,6 +483,22 @@ pill stays if it holds that task, else the list goes to Open. A member's tab ope
 the first task in Open, or with none the newest one; if Open is then empty,
 the list says "Nothing open" and names All.
 
+**A task's tag (T-174; `internal/factory/atwork.go`).** The tag of an open
+task, in the list and at the top of the open task, says who works on it now:
+"Checking", then "Checking · 2 min", while rig-roll runs its check (before the
+review, before the merge card, or run again; counted from when that check's
+command began, and going up on the open page); the copy and its stage
+("Builder · build", "Builder-2 · build" when the seat runs several copies)
+while a member works; "Lead" during a turn of the Lead; "Merging" during the
+merge. With nobody at work it reads Open, next to the small tag that says what
+it waits for. Waiting on you, Waiting on the Lead, Not in line, Backlog and how
+a finished task ended come first. One case goes before the waiting tags: a
+check run again while the merge card is the task's only open card reads
+Checking; the task keeps its place in the list and its pill. The server says
+who is at work (`ItemSummary.atWork`), the page only draws it, and the Board's
+card names the same one (rig-roll for a check or a merge). A long tag is cut
+with … and the task's id stays on the row.
+
 **An idle team takes from the Backlog (T-164;
 `internal/factory/backlogturn.go`).** In auto mode the team never stands idle
 while the Backlog holds work the Lead has not judged.
@@ -1922,7 +1938,7 @@ seen as a picture by the member who made it and by one other member before
 the merge card:
 
 1. **The member sees its screenshot.** The `browser` tool's answer to a
-   screenshot carries the PNG as an image block (Pi tools may return
+   screenshot asked for alone carries the PNG as an image block (Pi tools may return
    `{type: "image", data, mimeType}`), so the model sees it in the same turn.
    A file over 3.5 MB, or one that cannot be read, comes back as a line
    telling the member to open it with read.
@@ -1951,6 +1967,21 @@ the merge card:
    never small, so a Reviewer always sees it. The end report (rig-roll's own
    and the Lead's) lists the task's screenshots by path. The Lead has no
    browser (`redef.go` says why); it opens the pictures with read.
+
+**One call, several steps (T-176).** The action `steps` takes a list of the
+tool's other calls, at most 30, and runs them in order, each with the checks
+of a call of its own (the test hub's page only, the limits on eval, plain
+file names); a `steps` inside it is refused. The answer is one line per step,
+with what eval, snapshot and console gave back (about 60,000 bytes in all) and the
+path of each screenshot, but no pictures: the member opens those it wants
+with read. A step that fails ends the run; the answer names it, the error and
+the steps not run, and what was done before stays. A run has 4 minutes.
+Every screenshot, alone or in steps, first waits until the page's content
+has been quiet for 250 ms (3 s at most) and two frames are drawn. One
+member's browser calls run one after another: the tool is
+`executionMode: "sequential"`, so calls sent in one block run in the order
+sent, and the hub locks each copy's browser. The tool's description asks for
+`steps` for a set of screenshots, with an example.
 
 The Builder's Pi loads the hub's own `rigroll-tools.ts`, so a change to the
 tools takes effect only after the hub is rebuilt and members restart.

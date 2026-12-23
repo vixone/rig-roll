@@ -57,6 +57,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		// The extra tools: testhub, browser, git_view and design.
 		Action, URL, Target, Key, Name, Code, Commit string
 		Width, Height                                int
+		Steps                                        []testhub.Call
 		// task_move by lane (lanes.go): the lane, the lane the Lead saw it
 		// in, the stage, the task it needs, and sure.
 		Lane, Seen, Stage, Need string
@@ -117,7 +118,7 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "testhub":
 		out, err = f.TestHub(copyName, in.Action)
 	case "browser":
-		out, err = f.Browser(copyName, testhub.Call{Action: in.Action, URL: in.URL, Target: in.Target, Text: in.Text, Key: in.Key, Name: in.Name, Code: in.Code, Width: in.Width, Height: in.Height, Full: in.Full})
+		out, err = f.Browser(copyName, testhub.Call{Action: in.Action, URL: in.URL, Target: in.Target, Text: in.Text, Key: in.Key, Name: in.Name, Code: in.Code, Width: in.Width, Height: in.Height, Full: in.Full, Steps: in.Steps})
 	case "git_view":
 		out, err = f.GitView(copyName, in.Action, in.Path, in.Commit)
 	case "design":
