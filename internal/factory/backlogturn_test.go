@@ -345,6 +345,9 @@ func TestTheBacklogMayChangeDuringTheTurn(t *testing.T) {
 	if keptWhy(t, f, own) != "asked the owner" {
 		t.Fatal("the reason is gone")
 	}
+	if s := item(t, f, own).Summary; s != "Kept in the Backlog: asked the owner" {
+		t.Fatalf("its line in the list after the answer: %q", s)
+	}
 	for _, card := range f.Board().Tasks {
 		if card.ID == own && card.Why != "Kept in the Backlog: asked the owner" {
 			t.Fatalf("card %+v", card)

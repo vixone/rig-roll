@@ -1070,6 +1070,9 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		// A link card waits on a task that may be done: it keeps its state.
 		f.setState(it, "open")
 		it.Summary = summary + said
+		if it.Kept != nil {
+			it.Summary = keptPrefix + it.Kept.Why // it stays there, answered or not
+		}
 	}
 	var deliver func()
 	switch d.Kind {
