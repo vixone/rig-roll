@@ -130,7 +130,7 @@ func TestAskOwnerSendsTheAnswerBack(t *testing.T) {
 	})
 }
 
-func TestNotesAreInTheComposedPrompt(t *testing.T) {
+func TestNotesAreKeptAndReadWithTheTools(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	pitest.Use(t)
 	f, err := Open(Options{ID: "test", Name: "Test", Project: dir, TeamTools: true})
@@ -146,9 +146,13 @@ func TestNotesAreInTheComposedPrompt(t *testing.T) {
 	}
 	f.Say("builder", "hello", "")
 	prompt := filepath.Join(f.dir, "run", "builder-1.prompt.md")
-	waitFor(t, "prompt", func() bool { b, _ := os.ReadFile(prompt); return strings.Contains(string(b), "## Your notes") })
+	waitFor(t, "prompt", func() bool {
+		b, _ := os.ReadFile(prompt)
+		return strings.Contains(string(b), "## Working with the team")
+	})
 	b, _ := os.ReadFile(prompt)
-	if !strings.Contains(string(b), "(N-1) Run the tests with go test ./...") || !strings.Contains(string(b), "## Working with the team") {
+	// Notes are read with note_list; only the owner's rules are in a prompt.
+	if strings.Contains(string(b), "Run the tests with go test ./...") || !strings.Contains(string(b), "read them with note_list") {
 		t.Fatalf("prompt:\n%s", b)
 	}
 	if _, err := os.Stat(filepath.Join(f.dir, "run", "rigroll-tools.ts")); err != nil {

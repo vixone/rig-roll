@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"rigroll/internal/store"
@@ -20,16 +19,14 @@ import (
 //   - a rule is a note the owner made a rule: it is in every prompt in full;
 //   - a note with an end names a task ("until T-9"): rig-roll removes it
 //     when that task is merged;
-//   - every other note is a plain note. The newest go into the prompt in
-//     full up to NotesInPrompt; the rest are named by their first line and
-//     read with note_list or found with note_search.
-
-// NotesInPrompt is the most text of plain notes a prompt carries in full.
-// Rules and notes with an end are always in full, and count against it.
-const NotesInPrompt = 8000
-
-// stubLen is how much of a note that is not in full the prompt shows.
-const stubLen = 90
+//   - every other note is a plain note, read with note_list or found with
+//     note_search.
+//
+// Only the rules are in a prompt. A member's Pi is started again many times
+// in one conversation, and Pi sends the whole of rig-roll's prompt again
+// whenever any of it changed: in the team's first 399 such resends, 310
+// came with a change in the notes, at about 16,000 tokens each for the
+// Lead. A note that is kept, changed or ended must not change the prompt.
 
 // AddNoteWith keeps a member's own note: one with an end, a rule it
 // proposes, or both left out a plain note. until is the task whose merge
@@ -210,79 +207,25 @@ func (f *Factory) leadLineNow(lead *Member) string {
 	return "The line now, from rig-roll's records (it is told again whenever it changes, so keep no note of where a task stands):\n" + text
 }
 
-// writeNotes puts a member's notes into its prompt: rules first, then the
-// notes in full that fit, then the rest by their first line.
+// writeNotes puts the owner's rules into a member's prompt, in full. Its
+// other notes are not there: see the top of this file.
 func writeNotes(b *strings.Builder, ns []Note) {
-	if len(ns) == 0 {
-		return
-	}
-	full := map[string]bool{}
-	left := NotesInPrompt
+	first := true
 	for _, n := range ns {
-		if n.Rule || n.Until != "" {
-			full[n.ID] = true
-			left -= len(n.Text)
-		}
-	}
-	// The newest plain notes while there is room.
-	for i := len(ns) - 1; i >= 0; i-- {
-		n := ns[i]
-		if full[n.ID] {
+		if !n.Rule {
 			continue
 		}
-		if len(n.Text) > left {
-			break
+		if first {
+			b.WriteString("\n## The owner's rules\n\nThe owner made these rules. They hold in every task until the owner changes them.\n\n")
+			first = false
 		}
-		full[n.ID] = true
-		left -= len(n.Text)
-	}
-	line := func(n Note) {
-		id := n.ID
-		if n.Until != "" {
-			id += ", until " + n.Until + " is merged"
-		}
-		fmt.Fprintf(b, "- (%s) %s\n", id, strings.ReplaceAll(strings.TrimSpace(n.Text), "\n", "\n  "))
-	}
-	var rules, notes, rest []Note
-	for _, n := range ns {
-		switch {
-		case n.Rule:
-			rules = append(rules, n)
-		case full[n.ID]:
-			notes = append(notes, n)
-		default:
-			rest = append(rest, n)
-		}
-	}
-	if len(rules) > 0 {
-		b.WriteString("\n## The owner's rules\n\nThe owner made these rules. They hold in every task until the owner changes them.\n\n")
-		for _, n := range rules {
-			line(n)
-		}
-	}
-	if len(notes)+len(rest) == 0 {
-		return
-	}
-	b.WriteString("\n## Your notes\n\n")
-	for _, n := range notes {
-		line(n)
-	}
-	if len(rest) > 0 {
-		sort.SliceStable(rest, func(i, j int) bool { return idNum(rest[i].ID) > idNum(rest[j].ID) })
-		fmt.Fprintf(b, "\nOlder notes, by their first words only (%d). Read one in full with note_list, or find notes with note_search:\n", len(rest))
-		for _, n := range rest {
-			first := strings.TrimSpace(n.Text)
-			if i := strings.IndexByte(first, '\n'); i >= 0 {
-				first = first[:i]
-			}
-			fmt.Fprintf(b, "- %s: %s\n", n.ID, clip(first, stubLen))
-		}
+		fmt.Fprintf(b, "- (%s) %s\n", n.ID, strings.ReplaceAll(strings.TrimSpace(n.Text), "\n", "\n  "))
 	}
 }
 
-// addNote writes a new note with the next id; restart has the member's Pi
-// start again with it.
-func (f *Factory) addNote(member string, note Note, restart bool) (Note, error) {
+// addNote writes a new note with the next id. others says someone else
+// than the member keeps it: see noteFromOthers.
+func (f *Factory) addNote(member string, note Note, others bool) (Note, error) {
 	note.Text = strings.TrimSpace(note.Text)
 	if note.Text == "" {
 		return Note{}, errors.New("The note is empty.")
@@ -320,8 +263,27 @@ func (f *Factory) addNote(member string, note Note, restart bool) (Note, error) 
 		said = "Kept a note until " + note.Until + " is merged (" + note.ID + "): "
 	}
 	f.emit(Event{Kind: "note", Member: member, Text: said + clip(note.Text, 300)})
-	if restart {
-		f.restartWhenIdle(member)
+	if others {
+		f.noteFromOthers(member, note.Rule, "A note was kept for you ("+note.ID+"): "+clip(note.Text, 300))
 	}
 	return note, nil
+}
+
+// noteFromOthers follows a change someone else made to a member's notes. A
+// rule is in the prompt, so the member's Pi starts again with it. Any other
+// note is not, and a restart would only put the same prompt into the session
+// once more: the Lead, whose session is long, is told in a line at the start
+// of its next turn, and the other members read their notes when a task
+// starts.
+func (f *Factory) noteFromOthers(member string, rule bool, line string) {
+	if rule {
+		f.restartWhenIdle(member)
+		return
+	}
+	f.mu.Lock()
+	if member == f.def.Foreman {
+		f.st.NotesTold = append(f.st.NotesTold, line)
+		f.saveState()
+	}
+	f.mu.Unlock()
 }

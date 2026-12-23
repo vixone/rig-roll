@@ -9,10 +9,9 @@ import (
 	"time"
 )
 
-// Who changes a note decides whether the member's Pi starts again: its own
-// change (note_add, note_remove, and the Lead's team_notes on itself) does
-// not; the Lead's on another member and the owner's on the page do.
-func TestOnlyANoteFromSomeoneElseRestartsAPi(t *testing.T) {
+// Only rules are in a prompt, so only a change to a rule has the member's Pi
+// start again: a plain note does not, whoever keeps or removes it.
+func TestOnlyAChangedRuleRestartsAPi(t *testing.T) {
 	e := startLead(t)
 	run := filepath.Join(e.f().Project, ".rig-roll", "run")
 	turns := 0
@@ -58,8 +57,8 @@ func TestOnlyANoteFromSomeoneElseRestartsAPi(t *testing.T) {
 		{"the Lead's note_remove", "lead", "lead", false, own("lead", "note_remove", map[string]any{"id": "N-1"})},
 		{"team_notes add on the Lead", "lead", "lead", false, own("lead", "team_notes", map[string]any{"action": "add", "member": "lead", "text": "Run make.", "reason": "x"})},
 		{"team_notes remove on the Lead", "lead", "lead", false, own("lead", "team_notes", map[string]any{"action": "remove", "member": "lead", "id": "N-1", "reason": "x"})},
-		{"team_notes add on the Builder", "builder", "builder-1", true, own("lead", "team_notes", map[string]any{"action": "add", "member": "builder", "text": "Use make.", "reason": "x"})},
-		{"team_notes remove on the Builder", "builder", "builder-1", true, own("lead", "team_notes", map[string]any{"action": "remove", "member": "builder", "id": "N-1", "reason": "x"})},
+		{"team_notes add on the Builder", "builder", "builder-1", false, own("lead", "team_notes", map[string]any{"action": "add", "member": "builder", "text": "Use make.", "reason": "x"})},
+		{"team_notes remove on the Builder", "builder", "builder-1", false, own("lead", "team_notes", map[string]any{"action": "remove", "member": "builder", "id": "N-1", "reason": "x"})},
 		{"the owner's rule", "lead", "lead", true, func() {
 			e.do("POST", "/api/f/"+e.id+"/members/lead/rules", e.origin(), map[string]any{"text": "Never push."}, nil)
 		}},
