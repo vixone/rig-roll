@@ -144,7 +144,9 @@ func TestLinearRunMergesOnYes(t *testing.T) {
 	if err := f.Answer(pending(c).ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "done", func() bool { return item(t, f, "T-1").State == "done" })
+	// The result comes as the run lets go, a moment after the task is done:
+	// until then the summary still says working.
+	waitFor(t, "done", func() bool { it := item(t, f, "T-1"); return it.State == "done" && it.Result != nil })
 	if _, err := os.Stat(filepath.Join(dir, "new.txt")); err != nil {
 		t.Fatal("not merged into the checkout")
 	}

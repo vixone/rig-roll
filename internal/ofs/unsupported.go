@@ -11,10 +11,11 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Parts of a "0.2.0" folder that rig-roll cannot honour: hooks, which it
+// Parts of a folder that rig-roll cannot honour: hooks, which it
 // does not run, and shared parts, which it does not fetch. SPEC.md §4 and
-// §4.1 want such a folder refused, not run without them, so Load and Import
-// both ask unsupported first and stop when it finds anything.
+// §4.1 want such a folder refused, not run without them, so Load (for
+// "0.2.0") and Import (for every dialect) ask unsupported first and stop when
+// it finds anything. Only ImportWithoutHooks goes on, and only past hooks.
 //
 // The reads are lenient on purpose: a file with another fault, a duplicate
 // key or a YAML merge must not hide a hook from Import's converter, which
@@ -73,7 +74,7 @@ func unsupported(root *os.Root) []Problem {
 
 	top := docs[manifest]
 	for _, n := range u.values(top, "hooks") {
-		u.hooks(manifest, n, "is for every worker")
+		u.hooks(manifest, "hooks", n, "is for every worker")
 	}
 	// A worker that has hooks of its own, even an empty list, does not take
 	// the defaults' hooks.
@@ -82,7 +83,7 @@ func unsupported(root *os.Root) []Problem {
 		own := false
 		for _, n := range u.values(docs[file], "hooks") {
 			own = own || !isNull(n)
-			u.hooks(file, n, "is for this worker")
+			u.hooks(file, "hooks", n, "is for this worker")
 		}
 		if !own {
 			takers = append(takers, path.Base(path.Dir(file)))
@@ -92,7 +93,7 @@ func unsupported(root *os.Root) []Problem {
 		for _, defaults := range u.values(top, key) {
 			if len(takers) > 0 || len(kinds["worker"]) == 0 {
 				for _, n := range u.values(defaults, "hooks") {
-					u.hooks(manifest, n, "in "+key+" is for the workers without hooks of their own ("+strings.Join(takers, ", ")+")")
+					u.hooks(manifest, key+".hooks", n, "in "+key+" is for the workers without hooks of their own ("+strings.Join(takers, ", ")+")")
 				}
 			}
 			u.runs(manifest, key, defaults)
@@ -149,7 +150,10 @@ func unsupported(root *os.Root) []Problem {
 }
 
 func (u *unsupportedFinder) add(file, format string, args ...any) {
-	p := Problem{file, fmt.Sprintf(format, args...)}
+	u.put(Problem{File: file, Message: fmt.Sprintf(format, args...)})
+}
+
+func (u *unsupportedFinder) put(p Problem) {
 	for _, had := range u.problems {
 		if had == p {
 			return
@@ -194,7 +198,7 @@ func (u *unsupportedFinder) each(n *yaml.Node, depth int, do func(string, *yaml.
 	}
 }
 
-func (u *unsupportedFinder) hooks(file string, n *yaml.Node, whose string) {
+func (u *unsupportedFinder) hooks(file, setting string, n *yaml.Node, whose string) {
 	if isNull(n) {
 		return
 	}
@@ -204,8 +208,10 @@ func (u *unsupportedFinder) hooks(file string, n *yaml.Node, whose string) {
 	}
 	for _, h := range list {
 		name, _ := scalar(h)
-		if v, ok := scalar(get(h, "path")); ok {
-			name = v
+		for _, key := range []string{"name", "path"} {
+			if v, ok := scalar(get(h, key)); ok {
+				name = v
+			}
 		}
 		name = orUnnamed(name)
 		about := ""
@@ -218,7 +224,8 @@ func (u *unsupportedFinder) hooks(file string, n *yaml.Node, whose string) {
 				kind = "strict hook"
 			}
 		}
-		u.add(file, "The %s %q%s %s, and rig-roll does not run hooks.", kind, name, about, whose)
+		u.put(Problem{File: file, Hook: setting,
+			Message: fmt.Sprintf("The %s %q%s %s, and rig-roll does not run hooks.", kind, name, about, whose)})
 	}
 }
 

@@ -150,6 +150,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/f/{id}/items/{item}/diff", s.itemDiff)
 	m.HandleFunc("GET /api/f/{id}/results", s.results)
 	m.HandleFunc("GET /api/f/{id}/flow", s.flow)
+	m.HandleFunc("POST /api/f/{id}/retro", s.retroNow)
 	m.HandleFunc("GET /api/f/{id}/log", s.decisionLog)
 	m.HandleFunc("POST /api/f/{id}/log", s.decisionLogAdd)
 	m.HandleFunc("POST /api/f/{id}/items/{item}/check", s.recheck)
@@ -257,6 +258,13 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if out != nil {
 			reply(w, http.StatusConflict, map[string]any{"error": err.Error(), "id": out.ID})
+			return
+		}
+		// Only hooks can be left out on the owner's word, so only then does
+		// the answer carry them; the page offers the import without them.
+		var stop *hub.HooksError
+		if errors.As(err, &stop) {
+			reply(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "hooks": stop.Hooks})
 			return
 		}
 		fail(w, http.StatusBadRequest, err)

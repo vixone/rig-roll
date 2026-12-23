@@ -464,3 +464,58 @@ func TestTwoRemovalsUnderOneName(t *testing.T) {
 		t.Fatalf("the first one: %+v", r)
 	}
 }
+
+// An event that comes while the files move back goes to its month's file in
+// logs/agents/, not to the retired folder the files have just left.
+func TestALateEventDuringAPutBackIsKept(t *testing.T) {
+	dir, f, _ := helperTeam(t)
+	removeSeat(t, f, "helper")
+	t.Cleanup(func() { renameSeat = os.Rename })
+	done := make(chan struct{})
+	renameSeat = func(from, to string) error {
+		err := os.Rename(from, to)
+		if filepath.Base(from) == "worker" { // the last move: the log has left already
+			go func() {
+				defer close(done)
+				f.emit(Event{Kind: "note", Member: "helper", Text: "late words", At: "2031-02-01T00:00:01Z"})
+			}()
+			select {
+			case <-done:
+			case <-time.After(200 * time.Millisecond): // it waits for the moves
+			}
+		}
+		return err
+	}
+	if _, err := f.PutBackSeat("owner", "helper", ""); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+	if n := strings.Count(read(t, filepath.Join(agentLogs(filepath.Join(dir, ".rig-roll")), eventsName("helper", "2031-02"))), "late words"); n != 1 {
+		t.Fatalf("the seat's log has the late words %d times", n)
+	}
+	gone(t, filepath.Join(dir, ".rig-roll", "retired", "helper"))
+}
+
+// When the put back fails after the moves, late events go to the retired
+// folder again and do not make the seat's file in logs/agents/.
+func TestAnUndonePutBackSendsLateEventsToTheRetiredFolder(t *testing.T) {
+	dir, f, _ := helperTeam(t)
+	removeSeat(t, f, "helper")
+	yaml := filepath.Join(DefDir(dir), "factory.yaml")
+	good := read(t, yaml)
+	if err := os.WriteFile(yaml, []byte("not a factory"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.PutBackSeat("owner", "helper", ""); err == nil {
+		t.Fatal("a put back with a broken factory.yaml went through")
+	}
+	if err := os.WriteFile(yaml, []byte(good), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.emit(Event{Kind: "note", Member: "helper", Text: "late words", At: "2031-02-01T00:00:01Z"})
+	late := eventsName("helper", "2031-02")
+	gone(t, filepath.Join(agentLogs(filepath.Join(dir, ".rig-roll")), late))
+	if !strings.Contains(read(t, filepath.Join(dir, ".rig-roll", "retired", "helper", "agents", late)), "late words") {
+		t.Fatal("the late words are lost")
+	}
+}

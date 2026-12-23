@@ -125,6 +125,8 @@ type State struct {
 	// folder. A state.json without it is from before they moved there, and
 	// its own values are written to the folder once (folderSwitches).
 	SwitchesInFolder bool `json:"switchesInFolder,omitempty"`
+	// Retro is what is kept between the Lead's retros (retro.go).
+	Retro *Retro `json:"retro,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
@@ -210,6 +212,9 @@ type Config struct {
 	// ModelFallbacks are the owner's rules for models with a usage limit
 	// of their own (fallback.go); the spec's apply to models not named here.
 	ModelFallbacks []ModelFallback `json:"modelFallbacks,omitempty"`
+	// RetroEvery is how many merged tasks the Lead's retro comes after
+	// (retro.go): nil is DefaultRetroEvery, 0 means only on Retro now.
+	RetroEvery *int `json:"retroEvery,omitempty"`
 }
 
 // DefaultSpendLimit is a factory's daily spend limit unless set.
@@ -255,6 +260,9 @@ type Factory struct {
 	yamlMu  sync.Mutex
 	mu      sync.Mutex
 	notesMu sync.Mutex
+	// retroMu keeps two retros from being asked for at once; it is taken
+	// before mu.
+	retroMu sync.Mutex
 	// leadLineKey is the line as the Lead was last told it, with the
 	// session it was told in (memory.go).
 	leadLineKey string
@@ -421,6 +429,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.dropOrphanTurns()
 	f.watchOnce()
 	f.offerFolds()
+	f.initRetro()
 	f.offerDamaged()
 	f.saveState()
 	if holdEngine {
@@ -433,6 +442,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	go f.scaleLoop()
 	go f.watchLoop()
 	f.wakeScale()
+	f.retroDue() // the merge that made it due may have been the last thing before the stop
 	return f, nil
 }
 
@@ -575,9 +585,7 @@ func (f *Factory) close() {
 	f.shut = true
 	f.mu.Unlock()
 	// A late event is still shown, but no longer written.
-	f.log.mu.Lock()
-	f.log.dir = ""
-	f.log.mu.Unlock()
+	f.log.close()
 	f.lock.release(f.dir) // last: nothing is written after it
 }
 
@@ -597,6 +605,9 @@ func (f *Factory) Reload() error {
 	f.def = def
 	f.copySwitches()
 	dropped := f.buildRoles()
+	for _, r := range f.roles {
+		f.log.restore(r.Name)
+	}
 	for _, m := range f.members {
 		m.mu.Lock()
 		m.needRestart = true
@@ -653,6 +664,69 @@ type eventLog struct {
 	events []Event
 	subs   map[chan struct{}]struct{}
 	dir    string
+
+	// fileMu is held while an event is written to its member's file and
+	// while a retired seat's files move. retired gives, by member, the
+	// folder a retired seat's files moved to: an event that comes late (the
+	// scaling loop's note, a stopped copy's last words) goes there and does
+	// not make the seat's file in logs/agents/ again.
+	fileMu  sync.Mutex
+	retired map[string]string
+	shut    bool // the factory has closed: its files are no longer written
+}
+
+// close ends the writing of events to files: a goroutine that finishes after
+// Close writes nothing.
+func (l *eventLog) close() {
+	l.fileMu.Lock()
+	l.shut = true
+	l.fileMu.Unlock()
+}
+
+// retire runs move, which moves a member's files into dir, while no event is
+// written, and sends the member's later events to dir.
+func (l *eventLog) retire(member, dir string, move func() error) error {
+	l.fileMu.Lock()
+	defer l.fileMu.Unlock()
+	if err := move(); err != nil {
+		return err
+	}
+	if l.retired == nil {
+		l.retired = map[string]string{}
+	}
+	l.retired[member] = dir
+	return nil
+}
+
+// putBack runs move, which moves a retired member's files back to
+// logs/agents/,
+// while no event is written, and sends the member's later events there too.
+// The undo it returns takes both back.
+func (l *eventLog) putBack(member string, move func() (undo func() error, err error)) (func() error, error) {
+	l.fileMu.Lock()
+	defer l.fileMu.Unlock()
+	undo, err := move()
+	if err != nil {
+		return nil, err
+	}
+	was, had := l.retired[member]
+	delete(l.retired, member)
+	return func() error {
+		l.fileMu.Lock()
+		defer l.fileMu.Unlock()
+		if had {
+			l.retired[member] = was
+		}
+		return undo()
+	}, nil
+}
+
+// restore sends a member's events to its files in logs/agents/ again: the seat is
+// in the team (its folder put back by hand, or its removal failed).
+func (l *eventLog) restore(member string) {
+	l.fileMu.Lock()
+	delete(l.retired, member)
+	l.fileMu.Unlock()
 }
 
 const keepEvents = 6000
@@ -689,7 +763,14 @@ func (l *eventLog) add(e Event) Event {
 	dir := l.dir
 	l.mu.Unlock()
 	if e.kept() && dir != "" {
-		store.Append(filepath.Join(dir, eventsName(e.Member, monthOf(e.At))), e)
+		l.fileMu.Lock()
+		if to := l.retired[e.Member]; to != "" {
+			dir = to
+		}
+		if !l.shut {
+			store.Append(filepath.Join(dir, eventsName(e.Member, monthOf(e.At))), e)
+		}
+		l.fileMu.Unlock()
 	}
 	return e
 }

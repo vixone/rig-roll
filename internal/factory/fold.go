@@ -200,15 +200,25 @@ func (f *Factory) retireSeat(name, into string, raise bool) (folder string, err 
 		return "", err
 	}
 	agents := agentLogs(f.dir)
-	entries, _ := os.ReadDir(agents)
-	for _, e := range entries {
-		n := e.Name()
-		if isSeatLog(n, name) {
-			if err := move(filepath.Join(agents, n), filepath.Join(retired, "agents", n)); err != nil {
-				return "", err
+	if err := f.log.retire(name, filepath.Join(retired, "agents"), func() error {
+		entries, _ := os.ReadDir(agents)
+		for _, e := range entries {
+			n := e.Name()
+			if isSeatLog(n, name) {
+				if err := move(filepath.Join(agents, n), filepath.Join(retired, "agents", n)); err != nil {
+					return err
+				}
 			}
 		}
+		return nil
+	}); err != nil {
+		return "", err
 	}
+	defer func() {
+		if err != nil {
+			f.log.restore(name) // the seat stays
+		}
+	}()
 	f.mu.Lock()
 	if ms := f.st.Members[name]; ms != nil {
 		err = store.WriteJSON(filepath.Join(retired, "state.json"), ms)

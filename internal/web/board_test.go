@@ -115,24 +115,23 @@ func TestRuleAOnTheBoardAMoveThatStopsAStageAsksFirst(t *testing.T) {
 	if laneOnBoard(t, e, fid, "T-1") != factory.LanePlanning {
 		t.Fatal("the refused move changed the lane")
 	}
-	busy := false
-	for _, task := range f.BusyWith() {
-		busy = busy || task == "T-1"
+	holder := ""
+	for copy, task := range f.BusyWith() {
+		if task == "T-1" {
+			holder = copy
+		}
 	}
-	if !busy {
+	if holder == "" {
 		t.Fatal("the refused move let the copy go")
 	}
 	code, out = moveOnBoard(e, fid, "T-1", map[string]any{"lane": "lead", "seen": "planning", "sure": true})
 	if code != 200 || !strings.Contains(out["result"].(string), "was stopped") {
 		t.Fatalf("%d %v", code, out)
 	}
-	// The Lead may send the task on at once, and a copy then takes it for
-	// its next stage: only a copy that holds it while it still waits on
-	// the Lead was not let go.
-	for who, task := range f.BusyWith() {
-		if task == "T-1" && laneOnBoard(t, e, fid, "T-1") == factory.LaneLead {
-			t.Fatalf("%s still holds the task", who)
-		}
+	// Only the Analyst's copy: understand has one way on, so the run may
+	// have gone on to build already, with the Builder on T-1.
+	if f.BusyWith()[holder] == "T-1" {
+		t.Fatal("the copy still holds the task")
 	}
 }
 

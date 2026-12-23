@@ -955,6 +955,7 @@ func (f *Factory) dropDrivenTurns(task string) {
 		f.forgetImages(id)
 	}
 	f.leadChanged(task)
+	f.kickLead()
 }
 
 // seatRun writes the run's step for the lane a hand move put it in, so the

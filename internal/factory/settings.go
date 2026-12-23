@@ -185,6 +185,8 @@ type ConfigPatch struct {
 	PageFiles *[]string `json:"pageFiles"`
 	// ModelFallback changes or adds the fallback rule of one model.
 	ModelFallback *FallbackPatch `json:"modelFallback"`
+	// RetroEvery is how many merged tasks a retro comes after; 0 is off.
+	RetroEvery *int `json:"retroEvery"`
 }
 
 // PatchConfig changes the factory's name or its handover limit.
@@ -222,6 +224,10 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	if p.SlowAtPercent != nil && (*p.SlowAtPercent < 1 || *p.SlowAtPercent > 100) {
 		f.mu.Unlock()
 		return errors.New("Slow down at a percent of the daily limit, from 1 to 100.")
+	}
+	if p.RetroEvery != nil && *p.RetroEvery < 0 {
+		f.mu.Unlock()
+		return errors.New("A retro comes after a number of merged tasks, 1 or more, or 0 for never by itself.")
 	}
 	var allow []string
 	if p.BrowserAllow != nil {
@@ -289,6 +295,10 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	if p.SlowAtPercent != nil {
 		v := *p.SlowAtPercent
 		f.st.Config.SlowAtPercent = &v
+	}
+	if p.RetroEvery != nil {
+		v := *p.RetroEvery
+		f.st.Config.RetroEvery = &v
 	}
 	if p.Check != nil {
 		f.st.Config.Check = strings.TrimSpace(*p.Check)
@@ -383,6 +393,7 @@ func (f *Factory) Config() Config {
 		return &x
 	}
 	c.TeamCap, c.SlowAtPercent = cp(c.TeamCap), cp(c.SlowAtPercent)
+	c.RetroEvery = cp(c.RetroEvery)
 	if c.PageFiles != nil {
 		x := append([]string{}, *c.PageFiles...)
 		c.PageFiles = &x

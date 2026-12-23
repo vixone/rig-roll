@@ -272,7 +272,7 @@ func (f *Factory) PutBackSeat(by, folder, why string) (string, error) {
 	failed := func(err error) error {
 		return fmt.Errorf("%s could not be put back, and its files stay in .rig-roll/retired/%s/: %s", s.DisplayName, s.Folder, err.Error())
 	}
-	undo, err := moveSeat(files)
+	undo, err := f.log.putBack(s.Name, func() (func() error, error) { return moveSeat(files) })
 	if err != nil {
 		return "", failed(err)
 	}

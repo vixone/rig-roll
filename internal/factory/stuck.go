@@ -172,6 +172,8 @@ func (f *Factory) cardsList() []string {
 			on = "you handed it to the owner: " + c.d.Reason
 		case c.d.Kind == "approve":
 			on = "waits on the owner's own Yes to something you asked; do not answer it"
+		case c.d.Kind == "retro":
+			on = "a proposal of your retro; only the owner answers it"
 		}
 		out = append(out, fmt.Sprintf("%s on %s %q: %s (%s)", c.d.ID, c.item.ID, c.item.Title, c.d.Question, on))
 	}

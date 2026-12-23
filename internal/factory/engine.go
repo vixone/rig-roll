@@ -284,8 +284,10 @@ func (f *Factory) drive(id string) {
 		// stopping, is taken on again.
 		// A conversation that ran to its end leaves a record for Results.
 		var done *Done
+		merged := false
 		if it := f.items[id]; it != nil && it.State == "done" && it.Run != nil && it.Run.Step == "done" && it.Result == nil {
 			it.Result = f.resultOf(it)
+			merged = it.Result.Merged
 			f.saveItem(it)
 			// Finished work goes on along the factory's links, unless the
 			// owner kept it out of their checkout.
@@ -316,6 +318,9 @@ func (f *Factory) drive(id string) {
 		// waiting for the Lead.
 		f.pruneLeadQueue()
 		f.saveState()
+		if merged {
+			f.job(f.retroDue)
+		}
 		f.mu.Unlock()
 		f.changed()
 		if done != nil {

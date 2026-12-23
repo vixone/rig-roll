@@ -92,7 +92,8 @@ Checked on this machine with Pi 1.10.0. Pi's own documentation is installed at
   way. The spec repository is `github.com/warpdotdev/open-factory-spec`
   (checked at commit `131a6e0`, version `0.2.0`). `0.2.0` adds `extends`,
   `imports`, `staffing`, `params`, `hooks` and `agentDefaults`. All 22
-  Warp examples import and load.
+  Warp examples imported and loaded then. Since T-139 the ones that extend
+  shared parts stop instead: 15 of today's 26 import and load.
 
 **Versions (T-145).** rig-roll writes `"0.2.0"`: the templates, `factory/`,
 the new-factory dialog and import, with `repositories: []` and
@@ -100,9 +101,10 @@ the new-factory dialog and import, with `repositories: []` and
 `"0.1"`. Its own settings stay under `x-rig-roll`.
 
 - A `"0.2.0"` folder with an effective hook, `extends`, a file in `imports/`
-  or a shared reference (`<alias>/<name>`, `router:`) is refused, at load and
-  at import, and the message names each one. rig-roll runs no hooks and
-  fetches no shared parts, and a team must not run without them unnoticed.
+  or a shared reference (`<alias>/<name>`, `router:`) is refused at load, and
+  the message names each one. rig-roll runs no hooks and fetches no shared
+  parts, and a team must not run without them unnoticed. An import refuses
+  them in every version (T-139, below).
 - A team whose folder says `"0.1"` opens as before and nothing converts it
   by itself. A definition update from a `"0.2.0"` folder changes the version
   and the two placeholders in its `factory.yaml` and nothing else there; Undo
@@ -113,11 +115,30 @@ the new-factory dialog and import, with `repositories: []` and
 there is a tolerant **import**: it reads what rig-roll
 uses (name, description, workers and their prompts, the foreman, the
 blueprint with stages, gates and edges) and lists everything it leaves out
-(integrations, secrets, runners, automations, webhooks, scorers, imports) so
+(integrations, secrets, runners, automations, webhooks, scorers) so
 the owner sees what was dropped. Import writes a clean `"0.2.0"` folder. It
 keeps rig-roll's own `x-rig-roll` settings, the small route, auto mode and
 `leadRoutes` among them. A new team whose folder has auto mode on says so when
 it is made, and how to switch it off.
+
+**An import that stops (T-139, decision E-92).** The new-factory dialog takes
+a folder to import in place of a template. Hooks and shared parts stop the
+import in every version, before a team folder or a registry entry is made,
+and the message names each one with its file.
+
+- *Hooks only* (for the factory, the worker defaults or one worker; strict or
+  not): the dialog offers **Import without these hooks**, and the command line
+  takes `--without-hooks`. The folder is then converted, not copied, and the
+  report names each hook left out. The word holds for that one import: the
+  offer goes away when a folder field changes or the dialog is opened again.
+- *Shared parts*, with or without hooks: nothing to confirm, and a request
+  that confirms anyway is refused. The message says to write each shared part
+  out in the folder, delete `imports/` and `workers/@…`, and try again.
+- `POST /api/factories` takes `specDir` and `withoutHooks`; its 400 carries
+  `hooks`, one sentence per hook, only when the confirmation would help.
+- A hook in the worker defaults that no worker takes, because each has hooks
+  of its own, stops nothing.
+
 Acceptance: the examples `blueprint-linear`, `blueprint-human-gate` and
 `blueprint-revision-loop` import and run.
 
@@ -149,8 +170,10 @@ rig-roll up                 start the server in the background if it is not runn
 rig-roll serve              run the server in the foreground
 rig-roll open [id]          open the hub or one factory
 rig-roll stop               stop the server and every member, in order
-rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME]
-rig-roll import DIR --project DIR     import an example in another dialect
+rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME] [--without-hooks]
+rig-roll import DIR --project DIR [--name NAME] [--without-hooks]
+                            make a factory from a spec folder; hooks stop it
+                            unless --without-hooks is given
 rig-roll export ID DIR      write the factory's definition as a spec folder
 rig-roll list               factories and their state
 rig-roll remove ID [--delete-files]
@@ -483,12 +506,14 @@ order).
   only while fewer tasks have not got past the limit seat's last stage
   (or were sent back to it) than its highest, and while no later seat has
   more than twice its highest waiting for it or at work on it (rig-roll's
-  own team: more than 4 at the Reviewer). A task that waits on the owner, or
-  on the Lead after a stage (a gate, the choice of what comes next, the
-  report, or a card the Lead holds), never counts (T-138, `freesPlace`). The
-  Lead's first turns on a new task (size, brief, the first route) still
-  count, or the whole line would start at once; so does a stage the Lead
-  works itself. Reason: an idle Builder takes the next task while
+  own team: more than 4 at the Reviewer). A task in the lane Waiting on the
+  owner does not count, nor one that waits on the Lead after a stage (a gate,
+  the choice of what comes next, the report, or a card the Lead holds)
+  (T-138, `freesPlace`). These still count: a stage that waits for the answer
+  to its own member's question (`ask_owner`), whoever must answer, because
+  the task stays in its work lane and keeps its copy; the Lead's first turns
+  on a new task (size, brief, the first route), or the whole line would start
+  at once; and a stage the Lead works itself. Reason: an idle Builder takes the next task while
   others wait for the Reviewer or the merge, and begun work still cannot
   pile up in front of a later seat. The old rule, where every open task
   counted, kept Builders idle (Dec 22: three of four idle, five tasks in
@@ -806,7 +831,8 @@ under an open task.
 | `POST /api/f/{id}/items/{item}/state` | `{state: "done"|"open"}` |
 | `GET /api/models` | From `get_available_models`, cached for the life of the server; refreshed on request |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
-| `PATCH /api/f/{id}/config` | Name, handover limit, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent` |
+| `PATCH /api/f/{id}/config` | Name, handover limit, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery` |
+| `POST /api/f/{id}/retro` | Retro now: the Lead's next retro at once (8.10); 409 while one is with the Lead |
 | `GET /api/f/{id}/scale` | The Team size list: roles with copies, bounds, pins and waiting work; holds; changes newest first |
 | `PUT /api/f/{id}/roles/{role}/scale` | `{pin: n|null, anyway, why}` or `{lowest, highest}`. A pin past highest without `anyway` answers 400 with `confirm`, the question the page asks |
 | `POST /api/f/{id}/waiting/{wait}/now` | `{copy}`: give an owner's message that waits for a free copy (W-n) to that copy at once |
@@ -1452,7 +1478,7 @@ The Lead's tools are grouped, each with an `action` field: `team_seat`
 put_back),
 `team_task` (create, edit, close, reopen, stop, continue, move, recheck),
 `team_card` (answer, pass: any open card, whoever raised it, fold and
-conflict cards included), `team_settings` (set, money, auto, lead_free,
+conflict cards included), `team_settings` (set, retro, money, auto, lead_free,
 export, delete_team), `team_links` (add with a prompt, ask, prompt,
 remove), `team_notes` (list,
 add, remove) and `team_read`, which gives the page's picture: seats and
@@ -1562,6 +1588,49 @@ the merge card:
 The Builder's Pi loads the hub's own `rigroll-tools.ts`, so a change to the
 tools takes effect only after the hub is rebuilt and members restart.
 
+### 8.10 The retro (T-149, flow design §7)
+
+After a batch of merges the Lead looks back and proposes at most three
+changes; the owner answers each. The code is `internal/factory/retro.go`.
+
+- **When.** After every 20 merged tasks (`Config.RetroEvery`, "Retro after"
+  in Factory config; 0 is never by itself), and on "Retro now" on the Flow
+  page (`POST /api/f/{id}/retro`; the Lead's `team_settings` action `retro`
+  when the owner asks for one), which works at 0 too. One retro at a time.
+  `state.json` keeps, under `retro`, how many tasks were merged when the
+  last one was asked for. That is saved together with the Lead's turn, so a
+  restart neither loses a retro nor asks twice; a team from before retros
+  starts counting at its first open. Retro now starts the count again.
+- **The turn.** A Lead turn of kind `retro`. It goes last in the Lead's
+  queue, whatever came after it, also when a restart cut it. It gets: the
+  Flow figures since the last retro and for the period before (the first
+  retro has one period, all time); the tasks sent back in the period whose
+  send-backs so far are more than one; the last retro's proposals, each with
+  its figure and the owner's answer; what the owner refused in any earlier
+  retro; and each seat's size and model and the check command.
+- **The answer.** One json block: `{"proposals": [{"shows", "change",
+  "figure"}], "last"}`. A change has a `type`: `task` (title, text),
+  `setting` (`team_size` with role, lowest, highest; `model` with role,
+  model; `check` with command) or `rule` (member, text). The first three
+  count and a fourth is dropped; no proposal is a valid answer. A proposal
+  that cannot be read makes no card and the entry says why. An answer with
+  no readable block, or with none of its proposals readable, makes no card,
+  says so in the activity, and leaves its period and the earlier proposals
+  to the next retro.
+- **The cards.** Kind `retro`, on a team item, with three lines: what the
+  figures show, the change in full with what is there now, and the figure
+  that should move. They wait on the owner in auto mode too, and hold up no
+  task: neither auto mode nor the Lead answers them, and the Lead cannot
+  close their item. Yes carries the change out first (a task in the Backlog,
+  the setting, or a rule in the member's notes) and is recorded only when
+  that worked; otherwise the card stays open and says why. No changes
+  nothing; it becomes a decision in the log, "No to a retro proposal: …",
+  with the owner's reason. There is no Other.
+- **The log.** rig-roll writes one entry of kind `retro` per retro that
+  ended: its proposals with their cards, and the Lead's words on whether the
+  last proposals moved their figure. The Lead judges that from the figures;
+  rig-roll does not work it out.
+
 ## 9. The mission store (removed by T-110) and the decisions log
 
 **Removed by T-110.** The owner dropped mx on Dec 21 (decisions log E-81):
@@ -1585,10 +1654,10 @@ team of decisions and findings.
 - **Where it is kept.** `<project>/.rig-roll/decisions.jsonl`: one JSON
   object per line, appended only, so a person can read it with any editor.
   It belongs to the team, not to a member or a task; worktrees do not hold
-  it. An entry has `id`, `kind` (`decision` or `finding`), `at` (RFC 3339,
+  it. An entry has `id`, `kind` (`decision`, `finding`, or `retro`, which only rig-roll writes, see 8.10), `at` (RFC 3339,
   UTC), `title` (one line, at most 160 characters), `why` (the reason or
   evidence, at most 4,000 characters), and optionally `task` (T-n), `by`
-  (a member, `owner` or `import`), `replaces` (an earlier id) and `source`
+  (a member, `owner`, `rig-roll` or `import`), `replaces` (an earlier id) and `source`
   (`mx:<id>` for an entry imported from the mission store before T-110; the
 page shows it as "from <id>"). A line is never edited: an entry is
   *replaced* when a later one names it in `replaces`, worked out on read.

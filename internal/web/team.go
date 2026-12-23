@@ -340,6 +340,20 @@ func (s *Server) flow(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, f.Flow(r.URL.Query().Get("period")))
 }
 
+// retroNow is "Retro now" on the Flow page: the Lead's next retro, at once.
+func (s *Server) retroNow(w http.ResponseWriter, r *http.Request) {
+	f := s.fac(w, r)
+	if f == nil {
+		return
+	}
+	text, err := f.RetroNow()
+	if err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	reply(w, 200, map[string]string{"text": text})
+}
+
 // decisionLog is the team's decisions log for the page: ?q= words, ?limit=
 // the newest N matches (none or 0: all), with the totals.
 func (s *Server) decisionLog(w http.ResponseWriter, r *http.Request) {
