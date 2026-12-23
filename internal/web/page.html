@@ -4672,7 +4672,7 @@ function setTidy() {
       ctl: h('button', { class: 'hv', id: 'tidy-now', disabled: off, onclick: tidyNow, style: btn + (off ? '; opacity: 0.5' : '') }, off ? 'Tidying…' : 'Tidy now') })),
     p.card ? h('div', { id: 'tidy-card', style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border: 1px solid rgba(251,191,36,.45); border-radius: 10px; background: #131A27' },
       h('span', { style: 'flex: 1 1 240px; font-size: 13px; color: #FCD34D' }, 'Some branches were never merged. They go only if you say so.'),
-      h('button', { class: 'hv', id: 'tidy-open-card', onclick: () => openFlowTask(p.cardItem), style: btn }, 'Open the card')) : null,
+      h('button', { class: 'hv', id: 'tidy-open-card', onclick: () => { S.settings = null; openFlowTask(p.cardItem); }, style: btn }, 'Open the card')) : null,
     (T.lines || []).length ? h('div', { id: 'tidy-done', role: 'status', style: 'display: flex; flex-direction: column; gap: 24px' },
       failed.length ? part('Could not be removed · ' + failed.length, 'It stays, and the next tidy-up tries again.', tidyList('failed', failed.map((l) => ({ group: l.group, what: l.what, why: l.result.replace(/^failed: /, '') })), 5)) : null,
       done.length ? part('Removed just now · ' + done.length, '', tidyList('done', done, 5)) : null) : null,

@@ -69,8 +69,8 @@ func tidyJS(t *testing.T, steps string) string {
 	return node(t, escJS+groups+"\nconst SET_HELP = '';\n"+fn(t, src, "setHead")+fn(t, src, "setRow")+fn(t, src, "sizeWords")+fn(t, src, "tidyRow")+fn(t, src, "tidyList")+
 		fn(t, src, "loadTidy")+"async "+fn(t, strings.ReplaceAll(src, "\nasync function tidyNow(", "\nfunction tidyNow("), "tidyNow")+fn(t, src, "setTidy")+`
 const calls = [], opened = [];
-function toast(m) { calls.push('toast ' + m); } function openFlowTask(id) { opened.push(id); } function scaleTime(x) { return x; }
-const S = { fid: 'f', tidy: null, tidyOpen: {} };
+function toast(m) { calls.push('toast ' + m); } function openFlowTask(id) { opened.push(id + ' ' + S.settings); } function scaleTime(x) { return x; }
+const S = { fid: 'f', settings: 'tidy', tidy: null, tidyOpen: {} };
 let plan = { remove: [], keep: [] }, fails = false;
 async function api(m, p) {
   calls.push(m + ' ' + p);
@@ -98,7 +98,7 @@ await tick();
 console.log(has('The next tidy-up removes 11 things, 3.4 MB', 'Last tidied: yesterday.', 'rig-roll/T-1-&lt;b>', '<b>', 'Builder-1 still works there', 'The last try failed: git said no'));
 console.log(has('Sessions · 10 · 10 KB', 'sessions/s7', 'sessions/s8', 'Show all 10'));
 clicks['tidy-remove-sessions'](); console.log(has('sessions/s9', 'Show fewer'));
-clicks['tidy-open-card'](); console.log(opened.join());
+clicks['tidy-open-card'](); /* Settings closes first, or it covers the card */ console.log(opened.join());
 const p = clicks['tidy-now'](); clicks['tidy-now']();
 console.log(has('disabled="true"', 'Tidying…'));
 await p; await tick();
@@ -111,7 +111,7 @@ console.log(has('Could not work out what is left over.', 'Try again'));
 true true true false true true
 true true false true
 true true
-C-9
+C-9 null
 true true
 true true true true false
 GET /api/f/f/tidy | POST /api/f/f/tidy | GET /api/f/f/tidy
