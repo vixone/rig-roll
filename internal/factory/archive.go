@@ -48,8 +48,9 @@ func (f *Factory) readArchived(id string) *Item {
 // slim is what stays in memory of an archived item: what the lists, the
 // figures and the look-ups of its id need, not its messages.
 func slim(it *Item) *Item {
-	s := &Item{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent,
-		Branch: it.Branch, Created: it.Created, Updated: it.Updated, Ended: it.Ended, Lane: it.Lane, LaneAt: it.LaneAt, Result: it.Result, Archived: true}
+	c := *it
+	s := &c
+	s.Blocks, s.Decisions, s.Edits, s.Archived = nil, nil, nil, true
 	if it.Run != nil {
 		s.Run = &Run{Step: it.Run.Step, Base: it.Run.Base, Log: it.Run.Log}
 	}

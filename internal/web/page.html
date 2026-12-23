@@ -4685,7 +4685,7 @@ function tidyList(key, list, most) {
     if (!rows.length) return null;
     const size = rows.reduce((n, e) => n + (e.size || 0), 0);
     return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-      h('span', { style: 'font-size: 12px; font-weight: 600; color: #9AA6BA' }, g[1] + ' · ' + rows.length + (size ? ' · ' + sizeWords(size) : '')),
+      h('span', { style: 'font-size: 12px; font-weight: 600; color: #9AA6BA' }, (key === 'keep' && g[0] === 'archive' ? 'Not to the archive yet' : g[1]) + ' · ' + rows.length + (size ? ' · ' + sizeWords(size) : '')),
       h('div', { class: 'sgrp' }, (all ? rows : rows.slice(0, most)).map((e) => tidyRow(e.what, e.why, e.size, e.failed ? 'The last try failed: ' + e.failed : ''))),
       rows.length > most ? h('button', { class: 'hv', id, 'aria-expanded': String(all), onclick: () => { S.tidyOpen[id] = !all; render(); }, style: 'align-self: flex-start; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px' }, all ? 'Show fewer' : 'Show all ' + rows.length) : null);
   });
