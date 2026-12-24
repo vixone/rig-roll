@@ -1,7 +1,9 @@
 package factory
 
 import (
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -10,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"rigroll/internal/pirun/pitest"
 )
@@ -661,5 +664,42 @@ func TestTheLeadIsToldAboutTheMockBar(t *testing.T) {
 		if n := strings.Count(text, mockBarWords); n != 1 {
 			t.Errorf("%s says it %d times", c.name, n)
 		}
+	}
+}
+
+// A stop of the mock site does not wait for a connection that has asked
+// nothing. A browser opens such connections ahead of need, and Shutdown
+// alone waited out its 2 seconds for one.
+func TestAMockStopDoesNotWaitForAConnectionThatAskedNothing(t *testing.T) {
+	fakeImpeccable(t)
+	dir := designTeam(t)
+	pitest.Use(t)
+	f := openTeam(t, dir)
+	t.Cleanup(f.Close)
+	f.Design("lead", "write", "x.html", "<html><body>x</body></html>", nil)
+	if _, err := f.Design("lead", "open", "x.html", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	f.design.mu.Lock()
+	site, quiet := f.design.url, f.design.unasked
+	f.design.mu.Unlock()
+	c, err := net.Dial("tcp", strings.TrimPrefix(site, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	waitFor(t, "the site to have the connection", func() bool {
+		quiet.mu.Lock()
+		defer quiet.mu.Unlock()
+		return len(quiet.m) == 1
+	})
+	start := time.Now()
+	f.stopDesign("")
+	if took := time.Since(start); took > time.Second {
+		t.Fatalf("the stop took %v", took.Round(time.Millisecond))
+	}
+	c.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err := c.Read(make([]byte, 1)); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("the connection is still open: %v", err)
 	}
 }

@@ -418,6 +418,10 @@ func serve(args []string) error {
 	// In auto mode rig-roll updates itself from merged work (T-125).
 	stopSelf := srv.StartSelfUpdate()
 	defer stopSelf()
+	// A sleeping computer stops every member, so it stays awake while any
+	// team works.
+	stopAwake := h.StayAwake(10*time.Second, platform.KeepAwake)
+	defer stopAwake()
 	// A rebuild a Lead asked for: tell that Lead, and the page, that this
 	// is the new build.
 	h.AfterRestart(up.Running.Revision)

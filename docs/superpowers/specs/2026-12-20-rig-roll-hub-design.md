@@ -1527,7 +1527,8 @@ on the mission.
   teams work, only once no check or merge runs or waits, and at most one
   in 30 minutes (`SelfUpdateGap`). A self-update holds the teams for 10
   minutes at most (`SelfUpdateWait`): if a stage still runs then, it
-  gives way, the drain ends, and the next one is set `SelfUpdateGap`
+  gives way, the drain ends, one line in the team's activity says so and
+  names what still runs, and the next one is set `SelfUpdateGap`
   later, or at once when every team is quiet. A rebuild the Lead set waits
   as long as it takes. Any waiting rebuild, the Lead's too,
   starts only when no check and no merge runs in any team; success is one
