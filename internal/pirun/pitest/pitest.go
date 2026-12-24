@@ -61,6 +61,9 @@ func Main(m *testing.M) {
 	code, split := runSplit()
 	if !split {
 		release := takeSlot()
+		// What a test starts of this program again runs in this place, as a
+		// copy's does: with one place it would wait for its own parent.
+		os.Setenv(shardEnv, "1")
 		code = m.Run()
 		release()
 	}

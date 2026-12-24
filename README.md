@@ -2,6 +2,67 @@
 
 A local hub for software factories: standing teams of [Pi](https://pi.dev) agents, each working on one project folder, watched and steered from one browser page.
 
+rig-roll is a beta in a private repository. You build it from a clone, in Docker or directly on macOS or Linux.
+
+## Quick start with Docker (Windows, macOS, Linux)
+
+You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and git. Ports 4600 and 4610 to 4617 on your computer must be free.
+
+1. **Clone.** The repository is private, so sign in to GitHub first: run `gh auth login` of the [GitHub CLI](https://cli.github.com) (answer Yes when it offers to set up git), or add an SSH key to your account and use `git@github.com:<owner>/rig-roll.git` below. `<owner>` is the account that holds the repository.
+
+       git clone https://github.com/<owner>/rig-roll.git
+       cd rig-roll
+
+2. **Start.** `~/code` is the folder your projects are in; the first build downloads about 2 GB. **On Linux,** run this once first. It saves your user's numbers in `.env` for every later `up`, so your files stay yours:
+
+       printf 'RIGROLL_UID=%s\nRIGROLL_GID=%s\n' "$(id -u)" "$(id -g)" >> .env
+
+   Then (in PowerShell: `mkdir C:\code`, then `$env:RIGROLL_PROJECTS="C:\code"; docker compose up --build -d`):
+
+       mkdir -p ~/code
+       RIGROLL_PROJECTS=~/code docker compose up --build -d
+
+3. **Sign in.** Run this, type `/login` and follow it, then type `/quit`:
+
+       docker compose exec -it rig-roll pi --agent-dir /home/rigroll/.rig-roll/pi-agent
+
+4. **First team.** Open http://127.0.0.1:4600. Press *New factory*, then *Pick a template or import a folder*. Type `/projects/demo` as the project folder (it is made for you, as `~/code/demo` on your computer), give the team a name, pick *Starter team* and press *Launch factory*.
+
+5. **First task.** Press *New task*, say what you want and press *Send*. Say Yes on the cards: first the plan, then the merge.
+
+**Update:** in the clone, `git pull`, then the start command of step 2 again, without the Linux line. More under [With Docker](#with-docker-windows-macos-linux).
+
+## Quick start without Docker (macOS, Linux)
+
+You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodejs.org) 22.19 or newer. Linux distributions often have older ones, so take them from those two pages.
+
+1. **Clone.** The repository is private, so sign in to GitHub first: run `gh auth login` of the [GitHub CLI](https://cli.github.com) (answer Yes when it offers to set up git), or add an SSH key to your account and use `git@github.com:<owner>/rig-roll.git` below. `<owner>` is the account that holds the repository.
+
+       git clone https://github.com/<owner>/rig-roll.git
+       cd rig-roll
+
+2. **Install.** Pi runs the team members; skip the first line if `pi --version` already says 1.11.0 or newer. Members commit with git, so give it your name if you never did.
+
+       npm install -g --ignore-scripts --prefix "$HOME/.local" @earendil-works/pi-coding-agent
+       export PATH="$HOME/.local/bin:$PATH"
+       go build -o ~/.local/bin/rig-roll .
+       git config --global user.name "Your Name"
+       git config --global user.email you@example.com
+
+   Add the `export` line to `~/.profile` (`~/.zshrc` on macOS) so that new terminals find both programs.
+
+3. **Sign in.** Run `pi`, type `/login` and follow it, then type `/quit`.
+
+4. **Start.** `rig-roll up` opens http://127.0.0.1:4600, or prints the address. If the page shows *Set up*, press *Yes, use my Pi login*.
+
+5. **First team.** Press *New factory*, then *Pick a template or import a folder*. Type `~/code/demo` as the project folder (it is made for you), give the team a name, pick *Starter team* and press *Launch factory*.
+
+6. **First task.** Press *New task*, say what you want and press *Send*. Say Yes on the cards: first the plan, then the merge.
+
+**Update:** in the clone, `git pull`, `go build -o ~/.local/bin/rig-roll .`, `rig-roll stop`, `rig-roll up`. More under [Install](#install).
+
+## Using it
+
     rig-roll up --model anthropic/claude-haiku-4-5
 
 The hub opens at http://127.0.0.1:4600. Each factory is a team on one folder: a Lead who talks to you, and members who plan, build and review. You tell the Lead what you want. Each request becomes a task that runs through the team's blueprint, and you watch any member's live session and can write to it while it works.
@@ -65,7 +126,7 @@ A team that is already on version `"0.2.0"` does not start if its folder gets ho
 
 ## Install
 
-rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see *With Docker* below; this is the way for Windows). Nothing is published yet: you build it from a clone of this repository.
+rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see *With Docker* below; this is the way for Windows). You build it from a clone of its private repository (see the quick starts above).
 
 | | macOS | Linux | Docker (Windows, macOS, Linux) |
 |---|---|---|---|
@@ -75,9 +136,9 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 | Packages you install on the page | `~/.rig-roll/offered` | `~/.rig-roll/offered` | the volume `state`; impeccable's engine in the volume `impeccable` |
 | In each project | `<project>/.rig-roll/` (the team and the task worktrees) | same | same; projects are under `/projects` |
 | Languages and tools | what the computer has | same | the image, your `.env` and the volume `home` (below) |
-| Also needed | git, Node 22.19 or newer, Pi | same | Docker, and git for the clone |
+| Also needed | git, Go 1.27 or newer, Node 22.19 or newer, Pi 1.11.0 or newer | same | Docker, and git for the clone |
 
-**macOS and Linux.** Install git, Node and Pi, sign in to Pi once (`pi`, then `/login`), then in a clone:
+**macOS and Linux.** Install git, Go, Node and Pi, sign in to Pi once (`pi`, then `/login`), then in a clone:
 
     go build -o ~/.local/bin/rig-roll .     # or: go install .
 
@@ -107,7 +168,7 @@ In a Unix shell (macOS, Linux):
 
     RIGROLL_PROJECTS=~/code docker compose up --build -d
 
-On Linux, add `RIGROLL_UID=$(id -u) RIGROLL_GID=$(id -g)` in front the first time, so the files the team makes in your folder are yours. Then open http://127.0.0.1:4600 in your browser. The port is published on your computer's 127.0.0.1 only, and rig-roll answers only for that address. Another port: set `RIGROLL_PORT` (for example `RIGROLL_PORT=4700`) the same way.
+On Linux, first run the `printf` line of step 2 in the [quick start](#quick-start-with-docker-windows-macos-linux): it saves `RIGROLL_UID` and `RIGROLL_GID` in `.env`, so the files the team makes in your folder are yours. Every `up` needs them, updates too: without them the image is built for user 1000, which may not be able to write your folder or what the volumes already hold. Then open http://127.0.0.1:4600 in your browser. The port is published on your computer's 127.0.0.1 only, and rig-roll answers only for that address. Another port: set `RIGROLL_PORT` (for example `RIGROLL_PORT=4700`) the same way.
 
 **Projects.** Inside the container your projects are under `/projects`. With `RIGROLL_PROJECTS` set, that is a folder of your computer (`C:\code` above): `C:\code\my-app` is `/projects/my-app`, and that is the path you give a new factory. Without it, `/projects` is a Docker volume of its own (named `projects`): faster on Windows and macOS, and you clone into it from inside, `docker compose exec rig-roll git clone <url> /projects/my-app`. A new factory in Docker must be on a folder under `/projects`; rig-roll refuses any other, except `/rig-roll` in the development way below (a `~` path is a folder inside the container, not on your computer). What your own git sees of a project folder on your computer: the branches and commits the team makes, as usual. The task worktrees, though, are registered with their inside paths (`/projects/…`), so your git lists them as missing: **never run `git worktree prune` on your computer**, or the team loses them.
 
@@ -133,7 +194,7 @@ then type `/login` and follow it. Where Pi offers a *device code* or a code to p
 
 **Stop and start.** `docker compose stop` stops it, waiting for the members to stop; `docker compose start` starts it again. `docker compose down` removes the container and keeps the volumes; `docker compose down -v` deletes the volumes too, with the teams, the sign-in, the tools in `home` and the `projects` volume.
 
-**Update.** `git pull`, then `docker compose up --build -d` again (with the same `RIGROLL_PROJECTS`). The new image brings its own rig-roll, Pi, Node and packages, and no volume holds an older one in their place; your tools in `home` stay as they are. The page shows *In Docker* where *Rebuild* would be, with that command. The image reads its version from the clone's `.git`, so build from a git clone: without one (a downloaded zip, or a git worktree) the version is `unknown`.
+**Update.** `git pull`, then `docker compose up --build -d` again (with the same `RIGROLL_PROJECTS`; on Linux, with `RIGROLL_UID` and `RIGROLL_GID` still in `.env`). The new image brings its own rig-roll, Pi, Node and packages, and no volume holds an older one in their place; your tools in `home` stay as they are. The page shows *In Docker* where *Rebuild* would be, with that command. The image reads its version from the clone's `.git`, so build from a git clone: without one (a downloaded zip, or a git worktree) the version is `unknown`.
 
 **What works another way inside.** rig-roll cannot open a browser or a folder on your computer from inside: open the page and the links members give you yourself, and open project files from your folder (*Show in folder* is not offered). Design mocks do reach your browser: the Lead gives you the link (rig-roll's page shows it), and the *Tell the Lead* bar, picking and impeccable's live mode work as they do without Docker. They use the ports 4610 to 4617 of your computer, published on 127.0.0.1 only, two per mock, so four teams can show a mock at the same time. If something else on your computer has one of those ports (a second rig-roll container, say), set another range the same way as the port above, for example `RIGROLL_MOCK_PORTS=4710-4717`. Any other page a member serves inside the container (a test hub) does not reach your browser.
 

@@ -1192,6 +1192,7 @@ func (f *Factory) stopCheck(it *Item) {
 	if c := f.checkStop[it.ID]; c != nil {
 		c()
 		delete(f.checkStop, it.ID)
+		delete(f.reviewChecks, it.ID) // a cut check is not taken up again
 		if it.Checking {
 			it.CheckStopped = true
 		}
