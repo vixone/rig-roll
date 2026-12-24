@@ -37,7 +37,9 @@ mod.default(pi);
 	os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o644)
 	cmd := exec.Command("node", "run.mjs")
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "RIGROLL_EXTRAS="+extras,
+	// A run from a member's own shell has that member's RIGROLL_LEAD and
+	// RIGROLL_CAN_REBUILD; the case decides here, not the shell.
+	cmd.Env = append(os.Environ(), "RIGROLL_LEAD=", "RIGROLL_CAN_REBUILD=", "RIGROLL_EXTRAS="+extras,
 		"RIGROLL_URL=http://127.0.0.1:1", "RIGROLL_TOKEN=t") // calls reach a stubbed fetch only
 	if lead {
 		cmd.Env = append(cmd.Env, "RIGROLL_LEAD=1")

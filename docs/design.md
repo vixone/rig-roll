@@ -28,8 +28,7 @@ longer in the tree. They are in git at the tag `v0.1.0`, under
 The look and behaviour are fixed by the clickable mockup,
 `docs/mockup/hub-and-factory.dc.html` (source; it renders only inside the
 Claude design canvas, so read it as a specification: markup for layout and
-copy, `renderVals()` for behaviour). Live copy for the owner:
-https://claude.ai/artifact/JU6U1bY6p6Mvu4yN8hKP7G#play-Main
+copy, `renderVals()` for behaviour).
 
 The owner's decisions are children `.1` to `.10`, `.25` and `.27` of the
 mission. Where this document and a later decision in the mission disagree, the
