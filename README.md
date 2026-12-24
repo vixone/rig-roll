@@ -1,6 +1,6 @@
 # rig-roll
 
-A local hub for software factories: standing teams of [Pi](https://pi.dev) agents, each working on one project folder, watched and steered from one browser page.
+Roll your own rig. A local hub for software factories: standing teams of [Pi](https://pi.dev) agents, each working on one project folder, watched and steered from one browser page.
 
 This is rig-roll version 0.1.0. You build it from a clone, in Docker or directly on macOS or Linux.
 
