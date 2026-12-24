@@ -13,8 +13,7 @@ import (
 // The brief: the Lead owns "done". When a task starts it writes 1 to 5
 // acceptance criteria, in the size turn or, when there is none, in a turn
 // of its own. They are kept in Run.Criteria and in the task's brief.md,
-// which every stage is pointed at. See
-// docs/superpowers/specs/2026-12-21-lead-owns-done-design.md §2, §4, §7.
+// which every stage is pointed at.
 
 // Criterion is one thing the result must meet. Mark and Why are the Lead's
 // judgement at the end (met, not met, could not verify) and stay empty

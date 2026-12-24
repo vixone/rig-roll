@@ -67,8 +67,7 @@ The licence is MIT (`LICENSE`). Undecided: the date of the open-source release.
 
 - `README.md`: what a factory does, in the words shown to users.
 - `docs/mockup/`: the agreed mockups (`hub-and-factory.dc.html`, `board.html`, `analytics.html`).
-- `docs/superpowers/specs/`: one design per slice, each approved by the owner before it was built.
-- `docs/acceptance/`: the acceptance notes of the first slices.
+- `docs/design.md`: the design of the whole build.
 - `.rig-roll/decisions.jsonl` in the owner's checkout, not in git: the decisions and findings. `rig-roll log WORDS` searches it.
 
 There are no users besides the owner, no testimonials, no published release, no prices and no usage figures beyond the owner's own teams. Do not invent any.

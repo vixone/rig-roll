@@ -8,6 +8,11 @@ This document is the technical plan for turning rig-roll from "three agents in
 a row in one folder" into a hub of software factories. It is written so a new
 session can build from it without the task that produced it.
 
+Other designs and notes named here or in code comments (lanes, flow,
+autoscaling, task architecture and so on), and the acceptance notes, are no
+longer in the tree. They are in git at the tag `v0.1.0`, under
+`docs/superpowers/specs/` and `docs/acceptance/`.
+
 ## 1. What is being built
 
 - A **factory** is a standing team of Pi agents (members) working on one
@@ -48,7 +53,7 @@ rule "the owner uses every slice before the next is built". Decision `.60`
 then moved the line: the goal session builds slices 1 to 3 and the
 additions of 8.6, which make the factory trustworthy enough to work
 unattended; from there rig-roll's own factory builds the rest, one
-task per feature (`docs/handover-to-factory.md`). Each slice lands
+task per feature. Each slice lands
 as its own commits so it can be tried and reverted on its own. Slice 4 was
 half built when `.60` arrived; that code is parked on the branch
 `slice-4-links-wip` (finding `.61`).
@@ -403,7 +408,7 @@ always first: the engine moves a task with `advance` (a step of its run),
 `task_move` with `lane`, the owner's board) go through `moveByHand`. All
 check one table of allowed moves, and the task's file is written before the
 line of the move is in the moves log. The table, the hand-move rules and the
-build order are in [the lanes spec](2026-12-22-lanes-design.md).
+build order are in the lanes spec (`2026-12-22-lanes-design.md`).
 
 **The watchdog (T-157, build L3; `internal/factory/watch.go`).** Every 30 s,
 and once when the team opens, before any task starts, each task outside
@@ -983,7 +988,7 @@ settings, extensions or packages.
 ### 4.9 Tidy-up: an ended task leaves nothing behind (T-156, build T1)
 
 The rules are in the
-[task-architecture design](2026-12-22-task-architecture-design.md), §4;
+task-architecture design (`2026-12-22-task-architecture-design.md`), §4;
 the code is `internal/factory/tidy.go` and `branches.go`. One function,
 `owns`, names everything a task has on disk, in git and in state.json: its
 **record** (item files, hand-overs, the pictures its words name) and its
@@ -2226,7 +2231,7 @@ the sign off the top bar; T-110 removed all the rest, along with the Lead's
 one-off `log_import`. A team saved with a `mission` in its state.json still
 opens: the value is not read and goes at the next save. The full earlier
 design is kept for history in
-[`2026-12-21-mission-stack-design.md`](2026-12-21-mission-stack-design.md).
+`2026-12-21-mission-stack-design.md`.
 
 ### The decisions log (T-96)
 

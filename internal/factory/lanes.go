@@ -11,7 +11,7 @@ import (
 	"rigroll/internal/worktree"
 )
 
-// Lanes (docs/superpowers/specs/2026-12-22-lanes-design.md). Every task sits
+// Lanes (lanes design). Every task sits
 // in exactly one lane with one owner, saved in Item.Lane: the one store of
 // where a task is. This file is the only code that sets it, and the only
 // code that sets what hangs on it: the run's Step, Run.Paused, a task's

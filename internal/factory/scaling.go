@@ -905,7 +905,7 @@ func (f *Factory) leadTeamLine() string {
 }
 
 // ScalingSign is the top bar's sign of whether scaling is on, worked out
-// from the real state (spec 2026-12-20-autoscaling-design.md, section 16).
+// from the real state (autoscaling design, section 16).
 type ScalingSign struct {
 	Enabled bool   `json:"enabled"` // the switch in Settings, Scaling
 	State   string `json:"state"`   // off | noroom | fixed | held | on

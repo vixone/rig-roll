@@ -15,12 +15,12 @@ import (
 	"rigroll/internal/store"
 )
 
-// The saved files' format (docs/superpowers/specs/2026-12-22-task-
-// architecture-design.md, §3.2). Every item file and state.json carry a
-// number; a file without one is format 1. A build that changes what a saved
-// field means raises FileFormat by one and adds a step to upgradeSteps. A
-// team with a lower number is backed up and upgraded once, when it opens; a
-// team with a higher one does not open, and nothing is written.
+// The saved files' format (task-architecture design §3.2). Every item file
+// and state.json carry a number; a file without one is format 1. A build that
+// changes what a saved field means raises FileFormat by one and adds a step to
+// upgradeSteps. A team with a lower number is backed up and upgraded once,
+// when it opens; a team with a higher one does not open, and nothing is
+// written.
 //
 // The files in items/archive/ keep the number they had when they were moved
 // there: a later build that changes what a field means reads the old form

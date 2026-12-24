@@ -14,8 +14,7 @@ import (
 // The Reviewer writes one line per criterion before its verdict. When all
 // are met, the verdict is ready and the check did not fail, rig-roll records
 // the marks itself. Otherwise the Lead judges them in its report turn, and
-// accepts the task or sends it back to a stage it has been through. See
-// docs/superpowers/specs/2026-12-21-lead-owns-done-design.md §3, §7.
+// accepts the task or sends it back to a stage it has been through.
 
 // The marks of a criterion (Criterion.Mark).
 const (
