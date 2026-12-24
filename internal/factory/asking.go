@@ -83,7 +83,9 @@ func stageTakes(it *Item, d *Decision) bool {
 
 // noAsk ends a stage's wait: it was stopped, moved, handed over or starts
 // again. The answers it has not had go into its next brief.
-func (r *Run) noAsk() { r.Asking, r.Told, r.Brief, r.BriefIn = false, nil, "", "" }
+func (r *Run) noAsk() {
+	r.Asking, r.Told, r.Brief, r.BriefIn, r.BriefPending = false, nil, "", "", false
+}
 
 // withBrief is a prompt for m as it is sent: the turn that brings a stage's
 // answers also brings the stage's brief when m's session does not have it,

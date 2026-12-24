@@ -503,6 +503,10 @@ func Merge(project, branch string) error {
 	if err != nil {
 		return fmt.Errorf("could not read the current commit of your checkout: %w", err)
 	}
+	tracked, err := git(project, "status", "--porcelain", "--untracked-files=no")
+	if err != nil {
+		return fmt.Errorf("could not read the state of your checkout: %w", err)
+	}
 
 	args := append(identity(project), "merge", "--no-ff", "--no-edit", branch)
 	stdout, stderr, mergeErr := gitRaw(project, args...)
@@ -518,10 +522,12 @@ func Merge(project, branch string) error {
 		files := unmerged(project)
 		_, abortErr := git(project, "merge", "--abort")
 		ce := &ConflictError{Branch: branch, Target: target, Files: files, Said: said}
-		if abortErr != nil {
+		if abortErr == nil {
+			return ce
+		}
+		if len(files) > 0 || !quitEmptyMerge(project, before, tracked) {
 			return fmt.Errorf("%s, and undoing the merge failed too, so your checkout may be left mid-merge (%v). Git said: %s", ce.why(), abortErr, said)
 		}
-		return ce
 	}
 
 	// Git refused before it started. Make sure HEAD did not move.
@@ -537,6 +543,21 @@ func Merge(project, branch string) error {
 		why += " because uncommitted changes in your checkout are in the way; commit or stash them first"
 	}
 	return fmt.Errorf("%s. Nothing was changed. Git said: %s", why, said)
+}
+
+// quitEmptyMerge forgets a merge that git recorded but never applied: HEAD
+// and the tracked files are as before. Git 2.39 to 2.43 leaves one behind
+// when another process holds index.lock, and merge --abort cannot run then.
+func quitEmptyMerge(project, head, tracked string) bool {
+	now, err := git(project, "status", "--porcelain", "--untracked-files=no")
+	if err != nil || now != tracked {
+		return false
+	}
+	if h, err := git(project, "rev-parse", "--verify", "HEAD"); err != nil || trim(h) != head {
+		return false
+	}
+	_, err = git(project, "merge", "--quit")
+	return err == nil
 }
 
 // ConflictError is a merge refused because both sides changed the same

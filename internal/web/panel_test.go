@@ -11,7 +11,7 @@ func panelJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	code := boardJS(t)
-	for _, name := range []string{"chatPane", "chatCopy", "chatState", "ctxRow", "copyChips", "copyChip", "scaleChoice", "isOff", "offText", "openSeatCopies"} {
+	for _, name := range []string{"chatPane", "ctxRow", "copyChips", "copyChip", "scaleChoice", "isOff", "offText", "openSeatCopies"} {
 		code += fn(t, src, name)
 	}
 	return code + `
@@ -61,7 +61,7 @@ console.log(pane2.kids[0].props.class + ' ' + pane2.kids[1].props.id);
 `
 	want := "3 task,who\n" +
 		"feed\n" +
-		"T-5Make the parser <b>fast</b> | chat-full,board-close\n" +
+		"T-5Make the parser <b>fast</b> | board-close\n" +
 		"Builder-1building · 2 hopus-5-5 · 12k of 1M⋯\n" +
 		"0 0 0 false\n" +
 		"mine,shared\n" +

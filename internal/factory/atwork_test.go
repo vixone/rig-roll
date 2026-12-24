@@ -68,15 +68,16 @@ func nextSecond() {
 	time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(time.Second)))
 }
 
-// The check before the review is rig-roll's work, on the task's line and on
-// the board, from its wait for the check folder on; a restart starts its
-// time again.
+// The check of a commit under review is rig-roll's work, on the task's line
+// and on the board, while no member is on the task: from the verdict on, and
+// from its wait for the check folder. A restart starts its time again. While
+// the Reviewer works, the line names both (reviewcheck_test.go).
 func TestTheCheckBeforeTheReviewIsWhoIsAtWork(t *testing.T) {
 	dir := project(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
 	pitest.Use(t,
 		pitest.Rule{Match: "Is this small?", Reply: "SIZE: normal"},
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
-		pitest.Rule{Match: `Stage "review"`, Reply: "VERDICT: ready", DelayMs: 60000},
+		pitest.Rule{Match: `Stage "review"`, Reply: "VERDICT: ready"},
 	)
 	f := open(t, dir)
 	command, held := heldCheck(t)
@@ -99,10 +100,7 @@ func TestTheCheckBeforeTheReviewIsWhoIsAtWork(t *testing.T) {
 		t.Fatalf("after the restart the check counts from %s, before %s", since, again)
 	}
 	os.Remove(held)
-	waitFor(t, "the Reviewer", func() bool { return atWorkOn(f, "T-1") == AtWork{Kind: "member", Name: "Reviewer", Stage: "review"} })
-	if got := boardSays(f, "T-1"); got != "Reviewer" {
-		t.Fatalf("the board names %q during the review", got)
-	}
+	waitFor(t, "the merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 }
 
 // The check before the merge card, one run again by hand on the card, and

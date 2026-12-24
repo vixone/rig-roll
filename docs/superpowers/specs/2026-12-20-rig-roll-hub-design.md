@@ -519,7 +519,9 @@ review, before the merge card, or run again; counted from when that check's
 command began, and going up on the open page); the copy and its stage
 ("Builder · build", "Builder-2 · build" when the seat runs several copies)
 while a member works; "Lead" during a turn of the Lead; "Merging" during the
-merge. With nobody at work it reads Open, next to the small tag that says what
+merge. While a review's check still goes on, the tag names both: "Reviewer ·
+review · check waits", or "· check runs 2 min" (T-200), and the board's card
+says the same beside its owner. With nobody at work it reads Open, next to the small tag that says what
 it waits for. Waiting on you, Waiting on the Lead, Not in line, Backlog and how
 a finished task ended come first. One case goes before the waiting tags: a
 check run again while the merge card is the task's only open card reads
@@ -1270,11 +1272,13 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   "starts when needed"; a role whose Pi will not start says "cannot start"
   in red. The model stays off the tabs (decision `.4`). Opening a role in
   the Tasks view or the full-screen chat shows one row above the messages
-  (T-169), drawn by the same code as the Board panel's second row: the
-  colour dot, the name (the copy when one runs or one is chosen, else the
-  member), its task and stage ("T-31 build"), else working, idle or ended,
-  the short model and the context as one quiet line, More (⋯) and full
-  screen. In a narrow row the model is cut first; the context never is.
+  (T-169), the same as the Board panel's second row: the colour dot, the
+  name (the copy when one runs or one is chosen, else the member), its
+  task, stage and time in it ("T-31 build · 1 h"; the panel leaves out the
+  id its title row names), else working, idle or ended, the short model and
+  the context as one quiet line, More (⋯) and full screen, at the same
+  distance from the edges. In a narrow row the model is cut first; the
+  context never is.
   Full screen leaves the context out of that row and has a slim context row
   directly under it, within the same 1000px column (T-170): the thin bar
   with its mark where the fresh start comes, then "144k / 1M · fresh start
@@ -1293,12 +1297,14 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   held for the seat (red when failing), in the task's own words; and the
   line for a member running on another model. The Lead has no chips.
 - The Board's task panel (T-112, variant A of the owner's panel mock) has
-  two rows, then the chat. Row 1: the task's id, its title (wraps), Full
-  screen (typed text kept) and Close. Row 2: the colour dot, the copy on the
-  task ("Builder-1"), its state in the task's words with the time
-  ("building · 4 min"), the short model and the context as one quiet line
-  ("opus-5-5 · 12k of 1M", the context amber or red as the fresh start
-  nears), and More (⋯). More holds Show in Tasks, Change model (Settings →
+  two rows, then the chat. Row 1: the task's id, its title (wraps) and
+  Close. Row 2: the colour dot, the copy on the task ("Builder-1", else the
+  seat's only copy, the Lead for one), its state in the task's words with
+  the time ("building · 4 min"; on no task "idle" or "working", on another
+  task its id in front), the short model and the
+  context as one quiet line ("opus-5-5 · 12k of 1M", the context amber or
+  red as the fresh start nears), More (⋯) and Full screen (typed text
+  kept). More holds Show in Tasks, Change model (Settings →
   Agent), Compact and Fresh start (greyed while the copy works, with the
   fresh-start figure) and Settings for the seat; it closes on Escape, a
   click outside and a choice, and the arrow keys move in it. The feed shows
@@ -1731,8 +1737,9 @@ decision.
   `cmd /C` on Windows. It has a 15-minute limit and keeps the last 64 KB of
   output.
 - When it runs:
-  - before a stage whose worker has the role `review`, so the reviewer
-    judges it;
+  - beside a stage whose worker has the role `review`: the review starts
+    while the check waits or runs, and its brief says so (T-200,
+    `internal/factory/reviewcheck.go`);
   - when the run reaches its end, unless the branch has not moved since the
     last check; tasks waiting to merge together share one check on the base
     with all their branches merged in (4.6, T-126);
@@ -1742,6 +1749,13 @@ decision.
     card short: it runs again by itself, one at a time, the card says
     "Running the check again after the restart." meanwhile, and its result
     is handled as on a new merge card, so auto mode answers a pass.
+- *A review and its check (T-200).* The branch takes the base's latest
+  changes and what the team left is committed, then the review starts. A
+  verdict given before the check of that commit has ended is held until it
+  has; the Reviewer is free meanwhile. A check that fails stops the
+  Reviewer's turn, its verdict does not count, and the same visit of the stage
+  starts again with the failed result in the brief. A restart runs the check
+  and, when it was not over, the review again.
 - One check runs at a time in the check worktree. When a merge's check
   and a review's check both wait for it, the merge's goes first: a merge
   frees the tasks behind it (T-126).
@@ -1844,7 +1858,8 @@ decision.
 **Team quality (`.56`, action `.57`).**
 1. *Independent review.*
    - The reviewer is read-only, and its stage prompt gives it rig-roll's
-     check result and the path of the branch's full diff. It is told to
+     check result, or says that the check is not done yet and its verdict
+     waits for it, and the path of the branch's full diff. It is told to
      judge those, not the builder's report.
    - In the Starter template it no longer fixes. It sends the work back to
      build (a conditional edge; the five-visit limit still holds) or lets it

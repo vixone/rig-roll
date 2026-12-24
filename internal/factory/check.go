@@ -236,28 +236,36 @@ func (f *Factory) checkWords(it *Item, before string) {
 	}
 }
 
+// readyBranch commits what the team left and writes the diff. It returns
+// the branch's head, "" when there is none to check. Called without f.mu.
+func (f *Factory) readyBranch(id string) (head, command string, last *CheckResult) {
+	f.mu.Lock()
+	it := f.items[id]
+	if it == nil || it.Run == nil || !f.git || it.Branch == "" {
+		f.mu.Unlock()
+		return "", "", nil
+	}
+	branch, base, title := it.Branch, it.Run.Base, it.Title
+	command, last = f.st.Config.Check, it.Check
+	work := f.workOf(it)
+	f.mu.Unlock()
+	worktree.CommitAll(work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", id, title))
+	f.writeDiff(id, base, branch)
+	head, err := worktree.Head(f.Project, branch)
+	if err != nil {
+		head = ""
+	}
+	return head, command, last
+}
+
 // checkBranch brings a conversation's check up to date with its branch: it
 // commits what the team left, writes the diff, and runs the check when one
 // is set and the branch moved since the last run. Called without f.mu.
 func (f *Factory) checkBranch(id string, merge bool) *CheckResult {
 	f.checkJobs.Add(1)
 	defer f.checkJobs.Add(-1)
-	f.mu.Lock()
-	it := f.items[id]
-	if it == nil || it.Run == nil || !f.git || it.Branch == "" {
-		f.mu.Unlock()
-		return nil
-	}
-	branch, base, title, command := it.Branch, it.Run.Base, it.Title, f.st.Config.Check
-	last, work := it.Check, f.workOf(it)
-	f.mu.Unlock()
-	worktree.CommitAll(work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", id, title))
-	f.writeDiff(id, base, branch)
-	if command == "" {
-		return nil
-	}
-	head, err := worktree.Head(f.Project, branch)
-	if err != nil {
+	head, command, last := f.readyBranch(id)
+	if command == "" || head == "" {
 		return nil
 	}
 	if last != nil && last.Commit == head && last.Command == command {
