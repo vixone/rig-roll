@@ -370,6 +370,21 @@ func TestASelfUpdateGivesWayToAStageThatRunsOn(t *testing.T) {
 	if u.count() != 0 {
 		t.Fatal("it built instead of giving way")
 	}
+	// One line in the team's activity says so, and the Lead gets no turn.
+	self := e.hub.Factory("self")
+	want := "rig-roll put off its own update after waiting 10 minutes: Other: Builder-1 is working. It tries again in 30 minutes, or sooner once every team is quiet."
+	var notes []string
+	for _, x := range self.Since(0) {
+		if x.Kind == "note" {
+			notes = append(notes, x.Text)
+		}
+	}
+	if len(notes) != 1 || notes[0] != want {
+		t.Fatalf("the activity's notes: %q", notes)
+	}
+	if q := len(self.Summary().LeadQueue); q != 0 {
+		t.Fatalf("the Lead got %d turns", q)
+	}
 
 	// The gap to the next one counts from here.
 	c.add(SelfUpdateGap - time.Minute)

@@ -1,6 +1,9 @@
 package web
 
-import "time"
+import (
+	"strconv"
+	"time"
+)
 
 // Auto mode updates rig-roll by itself (T-125). While the team that works
 // on rig-roll's own checkout has auto mode on and the checkout has commits
@@ -125,12 +128,33 @@ func (s *Server) cancelled(p *pendingRebuild) {
 }
 
 // giveWay ends a self-update that has held the teams for SelfUpdateWait
-// while a stage still runs. The gap to the next one counts from now.
+// while a stage still runs. The gap to the next one counts from now. One
+// line in the team's activity says so, and the Lead gets no turn for it.
 func (s *Server) giveWay(p *pendingRebuild) {
 	if !s.dropPending(p) {
 		return
 	}
+	busy := s.Hub.Busy()
 	s.Hub.SaveSelfUpdate(s.now())
 	s.Hub.SetDrain(false)
+	if f := s.Hub.Factory(p.factory); f != nil {
+		f.ActivityNote(gaveWayLine(busy))
+	}
 	s.Hub.Notify()
+}
+
+// gaveWayLine is the activity's line when a self-update gives way:
+// "rig-roll put off its own update after waiting 10 minutes: Other:
+// Builder is working, and 1 more. It tries again in 30 minutes, or sooner
+// once every team is quiet."
+func gaveWayLine(busy []string) string {
+	what := "a stage was still running"
+	if len(busy) > 0 {
+		what = busy[0]
+	}
+	if len(busy) > 1 {
+		what += ", and " + strconv.Itoa(len(busy)-1) + " more"
+	}
+	return "rig-roll put off its own update after waiting " + strconv.Itoa(int(SelfUpdateWait/time.Minute)) + " minutes: " + what +
+		". It tries again in " + strconv.Itoa(int(SelfUpdateGap/time.Minute)) + " minutes, or sooner once every team is quiet."
 }
