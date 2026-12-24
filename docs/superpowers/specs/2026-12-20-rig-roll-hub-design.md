@@ -1272,11 +1272,13 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   "starts when needed"; a role whose Pi will not start says "cannot start"
   in red. The model stays off the tabs (decision `.4`). Opening a role in
   the Tasks view or the full-screen chat shows one row above the messages
-  (T-169), drawn by the same code as the Board panel's second row: the
-  colour dot, the name (the copy when one runs or one is chosen, else the
-  member), its task and stage ("T-31 build"), else working, idle or ended,
-  the short model and the context as one quiet line, More (⋯) and full
-  screen. In a narrow row the model is cut first; the context never is.
+  (T-169), the same as the Board panel's second row: the colour dot, the
+  name (the copy when one runs or one is chosen, else the member), its
+  task, stage and time in it ("T-31 build · 1 h"; the panel leaves out the
+  id its title row names), else working, idle or ended, the short model and
+  the context as one quiet line, More (⋯) and full screen, at the same
+  distance from the edges. In a narrow row the model is cut first; the
+  context never is.
   Full screen leaves the context out of that row and has a slim context row
   directly under it, within the same 1000px column (T-170): the thin bar
   with its mark where the fresh start comes, then "144k / 1M · fresh start
@@ -1295,12 +1297,14 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   held for the seat (red when failing), in the task's own words; and the
   line for a member running on another model. The Lead has no chips.
 - The Board's task panel (T-112, variant A of the owner's panel mock) has
-  two rows, then the chat. Row 1: the task's id, its title (wraps), Full
-  screen (typed text kept) and Close. Row 2: the colour dot, the copy on the
-  task ("Builder-1"), its state in the task's words with the time
-  ("building · 4 min"), the short model and the context as one quiet line
-  ("opus-5-5 · 12k of 1M", the context amber or red as the fresh start
-  nears), and More (⋯). More holds Show in Tasks, Change model (Settings →
+  two rows, then the chat. Row 1: the task's id, its title (wraps) and
+  Close. Row 2: the colour dot, the copy on the task ("Builder-1", else the
+  seat's only copy, the Lead for one), its state in the task's words with
+  the time ("building · 4 min"; on no task "idle" or "working", on another
+  task its id in front), the short model and the
+  context as one quiet line ("opus-5-5 · 12k of 1M", the context amber or
+  red as the fresh start nears), More (⋯) and Full screen (typed text
+  kept). More holds Show in Tasks, Change model (Settings →
   Agent), Compact and Fresh start (greyed while the copy works, with the
   fresh-start figure) and Settings for the seat; it closes on Escape, a
   click outside and a choice, and the arrow keys move in it. The feed shows
