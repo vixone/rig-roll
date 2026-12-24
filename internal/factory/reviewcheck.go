@@ -144,7 +144,7 @@ func (f *Factory) holdVerdict(it *Item) bool {
 			return false // the review runs again after the restart
 		}
 		if stoppedByHand(it) || f.moved(it, g, "review verdict") {
-			it.Run.Fresh, it.Run.BriefPending = false, false
+			it.Run.Fresh = false
 			it.Run.noAsk()
 			f.saveItem(it)
 			return false
@@ -164,13 +164,16 @@ func (f *Factory) holdVerdict(it *Item) bool {
 }
 
 // voidReview drops a review whose check failed meanwhile: nothing of it is
-// recorded, and the same visit of the stage goes on with the result. Call
-// with f.mu held.
-func (f *Factory) voidReview(it *Item, stage *ofs.Stage, who string) {
+// recorded, and the same visit of the stage goes on with the result. notes
+// are what the dropped review's brief was told, for the next one. Call with
+// f.mu held.
+func (f *Factory) voidReview(it *Item, stage *ofs.Stage, who string, notes []string) {
 	r := it.Run
 	r.Visits[stage.Name]--
 	r.Fresh = false
 	r.noAsk()
+	r.BriefPending = true // still reviewVoid: the next step keeps the commit
+	r.Notes = append(notes, r.Notes...)
 	it.Summary = "rig-roll's check failed. The review starts again with its result."
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("rig-roll's check failed on commit %s while %s reviewed it, so that review does not count. It starts again with the check's result.", short(r.ReviewCommit), f.memberName(who)), At: now()})
 	f.saveItem(it)

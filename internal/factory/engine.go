@@ -822,6 +822,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		r.Waited += waited
 		r.keepNotes()
+		notes := r.Notes
 		r.Notes = nil
 		r.Fresh = true
 		began := time.Now()
@@ -863,7 +864,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if stoppedByHand(it) && (aborted || failedTry(reply, err) != "") {
 			// Stopped by the owner or the Lead: the stop has said so.
-			r.Fresh, r.BriefPending = false, false
+			r.Fresh = false
 			r.noAsk()
 			if r.Conflict != nil && f.git {
 				// Do not leave the worktree half merged; the conflict
@@ -873,7 +874,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		if aborted && !void {
-			r.Fresh, r.BriefPending = false, false
+			r.Fresh = false
 			r.noAsk()
 			f.park(it, LaneStopped, "")
 			it.Summary = fmt.Sprintf("Stopped at %s. Press Continue to go on.", stage.Name)
@@ -886,7 +887,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if why := failedTry(reply, err); why != "" && !void {
 			// Every try failed: the stage did not happen. The task waits
 			// for the owner; it does not move on and is not done.
-			r.Fresh, r.BriefPending = false, false
+			r.Fresh = false
 			r.noAsk()
 			f.park(it, LaneStopped, "")
 			name := f.memberName(m.Name)
@@ -910,10 +911,9 @@ func (f *Factory) step(id string) (bool, error) {
 				return false, nil
 			}
 			if it.reviewVoid() {
-				f.voidReview(it, stage, who)
+				f.voidReview(it, stage, who, notes)
 				return true, nil
 			}
-			r.BriefPending = false
 		}
 		r.Fresh = false
 		toldAnswers(it)
