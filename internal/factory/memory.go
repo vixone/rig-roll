@@ -11,8 +11,7 @@ import (
 )
 
 // What a member keeps has four homes, so that a prompt carries only what
-// is still true (docs/superpowers/specs/2026-12-22-flow-retro-memory-design.md,
-// section 5):
+// is still true (flow design §5):
 //
 //   - where each task stands is rig-roll's to say: the Lead gets "The line
 //     now" at the start of a turn whenever it changed, and no note is needed;

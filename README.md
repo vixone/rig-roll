@@ -229,7 +229,7 @@ A team that is already on version `"0.2.0"` does not start if its folder gets ho
 
 - In a project folder without git, one task runs at a time. With git, each Builder copy builds its own task (Settings > Scaling sets how many copies).
 - You write a link's words yourself. No builder agent proposes a link yet.
-- Schedules and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
+- Schedules are still to come (section 8.4 of `docs/design.md`), and so are members sealed in a container.
 - A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox: rig-roll stops the usual mistakes, and a shell (a script, a redirect) can still get round it and change your checkout or a linked team's folder.
 
 ## Install
@@ -336,4 +336,4 @@ When you write a test:
 
 To see new work, build again, then run `rig-roll stop` and `rig-roll up`. The running server keeps using the old program until you restart it. Work done on a branch shows only after it is merged into the branch you build from.
 
-The design is in `docs/superpowers/specs/`; the agreed look is `docs/mockup/hub-and-factory.dc.html`.
+The design is `docs/design.md`; the agreed look is `docs/mockup/hub-and-factory.dc.html`.

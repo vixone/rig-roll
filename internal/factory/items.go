@@ -63,7 +63,7 @@ type Item struct {
 	// it started, oldest first.
 	Edits []Edit `json:"edits,omitempty"`
 	// Lane is where the task sits on the board, one lane at a time; only
-	// lanes.go sets it (docs/superpowers/specs/2026-12-22-lanes-design.md).
+	// lanes.go sets it.
 	// LaneWhy says why in plain words, LaneOwner who acts next (a copy, a
 	// role, the Lead, you or rig-roll), LaneAt since when. LanePrev is the
 	// lane it was stopped in, for Continue. Gen counts the moves: an answer

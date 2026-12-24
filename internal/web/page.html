@@ -125,7 +125,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .blane>header{position:sticky;top:-16px;z-index:var(--z-head);background:#0B0F17;padding:8px 4px 10px;margin-bottom:10px;border-bottom:1px solid #232C3D}
 .bfold{writing-mode:vertical-rl;width:44px;min-height:190px;border:1px solid #232C3D;border-radius:8px;background:#0E131D;color:#9AA6BA;font-size:13px;padding:12px 0;display:flex;align-items:center;gap:8px}
 .bfold:hover{color:#E6EBF4;border-color:#334056}
-/* The settings window (spec 2026-12-22-settings-window-design): a page is groups of rows, each row with its
+/* The settings window (settings window design): a page is groups of rows, each row with its
    control at the right edge, so the controls of a page line up. */
 .sgrp{display:flex;flex-direction:column;border:1px solid #232C3D;border-radius:10px;background:#101622}
 .sgrp>*+*{border-top:1px solid #232C3D}
@@ -163,7 +163,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .mhead{display:none}.mcap{display:block}
 .rs-opt{display:none}
 }
-/* The Analytics page (spec 2026-12-23-analytics-design). */
+/* The Analytics page (analytics design). */
 .an-card{background:#101622;border:1px solid #232C3D;border-radius:10px;padding:14px 16px;min-width:0}
 .an-seg{display:inline-flex;gap:2px;background:#0B0F17;border:1px solid #232C3D;border-radius:10px;padding:3px;flex-wrap:wrap}
 .an-seg button{height:30px;padding:0 12px;border-radius:7px;border:1px solid transparent;background:transparent;color:#C3CCDA;font-size:13px;font-weight:500;display:flex;align-items:center;gap:7px;white-space:nowrap}
@@ -3315,7 +3315,7 @@ function pageBody(page, mem, f) {
 function card(...kids) { return h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' }, kids); }
 // cardWith is a card with attributes of its own (an id to scroll to).
 function cardWith(attrs, ...kids) { return h('div', Object.assign({}, attrs, { style: 'display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #232C3D; border-radius: 10px; background: #101622; ' + (attrs.style || '') }), kids); }
-// ---- the settings window's shared pieces (spec 2026-12-22-settings-window-design, rule 5) ----
+// ---- the settings window's shared pieces (settings window design, rule 5) ----
 const SET_HELP = 'font-size: 13px; color: #9AA6BA';
 // A button and a text field of a settings page.
 const SET_BTN = 'flex: none; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500';
@@ -4167,8 +4167,8 @@ async function defDo(what) {
 function dur(s) { s = Math.round(s || 0); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm'; }
 // ---------- the Analytics page ----------
 // What the team used, over the whole width: the team's figures, or one
-// seat's conversations and what each request held (spec
-// 2026-12-23-analytics-design). Read only: the hub works it out from the
+// seat's conversations and what each request held (analytics
+// design). Read only: the hub works it out from the
 // session files on each read. A failed load waits for Try again; an answer
 // for another period, team or conversation is dropped. Every text of a
 // conversation goes in as text, never as HTML.

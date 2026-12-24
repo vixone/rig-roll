@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// The scaling loop (spec 2026-12-20-autoscaling-design.md, section 5) as a
+// The scaling loop (autoscaling design, section 5) as a
 // pure function: the state and the clock go in; the copies to start and to
 // stop, the pins that end and the holds come out, each with its reason in
 // plain words. The runner (scaling.go) carries them out; nothing else in

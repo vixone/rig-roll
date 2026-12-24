@@ -16,8 +16,9 @@ hand-over under "For the decisions log:".
 
 - `docs/mockup/hub-and-factory.dc.html`: the agreed look and behaviour
   (clickable mockup source).
-- `docs/superpowers/specs/`: one design per slice. A slice is built only
-  after the owner has approved its design.
+- `docs/design.md`: the design of the whole build. The design of a new slice
+  goes in its task's plan. A slice is built only after the owner has approved
+  its design.
 - `internal/ofs/`: reader and writer for the Open Factory Spec.
 - `templates/`: the Starter team and Debug and fix templates; `factory/`: the
   team that works on this repository, also offered as a template.
