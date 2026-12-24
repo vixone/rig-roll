@@ -69,6 +69,8 @@ The hub opens at http://127.0.0.1:4600. Each factory is a team on one folder: a 
 
 The server listens only on 127.0.0.1, checks the Host and Origin of every request, and never loads anything from another host.
 
+On a Mac, rig-roll keeps the computer awake while a member works or a check or merge runs (it runs `caffeinate`), and lets it sleep again when every team is idle. The screen can still go dark. On Linux and in Docker it does nothing about sleep, so there you keep the computer awake yourself.
+
     rig-roll stop    # stop the server and every team
     rig-roll list    # factories and what they are doing
     rig-roll log merge check    # search the team's decisions log, from its project folder
