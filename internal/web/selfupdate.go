@@ -134,12 +134,13 @@ func (s *Server) giveWay(p *pendingRebuild) {
 	if !s.dropPending(p) {
 		return
 	}
-	busy := s.Hub.Busy()
+	// The line comes before the drain ends, so whoever sees the teams go on
+	// can read why.
+	if f := s.Hub.Factory(p.factory); f != nil {
+		f.ActivityNote(gaveWayLine(s.Hub.Busy()))
+	}
 	s.Hub.SaveSelfUpdate(s.now())
 	s.Hub.SetDrain(false)
-	if f := s.Hub.Factory(p.factory); f != nil {
-		f.ActivityNote(gaveWayLine(busy))
-	}
 	s.Hub.Notify()
 }
 
