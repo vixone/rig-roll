@@ -151,6 +151,9 @@ func TestEveryMoveInTheTableWorksAndNoOther(t *testing.T) {
 // By hand: from every lane, each move of the table works and leaves the
 // run's own fields in the same lane (rule j); every other one is refused
 // with nothing changed.
+//
+// At the guard's 3 s line: some 60 tasks get a branch and a folder on the
+// way, which is 120 starts of git.
 func TestEveryHandMoveInTheTableWorks(t *testing.T) {
 	f, _ := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
 	need := newTask(f, "Needed first")

@@ -62,6 +62,12 @@ func told(f *Factory, id, kind string) bool {
 	return false
 }
 
+// nextSecond waits for the clock's next second: times are kept to the
+// second.
+func nextSecond() {
+	time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(time.Second)))
+}
+
 // The check before the review is rig-roll's work, on the task's line and on
 // the board, from its wait for the check folder on; a restart starts its
 // time again.
@@ -86,7 +92,7 @@ func TestTheCheckBeforeTheReviewIsWhoIsAtWork(t *testing.T) {
 		t.Fatalf("the board names %q during the check", got)
 	}
 	f.Close()
-	time.Sleep(1100 * time.Millisecond) // times are kept to the second
+	nextSecond()
 	again := now()
 	f = open(t, dir)
 	if since := checking(t, f, "T-1"); since < again {
@@ -138,7 +144,7 @@ func TestTheCheckBeforeTheMergeAndByHandIsWhoIsAtWork(t *testing.T) {
 	}
 
 	f.Close()
-	time.Sleep(1100 * time.Millisecond)
+	nextSecond()
 	again := now()
 	f = open(t, dir)
 	waitFor(t, "the check after the restart", func() bool { a := atWorkOn(f, "T-1"); return a.Over && a.Since >= again })

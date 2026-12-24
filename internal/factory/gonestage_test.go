@@ -298,7 +298,8 @@ func TestAGoneStageInATeamWithNoLead(t *testing.T) {
 func duringTurn(t *testing.T, before, after, step string, rule pitest.Rule) *Item {
 	t.Helper()
 	dir := project(t, before, "analyst:spec", "builder:implement", "reviewer:review")
-	rule.DelayMs = 1500
+	turn := pitest.NewGate(t)
+	rule.Until = turn.File
 	pitest.Use(t, rule)
 	f := heldOpen(t, dir)
 	id := newTask(f, "Turn")
@@ -325,6 +326,7 @@ func duringTurn(t *testing.T, before, after, step string, rule pitest.Rule) *Ite
 	if err := f.Reload(); err != nil {
 		t.Fatal(err)
 	}
+	turn.Open()
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}

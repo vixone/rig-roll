@@ -90,6 +90,9 @@ func TestTheConfigHoldsTheBrowserToTheAllowedOrigins(t *testing.T) {
 
 // The test hub is built from a worktree and starts on a free port with its
 // own data folder, never the owner's.
+//
+// Over the guard's 3 s line: it copies the source, builds rig-roll from the
+// copy and starts it.
 func TestTheTestHubStartsOnAFreePortWithItsOwnData(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds rig-roll")

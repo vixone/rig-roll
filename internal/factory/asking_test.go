@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -147,21 +148,26 @@ func TestAStageWaitsForItsQuestionsAnswer(t *testing.T) {
 	if f.BusyWith()[copyName] != "T-1" {
 		t.Fatalf("%s does not keep the task: %v", copyName, f.BusyWith())
 	}
-	time.Sleep(3 * time.Second)
+	worked := it.Run.Worked // the first turn
+	time.Sleep(1500 * time.Millisecond)
 	if laneOfTask(f, "T-1") != LaneBuilding || briefs(t, log, "review") != 0 {
 		t.Fatal("the task went on before the answer")
 	}
+	answered := time.Now()
 	if _, err := f.CardAnswer("lead", d, "other", "Call it alpha."); err != nil {
 		t.Fatal(err)
 	}
+	waitFor(t, "the build's end", func() bool { return len(item(t, f, "T-1").Run.Log) > 0 })
+	// The second turn took this long at most, however busy the machine is.
+	most := math.Round(worked + time.Since(answered).Seconds())
 	builtOnce(t, f, log, 1)
 	buildingThroughout(t, f)
 	if promptsWith(t, log, "waited for your question", "The Lead answered your question "+d, "Call it alpha.") != 1 {
 		t.Fatal("the second turn does not bring the answer")
 	}
 	b := item(t, f, "T-1").Run.Log[0]
-	if b.Copy != copyName || b.Seconds > 2 {
-		t.Fatalf("the build is recorded as %+v: the wait of 3 s counts", b)
+	if b.Copy != copyName || b.Seconds > most {
+		t.Fatalf("the build is recorded as %+v, its two turns took %.0f s at most: the wait of 1.5 s counts", b, most)
 	}
 }
 

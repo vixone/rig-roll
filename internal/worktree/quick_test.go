@@ -54,6 +54,8 @@ func sameAsGit(t *testing.T, what, project, dir string, names ...string) {
 	}
 }
 
+// Over the guard's 3 s line: every answer read without git is asked of git
+// too, a start of git for each.
 func TestAnswersWithoutGitAreGits(t *testing.T) {
 	project, work := newFactory(t)
 	task := filepath.Join(project, ".rig-roll", "tasks", "T-1")
@@ -182,6 +184,8 @@ func pruneAgrees(t *testing.T, what, project string, want bool) {
 	}
 }
 
+// Over the guard's 3 s line, as TestAnswersWithoutGitAreGits is: git is
+// asked about every record.
 func TestWorktreeRecordsAreReadAsGitDoes(t *testing.T) {
 	project, work := newFactory(t)
 	one, two := filepath.Join(project, ".rig-roll", "tasks", "T-1"), filepath.Join(project, ".rig-roll", "tasks", "T-2")

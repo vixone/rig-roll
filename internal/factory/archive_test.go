@@ -459,6 +459,9 @@ func TestIdsOfArchivedTasksAreNotUsedAgain(t *testing.T) {
 // A sweep cut at any step loses nothing and doubles nothing: after a restart
 // every item has one file and is found, the figures are the same, and the
 // next sweep ends where one that was not cut ends.
+//
+// Over the guard's 3 s line: each of the ten cuts needs an aged team of its
+// own, with three tasks built and one merged, some 24 starts of git each.
 func TestAMoveCutAtAnyStepIsFinishedByTheNextSweep(t *testing.T) {
 	f, _, _, _, _ := agedTeam(t)
 	old := flowNow
