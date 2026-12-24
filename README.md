@@ -2,7 +2,7 @@
 
 A local hub for software factories: standing teams of [Pi](https://pi.dev) agents, each working on one project folder, watched and steered from one browser page.
 
-This is rig-roll version 0.1.0, in a private repository. You build it from a clone, in Docker or directly on macOS or Linux.
+This is rig-roll version 0.1.0. You build it from a clone, in Docker or directly on macOS or Linux.
 
 Nobody has tried it yet on a clean Mac, on Windows, in Docker on a Linux computer, or with a real model working inside the container.
 
@@ -10,9 +10,9 @@ Nobody has tried it yet on a clean Mac, on Windows, in Docker on a Linux compute
 
 You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and git. Ports 4600 and 4610 to 4617 on your computer must be free.
 
-1. **Clone.** The repository is private, so sign in to GitHub first: run `gh auth login` of the [GitHub CLI](https://cli.github.com) (answer Yes when it offers to set up git), or add an SSH key to your account and use `git@github.com:<owner>/rig-roll.git` below. `<owner>` is the account that holds the repository.
+1. **Clone.**
 
-       git clone https://github.com/<owner>/rig-roll.git
+       git clone https://github.com/vixone/rig-roll.git
        cd rig-roll
 
 2. **Start.** `~/code` is the folder your projects are in; the first build downloads about 2 GB. **On Linux,** run this once first. It saves your user's numbers in `.env` for every later `up`, so your files stay yours:
@@ -38,9 +38,9 @@ You need Docker (Docker Desktop, or Docker Engine with the compose plugin) and g
 
 You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodejs.org) 22.19 or newer. Linux distributions often have older ones, so take them from those two pages.
 
-1. **Clone.** The repository is private, so sign in to GitHub first: run `gh auth login` of the [GitHub CLI](https://cli.github.com) (answer Yes when it offers to set up git), or add an SSH key to your account and use `git@github.com:<owner>/rig-roll.git` below. `<owner>` is the account that holds the repository.
+1. **Clone.**
 
-       git clone https://github.com/<owner>/rig-roll.git
+       git clone https://github.com/vixone/rig-roll.git
        cd rig-roll
 
 2. **Install.** Pi runs the team members; skip the first line if `pi --version` already says 1.11.0 or newer. Members commit with git, so give it your name if you never did.
@@ -234,7 +234,7 @@ A team that is already on version `"0.2.0"` does not start if its folder gets ho
 
 ## Install
 
-rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see *With Docker* below; this is the way for Windows). You build it from a clone of its private repository (see the quick starts above).
+rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see *With Docker* below; this is the way for Windows). You build it from a clone (see the quick starts above).
 
 | | macOS | Linux | Docker (Windows, macOS, Linux) |
 |---|---|---|---|
