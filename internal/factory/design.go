@@ -70,7 +70,9 @@ type designRun struct {
 	helper int // the port impeccable's helper must use, in Docker only (mockports.go)
 
 	site *http.Server
-	url  string // http://127.0.0.1:port
+	// unasked are the site's connections that have sent no request yet.
+	unasked *unasked
+	url     string // http://127.0.0.1:port
 	// token is the mock site's own secret: its bar sends it back with each
 	// message for the Lead.
 	token string
@@ -548,7 +550,8 @@ func (f *Factory) mockSite(copy, dir string) (string, error) {
 		return "", err
 	}
 	files := http.FileServer(http.Dir(dir))
-	srv := &http.Server{ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	quiet := &unasked{m: map[net.Conn]bool{}}
+	srv := &http.Server{ConnState: quiet.state, ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != "127.0.0.1:"+port && r.Host != "localhost:"+port {
 			http.Error(w, "Not here.", http.StatusForbidden)
 			return
@@ -575,9 +578,37 @@ func (f *Factory) mockSite(copy, dir string) (string, error) {
 		files.ServeHTTP(w, r)
 	})}
 	go srv.Serve(ln)
-	d.site, d.url, d.by, d.token = srv, "http://127.0.0.1:"+port, copy, token
+	d.site, d.unasked, d.url, d.by, d.token = srv, quiet, "http://127.0.0.1:"+port, copy, token
 	d.helper = helper
 	return d.url, nil
+}
+
+// unasked holds a server's connections that have sent no request yet. A
+// browser opens such connections ahead of need, and so does Go's client
+// when two requests follow each other closely. Shutdown waits for each of
+// them until it is 5 seconds old, so a stop closes them first.
+type unasked struct {
+	mu sync.Mutex
+	m  map[net.Conn]bool
+}
+
+// state is the server's ConnState.
+func (u *unasked) state(c net.Conn, s http.ConnState) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if s == http.StateNew {
+		u.m[c] = true
+	} else {
+		delete(u.m, c)
+	}
+}
+
+func (u *unasked) close() {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for c := range u.m {
+		c.Close()
+	}
 }
 
 // stopDesign stops the mock site and impeccable's helper: all of them, or
@@ -596,16 +627,21 @@ func (f *Factory) stopDesignLocked(copy string) string {
 		d.mu.Unlock()
 		return ""
 	}
-	site, live := d.site, d.live
-	d.site, d.url, d.live, d.by, d.token, d.picked = nil, "", false, "", "", false
+	site, quiet, live := d.site, d.unasked, d.live
+	d.site, d.unasked, d.url, d.live, d.by, d.token, d.picked = nil, nil, "", false, "", "", false
 	if d.timer != nil {
 		d.timer.Stop()
 		d.timer = nil
 	}
 	d.mu.Unlock()
 	if site != nil {
+		// Requests being answered get 2 seconds to end; what is left then is
+		// closed too.
+		quiet.close()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		site.Shutdown(ctx)
+		if site.Shutdown(ctx) != nil {
+			site.Close()
+		}
 		cancel()
 	}
 	if live {
