@@ -959,10 +959,10 @@ function icon() { return ''; } const I = {}, SET_HELP = '';
 const TOOLS = [];
 const S = { toolView: 'desc', fac: { name: 'F' } };
 const tool = (name, source) => ({ name, source, active: true, description: 'd', parameters: '{"properties":{}}' });
-const out = setTools({ name: 'reviewer', displayName: 'Reviewer', toolsOff: ['browser'], tools: [tool('read', 'builtin'), tool('message_member', 'builtin'), tool('testhub', 'extension'), tool('browser', 'extension'), tool('git_view', 'extension'), tool('web_search', 'extension'), tool('other_tool', 'extension')], offered: [{ extra: 'web', title: 'Web search', state: 'none', head: 'Web search — not installed.', text: 'Text.' }] });
+const out = setTools({ name: 'reviewer', displayName: 'Reviewer', toolsOff: ['browser'], tools: [tool('read', 'builtin'), tool('message_member', 'builtin'), tool('testhub', 'extension'), tool('browser', 'extension'), tool('git_view', 'extension'), tool('web_search', 'extension'), tool('other_tool', 'extension')], offered: [{ extra: 'web', title: 'Web search', state: 'none', ready: false, from: 'pi-web-access 1 · not installed', text: 'Text.', tools: ['web_search'] }] });
 const i = out.indexOf('>Extras<'), j = out.indexOf('>From Pi extensions<');
 const part = out.slice(i, j);
-console.log([i > 0, j > i, /testhub/.test(part), /git_view/.test(part) && /web_search/.test(part) && !/other_tool/.test(part) && /other_tool/.test(out.slice(j)) && part.indexOf('Web search — not installed.') >= 0 && />Install<\/button>/.test(part), /fake Pi/.test(part), /aria-label="browser" aria-checked="false"|aria-checked="false" aria-label="browser"/.test(part)].join('|'));
+console.log([i > 0, j > i, /testhub/.test(part), /git_view/.test(part) && !/web_search/.test(out) && !/other_tool/.test(part) && /other_tool/.test(out.slice(j)) && part.indexOf('pi-web-access 1 · not installed') >= 0 && />Install<\/button>/.test(part), /fake Pi/.test(part), /aria-label="browser" aria-checked="false"|aria-checked="false" aria-label="browser"/.test(part)].join('|'));
 `
 	if got := node(t, js); got != "true|true|true|true|true|true" {
 		t.Fatalf("got %s", got)

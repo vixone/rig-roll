@@ -53,7 +53,7 @@ func TestAnInstalledPackageReachesTheMembersNextStart(t *testing.T) {
 	if a := piArgs(t, dir, "builder"); strings.Contains(a, "pi-web-access") {
 		t.Fatalf("before: %s", a)
 	}
-	if r := rowOf(f, "builder", "web"); r.State != "none" || r.Head != "Web search — not installed." || !strings.Contains(r.Text, "pi-web-access 0.49.0 by Nico Bailon, MIT") {
+	if r := rowOf(f, "builder", "web"); r.State != "none" || r.Ready || r.From != "pi-web-access 0.49.0 · not installed" || !strings.Contains(r.Text, "pi-web-access 0.49.0 by Nico Bailon, MIT") {
 		t.Fatalf("the row: %+v", r)
 	}
 	if m := memberOf(f, "analyst"); len(m.Offered) != 0 {
@@ -70,7 +70,7 @@ func TestAnInstalledPackageReachesTheMembersNextStart(t *testing.T) {
 		t.Fatalf("the Lead's args after the install: %s", a)
 	}
 	m := memberOf(f, "builder")
-	if r := rowOf(f, "builder", "web"); r.State != "installed" || r.Head != "Web search — installed (pi-web-access 0.49.0)." || len(m.Missing) != 0 {
+	if r := rowOf(f, "builder", "web"); r.State != "installed" || !r.Ready || r.From != "pi-web-access 0.49.0 · installed by rig-roll" || len(m.Missing) != 0 {
 		t.Fatalf("installed: %+v %v", r, m.Missing)
 	}
 	if err := s.Remove("web"); err != nil {
@@ -105,7 +105,7 @@ func TestAnInstalledImpeccableIsTheLeadsSkill(t *testing.T) {
 	if a := piArgs(t, dir, "lead"); !strings.Contains(a, `"--skill","`+skill+`"`) {
 		t.Fatalf("the Lead's args: %s", a)
 	}
-	if r := rowOf(f, "lead", "design"); r.State != "installed" || r.Head != "Mock pages — installed (pi-impeccable 0.8.0)." {
+	if r := rowOf(f, "lead", "design"); r.State != "installed" || r.From != "pi-impeccable 0.8.0 · installed by rig-roll" || len(r.Tools) != 1 {
 		t.Fatalf("the row: %+v", r)
 	}
 }
@@ -143,7 +143,7 @@ func TestTheOwnersOwnCopy(t *testing.T) {
 	if a := restarted(t, f, dir, "builder"); !strings.Contains(a, `"-e","`+own+`"`) {
 		t.Fatalf("the owner's copy: %s", a)
 	}
-	if r := rowOf(f, "builder", "web"); r.State != "own" || !strings.HasPrefix(r.Head, "Web search — installed in your Pi") {
+	if r := rowOf(f, "builder", "web"); r.State != "own" || !r.Ready || !strings.HasSuffix(r.From, " · from your Pi") {
 		t.Fatalf("the row: %+v", r)
 	}
 	if err := s.Install("web"); err != nil {
@@ -174,7 +174,7 @@ func TestTheRowOfAFailedInstall(t *testing.T) {
 		t.Fatal("no error")
 	}
 	r := rowOf(f, "builder", "web")
-	if r.State != "failed" || r.Head != "Web search — not installed." || r.Text != "The install failed: Error: no network. Check that this computer is online, then try again." {
+	if r.State != "failed" || r.From != "pi-web-access 0.49.0 · not installed" || r.Text != "The install failed: Error: no network. Check that this computer is online, then try again." {
 		t.Fatalf("the row: %+v", r)
 	}
 }

@@ -52,7 +52,7 @@ func (f *Factory) toolMember(copy, tool string) (*Member, string, error) {
 	ext := extOf(f.def.Workers[m.Name])
 	off := false
 	if ms := m.state(); ms != nil {
-		off = contains(ms.ToolsOff, tool)
+		off = contains(ms.ToolsOff, tool) || contains(extraToolNames(packagesOff(ms.ToolsOff)), tool)
 	}
 	f.mu.Unlock()
 	if !ext.hasExtraTool(tool) || off {

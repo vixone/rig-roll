@@ -1367,6 +1367,15 @@ is no RPC command that lists a session's tools, but an extension can (finding
 ones (plus those the owner switched off) in three groups: Coding, Team and
 From Pi extensions. `--exclude-tools` switches extension tools off too.
 
+**Packages (T-203).** Under Extras, each package an extra needs (Mock pages,
+Web search) is one row: its title, where it comes from and its version, and,
+once a copy is there, a switch for the whole package for this member. Its
+tools are not tiles of their own: the row opens them, those Pi has not turned
+on too, each with its switch. A package switched off is stored as
+`extra:<id>` in toolsOff, with the single switches kept beside it; the
+member's Pi then starts without its extension, its tools and, for mock pages,
+impeccable.
+
 **Skills (T-165; shipped-skills design §9, "As built").** The Skills group is
 always there and ends with "Add a skill": a box takes a skills.sh page,
 `owner/repo/skill`, a GitHub link or the text of a SKILL.md, shows where it is

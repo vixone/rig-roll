@@ -219,7 +219,7 @@ func (f *Factory) skillArgs(role, dir string) []string {
 	args := []string{"--no-skills"}
 	off := f.toolsOff(role)
 	for _, s := range f.skillsOf(role, dir) {
-		if contains(off, "skill:"+s.name) || s.name == "impeccable" && s.added == nil && contains(off, "design") {
+		if contains(off, "skill:"+s.name) || s.name == "impeccable" && s.added == nil && (contains(off, "design") || contains(off, "extra:design")) {
 			continue
 		}
 		if f.skillFault(s) != "" {
