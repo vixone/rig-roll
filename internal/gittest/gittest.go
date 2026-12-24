@@ -67,7 +67,9 @@ func build() {
 		return
 	}
 	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "."}, {"commit", "-q", "-m", "first"}} {
-		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
+		// No upkeep after the commit: git starts it in the background, and
+		// it would write in the folder while its files are read below.
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 		cmd.Dir, cmd.Env = dir, env()
 		if out, err := cmd.CombinedOutput(); err != nil {
 			seed.err = fmt.Errorf("gittest: git %v: %v\n%s", args, err, out)
