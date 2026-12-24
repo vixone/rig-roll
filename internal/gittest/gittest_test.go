@@ -6,7 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"rigroll/internal/pirun/pitest"
 )
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()

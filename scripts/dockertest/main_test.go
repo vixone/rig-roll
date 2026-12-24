@@ -6,7 +6,11 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"rigroll/internal/pirun/pitest"
 )
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 // The test's images have names of their own, and cleaning up removes what
 // this run made and no more. Docker is a script that notes what it is asked.

@@ -6,7 +6,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"rigroll/internal/pirun/pitest"
 )
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 // The Builder's turn is a write, a commit, a note and then words; Pi sends a
 // message's text as a string or as parts.

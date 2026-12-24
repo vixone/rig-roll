@@ -17,7 +17,8 @@ import (
 // cannot share one process. Instead the test program starts copies of
 // itself side by side, each with a batch of the tests (times.go), and
 // passes on what they print. A test needs nothing for this, and a new test
-// is included as it is.
+// is included as it is. A run of one test alone stays in the test program,
+// which prints as the test goes.
 //
 // RIGROLL_TEST_PROCS sets how many copies run side by side; 1 switches the
 // split off. Without it, half the processors are used, at most 8.
@@ -39,14 +40,11 @@ const (
 	// memberEnv is set for a team member's Pi and all it starts (memberEnv
 	// in internal/factory/member.go): a member's own test run.
 	memberEnv = "RIGROLL_ROLE"
-	shardEnv  = "RIGROLL_TEST_SHARD" // "list", or the number of a copy
+	shardEnv  = "RIGROLL_TEST_SHARD" // "list", "solo", or the number of a copy
 
-	// noSyncEnv is store.NoSyncEnv, repeated here so that the store's own
-	// tests need not depend on this package's.
+	// noSyncEnv is store.NoSyncEnv, repeated here: the store's own tests
+	// call Main, so this package cannot import the store.
 	noSyncEnv = "RIGROLL_NO_SYNC"
-
-	// Fewer tests than twice this are run by the test program itself.
-	splitAtLeast = 8
 )
 
 // procs is the number of copies to run.
@@ -127,7 +125,7 @@ func runSplit() (code int, split bool) {
 		top, rest = run[:i], run[i:]
 	}
 	names, err := listTests(top)
-	if err != nil || len(names) < 2*splitAtLeast {
+	if err != nil || len(names) < 2 {
 		return 0, false
 	}
 	file := timesFile()
@@ -144,6 +142,9 @@ func runSplit() (code int, split bool) {
 		read.file = f.Value.String()
 	}
 	read.home, _ = os.Getwd()
+	// The guard's two figures are read here and not by a copy: named in
+	// the log, a change to one runs the tests again.
+	read.lines = append(read.lines, "getenv "+budgetEnv, "getenv "+capEnv)
 	// The copies always say how long each test took. Without -v or -json
 	// in the run, only what go test would show of it is passed on.
 	loud := false
@@ -225,6 +226,9 @@ func runSplit() (code int, split bool) {
 	wg.Wait()
 	saveTimes(file, ran)
 	read.save()
+	if !guard(os.Stdout, ran, seconds(budgetEnv, budgetSeconds), seconds(capEnv, capSeconds)) {
+		failed = true
+	}
 	if failed {
 		fmt.Println("FAIL")
 		return 1, true

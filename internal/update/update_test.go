@@ -8,8 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"rigroll/internal/pirun/pitest"
 	"rigroll/internal/worktree"
 )
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 func run(t *testing.T, dir string, args ...string) string {
 	t.Helper()

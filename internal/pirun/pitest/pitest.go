@@ -25,8 +25,9 @@ const fakeArg = "-rigroll-fake-pi"
 // reruns the tests (Go's test cache knows it), and no fake is built while
 // the tests run.
 //
-// A package with many tests is run by several copies of the test program
-// side by side, each with its own share of the tests: see shards.go.
+// A package's tests are run by several copies of the test program side by
+// side, each with its own share of the tests (shards.go), and no test may
+// take too long (guard.go).
 func Main(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == fakeArg {
 		fake.Main(os.Args[2:])
@@ -60,6 +61,9 @@ func Main(m *testing.M) {
 	os.Setenv(noSyncEnv, "1")
 	code, split := runSplit()
 	if !split {
+		// A test that starts this program again (the store's does) gets a
+		// copy that runs at once, under the place taken here.
+		os.Setenv(shardEnv, "solo")
 		release := takeSlot()
 		code = m.Run()
 		release()

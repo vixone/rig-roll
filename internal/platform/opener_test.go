@@ -4,7 +4,11 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"rigroll/internal/pirun/pitest"
 )
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 func onPath(names ...string) func(string) bool {
 	return func(n string) bool {

@@ -11,7 +11,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"rigroll/internal/pirun/pitest"
 )
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 func TestTheBrowserOpensOnlyTheTestHub(t *testing.T) {
 	allowed := []string{"http://127.0.0.1:5123"}

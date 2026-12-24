@@ -9,6 +9,8 @@ import (
 	"time"
 )
 
+func TestMain(m *testing.M) { Main(m) }
+
 func TestArgsWithoutRunDropsBothForms(t *testing.T) {
 	got := argsWithout([]string{"-test.v=true", "-test.run=TestA", "-test.timeout=10m", "--test.run", "TestB", "-test.testlogfile=/x/testlog.txt", "-test.count=1"}, "test.run", "test.testlogfile")
 	want := []string{"-test.v=true", "-test.timeout=10m", "-test.count=1"}

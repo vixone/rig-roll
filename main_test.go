@@ -11,8 +11,11 @@ import (
 	"testing"
 
 	"rigroll/internal/hub"
+	"rigroll/internal/pirun/pitest"
 	"rigroll/internal/store"
 )
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 // TestTemplatesLoad checks that every template built into the binary is a
 // valid factory definition with a Lead and a blueprint.

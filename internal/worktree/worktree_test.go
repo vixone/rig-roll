@@ -9,7 +9,10 @@ import (
 	"testing"
 
 	"rigroll/internal/gittest"
+	"rigroll/internal/pirun/pitest"
 )
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 // isolate keeps the developer's own git configuration (signing, hooks,
 // default branch) out of the tests.

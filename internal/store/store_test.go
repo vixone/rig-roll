@@ -7,7 +7,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"rigroll/internal/pirun/pitest"
 )
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 type big struct {
 	N    int
@@ -29,7 +33,9 @@ func TestKillMidWriteLeavesAWholeFile(t *testing.T) {
 	}
 	for round := 0; round < 5; round++ {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestKillMidWriteLeavesAWholeFile$")
-		cmd.Env = append(os.Environ(), "STORE_WRITER="+path)
+		// The writer flushes every save to disk, as a hub that runs for
+		// real does: pitest.Main switched that off for the tests.
+		cmd.Env = append(os.Environ(), "STORE_WRITER="+path, NoSyncEnv+"=")
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}
