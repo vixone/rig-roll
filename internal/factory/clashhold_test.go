@@ -85,8 +85,9 @@ func TestAClashedTaskGetsTheNextMerge(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte(text("1", "9")), 0o644)
 	git(t, dir, "add", "a.txt")
 	git(t, dir, "commit", "-q", "-m", "a")
+	fix := pitest.NewGate(t)
 	pitest.Use(t,
-		pitest.Rule{Match: fixBrief, Reply: "a.txt: kept both.", DelayMs: 4000, Write: &pitest.Write{Path: "a.txt", Text: text("owner alpha", "9")}},
+		pitest.Rule{Match: fixBrief, Reply: "a.txt: kept both.", Until: fix.File, Write: &pitest.Write{Path: "a.txt", Text: text("owner alpha", "9")}},
 		pitest.Rule{Match: "Make blocker", Reply: "Built it.", Write: &pitest.Write{Path: "blocker.txt", Text: "b\n"}},
 		pitest.Rule{Match: "Make alpha", Reply: "Built it.", Write: &pitest.Write{Path: "a.txt", Text: text("alpha", "9")}},
 		pitest.Rule{Match: "Make beta", Reply: "Built it.", Write: &pitest.Write{Path: "a.txt", Text: text("1", "beta")}},
@@ -122,6 +123,7 @@ func TestAClashedTaskGetsTheNextMerge(t *testing.T) {
 	if it := item(t, f, "T-3"); pending(it) != nil || it.Checking {
 		t.Fatal("the waiting task has a card or a check")
 	}
+	fix.Open()
 	yes(t, f, "T-2")
 	mergedOne(t, f, "T-2")
 	yes(t, f, "T-3") // goes on by itself

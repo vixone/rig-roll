@@ -103,7 +103,8 @@ func TestARoleSaysItsPinAndWhyItScaled(t *testing.T) {
 // busy copy at once; it is given once, not again when a copy is free.
 func TestAWaitingMessageCanBeSentNow(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement")
-	log := pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 2000, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
+	build := pitest.NewGate(t)
+	log := pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder at work", func() bool { return f.BusyWith()["builder-1"] == "T-1" && f.Member("builder-1").Busy() })
@@ -145,6 +146,7 @@ func TestAWaitingMessageCanBeSentNow(t *testing.T) {
 		t.Fatalf("still waiting: %v", w)
 	}
 	waitFor(t, "the message given", func() bool { return len(sentTo(t, log, "Check the blue door")) == 1 })
+	build.Open()
 	waitFor(t, "T-1 built", func() bool { return !f.Member("builder-1").Busy() && f.BusyWith()["builder-1"] == "" })
 	time.Sleep(4 * deliverPoll)
 	if got := sentTo(t, log, "Check the blue door"); len(got) != 1 {

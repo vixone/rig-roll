@@ -127,7 +127,8 @@ func TestARebuildTheLeadSetIsLeftAlone(t *testing.T) {
 // SelfUpdateGap.
 func TestAWorkingTeamGetsOneSelfUpdateInHalfAnHour(t *testing.T) {
 	u := &fakeUpdater{newer: 1, head: "first-merge"} // Rebuild leaves it idle
-	e, c := startAuto(t, u, pitest.Rule{Match: "slow", Reply: "ok", DelayMs: 1500})
+	slow := pitest.NewGate(t)
+	e, c := startAuto(t, u, pitest.Rule{Match: "slow", Reply: "ok", Until: slow.File})
 	other := e.hub.Factory("other")
 	other.SayWith("builder", "slow", "", nil, false)
 	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
@@ -139,6 +140,7 @@ func TestAWorkingTeamGetsOneSelfUpdateInHalfAnHour(t *testing.T) {
 	if u.count() != 0 {
 		t.Fatal("built while a member worked")
 	}
+	slow.Next()
 	wait(t, "the first build", func() bool { return u.count() == 1 })
 	// The restart: the binary runs the checkout's head, and the drain ends.
 	u.set(func(u *fakeUpdater) { u.newer = 0 })

@@ -172,9 +172,12 @@ func TestASharedCheckIsWhoIsAtWorkOnEachTask(t *testing.T) {
 // rig-roll's.
 func TestTheLeadTheCopiesAndTheMergeAreWhoIsAtWork(t *testing.T) {
 	dir := project(t, reviewed, "analyst:spec", "builder:implement:2", "reviewer:review")
+	// T-2's build does not end, so T-1 is the first at the merge.
+	size, build, never := pitest.NewGate(t), pitest.NewGate(t), pitest.NewGate(t)
 	pitest.Use(t,
-		pitest.Rule{Match: "Is this small?", Reply: "SIZE: small", DelayMs: 1500},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 3000, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
+		pitest.Rule{Match: "Is this small?", Reply: "SIZE: small", Until: size.File},
+		pitest.Rule{Match: "Make beta", Reply: "Built it.", Until: never.File},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 	)
 	git(t, dir, "checkout", "-q", "-b", "work")
 	f := open(t, dir)
@@ -184,6 +187,7 @@ func TestTheLeadTheCopiesAndTheMergeAreWhoIsAtWork(t *testing.T) {
 		t.Fatalf("the board names %q during the Lead's turn", got)
 	}
 	f.Say("lead", "Make beta", "")
+	size.Open()
 	names := map[string]bool{}
 	waitFor(t, "both copies at work", func() bool {
 		a, b := atWorkOn(f, "T-1"), atWorkOn(f, "T-2")
@@ -208,6 +212,7 @@ func TestTheLeadTheCopiesAndTheMergeAreWhoIsAtWork(t *testing.T) {
 	if asking != nil {
 		t.Fatalf("a member that waits for an answer: %+v", asking)
 	}
+	build.Open()
 
 	waitFor(t, "merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	if a := atWorkOn(f, "T-1"); a != (AtWork{}) {

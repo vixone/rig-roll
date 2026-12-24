@@ -332,9 +332,10 @@ func TestARestartEndsTheCleanUp(t *testing.T) {
 // The clean-up restarts no Pi and cuts no stage: a stage that runs meanwhile
 // ends as it began, and the members' next turns run on the same Pi.
 func TestTheCleanUpRestartsNoPiAndCutsNoStage(t *testing.T) {
+	build := pitest.NewGate(t)
 	log := pitest.Use(t,
 		pitest.Rule{Match: retroMatch, Reply: cleanReply(`{"builder": {"remove": ["N-1"], "add": ["Sum."]}, "lead": {"remove": ["N-1"]}}`)},
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 8000})
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File})
 	dir := project(t, buildReview, "builder:implement", "reviewer:review")
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
@@ -372,6 +373,7 @@ func TestTheCleanUpRestartsNoPiAndCutsNoStage(t *testing.T) {
 	if laneOfTask(f, id) != LaneBuilding || !f.Member("builder").Busy() {
 		t.Fatalf("the stage does not run any more: %s", laneOfTask(f, id))
 	}
+	build.Open()
 	waitFor(t, "the stage's end", func() bool { return laneOfTask(f, id) != LaneBuilding })
 	if got := len(sentTo(t, log, `Stage \"build\"`)); got != 1 {
 		t.Errorf("the stage was sent %d times", got)

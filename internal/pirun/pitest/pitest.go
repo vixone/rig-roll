@@ -94,7 +94,24 @@ type Rule struct {
 	// SignIn is the file that stands for Pi's sign-in: a fake started
 	// without it refuses prompts that hold Match, and only those.
 	SignIn string `json:"signIn,omitempty"`
+	// Until is a Gate's File: the turn waits there, in place of DelayMs.
+	Until string `json:"until,omitempty"`
 }
+
+// Gate holds the turns of a rule until the test lets them go on. It stands
+// in for a delay where a test looks at what happens while a member works:
+// the turn lasts as long as the test needs, on a busy machine too, and no
+// longer.
+type Gate struct{ File string }
+
+func NewGate(t testing.TB) Gate { return Gate{filepath.Join(t.TempDir(), "gate")} }
+
+// Next lets one turn go on: the one that waits there, or else the next to
+// come. Two calls with no turn between them count as one.
+func (g Gate) Next() { os.WriteFile(g.File, nil, 0o644) }
+
+// Open lets every turn go on from now.
+func (g Gate) Open() { os.WriteFile(g.File+".open", nil, 0o644) }
 
 // Write makes the fake write a file during its turn.
 type Write struct {
