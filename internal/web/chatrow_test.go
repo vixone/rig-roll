@@ -92,7 +92,7 @@ console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.
 		"who more-btn=More,chat-full=Back to tasks true 0\n" +
 		"Builder-1building · 2 hopus-5-5 · 12k of 1M⋯\n" +
 		"null, color: #FBBF24, color: #F87171\n" +
-		"opus-5-5 [ellip] flex: 1 1 0 |  · 12k of 1M [] flex: none"
+		"opus-5-5 ·  [panel-model] flex: 1 1 0 | 12k of 1M [] flex: none"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

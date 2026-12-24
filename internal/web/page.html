@@ -2273,8 +2273,10 @@ function panelWho(mem, lk, now, own) {
     h('span', { class: 'panel-name ellip', title: name, style: 'flex: 0 1 auto; min-width: 0; font-weight: 600' }, name),
     state ? h('span', { class: 'panel-state ellip', title: state, style: 'flex: 0 1 auto; min-width: 0; color: ' + (busy ? '#4ADE80' : '#9AA6BA') }, state) : null,
     h('span', { class: 'panel-quiet mono', title: shortModel(mem.model) + (ctx ? ' · context ' + ctx : ''), style: 'flex: 1 1 0; display: flex; white-space: pre; font-size: 11px; color: #6B778C' },
-      h('span', { class: 'ellip', style: 'flex: 1 1 0; width: 0; min-width: 0; text-align: right' }, panelModel(mem.model)),
-      ctx ? h('span', { style: 'flex: none' }, ' · ', h('span', { class: 'panel-ctx', style: col === '#4ADE80' ? null : 'color: ' + col }, ctx)) : null),
+      // The separator is inside the model's box, so it goes away with the model.
+      h('span', { class: 'panel-model', style: 'flex: 1 1 0; width: 0; min-width: 0; overflow: hidden' },
+        h('span', { class: 'ellip', style: 'display: block; text-align: right' + (ctx ? '; margin-right: 6px' : '') }, panelModel(mem.model) + (ctx ? ' · ' : ''))),
+      ctx ? h('span', { style: 'flex: none' }, h('span', { class: 'panel-ctx', style: col === '#4ADE80' ? null : 'color: ' + col }, ctx)) : null),
     h('button', { class: 'hv', id: 'more-btn', type: 'button', 'aria-label': 'More', title: 'More', 'aria-haspopup': 'menu', 'aria-expanded': String(open), 'aria-controls': open ? 'more-menu' : null,
       onclick: () => { S.moreOpen = !open; if (S.moreOpen) focusAfterDraw('more-0'); else render(); },
       style: 'flex: none; width: 32px; height: 32px; padding: 0; border-radius: 6px; border: 1px solid ' + (open ? '#4A5870' : '#2B3548') + '; background: ' + (open ? '#1F2A3D' : '#0B0F17') + '; font-size: 16px; line-height: 1; color: #C3CCDA' }, '⋯'),

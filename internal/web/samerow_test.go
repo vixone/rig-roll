@@ -80,3 +80,21 @@ const reads = async (copies) => {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }
+
+// A model cut to nothing takes no room, so the name, state and context
+// show: the separator stands inside the model's clipped box, not beside the
+// context.
+func TestTheSeparatorGoesAwayWithTheModel(t *testing.T) {
+	js := chatRowJS(t) + `
+for (const mem of [seat(1), seat(1, { context: {} })]) {
+  const [model, ctx] = cls(draw(mem), 'panel-quiet').kids;
+  console.log(JSON.stringify(text(model)) + ' ' + JSON.stringify(ctx ? text(ctx) : null) + ' ' + model.props.style + ' | ' + model.kids[0].props.style);
+}
+`
+	box := "flex: 1 1 0; width: 0; min-width: 0; overflow: hidden | display: block; text-align: right"
+	want := `"opus-5-5 · " "12k of 1M" ` + box + "; margin-right: 6px\n" +
+		`"opus-5-5" null ` + box
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
