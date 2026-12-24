@@ -14,17 +14,20 @@ import (
 
 // The tests of a package run one after another: each sets the fake Pi's
 // script in the environment and some swap package-wide values, so they
-// cannot share one process. Instead the test program starts several copies
-// of itself, each with its own share of the tests, and passes on what they
-// print. A test needs nothing for this, and a new test is included as it is.
+// cannot share one process. Instead the test program starts copies of
+// itself side by side, each with a batch of the tests (times.go), and
+// passes on what they print. A test needs nothing for this, and a new test
+// is included as it is.
 //
-// RIGROLL_TEST_PROCS sets the number of copies; 1 switches the split off.
-// Without it, half the processors are used, at most 8.
+// RIGROLL_TEST_PROCS sets how many copies run side by side; 1 switches the
+// split off. Without it, half the processors are used, at most 8.
 //
-// Every copy takes one of the machine's test places first (slots.go),
-// so several runs at once queue instead of overloading the machine.
-// RIGROLL_TEST_SLOTS sets the number of places; without it, as above, and
-// half of that while a Mac runs on its battery.
+// Every copy takes one of the machine's test places first (slots.go) and
+// gives it back after its batch, so several runs at once take turns
+// instead of overloading the machine, and a package with few tests does
+// not wait for one with many. RIGROLL_TEST_SLOTS sets the number of
+// places; without it, as above, and half of that while a Mac runs on its
+// battery.
 
 const (
 	procsEnv = "RIGROLL_TEST_PROCS"
@@ -33,13 +36,16 @@ const (
 	// places before any other run's (slots.go). FirstEnv in
 	// internal/factory/check.go is the same name.
 	firstEnv = "RIGROLL_TEST_FIRST"
-	shardEnv = "RIGROLL_TEST_SHARD" // "list", or the number of a copy
+	// memberEnv is set for a team member's Pi and all it starts (memberEnv
+	// in internal/factory/member.go): a member's own test run.
+	memberEnv = "RIGROLL_ROLE"
+	shardEnv  = "RIGROLL_TEST_SHARD" // "list", or the number of a copy
 
 	// noSyncEnv is store.NoSyncEnv, repeated here so that the store's own
 	// tests need not depend on this package's.
 	noSyncEnv = "RIGROLL_NO_SYNC"
 
-	// Fewer tests than this per copy are not worth a split.
+	// Fewer tests than twice this are run by the test program itself.
 	splitAtLeast = 8
 )
 
@@ -124,44 +130,101 @@ func runSplit() (code int, split bool) {
 	if err != nil || len(names) < 2*splitAtLeast {
 		return 0, false
 	}
-	if most := len(names) / splitAtLeast; n > most {
-		n = most
+	file := timesFile()
+	queue := batches(names, loadTimes(file))
+	if n > len(queue) {
+		n = len(queue)
 	}
-	shares := make([][]string, n)
-	for i, name := range names {
-		shares[i%n] = append(shares[i%n], name)
+	args := argsWithout(os.Args[1:], "test.run", "test.testlogfile")
+	// go test keeps a result for as long as what the tests read stays the
+	// same, and learns what they read from a log the test program writes.
+	// Every copy writes a log of its own, and the run puts them together.
+	read := inputs{seen: map[string]bool{}}
+	if f := flag.Lookup("test.testlogfile"); f != nil {
+		read.file = f.Value.String()
 	}
-	args := argsWithoutRun(os.Args[1:])
+	read.home, _ = os.Getwd()
+	// The copies always say how long each test took. Without -v or -json
+	// in the run, only what go test would show of it is passed on.
+	loud := false
+	if f := flag.Lookup("test.v"); f != nil {
+		loud = f.Value.String() != "false" && f.Value.String() != ""
+	}
+	if !loud {
+		args = append(args, "-test.v=test2json")
+	}
 
 	var (
 		wg     sync.WaitGroup
-		mu     sync.Mutex // one copy's output is printed whole
+		mu     sync.Mutex // the queue; and one copy's output is printed whole
 		failed bool
+		copies int
+		ran    = map[string]float64{}
 	)
-	for i, share := range shares {
+	next := func() (batch []string, number int) {
+		mu.Lock()
+		defer mu.Unlock()
+		if len(queue) == 0 {
+			return nil, 0
+		}
+		batch, queue = queue[0], queue[1:]
+		copies++
+		return batch, copies
+	}
+	left := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(queue)
+	}
+	for i := 0; i < n; i++ {
 		wg.Add(1)
-		go func(i int, share []string) {
+		go func() {
 			defer wg.Done()
-			pattern := "^(" + strings.Join(share, "|") + ")$" + rest
-			cmd := exec.Command(os.Args[0], append(args[:len(args):len(args)], "-test.run="+pattern)...)
-			cmd.Env = append(os.Environ(), shardEnv+"="+strconv.Itoa(i+1))
-			var out bytes.Buffer
-			cmd.Stdout, cmd.Stderr = &out, &out
-			release := takeSlot()
-			err := cmd.Run()
-			release()
-			mu.Lock()
-			defer mu.Unlock()
-			os.Stdout.Write(withoutVerdict(out.Bytes()))
-			if err != nil {
-				failed = true
-				if _, exited := err.(*exec.ExitError); !exited {
-					fmt.Fprintf(os.Stdout, "copy %d of the tests did not run: %v\n", i+1, err)
+			for left() > 0 {
+				release := takeSlot()
+				batch, number := next()
+				if batch == nil {
+					release()
+					return
 				}
+				pattern := "^(" + strings.Join(batch, "|") + ")$" + rest
+				cmd := exec.Command(os.Args[0], append(args[:len(args):len(args)], "-test.run="+pattern)...)
+				log := ""
+				if read.file != "" {
+					log = read.file + "." + strconv.Itoa(number)
+					cmd.Args = append(cmd.Args, "-test.testlogfile="+log)
+				}
+				cmd.Env = append(os.Environ(), shardEnv+"="+strconv.Itoa(number))
+				var out bytes.Buffer
+				cmd.Stdout, cmd.Stderr = &out, &out
+				err := cmd.Run()
+				release()
+				parts := parse(out.Bytes())
+				shown := out.Bytes()
+				if !loud {
+					shown = quiet(parts)
+				}
+				mu.Lock()
+				read.add(log)
+				os.Stdout.Write(withoutVerdict(shown))
+				for _, p := range parts {
+					if p.verdict == "PASS" || p.verdict == "FAIL" {
+						ran[p.test] = p.secs
+					}
+				}
+				if err != nil {
+					failed = true
+					if _, exited := err.(*exec.ExitError); !exited {
+						fmt.Fprintf(os.Stdout, "copy %d of the tests did not run: %v\n", number, err)
+					}
+				}
+				mu.Unlock()
 			}
-		}(i, share)
+		}()
 	}
 	wg.Wait()
+	saveTimes(file, ran)
+	read.save()
 	if failed {
 		fmt.Println("FAIL")
 		return 1, true
@@ -192,22 +255,62 @@ func listTests(pattern string) ([]string, error) {
 	return names, nil
 }
 
-// argsWithoutRun drops -test.run from the arguments, in both its forms.
-func argsWithoutRun(args []string) []string {
+// argsWithout drops these flags from the arguments, in both their forms.
+func argsWithout(args []string, flags ...string) []string {
 	var out []string
+next:
 	for i := 0; i < len(args); i++ {
 		a := strings.TrimPrefix(args[i], "-")
 		a = strings.TrimPrefix(a, "-")
-		if a == "test.run" {
-			i++ // its value is the next word
-			continue
-		}
-		if strings.HasPrefix(a, "test.run=") {
-			continue
+		for _, f := range flags {
+			if a == f {
+				i++ // its value is the next word
+				continue next
+			}
+			if strings.HasPrefix(a, f+"=") {
+				continue next
+			}
 		}
 		out = append(out, args[i])
 	}
 	return out
+}
+
+// inputs is the run's log of what its tests read (-test.testlogfile), put
+// together from the copies' logs.
+type inputs struct {
+	file  string // "" when go test asked for none
+	home  string // the package's folder, where every copy starts
+	seen  map[string]bool
+	lines []string
+}
+
+// add takes in a copy's log and removes the file. A line is kept once,
+// except in a log with a change of folder: there the order says which
+// folder a name is in, so it is kept whole and ends back in the package's.
+func (in *inputs) add(log string) {
+	if log == "" {
+		return
+	}
+	b, _ := os.ReadFile(log)
+	os.Remove(log)
+	moved := bytes.Contains(b, []byte("\nchdir "))
+	for _, l := range strings.Split(string(b), "\n") {
+		if l == "" || strings.HasPrefix(l, "#") || (!moved && in.seen[l]) {
+			continue
+		}
+		in.seen[l] = !moved
+		in.lines = append(in.lines, l)
+	}
+	if moved {
+		in.lines = append(in.lines, "chdir "+in.home)
+	}
+}
+
+func (in *inputs) save() {
+	if in.file != "" {
+		os.WriteFile(in.file, []byte("# test log\n"+strings.Join(in.lines, "\n")+"\n"), 0o644)
+	}
 }
 
 // withoutVerdict drops a copy's own last line PASS or FAIL: the whole run
@@ -216,7 +319,7 @@ func withoutVerdict(out []byte) []byte {
 	lines := bytes.SplitAfter(out, []byte("\n"))
 	kept := lines[:0]
 	for _, l := range lines {
-		switch string(bytes.TrimRight(l, "\r\n")) {
+		switch string(bytes.TrimRight(bytes.TrimPrefix(l, []byte{framing}), "\r\n")) {
 		case "PASS", "FAIL":
 			continue
 		}
