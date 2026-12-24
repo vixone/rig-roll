@@ -193,11 +193,13 @@ func TestASecondQuestionWaitsToo(t *testing.T) {
 func TestAnAnswerBeforeTheTurnEndsStartsTheNextTurn(t *testing.T) {
 	for name, reply := range map[string]string{"with words": "Waiting for the answer.", "without a word": ""} {
 		t.Run(name, func(t *testing.T) {
-			f, log, _ := askRig(t, 0, pitest.Rule{Match: `Stage "build"`, Reply: reply, DelayMs: 1000})
+			turn := pitest.NewGate(t)
+			f, log, _ := askRig(t, 0, pitest.Rule{Match: `Stage "build"`, Reply: reply, Until: turn.File})
 			d := buildAsks(t, f, log)
 			if _, err := f.CardAnswer("lead", d, "yes", ""); err != nil {
 				t.Fatal(err)
 			}
+			turn.Open()
 			builtOnce(t, f, log, 1)
 			buildingThroughout(t, f)
 		})

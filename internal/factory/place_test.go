@@ -246,7 +246,8 @@ func TestTheHoldNamesTheNarrowSeat(t *testing.T) {
 func TestTwoReviewersWorkSideBySideApart(t *testing.T) {
 	scalePass = Scale
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review:1:2")
-	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 1500})
+	review := pitest.NewGate(t)
+	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
@@ -271,6 +272,7 @@ func TestTwoReviewersWorkSideBySideApart(t *testing.T) {
 	if s1 == s2 {
 		t.Fatalf("one session for both reviews: %s", s1)
 	}
+	review.Open()
 	mergeAll(t, f, "T-1", "T-2")
 }
 

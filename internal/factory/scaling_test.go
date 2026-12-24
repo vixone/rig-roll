@@ -168,7 +168,8 @@ func TestACopyThatEndsMidStageIsReplaced(t *testing.T) {
 // copies come back, and the pin and the Scaling list are kept.
 func TestARestartWithTwoStagesRunning(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:1:2")
-	log := pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 1500, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
+	build := pitest.NewGate(t)
+	log := pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
@@ -192,6 +193,7 @@ func TestARestartWithTwoStagesRunning(t *testing.T) {
 		b := f.BusyWith()
 		return b["builder-1"] != "" && b["builder-2"] != ""
 	})
+	build.Open()
 	otherMerge(t, f, "T-1", "T-2")
 	for _, s := range []string{"test-builder-T-1", "test-builder-T-2"} {
 		n := 0

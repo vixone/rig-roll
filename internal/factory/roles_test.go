@@ -172,8 +172,9 @@ func TestARolesChatSurvivesACopyStopping(t *testing.T) {
 // waits for one.
 func TestAMessageToARoleReachesTheCopyOnTheTask(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:2")
+	build := pitest.NewGate(t)
 	log := pitest.Use(t,
-		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 2000, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
+		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 	)
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
@@ -192,6 +193,7 @@ func TestAMessageToARoleReachesTheCopyOnTheTask(t *testing.T) {
 		t.Fatalf("%q %v", out, err)
 	}
 	waitFor(t, "the message in T-2's session", func() bool { return len(sentTo(t, log, "Mind the beta edge case.")) == 1 })
+	build.Open()
 	if got := sentTo(t, log, "Mind the beta edge case."); got[0] != "test-builder-T-2" {
 		t.Fatalf("it went to %v, want T-2's session", got)
 	}

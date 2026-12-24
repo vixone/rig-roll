@@ -104,13 +104,15 @@ func TestFourTasksRunThreeAtOnceAndTheCopiesStopAfter(t *testing.T) {
 func TestTwoReviewsBringUpASecondReviewer(t *testing.T) {
 	scalePass = Scale
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review:1:2")
-	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 1500})
+	review := pitest.NewGate(t)
+	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
 	f := open(t, dir)
 	quickIdle(t, f)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
 	waitFor(t, "two reviewers at work", func() bool { return busyCount(f, "reviewer") == 2 })
 	waitLine(t, f, "Started Reviewer-2: 1 stage waiting for Reviewer.")
+	review.Open()
 	mergeAll(t, f, "T-1", "T-2")
 	waitFor(t, "one reviewer after the idle wait", func() bool { return strings.Count(copiesOf(f, "reviewer"), "reviewer-") == 1 })
 }
