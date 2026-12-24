@@ -341,7 +341,8 @@ func TestACutTurnIsNeverAnsweredInsideTheNext(t *testing.T) {
 // ahead of the rest; each piece shows when it came in.
 func TestTheMailboxKeepsItsMailOverARestart(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	log := pitest.Use(t, slowNote(3000)...)
+	rules, note := heldNote(t)
+	log := pitest.Use(t, rules...)
 	f := open(t, dir)
 	f.TellLead("slow note")
 	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
@@ -358,6 +359,7 @@ func TestTheMailboxKeepsItsMailOverARestart(t *testing.T) {
 	}
 
 	f = open(t, dir)
+	note.Open()
 	waitFor(t, "the mailbox empty", func() bool { return len(leadQueue(f)) == 0 })
 	prompts, _ := leadPrompts(t, log)
 	slow, own, plain := -1, indexOf(prompts, "look at this picture"), indexOf(prompts, "a plain note")

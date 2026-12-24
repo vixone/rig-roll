@@ -355,7 +355,7 @@ func TestT62ReplayALeadThatNeverAnswersEndsWithTheOwner(t *testing.T) {
 // copy's late hand-over is dropped (rule b).
 func TestAHandMoveTellsWhatStopsThenEndsTheStage(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement", "reviewer:review")
-	slowBuild(t, 4000, pitest.Rule{Match: `Stage "review"`, Reply: "VERDICT: ready"})
+	build := heldBuild(t, pitest.Rule{Match: `Stage "review"`, Reply: "VERDICT: ready"})
 	f := open(t, dir)
 	f.Say("lead", "Make it", "")
 	waitFor(t, "the builder at work", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
@@ -374,6 +374,7 @@ func TestAHandMoveTellsWhatStopsThenEndsTheStage(t *testing.T) {
 	if f.BusyWith()["builder-1"] == "T-1" {
 		t.Fatal("the copy still holds the task")
 	}
+	build.Open()
 	waitFor(t, "the merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	if !movesHave(t, f, "Dropped a late stage hand-over") {
 		t.Fatal("the cut stage's answer was not dropped")

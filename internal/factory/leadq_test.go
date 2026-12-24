@@ -115,6 +115,12 @@ func TestTwoTasksEachGetTheirOwnRouteChoice(t *testing.T) {
 }
 
 // slowNote keeps the Lead busy with one turn while the test lines up more.
+// heldNote is slowNote with a gate in place of the delay.
+func heldNote(t *testing.T, more ...pitest.Rule) ([]pitest.Rule, pitest.Gate) {
+	note := pitest.NewGate(t)
+	return append([]pitest.Rule{{Match: "slow note", Reply: "Noted.", Until: note.File}}, more...), note
+}
+
 func slowNote(ms int, more ...pitest.Rule) []pitest.Rule {
 	return append([]pitest.Rule{{Match: "slow note", Reply: "Noted.", DelayMs: ms}}, more...)
 }
@@ -180,12 +186,13 @@ func (f *Factory) summaryLine(id string) string {
 
 func TestRestartKeepsTheLeadsWaitingTurns(t *testing.T) {
 	dir := project(t, twoWays, "builder:implement", "builder2:implement")
-	log := pitest.Use(t, slowNote(2500,
+	rules, note := heldNote(t,
 		pitest.Rule{Match: `Stage "alpha"`, Reply: "Built alpha.", Write: &pitest.Write{Path: "a.txt", Text: "a\n"}},
 		pitest.Rule{Match: `Stage "beta"`, Reply: "Built beta.", Write: &pitest.Write{Path: "b.txt", Text: "b\n"}},
 		pitest.Rule{Match: "# T-1: Make one\n\nA new task starts", Reply: "NEXT: alpha"},
 		pitest.Rule{Match: "# T-2: Make two\n\nA new task starts", Reply: "NEXT: beta"},
-	)...)
+	)
+	log := pitest.Use(t, rules...)
 	f := open(t, dir)
 	f.TellLead("slow note")
 	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
@@ -212,6 +219,7 @@ func TestRestartKeepsTheLeadsWaitingTurns(t *testing.T) {
 			t.Fatalf("before %+v\nafter %+v", before, after)
 		}
 	}
+	note.Open()
 	otherMerge(t, f, "T-1", "T-2")
 	prompts, _ := leadPrompts(t, log)
 	for _, tt := range before[1:] {

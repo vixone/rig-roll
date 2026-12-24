@@ -38,6 +38,14 @@ func active(f *Factory) []string {
 	return append([]string(nil), f.active...)
 }
 
+// heldBuild is slowBuild with a gate in place of the delay: a build lasts
+// until the test lets it go on.
+func heldBuild(t *testing.T, more ...pitest.Rule) pitest.Gate {
+	build := pitest.NewGate(t)
+	pitest.Use(t, append(more, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})...)
+	return build
+}
+
 func slowBuild(t *testing.T, ms int, more ...pitest.Rule) {
 	pitest.Use(t, append(more, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: ms, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})...)
 }

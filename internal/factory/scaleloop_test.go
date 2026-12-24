@@ -58,7 +58,7 @@ func busyCount(f *Factory, role string) int {
 func TestFourTasksRunThreeAtOnceAndTheCopiesStopAfter(t *testing.T) {
 	scalePass = Scale
 	dir := project(t, buildOnly, "builder:implement:1:3")
-	slowBuild(t, 1500)
+	build := heldBuild(t)
 	f := open(t, dir)
 	quickIdle(t, f)
 	for _, s := range []string{"Make alpha", "Make beta", "Make gamma", "Make delta"} {
@@ -93,6 +93,7 @@ func TestFourTasksRunThreeAtOnceAndTheCopiesStopAfter(t *testing.T) {
 	if line := f.QueueList(); !strings.HasSuffix(line, "Team: Builder ×3 (1 to 3). Held: Builder (at its highest).") {
 		t.Fatalf("task_list %q", line)
 	}
+	build.Open()
 	mergeAll(t, f, "T-1", "T-2", "T-3", "T-4")
 	waitFor(t, "one builder after the idle wait", func() bool { return strings.Count(copiesOf(f, "builder"), "builder-") == 1 })
 	waitLine(t, f, "Builder is no longer held.")
@@ -166,7 +167,7 @@ func TestAtBuildersHighestTheSecondTaskWaitsAndSaysWhy(t *testing.T) {
 func TestAPinPastTheHighestRunsTwo(t *testing.T) {
 	scalePass = Scale
 	dir := project(t, buildOnly, "builder:implement:1:1")
-	slowBuild(t, 1500)
+	build := heldBuild(t)
 	f := open(t, dir)
 	if _, err := f.SetPin("builder", ptr(2), "owner", "", true); err != nil {
 		t.Fatal(err)
@@ -179,6 +180,7 @@ func TestAPinPastTheHighestRunsTwo(t *testing.T) {
 	if s := item(t, f, "T-3").Summary; s != want {
 		t.Fatalf("T-3 summary %q", s)
 	}
+	build.Open()
 	mergeAll(t, f, "T-1", "T-2", "T-3")
 }
 

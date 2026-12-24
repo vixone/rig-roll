@@ -320,19 +320,21 @@ func TestAHeldTaskGetsNoCheckAndNoWatchdog(t *testing.T) {
 
 const newerBrief = "Your last resolution is committed, but main moved on meanwhile"
 
-// fixingClash is a task whose Builder is at work on a clash with main.
-func fixingClash(t *testing.T, extra ...pitest.Rule) (f *Factory, dir, log string) {
+// fixingClash is a task whose Builder is at work on a clash with main,
+// until the gate lets the fix end.
+func fixingClash(t *testing.T, extra ...pitest.Rule) (f *Factory, dir, log string, fix pitest.Gate) {
 	t.Helper()
+	fix = pitest.NewGate(t)
 	f, dir, log, _, _ = conflictRun(t, reviewed, []string{"analyst:spec", "builder:implement", "reviewer:review"}, func(work string) []pitest.Rule {
 		slow := fixes(work)
-		slow.DelayMs = 2500
+		slow.Until = fix.File
 		return append(extra, slow)
 	})
 	if err := f.Answer(pending(item(t, f, "T-1")).ID, "yes", ""); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the fix", func() bool { return count(t, log, fixBrief) == 1 })
-	return f, dir, log
+	return f, dir, log, fix
 }
 
 // tried says whether a fix was sent back as not accepted.
@@ -348,10 +350,11 @@ func tried(it *Item) bool {
 // Main moved on while the clash was fixed: rig-roll merges the newer main
 // itself, and nothing goes back to the Builder.
 func TestNewerWorkIsMergedInAfterAClashFix(t *testing.T) {
-	f, dir, log := fixingClash(t)
+	f, dir, log, fix := fixingClash(t)
 	os.WriteFile(filepath.Join(dir, "other.txt"), []byte("other\n"), 0o644)
 	git(t, dir, "add", "other.txt")
 	git(t, dir, "commit", "-q", "-m", "other")
+	fix.Open()
 	waitFor(t, "a new merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	it := item(t, f, "T-1")
 	if it.Run.Fixes != 1 || count(t, log, fixBrief) != 1 || tried(it) {
@@ -375,9 +378,10 @@ func TestNewerWorkIsMergedInAfterAClashFix(t *testing.T) {
 // A newer conflict goes back to the Builder, and is no failed try.
 func TestANewerConflictGoesBackToTheBuilder(t *testing.T) {
 	again := "from the owner again\nfrom the team\n"
-	f, dir, log := fixingClash(t, pitest.Rule{Match: newerBrief, Reply: "README.md: kept both again.", Write: &pitest.Write{Path: "README.md", Text: again}})
+	f, dir, log, fix := fixingClash(t, pitest.Rule{Match: newerBrief, Reply: "README.md: kept both again.", Write: &pitest.Write{Path: "README.md", Text: again}})
 	os.WriteFile(filepath.Join(dir, "README.md"), []byte("from the owner again\n"), 0o644)
 	git(t, dir, "commit", "-q", "-am", "owner again")
+	fix.Open()
 	waitFor(t, "a new merge card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "merge" })
 	it := item(t, f, "T-1")
 	if it.Run.Fixes != 1 || count(t, log, newerBrief) != 1 || tried(it) {
