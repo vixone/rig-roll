@@ -168,7 +168,8 @@ func TestACopyThatEndsMidStageIsReplaced(t *testing.T) {
 // copies come back, and the pin and the Scaling list are kept.
 func TestARestartWithTwoStagesRunning(t *testing.T) {
 	dir := project(t, buildOnly, "builder:implement:1:2")
-	log := pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 1500, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
+	build := pitest.NewGate(t)
+	log := pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
@@ -192,6 +193,7 @@ func TestARestartWithTwoStagesRunning(t *testing.T) {
 		b := f.BusyWith()
 		return b["builder-1"] != "" && b["builder-2"] != ""
 	})
+	build.Open()
 	otherMerge(t, f, "T-1", "T-2")
 	for _, s := range []string{"test-builder-T-1", "test-builder-T-2"} {
 		n := 0
@@ -210,7 +212,8 @@ func TestARestartWithTwoStagesRunning(t *testing.T) {
 // once a copy is free.
 func TestTheTeamCapHoldsAStage(t *testing.T) {
 	dir := project(t, buildOnly, "analyst:spec", "builder:implement:1:2")
-	pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", DelayMs: 1500, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
+	build := pitest.NewGate(t)
+	pitest.Use(t, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})
 	f := open(t, dir)
 	if err := f.PatchConfig(ConfigPatch{TeamCap: ptr(3)}); err != nil {
 		t.Fatal(err)
@@ -221,6 +224,7 @@ func TestTheTeamCapHoldsAStage(t *testing.T) {
 	want := "Waiting for Builder: the team is at its cap of 3 copies. Raise it in Settings, Scaling, or it goes on when a copy is free."
 	waitFor(t, "T-2 held by the cap", func() bool { return item(t, f, "T-2").Summary == want })
 	waitLine(t, f, "Held Builder-2: the team is at its cap of 3.")
+	build.Next()
 	waitFor(t, "T-2 built on Builder-1", func() bool { return f.BusyWith()["builder-1"] == "T-2" })
 	waitLine(t, f, "Builder is no longer held.")
 	if hasLine(f, "Started Builder-2: 1 stage waiting for Builder.") {

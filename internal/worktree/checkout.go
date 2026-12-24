@@ -10,8 +10,16 @@ import (
 	"strings"
 )
 
-// Root is the top folder of the repository dir is in, or "".
+// Root is the top folder of the repository dir is in, as git names it with
+// symbolic links followed, or "".
 func Root(dir string) string {
+	if _, ok := placeOf(dir); ok {
+		if abs, err := filepath.Abs(dir); err == nil {
+			if root, err := filepath.EvalSymlinks(abs); err == nil {
+				return root
+			}
+		}
+	}
 	out, err := git(dir, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return ""
@@ -47,9 +55,8 @@ func Look(project, skip string) (Checkout, error) {
 		}
 		c.Files[e[3:]] = e[:2] + content(filepath.Join(root, filepath.FromSlash(e[3:])))
 	}
-	b, _ := git(project, "symbolic-ref", "--short", "-q", "HEAD")
-	h, _ := git(project, "rev-parse", "-q", "--verify", "HEAD")
-	c.Branch, c.Head = trim(b), trim(h)
+	c.Branch = onBranch(project)
+	c.Head, _ = Head(project, "HEAD")
 	return c, nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"testing"
+	"time"
 
 	"rigroll/internal/pirun/pitest"
 )
@@ -35,6 +36,14 @@ func active(f *Factory) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.active...)
+}
+
+// heldBuild is slowBuild with a gate in place of the delay: a build lasts
+// until the test lets it go on.
+func heldBuild(t *testing.T, more ...pitest.Rule) pitest.Gate {
+	build := pitest.NewGate(t)
+	pitest.Use(t, append(more, pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: build.File, Write: &pitest.Write{Path: "new.txt", Text: "new\n"}})...)
+	return build
 }
 
 func slowBuild(t *testing.T, ms int, more ...pitest.Rule) {
@@ -138,7 +147,8 @@ func reviewWait(t *testing.T, f *Factory) (waiting, busy string) {
 
 func TestATaskWaitsForABusyReviewerAndSaysSo(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review")
-	slowBuild(t, 300, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 1500})
+	review := pitest.NewGate(t)
+	slowBuild(t, 300, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
@@ -146,8 +156,11 @@ func TestATaskWaitsForABusyReviewerAndSaysSo(t *testing.T) {
 	if f.BusyWith()["reviewer-1"] != busy {
 		t.Fatalf("the reviewer is on %q, want %s", f.BusyWith()["reviewer-1"], busy)
 	}
+	time.Sleep(700 * time.Millisecond) // the stage log counts the wait in whole seconds
 	// When the Reviewer is free, the waiting task gets it.
+	review.Next()
 	waitFor(t, "the reviewer on "+waiting, func() bool { return f.BusyWith()["reviewer-1"] == waiting })
+	review.Open()
 	otherMerge(t, f, "T-1", "T-2")
 	// The stage log says how long the review waited for the Reviewer.
 	log := item(t, f, waiting).Run.Log

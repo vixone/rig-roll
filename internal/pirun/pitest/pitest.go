@@ -25,8 +25,9 @@ const fakeArg = "-rigroll-fake-pi"
 // reruns the tests (Go's test cache knows it), and no fake is built while
 // the tests run.
 //
-// A package with many tests is run by several copies of the test program
-// side by side, each with its own share of the tests: see shards.go.
+// A package's tests are run by several copies of the test program side by
+// side, each with its own share of the tests (shards.go), and no test may
+// take too long (guard.go).
 func Main(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == fakeArg {
 		fake.Main(os.Args[2:])
@@ -60,6 +61,9 @@ func Main(m *testing.M) {
 	os.Setenv(noSyncEnv, "1")
 	code, split := runSplit()
 	if !split {
+		// A test that starts this program again (the store's does) gets a
+		// copy that runs at once, under the place taken here.
+		os.Setenv(shardEnv, "solo")
 		release := takeSlot()
 		// What a test starts of this program again runs in this place, as a
 		// copy's does: with one place it would wait for its own parent.
@@ -93,7 +97,24 @@ type Rule struct {
 	// SignIn is the file that stands for Pi's sign-in: a fake started
 	// without it refuses prompts that hold Match, and only those.
 	SignIn string `json:"signIn,omitempty"`
+	// Until is a Gate's File: the turn waits there, in place of DelayMs.
+	Until string `json:"until,omitempty"`
 }
+
+// Gate holds the turns of a rule until the test lets them go on. It stands
+// in for a delay where a test looks at what happens while a member works:
+// the turn lasts as long as the test needs, on a busy machine too, and no
+// longer.
+type Gate struct{ File string }
+
+func NewGate(t testing.TB) Gate { return Gate{filepath.Join(t.TempDir(), "gate")} }
+
+// Next lets one turn go on: the one that waits there, or else the next to
+// come. Two calls with no turn between them count as one.
+func (g Gate) Next() { os.WriteFile(g.File, nil, 0o644) }
+
+// Open lets every turn go on from now.
+func (g Gate) Open() { os.WriteFile(g.File+".open", nil, 0o644) }
 
 // Write makes the fake write a file during its turn.
 type Write struct {

@@ -5,7 +5,7 @@
 // The script is a JSON file named by FAKEPI_SCRIPT:
 //
 //	[{"match": "text in the prompt", "reply": "what to say", "tools": [{"name":"bash","args":{"command":"ls"}}],
-//	  "delayMs": 0, "exit": false, "once": false, "write": {"path":"a.txt","text":"hi"}}]
+//	  "delayMs": 0, "until": "", "exit": false, "once": false, "write": {"path":"a.txt","text":"hi"}}]
 //
 // The first rule whose match is in the message is used. A rule with "once"
 // is used once per process, except "once" with "exit", which is used once
@@ -52,7 +52,35 @@ type rule struct {
 	// started without it refuses prompts that hold Match, as Pi does, until
 	// it is started again (signin.go).
 	SignIn string `json:"signIn,omitempty"`
-	used   bool
+	// Until, when set, is a gate the turn waits at, in place of a delay:
+	// see held.
+	Until string `json:"until,omitempty"`
+	used  bool
+}
+
+// held waits out the rule's delay, or waits at its gate, and reports
+// whether the turn was aborted meanwhile. At a gate the turn goes on when
+// the file Until+".open" is there, or when it can take the file Until
+// away: one turn for each time that file is put there.
+func held(r *rule, abort <-chan struct{}) (aborted bool) {
+	if r.Until == "" {
+		select {
+		case <-time.After(time.Duration(r.DelayMs) * time.Millisecond):
+			return false
+		case <-abort:
+			return true
+		}
+	}
+	for {
+		if _, err := os.Stat(r.Until + ".open"); err == nil || os.Remove(r.Until) == nil {
+			return false
+		}
+		select {
+		case <-time.After(5 * time.Millisecond):
+		case <-abort:
+			return true
+		}
+	}
 }
 
 type session struct {
@@ -495,13 +523,11 @@ func turn(msg string) bool {
 		if r.Context > 0 {
 			emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "toolUse", "usage": map[string]any{"totalTokens": r.Context}}})
 		}
-		if r.DelayMs > 0 {
+		if r.DelayMs > 0 || r.Until != "" {
 			mu.Lock()
 			ch := abortCh
 			mu.Unlock()
-			select {
-			case <-time.After(time.Duration(r.DelayMs) * time.Millisecond):
-			case <-ch:
+			if held(r, ch) {
 				emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "aborted"}})
 				emit(map[string]any{"type": "turn_end"})
 				return true

@@ -137,6 +137,34 @@ func TestSteerAndAbort(t *testing.T) {
 	}
 }
 
+// A turn waits at its rule's gate: Next lets one go on, Open all of them.
+func TestATurnWaitsAtAGate(t *testing.T) {
+	gate := pitest.NewGate(t)
+	pitest.Use(t, pitest.Rule{Match: "wait", Reply: "went on", Until: gate.File})
+	c := newCollector()
+	p, err := Start(Config{Dir: t.TempDir()}, c.on)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Stop(2 * time.Second)
+	ctx := context.Background()
+	for i, let := range []func(){gate.Next, gate.Next, gate.Open} {
+		p.Call(ctx, map[string]any{"type": "prompt", "message": "wait"})
+		select {
+		case <-c.settle:
+			t.Fatalf("turn %d went on before the gate let it", i+1)
+		case <-time.After(150 * time.Millisecond):
+		}
+		let()
+		waitSettled(t, c)
+	}
+	p.Call(ctx, map[string]any{"type": "prompt", "message": "wait"})
+	waitSettled(t, c) // the gate is open
+	if got := c.texts(); len(got) != 4 || got[3] != "went on" {
+		t.Fatalf("texts %q", got)
+	}
+}
+
 func TestStopLeavesNoProcess(t *testing.T) {
 	pitest.Use(t)
 	p, err := Start(Config{Dir: t.TempDir()}, nil)

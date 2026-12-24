@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -120,6 +121,9 @@ const BareSaid = "The project folder's git setting core.bare is true, so git can
 // says true). Merge asks it first, so nothing is tried in a checkout
 // that cannot take a merge.
 func CheckoutError(project string) error {
+	if _, ok := placeOf(project); ok {
+		return nil
+	}
 	out, errOut, err := gitRaw(project, "rev-parse", "--is-inside-work-tree")
 	if err == nil && trim(out) == "true" {
 		return nil
@@ -136,6 +140,9 @@ func CheckoutError(project string) error {
 
 // IsRepo reports whether dir is inside a git work tree.
 func IsRepo(dir string) bool {
+	if _, ok := placeOf(dir); ok {
+		return true
+	}
 	out, err := git(dir, "rev-parse", "--is-inside-work-tree")
 	return err == nil && trim(out) == "true"
 }
@@ -148,15 +155,18 @@ func Exclude(project, pattern string) error {
 	if pattern == "" {
 		return errors.New("the pattern to exclude is empty")
 	}
-	common, err := git(project, "rev-parse", "--git-common-dir")
-	if err != nil {
-		return fmt.Errorf("could not find the git folder of %s: %w", project, err)
+	p, ok := placeOf(project)
+	if !ok {
+		common, err := git(project, "rev-parse", "--git-common-dir")
+		if err != nil {
+			return fmt.Errorf("could not find the git folder of %s: %w", project, err)
+		}
+		p.common = filepath.FromSlash(trim(common))
+		if !filepath.IsAbs(p.common) {
+			p.common = filepath.Join(project, p.common)
+		}
 	}
-	dir := filepath.FromSlash(trim(common))
-	if !filepath.IsAbs(dir) {
-		dir = filepath.Join(project, dir)
-	}
-	file := filepath.Join(dir, "info", "exclude")
+	file := filepath.Join(p.common, "info", "exclude")
 	data, err := os.ReadFile(file)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("could not read %s: %w", file, err)
@@ -206,6 +216,11 @@ func isWorktreeOf(project, work string) bool {
 	if _, err := os.Stat(filepath.Join(work, ".git")); err != nil {
 		return false
 	}
+	if w, ok := placeOf(work); ok {
+		if p, ok := placeOf(project); ok {
+			return samePath(w.common, p.common)
+		}
+	}
 	top, err := git(work, "rev-parse", "--show-toplevel")
 	if err != nil || !samePath(trim(top), work) {
 		return false
@@ -230,7 +245,7 @@ func Ensure(project, work string) error {
 	if isWorktreeOf(project, work) {
 		return nil
 	}
-	if _, err := git(project, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); err != nil {
+	if _, err := Head(project, "HEAD"); err != nil {
 		return fmt.Errorf("the repository at %s has no commits yet, so rig-roll cannot make a worktree for it; make a first commit and try again", project)
 	}
 	if entries, err := os.ReadDir(work); err == nil && len(entries) > 0 {
@@ -238,7 +253,7 @@ func Ensure(project, work string) error {
 	}
 	// Forget worktrees whose folders are gone, so that adding one at the
 	// same place again is allowed.
-	if _, err := git(project, "worktree", "prune"); err != nil {
+	if err := prune(project); err != nil {
 		return fmt.Errorf("could not clean up old worktrees: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(work), 0o755); err != nil {
@@ -253,21 +268,37 @@ func Ensure(project, work string) error {
 // Current returns the branch the checkout at project is on, or the commit id
 // when it is detached.
 func Current(project string) (string, error) {
-	out, _, err := gitRaw(project, "symbolic-ref", "--quiet", "--short", "HEAD")
-	if err == nil && trim(out) != "" {
-		return trim(out), nil
+	if branch := onBranch(project); branch != "" {
+		return branch, nil
 	}
-	id, err := git(project, "rev-parse", "--verify", "HEAD")
+	id, err := Head(project, "HEAD")
 	if err != nil {
 		return "", fmt.Errorf("could not tell which branch %s is on: %w", project, err)
 	}
-	return trim(id), nil
+	return id, nil
+}
+
+// onBranch is the branch the checkout at dir is on, or "" on a detached HEAD.
+func onBranch(dir string) string {
+	if p, ok := placeOf(dir); ok {
+		if branch, _, ok := p.head(); ok {
+			return branch
+		}
+	}
+	out, _, err := gitRaw(dir, "symbolic-ref", "--quiet", "--short", "HEAD")
+	if err != nil {
+		return ""
+	}
+	return trim(out)
 }
 
 // checkBranch makes sure name is a valid branch name.
 func checkBranch(dir, name string) error {
 	if name == "" || strings.HasPrefix(name, "-") {
 		return fmt.Errorf("%q is not a valid branch name", name)
+	}
+	if quick && plainBranch(name) {
+		return nil
 	}
 	if _, err := git(dir, "check-ref-format", "--branch", name); err != nil {
 		return fmt.Errorf("%q is not a valid branch name", name)
@@ -279,6 +310,11 @@ func checkBranch(dir, name string) error {
 func BranchExists(dir, branch string) bool { return branchExists(dir, branch) }
 
 func branchExists(dir, branch string) bool {
+	if p, ok := placeOf(dir); ok {
+		if _, _, found, ok := p.find(headsPrefix + branch); ok {
+			return found
+		}
+	}
 	_, err := git(dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
 	return err == nil
 }
@@ -308,7 +344,7 @@ func Start(work, branch, from string) error {
 		}
 		// On a detached HEAD a commit would be left on no branch once we
 		// switch away, so put the leftovers on a branch of their own.
-		if out, _, err := gitRaw(work, "symbolic-ref", "--quiet", "HEAD"); err != nil || trim(out) == "" {
+		if onBranch(work) == "" {
 			saved := "rig-roll/saved-" + strconv.FormatInt(time.Now().Unix(), 10)
 			if _, err := git(work, "checkout", "-b", saved); err != nil {
 				return fmt.Errorf("could not save the changes left in the worktree on branch %s: %w", saved, err)
@@ -327,7 +363,7 @@ func Start(work, branch, from string) error {
 		}
 		return nil
 	}
-	if _, err := git(work, "rev-parse", "--verify", "--quiet", from+"^{commit}"); err != nil {
+	if _, err := Head(work, from); err != nil {
 		return fmt.Errorf("could not find %q to start branch %s from", from, branch)
 	}
 	if _, err := git(work, "checkout", "--no-track", "-b", branch, from); err != nil {
@@ -339,11 +375,19 @@ func Start(work, branch, from string) error {
 // identity returns -c options naming rig-roll as the author when the
 // repository has no user name or email configured.
 func identity(dir string) []string {
+	// Each setting comes as its name, a line break, its value and a zero
+	// byte; of a name set in several files the last one counts.
+	out, _ := git(dir, "config", "-z", "--get-regexp", "^user\\.(name|email)$")
+	set := map[string]string{}
+	for _, entry := range strings.Split(out, "\x00") {
+		name, value, _ := strings.Cut(entry, "\n")
+		set[name] = trim(value)
+	}
 	var args []string
-	if out, err := git(dir, "config", "user.name"); err != nil || trim(out) == "" {
+	if set["user.name"] == "" {
 		args = append(args, "-c", "user.name="+authorName)
 	}
-	if out, err := git(dir, "config", "user.email"); err != nil || trim(out) == "" {
+	if set["user.email"] == "" {
 		args = append(args, "-c", "user.email="+authorEmail)
 	}
 	return args
@@ -378,28 +422,39 @@ func CommitAll(work, message string) (bool, error) {
 // Ahead returns how many commits branch has that base does not, and the
 // files those commits change.
 func Ahead(repo, branch, base string) (int, []string, error) {
-	out, err := git(repo, "rev-list", "--count", base+".."+branch, "--")
-	if err != nil {
-		return 0, nil, fmt.Errorf("could not count the commits on %s that are not on %s: %w", branch, base, err)
+	type ahead struct {
+		n     int
+		files []string
 	}
-	n, err := strconv.Atoi(trim(out))
-	if err != nil {
-		return 0, nil, fmt.Errorf("git gave an unexpected commit count %q", trim(out))
-	}
-	if n == 0 {
-		return 0, nil, nil
-	}
-	out, err = git(repo, "diff", "--name-only", "-z", base+"..."+branch, "--")
-	if err != nil {
-		return 0, nil, fmt.Errorf("could not list the files changed on %s: %w", branch, err)
-	}
-	var files []string
-	for _, f := range strings.Split(out, "\x00") {
-		if f != "" {
-			files = append(files, f)
+	got, err := ofCommits("ahead", repo, base, branch, func(from, to string) (ahead, error) {
+		if sameCommit(from, to) {
+			return ahead{}, nil // a branch at its base
 		}
-	}
-	return n, files, nil
+		out, err := git(repo, "rev-list", "--count", from+".."+to, "--")
+		if err != nil {
+			return ahead{}, fmt.Errorf("could not count the commits on %s that are not on %s: %w", branch, base, err)
+		}
+		n, err := strconv.Atoi(trim(out))
+		if err != nil {
+			return ahead{}, fmt.Errorf("git gave an unexpected commit count %q", trim(out))
+		}
+		if n == 0 {
+			return ahead{}, nil
+		}
+		out, err = git(repo, "diff", "--name-only", "-z", from+"..."+to, "--")
+		if err != nil {
+			return ahead{}, fmt.Errorf("could not list the files changed on %s: %w", branch, err)
+		}
+		var files []string
+		for _, f := range strings.Split(out, "\x00") {
+			if f != "" {
+				files = append(files, f)
+			}
+		}
+		return ahead{n, files}, nil
+	})
+	// The caller may add to the list, and the kept one must stay as it is.
+	return got.n, slices.Clone(got.files), err
 }
 
 // Uncommitted lists the files changed in work and not yet committed,
@@ -437,19 +492,17 @@ func Merge(project, branch string) error {
 	if !branchExists(project, branch) {
 		return fmt.Errorf("there is no branch %s to merge", branch)
 	}
-	target, _, err := gitRaw(project, "symbolic-ref", "--quiet", "--short", "HEAD")
-	if err != nil || trim(target) == "" {
+	target := onBranch(project)
+	if target == "" {
 		return errors.New("your checkout is not on a branch (detached HEAD), so there is nothing to merge into; check out a branch and try again")
 	}
-	target = trim(target)
-	if _, err := git(project, "rev-parse", "--verify", "--quiet", "MERGE_HEAD"); err == nil {
+	if merging(project) {
 		return errors.New("your checkout is already in the middle of a merge; finish or abort it first")
 	}
-	before, err := git(project, "rev-parse", "--verify", "HEAD")
+	before, err := Head(project, "HEAD")
 	if err != nil {
 		return fmt.Errorf("could not read the current commit of your checkout: %w", err)
 	}
-	before = trim(before)
 	tracked, err := git(project, "status", "--porcelain", "--untracked-files=no")
 	if err != nil {
 		return fmt.Errorf("could not read the state of your checkout: %w", err)
@@ -478,9 +531,9 @@ func Merge(project, branch string) error {
 	}
 
 	// Git refused before it started. Make sure HEAD did not move.
-	after, _ := git(project, "rev-parse", "--verify", "HEAD")
-	if trim(after) != before {
-		return fmt.Errorf("the merge of %s into %s failed after git had moved your branch (from %s to %s). Git said: %s", branch, target, before, trim(after), said)
+	after, _ := Head(project, "HEAD")
+	if after != before {
+		return fmt.Errorf("the merge of %s into %s failed after git had moved your branch (from %s to %s). Git said: %s", branch, target, before, after, said)
 	}
 	why := fmt.Sprintf("Git refused to merge %s into %s", branch, target)
 	switch {
@@ -529,6 +582,11 @@ func (e *ConflictError) Error() string {
 
 // merging reports whether a merge is in progress in dir.
 func merging(dir string) bool {
+	if p, ok := placeOf(dir); ok {
+		if _, _, found, ok := p.find("MERGE_HEAD"); ok {
+			return found
+		}
+	}
 	_, _, err := gitRaw(dir, "rev-parse", "--verify", "--quiet", "MERGE_HEAD")
 	return err == nil
 }
@@ -663,6 +721,13 @@ func Slug(title string) string {
 
 // Head returns the commit a branch points at.
 func Head(repo, branch string) (string, error) {
+	if p, ok := placeOf(repo); ok {
+		// HEAD and a branch always name a commit. For a tag or a commit
+		// id git has to look at the object.
+		if full, id, found, ok := p.find(branch); ok && found && (full == "HEAD" || strings.HasPrefix(full, headsPrefix)) {
+			return id, nil
+		}
+	}
 	out, err := git(repo, "rev-parse", "--verify", branch+"^{commit}")
 	return trim(out), err
 }
@@ -683,6 +748,14 @@ type FileChange struct {
 
 // Numstat lists the files a branch changed since it left base.
 func Numstat(repo, base, branch string) ([]FileChange, error) {
+	fs, err := ofCommits("numstat", repo, base, branch, func(base, branch string) ([]FileChange, error) {
+		return numstat(repo, base, branch)
+	})
+	// As in Ahead: the kept list stays as it is.
+	return slices.Clone(fs), err
+}
+
+func numstat(repo, base, branch string) ([]FileChange, error) {
 	out, err := git(repo, "diff", "--numstat", "--no-renames", base+"..."+branch)
 	if err != nil {
 		return nil, err
@@ -721,8 +794,20 @@ func CheckOut(project, dir, commit string) error {
 
 // Contains says whether commit is in the history of branch.
 func Contains(repo, branch, commit string) bool {
-	_, err := git(repo, "merge-base", "--is-ancestor", commit, branch)
-	return err == nil
+	in, _ := ofCommits("contains", repo, commit, branch, func(commit, branch string) (bool, error) {
+		if sameCommit(commit, branch) {
+			return true, nil // the branch is at the commit
+		}
+		_, err := git(repo, "merge-base", "--is-ancestor", commit, branch)
+		// Git ends with 1 for a plain no; anything else is a failure,
+		// which may pass.
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return false, nil
+		}
+		return err == nil, err
+	})
+	return in
 }
 
 // Tree returns the tree a commit or branch points at: two merges that give

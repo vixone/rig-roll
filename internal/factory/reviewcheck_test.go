@@ -180,10 +180,12 @@ func TestAFailedCheckDropsTheVerdictGivenBeforeIt(t *testing.T) {
 // the whole brief, with the failure and the answer. It had given no verdict, so
 // none is dropped.
 func TestACheckThatFailsWhileTheReviewerWaitsForAnAnswer(t *testing.T) {
-	f, _, log, gate := reviewBeside(t, pitest.Rule{Reply: "I asked.", DelayMs: 3000})
+	asked := pitest.NewGate(t)
+	f, _, log, gate := reviewBeside(t, pitest.Rule{Reply: "I asked.", Until: asked.File})
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the review", func() bool { return briefs(t, log, "review") == 1 })
 	card := ask(t, f, "Which name?")
+	asked.Open()
 	waitFor(t, "the wait", func() bool { s, _ := askWaitOf(f, "T-1"); return s != "" })
 	openCheck(t, gate, "1")
 	waitFor(t, "the result", func() bool { c := item(t, f, "T-1").Check; return c != nil && !c.OK })
@@ -204,7 +206,8 @@ func askWaitOf(f *Factory, id string) (string, string) {
 
 // A restart while the Reviewer works and the check runs: both start again.
 func TestARestartDuringTheReviewAndItsCheck(t *testing.T) {
-	f, dir, log, gate := reviewBeside(t, pitest.Rule{Reply: "VERDICT: ready", DelayMs: 1500})
+	review := pitest.NewGate(t)
+	f, dir, log, gate := reviewBeside(t, pitest.Rule{Reply: "VERDICT: ready", Until: review.File})
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the brief", func() bool { return briefs(t, log, "review") == 1 })
 	f.Close()
@@ -212,6 +215,7 @@ func TestARestartDuringTheReviewAndItsCheck(t *testing.T) {
 	waitFor(t, "the review again", func() bool { return briefs(t, log, "review") == 2 })
 	waitFor(t, "the check again", func() bool { return atWorkOn(f, "T-1").Check == "runs" })
 	openCheck(t, gate, "0")
+	review.Open()
 	cardAfterReview(t, f)
 	if visits(f) != 1 {
 		t.Fatalf("%d visits", visits(f))
@@ -351,9 +355,10 @@ func TestATaskTakenOffItsReviewTakesTheBaseInNextTime(t *testing.T) {
 	for _, how := range []string{"moved during the turn", "stopped during a question"} {
 		t.Run(how, func(t *testing.T) {
 			asks := how == "stopped during a question"
+			asked := pitest.NewGate(t)
 			turn := pitest.Rule{Reply: "VERDICT: ready", DelayMs: 600000}
 			if asks {
-				turn = pitest.Rule{Reply: "I asked.", DelayMs: 3000}
+				turn = pitest.Rule{Reply: "I asked.", Until: asked.File}
 			}
 			f, dir, log, gate := reviewBeside(t, turn)
 			f.checkMu.Lock(true)
@@ -367,6 +372,7 @@ func TestATaskTakenOffItsReviewTakesTheBaseInNextTime(t *testing.T) {
 			waitFor(t, "the brief", func() bool { return briefs(t, log, "review") == 1 })
 			if asks {
 				ask(t, f, "Which name?")
+				asked.Open()
 				waitFor(t, "the wait", func() bool { s, _ := askWaitOf(f, "T-1"); return s != "" })
 				if err := f.stopTask("T-1", "you", ""); err != nil {
 					t.Fatal(err)

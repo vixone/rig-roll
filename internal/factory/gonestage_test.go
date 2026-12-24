@@ -298,7 +298,8 @@ func TestAGoneStageInATeamWithNoLead(t *testing.T) {
 func duringTurn(t *testing.T, before, after, step string, rule pitest.Rule) *Item {
 	t.Helper()
 	dir := project(t, before, "analyst:spec", "builder:implement", "reviewer:review")
-	rule.DelayMs = 1500
+	turn := pitest.NewGate(t)
+	rule.Until = turn.File
 	pitest.Use(t, rule)
 	f := heldOpen(t, dir)
 	id := newTask(f, "Turn")
@@ -325,6 +326,7 @@ func duringTurn(t *testing.T, before, after, step string, rule pitest.Rule) *Ite
 	if err := f.Reload(); err != nil {
 		t.Fatal(err)
 	}
+	turn.Open()
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
@@ -385,6 +387,7 @@ func TestAGoneStageOfADeclinedTask(t *testing.T) {
 // A stage taken out while its task waits, for an answer, a free copy or
 // rig-roll's check, gets no turn: the task starts again as it said.
 func TestAStageGoneDuringItsWait(t *testing.T) {
+	check, checking := heldCheck(t)
 	for _, c := range []struct {
 		name, role, words string
 		set               func(f *Factory, it *Item)
@@ -403,8 +406,8 @@ func TestAStageGoneDuringItsWait(t *testing.T) {
 			return nil
 		}},
 		{"check", "review", "rig-roll is checking the work", func(f *Factory, it *Item) {
-			f.st.Config.Check = "sleep 2"
-		}, func(f *Factory) error { return nil }},
+			f.st.Config.Check = check
+		}, func(f *Factory) error { return os.Remove(checking) }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f, dir := held(t, goneBefore, "analyst:spec", "builder:"+c.role, "reviewer:review")

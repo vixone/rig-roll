@@ -1,6 +1,7 @@
 package worktree
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,6 +129,29 @@ func TestAddTaskRefusesBadBranchAndForeignFolder(t *testing.T) {
 	write(t, filepath.Join(dir, "mine.txt"), "x")
 	if err := AddTask(project, dir, "rig-roll/T-3-x", "main"); err == nil {
 		t.Error("AddTask over a foreign folder succeeded")
+	}
+}
+
+func TestAddTaskSaysWhenTheBaseIsNotThere(t *testing.T) {
+	project := newRepo(t)
+	dir := filepath.Join(project, ".rig-roll", "tasks", "T-1")
+	// A dash first would be read by git as an option, "-" as the branch before.
+	run(t, project, "checkout", "-q", "-b", "other")
+	run(t, project, "checkout", "-q", "main")
+	for _, base := range []string{"nope", strings.Repeat("0", 40), "-", "--detach", "--force"} {
+		err := AddTask(project, dir, "rig-roll/T-1-x", base)
+		if err == nil || !strings.Contains(err.Error(), "could not find") || !strings.Contains(err.Error(), fmt.Sprintf("%q", base)) {
+			t.Errorf("from the base %q: got %v, want that it could not be found", base, err)
+		}
+		if _, err := os.Stat(dir); err == nil {
+			t.Errorf("from the base %q a folder was left at %s", base, dir)
+		}
+		if branchExists(project, "rig-roll/T-1-x") {
+			t.Errorf("from the base %q the branch was made", base)
+		}
+		if out := run(t, project, "worktree", "list", "--porcelain"); strings.Count(out, "worktree ") != 1 {
+			t.Errorf("from the base %q a worktree was left:\n%s", base, out)
+		}
 	}
 }
 

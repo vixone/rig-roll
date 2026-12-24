@@ -46,6 +46,9 @@ type laneSim struct {
 }
 
 // The same test for every template, and once for a project without git.
+//
+// Over the guard's 3 s line: 5,000 moves for each of the five, and every
+// move saves the task. LANES_STEPS sets another count.
 func TestLanesHoldUnderRandomMoves(t *testing.T) {
 	for _, c := range []struct {
 		name string

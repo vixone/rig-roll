@@ -1,9 +1,11 @@
 package pitest
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -17,29 +19,56 @@ import (
 // A place is a locked file in the temp folder. The lock ends with the
 // process, so a run that is killed leaves nothing behind.
 //
-// A run that rig-roll started as a check (firstEnv is set) goes first: while
-// one of its copies waits, it holds the file "first", and every other run
-// leaves the places that come free to it. A task waits in Merging for its
-// check; a Builder's own run can wait a minute longer.
-func takeSlot() (release func()) { return takeSlotAs(os.Getenv(firstEnv) != "") }
+// Who waits stands in a line (ticket), and a place that comes free goes to
+// the front of it. The line has three parts:
+//
+//   - a run that rig-roll started as a check (firstEnv is set): a task
+//     waits in Merging for it;
+//   - a run from outside a team: the owner's own;
+//   - a team member's own run (memberEnv is set), which can wait a minute
+//     longer.
+//
+// Within a part, who has waited longest goes first. A copy gives its place
+// back after every batch and joins the end, so the runs take turns.
+func takeSlot() (release func()) { return takeSlotAs(rank()) }
 
-func takeSlotAs(first bool) (release func()) {
+const (
+	rankCheck = iota
+	rankOwner
+	rankMember
+)
+
+func rank() int {
+	switch {
+	case os.Getenv(firstEnv) != "":
+		return rankCheck
+	case os.Getenv(memberEnv) == "":
+		return rankOwner
+	}
+	return rankMember
+}
+
+func takeSlotAs(rank int) (release func()) {
 	n := slots()
 	dir := filepath.Join(os.TempDir(), "rigroll-test-slots")
-	if os.MkdirAll(dir, 0o700) != nil {
+	queue := filepath.Join(dir, "line")
+	if os.MkdirAll(queue, 0o700) != nil {
 		return func() {}
 	}
+	// A test program built before the line knows only this file: while a
+	// check's copy holds it, such a program leaves the places alone.
 	gate := filepath.Join(dir, "first")
-	if first {
+	if rank == rankCheck {
 		if g, err := os.OpenFile(gate, os.O_CREATE|os.O_RDWR, 0o600); err == nil {
-			// Copies of checks queue here one behind the other.
 			syscall.Flock(int(g.Fd()), syscall.LOCK_EX)
 			defer g.Close()
 		}
 	}
+	mine, leave := ticket(dir, queue, rank)
+	defer leave()
 	for {
-		if !first && checkWaits(gate) {
-			time.Sleep(100 * time.Millisecond)
+		if (rank != rankCheck && checkWaits(gate)) || !atFront(queue, mine) {
+			time.Sleep(50 * time.Millisecond)
 			continue
 		}
 		for i := 0; i < n; i++ {
@@ -53,8 +82,57 @@ func takeSlotAs(first bool) (release func()) {
 			}
 			f.Close()
 		}
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
 	}
+}
+
+var tickets atomic.Int64
+
+// ticket puts the caller in the line and returns its name there and what
+// takes it out. A ticket is a locked file, as a place is: the name sorts
+// by part and then by time, and one whose process was killed is unlocked,
+// so the next in line removes it. Without a ticket ("") the caller takes
+// any free place.
+func ticket(dir, queue string, rank int) (name string, leave func()) {
+	f, err := os.CreateTemp(dir, "ticket-")
+	if err != nil {
+		return "", func() {}
+	}
+	// Locked before it has its name in the line, so nobody sees it unlocked.
+	syscall.Flock(int(f.Fd()), syscall.LOCK_EX)
+	name = fmt.Sprintf("%d-%020d-%d-%d", rank, time.Now().UnixNano(), os.Getpid(), tickets.Add(1))
+	path := filepath.Join(queue, name)
+	if os.Rename(f.Name(), path) != nil {
+		os.Remove(f.Name())
+		f.Close()
+		return "", func() {}
+	}
+	return name, func() { os.Remove(path); f.Close() }
+}
+
+// atFront reports whether nobody stands in the line before this ticket.
+func atFront(queue, mine string) bool {
+	if mine == "" {
+		return true
+	}
+	entries, _ := os.ReadDir(queue) // sorted by name
+	for _, e := range entries {
+		if e.Name() >= mine {
+			break
+		}
+		path := filepath.Join(queue, e.Name())
+		f, err := os.Open(path)
+		if err != nil {
+			continue // it left meanwhile
+		}
+		gone := syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB) == nil
+		f.Close()
+		if !gone {
+			return false
+		}
+		os.Remove(path)
+	}
+	return true
 }
 
 // checkWaits reports whether a check's copy waits for a place right now.

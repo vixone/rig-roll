@@ -424,7 +424,8 @@ func ownerTurns(f *Factory) []string {
 func TestTheMockBarReachesTheLead(t *testing.T) {
 	fakeImpeccable(t)
 	dir := designTeam(t)
-	log := pitest.Use(t, pitest.Rule{Match: "keep busy now", Reply: "Done being busy.", DelayMs: 3000})
+	busy := pitest.NewGate(t)
+	log := pitest.Use(t, pitest.Rule{Match: "keep busy now", Reply: "Done being busy.", Until: busy.File})
 	f := openTeam(t, dir)
 	t.Cleanup(f.Close)
 	mocks := filepath.Join(dir, ".rig-roll", "mocks")
@@ -497,6 +498,7 @@ func TestTheMockBarReachesTheLead(t *testing.T) {
 	if len(got) != 2 || got[0] != "Picked A on board/x.html" || got[1] != "On the mock board/x.html: hi there" {
 		t.Fatalf("the Lead's queue got %q", got)
 	}
+	busy.Open()
 	waitFor(t, "the Lead read both", func() bool {
 		p, _ := leadPrompts(t, log)
 		return indexOf(p, "Picked A on board/x.html") >= 0 && indexOf(p, "On the mock board/x.html: hi there") >= 0

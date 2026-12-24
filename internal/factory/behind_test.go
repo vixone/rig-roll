@@ -3,6 +3,7 @@ package factory
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -38,6 +39,31 @@ func branched(t *testing.T) (f *Factory, dir string, it *Item, work string) {
 	return f, dir, it, f.workOf(it)
 }
 
+// emptyCommits puts n commits that change nothing on main, with one start
+// of git.
+func emptyCommits(t *testing.T, dir string, n int) {
+	t.Helper()
+	if n < 1 {
+		return
+	}
+	var in strings.Builder
+	for i := 1; i <= n; i++ {
+		msg := fmt.Sprint(i)
+		fmt.Fprintf(&in, "commit refs/heads/main\ncommitter t <t@t> %d +0000\ndata %d\n%s\n", time.Now().Unix(), len(msg), msg)
+		if i == 1 {
+			in.WriteString("from refs/heads/main^0\n")
+		}
+		in.WriteString("\n")
+	}
+	cmd := exec.Command("git", "fast-import", "--quiet")
+	cmd.Dir = dir
+	cmd.Env = append(worktree.Env(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	cmd.Stdin = strings.NewReader(in.String())
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git fast-import: %v\n%s", err, out)
+	}
+}
+
 func syncAt(f *Factory, it *Item, when string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -53,6 +79,9 @@ func lastSaid(it *Item) string {
 
 // S6: at the start of a stage a branch past the limits (50 commits, 3 days,
 // or a file both changed) takes its base in; one within them is left alone.
+//
+// At the guard's 3 s line: twelve cases, each with a team and a branch of
+// its own, some 18 starts of git each.
 func TestS6ABranchFarBehindTakesItsBaseInAtAStageStart(t *testing.T) {
 	for _, c := range []struct {
 		name    string
@@ -76,9 +105,7 @@ func TestS6ABranchFarBehindTakesItsBaseInAtAStageStart(t *testing.T) {
 				git(t, work, "add", "-A")
 				git(t, work, "commit", "-q", "-m", "a part")
 				os.WriteFile(filepath.Join(work, c.file), []byte("same\n"), 0o644)
-				for i := 1; i < c.commits; i++ {
-					git(t, dir, "commit", "-q", "--allow-empty", "-m", fmt.Sprint(i))
-				}
+				emptyCommits(t, dir, c.commits-1)
 				base := moveBase(t, dir, "list.txt", "same\n")
 				blocks := len(it.Blocks)
 				if syncAt(f, it, when) {

@@ -58,7 +58,7 @@ func busyCount(f *Factory, role string) int {
 func TestFourTasksRunThreeAtOnceAndTheCopiesStopAfter(t *testing.T) {
 	scalePass = Scale
 	dir := project(t, buildOnly, "builder:implement:1:3")
-	slowBuild(t, 1500)
+	build := heldBuild(t)
 	f := open(t, dir)
 	quickIdle(t, f)
 	for _, s := range []string{"Make alpha", "Make beta", "Make gamma", "Make delta"} {
@@ -93,6 +93,7 @@ func TestFourTasksRunThreeAtOnceAndTheCopiesStopAfter(t *testing.T) {
 	if line := f.QueueList(); !strings.HasSuffix(line, "Team: Builder ×3 (1 to 3). Held: Builder (at its highest).") {
 		t.Fatalf("task_list %q", line)
 	}
+	build.Open()
 	mergeAll(t, f, "T-1", "T-2", "T-3", "T-4")
 	waitFor(t, "one builder after the idle wait", func() bool { return strings.Count(copiesOf(f, "builder"), "builder-") == 1 })
 	waitLine(t, f, "Builder is no longer held.")
@@ -103,13 +104,15 @@ func TestFourTasksRunThreeAtOnceAndTheCopiesStopAfter(t *testing.T) {
 func TestTwoReviewsBringUpASecondReviewer(t *testing.T) {
 	scalePass = Scale
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review:1:2")
-	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 1500})
+	review := pitest.NewGate(t)
+	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
 	f := open(t, dir)
 	quickIdle(t, f)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
 	waitFor(t, "two reviewers at work", func() bool { return busyCount(f, "reviewer") == 2 })
 	waitLine(t, f, "Started Reviewer-2: 1 stage waiting for Reviewer.")
+	review.Open()
 	mergeAll(t, f, "T-1", "T-2")
 	waitFor(t, "one reviewer after the idle wait", func() bool { return strings.Count(copiesOf(f, "reviewer"), "reviewer-") == 1 })
 }
@@ -119,7 +122,8 @@ func TestTwoReviewsBringUpASecondReviewer(t *testing.T) {
 func TestAtItsHighestAWaitingStageSaysSo(t *testing.T) {
 	scalePass = Scale
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review")
-	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 1500})
+	review := pitest.NewGate(t)
+	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
@@ -135,8 +139,10 @@ func TestAtItsHighestAWaitingStageSaysSo(t *testing.T) {
 	if s := f.Summary().Scaling; s.State == "held" {
 		t.Fatalf("the sign says held: %+v", s)
 	}
+	review.Next()
 	waitFor(t, "the reviewer on "+waiting, func() bool { return f.BusyWith()["reviewer-1"] == waiting })
 	waitLine(t, f, "Reviewer is no longer held.")
+	review.Open()
 	otherMerge(t, f, "T-1", "T-2")
 }
 
@@ -163,7 +169,7 @@ func TestAtBuildersHighestTheSecondTaskWaitsAndSaysWhy(t *testing.T) {
 func TestAPinPastTheHighestRunsTwo(t *testing.T) {
 	scalePass = Scale
 	dir := project(t, buildOnly, "builder:implement:1:1")
-	slowBuild(t, 1500)
+	build := heldBuild(t)
 	f := open(t, dir)
 	if _, err := f.SetPin("builder", ptr(2), "owner", "", true); err != nil {
 		t.Fatal(err)
@@ -176,6 +182,7 @@ func TestAPinPastTheHighestRunsTwo(t *testing.T) {
 	if s := item(t, f, "T-3").Summary; s != want {
 		t.Fatalf("T-3 summary %q", s)
 	}
+	build.Open()
 	mergeAll(t, f, "T-1", "T-2", "T-3")
 }
 
@@ -184,7 +191,8 @@ func TestAPinPastTheHighestRunsTwo(t *testing.T) {
 func TestScalingOffStartsNoSecondCopy(t *testing.T) {
 	scalePass = Scale
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review:1:2")
-	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 1500})
+	review := pitest.NewGate(t)
+	slowBuild(t, 200, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
 	f := open(t, dir)
 	if err := f.PatchConfig(ConfigPatch{Scaling: ptr(false)}); err != nil {
 		t.Fatal(err)
@@ -204,10 +212,12 @@ func TestScalingOffStartsNoSecondCopy(t *testing.T) {
 	if got := copiesOf(f, "reviewer"); got != "reviewer-1" {
 		t.Fatalf("reviewer runs %q", got)
 	}
+	review.Next()
 	waitFor(t, "the reviewer on "+waiting, func() bool { return f.BusyWith()["reviewer-1"] == waiting })
 	if hasLinePrefix(f, "Started Reviewer-2") {
 		t.Fatalf("a copy started with scaling off: %v", sizeLog(f))
 	}
+	review.Open()
 	otherMerge(t, f, "T-1", "T-2")
 }
 

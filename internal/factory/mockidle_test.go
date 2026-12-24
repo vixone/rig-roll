@@ -14,13 +14,17 @@ import (
 
 // A mock nobody uses stops by itself, the site and impeccable's helper:
 // soon after an option is picked, later when none is.
+//
+// Over the guard's 3 s line: it waits out real unused times, about ten
+// seconds of them. A use that must come before the mock's time is up has a
+// second to spare.
 func TestTheMockStopsByItselfWhenUnused(t *testing.T) {
 	oldIdle, oldPicked := mockIdle, mockPickedIdle
 	// Registered first, so it runs after the team has closed.
 	t.Cleanup(func() { mockIdle, mockPickedIdle = oldIdle, oldPicked })
 	skill := fakeImpeccable(t)
 	// A live-poll that waits while the mocks folder has a file "slow".
-	slow := strings.Replace(fakeLauncher, "live-poll) echo", "live-poll) if [ -f slow ]; then sleep 3; fi; echo", 1)
+	slow := strings.Replace(fakeLauncher, "live-poll) echo", "live-poll) while [ -f slow ]; do sleep 0.1; done; echo", 1)
 	os.WriteFile(filepath.Join(skill, "scripts", "impeccable"), []byte(slow), 0o755)
 	dir := designTeam(t)
 	pitest.Use(t)
@@ -102,7 +106,7 @@ func TestTheMockStopsByItselfWhenUnused(t *testing.T) {
 	if c := say(comment, ""); c != 200 {
 		t.Fatalf("the comment: %d", c)
 	}
-	stays("after a refused pick and a comment", time.Second)
+	stays("after a refused pick and a comment", 600*time.Millisecond)
 	pid = helperPID(t, mocks)
 	if c := say(pick, ""); c != 200 {
 		t.Fatalf("the pick: %d", c)
@@ -115,26 +119,28 @@ func TestTheMockStopsByItselfWhenUnused(t *testing.T) {
 	stops("after a pick in impeccable's controls")
 
 	// start and open go back to the long time.
-	times(time.Hour, time.Second)
+	times(time.Hour, 500*time.Millisecond)
 	for _, again := range []string{"open", "start"} {
 		design("start")
 		if c := say(pick, ""); c != 200 {
 			t.Fatalf("the pick: %d", c)
 		}
 		design(again)
-		stays("after "+again, 1500*time.Millisecond)
+		stays("after "+again, time.Second)
 		design("stop")
 	}
 
-	// A page load, or something sent, starts the time again.
-	times(1500*time.Millisecond, 1500*time.Millisecond)
+	// A page load, or something sent, starts the time again: each kind of
+	// use keeps the mock for longer than its time, with a second to spare
+	// between two uses.
+	times(1200*time.Millisecond, 1200*time.Millisecond)
 	design("open")
-	for i := 0; i < 5; i++ {
-		stays("although a page was loaded", 500*time.Millisecond)
+	for i := 0; i < 7; i++ {
+		stays("although a page was loaded", 200*time.Millisecond)
 		load()
 	}
-	for i := 0; i < 5; i++ {
-		stays("although the owner sent something", 500*time.Millisecond)
+	for i := 0; i < 7; i++ {
+		stays("although the owner sent something", 200*time.Millisecond)
 		if c := say(pick, ""); c != 200 {
 			t.Fatalf("a pick again: %d", c)
 		}
@@ -150,7 +156,8 @@ func TestTheMockStopsByItselfWhenUnused(t *testing.T) {
 		_, err := f.Design("lead", "run", "", "", []string{"live-poll"})
 		done <- err
 	}()
-	stays("while live-poll waited", 2*time.Second)
+	stays("while live-poll waited", 1300*time.Millisecond)
+	os.Remove(filepath.Join(mocks, "slow"))
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}

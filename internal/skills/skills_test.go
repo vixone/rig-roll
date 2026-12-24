@@ -9,7 +9,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"rigroll/internal/pirun/pitest"
 )
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 const skillMD = "---\nname: tidy\ndescription: Keep it <b>small</b>.\n---\n\n# Tidy\n\nWrite less.\n"
 

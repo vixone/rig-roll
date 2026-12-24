@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"rigroll/internal/pirun/pitest"
 )
@@ -145,6 +146,9 @@ func TestAStaleLockIsTakenOverAndLogged(t *testing.T) {
 func TestAnEmptyLockIsTakenOver(t *testing.T) {
 	rr := t.TempDir()
 	os.WriteFile(lockPath(rr), nil, 0o644)
+	// Older than the time another hub gets to fill it.
+	old := time.Now().Add(-4 * time.Second)
+	os.Chtimes(lockPath(rr), old, old)
 	logged(t)
 	l, err := takeLock(rr, "http://127.0.0.1:1")
 	if err != nil {

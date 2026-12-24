@@ -170,10 +170,11 @@ func (f *Factory) readDir(parts ...string) ([]fs.DirEntry, error) {
 // by the task's id, also for an id with no task: that is what a sweep is
 // after. It is the one place that knows where a task leaves something.
 // With only, the pictures are not looked for: that reads every item.
+// loose are the branches under rig-roll/ that no task's id is in.
 // Called without f.mu held. An error means that something could not be
 // read, and then nothing may be removed.
-func (f *Factory) owns(only string) (map[string]*Owned, error) {
-	all := map[string]*Owned{}
+func (f *Factory) owns(only string) (all map[string]*Owned, loose []worktree.Branch, err error) {
+	all = map[string]*Owned{}
 	of := func(id string) *Owned {
 		if all[id] == nil {
 			all[id] = &Owned{}
@@ -190,10 +191,10 @@ func (f *Factory) owns(only string) (map[string]*Owned, error) {
 		return err
 	}
 	if err := dirs("tasks", func(o *Owned, p string) { o.Folder = p }); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := dirs("conversations", func(o *Owned, p string) { o.Conversation = p }); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if f.git {
 		for _, p := range worktree.Gone(f.Project, filepath.Join(f.dir, "tasks")) {
@@ -203,17 +204,19 @@ func (f *Factory) owns(only string) (map[string]*Owned, error) {
 		}
 		branches, err := worktree.Branches(f.Project)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, b := range branches {
 			if m := taskBranchRE.FindStringSubmatch(b.Name); m != nil {
 				of(m[1]).Branches = append(of(m[1]).Branches, b)
+			} else {
+				loose = append(loose, b)
 			}
 		}
 	}
 	files, err := f.readDir("sessions")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, e := range files {
 		if id := sessionTask(sessionIn(e.Name())); id != "" && !e.IsDir() {
@@ -222,11 +225,11 @@ func (f *Factory) owns(only string) (map[string]*Owned, error) {
 	}
 	mail, err := f.readDir("lead-mail")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	uploads, err := f.readDir("uploads")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	f.mu.Lock()
@@ -273,7 +276,7 @@ func (f *Factory) owns(only string) (map[string]*Owned, error) {
 			b, err := json.Marshal(it)
 			f.mu.Unlock()
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			id := it.ID
 			if it.Parent != "" {
@@ -292,7 +295,7 @@ func (f *Factory) owns(only string) (map[string]*Owned, error) {
 		}
 		sort.Slice(o.Costs, func(i, j int) bool { return o.Costs[i][1] < o.Costs[j][1] })
 	}
-	return all, nil
+	return all, loose, nil
 }
 
 // --- where a task stands ---
@@ -449,7 +452,7 @@ func (f *Factory) planTidy(only string) (*tidyPlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	all, err := f.owns(only)
+	all, loose, err := f.owns(only)
 	if err != nil {
 		return nil, err
 	}
@@ -518,11 +521,7 @@ func (f *Factory) planTidy(only string) (*tidyPlan, error) {
 	if keptN > 0 {
 		p.stay("sessions", fmt.Sprintf("%d session %s", keptN, plural2(keptN, "file", "files")), "", "each belongs to a task whose record is kept", kept.Size)
 	}
-	if f.git {
-		if err := f.planOtherBranches(p); err != nil {
-			return nil, err
-		}
-	}
+	planOtherBranches(p, loose)
 	if err := f.planOtherFolders(p); err != nil {
 		return nil, err
 	}
@@ -769,22 +768,14 @@ func (f *Factory) planSessions(p *tidyPlan, id string, o *Owned, words string, k
 // planOtherBranches lists the branches under rig-roll/ that no task's id is
 // in: saved-<time>, which holds changes rig-roll found left over, and any a
 // person made. They are not for a sweep to judge.
-func (f *Factory) planOtherBranches(p *tidyPlan) error {
-	branches, err := worktree.Branches(f.Project)
-	if err != nil {
-		return err
-	}
-	for _, b := range branches {
-		if taskBranchRE.MatchString(b.Name) {
-			continue
-		}
+func planOtherBranches(p *tidyPlan, loose []worktree.Branch) {
+	for _, b := range loose {
 		why := "it is not named after a task"
 		if strings.HasPrefix(b.Name, "rig-roll/saved-") {
 			why = "it holds changes that were left on no branch; delete it yourself once you have looked"
 		}
 		p.stay("branches", b.Name, "", why, 0)
 	}
-	return nil
 }
 
 // planOtherFolders lists what in tasks/ is not named after a task.

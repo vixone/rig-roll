@@ -6,8 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -28,17 +30,40 @@ type Branch struct {
 
 const headsPrefix = "refs/heads/"
 
+// noAheadBehind is set once the installed git turned out not to know the
+// ahead-behind field of for-each-ref.
+var noAheadBehind atomic.Bool
+
 // Branches lists the branches under rig-roll/ in project's repository.
 func Branches(project string) ([]Branch, error) {
-	out, err := git(project, "for-each-ref", "--format=%(refname) %(objectname) %(committerdate:unix)", headsPrefix+"rig-roll/")
-	if err != nil {
-		return nil, fmt.Errorf("could not list the branches: %w", err)
+	const under, format = headsPrefix + "rig-roll/", "--format=%(refname) %(objectname) %(committerdate:unix)"
+	if p, ok := placeOf(project); ok {
+		if any, ok := p.refsUnder(under); ok && !any {
+			return nil, nil
+		}
 	}
-	merged := map[string]bool{}
-	// Without a commit to compare with, none counts as merged.
-	if m, err := git(project, "for-each-ref", "--merged=HEAD", "--format=%(refname)", headsPrefix+"rig-roll/"); err == nil {
-		for _, r := range strings.Fields(m) {
-			merged[r] = true
+	// One start of git gives the merged ones too: those with no commit
+	// that HEAD lacks. A git older than 2.41 does not know the field, and
+	// no git can count from a HEAD without a commit; both are asked twice.
+	out, err := "", errors.New("not asked")
+	asked := quick && !noAheadBehind.Load()
+	if asked {
+		out, err = git(project, "for-each-ref", format+" %(ahead-behind:HEAD)", under)
+	}
+	merged, counted := map[string]bool{}, err == nil
+	if !counted {
+		if out, err = git(project, "for-each-ref", format, under); err != nil {
+			return nil, fmt.Errorf("could not list the branches: %w", err)
+		}
+		// Without a commit to compare with, none counts as merged.
+		if m, err := git(project, "for-each-ref", "--merged=HEAD", "--format=%(refname)", under); err == nil {
+			for _, r := range strings.Fields(m) {
+				merged[r] = true
+			}
+			// HEAD has a commit, so it was the field git did not know.
+			if asked {
+				noAheadBehind.Store(true)
+			}
 		}
 	}
 	at, err := checkouts(project)
@@ -48,31 +73,66 @@ func Branches(project string) ([]Branch, error) {
 	var all []Branch
 	for _, line := range strings.Split(out, "\n") {
 		p := strings.Fields(line)
-		if len(p) != 3 {
+		if len(p) < 3 {
 			continue
 		}
 		sec, _ := strconv.ParseInt(p[2], 10, 64)
 		name := strings.TrimPrefix(p[0], headsPrefix)
-		all = append(all, Branch{Name: name, Tip: p[1], At: time.Unix(sec, 0), Merged: merged[p[0]], Out: at[name]})
+		isMerged := merged[p[0]] || counted && len(p) == 5 && p[3] == "0"
+		all = append(all, Branch{Name: name, Tip: p[1], At: time.Unix(sec, 0), Merged: isMerged, Out: at[name]})
 	}
 	return all, nil
 }
 
 // checkouts gives, by branch, the folder it is checked out in.
 func checkouts(project string) (map[string]string, error) {
-	out, err := git(project, "worktree", "list", "--porcelain")
+	all, err := trees(project)
 	if err != nil {
 		return nil, fmt.Errorf("could not list the worktrees: %w", err)
 	}
-	at, dir := map[string]string{}, ""
-	for _, line := range strings.Split(out, "\n") {
-		if p, ok := strings.CutPrefix(line, "worktree "); ok {
-			dir = p
-		} else if b, ok := strings.CutPrefix(line, "branch "+headsPrefix); ok {
-			at[b] = dir
+	at := map[string]string{}
+	for _, t := range all {
+		if t.branch != "" {
+			at[t.branch] = t.path
 		}
 	}
 	return at, nil
+}
+
+// trees lists the work trees of project's repository: the owner's checkout
+// first, then the worktrees by path.
+func trees(project string) ([]tree, error) {
+	all, read := []tree(nil), false
+	if p, ok := placeOf(project); ok {
+		all, read = p.trees()
+	}
+	if !read {
+		out, err := git(project, "worktree", "list", "--porcelain")
+		if err != nil {
+			return nil, err
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if path, ok := strings.CutPrefix(line, "worktree "); ok {
+				all = append(all, tree{path: path})
+			} else if b, ok := strings.CutPrefix(line, "branch "+headsPrefix); ok && len(all) > 0 {
+				all[len(all)-1].branch = b
+			}
+		}
+	}
+	if len(all) > 1 {
+		sort.Slice(all[1:], func(i, j int) bool { return all[i+1].path < all[j+1].path })
+	}
+	return all, nil
+}
+
+// prune forgets the worktrees whose folders are gone, as git worktree prune
+// does. Git is started only when there may be such a record.
+func prune(project string) error {
+	if p, ok := placeOf(project); ok && !p.stale() {
+		return nil
+	}
+	_, err := git(project, "worktree", "prune")
+	return err
 }
 
 // DeleteMerged deletes a branch with `git branch -d`, so git itself makes
@@ -106,13 +166,12 @@ var teamFolderRE = regexp.MustCompile(`/\.rig-roll/(work|check|tasks/[^/]+)$`)
 // repository: one of its worktrees lies in a .rig-roll folder that is not
 // dir. Its branches are named like this team's.
 func OtherTeams(project, dir string) (bool, error) {
-	out, err := git(project, "worktree", "list", "--porcelain")
+	all, err := trees(project)
 	if err != nil {
 		return false, err
 	}
-	for _, line := range strings.Split(out, "\n") {
-		p, ok := strings.CutPrefix(line, "worktree ")
-		if ok && teamFolderRE.MatchString(filepath.ToSlash(p)) && !Inside(dir, filepath.FromSlash(p)) {
+	for _, t := range all {
+		if teamFolderRE.MatchString(filepath.ToSlash(t.path)) && !Inside(dir, filepath.FromSlash(t.path)) {
 			return true, nil
 		}
 	}
@@ -151,7 +210,7 @@ func Detach(work, commit, message string) error {
 // none and holds something no branch has: a change not committed, or a
 // commit made there. Without it that work would go with the folder.
 func keepLoose(dir string) error {
-	if out, _, err := gitRaw(dir, "symbolic-ref", "--quiet", "HEAD"); err == nil && trim(out) != "" {
+	if onBranch(dir) != "" {
 		return nil
 	}
 	dirty, err := isDirty(dir)
@@ -180,8 +239,12 @@ func Commits(project, branch, base string) int {
 		if b == "" {
 			continue
 		}
-		if out, err := git(project, "rev-list", "--count", b+".."+headsPrefix+branch, "--"); err == nil {
+		n, err := ofCommits("commits", project, b, headsPrefix+branch, func(from, to string) (int, error) {
+			out, err := git(project, "rev-list", "--count", from+".."+to, "--")
 			n, _ := strconv.Atoi(trim(out))
+			return n, err
+		})
+		if err == nil {
 			return n
 		}
 	}

@@ -13,7 +13,7 @@ import (
 // line goes on by itself.
 func TestADrainLetsRunningStagesFinishAndStartsNothing(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement:1:2", "reviewer:review")
-	slowBuild(t, 800, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right."})
+	build := heldBuild(t, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right."})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
@@ -25,6 +25,7 @@ func TestADrainLetsRunningStagesFinishAndStartsNothing(t *testing.T) {
 	if s := item(t, f, "T-2").Summary; !strings.HasPrefix(s, "Queued: "+drainWait) {
 		t.Fatalf("T-2 summary %q", s)
 	}
+	build.Next()
 	waitFor(t, "T-1 parked after its build", func() bool {
 		return strings.HasPrefix(item(t, f, "T-1").Summary, drainWait) && len(f.Busy()) == 0
 	})
@@ -45,6 +46,7 @@ func TestADrainLetsRunningStagesFinishAndStartsNothing(t *testing.T) {
 	if !hasLinePrefix(f, "The rebuild no longer waits") {
 		t.Fatalf("the Scaling list: %v", sizeLog(f))
 	}
+	build.Open()
 	mergeAll(t, f, "T-1", "T-2")
 	if log := item(t, f, "T-1").Run.Log; len(log) != 2 || log[1].Stage != "review" {
 		t.Fatalf("T-1 stages %+v", log)

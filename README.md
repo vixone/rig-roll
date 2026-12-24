@@ -213,7 +213,16 @@ This clone is then mounted at `/rig-roll` (make the factory on `/rig-roll` with 
 
 `go test` also vets rig-roll for Linux and macOS; `go test -short` skips that, and so does a team member's own run, as the check before a merge does it.
 
-A package with many tests runs them in several copies of its test program side by side (half your processors, at most 8). `RIGROLL_TEST_PROCS=1 go test ./...` runs them one after another, and another number sets the copies. Runs on one machine share its test places: over all runs at once, no more copies run than `RIGROLL_TEST_SLOTS` (the same default, and half of it while a Mac runs on its battery), and the rest wait. A run that rig-roll starts as a check gets the places first, so a task waiting in Merging is not held up by a Builder's own run. Tests also skip the flush to disk on every save (`RIGROLL_NO_SYNC`); a hub that runs for real never does.
+The two commands should take less than two minutes on a machine that does nothing else. On a Mac with 10 processors they take about a minute and a half (91 seconds on 2026-12-24, with 1,308 tests).
+
+A package runs its tests in several copies of its test program side by side (half your processors, at most 8). `RIGROLL_TEST_PROCS=1 go test ./...` runs them one after another, and another number sets the copies. Runs on one machine share its test places: over all runs at once, no more copies run than `RIGROLL_TEST_SLOTS` (the same default, and half of it while a Mac runs on its battery), and the rest wait. A copy holds its place for one batch of tests, about 3 seconds of them, and then gives it back, so a package with few tests does not wait for one with many. The longest tests start first. Their times come from the last run and are kept in your cache folder (`~/Library/Caches/rigroll/test-times/` on a Mac, `~/.cache/rigroll/test-times/` on Linux). A run that rig-roll starts as a check gets the places first, so a task waiting in Merging is not held up by a Builder's own run. Tests also skip the flush to disk on every save (`RIGROLL_NO_SYNC`); a hub that runs for real never does.
+
+A guard keeps the run short as tests are added. `go test -v`, and any run that fails, names every test that took longer than 3 seconds (`RIGROLL_TEST_BUDGET`). A test that takes longer than 30 seconds fails the run (`RIGROLL_TEST_CAP`). Both are in seconds, and 0 switches one off. The guard does not look at a run of one test alone (`-run`). Every package with tests calls `pitest.Main` from its `TestMain`, and a test fails when one does not.
+
+When you write a test:
+
+- If it has to look at a member in the middle of a turn, hold the turn at a gate (`pitest.NewGate`, then `Until` in the fake Pi's rule) and let it go on with `Next` or `Open`. A `DelayMs` makes every run wait that long, and on a busy machine it can still be too short.
+- If it has to stay over 3 seconds, say why in the comment above it.
 
 `scripts/linux-test.sh` runs the tests in a Linux container with Node (needs Docker); any arguments go to `go test`.
 

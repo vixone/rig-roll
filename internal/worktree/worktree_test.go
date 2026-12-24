@@ -7,7 +7,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"rigroll/internal/gittest"
+	"rigroll/internal/pirun/pitest"
 )
+
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 // isolate keeps the developer's own git configuration (signing, hooks,
 // default branch) out of the tests.
@@ -48,13 +53,18 @@ func newRepo(t *testing.T) string {
 	t.Helper()
 	isolate(t)
 	dir := t.TempDir()
-	run(t, dir, "init", "-q", "-b", "main")
-	run(t, dir, "config", "user.name", "Owner")
-	run(t, dir, "config", "user.email", "owner@example.com")
-	run(t, dir, "config", "core.autocrlf", "false")
-	write(t, filepath.Join(dir, "README.md"), "hello\n")
-	run(t, dir, "add", "-A")
-	run(t, dir, "commit", "-q", "-m", "first")
+	gittest.Repo(t, dir)
+	// What git config would add, without starting git three times.
+	cfg, err := os.OpenFile(filepath.Join(dir, ".git", "config"), os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cfg.WriteString("[user]\n\tname = Owner\n\temail = owner@example.com\n[core]\n\tautocrlf = false\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Close(); err != nil {
+		t.Fatal(err)
+	}
 	return dir
 }
 

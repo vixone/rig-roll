@@ -113,7 +113,8 @@ func TestAnInstalledImpeccableIsTheLeadsSkill(t *testing.T) {
 // A member at work is not cut by an install: it takes it at its next start.
 func TestAnInstallDoesNotCutAWorkingMember(t *testing.T) {
 	fakeOwnerPi(t, false, false)
-	f, s, dir, _ := offeredTeam(t, pitest.Rule{Match: "slow one", Reply: "done", DelayMs: 3000})
+	slow := pitest.NewGate(t)
+	f, s, dir, _ := offeredTeam(t, pitest.Rule{Match: "slow one", Reply: "done", Until: slow.File})
 	if _, err := f.SayWith("builder", "slow one", "", nil, false); err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +126,7 @@ func TestAnInstallDoesNotCutAWorkingMember(t *testing.T) {
 	if m := memberOf(f, "builder"); m.Status != "working" || piArgs(t, dir, "builder") != before {
 		t.Fatalf("the working member was cut: %s", m.Status)
 	}
+	slow.Open()
 	waitFor(t, "the turn's end", func() bool { return memberOf(f, "builder").Status == "idle" })
 	if a := restarted(t, f, dir, "builder"); !strings.Contains(a, "pi-web-access") {
 		t.Fatalf("its next start: %s", a)

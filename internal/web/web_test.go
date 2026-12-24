@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"rigroll/internal/gittest"
 	"rigroll/internal/hub"
 	"rigroll/internal/pirun/pitest"
 	"rigroll/internal/worktree"
@@ -68,10 +69,7 @@ func start(t *testing.T) *env {
 
 func (e *env) project() string {
 	dir := e.t.TempDir()
-	git(e.t, dir, "init", "-q", "-b", "main")
-	os.WriteFile(filepath.Join(dir, "README.md"), []byte("hello\n"), 0o644)
-	git(e.t, dir, "add", ".")
-	git(e.t, dir, "commit", "-q", "-m", "first")
+	gittest.Repo(e.t, dir)
 	return dir
 }
 

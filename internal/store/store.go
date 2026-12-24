@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 )
 
 // NoSyncEnv, when set, makes WriteFile skip the flush to disk. Tests set
@@ -20,7 +21,9 @@ import (
 // a power cut.
 const NoSyncEnv = "RIGROLL_NO_SYNC"
 
-var noSync = os.Getenv(NoSyncEnv) != ""
+// It is read at the first save and not as the program starts: a test
+// program that runs its tests itself has it from pitest.Main by then.
+var noSync = sync.OnceValue(func() bool { return os.Getenv(NoSyncEnv) != "" })
 
 // WriteJSON writes v as indented JSON to path, atomically.
 func WriteJSON(path string, v any) error {
@@ -43,7 +46,7 @@ func WriteFile(path string, data []byte) error {
 	}
 	name := tmp.Name()
 	_, err = tmp.Write(data)
-	if err == nil && !noSync {
+	if err == nil && !noSync() {
 		err = tmp.Sync()
 	}
 	if cerr := tmp.Close(); err == nil {

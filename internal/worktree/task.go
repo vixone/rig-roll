@@ -43,7 +43,7 @@ func AddTask(project, dir, branch, base string) error {
 	}
 	// Forget worktrees whose folders were deleted by hand, so the same
 	// place and branch can be used again.
-	if _, err := git(project, "worktree", "prune"); err != nil {
+	if err := prune(project); err != nil {
 		return fmt.Errorf("could not clean up old worktrees: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
@@ -58,10 +58,16 @@ func AddTask(project, dir, branch, base string) error {
 		}
 		return nil
 	}
-	if _, err := git(project, "rev-parse", "--verify", "--quiet", base+"^{commit}"); err != nil {
-		return fmt.Errorf("could not find %q to start branch %s from", base, branch)
+	// A base that starts with a dash would be read as an option.
+	err = errors.New("not a commit")
+	if !strings.HasPrefix(base, "-") {
+		_, err = git(project, "worktree", "add", "--no-track", "-b", branch, "--", dir, base)
 	}
-	if _, err := git(project, "worktree", "add", "--no-track", "-b", branch, dir, base); err != nil {
+	if err != nil {
+		// Whether the base is there is asked only now: nearly always it is.
+		if _, missing := Head(project, base); missing != nil {
+			return fmt.Errorf("could not find %q to start branch %s from", base, branch)
+		}
 		return fmt.Errorf("could not make the task's worktree at %s with a new branch %s: %w", dir, branch, err)
 	}
 	return nil
@@ -70,16 +76,10 @@ func AddTask(project, dir, branch, base string) error {
 // checkedOutAt is the folder where branch is checked out, or "" when it is
 // checked out nowhere.
 func checkedOutAt(project, branch string) string {
-	out, err := git(project, "worktree", "list", "--porcelain")
-	if err != nil {
-		return ""
-	}
-	var at string
-	for _, line := range strings.Split(out, "\n") {
-		if p, ok := strings.CutPrefix(line, "worktree "); ok {
-			at = p
-		} else if line == "branch refs/heads/"+branch {
-			return at
+	all, _ := trees(project)
+	for _, t := range all {
+		if t.branch == branch {
+			return t.path
 		}
 	}
 	return ""
@@ -95,8 +95,7 @@ func RemoveTask(project, dir, message string) error {
 	}
 	dir = abs
 	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
-		_, err := git(project, "worktree", "prune")
-		return err
+		return prune(project)
 	}
 	if !isWorktreeOf(project, dir) {
 		return fmt.Errorf("the folder %s is not a worktree of this repository, so rig-roll left it alone", dir)

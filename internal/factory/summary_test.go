@@ -19,7 +19,8 @@ var workID = regexp.MustCompile(`\b[A-SU-Z]-\d+\b`)
 // stage is over, and none carries a work-item id.
 func TestTheSummaryFollowsTheTaskFromBuildToAWaitedReview(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement:2", "reviewer:review")
-	slowBuild(t, 300, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 1500})
+	review := pitest.NewGate(t)
+	slowBuild(t, 300, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", Until: review.File})
 	f := open(t, dir)
 	check := "sleep 0.2"
 	if err := f.PatchConfig(ConfigPatch{Check: &check}); err != nil {
@@ -28,6 +29,7 @@ func TestTheSummaryFollowsTheTaskFromBuildToAWaitedReview(t *testing.T) {
 	f.Say("lead", "Make alpha", "")
 	f.Say("lead", "Make beta", "")
 	waiting, _ := reviewWait(t, f)
+	review.Next() // the first review ends, the second one stays
 	waitFor(t, "the reviewer on "+waiting, func() bool { return f.BusyWith()["reviewer-1"] == waiting })
 	waitFor(t, waiting+"'s review summary", func() bool { return strings.HasSuffix(item(t, f, waiting).Summary, " is reviewing.") })
 
