@@ -12,13 +12,11 @@ import (
 
 // A task parked for a rebuild goes on after the restart. The new process
 // starts with the drain off, so SetDrain(false) never runs and nothing else
-// ended the words "Waiting for the rebuild"; and the first thing the task
-// does on its way to the review is rig-roll's check, which said nothing, so
-// the old words stood for the minutes the check took while the Reviewer
-// was free (T-105, T-111 on Dec 22).
+// ended the words "Waiting for the rebuild": they stood for the minutes the
+// check before the review took, while the Reviewer was free (T-105, T-111
+// on Dec 22).
 func TestATaskParkedForARebuildGoesOnAfterTheRestart(t *testing.T) {
 	dir := project(t, buildReview, "builder:implement:1:2", "reviewer:review")
-	// The review takes a while, so the Reviewer is seen busy with it.
 	slowBuild(t, 400, pitest.Rule{Match: `Stage "review"`, Reply: "Looks right.", DelayMs: 400})
 	f := open(t, dir)
 	gate, check := gateCheck(t)
@@ -36,15 +34,12 @@ func TestATaskParkedForARebuildGoesOnAfterTheRestart(t *testing.T) {
 	if strings.HasPrefix(it.Summary, drainWait) || strings.HasPrefix(it.LaneWhy, drainWait) {
 		t.Fatalf("T-1 at open still says %q / %q", it.Summary, it.LaneWhy)
 	}
-	waitFor(t, "T-1's check before the review", func() bool {
+	// The review starts beside the check (T-200): its verdict waits for it.
+	waitFor(t, "T-1's review beside its check", func() bool {
 		it := item(t, f, "T-1")
-		return it.Summary == "rig-roll is checking the work before the review." && it.LaneWhy == it.Summary
+		return it.Summary == "Reviewed; rig-roll's check still runs." && !strings.HasPrefix(it.LaneWhy, drainWait)
 	})
-	if b := f.BusyWith()["reviewer-1"]; b != "" {
-		t.Fatalf("the reviewer is on %q before the check ended", b)
-	}
 	openGate(t, gate)
-	waitFor(t, "the reviewer on T-1", func() bool { return f.BusyWith()["reviewer-1"] == "T-1" })
 	mergeAll(t, f, "T-1")
 	if log := item(t, f, "T-1").Run.Log; len(log) != 2 || log[1].Stage != "review" {
 		t.Fatalf("T-1 stages %+v", log)
