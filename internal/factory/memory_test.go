@@ -34,15 +34,12 @@ func TestAPromptCarriesNoNote(t *testing.T) {
 // once at its next turn. A task that ends any other way leaves the note as
 // a plain one.
 func TestANoteWithAnEndLeavesWhenItsTaskIsMerged(t *testing.T) {
-	dir := project(t, buildOnly, "builder:implement")
-	pitest.Use(t, pitest.Rule{Match: "Build it.", Reply: "Built.", DelayMs: 60000})
-	f := open(t, dir)
+	// The loops stay idle: a turn of the Lead that started between the two
+	// ends below took the first line before the test read it.
+	f, _ := held(t, buildOnly, "builder:implement")
 	for _, title := range []string{"Make one", "Make two"} {
-		if _, err := f.Say("lead", title, ""); err != nil {
-			t.Fatal(err)
-		}
+		newTask(f, title)
 	}
-	waitFor(t, "two tasks", func() bool { _, a := f.Item("T-1"); _, b := f.Item("T-2"); return a && b })
 	if _, err := f.AddNoteWith("lead", "x", "T-99"); err == nil || !strings.Contains(err.Error(), "There is no task T-99.") {
 		t.Fatalf("an unknown task: %v", err)
 	}
