@@ -14,7 +14,7 @@ import (
 //
 // RIGROLL_TEST_BUDGET and RIGROLL_TEST_CAP set the two in seconds; 0
 // switches one off. The times are the clock's, so a busy machine makes
-// them longer: the limit is ten times the budget to leave room for that.
+// them longer: the limit is far above the budget to leave room for that.
 //
 // go test shows a package's output with -v or when the package fails, so
 // the names over the budget are seen then, and the limit is seen always.
@@ -22,7 +22,7 @@ const (
 	budgetEnv     = "RIGROLL_TEST_BUDGET"
 	capEnv        = "RIGROLL_TEST_CAP"
 	budgetSeconds = 3.0
-	capSeconds    = 30.0
+	capSeconds    = 20.0
 )
 
 // seconds reads a number of seconds from the environment.

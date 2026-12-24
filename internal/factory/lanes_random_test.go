@@ -46,16 +46,29 @@ type laneSim struct {
 }
 
 // The same test for every template, and once for a project without git.
+// Each is a test of its own: as one test the five held a test place for 14
+// seconds, and apart they run side by side.
 //
-// Over the guard's 3 s line: 5,000 moves for each of the five, and every
-// move saves the task. LANES_STEPS sets another count.
-func TestLanesHoldUnderRandomMoves(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		git  bool
-	}{{"factory", true}, {"starter", true}, {"debug", true}, {"solo", true}, {"starter", false}} {
-		t.Run(fmt.Sprintf("%s, git %v", c.name, c.git), func(t *testing.T) { randomMoves(t, template(t, c.name, c.git)) })
-	}
+// Near the guard's 3 s line, and over it on a busy machine: 5,000 moves,
+// and every move saves the task. LANES_STEPS sets another count.
+func TestLanesHoldUnderRandomMovesFactory(t *testing.T) {
+	randomMoves(t, template(t, "factory", true))
+}
+
+func TestLanesHoldUnderRandomMovesStarter(t *testing.T) {
+	randomMoves(t, template(t, "starter", true))
+}
+
+func TestLanesHoldUnderRandomMovesDebug(t *testing.T) {
+	randomMoves(t, template(t, "debug", true))
+}
+
+func TestLanesHoldUnderRandomMovesSolo(t *testing.T) {
+	randomMoves(t, template(t, "solo", true))
+}
+
+func TestLanesHoldUnderRandomMovesWithoutGit(t *testing.T) {
+	randomMoves(t, template(t, "starter", false))
 }
 
 func randomMoves(t *testing.T, dir string) {
