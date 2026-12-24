@@ -63,7 +63,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	}
 	extras := []string(nil)
 	if f.opt.TeamTools {
-		extras = extOf(w).Extras
+		extras = f.extrasOn(m.Name)
 	}
 	if !writes(extOf(w).Tools) {
 		if len(extras) == 0 {

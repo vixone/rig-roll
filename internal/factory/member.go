@@ -279,13 +279,24 @@ func (m *Member) start() error {
 	if ms.Thinking != "" {
 		args = append(args, "--thinking", ms.Thinking)
 	}
+	// A package switched off takes its extension and all its tools with it.
+	pkgOff := packagesOff(toolsOff)
+	gone := extraToolNames(pkgOff)
 	var tools []string
 	for _, t := range toolsOff {
-		if !strings.HasPrefix(t, "skill:") {
+		if !strings.HasPrefix(t, "skill:") && !strings.HasPrefix(t, "extra:") {
 			tools = append(tools, t)
 		}
 	}
-	webExt := f.webExtension(m)
+	for _, t := range gone {
+		if !contains(tools, t) {
+			tools = append(tools, t)
+		}
+	}
+	webExt := ""
+	if !contains(pkgOff, "web") {
+		webExt = f.webExtension(m)
+	}
 	if allow := extOf(f.def.Workers[m.Name]).Tools; allow != nil {
 		// The worker's own allowlist, with rig-roll's team tools.
 		if f.opt.TeamTools {
@@ -297,8 +308,8 @@ func (m *Member) start() error {
 				allow = append(allow, "hub_rebuild")
 			}
 			for _, t := range extraToolNames(extOf(f.def.Workers[m.Name]).Extras) {
-				if contains(WebToolNames, t) && webExt == "" {
-					continue // pi-web-access is not installed: no names for tools no one registers
+				if contains(gone, t) || contains(WebToolNames, t) && webExt == "" {
+					continue // switched off or not installed: no names for tools no one registers
 				}
 				allow = append(allow, t)
 			}

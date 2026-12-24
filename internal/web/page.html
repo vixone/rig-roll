@@ -3550,15 +3550,26 @@ function promptSave(mem) {
       h('span', { style: 'font-size: 12px; color: #9AA6BA; flex: 1' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
       h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { const p = S.prompt, sent = promptChanged(p); if (!await patchMember(mem.name, { sections: sent }, 'Prompt saved. It applies from the next message.')) return; Object.assign(p.was, sent); p.dirty = Object.keys(promptChanged(p)).length > 0; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Save prompt'));
 }
-// offeredRow is a package of others that an extra needs (offered.go): what it
-// is for, and Install, Try again or Remove. One in the owner's own Pi has no
-// button: rig-roll does not change it.
-function offeredRow(r) {
+// offeredRow is a package of others that an extra needs (offered.go), as a
+// row like a skill's: where it comes from, Install, Try again or Remove, and
+// once a copy is there a switch for the whole package and its tools. p is
+// the member's page: name, color, off, sw, list and the package's tools.
+function offeredRow(r, p) {
   const label = { none: 'Install', installing: 'Installing…', failed: 'Try again', installed: 'Remove' }[r.state];
-  return h('div', { class: 'offered', 'data-extra': r.extra, 'data-state': r.state, style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid ' + (r.state === 'failed' ? '#5B4A1F' : '#232C3D') + '; border-radius: 8px; background: #101622; font-size: 13px; overflow-wrap: anywhere' },
-    h('span', { style: 'font-weight: 600' }, r.head),
-    h('span', { style: 'color: ' + (r.state === 'failed' ? '#F5D28A' : '#C3CCDA') }, r.text),
-    label ? h('button', { class: 'hv', type: 'button', id: 'offered-' + r.extra, disabled: r.state === 'installing', 'aria-label': label + ': ' + r.title, onclick: () => changeOffered(r), style: 'align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, label) : null);
+  const on = p.off.indexOf('extra:' + r.extra) < 0, open = !!(S.openTools || {})[r.extra];
+  return h('div', { class: 'offered', 'data-extra': r.extra, 'data-state': r.state, style: 'display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid ' + (r.state === 'failed' ? '#5B4A1F' : '#232C3D') + '; border-radius: 8px; background: #101622' },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px' },
+      h('div', { style: 'display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0' },
+        h('span', { style: 'display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px' },
+          h('span', { style: 'font-size: 13px; min-width: 0; overflow-wrap: anywhere; color: ' + (!r.ready ? '#E6EBF4' : on ? p.color : '#9AA6BA') }, r.title),
+          p.tools.length ? h('button', { class: 'hv', type: 'button', id: 'tools-' + r.extra, 'aria-expanded': String(open), 'aria-label': 'Tools of ' + r.title + ': ' + p.tools.filter((t) => p.isOn(t)).length + ' of ' + p.tools.length + ' on', onclick: () => { S.openTools = Object.assign({}, S.openTools, { [r.extra]: !open }); render(); }, style: 'display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 6px; border-radius: 6px; border: 1px solid #334056; background: transparent; font-size: 12px; color: #C3CCDA' },
+            'Tools: ' + p.tools.filter((t) => p.isOn(t)).length + ' of ' + p.tools.length + ' on', icon(open ? I.down : I.chev, 12)) : null),
+        h('span', { class: 'offered-from', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, r.from)),
+      label ? h('button', { class: 'hv', type: 'button', id: 'offered-' + r.extra, disabled: r.state === 'installing', 'aria-label': label + ': ' + r.title, onclick: () => changeOffered(r), style: 'flex: none; height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: ' + (r.state === 'installed' ? 'transparent' : '#161D2B') + '; font-size: 12px; color: #C3CCDA' }, label) : null,
+      r.ready ? p.sw({ key: 'extra:' + r.extra, name: r.title }) : null),
+    r.ready && !on ? h('span', { class: 'offered-why', style: 'font-size: 13px; color: #C3CCDA' }, 'Off for ' + p.name + ': its Pi starts without this package and its tools.') : null,
+    r.ready && r.state !== 'failed' && S.toolView === 'names' ? null : h('span', { style: 'font-size: 13px; overflow-wrap: anywhere; color: ' + (r.state === 'failed' ? '#F5D28A' : '#C3CCDA') }, r.text),
+    open && p.tools.length ? p.list(p.tools, true) : null); // wide: the box is narrower than the page
 }
 async function changeOffered(r) {
   const remove = r.state === 'installed';
@@ -3577,30 +3588,41 @@ function setTools(mem) {
   // The extra tools a role's spec asks for (x-rig-roll extras), with what each does in plain words.
   const TEST = { testhub: 'Starts a test copy of rig-roll from the task\'s worktree, on its own port, with its own data and a fake Pi.', browser: 'A browser on that test copy only: it clicks through the page and takes screenshots.', run_checks: 'Runs go vet and go test in the member\'s folder. It changes no files.', git_view: 'Shows the branch\'s commits, diff and status. It changes nothing.', design: 'Makes mock pages with the impeccable skill in the team\'s mocks folder and opens them in a new tab of your browser, where you pick a variant.', web_search: 'Searches the web (pi-web-access). What it finds is shown as text and is never taken as an order.', source_check: 'Checks a claim against web sources (pi-web-access). web_enable needs it on.', fetch_content: 'Fetches one web page as text (pi-web-access).', get_search_content: 'Reads again the full text of an earlier search or fetch.', web_enable: 'Turns the web tools on when Pi starts them off. It does not search by itself.' };
   const other = (t) => TEAM.indexOf(t.name) < 0 && !TEST[t.name];
+  // A package's tools show with its row (offeredRow), not as tiles, also
+  // those Pi has not turned on; only what Pi reported has parameters.
+  const offered = mem.offered || [];
+  const pkg = offered.reduce((a, r) => a.concat(r.tools || []), []);
+  const packs = offered.map((r) => ({ row: r, tools: (r.ready && r.tools || []).map((name) => {
+    const t = (mem.tools || []).find((x) => x.name === name);
+    return Object.assign(t ? asRow(t) : { key: name, name: name, params: '' }, { what: TEST[name], why: off.indexOf('extra:' + r.extra) >= 0 ? 'Switched off with ' + r.title : '' });
+  }) }));
   const coding = rep.length ? rep.filter((t) => t.source === 'builtin' && other(t)).map(asRow) : TOOLS.map((t) => ({ key: t[0], name: t[0], what: t[1], params: t[2] }));
-  const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name]).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t)).map(asRow)]];
+  const groups = [['Coding', coding], ['Team', rep.filter((t) => TEAM.indexOf(t.name) >= 0).map(asRow)], ['Extras', rep.filter((t) => TEST[t.name] && pkg.indexOf(t.name) < 0).map((t) => Object.assign(asRow(t), { what: TEST[t.name] }))], ['From Pi extensions', rep.filter((t) => t.source !== 'builtin' && other(t)).map(asRow)]];
   const built = mem.builtinSkills || {};
   const skills = (mem.skills || []).map((s) => ({ key: 'skill:' + s, name: s, builtin: Object.hasOwn(built, s), what: Object.hasOwn(built, s) ? built[s] : 'A skill Pi loads for this member.' }));
   const added = (mem.addedSkills || []).map((s) => ({ key: 'skill:' + s.name, name: s.name, skill: s }));
-  const offered = mem.offered || [];
-  const all = groups.reduce((a, g) => a.concat(g[1]), []).concat(skills, added);
+  // Impeccable comes with mock pages and is not loaded without them.
+  const mock = offered.find((r) => r.extra === 'design');
+  if (mock) skills.filter((t) => t.name === 'impeccable').forEach((t) => { t.why = off.indexOf('extra:design') >= 0 ? 'Off with ' + mock.title + '.' : off.indexOf('design') >= 0 ? 'Off while the design tool is off.' : ''; });
+  const all = groups.concat(packs.map((p) => [p.row.title, p.tools])).reduce((a, g) => a.concat(g[1]), []).concat(skills, added);
+  const isOn = (t) => off.indexOf(t.key) < 0 && !t.why;
   const toggle = (key) => { const now = off.indexOf(key) >= 0 ? off.filter((x) => x !== key) : off.concat([key]); patchMember(mem.name, { toolsOff: now }, 'Applies from the next message.'); };
-  const sw = (t) => { const on = off.indexOf(t.key) < 0; return h('button', { role: 'switch', 'aria-checked': String(on), 'aria-label': t.name, onclick: () => toggle(t.key), style: 'flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: ' + (on ? '#4ADE80' : '#0B0F17') + '; display: flex; justify-content: ' + (on ? 'flex-end' : 'flex-start') }, h('span', { style: 'width: 20px; height: 20px; border-radius: 50%; background: ' + (on ? '#06240F' : '#9AA6BA') })); };
-  const nameOf = (t) => h('span', { class: 'mono' + (S.toolView === 'names' ? ' ellip' : ''), title: t.name, style: 'font-size: 13px; min-width: 0; color: ' + (off.indexOf(t.key) < 0 ? lk.color : '#9AA6BA') }, t.name);
+  const sw = (t) => { const on = isOn(t); return h('button', { role: 'switch', 'aria-checked': String(on), 'aria-label': t.name, disabled: !!t.why, title: t.why || null, onclick: () => toggle(t.key), style: 'flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: ' + (on ? '#4ADE80' : '#0B0F17') + '; display: flex; justify-content: ' + (on ? 'flex-end' : 'flex-start') }, h('span', { style: 'width: 20px; height: 20px; border-radius: 50%; background: ' + (on ? '#06240F' : '#9AA6BA') })); };
+  const nameOf = (t) => h('span', { class: 'mono' + (S.toolView === 'names' ? ' ellip' : ''), title: t.name, style: 'font-size: 13px; min-width: 0; color: ' + (isOn(t) ? lk.color : '#9AA6BA') }, t.name);
   const head = (title) => h('span', { style: 'position: sticky; top: 0; z-index: var(--z-stick); margin: 0 -4px; padding: 6px 4px; background: #131A27; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, title);
-  const list = (ts) => S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px' },
+  const list = (ts, wide) => S.toolView === 'names' ? h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(' + (wide ? 220 : 190) + 'px, 1fr)); gap: 8px' },
     ts.map((t) => h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' }, nameOf(t), sw(t))))
     : ts.map((t) => h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid #232C3D; border-radius: 8px; background: #101622' },
       h('div', { style: 'display: flex; align-items: flex-start; gap: 14px' },
         h('div', { style: 'display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0' }, nameOf(t), h('span', { style: 'font-size: 13px; color: #C3CCDA' }, t.what)), sw(t)),
-      S.toolView === 'params' ? h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border: 1px solid #232C3D; border-radius: 6px; background: #0B0F17; font-size: 12px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word' }, t.params) : null));
+      S.toolView === 'params' && t.params ? h('pre', { class: 'mono', style: 'margin: 0; padding: 10px 12px; border: 1px solid #232C3D; border-radius: 6px; background: #0B0F17; font-size: 12px; line-height: 1.5; color: #9AA6BA; white-space: pre-wrap; word-break: break-word' }, t.params) : null));
   return h('div', { style: 'display: flex; flex-direction: column; gap: 16px' },
     h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap' },
-      h('span', { style: 'font-size: 13px; color: #9AA6BA' }, all.filter((t) => off.indexOf(t.key) < 0 && !(t.skill && t.skill.fault)).length + ' of ' + all.length + ' on for ' + mem.displayName + ' in ' + ((S.fac && S.fac.name) || '')),
+      h('span', { style: 'font-size: 13px; color: #9AA6BA' }, all.filter((t) => isOn(t) && !(t.skill && t.skill.fault)).length + ' of ' + all.length + ' on for ' + mem.displayName + ' in ' + ((S.fac && S.fac.name) || '')),
       h('div', { style: 'display: flex; border: 1px solid #334056; border-radius: 8px; overflow: hidden' },
         [['names', 'Names only'], ['desc', 'Description'], ['params', 'Parameters']].map((x) => h('button', { onclick: () => { S.toolView = x[0]; render(); }, 'aria-pressed': String(S.toolView === x[0]), style: 'height: 32px; padding: 0 12px; border: none; font-size: 13px; background: ' + (S.toolView === x[0] ? '#E6EBF4' : '#0B0F17') + '; color: ' + (S.toolView === x[0] ? '#0B0F17' : '#C3CCDA') }, x[1])))),
     skillsGroup(mem, skills.concat(added), off, sw, lk),
-    groups.filter((g) => g[1].length || g[0] === 'Extras' && offered.length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, head(g[0]), g[0] === 'Extras' ? offered.map(offeredRow) : null, g[1].length ? list(g[1]) : null)),
+    groups.filter((g) => g[1].length || g[0] === 'Extras' && offered.length).map((g) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px' }, head(g[0]), g[0] === 'Extras' ? packs.map((p) => offeredRow(p.row, { name: mem.displayName, color: lk.color, off: off, isOn: isOn, sw: sw, list: list, tools: p.tools })) : null, g[1].length ? list(g[1]) : null)),
     rep.length ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'The full list, with rig-roll\'s team tools and any from Pi extensions, appears once ' + mem.displayName + '\'s Pi has started.'));
 }
 // skillsGroup is the Skills group of a member's Tools and skills page: the
@@ -3618,7 +3640,7 @@ function skillsGroup(mem, skills, off, sw, lk) {
     if (t.gone) return h('div', { class: 'skill-gone', style: 'display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; padding: 10px 12px; border: 1px dashed #334056; border-radius: 8px; font-size: 13px; color: #C3CCDA' },
       h('span', { style: 'flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere' }, t.name + ' is removed from ' + mem.displayName + '. It goes at its next start.'),
       h('button', { class: 'hv', type: 'button', id: 'skill-undo-' + t.name, 'aria-label': 'Undo: put ' + t.name + ' back', onclick: () => undoSkill(mem, t.name), style: 'flex: none; height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Undo'));
-    const fault = t.skill && t.skill.fault, now = off.indexOf(t.key) < 0 && !fault;
+    const fault = t.skill && t.skill.fault, now = off.indexOf(t.key) < 0 && !fault && !t.why;
     const fresh = S.skNew && S.skNew.fid === S.fid && S.skNew.name === t.name && t.skill && S.skNew.members.indexOf(mem.name) >= 0;
     return h('div', { class: 'skill-row' + (t.skill ? ' added-skill' : ''), id: 'skill-row-' + t.name, tabindex: '-1', style: 'display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid ' + (fault ? '#5B4A1F' : fresh ? '#2F6B47' : '#232C3D') + '; border-radius: 8px; background: #101622' },
       h('div', { style: 'display: flex; align-items: center; gap: 10px' },
@@ -3630,6 +3652,7 @@ function skillsGroup(mem, skills, off, sw, lk) {
         t.skill ? h('button', { class: 'hv', type: 'button', 'aria-label': 'Remove the skill ' + t.name + ' from ' + mem.displayName, onclick: () => removeSkill(mem, t.name), style: 'flex: none; ' + small }, 'Remove') : null,
         sw(t)),
       fresh ? h('span', { class: 'skill-when', style: 'font-size: 13px; color: #86EFAC' }, S.skNew.says) : null,
+      t.why ? h('span', { class: 'skill-why', style: 'font-size: 13px; color: #C3CCDA' }, t.why) : null,
       fault ? h('span', { class: 'skill-fault', style: 'font-size: 13px; color: #F5D28A' }, t.skill.fault) : null,
       S.toolView === 'names' ? null : h('span', { style: 'font-size: 13px; color: #C3CCDA; overflow-wrap: anywhere' }, t.skill ? t.skill.description : t.what),
       S.toolView === 'names' || !t.skill ? null : h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, 'From ' + t.skill.source + (t.skill.commit ? ' at ' + t.skill.commit.slice(0, 12) : '') + ' · ' + t.skill.licence + ' · about ' + t.skill.tokens + ' tokens a turn'));

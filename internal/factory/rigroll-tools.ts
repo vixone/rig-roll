@@ -378,7 +378,7 @@ export default function (pi: any) {
 			model: opt("set: provider/id"),
 			thinking: opt("set: off, minimal, low, medium, high, xhigh or max"),
 			displayName: opt("set: the name shown"),
-			toolsOff: { type: "array", items: { type: "string" }, description: "set: the tools to switch off" },
+			toolsOff: { type: "array", items: { type: "string" }, description: "set: everything to switch off, the whole list: tool names, skill:<name>, and extra:web or extra:design for a whole package (web search, or mock pages with impeccable)" },
 			sections: { type: "object", additionalProperties: { type: "string" }, description: "set: the prompt sections to change, name → new text. By key (heading), either one in any case: role (Role), does (What it does), never (What it must not do), report (How it reports), done (When the work counts as done), facts (Project facts). The sections you do not send are kept; empty text removes a section; any other name is refused. The section rules (Rules) is the owner's: a change to it is refused" },
 			order: { type: "array", items: { type: "string" }, description: "order: the members in tab order" },
 			count: { anyOf: [{ type: "integer", minimum: 0 }, { type: "string", enum: ["auto"] }], description: "scale: copies, or \"auto\"" },

@@ -49,8 +49,39 @@ type OfferedRow struct {
 	// State is none, installing, failed, installed (by rig-roll) or own (in
 	// the owner's Pi only).
 	State string `json:"state"`
-	Head  string `json:"head"`
-	Text  string `json:"text"`
+	// Ready says a copy is there to load, so the row has a switch.
+	Ready bool `json:"ready"`
+	// From is the package, its version and where it comes from, in one line.
+	From string `json:"from"`
+	Text string `json:"text"`
+	// Tools are the tools the package brings, shown with the row.
+	Tools []string `json:"tools"`
+}
+
+// packagesOff are the extras whose package is switched off for a member,
+// "extra:<id>" in its toolsOff: its Pi starts without the package. The
+// switches of single tools are kept beside it.
+func packagesOff(toolsOff []string) []string {
+	var out []string
+	for _, e := range offered.Extras {
+		if contains(toolsOff, "extra:"+e.ID) {
+			out = append(out, e.ID)
+		}
+	}
+	return out
+}
+
+// extrasOn are a role's extras but those whose package is switched off for
+// it. Call with f.mu held.
+func (f *Factory) extrasOn(role string) []string {
+	off := packagesOff(f.toolsOff(role))
+	var out []string
+	for _, e := range extOf(f.def.Workers[role]).Extras {
+		if !contains(off, e) {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // offeredRows are the rows of a role's extras that need a package.
@@ -60,23 +91,28 @@ func (f *Factory) offeredRows(extras []string) []OfferedRow {
 		if !contains(extras, e.ID) {
 			continue
 		}
-		state, head, text := "none", e.Title+" — not installed.", e.Before+" "+e.About+"."
+		state, text := "none", e.Before+" "+e.About+"."
 		path, version, own := f.findExtra(e.ID)
+		where := "installed by rig-roll"
+		switch {
+		case path == "":
+			version, where = e.Version, "not installed"
+		case own:
+			where = "from your Pi"
+		}
 		installing, failure := f.opt.Offered.Status(e.ID)
 		switch {
 		case installing:
-			state, head = "installing", e.Title+" — installing…"
+			state = "installing"
 		case path != "" && !own:
-			state, head, text = "installed", e.Title+" — installed ("+e.Name+" "+version+").", e.After
+			state, text = "installed", e.After
 		case failure != "":
 			state, text = "failed", "The install failed: "+strings.TrimRight(failure, ".")+". Check that this computer is online, then try again."
-			if own {
-				head = e.Title + " — not installed by rig-roll."
-			}
 		case own:
-			state, head, text = "own", e.Title+" — installed in your Pi ("+e.Name+" "+version+").", "rig-roll uses that copy and does not change it. "+e.After
+			state, text = "own", "rig-roll uses that copy and does not change it. "+e.After
 		}
-		out = append(out, OfferedRow{Extra: e.ID, Title: e.Title, State: state, Head: head, Text: text})
+		from := strings.TrimSpace(e.Name+" "+version) + " · " + where
+		out = append(out, OfferedRow{Extra: e.ID, Title: e.Title, State: state, Ready: path != "", From: from, Text: text, Tools: ExtraTools[e.ID]})
 	}
 	return out
 }
