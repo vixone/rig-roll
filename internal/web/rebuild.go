@@ -25,6 +25,7 @@ type pendingRebuild struct {
 	// auto marks a self-update of auto mode, bringing newer commits.
 	auto  bool
 	newer int
+	since time.Time // when it was set
 }
 
 var errNotYours = errors.New("Only the Lead of the team that works on rig-roll itself can rebuild it.")
@@ -107,7 +108,7 @@ func (s *Server) setRebuild(fid, by string, auto bool, newer int) *pendingRebuil
 		s.rmu.Unlock()
 		return nil
 	}
-	p := &pendingRebuild{factory: fid, by: by, cancel: make(chan struct{}), auto: auto, newer: newer}
+	p := &pendingRebuild{factory: fid, by: by, cancel: make(chan struct{}), auto: auto, newer: newer, since: s.now()}
 	s.pending = p
 	s.rmu.Unlock()
 	s.Hub.SetDrain(true)
@@ -140,6 +141,10 @@ func (s *Server) watch(p *pendingRebuild) {
 		// Busy counts every check and merge too, so a rebuild cuts none.
 		if len(s.Hub.Busy()) > 0 {
 			idle = time.Time{}
+			if p.auto && s.now().Sub(p.since) >= SelfUpdateWait {
+				s.giveWay(p)
+				return
+			}
 			continue
 		}
 		if idle.IsZero() {
