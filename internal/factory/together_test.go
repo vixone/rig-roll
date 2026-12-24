@@ -15,13 +15,14 @@ import (
 // with its card while the tasks named in files (T-2, T-3, ...) are built
 // and wait behind it at the merge step. files maps each task's word to the
 // file and text its Builder writes. Nothing is checked until then: the
-// caller sets the check and answers T-1's card.
-func waitingMerges(t *testing.T, words []string, files map[string][2]string) (*Factory, string) {
+// caller sets the check and answers T-1's card. The rules in first go before
+// the others, for a turn the test holds.
+func waitingMerges(t *testing.T, words []string, files map[string][2]string, first ...pitest.Rule) (*Factory, string) {
 	t.Helper()
 	// One Builder: the tasks reach the merge, and the line, in their order.
 	dir := project(t, buildOnly, "builder:implement")
 	git(t, dir, "checkout", "-q", "-b", "work") // auto mode never merges into main
-	rules := []pitest.Rule{{Match: "Make blocker", Reply: "Built it.", Write: &pitest.Write{Path: "blocker.txt", Text: "b\n"}}}
+	rules := append(first, pitest.Rule{Match: "Make blocker", Reply: "Built it.", Write: &pitest.Write{Path: "blocker.txt", Text: "b\n"}})
 	for _, w := range words {
 		f := files[w]
 		rules = append(rules, pitest.Rule{Match: "Make " + w, Reply: "Built it.", Write: &pitest.Write{Path: f[0], Text: f[1]}})
@@ -166,7 +167,11 @@ func TestAClashingBranchLeavesTheSharedCheck(t *testing.T) {
 	files := fourFiles()
 	files["gamma"] = [2]string{"same.txt", "gamma\n"}
 	files["delta"] = [2]string{"same.txt", "delta\n"}
-	f, _ := waitingMerges(t, four, files)
+	// The Builder's turn on the clash is held: the task stays with it, and
+	// nothing is checked again, while the test looks. A fast machine had it
+	// resolved and checked a second time by then.
+	clash := pitest.NewGate(t)
+	f, _ := waitingMerges(t, four, files, pitest.Rule{Match: clashBrief, Reply: "Kept both.", Until: clash.File})
 	command, count, _ := countingCheck(t)
 	startChecks(t, f, command, true)
 	// gamma (T-4) and delta (T-5) clash: the later of them in the line is
@@ -201,7 +206,11 @@ func TestAClashingBranchLeavesTheSharedCheck(t *testing.T) {
 func TestARedSharedCheckGoesOneAtATime(t *testing.T) {
 	files := fourFiles()
 	files["delta"] = [2]string{"red.txt", "red\n"}
-	f, _ := waitingMerges(t, four, files)
+	// The Builder's turn on the owner's words is held, so the task is seen
+	// with the team. A fast machine had it back at its merge card within
+	// one look of waitFor.
+	back := pitest.NewGate(t)
+	f, _ := waitingMerges(t, four, files, pitest.Rule{Match: "Remove red.txt.", Reply: "Removed it.", Until: back.File})
 	command, count, _ := countingCheck(t)
 	startChecks(t, f, command, true)
 	waitFor(t, "three merged", merged(t, f, "T-2", "T-3", "T-4"))

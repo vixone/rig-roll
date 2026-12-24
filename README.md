@@ -2,7 +2,9 @@
 
 A local hub for software factories: standing teams of [Pi](https://pi.dev) agents, each working on one project folder, watched and steered from one browser page.
 
-rig-roll is a beta in a private repository. You build it from a clone, in Docker or directly on macOS or Linux.
+This is rig-roll version 0.1.0, in a private repository. You build it from a clone, in Docker or directly on macOS or Linux.
+
+Nobody has tried it yet on a clean Mac, on Windows, in Docker on a Linux computer, or with a real model working inside the container.
 
 ## Quick start with Docker (Windows, macOS, Linux)
 
@@ -65,6 +67,8 @@ You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodej
 
     rig-roll up --model anthropic/claude-haiku-4-5
 
+![The hub: the cards that wait for you, one factory and the templates](docs/screenshots/hub.png)
+
 The hub opens at http://127.0.0.1:4600. Each factory is a team on one folder: a Lead who talks to you, and members who plan, build and review. You tell the Lead what you want. Each request becomes a task that runs through the team's blueprint, and you watch any member's live session and can write to it while it works.
 
 The server listens only on 127.0.0.1, checks the Host and Origin of every request, and never loads anything from another host.
@@ -79,35 +83,136 @@ In a team member's shell, `stop`, `new`, `import` and `remove` refuse the rig-ro
 
 ## A factory
 
-- **Making one.** Press *New factory* and describe the work: a builder agent proposes a team, or you pick a template yourself.
-  - *Starter team*: Lead, Analyst, Builder, Reviewer; you approve the plan before anything is built.
-  - *Debug and fix*: Lead, Investigator, Fixer.
-  - *Solo*: one agent with all the tools.
-  - *rig-roll's own team*: the team that develops rig-roll.
-- **Where it works.** In a git worktree of your project. Each task gets its own branch, and nothing reaches your checkout until you say Yes on the merge card. Nothing is pushed. Once it is merged, rig-roll deletes the branch and the worktree; a branch that was never merged goes only when you say so on a card. *Settings, Tidy* shows what is left over, what is kept and why. A member that tries to edit or write a file in your checkout is refused and sent to the same file in its worktree, and so is a shell git command that would commit, reset, switch, stash or merge there. If your checkout still changed while a member worked on it, the task and its merge card say what changed; rig-roll does not undo it. A linked team's project folder is read only for the team that gets its work. A project without git has no worktree: the team works in the folder itself.
-- **The merge card** shows the files the branch changed, with their diffs, and the result of the factory's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout, not a member. A failed check needs a second Yes.
-- **Seats that only read.** In the templates only the Builder (or Fixer) can change files or run any command. The Reviewer judges rig-roll's check and the full diff, and sends the work back when changes are needed.
-- **Extra tools, only where a role's spec asks.** A worker's `x-rig-roll` can list `extras`; no other team gets them. Each shows under *Test tools* on the member's *Tools and skills* page, where you can switch it off, and stays as you left it after a restart.
-  - `git`: `git_view` reads the branch's commits, diff and status, and changes nothing.
-  - `checks`: `run_checks` runs `go vet ./...` and `go test` in the member's folder, and nothing else.
-  - `browser`: `testhub` builds rig-roll from the task's worktree and starts it on a free port, with its own data folder (`.testhub/` in the worktree) and a fake Pi, never your hub or your data; `browser` clicks through that copy's page with your Playwright command line (`playwright-cli`) and saves screenshots in the task's folder, which the member can show you. The browser opens only the test hub and addresses on this computer you allow (`browserAllow` in the factory's settings); the browser's own settings block every other address too.
-  - `web`: web search and page reading, with the package pi-web-access. It is not part of rig-roll: press *Install* on its row, on a member's *Tools and skills* page, and rig-roll installs it from npm into its own folder, for every team on this computer. A copy you installed in your own Pi is used as it is.
-  - `design`: the impeccable design skill (the package pi-impeccable, installed the same way, from the *Mock pages* row), and the tool `design`, which writes mock pages only in the team's mocks folder (`.rig-roll/mocks`), shows one in a new tab of your browser on 127.0.0.1 with impeccable's live mode (in Docker you click the link the member gives you), and tells the member which variant you picked. Each mock page has a "Tell the Lead" bar at the bottom: type an answer and press Send, or press "Pick A" for a choice the Lead marked; it reaches the Lead as your message. The page then says which choice you picked and that you can close the tab. The mock stops when the member's Pi ends or the team closes, and by itself when unused: 10 minutes after its last use once you picked, 2 hours when you did not. If impeccable is not installed, the member still starts and says so.
-  - The Lead may ask to install either package; it is installed only on your Yes.
-  - In rig-roll's own team the Builder and the Reviewer have the first three, the Analyst has `git`, and the Lead has `git` and `design`. In the Starter team the Analyst and the Reviewer have `git`.
-- **Skills from the internet.** On a member's *Tools and skills* page, *Add a skill* takes a skills.sh page or the `npx skills add` command it shows (rig-roll reads it and never runs it), `owner/repo/skill`, a GitHub link, or the text of a SKILL.md. You see where it comes from, its licence, what it costs per turn and the text of every file before you add it, for this member and any others you tick. Only public repositories on github.com are fetched, and nothing in them is run. The files are kept in `~/.rig-roll/skills` at the commit you saw; if they change on your computer, the skill is not loaded and its row says so. A member loads only the skills on that page, never others it finds on your computer. A skill you remove can be put back with *Undo* until rig-roll stops. The Lead can propose a skill; only your Yes adds it.
-- **Small work.** The Lead may send a small request straight to the Builder, then the check and the merge card.
-- **Spend.** Each factory has a daily spend limit (10 USD unless you change it). At the limit it pauses and asks you.
-- **Teamwork.** Members message each other, ask you questions on cards, keep notes between tasks, and show you files. Rules you want a member to follow in every task go in the *Rules* box on its *Prompt* page; only you change them, or say Yes to one a retro proposes. You can attach screenshots and files to any message.
-- **The Lead can do what you can.** Whatever you can do to a team on the page, the Lead can do with its tools when you ask it: change a seat's model, thinking, prompt or tools, start a member fresh, set copies and bounds, close, reopen or edit tasks, answer any card, change the team's settings, manage any member's notes, and read the same picture you see. Each change shows in the team's activity with the Lead's reason. A few things ask you first on a card, even in auto mode: the daily limit and the slow-down point, auto mode on or off, removing the whole team, links to other teams, Yes on a merge card, a skill from the internet, and the list of what the Lead may do without asking. Switch on any of them but the last two under *The Lead may do without asking* in *Settings > How work runs* to let the Lead do it without the card. Merges still go through the merge card, and nothing is pushed.
-- **Removing one.** Press the bin on its card on the hub, or *Remove factory* at the bottom of *Settings > Definition*. A window names what stops: the tasks running now and the links to other factories.
-  - *Remove factory* keeps the team's files in the project's `.rig-roll` folder. Make a new factory on the same folder, and the team is back with its tasks, chats and notes.
-  - *Remove and delete files* (tick the box) also deletes that folder: definition, tasks, chats, notes and worktrees. This cannot be undone. The window names the tasks whose uncommitted changes would be lost.
-  - Your project's own files and its git branches stay in both cases, so committed work that is not merged is still on its branch.
-  - On the command line: `rig-roll remove ID`, or `rig-roll remove ID --delete-files`.
-- **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
+A factory is one team on one project folder. You tell its Lead what you want, the team builds each task on a branch of its own, and nothing reaches your checkout until you say Yes on the merge card.
 
-The team is an [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) folder: `factory.yaml` and `workers/<name>/worker.md`. rig-roll writes version `"0.2.0"` and reads `"0.2.0"` and `"0.1"`, each checked against its own schemas. A team whose folder says `"0.1"` works as before; *Update the team's definition* in *Settings > Definition* moves it to `"0.2.0"` when the folder it comes from is `"0.2.0"`. Edit members' prompts, tools and models on the page, or export the folder with `rig-roll export`. A new role gets into a team only through a template, or by adding a folder `.rig-roll/factory/workers/<name>/` with its `worker.md` to the team's spec; restart the hub (`rig-roll stop`, then `rig-roll up`) and the team picks it up. Name it in a stage in *Settings > How work runs* to give it work.
+![A task that waits for its merge: the criteria, what rig-roll checked, the changed file, and Yes, No and Other](docs/screenshots/merge-card.png)
+
+### Making one
+
+Press *New factory* and describe the work. A builder agent proposes a team, or you pick a template yourself:
+
+- *Starter team*: Lead, Analyst, Builder, Reviewer. You approve the plan before anything is built.
+- *Debug and fix*: Lead, Investigator, Fixer.
+- *Solo*: one agent with all the tools.
+- *rig-roll's own team*: the team that develops rig-roll.
+
+### Where it works
+
+The team works in a git worktree of your project, and each task gets its own branch.
+
+- Nothing reaches your checkout until you say Yes on the merge card. Nothing is pushed.
+- Once a branch is merged, rig-roll deletes it and its worktree. A branch that was never merged goes only when you say so on a card. *Settings, Tidy* shows what is left over, what is kept and why.
+- A member that tries to edit or write a file in your checkout is refused and sent to the same file in its worktree. So is a shell git command that would commit, reset, switch, stash or merge there.
+- If your checkout still changed while a member worked on it, the task and its merge card say what changed. rig-roll does not undo it.
+- A linked team's project folder is read only for the team that gets its work.
+- A project without git has no worktree. The team works in the folder itself.
+
+### The merge card
+
+The merge card shows the files the branch changed, with their diffs, and the result of the factory's *check command* (for example `go test ./...`). rig-roll runs the check itself, in its own checkout. No member runs it. A failed check needs a second Yes.
+
+### How the team works
+
+![The board: each task in its lane, from Waiting to start to Done](docs/screenshots/board.png)
+
+- **Seats that only read.** In the templates only the Builder (or Fixer) can change files or run any command. The Reviewer judges rig-roll's check and the full diff, and sends the work back when changes are needed.
+- **Small work.** The Lead may send a small request straight to the Builder, then the check and the merge card.
+- **Teamwork.** Members message each other, ask you questions on cards, keep notes between tasks, and show you files. You can attach screenshots and files to any message.
+- **Rules.** Rules you want a member to follow in every task go in the *Rules* box on its *Prompt* page. Only you change them, or say Yes to one a retro proposes.
+- **Spend.** Each factory has a daily spend limit (10 USD unless you change it). At the limit it pauses and asks you.
+- **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
+- **Links.** On the hub, drag from the dot on one factory's card to the dot on another's, or click one dot and then the other, and say what should happen between the two. Each finished task of the first factory then goes to the other's Lead, or into its Backlog, with your words. A link asks you before each handover until you set it to *Automatic*.
+
+### What the Lead can do
+
+Whatever you can do to a team on the page, the Lead can do with its tools when you ask it:
+
+- change a seat's model, thinking, prompt or tools
+- start a member fresh
+- set copies and bounds
+- close, reopen or edit tasks
+- answer any card
+- change the team's settings
+- manage any member's notes
+- read the same picture you see
+
+Each change shows in the team's activity with the Lead's reason.
+
+A few things ask you first on a card, even in auto mode:
+
+- the daily limit and the slow-down point
+- auto mode on or off
+- removing the whole team
+- links to other teams
+- Yes on a merge card
+- a skill from the internet
+- the list of what the Lead may do without asking
+
+Switch on any of them but the last two under *The Lead may do without asking* in *Settings > How work runs* to let the Lead do it without the card. Merges still go through the merge card, and nothing is pushed.
+
+### Extra tools
+
+A role gets extra tools only where its spec asks for them: a worker's `x-rig-roll` can list `extras`. No other team gets them. Each one shows under *Test tools* on the member's *Tools and skills* page, where you can switch it off, and it stays as you left it after a restart.
+
+| Extra | What the member gets |
+|---|---|
+| `git` | `git_view` reads the branch's commits, diff and status, and changes nothing. |
+| `checks` | `run_checks` runs `go vet ./...` and `go test` in the member's folder, and nothing else. |
+| `browser` | `testhub` starts a test copy of rig-roll, and `browser` clicks through its page. |
+| `web` | Web search and page reading, with the package pi-web-access. |
+| `design` | The impeccable design skill, and the tool `design` for mock pages. |
+
+In rig-roll's own team the Builder and the Reviewer have `git`, `checks` and `browser`, the Analyst has `git`, and the Lead has `git` and `design`. In the Starter team the Analyst and the Reviewer have `git`.
+
+**The test hub and the browser.** `testhub` builds rig-roll from the task's worktree and starts it on a free port, with its own data folder (`.testhub/` in the worktree) and a fake Pi, never your hub or your data. `browser` clicks through that copy's page with your Playwright command line (`playwright-cli`) and saves screenshots in the task's folder, which the member can show you. The browser opens only the test hub and the addresses on this computer you allow (`browserAllow` in the factory's settings). The browser's own settings block every other address too.
+
+**Web.** pi-web-access is not part of rig-roll. Press *Install* on its row, on a member's *Tools and skills* page, and rig-roll installs it from npm into its own folder, for every team on this computer. A copy you installed in your own Pi is used as it is.
+
+**Mock pages.** The impeccable design skill is the package pi-impeccable, installed the same way from the *Mock pages* row. If impeccable is not installed, the member still starts and says so. The tool `design`:
+
+- writes mock pages only in the team's mocks folder (`.rig-roll/mocks`)
+- shows one in a new tab of your browser on 127.0.0.1 with impeccable's live mode (in Docker you click the link the member gives you)
+- tells the member which variant you picked
+
+Each mock page has a "Tell the Lead" bar at the bottom. Type an answer and press Send, or press "Pick A" for a choice the Lead marked. It reaches the Lead as your message, and the page then says which choice you picked and that you can close the tab. The mock stops when the member's Pi ends or the team closes. An unused mock stops by itself: 10 minutes after its last use once you picked, 2 hours when you did not.
+
+The Lead may ask to install either package. It is installed only on your Yes.
+
+### Skills from the internet
+
+On a member's *Tools and skills* page, *Add a skill* takes any of these:
+
+- a skills.sh page, or the `npx skills add` command it shows (rig-roll reads it and never runs it)
+- `owner/repo/skill`
+- a GitHub link
+- the text of a SKILL.md
+
+Before you add it, you see where it comes from, its licence, what it costs per turn and the text of every file. You add it for this member and any others you tick.
+
+- Only public repositories on github.com are fetched, and nothing in them is run.
+- The files are kept in `~/.rig-roll/skills` at the commit you saw. If they change on your computer, the skill is not loaded and its row says so.
+- A member loads only the skills on that page, never others it finds on your computer.
+- A skill you remove can be put back with *Undo* until rig-roll stops.
+- The Lead can propose a skill. Only your Yes adds it.
+
+### Removing one
+
+Press the bin on its card on the hub, or *Remove factory* at the bottom of *Settings > Definition*. A window names what stops: the tasks running now and the links to other factories.
+
+- *Remove factory* keeps the team's files in the project's `.rig-roll` folder. Make a new factory on the same folder, and the team is back with its tasks, chats and notes.
+- *Remove and delete files* (tick the box) also deletes that folder: definition, tasks, chats, notes and worktrees. This cannot be undone. The window names the tasks whose uncommitted changes would be lost.
+- Your project's own files and its git branches stay in both cases, so committed work that is not merged is still on its branch.
+- On the command line: `rig-roll remove ID`, or `rig-roll remove ID --delete-files`.
+
+### The team's definition
+
+The team is an [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) folder: `factory.yaml` and `workers/<name>/worker.md`.
+
+- **Versions.** rig-roll writes version `"0.2.0"` and reads `"0.2.0"` and `"0.1"`, each checked against its own schemas. A team whose folder says `"0.1"` works as before. *Update the team's definition* in *Settings > Definition* moves it to `"0.2.0"` when the folder it comes from is `"0.2.0"`.
+- **Changes.** Edit members' prompts, tools and models on the page, or export the folder with `rig-roll export`.
+- **A new role.** It gets into a team only through a template, or by adding a folder `.rig-roll/factory/workers/<name>/` with its `worker.md` to the team's spec. Restart the hub (`rig-roll stop`, then `rig-roll up`) and the team picks it up. Name it in a stage in *Settings > How work runs* to give it work.
+
+### Importing a team
 
 To make a team from a folder you already have, choose *New factory* > *Pick a template or import a folder* and fill in *Or import a factory folder*, or run `rig-roll import DIR --project DIR`. rig-roll reads the versions `"0.2.0"`, `"0.1"` and `v1alpha1`, and lists what it left out. Two things stop an import before anything is made, and the message names each one:
 
@@ -123,7 +228,8 @@ A team that is already on version `"0.2.0"` does not start if its folder gets ho
 ## What it does not do yet
 
 - In a project folder without git, one task runs at a time. With git, each Builder copy builds its own task (Settings > Scaling sets how many copies).
-- Links between factories: the list in the hub and the marks on factory cards exist, but nothing is handed over yet and there is no link builder. Schedules and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
+- You write a link's words yourself. No builder agent proposes a link yet.
+- Schedules and members sealed in a container are still to come: `docs/handover-to-factory.md` lists them.
 - A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox: rig-roll stops the usual mistakes, and a shell (a script, a redirect) can still get round it and change your checkout or a linked team's folder.
 
 ## Install

@@ -43,8 +43,10 @@ func TestAMergeGitRefusesStaysInMerging(t *testing.T) {
 	if c.State == "done" || c.Ended != "" || c.Lane != LaneMerging || c.Run.Step != "merge" {
 		t.Fatalf("state %q ended %q lane %q step %q", c.State, c.Ended, c.Lane, c.Run.Step)
 	}
-	// Git's own words: newer gits name the lock, git 2.39 (the Docker image) does not.
-	words := strings.Contains(d.Evidence[0], "index.lock") || strings.Contains(d.Evidence[0], "Unable to write index")
+	// Git's own words: newer gits name the lock; git 2.39 says "Unable to
+	// write index" and git 2.47 (the Linux test image) "could not write index".
+	said := strings.ToLower(d.Evidence[0])
+	words := strings.Contains(said, "index.lock") || strings.Contains(said, "write index")
 	if d.Kind != "merge" || d.To != "" || !words {
 		t.Fatalf("card %+v", d)
 	}

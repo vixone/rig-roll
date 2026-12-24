@@ -28,8 +28,11 @@ func offeredTeam(t *testing.T, rules ...pitest.Rule) (*Factory, *offered.Store, 
 }
 
 // restarted says hello and gives the args the member's Pi then started with.
+// The member's last turn has to be over first: words to a member at work
+// join that turn, and its Pi does not start again.
 func restarted(t *testing.T, f *Factory, dir, m string) string {
 	t.Helper()
+	turnsOver(t, f, m)
 	os.Remove(filepath.Join(dir, ".rig-roll", "sessions", "fake_test-"+m+".args.json"))
 	hello(t, f, m)
 	return piArgs(t, dir, m)

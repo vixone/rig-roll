@@ -384,20 +384,23 @@ func TestAGoneStageOfADeclinedTask(t *testing.T) {
 	}
 }
 
-// A stage taken out while its task waits, for an answer, a free copy or
-// rig-roll's check, gets no turn: the task starts again as it said.
+// A stage taken out while its task waits, for an answer or a free copy,
+// gets no turn: the task starts again as it said. One taken out while its
+// review's verdict waits for rig-roll's check (reviewcheck.go) keeps that
+// review, which was over, and gets no other turn.
 func TestAStageGoneDuringItsWait(t *testing.T) {
 	check, checking := heldCheck(t)
 	for _, c := range []struct {
 		name, role, words string
+		turns             int // the turns the stage had before it went
 		set               func(f *Factory, it *Item)
 		end               func(f *Factory) error
 	}{
-		{"answer", "implement", "Waiting for your answer on D-90.", func(f *Factory, it *Item) {
+		{"answer", "implement", "Waiting for your answer on D-90.", 0, func(f *Factory, it *Item) {
 			it.Run.Asking = true
 			it.Decisions = append(it.Decisions, &Decision{ID: "D-90", Kind: "ask", From: "builder", Stage: "build", Question: "Which name?"})
 		}, func(f *Factory) error { return f.Answer("D-90", "other", "Blue") }},
-		{"copy", "implement", "Waiting for ", func(f *Factory, it *Item) {
+		{"copy", "implement", "Waiting for ", 0, func(f *Factory, it *Item) {
 			f.busy[f.member("builder").Copy] = "T-99"
 		}, func(f *Factory) error {
 			f.mu.Lock()
@@ -405,7 +408,10 @@ func TestAStageGoneDuringItsWait(t *testing.T) {
 			f.mu.Unlock()
 			return nil
 		}},
-		{"check", "review", "rig-roll is checking the work", func(f *Factory, it *Item) {
+		// The check runs beside the review (T-200), so the wait is the
+		// held verdict. The words before it, "rig-roll is checking the
+		// work", last a few milliseconds: too short to wait for.
+		{"check", "review", "Reviewed; rig-roll's check still runs.", 1, func(f *Factory, it *Item) {
 			f.st.Config.Check = check
 		}, func(f *Factory) error { return os.Remove(checking) }},
 	} {
@@ -442,12 +448,18 @@ func TestAStageGoneDuringItsWait(t *testing.T) {
 			if o := <-done; !o.ok || o.err != nil {
 				t.Fatalf("the step: %v %v", o.ok, o.err)
 			}
-			if r := item(t, f, id).Run; r.Stage != "build" || r.Step != "work" || r.WorkItem != "" || r.Visits["build"] != 0 {
+			r := item(t, f, id).Run
+			if r.Stage != "build" || r.Visits["build"] != c.turns || c.turns == 0 && (r.Step != "work" || r.WorkItem != "") {
 				t.Errorf("the gone stage got a turn: at %s %q, work item %q, visits %v", r.Step, r.Stage, r.WorkItem, r.Visits)
 			}
 			stepOn(t, f, id)
 			stepOn(t, f, id)
-			it = atFirst(t, f, id)
+			if c.turns == 0 {
+				it = atFirst(t, f, id)
+			} else if it = item(t, f, id); it.Lane != LanePlanning || it.Run.Step != "work" || it.Run.Stage != "understand" || len(f.handoverFiles(id)) != 2 {
+				// atFirst wants the plan alone; here the review is kept too.
+				t.Errorf("in %s at %s %q, hand-overs %v", it.Lane, it.Run.Step, it.Run.Stage, f.handoverFiles(id))
+			}
 			if c.name == "answer" && !strings.Contains(strings.Join(it.Run.Notes, "\n"), `("Which name?"): Blue`) {
 				t.Errorf("the answer is lost: %q", it.Run.Notes)
 			}

@@ -105,6 +105,24 @@ func hello(t *testing.T, f *Factory, members ...string) {
 			t.Fatalf("hello to %s: %v", m, err)
 		}
 	}
+	// Until the turns are over: a turn that is starting takes the restart
+	// a switch made meanwhile asks for, and the member's next hello then
+	// starts no Pi.
+	for _, m := range members {
+		turnsOver(t, f, m)
+	}
+}
+
+// turnsOver waits until no turn of the member is under way or, for the Lead,
+// waits in its queue.
+func turnsOver(t *testing.T, f *Factory, m string) {
+	t.Helper()
+	waitFor(t, m+"'s turns over", func() bool {
+		f.mu.Lock()
+		queued := m == f.def.Foreman && len(f.st.LeadQueue) > 0
+		f.mu.Unlock()
+		return !queued && memberOf(f, m).Status == "idle"
+	})
 }
 
 // piArgs waits for a member's Pi to start and gives its arguments.
