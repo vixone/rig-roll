@@ -79,6 +79,9 @@ func lastSaid(it *Item) string {
 
 // S6: at the start of a stage a branch past the limits (50 commits, 3 days,
 // or a file both changed) takes its base in; one within them is left alone.
+//
+// At the guard's 3 s line: twelve cases, each with a team and a branch of
+// its own, some 18 starts of git each.
 func TestS6ABranchFarBehindTakesItsBaseInAtAStageStart(t *testing.T) {
 	for _, c := range []struct {
 		name    string
