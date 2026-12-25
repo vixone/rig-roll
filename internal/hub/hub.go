@@ -97,6 +97,7 @@ type Hub struct {
 	mu        sync.Mutex
 	reg       []Entry
 	links     []Link
+	far       far // links with servers' teams (farlinks.go)
 	factories map[string]*factory.Factory
 	broken    map[string]string
 	templates []Template
@@ -197,6 +198,9 @@ func New(opt Options) (*Hub, error) {
 		return nil, fmt.Errorf("%s is damaged: %w", filepath.Join(opt.Home, "registry.json"), err)
 	}
 	if err := h.loadLinks(); err != nil {
+		return nil, err
+	}
+	if err := h.loadFar(); err != nil {
 		return nil, err
 	}
 	if err := h.loadTemplates(); err != nil {
@@ -498,6 +502,9 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 	if err != nil {
 		return nil, err
 	}
+	if err := h.needsWeb(req, project); err != nil {
+		return nil, err // before anything is written
+	}
 	out := &Created{Project: project}
 	def := factory.DefDir(project)
 	if _, err := os.Stat(filepath.Join(def, "factory.yaml")); err == nil {
@@ -542,6 +549,9 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 		out.Dropped = rep.Dropped
 		if err := factory.SaveImportReport(project, rep); err != nil {
 			out.Notes = append(out.Notes, fmt.Sprintf("The import's report could not be kept, so Settings, Definition will not list what was left out: %v.", err))
+		}
+		if d, err := ofs.Load(def); err == nil {
+			out.Notes = append(out.Notes, factory.ImportSchedules(project, d.Crons)...)
 		}
 	}
 	h.dmu.Lock() // until it is open, so a removal meanwhile stops it too
@@ -738,8 +748,14 @@ func Export(project, dir string) error {
 	if _, err := os.Stat(dst); err == nil {
 		return fmt.Errorf("%s already exists. Name a new folder.", dst)
 	}
-	_, err = ofs.Write(factory.DefDir(project), dst, def.Revision)
-	return err
+	if _, err = ofs.Write(factory.DefDir(project), dst, def.Revision); err != nil {
+		return err
+	}
+	if err := factory.ExportSchedules(project, dst); err != nil {
+		os.RemoveAll(dst)
+		return err
+	}
+	return nil
 }
 
 // Close stops every clone and factory, in order, and lets a removal under
@@ -750,6 +766,7 @@ func (h *Hub) Close() {
 	}
 	h.offered.Close()
 	h.StopClones()
+	h.far.done.Wait() // StopClones ended the context passing work runs in
 	h.clones.Wait()
 	h.mu.Lock()
 	fs := make([]*factory.Factory, 0, len(h.factories))

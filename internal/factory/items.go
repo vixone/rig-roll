@@ -51,6 +51,12 @@ type Item struct {
 	Active string `json:"active,omitempty"`
 	// Origin is set on a task that came in from another factory's link.
 	Origin *Origin `json:"origin,omitempty"`
+	// Schedule is the schedule that opened the task, Due the clock's time
+	// it was opened for (schedules.go). Failed says its run stopped on an
+	// error, until it goes on.
+	Schedule string `json:"schedule,omitempty"`
+	Due      string `json:"due,omitempty"`
+	Failed   bool   `json:"failed,omitempty"`
 	// MergeCommit is the owner's branch head right after rig-roll merged.
 	MergeCommit string `json:"mergeCommit,omitempty"`
 	// Ended is how a finished task ended (EndMerged, EndRefused, ...), so
@@ -122,7 +128,7 @@ type Block struct {
 // Decision is a card waiting for the owner's Yes, No or Other.
 type Decision struct {
 	ID     string   `json:"id"`
-	Kind   string   `json:"kind"`             // gate | merge | limit | route | ask | talk | spend | link | fold | approve | damaged | retro | branches | look
+	Kind   string   `json:"kind"`             // gate | merge | limit | route | ask | talk | spend | link | fold | approve | damaged | retro | branches | look | schedule
 	From   string   `json:"from,omitempty"`   // ask: the role whose copy asked; fold: the near-copy
 	Into   string   `json:"into,omitempty"`   // fold: the role it would become a copy of
 	Listed []string `json:"listed,omitempty"` // damaged: the files in items/damaged/ it is about; look: the Backlog's tasks
@@ -218,10 +224,12 @@ type ItemSummary struct {
 	Held  *Held  `json:"held,omitempty"`
 	// Archived says it is in items/archive/ and can only be read.
 	Archived bool `json:"archived,omitempty"`
+	// Schedule is the schedule that opened the task.
+	Schedule string `json:"schedule,omitempty"`
 }
 
 func (it *Item) summary() *ItemSummary {
-	s := &ItemSummary{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent, Updated: it.Updated, Ended: it.Ended}
+	s := &ItemSummary{ID: it.ID, Kind: it.Kind, Member: it.Member, Title: it.Title, State: it.State, Summary: it.Summary, Parent: it.Parent, Updated: it.Updated, Ended: it.Ended, Schedule: it.Schedule}
 	if d := it.pending(); d != nil && d.To == "lead" && it.ownerPending() == nil {
 		// Only when no card waits on the owner: "Waiting on you" wins.
 		s.Wait = "lead"
@@ -741,6 +749,11 @@ func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handov
 	if it == nil {
 		return "", f.noItem("item", id)
 	}
+	for _, d := range it.Decisions {
+		if h.Key != "" && d.Handover != nil && d.Handover.Key == h.Key {
+			return d.ID, nil // passed work is asked about once
+		}
+	}
 	h.Chain = append([]string(nil), h.Chain...)
 	d := &Decision{ID: f.nextID("D"), Kind: "link", Question: question, Evidence: evidence, Handover: &h}
 	it.Decisions = append(it.Decisions, d)
@@ -757,8 +770,17 @@ func (f *Factory) newConversationFrom(text, titleText, who string, pictures []st
 // starts it, or in Blocked while a task it needs is not merged. The caller
 // has checked the needs.
 func (f *Factory) newConversationIn(lane, text, titleText, who string, pictures []string, origin *Origin, needs ...string) string {
-	title := titleOf(titleText)
 	f.mu.Lock()
+	id := f.openTask(lane, text, titleText, who, pictures, origin, nil, needs...)
+	f.mu.Unlock()
+	f.wakeEngine()
+	return id
+}
+
+// openTask is newConversationIn with f.mu held; mark, if given, sets what
+// else the new task carries before it is saved.
+func (f *Factory) openTask(lane, text, titleText, who string, pictures []string, origin *Origin, mark func(*Item), needs ...string) string {
+	title := titleOf(titleText)
 	id := f.nextID("T")
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, Created: now(),
 		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
@@ -777,12 +799,13 @@ func (f *Factory) newConversationIn(lane, text, titleText, who string, pictures 
 	} else if it.Summary = f.queuedText(it); it.Summary == "" {
 		it.Summary = "Starting."
 	}
+	if mark != nil {
+		mark(it)
+	}
 	f.items[id] = it
 	f.goLane(it, lane)
 	f.saveItem(it)
 	f.saveState()
-	f.mu.Unlock()
-	f.wakeEngine()
 	return id
 }
 
@@ -1120,6 +1143,12 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 		d.Result = f.lookAnswered(d, answer)
 	}
+	if d.Kind == "schedule" {
+		if err := f.scheduleAnswer(d.Args, answer); err != nil {
+			f.mu.Unlock()
+			return err
+		}
+	}
 	d.Answer, d.Text, d.AnsweredAt, d.By, d.To = answer, text, now(), by, ""
 	said := map[string]string{"yes": "Yes", "no": "No", "other": text}[answer]
 	if d.Kind == "retro" && answer == "no" && text != "" {
@@ -1159,11 +1188,15 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		d.Used = true
 		it.Summary = d.Result
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d.Result, At: now()})
-	case "damaged":
+	case "damaged", "schedule":
 		f.setState(it, "done") // any answer closes it (damaged.go)
 		d.Used = true
 	case "link":
 		d.Used = true
+		if it.Kind == "team" { // a card of its own, for work from a server
+			f.setState(it, "done")
+			it.Summary = "You answered: " + said
+		}
 		if cb := f.opt.OnLinkAnswer; cb != nil {
 			copyD := *d
 			about := it.ID
@@ -1548,6 +1581,7 @@ type Summary struct {
 	Waiting    []Waiting    `json:"waiting"`
 	Spend      float64      `json:"spend"`
 	Git        bool         `json:"git"`
+	Report     bool         `json:"report,omitempty"` // a research team (report.go)
 	Work       string       `json:"work"`
 	Template   string       `json:"template"`
 	// HandoverAt is the context size in tokens at which members start fresh; 0 is off.
@@ -1595,6 +1629,10 @@ type Summary struct {
 	// Removed are the seats taken out of the team that can be put back
 	// (putback.go), for Settings > Members.
 	Removed []RemovedSeat `json:"removed,omitempty"`
+	// MockRelay says this rig-roll passes mocks on to a laptop, and Mock is
+	// the one shown now (mockrelay.go).
+	MockRelay bool      `json:"mockRelay"`
+	Mock      *MockInfo `json:"mock,omitempty"`
 }
 
 // runWord says where a running task is: its stage, or a plain word for the
@@ -1647,7 +1685,7 @@ func (f *Factory) Summary() Summary {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := Summary{ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
-		Git: f.git, Work: f.workRoot(), Template: f.def.Name, HandoverAt: f.st.Config.handoverAt(),
+		Git: f.git, Report: f.def.Report, Work: f.workRoot(), Template: f.def.Name, HandoverAt: f.st.Config.handoverAt(),
 		Check: f.st.Config.Check, SpendLimit: f.limitToday(), BaseLimit: f.st.Config.spendLimit(), Route: !f.st.Config.NoRoute, Auto: f.st.Config.Auto}
 	if s.Waiting == nil {
 		s.Waiting = []Waiting{}
@@ -1667,6 +1705,7 @@ func (f *Factory) Summary() Summary {
 	s.Scaling = f.scalingSign()
 	s.Removed = f.removedSeats()
 	s.Fallbacks = f.fallbackRulesLocked()
+	s.MockRelay, s.Mock = true, f.mockInfo()
 	if s.Fallbacks == nil {
 		s.Fallbacks = []FallbackInfo{}
 	}

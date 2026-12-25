@@ -86,6 +86,9 @@ type Factory struct {
 	// SmallRoute and Auto are x-rig-roll.smallRoute (true when not set) and
 	// x-rig-roll.auto (false when not set) in factory.yaml (switches.go).
 	SmallRoute, Auto bool
+	// Report is x-rig-roll.ends: report: a task ends in a result kept in the
+	// project's results folder, not in a merge.
+	Report bool
 	// ModelFallbacks are x-rig-roll.modelFallbacks: the model a member
 	// moves to when its Anthropic model nears its own usage limit.
 	ModelFallbacks []ModelFallback
@@ -94,6 +97,8 @@ type Factory struct {
 	Warnings []string
 
 	Runners, Automations, Scorers, Webhooks, Benchmarks, Skills, Routers []string
+	// Crons are the cron times of the automations (schedules.go).
+	Crons []Cron
 
 	// Advisories are parts of the tree that are read and checked but not
 	// acted on, sorted by where they are.

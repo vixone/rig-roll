@@ -327,7 +327,6 @@ func (f *Factory) drive(id string) {
 		if it := f.items[id]; it != nil && it.State == "done" && it.Run != nil && it.Run.Step == "done" && it.Result == nil {
 			it.Result = f.resultOf(it)
 			merged = it.Result.Merged
-			f.saveItem(it)
 			// Finished work goes on along the factory's links, unless the
 			// owner kept it out of their checkout.
 			if f.opt.OnDone != nil && it.Summary != notMerged && !f.isClosed() {
@@ -347,7 +346,10 @@ func (f *Factory) drive(id string) {
 					o := *it.Origin
 					done.Origin, done.Chain = &o, append([]string(nil), o.Chain...)
 				}
+				f.passOut(it, done)
 			}
+			// After passOut: a task saved with its result has its work kept.
+			f.saveItem(it)
 		}
 		for _, qi := range f.line() {
 			// The task just driven keeps its own summary: the owner's
@@ -410,6 +412,7 @@ func (f *Factory) drive(id string) {
 			if it := f.items[id]; it != nil && it.Run != nil && !stoppedByHand(it) {
 				if err != errClosed {
 					f.park(it, LaneStopped, "")
+					it.Failed = true
 					it.Summary = "Stopped: " + err.Error()
 					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run stopped: " + err.Error() + " Press Continue to go on, or send a message about this task.", At: now()})
 					f.saveItem(it)
@@ -660,6 +663,9 @@ func (f *Factory) step(id string) (bool, error) {
 		if r.Step == "start" && !f.leadLike() {
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This team has no Lead, so no criteria were set.", At: now()})
 		}
+		if r.Step == "start" && f.def.Report {
+			f.setBrief(it, "") // the Lead's "- Always:" lines, no turn (report.go)
+		}
 		if r.Step == "start" && (f.sizeAsked() || f.briefAsked()) {
 			f.advance(it, "size", r.Stage)
 			f.saveItem(it)
@@ -900,6 +906,7 @@ func (f *Factory) step(id string) (bool, error) {
 			r.Fresh = false
 			r.noAsk()
 			f.park(it, LaneStopped, "")
+			it.Failed = true
 			name := f.memberName(m.Name)
 			text := fmt.Sprintf("%s could not answer %s: %s. Fix the model in Settings, Members, then press Continue.", name, times(stageTries()), why)
 			if err == nil {
@@ -1134,6 +1141,7 @@ func (f *Factory) step(id string) (bool, error) {
 				return false, nil
 			}
 			f.goTo(it, next)
+			f.saveItem(it) // the move's reason is the card's answer (sentback.go)
 			f.mu.Unlock()
 			return true, nil
 		}
@@ -1190,6 +1198,13 @@ func (f *Factory) step(id string) (bool, error) {
 		return true, nil
 
 	case "report":
+		if f.def.Report {
+			f.writeResult(it)
+			f.advance(it, "merge", r.Stage)
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
 		judge := f.judged(it)
 		if judge && f.git {
 			// The criteria are judged with rig-roll's check and the diff; a
@@ -1498,6 +1513,9 @@ func plural(n int) string {
 }
 
 func branchLine(it *Item, f *Factory) string {
+	if f.def.Report {
+		return reportStarted
+	}
 	if !f.git {
 		return " The team works in the project folder itself: it is not a git repository."
 	}

@@ -71,6 +71,8 @@ export default function (pi: any) {
 	// edit, write and shell command before it runs (guard.go). When it
 	// cannot be asked, the call does not run.
 	pi.on("tool_call", async (event: any) => {
+		// A research team's searches open no browser window of their own.
+		if (process.env.RIGROLL_REPORT === "1" && event.toolName === "web_search") event.input.workflow = "none";
 		if (!["edit", "write", "bash", "powershell"].includes(event.toolName)) return;
 		const reason = await call("guard", { tool: event.toolName, path: event.input?.path, command: event.input?.command });
 		if (reason) return { block: true, reason };
@@ -466,7 +468,7 @@ export default function (pi: any) {
 	group(
 		"team_links",
 		"Change links to other teams",
-		"Lead only. Links pass a team's finished work on to another team. add (to, from, prompt, ask, into): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), into (link, into: waiting, the default, or backlog, where the other team keeps the work for later), remove (link). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
+		"Lead only. Links pass a team's finished work on to another team. add (to, from, prompt, ask, into): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), into (link, into: waiting, the default, or backlog, where the other team keeps the work for later), remove (link). One end may be a team on a connected server, written server~team (both ids). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
 		["add", "ask", "prompt", "into", "remove"],
 		{
 			link: opt("ask, prompt, remove: the link's id"),
@@ -475,6 +477,24 @@ export default function (pi: any) {
 			prompt: opt("add, prompt: what should happen with the work passed on, in plain words"),
 			ask: bool("add, ask: ask the owner before passing work on"),
 			into: { type: "string", enum: ["waiting", "backlog"], description: "add, into: the other team's lane the work goes into" },
+		},
+	);
+
+	group(
+		"team_schedule",
+		"Schedules",
+		"Lead only. The tasks the team opens by itself, when the owner asks (\"do this every morning\"). list; add (text, kind, and its time: at for daily and weekdays, every for every, pause for always, cron for cron); change (id and what changes); switch (id, enabled); remove (id); run (id) opens its task now. Times are in the owner's time zone; give zone only when the owner names one. \"always\" starts the next task a pause after the last ended and needs a daily spend limit. No card is raised: do it on the owner's word.",
+		["list", "add", "change", "switch", "remove", "run"],
+		{
+			id: opt("change, switch, remove, run: the schedule, e.g. SC-1"),
+			text: opt("add, change: the task's text, as the owner would write it"),
+			kind: { type: "string", enum: ["daily", "weekdays", "every", "always", "cron"], description: "add, change: when it runs" },
+			at: opt("daily, weekdays: the time of day, e.g. 08:00"),
+			every: num("every: hours between two runs"),
+			pause: num("always: minutes after the last task ended"),
+			cron: opt("cron: five fields, @daily or @every 90m"),
+			zone: opt("A time zone such as Europe/Berlin"),
+			enabled: bool("switch: on or off"),
 		},
 	);
 

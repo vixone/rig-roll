@@ -149,7 +149,7 @@ const document = { getElementById() { return null; }, hidden: false };
 // standing longest.
 func TestTheFlowPageShowsEveryPart(t *testing.T) {
 	src := pageScript(t)
-	if !strings.Contains(src, "['analytics', 'Analytics']") || !strings.Contains(src, "figures ? analyticsView() : null") {
+	if !strings.Contains(src, "['analytics', 'Analytics', 'A']") || !strings.Contains(src, "figures ? analyticsView() : null") {
 		t.Fatal("no Analytics view in the top bar's switch")
 	}
 	if strings.Contains(src, "['flow', 'Flow']") || strings.Contains(src, "case 'flow'") {
@@ -168,7 +168,7 @@ S.flow = { fid: 'f', period: '7d', a: { spend: 512.5, requests: 1234, perMerged:
     lane('merging', 'Merging and check', { now: 2, oldest: 'T-128', oldestSeconds: 1080, median: 960, under90: 6900, total: 180000 }),
     lane('blocked', 'Blocked by another task')],
   amber: 'merging',
-  sentBack: [{ from: 'review', to: 'build', fromName: 'Review', toName: 'Build', count: 14, worst: 'T-99', times: 3 }, { from: 'merging', to: 'build', fromName: 'Merging and check', toName: 'Build', count: 0 }],
+  sentBack: [{ kind: 'verdict', name: 'Sent back by the review\'s verdict', count: 14, worst: 'T-99', times: 3 }, { kind: 'clash', name: 'Sent back for a clash with merged work', count: 0 }],
   checkFailed: 11,
   seats: [{ seat: 'builder', name: 'Builder', cost: 310, perMerged: 3.07 }],
   longest: [{ id: 'T-101', lane: 'owner', name: 'Waiting on the owner', seconds: 10800, title: 'Board: drag a card' }] } };
@@ -192,7 +192,7 @@ console.log(calls.join(',') + '\n' + out);
 		"Waiting to start", ">T-131<", "52m 0s", "39m 0s", "2h 10m", "19h 0m",
 		`<tr data-amber="true"><td>Merging and check<span>most time</span>`, "50h 0m",
 		"<td>Blocked by another task</td><td>0</td><td>-</td><td>-</td><td>-</td><td>-</td>",
-		"Review → Build<", ">14<", ">T-99<", " ×3)", "Merging and check → Build<", "Check failed", ">11<",
+		"Sent back by the review's verdict<", ">14<", ">T-99<", " ×3)", "Sent back for a clash with merged work<", "Check failed", ">11<",
 		"Standing longest now", ">T-101<", "Waiting on the owner", "3h 0m", "Board: drag a card",
 	} {
 		if !strings.Contains(out, want) {

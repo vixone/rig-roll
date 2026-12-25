@@ -118,6 +118,10 @@ type actArgs struct {
 	Period                                  string
 	Address, Path, Commit, Hash             string
 	SendTo                                  *string
+	// team_schedule (schedules.go).
+	Kind, At, Cron, Zone string
+	Every, Pause         *int
+	Enabled              *bool
 }
 
 // actCtx is one call of an action.
@@ -736,8 +740,12 @@ func init() {
 		{Name: "page.upload", Route: "POST /api/f/{id}/uploads", Why: "Attaches a file from the owner's computer; members reach the project's files already."},
 		{Name: "page.reveal", Route: "POST /api/f/{id}/reveal", Why: "Opens a window on the owner's screen; members show the owner a file with send_file."},
 		{Name: "page.server_add", Route: "POST /api/servers", Why: "The owner connects a server with its key, which only he holds."},
+		{Name: "page.server_test", Route: "POST /api/servers/test", Why: "The owner tries a connection with his own SSH keys or a server's key."},
+		{Name: "page.server_change", Route: "PATCH /api/servers/{server}", Why: "The owner changes how his hub reaches a server, with his own keys."},
 		{Name: "page.server_remove", Route: "DELETE /api/servers/{server}", Why: "The owner takes a server off his hub; it is not a change to this team."},
+		{Name: "page.far", Route: "POST /api/far/{id}/{op}", Why: "Another rig-roll passes linked work to and from a team here; the link is what the owner or the Lead makes."},
 	}
+	actions = append(actions, scheduleActions...)
 }
 
 // actionFor is the row for a tool and its action field.

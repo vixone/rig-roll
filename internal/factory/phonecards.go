@@ -32,7 +32,7 @@ func (f *Factory) PhoneCards() []PhoneCard {
 		if d.To != "" || d.Kind == "merge" && it.Checking {
 			continue
 		}
-		p := PhoneCard{ID: d.ID, Item: it.ID, Kind: f.cardKind(d), Question: d.Question, Facts: slices.Clone(d.Evidence), Words: d.Kind != "retro" && d.Kind != "look"}
+		p := PhoneCard{ID: d.ID, Item: it.ID, Kind: f.cardKind(d), Question: d.Question, Facts: slices.Clone(d.Evidence), Words: d.Kind != "retro" && d.Kind != "look" && d.Kind != "schedule"}
 		if t := f.conversationOf(it.ID); t != nil {
 			p.Task = strings.TrimSpace(t.ID + " " + t.Title)
 		}
@@ -92,6 +92,8 @@ func (f *Factory) cardKind(d *Decision) string {
 		return "The Lead asks"
 	case "retro":
 		return "Retro proposal"
+	case "schedule":
+		return "Schedule switched off"
 	}
 	return "Decision from " + Title(f.def.Foreman)
 }

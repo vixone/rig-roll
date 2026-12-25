@@ -50,6 +50,8 @@ func (f *Factory) leadMayAnswer(d *Decision, answer string, any bool) error {
 	switch {
 	case d.Kind == "approve":
 		return errors.New("This card asks the owner to approve something you asked for. Only the owner answers it; you are told when they do.")
+	case d.Kind == "link" && d.Handover != nil && d.Handover.Owner:
+		return errors.New("This card takes work from a server into a team on this computer. Only the owner answers it, in auto mode too.")
 	case d.Kind == "retro":
 		return errors.New("This card is a proposal of your own retro. Only the owner answers it, in auto mode too.")
 	case d.Kind == "branches":

@@ -11,8 +11,10 @@ import (
 )
 
 // A task that clashed with work merged meanwhile gets the next merge: until
-// it is merged, the tasks that change at least one of the same files wait at
-// their merge, so no other merge makes it clash again. The wait ends when it
+// it is merged, the tasks that would clash with it, by a trial merge of the
+// two branches, wait at their merge, so no other merge makes it clash again.
+// Where git cannot make the trial, those that change at least one of the
+// same files wait. The wait ends when it
 // is merged, stopped, closed, blocked, put in the Backlog or waits on the
 // owner, and at the latest clashHold after it first went back. Of several
 // clashed tasks the one that clashed first goes first. The order is the
@@ -61,11 +63,19 @@ func clashedBefore(a, b *Item) bool {
 // card is acted on at once, and so is any answer but a Yes. Call with f.mu
 // held.
 func (f *Factory) clashAhead(it *Item) string {
+	id, _, _ := f.clashOf(it)
+	return id
+}
+
+// clashOf is clashAhead with the files the task waits for: those a trial
+// merge clashes in, or, where git cannot make one (trial false), those both
+// change. Call with f.mu held.
+func (f *Factory) clashOf(it *Item) (id string, files []string, trial bool) {
 	if !f.git || it == nil || it.Run == nil || it.Run.Step != "merge" {
-		return ""
+		return "", nil, false
 	}
 	if d := lastKind(it, "merge"); answered(d) && (d.Answer != "yes" || d.By != "lead" && d.By != "auto") {
-		return ""
+		return "", nil, false
 	}
 	mine := f.holdsOthers(it)
 	var first []*Item
@@ -76,35 +86,58 @@ func (f *Factory) clashAhead(it *Item) string {
 	}
 	sort.Slice(first, func(i, j int) bool { return clashedBefore(first[i], first[j]) })
 	for _, x := range first {
-		if len(overlap(f.filesOf(it), f.filesOf(x))) > 0 {
-			return x.ID
+		mine, theirs := f.filesOf(it), f.filesOf(x)
+		shared := overlap(mine.files, theirs.files)
+		if len(shared) == 0 {
+			continue
+		}
+		clashes, known := worktree.TrialMerge(f.Project, theirs.tip, mine.tip, mine.base)
+		if !known {
+			return x.ID, shared, false
+		}
+		if both := overlap(clashes, shared); len(both) > 0 {
+			return x.ID, both, true
 		}
 	}
-	return ""
+	return "", nil, false
 }
 
 // answered says whether a card has an answer the run has not acted on.
 func answered(d *Decision) bool { return d != nil && d.Answer != "" && !d.Used }
 
-// filesOf is the files a task changes, kept until its next step (advance)
-// so that a look at the line does not run git each time. Work left
-// uncommitted counts too, but not the files of a merge being fixed. Call
-// with f.mu held.
-func (f *Factory) filesOf(it *Item) []string {
-	if files, ok := f.clashFiles[it.ID]; ok {
-		return files
+// taskFiles is what filesOf keeps of a task: the files it changes; the
+// commits of its branch and base they were read at; and tip, the commit a
+// trial merge takes for its work.
+type taskFiles struct {
+	branch, base, tip string
+	files             []string
+}
+
+// filesOf is what a task changes, kept until its next step (advance) or a
+// new commit on its branch or base, so that a look at the line does not run
+// git each time. Work left uncommitted counts too, but not the files of a
+// merge being fixed: its last commit counts. Call with f.mu held.
+func (f *Factory) filesOf(it *Item) taskFiles {
+	at := taskFiles{}
+	if it.Branch != "" {
+		at.branch, _ = worktree.Head(f.Project, it.Branch)
+		at.base, _ = worktree.Head(f.Project, it.Run.Base)
 	}
-	files := f.branchFiles(it)
+	if kept, ok := f.clashFiles[it.ID]; ok && kept.branch == at.branch && kept.base == at.base {
+		return kept
+	}
+	at.tip, at.files = at.branch, f.branchFiles(it)
 	if it.Work != "" && it.Run.Conflict == nil {
-		if loose, err := worktree.Uncommitted(f.workOf(it)); err == nil {
-			files = append(files, loose...)
+		if loose, err := worktree.Uncommitted(f.workOf(it)); err == nil && len(loose) > 0 {
+			at.files = append(at.files, loose...)
+			at.tip, _ = worktree.WorkCommit(f.workOf(it)) // "": no trial
 		}
 	}
 	if f.clashFiles == nil {
-		f.clashFiles = map[string][]string{}
+		f.clashFiles = map[string]taskFiles{}
 	}
-	f.clashFiles[it.ID] = files
-	return files
+	f.clashFiles[it.ID] = at
+	return at
 }
 
 // holdBack keeps a task that waits for a clashed one from being merged on
@@ -134,12 +167,12 @@ func (f *Factory) holdBack(it *Item) {
 
 // clashWait starts the end of the words of a task that waits for a clashed
 // one.
-const clashWait = " merges first: it clashed and changes the same files."
+const clashWait = " merges first: it clashed"
 
 // waitsForMerge says whether a task's line says it waits for another's
 // merge.
 func waitsForMerge(summary string) bool {
-	return strings.HasPrefix(summary, "Waiting for the merge of") || strings.HasSuffix(summary, clashWait)
+	return strings.HasPrefix(summary, "Waiting for the merge of") || strings.Contains(summary, clashWait)
 }
 
 // allFiles is the files of every clash of this fix, the last one and those
