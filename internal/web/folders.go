@@ -25,6 +25,9 @@ type folderList struct {
 	Parent  string   `json:"parent,omitempty"` // "" at the top
 	Folders []string `json:"folders,omitempty"`
 	NoGit   bool     `json:"noGit,omitempty"` // a folder that is there, without git
+	// Send says this rig-roll knows "Send merged work to": a laptop's page
+	// asks a server before it makes a team there.
+	Send bool `json:"send,omitempty"`
 }
 
 // folders is a POST, so that the Origin check holds for it too.
@@ -39,6 +42,7 @@ func (s *Server) folders(w http.ResponseWriter, r *http.Request) {
 	}
 	out := folderList{State: "empty"}
 	if strings.TrimSpace(in.Git) != "" {
+		out.Send = true
 		if _, dir, err := s.Hub.CloneTarget(in.Git); err != nil {
 			out.State, out.Error = "bad", err.Error()
 		} else {

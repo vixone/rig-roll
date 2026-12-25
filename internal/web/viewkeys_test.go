@@ -24,7 +24,7 @@ let keydown; const document = { addEventListener: (_, f) => { keydown = f; } };
 ` + keys + `
 let made = 0, pushed = 0, hit = false;
 const S = { view: 'factory', fid: 'team', m: 'lead', open: {}, mode: 'tasks' };
-const members = () => [], sideRows = () => [], newConversation = () => { made++; };
+const boardKey = () => false, members = () => [], sideRows = () => [], newConversation = () => { made++; };
 let said = 0, focused = '';
 const focusSay = () => { said++; }, focusAfterDraw = (id) => { focused = id; };
 const render = () => {}, loadBoard = () => {}, anEnter = () => {}, syncAddress = (push) => { if (push) pushed++; };

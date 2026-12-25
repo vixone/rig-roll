@@ -66,8 +66,9 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
                               token (https) or a deploy key (ssh), read from a file, or
                               from stdin with -. rig-roll keeps it in its home folder.
                               Every member of every team on this computer can read this
-                              key. Use a key for this one repository only; read access
-                              is enough
+                              key. Use a key for this one repository only. Read access
+                              is enough to clone; sending merged work back (Settings,
+                              on the page) needs write access
   rig-roll import DIR --project DIR [--name NAME] [--without-hooks]
                               make a factory from a spec folder. rig-roll does not run
                               hooks, so a folder with hooks stops the import; with

@@ -126,20 +126,33 @@ Press *New factory* and describe the work. A builder agent proposes a team, or y
 - *Research*: finds something out on the web and reports it, such as the three best offers for a thing you want to buy. It needs no code and no git; an empty folder is enough. It needs web search, which the window offers to install.
 - *rig-roll's own team*: the team that develops rig-roll.
 
-**From a git address.** Instead of a project folder you can give an `https://…`, `ssh://…` or `git@host:owner/repository` address and, if you want, a branch: switch *New factory* to *Git address*, or run `rig-roll new --git ADDR --branch NAME`. rig-roll clones the repository into its projects folder (`~/rig-roll-projects`, in Docker `/projects`), into a folder named after the repository, and makes the team on that clone. It never clones over a folder that is there already, and a clone that fails leaves nothing behind. The team's work stays in the clone: rig-roll does not send it back to the address yet.
+**From a git address.** Instead of a project folder you can give an `https://…`, `ssh://…` or `git@host:owner/repository` address and, if you want, a branch: switch *New factory* to *Git address*, or run `rig-roll new --git ADDR --branch NAME`. rig-roll clones the repository into its projects folder (`~/rig-roll-projects`, in Docker `/projects`), into a folder named after the repository, and makes the team on that clone. It never clones over a folder that is there already, and a clone that fails leaves nothing behind. The team's work stays in the clone unless you turn on *Send merged work to*, below; the window has a field for it.
 
-A private repository needs an access token (https) or a deploy key without a passphrase (ssh). Give it in the window, or with `--token-file FILE` or `--key-file FILE` (`-` reads it from stdin). rig-roll keeps it in `~/.rig-roll/keys/`, readable by your user only, and deletes it when you remove the factory. **Every member of every team on this computer can read this key**, because members run as your user. Use a key for this one repository only; read access is enough.
+A private repository needs an access token (https) or a deploy key without a passphrase (ssh). Give it in the window, or with `--token-file FILE` or `--key-file FILE` (`-` reads it from stdin). rig-roll keeps it in `~/.rig-roll/keys/`, readable by your user only, and deletes it when you remove the factory. **Every member of every team on this computer can read this key**, because members run as your user. Use a key for this one repository only. Read access is enough to clone; sending merged work back needs write access.
 
 ### Where it works
 
 The team works in a git worktree of your project, and each task gets its own branch.
 
-- Nothing reaches your checkout until you say Yes on the merge card. Nothing is pushed.
+- Nothing reaches your checkout until you say Yes on the merge card. Nothing is pushed unless you turn on *Send merged work to*.
 - Once a branch is merged, rig-roll deletes it and its worktree. A branch that was never merged goes only when you say so on a card. *Settings, Tidy* shows what is left over, what is kept and why.
-- A member that tries to edit or write a file in your checkout is refused and sent to the same file in its worktree. So is a shell git command that would commit, reset, switch, stash or merge there.
+- A member that tries to edit or write a file in your checkout is refused and sent to the same file in its worktree. So is a shell git command that would commit, reset, switch, stash or merge there, and a `git push` from your checkout or a worktree.
 - If your checkout still changed while a member worked on it, the task and its merge card say what changed. rig-roll does not undo it.
 - A linked team's project folder is read only for the team that gets its work.
 - A project without git has no worktree. The team works in the folder itself.
+
+### Send merged work to
+
+For a project whose folder has a git address (`origin`), *Settings > How work runs > Send merged work to* names a branch at that address. It is off for every team until you name one, also a team made from a git address, whose window has the same field.
+
+- After each merge rig-roll itself sends your checkout's branch there, with your own commits on it. It never forces and deletes nothing. A merge into another local branch is not sent, and the task says so.
+- A merge made while the address could not be reached, or just before a restart, is sent later.
+- Before a new task starts, new commits on that branch come into your checkout when it can simply move forward. When it cannot, the checkout stays as it is, the task says why and it still starts.
+- When both sides have new commits, or the address refuses a push, a card says what happened. Yes merges their commits and sends (or tries again), No turns sending off, Other names another branch. Nothing is lost, and the team goes on working.
+- `main` or `master` is sent to only when you name it yourself. When the Lead asks to turn sending on or change it, it asks you on a card.
+- Sending needs write access. A new key can be given in the same place. Without a key of its own, the team uses your own git setup.
+
+What this does not stop: members are refused `git push` from your checkout and its worktrees, but they run as your user and can read the team's key. A script, another clone of the repository or the key used directly can still push. Give rig-roll a key for this one repository only, and protect at the server any branch that must not change.
 
 ### The merge card
 
@@ -193,10 +206,11 @@ A few things ask you first on a card, even in auto mode:
 - removing the whole team
 - links to other teams
 - Yes on a merge card
+- where merged work is sent
 - a skill from the internet
 - the list of what the Lead may do without asking
 
-Switch on any of them but the last two under *The Lead may do without asking* in *Settings > How work runs* to let the Lead do it without the card. Merges still go through the merge card, and nothing is pushed.
+Switch on any of them but the last three under *The Lead may do without asking* in *Settings > How work runs* to let the Lead do it without the card. Merges still go through the merge card.
 
 ### Extra tools
 

@@ -627,6 +627,16 @@ func (f *Factory) step(id string) (bool, error) {
 	}
 	switch r.Step {
 	case "start", "restart":
+		if r.Step == "start" && f.git && it.Branch == "" && f.st.Send != nil {
+			g := it.Gen
+			f.mu.Unlock()
+			f.takeIn(id)
+			f.mu.Lock()
+			if it.Run != r || stoppedByHand(it) || f.isClosed() || f.moved(it, g, "start of the task") {
+				f.mu.Unlock()
+				return false, nil
+			}
+		}
 		first := f.def.Blueprint.Root.Start
 		r.ShotAsked, r.ShotMissing = false, false
 		if r.Step == "start" && f.git {
@@ -1295,7 +1305,7 @@ func (f *Factory) step(id string) (bool, error) {
 				it.Merging = true // no move while the merge runs (rule e)
 				f.tellItem(it)
 				f.mu.Unlock()
-				err := worktree.Merge(f.Project, it.Branch)
+				into, err := f.mergeTask(it.ID, it.Branch)
 				f.mu.Lock()
 				it.Merging = false
 				var ce *worktree.ConflictError
@@ -1311,13 +1321,14 @@ func (f *Factory) step(id string) (bool, error) {
 					f.mu.Unlock()
 					return false, nil
 				}
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. %s", it.Branch, r.Base, f.sentWords(into)), At: now()})
 				it.Summary = "Merged into " + r.Base + "."
 				r.Skipped = nil
 				it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
 				f.finish(it, EndMerged)
 				f.dropWork(it)
 				f.saveItem(it)
+				f.kickSend()
 				f.mu.Unlock()
 				return false, nil
 			case "no":
