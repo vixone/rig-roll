@@ -89,7 +89,12 @@ func TestTheGoalViewFollowsItsPieces(t *testing.T) {
 	r.f.mu.Lock()
 	countAnew(r.f.items[first])
 	r.f.spentOn("builder-"+first, 0.5)
+	// A copy that has stopped since keeps its name.
+	gone := r.f.pieceWorker(&Item{ID: "T-99", Run: &Run{Members: map[string]string{"builder": "builder-9"}}})
 	r.f.mu.Unlock()
+	if gone != "Builder-9" {
+		t.Fatalf("a stopped copy is %q", gone)
+	}
 	if v = r.view(); v.Pieces[0].Cost != 2 {
 		t.Fatalf("after a retry: piece %v, goal %v", v.Pieces[0].Cost, v.Spent)
 	}

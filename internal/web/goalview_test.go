@@ -89,12 +89,15 @@ const byId = (v, id) => all(v, (n) => n.props.id === id);
 const buttons = (v) => all(v, (n) => n.tag === 'button' && n.props.class === 'gbtn small').map(text).join(',') || '-';
 
 const v = draw(item(), line());
-console.log(text(all(v, (n) => n.props.id === 'goal')[0].kids[0]) + ' | ' + text(all(v, (n) => n.props.id === 'goal')[0].kids[1]));
+console.log(text(all(v, (n) => n.props.id === 'goal')[0].kids[0]) + ' | ' + all(byId(v, 'goal')[0], (n) => n.tag === 'p').length);
 for (const li of all(v, (n) => n.tag === 'li' && n.props['data-piece'])) console.log(li.kids[0].tag + ': ' + li.kids[0].kids.filter(Boolean).map(text).join(' | '));
 console.log(all(v, (n) => n.props.class === 'waits').length + ' ' + byId(v, 'limit-why').length);
 all(v, (n) => n.props['data-piece'] === 'T-3')[0].kids[0].props.onclick();
 console.log(opened.join());
 console.log(text(byId(draw(item(), line({ goal: Object.assign({}, GOAL, { why: 'Resting until 14:00.' }) })), 'goal-why')[0]));
+// Its own line shows once every piece is in: check, review and merge. While
+// pieces are at work it only names them, and they are listed anyway.
+console.log(text(byId(draw(item(), line({ goal: Object.assign({}, GOAL, { done: 4 }) })), 'goal')[0].kids[1]));
 
 // Stop goal asks first; a stopped goal has Continue, not Reopen.
 console.log(buttons(v));
@@ -121,7 +124,7 @@ console.log(opened.join() + ' | ' + shown.join() + ' | ' + byId(p, 'goal').lengt
 const plain = draw(item({ run: { step: 'start', paused: 'stopped' } }), { id: 'T-1', needs: [{ id: 'T-3' }], limit: 'a limit' });
 console.log(all(plain, (n) => n.props.class === 'waits').length + ' ' + byId(plain, 'limit-why').length + ' ' + buttons(plain) + ' ' + byId(plain, 'goal').length);
 `
-	want := `1 of 4 done · $4.10 of $20 | Pieces are at work.
+	want := `1 of 4 done · $4.10 of $20 | 1
 button: T-2 | Parser <b>Done · Builder-1 · $1.50
 button: T-3 | PrinterWorking · Builder-2 · needs T-2 · $0.00
 button: T-4 | DocsIn trouble · $0.25
@@ -130,6 +133,7 @@ button: T-6 | GoneDropped · $0.00
 0 0
 T-3
 Resting until 14:00.
+Pieces are at work.
 Stop goal
 2 T-1 done
 Continue
@@ -150,4 +154,17 @@ func pieceStates(t *testing.T, src string) string {
 		t.Fatal("the page has no PIECE_STATES")
 	}
 	return m[1]
+}
+
+func TestAGoalOpensAtItsTopUnlessACardWaits(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "opensAtTop") + `
+const S = { fac: { items: [{ id: 'T-1', goal: {} }, { id: 'T-2' }] }, items: { 'T-1': {}, 'T-2': {}, 'T-3': { view: {} } } };
+console.log(['T-1', 'T-2', 'T-3'].map(opensAtTop).join());
+S.items['T-1'] = { decisions: [{ answer: 'Yes' }, {}] };
+console.log(opensAtTop('T-1'));
+`
+	if got, want := node(t, js), "true,false,true\nfalse"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
 }

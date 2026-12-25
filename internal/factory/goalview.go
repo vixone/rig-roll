@@ -137,6 +137,10 @@ func (f *Factory) pieceWorker(x *Item) string {
 	if m := f.copyNamed(name); m != nil {
 		return f.workerLabel(m)
 	}
+	// A copy that has stopped since is named as it was: Builder-8.
+	if r := f.role(st.Worker); name != "" && r != nil && len(r.copies) > 0 {
+		return r.copies[0].displayName() + strings.TrimPrefix(name, st.Worker)
+	}
 	return name
 }
 

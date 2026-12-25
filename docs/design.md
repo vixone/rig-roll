@@ -1521,13 +1521,15 @@ and the piece in the list. A goal under way is In progress, and waits on the
 owner when a card of its own or of a piece does.
 
 The goal's page shows, in place of "Waits for", one sentence on why it
-waits, stands or runs fewer workers (else the goal's line) and every piece:
+waits, stands or runs fewer workers (else, once the pieces are all in or the
+goal is stopped, the goal's line) and every piece:
 waiting, working, done, in trouble or dropped, with its worker, what it
 needs and its cost over every try. The sentence is the question of the
 goal's card, else of a piece's, else the line of its limit. Dropped pieces
 count in neither figure. A piece that is a task opens on a click and names
 its goal under "Part of". The goal's buttons are "Stop goal" while it is
-under way and "Continue" once it is stopped.
+under way and "Continue" once it is stopped. A goal with no card to answer
+opens at its top, not at its latest block as other tasks do.
 
 ### 5.2 Items
 

@@ -3765,12 +3765,14 @@ function workBox(it) {
 // goalLine is how far it is and what it cost: "3 of 20 done · $4.10 of $20".
 function goalLine(g) { return g.done + ' of ' + g.total + ' done · ' + money(g.spent) + ' of ' + money(g.cap).replace('.00', ''); }
 const PIECE_STATES = { waiting: ['Waiting', 'next'], working: ['Working', 'going'], done: ['Done', 'done'], trouble: ['In trouble', 'wait'], dropped: ['Dropped', 'ended'] };
-// goalBox is a goal's page: how far it is, why it stands or goes slowly (else
-// its own last line) and every piece. A piece that is a task opens on a click.
+// goalBox is a goal's page: how far it is, why it stands or goes slowly and
+// every piece. Its own last line shows once the pieces are all in or it is
+// stopped; before that it only names the pieces. A piece that is a task opens
+// on a click.
 function goalBox(g, summary) {
   return h('section', { class: 'goal', id: 'goal', 'aria-label': 'Pieces of the goal' },
     h('p', { style: 'font-weight: 600' }, goalLine(g)),
-    g.why ? h('p', { id: 'goal-why', class: 'bad' }, linkify(g.why)) : summary ? h('p', { style: 'color: var(--soft)' }, linkify(summary)) : null,
+    g.why ? h('p', { id: 'goal-why', class: 'bad' }, linkify(g.why)) : summary && (g.stopped || g.done === g.total) ? h('p', { style: 'color: var(--soft)' }, linkify(summary)) : null,
     h('ul', null, g.pieces.map((p) => {
       const [word, mark] = PIECE_STATES[p.state] || PIECE_STATES.waiting;
       const facts = [p.worker, (p.needs || []).length ? 'needs ' + p.needs.join(', ') : '', p.id ? money(p.cost) : ''].filter(Boolean);
@@ -3778,6 +3780,12 @@ function goalBox(g, summary) {
         h('span', { class: 'facts' }, h('span', { class: p.state === 'trouble' ? 'bad' : null }, word), facts.map((f) => ' · ' + f)))];
       return h('li', { 'data-piece': p.id || p.key }, p.id ? h('button', { type: 'button', onclick: () => openItem(lead(), p.id) }, inside) : h('div', null, inside));
     })));
+}
+// opensAtTop says whether an item opens at its top: a goal with no card to
+// answer does, so that its pieces show.
+function opensAtTop(id) {
+  const it = S.items[id], line = ((S.fac && S.fac.items) || []).find((x) => x.id === id);
+  return !!((line && line.goal) || it.view) && !(it.decisions || []).some((d) => !d.answer && !d.withdrawn);
 }
 // cardWords are the words of a card's three answers. A merge says what each
 // does: Yes merges, No ends the task and keeps its branch, Other sends the
@@ -3899,8 +3907,9 @@ function centrePane(mem, lk) {
   };
   return pane(h('div', { id: 'centre-scroll', style: 'flex: 1; min-height: 0; overflow: auto' },
     h('article', { class: 'col', 'aria-labelledby': editing ? null : 'item-title' },
-      h('div', { style: 'display: flex; align-items: flex-start; gap: 16px' },
-        h('div', { style: 'flex: 1; min-width: 0' }, editing ? editForm() : h('h1', { id: 'item-title', style: 'margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.28; overflow-wrap: anywhere; text-wrap: pretty' }, it.title)),
+      // A goal's "Stop goal" goes under its title where the two have no room side by side.
+      h('div', { style: 'display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px' },
+        h('div', { style: 'flex: ' + (goal ? '1 1 200px' : '1') + '; min-width: 0' }, editing ? editForm() : h('h1', { id: 'item-title', style: 'margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.28; overflow-wrap: anywhere; text-wrap: pretty' }, it.title)),
         editing ? null : h('div', { style: 'position: relative; flex: none; display: flex; gap: 6px' },
           acts.now.map((a) => h('button', { class: 'gbtn small', id: a.id || null, type: 'button', title: a.title, onclick: a.act }, a.label)),
           isConv ? h('button', { class: 'ibtn', id: 'on-board', type: 'button', 'aria-label': 'Show ' + it.id + ' on the Board', title: 'Show on the Board', onclick: () => { const g = items.find((x) => x.id === it.partOf); showOnBoard(g ? { id: g.id, title: g.title, lane: g.goal && g.goal.lane } : it); } }, icon(I.board, 15, { sw: '1.8' })) : null,
@@ -7186,7 +7195,7 @@ function draw() {
   const ce = document.getElementById('centre-scroll');
   const shownId = curOpenId();
   if (ce && shownId && S.items[shownId] && (S.toBottom || centreStick || S.centreShown !== shownId)) {
-    ce.scrollTop = ce.scrollHeight;
+    ce.scrollTop = !S.toBottom && S.centreShown !== shownId && opensAtTop(shownId) ? 0 : ce.scrollHeight;
     S.toBottom = false;
   }
   // When the middle pane is not on screen (another view), forget it, so it opens at the bottom again.
