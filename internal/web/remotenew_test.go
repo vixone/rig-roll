@@ -127,6 +127,9 @@ func TestATeamIsMadeOnAServerAndRemovedThere(t *testing.T) {
 	if code, out := call("POST", "/api/s/lab/folders", map[string]any{"path": folder}); code != 200 || out["state"] != "exists" {
 		t.Fatal("folders", code, out)
 	}
+	if code, out := call("POST", "/api/s/lab/factories/preview", map[string]string{"template": "starter", "project": folder}); code != 200 || out["seats"] == nil {
+		t.Fatal("preview", code, out)
+	}
 	code, out := call("POST", "/api/s/lab/factories", map[string]string{"name": "Folder", "project": folder, "template": "starter"})
 	if code != 200 || !slices.Contains(theirs(), "folder") {
 		t.Fatal("folder", code, out, theirs())
@@ -346,12 +349,12 @@ const tick = () => new Promise((r) => setImmediate(r));
 }
 
 func TestThePageSendsEveryNewFactoryCallToTheChosenServer(t *testing.T) {
-	js := nfJS(t, "nfPath", "nfError", "gitKind", "nfGit", "nfForgetGit", "nfClear", "nfCheck", "nfBrowse", "nfLoadSetup", "launch", "nfDialog", "bdSend", "bdPoll", "bdConfirm") + `
+	js := nfJS(t, "nfPath", "nfError", "gitKind", "nfGit", "nfForgetGit", "nfClear", "nfCheck", "nfBrowse", "nfLoadSetup", "nfProvider", "seatPreview", "launch", "nfDialog", "bdSend", "bdPoll", "bdConfirm") + `
 (async () => {
   Object.assign(S.nf, { where: 'lab', whereName: 'Lab', folder: '/srv/p' });
-  answer = (method, path) => path.endsWith('/folders') ? { state: 'exists' } : path.endsWith('/factories') ? { id: 'n' }
+  answer = (method, path) => path.endsWith('/preview') ? { provider: 'anthropic' } : path.endsWith('/folders') ? { state: 'exists' } : path.endsWith('/factories') ? { id: 'n' }
     : path.endsWith('/confirm') ? { result: 'c' } : path.endsWith('/builder/chats') ? { id: '1', messages: [] } : { id: '1', messages: [] };
-  nfCheck(); await nfBrowse(''); await nfLoadSetup(); await launch();
+  nfCheck(); await nfBrowse(''); await nfLoadSetup(); seatPreview({ template: 'starter' }); await tick(); await launch();
   S.nf.folder = '/srv/p'; S.bd = nfDialog('a team'); await bdSend(); await tick(); S.bd.name = 'C'; await bdConfirm();
   console.log(JSON.stringify({ calls, opened }));
 })();
@@ -360,7 +363,7 @@ func TestThePageSendsEveryNewFactoryCallToTheChosenServer(t *testing.T) {
 	if err := json.Unmarshal([]byte(node(t, js)), &out); err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Calls) != 8 {
+	if len(out.Calls) != 9 {
 		t.Error(out.Calls)
 	}
 	for _, c := range out.Calls {
@@ -381,11 +384,11 @@ func TestThePageForgetsWhatWasTypedWhenWhereChanges(t *testing.T) {
   const out = [];
   const servers = S.hub.servers;
   S.hub.servers = []; out.push(nfWhereRow()); S.hub.servers = servers;
-  Object.assign(S.nf, { from: 'git', folder: 'f', git: 'g', branch: 'b', token: 't', key: 'k', specDir: 's', tpl: 'mine', check: {}, browse: {}, error: 'e' });
+  Object.assign(S.nf, { from: 'git', folder: 'f', git: 'g', branch: 'b', token: 't', key: 'k', specDir: 's', tpl: 'mine', check: {}, browse: {}, error: 'e', provider: 'openai', seats: { provider: 'openai' }, seatsKey: 'k' });
   S.bd = nfDialog('typed'); S.bd.chat = { id: '1' };
   nfWhere('lab'); await tick();
   const n = S.nf;
-  out.push([n.whereName, n.from, n.folder, n.git, n.branch, n.token, n.key, n.specDir, n.tpl, n.check, n.browse, n.error].join(','), S.bd.chat, S.bd.draft, S.bd.where, calls.slice());
+  out.push([n.whereName, n.from, n.folder, n.git, n.branch, n.token, n.key, n.specDir, n.tpl, n.check, n.browse, n.error, n.provider, n.seats, n.seatsKey].join(','), S.bd.chat, S.bd.draft, S.bd.where, calls.slice());
   // While a team is being made the choice stays.
   n.busy = true; nfWhere(''); out.push(n.where); n.busy = false;
   // A server that is gone is not swapped for this computer.
@@ -397,7 +400,7 @@ func TestThePageForgetsWhatWasTypedWhenWhereChanges(t *testing.T) {
   console.log(JSON.stringify(out));
 })();
 `
-	want := `[null,"Lab,git,,,,,,,starter,,,",null,"typed","lab",["GET /api/s/lab/setup"],"lab","lab",0,true,` +
+	want := `[null,"Lab,git,,,,,,,starter,,,,,,",null,"typed","lab",["GET /api/s/lab/setup"],"lab","lab",0,true,` +
 		`"Lab runs an older rig-roll that cannot start a team from a git address. Update rig-roll on Lab, or use a project folder there.",` +
 		`"On Lab: No room.","Lab cannot be reached.","No room."]`
 	if got := node(t, js); got != want {

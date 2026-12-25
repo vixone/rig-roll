@@ -602,8 +602,10 @@ func relayed(method, path string) bool {
 		return len(parts) >= 2
 	case "setup":
 		return method == http.MethodGet && len(parts) == 1
-	case "folders", "factories":
+	case "folders":
 		return method == http.MethodPost && len(parts) == 1
+	case "factories":
+		return method == http.MethodPost && (len(parts) == 1 || len(parts) == 2 && parts[1] == "preview")
 	case "builder":
 		// The chat, never the builder's own tools.
 		switch {
@@ -729,8 +731,8 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// What a change did shows at once, not at the server's next word.
-		// Asking about a folder, at each key typed, changes nothing.
-		if r.Method != http.MethodGet && path != "folders" && resp.StatusCode < 300 {
+		// Asking about a folder or a team's models changes nothing.
+		if r.Method != http.MethodGet && path != "folders" && path != "factories/preview" && resp.StatusCode < 300 {
 			s.fetch(ctx, rm)
 		}
 	}
