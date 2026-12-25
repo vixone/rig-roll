@@ -213,6 +213,9 @@ rig-roll list               factories and their state
 rig-roll remove ID [--delete-files]
                             stop and forget a factory; its files stay, or with
                             --delete-files its .rig-roll folder goes too
+rig-roll server setup [user@]host [--port N] [--key-file FILE] [--name NAME]
+rig-roll server update NAME | server remove NAME
+                            rig-roll on a server of the owner's (4.12)
 rig-roll version            what this program was built from
 ```
 
@@ -231,8 +234,8 @@ server is running, `new`, `import`, `list` and `remove` go through it, so
 the registry has one writer. `stop` stops at once; unlike a rebuild (8.1) it
 does not wait for running work.
 
-In a member's shell, `stop`, `key`, `new`, `import`, `remove`, `restore`, `release`
-and `save --move` refuse the server that
+In a member's shell, `stop`, `key`, `new`, `import`, `remove`, `restore`, `release`,
+`server` and `save --move` refuse the server that
 runs that member, also when it does not answer: its `RIGROLL_URL` is the address
 in `server.json`. A test server with its own `RIGROLL_HOME` is not refused. This
 stops mistakes, not a member that wants to get round it.
@@ -1270,6 +1273,40 @@ no message is delivered, a link gives it no work and the page changes nothing
 `save --move` holds the old team. No lock reaches from one computer to another:
 that only one copy is released is the owner's to see to. Its schedules come
 back switched off (8.4), also with `--go`.
+
+### 4.12 rig-roll on a rented server (T-213, beta)
+
+Beta: it has been tried on a simulated server in Docker (`scripts/simserver`),
+not yet on a rented one.
+
+`rig-roll server setup` runs on the owner's computer and needs only SSH and root,
+or `sudo` without a password, on an Ubuntu or Debian server (x86-64 or ARM). No
+provider's API is used. It checks the server with a script that only reads, says
+what it will install, asks once, then runs named steps over `ssh`
+(`internal/serversetup`). Every step can be run again, so a failed setup is run
+again. `update` runs the same steps with the rig-roll built now; `remove` names
+the teams, offers to save each to this computer (4.11) and deletes only on a yes.
+Last, `setup` saves the server in the hub's list (6.1).
+
+**Directly, not in Docker.** rig-roll is a systemd service of a user `rigroll`
+that has no `sudo`. The server is rented for it alone, so a container would
+isolate nothing that matters, and it would put a second layer between the owner
+and `apt`, `ssh`, a project's tools and the sign-in. systemd starts it at boot
+and after a crash (`Restart=always`, with `RIGROLL_SUPERVISED`), and tasks go on
+as after any restart. `KillMode=mixed` leaves rig-roll to stop its members, and
+`OOMPolicy=continue` keeps it when a member's command runs out of memory.
+
+**Where things are.** `/opt/rig-roll` (rig-roll, Node, Go, Pi, playwright-cli,
+Chromium; written by root only), `/home/rigroll` (rig-roll's home, projects,
+what members install), and `rig-roll` and `pi` in `/usr/local/bin`, which switch
+to `rigroll`. The versions of Pi and playwright-cli are the Dockerfile's. The
+rig-roll binary is cross-built on the owner's computer from its source, because
+the server cannot clone a private repository.
+
+**No key.** rig-roll listens on `127.0.0.1:4600` only and the laptop reaches it
+through SSH (6.1), so SSH's own sign-in is the key. The setup opens no port and
+changes neither sshd nor the firewall. A project's merged work stays in its
+folder on the server: rig-roll does not push.
 
 ## 5. The run engine (slice 1)
 
