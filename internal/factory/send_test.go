@@ -487,3 +487,42 @@ func TestNoOriginOrNoKeyKeepsTheWorkAsNotSent(t *testing.T) {
 		t.Errorf("work is at %q, want %s", got, head)
 	}
 }
+
+func TestEachAnswerToARefusedPush(t *testing.T) {
+	refused := func(t *testing.T) (s *sendTeam, hook, head, id string) {
+		s = sending(t, false, live)
+		hook = filepath.Join(s.bare, "hooks", "update")
+		os.MkdirAll(filepath.Dir(hook), 0o755)
+		os.WriteFile(hook, []byte("#!/bin/sh\n[ \"$1\" != refs/heads/work ]\n"), 0o755)
+		s.on(t, "work")
+		head = s.merge(t)
+		return s, hook, head, s.openCard(t, "refused").ID
+	}
+	answer := func(t *testing.T, s *sendTeam, id, verdict, text string) {
+		t.Helper()
+		if err := s.f.Answer(id, verdict, text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Run("yes tries again", func(t *testing.T) {
+		s, hook, head, id := refused(t)
+		os.Remove(hook)
+		answer(t, s, id, "yes", "")
+		s.has(t, "work", head)
+	})
+	t.Run("no turns it off", func(t *testing.T) {
+		s, _, head, id := refused(t)
+		answer(t, s, id, "no", "")
+		if s.f.sendSetting() != nil || s.at(t, "work") != "" || git(t, s.dir, "rev-parse", "HEAD") != head {
+			t.Error("no did not just turn it off")
+		}
+	})
+	t.Run("other names a branch", func(t *testing.T) {
+		s, _, head, id := refused(t)
+		answer(t, s, id, "other", "team")
+		s.has(t, "team", head)
+		if d, _ := s.card(); d != nil || s.at(t, "work") != "" {
+			t.Errorf("card %v, work %q", d, s.at(t, "work"))
+		}
+	})
+}
