@@ -263,7 +263,7 @@ func (f *Factory) StopBy(name, who string) error {
 // handover note takes a turn of the member's own, so it runs on its own and
 // the Lead is told if it fails.
 func (f *Factory) FreshStartBy(name, why string) error {
-	m := f.Member(name)
+	m := f.ChatMember(name)
 	if m == nil {
 		return fmt.Errorf("This factory has no member called %q.", name)
 	}

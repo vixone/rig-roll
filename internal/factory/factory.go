@@ -214,6 +214,9 @@ type MemberState struct {
 	Line string `json:"line,omitempty"`
 	Pick int    `json:"pick,omitempty"`
 
+	// ChatCopy is the number of the copy last on the role's own chat; 0 is 1.
+	ChatCopy int `json:"chatCopy,omitempty"`
+
 	Thinking string   `json:"thinking,omitempty"`
 	ToolsOff []string `json:"toolsOff,omitempty"`
 	// SessionID, Handover, Fresh and Work are from older state.json files,
