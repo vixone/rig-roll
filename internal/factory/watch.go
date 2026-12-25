@@ -208,7 +208,9 @@ func (f *Factory) fixStep(it *Item) (over bool) {
 	}
 	switch {
 	case it.Lane == LaneMerging:
-		f.advance(it, "merge", r.Stage)
+		if r.Step != "goalsync" {
+			f.advance(it, "merge", r.Stage)
+		}
 	case it.Lane == LaneLead && (r.Stage == "" || f.stageOf(r.Stage) != nil):
 		f.advance(it, "route", r.Stage)
 	case it.Lane == LaneLead:

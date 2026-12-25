@@ -87,7 +87,7 @@ func (f *Factory) watchMerging() {
 	}
 	var ids []string
 	for id, it := range f.items {
-		if it.Kind == "conversation" && it.Run != nil && it.Lane == LaneMerging && it.State != "done" {
+		if it.Kind == "conversation" && it.Run != nil && it.Lane == LaneMerging && it.State != "done" && f.goalOf(it) == nil {
 			ids = append(ids, id)
 		}
 	}

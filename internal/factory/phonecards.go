@@ -76,6 +76,8 @@ func (f *Factory) cardKind(d *Decision) string {
 		return "Team talk paused"
 	case "plan":
 		return "Plan"
+	case "goal":
+		return "Goal's end"
 	case "spend":
 		return "Spend limit"
 	case "link":

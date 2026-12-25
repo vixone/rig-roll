@@ -776,6 +776,11 @@ order).
   the branch that team sent (section 8.3). The owner's checkout is never switched or
   changed. This replaces the one shared `.rig-roll/work` that switched
   branches from task to task.
+- A goal (5.1) gets its branch, `rig-roll/goal-<item-id>`, and worktree at
+  the owner's Yes on its plan. Its pieces start from that branch, and a
+  finished piece is merged into the goal's worktree, not into the owner's
+  checkout (8.7). The goal keeps the worktree until it ends, also when it
+  is stopped.
 - The task records its folder in `items/<id>.json` (`work`). Members, the
   composed prompt and stage brief, the check (it commits what the team left
   uncommitted in that folder), `diff.patch`, the merge card and the conflict
@@ -1395,26 +1400,37 @@ its work goes back as one branch. A goal's piece cannot be handed over.
    owner answers it, in auto mode too. No starts nothing and stops the goal
    (Reopen plans again). Other goes to the Lead, whose new split replaces
    the old one.
-3. On Yes each piece becomes a task of its own, and the goal waits in
-   Blocked. A piece takes "how to tell it is done" as its criterion and goes
-   straight to the implement stage, with no Lead turn; it is then reviewed
-   and merged like any task, and a piece that needs it starts after that
-   merge. At most the card's number of a goal's pieces have a member at
-   once; the team's own limits can make it fewer.
-4. When every piece is merged the goal is done, with a report of rig-roll's
-   own and no Lead turn. A goal has no branch and is never moved by hand
-   into a stage or into Merging.
-5. Stop on the goal (also moving it to Stopped or Done) stops every
+3. On Yes rig-roll makes the goal's branch (4.6), each piece becomes a
+   task of its own, and the goal waits in Blocked. A piece takes "how to
+   tell it is done" as its criterion and goes straight to the implement
+   stage, from the goal's branch. It has no Lead turn, size turn, Analyst,
+   gate, review, report or merge card. At most the card's number of a
+   goal's pieces have a member at once; the team's own limits can make it
+   fewer.
+4. A finished piece goes onto the goal's branch after a check that passed,
+   and ends "On the goal's branch". A piece that needs it starts then; a
+   task outside the goal that needs it waits for the goal's merge. A piece
+   has no result, phone news, send or merged count of its own: the goal
+   has them once. How pieces merge and how the goal ends is in 8.7.
+5. When every piece is on the branch, rig-roll brings the owner's branch
+   into it and runs the full check, the Reviewer reads the goal's changes
+   once, the Lead judges once and writes the report, and one merge card
+   asks the owner. A goal is never moved by hand into a stage or into
+   Merging. A team that is not a git project has no goal branch: its pieces
+   go the road of other tasks, and the goal ends when all are done, with a
+   report of rig-roll's own.
+6. Stop on the goal (also moving it to Stopped or Done) stops every
    unfinished piece: its turn ends, its branch stays, and nothing more
    starts, also after a restart. Continue (the page's Reopen button) goes on
    with the stopped pieces; a finished piece is not built again and a closed
-   one stays closed.
+   one stays closed. Stop, Continue and a restart during the goal's end go
+   on at the step that was cut off.
 
-Later steps add: a branch for the goal and its merge (3), shared checks (4),
-what happens when a piece fails (5; until then a stopped or closed piece
-leaves the goal waiting, and the Lead is told), holding the goal to its cap
-(6; now the cap is only saved) and the goal's own view on the page (7). No
-template asks for goals before step 8.
+Later steps add: shared checks (4), what happens when a piece's worker
+fails or runs too long (5; until then a stopped or closed piece leaves the
+goal waiting, and the Lead is told), holding the goal to its cap (6; now
+the cap is only saved) and the goal's own view on the page (7). No template
+asks for goals before step 8.
 
 ### 5.2 Items
 
@@ -2701,6 +2717,40 @@ deleted by hand; two tasks in turn get their own folders; the check and
 `diff.patch` work from the task's worktree; a conflict fix runs in the
 task's folder; a task without `work` loads and continues in `.rig-roll/work`;
 the worktree is gone after the merge and the branch remains.
+
+**A goal's branch and its end (T-261).** The code is `goalbranch.go` and
+`goalend.go`.
+
+- A piece's merge step: rig-roll builds a candidate of the goal's branch and
+  the piece, runs the check on it, then merges the piece into the goal's
+  worktree. Pieces go one at a time, each with its own check. A clash sends
+  the piece back to its worker to take in the goal's branch. A failed check
+  sends it back once with the output; the second time it stops and the Lead
+  is told (Continue allows one more round). A piece with no commits ends as
+  nothing built. With no check command there is no check.
+- The goal's end: the step `goalsync` merges the owner's branch into the
+  goal's and runs the full check. Then the review stage reads the goal's
+  changes, the Lead judges and reports, and the merge card is raised.
+- A clash or a failed check files a fix piece without a turn of the Lead,
+  with the clashing files or the check's output. The one for a clash starts
+  with the merge of the owner's branch under way for its Builder. A fix
+  piece has no check of its own: the goal's end checks it. After two fix
+  pieces that did not help, the Lead has one turn to file pieces with
+  `goal_split`. If that does not help either, a card of kind `goal` asks
+  the owner: Yes goes on to the merge card as it is, No stops the goal and
+  keeps its branch, Other becomes one more piece. Only the owner answers it.
+  Git cannot merge a clash, so then Yes is one more fix piece instead.
+- A failed end clears the earlier report and marks: a merge card after it
+  says that the review and the report were skipped.
+- What the review finds becomes new pieces, filed with `goal_split` in the
+  Lead's report turn, for two rounds at most; then the same card asks, after
+  the Lead's report.
+- Other on the merge card ("Send back") becomes one more piece with those
+  words, and the goal ends again. The Lead reads them when it judges.
+- A Yes on the merge card, when the owner's branch moved after the check,
+  first brings it in and checks again. When that is not clean, the card is
+  withdrawn and the end starts again. Auto mode still never merges into
+  `main`.
 
 ### 8.8 The Lead can do what the owner can (T-56)
 

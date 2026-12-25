@@ -226,7 +226,7 @@ func (f *Factory) mergeGroup(it *Item) []*Item {
 			continue
 		}
 		if !seen || !f.inLine(x) ||
-			x.Branch == "" || x.Run.Base != it.Run.Base || x.Run.Conflict != nil || x.Merging || f.shared(x) || f.clashAhead(x) != "" {
+			x.Branch == "" || x.Goal != nil || x.Run.Base != it.Run.Base || x.Run.Conflict != nil || x.Merging || f.shared(x) || f.clashAhead(x) != "" {
 			continue
 		}
 		if d := lastKind(x, "merge"); d != nil && !d.Used && !d.Withdrawn {
@@ -248,7 +248,7 @@ func (f *Factory) mergeGroup(it *Item) []*Item {
 // while the check runs.
 func (f *Factory) checkTogether(it *Item) (ran, goOn bool) {
 	command := f.st.Config.Check
-	if !f.git || command == "" || f.solo(it) {
+	if !f.git || command == "" || it.Goal != nil || f.solo(it) {
 		return false, false
 	}
 	group := f.mergeGroup(it)

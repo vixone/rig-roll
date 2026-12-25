@@ -1692,6 +1692,8 @@ func runWord(r *Run) string {
 		return "report"
 	case "goal":
 		return "pieces"
+	case "goalsync":
+		return "last check"
 	case "work", "gates":
 		return "work"
 	}

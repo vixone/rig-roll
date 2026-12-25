@@ -37,7 +37,7 @@ func (r *Run) clashed() {
 
 // holdsOthers says whether the task holds others back now. Call with f.mu held.
 func (f *Factory) holdsOthers(it *Item) bool {
-	if it.Run == nil || it.Run.ClashedAt == "" || !openTask(it) || parked(it.Lane) || it.Lane == LaneOwner || it.ownerPending() != nil {
+	if it.Run == nil || f.goalOf(it) != nil || it.Run.ClashedAt == "" || !openTask(it) || parked(it.Lane) || it.Lane == LaneOwner || it.ownerPending() != nil {
 		return false
 	}
 	if _, who := askWait(it); who == "you" {
