@@ -396,3 +396,27 @@ func TestNoCheckOrMergeStartsWhileARestartWaits(t *testing.T) {
 	wait(t, "the merge", merged)
 	stuck.gate.Open()
 }
+
+// While it waits the page names what it waits for and offers Restart now
+// and Cancel, in place of Build and restart.
+func TestThePageNamesWhatARestartWaitsFor(t *testing.T) {
+	src := pageScript(t)
+	js := treeJS + fn(t, src, "appButton") + fn(t, src, "appPanel") + fn(t, src, "rebuildWaits") + `
+function render() {} function loadApp() {} function rebuild() {} function cancelRebuild() {} function restartNow() {}
+function imageButton() {} function howtoButton() {} function rebuildStep() { return 'Waiting…'; } function stepSecs() { return 0; }
+function rebuildSteps() { return null; } function workingCount() { return 0; } function short(x) { return x || ''; }
+const S = { appOpen: true };
+S.app = { state: 'waiting', newer: 0, running: {}, waits: 'The new build is ready.', waitingOn: ['Other: Builder-1 runs go test ./...', 'Other: the check of T-1'] };
+const n = appButton();
+console.log([text(n.kids[0]), text(all(n, (x) => x.props.id === 'app-holds')[0]), all(n, (x) => x.props && x.props.id).map((x) => x.props.id).join(',')].join('\n'));
+`
+	got := node(t, js)
+	for _, want := range []string{"Restart waits for 2", "The new build is ready.", "Builder-1 runs go test ./...", "the check of T-1", "app-cancel,app-now"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("lacks %q in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "app-rebuild") {
+		t.Errorf("Build and restart still shows: %s", got)
+	}
+}

@@ -6777,7 +6777,7 @@ function appButton() {
   if (!a) return null;
   if (a.container && !a.source) return imageButton();
   if (a.readyMade && !a.source) return howtoButton(a);
-  const busy = appBusy(a);
+  const busy = a.state === 'building' || a.state === 'waiting' || a.state === 'restarting';
   const fresh = a.newer > 0 || a.dirty;
   const label = a.state === 'waiting' ? rebuildWaits(a) : busy ? rebuildStep(a, stepSecs(a.step || a.state)) : a.state === 'failed' ? 'Build failed' : a.pending ? rebuildWaits(a) : a.newer > 0 ? 'Update · ' + a.newer + ' new' : 'Rebuild';
   const col = a.state === 'failed' ? 'var(--bad)' : fresh || busy || a.pending ? 'var(--you)' : '';
