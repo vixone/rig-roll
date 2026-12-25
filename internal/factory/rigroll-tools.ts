@@ -485,7 +485,7 @@ export default function (pi: any) {
 	group(
 		"team_schedule",
 		"Schedules",
-		"Lead only. The tasks the team opens by itself, when the owner asks (\"do this every morning\"). list; add (text, kind, and its time: at for daily and weekdays, every for every, pause for always, cron for cron); change (id and what changes); switch (id, enabled); remove (id); run (id) opens its task now. Times are in the owner's time zone; give zone only when the owner names one. \"always\" starts the next task a pause after the last ended and needs a daily spend limit. No card is raised: do it on the owner's word.",
+		"Lead only. The tasks the team opens by itself, when the owner asks (\"do this every morning\"). list; add (text, kind, and its time: at for daily and weekdays, every for every, pause for always, cron for cron); change (id and what changes); switch (id, enabled or send); send true is \"Send me the result\": each task's whole result goes to the owner's phone, when he asks for that and has one paired; remove (id); run (id) opens its task now. Times are in the owner's time zone; give zone only when the owner names one. \"always\" starts the next task a pause after the last ended and needs a daily spend limit. No card is raised: do it on the owner's word.",
 		["list", "add", "change", "switch", "remove", "run"],
 		{
 			id: opt("change, switch, remove, run: the schedule, e.g. SC-1"),
@@ -497,6 +497,7 @@ export default function (pi: any) {
 			cron: opt("cron: five fields, @daily or @every 90m"),
 			zone: opt("A time zone such as Europe/Berlin"),
 			enabled: bool("switch: on or off"),
+			send: bool("add, change, switch: send each result to the owner's phone"),
 		},
 	);
 

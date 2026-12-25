@@ -119,7 +119,7 @@ type actArgs struct {
 	// team_schedule (schedules.go).
 	Kind, At, Cron, Zone string
 	Every, Pause         *int
-	Enabled              *bool
+	Enabled, Send        *bool
 }
 
 // actCtx is one call of an action.
@@ -745,6 +745,7 @@ func init() {
 		{Name: "page.chat_code", Route: "POST /api/chat/code", Why: "Pairing a phone gives it the owner's voice to every Lead; only the owner does it."},
 		{Name: "page.chat_unpair", Route: "DELETE /api/chat/pair", Why: "The owner's bot and phone are his own, for every team."},
 		{Name: "page.chat_cards", Route: "PUT /api/chat/cards", Why: "Whether cards reach the owner's phone is his own choice, for every team."},
+		{Name: "page.chat_reports", Route: "PUT /api/chat/reports", Why: "Which reports reach the owner's phone is his own choice, for every team."},
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer or a git address with its key, which the owner gives on the hub; it is not a change to this team."},
 		{Name: "page.new_team_preview", Route: "POST /api/factories/preview", Why: "It shows the owner which model each member of a team about to be made would get, and changes nothing."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},

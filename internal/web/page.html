@@ -52,7 +52,7 @@ html,body{margin:0;background:var(--bg);height:100%}
 a{color:var(--accent)}a:hover{color:var(--accent2)}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
-input[type=checkbox]{accent-color:var(--accent)}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 button:disabled{cursor:default;opacity:.55}
 .hv{transition:background-color .15s ease,border-color .15s ease}
 .hv:hover{background-color:var(--hover) !important}
@@ -2755,6 +2755,7 @@ function viewPhone() {
         : p.team ? 'What you write to the bot goes to the Lead of ' + p.team + ', and its answer comes back.'
           : 'No team is chosen. Send /team to the bot to choose one.'),
       p.teams > 1 ? para('Send /team to the bot to see your teams and switch between them.', 'var(--mute)') : null,
+      para('Send /status to see how your teams stand, or /task and what to do to add a task.', 'var(--mute)'),
       h('div', null, btn('phone-unpair', 'Unpair this phone', () => phoneDo('DELETE', 'pair')))];
   }
   return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; box-sizing: border-box; background: var(--veil); overflow: auto' },
@@ -2769,10 +2770,22 @@ function viewPhone() {
         h('span', { style: 'display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.5' },
           h('span', { style: 'font-weight: 500' }, 'Send cards that wait on you'),
           h('span', { style: 'color: var(--mute)' }, 'Each comes with Yes and No; reply to it to answer in your own words.'))) : null,
+      p.set ? phoneReports(p, busy) : null,
       S.phoneErr ? h('p', { id: 'phone-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--bad); overflow-wrap: anywhere' }, S.phoneErr) : null,
       h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
         p.set ? btn('phone-remove', 'Remove the bot', () => phoneDo('DELETE', 'token'), 'bad') : null,
         h('button', { class: 'gbtn', id: 'phone-close', onclick: closePhone }, 'Close'))));
+}
+
+// phoneReports chooses whose ends are sent to the phone.
+function phoneReports(p, busy) {
+  const pick = (v, text) => h('label', { style: 'display: flex; gap: 10px; align-items: flex-start; cursor: pointer' },
+    h('input', { type: 'radio', name: 'phone-reports', id: 'phone-reports-' + v, value: v, checked: p.reports === v, disabled: busy, onchange: () => phoneDo('PUT', 'reports', { which: v }), style: 'flex: 0 0 auto; margin: 3px 0 0' }),
+    h('span', { style: 'min-width: 0' }, text));
+  return h('fieldset', { id: 'phone-reports', style: 'margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5' },
+    h('legend', { style: 'padding: 0; margin: 0 0 6px; font-weight: 500' }, 'Send a short report when a task ends'),
+    pick('phone', 'Tasks you added from the phone'), pick('all', 'All tasks, of every team'), pick('none', 'None'),
+    h('span', { style: 'color: var(--mute)' }, 'A schedule with “Send me the result” on sends the whole result, whatever you choose here.'));
 }
 
 // ---------- views: a factory ----------
@@ -5333,7 +5346,7 @@ function schedURL(id) { return '/api/f/' + encodeURIComponent(S.fid) + '/schedul
 function browserZone() { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
 async function loadSchedules() {
   const fid = S.fid;
-  try { const r = await api('GET', schedURL()); if (fid === S.fid) { S.schedules = r.schedules; render(); } } catch (e) { toast(e.message); }
+  try { const r = await api('GET', schedURL()); if (fid === S.fid) { S.schedules = r.schedules; S.paired = r.paired; render(); } } catch (e) { toast(e.message); }
 }
 // schedTime is a time as the schedule's own zone reads it.
 function schedTime(at, zone) {
@@ -5364,6 +5377,9 @@ function schedCard(s) {
     setRow({ sw: true, label: h('span', { title: s.text, style: 'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line' }, s.text),
       help: s.id + ' · ' + s.when + ' · ' + s.zone,
       ctl: setSwitch({ id: 'sch-on-' + s.id, on: s.enabled, label: 'Schedule ' + s.id + ' on', onSet: (on) => schedCall('PATCH', schedURL(s.id), { enabled: on }) }) }),
+    setRow({ sw: true, label: 'Send me the result',
+      help: S.paired ? 'The whole result of each task it opens comes to your phone, also when the run fails or waits for you.' : 'Pair your phone first: All factories, Phone.',
+      ctl: setSwitch({ id: 'sch-send-' + s.id, on: s.send, disabled: !S.paired && !s.send, label: 'Send me the result of ' + s.id, onSet: (on) => schedCall('PATCH', schedURL(s.id), { send: on }) }) }),
     h('div', { style: 'display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; font-size: 13px' },
       s.note ? line(s.note, 'var(--you)') : null,
       s.next ? line('Next: ' + schedTime(s.next, s.zone)) : !s.enabled && !s.note ? line('Switched off', 'var(--mute)') : null,
