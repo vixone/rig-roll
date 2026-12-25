@@ -152,6 +152,9 @@ func (f *Factory) editTask(who, id string, e TaskEdit) (string, error) {
 		}
 		f.wakeEngine()
 	}
+	if request != old.Text {
+		replanPart(it) // parts.go
+	}
 	it.Run.Request = request
 	if len(it.Blocks) > 0 && (it.Blocks[0].Who != "rig-roll" || it.Schedule != "") { // a schedule writes its task as rig-roll
 		it.Blocks[0].Text = request
