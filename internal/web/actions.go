@@ -706,7 +706,7 @@ func init() {
 		{Name: "page.skill_undo", Route: "POST /api/f/{id}/members/{m}/skills/{name}/undo", Why: "The owner takes back a Remove of his own; the Lead proposes a skill with skill_propose."},
 		extraInstall,
 		{Name: "page.extra_remove", Route: "DELETE /api/offered/{extra}", Why: "It takes a package away from every team on this computer, which the owner does himself; the Lead switches a member's web search or mock pages off with team_seat set, toolsOff."},
-		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer, which the owner picks on the hub; it is not a change to this team."},
+		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer or a git address with its key, which the owner gives on the hub; it is not a change to this team."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},
 		{Name: "page.shutdown", Route: "POST /api/shutdown", Why: "The command line's stop, with its own token; it stops rig-roll for every team."},

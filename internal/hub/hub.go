@@ -33,6 +33,10 @@ type Entry struct {
 	Name    string `json:"name"`
 	Project string `json:"project"`
 	Created string `json:"created"`
+	// Git and Branch are what the project folder was cloned from, when the
+	// factory was made from a git address (clone.go).
+	Git    string `json:"git,omitempty"`
+	Branch string `json:"branch,omitempty"`
 }
 
 // Template is a spec folder a factory can be made from.
@@ -66,6 +70,8 @@ type Options struct {
 	// Keeps are the folders a new factory's folder must be in, as in Docker,
 	// where the rest of the container is lost with it; none means anywhere.
 	Keeps []string
+	// Projects is the folder a git address is cloned into.
+	Projects string
 }
 
 // AgentToken is the token a member's tools present to the server. Each
@@ -114,6 +120,12 @@ type Hub struct {
 	removing map[string]bool
 	removals sync.WaitGroup
 	closing  bool
+	// cloning are the folders being cloned into, clones counts them, and
+	// cancel stops them by ending ctx (clone.go). cloning is guarded by mu.
+	cloning map[string]bool
+	clones  sync.WaitGroup
+	ctx     context.Context
+	cancel  context.CancelFunc
 
 	// rebuilt is the line about the last rebuild a Lead asked for.
 	rebuilt string
@@ -162,7 +174,8 @@ func Home() string {
 
 // New reads the registry and the templates. Factories are opened by Start.
 func New(opt Options) (*Hub, error) {
-	h := &Hub{opt: opt, factories: map[string]*factory.Factory{}, broken: map[string]string{}, removing: map[string]bool{}, subs: map[chan struct{}]struct{}{}}
+	h := &Hub{opt: opt, factories: map[string]*factory.Factory{}, broken: map[string]string{}, removing: map[string]bool{}, cloning: map[string]bool{}, subs: map[chan struct{}]struct{}{}}
+	h.ctx, h.cancel = context.WithCancel(context.Background())
 	if err := os.MkdirAll(opt.Home, 0o755); err != nil {
 		return nil, err
 	}
@@ -258,6 +271,7 @@ func (h *Hub) Templates() []Template { return h.templates }
 // Start opens every registered factory. One that cannot be opened is listed
 // with the reason.
 func (h *Hub) Start() {
+	h.sweepKeys()
 	h.mu.Lock()
 	reg := append([]Entry(nil), h.reg...)
 	h.mu.Unlock()
@@ -385,6 +399,7 @@ type CreateRequest struct {
 	Project  string `json:"project"`
 	Template string `json:"template"`
 	SpecDir  string `json:"specDir"`
+	GitSource
 	// WithoutHooks is the owner's word that SpecDir may be imported without
 	// its hooks, which rig-roll does not run.
 	WithoutHooks bool `json:"withoutHooks,omitempty"`
@@ -409,6 +424,7 @@ func (e *HooksError) Error() string {
 // Created is the answer to a create.
 type Created struct {
 	ID      string   `json:"id"`
+	Project string   `json:"project,omitempty"`
 	Dropped []string `json:"dropped,omitempty"`
 	Reused  bool     `json:"reused,omitempty"`
 	// Notes are what the owner should know about the new team at once.
@@ -417,9 +433,23 @@ type Created struct {
 
 // Create makes a factory on a project folder from a template or a spec
 // folder in any of the dialects the importer reads, registers it and opens it.
-func (h *Hub) Create(req CreateRequest) (_ *Created, failed error) {
+// With a git address it clones the project folder first (clone.go).
+func (h *Hub) Create(req CreateRequest) (*Created, error) {
+	if strings.TrimSpace(req.Git) != "" {
+		return h.createFromGit(req)
+	}
+	if req.GitSource != (GitSource{}) {
+		return nil, errors.New("A branch, token or deploy key goes with a git address.")
+	}
 	h.cmu.Lock()
 	defer h.cmu.Unlock()
+	return h.create(req, false)
+}
+
+// create makes the factory on req.Project; cloned says rig-roll has just
+// cloned that folder, so a team that cannot start is not registered. The
+// caller holds h.cmu.
+func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) {
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		return nil, errors.New("Give the factory a name.")
@@ -430,35 +460,22 @@ func (h *Hub) Create(req CreateRequest) (_ *Created, failed error) {
 	}
 	h.mu.Lock()
 	err = h.freeLocked(project)
+	if err == nil && !cloned {
+		err = h.cloningLocked(project)
+	}
 	h.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
-	out := &Created{}
+	out := &Created{Project: project}
 	def := factory.DefDir(project)
 	if _, err := os.Stat(filepath.Join(def, "factory.yaml")); err == nil {
 		// A definition left by an earlier factory here is used as it is.
 		out.Reused = true
 	} else {
-		src := ""
-		switch {
-		case req.SpecDir != "":
-			if src, err = CheckDir(req.SpecDir); err != nil {
-				return nil, err
-			}
-		default:
-			id := req.Template
-			if id == "" {
-				id = "starter"
-			}
-			for _, t := range h.templates {
-				if t.ID == id {
-					src = t.dir
-				}
-			}
-			if src == "" {
-				return nil, fmt.Errorf("There is no template %q.", id)
-			}
+		src, err := h.source(req)
+		if err != nil {
+			return nil, err
 		}
 		// A definition rig-roll cannot run is refused before anything is
 		// written into the project or a team is registered.
@@ -508,6 +525,10 @@ func (h *Hub) Create(req CreateRequest) (_ *Created, failed error) {
 		id = fmt.Sprintf("%s-%d", Slug(name), n)
 	}
 	e := Entry{ID: id, Name: name, Project: project, Created: time.Now().UTC().Format(time.RFC3339)}
+	if cloned {
+		e.Git, e.Branch = req.Git, req.Branch
+	}
+	isNew = isNew || cloned // a team that cannot start on it is not kept
 	if isNew {
 		defer func() { // runs before the folder is taken away
 			if failed != nil {
@@ -541,6 +562,23 @@ func (h *Hub) Create(req CreateRequest) (_ *Created, failed error) {
 	}
 	h.notify()
 	return out, nil
+}
+
+// source is the spec folder req's team is made from.
+func (h *Hub) source(req CreateRequest) (string, error) {
+	if req.SpecDir != "" {
+		return CheckDir(req.SpecDir)
+	}
+	id := req.Template
+	if id == "" {
+		id = "starter"
+	}
+	for _, t := range h.templates {
+		if t.ID == id {
+			return t.dir, nil
+		}
+	}
+	return "", fmt.Errorf("There is no template %q.", id)
 }
 
 // importTo imports src into dst and says in the owner's words why it cannot.
@@ -673,11 +711,13 @@ func Export(project, dir string) error {
 	return err
 }
 
-// Close stops every factory, in order, and lets a removal under way finish.
+// Close stops every clone and factory, in order, and lets a removal under
+// way finish.
 func (h *Hub) Close() {
 	h.offered.Close()
+	h.StopClones()
+	h.clones.Wait()
 	h.mu.Lock()
-	h.closing = true
 	fs := make([]*factory.Factory, 0, len(h.factories))
 	for _, f := range h.factories {
 		fs = append(fs, f)

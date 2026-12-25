@@ -54,6 +54,16 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
   rig-roll stop               stop the server and every member, in order
   rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME] [--without-hooks]
                               make a factory on a project folder
+  rig-roll new --git ADDR [--branch NAME] [--token-file FILE | --key-file FILE]
+                              clone a repository (https or ssh address) into the
+                              projects folder, /projects in Docker and else
+                              ~/rig-roll-projects, and make a factory on it, with the
+                              other options of new. A private repository needs an access
+                              token (https) or a deploy key (ssh), read from a file, or
+                              from stdin with -. rig-roll keeps it in its home folder.
+                              Every member of every team on this computer can read this
+                              key. Use a key for this one repository only; read access
+                              is enough
   rig-roll import DIR --project DIR [--name NAME] [--without-hooks]
                               make a factory from a spec folder. rig-roll does not run
                               hooks, so a folder with hooks stops the import; with
@@ -187,7 +197,11 @@ func call(si *serverInfo, method, path string, body, out any) error {
 	}
 	req.Header.Set("Origin", "http://"+si.Addr)
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := (&http.Client{Timeout: 5 * time.Minute}).Do(req)
+	timeout := 5 * time.Minute
+	if r, ok := body.(hub.CreateRequest); ok && r.Git != "" {
+		timeout = 0 // a clone takes as long as it takes
+	}
+	resp, err := (&http.Client{Timeout: timeout}).Do(req)
 	if err != nil {
 		return err
 	}
@@ -354,7 +368,7 @@ func newHub(model string) (*hub.Hub, error) {
 // checkout, whose factory's Lead may rebuild rig-roll; "" when unknown.
 func newHubAt(model, url string, key []byte, tiers map[string]string, self string) (*hub.Hub, error) {
 	tpl, order := templates()
-	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, URL: url, AgentKey: key, SelfSource: self, Keeps: keptFolders()})
+	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, URL: url, AgentKey: key, SelfSource: self, Keeps: keptFolders(), Projects: projectsFolder()})
 }
 
 func serve(args []string) error {
@@ -537,6 +551,18 @@ func keptFolders() []string {
 	return keeps
 }
 
+// projectsFolder is where a git address is cloned into.
+func projectsFolder() string {
+	if inContainer() {
+		return "/projects"
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, "rig-roll-projects")
+}
+
 // ownServer refuses a command that would stop or change the rig-roll that
 // runs the member whose shell this is: that shell's RIGROLL_URL is its
 // address. It stops mistakes, not a member that wants to get round it.
@@ -622,10 +648,17 @@ func newCmd(args []string, isImport bool) error {
 	from := fl.String("from", "starter", "")
 	fname := fl.String("name", "", "")
 	withoutHooks := fl.Bool("without-hooks", false, "")
+	var clone gitFlags
+	if !isImport {
+		clone.add(fl)
+	}
 	if err := fl.Parse(args); err != nil {
 		return fmt.Errorf("%v\n\n%s", err, usage)
 	}
-	if *project == "" {
+	if clone != (gitFlags{}) && clone.git == "" {
+		return errors.New("--branch, --token-file and --key-file go with --git ADDR.")
+	}
+	if *project == "" && clone.git == "" {
 		return fmt.Errorf("Say which folder the factory works in: rig-roll %s --project DIR", name)
 	}
 	req := hub.CreateRequest{Project: *project, Name: *fname, WithoutHooks: *withoutHooks}
@@ -636,19 +669,24 @@ func newCmd(args []string, isImport bool) error {
 	} else {
 		req.Template = *from
 	}
-	// The project folder need not exist yet; a relative one is from here.
-	if !strings.HasPrefix(req.Project, "~") {
-		abs, err := filepath.Abs(req.Project)
-		if err != nil {
+	var err error
+	if clone.git != "" {
+		if err := clone.fill(&req); err != nil {
 			return err
 		}
-		req.Project = abs
+	} else {
+		// The project folder need not exist yet; a relative one is from here.
+		if !strings.HasPrefix(req.Project, "~") {
+			abs, err := filepath.Abs(req.Project)
+			if err != nil {
+				return err
+			}
+			req.Project = abs
+		}
+		if req.Project, _, err = hub.Folder(req.Project); err != nil {
+			return err
+		}
 	}
-	dir, _, err := hub.Folder(req.Project)
-	if err != nil {
-		return err
-	}
-	req.Project = dir
 	if req.SpecDir != "" {
 		if req.SpecDir, err = hub.CheckDir(req.SpecDir); err != nil {
 			return err
@@ -667,14 +705,16 @@ func newCmd(args []string, isImport bool) error {
 		if err != nil {
 			return err
 		}
+		stopClones := stopOnInterrupt(h, req.Git != "")
 		res, err := h.Create(req)
+		stopClones()
 		h.Close()
 		if err != nil {
 			return err
 		}
 		out = *res
 	}
-	fmt.Printf("Made the factory %q (%s) on %s.\n", req.Name, out.ID, req.Project)
+	fmt.Printf("Made the factory %q (%s) on %s.\n", req.Name, out.ID, out.Project)
 	if out.Reused {
 		fmt.Println("The folder already had a factory definition in .rig-roll/factory; it is used as it is.")
 	}
