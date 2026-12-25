@@ -7,6 +7,13 @@ import "embed"
 //go:embed skills
 var builtins embed.FS
 
+// RolePrompts is the guide to writing a role prompt, beside task-writing's
+// SKILL.md. The New factory chat gets a copy too.
+func RolePrompts() []byte {
+	text, _ := builtins.ReadFile("skills/task-writing/role-prompts.md")
+	return text
+}
+
 // Builtin is the SKILL.md of a skill rig-roll carries and its description.
 // A name it does not carry gives nothing.
 func Builtin(name string) ([]byte, string) {
