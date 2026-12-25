@@ -4,7 +4,6 @@ package web
 
 import (
 	"crypto/sha256"
-	"crypto/subtle"
 	"embed"
 	"encoding/hex"
 	"encoding/json"
@@ -144,6 +143,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("PATCH /api/links/{link}", s.patchLink)
 	m.HandleFunc("DELETE /api/links/{link}", s.removeLink)
 	m.HandleFunc("POST /api/shutdown", s.shutdown)
+	m.HandleFunc("POST /api/save", s.saveTeam)
+	m.HandleFunc("POST /api/restore", s.restoreTeam)
+	m.HandleFunc("POST /api/release", s.releaseTeam)
 	m.HandleFunc("GET /api/app", s.appStatus)
 	m.HandleFunc("POST /api/app/rebuild", s.appRebuild)
 	m.HandleFunc("POST /api/app/rebuild/cancel", s.appRebuildCancel)
@@ -183,14 +185,17 @@ func (s *Server) guard(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	// The command line's stop and members' tools carry their own tokens
+	// The command line's calls and members' tools carry their own tokens
 	// instead of the page's Origin.
-	tokened := r.URL.Path == "/api/shutdown" || strings.HasPrefix(r.URL.Path, "/api/agent/") || strings.HasPrefix(r.URL.Path, "/api/builder/tool/")
+	tokened := commandLine(r.URL.Path) || strings.HasPrefix(r.URL.Path, "/api/agent/") || strings.HasPrefix(r.URL.Path, "/api/builder/tool/")
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && !tokened {
 		if o := r.Header.Get("Origin"); !strings.HasPrefix(o, "http://") || !s.ownHost(strings.TrimPrefix(o, "http://")) {
 			reply(w, http.StatusForbidden, map[string]string{"error": "Only rig-roll's own page can change things here."})
 			return
 		}
+	}
+	if s.heldTeam(w, r) {
+		return
 	}
 	s.mux.ServeHTTP(w, r)
 }
@@ -835,9 +840,7 @@ func (s *Server) remove(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) shutdown(w http.ResponseWriter, r *http.Request) {
-	got := r.Header.Get("X-Rigroll-Token")
-	if s.Token == "" || subtle.ConstantTimeCompare([]byte(got), []byte(s.Token)) != 1 {
-		fail(w, http.StatusForbidden, errors.New("Only rig-roll's own command line can stop the server."))
+	if !s.ownCommand(w, r, "stop the server") {
 		return
 	}
 	reply(w, 200, map[string]string{})

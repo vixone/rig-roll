@@ -37,21 +37,24 @@ func (f *Factory) Release() {
 	}
 	f.st.Held = false
 	f.resumeRuns()
+	f.watchOnce()
 	f.saveState()
 	f.mu.Unlock()
 	f.startWork()
 	f.changed()
 }
 
-// SetHeld holds or releases a team that is not open, in its saved state.
-func SetHeld(project string, held bool) error {
+// SetHeld holds or releases a team that is not open, in its saved state,
+// and says whether it was held.
+func SetHeld(project string, held bool) (was bool, err error) {
 	dir := StateDir(project)
 	release, err := LockFolder(project)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer release()
-	return editState(filepath.Join(dir, "state.json"), func(st *State) { st.Held = held })
+	err = editState(filepath.Join(dir, "state.json"), func(st *State) { was, st.Held = st.Held, held })
+	return was, err
 }
 
 // Restored marks the state of a team just restored: held or not, and the

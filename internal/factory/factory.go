@@ -525,7 +525,9 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.freshenWaits()
 	f.dropOrphanTurns()
-	f.watchOnce()
+	if !f.st.Held {
+		f.watchOnce()
+	}
 	f.offerFolds()
 	f.initRetro()
 	f.offerDamaged()

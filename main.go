@@ -59,6 +59,14 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
                               hooks, so a folder with hooks stops the import; with
                               --without-hooks it is imported without them
   rig-roll export ID DIR      write a factory's definition to a new folder
+  rig-roll save ID FILE [--move]
+                              save a whole team to one file: tasks, chats, notes,
+                              decisions and git branches, also while it works. Sign-ins
+                              and keys are not in it. With --move the team is held here
+  rig-roll restore FILE --project DIR [--go]
+                              restore a saved team into a folder that has none. It is
+                              held, doing no work, until released; --go lets it work
+  rig-roll release ID         let a held team work again
   rig-roll list               factories and what they are doing
   rig-roll log [--team ID] [WORDS]
                               search a team's decisions log: the newest 20 entries that
@@ -110,6 +118,12 @@ func main() {
 		err = newCmd(args, true)
 	case "export":
 		err = exportCmd(args)
+	case "save":
+		err = saveCmd(args)
+	case "restore":
+		err = restoreCmd(args)
+	case "release":
+		err = releaseCmd(args)
 	case "list":
 		err = list()
 	case "log":
@@ -187,7 +201,8 @@ func call(si *serverInfo, method, path string, body, out any) error {
 	}
 	req.Header.Set("Origin", "http://"+si.Addr)
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := (&http.Client{Timeout: 5 * time.Minute}).Do(req)
+	req.Header.Set("X-Rigroll-Token", si.Token) // save, restore and release ask for it
+	resp, err := (&http.Client{Timeout: 30 * time.Minute}).Do(req)
 	if err != nil {
 		return err
 	}
@@ -710,6 +725,175 @@ func exportCmd(args []string) error {
 		}
 	}
 	return fmt.Errorf("There is no factory %q. See: rig-roll list", args[0])
+}
+
+// --- a whole team to one file and back ---
+
+// words reads a command's plain words and its flags, in any order.
+func words(fl *flag.FlagSet, args []string, n int, use string) ([]string, error) {
+	fl.SetOutput(io.Discard)
+	var plain []string
+	for {
+		if err := fl.Parse(args); err != nil {
+			return nil, errors.New("Use: " + use)
+		}
+		if fl.NArg() == 0 {
+			break
+		}
+		plain, args = append(plain, fl.Arg(0)), fl.Args()[1:]
+	}
+	if len(plain) != n {
+		return nil, errors.New("Use: " + use)
+	}
+	return plain, nil
+}
+
+// changingServer is the running server that a command which changes teams
+// goes through, or nil when none runs.
+func changingServer() (*serverInfo, error) {
+	if si, ok := running(); ok {
+		return si, nil
+	}
+	var si serverInfo
+	if ok, _ := store.ReadJSON(infoPath(), &si); ok && si.PID > 0 && platform.Alive(si.PID) {
+		return nil, fmt.Errorf("rig-roll seems to be running (process %d) but does not answer, so nothing was done. Try again, or stop it first with: rig-roll stop", si.PID)
+	}
+	return nil, nil
+}
+
+func saveCmd(args []string) error {
+	fl := flag.NewFlagSet("save", flag.ContinueOnError)
+	move := fl.Bool("move", false, "")
+	in, err := words(fl, args, 2, "rig-roll save ID FILE [--move]")
+	if err != nil {
+		return err
+	}
+	if *move {
+		if err := ownServer("save --move"); err != nil {
+			return err
+		}
+	}
+	id := in[0]
+	file, err := filepath.Abs(in[1])
+	if err != nil {
+		return err
+	}
+	si, err := changingServer()
+	if err != nil {
+		return err
+	}
+	start := time.Now()
+	out := &hub.SavedTeam{}
+	if si != nil {
+		err = call(si, "POST", "/api/save", map[string]any{"id": id, "file": file, "move": *move}, out)
+	} else {
+		var h *hub.Hub
+		if h, err = newHub(""); err == nil {
+			out, err = h.SaveTeam(id, file, *move)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Saved %s to %s (%.1f MB in %s).\n", out.ID, out.File, float64(out.Bytes)/1e6, time.Since(start).Round(100*time.Millisecond))
+	for _, w := range out.Warnings {
+		fmt.Println(w)
+	}
+	fmt.Println("Sign-ins and keys are not in the file. It holds everything the team wrote, so only you can read it.")
+	if out.Held {
+		fmt.Printf("The team is held here now and does no work. To let it work here again: rig-roll release %s\n", out.ID)
+	}
+	return nil
+}
+
+func restoreCmd(args []string) error {
+	const use = "rig-roll restore FILE --project DIR [--go]"
+	fl := flag.NewFlagSet("restore", flag.ContinueOnError)
+	project := fl.String("project", "", "")
+	goOn := fl.Bool("go", false, "")
+	in, err := words(fl, args, 1, use)
+	if err != nil || *project == "" {
+		return errors.New("Use: " + use)
+	}
+	if err := ownServer("restore"); err != nil {
+		return err
+	}
+	file, err := filepath.Abs(in[0])
+	if err != nil {
+		return err
+	}
+	dir := *project
+	if !strings.HasPrefix(dir, "~") { // the hub reads ~ itself
+		if dir, err = filepath.Abs(dir); err != nil {
+			return err
+		}
+	}
+	si, err := changingServer()
+	if err != nil {
+		return err
+	}
+	out := &hub.RestoredTeam{}
+	if si != nil {
+		err = call(si, "POST", "/api/restore", map[string]any{"file": file, "project": dir, "go": *goOn}, out)
+	} else {
+		var h *hub.Hub
+		if h, err = newHub(""); err == nil {
+			out, err = h.RestoreTeam(file, dir, *goOn)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Restored the team %q (%s) into %s.\n", out.Name, out.ID, out.Project)
+	for _, n := range out.Notes {
+		fmt.Println(n)
+	}
+	who := "the model providers the team uses"
+	if len(out.SignIns) > 0 {
+		who = strings.Join(out.SignIns, ", ")
+	}
+	fmt.Printf("Pi's sign-ins and API keys are not in the file. On this computer, sign in to: %s.\n", who)
+	if len(out.Packages) > 0 {
+		fmt.Printf("Install again, on the team's page: %s.\n", strings.Join(out.Packages, ", "))
+	}
+	fmt.Println("Also not in the file: the project's git remotes, hooks and settings, and links to other teams.")
+	if out.Held {
+		fmt.Printf("The team is held and does no work until you run: rig-roll release %s\n", out.ID)
+		fmt.Println("Release it only when the team it was saved from works no more: no lock reaches from one computer to another.")
+	} else {
+		fmt.Println("The team goes on now. See that the team it was saved from works no more: no lock reaches from one computer to another.")
+	}
+	if si == nil {
+		fmt.Println("rig-roll is not running. Start it with: rig-roll up")
+	}
+	return nil
+}
+
+func releaseCmd(args []string) error {
+	in, err := words(flag.NewFlagSet("release", flag.ContinueOnError), args, 1, "rig-roll release ID")
+	if err != nil {
+		return err
+	}
+	if err := ownServer("release"); err != nil {
+		return err
+	}
+	si, err := changingServer()
+	if err != nil {
+		return err
+	}
+	if si != nil {
+		err = call(si, "POST", "/api/release", map[string]any{"id": in[0]}, nil)
+	} else {
+		var h *hub.Hub
+		if h, err = newHub(""); err == nil {
+			err = h.Release(in[0])
+		}
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Println(in[0], "works again. See that no other copy of this team works on the same tasks.")
+	return nil
 }
 
 func list() error {

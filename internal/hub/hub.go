@@ -112,6 +112,8 @@ type Hub struct {
 	// closing says the hub stops, so no new one begins (remove.go). Guarded
 	// by mu.
 	removing map[string]bool
+	// started says Start has run, so a restored team is opened too.
+	started  bool
 	removals sync.WaitGroup
 	closing  bool
 
@@ -260,6 +262,7 @@ func (h *Hub) Templates() []Template { return h.templates }
 func (h *Hub) Start() {
 	h.mu.Lock()
 	reg := append([]Entry(nil), h.reg...)
+	h.started = true
 	h.mu.Unlock()
 	for _, e := range reg {
 		h.open(e)
