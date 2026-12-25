@@ -96,6 +96,10 @@ func TestOnlyATaskThatWouldClashWaits(t *testing.T) {
 	commitIn(t, work("T-2"), "b.txt", text("alpha", "9"), "b")
 	commitIn(t, work("T-4"), "b.txt", text("1", "gamma"), "b")
 	commitIn(t, dir, "a.txt", text("owner", "9"), "owner")
+	// The check notes the a.txt it ran on, outside the project.
+	seen := filepath.Join(t.TempDir(), "seen")
+	command := "cat a.txt >> '" + seen + "'"
+	f.PatchConfig(ConfigPatch{Check: &command})
 	yes(t, f, "T-1")
 	words := "T-2 merges first: it clashed, and merging both would clash in a.txt."
 	waitFor(t, "T-4 waiting for T-2", func() bool { return item(t, f, "T-4").Summary == words })
@@ -103,6 +107,12 @@ func TestOnlyATaskThatWouldClashWaits(t *testing.T) {
 	git(t, dir, "merge-base", "--is-ancestor", "work", item(t, f, "T-3").Branch) // hub is in
 	if got := aheadOf(f, "T-3"); got != "" {
 		t.Fatalf("T-3 waits for %q", got)
+	}
+	if d := pending(item(t, f, "T-3")); d.Check == nil || !d.Check.OK {
+		t.Fatalf("T-3's card has no passed check: %+v", d.Check)
+	}
+	if ran, _ := os.ReadFile(seen); !strings.Contains(string(ran), text("owner", "beta")) {
+		t.Fatalf("no check ran with hub brought in: %q", ran)
 	}
 	yes(t, f, "T-3")
 	mergedOne(t, f, "T-3")
