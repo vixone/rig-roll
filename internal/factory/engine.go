@@ -54,6 +54,9 @@ type Run struct {
 	// the stage waits for the answer, which starts its next turn. Told are
 	// the questions whose answers the turn in flight was given (asking.go).
 	Asking bool     `json:"asking,omitempty"`
+	// CutOff: the account's limit cut the stage's turn off; its session has
+	// what was sent, and the next turn carries on (goallimits.go).
+	CutOff bool `json:"cutOff,omitempty"`
 	Told   []string `json:"told,omitempty"`
 	// Brief is the brief of the stage in flight as it was sent, and BriefIn
 	// the session that has it: an answer that goes to another session (a
@@ -228,7 +231,7 @@ func (f *Factory) wakeEngine() {
 // by themselves (line.go).
 func (f *Factory) resumeRuns() {
 	for _, it := range f.line() {
-		if it.Run.Fresh && !f.goneStage(it) {
+		if it.Run.Fresh && !it.Run.CutOff && !f.goneStage(it) {
 			if !f.resumeAsking(it) {
 				it.Run.Notes = append(it.Run.Notes, interrupted)
 			}
@@ -510,6 +513,9 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 		if f.overLimits(it) {
 			return nil, "", false, nil
 		}
+		if f.goalStop(f.limitGoal(it)) != "" {
+			return nil, "", false, errHeld
+		}
 		if m.Name != lead {
 			// The Lead's turn sets these when it runs (leadq.go).
 			m.mu.Lock()
@@ -541,6 +547,9 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			m.mu.Lock()
 			m.activity = ""
 			m.mu.Unlock()
+			if it.PartOf != "" || it.Goal != nil {
+				m.refreshStats() // the cap counts it before the next turn
+			}
 		}
 		f.sawCheckout(it.ID, stage.Name, seen)
 		if err == errClosed || f.isClosed() {
@@ -549,6 +558,9 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 		f.mu.Lock()
 		if f.moved(it, g, "stage hand-over") {
 			return nil, "", false, nil
+		}
+		if err != nil && m.Name != lead && f.restTurn(it.ID, m, err.Error()) {
+			return m, "", false, errRest // no try counted (goallimits.go)
 		}
 		why := failedTry(reply, err)
 		if err == nil && why != "" && len(newAsks(it)) > 0 {
@@ -625,6 +637,14 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		f.raise(it, &Decision{Kind: "spend", Question: fmt.Sprintf("%s spent %s today, its limit. Raise the limit for today?", f.Name, usd(f.st.Spend[today()])),
 			Evidence: []string{fmt.Sprintf("Yes lets it spend %s more today, and the run goes on.", usd(f.st.Config.spendLimit())), "No leaves the factory stopped. Members finish the turn they are in; nothing new starts.", "The limit itself is in Settings, Spend."}})
+		f.mu.Unlock()
+		return false, nil
+	}
+	if why := f.heldStep(it); why != "" { // goallimits.go
+		if it.pending() == nil && it.Summary != why {
+			it.Summary = why
+			f.saveItem(it)
+		}
 		f.mu.Unlock()
 		return false, nil
 	}
@@ -854,8 +874,13 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(wi)
 		}
 		answers := tellAnswers(it)
+		if !r.Fresh {
+			r.CutOff = false // the stage starts anew
+		}
 		var prompt string
-		if asking && !it.reviewVoid() {
+		if r.CutOff {
+			prompt = f.carryOnPrompt(it, append(r.Notes, answers...))
+		} else if asking && !it.reviewVoid() {
 			prompt = f.answersPrompt(it, stage, wi, answers)
 		} else {
 			// Answers that came after the stage was cut go in its brief.
@@ -871,6 +896,7 @@ func (f *Factory) step(id string) (bool, error) {
 		r.keepNotes()
 		notes := r.Notes
 		r.Notes = nil
+		fresh := r.Fresh
 		r.Fresh = true
 		began := time.Now()
 		m, reply, aborted, err := f.tryStage(it, stage, wi, prompt)
@@ -879,6 +905,26 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		defer f.mu.Unlock()
 		r.Worked += time.Since(began).Seconds()
+		if err == errRest {
+			// The session has what was sent: the next turn carries on.
+			toldAnswers(it)
+			r.Asking, r.CutOff = false, true
+			f.releaseMember(held.Copy, it.ID)
+			f.saveItem(it)
+			return false, nil
+		}
+		if err == errHeld {
+			r.Notes, r.Fresh = append(notes, r.Notes...), fresh
+			if counted {
+				r.Visits[stage.Name]--
+			}
+			f.releaseMember(held.Copy, it.ID)
+			f.saveItem(it)
+			return false, nil
+		}
+		if m != nil {
+			r.CutOff = false
+		}
 		void := it.reviewVoid() // its turn was cut, or need not count
 		if asks := newAsks(it); m != nil && (!aborted || void) && len(asks) > 0 && (err == nil || failedTry(reply, err) == "") {
 			// Its member asked and has not had the answer: these words are

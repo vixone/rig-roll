@@ -99,6 +99,10 @@ type Item struct {
 	// (goal.go).
 	Goal   *Goal  `json:"goal,omitempty"`
 	PartOf string `json:"partOf,omitempty"`
+	// Of a goal: all that was spent on it, and until when it rests at the
+	// account's limit (goallimits.go).
+	GoalSpent float64 `json:"goalSpent,omitempty"`
+	RestUntil string  `json:"restUntil,omitempty"`
 	// NeedTold are the needs that were lost and the Lead was told of
 	// (needs.go), so it hears of each once.
 	NeedTold []string `json:"needTold,omitempty"`

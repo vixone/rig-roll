@@ -99,7 +99,7 @@ func (f *Factory) withBrief(m *Member, task, text string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	it := f.items[task]
-	if it == nil || it.Run == nil || !it.Run.Asking || it.Run.Brief == "" || it.Run.BriefIn == m.sess().ID {
+	if it == nil || it.Run == nil || !it.Run.Asking && !it.Run.CutOff || it.Run.Brief == "" || it.Run.BriefIn == m.sess().ID {
 		return text
 	}
 	from := "from what is in the folder"

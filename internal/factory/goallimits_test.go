@@ -1,0 +1,341 @@
+package factory
+
+import (
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/plan"
+)
+
+// A goal rests at its limits and goes on: the spending cap, the account's
+// usage limit, free memory and the account's window (goallimits.go).
+
+// The clock and the free memory of this package's tests. Memory is unknown
+// until a test sets it, so it holds nothing back.
+var (
+	clockAhead atomic.Int64 // nanoseconds
+	fakeFree   atomic.Int64 // bytes; 0 is unknown, -1 none
+)
+
+func init() {
+	limitClock = func() time.Time { return time.Now().Add(time.Duration(clockAhead.Load())) }
+	readMemory = func() (int64, bool) {
+		n := fakeFree.Load()
+		return max(n, 0), n != 0
+	}
+}
+
+// later moves the limits' clock on for this test.
+func later(t *testing.T, f *Factory, d time.Duration) {
+	t.Helper()
+	t.Cleanup(func() { clockAhead.Store(0) })
+	clockAhead.Add(int64(d))
+	f.wakeScale()
+}
+
+// cappedGoal is startGoal with the plan card's numbers, and costs on turns.
+func cappedGoal(t *testing.T, workers int, cap float64, rules []pitest.Rule, splitCost float64, pieces ...Piece) *goalRig {
+	t.Helper()
+	dir := project(t, goalsBlueprint, "builder:implement:1:10")
+	sg, split := splitGate(t)
+	split.Cost = splitCost
+	r := &goalRig{t: t, dir: dir, rules: append(rules, split)}
+	r.log = pitest.Use(t, r.rules...)
+	r.open()
+	d := planned(t, r.f, sg, pieces...)
+	if err := r.f.AnswerWith(d.ID, "yes", "", false, PlanAnswer{Workers: &workers, Cap: &cap}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the pieces", func() bool { return len(pieceTasks(t, r.f, "T-1")) == len(pieces) })
+	return r
+}
+
+func (r *goalRig) said(sub string) int { return prompts(r.t, r.log, sub) }
+
+func (r *goalRig) waitSaid(sub string, n int) {
+	r.t.Helper()
+	waitFor(r.t, sub, func() bool { return r.said(sub) >= n })
+}
+
+func (r *goalRig) pieceDone(n int) bool { return r.piece(n).Lane == LaneDone }
+
+func openCaps(it *Item) (n int) {
+	for _, d := range it.Decisions {
+		if d.Kind == "cap" && d.Answer == "" && !d.Withdrawn {
+			n++
+		}
+	}
+	return n
+}
+
+// costly are the builder's turns for pieces 1 to n, each with its cost and
+// its own gate.
+func costly(t *testing.T, costs ...float64) ([]pitest.Gate, []pitest.Rule) {
+	var gates []pitest.Gate
+	rules := []pitest.Rule{reportRule}
+	for i, c := range costs {
+		g := pitest.NewGate(t)
+		gates = append(gates, g)
+		rule := parts(i+1, g.File)[0]
+		rule.Cost = c
+		rules = append(rules, rule)
+	}
+	return gates, rules
+}
+
+func TestAtTheCapNoNewTurnStartsAndTheOwnersYesGoesOn(t *testing.T) {
+	g, rules := costly(t, 1.5, 0, 0)
+	r := cappedGoal(t, 1, 2, rules, 1, pc(1), pc(2), pc(3))
+	r.waitSaid("Add p1 part", 1)
+	g[0].Open() // the turn under way finishes, past the cap
+	d := r.card("cap")
+	waitFor(t, "piece 1 merged", func() bool { return r.pieceDone(1) })
+	// The Lead's split turn counts too.
+	if got := r.goal().GoalSpent; got != 2.5 {
+		t.Fatal("spent", got)
+	}
+	all := d.Question + " " + strings.Join(d.Evidence, " ")
+	for _, want := range []string{"$2.50", "$2 ", "p2", "p3"} {
+		if !strings.Contains(all, want) {
+			t.Fatalf("the card does not say %q: %s", want, all)
+		}
+	}
+	if strings.Contains(all, "p1 ·") {
+		t.Fatal("piece 1 is not left: " + all)
+	}
+	if d.Plan == nil || d.Plan.Cap != 4 {
+		t.Fatalf("proposed %+v", d.Plan)
+	}
+	waitFor(t, "piece 2 held", func() bool { return strings.Contains(r.piece(2).Summary, "spending cap") })
+	if r.said("Add p2 part") != 0 {
+		t.Fatal("a turn started past the cap")
+	}
+	line, _ := func() (string, string) { r.f.mu.Lock(); defer r.f.mu.Unlock(); return r.f.heldLine() }()
+	if !strings.Contains(line, "spending cap") {
+		t.Fatal("held line: " + line)
+	}
+	if _, err := r.f.LeadAnswer(d.ID, "yes", "", "go"); err == nil {
+		t.Fatal("the Lead answered the cap card")
+	}
+	low := 2.0
+	if err := r.f.AnswerWith(d.ID, "yes", "", false, PlanAnswer{Cap: &low}); err == nil {
+		t.Fatal("a cap below what is spent was taken")
+	}
+	if err := r.f.AnswerWith(d.ID, "other", "do less", false); err == nil {
+		t.Fatal("words were taken")
+	}
+	phone := r.f.PhoneCards()
+	if len(phone) != 1 || phone[0].Kind != "Spending cap" || phone[0].Words {
+		t.Fatalf("on the phone: %+v", phone)
+	}
+	r.restart()
+	d2 := r.card("cap")
+	if d2.ID != d.ID || openCaps(r.goal()) != 1 || r.goal().GoalSpent != 2.5 {
+		t.Fatalf("after a restart: %s, %d cards", d2.ID, openCaps(r.goal()))
+	}
+	time.Sleep(200 * time.Millisecond)
+	if r.said("Add p2 part") != 0 {
+		t.Fatal("a turn started after the restart")
+	}
+	g[1].Open()
+	g[2].Open()
+	r.answer(d2, "yes", "") // the number proposed, as the phone sends it
+	waitFor(t, "the other pieces", func() bool { return r.pieceDone(2) && r.pieceDone(3) })
+	if got := r.goal().Goal.Cap; got != 4 {
+		t.Fatal("cap", got)
+	}
+}
+
+func TestAtTheCapTheReportWaitsAndNoStopsTheGoal(t *testing.T) {
+	g, rules := costly(t, 3)
+	r := cappedGoal(t, 2, 2, rules, 0, pc(1))
+	g[0].Open()
+	d := r.card("cap")
+	waitFor(t, "the goal held", func() bool { return strings.Contains(r.goal().Summary, "spending cap") || pending(r.goal()) != nil })
+	waitFor(t, "piece 1 merged", func() bool { return r.pieceDone(1) })
+	time.Sleep(500 * time.Millisecond)
+	if r.said(reportAsk) != 0 {
+		t.Fatal("the report was asked past the cap")
+	}
+	r.answer(d, "no", "")
+	waitFor(t, "the goal stopped", func() bool { return r.goal().Lane == LaneStopped })
+	if !r.has(r.goal().Branch, "p1.txt") {
+		t.Fatal("the work was not kept")
+	}
+	if err := r.f.Continue("T-1"); err != nil {
+		t.Fatal(err)
+	}
+	d = r.card("cap")
+	r.answer(d, "yes", "")
+	r.waitSaid(reportAsk, 1)
+}
+
+// restingGoal waits until the goal rests and checks that the page says so.
+func restingGoal(t *testing.T, r *goalRig) {
+	t.Helper()
+	waitFor(t, "the goal resting", func() bool { return strings.HasPrefix(r.goal().Summary, "Resting until ") })
+	line, _ := func() (string, string) { r.f.mu.Lock(); defer r.f.mu.Unlock(); return r.f.heldLine() }()
+	if !strings.Contains(line, "Resting until ") {
+		t.Fatal("held line: " + line)
+	}
+}
+
+const chatGPTLimit = "You have hit your ChatGPT usage limit (plus plan). Try again in ~5 min."
+
+func TestAtChatGPTsLimitTheGoalRestsAndTheTurnGoesOn(t *testing.T) {
+	rules := append([]pitest.Rule{reportRule, {Match: "Add p1 part", Fail: chatGPTLimit, Once: true}}, parts(1, "")...)
+	r := startGoal(t, goalsBlueprint, "", rules, pc(1))
+	restingGoal(t, r)
+	waitFor(t, "the piece held", func() bool { return strings.HasPrefix(r.piece(1).Summary, "Resting until ") })
+	time.Sleep(300 * time.Millisecond)
+	x := r.piece(1)
+	if x.Lane == LaneStopped || x.Failed || x.Run.Visits["build"] != 1 || r.said("Add p1 part") != 1 {
+		t.Fatalf("lane %s, visits %v, asked %d", x.Lane, x.Run.Visits, r.said("Add p1 part"))
+	}
+	if p := r.goal().Goal.Pieces[0]; p.Trouble != "" || p.Reached {
+		t.Fatal("the Lead got the piece: " + p.Trouble)
+	}
+	r.restart()
+	restingGoal(t, r)
+	time.Sleep(300 * time.Millisecond)
+	if r.said("Add p1 part") != 0 {
+		t.Fatal("asked while resting")
+	}
+	later(t, r.f, 6*time.Minute)
+	waitFor(t, "the piece merged", func() bool { return r.pieceDone(1) })
+	if r.said("cut off by the account's usage limit") != 1 {
+		t.Fatal("the turn was not carried on")
+	}
+	if v := r.piece(1).Run.Visits["build"]; v != 1 {
+		t.Fatal("visits", v)
+	}
+}
+
+// claude gives f a plan store that shows Anthropic's 5-hour window at use.
+func claude(t *testing.T, f *Factory, use string) {
+	t.Helper()
+	dir := t.TempDir()
+	s := plan.Open(filepath.Join(dir, "plan.json"), dir, nil)
+	s.Now = func() time.Time { return limitClock() }
+	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "t")
+	f.mu.Lock()
+	f.opt.Plan = s
+	f.mu.Unlock()
+	window(t, f, use)
+}
+
+func window(t *testing.T, f *Factory, use string) {
+	t.Helper()
+	h := LimitHeaders{Provider: "anthropic", Model: "claude-opus-5-5", Headers: map[string]string{
+		"anthropic-ratelimit-unified-5h-utilization": use,
+		"anthropic-ratelimit-unified-5h-reset":       unixAfter(time.Hour),
+	}}
+	f.planSeen(h)
+	f.wakeScale()
+}
+
+func unixAfter(d time.Duration) string {
+	return strconv.FormatInt(limitClock().Add(d).Unix(), 10)
+}
+
+func TestAtClaudesLimitTheLeadsTurnIsKeptAndSentAgain(t *testing.T) {
+	g := pitest.NewGate(t)
+	rules := append([]pitest.Rule{{Match: reportAsk, Fail: fable429, Once: true}, reportRule}, parts(1, g.File)...)
+	r := startGoal(t, goalsBlueprint, "", rules, pc(1))
+	claude(t, r.f, "1.0")
+	g.Open()
+	restingGoal(t, r)
+	time.Sleep(300 * time.Millisecond)
+	if r.said(reportAsk) != 1 {
+		t.Fatal("asked", r.said(reportAsk))
+	}
+	later(t, r.f, 2*time.Hour)
+	r.waitSaid(reportAsk, 2)
+	r.waitSaid("cut off by the account's usage limit", 1)
+	waitFor(t, "the merge card", func() bool { d := pending(r.goal()); return d != nil && d.Kind == "merge" })
+}
+
+func TestAShortLimitWithNoFullWindowIsTriedAgainAsBefore(t *testing.T) {
+	g := pitest.NewGate(t)
+	rules := append([]pitest.Rule{reportRule, {Match: "Add p1 part", Fail: fable429, Once: true}}, parts(1, g.File)...)
+	r := startGoal(t, goalsBlueprint, "", rules, pc(1))
+	r.waitSaid("Add p1 part", 2)
+	if r.goal().RestUntil != "" {
+		t.Fatal("rests")
+	}
+	g.Open()
+	waitFor(t, "the piece merged", func() bool { return r.pieceDone(1) })
+}
+
+func held(r *goalRig, sub string) func() bool {
+	return func() bool {
+		r.f.wakeScale()
+		r.f.mu.Lock()
+		defer r.f.mu.Unlock()
+		line, _ := r.f.heldLine()
+		return strings.Contains(line, sub) && strings.Contains(r.f.items["T-1"].Summary, sub)
+	}
+}
+
+func TestNoWorkerStartsWhileMemoryIsShort(t *testing.T) {
+	t.Cleanup(func() { fakeFree.Store(0) })
+	fakeFree.Store(-1)
+	g := pitest.NewGate(t)
+	r := startGoal(t, goalsBlueprint, "", append([]pitest.Rule{reportRule}, parts(3, g.File)...), pc(1), pc(2), pc(3))
+	const why = "free memory is below 0.5 GB"
+	waitFor(t, "the reason on the page", held(r, why))
+	if r.said("Stage \"build\"") != 0 {
+		t.Fatal("a worker started")
+	}
+	r.restart()
+	waitFor(t, "still held", held(r, why))
+	if r.said("Stage \"build\"") != 0 {
+		t.Fatal("a worker started after the restart")
+	}
+	fakeFree.Store(workerMemory + workerMemory/2) // room for one
+	waitFor(t, "one worker", func() bool { r.f.wakeScale(); return r.said("Stage \"build\"") == 1 })
+	time.Sleep(300 * time.Millisecond)
+	if n := r.said("Stage \"build\""); n != 1 {
+		t.Fatal("workers", n)
+	}
+	fakeFree.Store(100 * workerMemory)
+	waitFor(t, "all three", func() bool { r.f.wakeScale(); return r.said("Stage \"build\"") == 3 })
+	waitFor(t, "the reason gone", func() bool { r.f.wakeScale(); return !held(r, why)() })
+	g.Open()
+}
+
+func TestNoWorkerStartsAtNinetyPercentOfTheWindow(t *testing.T) {
+	sg := pitest.NewGate(t)
+	g := pitest.NewGate(t)
+	dir := project(t, goalsBlueprint, "builder:implement:1:10")
+	r := &goalRig{t: t, dir: dir, rules: append([]pitest.Rule{reportRule, {Match: "Split it into pieces", Reply: "Filed.", Until: sg.File}}, parts(1, g.File)...)}
+	r.log = pitest.Use(t, r.rules...)
+	r.open()
+	claude(t, r.f, "0.92")
+	d := planned(t, r.f, sg, pc(1))
+	r.answer(d, "yes", "")
+	waitFor(t, "the reason on the page", held(r, "5-hour window is at 92%"))
+	if r.said("Stage \"build\"") != 0 {
+		t.Fatal("a worker started")
+	}
+	window(t, r.f, "0.5")
+	waitFor(t, "the worker", func() bool { r.f.wakeScale(); return r.said("Stage \"build\"") == 1 })
+	g.Open()
+}
+
+func TestATaskThatIsNoGoalDoesNotRest(t *testing.T) {
+	f := open(t, project(t, linear, "analyst:spec", "builder:implement"))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	it := &Item{Kind: "conversation", ID: "T-9"}
+	f.items[it.ID] = it
+	defer delete(f.items, it.ID)
+	if f.restTurn(it.ID, f.member("builder"), chatGPTLimit) || it.RestUntil != "" {
+		t.Fatal("a task that is no goal rests")
+	}
+}

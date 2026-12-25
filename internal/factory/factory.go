@@ -415,6 +415,7 @@ type Factory struct {
 	// scaleQuiet, set with mu held, makes the scaling loop skip its
 	// passes; a test that drives logHolds by hand sets it.
 	scaleQuiet bool
+	limits     goalLimits // goals at their limits (goallimits.go)
 	defErr     string
 	// leadWait is the answer channel of each Lead turn a run waits for;
 	// leadImgs the pictures sent with a turn; leadWake starts the Lead's
@@ -504,6 +505,7 @@ func Open(opt Options) (_ *Factory, err error) {
 		dir: filepath.Join(opt.Project, ".rig-roll"), items: map[string]*Item{},
 		wake: make(chan struct{}, 1), closed: make(chan struct{}),
 		busy: map[string]string{}, ending: map[string]string{}, checkStop: map[string]func(){},
+		limits: goalLimits{short: map[string]string{}, said: map[string]bool{}},
 		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, holdGone: map[string]time.Time{}, fails: map[string]*startFail{},
 		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}, tests: testHubs{hubs: map[string]*testhub.Hub{}, starting: map[string]bool{}}}
 	f.tidyFailed, f.tidyQuiet = map[string]string{}, holdEngine
@@ -625,6 +627,7 @@ func (f *Factory) startWork() {
 	f.mu.Lock()
 	f.recheckAfterRestart()
 	f.mu.Unlock()
+	f.lookRoom()
 	f.engine.Add(6)
 	go f.sendLoop()
 	go f.loop()

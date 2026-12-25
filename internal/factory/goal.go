@@ -30,6 +30,8 @@ var GoalToolNames = []string{"goal_split", "goal_change"}
 type Goal struct {
 	Pieces []Piece `json:"pieces"`
 	PlanNumbers
+	// FirstCap is the cap of the plan card; a cap card proposes it once more.
+	FirstCap float64 `json:"firstCap,omitempty"`
 	// The goal's end (goalend.go): fix pieces since its last passed check,
 	// whether the Lead had its try, and the rounds of review findings.
 	Tries     int  `json:"tries,omitempty"`
@@ -489,6 +491,9 @@ func (f *Factory) release(it *Item) {
 		all = append(all, p.Task)
 	}
 	it.Needs = all
+	if it.Goal.FirstCap == 0 {
+		it.Goal.FirstCap = it.Goal.Cap
+	}
 	f.awaitPieces(it)
 	it.Summary = fmt.Sprintf("Waits for its %s, at most %d at work at once.", pieceCount(len(all)), it.Goal.Workers)
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s of %s: %s. Up to %d at work at once; the spending cap saved on the goal is %s.", pieceCount(len(fresh)), it.ID, strings.Join(fresh, ", "), it.Goal.Workers, dollars(it.Goal.Cap))})
@@ -541,19 +546,26 @@ func (f *Factory) pieceBrief(it *Item, p Piece) {
 }
 
 // goalHolds says whether a piece may not be driven now: its goal is
-// stopped, or it needs a worker and the goal has as many pieces on the way
+// stopped or at a limit (goallimits.go), or it needs a worker and the goal has as many pieces on the way
 // to one as the owner allowed. One at its report or merge needs none. Call
 // with f.mu held.
 func (f *Factory) goalHolds(it *Item) bool {
 	g := f.items[it.PartOf]
 	if it.PartOf == "" || g == nil || g.Goal == nil {
-		return false
+		// The goal's own review and report wait at its limits too.
+		why := ""
+		if it.Run != nil && it.PartOf == "" {
+			why = f.heldStep(it)
+		}
+		return why != "" && f.holdWords(it, why)
 	}
 	why := ""
 	if g.Lane == LaneStopped {
 		why = fmt.Sprintf("Held: its goal %s is stopped. Continue the goal to go on.", g.ID)
 	} else if piecesPaused(g) {
 		why = pausedWait(g)
+	} else if stop := f.goalStop(g); stop != "" && !pastStages(it.Run.Step) {
+		why = stop
 	} else if !pastStages(it.Run.Step) {
 		n := 0
 		for _, id := range f.active {
@@ -565,10 +577,13 @@ func (f *Factory) goalHolds(it *Item) bool {
 			why = goalWait(g)
 		}
 	}
-	if why == "" {
-		return false
-	}
-	if it.Summary != why {
+	return why != "" && f.holdWords(it, why)
+}
+
+// holdWords puts why a task is held on it, unless a card's question stands
+// there. It returns true.
+func (f *Factory) holdWords(it *Item, why string) bool {
+	if it.pending() == nil && it.Summary != why {
 		it.Summary = why
 		f.saveItem(it)
 	}
@@ -587,6 +602,10 @@ func (f *Factory) goalFull(it *Item) string {
 	if piecesPaused(g) {
 		return pausedWait(g)
 	}
+	delete(f.limits.short, it.ID)
+	if stop := f.goalStop(g); stop != "" {
+		return stop
+	}
 	held := map[string]bool{}
 	for _, id := range f.busy {
 		if x := f.items[id]; id != it.ID && x != nil && x.PartOf == g.ID {
@@ -594,7 +613,12 @@ func (f *Factory) goalFull(it *Item) string {
 		}
 	}
 	if len(held) < g.Goal.Workers {
-		return ""
+		why := f.noRoom(it) // goallimits.go
+		if why == "" {
+			return ""
+		}
+		f.limits.short[it.ID] = why
+		return "Waits: " + why + "."
 	}
 	return goalWait(g)
 }
