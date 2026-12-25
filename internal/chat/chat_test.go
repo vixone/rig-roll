@@ -225,6 +225,8 @@ func TestThePhonePairsWithACodeOnce(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	r.tg.Say(standin.From{Text: old})
+	// How to pair, and twice that a code did not work, a minute apart.
+	r.sent(3)
 
 	// A good one, sent as the bare digits.
 	if err := r.b.NewCode(); err != nil {
@@ -232,8 +234,8 @@ func TestThePhonePairsWithACodeOnce(t *testing.T) {
 	}
 	code = r.b.Status().Code
 	r.tg.Say(standin.From{Text: code})
-	got := r.sent(1)
-	if len(got) != 1 || !strings.Contains(got[0], "paired") || !strings.Contains(got[0], "Alpha") {
+	got := r.sent(4)
+	if len(got) != 4 || !strings.Contains(got[3], "is paired") || !strings.Contains(got[3], "Alpha") {
 		t.Fatalf("sent: %q", got)
 	}
 	st := r.b.Status()
@@ -250,18 +252,21 @@ func TestThePhonePairsWithACodeOnce(t *testing.T) {
 	r.tg.Say(standin.From{Text: "/team", User: 7})
 	r.tg.Say(standin.From{Text: "hello", Group: true, Chat: -5})
 	r.read()
-	if n := len(r.tg.Sent()); n != 2 {
+	if n := len(r.tg.Sent()); n != 5 {
 		t.Fatalf("sent: %+v", r.tg.Sent())
 	}
 	if said := r.hub.got(); len(said) != 0 {
 		t.Fatalf("a Lead was told: %q", said)
 	}
-	// Unpaired, the phone gets nothing.
+	// Unpaired, the phone is told how to pair, and no Lead is told.
 	if err := r.b.Unpair(); err != nil {
 		t.Fatal(err)
 	}
 	r.tg.Say(standin.From{Text: "are you there"})
-	r.pair2(3)
+	if got := r.sent(6); !strings.Contains(got[5], "not paired") {
+		t.Fatalf("sent: %q", got)
+	}
+	r.pair2(7)
 	if said := r.hub.got(); len(said) != 0 {
 		t.Fatalf("a Lead was told: %q", said)
 	}

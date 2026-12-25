@@ -2719,7 +2719,7 @@ function viewPhone() {
         para('Works once, until ' + new Date(p.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.', 'var(--mute)')) : null,
       p.spent ? para(p.spent === 'old' ? 'The last code is too old and no longer works.' : 'The last code was guessed wrong too many times and no longer works.', 'var(--you)') : null,
       p.code ? null : h('div', null, btn('phone-new-code', p.spent ? 'Show a new code' : 'Show a code', () => phoneDo('POST', 'code'), 'ink')),
-      para('The bot says nothing until it gets the code.', 'var(--mute)')];
+      para('Until it is paired, the bot only answers how to pair it.', 'var(--mute)')];
   } else {
     body = [
       para('Paired with ' + (p.phone || 'a phone') + ', through ' + bot + '.'),
