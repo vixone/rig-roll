@@ -678,73 +678,194 @@ function sinceWords(t) {
 function serverState(s) {
   if (s.state === 'ok') return 'Connected';
   if (s.state === 'connecting') return 'Connecting…';
-  return (s.state === 'key' ? 'Key not accepted' : 'Cannot be reached') + sinceWords(s.since);
+  return ({ key: 'Key not accepted', signin: 'Cannot sign in', fingerprint: 'Fingerprint not accepted' }[s.state] || 'Cannot be reached') + sinceWords(s.since);
 }
-// serverSection is one server's part of the hub page: its state, Disconnect
-// and its teams' cards.
+function serverColour(s) { return s.state === 'ok' ? '#4ADE80' : s.state === 'connecting' ? '#9AA6BA' : '#FBBF24'; }
+// serverSection is one server's part of the hub page: its state, Change and
+// its teams' cards.
 function serverSection(s, shown, groups) {
-  const ask = S.dropping === s.id;
   const cards = shown.map((f, i) => f.server && f.server.id === s.id ? factoryCard(f, i, groups) : null).filter(Boolean);
-  const btn = (id, label, fn, danger) => h('button', { class: danger ? 'no' : 'hv', id, onclick: fn, style: 'flex: none; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; border: 1px solid ' + (danger ? '#F87171' : '#334056') + '; background: ' + (danger ? 'transparent' : '#161D2B') + (danger ? '; color: #FCA5A5' : '') }, label);
   const line = (words, colour) => h('p', { style: 'margin: 0; font-size: 13px; overflow-wrap: anywhere; color: ' + colour }, words);
   return h('section', { class: 'server', 'data-server': s.id, 'aria-label': 'Remote server ' + s.name, style: 'display: flex; flex-direction: column; gap: 10px; margin-top: 22px; padding-top: 16px; border-top: 1px solid #232C3D' },
     h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
       h('h2', { style: 'margin: 0; min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere' }, 'Remote server · ' + s.name),
       h('span', { class: 'mono', style: 'min-width: 0; font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, s.address),
-      h('span', { class: 'server-state', style: 'font-size: 13px; color: ' + (s.state === 'ok' ? '#4ADE80' : s.state === 'connecting' ? '#9AA6BA' : '#FBBF24') }, serverState(s)),
+      h('span', { class: 'server-state', style: 'font-size: 13px; color: ' + serverColour(s) }, serverState(s)),
       h('div', { style: 'flex: 1' }),
-      ask ? h('div', { style: 'display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-left: auto' },
-        h('span', { style: 'font-size: 13px; color: #C3CCDA' }, 'Nothing on the server changes.'),
-        h('span', { style: 'display: inline-flex; gap: 8px' }, btn('sv-yes-' + s.id, 'Yes, disconnect', () => disconnect(s), true),
-          btn('sv-keep-' + s.id, 'Cancel', () => { S.dropping = ''; focusAfterDraw('sv-drop-' + s.id); })))
-        : btn('sv-drop-' + s.id, 'Disconnect', () => { S.dropping = s.id; focusAfterDraw('sv-keep-' + s.id); })),
+      serverButton('sv-open-' + s.id, 'Change', () => openServerForm(s))),
     s.error && s.state !== 'ok' ? line(s.error, '#C3CCDA') : null,
     s.note ? line(s.note, '#FCD34D') : null,
     cards.length ? h('div', { style: CARD_GRID }, cards)
       : s.state === 'ok' && !(s.factories || []).length ? line('No factory on this server yet.', '#9AA6BA') : null);
 }
-const CARD_GRID = 'display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px';
-async function disconnect(s) {
-  try { await api('DELETE', '/api/servers/' + encodeURIComponent(s.id)); S.dropping = ''; await loadHub(); toast(s.name + ' is disconnected. Nothing on it changed.', true); } catch (e) { toast(e.message); }
+function serverButton(id, label, fn, danger, off) {
+  return h('button', { class: danger ? 'no' : 'hv', type: 'button', id, disabled: off, onclick: fn, style: 'flex: none; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; border: 1px solid ' + (danger ? '#F87171' : '#334056') + '; background: ' + (danger ? 'transparent' : '#161D2B') + (danger ? '; color: #FCA5A5' : '') }, label);
 }
+const CARD_GRID = 'display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px';
 // serverLine, over a server team's page, says what is wrong with its server.
 function serverLine(id) {
   const s = ((S.hub && S.hub.servers) || []).find((x) => x.id === id);
   const words = !s ? '' : s.state !== 'ok' ? s.name + ': ' + serverState(s) + '. ' + (s.error ? s.error + ' ' : '') + 'What shows here was read before.' : s.note || '';
   return words ? h('div', { id: 'server-line', role: 'status', style: 'padding: 7px 16px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.1); border-bottom: 1px solid #232C3D; overflow-wrap: anywhere' }, words) : null;
 }
-function openConnect() { S.sv = { name: '', url: '', key: '', error: '', busy: false }; S.modal = 'server'; focusAfterDraw('sv-name'); }
+// The server window (design 6.1) is the list of the saved servers, or the
+// form that connects or changes one. S.sv is what it holds.
+function hubServers() { return (S.hub && S.hub.servers) || []; }
+function openConnect() {
+  if (!hubServers().length) return openServerForm(null);
+  S.sv = { form: false, rows: {} }; S.dropping = ''; S.modal = 'server'; focusAfterDraw('sv-add'); render();
+}
+function openServerForm(s, list) {
+  const d = (s && s.ssh) || {};
+  const sv = S.sv = { form: true, list: !!list, id: s ? s.id : '', hasKey: !!(s && s.hasKey), via: s && !s.ssh ? 'address' : 'ssh',
+    name: s ? s.name : '', url: s && !s.ssh ? s.address : '', key: '', host: d.host || '', user: d.user || '', port: d.port ? String(d.port) : '',
+    keyFile: d.keyFile || '', serverPort: d.serverPort && d.serverPort !== 4600 ? String(d.serverPort) : '',
+    hosts: [], unavailable: '', accept: '', ask: null, ok: '', error: '', busy: '' };
+  S.modal = 'server'; focusAfterDraw('sv-name'); render();
+  api('GET', '/api/servers/ssh').then((got) => {
+    sv.hosts = got.hosts || []; sv.unavailable = got.unavailable || '';
+    if (sv.unavailable) sv.via = 'address';
+    render();
+  }, () => {});
+}
 function closeConnect() { S.sv = null; S.modal = null; render(); }
-async function connectServer() {
+function leaveServerForm() { if (S.sv && S.sv.list) openConnect(); else closeConnect(); }
+// serverBody is the form as rig-roll takes it. A port that is no number goes
+// as -1, which rig-roll refuses in words.
+function serverBody(sv) {
+  const port = (t) => !t.trim() ? 0 : /^\s*\d{1,5}\s*$/.test(t) ? Number(t) : -1;
+  const b = { name: sv.name, key: sv.key };
+  if (sv.id) b.id = sv.id;
+  if (sv.via === 'ssh') b.ssh = { host: sv.host, user: sv.user, port: port(sv.port), keyFile: sv.keyFile, serverPort: port(sv.serverPort) };
+  else b.url = sv.url;
+  if (sv.accept) b.accept = sv.accept;
+  return b;
+}
+// sendServer tests the form, or saves it. A server this computer has not seen
+// answers with its fingerprint, which is asked about first.
+async function sendServer(save) {
   const sv = S.sv;
-  if (!sv || sv.busy) return;
-  sv.busy = true; sv.error = ''; render();
+  if (!sv || !sv.form || sv.busy) return;
+  sv.busy = save ? 'save' : 'test'; sv.error = ''; sv.ok = ''; sv.ask = null; render();
+  let got;
   try {
-    await api('POST', '/api/servers', { name: sv.name, url: sv.url, key: sv.key });
-  } catch (e) { sv.busy = false; sv.error = e.message; render(); return; }
-  if (S.sv === sv) closeConnect();
+    got = await api(save && sv.id ? 'PATCH' : 'POST', '/api/servers' + (!save ? '/test' : sv.id ? '/' + encodeURIComponent(sv.id) : ''), serverBody(sv));
+  } catch (e) { sv.busy = ''; sv.error = e.message; render(); return; }
+  sv.busy = '';
+  if (got.fingerprint) { sv.ask = { fingerprint: got.fingerprint, save }; focusAfterDraw('sv-trust'); render(); return; }
+  if (!save) { sv.ok = 'It works: rig-roll answers there.'; render(); return; }
+  const name = sv.name.trim(), added = !sv.id;
+  if (S.sv === sv) leaveServerForm();
   await loadHub();
-  toast(sv.name.trim() + ' is connected.', true);
+  toast(name + (added ? ' is connected.' : ' is saved.'), true);
+}
+async function testSaved(s) {
+  const sv = S.sv, row = sv.rows[s.id] = { busy: true };
+  render();
+  try {
+    const got = await api('POST', '/api/servers/test', { id: s.id });
+    // Only Save keeps a fingerprint: the form asks and saves.
+    if (got.fingerprint) {
+      if (S.sv === sv) { openServerForm(s, true); S.sv.ask = { fingerprint: got.fingerprint, save: true }; focusAfterDraw('sv-trust'); }
+      return;
+    }
+    row.ok = 'It works: rig-roll answers there.';
+  } catch (e) { row.error = e.message; }
+  row.busy = false; render();
+}
+async function forgetServer(s) {
+  try {
+    await api('DELETE', '/api/servers/' + encodeURIComponent(s.id)); S.dropping = ''; await loadHub();
+    if (S.modal === 'server' && !hubServers().length) closeConnect(); else { focusAfterDraw('sv-add'); render(); }
+    toast(s.name + ' is forgotten. Nothing on it changed.', true);
+  } catch (e) { toast(e.message); }
+}
+function serverWindow(form, title, ...kids) {
+  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: auto' },
+    h(form ? 'form' : 'div', { id: 'sv-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sv-title', onsubmit: form ? (ev) => { ev.preventDefault(); sendServer(true); } : null, style: 'width: 100%; max-width: ' + (form ? 520 : 640) + 'px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
+      h('h2', { id: 'sv-title', style: 'margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere' }, title), kids));
+}
+function svPara(...k) { return h('p', { style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, k); }
+function svWords(id, words, colour, role) { return words ? h('p', { id, role, style: 'margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; color: ' + colour }, words) : null; }
+function svCode(text) { return h('code', { class: 'mono', style: 'display: inline-block; max-width: 100%; font-size: 12px; overflow-wrap: anywhere' }, text); }
+const SV_BUTTON = 'height: 40px; padding: 0 16px; border-radius: 8px; font-weight: 500; border: 1px solid #334056; background: #161D2B';
+function viewServers() {
+  const row = (s) => {
+    const r = S.sv.rows[s.id] || {};
+    return h('div', { class: 'sv-row', 'data-server': s.id, style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid #232C3D' },
+      h('div', { style: 'display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap' },
+        h('span', { style: 'min-width: 0; font-weight: 600; overflow-wrap: anywhere' }, s.name),
+        h('span', { class: 'mono', style: 'min-width: 0; font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, s.address),
+        h('span', { style: 'font-size: 13px; color: ' + serverColour(s) }, serverState(s))),
+      s.state !== 'ok' ? svWords(null, s.error, '#C3CCDA') : null,
+      svWords(null, r.ok, '#4ADE80', 'status'),
+      svWords(null, r.error, '#FCA5A5', 'alert'),
+      h('div', { style: 'display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+        S.dropping === s.id ? [
+          h('span', { style: 'font-size: 13px; color: #C3CCDA' }, 'Forget it here? Nothing on the server changes.'),
+          h('span', { style: 'display: inline-flex; gap: 8px' }, serverButton('sv-yes-' + s.id, 'Yes, forget', () => forgetServer(s), true),
+            serverButton('sv-keep-' + s.id, 'Cancel', () => { S.dropping = ''; focusAfterDraw('sv-drop-' + s.id); render(); }))] : [
+          serverButton('sv-test-' + s.id, r.busy ? 'Testing…' : 'Test', () => testSaved(s), false, r.busy),
+          serverButton('sv-change-' + s.id, 'Change', () => openServerForm(s, true)),
+          serverButton('sv-drop-' + s.id, 'Forget', () => { S.dropping = s.id; focusAfterDraw('sv-keep-' + s.id); render(); })]));
+  };
+  return serverWindow(false, 'Servers',
+    h('div', { style: 'display: flex; flex-direction: column' }, hubServers().map(row)),
+    h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+      h('button', { class: 'hv', type: 'button', id: 'sv-add', onclick: () => openServerForm(null, true), style: SV_BUTTON }, 'Connect a server'),
+      h('button', { class: 'hv', type: 'button', id: 'sv-close', onclick: closeConnect, style: SV_BUTTON }, 'Close')));
 }
 function viewConnect() {
   const sv = S.sv;
-  const field = (id, key, label, type, hint) => h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+  if (!sv.form) return viewServers();
+  // What was asked or said no longer holds once a field changes, and a yes
+  // to a fingerprint holds only for the computer it was given for.
+  const set = (key, v) => {
+    sv[key] = v;
+    if (key === 'host' || key === 'port') sv.accept = '';
+    if (sv.ask || sv.ok) { sv.ask = null; sv.ok = ''; render(); }
+  };
+  const field = (id, key, label, type, hint) => h('div', { style: 'display: flex; flex-direction: column; gap: 6px; min-width: 0' },
     h('label', { for: id, style: 'font-weight: 500' }, label),
-    h('input', { id, type, value: sv[key], placeholder: hint, autocomplete: 'off', spellcheck: 'false', oninput: (ev) => { sv[key] = ev.target.value; }, style: SET_FIELD + '; width: 100%' }));
-  const para = (...k) => h('p', { style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, k);
-  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: auto' },
-    h('form', { id: 'sv-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sv-title', onsubmit: (ev) => { ev.preventDefault(); connectServer(); }, style: 'width: 100%; max-width: 520px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
-      h('h2', { id: 'sv-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'Connect a server'),
-      para('Its factories show on this page beside your own, and you work with them from here.'),
-      field('sv-name', 'name', 'Name', 'text', 'Lab'),
-      field('sv-url', 'url', 'Address', 'text', 'http:/' + '/127.0.0.1:4700'),
-      para('Over SSH: start rig-roll on the server, then open a tunnel from this computer with ', h('code', { class: 'mono', style: 'display: inline-block; max-width: 100%; font-size: 12px' }, 'ssh -L 4700:127.0.0.1:4600 you@server'), ' and give the address above. A server with its own https address: give that one.'),
-      field('sv-key', 'key', 'Key', 'password', 'only if the server asks for one'),
-      para('The key stays on this computer, in rig-roll\'s home folder.'),
-      sv.error ? h('p', { id: 'sv-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #FCA5A5; overflow-wrap: anywhere' }, sv.error) : null,
-      h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
-        h('button', { class: 'hv', type: 'button', id: 'sv-cancel', onclick: closeConnect, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
-        h('button', { class: 'pri', type: 'submit', id: 'sv-go', disabled: sv.busy, style: 'height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, sv.busy ? 'Connecting…' : 'Connect'))));
+    h('input', { id, type, value: sv[key], placeholder: hint, autocomplete: 'off', spellcheck: 'false', oninput: (ev) => set(key, ev.target.value), style: SET_FIELD + '; width: 100%' }));
+  const pair = (a, b) => h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 14px' }, a, b);
+  const way = (id, via, label) => h('button', { type: 'button', id, class: sv.via === via ? 'pri' : 'hv', 'aria-pressed': String(sv.via === via), onclick: () => { set('via', via); render(); }, style: 'height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; border: 1px solid ' + (sv.via === via ? '#E6EBF4' : '#334056') + '; background: ' + (sv.via === via ? '#E6EBF4' : '#101622') + '; color: ' + (sv.via === via ? '#0B0F17' : '#C3CCDA') }, label);
+  const ssh = sv.via === 'ssh';
+  const type = sv.ask ? sv.ask.fingerprint.split(' ')[0].toLowerCase() : '';
+  return serverWindow(true, sv.id ? 'Change the server' : 'Connect a server',
+    sv.id ? null : svPara('Its factories show on this page beside your own, and you work with them from here.'),
+    field('sv-name', 'name', 'Name', 'text', 'Lab'),
+    sv.unavailable ? svWords('sv-unavailable', sv.unavailable, '#FCD34D')
+      : h('div', { role: 'group', 'aria-label': 'How to reach it', style: 'display: flex; gap: 6px; flex-wrap: wrap' }, way('sv-via-ssh', 'ssh', 'SSH'), way('sv-via-address', 'address', 'Address')),
+    ssh ? [
+      svPara('Start rig-roll on the server first, with ', svCode('rig-roll up'), '. This computer then opens the connection itself, every time it starts.'),
+      sv.hosts.length ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px; min-width: 0' },
+        h('label', { for: 'sv-pick', style: 'font-weight: 500' }, 'From your ssh config'),
+        h('select', { id: 'sv-pick', value: sv.hosts.includes(sv.host) ? sv.host : '', onchange: (ev) => { set('host', ev.target.value); render(); }, style: SET_FIELD + '; width: 100%' },
+          h('option', { value: '' }, 'Choose a host'), sv.hosts.map((x) => h('option', { value: x }, x)))) : null,
+      field('sv-host', 'host', 'Host', 'text', 'server.example.com'),
+      pair(field('sv-user', 'user', 'User', 'text', 'as your ssh says'), field('sv-port', 'port', 'SSH port', 'text', '22')),
+      pair(field('sv-keyfile', 'keyFile', 'Key file', 'text', '~/.ssh/id_ed25519'), field('sv-serverport', 'serverPort', 'rig-roll port on the server', 'text', '4600')),
+      svPara('Empty fields are taken from your ssh config. rig-roll keeps where the key file is, never the key or a passphrase.')]
+    : [
+      field('sv-url', 'url', 'Address', 'text', 'https:/' + '/rig.example.com'),
+      svPara('A server with its own https address: give that one.', sv.unavailable ? null : [' A tunnel you open yourself works too: ', svCode('ssh -L 4700:127.0.0.1:4600 you@server'), ' and then ', svCode('http:/' + '/127.0.0.1:4700'), '.'])],
+    field('sv-key', 'key', 'rig-roll key', 'password', sv.hasKey ? 'blank keeps the saved one' : 'only if the server asks for one'),
+    svPara('The key stays on this computer, in rig-roll\'s home folder.' + (sv.hasKey ? ' Give it again if the address changes.' : '')),
+    sv.ask ? h('div', { id: 'sv-ask', role: 'alert', style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(251,191,36,.45); background: rgba(251,191,36,.06)' },
+      svPara('This computer has not connected to ' + sv.host.trim() + ' before. The server\'s fingerprint is:'),
+      svCode(sv.ask.fingerprint),
+      svPara('To compare it, run on the server: ', svCode('ssh-keygen -lf /etc/ssh/ssh_host_' + type + '_key.pub')),
+      h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+        serverButton('sv-trust', 'Trust this server', () => { sv.accept = sv.ask.fingerprint; sendServer(sv.ask.save); }),
+        serverButton('sv-distrust', 'No', () => { sv.ask = null; focusAfterDraw('sv-host'); render(); }))) : null,
+    svWords('sv-ok', sv.ok, '#4ADE80', 'status'),
+    svWords('sv-error', sv.error, '#FCA5A5', 'alert'),
+    h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+      h('button', { class: 'hv', type: 'button', id: 'sv-cancel', onclick: leaveServerForm, style: SV_BUTTON }, 'Cancel'),
+      h('button', { class: 'hv', type: 'button', id: 'sv-test', disabled: !!sv.busy, onclick: () => sendServer(false), style: SV_BUTTON }, sv.busy === 'test' ? 'Testing…' : 'Test'),
+      h('button', { class: 'pri', type: 'submit', id: 'sv-go', disabled: !!sv.busy, style: 'height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' },
+        sv.id ? (sv.busy === 'save' ? 'Saving…' : 'Save') : (sv.busy === 'save' ? 'Connecting…' : 'Connect'))));
 }
 // A server's own 127.0.0.1 is not this computer's: its team's pages get no
 // link for such an address.
@@ -1718,7 +1839,7 @@ function viewHome() {
           money(homeSpend()) + ' today', planSign())))),
       appButton(),
       phoneButton(),
-      h('button', { class: 'hv', id: 'connect-server', onclick: openConnect, style: 'height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Connect a server'),
+      h('button', { class: 'hv', id: 'connect-server', onclick: openConnect, style: 'height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, hubServers().length ? 'Servers' : 'Connect a server'),
       h('button', { class: 'pri', onclick: () => openNewFactory(), style: 'display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' },
         icon(I.plus, 16, { sw: '2.4' }), 'New factory', h('span', { class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(11,15,23,.3)' }, 'N'))),
     h('div', { class: 'panes', style: 'display: flex; flex: 1; min-height: 0' },
