@@ -427,6 +427,18 @@ func TestStopAGoalAndContinueIt(t *testing.T) {
 		return len(f.active) == 0 && len(f.ending) == 0
 	})
 	stopped()
+	// Reopen, the page's Continue, goes on with the pieces: none is lost.
+	goal := item(t, f, "T-1")
+	f.mu.Lock()
+	for _, n := range f.needsOf(goal) {
+		if n.Lost {
+			t.Errorf("%s shows as lost under a stopped goal", n.ID)
+		}
+	}
+	f.mu.Unlock()
+	if said := goal.Blocks[len(goal.Blocks)-1].Text; !strings.Contains(said, "Reopen it to go on") {
+		t.Errorf("the stopped goal says %q", said)
+	}
 	for _, p := range pieceTasks(t, f, "T-1") {
 		// The merged one's branch is tidied away, as any merged branch.
 		if p.ID != first {

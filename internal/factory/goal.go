@@ -294,7 +294,7 @@ func (f *Factory) splitStep(it *Item) (bool, error) {
 		case "no":
 			it.Goal = nil
 			f.park(it, LaneStopped, EndStopped)
-			it.Summary = "You said No to the plan, so nothing was started. Press Continue and the Lead plans again."
+			it.Summary = "You said No to the plan, so nothing was started. Press Reopen and the Lead plans again."
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
 			f.saveItem(it)
 			f.saveState()

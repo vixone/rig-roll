@@ -1257,7 +1257,7 @@ owner sends is a goal:
    10) and the spending cap ($100 at first, above $0). The owner can change
    both on the page; a Yes on the phone takes the numbers shown. Only the
    owner answers it, in auto mode too. No starts nothing and stops the goal
-   (Continue plans again). Other goes to the Lead, whose new split replaces
+   (Reopen plans again). Other goes to the Lead, whose new split replaces
    the old one.
 3. On Yes each piece becomes a task of its own, and the goal waits in
    Blocked. A piece takes "how to tell it is done" as its criterion and goes
@@ -1270,8 +1270,9 @@ owner sends is a goal:
    into a stage or into Merging.
 5. Stop on the goal (also moving it to Stopped or Done) stops every
    unfinished piece: its turn ends, its branch stays, and nothing more
-   starts, also after a restart. Continue goes on with the stopped pieces;
-   a finished piece is not built again and a closed one stays closed.
+   starts, also after a restart. Continue (the page's Reopen button) goes on
+   with the stopped pieces; a finished piece is not built again and a closed
+   one stays closed.
 
 Later steps add: a branch for the goal and its merge (3), shared checks (4),
 what happens when a piece fails (5; until then a stopped or closed piece
