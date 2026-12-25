@@ -3288,7 +3288,7 @@ function waitList(needs, held, go) {
     return h('li', { class: n.lost ? 'lost' : n.met ? 'met' : null },
       n.met ? icon(I.check, 13, { sw: '2.6' }) : icon('circle:12,12,7.5', 13, { sw: '2.6', stroke: n.lost ? 'var(--you)' : 'var(--accent)' }),
       click ? h('button', { type: 'button', onclick: click }, n.id) : h('span', null, n.id),
-      h('span', null, n.met ? merged : n.lost ? n.place.toLowerCase() : 'in ' + n.place));
+      h('span', null, n.met ? (n.onGoal ? 'on the goal’s branch' : merged) : n.lost ? n.place.toLowerCase() : 'in ' + n.place));
   };
   return h('div', { class: 'waits' }, h('p', null, head),
     h('ul', null, open.map(item), all.filter((n) => n.met).map(item)),

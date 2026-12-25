@@ -124,6 +124,12 @@ func (r *goalRig) quiet() {
 func (r *goalRig) goal() *Item { return item(r.t, r.f, "T-1") }
 
 // card waits for the goal's open card of one kind.
+func (r *goalRig) needs() []Need {
+	r.f.mu.Lock()
+	defer r.f.mu.Unlock()
+	return r.f.needsOf(r.f.items["T-1"])
+}
+
 func (r *goalRig) card(kind string) *Decision {
 	r.t.Helper()
 	waitFor(r.t, "a "+kind+" card on the goal", func() bool {
@@ -218,6 +224,9 @@ func TestASmallGoalEndsInOneMergeCard(t *testing.T) {
 		}
 	}
 	r.quietPieces()
+	if n := r.needs(); len(n) != 2 || !n[0].OnGoal || !n[0].Met {
+		t.Errorf("the goal waits for %+v", n)
+	}
 	// A check for each piece and one for the goal; one review, one report.
 	if n := runs(count); n != 3 {
 		t.Errorf("%d check runs", n)
@@ -236,6 +245,9 @@ func TestASmallGoalEndsInOneMergeCard(t *testing.T) {
 	r.merged()
 	if !r.has("main", "p1.txt") || !r.has("main", "p2.txt") {
 		t.Error("main lacks the pieces")
+	}
+	if n := r.needs(); n[0].OnGoal {
+		t.Errorf("merged, yet on the goal's branch: %+v", n)
 	}
 	r.quietPieces()
 

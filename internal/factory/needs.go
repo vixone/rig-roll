@@ -24,6 +24,8 @@ type Need struct {
 	// ended without a merge, so the waiting stops only by a change.
 	Met  bool `json:"met,omitempty"`
 	Lost bool `json:"lost,omitempty"`
+	// OnGoal says it is a piece whose goal is not merged yet.
+	OnGoal bool `json:"onGoal,omitempty"`
 }
 
 // needMet says whether a needed task is done with its work in the owner's
@@ -93,7 +95,9 @@ func (f *Factory) needsOf(it *Item) []Need {
 	var out []Need
 	stoppedGoal := released(it) && it.Lane == LaneStopped // Reopen goes on with its pieces
 	for _, id := range it.Needs {
-		out = append(out, Need{ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMetBy(it, f.find(id)), Lost: !stoppedGoal && f.needLost(id) != ""})
+		x := f.find(id)
+		out = append(out, Need{ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMetBy(it, x), Lost: !stoppedGoal && f.needLost(id) != "",
+			OnGoal: x != nil && x.Ended == EndOnGoal && !f.needMet(x)})
 	}
 	return out
 }
