@@ -179,6 +179,10 @@ func (h *Hub) remove(id string, files bool) error {
 	if f != nil {
 		f.Close()
 	}
+	// A git key rig-roll kept for the team goes with it (clone.go).
+	if err := os.RemoveAll(filepath.Join(h.keysDir(), e.ID)); err != nil && lerr == nil {
+		lerr = fmt.Errorf("Its git key could not be deleted: %w", err)
+	}
 	if files {
 		folder := factory.StateDir(e.Project)
 		if f != nil && !f.WaitTestHubs(testHubWait) {

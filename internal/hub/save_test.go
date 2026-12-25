@@ -379,3 +379,23 @@ func TestAHeldTeamTakesNoWorkFromALink(t *testing.T) {
 		t.Errorf("the task says %s", got)
 	}
 }
+
+// A clone that fails takes its folder away, so nothing is restored into it.
+func TestARestoreIntoAFolderBeingClonedIsRefused(t *testing.T) {
+	_, _, file := savedTeam(t)
+	other := otherHub(t)
+	dir := filepath.Join(realDir(t), "cloned")
+	done, err := other.reserve(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer done(false)
+	for _, into := range []string{dir, filepath.Join(dir, "sub")} {
+		if _, err := other.RestoreTeam(file, into, false); err == nil || !strings.Contains(err.Error(), "cloning into") {
+			t.Fatalf("restore into %s: %v", into, err)
+		}
+	}
+	if got := tree(t, dir); got != dir+"\n" || len(other.reg) != 0 {
+		t.Fatalf("changed: %q, %d teams", got, len(other.reg))
+	}
+}

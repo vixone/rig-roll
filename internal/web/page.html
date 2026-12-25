@@ -518,7 +518,7 @@ const S = {
   homeFilter: 'all', homeQuery: '', filter: '', mode: 'tasks',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
-  nf: { name: '', folder: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
+  nf: { name: '', from: 'folder', folder: '', git: '', branch: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
@@ -1068,12 +1068,14 @@ async function loadScale() {
 async function launch(withoutHooks) {
   const nf = S.nf, specDir = nf.specDir.trim();
   if (!nf.name.trim()) { nf.nameError = true; render(); return; }
-  const req = { name: nf.name.trim(), project: nf.folder.trim() };
+  const git = nfGit();
+  if (git && !git.git) { nf.error = 'Give the git address at the top.'; S.focusNext = 'nf-error'; render(); return; }
+  const req = Object.assign({ name: nf.name.trim() }, git || { project: nf.folder.trim() });
   if (specDir) { req.specDir = specDir; if (withoutHooks === true) req.withoutHooks = true; } else req.template = nf.tpl;
-  nf.busy = true; nfClear(); render();
+  nf.busy = true; nf.busyName = req.name; nfClear(); render();
   try {
     const r = await api('POST', '/api/factories', req);
-    S.modal = null; nf.busy = false; nf.name = ''; nf.folder = ''; nf.specDir = '';
+    S.modal = null; nf.busy = false; nf.name = ''; nf.folder = ''; nf.specDir = ''; nfForgetGit();
     const left = r.dropped && r.dropped.length ? ['Left out of the definition:'].concat(r.dropped) : [];
     if (specDir && r.reused) left.push('The project folder already had a team in .rig-roll/factory. That one is used, and nothing was imported.');
     await loadHub();
@@ -1084,7 +1086,7 @@ async function launch(withoutHooks) {
 // nfClear takes the last refusal back, and with it the offer to import
 // without hooks: it holds only for the folders it was made for.
 function nfClear() { S.nf.error = ''; S.nf.hooks = null; }
-function nfFolder(key, v) { const had = S.nf.error || !S.nf[key] !== !v; S.nf[key] = v; nfClear(); if (had) render(); if (key === 'folder') nfCheck(); }
+function nfFolder(key, v) { const had = S.nf.error || !S.nf[key] !== !v || (key === 'git' && gitKind(S.nf[key]) !== gitKind(v)); S.nf[key] = v; if (key === 'git') S.nf.check = null; nfClear(); if (had) render(); if (key !== 'specDir') nfCheck(); }
 // promptKeep guards unsaved text in the Prompt box. A step that would drop
 // it (Escape, Close, another page or member) is refused once with a note;
 // the same step again goes ahead. Typing or Save clears the note.
@@ -1365,7 +1367,7 @@ document.addEventListener('keydown', (ev) => {
 });
 function openNewFactory(tpl) {
   S.modal = 'new'; S.nf.nameError = false; nfClear(); S.nf.mode = tpl ? 'form' : 'chat';
-  S.nf.folder = ''; S.nf.check = null; S.nf.browse = null;
+  S.nf.folder = ''; S.nf.check = null; S.nf.browse = null; nfForgetGit();
   if (tpl) { S.nf.tpl = tpl; S.nf.specDir = ''; }
   S.bd = { kind: 'factory', chat: null, draft: '', name: '', sent: '', error: '', busy: false };
   render();
@@ -1380,7 +1382,7 @@ async function bdSend() {
     if (!bd.chat) bd.chat = await api('POST', '/api/builder/chats', { kind: bd.kind });
     bd.chat.messages.push({ who: 'you', text }); bd.chat.thinking = true;
     bd.draft = ''; const el = document.getElementById('bd-say'); if (el) el.value = '';
-    bd.sent = S.nf.folder.trim();
+    bd.sent = S.nf.from === 'git' ? '' : S.nf.folder.trim();
     render();
     await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/say', { text, folder: bd.sent });
     bdPoll();
@@ -1411,15 +1413,19 @@ async function bdPoll() {
 async function bdConfirm() {
   const bd = S.bd; if (!bd || !bd.chat || bd.busy) return;
   if (bd.kind === 'factory' && !bd.name.trim()) { bd.error = 'Give the factory a name.'; render(); return; }
-  const folder = S.nf.folder.trim();
-  if (!folder) { bd.error = 'Name the project folder at the top, or press Browse to pick one.'; render(); return; }
-  bd.busy = true; bd.error = ''; render();
+  const nf = S.nf, git = nfGit(), folder = git ? '' : nf.folder.trim();
+  if (git && !git.git) { bd.error = 'Give the git address at the top.'; render(); return; }
+  if (!git && !folder) { bd.error = 'Name the project folder at the top, or press Browse to pick one.'; render(); return; }
+  bd.busy = true; bd.error = '';
+  // A clone takes a while: the window shows it, as at Launch in the form.
+  if (git) { nf.busy = true; nf.busyName = bd.name.trim(); }
+  render();
   try {
-    const r = await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', { name: bd.name.trim(), folder });
-    S.modal = null; S.bd = null;
+    const r = await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', Object.assign({ name: bd.name.trim(), folder }, git));
+    S.modal = null; S.bd = null; nf.busy = false; nfForgetGit();
     await loadHub(); openFactory(r.result, '', '');
     if (r.notes) toast(r.notes.join('\n'), true);
-  } catch (e) { bd.busy = false; bd.error = e.message; render(); }
+  } catch (e) { bd.busy = false; nf.busy = false; bd.error = e.message; render(); }
 }
 
 // ---------- views: the hub ----------
@@ -3134,10 +3140,11 @@ function viewNewFactory() {
         h('h2', { id: 'nf-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'New factory'),
         h('button', { class: 'hv', onclick: () => { if (!nf.busy) { S.modal = null; render(); } }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
       nf.busy ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-        h('p', { style: 'margin: 0; color: #C3CCDA' }, 'Starting ', h('span', { style: 'font-weight: 600; color: #E6EBF4' }, nf.name)),
+        h('p', { style: 'margin: 0; color: #C3CCDA' }, 'Starting ', h('span', { style: 'font-weight: 600; color: #E6EBF4' }, nf.busyName)),
         h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px' },
-          [nf.specDir.trim() ? 'Import the team into the project folder' : 'Copy the template into the project folder', 'Set up a git worktree for the team, if the folder is a git repository', 'Register the factory; members start on Pi when first needed'].map((t, i) =>
-            h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: #E6EBF4' }, h('span', { class: 'live', style: 'width: 10px; height: 10px; border-radius: 50%; background: #FBBF24' }), h('span', null, t)))))
+          (nf.from === 'git' ? ['Cloning into ' + ((nf.check && nf.check.path) || 'the projects folder') + '. A large repository can take some minutes.'] : [])
+            .concat(nf.specDir.trim() ? 'Import the team into the project folder' : 'Copy the template into the project folder', 'Set up a git worktree for the team, if the folder is a git repository', 'Register the factory; members start on Pi when first needed').map((t, i) =>
+            h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: #E6EBF4' }, h('span', { class: 'live', style: 'flex: none; width: 10px; height: 10px; border-radius: 50%; background: #FBBF24' }), h('span', { style: 'min-width: 0; overflow-wrap: anywhere' }, t)))))
       : folderLine(),
       nf.busy ? null : nf.mode === 'chat' ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
         builderChat('Factory builder', 'What should this factory do? Describe the work in a sentence or two.',
@@ -3166,21 +3173,65 @@ function viewNewFactory() {
           h('button', { class: 'pri', onclick: () => launch(), style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Launch factory')))));
 }
 
-// folderLine is the New factory window's one place for the project folder,
-// above the chat and the form; what it says at Launch counts.
+// folderLine is the New factory window's one place for where the team works,
+// a project folder or a git address, above the chat and the form; what it
+// says at Launch counts.
 function folderLine() {
-  const nf = S.nf, chk = nf.check, docker = S.app && S.app.container;
+  const nf = S.nf, chk = nf.check, docker = S.app && S.app.container, git = nf.from === 'git';
   const note = (color, text) => h('span', { id: 'nf-folder-note', style: 'font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; color: ' + color }, text);
+  const field = 'width: 100%; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px';
+  const enter = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (nf.mode === 'form') launch(); } };
   return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
-    h('label', { for: 'nf-folder', style: 'font-size: 13px; font-weight: 500' }, 'Project folder'),
-    h('div', { style: 'display: flex; gap: 8px' },
-      h('input', { id: 'nf-folder', value: nf.folder, 'aria-describedby': 'nf-folder-note', placeholder: docker ? '/projects/my-project' : '~/code/my-project', oninput: (ev) => nfFolder('folder', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (nf.mode === 'form') launch(); } }, style: 'flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
-      h('button', { id: 'nf-browse', class: 'hv', 'aria-expanded': String(!!nf.browse), onclick: () => { if (S.nf.browse) closeBrowse(); else nfBrowse(S.nf.folder.trim()); }, style: 'height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Browse')),
-    nf.browse ? browsePanel(nf.browse) : null,
-    chk && chk.state === 'new' ? note('#F5D28A', 'This folder does not exist yet. It is made when you launch, as a git repository of its own.')
+    h('div', null, anSeg('What the team starts from', [['folder', 'Project folder'], ['git', 'Git address']], nf.from, nfFrom)),
+    git ? gitLines(field, enter) : [
+      h('label', { for: 'nf-folder', class: 'sr' }, 'Project folder'),
+      h('div', { style: 'display: flex; gap: 8px' },
+        h('input', { id: 'nf-folder', value: nf.folder, 'aria-describedby': 'nf-folder-note', placeholder: docker ? '/projects/my-project' : '~/code/my-project', oninput: (ev) => nfFolder('folder', ev.target.value), onkeydown: enter, style: 'flex: 1; ' + field }),
+        h('button', { id: 'nf-browse', class: 'hv', 'aria-expanded': String(!!nf.browse), onclick: () => { if (S.nf.browse) closeBrowse(); else nfBrowse(S.nf.folder.trim()); }, style: 'height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Browse')),
+      nf.browse ? browsePanel(nf.browse) : null],
+    git ? (chk && chk.state === 'new' ? note('#F5D28A', 'rig-roll clones it into ' + chk.path + ' when you launch.')
+        : chk && chk.state === 'bad' ? note('#FCA5A5', chk.error)
+        : note('#9AA6BA', 'rig-roll clones the repository into ' + (docker ? '/projects' : 'its projects folder') + ' and the team works on that clone.'))
+      : chk && chk.state === 'new' ? note('#F5D28A', 'This folder does not exist yet. It is made when you launch, as a git repository of its own.')
       : chk && chk.state === 'bad' ? note('#FCA5A5', chk.error)
       : note('#9AA6BA', 'The team reads and changes files in this folder. In a git repository it works on its own branches in a worktree.' + (nf.mode === 'chat' ? ' Leave it empty and the builder proposes one.' : '') + (docker ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : '')));
 }
+// gitKind says what an address is, so the window asks for the right key.
+function gitKind(v) {
+  v = v.trim();
+  return /^https:/.test(v) ? 'https' : /^ssh:|^[\w.-]+@[\w.-]+:/.test(v) ? 'ssh' : '';
+}
+// gitLines are the fields of a git address: the branch, and for a private
+// repository its access token (https) or deploy key (ssh).
+function gitLines(field, enter) {
+  const nf = S.nf, kind = gitKind(nf.git);
+  const label = (id, text) => h('label', { for: id, style: 'font-size: 13px; font-weight: 500; margin-top: 4px' }, text);
+  return [
+    h('label', { for: 'nf-git', class: 'sr' }, 'Git address'),
+    h('input', { id: 'nf-git', value: nf.git, 'aria-describedby': 'nf-folder-note', placeholder: 'https:' + '//github.com/you/project.git or git@github.com:you/project.git', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => nfFolder('git', ev.target.value), onkeydown: enter, style: field }),
+    label('nf-branch', 'Branch'),
+    h('input', { id: 'nf-branch', value: nf.branch, placeholder: 'The default branch', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => { nf.branch = ev.target.value; nfClear(); render(); }, onkeydown: enter, style: field }),
+    kind === 'https' ? [label('nf-token', 'Access token, only for a private repository'),
+      h('input', { id: 'nf-token', type: 'password', value: nf.token, 'aria-describedby': 'nf-key-warn', autocomplete: 'new-password', oninput: (ev) => { nf.token = ev.target.value; nfClear(); render(); }, onkeydown: enter, style: field })] : null,
+    kind === 'ssh' ? [label('nf-key', 'Deploy key, only for a private repository'),
+      h('textarea', { id: 'nf-key', rows: '4', value: nf.key, 'aria-describedby': 'nf-key-warn', placeholder: 'The private key, from its -----BEGIN line to its -----END line', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => { nf.key = ev.target.value; nfClear(); render(); }, style: field + '; height: auto; padding: 10px 12px; line-height: 1.45; resize: vertical' })] : null,
+    kind ? h('span', { id: 'nf-key-warn', style: 'font-size: 12px; line-height: 1.5; color: #F5D28A' }, 'Every member of every team on this computer can read this key. Use a key for this one repository only; read access is enough.') : null];
+}
+function nfFrom(from) {
+  const nf = S.nf;
+  if (nf.from === from) return;
+  nf.from = from; nf.check = null; nf.browse = null; nfClear(); if (S.bd) S.bd.error = '';
+  nfCheck(); render();
+}
+// nfGit is what a team from a git address sends, or null for a folder.
+function nfGit() {
+  const nf = S.nf;
+  if (nf.from !== 'git') return null;
+  const kind = gitKind(nf.git);
+  return { git: nf.git.trim(), branch: nf.branch.trim(), token: kind === 'https' ? nf.token.trim() : '', deployKey: kind === 'ssh' ? nf.key.trim() : '' };
+}
+// nfForgetGit drops the address and, above all, the token or key.
+function nfForgetGit() { Object.assign(S.nf, { from: 'folder', git: '', branch: '', token: '', key: '' }); }
 // browsePanel lists the folders of one folder on this computer.
 function browsePanel(br) {
   const btn = 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500';
@@ -3212,11 +3263,11 @@ function setFolderLine(v) {
 // nfCheck asks whether the folder in the line is there yet, so the window can
 // say before Launch that it will be made.
 function nfCheck() {
-  const path = S.nf.folder.trim();
+  const from = S.nf.from, key = from === 'git' ? 'git' : 'folder', v = S.nf[key].trim();
   soon('folder', async () => {
     try {
-      const r = path ? await api('POST', '/api/folders', { path }) : null;
-      if (S.nf.folder.trim() === path) { S.nf.check = r; render(); }
+      const r = v ? await api('POST', '/api/folders', from === 'git' ? { git: v } : { path: v }) : null;
+      if (S.nf.from === from && S.nf[key].trim() === v) { S.nf.check = r; render(); }
     } catch (_) { }
   });
 }
