@@ -98,11 +98,11 @@ func TestFlowGivesTheLaneTableTilesAndSendBacks(t *testing.T) {
 	if len(p.SentBack) != 2 {
 		t.Fatalf("sent back: %+v", p.SentBack)
 	}
-	if b := p.SentBack[0]; b.From != LaneReviewing || b.Count != 2 || b.Worst != "T-1" || b.Times != 1 {
-		t.Errorf("review sent back: %+v", b)
+	if b := p.SentBack[0]; b.Kind != "verdict" || b.Count != 2 || b.Worst != "T-1" || b.Times != 1 {
+		t.Errorf("verdict sent back: %+v", b)
 	}
-	if b := p.SentBack[1]; b.From != LaneMerging || b.Count != 0 || b.Worst != "" {
-		t.Errorf("merging sent back: %+v", b)
+	if b := p.SentBack[1]; b.Kind != "clash" || b.Count != 0 || b.Worst != "" {
+		t.Errorf("clash sent back: %+v", b)
 	}
 	if p.CheckFailed != 1 {
 		t.Errorf("check failed %d, want 1", p.CheckFailed)
@@ -118,12 +118,13 @@ func TestFlowNamesTheTaskSentBackMost(t *testing.T) {
 		mv("2026-12-20T05:10:00Z", "T-2", LaneReviewing, LaneBuilding),
 		mv("2026-12-20T05:20:00Z", "T-2", LaneBuilding, LaneMerging),
 		mv("2026-12-20T05:30:00Z", "T-2", LaneMerging, LaneBuilding))
+	moves[len(moves)-1].Why = "Fixing a clash with hub in a.go."
 	p := flowOf(testLanes, FlowAll, flowAt(t, "2026-12-20T06:00:00Z"), moves, tasks)
 	if b := p.SentBack[0]; b.Count != 3 || b.Worst != "T-2" || b.Times != 2 {
-		t.Errorf("review sent back: %+v", b)
+		t.Errorf("verdict sent back: %+v", b)
 	}
 	if b := p.SentBack[1]; b.Count != 1 || b.Worst != "T-2" || b.Times != 1 {
-		t.Errorf("merging sent back: %+v", b)
+		t.Errorf("clash sent back: %+v", b)
 	}
 }
 
