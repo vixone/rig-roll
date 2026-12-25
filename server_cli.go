@@ -199,9 +199,16 @@ func serverSetup(ctx context.Context, args []string) error {
 		pin = here.Pin
 	}
 	err = serverSSH.Run(ctx, d, pin, "true", nil, nil)
+	// A Ctrl-C here changed nothing.
+	if ctx.Err() != nil {
+		return serversetup.ErrNo
+	}
 	var se *sshlink.Error
 	if errors.As(err, &se) && se.Part == sshlink.Unknown && pin == "" {
 		if accept, pin, err = serverSSH.Fingerprint(ctx, d); err != nil {
+			if ctx.Err() != nil {
+				return serversetup.ErrNo
+			}
 			return err
 		}
 		note = "\nYour computer does not know this server yet. Its fingerprint is " + accept +

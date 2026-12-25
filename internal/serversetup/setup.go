@@ -39,6 +39,15 @@ type Options struct {
 // ErrNo is the owner's no.
 var ErrNo = errors.New("Nothing was changed.")
 
+// stopped is ErrNo for a Ctrl-C that came while nothing on the server had
+// changed yet.
+func stopped(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return ErrNo
+	}
+	return err
+}
+
 // facts are what the check found on the server.
 type facts struct {
 	name, arch                  string
@@ -73,7 +82,7 @@ func end(s string) string {
 func (o Options) check(ctx context.Context) (facts, error) {
 	var out bytes.Buffer
 	if err := o.Run(ctx, "sh -c "+quote(checkScript), nil, &out); err != nil {
-		return facts{}, err
+		return facts{}, stopped(ctx, err)
 	}
 	said, taken := map[string]string{}, ""
 	for _, line := range strings.Split(out.String(), "\n") {
@@ -169,7 +178,7 @@ func (o Options) install(ctx context.Context, f facts) error {
 	fmt.Fprintf(o.Out, "Building rig-roll for the server...\n")
 	file, done, err := o.Build(ctx, f.arch)
 	if err != nil {
-		return fmt.Errorf("rig-roll could not be built for the server:\n%w", err)
+		return stopped(ctx, fmt.Errorf("rig-roll could not be built for the server:\n%w", err))
 	}
 	defer done()
 	bin, err := os.ReadFile(file)
@@ -209,7 +218,7 @@ func Remove(ctx context.Context, o Options, name, dir string) (gone bool, err er
 	}
 	said, err := o.read(ctx, f, "cat /home/rigroll/.rig-roll/registry.json 2>/dev/null || echo '[]'")
 	if err != nil {
-		return false, err
+		return false, stopped(ctx, err)
 	}
 	var teams []team
 	if err := json.Unmarshal([]byte(said), &teams); err != nil {

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bufio"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -162,14 +164,24 @@ func TestCtrlCAtAQuestionEndsTheCommandAndIsNoAnswer(t *testing.T) {
 	os.Stdin = r
 	t.Cleanup(func() { os.Stdin = old; w.Close() })
 
+	// What the command says is read, to send Ctrl-C only once it asks.
+	out, outW, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldOut := os.Stdout
+	os.Stdout = outW
+	t.Cleanup(func() { os.Stdout = oldOut; outW.Close() })
+
 	done := make(chan error, 1)
 	go func() { done <- serverCmd([]string{"setup", "root@box.example"}) }()
-	// Once ssh has run, the command has taken over Ctrl-C.
-	for deadline := time.Now().Add(30 * time.Second); !strings.Contains(ran(), "os-release"); time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the server was not looked at")
-		}
+	out.SetReadDeadline(time.Now().Add(30 * time.Second))
+	br := bufio.NewReader(out)
+	if said, err := br.ReadString('?'); err != nil || !strings.HasSuffix(said, "Install?") {
+		t.Fatal("no question:", said, err)
 	}
+	out.SetReadDeadline(time.Time{})
+	go io.Copy(io.Discard, br)
 	syscall.Kill(os.Getpid(), syscall.SIGINT)
 	select {
 	case err = <-done:
@@ -179,6 +191,36 @@ func TestCtrlCAtAQuestionEndsTheCommandAndIsNoAnswer(t *testing.T) {
 	}
 	if !errors.Is(err, serversetup.ErrNo) || strings.Contains(ran(), "apt-get") {
 		t.Fatal(err, ran())
+	}
+}
+
+// A real Ctrl-C while ssh still looks at the server, before any question.
+func TestCtrlCWhileTheServerIsLookedAtSaysNothingChanged(t *testing.T) {
+	removeEnv(t)
+	t.Setenv("RIGROLL_URL", "")
+	smallSource(t)
+	fakeSSH(t)
+	started := filepath.Join(t.TempDir(), "started")
+	os.WriteFile(serverSSH.Program, []byte("#!/bin/sh\n[ \"$1\" = -G ] && exit 0\n: >'"+started+"'\nexec sleep 30\n"), 0o755)
+
+	done := make(chan error, 1)
+	go func() { done <- serverCmd([]string{"setup", "root@box.example"}) }()
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Stat(started); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("ssh never ran")
+		}
+	}
+	syscall.Kill(os.Getpid(), syscall.SIGINT)
+	select {
+	case err := <-done:
+		if !errors.Is(err, serversetup.ErrNo) {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Ctrl-C did not end the command")
 	}
 }
 

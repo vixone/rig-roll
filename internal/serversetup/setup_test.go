@@ -316,3 +316,38 @@ func TestTheVersionsAreTheDockerImagesAndTheModules(t *testing.T) {
 		t.Errorf("go.mod asks for Go %s, setup installs %s", mod[1], GoVersion)
 	}
 }
+
+// Ctrl-C before anything is changed on the server says so.
+func TestCtrlCBeforeAnythingChangesIsNoAnswer(t *testing.T) {
+	for name, c := range map[string]struct {
+		at, check string
+		command   func(context.Context, Options) error
+	}{
+		"setup, looking":   {"os-release", fresh, Setup},
+		"update, looking":  {"os-release", installed, Update},
+		"update, building": {"build", installed, Update},
+		"remove, looking":  {"os-release", installed, func(ctx context.Context, o Options) error { _, err := Remove(ctx, o, "box", ""); return err }},
+		"remove, listing":  {"registry.json", installed, func(ctx context.Context, o Options) error { _, err := Remove(ctx, o, "box", ""); return err }},
+	} {
+		ctx, cancel := context.WithCancel(context.Background())
+		f := &fake{check: c.check}
+		o, _, _ := options(t, f)
+		o.Run = func(ctx context.Context, command string, stdin io.Reader, stdout io.Writer) error {
+			if strings.Contains(command, c.at) {
+				cancel()
+				return ctx.Err()
+			}
+			return f.run(ctx, command, stdin, stdout)
+		}
+		if c.at == "build" {
+			o.Build = func(ctx context.Context, _ string) (string, func(), error) {
+				cancel()
+				return "", nil, ctx.Err()
+			}
+		}
+		if err := c.command(ctx, o); err != ErrNo {
+			t.Errorf("%s: %v", name, err)
+		}
+		cancel()
+	}
+}
