@@ -17,7 +17,7 @@ var TeamToolNames = []string{"message_member", "ask_owner", "note_add", "note_li
 // request of a member that has it, used or not. In the team's first 175
 // Builder conversations these were about 60 % of the tool definitions and
 // were never called.
-var LeadToolNames = []string{"task_create", "task_edit", "task_move", "task_list", "card_answer", "task_stop", "scale_role", "seat_remove", "team_seat", "team_task", "team_card", "team_settings", "team_links", "team_notes", "team_read", "log_add", "skill_propose", "extra_install"}
+var LeadToolNames = []string{"task_create", "task_edit", "task_move", "task_list", "card_answer", "task_stop", "scale_role", "seat_remove", "team_seat", "team_task", "team_card", "team_settings", "team_links", "team_notes", "team_schedule", "team_read", "log_add", "skill_propose", "extra_install"}
 
 // ReadOnlyTools is the allowlist of a member that reads and reports.
 var ReadOnlyTools = []string{"read", "grep", "find", "ls"}

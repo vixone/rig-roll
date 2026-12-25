@@ -11,7 +11,7 @@ import (
 // providers, a choice of one; what it shows is what Launch asks for.
 func TestThePageShowsTheModelsBeforeLaunch(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "titleCase") + fn(t, src, "nfProvider") + fn(t, src, "seatPreview") + `
+	js := tagJS + fn(t, src, "titleCase") + fn(t, src, "nfProvider") + fn(t, src, "nfPath") + fn(t, src, "seatPreview") + `
 const S = { nf: { provider: '', seats: null, seatsKey: '' } };
 let ask = null; function soon(k, f) { ask = f; }
 function render() {}
@@ -38,7 +38,7 @@ async function api(m, p, body) { asked.push(p + ' ' + JSON.stringify(body)); ret
 // A team from a git address has no folder yet: its preview takes neither the
 // folder typed before, the proposal's folder, nor the token.
 func TestThePreviewOfAGitTeamLooksAtNoFolder(t *testing.T) {
-	js := tagJS + fn(t, pageScript(t), "titleCase") + fn(t, pageScript(t), "seatPreview") + `
+	js := tagJS + fn(t, pageScript(t), "titleCase") + fn(t, pageScript(t), "nfPath") + fn(t, pageScript(t), "seatPreview") + `
 const S = { nf: { from: 'git', provider: '', seats: null, seatsKey: '' } };
 let ask = null; function soon(k, f) { ask = f; }
 function render() {}
