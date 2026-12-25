@@ -337,8 +337,7 @@ func (f *Factory) splitStep(it *Item) (bool, error) {
 func planCard(it *Item) *Decision {
 	g := it.Goal
 	d := &Decision{Kind: "plan", Plan: &PlanNumbers{Workers: g.Workers, Cap: g.Cap}}
-	pieces := pieceCount(len(g.Pieces))
-	d.Question = fmt.Sprintf("Start the %s of %s with up to %d workers and a %s spending cap?", pieces, it.ID, g.Workers, dollars(g.Cap))
+	d.Question = planQuestion(it)
 	for _, p := range g.Pieces {
 		line := fmt.Sprintf("%s · %s. %s Done when: %s Owns: %s.", p.Key, p.Title, sentence(p.What), sentence(p.Done), strings.Join(p.Files, ", "))
 		if len(p.Needs) > 0 {
@@ -348,6 +347,11 @@ func planCard(it *Item) *Decision {
 	}
 	d.Evidence = append(d.Evidence, "Yes starts them, never more at once than the number of workers. No starts nothing. Other: your words go to the Lead, who plans again.")
 	return d
+}
+
+func planQuestion(it *Item) string {
+	g := it.Goal
+	return fmt.Sprintf("Start the %s of %s with up to %d workers and a %s spending cap?", pieceCount(len(g.Pieces)), it.ID, g.Workers, dollars(g.Cap))
 }
 
 func pieceCount(n int) string { return fmt.Sprintf("%d piece%s", n, plural(n)) }
@@ -381,6 +385,7 @@ func takePlanNumbers(it *Item, d *Decision, in []PlanAnswer) error {
 		return errors.New("The spending cap is more than $0.")
 	}
 	it.Goal.PlanNumbers, d.Plan = n, &n
+	d.Question = planQuestion(it) // the answered card says what was chosen
 	return nil
 }
 
