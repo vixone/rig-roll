@@ -13,10 +13,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -59,16 +61,25 @@ func (b *Bot) call(ctx context.Context, wait time.Duration, token, method string
 	if err != nil {
 		return err
 	}
+	return b.post(ctx, token, method, "application/json", body, out)
+}
+
+// post sends one request, which ctx ends, and reads Telegram's answer.
+func (b *Bot) post(ctx context.Context, token, method, kind string, body []byte, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.base+"/bot"+token+"/"+method, bytes.NewReader(body))
 	if err != nil {
 		return errUnreachable
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", kind)
 	resp, err := b.http.Do(req)
 	if err != nil {
 		return errUnreachable
 	}
 	defer resp.Body.Close()
+	// Before the body is read: this answer may not be JSON.
+	if resp.StatusCode == http.StatusRequestEntityTooLarge {
+		return chat.ErrTooBig
+	}
 	var r struct {
 		OK         bool            `json:"ok"`
 		Result     json.RawMessage `json:"result"`
@@ -185,6 +196,34 @@ func (b *Bot) Send(ctx context.Context, token string, to int64, text string, but
 		ID int64 `json:"message_id"`
 	}
 	err := b.call(ctx, 15*time.Second, token, "sendMessage", words(map[string]any{"chat_id": to, "text": text}, buttons), &sent)
+	return sent.ID, err
+}
+
+// Largest are Telegram's limits of a file and of a photo.
+func (b *Bot) Largest() (file, photo int) { return 50 << 20, 10 << 20 }
+
+// SendFile uploads a file, as a photo or as a document, with a caption of at
+// most 1024 units. ctx ends it: how long it takes depends on its size.
+func (b *Bot) SendFile(ctx context.Context, token string, to int64, u chat.Upload) (int64, error) {
+	method, field := "sendDocument", "document"
+	if u.Photo {
+		method, field = "sendPhoto", "photo"
+	}
+	var body bytes.Buffer
+	w := multipart.NewWriter(&body)
+	// Writing into memory does not fail.
+	w.WriteField("chat_id", strconv.FormatInt(to, 10))
+	w.WriteField("caption", u.Caption)
+	part, err := w.CreateFormFile(field, u.Name)
+	if err != nil {
+		return 0, err
+	}
+	part.Write(u.Data)
+	w.Close()
+	var sent struct {
+		ID int64 `json:"message_id"`
+	}
+	err = b.post(ctx, token, method, w.FormDataContentType(), body.Bytes(), &sent)
 	return sent.ID, err
 }
 

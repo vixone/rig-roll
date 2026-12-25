@@ -53,6 +53,37 @@ func (h *Hub) OutsideSent(team, ref string) error {
 	return f.OutsideSent(ref)
 }
 
+// Files are those a team's Lead showed that wait for the phone.
+func (h *Hub) Files(team string) []chat.File {
+	f := h.Factory(team)
+	if f == nil {
+		return nil
+	}
+	var out []chat.File
+	for _, x := range f.PhoneFiles() {
+		out = append(out, chat.File(x))
+	}
+	return out
+}
+
+// FileSent forgets a file that was taken over for sending.
+func (h *Hub) FileSent(team, ref string) error {
+	f := h.Factory(team)
+	if f == nil {
+		return errNoTeam
+	}
+	return f.PhoneFileSent(ref)
+}
+
+// ReadFile reads a file of a team for the phone.
+func (h *Hub) ReadFile(team, path string, limit int) ([]byte, error) {
+	f := h.Factory(team)
+	if f == nil {
+		return nil, errNoTeam
+	}
+	return f.ReadPhoneFile(path, limit)
+}
+
 // OpenCards are the cards that wait on the owner, in every team.
 func (h *Hub) OpenCards() []chat.Card {
 	var out []chat.Card

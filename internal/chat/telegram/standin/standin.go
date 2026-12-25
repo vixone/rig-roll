@@ -18,12 +18,14 @@ package standin
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 )
 
 // Sent is a message the bot sent, as it stands now.
@@ -34,6 +36,11 @@ type Sent struct {
 	// Buttons are the data of its buttons, in order; Labels their words.
 	Buttons []string `json:"buttons,omitempty"`
 	Labels  []string `json:"labels,omitempty"`
+	// Of a file: the method that sent it, its name and what it holds. Text
+	// is its caption.
+	Method string `json:"method,omitempty"`
+	File   string `json:"file,omitempty"`
+	Data   []byte `json:"-"`
 }
 
 // From is who a message is from. The zero value is one person, ID 1000, in
@@ -141,6 +148,16 @@ func (s *Server) Commands() []string {
 	return append([]string{}, s.menu...)
 }
 
+// Hang is a Fail that never answers: the call ends when its caller gives up.
+const Hang = -1
+
+// Failing is how many of method's failures are still to come.
+func (s *Server) Failing(method string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.fail[method])
+}
+
 // Fail makes the next call of method answer with this HTTP status; status 0
 // cuts the connection, as a lost network does.
 func (s *Server) Fail(method string, status int) {
@@ -227,12 +244,35 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			} `json:"inline_keyboard"`
 		} `json:"reply_markup"`
 	}
-	json.NewDecoder(r.Body).Decode(&in)
-	if status, ok := s.failing(method); ok {
-		if status == 0 {
-			panic(http.ErrAbortHandler)
+	var file Sent // of sendPhoto and sendDocument
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
+		field := "document"
+		if method == "sendPhoto" {
+			field = "photo"
 		}
-		answer(w, status, nil)
+		f, head, err := r.FormFile(field)
+		if err != nil {
+			answer(w, 400, nil)
+			return
+		}
+		data, _ := io.ReadAll(f)
+		chat, _ := strconv.ParseInt(r.FormValue("chat_id"), 10, 64)
+		file = Sent{Chat: chat, Text: r.FormValue("caption"), Method: method, File: head.Filename, Data: data}
+	} else {
+		json.NewDecoder(r.Body).Decode(&in)
+	}
+	if status, ok := s.failing(method); ok {
+		switch status {
+		case 0:
+			panic(http.ErrAbortHandler)
+		case Hang:
+			<-r.Context().Done()
+		case http.StatusRequestEntityTooLarge:
+			// Telegram's front answers this one, not with JSON.
+			http.Error(w, "<html>413 Request Entity Too Large</html>", status)
+		default:
+			answer(w, status, nil)
+		}
 		return
 	}
 	var buttons, labels []string
@@ -253,10 +293,21 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		s.mu.Lock()
 		s.seq++
-		m := Sent{in.ChatID, in.Text, int64(s.seq), buttons, labels}
+		m := Sent{Chat: in.ChatID, Text: in.Text, ID: int64(s.seq), Buttons: buttons, Labels: labels}
 		s.sent = append(s.sent, m)
 		s.mu.Unlock()
 		answer(w, 200, map[string]any{"message_id": m.ID})
+	case method == "sendPhoto" || method == "sendDocument":
+		if len(file.Data) == 0 || len(utf16.Encode([]rune(file.Text))) > 1024 {
+			answer(w, 400, nil)
+			return
+		}
+		s.mu.Lock()
+		s.seq++
+		file.ID = int64(s.seq)
+		s.sent = append(s.sent, file)
+		s.mu.Unlock()
+		answer(w, 200, map[string]any{"message_id": file.ID})
 	case method == "editMessageText":
 		s.mu.Lock()
 		i := slices.IndexFunc(s.sent, func(m Sent) bool { return m.ID == in.Message && m.Chat == in.ChatID })

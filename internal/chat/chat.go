@@ -47,6 +47,10 @@ type Service interface {
 	Ack(ctx context.Context, token, press, text string) error
 	// Longest is the most one message holds, in UTF-16 units.
 	Longest() int
+	// SendFile sends a file, and Largest is the most a file and a photo may
+	// hold, in bytes (files.go).
+	SendFile(ctx context.Context, token string, chat int64, u Upload) (int64, error)
+	Largest() (file, photo int)
 	// SetCommands sets the commands the bot's menu lists (tasks.go).
 	SetCommands(ctx context.Context, token string, commands []Command) error
 }
@@ -70,6 +74,7 @@ var (
 	ErrRefused  = errors.New("the token was refused")
 	ErrTaken    = errors.New("another program reads this bot")
 	ErrRejected = errors.New("the message was not accepted")
+	ErrTooBig   = fmt.Errorf("%w: it is too large", ErrRejected)
 )
 
 var errSave = errors.New("chat.json could not be saved")
@@ -98,6 +103,11 @@ type Teams interface {
 	// OutsideReplies are the answers not yet taken over with OutsideSent.
 	OutsideReplies(team string) []Reply
 	OutsideSent(team, ref string) error
+	// Files are those the team's Lead showed, not yet taken over with
+	// FileSent; ReadFile reads one, at most limit+1 bytes (files.go).
+	Files(team string) []File
+	FileSent(team, ref string) error
+	ReadFile(team, path string, limit int) ([]byte, error)
 	// OpenCards are the cards that wait on the owner, in every team.
 	OpenCards() []Card
 	// CardEnd says whether a card is still open, and if not what became of
@@ -129,6 +139,7 @@ type Options struct {
 	Now     func() time.Time // nil: time.Now
 	Retry   time.Duration    // the first wait after a failure; 0: a second
 	Log     func(string)     // nil: standard output
+	Upload  time.Duration    // the most one upload takes; 0: by its size
 	// CanAwake: rig-roll can hold off sleep on this computer (awake.go).
 	CanAwake bool
 }
@@ -239,6 +250,8 @@ type Bridge struct {
 	recv, send string
 	takenAt    time.Time
 	stopRecv   context.CancelFunc
+	// stopUpload cuts the upload under way (files.go).
+	stopUpload context.CancelFunc
 	// The answers to unpaired chats and when each was last given
 	// (unpaired.go).
 	answers  []unpairedAnswer
@@ -352,7 +365,13 @@ func (b *Bridge) reset(to state) error {
 
 // dropWork gives up what is under way for the old bot or phone. Call with
 // b.mu held.
-func (b *Bridge) dropWork() { b.gen++; b.send, b.answers = "", nil }
+func (b *Bridge) dropWork() {
+	b.gen++
+	b.send, b.answers = "", nil
+	if b.stopUpload != nil {
+		b.stopUpload()
+	}
+}
 
 // NewCode makes a one-time code to pair the phone with.
 func (b *Bridge) NewCode() error {
@@ -766,7 +785,9 @@ func (b *Bridge) collect() {
 	b.collectNews() // ends of tasks (tasks.go)
 	teams := b.opt.Teams.ChatTeams()
 	for _, t := range teams {
-		for _, r := range b.opt.Teams.OutsideReplies(t.ID) {
+		replies := b.opt.Teams.OutsideReplies(t.ID)
+		b.collectFiles() // after the read: a file shown before an answer goes first
+		for _, r := range replies {
 			b.mu.Lock()
 			var err error
 			if !slices.Contains(b.st.Took, r.Ref) {
@@ -829,6 +850,7 @@ func (b *Bridge) deliverOut() {
 			send, sent = b.next(b.st.Token, p.Chat)
 		}
 		gen := b.gen
+		upload := send != nil && len(b.st.Out) > 0 && b.st.Out[0].File != nil
 		b.mu.Unlock()
 		if send == nil {
 			b.tx.Unlock()
@@ -842,8 +864,14 @@ func (b *Bridge) deliverOut() {
 		}
 		// Not cut off by Close: a send cut off may be repeated.
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		if upload {
+			b.tx.Unlock() // it takes long, and a press must not wait for it
+		}
 		id, err := send(ctx)
 		cancel()
+		if upload {
+			b.tx.Lock()
+		}
 		b.mu.Lock()
 		if gen != b.gen {
 			b.mu.Unlock()
@@ -889,6 +917,9 @@ func (b *Bridge) deliverOut() {
 func (b *Bridge) next(token string, chat int64) (func(context.Context) (int64, error), func(int64, error)) {
 	if len(b.st.Out) > 0 {
 		p := b.st.Out[0]
+		if p.File != nil {
+			return b.nextFile(token, chat, p)
+		}
 		return func(ctx context.Context) (int64, error) {
 				if p.Edit != 0 {
 					// Rejected: the question cannot be changed any
