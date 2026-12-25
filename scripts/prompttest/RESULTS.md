@@ -21,8 +21,23 @@ with the route choice off. A hidden test run by `go test` judged each
 
 Research was not run (about $1.56 to $1.92 a run): not shown to be better.
 
-Spent $27.38 of $30 at list prices, $2.41 of it on runs that were not judged
-(the script was being fixed, or was killed).
+## Debug and fix, after the review
+
+All four failures were a Debug and fix team changing code that already did
+what was asked. Its stage prompts, Fixer, Lead and Investigator now let it end
+with no code change. That wording ran at `8ad23df`, as `new2`:
+
+| Template | Prompts | Jobs right | Cost | A run | Time a run | rounding | search |
+|---|---|---|---|---|---|---|---|
+| debug | new2 | 4 of 4 | $1.10 | $0.27 | 1.4 min | 1/1 | 3/3 |
+
+The search job went from 1/3 to 3/3 (each run added a test only), and one real
+fault was still fixed. This is not proof that the template is better: the
+wording was written for the job it was then tried on, the runs are few, and
+rig-roll itself had changed in between.
+
+Spent $28.48 of $30 at list prices in all, $2.41 of it on runs that were not
+judged (the script was being fixed, or was killed).
 
 ## What it says
 
@@ -41,9 +56,9 @@ Spent $27.38 of $30 at list prices, $2.41 of it on runs that were not judged
 - Models: `anthropic/claude-opus-5-6` (Lead, Solo) and
   `anthropic/claude-sonnet-5-6` (the others), thinking medium. The prompts
   were not run on ChatGPT, Gemini or Grok.
-- After the trial, two Debug and fix prompts (Investigator, Lead) were
-  shortened by a few words, so that no prompt is longer than the old one apart
-  from a section it did not have. That wording was not run again.
+- After the trial, one line of Solo's prompt changed (when to ask the owner).
+  That wording was not run.
+- No prompt is longer than the old one, apart from a section it did not have.
 - In auto mode rig-roll refused the Yes on a merge card the Lead had handed to
   the owner. The script then merged the branch itself before judging.
 
@@ -52,4 +67,5 @@ Spent $27.38 of $30 at list prices, $2.41 of it on runs that were not judged
     go run ./scripts/prompttest -base 994c41d
 
 `ledger.json` holds every run and its cost, and counts towards the $30: cells
-in it are not run again. `-table` prints the table without running anything.
+in it are not run again. A changed wording runs in its own row with
+`-arms new2`. `-table` prints the table without running anything.

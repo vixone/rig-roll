@@ -1668,6 +1668,74 @@
    "models": [
     "solo anthropic/claude-opus-5-6 medium"
    ]
+  },
+  {
+   "team": "debug",
+   "job": "search",
+   "arm": "new2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.3678405,
+   "secs": 97.299058709,
+   "base": "994c41d",
+   "head": "8ad23df",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium",
+    "investigator anthropic/claude-sonnet-5-6 medium",
+    "fixer anthropic/claude-sonnet-5-6 medium"
+   ]
+  },
+  {
+   "team": "debug",
+   "job": "search",
+   "arm": "new2",
+   "round": 2,
+   "state": "done",
+   "ok": true,
+   "cost": 0.2243443,
+   "secs": 72.207483625,
+   "base": "994c41d",
+   "head": "8ad23df",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium",
+    "investigator anthropic/claude-sonnet-5-6 medium",
+    "fixer anthropic/claude-sonnet-5-6 medium"
+   ]
+  },
+  {
+   "team": "debug",
+   "job": "search",
+   "arm": "new2",
+   "round": 3,
+   "state": "done",
+   "ok": true,
+   "cost": 0.2249768,
+   "secs": 76.830280166,
+   "base": "994c41d",
+   "head": "8ad23df",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium",
+    "investigator anthropic/claude-sonnet-5-6 medium",
+    "fixer anthropic/claude-sonnet-5-6 medium"
+   ]
+  },
+  {
+   "team": "debug",
+   "job": "rounding",
+   "arm": "new2",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.2783974,
+   "secs": 87.540849125,
+   "base": "994c41d",
+   "head": "8ad23df",
+   "models": [
+    "lead anthropic/claude-opus-5-6 medium",
+    "investigator anthropic/claude-sonnet-5-6 medium",
+    "fixer anthropic/claude-sonnet-5-6 medium"
+   ]
   }
  ]
 }
