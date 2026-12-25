@@ -2,12 +2,14 @@
 // (core.telegram.org/bots/api). rig-roll asks for messages (getUpdates, long
 // polling), so no address is opened on this computer.
 //
-// The token is part of every address Telegram is called at, so no error here
+// The token is part of every address Telegram is called at, the one a file is
+// downloaded from too, so no error here
 // carries the address or anything Go or the network said about it.
 package telegram
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -52,7 +54,7 @@ func New(standIn string) *Bot {
 	}}
 }
 
-var errUnreachable = errors.New("Telegram cannot be reached")
+var errUnreachable = chat.ErrUnreachable
 
 func (b *Bot) call(ctx context.Context, wait time.Duration, token, method string, in, out any) error {
 	ctx, cancel := context.WithTimeout(ctx, wait)
@@ -142,6 +144,54 @@ type message struct {
 	ReplyTo *struct {
 		ID int64 `json:"message_id"`
 	} `json:"reply_to_message"`
+	// What is not words: Caption is then what is written under it, and
+	// Group names the album it is part of. A photo comes in several sizes,
+	// the largest last. An animation has document set too.
+	Caption   string     `json:"caption"`
+	Group     string     `json:"media_group_id"`
+	Photo     []document `json:"photo"`
+	Document  *document  `json:"document"`
+	Animation *document  `json:"animation"`
+	Video     *document  `json:"video"`
+	Voice     *document  `json:"voice"`
+	VideoNote *document  `json:"video_note"`
+	Audio     *document  `json:"audio"`
+	Sticker   *document  `json:"sticker"`
+}
+
+type document struct {
+	ID   string `json:"file_id"`
+	Size int64  `json:"file_size"`
+	Mime string `json:"mime_type"`
+}
+
+// attached is what a message holds besides words, nil for none. What rig-roll
+// may take is a photo or a file; Other names what it does not.
+func (x *message) attached() []chat.Attached {
+	other := ""
+	switch {
+	// A GIF sent as a file may be called an animation.
+	case x.Animation != nil && x.Animation.Mime != "image/gif":
+		other = "an animation"
+	case len(x.Photo) > 0:
+		p := x.Photo[len(x.Photo)-1]
+		return []chat.Attached{{File: p.ID, Size: p.Size}}
+	case x.Document != nil:
+		return []chat.Attached{{File: x.Document.ID, Size: x.Document.Size}}
+	case x.Video != nil:
+		other = "a video"
+	case x.Voice != nil:
+		other = "a voice message"
+	case x.VideoNote != nil:
+		other = "a video message"
+	case x.Audio != nil:
+		other = "an audio file"
+	case x.Sticker != nil:
+		other = "a sticker"
+	default:
+		return nil
+	}
+	return []chat.Attached{{Other: other}}
 }
 
 type update struct {
@@ -171,7 +221,8 @@ func (b *Bot) Receive(ctx context.Context, token string, after int64) ([]chat.Me
 	for _, u := range ups {
 		m := chat.Message{Seq: u.ID}
 		if x := u.Message; x != nil {
-			m.ID, m.Text, m.Chat, m.From, m.Private = x.ID, x.Text, x.Chat.ID, x.From.ID, x.Chat.Type == "private"
+			m.ID, m.Text, m.Chat, m.From, m.Private = x.ID, cmp.Or(x.Text, x.Caption), x.Chat.ID, x.From.ID, x.Chat.Type == "private"
+			m.Attached, m.Group = x.attached(), x.Group
 			m.Name = x.From.First
 			if x.From.Username != "" {
 				m.Name = strings.TrimSpace(m.Name + " (@" + x.From.Username + ")")
@@ -198,6 +249,47 @@ func (b *Bot) Send(ctx context.Context, token string, to int64, text string, but
 	err := b.call(ctx, 15*time.Second, token, "sendMessage", words(map[string]any{"chat_id": to, "text": text}, buttons), &sent)
 	return sent.ID, err
 }
+
+// Download asks getFile where the file is and fetches it from there. That
+// address holds the token: every error here is one of our own.
+func (b *Bot) Download(ctx context.Context, token, file string, limit int) ([]byte, error) {
+	var f struct {
+		Path string `json:"file_path"`
+		Size int    `json:"file_size"`
+	}
+	if err := b.call(ctx, 15*time.Second, token, "getFile", map[string]any{"file_id": file}, &f); err != nil {
+		return nil, err
+	}
+	if f.Size > limit {
+		return nil, chat.ErrTooBig
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, b.base+"/file/bot"+token+"/"+(&url.URL{Path: f.Path}).EscapedPath(), nil)
+	if err != nil {
+		return nil, errDownload
+	}
+	resp, err := b.http.Do(req)
+	if err != nil {
+		return nil, errUnreachable
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusTooManyRequests {
+		seconds, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
+		return nil, chat.RetryAfter(time.Duration(max(seconds, 1)) * time.Second)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, errDownload
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, int64(limit)+1))
+	switch {
+	case err != nil:
+		return nil, errDownload
+	case len(data) > limit:
+		return nil, chat.ErrTooBig
+	}
+	return data, nil
+}
+
+var errDownload = errors.New("Telegram did not hand out the file")
 
 // Largest are Telegram's limits of a file and of a photo.
 func (b *Bot) Largest() (file, photo int) { return 50 << 20, 10 << 20 }
