@@ -10,11 +10,11 @@ blueprint:
   stages:
     investigate:
       worker: investigator
-      prompt: Find the cause of the problem the owner describes by reading the code, and say how to fix it and what test would show it. You only read.
+      prompt: Make the problem the owner describes happen, find its cause, and say how to fix it and what test would show it. If it does not happen, say so. Change no product code.
       to: fix
     fix:
       worker: fixer
-      prompt: Write a test that fails because of the problem, fix the cause, run the tests, and commit on the branch you are on.
+      prompt: Write a test that fails because of the problem, fix the cause, run the tests, and commit on the branch you are on. If the reported problem does not happen, or the project already does what was asked, change no product code and say so instead. A nearby edge case is not the reported problem.
       to: end
 x-rig-roll:
   # rig-roll routes by the Reviewer's verdict; ask has the Lead do it.

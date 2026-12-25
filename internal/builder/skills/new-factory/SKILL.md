@@ -33,6 +33,8 @@ description: Propose a new rig-roll factory (a standing team on one project fold
    - one to four other members, each with one clear job, and roles from
      `spec`, `implement`, `review`, `verify`, `triage`, `custom`;
    - names are short, lower-case: `researcher`, `writer`, `tester`;
+   - before you write the members, read role-prompts.md beside this file;
+     it says what a member's texts hold and leave out;
    - for each member write `job` (one line), `does` (concrete instructions,
      a few bullet lines), `never` (what it must not do), `report` (what its
      last message must contain, because the next member is handed it) and

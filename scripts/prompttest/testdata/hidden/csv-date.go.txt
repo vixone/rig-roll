@@ -1,0 +1,26 @@
+package shop
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestHiddenCSVDate(t *testing.T) {
+	o := Order{ID: "A-1", Date: time.Date(2026, 3, 5, 0, 0, 0, 0, time.UTC)}
+	o.Add("pen", 0.50, 2)
+	text, err := ExportCSV([]Order{o})
+	if err != nil || !strings.Contains(text, "2026-03-05") {
+		t.Fatalf("the export has no date as 2026-03-05: %v\n%s", err, text)
+	}
+	back, err := ImportCSV(text)
+	if err != nil {
+		t.Fatalf("the export cannot be imported: %v\n%s", err, text)
+	}
+	if len(back) != 1 || back[0].ID != "A-1" || len(back[0].Lines) != 1 {
+		t.Fatalf("imported %+v from\n%s", back, text)
+	}
+	if l := back[0].Lines[0]; l.Item != "pen" || l.Price != 0.50 || l.Qty != 2 {
+		t.Fatalf("imported line %+v from\n%s", l, text)
+	}
+}
