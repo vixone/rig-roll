@@ -93,6 +93,19 @@ export default function (pi: any) {
 				description: str("One sentence: what this team is for (custom teams)"),
 				members: { type: "array", items: member, description: "Custom team: the members, exactly one with role foreman" },
 				copies,
+				schedule: {
+					type: "object",
+					description: "A task the new team opens by itself, when the owner wants it again and again (\"every morning\"). Launch makes the team and the schedule",
+					properties: {
+						text: str("The task's whole text: everything a run needs to know, since it sees nothing of this chat"),
+						kind: { type: "string", enum: ["daily", "weekdays", "every", "cron"] },
+						at: str("daily, weekdays: the time of day, e.g. 08:00"),
+						every: { type: "integer", description: "every: hours between two runs" },
+						cron: str("cron: five fields"),
+						zone: str("A time zone such as Europe/Berlin, only when the owner names one"),
+					},
+					required: ["text", "kind"],
+				},
 				stages: {
 					type: "array",
 					description: "Custom team: the stages, run in this order",

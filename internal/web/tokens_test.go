@@ -8,7 +8,7 @@ import (
 )
 
 // Every colour of the page is one of the tokens at the head of its style
-// (DESIGN.md, Colour). The rest of the style, and the script, name a token.
+// (DESIGN.md, Colors). The rest of the style, and the script, name a token.
 // What a colour stands for, not how the page looks, stays with its list in
 // the script: the roles, the links between factories, and the charts.
 func TestEveryColourIsAToken(t *testing.T) {

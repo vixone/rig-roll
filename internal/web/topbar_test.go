@@ -17,6 +17,9 @@ function all(n, ok, out = []) { if (n && typeof n === 'object') { if (ok(n)) out
 function text(n) { return n && typeof n === 'object' ? n.kids.map(text).join('') : String(n); }
 `
 
+// viewStubs stand in for the tasks of the team, which the views ask for.
+const viewStubs = "\nconst itemsOf = () => [], lead = () => '', loadItem = () => {};\n"
+
 // viewsJS is the switch's code cut from the page.
 func viewsJS(t *testing.T, src string) string {
 	t.Helper()
@@ -28,7 +31,7 @@ func viewsJS(t *testing.T, src string) string {
 	if marks == "" {
 		t.Fatal("the page has no VIEW_ICON")
 	}
-	return v + "\n" + marks + "\nconst itemsOf = () => [], lead = () => '', loadItem = () => {};\n" + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "viewButton") + fn(t, src, "viewSwitch") + fn(t, src, "firstShown") + fn(t, src, "lineOrder") + fn(t, src, "openHolds") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "an") + fn(t, src, "curOpenId")
+	return v + "\n" + marks + viewStubs + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "viewButton") + fn(t, src, "viewSwitch") + fn(t, src, "firstShown") + fn(t, src, "lineOrder") + fn(t, src, "openHolds") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "an") + fn(t, src, "curOpenId")
 }
 
 // allViews is every way to a view: the heading over the tasks, and the rows
