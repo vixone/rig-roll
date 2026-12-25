@@ -873,3 +873,25 @@ func BuildCandidate(project, dir, base string, branches []string) (*Candidate, e
 	}
 	return c, nil
 }
+
+// FileAt is the regular file path holds in rev, a commit or branch: its
+// object id and size. A link or a folder is not one.
+func FileAt(project, rev, path string) (id string, size int64, ok bool) {
+	out, err := git(project, "--literal-pathspecs", "ls-tree", "-z", "-l", rev, "--", path)
+	if err != nil {
+		return "", 0, false
+	}
+	meta, _, _ := strings.Cut(out, "\t")
+	f := strings.Fields(meta)
+	if len(f) != 4 || !strings.HasPrefix(f[0], "100") || f[1] != "blob" {
+		return "", 0, false
+	}
+	size, err = strconv.ParseInt(f[3], 10, 64)
+	return f[2], size, err == nil
+}
+
+// Blob reads the object id.
+func Blob(project, id string) ([]byte, error) {
+	out, err := git(project, "cat-file", "blob", id)
+	return []byte(out), err
+}
