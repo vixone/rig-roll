@@ -358,8 +358,8 @@ func TestTheSenderHearsNothingToDo(t *testing.T) {
 	p.link("a", "lab~b", false)
 	p.finish(p.sa, "T-1")
 	p.wait("the reason from here", func() bool { return said(item(t, p.sa, "T-1"), "B T-1 had nothing to do: not ours") })
-	p.finish(p.la, "T-2")
-	p.wait("the reason from there", func() bool { return said(item(t, p.la, "T-2"), "B on Lab T-1 had nothing to do: not ours") })
+	p.finish(p.la, "T-1")
+	p.wait("the reason from there", func() bool { return said(item(t, p.la, "T-1"), "B on Lab T-1 had nothing to do: not ours") })
 }
 
 func TestWhatIsNotLinked(t *testing.T) {
