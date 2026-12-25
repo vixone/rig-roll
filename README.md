@@ -123,6 +123,12 @@ The merge card shows the files the branch changed, with their diffs, and the res
 - **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
 - **Links.** On the hub, drag from the dot on one factory's card to the dot on another's, or click one dot and then the other, and say what should happen between the two. Each finished task of the first factory then goes to the other's Lead, or into its Backlog, with your words. A link asks you before each handover until you set it to *Automatic*.
 
+### Schedules
+
+A team can open a task by itself: every day at a time, on weekdays, every few hours, all the time (a set pause after the last task ended) or as a cron line. Add one in *Settings > Schedules*, or ask the Lead: "do this every morning". *All the time* needs a daily spend limit. A schedule starts no second task while one of its own is open, and after three failed runs in a row it switches itself off and a card says why.
+
+rig-roll must be running (`rig-roll up`, or on a server). A time it missed because it was off or the computer slept runs once when it is back.
+
 ### What the Lead can do
 
 Whatever you can do to a team on the page, the Lead can do with its tools when you ask it:
@@ -133,6 +139,7 @@ Whatever you can do to a team on the page, the Lead can do with its tools when y
 - close, reopen or edit tasks
 - answer any card
 - change the team's settings
+- add, change, switch, remove and run schedules
 - manage any member's notes
 - read the same picture you see
 
@@ -219,6 +226,8 @@ To make a team from a folder you already have, choose *New factory* > *Pick a te
 - **Hooks.** rig-roll does not run hooks, and the folder's author may have made them a condition. If the team may work without them, click *Import without these hooks*, or add `--without-hooks` on the command line. The import then converts the folder to what rig-roll uses, and the report names each hook left out.
 - **Shared parts** (`extends`, `imports/`, shared workers, runners or model routers). rig-roll does not fetch them, and there is no way round it: in the folder, write each shared part out in full where it is used, delete `imports/` and every `workers/@` folder, and try again.
 
+The folder's cron automations become schedules, switched off, and `rig-roll export` writes a team's schedules back as automations.
+
 A team that is already on version `"0.2.0"` does not start if its folder gets hooks or shared parts later.
 
 ## Models
@@ -229,7 +238,7 @@ A team that is already on version `"0.2.0"` does not start if its folder gets ho
 
 - In a project folder without git, one task runs at a time. With git, each Builder copy builds its own task (Settings > Scaling sets how many copies).
 - You write a link's words yourself. No builder agent proposes a link yet.
-- Schedules are still to come (section 8.4 of `docs/design.md`), and so are members sealed in a container.
+- Members sealed in a container are still to come.
 - A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox: rig-roll stops the usual mistakes, and a shell (a script, a redirect) can still get round it and change your checkout or a linked team's folder.
 
 ## Install
