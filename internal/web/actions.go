@@ -41,11 +41,14 @@ import (
 //     it.
 //   - Giving a member a skill from the internet (skill.propose), always: it
 //     is text from strangers that the member acts on.
+//   - Where merged work is sent (settings.send_to), always: it leaves this
+//     computer (send.go).
 //   - The list of what the Lead may do without asking (settings.lead_free),
 //     always.
 //
 // Merges keep going through rig-roll's merge card, which auto mode already
-// answers; pushing to a remote and merging by hand have no action at all.
+// answers; rig-roll sends the merged work itself, and pushing and merging by
+// hand have no action at all.
 // Rebuilds stay as hub_rebuild is. The guards that protect the team from
 // a mistaken Lead refuse in plain words: the Lead cannot stop, scale or
 // fresh-start itself; nothing that breaks a running stage happens without
@@ -113,6 +116,7 @@ type actArgs struct {
 	Limit                                   int
 	Period                                  string
 	Address, Path, Commit, Hash             string
+	SendTo                                  *string
 }
 
 // actCtx is one call of an action.
@@ -501,6 +505,7 @@ func init() {
 				}
 				return "switch auto mode off"
 			}},
+		sendToAction,
 		{Name: "settings.lead_free", Tool: "team_settings", Verb: "lead_free", Route: "PATCH /api/f/{id}/config", Always: true,
 			Say: "change what the Lead may do without asking", Ask: "It is your choice what the Lead does without you.",
 			run: func(c *actCtx) (string, error) {
@@ -711,6 +716,7 @@ func init() {
 		{Name: "page.chat_code", Route: "POST /api/chat/code", Why: "Pairing a phone gives it the owner's voice to every Lead; only the owner does it."},
 		{Name: "page.chat_unpair", Route: "DELETE /api/chat/pair", Why: "The owner's bot and phone are his own, for every team."},
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer or a git address with its key, which the owner gives on the hub; it is not a change to this team."},
+		{Name: "page.send_key", Route: "POST /api/f/{id}/send/key", Why: "The key to the git address is the owner's secret; no member gives or changes it."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},
 		{Name: "page.shutdown", Route: "POST /api/shutdown", Why: "The command line's stop, with its own token; it stops rig-roll for every team."},
@@ -1301,7 +1307,7 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 	if want("settings") {
 		settings := map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
 			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "retroEvery": sum.RetroEvery, "tasksAtOnce": atOnce(sum), "leadMayWithoutAsking": askList(f),
-			"modelFallbacks": sum.Fallbacks}
+			"modelFallbacks": sum.Fallbacks, "sendMergedWorkTo": f.SendTo()}
 		if lines := shortIgnored(sum); len(lines) != 0 {
 			settings["ignored"] = lines
 		}

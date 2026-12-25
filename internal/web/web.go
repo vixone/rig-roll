@@ -176,6 +176,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/uploads", s.upload)
 	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.uploaded)
 	m.HandleFunc("POST /api/f/{id}/reveal", s.reveal)
+	m.HandleFunc("GET /api/f/{id}/send", s.sendView)
+	m.HandleFunc("POST /api/f/{id}/send", s.sendSet)
+	m.HandleFunc("POST /api/f/{id}/send/key", s.sendKey)
 	s.chatRoutes(m)
 	s.mux = m
 	if s.Hub != nil {
