@@ -498,16 +498,27 @@ What else says where a task is follows from the lane:
   go in the order they got there.
 - **A clashed task merges next** (T-175, `clashhold.go`). From the moment a
   task goes back to its Builder for a clash until it is merged, other tasks
-  that change at least one of the same files wait at their merge; tasks that
-  share none merge as usual and pass the waiting ones. Of several clashed
-  tasks the one that clashed first goes first. The wait ends when the clashed
-  task is merged, stopped, closed, Blocked, in the Backlog or waiting on the
-  owner, and 60 minutes after it first went back at the latest; a later clash
-  does not start the time again. The order is the saved `Run.ClashedAt`. A
-  waiting task says "T-n merges first: it clashed and changes the same
-  files", gets no check and no card, and an unused Yes of auto mode or the
-  Lead is taken back, on a failed merge card too. The owner's own answer on
-  its merge card is acted on at once.
+  wait at their merge only if they would clash with it (T-245,
+  `worktree/trial.go`); the rest merge as usual and pass the waiting ones. A
+  trial merge says so: `git merge-tree`, which touches no folder, merges the
+  waiting task's own changes, those since it left the branch it merges into,
+  into the clashed task's work. What that branch has and the clashed task
+  has not taken in yet is no clash between the two. Work a task has not
+  committed counts too, but for a clash still being fixed the last commit on
+  its branch counts. The trial is made
+  again when either task branch or the branch they merge into has a new
+  commit; until then a look at the line or the Board starts no git for it.
+  Where git cannot make it (before 2.38, or it fails), tasks that change at
+  least one of the same files wait. Of several clashed tasks the one that
+  clashed first goes first. The wait ends when the clashed task is merged,
+  stopped, closed, Blocked, in the Backlog or waiting on the owner, and 60
+  minutes after it first went back at the latest; a later clash does not
+  start the time again. The order is the saved `Run.ClashedAt`. A waiting
+  task says "T-n merges first: it clashed, and merging both would clash in
+  <files>", or without a trial "it clashed and both change <files>", gets no
+  check and no card, and an unused Yes of auto mode or the Lead is taken
+  back, on a failed merge card too. The owner's own answer on its merge card
+  is acted on at once.
 - **A role's line** is the tasks whose stage waits for a free copy, by when
   each came into its lane.
 - Which tasks are driven now is kept in memory only.

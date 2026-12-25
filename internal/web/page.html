@@ -2700,7 +2700,9 @@ function waitList(needs, held, go) {
   const all = held ? [held, ...needs.filter((n) => n.id !== held.id)] : needs;
   const open = all.filter((n) => !n.met);
   const head = !held ? 'Waits for ' + open.length + ' of ' + all.length
-    : 'Waits for ' + held.id + (held.clash ? ', as both change the same files' : ' to merge first');
+    : 'Waits for ' + held.id + (!held.clash ? ' to merge first'
+      : !held.files ? ', as both change the same files'
+      : (held.shared ? ', as both change ' : ', which would clash in ') + held.files);
   const merged = S.fac && S.fac.git === false ? 'done' : 'merged';
   const item = (n) => {
     const click = go(n);
