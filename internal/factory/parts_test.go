@@ -12,7 +12,7 @@ import (
 // Parts of a plan (parts.go): the Lead splits them into tasks built side by
 // side.
 
-const plan = "The plan.\n\nPART A: write a.txt.\nPART B: write b.txt.\n\nPARTS:\nA | Write a | files: a.txt | needs: -\nB | Write b | files: b.txt | needs: -\n"
+const twoParts = "The plan.\n\nPART A: write a.txt.\nPART B: write b.txt.\n\nPARTS:\nA | Write a | files: a.txt | needs: -\nB | Write b | files: b.txt | needs: -\n"
 
 const splitYes = "SPLIT: yes\nPART A covers: 1\n1. a.txt holds a line.\nPART B covers: 2\n1. b.txt holds a line."
 
@@ -26,7 +26,7 @@ func partsProject(t *testing.T, blueprint string) string {
 
 // partsRules has the analyst hand over the plan and the Lead answer the
 // split; each builder writes its part's file.
-func partsRules(plan, answer string, more ...pitest.Rule) []pitest.Rule {
+func partsRules(written, answer string, more ...pitest.Rule) []pitest.Rule {
 	return append(more,
 		pitest.Rule{Match: "Is this small?", Reply: "CRITERIA:\n1. a.txt is there.\n2. b.txt is there.\nSIZE: normal"},
 		pitest.Rule{Match: partsTurn, Reply: answer},
@@ -34,7 +34,7 @@ func partsRules(plan, answer string, more ...pitest.Rule) []pitest.Rule {
 		pitest.Rule{Match: "only part A", Reply: "Built A.", Write: &pitest.Write{Path: "a.txt", Text: "a\n"}},
 		pitest.Rule{Match: "only part B", Reply: "Built B.", Write: &pitest.Write{Path: "b.txt", Text: "b\n"}},
 		pitest.Rule{Match: "only part C", Reply: "Built C.", Write: &pitest.Write{Path: "c.txt", Text: "c\n"}},
-		pitest.Rule{Match: `Stage "understand"`, Reply: plan},
+		pitest.Rule{Match: `Stage "understand"`, Reply: written},
 		pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Write: &pitest.Write{Path: "new.txt", Text: "new\n"}},
 	)
 }
@@ -59,8 +59,8 @@ func taskIDs(f *Factory) string {
 	return strings.Join(out, " ")
 }
 
-// promptsWith counts the prompts the fake Pis got that hold s.
-func promptsWith(t *testing.T, log, s string) int {
+// sentWith counts the prompts the fake Pis got that hold s.
+func sentWith(t *testing.T, log, s string) int {
 	t.Helper()
 	b, _ := os.ReadFile(log)
 	n := 0
@@ -72,7 +72,7 @@ func promptsWith(t *testing.T, log, s string) int {
 	return n
 }
 
-func criteriaOf(it *Item) string {
+func critLine(it *Item) string {
 	var out []string
 	for _, c := range it.Run.Criteria {
 		out = append(out, c.Text)
@@ -80,7 +80,7 @@ func criteriaOf(it *Item) string {
 	return strings.Join(out, " / ")
 }
 
-func said(it *Item, s string) bool {
+func saidLine(it *Item, s string) bool {
 	for _, b := range it.Blocks {
 		if strings.Contains(b.Text, s) {
 			return true
@@ -89,17 +89,25 @@ func said(it *Item, s string) bool {
 	return false
 }
 
+// partsBuilt waits until each task is built and at its merge. Which of them is
+// asked first is not fixed.
+func partsBuilt(t *testing.T, f *Factory, ids ...string) {
+	t.Helper()
+	for _, id := range ids {
+		waitFor(t, id+" is built", func() bool { x, ok := f.Item(id); return ok && x.Run.Step == "merge" })
+	}
+}
+
 // splitInTwo checks that T-1 kept part A and T-2 has part B.
 func splitInTwo(t *testing.T, f *Factory) {
 	t.Helper()
-	mergeCard(t, f, "T-1")
-	mergeCard(t, f, "T-2")
+	partsBuilt(t, f, "T-1", "T-2")
 	a, b := item(t, f, "T-1"), item(t, f, "T-2")
 	if got := taskIDs(f); got != "T-1 T-2" {
 		t.Fatalf("tasks: %s", got)
 	}
-	if criteriaOf(a) != "a.txt holds a line." || criteriaOf(b) != "b.txt holds a line." {
-		t.Fatalf("criteria: %q and %q", criteriaOf(a), criteriaOf(b))
+	if critLine(a) != "a.txt holds a line." || critLine(b) != "b.txt holds a line." {
+		t.Fatalf("criteria: %q and %q", critLine(a), critLine(b))
 	}
 	if a.Split == nil || !a.Split.Filed || a.Split.Keep != "A" || a.Split.Parts[0].Task != "T-1" || a.Split.Parts[1].Task != "T-2" {
 		t.Fatalf("split: %+v", a.Split)
@@ -107,20 +115,20 @@ func splitInTwo(t *testing.T, f *Factory) {
 	if b.SplitFrom == nil || b.SplitFrom.Task != "T-1" || b.SplitFrom.Key != "B" || b.Title != "Write b" {
 		t.Fatalf("split from: %+v", b.SplitFrom)
 	}
-	if !said(a, "Split into T-2 (part B, Write b)") {
+	if !saidLine(a, "Split into T-2 (part B, Write b)") {
 		t.Fatal("T-1 does not say it was split")
 	}
 }
 
 func TestAPlansPartsBecomeTasks(t *testing.T) {
 	dir := partsProject(t, linear)
-	log := pitest.Use(t, partsRules(plan, splitYes)...)
+	log := pitest.Use(t, partsRules(twoParts, splitYes)...)
 	f := open(t, dir)
 	setAuto(t, f, true)
 	f.Say("lead", "Write a and b", "")
 	splitInTwo(t, f)
 	for what, want := range map[string]int{partsTurn: 1, `Stage \"understand\"`: 1, "Is this small?": 1, "rig-roll reads the end of your hand-over": 1} {
-		if n := promptsWith(t, log, what); n != want {
+		if n := sentWith(t, log, what); n != want {
 			t.Errorf("%q was sent %d times, want %d", what, n, want)
 		}
 	}
@@ -131,7 +139,7 @@ func TestAPlansPartsBecomeTasks(t *testing.T) {
 		}
 	}
 	// The part goes straight to the build, with the plan.
-	if promptsWith(t, log, "Handed to you by Analyst") != 2 {
+	if sentWith(t, log, "Handed to you by Analyst") != 2 {
 		t.Error("each builder gets the plan as handed over")
 	}
 	f.mu.Lock()
@@ -153,14 +161,14 @@ func TestAPlanBuiltAsOne(t *testing.T) {
 		plan, answer, line string
 		turns              int
 	}{
-		"the Lead says no": {plan, "SPLIT: no", "The Lead kept the plan as one task.", 1},
+		"the Lead says no": {twoParts, "SPLIT: no", "The Lead kept the plan as one task.", 1},
 		"none":             {"The plan.\n\nParts that can run side by side: none worth it.\n\nPARTS: none", splitYes, "", 0},
 		"no block":         {"The plan. One builder is enough.", splitYes, "", 0},
 		"one part":         {"PARTS:\nA | Write a | files: a.txt | needs: -", splitYes, "", 0},
 		"a chain":          {"PARTS:\nA | a | files: a.txt | needs: -\nB | b | files: b.txt | needs: A", splitYes, "Each part waits for another", 0},
-		"a shared file":    {"PARTS:\nA | a | files: a.txt | needs: -\nB | b | files: a.txt | needs: -", splitYes, "both", 0},
+		"a shared file":    {"PARTS:\nA | a | files: a.txt | needs: -\nB | b | files: a.txt | needs: -", splitYes, "A owns a.txt", 0},
 		"a bad row":        {"PARTS:\nA | a | files: a.txt\nB | b | files: b.txt | needs: -", splitYes, "four fields", 0},
-		"a bad answer":     {plan, "SPLIT: yes\nPART A covers: 1\n1. a.\nPART B covers: 1\n1. b.", "criterion 2 of the task is covered by no part", 2},
+		"a bad answer":     {twoParts, "SPLIT: yes\nPART A covers: 1\n1. a.\nPART B covers: 1\n1. b.", "criterion 2 of the task is covered by no part", 2},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := partsProject(t, linear)
@@ -170,13 +178,13 @@ func TestAPlanBuiltAsOne(t *testing.T) {
 			f.Say("lead", "Write a and b", "")
 			mergeCard(t, f, "T-1")
 			a := item(t, f, "T-1")
-			if taskIDs(f) != "T-1" || promptsWith(t, log, partsTurn) != c.turns {
-				t.Fatalf("tasks %s, %d turns", taskIDs(f), promptsWith(t, log, partsTurn))
+			if taskIDs(f) != "T-1" || sentWith(t, log, partsTurn) != c.turns {
+				t.Fatalf("tasks %s, %d turns", taskIDs(f), sentWith(t, log, partsTurn))
 			}
-			if criteriaOf(a) != "a.txt is there. / b.txt is there." {
-				t.Fatalf("criteria: %s", criteriaOf(a))
+			if critLine(a) != "a.txt is there. / b.txt is there." {
+				t.Fatalf("criteria: %s", critLine(a))
 			}
-			if c.line != "" && !said(a, c.line) {
+			if c.line != "" && !saidLine(a, c.line) {
 				for _, b := range a.Blocks {
 					t.Log(b.Text)
 				}
@@ -239,7 +247,7 @@ func TestNoSplitWhereItIsNotPossible(t *testing.T) {
 		"split before":  func(it *Item) func() { it.Split = &Split{One: true}; return func() {} },
 		"a part":        func(it *Item) func() { it.SplitFrom = &SplitFrom{}; return func() {} },
 	} {
-		it := &Item{ID: "T-1", Kind: "conversation", Run: &Run{Handover: plan}}
+		it := &Item{ID: "T-1", Kind: "conversation", Run: &Run{Handover: twoParts}}
 		if parts, _ := f.partsDue(it, stage); len(parts) != 2 {
 			t.Fatalf("before %s: %v", name, parts)
 		}
@@ -253,18 +261,18 @@ func TestNoSplitWhereItIsNotPossible(t *testing.T) {
 
 func TestABuilderOfOneCopyGetsNoPartsTurn(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
-	log := pitest.Use(t, partsRules(plan, splitYes)...)
+	log := pitest.Use(t, partsRules(twoParts, splitYes)...)
 	f := open(t, dir)
 	setAuto(t, f, true)
 	f.Say("lead", "Write a and b", "")
 	mergeCard(t, f, "T-1")
-	if taskIDs(f) != "T-1" || promptsWith(t, log, partsTurn) != 0 || promptsWith(t, log, "rig-roll reads the end of your hand-over") != 0 {
+	if taskIDs(f) != "T-1" || sentWith(t, log, partsTurn) != 0 || sentWith(t, log, "rig-roll reads the end of your hand-over") != 0 {
 		t.Fatal("a team with one builder was asked about parts")
 	}
 }
 
 // askCard answers T-1's card of a kind and gate.
-func askCard(t *testing.T, f *Factory, gate string) *Decision {
+func gateCard(t *testing.T, f *Factory, gate string) *Decision {
 	t.Helper()
 	waitFor(t, "the "+gate+" card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Gate == gate })
 	return pending(item(t, f, "T-1"))
@@ -287,11 +295,11 @@ func TestAskModeShowsTheSplitBeforeTheYes(t *testing.T) {
 			if c.reply != "" {
 				more = append(more, pitest.Rule{Match: "The blueprint has a gate here", Reply: c.reply})
 			}
-			pitest.Use(t, partsRules(plan, splitYes, more...)...)
+			pitest.Use(t, partsRules(twoParts, splitYes, more...)...)
 			f := open(t, dir)
 			setAuto(t, f, false)
 			f.Say("lead", "Write a and b", "")
-			d := askCard(t, f, c.gate)
+			d := gateCard(t, f, c.gate)
 			ev := strings.Join(d.Evidence, "\n")
 			if !strings.Contains(ev, "Part A, Write a: stays in this task.") || !strings.Contains(ev, "Part B, Write b: a task of its own, started at once.") {
 				t.Fatalf("the card does not show the split: %s", ev)
@@ -317,32 +325,31 @@ func TestAskModeShowsTheSplitBeforeTheYes(t *testing.T) {
 func TestWhatWaitedForTheTaskWaitsForItsParts(t *testing.T) {
 	dir := partsProject(t, linear)
 	g := pitest.NewGate(t)
-	pitest.Use(t, partsRules(plan, splitYes, pitest.Rule{Match: partsTurn, Reply: splitYes, Until: g.File})...)
+	pitest.Use(t, partsRules(twoParts, splitYes, pitest.Rule{Match: partsTurn, Reply: splitYes, Until: g.File})...)
 	f := open(t, dir)
 	setAuto(t, f, true)
 	f.Say("lead", "Write a and b", "")
 	waitFor(t, "the parts turn", func() bool { return leadRunning(f, "parts") })
 	// While the Lead looks at the plan it files no task itself.
-	if _, err := f.CreateTask("lead", "", "Part B by hand", "T-1"); err == nil || !strings.Contains(err.Error(), "rig-roll files this plan's parts") {
+	if _, err := f.CreateTask("lead", "Part B by hand", "Part B", ""); err == nil || !strings.Contains(err.Error(), "rig-roll files this plan's parts") {
 		t.Fatalf("task_create in the parts turn: %v", err)
 	}
 	f.mu.Lock()
 	before := f.openTask(LaneWaiting, "After T-1", "Old waiter", "you", nil, nil, nil, "T-1")
 	f.mu.Unlock()
 	g.Open()
-	mergeCard(t, f, "T-1")
-	mergeCard(t, f, "T-3")
+	partsBuilt(t, f, "T-1", "T-3")
 	if got := strings.Join(item(t, f, before).Needs, " "); before != "T-2" || got != "T-1 T-3" {
 		t.Fatalf("%s needs %s", before, got)
 	}
-	if _, err := f.CreateTask("lead", "New waiter", "After T-1", "", "T-1"); err != nil {
+	if _, err := f.CreateTaskIn("lead", "New waiter", "After T-1", "", "", "T-1"); err != nil {
 		t.Fatal(err)
 	}
 	if got := item(t, f, "T-4"); strings.Join(got.Needs, " ") != "T-1 T-3" || got.Lane != LaneBlocked {
 		t.Fatalf("T-4 %s needs %v", got.Lane, got.Needs)
 	}
 	// Naming fewer later is the owner's say.
-	if _, err := f.EditTask("you", "T-4", TaskEdit{Needs: &[]string{"T-1"}}); err != nil {
+	if _, err := f.EditTaskByOwnerWith("T-4", TaskEdit{Needs: &[]string{"T-1"}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := item(t, f, "T-4").Needs; strings.Join(got, " ") != "T-1" {
@@ -364,16 +371,16 @@ func leadRunning(f *Factory, kind string) bool {
 func TestAGateTurnOfASplitTaskFilesNoTask(t *testing.T) {
 	dir := partsProject(t, gated)
 	g := pitest.NewGate(t)
-	pitest.Use(t, partsRules(plan, splitYes, pitest.Rule{Match: "The blueprint has a gate here", Reply: "ASK: yes", Until: g.File})...)
+	pitest.Use(t, partsRules(twoParts, splitYes, pitest.Rule{Match: "The blueprint has a gate here", Reply: "ASK: yes", Until: g.File})...)
 	f := open(t, dir)
 	setAuto(t, f, false)
 	f.Say("lead", "Write a and b", "")
 	waitFor(t, "the gate turn", func() bool { return leadRunning(f, "gate") })
-	if _, err := f.CreateTask("lead", "", "Part B by hand", "T-1"); err == nil {
+	if _, err := f.CreateTask("lead", "Part B by hand", "Part B", ""); err == nil {
 		t.Fatal("task_create in the gate turn of a split task")
 	}
 	g.Open()
-	askCard(t, f, "plan-approval")
+	gateCard(t, f, "plan-approval")
 	if _, err := f.CreateTask("lead", "Other work", "Something else", ""); err != nil {
 		t.Fatalf("a later turn: %v", err)
 	}
@@ -382,19 +389,18 @@ func TestAGateTurnOfASplitTaskFilesNoTask(t *testing.T) {
 // Restarts between the plan, the Lead's answer and the filing: every part
 // is there exactly once.
 func TestARestartKeepsEveryPartOnce(t *testing.T) {
-	const three = plan + "C | Write c | files: c.txt | needs: A\n"
+	const three = twoParts + "C | Write c | files: c.txt | needs: A\n"
 	const yes = splitYes + "\nPART C covers:\n1. c.txt holds a line."
 	check := func(t *testing.T, f *Factory) {
 		t.Helper()
-		mergeCard(t, f, "T-1")
-		mergeCard(t, f, "T-2")
+			partsBuilt(t, f, "T-1", "T-2")
 		waitFor(t, "T-3", func() bool { _, ok := f.Item("T-3"); return ok })
 		c := item(t, f, "T-3")
 		if got := taskIDs(f); got != "T-1 T-2 T-3" || c.SplitFrom.Key != "C" || c.Lane != LaneBlocked || strings.Join(c.Needs, " ") != "T-1" {
 			t.Fatalf("tasks %s; T-3 %+v %s needs %v", got, c.SplitFrom, c.Lane, c.Needs)
 		}
-		if a := item(t, f, "T-1"); !a.Split.Filed || criteriaOf(a) != "a.txt holds a line." {
-			t.Fatalf("T-1 %+v %s", a.Split, criteriaOf(a))
+		if a := item(t, f, "T-1"); !a.Split.Filed || critLine(a) != "a.txt holds a line." {
+			t.Fatalf("T-1 %+v %s", a.Split, critLine(a))
 		}
 	}
 	t.Run("before the answer", func(t *testing.T) {
@@ -458,10 +464,10 @@ func TestARestartKeepsEveryPartOnce(t *testing.T) {
 		f := open(t, dir)
 		setAuto(t, f, false)
 		f.Say("lead", "Write a and b", "")
-		askCard(t, f, partsGate)
+		gateCard(t, f, partsGate)
 		f.Close()
 		f = open(t, dir)
-		d := askCard(t, f, partsGate)
+		d := gateCard(t, f, partsGate)
 		if err := f.Answer(d.ID, "yes", ""); err != nil {
 			t.Fatal(err)
 		}
