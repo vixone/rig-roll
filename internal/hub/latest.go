@@ -1,0 +1,190 @@
+package hub
+
+// A new team runs on the latest models of one provider the owner is signed
+// in to (internal/factory/latest.go). The server keeps Pi's list of models
+// new, says which provider a team about to be made runs on, and shows each
+// member's model before it is made.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"rigroll/internal/factory"
+	"rigroll/internal/ofs"
+	"rigroll/internal/pirun"
+)
+
+// modelsEvery is how often the server has Pi fetch its list of models.
+const modelsEvery = 24 * time.Hour
+
+// ModelList is the models Pi offers, from the list Models keeps; nil when
+// Pi cannot say.
+func (h *Hub) ModelList() []factory.ModelRef { return h.modelList(false) }
+
+func (h *Hub) modelList(refresh bool) []factory.ModelRef {
+	raw, err := h.Models(refresh)
+	if err != nil && refresh {
+		raw, err = h.Models(false)
+	}
+	if err != nil {
+		return nil
+	}
+	var all []struct{ Provider, ID string }
+	json.Unmarshal(raw, &all)
+	list := make([]factory.ModelRef, len(all))
+	for i, m := range all {
+		list[i] = factory.ModelRef{Provider: m.Provider, ID: m.ID}
+	}
+	return list
+}
+
+// RefreshModels has Pi fetch its list of models and reads it again, so a
+// newer model is seen without a restart. With no network the saved list
+// stays.
+func (h *Hub) RefreshModels(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	argv := pirun.Command()
+	cmd := exec.CommandContext(ctx, argv[0], append(argv[1:len(argv):len(argv)], "--agent-dir", h.AgentDir(), "update", "--models")...)
+	cmd.Dir, cmd.WaitDelay = h.opt.Home, 5*time.Second
+	cmd.Run()
+	if ctx.Err() == nil {
+		h.Models(true)
+	}
+}
+
+// KeepModelsNew fetches the list of models now and then once a day, until
+// Close. Only the server calls it.
+func (h *Hub) KeepModelsNew() {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	h.stopModels = func() { cancel(); <-done }
+	go func() {
+		defer close(done)
+		for {
+			h.RefreshModels(ctx)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(modelsEvery):
+			}
+		}
+	}()
+}
+
+// preselect is the provider a new team runs on when none is chosen: the one
+// the Lead of the newest team runs on, else the first of makers; "" when
+// there is none.
+func (h *Hub) preselect(makers []factory.Maker) string {
+	if len(makers) == 0 {
+		return ""
+	}
+	h.mu.Lock()
+	reg := slices.Clone(h.reg)
+	h.mu.Unlock()
+	if len(reg) > 0 {
+		on := factory.MakerOf(factory.LeadProvider(reg[len(reg)-1].Project))
+		if slices.ContainsFunc(makers, func(m factory.Maker) bool { return m.Key == on }) {
+			return on
+		}
+	}
+	return makers[0].Key
+}
+
+// hadTeam says whether project has a team's state, which keeps its models.
+func hadTeam(project string) bool {
+	_, err := os.Stat(filepath.Join(factory.StateDir(project), "state.json"))
+	return err == nil
+}
+
+// newMaker is the provider the team about to be made on project runs on:
+// the one asked for, else the preselected one; "" keeps it as before.
+func (h *Hub) newMaker(asked, project string) (string, error) {
+	if hadTeam(project) {
+		return "", nil
+	}
+	makers := factory.Makers(h.modelList(true))
+	if asked == "" {
+		return h.preselect(makers), nil
+	}
+	if !slices.ContainsFunc(makers, func(m factory.Maker) bool { return m.Key == asked }) {
+		return "", fmt.Errorf("Pi offers no models of %q with your sign-ins, so no team was made. Choose another provider.", asked)
+	}
+	return asked, nil
+}
+
+// Preview is what a team about to be made would run on.
+type Preview struct {
+	// Makers are the providers to choose from; none for a folder whose team
+	// keeps its models.
+	Makers   []factory.Maker       `json:"makers"`
+	Provider string                `json:"provider"`
+	Seats    []factory.SeatPreview `json:"seats"`
+}
+
+// Preview says which model each member would get if Create were called with
+// req now. It writes nothing into the project.
+func (h *Hub) Preview(req CreateRequest) (*Preview, error) {
+	project := ""
+	if req.Project != "" {
+		if dir, _, err := h.Folder(req.Project); err == nil {
+			project = dir
+		}
+	}
+	def, err := h.previewDef(req, project)
+	if err != nil {
+		return nil, err
+	}
+	list := h.ModelList()
+	out := &Preview{Makers: []factory.Maker{}}
+	if project == "" || !hadTeam(project) {
+		out.Makers = append(out.Makers, factory.Makers(list)...)
+		out.Provider = h.preselect(out.Makers)
+		if req.Provider != "" && slices.ContainsFunc(out.Makers, func(m factory.Maker) bool { return m.Key == req.Provider }) {
+			out.Provider = req.Provider
+		}
+	}
+	opt := factory.Options{DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, FlagTiers: h.opt.FlagTiers}
+	out.Seats = opt.PreviewSeats(def, roles(def), project, out.Provider, list)
+	return out, nil
+}
+
+// previewDef is the definition Create would open for req.
+func (h *Hub) previewDef(req CreateRequest, project string) (*ofs.Factory, error) {
+	if project != "" {
+		if _, err := os.Stat(filepath.Join(factory.DefDir(project), "factory.yaml")); err == nil {
+			return ofs.Load(factory.DefDir(project))
+		}
+	}
+	if req.SpecDir == "" {
+		id := req.Template
+		if id == "" {
+			id = "starter"
+		}
+		if dir := h.TemplateDir(id); dir != "" {
+			return ofs.Load(dir)
+		}
+		return nil, errors.New("There is no such template.")
+	}
+	src, err := CheckDir(req.SpecDir)
+	if err != nil {
+		return nil, err
+	}
+	tmp, err := os.MkdirTemp("", "rigroll-preview-*")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmp)
+	dst := filepath.Join(tmp, "factory")
+	if _, err := importTo(src, dst, true); err != nil {
+		return nil, err
+	}
+	return ofs.Load(dst)
+}

@@ -68,7 +68,7 @@ func (f *Factory) ignored() []string {
 	say("Scorer defaults", namesIn(f.Raw["scorerDefaults"]), "are not used.")
 
 	for _, s := range []struct{ key, tail string }{
-		{"model", "has no effect. Each member uses the model set in Settings > Members."},
+		{"model", "counts only when the team is made, and only if it names a model Pi offers, as provider/id. Settings > Members shows each member's model."},
 		{"harness", "has no effect. Every member runs with Pi."},
 		{"runner", "has no effect. Every member runs where rig-roll runs."},
 	} {

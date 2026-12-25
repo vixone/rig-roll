@@ -123,7 +123,7 @@ function h(tag, props, ...kids) {
   const flat = (x) => Array.isArray(x) ? x.map(flat).join('') : x == null || x === false ? '' : String(x);
   return '<' + tag + a + '>' + flat(kids) + '</' + tag + '>';
 }
-` + fn(t, src, "linkAt") + fn(t, src, "linkOf") + fn(t, src, "linkify") + fn(t, src, "mdInline") + fn(t, src, "mdLines") + fn(t, src, "mdList") + fn(t, src, "mdHeading") + fn(t, src, "md") + `
+` + "const S = { view: 'home' };" + fn(t, src, "farLocal") + fn(t, src, "linkAt") + fn(t, src, "linkOf") + fn(t, src, "linkify") + fn(t, src, "mdInline") + fn(t, src, "mdLines") + fn(t, src, "mdList") + fn(t, src, "mdHeading") + fn(t, src, "md") + `
 const flat = (x) => Array.isArray(x) ? x.map(flat).join('') : String(x);
 `
 }
@@ -1531,7 +1531,7 @@ const png = (name) => ({ name, size: 10, type: 'image/png' });
 function type(text, pos) { el.value = text; S.drafts.builder = text; el.selectionStart = el.selectionEnd = pos === undefined ? text.length : pos; syncBox('builder'); }
 function paste(files, start, end) { el.selectionStart = start; el.selectionEnd = end === undefined ? start : end; pasteFiles({ clipboardData: { files }, target: el, preventDefault() {} }, 'builder'); }
 const show = () => console.log(JSON.stringify(S.drafts.builder) + ' | ' + S.atts.builder.map((a) => a.name + '=' + (a.n || 0)).join(',') + ' | cursor ' + el.selectionStart);
-` + fn(t, src, "markerOf") + fn(t, src, "putMarkers") + fn(t, src, "syncMarks") + fn(t, src, "boxOf") + fn(t, src, "syncBox") + fn(t, src, "addFiles") + fn(t, src, "pasteFiles")
+` + fn(t, src, "markerOf") + fn(t, src, "putMarkers") + fn(t, src, "syncMarks") + fn(t, src, "boxOf") + fn(t, src, "syncBox") + fn(t, src, "farPath") + fn(t, src, "addFiles") + fn(t, src, "pasteFiles")
 }
 
 func TestAPastedImagePutsItsMarkerAtTheCursor(t *testing.T) {

@@ -17,6 +17,7 @@ import (
 
 	"rigroll/internal/offered"
 	"rigroll/internal/ofs"
+	"rigroll/internal/plan"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
 	"rigroll/internal/usage"
@@ -32,8 +33,16 @@ type Options struct {
 	AgentDir     string            // Pi's --agent-dir for members; empty means Pi's own
 	HubHome      string            // the hub's own data folder; a test hub may never use it
 	TierModels   map[string]string // model per x-rig-roll tier, for new members
-	TeamTools    bool              // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
-	SignIn       string            // the command that signs Pi in, for a member with no sign-in (signin.go)
+
+	// FlagTiers are the tier models given on this start, which also count
+	// for a team being made; Provider is the maker it is made on, and
+	// Models the list Pi offers, kept by the server (latest.go).
+	FlagTiers map[string]string
+	Provider  string
+	Models    func() []ModelRef
+
+	TeamTools bool   // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
+	SignIn    string // the command that signs Pi in, for a member with no sign-in (signin.go)
 	// CanRebuild gives the Lead hub_rebuild: the factory works on
 	// rig-roll's own checkout, and the server can build it.
 	CanRebuild bool
@@ -54,6 +63,9 @@ type Options struct {
 	// Offered holds the packages rig-roll installed; nil means there are
 	// none, and only the owner's own Pi is looked in.
 	Offered *offered.Store
+	// Plan keeps the owner's subscription limits, one for the hub; nil
+	// means they are not kept (planlimits.go).
+	Plan *plan.Store
 }
 
 // Done is a task that ended as done, as a link passes it on.
@@ -98,10 +110,16 @@ type State struct {
 	Members map[string]*MemberState `json:"members"`
 	// Limits is the last reading of each Anthropic model's own usage
 	// limit, by provider/id (fallback.go).
-	Limits   map[string]*LimitReading `json:"limits,omitempty"`
-	Config   Config                   `json:"config"`
-	Counters map[string]int           `json:"counters"`
-	Spend    map[string]float64       `json:"spend"`
+	Limits map[string]*LimitReading `json:"limits,omitempty"`
+
+	// Provider is the maker the team was made on, for the members added
+	// later; Refused when a provider last refused a model (latest.go).
+	Provider string               `json:"provider,omitempty"`
+	Refused  map[string]time.Time `json:"refused,omitempty"`
+
+	Config   Config             `json:"config"`
+	Counters map[string]int     `json:"counters"`
+	Spend    map[string]float64 `json:"spend"`
 	// OwnerZone is the time zone of the owner's browser, last seen
 	// (schedules.go).
 	OwnerZone string `json:"ownerZone,omitempty"`
@@ -169,6 +187,10 @@ type State struct {
 	// LinkedFolders are the project folders of the teams that passed work
 	// here: this team reads them and does not change them (guard.go).
 	LinkedFolders []string `json:"linkedFolders,omitempty"`
+	// Held stops all work (hold.go); MovedFrom is the project folder a
+	// restored team was saved in.
+	Held      bool   `json:"held,omitempty"`
+	MovedFrom string `json:"movedFrom,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
@@ -177,8 +199,14 @@ type MemberState struct {
 	Worker      string    `json:"worker"`
 	DisplayName string    `json:"displayName"`
 	Model       *ModelRef `json:"model,omitempty"`
-	Thinking    string    `json:"thinking,omitempty"`
-	ToolsOff    []string  `json:"toolsOff,omitempty"`
+
+	// Line is the line of models the seat follows (opus), or "" for the one
+	// model in Model; Pick counts the owner's choices (latest.go).
+	Line string `json:"line,omitempty"`
+	Pick int    `json:"pick,omitempty"`
+
+	Thinking string   `json:"thinking,omitempty"`
+	ToolsOff []string `json:"toolsOff,omitempty"`
 	// SessionID, Handover, Fresh and Work are from older state.json files,
 	// read once and moved to State.Sessions.
 	SessionID string  `json:"sessionId,omitempty"`
@@ -299,6 +327,7 @@ type Factory struct {
 	logMu             sync.Mutex // the decisions log: next id and append (declog.go)
 	ID, Name, Project string
 	opt               Options
+	creating          bool     // the team is being made, while Open runs
 	lock              *hubLock // the folder's hub.lock (lock.go)
 	dir, work         string
 	git               bool
@@ -510,7 +539,11 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.startLead()
 	f.migrateSessions()
+	if f.creating = !old; f.creating {
+		f.st.Provider = opt.Provider
+	}
 	f.buildRoles()
+	f.creating = false
 	f.dropOldWriting()
 	if err := f.loadItems(); err != nil {
 		return nil, err
@@ -524,10 +557,14 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.notesMu.Lock()
 	f.cleanUp() // a restart cut it
 	f.notesMu.Unlock()
-	f.resumeRuns()
+	if !f.st.Held {
+		f.resumeRuns()
+	}
 	f.freshenWaits()
 	f.dropOrphanTurns()
-	f.watchOnce()
+	if !f.st.Held {
+		f.watchOnce()
+	}
 	f.offerFolds()
 	f.initRetro()
 	f.offerDamaged()
@@ -536,10 +573,18 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.tickSchedules() // times missed while rig-roll was off run once
 	f.saveState()
-	if holdEngine {
+	if holdEngine || f.st.Held {
 		return f, nil
 	}
+	f.startWork()
+	return f, nil
+}
+
+// startWork starts the team's loops.
+func (f *Factory) startWork() {
+	f.mu.Lock()
 	f.recheckAfterRestart()
+	f.mu.Unlock()
 	f.engine.Add(4)
 	go f.loop()
 	go f.leadLoop()
@@ -550,7 +595,6 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.tidyDaily(true)
 	f.mu.Unlock()
 	f.retroDue() // the merge that made it due may have been the last thing before the stop
-	return f, nil
 }
 
 // folderSwitches takes the small route and auto mode from the folder. A

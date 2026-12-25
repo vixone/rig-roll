@@ -1,0 +1,142 @@
+package factory
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// Cards on the owner's phone (8.11): what the phone is sent for each card
+// that waits on him, and what became of one it was sent.
+
+// PhoneCard is an open card that waits on the owner.
+type PhoneCard struct {
+	ID, Item string // the card, and the item it is on
+	Task     string // the task it is about, with its title; "" for none
+	Kind     string // who asks, or what about
+	Question string
+	Facts    []string
+	Words    bool // it takes the owner's own words, besides Yes and No
+}
+
+// PhoneCards are the cards that wait on the owner, oldest first: every open
+// card, also a second one of a task, but none the Lead holds. A merge card
+// waits until its running check has ended.
+func (f *Factory) PhoneCards() []PhoneCard {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []PhoneCard
+	for _, c := range f.openCards() {
+		it, d := c.item, c.d
+		if d.To != "" || d.Kind == "merge" && it.Checking {
+			continue
+		}
+		p := PhoneCard{ID: d.ID, Item: it.ID, Kind: f.cardKind(d), Question: d.Question, Facts: slices.Clone(d.Evidence), Words: d.Kind != "retro" && d.Kind != "look" && d.Kind != "schedule"}
+		if t := f.conversationOf(it.ID); t != nil {
+			p.Task = strings.TrimSpace(t.ID + " " + t.Title)
+		}
+		if d.Kind == "merge" {
+			p.Facts = append(p.Facts, mergeFacts(d)...)
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// mergeFacts says how a merge card's check went and how its criteria stand.
+func mergeFacts(d *Decision) []string {
+	var out []string
+	switch c := d.Check; {
+	case c == nil: // the card's evidence says why nothing ran
+	case c.Error != "":
+		out = append(out, "The check could not be run: "+c.Error)
+	case c.OK:
+		out = append(out, "Check passed: "+c.Command)
+	default:
+		out = append(out, fmt.Sprintf("Check failed: %s (exit %d)", c.Command, c.Code))
+	}
+	for i, c := range d.Criteria {
+		out = append(out, fmt.Sprintf("Criterion %d, %s: %s", i+1, cmp.Or(c.Mark, "not judged"), c.Text))
+	}
+	return out
+}
+
+// cardKind is the short name of a card. Call with f.mu held.
+func (f *Factory) cardKind(d *Decision) string {
+	switch d.Kind {
+	case "merge":
+		if d.Failed {
+			return "Merge failed"
+		}
+		return "Merge"
+	case "ask":
+		return "Question from " + f.memberName(d.From)
+	case "talk":
+		return "Team talk paused"
+	case "spend":
+		return "Spend limit"
+	case "link":
+		return "Pass work on"
+	case "fold":
+		return "Team change"
+	case "damaged":
+		return "Damaged files"
+	case "branches":
+		return "Unmerged branches"
+	case "look":
+		return "Old tasks"
+	case "approve":
+		return "The Lead asks"
+	case "retro":
+		return "Retro proposal"
+	case "schedule":
+		return "Schedule switched off"
+	}
+	return "Decision from " + Title(f.def.Foreman)
+}
+
+// PhoneCardEnd says whether card id on an item is still open, and if not
+// what became of it. A task that went to the archive is read from there.
+func (f *Factory) PhoneCardEnd(item, id string) (end string, open bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	it := f.items[item]
+	if it == nil {
+		it = f.readArchived(item)
+	}
+	var d *Decision
+	if it != nil {
+		for _, x := range it.Decisions {
+			if x.ID == id {
+				d = x
+			}
+		}
+	}
+	switch {
+	case d == nil:
+		return "This card is closed.", false
+	case d.Withdrawn:
+		why := "the task was stopped"
+		if d.Text == "Moved by hand" {
+			why = "the task was moved by hand"
+		} else if d.By == "rig-roll" && d.Text != "" {
+			why = d.Text
+		}
+		return "Closed, not answered: " + why + ".", false
+	case d.Answer == "":
+		return "", true
+	}
+	who := "You answered: "
+	switch {
+	case d.By == "lead":
+		who = "The Lead answered: "
+	case d.By == "auto" || d.Auto:
+		who = "Auto mode answered: "
+	}
+	said := map[string]string{"yes": "Yes", "no": "No", "other": d.Text}[d.Answer]
+	if d.Kind == "retro" && d.Answer == "no" && d.Text != "" {
+		said = "No. " + d.Text
+	}
+	return who + said, false
+}

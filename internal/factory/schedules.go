@@ -49,6 +49,8 @@ type Schedule struct {
 	Skipped string `json:"skipped,omitempty"`
 	// Failed are the tasks of the runs that failed, since the last good one.
 	Failed []string `json:"failed,omitempty"`
+	// Restored says a restore from a save switched it off.
+	Restored bool `json:"restored,omitempty"`
 }
 
 // ScheduleChange is what a new schedule is made of, or what changes in one:
@@ -107,6 +109,26 @@ func (f *Factory) saveSchedules() error {
 	}
 	f.changed()
 	return nil
+}
+
+// SwitchOffSchedules switches off the schedules of a team just restored, so
+// that two copies of one team do not both run them. It names those that were on.
+func SwitchOffSchedules(project string) (off []string, err error) {
+	dir := StateDir(project)
+	file, _, err := readSchedules(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range file.Schedules {
+		if s.Enabled {
+			s.Enabled, s.Restored = false, true
+			off = append(off, s.ID)
+		}
+	}
+	if len(off) == 0 {
+		return nil, nil
+	}
+	return off, store.WriteJSON(schedulePath(dir), file)
 }
 
 // line is the schedule's times as a cron line; nil for "all the time".
@@ -225,7 +247,7 @@ func (f *Factory) apply(s Schedule, in ScheduleChange) (*Schedule, error) {
 		return nil, errors.New("\"All the time\" needs a daily spend limit, or it spends without end. Set one in Settings, Spend, then switch it on.")
 	}
 	if on {
-		s.Failed = nil
+		s.Failed, s.Restored = nil, false
 	}
 	if on || s.Kind != old.Kind || s.At != old.At || s.Every != old.Every || s.Pause != old.Pause || s.Cron != old.Cron || s.Zone != old.Zone {
 		s.Skipped = ""
@@ -507,6 +529,8 @@ func (f *Factory) viewSchedule(s *Schedule) ScheduleView {
 	switch {
 	case !s.Enabled && len(s.Failed) >= failsForOff:
 		v.Note = fmt.Sprintf("Switched off after %d runs in a row failed.", len(s.Failed))
+	case !s.Enabled && s.Restored:
+		v.Note = "Switched off when the team was restored from a save, so that two copies do not both run it."
 	case open != nil:
 		v.Note = open.ID + " is still open, so no second task starts."
 	case !s.Enabled:

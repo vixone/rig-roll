@@ -23,6 +23,7 @@ import (
 	"rigroll/internal/offered"
 	"rigroll/internal/ofs"
 	"rigroll/internal/pirun"
+	"rigroll/internal/plan"
 	"rigroll/internal/store"
 	"rigroll/internal/worktree"
 )
@@ -57,8 +58,13 @@ type Options struct {
 	// TierModels are the models for template workers marked strong or
 	// review (x-rig-roll tier), for members that have no model yet.
 	TierModels map[string]string
-	Env        func(factoryID, member string) []string
-	ExtraArgs  func(factoryID, member string) []string
+
+	// FlagTiers are those of them given on this start, which also count for
+	// a team being made (latest.go).
+	FlagTiers map[string]string
+
+	Env       func(factoryID, member string) []string
+	ExtraArgs func(factoryID, member string) []string
 	// URL is the running server's address (http://127.0.0.1:4600). When it
 	// is set, members get rig-roll's team tools, which call back to it with a
 	// token made from AgentKey.
@@ -101,6 +107,8 @@ type Hub struct {
 
 	mmu    sync.Mutex
 	models json.RawMessage
+	// stopModels ends KeepModelsNew; nil when it was not called.
+	stopModels func()
 
 	imu        sync.Mutex
 	installing bool
@@ -118,6 +126,8 @@ type Hub struct {
 	// closing says the hub stops, so no new one begins (remove.go). Guarded
 	// by mu.
 	removing map[string]bool
+	// started says Start has run, so a restored team is opened too.
+	started  bool
 	removals sync.WaitGroup
 	closing  bool
 	// cloning are the folders being cloned into, clones counts them, and
@@ -135,6 +145,10 @@ type Hub struct {
 
 	// offered are the packages installed on the owner's click (offered.go).
 	offered *offered.Store
+
+	// plan is how much of the owner's subscription limits is used, for all
+	// teams.
+	plan *plan.Store
 
 	// approve runs an action the Lead asked for once the owner said Yes on
 	// its approve card; the server sets it (SetApprover).
@@ -192,6 +206,7 @@ func New(opt Options) (*Hub, error) {
 		return nil, err
 	}
 	h.offered = offered.NewStore(opt.Home, h.offeredChanged)
+	h.plan = plan.Open(filepath.Join(opt.Home, "plan.json"), h.AgentDir(), h.notify)
 	return h, nil
 }
 
@@ -265,6 +280,9 @@ func copyFS(src fs.FS, dst string) error {
 	})
 }
 
+// Plan is the hub's record of the subscription limits.
+func (h *Hub) Plan() *plan.Store { return h.plan }
+
 // Templates lists the templates.
 func (h *Hub) Templates() []Template { return h.templates }
 
@@ -274,19 +292,24 @@ func (h *Hub) Start() {
 	h.sweepKeys()
 	h.mu.Lock()
 	reg := append([]Entry(nil), h.reg...)
+	h.started = true
 	h.mu.Unlock()
 	for _, e := range reg {
 		h.open(e)
 	}
 }
 
-func (h *Hub) open(e Entry) (*factory.Factory, error) {
-	f, err := factory.Open(factory.Options{ID: e.ID, Name: e.Name, Project: e.Project, URL: h.opt.URL, DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, AgentDir: h.AgentDir(), HubHome: h.opt.Home, SignIn: h.signIn(),
+// open opens one factory; provider, when given, is the maker a team being
+// made runs on.
+func (h *Hub) open(e Entry, provider ...string) (*factory.Factory, error) {
+	f, err := factory.Open(factory.Options{FlagTiers: h.opt.FlagTiers, Provider: strings.Join(provider, ""), Models: h.ModelList,
+		ID: e.ID, Name: e.Name, Project: e.Project, URL: h.opt.URL, DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, AgentDir: h.AgentDir(), HubHome: h.opt.Home, SignIn: h.signIn(),
 		OnChange:     func(*factory.Factory) { h.notify() },
 		OnDone:       h.onDone,
 		OnLinkAnswer: h.onLinkAnswer,
 		OnApprove:    h.onApprove,
 		Offered:      h.offered,
+		Plan:         h.plan,
 		TeamTools:    h.opt.URL != "" && len(h.opt.AgentKey) > 0,
 		CanRebuild:   h.opt.SelfSource != "" && same(e.Project, h.opt.SelfSource),
 		Container:    len(h.opt.Keeps) > 0, // only Docker keeps to some folders
@@ -340,6 +363,7 @@ type Overview struct {
 	Templates []Template        `json:"templates"`
 	Waiting   []WaitingCard     `json:"waiting"`
 	Links     []Link            `json:"links"`
+	Plan      plan.View         `json:"plan"`
 }
 
 // WaitingCard is one decision waiting for the owner, across factories.
@@ -362,7 +386,7 @@ func (h *Hub) Overview() Overview {
 		broken[k] = v
 	}
 	h.mu.Unlock()
-	o := Overview{Templates: h.templates, Factories: []factory.Summary{}, Waiting: []WaitingCard{}, Links: h.Links()}
+	o := Overview{Templates: h.templates, Factories: []factory.Summary{}, Waiting: []WaitingCard{}, Links: h.Links(), Plan: h.plan.View()}
 	for _, e := range reg {
 		f := fs[e.ID]
 		if f == nil {
@@ -403,6 +427,9 @@ type CreateRequest struct {
 	// WithoutHooks is the owner's word that SpecDir may be imported without
 	// its hooks, which rig-roll does not run.
 	WithoutHooks bool `json:"withoutHooks,omitempty"`
+	// Provider is the maker the new team runs on (anthropic, chatgpt,
+	// gemini, grok); empty takes the preselected one (latest.go).
+	Provider string `json:"provider,omitempty"`
 	// FitCap raises the new team's cap to what its members' highest numbers
 	// need, as the builder's card says. The page's form cannot set it.
 	FitCap bool `json:"-"`
@@ -464,6 +491,10 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 		err = h.cloningLocked(project)
 	}
 	h.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	maker, err := h.newMaker(req.Provider, project)
 	if err != nil {
 		return nil, err
 	}
@@ -547,7 +578,7 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 		return nil, err
 	}
 	out.ID = id
-	f, err := h.open(e)
+	f, err := h.open(e, maker)
 	if err != nil {
 		if isNew {
 			return nil, fmt.Errorf("The factory cannot start, so it was not made: %w", err)
@@ -723,6 +754,9 @@ func Export(project, dir string) error {
 // Close stops every clone and factory, in order, and lets a removal under
 // way finish.
 func (h *Hub) Close() {
+	if h.stopModels != nil {
+		h.stopModels()
+	}
 	h.offered.Close()
 	h.StopClones()
 	h.clones.Wait()
