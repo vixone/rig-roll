@@ -799,7 +799,7 @@ function viewConnect() {
     h('label', { for: id, style: 'font-weight: 500' }, label),
     h('input', { id, type, value: sv[key], placeholder: hint, autocomplete: 'off', spellcheck: 'false', oninput: (ev) => set(key, ev.target.value), style: SET_FIELD + '; width: 100%' }));
   const pair = (a, b) => h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 14px' }, a, b);
-  const way = (id, via, label) => h('button', { type: 'button', id, class: 'hv', 'aria-pressed': String(sv.via === via), onclick: () => { set('via', via); render(); }, style: 'height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; border: 1px solid ' + (sv.via === via ? '#E6EBF4' : '#334056') + '; background: ' + (sv.via === via ? '#E6EBF4' : '#101622') + '; color: ' + (sv.via === via ? '#0B0F17' : '#C3CCDA') }, label);
+  const way = (id, via, label) => h('button', { type: 'button', id, class: sv.via === via ? 'pri' : 'hv', 'aria-pressed': String(sv.via === via), onclick: () => { set('via', via); render(); }, style: 'height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; border: 1px solid ' + (sv.via === via ? '#E6EBF4' : '#334056') + '; background: ' + (sv.via === via ? '#E6EBF4' : '#101622') + '; color: ' + (sv.via === via ? '#0B0F17' : '#C3CCDA') }, label);
   const ssh = sv.via === 'ssh';
   const type = sv.ask ? sv.ask.fingerprint.split(' ')[0].toLowerCase() : '';
   return serverWindow(true, sv.id ? 'Change the server' : 'Connect a server',
