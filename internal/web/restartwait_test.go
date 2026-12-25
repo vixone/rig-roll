@@ -501,3 +501,17 @@ func TestThePageNamesTheStepARestartWaitsIn(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+// Stopping rig-roll while an update waits leaves no note for the next start.
+func TestStoppingWhileARestartWaitsLeavesNoNote(t *testing.T) {
+	r, _, free := startChats(t, time.Minute)
+	r.u.mu.Lock()
+	r.u.newer = 1
+	r.u.mu.Unlock()
+	setAuto(t, r.env, "self", true)
+	held(t, r, free)
+	r.srv.Close()
+	if _, err := os.Stat(filepath.Join(r.opt.Home, "rebuild-note.json")); !os.IsNotExist(err) {
+		t.Fatalf("the note is still there: %v", err)
+	}
+}

@@ -95,6 +95,14 @@ func (s *Server) cancelBuild() *restartWait {
 	return r
 }
 
+// abandonWait drops the note of a restart that is still waiting when the
+// server stops: it never comes. One under way to restart keeps its note.
+func (s *Server) abandonWait() {
+	if s.underWay() != nil {
+		s.Hub.DropRebuildNote()
+	}
+}
+
 // appRestartNow is the page's Restart now: the wait ends at once.
 func (s *Server) appRestartNow(w http.ResponseWriter, r *http.Request) {
 	p := s.underWay()
