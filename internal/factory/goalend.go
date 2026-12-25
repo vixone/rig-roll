@@ -93,7 +93,7 @@ func (f *Factory) goalSync(it *Item) (bool, error) {
 		return f.goalFailed(it, p)
 	}
 	g, r := it.Goal, it.Run
-	g.Tries, g.LeadTried = 0, false
+	g.Tries, g.LeadTried, g.Clashed = 0, false, nil
 	r.Criteria = nil
 	lines := f.standingCriteria()
 	for _, piece := range g.Pieces {
@@ -121,9 +121,11 @@ func (f *Factory) goalFailed(it *Item, p goalProblem) (bool, error) {
 	g := it.Goal
 	what := p.words(it.Run.Base)
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: what, At: now()})
+	g.Clashed = p.clash
+	it.Run.Criteria, it.Report = nil, "" // an earlier report is not of this branch
 	if g.Tries < goalFixes {
 		g.Tries++
-		f.addFix(it, what, p.clash)
+		f.addFix(it, what, p.clash, false)
 		return false, nil
 	}
 	if !g.LeadTried {
@@ -181,9 +183,16 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 	if r.Handover != "" {
 		fmt.Fprintf(&b, "The last hand-over, from %s:\n\n%s\n\n", f.memberName(r.From), strings.TrimSpace(r.Handover))
 	}
-	fmt.Fprintf(&b, "If the review found something that must be fixed, call goal_split now with small new pieces (keys not used before: %s); rig-roll builds them and checks again, so write no report then.", strings.Join(pieceKeys(g), ", "))
-	if g.Rounds >= goalRounds {
-		b.WriteString(" There were two rounds of such pieces already, so the owner is asked before any more.")
+	for _, p := range g.Pieces {
+		if p.Said {
+			fmt.Fprintf(&b, "%s\n\n", p.What)
+		}
+	}
+	fmt.Fprintf(&b, "If the review found something that must be fixed, call goal_split now with small new pieces (keys not used before: %s)", strings.Join(pieceKeys(g), ", "))
+	if g.Rounds < goalRounds {
+		b.WriteString("; rig-roll builds them and checks again, so write no report then.")
+	} else {
+		b.WriteString(". There were two rounds of such pieces already, so the owner is asked before any more is built: write your report all the same, saying what is left.")
 	}
 	b.WriteString("\n\nOtherwise write a short report for the owner, under ten lines, in plain words: what was done, what was checked and how, and what is left or uncertain. rig-roll then asks the owner whether to merge the goal; the merge is theirs.")
 	if f.judged(it) {
@@ -194,27 +203,42 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 		return false, err
 	}
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: reply, At: now()})
-	if found := newPieces(g); len(found) > 0 {
-		if g.Rounds < goalRounds {
-			g.Rounds++
-			f.release(it)
-			return false, nil
-		}
-		f.goalCard(it, fmt.Sprintf("%s: after two rounds of fixes there is more to fix. Go on to the merge card as it is?", it.ID), "Still to fix: "+strings.Join(found, "; ")+".")
+	found := newPieces(g)
+	if len(found) > 0 && g.Rounds < goalRounds {
+		g.Rounds++
+		f.release(it)
 		return false, nil
 	}
 	if f.judged(it) {
 		r.Criteria, _ = parseMarks(reply, r.Criteria)
 	}
 	it.Report, it.Summary = reply, firstLine(reply)
+	if len(found) > 0 {
+		f.goalCard(it, fmt.Sprintf("%s: after two rounds of fixes there is more to fix. Go on to the merge card as it is?", it.ID), "Still to fix: "+strings.Join(found, "; ")+".")
+		return false, nil
+	}
 	f.advance(it, "merge", r.Stage)
 	f.saveItem(it)
 	return true, nil
 }
 
 // goalCard asks the owner how a goal's end goes on.
+// Git cannot merge a clash, so then Yes is one more try.
 func (f *Factory) goalCard(it *Item, question, why string) {
-	f.raise(it, &Decision{Kind: "goal", Question: question, Evidence: []string{why, "Yes asks you to merge it as it is. No stops the goal; its branch is kept.", "Other: your words become one more piece, and the goal is checked again."}})
+	yes := "Yes asks you to merge it as it is."
+	if it.Goal.Clashed != nil {
+		question = fmt.Sprintf("%s: %s still clashes with the goal's branch after fix pieces and the Lead's try. Try one more fix piece?", it.ID, it.Run.Base)
+		yes = "Yes has a worker try once more to take " + it.Run.Base + " in."
+	}
+	f.raise(it, &Decision{Kind: "goal", Question: question, Evidence: []string{why, yes + " No stops the goal; its branch is kept.", "Other: your words become one more piece, and the goal is checked again."}})
+}
+
+// goalEvidence is what a goal's merge card says of an end that did not pass.
+func goalEvidence(it *Item) []string {
+	if it.Goal == nil || it.Report != "" {
+		return nil
+	}
+	return []string{"Not reviewed and no report: the goal's end did not pass, so both were skipped."}
 }
 
 // goalAnswer acts on an answered card of a goal's end. done says there was
@@ -228,13 +252,18 @@ func (f *Factory) goalAnswer(it *Item) (done, more bool) {
 	it.Goal.Pieces = slices.DeleteFunc(it.Goal.Pieces, func(p Piece) bool { return p.Task == "" })
 	switch d.Answer {
 	case "yes":
+		if files := it.Goal.Clashed; files != nil {
+			f.addFix(it, goalProblem{clash: files}.words(it.Run.Base), files, false)
+			f.saveItem(it)
+			return true, false
+		}
 		f.advance(it, "merge", it.Run.Stage)
 	case "no":
 		f.park(it, LaneStopped, EndStopped)
 		it.Summary = "You said No, so the goal stopped. Its branch " + it.Branch + " is kept."
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
 	default:
-		f.addFix(it, "The owner said: "+d.Text, nil)
+		f.addFix(it, "The owner said: "+d.Text, nil, true)
 		f.saveItem(it)
 		return true, false
 	}
@@ -242,14 +271,18 @@ func (f *Factory) goalAnswer(it *Item) (done, more bool) {
 	return true, d.Answer == "yes"
 }
 
-// addFix files one fix piece and releases it. Call with f.mu held.
-func (f *Factory) addFix(it *Item, what string, clash []string) {
+// addFix files one fix piece and releases it. said marks words from a card,
+// which the Lead reads again when it judges. Call with f.mu held.
+func (f *Factory) addFix(it *Item, what string, clash []string, said bool) {
 	g := it.Goal
 	n := 1
 	for slices.Contains(pieceKeys(g), fmt.Sprintf("fix%d", n)) {
 		n++
 	}
-	p := Piece{Key: fmt.Sprintf("fix%d", n), Title: "Fix the end of " + it.ID, What: what, Done: "rig-roll's check of the goal passes.", Files: clash, Fix: true}
+	p := Piece{Key: fmt.Sprintf("fix%d", n), Title: "Fix the end of " + it.ID, What: what, Done: "rig-roll's check of the goal passes.", Files: clash, Fix: true, Said: said}
+	if said {
+		p.Done = "What was asked for in these words is done."
+	}
 	if clash != nil {
 		p.Title, p.Clash = "Fix the clash with "+it.Run.Base, true
 		p.Done = it.Run.Base + " is merged in with both sides' intent kept."

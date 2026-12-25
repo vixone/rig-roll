@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -420,9 +421,120 @@ func TestWhatTheReviewFindsBecomesPiecesForTwoRounds(t *testing.T) {
 	if n := r.goal().Goal.Rounds; n != goalRounds {
 		t.Errorf("%d rounds", n)
 	}
+	if !strings.Contains(r.goal().Report, "Built and checked") {
+		t.Errorf("no report for the merge card after the rounds: %q", r.goal().Report)
+	}
 	r.answer(d, "no", "")
 	waitFor(t, "stopped", func() bool { return r.goal().Lane == LaneStopped })
 	git(t, r.dir, "rev-parse", "--verify", r.goal().Branch)
+}
+
+func TestSendingAGoalsMergeCardBackBuildsAPiece(t *testing.T) {
+	rules := append([]pitest.Rule{reportRule,
+		{Match: "Fix the end of", Reply: "Done.", Write: &pitest.Write{Path: "said.txt", Text: "said\n"}},
+	}, parts(1, "")...)
+	r := startGoal(t, goalsBlueprint, "true", rules, pc(1))
+	d := r.card("merge")
+	r.answer(d, "other", "Say hello too.")
+	waitFor(t, "a new merge card", func() bool {
+		next := pending(r.goal())
+		return next != nil && next.ID != d.ID && next.Kind == "merge"
+	})
+	if !r.has(r.goal().Branch, "said.txt") || r.has("main", "p1.txt") {
+		t.Error("the words built nothing on the goal's branch")
+	}
+	b, _ := os.ReadFile(r.log)
+	told := slices.ContainsFunc(strings.Split(string(b), "\n"), func(line string) bool {
+		return strings.Contains(line, "Every piece of this goal") && strings.Contains(line, "Say hello too.")
+	})
+	if !told {
+		t.Error("the report turn was not told the owner's words")
+	}
+	r.quietPieces()
+}
+
+// An end that fails after an earlier report asks the owner, and the merge
+// card after their Yes claims no criteria and says what was skipped.
+func TestAMergeCardAfterAFailedEndShowsNoEarlierMarks(t *testing.T) {
+	rules := append([]pitest.Rule{reportRule,
+		{Match: "The end of this goal failed", Reply: "Only the owner can settle it."},
+		{Match: "Fix the end of", Reply: "Added.", Write: &pitest.Write{Path: "bad.txt", Text: "bad\n"}},
+	}, parts(1, "")...)
+	r := startGoal(t, goalsBlueprint, "test ! -f bad.txt", rules, pc(1))
+	d := r.card("merge")
+	if _, judged := metCount(d.Criteria); !judged {
+		t.Fatal("the first card has no marks")
+	}
+	r.triesUsed(false)
+	r.answer(d, "other", "Add bad.txt.")
+	r.answer(r.card("goal"), "yes", "")
+	d = r.card("merge")
+	if len(d.Criteria) != 0 || r.goal().Report != "" || !strings.Contains(strings.Join(d.Evidence, "\n"), "Not reviewed") {
+		t.Errorf("criteria %+v, report %q, evidence %v", d.Criteria, r.goal().Report, d.Evidence)
+	}
+}
+
+// triesUsed leaves a goal no fix pieces of its own before the Lead's try.
+func (r *goalRig) triesUsed(leadTried bool) {
+	r.f.mu.Lock()
+	defer r.f.mu.Unlock()
+	g := r.f.items["T-1"].Goal
+	g.Tries, g.LeadTried = goalFixes, leadTried
+}
+
+// Git cannot merge a clash, so the card's Yes is one more fix piece.
+func TestYesOnAClashedGoalIsOneMoreTry(t *testing.T) {
+	g := pitest.NewGate(t)
+	rules := append([]pitest.Rule{reportRule,
+		{Match: "Fix the merge conflict", Reply: "Kept both.", Write: &pitest.Write{Path: "p1.txt", Text: "owner\np1\n"}},
+	}, parts(1, g.File)...)
+	r := startGoal(t, goalsBlueprint, "true", rules, pc(1))
+	r.onMain("p1.txt", "owner\n")
+	r.triesUsed(true)
+	g.Open()
+	d := r.card("goal")
+	if words := d.Question + strings.Join(d.Evidence, "\n"); !strings.Contains(words, "one more") || strings.Contains(words, "as it is") {
+		t.Errorf("the card says %q", words)
+	}
+	r.answer(d, "yes", "")
+	r.answer(r.card("merge"), "yes", "")
+	r.merged()
+}
+
+// A piece that waited its turn to merge runs no check once it is stopped.
+func TestAStoppedPieceThatWaitedRunsNoCheck(t *testing.T) {
+	g := pitest.NewGate(t)
+	count, check := noting(t, "while [ ! -f '"+g.File+"' ]; do sleep 0.05; done")
+	r := startGoal(t, goalsBlueprint, check, append([]pitest.Rule{reportRule}, parts(2, "")...), pc(1), pc(2))
+	waitFor(t, "one checks, one waits", func() bool {
+		p := pieceTasks(t, r.f, "T-1")
+		return runs(count) == 1 && strings.Count(p[0].Summary+p[1].Summary, "Waits to go onto") == 2
+	})
+	if err := r.f.SetItemState("T-1", "done"); err != nil {
+		t.Fatal(err)
+	}
+	openGate(t, g.File)
+	r.quiet()
+	if n := runs(count); n != 1 {
+		t.Errorf("%d check runs", n)
+	}
+}
+
+func TestAGoalPastTheSpendLimitAsksBeforeItsEnd(t *testing.T) {
+	g := pitest.NewGate(t)
+	count, check := noting(t, "while [ ! -f '"+g.File+"' ]; do sleep 0.05; done")
+	r := startGoal(t, goalsBlueprint, check, append([]pitest.Rule{reportRule}, parts(1, "")...), pc(1))
+	waitFor(t, "the piece's check", func() bool { return runs(count) == 1 })
+	r.f.mu.Lock()
+	one := 1.0
+	r.f.st.Config.SpendLimit = &one
+	r.f.st.Spend[today()] = 5
+	r.f.mu.Unlock()
+	openGate(t, g.File)
+	r.card("spend")
+	if n := runs(count); n != 1 {
+		t.Errorf("%d check runs past the limit", n)
+	}
 }
 
 // reporting says whether the Lead's judging turn runs now.

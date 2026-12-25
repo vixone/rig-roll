@@ -35,6 +35,8 @@ type Goal struct {
 	Tries     int  `json:"tries,omitempty"`
 	LeadTried bool `json:"leadTried,omitempty"`
 	Rounds    int  `json:"rounds,omitempty"`
+	// Clashed are the files that clashed, when the end failed on that.
+	Clashed []string `json:"clashed,omitempty"`
 }
 
 // Piece is one part of a goal. Task is its task, once the owner said Yes.
@@ -50,6 +52,8 @@ type Piece struct {
 	// takes in the owner's branch (goalend.go).
 	Fix   bool `json:"fix,omitempty"`
 	Clash bool `json:"clash,omitempty"`
+	// Said says What are words from a card, not a failed end.
+	Said bool `json:"said,omitempty"`
 }
 
 // PlanNumbers are the two numbers of a plan card: how many pieces are at

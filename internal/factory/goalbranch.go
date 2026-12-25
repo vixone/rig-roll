@@ -108,6 +108,12 @@ func (f *Factory) mergePiece(it, goal *Item) (bool, error) {
 
 	f.pieceMu.Lock()
 	defer f.pieceMu.Unlock()
+	f.mu.Lock()
+	gone := stoppedByHand(it) || f.isClosed() || f.moved(it, gen, "merge onto the goal's branch")
+	f.mu.Unlock()
+	if gone {
+		return false, nil // stopped while it waited for its turn: no check
+	}
 	f.checkJobs.Add(1)
 	defer f.checkJobs.Add(-1)
 	worktree.CommitAll(work, loose)

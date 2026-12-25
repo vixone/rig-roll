@@ -2729,8 +2729,14 @@ the worktree is gone after the merge and the branch remains.
   `goal_split`. If that does not help either, a card of kind `goal` asks
   the owner: Yes goes on to the merge card as it is, No stops the goal and
   keeps its branch, Other becomes one more piece. Only the owner answers it.
+  Git cannot merge a clash, so then Yes is one more fix piece instead.
+- A failed end clears the earlier report and marks: a merge card after it
+  says that the review and the report were skipped.
 - What the review finds becomes new pieces, filed with `goal_split` in the
-  Lead's report turn, for two rounds at most; then the same card asks.
+  Lead's report turn, for two rounds at most; then the same card asks, after
+  the Lead's report.
+- Other on the merge card ("Send back") becomes one more piece with those
+  words, and the goal ends again. The Lead reads them when it judges.
 - A Yes on the merge card, when the owner's branch moved after the check,
   first brings it in and checks again. When that is not clean, the card is
   withdrawn and the end starts again. Auto mode still never merges into

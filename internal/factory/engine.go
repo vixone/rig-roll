@@ -604,7 +604,7 @@ func (f *Factory) step(id string) (bool, error) {
 	}
 	lead := f.def.Foreman
 	// The daily spend limit: nothing new is sent to a member past it.
-	if r.Step != "merge" && r.Step != "goal" && r.Step != "goalsync" && f.overLimit() {
+	if r.Step != "merge" && r.Step != "goal" && f.overLimit() {
 		if f.spendCardOpen() {
 			// Another task asked already: this one holds until the answer.
 			it.Summary = "Held: today's spend limit is reached. Raise it in Settings, Spend, or answer the card."
@@ -1403,14 +1403,21 @@ func (f *Factory) step(id string) (bool, error) {
 				f.mu.Unlock()
 				return false, nil
 			default:
+				who := "The owner"
+				if d.By == "lead" {
+					who = "The Lead"
+				}
+				if it.Goal != nil {
+					// One more piece, then the goal ends again (goalend.go).
+					f.addFix(it, who+" did not merge and said instead:\n"+d.Text, nil, true)
+					f.saveItem(it)
+					f.mu.Unlock()
+					return false, nil
+				}
 				if d.Failed && f.failedOther(it, d) {
 					f.saveItem(it)
 					f.mu.Unlock()
 					return true, nil
-				}
-				who := "The owner"
-				if d.By == "lead" {
-					who = "The Lead"
 				}
 				r.Notes = append(r.Notes, who+" did not merge and said instead:\n"+d.Text)
 				f.advance(it, "restart", "")
@@ -1504,6 +1511,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		ev = conflictEvidence(r.Conflict, ev)
 		ev = append(f.skippedEvidence(it), ev...)
+		ev = append(goalEvidence(it), ev...)
 		ev = append(criteriaEvidence(r), ev...)
 		r.Conflict = nil
 		if r.MergeFrom != "" {
