@@ -105,6 +105,9 @@ func (f *Factory) Board() Board {
 			if l == LaneBacklog && it.Lane == LaneWaiting && (!unstarted(it) || f.isActive(it.ID)) {
 				continue // handMove refuses a task that has started
 			}
+			if l == LaneHanded {
+				continue // only a hand-over puts a task there
+			}
 			c.MayGo = append(c.MayGo, l)
 		}
 		c.ForYou = it.Lane != LaneDone && it.Lane != LaneStopped && it.ownerPending() != nil
@@ -165,7 +168,7 @@ func (f *Factory) boardOwner(it *Item) (string, string) {
 
 var laneActs = map[string]string{
 	LaneBacklog: "You or the Lead",
-	LaneWaiting: "rig-roll starts it", LaneBlocked: "rig-roll, after a merge", LaneOwner: "You",
+	LaneWaiting: "rig-roll starts it", LaneBlocked: "rig-roll, after a merge", LaneOwner: "You", LaneHanded: "The other team",
 	LaneMerging: "rig-roll, then you", LaneDone: "Merged or closed", LaneStopped: "By you or the Lead",
 }
 

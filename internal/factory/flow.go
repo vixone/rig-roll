@@ -285,12 +285,12 @@ func flowBetween(lanes []teamLane, since, at time.Time, moves []MoveLine, tasks 
 			if err != nil || l.To == lane {
 				continue // a note on the lane, not a move
 			}
-			if lane != "" && lane != LaneBacklog {
+			if lane != "" && lane != LaneBacklog && lane != LaneHanded {
 				stays = append(stays, flowStay{task: id, lane: lane, from: start, to: t})
 			}
 			lane, start = l.To, t
 		}
-		if lane != "" && lane != LaneDone && lane != LaneStopped && lane != LaneBacklog {
+		if lane != "" && lane != LaneDone && lane != LaneStopped && lane != LaneBacklog && lane != LaneHanded {
 			stays = append(stays, flowStay{task: id, lane: lane, from: start, to: at, open: true})
 		}
 	}
@@ -298,7 +298,7 @@ func flowBetween(lanes []teamLane, since, at time.Time, moves []MoveLine, tasks 
 	// The lane table.
 	rows := map[string]*FlowLane{}
 	for _, l := range lanes {
-		if l.Kind == KindEnd || l.ID == LaneBacklog {
+		if l.Kind == KindEnd || l.ID == LaneBacklog || l.ID == LaneHanded {
 			continue
 		}
 		p.Lanes = append(p.Lanes, FlowLane{LaneID: l.ID, Name: l.Name})

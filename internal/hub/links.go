@@ -13,16 +13,17 @@ import (
 	"rigroll/internal/store"
 )
 
-// Link passes finished work from one factory to the Lead of another: when a
-// task in From ends as done, its result opens a task for To's Lead
-// (handover.go), after a card for the owner when Ask is set. The owner's
+// Link passes work from one factory to the Lead of another. A "done" link:
+// when a task in From ends as done, its result opens a task for To's Lead
+// (handover.go). A "hand" link: it carries only what From's Lead hands over
+// (handed.go). Either raises a card for the owner first when Ask is set. The owner's
 // Prompt is the link: it goes along with each piece of work, and the
 // receiving Lead decides whether it applies and what to do.
 type Link struct {
 	ID     string `json:"id"`
 	From   string `json:"from"`
 	To     string `json:"to"`
-	When   string `json:"when"`   // always "done" for links made now
+	When   string `json:"when"`   // "done" or "hand"
 	Prompt string `json:"prompt"` // the owner's words: what should happen
 	Ask    bool   `json:"ask"`    // ask the owner before each handover
 	// Into is the lane the work lands in: "" for Waiting, or "backlog".
@@ -118,6 +119,22 @@ func (h *Hub) AddLink(from, to, prompt string, ask bool) (Link, error) {
 // AddLinkInto is AddLink with the lane the work lands in: waiting (or "")
 // or backlog.
 func (h *Hub) AddLinkInto(from, to, prompt string, ask bool, into string) (Link, error) {
+	return h.AddLinkWhen(from, to, prompt, ask, into, "")
+}
+
+// AddLinkWhen is AddLinkInto with the kind of link: "done" (or "") passes on
+// finished work, "hand" only what the Lead hands over, which needs two teams
+// here on clones of one repository and takes no lane.
+func (h *Hub) AddLinkWhen(from, to, prompt string, ask bool, into, when string) (Link, error) {
+	switch when = strings.ToLower(strings.TrimSpace(when)); when {
+	case "":
+		when = "done"
+	case "done":
+	case "hand":
+		into = ""
+	default:
+		return Link{}, errors.New("A link passes on finished work (done) or what the Lead hands over (hand).")
+	}
 	into, err := cleanInto(into)
 	if err != nil {
 		return Link{}, err
@@ -126,8 +143,11 @@ func (h *Hub) AddLinkInto(from, to, prompt string, ask bool, into string) (Link,
 	if err != nil {
 		return Link{}, err
 	}
-	l := Link{From: from, To: to, When: "done", Prompt: p, Ask: ask, Into: into}
+	l := Link{From: from, To: to, When: when, Prompt: p, Ask: ask, Into: into}
 	if isFar(from) || isFar(to) {
+		if when == "hand" {
+			return Link{}, errors.New("Work can be handed only to a team on this computer.")
+		}
 		return h.addFarLink(l)
 	}
 	h.mu.Lock()
@@ -138,6 +158,11 @@ func (h *Hub) AddLinkInto(from, to, prompt string, ask bool, into string) (Link,
 	}
 	if from == to {
 		return Link{}, errors.New("A factory cannot hand work to itself.")
+	}
+	if when == "hand" {
+		if _, _, err := h.handPair(from, to); err != nil {
+			return Link{}, err
+		}
 	}
 	if l, err = h.keepLink(l); err != nil {
 		return Link{}, err
@@ -209,6 +234,9 @@ func (h *Hub) SetLinkInto(id, into string) error {
 	into, err := cleanInto(into)
 	if err != nil {
 		return err
+	}
+	if l, ok := h.link(id); ok && l.When == "hand" {
+		return errors.New("Work that is handed over has no lane to pick.")
 	}
 	return h.changeLink(id, func(l *Link) { l.Into = into })
 }

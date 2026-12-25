@@ -17,6 +17,8 @@ import (
 // Item is one conversation (on the Lead's list) or one piece of work (on
 // another member's list).
 type Item struct {
+	// Away says the task is handed to a linked team (away.go).
+	Away *Away `json:"away,omitempty"`
 	// Format is the number of the saved files' format (format.go).
 	Format  int    `json:"format,omitempty"`
 	ID      string `json:"id"`
@@ -750,7 +752,7 @@ func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handov
 		return "", f.noItem("item", id)
 	}
 	for _, d := range it.Decisions {
-		if h.Key != "" && d.Handover != nil && d.Handover.Key == h.Key {
+		if d.Handover != nil && (h.Key != "" && d.Handover.Key == h.Key || h.Hand != "" && d.Handover.Hand == h.Hand) {
 			return d.ID, nil // passed work is asked about once
 		}
 	}
