@@ -11,6 +11,12 @@
 //	curl -d '{"text":"hello"}' <address>/control/say
 //	curl <address>/control/sent
 //
+// A file goes the same way, with its kind and its bytes in base64; text is
+// then the caption, and messages with one album name arrive as Telegram's
+// albums do:
+//
+//	curl -d '{"kind":"photo","file":"iVBORw0K...","text":"look"}' <address>/control/say
+//
 // and a button of a sent message is pressed with its id and the button's data:
 //
 //	curl -d '{"message_id":2,"data":"yes"}' <address>/control/press
@@ -51,6 +57,15 @@ type From struct {
 	Chat  int64  `json:"chat"`
 	Group bool   `json:"group"`
 	Photo bool   `json:"photo"` // a message with no text
+	// Kind makes a message with a file: photo, document, video, voice,
+	// animation, sticker, audio or video_note. File is what it holds, Size
+	// what it says it holds (0: that of File), Mime what a document says it
+	// is, Album its media_group_id.
+	Kind  string `json:"kind"`
+	File  []byte `json:"file"`
+	Size  int64  `json:"size"`
+	Mime  string `json:"mime"`
+	Album string `json:"album"`
 	// ReplyTo is the message_id of the message this one answers.
 	ReplyTo int64 `json:"reply_to"`
 }
@@ -68,6 +83,8 @@ type Server struct {
 	news    chan struct{} // closed when something changes
 	fail    map[string][]int
 	menu    []string // the commands of the bot's menu
+	files   map[string][]byte
+	fetched []string // the files asked for with getFile
 }
 
 // New makes an empty stand-in.
@@ -100,9 +117,12 @@ func (s *Server) Say(f From) {
 	defer s.mu.Unlock()
 	s.seq++
 	m := map[string]any{"message_id": s.seq, "from": from, "chat": chat}
-	if f.Photo {
+	switch {
+	case f.Kind != "":
+		s.attach(m, f)
+	case f.Photo:
 		m["photo"] = []any{}
-	} else {
+	default:
 		m["text"] = f.Text
 	}
 	if f.ReplyTo != 0 {
@@ -110,6 +130,70 @@ func (s *Server) Say(f From) {
 	}
 	s.updates = append(s.updates, update{"update_id": s.seq, "message": m})
 	s.changed()
+}
+
+// attach puts a file on the message m, as Telegram describes it. Call with
+// s.mu held.
+func (s *Server) attach(m map[string]any, f From) {
+	id := "file" + strconv.Itoa(s.seq)
+	if s.files == nil {
+		s.files = map[string][]byte{}
+	}
+	s.files[id] = f.File
+	size := f.Size
+	if size == 0 {
+		size = int64(len(f.File))
+	}
+	file := map[string]any{"file_id": id, "file_size": size}
+	if f.Mime != "" {
+		file["mime_type"] = f.Mime
+	}
+	switch f.Kind {
+	case "photo": // several sizes, the largest last
+		m["photo"] = []any{map[string]any{"file_id": "small" + id, "file_size": 10, "width": 90, "height": 90},
+			map[string]any{"file_id": id, "file_size": size, "width": 900, "height": 900}}
+	case "animation": // with document too, as at Telegram
+		m["animation"], m["document"] = file, file
+	default:
+		m[f.Kind] = file
+	}
+	if f.Text != "" {
+		m["caption"] = f.Text
+	}
+	if f.Album != "" {
+		m["media_group_id"] = f.Album
+	}
+}
+
+// Fetched are the files asked for with getFile, oldest first.
+func (s *Server) Fetched() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.fetched)
+}
+
+// download hands out a file, at the address getFile gave. Fail("download", …)
+// makes it fail.
+func (s *Server) download(w http.ResponseWriter, r *http.Request, path string) {
+	if status, ok := s.failing("download"); ok {
+		switch status {
+		case 0:
+			panic(http.ErrAbortHandler)
+		case Hang:
+			<-r.Context().Done()
+		default:
+			http.Error(w, http.StatusText(status), status)
+		}
+		return
+	}
+	s.mu.Lock()
+	data, ok := s.files[strings.TrimPrefix(path, "files/")]
+	s.mu.Unlock()
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	w.Write(data)
 }
 
 // Press puts a press of a button in the bot's line: data of the message with
@@ -222,6 +306,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(w, 200, s.Sent())
 		return
 	}
+	if rest, ok := strings.CutPrefix(r.URL.Path, "/file/bot"); ok {
+		_, path, _ := strings.Cut(rest, "/")
+		s.download(w, r, path)
+		return
+	}
 	token, method, ok := strings.Cut(strings.TrimPrefix(r.URL.Path, "/bot"), "/")
 	if !ok {
 		answer(w, 404, nil)
@@ -234,6 +323,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Text    string `json:"text"`
 		Message int64  `json:"message_id"`
 		Ack     string `json:"callback_query_id"`
+		File    string `json:"file_id"`
 		Menu    []struct {
 			Command string `json:"command"`
 		} `json:"commands"`
@@ -286,6 +376,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(w, 401, nil)
 	case method == "getMe":
 		answer(w, 200, map[string]any{"id": 1, "is_bot": true, "username": "standin_bot"})
+	case method == "getFile":
+		s.mu.Lock()
+		s.fetched = append(s.fetched, in.File)
+		data, ok := s.files[in.File]
+		s.mu.Unlock()
+		if !ok {
+			answer(w, 400, nil)
+			return
+		}
+		answer(w, 200, map[string]any{"file_id": in.File, "file_size": len(data), "file_path": "files/" + in.File})
 	case method == "sendMessage":
 		if in.Text == "" || len([]rune(in.Text)) > 4096 {
 			answer(w, 400, nil)

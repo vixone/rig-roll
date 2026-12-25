@@ -53,6 +53,9 @@ type Service interface {
 	Largest() (file, photo int)
 	// SetCommands sets the commands the bot's menu lists (tasks.go).
 	SetCommands(ctx context.Context, token string, commands []Command) error
+	// Download gives the file of an Attached, of at most limit bytes; more
+	// is ErrTooBig (pictures.go).
+	Download(ctx context.Context, token, file string, limit int) ([]byte, error)
 }
 
 // Message is one message the service received.
@@ -62,8 +65,12 @@ type Message struct {
 	Chat, From int64
 	Name       string // who wrote it, for the page
 	Private    bool   // a chat of one person with the bot
-	Text       string // empty for anything that is not text
-	ReplyTo    int64  // the number of the message it answers, 0: none
+	Text       string // the words: of the message, or under what it holds
+	// Attached is what it holds besides words, and Group names the album it
+	// is part of (pictures.go).
+	Attached []Attached
+	Group    string
+	ReplyTo  int64 // the number of the message it answers, 0: none
 	// Press is the data of a pressed button, of the message ID; PressID is
 	// what Ack takes.
 	Press, PressID string
@@ -75,6 +82,8 @@ var (
 	ErrTaken    = errors.New("another program reads this bot")
 	ErrRejected = errors.New("the message was not accepted")
 	ErrTooBig   = fmt.Errorf("%w: it is too large", ErrRejected)
+	// ErrUnreachable: nothing came back, so a download waits.
+	ErrUnreachable = errors.New("Telegram cannot be reached")
 )
 
 var errSave = errors.New("chat.json could not be saved")
@@ -100,6 +109,9 @@ type Teams interface {
 	// SayOutside gives the team's Lead the owner's words once per ref.
 	// waits says the Lead has something of the owner's to finish first.
 	SayOutside(team, text, ref string) (waits bool, err error)
+	// SayPictures is SayOutside with pictures, with words or without;
+	// blind says the Lead's model takes no images (pictures.go).
+	SayPictures(team, text, ref string, pictures [][]byte) (waits, blind bool, err error)
 	// OutsideReplies are the answers not yet taken over with OutsideSent.
 	OutsideReplies(team string) []Reply
 	OutsideSent(team, ref string) error
@@ -123,6 +135,7 @@ type Teams interface {
 	// AddTask puts a task with these words in line, once per ref, and
 	// gives its number (tasks.go).
 	AddTask(team, text, ref string) (string, error)
+	AddPictureTask(team, text, ref string, pictures [][]byte) (id string, blind bool, err error)
 	// Standing is how a team stands; false when it cannot be opened.
 	Standing(team string) (Standing, bool)
 	// Stats are a team's figures of a period, "7d" or "today"; false when it
@@ -143,6 +156,7 @@ type Options struct {
 	Retry   time.Duration    // the first wait after a failure; 0: a second
 	Log     func(string)     // nil: standard output
 	Upload  time.Duration    // the most one upload takes; 0: by its size
+	Album   time.Duration    // how long the rest of an album is waited for; 0: 3 s
 	// CanAwake: rig-roll can hold off sleep on this computer (awake.go).
 	CanAwake bool
 }
@@ -175,6 +189,10 @@ type message struct {
 	Kind string `json:"kind,omitempty"` // "": words for the Lead; task, status, stats
 	// Question is the "Which team?" message the team was tapped on.
 	Question int64 `json:"question,omitempty"`
+	// Attached are the pictures it goes with, downloaded once the team is
+	// known; Group their album (pictures.go).
+	Attached []Attached `json:"attached,omitempty"`
+	Group    string     `json:"group,omitempty"`
 }
 
 // state is chat.json.
@@ -197,6 +215,8 @@ type state struct {
 	// Seq is the last message read, at SeqAt.
 	Seq   int64     `json:"seq,omitempty"`
 	SeqAt time.Time `json:"seqAt,omitzero"`
+	// Album is one whose parts are still coming in (pictures.go).
+	Album *Message `json:"album,omitempty"`
 	// Pending is a message read and not yet with its team.
 	Pending *message `json:"pending,omitempty"`
 	// Out are the pieces waiting to go to the phone; Took the refs whose
@@ -255,6 +275,10 @@ type Bridge struct {
 	stopRecv   context.CancelFunc
 	// stopUpload cuts the upload under way (files.go).
 	stopUpload context.CancelFunc
+	// stopFetch cuts the download under way, and albumAt is when the last
+	// part of an album came (pictures.go).
+	stopFetch context.CancelFunc
+	albumAt   time.Time
 	// The answers to unpaired chats and when each was last given
 	// (unpaired.go).
 	answers  []unpairedAnswer
@@ -274,6 +298,9 @@ func New(opt Options) (*Bridge, error) {
 	if opt.Retry == 0 {
 		opt.Retry = time.Second
 	}
+	if opt.Album == 0 {
+		opt.Album = 3 * time.Second
+	}
 	if opt.Log == nil {
 		opt.Log = func(s string) { fmt.Println(time.Now().Format(time.RFC3339), "phone:", s) }
 	}
@@ -291,6 +318,7 @@ func New(opt Options) (*Bridge, error) {
 
 // Start reads and sends from now on.
 func (b *Bridge) Start() {
+	b.albumAt = time.Now() // the rest of a saved album is waited for again
 	b.wg.Add(2)
 	go b.receive()
 	go b.deliverOut()
@@ -374,6 +402,9 @@ func (b *Bridge) dropWork() {
 	if b.stopUpload != nil {
 		b.stopUpload()
 	}
+	if b.stopFetch != nil {
+		b.stopFetch()
+	}
 }
 
 // NewCode makes a one-time code to pair the phone with.
@@ -406,7 +437,7 @@ func (b *Bridge) Unpair() error {
 	defer b.mu.Unlock()
 	was := b.st
 	b.st.Phone, b.st.Code, b.st.Pending, b.st.Out, b.st.Team = nil, nil, nil, nil, ""
-	b.st.Cards, b.st.Press = nil, nil
+	b.st.Cards, b.st.Press, b.st.Album = nil, nil, nil
 	b.st.Pin, b.st.Talk, b.st.Asked, b.st.From = teamKey{}, talk{}, nil, nil
 	if err := b.save(); err != nil {
 		b.st = was
@@ -516,7 +547,7 @@ func (b *Bridge) receive() {
 		if b.opt.Now().Sub(b.st.SeqAt) >= idleAfter {
 			after = 0
 		}
-		ctx, cancel := context.WithCancel(b.ctx)
+		ctx, cancel := b.receiving()
 		b.stopRecv = cancel
 		b.mu.Unlock()
 		if token == "" {
@@ -530,16 +561,34 @@ func (b *Bridge) receive() {
 			menu = b.setMenu(ctx, token)
 		}
 		msgs, err := b.opt.Service.Receive(ctx, token, after)
-		changed := ctx.Err() != nil
+		changed := errors.Is(ctx.Err(), context.Canceled)
+		quiet := errors.Is(ctx.Err(), context.DeadlineExceeded) // an album is whole
 		cancel()
 		if changed {
 			continue // the token changed, or the hub stops
+		}
+		if quiet && len(msgs) == 0 {
+			if err := b.closeAlbum(token); err != nil {
+				b.mu.Lock()
+				b.problem(&b.recv, b.words(err))
+				b.mu.Unlock()
+				if !b.wait(b.opt.Retry, b.wakeRecv) {
+					return
+				}
+			}
+			continue
 		}
 		for _, m := range msgs {
 			// A message still pending means the hub stops: the rest
 			// comes again after the restart.
 			if err != nil || b.ctx.Err() != nil {
 				break
+			}
+			// It ends an album and comes after it.
+			if b.endsAlbum(m) {
+				if err = b.closeAlbum(token); err != nil || b.ctx.Err() != nil {
+					break
+				}
 			}
 			err = b.take(token, m)
 			b.handOver()
@@ -585,7 +634,15 @@ func (b *Bridge) handOver() {
 	if p == nil || b.ctx.Err() != nil {
 		return
 	}
-	said, took := b.deliver(p)
+	var pictures [][]byte
+	var left []string
+	if len(p.Attached) > 0 {
+		var ok bool
+		if pictures, left, ok = b.fetch(p); !ok {
+			return // stopped: it waits
+		}
+	}
+	said, took := b.deliver(p, pictures, left)
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.st.Pending != p {
@@ -598,7 +655,7 @@ func (b *Bridge) handOver() {
 	if said != "" {
 		n := len(b.st.Out)
 		if p.Question != 0 {
-			said += "\n\n" + quote(p.Text)
+			said += "\n\n" + p.quoted()
 		}
 		b.put(p.teamKey, said)
 		if p.Question != 0 {
@@ -634,6 +691,8 @@ func (b *Bridge) take(token string, m Message) error {
 	case m.Chat != p.Chat || m.From != p.User:
 	case m.Press != "":
 		b.pressed(m)
+	case m.Group != "":
+		b.albumPart(m)
 	default:
 		shown = b.fromPhone(m)
 	}
@@ -697,17 +756,31 @@ func (b *Bridge) pair(m Message) (shown bool, reply string) {
 func (b *Bridge) fromPhone(m Message) (shown bool) {
 	say := func(s string) { b.put(teamKey{}, s) }
 	text := strings.TrimSpace(m.Text)
-	if text == "" {
-		say("Only text reaches the Lead. Photos and voice messages are not taken yet.")
+	if text == "" && len(m.Attached) == 0 {
+		say("Nothing was sent: only text and pictures are taken.")
+		return false
+	}
+	if len(m.Attached) > 0 && b.cardOf(m.ReplyTo) != nil {
+		b.pictureReply(m, text)
 		return false
 	}
 	if b.replied(m, text) {
 		return false
 	}
+	pictures, left := usable(m.Attached)
+	if len(m.Attached) > 0 && len(pictures) == 0 {
+		say(notSent(left))
+		return false
+	}
 	teams := b.opt.Teams.ChatTeams()
-	f, words, kind, command := strings.Fields(text), text, "", ""
-	if m := commandWord.FindStringSubmatch(f[0]); m != nil {
-		command, words = strings.ToLower(m[1]), strings.TrimSpace(strings.TrimPrefix(text, f[0]))
+	words, kind, command := text, "", ""
+	if f := strings.Fields(text); len(f) > 0 {
+		if m := commandWord.FindStringSubmatch(f[0]); m != nil {
+			command, words = strings.ToLower(m[1]), strings.TrimSpace(strings.TrimPrefix(text, f[0]))
+		}
+	}
+	if len(pictures) > 0 && command != "" && command != "task" {
+		defer say("The picture did not go along: a command takes none.")
 	}
 	switch command {
 	case "team":
@@ -726,7 +799,11 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 	case "task":
 		kind = command
 		if words == "" {
-			say("Write what the task is after the command, for example: /task Fix the typo on the start page.")
+			s := "Write what the task is after the command, for example: /task Fix the typo on the start page."
+			if len(pictures) > 0 {
+				s += " The picture was not sent."
+			}
+			say(s)
 			return false
 		}
 	case "":
@@ -770,7 +847,7 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 		// Every team has its line without one; it never asks.
 		b.st.Pending = &p
 		return false
-	case rest == "":
+	case rest == "" && (len(pictures) == 0 || kind == "task"):
 		name := to.Name
 		if len(ask) > 0 {
 			name = ask[0].Name
@@ -778,7 +855,10 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 		say("Write your message after the name, for example: " + name + ": fix the login")
 		return false
 	}
-	p.Text = rest
+	p.Text, p.Attached, p.Group = rest, pictures, m.Group
+	if len(left) > 0 {
+		say(leftOut(left))
+	}
 	if note == pinGone {
 		b.st.Pin = teamKey{}
 	}

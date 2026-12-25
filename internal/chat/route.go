@@ -152,7 +152,7 @@ func (b *Bridge) ask(teams, choices []Team, note string, id int64, p message) {
 		buttons[i] = Button{label(teams, t), fmt.Sprintf("to:%d:%d", id, i)}
 	}
 	b.st.Asked = append(b.st.Asked, a)
-	b.st.Out = append(b.st.Out, piece{Text: note + "Which team?\n\n" + quote(p.Text), Buttons: buttons})
+	b.st.Out = append(b.st.Out, piece{Text: note + "Which team?\n\n" + p.quoted(), Buttons: buttons})
 }
 
 func quote(text string) string { return "“" + cut(text, quoted) + "”" }
