@@ -726,6 +726,8 @@ func init() {
 		{Name: "page.builder_tool", Route: "POST /api/builder/tool/{tool}", Why: "This is where the hub builder's tools come in."},
 		{Name: "page.upload", Route: "POST /api/f/{id}/uploads", Why: "Attaches a file from the owner's computer; members reach the project's files already."},
 		{Name: "page.reveal", Route: "POST /api/f/{id}/reveal", Why: "Opens a window on the owner's screen; members show the owner a file with send_file."},
+		{Name: "page.server_add", Route: "POST /api/servers", Why: "The owner connects a server with its key, which only he holds."},
+		{Name: "page.server_remove", Route: "DELETE /api/servers/{server}", Why: "The owner takes a server off his hub; it is not a change to this team."},
 	}
 }
 
