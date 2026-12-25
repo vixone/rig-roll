@@ -17,9 +17,14 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	w := f.def.Workers[m.Name]
 	var b strings.Builder
 	if m.Name == f.def.Foreman && !f.def.Report {
-		b.WriteString(leadBlock)
+		if f.alone() {
+			b.WriteString(aloneLeadBlock)
+		} else {
+			b.WriteString(leadBlock)
+		}
 	}
 	b.WriteString(strings.TrimSpace(w.Prompt))
+	mine := b.Len() // from here to the handover note the text is rig-roll's own
 	b.WriteString("\n\n## How this team works\n\n")
 	if ParseSections(w.Prompt)["rules"] != "" {
 		b.WriteString("The " + RulesHeading + " above are the owner's. They hold in every task until the owner changes them.\n\n")
@@ -149,6 +154,11 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		b.WriteString("You can do whatever the owner can do to this team on the page, with the tools above; team_read with what \"actions\" lists them. When the owner asks for something, do it and say what you did. Every change needs a reason, and the owner reads it in the team's activity.\n\n")
 		b.WriteString("These need the owner's approval, even in auto mode: the daily limit and the slow-down point, auto mode on or off, removing the whole team, links to other teams, a skill from the internet, and what you may do without asking. Calling one puts an approve card to the owner; rig-roll does it on their Yes and tells you. Do not ask twice, and do not answer those cards. Merges go through rig-roll's merge card, and Yes on a merge card is the owner's too (you may say No or Other): never push to a remote or merge by hand.\n\n")
 		b.WriteString("rig-roll refuses, in plain words: stopping, fresh-starting, compacting or scaling yourself; work that would cut a running stage short, unless you send anyway true and tell the owner; fixing a seat a stage of the blueprint needs at 0 copies. Say \"I can't\" only for these, and then say what would allow it; for an action that asks first, name its setting under \"The Lead may do without asking\" in Settings.\n")
+	}
+	if f.alone() {
+		s := b.String()
+		b.Reset()
+		b.WriteString(s[:mine] + f.aloneText(m, s[mine:]))
 	}
 	if note := m.sess().Handover; note != "" {
 		fmt.Fprintf(&b, "\n## Your handover note from your previous session\n\n%s\n", strings.TrimSpace(note))
