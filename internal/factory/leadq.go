@@ -47,6 +47,8 @@ type LeadTurn struct {
 	Cut bool `json:"cut,omitempty"`
 	// Images is set when pictures go with the piece (lead-mail/<id>.json).
 	Images bool `json:"images,omitempty"`
+	// Ref names a message from outside the page (outside.go).
+	Ref string `json:"ref,omitempty"`
 	// Began is when the Lead was given the turn.
 	Began string `json:"began,omitempty"`
 	// Card is the card a turn of kind card is about, when rig-roll holds
@@ -391,6 +393,7 @@ func (f *Factory) leadLoop() {
 		}
 		f.mu.Lock()
 		f.removeTurn(turn.ID)
+		f.keepOutside(&turn, res) // saved below, with the turn gone
 		ch := f.leadWait[turn.ID]
 		delete(f.leadWait, turn.ID)
 		if it := f.items[turn.Task]; ch == nil && it != nil && driven(turn.Kind) {
