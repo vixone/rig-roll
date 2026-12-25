@@ -8,7 +8,8 @@ package main
 //
 // The arm "old" is the base commit's rig-roll and templates, "new" this
 // tree's, and "kept" this tree's rig-roll with the base's templates: a team
-// made before the change.
+// made before the change. A wording changed after a trial runs under a name
+// of its own (-arms old,new2,kept2).
 
 import (
 	"context"
@@ -35,18 +36,18 @@ var splitJobs = []job{
 
 // splitCells are one round's runs: the two templates whose Lead filed work
 // before, on all three requests, and one run each of the Leads that split in
-// their own way.
-func splitCells(round int) (cells []cell) {
+// their own way. Only "Lead and workers" is tried as a team kept from before.
+func splitCells(round int, arms []string) (cells []cell) {
 	for _, j := range splitJobs {
-		for _, team := range []string{"workers", "starter"} {
-			for _, arm := range []string{"old", "new"} {
-				cells = append(cells, cell{team, j.Name, arm, round})
+		for _, arm := range arms {
+			cells = append(cells, cell{"workers", j.Name, arm, round})
+			if !strings.HasPrefix(arm, "kept") {
+				cells = append(cells, cell{"starter", j.Name, arm, round})
 			}
 		}
-		cells = append(cells, cell{"workers", j.Name, "kept", round})
 	}
-	if round == 1 {
-		cells = append(cells, cell{"swarm", "independent", "new", 1}, cell{"debug", "two-faults", "new", 1})
+	if i := slices.IndexFunc(arms, func(a string) bool { return strings.HasPrefix(a, "new") }); i >= 0 && round == 1 {
+		cells = append(cells, cell{"swarm", "independent", arms[i], 1}, cell{"debug", "two-faults", arms[i], 1})
 	}
 	return cells
 }
@@ -84,7 +85,7 @@ func (t *trial) splits(ctx context.Context, tmp string, rounds, parallel int, on
 		}
 	}()
 	for round := 1; round <= rounds; round++ {
-		for _, c := range splitCells(round) {
+		for _, c := range splitCells(round, t.arms) {
 			if t.ledger.done(c) || only != "" && !slices.Contains(strings.Split(only, ","), c.Job) {
 				continue
 			}
@@ -142,7 +143,7 @@ func (t *trial) leadOnly(ctx context.Context, c cell, old string) (got entry) {
 	if c.Arm == "old" {
 		rigroll = old
 	}
-	if c.Arm != "new" {
+	if !strings.HasPrefix(c.Arm, "new") {
 		specs = t.oldDir
 	}
 	asked := false

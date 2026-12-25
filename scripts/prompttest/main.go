@@ -69,6 +69,9 @@ func run(ctx context.Context, args []string) error {
 	if *split {
 		// Money of its own, at most splitLimit.
 		book, *cap = "splitledger.json", min(*cap, splitLimit)
+		if *arms == "old,new" {
+			*arms = "old,new,kept"
+		}
 	}
 	l, err := openLedger(filepath.Join(here, book), *cap)
 	if err != nil {

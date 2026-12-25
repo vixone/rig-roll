@@ -69,3 +69,34 @@ judged (the script was being fixed, or was killed).
 `ledger.json` holds every run and its cost, and counts towards the $30: cells
 in it are not run again. A changed wording runs in its own row with
 `-arms new2`. `-table` prints the table without running anything.
+
+## Splitting work (T-280)
+
+`go run ./scripts/prompttest -split -base 6d2b45d`: the Lead's first turn on a
+request, then everything stops, so no member is paid for. 60 runs, $8.37 of
+$10 at list prices (`splitledger.json`). `old` is the base commit's rig-roll
+and templates, `new3` this change, and `kept3` this change with the old
+templates: a team made before.
+
+The requests: three independent parts; currencies, where an invoice, a report
+and the CSV files build on one new type; and one change (the order date in the
+CSV export). "Needs T-1" means the Lead kept the groundwork and filed the rest
+behind it. A task for a rounding bug the Lead found on the way is not counted.
+
+| Lead | Arm | Independent | Groundwork | One change |
+|---|---|---|---|---|
+| Lead and workers | old, 2 rounds | 3 and 3 tasks, no needs | 4 and 4 tasks, 3 need T-1 | 1 and 1 |
+| Lead and workers | new3, 2 rounds | 3 and 3 tasks, no needs | 4 and 4 tasks, 3 need T-1 | 1 and 1 |
+| Lead and workers | kept3, 1 round | 3 tasks, no needs | 4 tasks, 3 need T-1 | 1 |
+| Starter | old, 2 rounds | 1 and 1 task | 1 and 1 task | 1 and 1 |
+| Starter | new3, 2 rounds | 3 and 3 tasks, no needs | 4 and 4 tasks, 3 need T-1 | 1 and 1 |
+
+One run each with `new3`: a Swarm crew's Lead filed 3 pieces with `goal_split`,
+none needing another, and no task; Debug and fix's Lead filed one task for each
+of two faults.
+
+Two wordings were tried and dropped. "Under about 20 minutes of building stays
+together" kept all three independent parts in one task, also for `workers`: a
+Lead judges a part "a few minutes of building". "A few lines are not big enough"
+kept the currency request whole. What works is judging a part by whether it has
+files of its own.

@@ -35,5 +35,5 @@ func (f *Factory) splitBlock() string {
 	if f.def.Goals {
 		return splitGoals + fmt.Sprintf(splitRules, "a worker of their own")
 	}
-	return splitTasks + fmt.Sprintf(splitRules, "their own plan, review and check (under about 20 minutes of building)")
+	return splitTasks + fmt.Sprintf(splitRules, "their own plan, review and check. Something the request asks for that has files of its own is big enough, however quickly it is built; a renamed label or a one-line fix is not")
 }
