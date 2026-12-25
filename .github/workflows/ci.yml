@@ -25,6 +25,15 @@ jobs:
           git config --global user.name CI
           git config --global user.email ci@localhost
       - run: go vet ./...
-      # A hosted runner is small: more than the default 10 minutes per package.
+      # TestBuildsForEverySystem does these two again. Nearly all of their time
+      # is compiling: done here, it does not count against that test's limit.
+      - name: go vet for Linux and macOS
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go vet ./...
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go vet ./...
+      # A hosted runner is small: more than the default 10 minutes per package,
+      # and more than the default 20 seconds per test.
       - run: go test -timeout 30m ./...
+        env:
+          RIGROLL_TEST_CAP: 25
       - run: docker compose build

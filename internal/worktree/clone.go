@@ -6,10 +6,14 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
+
+	"rigroll/internal/platform"
 )
 
 // A new factory's project folder can be cloned from a git address.
@@ -114,6 +118,39 @@ func Clone(ctx context.Context, a Address, branch, dir string, acc Access) error
 		return fmt.Errorf("%q is a tag, not a branch. Name a branch.", branch)
 	}
 	return nil
+}
+
+// CloneLocal clones the repository in the folder src into dir, on branch, for
+// a crew. The clone keeps no remote: nothing is sent or pushed from it into
+// src. A failure leaves what it made in dir for the caller to remove.
+func CloneLocal(ctx context.Context, src, branch, dir string) error {
+	path, err := exec.LookPath("git")
+	if err != nil {
+		return errors.New("git is not installed or not on the PATH.")
+	}
+	cmd := exec.CommandContext(ctx, path, "-c", "core.hooksPath="+os.DevNull, "clone", "--quiet", "--branch="+branch, "--", src, dir)
+	platform.Detach(cmd)
+	cmd.Cancel = func() error { return platform.Kill(cmd) }
+	cmd.WaitDelay = 5 * time.Second
+	cmd.Env = gitEnv()
+	said, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		return errors.New("The clone was stopped because rig-roll is stopping.")
+	}
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+		return &gitError{what: "git clone failed", output: string(said), err: err}
+	}
+	_, err = git(dir, "remote", "remove", "origin")
+	return err
+}
+
+// OnBranch is the branch the folder dir is on, "" on none.
+func OnBranch(dir string) string { return onBranch(dir) }
+
+// Tracks says whether the commit checked out in project holds path.
+func Tracks(project, path string) bool {
+	out, err := git(project, "ls-tree", "--name-only", "HEAD", "--", path)
+	return err == nil && trim(out) != ""
 }
 
 // cloneWords is why git could not clone, in the owner's words.

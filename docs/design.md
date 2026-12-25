@@ -265,6 +265,21 @@ worktrees with uncommitted changes; Cancel has the focus.
 - Every open tab drops the card through the hub's stream; a tab on the
   removed factory goes to the hub page and says it was removed.
 
+**A crew (T-267).** *Make a crew* on a team's card, or in New factory, makes a
+second team beside it from a name and a template. rig-roll clones the branch
+the team's folder is on, at its last commit, into the projects folder
+(`Slug(name)`, `-2` and on when taken), removes the clone's `origin` so that
+the crew cannot send or push into the first folder, makes the team there on
+the Lead's model maker, gives it the first team's check command and links the
+two with *What the Lead hands over* (8.3). The first folder is never changed.
+A taken team name is refused, as
+work is handed over by name; the window offers a free one. A step that fails
+leaves no clone, team or link. Refused in plain words: a team on a server,
+held or not started, a research team or template, no git, no commit, a detached HEAD, a folder inside a repository, committed `.rig-roll`
+files (they would replace the picked template). Removing a crew is as for any
+team; the window says that the clone stays. The code is
+`internal/hub/crew.go`, the routes `GET` and `POST /api/f/{id}/crew`.
+
 ### 4.3 Files
 
 Server-wide, in `~/.rig-roll/`:
@@ -980,7 +995,8 @@ mission-vuhq.40.
    brief starts it from the member's prompt and the brief, nothing else. A
    message about one of its items goes back to that task's session;
    a direct message with no item goes to the session it is on. The Lead keeps
-   one session for the factory (`<factory>-lead`). What a member knows across
+   one session for the factory (`<factory>-lead`); only the size checks of a
+   busy Lead go to a second one (below, T-272). What a member knows across
    tasks comes from its notes (slice 2) and the project's own files,
    not from a transcript.
 2. **Handover at a token limit.** Each factory has a limit, default 175,000
@@ -1025,6 +1041,40 @@ mission-vuhq.40.
 
 Session cost is counted per session id, so the factory's spend stays right
 when a member moves between sessions or returns to an old one.
+
+**The Lead's second session (T-272).** The Lead takes its turns one at a time,
+so a new task, which needs its size and criteria first, stood behind a trial,
+a retro or a talk with the owner. A second, short-lived session of the Lead
+now takes those turns (`internal/factory/aside.go`).
+
+- **Which turns:** the size check (and the second try after a refused title),
+  and the brief turn of a team with no size check. All other turns stay in the
+  Lead's own session, so two sessions never act on the same task. A team with
+  a gate question before its first stage still waits for the Lead there.
+- **When:** only while the Lead's own session is busy, and once the turn has
+  waited a minute (a second try for the task just sized does not wait). Not
+  while the team is held or a rebuild waits. It takes one turn at a time; the
+  long turn is not touched.
+- **What it has:** the Lead's prompt, notes and log. It gets the turn's own
+  words only: news the Lead is told once (team changes, cards handed on, held
+  notes, turns cut by a restart) stays for the Lead's own session.
+- **What it may do:** read files, keep notes and add to the decisions log. It
+  gets no other tools, skills or web search, and the hub refuses it every
+  other call: it cannot answer a card, move a task or write to a member.
+- **Its session:** `<factory>-lead-2`. It starts empty, with no handover note,
+  when it was unused for five minutes, after a restart, or past the handover
+  limit. Its Pi stops when nothing waits.
+- **When its turn fails** or is cut off, the Lead's own session takes it. One
+  that hangs keeps the turn until a restart.
+  A restart asks its unfinished turn again; an answer for a task that was
+  stopped or moved meanwhile is dropped and logged.
+- **On the page** the Lead stays one member, also in Scaling. While the second
+  session works, a line in the Lead's chat says what each of the two is on,
+  and its words stand under "Lead · sizing". Its spend counts as the Lead's,
+  the task's and the day's. The Lead's Stop button stops its own session only.
+- **Cost (estimate):** a size check in a fresh session about $0.20 to $0.30,
+  against about $0.17 in the Lead's own session, since the fresh one reads the
+  prompt with no cache. Turns within five minutes of each other share it.
 
 ### 4.8 A clean Pi (decisions `.41` and `.42`)
 
@@ -2223,6 +2273,8 @@ the card where the owner starts to the card where he ends.
     or close it. A task their team goes on with clears the trouble.
   - Removing the link cancels what has not gone yet; what is there comes back.
   - Tests: two teams and a stand-in Pi in `internal/hub/handed_test.go`.
+  - **A crew** (T-267, 4.2) makes such a link by itself: from the team to a new
+    team on a clone of its folder, with *Ask me first*.
 
 ### 8.4 Slice 5: schedules
 

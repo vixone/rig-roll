@@ -15,17 +15,19 @@ import (
 func TestMain(m *testing.M) { pitest.Main(m) }
 
 // isolate keeps the developer's own git configuration (signing, hooks,
-// default branch) out of the tests.
+// default branch) out of the tests. git may not make up a name from the
+// computer's account either: a Mac has one, GitHub's runner has none, and a
+// test that forgets the name would pass on one and fail on the other.
 func isolate(t *testing.T) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
-	empty := filepath.Join(t.TempDir(), "gitconfig")
-	if err := os.WriteFile(empty, nil, 0o644); err != nil {
+	config := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(config, []byte("[user]\n\tuseConfigOnly = true\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GIT_CONFIG_GLOBAL", empty)
+	t.Setenv("GIT_CONFIG_GLOBAL", config)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 }
 

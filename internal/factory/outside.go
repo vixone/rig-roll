@@ -48,7 +48,7 @@ func (f *Factory) SayOutside(text, ref string) (waits bool, err error) {
 		return false, err
 	}
 	for _, t := range f.st.LeadQueue {
-		waits = waits || t.Running || t.Owner
+		waits = waits || t.Running && !t.Aside || t.Owner
 	}
 	queue, taken := f.st.LeadQueue, f.st.OutsideTaken
 	f.st.LeadQueue = append(queue, &LeadTurn{ID: f.nextID("L"), Kind: "owner", Prompt: text, Owner: true, Ref: ref, At: now()})

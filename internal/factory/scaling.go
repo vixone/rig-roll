@@ -462,7 +462,7 @@ func (f *Factory) allCopies() []*Member {
 	for _, r := range f.roles {
 		out = append(out, r.copies...)
 	}
-	return out
+	return append(out, f.seatAside()...)
 }
 
 // dropCopy takes a copy out of the team; the caller stops its Pi outside

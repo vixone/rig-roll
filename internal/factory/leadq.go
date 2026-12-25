@@ -16,7 +16,8 @@ import (
 // route and report turns, members' question cards and messages, notes
 // from rig-roll, the owner's own words) is one piece of mail in one queue,
 // taken one piece per turn, so tasks running side by side never mix in the
-// Lead's one session (autoscaling design, section 8). Each piece has an id
+// Lead's one session (autoscaling design, section 8); only size and brief
+// turns may also go to a second session (aside.go). Each piece has an id
 // (L-n) and its prompt starts with the task and that id; the reply goes
 // back only to the piece that asked. The owner's own messages go ahead of
 // the tasks' mail. The queue is in state.json and the pictures sent with a
@@ -51,6 +52,10 @@ type LeadTurn struct {
 	Ref string `json:"ref,omitempty"`
 	// Began is when the Lead was given the turn.
 	Began string `json:"began,omitempty"`
+	// Aside is set while the second session is on the turn; Main once that
+	// session failed it, so only the Lead's own takes it (aside.go).
+	Aside bool `json:"aside,omitempty"`
+	Main  bool `json:"main,omitempty"`
 	// Card is the card a turn of kind card is about, when rig-roll holds
 	// it for the Lead in auto mode (cardturn.go): the turn goes once the
 	// card is answered or handed on.
@@ -125,7 +130,10 @@ func (f *Factory) startLead() {
 	f.leadImgs = map[string][]Image{}
 	f.leadWake = make(chan struct{}, 1)
 	for _, t := range f.st.LeadQueue {
-		if t.Running {
+		if t.Running && t.Aside {
+			// Its prompt is in the second session, which starts empty now.
+			t.Running, t.Aside = false, false
+		} else if t.Running {
 			t.Running, t.Cut = false, true
 			f.st.LeadCut = append(f.st.LeadCut, LeadCut{ID: t.ID, Task: t.Task, Kind: t.Kind})
 		}
@@ -277,6 +285,9 @@ func lastOfAll(kind string) bool { return kind == "retro" || kind == "backlog" |
 func (f *Factory) nextLeadTurn() *LeadTurn {
 	held := false
 	for _, t := range f.leadOrder() {
+		if t.Aside {
+			continue // the second session is on it
+		}
 		if t.Running {
 			return nil // one at a time
 		}
@@ -396,10 +407,8 @@ func (f *Factory) leadLoop() {
 		f.keepOutside(&turn, res) // saved below, with the turn gone
 		ch := f.leadWait[turn.ID]
 		delete(f.leadWait, turn.ID)
-		if it := f.items[turn.Task]; ch == nil && it != nil && driven(turn.Kind) {
-			// The task moved while the Lead was on it: no run waits.
-			f.logMove(MoveLine{Task: it.ID, From: it.Lane, To: it.Lane, Who: "rig-roll", Gen: it.Gen,
-				Why: "Dropped a late Lead answer (" + turnWords(turn.Kind) + ", " + turn.ID + "): the task moved while the Lead was on it."})
+		if ch == nil {
+			f.lateAnswer(&turn)
 		}
 		var after func()
 		if turn.Kind == "retro" {
@@ -552,7 +561,7 @@ func (f *Factory) queueLeadNote(task, kind, text, replyTo string, owner bool, im
 	f.keepImages(t, images)
 	var running *LeadTurn
 	for _, x := range f.st.LeadQueue {
-		if x.Running {
+		if x.Running && !x.Aside {
 			running = x
 		}
 	}
@@ -681,7 +690,9 @@ func (f *Factory) leadWaitOf(task string) string {
 			continue
 		}
 		if t.Task != task {
-			ahead++
+			if !t.Aside {
+				ahead++
+			}
 			continue
 		}
 		if t.Running {

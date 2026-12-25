@@ -37,6 +37,14 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
 		return
 	}
+	if tool := r.PathValue("tool"); f.IsAside(copyName) && !factory.AsideMay(tool) {
+		if tool == "tools" { // its short list must not replace the Lead's
+			reply(w, 200, map[string]any{"result": "ok"})
+			return
+		}
+		fail(w, http.StatusConflict, errors.New("The Lead's second session only sizes tasks: it may not use "+tool+"."))
+		return
+	}
 	if tool := r.PathValue("tool"); groupTool(tool) {
 		out, err := s.leadAct(f, copyName, tool, raw)
 		if err != nil {
