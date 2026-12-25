@@ -1274,6 +1274,12 @@ under an open task.
   Board and `A` to Analytics; the key of the view shown stays there. Each does
   what its button in the view switch does, and the button's tooltip and
   `aria-keyshortcuts` name it.
+- Cmd+K on a Mac, Ctrl+K elsewhere, opens one box that jumps to a task of
+  the open team (archived ones are not in it), a team, a member, a view, a
+  Settings page or All factories; on All factories, to a team only. It opens
+  from a text box and over Settings, not over another window or a question.
+  An exact task id comes first; arrows choose, Enter or a click goes, Esc
+  closes and puts the cursor back.
 - `POST /say` with `about` (no longer sent by the page's boxes) still puts
   the words in that task for the member named, with the item's id and title
   in front, and records them in the task's blocks. If the task's run was
