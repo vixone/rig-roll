@@ -3034,7 +3034,8 @@ function seatParts(mem) {
     all.length > PARTS_SHOWN ? h('button', { class: 'sb-row', type: 'button', id: 'parts-all', 'aria-expanded': String(S.partsAll), onclick: () => { S.partsAll = !S.partsAll; render(); } }, S.partsAll ? 'Show fewer' : 'Show all ' + all.length) : null);
 }
 function teamPane(mem) {
-  const ms = members(), merged = itemsOf(lead()).filter((it) => it.ended === 'merged');
+  // A team without git merges nothing: its tasks are done when their run ends.
+  const ms = members(), git = S.fac.git !== false, ended = itemsOf(lead()).filter((it) => it.ended === 'merged' || (!git && it.state === 'done' && !it.ended));
   return h('aside', { class: 'tm', id: 'team-pane', 'aria-label': 'Team' },
     h('div', { class: 'tm-who' },
       h('div', { style: 'display: flex; align-items: center; justify-content: space-between; padding: 0 2px 4px 8px' },
@@ -3043,7 +3044,7 @@ function teamPane(mem) {
       h('ul', { class: 'tm-list' }, ms.map((m) => (m.copies || []).length > 1 ? m.copies.map((c, i) => seatRow(m, c, i)) : seatRow(m, (m.copies || [])[0], 0)))),
     S.mode === 'chat' || (mem && !mem.lead) ? seatParts(mem) : null,
     liveBox(),
-    h('div', { class: 'tm-foot' }, h('div', null, h('span', null, 'Merged today'), h('span', { class: 'mono', style: 'color: var(--ink)' }, String(doneToday(merged))))));
+    h('div', { class: 'tm-foot' }, h('div', null, h('span', null, git ? 'Merged today' : 'Done today'), h('span', { class: 'mono', style: 'color: var(--ink)' }, String(doneToday(ended))))));
 }
 function viewFactory() {
   const f = S.fac;

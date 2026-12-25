@@ -25,10 +25,11 @@ longer in the tree. They are in git at the tag `v0.1.0`, under
   from templates, exported and imported.
 - The first factory is the one that develops rig-roll itself.
 
-The look and behaviour are fixed by the clickable mockup,
-`docs/mockup/hub-and-factory.dc.html` (source; it renders only inside the
-Claude design canvas, so read it as a specification: markup for layout and
-copy, `renderVals()` for behaviour).
+The look is Graphite: `DESIGN.md` describes it, and `docs/mockup/` has the
+mockups the owner approved for it (`task.html`, `chat.html`, `board.html` and
+`analytics.html`; open them in a browser). How the page behaves is in 6.3. The
+first look (decision E-2) and its clickable mockup are in git before
+2026-12-25.
 
 The owner's decisions are children `.1` to `.10`, `.25` and `.27` of the
 mission. Where this document and a later decision in the mission disagree, the
@@ -537,18 +538,15 @@ while nothing has started, stopped to backlog (the branch is kept and the
 task goes on from it later; refused while a member's turn is still ending)
 and backlog to done (closed, nothing merged). Every other move, Continue,
 Reopen and a move in line are refused in plain words. Its title and text
-can be edited at any time. The pills above the Lead's task list are Open,
-All, Waiting, Backlog and Done (T-163, T-172): Backlog shows only the tasks
-kept here, All shows them among the rest, and Open leaves them out. The other
-members' lists hold no Backlog tasks and have no Backlog pill. Open is
-pressed at the first load, on opening a team and on choosing a member, and
-shows every unfinished task outside the Backlog, those waiting on the owner
-first. Opening a task never changes the pill (T-173): only a press on a pill
-and "Show older" on the board (to Done) leave Open, and a pressed pill stays
-until he chooses another member or team. After a new task is sent, a pressed
-pill stays if it holds that task, else the list goes to Open. A member's tab opens
-the first task in Open, or with none the newest one; if Open is then empty,
-the list says "Nothing open" and names All.
+can be edited at any time. The Lead's tasks stand in the page's sidebar in
+groups: Waiting on you, In progress, Up next, Stopped, Backlog and Done.
+Backlog and Done are folded until the owner opens them and stay as they are
+left until another team is opened; opening a task changes no group, and a
+folded group still shows the task that is open. Done shows its newest 30, then
+the rest on a click, and older ones from the archive (4.10). A question a
+member puts to the owner itself stands in Waiting on you too. A page opens
+with the first unfinished task, those waiting on the owner first, or with none
+the newest one.
 
 **A task's tag (T-174; `internal/factory/atwork.go`).** The tag of an open
 task, in the list and at the top of the open task, says who works on it now:
@@ -611,7 +609,7 @@ for weeks with nobody told.
 - **Ages (S4).** Each lane has a limit (`laneLimit`), fixed, with no setting:
   Waiting 3 days, Blocked 14 days, a work lane 24 hours, the Lead's 1 hour,
   the owner's 7 days, Merging as in §8.6, Stopped 30 days; Backlog and Done
-  have none. Past it the card's age turns amber. The top bar counts the tasks
+  have none. Past it the card's age takes the warm colour. The header counts the tasks
   that waited on the owner over 7 days, in his lane or in Merging with a card
   for him: "3 tasks waited on you over 7 days"; a click opens the board.
 - **The weekly look (S5).** A Lead turn of kind `look`, last in the queue,
@@ -651,7 +649,7 @@ id or a circle of needs is refused and nothing changes. `task_list` names each
 needed task with the lane it is in now. The page shows one checklist in the
 board card and the task's view (T-198): "Waits for 1 of 2", the open tasks
 first, each with its lane, then the merged ones ("done" without git); a lost
-one is amber, with what to do. A wait for another task's merge stands in the
+one has the warm colour, with what to do. A wait for another task's merge stands in the
 same list as open, the heading saying why, in place of the card's sentence. A
 card with nothing left to wait for shows no list; the task's view lists every
 need. A click on a number finds that card on the board, or opens that task from
@@ -685,8 +683,8 @@ items at every step, and the factory starts and resumes runs, so two packages
 would import each other.
 
 Embedded in the binary: `internal/web/page.html` (one page, plain JavaScript, inline
-script and style, no build step), `web/fonts/` (IBM Plex Sans 400/500/600 and
-JetBrains Mono 400/500 as woff2, with their OFL licence texts; Figtree goes),
+script and style, no build step), `web/fonts/` (Geist 400/500/600 and
+Geist Mono 400/500 as woff2, with their OFL licence texts),
 `templates/starter`, `templates/workers`, `templates/debug`, `templates/solo`, `templates/research`, and the repository's own `factory/`
 (embedded by `main`, which sits next to them).
 
@@ -962,10 +960,9 @@ mission-vuhq.40.
    the check in .40 showed auto-handover runs in RPC mode and replaces the
    session with a random id.
 4. **On the page.** The row above a member's chat shows the context in
-   figures ("12k of 1M"), amber from 80% of the limit and red at the limit.
-   The full-screen chat shows them in a context row under it instead
-   (section 6). Its More menu (⋯) has two entries for an idle member:
-   **Compact** (RPC
+   figures ("12k of 1M") beside a bar with a mark where the fresh start
+   comes, in the warm colour from 80% of the limit and red at the limit (6.3).
+   Two buttons stand in that row for an idle member: **Compact** (RPC
    `compact`) and **Fresh start** (handover note, then a new session as in
    point 2). Agent settings keep the larger meter.
 5. **Short hand-overs.** Stage briefs end by asking for a hand-over under
@@ -1459,98 +1456,119 @@ open until the server is back, then ended so the browser reads the team anew.
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 
-### 6.3 What ships from the mockup in slice 1
+### 6.3 The page
 
-- Hub: top bar with counts, the "waiting for you" strip, factory cards with
-  filters and the find box, the Templates column, New factory as the plain
-  form (name, folder, template), home hotkeys `1`-`9`, `N`, `/`.
-- Factory page: top bar with the view switch Tasks | Chat | Board (the
-  Board is every task as a card in its lane, T-99; Backlog is its first
-  column, folded until clicked, as Done and Stopped are at the right), member tabs, the three
-  panes, chat full screen, the factory and member switcher, the "About" chip, Send, Steer
-  and Stop, decision cards, all factory hotkeys.
-- Settings: Agent, Prompt, Tools and skills, Notes, Team models, Team size,
-  Results, Factory config, Hotkeys and app.
-- The settings window has a fixed size: at most 920 px wide and 760 px or 90%
-  of the screen high (94% and stacked, the page list on top, under 700 px
-  wide). The page list on the left and the title with the close button stay
-  put; only the content area scrolls, and the page behind does not. Picking
-  another page starts it at the top. A page with one Save for the whole page
-  (Prompt) keeps it in a footer that is always in view; pages with a Save per
-  field keep it next to the field. Escape and the close button close the
-  window. New pages (the Team size list and role bounds of the scaling design,
-  section 12) only add an entry to the list and a case in `pageBody`.
-- Roles that scale (T-44, scaling spec section 12): one tab per role,
-  "Builder ×2 · pinned" over "1 working"; a role at 0 copies stays, quiet,
-  "starts when needed"; a role whose Pi will not start says "cannot start"
-  in red. The model stays off the tabs (decision `.4`). Opening a role in
-  the Tasks view or the full-screen chat shows one row above the messages
-  (T-169), the same as the Board panel's second row: the colour dot, the
-  name (the copy when one runs or one is chosen, else the member), its
-  task, stage and time in it ("T-31 build · 1 h"; the panel leaves out the
-  id its title row names), else working, idle or ended, the short model and
-  the context as one quiet line, More (⋯) and full screen, at the same
-  distance from the edges. In a narrow row the model is cut first; the
-  context never is.
-  Full screen leaves the context out of that row and has a slim context row
-  directly under it, within the same 1000px column (T-170): the thin bar
-  with its mark where the fresh start comes, then "144k / 1M · fresh start
-  at 175k", Compact and Fresh start, which are More's own. With no figures
-  yet it keeps its height: an empty bar and "No context figures yet".
-  More holds Change model, Compact and Fresh start (for the copy the row
-  names, greyed while it works), How many copies ("rig-roll decides, 2 to
-  4"; not on the Lead) and Settings for the member, and works as on the
-  Board. How many copies opens
-  Settings → Members with that seat's card in view and its first field
-  focused: the scale control (who decides, the range or the fixed number)
-  and Remove this seat live there only (T-112). A second row shows only
-  when it has something to say: the copies as chips when two or more run
-  ("All copies", "Builder-1 · T-31 build", "Builder-2 · idle"); that none
-  runs and one starts when work comes; one short amber line while work is
-  held for the seat (red when failing), in the task's own words; and the
-  line for a member running on another model. The Lead has no chips.
-- The Board's task panel (T-112, variant A of the owner's panel mock) has
-  two rows, then the chat. Row 1: the task's id, its title (wraps) and
-  Close. Row 2: the colour dot, the copy on the task ("Builder-1", else the
-  seat's only copy, the Lead for one), its state in the task's words with
-  the time ("building · 4 min"; on no task "idle" or "working", on another
-  task its id in front), the short model and the
-  context as one quiet line ("opus-5-5 · 12k of 1M", the context amber or
-  red as the fresh start nears), More (⋯) and Full screen (typed text
-  kept). More holds Show in Tasks, Change model (Settings →
-  Agent), Compact and Fresh start (greyed while the copy works, with the
-  fresh-start figure) and Settings for the seat; it closes on Escape, a
-  click outside and a choice, and the arrow keys move in it. The feed shows
-  only the copy on the task. The fallback line shows under row 2 while the
-  member runs on another model. No chips, scale control or Settings button
-  in the panel. An owner's message waiting for a free copy shows "Send to Builder-1
-  now" until it is given. (The top bar's working pill, "3 working: T-31
-  build, …", was removed at the owner's word in T-60; the member tabs show
-  who works.) When work is held, a note in the top bar says "1 task held." and then the held task's own words,
-  and opens that task. Factory config has Team cap, Stop idle copies after
-  (minutes) and Slow down at (% of the daily limit); Team size lists the
-  roles, the holds and every change with its local time.
-- The top bar always shows the scaling sign (T-46), worked out by the
-  server in `Summary.scaling` and opening Team size on click: "Scaling: on ·
-  3 of 6 copies" (green), "Scaling: on, held by the team cap of 6 · 6 of 6
-  copies" (yellow), or grey for the three off states: switched off in
-  Factory config, every role fixed by hand, or every role with the same
-  lowest and highest. Its tooltip, and the top of Team size, say what to
-  change. Factory config has a Scaling switch; off keeps every role at its
-  lowest. The scale control's buttons read "rig-roll decides" and a role's
-  row says "Fixed at 2 by you" or "rig-roll decides, 1 to 3", so the row
-  and the sign never disagree. Details: section 18a of
-  the autoscaling design.
-- The top bar has no mission sign (removed in T-104; the owner dropped mx
-  on Dec 21, section 9), and Factory config has no mission row (removed by
-  T-110).
-- Long pages stay short: Notes shows one line per note, newest first, and
-  opens a note on click. Tools and skills keeps its group names at the top
-  while scrolling.
+`DESIGN.md` has the look: colours, type, sizes and components. This section
+says what is where and how it behaves. The page is made for a computer's
+screen; phone widths get no design (the phone talks through Telegram, 8.11).
 
-Left out of slice 1 and added by later slices, with no placeholder buttons:
-the connectors that link factories on the home page (4), Attach, paste and drop, file references
-(2), the Notes page (2), the builder chat (3).
+**The frame.** The sidebar at the left, the header over the rest, the view in
+the middle, and in Tasks and Chat the team at the right. Every view has its own
+address (`?view=`), so a reload and the browser's Back keep it.
+
+- **Sidebar** (`sideBar`): the factory with its folder, which opens the
+  switcher; the number of cards that wait on the owner; *Jump to a task*, which
+  finds by number or words; Chat, Board and Analytics with their keys; then
+  Tasks with the groups of 4.3 and a plus for a new one. A row ends in one word
+  or sign: what a card asks for (*merge*, *question*, *reply*), the ring of the
+  copy at work, or the place in line. At the foot, All factories (with how many
+  cards wait in other teams) and Settings.
+- **Header** (`headBar`): where you are. At the right come the signs, only
+  when they have something to say, then Auto, today's spend with a bar of the
+  daily limit and the plan limits (8.6), and the button of rig-roll itself
+  (*Rebuild*, *Update · 3 new*, or how to update).
+- **Signs in the header.** The tasks that waited too long (4.3). What is held:
+  "1 task held." and the held task's own words, which opens that task. The
+  scaling sign (T-46), worked out by the server in `Summary.scaling`: "Scaling:
+  on · 3 of 6 copies", "Scaling: on, held by the team cap of 6 · 6 of 6
+  copies", or why it is off; a click opens Settings, Scaling. It shows while it
+  is held or off, so a team that scales as it should has no sign.
+- **Team** (`teamPane`): one row for each member, or for each copy when a seat
+  runs several, with its ring, its name and its task, else what it does
+  ("working", "idle", "when needed", "off", "cannot start"). A click opens its
+  chat. Under it, in a member's chat, what that member did (its findings,
+  builds or reviews, the newest six first). Then *Live*: the last steps of the
+  copy on the open task, or of one that works. Then what was merged today.
+
+**All factories.** What waits on the owner in every team, as a list: a click
+opens that task. Then the wall: one card for each factory with its state, what
+it does now, its members, and its links. Drag from the dot of one card to
+another's, or click both, to link two teams (8.3). A server's teams stand
+under the server's name. The sidebar finds a factory, chooses what the wall
+shows (all, waiting, working, idle), starts a team from a template, and has
+Phone and Servers.
+
+**Tasks.** One task is one column in the middle: the title, a line of facts
+(status, who, branch, where it came from), what it waits for, then its story
+from top to bottom: the request, the criteria with their marks, what the Lead
+and rig-roll wrote, who worked on it and for how long (*Open S-4* shows what
+that member wrote), and the card. The story has no box to write in (T-134):
+anything else goes to the Lead in Chat. The buttons at the top are what the
+task needs now (Move to Waiting, Run it, Continue, Reopen), *Show on the Board*, and
+More for the rest (Edit or Rename, Run next, Move up and down, Close or Stop).
+With no task open, the page is the box that starts one: Attach, *Later
+(Backlog)* and *Start it*. Most tasks start in the Lead's chat.
+
+**Decision card.** The question, how many criteria are met, what speaks for it,
+the check (with *Run the check again* where there is one), the changed files
+with their diffs, then the answers. The buttons say what they do ("Merge into
+main", "Send back", "Do not merge"); they are Yes, Other and No of the engine
+(5.2). No key answers a card.
+
+**Chat.** One member's session in the same column. The line over it names the
+member or copy with its task, stage and time, the short model, and how full its
+context is, with a mark where the fresh start comes. On its right are *Compact*
+and *Fresh start* and More: Change model, How many copies (Settings, Members,
+with that seat in view; T-112), and Settings for the member. The copies stand
+as chips when two or more run. Under it, only when there is something to say:
+that no copy runs and one starts when work comes, what holds the seat, or that
+the member runs on another model. Finished steps in a row fold into one line; a
+step that runs or failed stays in sight. The box holds Send, Steer and Stop,
+Attach, and `@` to reach a member. A message that waits for a free copy shows
+"Send to Builder-1 now".
+
+**Board.** Every task as a card in its lane (T-99). Backlog, Done and Stopped
+are folded until clicked. *Move to* on a card asks before it moves; cards are
+not dragged. A card opens the chat on its task in a panel at the right (T-112):
+row 1 has the task's id, its title and Close; row 2 the copy on it, its state
+with the time, the short model, the context, More and Full screen. The feed
+shows only that copy.
+
+**Analytics.** Figures for a period and for the team or one seat. A strip of six
+figures, the spend for each day by seat, the seats, where the time goes lane by
+lane, the retro, then what was sent back, what stands longest, what the tasks
+cost and which tools ran. One seat has its conversations at the left and,
+for the chosen one, every turn with what filled its context.
+
+**The switcher** (key `` ` ``) lists the factories and the members of the one
+picked, each with its latest work.
+
+**Settings** is a window with a fixed size, at most 1120 by 820px. The list at
+the left has the member's pages (Agent, Prompt, Tools and skills), the team's
+(Members, Scaling, Spend, How work runs, Schedules), the factory's (Definition,
+Tidy) and the app's (Notifications and hotkeys). The list and the title stay
+put; the page scrolls, and starts at the top. A field saves on its own. A page
+with one Save for all of it (Prompt) keeps that in a footer that is always in
+view. Members holds each seat's model, thinking and copies: "rig-roll decides"
+with a lowest and a highest, or "Fixed number"; a role at 0 copies stays.
+Scaling has the switch, the team cap, how long an idle copy stays, the
+slow-down point, the tasks started at once, and every change with its time.
+
+**Keys.** `?` shows them on the page (`keyRows`).
+
+| Key | Does |
+|---|---|
+| `1` to `9` | opens that member's chat; on All factories that factory; on Analytics that seat, and `0` the team |
+| `` ` `` | opens or closes the switcher; in it the arrows and `1` to `9` choose |
+| `[` and `]` | the previous or next team, in the same view |
+| `W` | opens what waits on you, and with each press the next |
+| `J`, `K` | the next or previous task of the list |
+| `T`, `C`, `B`, `A` | Tasks, Chat, Board, Analytics; `T` on Tasks starts a new task, `C` on Chat goes to the box |
+| `/` | finds a task; on All factories a factory |
+| `,` | Settings |
+| `G` then `H` | All factories |
+| `N` | a new factory, on All factories |
+| `Esc` | closes whatever is open |
 
 ### 6.4 The prompt editor and `worker.md`
 
@@ -1568,7 +1586,7 @@ The six sections are stored as second-level headings in the body of
 
 Reading a `worker.md` without these headings puts the whole body in "What it
 does". Empty sections are not written. The greyed examples in the editor come
-from the mockup's text.
+from the first mockup's text.
 
 ### 6.5 Tools and skills page
 
@@ -1685,9 +1703,9 @@ on the mission.
   a hand or the watchdog moved to the owner, Continue is the Yes of its card.
 - A finished task records how it ended (`Item.ended`: merged,
   not-merged, nothing-built, stopped, closed; `refused` only on tasks
-  from before T-130, when a merge git refused ended the task). The page's pill reads
-  Merged in grey, and Not merged, Nothing built, Stopped or Closed in
-  amber.
+  from before T-130, when a merge git refused ended the task). The page says
+  Merged in grey, and Not merged, Nothing built, Stopped or Closed in the warm
+  colour.
 - Auto mode is `x-rig-roll.auto` in the team's `factory.yaml` (4.3), so an
   exported team keeps it.
 - In auto mode, a member's `ask_owner` (any member but the Lead) goes to
@@ -2136,7 +2154,7 @@ decision.
   clashed one with no card open is left alone, and its 45 minutes count from
   when the watchdog last saw it wait (`Run.HeldAt`). With auto mode off no
   turn is made; the card waits on the owner as before. A card past 45
-  minutes shows its age in amber on the board, as in every lane with a limit
+  minutes shows its age in the warm colour on the board, as in every lane with a limit
   (§4.3, Old tasks).
 
 **Daily spend limit (`.53` point 2).**
@@ -2596,9 +2614,9 @@ know neither.
 
 - **Setting up.** The *Phone* button on All factories opens one window: the
   steps at @BotFather, the token, the one-time code, unpair, remove the bot,
-  and what is wrong. The button's dot is grey with no bot, amber with "Phone:
-  not paired yet" while a saved bot is not paired, green once paired, and red
-  on a problem. The steps follow BotFather (Start, `/newbot`, a name, a
+  and what is wrong. The *Phone* row of the sidebar says "not set up" in grey
+  with no bot, "not paired yet" in the warm colour while a saved bot is not
+  paired, "paired" in green, and "problem" in red. The steps follow BotFather (Start, `/newbot`, a name, a
   username ending in "bot", a token like
   `123456789:AAExampleLetters`). Each chat has two plain links that
   open in a new tab: Telegram (`https://t.me/BotFather`,

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>rig-roll · Task (mockup)</title>
+<!-- The approved Graphite mockup of an open task that waits for your answer. The page itself is
+     internal/web/page.html and DESIGN.md describes the look; where the
+     mockup and the page differ, DESIGN.md says what holds. The figures and
+     tasks are made up. -->
+<style>
+@font-face{font-family:Geist;font-weight:400;font-display:swap;src:url(../../internal/web/fonts/geist-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Geist;font-weight:500;font-display:swap;src:url(../../internal/web/fonts/geist-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Geist;font-weight:600;font-display:swap;src:url(../../internal/web/fonts/geist-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Geist Mono';font-weight:400;font-display:swap;src:url(../../internal/web/fonts/geist-mono-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Geist Mono';font-weight:500;font-display:swap;src:url(../../internal/web/fonts/geist-mono-latin-500-normal.woff2) format('woff2')}
+body{margin:0;background:#111014}
+*{box-sizing:border-box}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid #B69CFF;outline-offset:2px}
+.mono{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:8px;top:-60px;z-index:9;padding:8px 12px;border-radius:7px;background:#ECEAF0;color:#111014;font-weight:600;text-decoration:none}.skip:focus{top:8px}
+.mut{color:#9895A3}
+.ap{color:#EDB07A}
+kbd{font-family:'Geist Mono',ui-monospace,monospace;font-size:10.5px;color:#8A8699;border:1px solid rgba(255,255,255,.1);border-radius:4px;padding:0 4px;line-height:16px;min-width:17px;text-align:center;display:inline-block}
+.app{position:relative;height:100vh;min-height:760px;display:flex;font-family:Geist,system-ui,sans-serif;color:#ECEAF0;background:#111014;font-size:14px;overflow:hidden}
+.ring{display:inline-grid;place-items:center;border-radius:50%;border:1px solid currentColor;font-size:9px;font-weight:600;flex:0 0 auto;line-height:1}
+/* sidebar */
+.side{flex:0 0 228px;background:#0D0C10;border-right:1px solid rgba(255,255,255,.06);padding:12px 10px;display:flex;flex-direction:column;gap:1px;overflow:auto}
+.fswitch{display:flex;align-items:center;gap:10px;padding:6px 8px;border:0;border-radius:8px;background:transparent;text-align:left;width:100%}
+.fswitch:hover{background:rgba(255,255,255,.04)}
+.jump{display:flex;align-items:center;gap:8px;margin:8px 0 8px;height:30px;padding:0 6px 0 8px;border:1px solid rgba(255,255,255,.08);border-radius:7px;background:#17161B}
+.jump input{flex:1;min-width:0;border:0;background:transparent;color:#ECEAF0;font:inherit;font-size:13px;outline:none}
+.jump input::placeholder{color:#8A8699}
+.row{display:flex;align-items:center;gap:9px;height:30px;padding:0 8px;border-radius:6px;text-decoration:none;color:#C2BFCA;font-size:13px;flex:0 0 auto}
+.row:hover{background:rgba(255,255,255,.04);color:#ECEAF0}
+.row[aria-current]{background:rgba(255,255,255,.07);color:#ECEAF0}
+.row kbd{margin-left:auto}
+.row svg{flex:0 0 auto}
+.shead{display:flex;align-items:center;justify-content:space-between;margin:14px 0 0;padding:0 2px 0 8px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#9895A3}
+.iconbtn{width:26px;height:26px;display:inline-grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#C2BFCA}
+.iconbtn:hover{background:rgba(255,255,255,.06);color:#ECEAF0}
+.grp{display:flex;align-items:center;gap:7px;width:100%;padding:10px 8px 3px;border:0;background:transparent;font-size:12px;color:#9895A3;font-weight:500;text-align:left}
+button.grp:hover{color:#ECEAF0}
+.grp .n{margin-left:auto;font-family:'Geist Mono',ui-monospace,monospace;font-size:11px}
+.tid{font-family:'Geist Mono',ui-monospace,monospace;font-size:11px;color:#9895A3;width:40px;flex:0 0 auto}
+.tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tw{flex:0 0 auto;font-size:11px;color:#9895A3}
+.sfoot{margin-top:auto;padding-top:10px;border-top:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;gap:1px}
+/* main and header */
+.main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;height:100%}
+.hdr{display:flex;align-items:center;gap:8px;flex:0 0 48px;padding:0 16px 0 24px;border-bottom:1px solid rgba(255,255,255,.07);font-size:13px;color:#9895A3}
+.hdr a{color:#9895A3;text-decoration:none}.hdr a:hover{color:#ECEAF0}
+.hdr .here{color:#ECEAF0}
+.hright{margin-left:auto;display:flex;align-items:center;gap:6px}
+.hbtn{height:30px;padding:0 10px;border:1px solid rgba(255,255,255,.1);border-radius:7px;background:transparent;color:#C2BFCA;font-size:13px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.hbtn:hover{border-color:rgba(255,255,255,.22);color:#ECEAF0}
+.track{width:24px;height:14px;border-radius:7px;background:#2E2C36;position:relative;flex:0 0 auto}
+.knob{position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#9895A3}
+.hbtn[aria-checked=true] .track{background:#B69CFF}.hbtn[aria-checked=true] .knob{left:12px;background:#111014}
+.bul{width:44px;height:4px;border-radius:2px;background:#2E2C36;overflow:hidden;flex:0 0 auto}.bul i{display:block;height:100%;background:#C2BFCA}
+.scroll{flex:1;min-height:0;overflow:auto}
+/* team pane */
+.team{flex:0 0 264px;border-left:1px solid rgba(255,255,255,.06);padding:14px 14px 16px;display:flex;flex-direction:column;gap:2px;overflow:auto;font-size:13px}
+.team h2{margin:0 0 6px;padding:0 6px;font-size:13px;font-weight:600;color:#C2BFCA;display:flex;justify-content:space-between}
+.team ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
+.mem{display:flex;align-items:center;gap:9px;height:36px;padding:0 6px;border-radius:7px;text-decoration:none;color:#ECEAF0}
+.mem:hover{background:rgba(255,255,255,.04)}
+.mem[aria-current]{background:rgba(255,255,255,.07)}
+.mem .ms{margin-left:auto;font-size:12px;color:#9895A3;white-space:nowrap}
+.live{margin-top:14px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:#17161B}
+.live h3{margin:0;font-size:13px;font-weight:600}
+.tfoot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:14px 6px 0;border-top:1px solid rgba(255,255,255,.06);color:#9895A3}
+.tfoot div{display:flex;justify-content:space-between}
+@media (max-width:1180px){.team{display:none}}
+@media (max-width:760px){.app{flex-direction:column;height:auto;min-height:100vh;overflow:visible}.side{flex:0 0 auto;border-right:0;border-bottom:1px solid rgba(255,255,255,.06)}.main{height:auto}.hdr{flex-wrap:wrap;flex-basis:auto;padding:8px 12px}.hright{margin-left:0;flex-wrap:wrap}.lanes{min-height:70vh}}
+
+.col{max-width:720px;margin:0 auto;padding:28px 32px 48px}
+.node{position:absolute;left:-30px;top:4px;width:9px;height:9px;border-radius:50%;background:#111014;border:1.5px solid #4A4655}
+.by{font-size:12px;color:#9895A3}.by b{font-weight:600}
+.say{margin-top:3px;line-height:1.55;max-width:64ch}
+.btn{height:36px;padding:0 12px;border:1px solid rgba(255,255,255,.14);border-radius:7px;background:transparent;color:#ECEAF0;display:inline-flex;gap:10px;align-items:center}
+.btn:hover{border-color:rgba(255,255,255,.28)}
+.btn.pri{border:0;background:#ECEAF0;color:#111014;font-weight:600;padding:0 14px}
+.btn .k{font-family:'Geist Mono',ui-monospace,monospace;font-size:11px;opacity:.6}
+.ibtn{width:32px;height:32px;display:inline-grid;place-items:center;border:1px solid rgba(255,255,255,.1);border-radius:7px;background:transparent;color:#C2BFCA}
+.ibtn:hover{border-color:rgba(255,255,255,.24);color:#ECEAF0}
+.props{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 0;font-size:13px}
+.props>div{display:flex;gap:7px;align-items:center}.props dt{color:#9895A3}.props dd{margin:0;display:flex;align-items:center;gap:6px}
+</style>
+</head>
+<body>
+<div class="app"><a class="skip" href="#main">Skip to the task</a>
+<nav class="side" aria-label="Factory and tasks">
+<button type="button" class="fswitch" title="Switch factory or member (`)"><svg width="22" height="22" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11.5" fill="none" stroke="#ECEAF0" stroke-width="1.6"/><circle cx="16.5" cy="13" r="5" fill="#B69CFF"/></svg><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600; font-size: 14px">rig-roll</span><span class="mono" style="display: block; font-size: 11px; color: #9895A3">~/sandbox/rig-roll</span></span><span style="color: #9895A3; display: grid"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5-5 5 5M7 14l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button>
+<div class="jump"><span style="color: #9895A3; display: grid"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="2"/></svg></span><label class="sr" for="jump">Jump to a task</label><input id="jump" placeholder="Jump to a task…"><kbd>/</kbd></div>
+<a href="#" class="row"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-6 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Chat<kbd>C</kbd></a>
+<a href="#" class="row"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Board<kbd>B</kbd></a>
+<a href="#" class="row"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Analytics<kbd>A</kbd></a>
+<div class="shead"><span>Tasks <kbd style="margin-left: 4px; text-transform: none; letter-spacing: 0">T</kbd></span><button type="button" class="iconbtn" aria-label="New task" title="New task: or ask the Lead in Chat"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+<div class="grp"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="#EDB07A" stroke-width="1.5"/><circle cx="6" cy="6" r="1.8" fill="#EDB07A"/></svg>Waiting on you<span class="n">3</span></div>
+<a href="#" class="row" aria-current="page"><span class="tid">T-234</span><span class="tt">Top bar keys</span><span class="tw">merge</span></a>
+<a href="#" class="row"><span class="tid">T-241</span><span class="tt">Paid key asked</span><span class="tw">plan</span></a>
+<a href="#" class="row"><span class="tid">T-240</span><span class="tt">Two-folder test</span><span class="tw">reply</span></a>
+<div class="grp"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="#6CCFBF" stroke-width="1.5"/><path d="M6 1.5a4.5 4.5 0 0 1 0 9z" fill="#6CCFBF"/></svg>In progress<span class="n">4</span></div>
+<a href="#" class="row"><span class="tid">T-239</span><span class="tt">Phone steps</span><span class="ring" aria-hidden="true" style="width: 16px; height: 16px; color: #93B4F0; font-size: 8px">A</span></a>
+<a href="#" class="row"><span class="tid">T-238</span><span class="tt">Clash notes</span><span class="ring" aria-hidden="true" style="width: 16px; height: 16px; color: #6CCFBF; font-size: 8px">B1</span></a>
+<a href="#" class="row"><span class="tid">T-243</span><span class="tt">One overseer</span><span class="ring" aria-hidden="true" style="width: 16px; height: 16px; color: #E79BC6; font-size: 8px">R</span></a>
+<a href="#" class="row"><span class="tid">T-246</span><span class="tt">Verdict counts</span><span class="tw">check</span></a>
+<div class="grp"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="#9895A3" stroke-width="1.5"/></svg>Up next<span class="n">4</span></div>
+<a href="#" class="row"><span class="tid">T-249</span><span class="tt">Tidy the worktrees</span><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
+<a href="#" class="row"><span class="tid">T-244</span><span class="tt">Plan to next member</span></a>
+<a href="#" class="row"><span class="tid">T-245</span><span class="tt">Only clashes wait</span><span class="tw">waits</span></a>
+<a href="#" class="row"><span class="tid">T-247</span><span class="tt">Empty lanes fold</span><span class="tw">waits</span></a>
+<button type="button" class="grp" aria-expanded="false"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="#9895A3" stroke-width="1.5" stroke-dasharray="2 2"/></svg>Backlog<span class="n">3</span><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<button type="button" class="grp" aria-expanded="false"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#86D99A"/><path d="M3.8 6.1l1.5 1.5 2.9-3" fill="none" stroke="#0D0C10" stroke-width="1.4"/></svg>Done today<span class="n">6</span><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<div class="sfoot"><a href="#" class="row"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>All factories<span style="margin-left: auto; font-size: 12px; color: #EDB07A">1 needs you</span></a><a href="#" class="row"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="15" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Settings<kbd>,</kbd></a></div></nav>
+<main id="main" class="main"><header class="hdr"><nav aria-label="Where you are" style="display: flex; align-items: center; gap: 8px"><a href="#">Tasks</a><span aria-hidden="true">/</span><span class="here" aria-current="page">T-234</span></nav><div class="hright"><button type="button" class="hbtn" role="switch" aria-checked="false" title="Auto mode: the team goes on without asking, except when really blocked"><span class="track"><span class="knob"></span></span>Auto</button><button type="button" class="hbtn" aria-label="Spent today: $4.12 of $20. Claude Max: 38% used. Open the plan" title="Spend today and the plan"><span class="mono" style="color: #ECEAF0">$4.12</span><span class="bul" aria-hidden="true"><i style="width: 21%"></i></span><span>Max 38%</span></button><button type="button" class="hbtn" title="Build rig-roll from its checkout and restart"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Rebuild</button></div></header><div class="scroll"><div class="col"><div style="display: flex; align-items: flex-start; gap: 16px"><h1 style="flex: 1; margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25">Top bar: T, C, B and A go to the four views</h1><div style="display: flex; gap: 6px; padding-top: 1px"><button type="button" class="ibtn" aria-label="Show T-234 on the Board" title="Show on the Board"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button><button type="button" class="ibtn" aria-label="More for T-234" aria-haspopup="menu" title="Rename, edit, move, stop…"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></button></div></div><dl class="props"><div><dt>Status</dt><dd style="color: #EDB07A"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="#EDB07A" stroke-width="1.5"/><circle cx="6" cy="6" r="1.8" fill="#EDB07A"/></svg>Waiting on you</dd></div><div><dt>Built by</dt><dd><span class="ring" aria-hidden="true" style="width: 18px; height: 18px; color: #6CCFBF; font-size: 8px">B2</span>Builder-2</dd></div><div><dt>Branch</dt><dd class="mono" style="font-size: 12px">rig-roll/T-234-top-bar-keys</dd></div></dl>
+<div style="position: relative; margin-top: 26px">
+<div aria-hidden="true" style="position: absolute; left: 4px; top: 8px; bottom: 8px; width: 1px; background: rgba(255,255,255,.09)"></div>
+<ol style="list-style: none; margin: 0; padding: 0 0 0 30px; display: flex; flex-direction: column; gap: 18px">
+<li style="position: relative"><span class="node"></span><div class="by"><b style="color: #ECEAF0">You</b> · 9:58</div><div class="say">Give the four views keys in the top bar: T, C, B and A.</div></li>
+<li style="position: relative"><span class="node" style="border-color: #B69CFF"></span><div class="by"><b style="color: #B69CFF">Lead</b> · 10:01</div><div class="say">On it. Builder-2 takes it. I asked for a test per key, and that a key typed in a text box stays in the box.</div></li>
+<li style="position: relative; font-size: 12px; color: #9895A3"><span class="node" style="width: 7px; height: 7px; left: -29px; top: 3px"></span>10:02 · moved to Build · Builder-2 started</li>
+<li style="position: relative"><span class="node" style="border-color: #6CCFBF"></span><div class="by"><b style="color: #6CCFBF">Builder-2</b> · 10:16</div>
+<div style="margin-top: 6px; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; background: #17161B">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 9px 12px; font-size: 13px; color: #C2BFCA; border-bottom: 1px solid rgba(255,255,255,.06)"><b style="color: #ECEAF0; font-weight: 500">Worked 14 min</b><span>1 commit</span><span class="mono" style="font-size: 12px">+148 −23</span><span style="display: flex; gap: 5px; align-items: center"><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6" fill="none" stroke="#86D99A" stroke-width="3" stroke-linecap="round"/></svg>tests pass</span><a href="#" style="margin-left: auto; color: #C2BFCA; font-size: 12px">Session</a></div>
+<div class="mono" style="padding: 8px 12px; font-size: 12px; line-height: 1.8; color: #C2BFCA">
+<div style="display: flex; justify-content: space-between"><span>internal/web/page.html</span><span>+88 −19</span></div>
+<div style="display: flex; justify-content: space-between"><span>internal/web/hotkeys_test.go</span><span>+44</span></div>
+<div style="display: flex; justify-content: space-between"><span>README.md, docs/design.md</span><span>+16 −4</span></div>
+</div></div></li>
+<li style="position: relative"><span class="node" style="border-color: #E79BC6"></span><div class="by"><b style="color: #E79BC6">Reviewer</b> · 10:44</div><div class="say">Tried all four keys by hand, and typed T in a text box. Nothing to change.</div></li>
+<li style="position: relative; font-size: 12px; color: #9895A3"><span class="node" style="width: 7px; height: 7px; left: -29px; top: 3px"></span>10:45 · the check for main passed in 41 s</li>
+<li style="position: relative"><span class="node" style="border-color: #EDB07A; background: #EDB07A"></span><div class="by" style="color: #EDB07A; font-weight: 500">Waiting on you · 35 min</div>
+<section aria-labelledby="ask" style="margin-top: 8px; border: 1px solid rgba(237,176,122,.4); border-radius: 9px; background: #19171D; padding: 18px 20px; display: flex; flex-wrap: wrap; gap: 14px 28px">
+<div style="flex: 1 1 320px; min-width: 0">
+<h2 id="ask" style="margin: 0; font-size: 17px; font-weight: 600">Merge into main?</h2>
+<ul style="list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #C2BFCA">
+<li style="display: flex; gap: 8px; align-items: baseline"><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6" fill="none" stroke="#86D99A" stroke-width="3" stroke-linecap="round"/></svg>T opens Tasks, C Chat, B Board and A Analytics.</li>
+<li style="display: flex; gap: 8px; align-items: baseline"><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6" fill="none" stroke="#86D99A" stroke-width="3" stroke-linecap="round"/></svg>A key typed in a text box stays in the box.</li>
+<li style="display: flex; gap: 8px; align-items: baseline"><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6" fill="none" stroke="#86D99A" stroke-width="3" stroke-linecap="round"/></svg>The top bar shows each key beside its view.</li>
+</ul>
+</div>
+<dl style="flex: 0 1 190px; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px">
+<div style="display: flex; justify-content: space-between"><dt class="mut">Criteria</dt><dd style="margin: 0">3 of 3 met</dd></div>
+<div style="display: flex; justify-content: space-between"><dt class="mut">Check</dt><dd style="margin: 0; color: #86D99A">passed, 41 s</dd></div>
+<div style="display: flex; justify-content: space-between"><dt class="mut">Commits</dt><dd class="mono" style="margin: 0">1</dd></div>
+</dl>
+<div style="flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<button type="button" class="btn pri">Merge into main</button>
+<button type="button" class="btn">Send back</button>
+<button type="button" class="btn">Reply</button>
+<a href="#" style="margin-left: auto; font-size: 13px; color: #C2BFCA">Changed files</a>
+</div>
+</section></li>
+</ol>
+</div>
+<p style="margin: 30px 0 0 30px; font-size: 13px; color: #9895A3">Anything else about T-234? Tell the Lead in <a href="#" style="color: #B69CFF; text-decoration: none">Chat</a> <kbd>C</kbd></p>
+</div></div></main>
+<aside class="team" aria-label="Team"><h2>Team <span class="mut" style="font-weight: 400">5 seats</span></h2><ul><li><a href="#" class="mem"><span class="ring" aria-hidden="true" style="width: 22px; height: 22px; color: #B69CFF; font-size: 9px">L</span><span>Lead</span><span class="ms">idle</span></a></li><li><a href="#" class="mem"><span class="ring" aria-hidden="true" style="width: 22px; height: 22px; color: #93B4F0; font-size: 9px">A</span><span>Analyst</span><span class="ms">T-239</span></a></li><li><a href="#" class="mem"><span class="ring" aria-hidden="true" style="width: 22px; height: 22px; color: #6CCFBF; font-size: 9px">B1</span><span>Builder-1</span><span class="ms">T-238</span></a></li><li><a href="#" class="mem"><span class="ring" aria-hidden="true" style="width: 22px; height: 22px; color: #6CCFBF; font-size: 9px; opacity: .6">B2</span><span>Builder-2</span><span class="ms">free</span></a></li><li><a href="#" class="mem"><span class="ring" aria-hidden="true" style="width: 22px; height: 22px; color: #E79BC6; font-size: 9px">R</span><span>Reviewer</span><span class="ms">T-243</span></a></li></ul><section class="live" aria-labelledby="lv"><div style="display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,.06)"><h3 id="lv">Live · <span style="color: #6CCFBF">Builder-1</span></h3><span class="mono" style="margin-left: auto; font-size: 11px; color: #9895A3">61k / 200k</span></div><ol class="mono" style="list-style: none; margin: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; color: #C2BFCA"><li><span class="mut">11:18</span> changed clash.go</li><li><span class="mut">11:19</span> tests <span style="color: #86D99A">passed</span></li><li><span class="mut">11:20</span> writing clash_test.go</li></ol><div style="padding: 0 12px 10px"><a href="#" style="font-size: 12px; color: #B69CFF; text-decoration: none">Open Builder-1’s session</a></div></section><div class="tfoot"><div><span>Merged today</span><span class="mono" style="color: #ECEAF0">6</span></div></div></aside>
+</div>
+</body>
+</html>

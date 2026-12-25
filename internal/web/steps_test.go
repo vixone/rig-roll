@@ -119,3 +119,21 @@ console.log(mode, S.boardFound, S.findNext, JSON.stringify(S.boardUnfold));
 		t.Fatalf("got %s", got)
 	}
 }
+
+// The team column ends with what was merged today; a team without git merges
+// nothing, so it counts what was done.
+func TestTheTeamColumnCountsTheDaysTasks(t *testing.T) {
+	src := pageScript(t)
+	js := treeJS + fn(t, src, "teamPane") + fn(t, src, "doneToday") + `
+const now = new Date().toISOString(), old = '2020-01-01T10:00:00Z';
+const S = { mode: 'tasks', fac: {} }, members = () => [], lead = () => 'lead', liveBox = () => null, seatParts = () => null, seatRow = () => null, openSettings = () => {};
+let items = [];
+const itemsOf = () => items;
+const foot = (git, list) => { S.fac.git = git; items = list; return text(all(teamPane({ lead: true }), (n) => n.props.class === 'tm-foot')[0]); };
+console.log(foot(true, [{ state: 'done', ended: 'merged', updated: now }, { state: 'done', ended: 'merged', updated: old }, { state: 'done', ended: 'closed', updated: now }]),
+  foot(false, [{ state: 'done', updated: now }, { state: 'done', updated: now }, { state: 'done', ended: 'closed', updated: now }, { state: 'open', updated: now }]));
+`
+	if got, want := node(t, js), "Merged today1 Done today2"; got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+}
