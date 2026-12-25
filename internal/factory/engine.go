@@ -412,6 +412,7 @@ func (f *Factory) drive(id string) {
 			if it := f.items[id]; it != nil && it.Run != nil && !stoppedByHand(it) {
 				if err != errClosed {
 					f.park(it, LaneStopped, "")
+					it.Failed = true
 					it.Summary = "Stopped: " + err.Error()
 					it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "The run stopped: " + err.Error() + " Press Continue to go on, or send a message about this task.", At: now()})
 					f.saveItem(it)
@@ -892,6 +893,7 @@ func (f *Factory) step(id string) (bool, error) {
 			r.Fresh = false
 			r.noAsk()
 			f.park(it, LaneStopped, "")
+			it.Failed = true
 			name := f.memberName(m.Name)
 			text := fmt.Sprintf("%s could not answer %s: %s. Fix the model in Settings, Members, then press Continue.", name, times(stageTries()), why)
 			if err == nil {

@@ -114,6 +114,10 @@ type actArgs struct {
 	Limit                                   int
 	Period                                  string
 	Address, Path, Commit, Hash             string
+	// team_schedule (schedules.go).
+	Kind, At, Cron, Zone string
+	Every, Pause         *int
+	Enabled              *bool
 }
 
 // actCtx is one call of an action.
@@ -733,6 +737,7 @@ func init() {
 		{Name: "page.server_remove", Route: "DELETE /api/servers/{server}", Why: "The owner takes a server off his hub; it is not a change to this team."},
 		{Name: "page.far", Route: "POST /api/far/{id}/{op}", Why: "Another rig-roll passes linked work to and from a team here; the link is what the owner or the Lead makes."},
 	}
+	actions = append(actions, scheduleActions...)
 }
 
 // actionFor is the row for a tool and its action field.

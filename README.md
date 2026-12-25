@@ -128,6 +128,12 @@ The merge card shows the files the branch changed, with their diffs, and the res
 - **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
 - **Links.** On the hub, drag from the dot on one factory's card to the dot on another's, or click one dot and then the other, and say what should happen between the two. Each finished task of the first factory then goes to the other's Lead, or into its Backlog, with your words. A link asks you before each handover until you set it to *Automatic*.
 
+### Schedules
+
+A team can open a task by itself: every day at a time, on weekdays, every few hours, all the time (a set pause after the last task ended) or as a cron line. Add one in *Settings > Schedules*, or ask the Lead: "do this every morning". *All the time* needs a daily spend limit. A schedule starts no second task while one of its own is open, and after three failed runs in a row it switches itself off and a card says why.
+
+rig-roll must be running (`rig-roll up`, or on a server). A time it missed because it was off or the computer slept runs once when it is back.
+
 ### What the Lead can do
 
 Whatever you can do to a team on the page, the Lead can do with its tools when you ask it:
@@ -138,6 +144,7 @@ Whatever you can do to a team on the page, the Lead can do with its tools when y
 - close, reopen or edit tasks
 - answer any card
 - change the team's settings
+- add, change, switch, remove and run schedules
 - manage any member's notes
 - read the same picture you see
 
@@ -237,6 +244,8 @@ To make a team from a folder you already have, choose *New factory* > *Pick a te
 - **Hooks.** rig-roll does not run hooks, and the folder's author may have made them a condition. If the team may work without them, click *Import without these hooks*, or add `--without-hooks` on the command line. The import then converts the folder to what rig-roll uses, and the report names each hook left out.
 - **Shared parts** (`extends`, `imports/`, shared workers, runners or model routers). rig-roll does not fetch them, and there is no way round it: in the folder, write each shared part out in full where it is used, delete `imports/` and every `workers/@` folder, and try again.
 
+The folder's cron automations become schedules, switched off, and `rig-roll export` writes a team's schedules back as automations.
+
 A team that is already on version `"0.2.0"` does not start if its folder gets hooks or shared parts later.
 
 ## Your phone
@@ -272,7 +281,7 @@ Flags given when rig-roll starts win over this: `--model` for members with no mo
 
 - In a project folder without git, one task runs at a time. With git, each Builder copy builds its own task (Settings > Scaling sets how many copies).
 - You write a link's words yourself. No builder agent proposes a link yet.
-- Schedules are still to come (section 8.4 of `docs/design.md`), and so are members sealed in a container.
+- Members sealed in a container are still to come.
 - A member with shell access has your rights on your machine. The worktree is a place to work, not a sandbox: rig-roll stops the usual mistakes, and a shell (a script, a redirect) can still get round it and change your checkout or a linked team's folder.
 
 ## Install
@@ -311,7 +320,7 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 
 The rig-roll on your computer can show the teams of a rig-roll on a server beside your own, and you work with them as with yours. Your browser talks only to your own rig-roll, which passes the calls on.
 
-1. **On the server**, install rig-roll and sign in to Pi there (see above), then start it and make a team:
+1. **On the server**, install rig-roll and sign in to Pi there (see above), then start it. You can make a team there, or later from your computer (below):
 
         rig-roll up
         rig-roll new --project ~/code/demo
@@ -324,9 +333,11 @@ The rig-roll on your computer can show the teams of a rig-roll on a server besid
 
 The server's teams show under *Remote server* with its name. *Disconnect* takes them off your page, removes your links with them and changes nothing on the server. While the server cannot be reached, its cards stay and say since when; they come back by themselves, and your own teams are not affected. If the two computers run different versions of rig-roll, the page says which one to update.
 
+**Making a team there.** With a server connected, *New factory* asks *Where*: this computer or one of your servers. For a server, the builder, its models, the templates, the folders and the git address are that server's, and the team is made and runs there. A token or deploy key you give goes to that server only and is kept there. If Pi or a model sign-in is missing, the window says which command to run on the server. If the connection drops while the server clones or makes the team, it may still be made: look under *Remote server* before you try again. To remove the team, press the bin on its card; the window names the server, and nothing on your computer is removed.
+
 **When a key is needed.** Not through a tunnel like the one above. A server started with `--allow-host` or a wider `--listen` (below) asks for its key: give its `https://` address, or the tunnel's, and the key. Plain http to another computer is refused, because the key would be readable on the way. The key is kept in `~/.rig-roll/servers.json` on your computer, readable by you only, and never reaches the browser.
 
-**What you cannot do from your computer:** make a team on the server (use its command line or its own page), see its design mock pages, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams. If your own rig-roll runs in Docker, it cannot use a tunnel opened on your computer; give it an `https://` address.
+**What you cannot do from your computer:** sign in to Pi or install it on the server, see its design mock pages, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams. If your own rig-roll runs in Docker, it cannot use a tunnel opened on your computer; give it an `https://` address.
 
 **Passing work between computers.** Draw a link between one of your teams and a server's team, in either direction, as between two of yours. The files a report names travel with it (at most 20, 5 MB each, 10 MB together). Your computer does all the calling: work that ends while it is off or the server is away waits, and arrives once. *Ask me first* is on by default: a report can hold text from the web, and the team that gets it can run commands on its computer. Two servers' teams cannot be linked.
 
