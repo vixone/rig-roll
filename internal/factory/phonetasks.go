@@ -174,9 +174,9 @@ func (f *Factory) PhoneNews() []PhoneNews {
 		n.Report = it.Summary
 		if it.Lane == LaneDone && n.How != "closed" {
 			var criteria []Criterion
-			work := it.Summary
+			work := cmp.Or(it.Report, it.Summary)
 			if r := it.Run; r != nil {
-				criteria, work = r.Criteria, cmp.Or(r.Work, r.Handover, it.Summary)
+				criteria, work = r.Criteria, cmp.Or(r.Work, r.Handover, it.Report, it.Summary)
 			}
 			n.Report = cmp.Or(forOthers(it.Report, len(criteria) > 0, it.MergeCommit != ""), it.Summary)
 			n.Result = work

@@ -19,7 +19,7 @@ function h(tag, props, ...kids) {
 }
 const SET_FIELD = '', S = { phoneToken: 'SECRET' };
 function closePhone() {}
-` + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "viewPhone") + `
+` + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "phoneReports") + fn(t, src, "viewPhone") + `
 const view = (p) => { S.phone = p; return viewPhone(); };
 console.log(JSON.stringify({
   none: view({}),

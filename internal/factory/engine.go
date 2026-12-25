@@ -945,8 +945,8 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		r.Handover, r.From = reply, who
-		r.keepWork(m.Kind, reply)
 		if r.Conflict == nil {
+			r.keepWork(m.Kind, reply)
 			r.clearMarks() // they judged the work before this hand-over
 		}
 		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: math.Round(r.Worked), Waited: r.Waited})

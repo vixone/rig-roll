@@ -165,6 +165,7 @@ func (f *Factory) writeResult(it *Item) {
 		b.Text += "\n\nThe result could not be kept as a file: " + err.Error()
 		b.Files = nil
 	}
+	r.Work = b.Text // the phone gets what was checked, not the researcher's draft
 	it.Blocks = append(it.Blocks, b)
 }
 

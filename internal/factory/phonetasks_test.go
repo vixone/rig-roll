@@ -82,7 +82,7 @@ func TestThePhoneSeesHowTheTeamStandsWhileTheLeadIsBusy(t *testing.T) {
 	var s PhoneStanding
 	waitFor(t, "the first task to run", func() bool {
 		s = f.PhoneStanding()
-		return len(s.Running) == 1 && strings.Contains(s.Running[0], "understand")
+		return len(s.Running) == 1 && strings.Contains(s.Running[0], ", Analyst")
 	})
 	if !strings.HasPrefix(s.Running[0], a+" First thing") || !strings.Contains(s.Running[0], "understand, Analyst") {
 		t.Fatalf("running: %q", s.Running)
