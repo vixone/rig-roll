@@ -107,7 +107,7 @@ func (f *Factory) needsOf(it *Item) []Need {
 type Held struct {
 	ID    string `json:"id"`
 	Place string `json:"place"`           // as in Need
-	Clash bool   `json:"clash,omitempty"` // it clashed, and the two would clash
+	Clash bool   `json:"clash,omitempty"` // the two would clash (clashhold.go)
 	// Files are the files of that clash, as fileList names them; Shared says
 	// no trial merge could be made and they are those both change.
 	Files  string `json:"files,omitempty"`
@@ -129,8 +129,7 @@ func (f *Factory) heldOf(it *Item) *Held {
 		return nil
 	}
 	held := &Held{ID: ahead, Place: f.needPlace(ahead, f.boardName)}
-	if strings.Contains(words, clashWait) {
-		_, files, trial := f.clashOf(it)
+	if id, files, trial := f.clashOf(it); id == ahead {
 		held.Clash, held.Files, held.Shared = true, fileList(files), !trial
 	}
 	return held

@@ -544,15 +544,31 @@ What else says where a task is follows from the lane:
   commit; until then a look at the line or the Board starts no git for it.
   Where git cannot make it (before 2.38, or it fails), tasks that change at
   least one of the same files wait. Of several clashed tasks the one that
-  clashed first goes first. The wait ends when the clashed task is merged,
-  stopped, closed, Blocked, in the Backlog or waiting on the owner, and 60
-  minutes after it first went back at the latest; a later clash does not
-  start the time again. The order is the saved `Run.ClashedAt`. A waiting
-  task says "T-n merges first: it clashed, and merging both would clash in
-  <files>", or without a trial "it clashed and both change <files>", gets no
-  check and no card, and an unused Yes of auto mode or the Lead is taken
-  back, on a failed merge card too. The owner's own answer on its merge card
-  is acted on at once.
+  clashed first goes first.
+  A later clash does not pass a ready task (T-276). A task is ready from the
+  moment it reaches its merge step until it leaves it (`Run.ReadyAt`); waiting
+  there, a check or a merge card does not change that, and one that goes back
+  to its Builder is ready anew when it returns. A ready task waits only for
+  tasks that clashed before it was ready. A task that clashed after that
+  waits for it, or takes its work in while it is still being fixed, also
+  after its own 60 minutes and although it stands higher in the line. So a
+  clashed task may take the target in once more, but only for tasks already
+  ready at its first clash. Each wait is for an earlier time, the clash's or
+  the ready one, so no two tasks wait for each other.
+  The wait for a clashed task ends when that is merged, stopped, closed,
+  Blocked, in the Backlog or waiting on the owner, and 60 minutes after it
+  first went back at the latest; a later clash does not start the time again.
+  The wait for a ready task has no time limit of its own: it ends when that
+  leaves its merge step (merged, No, or sent back), or is stopped, closed,
+  Blocked, in the Backlog or waiting on the owner; while its merge card waits
+  for the owner, the merge line alone holds the others, as for any card. The
+  order is the saved `Run.ClashedAt` and `Run.ReadyAt`. A waiting task says
+  "T-n merges first: it clashed, and merging both would clash in <files>", or
+  "T-n merges first: it was ready before this task clashed, and merging both
+  would clash in <files>" (without a trial "... and both change <files>"),
+  gets no check and no card, and an unused Yes of auto mode or the Lead is
+  taken back, on a failed merge card too. The owner's own answer on its merge
+  card is acted on at once.
 - **A role's line** is the tasks whose stage waits for a free copy, by when
   each came into its lane.
 - Which tasks are driven now is kept in memory only.
@@ -2488,8 +2504,8 @@ decision.
   **10 minutes** after that, or a merge card unanswered for 10 minutes in
   auto mode, or **45 minutes** in the lane in all: one Lead turn of kind
   `stuck` with the task, how long it stood, the last check and what
-  rig-roll tried; once per stay (`Item.AgeTold`). A task waiting for a
-  clashed one with no card open is left alone, and its 45 minutes count from
+  rig-roll tried; once per stay (`Item.AgeTold`). A task waiting for one
+  it would clash with, with no card open, is left alone, and its 45 minutes count from
   when the watchdog last saw it wait (`Run.HeldAt`). With auto mode off no
   turn is made; the card waits on the owner as before. A card past 45
   minutes shows its age in the warm colour on the board, as in every lane with a limit
