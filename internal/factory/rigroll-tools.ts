@@ -71,6 +71,8 @@ export default function (pi: any) {
 	// edit, write and shell command before it runs (guard.go). When it
 	// cannot be asked, the call does not run.
 	pi.on("tool_call", async (event: any) => {
+		// A research team's searches open no browser window of their own.
+		if (process.env.RIGROLL_REPORT === "1" && event.toolName === "web_search") event.input.workflow = "none";
 		if (!["edit", "write", "bash", "powershell"].includes(event.toolName)) return;
 		const reason = await call("guard", { tool: event.toolName, path: event.input?.path, command: event.input?.command });
 		if (reason) return { block: true, reason };

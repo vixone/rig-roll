@@ -295,7 +295,8 @@ adds it to `.git/info/exclude` when the project is a git repository):
   absent), `auto` (auto mode, true or false; false when absent) and
   `leadRoutes` (`rig-roll`: rig-roll routes by the Reviewer's verdict, also
   when absent; `ask`: the Lead does). The templates and `factory/` write all
-  three out. The page's two switches and the Lead's `team_settings` write
+  three out. A research team's file has `ends: report` beside them: its tasks
+  end in a result file, not a merge (8.2). The page's two switches and the Lead's `team_settings` write
   the folder at once, without restarting a member; a hand edit counts from
   the next time the definition is loaded.
   A new role gets into a team only through a template, or by adding a
@@ -474,8 +475,21 @@ on a card in a team with no Lead. A No the owner gave before still ends it.
 A task at its report or merge needs no stage and goes on as it is.
 Format 4 (`laneupgrade.go`) carried over the three names every team had
 before, planning, building and reviewing; the moves logs keep them, and the
-Flow page and the retro count them for the first stage of that kind. Both
-count as sent back a move from a review stage or merging to an implement stage.
+Flow page and the retro count them for the first stage of that kind.
+
+**Sent back (T-246, `sentback.go`).** The Flow page, `team_read` and the retro
+count two kinds of moves back to an implement stage, read from the moves log, so
+past periods come out too. *Sent back by the review's verdict*: the task left a
+review or verify stage for it, straight, after waiting on the Lead or the owner,
+or through the merge's lane within five seconds (a clash fix the review did not
+approve). *Sent back for a clash with merged work*: the move's reason says a
+clash or a merge conflict is being fixed, whichever lane it was found in. Neither
+counts a task the Lead or the owner sent back on their own: the Lead's judgment
+of the criteria, the way he chose, an answered card or a move by hand; nor the
+way back from the merge after a failed check. A clash found while the task is
+in the implement stage already moves nothing and is not counted. Logs from
+before T-246 may hold no trace of a route card that auto mode answered while the
+task waited on the Lead; such a send-back counts as a verdict there.
 
 What else says where a task is follows from the lane:
 
@@ -497,16 +511,27 @@ What else says where a task is follows from the lane:
   go in the order they got there.
 - **A clashed task merges next** (T-175, `clashhold.go`). From the moment a
   task goes back to its Builder for a clash until it is merged, other tasks
-  that change at least one of the same files wait at their merge; tasks that
-  share none merge as usual and pass the waiting ones. Of several clashed
-  tasks the one that clashed first goes first. The wait ends when the clashed
-  task is merged, stopped, closed, Blocked, in the Backlog or waiting on the
-  owner, and 60 minutes after it first went back at the latest; a later clash
-  does not start the time again. The order is the saved `Run.ClashedAt`. A
-  waiting task says "T-n merges first: it clashed and changes the same
-  files", gets no check and no card, and an unused Yes of auto mode or the
-  Lead is taken back, on a failed merge card too. The owner's own answer on
-  its merge card is acted on at once.
+  wait at their merge only if they would clash with it (T-245,
+  `worktree/trial.go`); the rest merge as usual and pass the waiting ones. A
+  trial merge says so: `git merge-tree`, which touches no folder, merges the
+  waiting task's own changes, those since it left the branch it merges into,
+  into the clashed task's work. What that branch has and the clashed task
+  has not taken in yet is no clash between the two. Work a task has not
+  committed counts too, but for a clash still being fixed the last commit on
+  its branch counts. The trial is made
+  again when either task branch or the branch they merge into has a new
+  commit; until then a look at the line or the Board starts no git for it.
+  Where git cannot make it (before 2.38, or it fails), tasks that change at
+  least one of the same files wait. Of several clashed tasks the one that
+  clashed first goes first. The wait ends when the clashed task is merged,
+  stopped, closed, Blocked, in the Backlog or waiting on the owner, and 60
+  minutes after it first went back at the latest; a later clash does not
+  start the time again. The order is the saved `Run.ClashedAt`. A waiting
+  task says "T-n merges first: it clashed, and merging both would clash in
+  <files>", or without a trial "it clashed and both change <files>", gets no
+  check and no card, and an unused Yes of auto mode or the Lead is taken
+  back, on a failed merge card too. The owner's own answer on its merge card
+  is acted on at once.
 - **A role's line** is the tasks whose stage waits for a free copy, by when
   each came into its lane.
 - Which tasks are driven now is kept in memory only.
@@ -675,7 +700,7 @@ would import each other.
 Embedded in the binary: `internal/web/page.html` (one page, plain JavaScript, inline
 script and style, no build step), `web/fonts/` (IBM Plex Sans 400/500/600 and
 JetBrains Mono 400/500 as woff2, with their OFL licence texts; Figtree goes),
-`templates/starter`, `templates/debug`, and the repository's own `factory/`
+`templates/starter`, `templates/workers`, `templates/debug`, `templates/solo`, `templates/research`, and the repository's own `factory/`
 (embedded by `main`, which sits next to them).
 
 ### 4.5 Starting a member
@@ -1176,6 +1201,9 @@ about an existing item. The engine then walks the factory's blueprint:
    the stage takes in (`inputs`) and what its hand-over must contain
    (`outputs`); a stage that sets none gets the brief without them.
 3. Wait for `agent_settled`. The member's last message is the hand-over.
+   When another message reaches the member (not the Lead) after it has said
+   something, the hand-over is that text, a line from rig-roll saying that
+   what follows counts, and all it said after.
 4. Gates of the stage, in order: the Lead is asked to write the question for
    the owner from the gate's text and the hand-over, ending with the line
    `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a
@@ -1189,7 +1217,7 @@ about an existing item. The engine then walks the factory's blueprint:
    once more; after that the owner gets a card listing the choices.
 6. At `end`: the Lead writes a short report for the owner, the merge card of
    4.6 is raised when there is something to merge, and the task is
-   done.
+   done. A research team's task ends in its result file instead (8.2).
 
 Rules:
 
@@ -1268,7 +1296,11 @@ under an open task.
   middle pane shows only with nothing open, says "Say what you want done."
   and a message there starts a task. Its title is the first line of the
   message, cut to 60 characters. The "New task" button in the Lead's list
-  (hotkey `T`) only clears the open item so that box shows.
+  (hotkey `T` on Tasks) only clears the open item so that box shows.
+- On a team's page `T` on another view goes to Tasks, `C` to Chat, `B` to
+  Board and `A` to Analytics; the key of the view shown stays there. Each does
+  what its button in the view switch does, and the button's tooltip and
+  `aria-keyshortcuts` name it.
 - `POST /say` with `about` (no longer sent by the page's boxes) still puts
   the words in that task for the member named, with the item's id and title
   in front, and records them in the task's blocks. If the task's run was
@@ -1708,15 +1740,16 @@ on the mission.
   waiting."). "Waiting on you" on the page only ever means the owner; a
   task whose only open cards wait on the Lead reads "Waiting on the
   Lead".
-- Two lines for the Lead ask nothing of it and start no turn (T-177): that
-  two open tasks change the same files (`clash.go`), and that the owner
-  answered a card the Lead held. The page shows the clash line as it arises,
-  and the answer as the task's "Decision" and the Lead feed's "You
-  answered". Both lines wait in `state.json` (`heldNotes`: text, tasks named, time) and go in
+- One line for the Lead asks nothing of it and starts no turn (T-177): that
+  the owner answered a card the Lead held. The page shows the answer as the
+  task's "Decision" and the Lead feed's "You answered". The line waits in
+  `state.json` (`heldNotes`: text, tasks named, time) and goes in
   front of the Lead's next turn of any kind, after the team, cards and notes
   lines, under "For your information, nothing here needs an answer or a tool
-  call:", and are then forgotten. A line whose tasks have all ended is
+  call:", and is then forgotten. A line whose tasks have all ended is
   dropped untold. Every other line, and every `TellLead`, starts a turn.
+  That two open tasks change the same files (`clash.go`) is said on the task
+  only, never to the Lead (T-238).
 - Self-update, in auto mode (T-125): while the team on rig-roll's own
   checkout has auto mode on and the checkout has commits the running
   binary lacks, rig-roll sets a rebuild itself through the path of
@@ -1826,6 +1859,26 @@ on the mission.
   member's copies ("1 to 10 copies"), a raised team cap, and, when the folder
   in the line is there without git, that more copies won't help until it is a
   git repository.
+- The Research template (T-228, `templates/research`) has a Lead (tier
+  strong), a Searcher and a Checker with the extra `web`, all with read-only
+  file tools, in auto mode, with `x-rig-roll.ends: report`. Such a team works
+  in the project folder itself, also in a git repository: no worktree, check
+  or merge card. A task takes no turn of the Lead: the criteria are the Lead
+  prompt's "- Always:" lines, there is no size or brief turn, and the Checker
+  marks them. Each stage brief gives the day and the result of the run before
+  (of the same schedule, or of no schedule). The Checker's hand-over without
+  its mark lines is written to `results/<day>[-SC-n]-T-n.md` in the project
+  folder and shown on the task; a run that ended before the check says "Not
+  checked". The members that read web pages get no edit, write or shell (the
+  guard refuses them too), and pi-web-access keeps its downloads in the
+  team's folder.
+- A research team is made only when web search is installed: New factory says
+  so before Launch, offers the install (`/api/offered/web/install`) and keeps
+  Launch off, and Create refuses.
+- A proposal may carry a schedule (the task's text and when). It is checked
+  when proposed ("all the time" is refused, since a new team has no daily
+  spend limit), shown on the card, and made right after the team, in the time
+  zone of the owner's browser unless one is named.
 - A new role gets into a team only through a template, or by adding a
   folder under `.rig-roll/factory/workers/` to the team's spec file; the
   team reads it when it starts. Putting a member into the blueprint is
@@ -2154,6 +2207,14 @@ decision.
 - Both can be turned off in Hotkeys and app settings. The choice is kept in
   the browser.
 
+**Lead and workers template (T-230).** Template `workers`, offered right
+after Starter team: a Lead and one Worker that runs as two to four copies,
+and one stage worked by the Worker, who checks its own diff. The Lead splits
+big work into tasks with files of their own, and with no Reviewer judges
+each from the diff and the check; its shell runs commands, it has no tool
+that edits files. In the New factory chat "a lead and N workers" is this
+template with highest N (N = 1: lowest 1 too).
+
 **Solo template and Results (`.53` point 5).**
 - Template *Solo*: one member, Solo, a foreman with all tools, and one
   stage. It goes through the same check and merge card.
@@ -2249,8 +2310,10 @@ decision.
      version the provider refuses (not a spent limit, an overload or a lost
      sign-in) is left for a day and the seat goes back to the one before. When
      that moves it from one sign-in or key to another, the activity names
-     both, since a key costs extra. A model picked by hand ends the line. The server has Pi fetch its list
-     once a day (`pi update --models`).
+     both, since a key costs extra. A model picked by hand ends the line. A
+     line picked by hand that starts on a paid key, while the owner is signed
+     in to the maker's subscription, is said there too (T-241). The server has
+     Pi fetch its list once a day (`pi update --models`).
    - A member of a team made before this gets its tier's model when one is
      set, and otherwise the default `--model`. Its seats can take a line on
      the Team models page.
@@ -2481,7 +2544,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   queue, whatever came after it, also when a restart cut it. It gets: the
   Flow figures since the last retro and for the period before (the first
   retro has one period, all time); the tasks sent back in the period whose
-  send-backs so far are more than one; the last retro's proposals, each with
+  send-backs so far are more than one, with how many by the review's verdict and
+  how many for a clash; the last retro's proposals, each with
   its figure and the owner's answer; what the owner refused in any earlier
   retro; each seat's size and model and the check command; and the notes to
   clean up (below).
@@ -2555,8 +2619,21 @@ know neither.
 
 - **Setting up.** The *Phone* button on All factories opens one window: the
   steps at @BotFather, the token, the one-time code, unpair, remove the bot,
-  and what is wrong. The code has six digits, works once, for 10 minutes and
-  until 5 wrong tries. The owner sends it to the bot.
+  and what is wrong. The button's dot is grey with no bot, amber with "Phone:
+  not paired yet" while a saved bot is not paired, green once paired, and red
+  on a problem. The steps follow BotFather (Start, `/newbot`, a name, a
+  username ending in "bot", a token like
+  `123456789:AAExampleLetters`). Each chat has two plain links that
+  open in a new tab: Telegram (`https://t.me/BotFather`,
+  `https://t.me/<bot>`) and, for a computer without the app, Telegram Web
+  (`https://web.telegram.org/k/#?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3DBotFather`),
+  with how to sign in there and where to find an already made token. The code
+  has six digits, works once, for 10 minutes and until 5 wrong tries. While it
+  is shown the bot's links carry it (`?start=<code>`, in Telegram Web
+  `%26start%3D<code>`), so pressing Start sends `/start <code>`; the owner may
+  also send the six digits alone as an ordinary message, which the window
+  says, since Telegram has no pair button. Pairing saves the Telegram account, not a device,
+  so it may be done on the computer.
 - **Who is answered.** Only the paired user in his private chat. A stranger,
   a group and an unpaired phone get nothing and reach no Lead.
 - **To the Lead.** A message is a turn of the Lead's queue as `say` to the

@@ -181,10 +181,11 @@ func TestMessageReplyIsNotTheHandover(t *testing.T) {
 	if len(ws) != 1 || ws[0].Summary != "PLAN: the real plan." {
 		t.Fatalf("the hand-over is not the stage's reply: %+v", ws)
 	}
-	c := item(t, f, "T-1")
-	for _, b := range c.Blocks {
-		if b.Who == "analyst" && strings.Contains(b.Text, "Answered the builder") {
-			t.Fatal("the reply to a message was kept as the hand-over")
+	want := "PLAN: the real plan.\n\n" + lateLine + "\n\nAnswered the builder: README.md."
+	for _, b := range item(t, f, "T-1").Blocks {
+		if b.Who == "analyst" && b.Text == want {
+			return
 		}
 	}
+	t.Fatalf("the hand-over does not start with the plan and end with the reply: %+v", item(t, f, "T-1").Blocks)
 }

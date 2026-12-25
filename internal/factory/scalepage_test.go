@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -149,7 +150,10 @@ func TestAWaitingMessageCanBeSentNow(t *testing.T) {
 	build.Open()
 	waitFor(t, "T-1 built", func() bool { return !f.Member("builder-1").Busy() && f.BusyWith()["builder-1"] == "" })
 	time.Sleep(4 * deliverPoll)
-	if got := sentTo(t, log, "Check the blue door"); len(got) != 1 {
+	// The Lead reads the Builder's reply to it in the hand-over; that is no
+	// delivery of the message.
+	got := slices.DeleteFunc(sentTo(t, log, "Check the blue door"), func(id string) bool { return id == "test-lead" })
+	if len(got) != 1 {
 		t.Fatalf("given %d times: %v", len(got), got)
 	}
 	f.mu.Lock()

@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -8,6 +9,7 @@ import (
 // The board and the page's list send the task a merge waits for as data, for
 // the plain wait and for a clash; the task whose turn it is has none.
 func TestAMergeWaitIsSentAsData(t *testing.T) {
+	needsTrial(t)
 	f, _ := heldLine(t, "blocker.txt", "same.txt", "same.txt")
 	see := func(id string, want *Held) {
 		t.Helper()
@@ -32,6 +34,6 @@ func TestAMergeWaitIsSentAsData(t *testing.T) {
 	see("T-1", nil)
 	clashedAgo(f, "T-3", time.Minute)
 	f.wakeEngine()
-	waitFor(t, "T-2 held for the clash", func() bool { return item(t, f, "T-2").Summary == "T-3"+clashWait })
-	see("T-2", &Held{ID: "T-3", Place: "Merging and check", Clash: true})
+	waitFor(t, "T-2 held for the clash", func() bool { return strings.HasPrefix(item(t, f, "T-2").Summary, "T-3"+clashWait) })
+	see("T-2", &Held{ID: "T-3", Place: "Merging and check", Clash: true, Files: "same.txt"})
 }

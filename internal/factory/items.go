@@ -1567,6 +1567,7 @@ type Summary struct {
 	Waiting    []Waiting    `json:"waiting"`
 	Spend      float64      `json:"spend"`
 	Git        bool         `json:"git"`
+	Report     bool         `json:"report,omitempty"` // a research team (report.go)
 	Work       string       `json:"work"`
 	Template   string       `json:"template"`
 	// HandoverAt is the context size in tokens at which members start fresh; 0 is off.
@@ -1670,7 +1671,7 @@ func (f *Factory) Summary() Summary {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := Summary{ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
-		Git: f.git, Work: f.workRoot(), Template: f.def.Name, HandoverAt: f.st.Config.handoverAt(),
+		Git: f.git, Report: f.def.Report, Work: f.workRoot(), Template: f.def.Name, HandoverAt: f.st.Config.handoverAt(),
 		Check: f.st.Config.Check, SpendLimit: f.limitToday(), BaseLimit: f.st.Config.spendLimit(), Route: !f.st.Config.NoRoute, Auto: f.st.Config.Auto}
 	if s.Waiting == nil {
 		s.Waiting = []Waiting{}
