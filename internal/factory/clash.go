@@ -184,15 +184,19 @@ func hasBlockText(it *Item, text string) bool {
 // branched or last merged it. when is "stage", "review" or "card": what
 // comes next, or "recheck": a second check at the merge, which brings the
 // branch in whichever files it changed, so the result is about its newest
-// commit. At the start of a stage, the review among them, a branch far
-// behind (far) takes it too.
+// commit. "asked" is a recheck the owner or the Lead asked for; "recheck"
+// is one rig-roll started itself (the watchdog, a restart). At the start of
+// a stage, the review among them, a branch far behind (far) takes it too.
 // With no fix rounds left (ConflictRounds) a recheck still takes a clean
-// merge; a clash is undone, and the task says its check lacks the branch.
+// merge. A clash then goes back to the Builder when asked for, as their
+// asking is the decision the limit waits for; rig-roll's own undoes it, and
+// the task says its check lacks the branch.
 // It reports true when the task goes back to its Builder with a conflict;
 // the caller then saves and goes on with the run. The caller holds f.mu.
 func (f *Factory) syncBase(it *Item, when string) bool {
 	r := it.Run
-	always := when == "recheck"
+	asked := when == "asked"
+	always := asked || when == "recheck"
 	if always {
 		when = "card" // a clash is fixed as one found before a new card
 	}
@@ -200,7 +204,7 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 	if !f.git || impl == nil || r.Base == "" || it.Branch == "" || r.Conflict != nil {
 		return false
 	}
-	spent := r.Fixes >= ConflictRounds
+	spent := r.Fixes >= ConflictRounds && !asked
 	if spent && !always {
 		return false
 	}
