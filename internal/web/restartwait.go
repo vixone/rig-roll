@@ -102,10 +102,12 @@ func (s *Server) appRestartNow(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, errors.New("No restart is waiting."))
 		return
 	}
+	// The answer goes first: the server stops soon after the wait ends.
+	reply(w, 200, s.app())
+	http.NewResponseController(w).Flush()
 	s.rmu.Lock()
 	shut(p.now)
 	s.rmu.Unlock()
-	reply(w, 200, s.app())
 }
 
 // release lets the members go on, and the line.

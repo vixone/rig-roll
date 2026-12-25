@@ -98,7 +98,7 @@ func (h *Hub) AfterRestart(commit string) {
 	}
 	line := "rig-roll was rebuilt and restarted at " + time.Now().Format("2006-01-02 15:04") + ", now at " + commit + "."
 	if len(n.Cut) > 0 {
-		line += " It did not wait for: " + strings.Join(n.Cut, "; ") + "."
+		line += " It did not wait for: " + strings.TrimRight(strings.Join(n.Cut, "; "), ".") + "."
 	}
 
 	name := n.Factory

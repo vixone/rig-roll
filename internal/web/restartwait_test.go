@@ -338,12 +338,34 @@ func TestCancelLetsTheHeldMembersGoOn(t *testing.T) {
 	}
 }
 
+// early notes an answer written once now is closed.
+type early struct {
+	*httptest.ResponseRecorder
+	now  chan struct{}
+	late bool
+}
+
+func (w *early) Write(b []byte) (int, error) {
+	select {
+	case <-w.now:
+		w.late = true
+	default:
+	}
+	return w.ResponseRecorder.Write(b)
+}
+
 // Restart now ends the wait at once and names what it cut.
 func TestRestartNowDoesNotWait(t *testing.T) {
 	r, stuck, free := startChats(t, time.Minute)
 	r.post("/api/app/rebuild", nil)
 	held(t, r, free)
-	r.post("/api/app/rebuild/now", nil)
+	// The page gets its answer before the wait ends: the server that would
+	// send it is stopping right after.
+	w := &early{ResponseRecorder: httptest.NewRecorder(), now: r.srv.underWay().now}
+	r.srv.appRestartNow(w, httptest.NewRequest("POST", "/api/app/rebuild/now", nil))
+	if w.Code != 200 || w.late {
+		t.Fatalf("now: %d, answered after the wait ended: %v", w.Code, w.late)
+	}
 	r.restart()
 	if runs(stuck.first) != 0 {
 		t.Fatal("the stuck command ran")
