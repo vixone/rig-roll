@@ -269,7 +269,7 @@ To sign in to Telegram Web, once: on your phone open Telegram, *Settings*, *Devi
 
 Pairing counts for your Telegram account, so you can pair on your computer and it then works on your phone.
 
-What you write to the bot reaches the Lead of the team you chose, and only the Lead's answer comes back. Send `/team` to see your teams and `/team 2` to switch. Only your paired phone is answered. Text only, for now.
+What you write to the bot reaches the Lead of the team you chose, and only the Lead's answer comes back. Send `/team` to see your teams and `/team 2` to switch. Only your paired phone is answered. Until one is paired, the bot tells whoever writes to it in private how to pair it, or that a code did not work, at most once a minute each; a group gets nothing. Messages sent before pairing are not passed on, so send them again. Text only, for now.
 
 Cards that wait on you, from any team, come to your phone too, with *Yes* and *No* buttons; reply to a card to answer in your own words. In auto mode a card comes only once the Lead passes it on to you. An answer does what it does on the page, and a card settled elsewhere says so and loses its buttons. To stop them, clear *Send cards that wait on you* in the Phone window.
 
