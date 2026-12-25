@@ -1442,7 +1442,7 @@ its work goes back as one branch. A goal's piece cannot be handed over.
    one stays closed. Stop, Continue and a restart during the goal's end go
    on at the step that was cut off.
 
-Later steps add: shared checks (4), what happens when a piece's worker
+Later steps add: what happens when a piece's worker
 fails or runs too long (5; until then a stopped or closed piece leaves the
 goal waiting, and the Lead is told), holding the goal to its cap (6; now
 the cap is only saved) and the goal's own view on the page (7). No template
@@ -2737,13 +2737,19 @@ the worktree is gone after the merge and the branch remains.
 **A goal's branch and its end (T-261).** The code is `goalbranch.go` and
 `goalend.go`.
 
-- A piece's merge step: rig-roll builds a candidate of the goal's branch and
-  the piece, runs the check on it, then merges the piece into the goal's
-  worktree. Pieces go one at a time, each with its own check. A clash sends
-  the piece back to its worker to take in the goal's branch. A failed check
-  sends it back once with the output; the second time it stops and the Lead
-  is told (Continue allows one more round). A piece with no commits ends as
-  nothing built. With no check command there is no check.
+- A piece's merge step (`goalbatch.go`): the pieces of one goal that wait
+  for the check share one (T-256). When the check is free, rig-roll takes all
+  of them, builds a candidate of the goal's branch and each of them in the
+  order of their ids, and runs the check once. A pass moves the goal's branch
+  on to that candidate; with one of its pieces stopped meanwhile it counts no
+  longer and the others are checked again. A check of several pieces that
+  fails or cannot run sends none back: each is then tried alone on the branch
+  as it is by then. A piece left out of the candidate by a clash is tried after the
+  others, and goes back to its worker to take in the goal's branch only if it
+  clashes with that. A failed check of a piece alone sends it back once with
+  the output; the second time it stops and the Lead is told (Continue allows
+  one more round). A piece with no commits ends as nothing built. A fix piece
+  and a team without a check command run no check.
 - The goal's end: the step `goalsync` merges the owner's branch into the
   goal's and runs the full check. Then the review stage reads the goal's
   changes, the Lead judges and reports, and the merge card is raised.

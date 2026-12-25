@@ -865,7 +865,9 @@ func BuildCandidate(project, dir, base string, branches []string) (*Candidate, e
 		if err != nil {
 			return nil, err
 		}
-		args := append(identity(dir), "merge", "--no-ff", "--no-edit", at)
+		// The message a merge of the branch itself would have: a passed
+		// candidate may become a goal's branch.
+		args := append(identity(dir), "merge", "--no-ff", "-m", "Merge branch '"+b+"'", at)
 		if _, _, err := gitRaw(dir, args...); err != nil {
 			git(dir, "merge", "--abort")
 			git(dir, "reset", "--hard", "--quiet", "HEAD")

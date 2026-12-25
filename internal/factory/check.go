@@ -94,6 +94,7 @@ func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare f
 		r.Code = -1
 		return r
 	}
+	f.joinCheck(mark, convs) // pieces that came to wait meanwhile
 	f.dropCheck(mark, convs) // a shared check may leave some out
 	ctx, cancel := context.WithTimeout(context.Background(), CheckTimeout)
 	defer cancel()

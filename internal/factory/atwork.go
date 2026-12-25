@@ -60,6 +60,24 @@ func (f *Factory) startCheck(r *checkRun) {
 	}
 }
 
+// joinCheck marks the tasks of a check that were not known when it began to
+// wait: pieces that came to wait meanwhile (goalbatch.go). Called without
+// f.mu.
+func (f *Factory) joinCheck(r *checkRun, ids []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, id := range ids {
+		if _, marked := r.gens[id]; marked {
+			continue
+		}
+		if it := f.items[id]; it != nil {
+			r.gens[id] = it.Gen
+			f.underCheck[id] = r
+			f.tellItem(it)
+		}
+	}
+}
+
 // dropCheck takes the check's marks off, but for the tasks in keep. A later
 // check's mark on the same task stays. Called without f.mu.
 func (f *Factory) dropCheck(r *checkRun, keep []string) {
