@@ -2752,9 +2752,10 @@ function viewPhone() {
     body = [
       para('Paired with ' + (p.phone || 'a phone') + ', through ' + bot + '.'),
       para(!p.teams ? 'There is no team yet. Make one first, then write to the bot.'
-        : p.team ? 'What you write to the bot goes to the Lead of ' + p.team + ', and its answer comes back.'
-          : 'No team is chosen. Send /team to the bot to choose one.'),
-      p.teams > 1 ? para('Send /team to the bot to see your teams and switch between them.', 'var(--mute)') : null,
+        : p.teams === 1 ? 'What you write to the bot goes to the Lead of ' + p.team + ', and its answer comes back.'
+          : p.team ? 'You pinned ' + p.team + ': what you write to the bot goes to its Lead, unless you reply to another team\'s message or start with another team\'s name. Send /unpin to let it go.'
+            : 'A message goes to the team whose message you reply to, or whose name it starts with, as in "shop: fix the login". Otherwise it goes to the team you have just been talking with, and when there is none the bot asks which team.'),
+      p.teams > 1 && !p.team ? para('Send /team and a name to the bot to pin a team.', 'var(--mute)') : null,
       para('Send /status to see how your teams stand, or /task and what to do to add a task.', 'var(--mute)'),
       h('div', null, btn('phone-unpair', 'Unpair this phone', () => phoneDo('DELETE', 'pair')))];
   }
