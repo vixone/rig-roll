@@ -347,6 +347,7 @@ func (f *Factory) drive(id string) {
 					o := *it.Origin
 					done.Origin, done.Chain = &o, append([]string(nil), o.Chain...)
 				}
+				f.passOut(it, done)
 			}
 		}
 		for _, qi := range f.line() {

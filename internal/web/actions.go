@@ -727,6 +727,7 @@ func init() {
 		{Name: "page.reveal", Route: "POST /api/f/{id}/reveal", Why: "Opens a window on the owner's screen; members show the owner a file with send_file."},
 		{Name: "page.server_add", Route: "POST /api/servers", Why: "The owner connects a server with its key, which only he holds."},
 		{Name: "page.server_remove", Route: "DELETE /api/servers/{server}", Why: "The owner takes a server off his hub; it is not a change to this team."},
+		{Name: "page.far", Route: "POST /api/far/{id}/{op}", Why: "Another rig-roll passes linked work to and from a team here; the link is what the owner or the Lead makes."},
 	}
 }
 

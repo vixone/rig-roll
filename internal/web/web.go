@@ -156,6 +156,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/links", s.addLink)
 	m.HandleFunc("PATCH /api/links/{link}", s.patchLink)
 	m.HandleFunc("DELETE /api/links/{link}", s.removeLink)
+	m.HandleFunc("POST /api/far/{id}/{op}", s.farServe)
 	m.HandleFunc("POST /api/shutdown", s.shutdown)
 	m.HandleFunc("POST /api/save", s.saveTeam)
 	m.HandleFunc("POST /api/restore", s.restoreTeam)
@@ -192,6 +193,9 @@ func (s *Server) Handler() http.Handler {
 		s.Hub.SetApprover(s.runApproved)
 	}
 	s.loadServers()
+	if s.Hub != nil {
+		s.Hub.SetFar(s)
+	}
 	return http.HandlerFunc(s.guard)
 }
 

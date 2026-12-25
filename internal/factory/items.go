@@ -741,6 +741,11 @@ func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handov
 	if it == nil {
 		return "", f.noItem("item", id)
 	}
+	for _, d := range it.Decisions {
+		if h.Key != "" && d.Handover != nil && d.Handover.Key == h.Key {
+			return d.ID, nil // passed work is asked about once
+		}
+	}
 	h.Chain = append([]string(nil), h.Chain...)
 	d := &Decision{ID: f.nextID("D"), Kind: "link", Question: question, Evidence: evidence, Handover: &h}
 	it.Decisions = append(it.Decisions, d)
@@ -1142,6 +1147,10 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		d.Used = true
 	case "link":
 		d.Used = true
+		if it.Kind == "team" { // a card of its own, for work from a server
+			f.setState(it, "done")
+			it.Summary = "You answered: " + said
+		}
 		if cb := f.opt.OnLinkAnswer; cb != nil {
 			copyD := *d
 			about := it.ID

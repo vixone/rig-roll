@@ -91,6 +91,7 @@ type Hub struct {
 	mu        sync.Mutex
 	reg       []Entry
 	links     []Link
+	far       far // links with servers' teams (farlinks.go)
 	factories map[string]*factory.Factory
 	broken    map[string]string
 	templates []Template
@@ -185,6 +186,9 @@ func New(opt Options) (*Hub, error) {
 		return nil, fmt.Errorf("%s is damaged: %w", filepath.Join(opt.Home, "registry.json"), err)
 	}
 	if err := h.loadLinks(); err != nil {
+		return nil, err
+	}
+	if err := h.loadFar(); err != nil {
 		return nil, err
 	}
 	if err := h.loadTemplates(); err != nil {
@@ -719,6 +723,7 @@ func Export(project, dir string) error {
 func (h *Hub) Close() {
 	h.offered.Close()
 	h.StopClones()
+	h.far.done.Wait() // StopClones ended the context passing work runs in
 	h.clones.Wait()
 	h.mu.Lock()
 	fs := make([]*factory.Factory, 0, len(h.factories))

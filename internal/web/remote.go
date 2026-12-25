@@ -404,6 +404,7 @@ func (s *Server) hold(rm *remote) error {
 	rm.mu.Unlock()
 	rm.setUp()
 	s.wakeServers()
+	s.farKick()
 	sc := bufio.NewScanner(resp.Body)
 	for sc.Scan() {
 		quiet.Reset(silence)
@@ -411,6 +412,7 @@ func (s *Server) hold(rm *remote) error {
 			if err := s.fetch(ctx, rm); err != nil {
 				return err
 			}
+			s.farKick()
 		}
 	}
 	return rm.lost(sc.Err())
@@ -531,6 +533,12 @@ func (s *Server) addServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rm.view.Note = s.versionNote(r.Context(), rm)
+	// Nothing of an earlier server of this name goes to this one.
+	if err := s.Hub.DropServer(e.ID, e.Name); err != nil {
+		rm.stop()
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
 	s.remotes.mu.Lock()
 	err = s.connected(e) // another window may have been faster
 	if err == nil {
@@ -571,6 +579,9 @@ func (s *Server) removeServer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.remotes.mu.Unlock()
+	if gone != nil && err == nil {
+		err = s.Hub.DropServer(gone.entry.ID, gone.entry.Name)
+	}
 	switch {
 	case gone == nil:
 		fail(w, http.StatusNotFound, errors.New("No such server is connected."))
