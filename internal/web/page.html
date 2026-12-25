@@ -4844,7 +4844,7 @@ function seatDetail(m) {
   return h('div', { style: 'display: flex; flex-direction: column; gap: 12px; margin: 4px 0 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 13px; line-height: 1.6; color: var(--soft)' },
     h('div', { style: 'overflow-wrap: anywhere' },
       h('div', null, !t ? 'Tools: all of Pi\'s, so it can edit and write files and run commands.'
-        : 'Tools: ' + t.join(', ') + '.' + (t.includes('edit') || t.includes('write') ? '' : ' It cannot edit or write files.')),
+        : 'Tools: ' + t.join(', ') + '.' + (t.includes('edit') || t.includes('write') ? '' : ' It has no edit or write tool.')),
       h('div', null, 'Extras: ' + ((m.extras || []).map((x) => SEAT_EXTRAS[x] || x).join(', ') || 'none'))),
     block('Prompt', text(m.prompt)),
     (m.steps || []).map((s) => block('Stage: ' + s.name, text(s.prompt),

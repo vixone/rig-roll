@@ -4,7 +4,7 @@ A role prompt is sent again with every turn, so each line must change what the m
 
 ## What it holds
 
-Five sections, each filled. Leave "Project facts" and "Rules" empty unless the owner gave them. A team made in the New factory chat holds in "Project facts" what `inspect_project` found: how the project is built and tested.
+Five sections, each filled. Leave "Project facts" and "Rules" empty unless the owner gave them; New factory fills facts from `inspect_project`.
 
 - **Role**: one or two sentences. Who it is, what it answers for and who reads its hand-over.
 - **What it does**: the steps in order, with the judgment this job needs.
@@ -43,11 +43,11 @@ A role needs the tools its job needs. If it must see something happen, it needs 
 
 ## Where this comes from
 
-The prompting guides of the model makers:
+Model makers' prompting guides:
 
 - Anthropic: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices (also prompting-claude-opus-5-6, prompting-claude-sonnet-5-6)
 - OpenAI: https://developers.openai.com/api/docs/guides/prompt-engineering
 - Google: https://ai.google.dev/gemini-api/docs/prompting-strategies
 - xAI (thin): https://docs.grok.com/build/agents-window/learn/customizing-agents
 
-What this team learned, in its decisions log: E-39, E-85, E-138, E-142, E-179.
+From the decisions log: E-39, E-85, E-138, E-142, E-179.

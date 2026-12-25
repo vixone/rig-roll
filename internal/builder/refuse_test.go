@@ -40,6 +40,7 @@ func TestAProposalThatBreaksTheGuideIsRefused(t *testing.T) {
 			p.Members[builder].Extras = []string{"checks"}
 		}, "only run Go"},
 		{"report ends without a review", func(p *Proposal) { p.Result = true; p.Stages = p.Stages[:2] }, "last stage"},
+		{"report team with a second check", func(p *Proposal) { p.Result = true; p.Stages[0].Worker = "reviewer" }, "only the last stage is a check"},
 		{"report team that writes", func(p *Proposal) { p.Result = true }, "role custom or spec"},
 		{"report team with a shell", func(p *Proposal) { p.Result = true; p.Members[reviewer].Extras = []string{"shell"} }, "leave shell out"},
 		{"report team without Always", func(p *Proposal) { p.Result = true }, "- Always:"},

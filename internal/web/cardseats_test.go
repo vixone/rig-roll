@@ -33,7 +33,7 @@ console.log(all(proposalCard({ members: [{ name: 'lead', job: 'leads', lowest: 1
 	for _, want := range []string{
 		"2 false,false\n",
 		"<b>You lead.</b>",
-		"Tools: read, grep. It cannot edit or write files.",
+		"Tools: read, grep. It has no edit or write tool.",
 		"Extras: the guide for writing tasks, a shell for commands",
 		"Tools: all of Pi's, so it can edit and write files and run commands.",
 		"Extras: none",

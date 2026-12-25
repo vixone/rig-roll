@@ -98,8 +98,8 @@ this work needs something else:
 
 When a task changes nothing and ends in something to read (findings, an
 assessment, a recommendation), set `result` to true: the result file is what
-the last stage hands over, that stage is a `review` stage, everyone only reads,
-and the Lead's `done` ends with lines that start `- Always:` and say what every
+the last stage hands over, that stage is the only `review` stage, everyone only
+reads, and the Lead's `done` ends with lines that start `- Always:` and say what every
 result holds. When the owner keeps the product as files (a newsletter issue, a
 translation, cleaned data), leave `result` out.
 

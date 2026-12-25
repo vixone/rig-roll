@@ -207,6 +207,12 @@ func checkTeam(p Proposal) []string {
 		if n := len(p.Stages); n > 0 && roles[p.Stages[n-1].Worker] != "review" {
 			bad = append(bad, "A team that ends in a result gives it what its last stage hands over: make the last stage a check by a member with role review.")
 		}
+		// writeResult takes the first review stage for the checker.
+		for i, s := range p.Stages {
+			if i < len(p.Stages)-1 && roles[s.Worker] == "review" {
+				bad = append(bad, fmt.Sprintf("Stage %q: in a team that ends in a result only the last stage is a check by a member with role review. Give this one to a member with role custom or spec, or leave it out.", s.Name))
+			}
+		}
 		if foreman.Name != "" && !always.MatchString(foreman.Done) {
 			bad = append(bad, fmt.Sprintf("Member %q: end done with a line or more that starts \"- Always:\", what every result holds.", foreman.Name))
 		}
