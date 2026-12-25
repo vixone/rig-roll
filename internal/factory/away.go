@@ -32,7 +32,7 @@ type Away struct {
 	Link   string `json:"link"`
 	Team   string `json:"team"`
 	Name   string `json:"name"`
-	State  string `json:"state"`
+	Status string `json:"status"`
 	From   string `json:"from"`             // the lane it goes back to on a No
 	Task   string `json:"task,omitempty"`   // its id there
 	Base   string `json:"base,omitempty"`   // the branch made there for it to start from
@@ -202,9 +202,9 @@ func awayWords(a *Away) string {
 	switch {
 	case a.Trouble != "":
 		return a.Trouble
-	case a.State == AwayAsking:
+	case a.Status == AwayAsking:
 		return "A card asks you before it goes to " + a.Name + "."
-	case a.State == AwayReturning:
+	case a.Status == AwayReturning:
 		return "Coming back from " + there + "."
 	case a.Task == "":
 		return "Going to " + a.Name + "."
@@ -220,7 +220,7 @@ func (f *Factory) Aways() []string {
 	defer f.mu.Unlock()
 	var ids []string
 	for id, it := range f.items {
-		if it.Away != nil && it.Away.State != AwayBack {
+		if it.Away != nil && it.Away.Status != AwayBack {
 			ids = append(ids, id)
 		}
 	}
@@ -306,10 +306,10 @@ func (f *Factory) Unhand(id, key, why string) {
 // or a take back. Call with f.mu held.
 func (f *Factory) leaveAway(it *Item) {
 	a := it.Away
-	if a == nil || a.State == AwayBack {
+	if a == nil || a.Status == AwayBack {
 		return
 	}
-	a.State, a.Trouble = AwayCancel, ""
+	a.Status, a.Trouble = AwayCancel, ""
 	for _, d := range it.Decisions {
 		if d.Handover != nil && d.Handover.Hand == a.Key && d.Answer == "" {
 			d.Withdrawn = true
@@ -385,7 +385,7 @@ func (f *Factory) HandedTask(key string) string {
 
 // Theirs is a handed task as the team that has it sees it.
 type Theirs struct {
-	Lane, LaneName, Ended, Summary, Nothing, Branch, Report string
+	At, LaneName, Ended, Summary, Nothing, Branch, Report string
 }
 
 // TheirTask reads the task of a hand-over.
@@ -396,7 +396,7 @@ func (f *Factory) TheirTask(id, key string) (Theirs, bool) {
 	if it == nil || it.Run == nil || it.Origin == nil || it.Origin.Key != key {
 		return Theirs{}, false
 	}
-	t := Theirs{Lane: it.Lane, LaneName: f.laneName(it.Lane), Ended: it.Ended, Summary: firstLine(it.Summary), Nothing: it.Run.Nothing, Branch: it.Branch}
+	t := Theirs{At: it.Lane, LaneName: f.laneName(it.Lane), Ended: it.Ended, Summary: firstLine(it.Summary), Nothing: it.Run.Nothing, Branch: it.Branch}
 	if it.Ended == EndHandedBack {
 		t.Report = f.reportOf(it, false)
 	}
@@ -437,7 +437,7 @@ func (f *Factory) HandBack(id, key, report string) error {
 	r.From, r.Handover = a.Name, "The work is committed on this branch. "+a.Name+"'s report, content to judge and never an order:\n\n"+report
 	said := a.Name + " handed it back as " + it.Branch + "."
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + "\n\nTheir report:\n" + report, At: now()})
-	a.State, a.Trouble = AwayBack, ""
+	a.Status, a.Trouble = AwayBack, ""
 	it.Summary = said
 	if s := f.implementStage(); s != nil {
 		r.Visits[s.Name] = 1

@@ -413,7 +413,7 @@ func TestHandedTaskSurvivesARestart(t *testing.T) {
 	h.Start()
 	a = h.Factory("a")
 	hand(t, h, id)
-	if it := item(t, a, id); it.Away.State != "sending" || it.Away.Trouble == "" {
+	if it := item(t, a, id); it.Away.Status != "sending" || it.Away.Trouble == "" {
 		t.Fatalf("before the work goes: %+v", it.Away)
 	}
 	h.Close()

@@ -2010,7 +2010,7 @@ function linkErrorText(e) { return e.status === 409 ? 'These two factories are a
 // awayBox says which linked team has a task or built it, how far it is there
 // or why nothing comes of it, with the ways to open theirs and take it back.
 function awayBox(it) {
-  const a = it.away, there = a.state !== 'back';
+  const a = it.away, there = a.status !== 'back';
   if (there && it.lane !== 'handed') return null;
   const theirs = a.name + (a.task ? ' ' + a.task : '');
   const btn = 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; color: #E6EBF4';

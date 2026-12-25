@@ -97,9 +97,9 @@ func (h *Hub) Hand(fromID, team string, ids []string, title, goal string) (strin
 		}
 	}
 	newAway := func() factory.Away {
-		a := factory.Away{Key: randomHex(8), Link: link.ID, Team: link.To, Name: name, State: factory.AwaySending}
+		a := factory.Away{Key: randomHex(8), Link: link.ID, Team: link.To, Name: name, Status: factory.AwaySending}
 		if link.Ask {
-			a.State = factory.AwayAsking
+			a.Status = factory.AwayAsking
 		}
 		return a
 	}
@@ -111,7 +111,7 @@ func (h *Hub) Hand(fromID, team string, ids []string, title, goal string) (strin
 	} else {
 		for _, id := range ids {
 			// A task tried again: what the other team had of it stops first.
-			if old, ok := from.AwayOf(id); ok && old.State != factory.AwayBack && !h.stopTheirs(from, id, old) {
+			if old, ok := from.AwayOf(id); ok && old.Status != factory.AwayBack && !h.stopTheirs(from, id, old) {
 				return "", fmt.Errorf("%s could not be stopped at %s yet. Try again in a moment.", id, old.Name)
 			}
 			if err := from.Hand(id, newAway()); err != nil {
@@ -126,7 +126,7 @@ func (h *Hub) Hand(fromID, team string, ids []string, title, goal string) (strin
 		switch {
 		case !ok:
 			said = append(said, id+" was not handed over.")
-		case a.State == factory.AwayAsking:
+		case a.Status == factory.AwayAsking:
 			said = append(said, "A card asks the owner before "+id+" goes to "+name+".")
 		case a.Trouble != "":
 			said = append(said, id+" is not with "+name+" yet: "+a.Trouble)
@@ -193,7 +193,7 @@ func (h *Hub) handStep(from *factory.Factory, id string) {
 	trouble := func(why string) {
 		from.SetAway(id, a.Key, func(x *factory.Away) { x.Trouble = why })
 	}
-	switch a.State {
+	switch a.Status {
 	case factory.AwayAsking:
 		h.handAsk(from, id, a, trouble)
 	case factory.AwaySending:
@@ -232,7 +232,7 @@ func (h *Hub) handAsk(from *factory.Factory, id string, a factory.Away, trouble 
 	case "":
 	case "yes", "other":
 		from.SetAway(id, a.Key, func(x *factory.Away) {
-			x.State = factory.AwaySending
+			x.Status = factory.AwaySending
 			if answer == "other" {
 				x.Note = text
 			}
@@ -253,7 +253,7 @@ Your branch starts from their newest work. When you are done your branch goes ba
 // handSend gives the other team the branch to start from and the task.
 func (h *Hub) handSend(from *factory.Factory, id string, a factory.Away, trouble func(string)) {
 	there := func(task string) {
-		from.SetAway(id, a.Key, func(x *factory.Away) { x.State, x.Task, x.Trouble, x.Told = factory.AwayThere, task, "", "" })
+		from.SetAway(id, a.Key, func(x *factory.Away) { x.Status, x.Task, x.Trouble, x.Told = factory.AwayThere, task, "", "" })
 	}
 	to, why := h.running(a.Team)
 	if to != nil {
@@ -347,13 +347,13 @@ func (h *Hub) handWatch(from *factory.Factory, id string, a factory.Away, troubl
 		case err != nil:
 			trouble("Could not read the work of " + theirs + ": " + err.Error())
 		default:
-			from.SetAway(id, a.Key, func(x *factory.Away) { x.State, x.Trouble, x.Told = factory.AwayReturning, "", "" })
+			from.SetAway(id, a.Key, func(x *factory.Away) { x.Status, x.Trouble, x.Told = factory.AwayReturning, "", "" })
 		}
 	case t.Ended == factory.EndNothingBuilt:
 		trouble(theirs + " had nothing to do. " + t.Summary)
-	case t.Lane == factory.LaneStopped:
+	case t.At == factory.LaneStopped:
 		trouble(theirs + " was stopped. " + t.Summary)
-	case t.Lane == factory.LaneDone:
+	case t.At == factory.LaneDone:
 		trouble(theirs + " was closed. " + t.Summary)
 	case to.Held():
 		trouble(theirs + " is held. " + factory.HeldSaid(a.Team))
@@ -418,9 +418,9 @@ func (h *Hub) stopTheirs(from *factory.Factory, id string, a factory.Away) bool 
 		task = to.HandedTask(a.Key)
 	}
 	keepBase := false
-	if t, ok := to.TheirTask(task, a.Key); ok && t.Lane != factory.LaneDone {
+	if t, ok := to.TheirTask(task, a.Key); ok && t.At != factory.LaneDone {
 		keepBase = true // their task still stands on it
-		if t.Lane != factory.LaneStopped {
+		if t.At != factory.LaneStopped {
 			name := h.nameOf(from.ID, from.Name)
 			if err := to.SetItemStateBy(task, "done", name, "it took "+id+" back"); err != nil {
 				return false
