@@ -1483,13 +1483,14 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		info.Session = s.ID
 	}
 	activity, ended := "", false
-	for i, m := range r.copies {
+	holder := f.chatMember(r.Name)
+	for _, m := range r.copies {
 		c := f.copyInfo(m)
 		info.Copies = append(info.Copies, c)
 		m.mu.Lock()
-		if i == 0 || c.Status == "working" && info.Status != "working" {
-			// The page's context meter and thinking levels: the first copy,
-			// or the one at work.
+		if info.Status != "working" && (m == holder || c.Status == "working") {
+			// The page's context meter and thinking levels: the copy on the
+			// member's chat (else the first), or the one at work.
 			info.Context = m.ctx
 			info.ThinkingLevels = append([]string{}, m.levels...)
 		}
