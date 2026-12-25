@@ -258,9 +258,17 @@ You can talk to a team's Lead and answer its cards from your phone, through a Te
 
 What you write to the bot reaches the Lead of the team you chose, and only the Lead's answer comes back. Send `/team` to see your teams and `/team 2` to switch. Only your paired phone is answered. Text only, for now.
 
+The bot's menu lists its commands, which rig-roll answers itself, without a turn of any member:
+
+- `/status`: one line for each team, then the chosen one in full: what runs and in which stage, what waits in line, the cards that wait on you and today's spend.
+- `/task Fix the typo on the start page`: a new task for the chosen team, in line like one from the page. The answer gives its number.
+- `/team` and `/help`.
+
+When a task you added with `/task` ends, its short report comes to your phone. In the Phone window you can have the reports of all tasks, or of none. A schedule (Settings > Schedules) has a switch *Send me the result*: the whole result of each task it opens comes to your phone, in several messages when it is long, and it tells you when a run failed or waits for you.
+
 Cards that wait on you, from any team, come to your phone too, with *Yes* and *No* buttons; reply to a card to answer in your own words. In auto mode a card comes only once the Lead passes it on to you. An answer does what it does on the page, and a card settled elsewhere says so and loses its buttons. To stop them, clear *Send cards that wait on you* in the Phone window.
 
-The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other. Give each rig-roll a bot of its own: two on one bot get in each other's way.
+The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other, so also your tasks, the reports and the results. Give each rig-roll a bot of its own: two on one bot get in each other's way.
 
 ## Models
 
