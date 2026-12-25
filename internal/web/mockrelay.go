@@ -31,6 +31,8 @@ import (
 // of the server's rig-roll.
 const mockHeader = "X-Rigroll-Mock"
 
+var listenMock = factory.ListenMock // tests replace it
+
 // mockFar is the server's side: one request for a team's mock.
 func (s *Server) mockFar(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "sandbox")
@@ -128,8 +130,32 @@ func (s *Server) showMocks(rm *remote, teams []json.RawMessage) bool {
 	return changed
 }
 
+// retryMocks tries again for a mock that found no place here: a mock that
+// stops here frees one, and its server says nothing then.
+func (s *Server) retryMocks(ctx context.Context, rm *remote) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(orElse(s.RemoteRetry, 5*time.Second)):
+		}
+		rm.fetching.Lock() // as fetch does, so an old list of teams never wins
+		rm.mu.Lock()
+		waits := false
+		for _, m := range rm.mocks {
+			waits = waits || m.port == 0
+		}
+		teams := rm.view.Factories
+		rm.mu.Unlock()
+		if waits && s.showMocks(rm, teams) {
+			s.wakeServers()
+		}
+		rm.fetching.Unlock()
+	}
+}
+
 func (s *Server) openMock(rm *remote, team string, m *farMock) error {
-	site, helper, err := factory.ListenMock(s.Container)
+	site, helper, err := listenMock(s.Container)
 	if err != nil {
 		return err
 	}

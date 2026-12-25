@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -99,6 +100,9 @@ func (f *Factory) ServeMock(w http.ResponseWriter, r *http.Request, part, path s
 func ListenMock(container bool) (site, helper net.Listener, err error) {
 	if container {
 		site, helper, _, err = mockPlace()
+		if errors.As(err, new(placesTaken)) { // this reader is the owner, not a Lead
+			err = errors.New("other mocks use every place it has for them. Ask a Lead to stop one; then this link works by itself.")
+		}
 		return site, helper, err
 	}
 	if site, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {

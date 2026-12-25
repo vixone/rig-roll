@@ -2,10 +2,13 @@ package web
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -13,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -107,6 +111,20 @@ echo ok
 	}
 	t.Cleanup(func() { factory.OpenInBrowser = old })
 
+	server = start(t)
+	key = keyed(t, server)
+	laptop = start(t)
+	laptop.srv.KeyDir, laptop.srv.RemoteRetry = t.TempDir(), 50*time.Millisecond
+	tun = tunnelTo(t, server.ts.URL)
+	t.Cleanup(func() { hangUp(laptop.srv) })
+	laptop.create("Team")
+	addTeam(t, server, "Team", designSpec(t))
+	return laptop, server, tun, key, h
+}
+
+// designSpec is the starter team with design for its Lead.
+func designSpec(t *testing.T) string {
+	t.Helper()
 	spec := t.TempDir()
 	if err := os.CopyFS(spec, os.DirFS("../../templates/starter")); err != nil {
 		t.Fatal(err)
@@ -117,21 +135,17 @@ echo ok
 		t.Fatal(err)
 	}
 	os.WriteFile(lead, bytes.Replace(b, []byte("extras: ["), []byte("extras: [design, "), 1), 0o644)
+	return spec
+}
 
-	server = start(t)
-	key = keyed(t, server)
-	laptop = start(t)
-	laptop.srv.KeyDir, laptop.srv.RemoteRetry = t.TempDir(), 50*time.Millisecond
-	tun = tunnelTo(t, server.ts.URL)
-	t.Cleanup(func() { hangUp(laptop.srv) })
-	laptop.create("Team")
-	body := `{"name":"Team","project":` + strconv.Quote(server.project()) + `,"specDir":` + strconv.Quote(spec) + `}`
+func addTeam(t *testing.T, e *env, name, spec string) {
+	t.Helper()
+	body := `{"name":` + strconv.Quote(name) + `,"project":` + strconv.Quote(e.project()) + `,"specDir":` + strconv.Quote(spec) + `}`
 	w := httptest.NewRecorder()
-	server.srv.mux.ServeHTTP(w, httptest.NewRequest("POST", "/api/factories", strings.NewReader(body)))
+	e.srv.mux.ServeHTTP(w, httptest.NewRequest("POST", "/api/factories", strings.NewReader(body)))
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body)
 	}
-	return laptop, server, tun, key, h
 }
 
 func design(t *testing.T, server *env, action, file, text string) string {
@@ -211,8 +225,10 @@ func say(t *testing.T, site, token, origin, body string) (int, string) {
 	return code, said
 }
 
-func heard(e *env, text string) bool {
-	for _, ev := range e.hub.Factory("team").Since(0) {
+func heard(e *env, text string) bool { return heardBy(e.hub.Factory("team"), text) }
+
+func heardBy(f *factory.Factory, text string) bool {
+	for _, ev := range f.Since(0) {
 		if ev.Kind == "you" && ev.Text == text {
 			return true
 		}
@@ -452,7 +468,7 @@ func TestAServersMockSaysWhenTheConnectionIsLost(t *testing.T) {
 func TestThePageLinksAServersMockToThisComputer(t *testing.T) {
 	src := pageScript(t)
 	js := `
-const h = (tag, a, ...kids) => tag === 'a' ? '<' + a.href + '>' + kids.flat(9).join('') : kids.flat(9).join('');
+const h = (tag, a, ...kids) => tag === 'a' ? '<' + a.href + '>' + kids.flat(9).join('') : tag === 'code' ? '{' + kids.flat(9).join('') + '}' : kids.flat(9).join('');
 const S = { view: 'factory', fid: 'lab~team', hub: { servers: [{ id: 'lab', name: 'Lab', mocks: { team: { port: 5001, far: 4000 } } }], factories: [{ id: 'lab~team', server: {}, mockRelay: true }] } };
 ` + fn(t, src, "farLocal") + fn(t, src, "hubFactory") + fn(t, src, "linkAt") + fn(t, src, "mockLink") + fn(t, src, "linkOf") + fn(t, src, "mdInline") + `
 const at = 'http:/' + '/127.0.0.1:4000/a.html';
@@ -463,6 +479,7 @@ console.log(say('` + "`" + `127.0.0.1:4000/a.html` + "`" + ` localhost:4000 127.
 S.hub.servers[0].mocks = {}; S.hub.factories[0].mockRelay = false;
 console.log(say('127.0.0.1:4000/a.html and 127.0.0.1:3000/api'));
 console.log(say('[the mock](' + at + ')'));
+console.log(say('` + "`" + `127.0.0.1:4000/a.html` + "`" + ` ` + "`" + `npm test` + "`" + `'));
 S.fid = 'team'; console.log(say(at));
 `
 	here := "http://127.0.0.1:5001"
@@ -470,12 +487,95 @@ S.fid = 'team'; console.log(say(at));
 	want := strings.Join([]string{
 		"See <" + here + "/a.html>" + here + "/a.html.",
 		"<" + here + "/a.html>the mock <" + here + "/a.html>" + here + "/a.html",
-		"<" + here + "/a.html>" + here + "/a.html <" + here + ">" + here + " 127.0.0.1:40001/a.html",
+		"{<" + here + "/a.html>" + here + "/a.html} <" + here + ">" + here + " 127.0.0.1:40001/a.html",
 		"127.0.0.1:4000/a.html " + old + " and 127.0.0.1:3000/api",
 		"the mock (http://127.0.0.1:4000/a.html) " + old,
+		"{127.0.0.1:4000/a.html} " + old + " {npm test}", // the words stay out of the code box
 		"<http://127.0.0.1:4000/a.html>http://127.0.0.1:4000/a.html",
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Where this computer had no place for the mock, it tries again by itself:
+// a mock that stops here frees a place, and the server says nothing then.
+func TestAServersMockOpensWhenAPlaceFrees(t *testing.T) {
+	var full atomic.Bool
+	full.Store(true)
+	old := listenMock
+	t.Cleanup(func() { listenMock = old }) // after the followers have stopped
+	listenMock = func(container bool) (site, helper net.Listener, err error) {
+		if full.Load() {
+			return nil, nil, errors.New("no place")
+		}
+		return old(container)
+	}
+	laptop, server, tun, key, h := designPair(t)
+	if code, msg := laptop.connect("Lab", tun.ts.URL, key); code != 200 {
+		t.Fatal(code, msg)
+	}
+	showMock(t, server, h)
+	waitFor(t, func() bool {
+		v, _ := laptop.hubView(key)
+		return len(v.Servers) == 1 && v.Servers[0].Mocks["team"].Error == "This computer cannot open the mock: no place"
+	})
+	time.Sleep(time.Second) // what the server had to say about it has arrived
+	full.Store(false)
+	open(t, mockHere(t, laptop, key))
+}
+
+// A server behind https, while a local team shows a mock too.
+func TestAServersMockOpensOverHttpsBesideALocalOne(t *testing.T) {
+	old := farClient.Transport
+	t.Cleanup(func() { farClient.Transport = old }) // after the followers have stopped
+	laptop, server, _, key, h := designPair(t)
+	to, _ := url.Parse(server.ts.URL)
+	ts := httptest.NewUnstartedServer(httputil.NewSingleHostReverseProxy(to))
+	ts.EnableHTTP2 = true // as an https front does
+	ts.StartTLS()
+	t.Cleanup(func() { hangUp(laptop.srv); ts.CloseClientConnections(); ts.Close() })
+	farClient.Transport = ts.Client().Transport
+	if code, msg := laptop.connect("Lab", ts.URL, key); code != 200 {
+		t.Fatal(code, msg)
+	}
+	laptop.waitServer("ok")
+
+	addTeam(t, laptop, "Here", designSpec(t))
+	here := laptop.hub.Factory("here")
+	var said string
+	for _, a := range []string{"write", "start"} {
+		var err error
+		if said, err = here.Design("lead", a, "index.html", strings.Replace(farPage, "HELPER", h.port, 1), nil); err != nil {
+			t.Fatal(a, err)
+		}
+	}
+	local := regexp.MustCompile(`http://127\.0\.0\.1:\d+/index\.html`).FindString(said)
+
+	showMock(t, server, h)
+	site, helper, token := open(t, mockHere(t, laptop, key))
+	if local == "" || strings.HasPrefix(local, site+"/") {
+		t.Fatal(said, site)
+	}
+	if code, _, _ := ask(t, "GET", helper+"/live.js", "", nil); code != 200 {
+		t.Fatal(code)
+	}
+	if code, said := say(t, site, token, site, `{"page":"index.html","pick":"A"}`); code != 200 {
+		t.Fatal(code, said)
+	}
+	if msg := "Picked A on index.html"; !heard(server, msg) || heard(laptop, msg) {
+		t.Fatal(heard(server, msg), laptop.hub.Factory("here").Since(0))
+	}
+	code, page, _ := ask(t, "GET", local, "", map[string]string{"Accept": "text/html"})
+	k := sayToken.FindStringSubmatch(page)
+	if code != 200 || k == nil || strings.Contains(page, "/__rigroll/link") {
+		t.Fatal(code, page)
+	}
+	localSite := strings.TrimSuffix(local, "/index.html")
+	if code, said := say(t, localSite, k[1], localSite, `{"page":"index.html","text":"greener"}`); code != 200 {
+		t.Fatal(code, said)
+	}
+	if msg := "On the mock index.html: greener"; !heardBy(here, msg) || heard(laptop, msg) || heard(server, msg) {
+		t.Fatal("the local mock's words went elsewhere")
 	}
 }

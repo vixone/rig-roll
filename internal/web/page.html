@@ -365,7 +365,8 @@ function mdInline(s) {
     if (c === '`' && (m = /^(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/.exec(s.slice(i)))) {
       // an address that is the whole span becomes a link in code style
       const t = m[2].trim(), k = linkAt(t, 0);
-      flush(); out.push(h('code', null, k && k[0] === t ? linkOf(t) : t)); i += m[0].length; continue;
+      const x = k && k[0] === t ? linkOf(t) : t, note = typeof x === 'string' && x.startsWith(t) ? x.slice(t.length) : ''; // what linkOf has to say goes after the box
+      flush(); out.push(h('code', null, note ? t : x)); if (note) out.push(note); i += m[0].length; continue;
     }
     if (c === '[' && (m = /^\[([^\]\n]+)\]\(\s*([^\s)]+)\s*\)/.exec(s.slice(i)))) {
       const mock = mockLink(m[2]);

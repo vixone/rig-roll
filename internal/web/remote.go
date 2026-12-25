@@ -409,6 +409,7 @@ func (s *Server) hold(rm *remote) error {
 	rm.mu.Unlock()
 	rm.setUp()
 	s.wakeServers()
+	go s.retryMocks(ctx, rm)
 	sc := bufio.NewScanner(resp.Body)
 	for sc.Scan() {
 		quiet.Reset(silence)

@@ -1325,7 +1325,8 @@ under an open task.
   summary carries `mock` (the site's port, the page, a count of showings; never
   the token) and `mockRelay`. The laptop opens two ports of its own for it, the
   mock site and impeccable's helper, on `127.0.0.1` (in Docker: a free place of
-  the published mock ports), so the mock is never at the page's address and
+  the published mock ports; with none free the link says so, and the laptop
+  tries again until one is), so the mock is never at the page's address and
   cannot act as the page. Each refuses another `Host` or `Origin`, then passes
   the request on to the server's `/api/f/{id}/mock/...` with the key, which the
   browser never gets. The server reaches that team's mock site and helper,

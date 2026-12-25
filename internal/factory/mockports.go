@@ -107,7 +107,14 @@ func mockPlace() (ln, out net.Listener, helper int, err error) {
 		}
 		return ln, out, helper, nil
 	}
-	return nil, nil, 0, fmt.Errorf("All %d places for a mock are taken (ports %d-%d). Stop another mock with design stop, then try again.", places, first, first+2*places-1)
+	return nil, nil, 0, placesTaken{first, places}
+}
+
+// placesTaken is mockPlace with no place left; its words are the Lead's.
+type placesTaken struct{ first, places int }
+
+func (p placesTaken) Error() string {
+	return fmt.Sprintf("All %d places for a mock are taken (ports %d-%d). Stop another mock with design stop, then try again.", p.places, p.first, p.first+2*p.places-1)
 }
 
 // placeListener is the mock site's listener in Docker; the helper's proxy

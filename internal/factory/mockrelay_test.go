@@ -35,7 +35,8 @@ func TestAServersMockAndALocalOneShareDockersPlaces(t *testing.T) {
 	if err != nil || port(site) != first+2 || port(helper) != first+3 {
 		t.Fatal(err, port(site), port(helper))
 	}
-	if _, _, err := ListenMock(true); err == nil || !strings.Contains(err.Error(), "are taken") {
+	// The owner reads this one: no tool's command in it.
+	if _, _, err := ListenMock(true); err == nil || !strings.Contains(err.Error(), "by itself") || strings.Contains(err.Error(), "design stop") {
 		t.Fatal(err)
 	}
 
