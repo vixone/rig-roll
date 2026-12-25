@@ -94,6 +94,7 @@ Press *New factory* and describe the work. A builder agent proposes a team, or y
 - *Starter team*: Lead, Analyst, Builder, Reviewer. You approve the plan before anything is built.
 - *Debug and fix*: Lead, Investigator, Fixer.
 - *Solo*: one agent with all the tools.
+- *Research*: finds something out on the web and reports it, such as the three best offers for a thing you want to buy. It needs no code and no git; an empty folder is enough. It needs web search, which the window offers to install.
 - *rig-roll's own team*: the team that develops rig-roll.
 
 **From a git address.** Instead of a project folder you can give an `https://…`, `ssh://…` or `git@host:owner/repository` address and, if you want, a branch: switch *New factory* to *Git address*, or run `rig-roll new --git ADDR --branch NAME`. rig-roll clones the repository into its projects folder (`~/rig-roll-projects`, in Docker `/projects`), into a folder named after the repository, and makes the team on that clone. It never clones over a folder that is there already, and a clone that fails leaves nothing behind. The team's work stays in the clone: rig-roll does not send it back to the address yet.
@@ -133,6 +134,10 @@ The merge card shows the files the branch changed, with their diffs, and the res
 A team can open a task by itself: every day at a time, on weekdays, every few hours, all the time (a set pause after the last task ended) or as a cron line. Add one in *Settings > Schedules*, or ask the Lead: "do this every morning". *All the time* needs a daily spend limit. A schedule starts no second task while one of its own is open, and after three failed runs in a row it switches itself off and a card says why.
 
 rig-roll must be running (`rig-roll up`, or on a server). A time it missed because it was off or the computer slept runs once when it is back.
+
+### Research
+
+A Research team answers a question from the web. Tell *New factory* what you want in a sentence ("every morning, the three best offers for a cordless vacuum cleaner"): the builder asks what is missing, such as country and budget, and proposes the team with its schedule. Each task ends in a result you read on the task and find as a file in the `results` folder of the team's folder: a short answer first, then each finding with its link, what the page says and the day it was seen, what could not be confirmed, and what changed since the run before. A second member checks the figures against the pages. There is no merge and no check of code, and the team never buys, orders, signs up or fills in a form.
 
 ### What the Lead can do
 
