@@ -17,7 +17,7 @@ func navKeysJS(t *testing.T) string {
 		t.Fatal("the page lacks the keys")
 	}
 	js := treeJS + viewsJS(t, src)
-	for _, name := range []string{"keyRows", "viewKeys", "navKey", "openNextWaiting", "teamStep", "swKey", "swPick",
+	for _, name := range []string{"isMac", "keyRows", "viewKeys", "navKey", "openNextWaiting", "teamStep", "swKey", "swPick",
 		"homeAll", "hubFactory", "hubLead", "serverOf", "teamSwitched", "enter", "openFactory", "openItem", "showColumns",
 		"pickMember", "loadFactory", "members", "lead", "anTeam"} {
 		js += fn(t, src, name)
