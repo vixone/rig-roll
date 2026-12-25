@@ -312,7 +312,9 @@ The server's teams show under *Remote server* with its name. *Disconnect* takes 
 
 **When a key is needed.** Not through a tunnel like the one above. A server started with `--allow-host` or a wider `--listen` (below) asks for its key: give its `https://` address, or the tunnel's, and the key. Plain http to another computer is refused, because the key would be readable on the way. The key is kept in `~/.rig-roll/servers.json` on your computer, readable by you only, and never reaches the browser.
 
-**What you cannot do from your computer:** make a team on the server (use its command line or its own page), see its design mock pages, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams. If your own rig-roll runs in Docker, it cannot use a tunnel opened on your computer; give it an `https://` address.
+**Mock pages** of a server's team open on your computer, with the *Tell the Lead* bar, picking and impeccable's live mode. rig-roll opens a tab (in Docker it cannot; use the link), and the Lead's link in the chat shows the address on your computer. It goes through the connection you already have, so the server needs no further open port. If the connection drops, the mock page says so. Both computers need a rig-roll that has this; with an older one on the server, the chat says to update it.
+
+**What you cannot do from your computer:** make a team on the server (use its command line or its own page), link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams. If your own rig-roll runs in Docker, it cannot use a tunnel opened on your computer; give it an `https://` address.
 
 ### On a server that others reach
 

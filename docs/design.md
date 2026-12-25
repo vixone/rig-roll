@@ -1317,6 +1317,24 @@ under an open task.
   address alone and is in no answer and no log. The call carries the server's
   own address as `Host` and `Origin`: behind a tunnel on another port,
   rig-roll learns it from the server's `403` "This server only answers at …".
+- **A server's mocks** (T-218) open on the laptop. While a team shows one, its
+  summary carries `mock` (the site's port, the page, a count of showings; never
+  the token) and `mockRelay`. The laptop opens two ports of its own for it, the
+  mock site and impeccable's helper, on `127.0.0.1` (in Docker: a free place of
+  the published mock ports), so the mock is never at the page's address and
+  cannot act as the page. Each refuses another `Host` or `Origin`, then passes
+  the request on to the server's `/api/f/{id}/mock/...` with the key, which the
+  browser never gets. The server reaches that team's mock site and helper,
+  nothing else, and opens no further port. That route needs the header
+  `X-Rigroll-Mock`, which a browser opening an address does not send, and
+  answers under `Content-Security-Policy: sandbox`: a mock's page never runs at
+  the server rig-roll's address.
+- On the way the laptop writes its own helper port into the mock's pages and
+  `live.js`, and adds a line that says when the connection is lost or the mock
+  has closed. The ports stay open while the server is away, and close when the
+  mock stops or the server is disconnected. A new showing opens a tab, as for a
+  local team. The Lead's reply keeps the server's address; the laptop's page
+  shows and links its own in its place.
 
 ### 6.2 Routes
 
@@ -1364,11 +1382,13 @@ id is `server~id` (a slug holds no `~`):
 |---|---|
 | `POST /api/servers` | `{name, url, key}`: connect a server, after one check that it answers and takes the key |
 | `DELETE /api/servers/{server}` | Forget it here; nothing on the server changes |
-| `/api/s/{server}/...` | Passed on to the server's `/api/...`: only `f/{id}...`, `models` and `offered/...`, with the body, query, `Content-Type`, `Last-Event-ID` and the key |
+| `/api/s/{server}/...` | Passed on to the server's `/api/...`: only `f/{id}...` (not `f/{id}/mock`), `models` and `offered/...`, with the body, query, `Content-Type`, `Last-Event-ID` and the key |
+| `/api/f/{id}/mock/{site\|live}/...` | On the server, for a laptop's rig-roll only (6.1): the team's mock site, or impeccable's helper |
 
 `GET /api/hub` lists them apart from the local `factories`, as `servers`:
 `{id, name, address, state, since, error, note, factories, waiting, links}`,
-with what each server last said. rig-roll holds each server's `/api/events`
+with what each server last said, and `mocks`: per team, the port its mock has
+here, the server's port it stands for, and why it could not be opened. rig-roll holds each server's `/api/events`
 and reads its `/api/hub` at each change; 45 s of silence means unreachable.
 It tries again every 5 s, or every 60 s when the key is refused. `note` names
 the side to update when the two builds differ. While a server is away, calls

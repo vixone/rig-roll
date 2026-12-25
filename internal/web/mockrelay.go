@@ -194,7 +194,7 @@ func (s *Server) passMock(rm *remote, team, part string, port, helperPort int) h
 			case part == "site" && get && strings.Contains(r.Header.Get("Accept"), "text/html"):
 				h.Set("Content-Type", "text/html; charset=utf-8")
 				w.WriteHeader(http.StatusBadGateway)
-				w.Write(factory.BeforeBodyEnd([]byte("<!doctype html><meta charset=\"utf-8\"><title>Mock</title><body style=\"font:16px/1.5 system-ui,sans-serif;padding:24px\"><p>"+html.EscapeString(lost)+"</p></body>"), linkScript(true)))
+				w.Write(factory.BeforeBodyEnd([]byte("<!doctype html><meta charset=\"utf-8\"><title>Mock</title><body style=\"font:16px/1.5 system-ui,sans-serif;padding:24px\"><p id=\"rigroll-gone\">"+html.EscapeString(lost)+"</p></body>"), linkScript(true)))
 			default:
 				http.Error(w, lost, http.StatusBadGateway)
 			}
@@ -311,7 +311,11 @@ const linkTemplate = `<div id="impeccable-live-skips-rigroll-link"><div id="rigr
 <script>
 (function () {
   var el = document.getElementById("rigroll-link"), lost = false, again = RELOAD, hide = 0;
-  function say(t) { el.textContent = t; el.style.display = t ? "block" : "none"; }
+  function say(t) {
+    var p = t && document.getElementById("rigroll-gone"); // the page's words, now in the line
+    if (p) p.remove();
+    el.textContent = t; el.style.display = t ? "block" : "none";
+  }
   function down(t) { lost = true; clearTimeout(hide); say(t); }
   function look() {
     fetch("/__rigroll/link", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (s) {
