@@ -972,6 +972,7 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: said, At: now()})
 	it.Summary = d.Question
 	if runKinds[d.Kind] {
+		d.Gen = 0 // the hand-on is the card's own move
 		f.seatCard(it)
 	}
 	f.saveItem(it)
