@@ -191,13 +191,13 @@ func TestTheWatchdogsRepairOnAClashSaysSo(t *testing.T) {
 // A task with no tries left to fix a clash still gets a clean merge of the
 // base; a clash is undone, the check runs, and the task says what it lacks.
 func TestARecheckWithNoFixRoundsLeft(t *testing.T) {
-	recheck := func(t *testing.T, text string) (f *Factory, dir, base string) {
+	recheck := func(t *testing.T, text string, start func(*Factory, string) (bool, error)) (f *Factory, dir, base string) {
 		f, dir, _, _ = cardOnList(t)
 		f.mu.Lock()
 		f.items["T-1"].Run.Fixes = ConflictRounds
 		f.mu.Unlock()
 		base = moveBase(t, dir, "list.txt", text)
-		if back, err := f.Recheck("T-1"); err != nil || back {
+		if back, err := start(f, "T-1"); err != nil || back {
 			t.Fatalf("back %v, %v", back, err)
 		}
 		waitFor(t, "the new result", func() bool {
@@ -208,11 +208,13 @@ func TestARecheckWithNoFixRoundsLeft(t *testing.T) {
 		return
 	}
 	t.Run("clean", func(t *testing.T) {
-		f, dir, base := recheck(t, listClean)
+		f, dir, base := recheck(t, listClean, (*Factory).Recheck)
 		holdsBase(t, dir, pending(item(t, f, "T-1")), base)
 	})
 	t.Run("clash", func(t *testing.T) {
-		f, dir, base := recheck(t, listClash)
+		// An asked-for recheck sends the clash back (recheck_asked_test.go
+		// in web), so this one starts as the watchdog does.
+		f, dir, base := recheck(t, listClash, mergeRepair)
 		it := item(t, f, "T-1")
 		d := pending(it)
 		if d.Kind != "merge" || it.Run.Conflict != nil || worktree.Contains(dir, d.Check.Commit, base) {

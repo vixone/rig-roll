@@ -637,12 +637,17 @@ func (m *Member) onEvent(e pirun.Event) {
 	case "tool_execution_end":
 		var t struct {
 			ID     string `json:"toolCallId"`
+			Name   string `json:"toolName"`
 			Result struct {
-				Content []struct{ Type, Text string }
+				Content           []struct{ Type, Text string }
+				StructuredContent struct{ URLs []fetchedPage }
 			} `json:"result"`
 			IsError bool `json:"isError"`
 		}
 		e.Decode(&t)
+		if t.Name == "fetch_content" {
+			f.noteRefused(m, t.Result.StructuredContent.URLs)
+		}
 		var out []string
 		for _, c := range t.Result.Content {
 			if c.Type == "text" {

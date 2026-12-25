@@ -76,6 +76,10 @@ func (h *Hub) onLinkAnswer(from *factory.Factory, item string, d factory.Decisio
 		h.farAnswer(d)
 		return
 	}
+	if d.Handover.Hand != "" { // handed.go reads the answer from the card
+		h.kickHanded()
+		return
+	}
 	switch d.Answer {
 	case "yes":
 		h.deliver(from, item, *d.Handover, "")

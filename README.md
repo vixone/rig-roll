@@ -101,7 +101,7 @@ Keys take you around. None of them answers a card.
 
 ### Running it
 
-On a Mac, rig-roll keeps the computer awake while a member works or a check or merge runs (it runs `caffeinate`), and lets it sleep again when every team is idle. The screen can still go dark. On Linux and in Docker it does nothing about sleep, so there you keep the computer awake yourself.
+On a Mac, rig-roll keeps the computer awake while a member works or a check or merge runs (it runs `caffeinate`), and lets it sleep again when every team is idle, unless you turned on the switch for your phone ([Your phone](#your-phone)). The screen can still go dark. On Linux and in Docker it does nothing about sleep, so there you keep the computer awake yourself.
 
     rig-roll stop    # stop the server and every team
     rig-roll list    # factories and what they are doing
@@ -172,6 +172,7 @@ The merge card shows the files the branch changed, with their diffs, and the res
 - **Plan limits.** Signed in with a Claude or ChatGPT subscription, point at today's spend at the top of the page (or reach it with the keyboard) to see how much of each limit is used and when it starts over. From 80% it says so without pointing. The Lead reads the same figures. The dollars are list prices, not a bill. rig-roll takes the figures from your members' model answers; for what they do not give it asks `api.anthropic.com/api/oauth/usage` or `chatgpt.com/backend-api/wham/usage`, at most once in five minutes. Neither address is documented for other programs, so they may change or stop; the figures then read as not known. It reads Pi's sign-in token for this and never renews or keeps it.
 - **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
 - **Links.** On All factories, drag from the dot on one factory's card to the dot on another's, or click one dot and then the other, and say what should happen between the two. Each finished task of the first factory then goes to the other's Lead, or into its Backlog, with your words. A link asks you before each handover until you set it to *Automatic*.
+- **Handing work to a team.** Pick *What the Lead hands over* when you link two teams whose folders are clones of one repository. Such a link passes nothing by itself: say "pass T-5 and T-8 to the crew" or "give this goal to the crew", and the Lead hands them over. The task stays on your Board and says how far it is over there. When the other team is done, its work comes back to your team, which reviews, checks and asks you to merge it. You can take a task back at any time.
 
 ### Schedules
 
@@ -313,19 +314,36 @@ To sign in to Telegram Web, once: on your phone open Telegram, *Settings*, *Devi
 
 Pairing counts for your Telegram account, so you can pair on your computer and it then works on your phone.
 
-What you write to the bot reaches the Lead of the team you chose, and only the Lead's answer comes back. Send `/team` to see your teams and `/team 2` to switch. Only your paired phone is answered. Until one is paired, the bot tells whoever writes to it in private how to pair it, or that a code did not work, at most once a minute each; a group gets nothing. Messages sent before pairing are not passed on, so send them again. Text only, for now.
+What you write to the bot reaches a team's Lead, and only the Lead's answer comes back. With one team it goes there. With several, it goes to the first of these that fits:
+
+1. the team whose message you reply to;
+2. the team whose name it starts with, before a colon or a comma, in any case: `shop: fix the login` gives the Lead of Shop "fix the login";
+3. the team you pinned with `/team 2` or `/team shop`, until you send `/unpin`;
+4. the team you are talking with: the one the last message went to or came from, if that was less than 30 minutes ago;
+5. otherwise the bot asks *Which team?* with a button for each, and your tap sends the message there. You do not type it again.
+
+The bot always says which team got a message, and every answer names its team. `/team` lists your teams.
+
+Only your paired phone is answered. Until one is paired, the bot tells whoever writes to it in private how to pair it, or that a code did not work, at most once a minute each; a group gets nothing. Messages sent before pairing are not passed on, so send them again. Text only, for now.
 
 The bot's menu lists its commands, which rig-roll answers itself, without a turn of any member:
 
-- `/status`: one line for each team, then the chosen one in full: what runs and in which stage, what waits in line, the cards that wait on you and today's spend.
-- `/task Fix the typo on the start page`: a new task for the chosen team, in line like one from the page. The answer gives its number.
-- `/team` and `/help`.
+- `/status`: one line for each team, then one in full (pinned, replied to or just talked with): what runs and in which stage, what waits in line, the cards that wait on you and today's spend.
+- `/task Fix the typo on the start page`: a new task, in line like one from the page. It finds its team as a message does (`/task shop: fix the login`). The answer gives its number.
+- `/team`, `/unpin` and `/help`.
 
 When a task you added with `/task` ends, its short report comes to your phone. In the Phone window you can have the reports of all tasks, or of none. A schedule (Settings > Schedules) has a switch *Send me the result*: the whole result of each task it opens comes to your phone, in several messages when it is long, and it tells you when a run failed or waits for you.
 
 Cards that wait on you, from any team, come to your phone too, with *Yes* and *No* buttons; reply to a card to answer in your own words. In auto mode a card comes only once the Lead passes it on to you. An answer does what it does on the page, and a card settled elsewhere says so and loses its buttons. To stop them, clear *Send cards that wait on you* in the Phone window.
 
 The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other, so also your tasks, the reports and the results. Give each rig-roll a bot of its own: two on one bot get in each other's way.
+
+With every team idle a Mac may sleep, and then the bot answers nothing until it wakes (Telegram keeps your messages for 24 hours). To prevent that, turn on *Keep this computer awake for your phone* in the Phone window. It is off until you do. While it is on and a phone is paired, rig-roll runs `caffeinate` all the time, so the Mac does not go to sleep by itself. That uses more power. Where it helps with the lid closed:
+
+- On mains power: tried on one Mac, on Dec 24, 2026. It stopped going to sleep.
+- On battery: not tried. `caffeinate`'s manual says its `-s` option works only on mains power, and `-i` holds off only the sleep of an idle Mac. So do not count on an answer.
+
+On Linux and in Docker there is no switch: rig-roll does nothing about sleep there, so you keep the computer awake yourself.
 
 ## Models
 

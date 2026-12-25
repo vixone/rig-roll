@@ -17,6 +17,8 @@ import (
 // Item is one conversation (on the Lead's list) or one piece of work (on
 // another member's list).
 type Item struct {
+	// Away says the task is handed to a linked team (away.go).
+	Away *Away `json:"away,omitempty"`
 	// Format is the number of the saved files' format (format.go).
 	Format  int    `json:"format,omitempty"`
 	ID      string `json:"id"`
@@ -130,6 +132,9 @@ type Block struct {
 	Text  string   `json:"text"`
 	Files []string `json:"files,omitempty"` // files shown with the block
 	At    string   `json:"at"`
+	// Result marks a research team's result (report.go): the page shows it
+	// as text of its own, not as a note of rig-roll's.
+	Result bool `json:"result,omitempty"`
 }
 
 // Decision is a card waiting for the owner's Yes, No or Other.
@@ -353,6 +358,10 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		o.Chain = append([]string(nil), it.Origin.Chain...)
 		c.Origin = &o
 	}
+	if it.Away != nil {
+		a := *it.Away
+		c.Away = &a
+	}
 	// The engine keeps writing to the run (its visits map above all) while
 	// the page turns this copy into JSON, so the copy gets its own.
 	if it.Run != nil {
@@ -364,6 +373,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		r.Notes = append([]string(nil), it.Run.Notes...)
 		r.Answers = append([]string(nil), it.Run.Answers...)
 		r.Told = append([]string(nil), it.Run.Told...)
+		r.RefusedPages = append([]string(nil), it.Run.RefusedPages...)
 		r.Log = append([]StageRun(nil), it.Run.Log...)
 		c.Run = &r
 	}
@@ -760,7 +770,7 @@ func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handov
 		return "", f.noItem("item", id)
 	}
 	for _, d := range it.Decisions {
-		if h.Key != "" && d.Handover != nil && d.Handover.Key == h.Key {
+		if d.Handover != nil && (h.Key != "" && d.Handover.Key == h.Key || h.Hand != "" && d.Handover.Hand == h.Hand) {
 			return d.ID, nil // passed work is asked about once
 		}
 	}
@@ -975,6 +985,7 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: said, At: now()})
 	it.Summary = d.Question
 	if runKinds[d.Kind] {
+		d.Gen = 0 // the hand-on is the card's own move
 		f.seatCard(it)
 	}
 	f.saveItem(it)

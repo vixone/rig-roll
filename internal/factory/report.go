@@ -8,6 +8,7 @@ package factory
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -80,6 +81,61 @@ func (f *Factory) reportEnv(m *Member) []string {
 	return []string{"RIGROLL_REPORT=1", "TMPDIR=" + tmp, "TMP=" + tmp, "TEMP=" + tmp, "PI_WEB_ACCESS_CACHE_ROOT=" + tmp}
 }
 
+// fetchedPage is one address in fetch_content's structured result
+// (pi-web-access).
+type fetchedPage struct {
+	URL    string
+	Error  string
+	Status int
+}
+
+// refused is the address under which a page that would not let itself be read
+// is counted, or "": a page that is gone or too slow did not refuse. The part
+// after "#", the host's case and a last "/" make no other page.
+func (p fetchedPage) refused() string {
+	switch p.Status {
+	case 401, 403, 429, 451, 503:
+	default:
+		// Cloudflare sends its challenge page as a success.
+		if !strings.Contains(p.Error, "Blocked by Cloudflare") {
+			return ""
+		}
+	}
+	u, err := url.Parse(p.URL)
+	if err != nil {
+		return p.URL
+	}
+	u.Host, u.Fragment, u.RawFragment = strings.ToLower(u.Host), "", ""
+	return strings.TrimSuffix(u.String(), "/")
+}
+
+// noteRefused keeps on a research task the pages that refused its web
+// readers. rig-roll counts them, as members say too few.
+// shortcut: only fetch_content is looked at, so a page a search tool could
+// not read, or a check page that looks like any page, is missed.
+func (f *Factory) noteRefused(m *Member, pages []fetchedPage) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.webReader(m) {
+		return
+	}
+	m.mu.Lock()
+	it := f.items[m.current]
+	m.mu.Unlock()
+	if it == nil || it.Run == nil || it.State == "done" {
+		return
+	}
+	n := len(it.Run.RefusedPages)
+	for _, p := range pages {
+		if a := p.refused(); a != "" && !slices.Contains(it.Run.RefusedPages, a) {
+			it.Run.RefusedPages = append(it.Run.RefusedPages, a)
+		}
+	}
+	if len(it.Run.RefusedPages) > n {
+		f.saveItem(it)
+	}
+}
+
 // reportMarks asks the checker for a line per criterion; rig-roll cuts the
 // lines from the result.
 func reportMarks(cs []Criterion) string {
@@ -123,7 +179,8 @@ func (f *Factory) reportBrief(it *Item) string {
 	if !f.def.Report {
 		return ""
 	}
-	s := fmt.Sprintf("Today is %s.\n\n", reportNow().Format("2006-01-02"))
+	s := fmt.Sprintf("Today is %s.\n\n", reportNow().Format("2006-01-02")) +
+		"rig-roll counts the pages that refused to be read and adds the number to the result: write no such number yourself.\n\n"
 	path := f.lastResult(it)
 	text, err := os.ReadFile(path)
 	if err != nil {
@@ -133,7 +190,8 @@ func (f *Factory) reportBrief(it *Item) string {
 }
 
 // writeResult ends a research team's run: the hand-over without its lines for
-// rig-roll, what was not met, the file and the block on the task. The caller
+// rig-roll, what was not met, the pages that refused, the file and the block
+// on the task, which takes the place of the hand-over's own block. The caller
 // holds f.mu.
 func (f *Factory) writeResult(it *Item) {
 	r := it.Run
@@ -149,6 +207,8 @@ func (f *Factory) writeResult(it *Item) {
 		text = strings.TrimSpace("Not checked: the checker never ran, so treat every link and figure as unconfirmed.\n\n" + text)
 	}
 	it.Summary = firstLine(text)
+	text += fmt.Sprintf("\n\nPages that refused to be read: %d.", len(r.RefusedPages))
+	r.RefusedPages = nil // a task sent round again counts its own
 
 	day := reportNow().Format("2006-01-02")
 	name := day + "-" + it.ID + ".md"
@@ -160,12 +220,19 @@ func (f *Factory) writeResult(it *Item) {
 	if err == nil {
 		err = store.WriteFile(path, []byte(fmt.Sprintf("# %s: %s\n\nResult of %s\n\n%s\n", it.ID, it.Title, day, text)))
 	}
-	b := Block{Who: "rig-roll", To: "you", Text: text, Files: []string{path}, At: now()}
+	b := Block{Who: "rig-roll", To: "you", Text: text, Files: []string{path}, At: now(), Result: true}
 	if err != nil {
 		b.Text += "\n\nThe result could not be kept as a file: " + err.Error()
 		b.Files = nil
 	}
 	r.Work = b.Text // the phone gets what was checked, not the researcher's draft
+	// The result is shown once: the hand-over it was made from leaves the task.
+	for i := len(it.Blocks) - 1; i >= 0; i-- {
+		if h := it.Blocks[i]; h.Who == r.From && h.Text == r.Handover {
+			it.Blocks = slices.Concat(it.Blocks[:i], it.Blocks[i+1:])
+			break
+		}
+	}
 	it.Blocks = append(it.Blocks, b)
 }
 
