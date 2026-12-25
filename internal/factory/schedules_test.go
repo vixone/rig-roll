@@ -290,3 +290,18 @@ func TestAScheduleRefusesWhatItCannotRead(t *testing.T) {
 		t.Fatalf("%v %+v", err, v)
 	}
 }
+
+func TestAScheduledTaskIsEditedLikeTheOwnersOwn(t *testing.T) {
+	f, _ := held(t, linear, "analyst:spec", "builder:implement")
+	clock(t, "Europe/Berlin", "2026-05-01 07:00")
+	task, err := f.RunSchedule(daily(t, f))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.EditTaskByOwner(task, "", "Find the top 5 offers"); err != nil {
+		t.Fatal(err)
+	}
+	if it := item(t, f, task); it.Blocks[0].Text != "Find the top 5 offers" || it.Run.Request != it.Blocks[0].Text {
+		t.Fatalf("the page shows %q, the members get %q", it.Blocks[0].Text, it.Run.Request)
+	}
+}
