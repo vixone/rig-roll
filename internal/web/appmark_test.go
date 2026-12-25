@@ -72,6 +72,7 @@ let server = null; // null: the server cannot be reached
 const seen = [];   // the sign's label at each render, and the toasts
 function api(m, p) { return server ? Promise.resolve(JSON.parse(JSON.stringify(server))) : Promise.reject(new Error('Failed to fetch')); }
 function label() { const b = appButton(); if (!b) return ''; const m = b.match(/<button[^>]*><span[^>]*><\/span>([^<]*)<\/button>/); return m ? m[1] : b; }
+function icon() { return ''; } const I = {};
 function render() { const l = label(); if (seen[seen.length - 1] !== l) seen.push(l); }
 function toast(t) { seen.push('TOAST ' + t); }
 function typedSomething() { return false; }

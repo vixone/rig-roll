@@ -1,82 +1,83 @@
 ---
 name: rig-roll
-description: A dark, compact control room for standing teams of agents, where only what needs you lights up.
+description: Graphite. A quiet, dark workspace for standing teams of agents, with the tasks at the left, one centred column to read, and the team at the right.
 colors:
-  night: "#0B0F17"
-  side-pane: "#0E131D"
-  panel: "#101622"
-  window: "#131A27"
-  raised: "#161D2B"
-  lit: "#1B2435"
-  hairline: "#232C3D"
-  window-edge: "#2B3548"
-  control-edge: "#334056"
-  open-edge: "#4A5870"
-  ink: "#E6EBF4"
-  ink-prose: "#D5DCE8"
-  ink-soft: "#C3CCDA"
-  ink-muted: "#9AA6BA"
-  amber: "#FBBF24"
-  amber-text: "#FCD34D"
-  green: "#4ADE80"
-  green-ink: "#06240F"
-  red: "#F87171"
-  red-text: "#FCA5A5"
-  blue: "#7DB7FF"
-  role-lead: "#FF8A7A"
-  role-analyst: "#F5C451"
-  role-builder: "#3DD6C3"
-  role-reviewer: "#B4A0FF"
-  role-tester: "#F9A8D4"
+  bg: "#111014"
+  side: "#0D0C10"
+  card: "#17161B"
+  ask: "#19171D"
+  pop: "#1A1920"
+  raised: "#1D1C22"
+  tip: "#1E1C24"
+  lit: "rgba(255,255,255,.07)"
+  hover: "rgba(255,255,255,.05)"
+  line: "rgba(255,255,255,.07)"
+  line2: "rgba(255,255,255,.1)"
+  edge: "rgba(255,255,255,.14)"
+  edge2: "rgba(255,255,255,.26)"
+  track: "#2E2C36"
+  bar: "#77738A"
+  ink: "#ECEAF0"
+  soft: "#C2BFCA"
+  mute: "#9895A3"
+  dim: "#8A8699"
+  accent: "#B69CFF"
+  accent2: "#CDBBFF"
+  you: "#EDB07A"
+  go: "#6CCFBF"
+  ok: "#86D99A"
+  bad: "#F08A8A"
+  role-lead: "#B69CFF"
+  role-analyst: "#93B4F0"
+  role-builder: "#6CCFBF"
+  role-reviewer: "#E79BC6"
+  role-tester: "#C3CC7A"
+  role-designer: "#8FC4DB"
 typography:
   headline:
-    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
-    fontSize: "24px"
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "22px"
     fontWeight: 600
-    letterSpacing: "-0.01em"
+    letterSpacing: "-0.015em"
   title:
-    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
-    fontSize: "20px"
-    fontWeight: 600
-  subtitle:
-    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
+    fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "18px"
     fontWeight: 600
+  question:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "17px"
+    fontWeight: 600
+    lineHeight: 1.35
   prose:
-    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
-    fontSize: "15px"
-    fontWeight: 400
-    lineHeight: 1.6
-  body:
-    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
+    fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "14px"
     fontWeight: 400
-    lineHeight: 1.45
+    lineHeight: 1.55
   control:
-    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
+    fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 500
   meta:
-    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
+    fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "12px"
     fontWeight: 400
   label:
-    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
+    fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "11px"
     fontWeight: 600
-    letterSpacing: "0.08em"
+    letterSpacing: "0.06em"
   mono:
-    fontFamily: "JetBrains Mono, monospace"
+    fontFamily: "Geist Mono, ui-monospace, monospace"
     fontSize: "12px"
     fontWeight: 400
 rounded:
   tag: "4px"
-  small: "6px"
-  control: "8px"
+  row: "6px"
+  control: "7px"
+  card: "8px"
   group: "10px"
-  card: "12px"
   window: "14px"
-  pill: "999px"
+  round: "50%"
 spacing:
   hair: "4px"
   tight: "6px"
@@ -85,271 +86,264 @@ spacing:
   card: "16px"
   page: "24px"
 components:
-  button-primary:
+  button-main:
     backgroundColor: "{colors.ink}"
-    textColor: "{colors.night}"
+    textColor: "{colors.bg}"
     rounded: "{rounded.control}"
-    height: "40px"
-    padding: "0 16px"
-  button-primary-hover:
+    height: "36px"
+    padding: "0 14px"
+  button-main-hover:
     backgroundColor: "#FFFFFF"
   button-plain:
-    backgroundColor: "{colors.raised}"
+    backgroundColor: "transparent"
     textColor: "{colors.ink}"
     typography: "{typography.control}"
     rounded: "{rounded.control}"
     height: "36px"
     padding: "0 14px"
-  button-plain-hover:
-    backgroundColor: "{colors.lit}"
-  button-yes:
-    backgroundColor: "{colors.green}"
-    textColor: "{colors.green-ink}"
-    rounded: "{rounded.control}"
-    height: "44px"
-    padding: "0 20px"
-  button-yes-hover:
-    backgroundColor: "#6EE7A0"
-  button-no:
+  button-bad:
     backgroundColor: "transparent"
-    textColor: "{colors.red-text}"
+    textColor: "{colors.bad}"
     rounded: "{rounded.control}"
-    height: "44px"
-    padding: "0 20px"
+    height: "36px"
+    padding: "0 14px"
   field:
-    backgroundColor: "{colors.night}"
+    backgroundColor: "{colors.bg}"
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
     height: "36px"
     padding: "0 10px"
-  switch-on:
-    backgroundColor: "{colors.green}"
-    rounded: "{rounded.pill}"
-    width: "44px"
-    height: "26px"
-  switch-off:
-    backgroundColor: "{colors.night}"
-    rounded: "{rounded.pill}"
-    width: "44px"
-    height: "26px"
-  status-pill:
-    typography: "{typography.meta}"
-    rounded: "{rounded.pill}"
-    height: "24px"
-    padding: "0 9px"
-  factory-card:
-    backgroundColor: "{colors.panel}"
-    rounded: "{rounded.card}"
-    padding: "16px"
-  decision-card:
-    backgroundColor: "{colors.window}"
-    rounded: "{rounded.card}"
-    padding: "20px"
-  settings-group:
-    backgroundColor: "{colors.panel}"
+  message-box:
+    backgroundColor: "{colors.card}"
     rounded: "{rounded.group}"
-  settings-row:
-    padding: "12px 16px"
-  nav-item:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ink-soft}"
-    rounded: "{rounded.control}"
-    height: "36px"
-    padding: "0 10px"
-  nav-item-current:
+  switch-on:
+    backgroundColor: "{colors.accent}"
+    rounded: "10px"
+    width: "36px"
+    height: "20px"
+  switch-off:
+    backgroundColor: "{colors.track}"
+    rounded: "10px"
+    width: "36px"
+    height: "20px"
+  sidebar-row:
+    textColor: "{colors.soft}"
+    typography: "{typography.control}"
+    rounded: "{rounded.row}"
+    height: "30px"
+    padding: "0 8px"
+  sidebar-row-current:
     backgroundColor: "{colors.lit}"
     textColor: "{colors.ink}"
+  factory-card:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.group}"
+    padding: "15px 16px 12px"
+  decision-card:
+    backgroundColor: "{colors.ask}"
+    rounded: "9px"
+    padding: "18px 20px"
+  board-card:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.card}"
+    padding: "9px 10px 10px"
+  settings-group:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.group}"
 ---
 
 # Design System: rig-roll
 
 ## Overview
 
-**Creative North Star: "The Night Control Room"**
+**The look is called Graphite.** It is a quiet, dark workspace. The tasks stand in a sidebar at the left, the thing you read is one column in the middle, and the team is at the right. The page is calm while the team works. Only what waits on you takes a warm colour.
 
-rig-roll is a quiet, dark room where only what needs you lights up. The page stays dark and even while the teams work. When a card waits on the owner, amber shows on the hub, on the factory's card and on the card itself.
+Three questions decide where a thing goes:
 
-The page is flat, compact and calm. Most text is 12 or 13px, so a factory's tasks, its conversation and a member's live session fit side by side. Depth comes from lighter surfaces and thin borders. Colour states a fact about the work.
+1. What waits on me? It is the first group of the sidebar, in the header and in the tab's title.
+2. What is happening? The team column says who works on what, and Live shows the last steps.
+3. What was done? The open task tells its story from the request to the merge, on one line down the page.
 
-The names in this file are for talking about the design. The page, `internal/web/page.html`, writes its colours, sizes and radii as literal values. Its only CSS variables are the `--z-` layers.
+The page is `internal/web/page.html`. Its colours are CSS variables with the names used here (`--bg`, `--ink`, `--you`). `tokens_test.go` fails when a colour stands anywhere else, and when an ink is hard to read on a surface.
 
-**Key Characteristics:**
-- Dark surfaces in small steps, separated by 1px borders.
-- A near-white main button.
-- Amber, green, red and blue, each with set meanings.
-- One colour for each role, the same wherever that role appears.
-- IBM Plex Sans for words, JetBrains Mono for ids, paths, commands and amounts.
+`docs/mockup/` has the mockups the owner approved: `task.html`, `chat.html`, `board.html` and `analytics.html`. Open one in a browser.
+
+**Key characteristics:**
+- Neutral graphite surfaces, close together, parted by thin lines.
+- One accent, a soft violet, for links, focus and what is chosen.
+- One warm colour, for what waits on you.
+- Members are rings with a letter. Tasks are small round signs.
+- Geist for words, Geist Mono for ids, paths, commands and figures.
 - Almost no motion.
 
 ## Colors
 
-The palette is blue-black surfaces with near-white text and four signal colours.
+### Surfaces, darkest first
+- **Side** (#0D0C10): the sidebar and the list in Settings.
+- **Bg** (#111014): the page, and the inside of a field.
+- **Card** (#17161B): cards, groups of settings, the message box.
+- **Ask** (#19171D): a card that asks you something.
+- **Pop** (#1A1920): menus and windows. **Raised** (#1D1C22) is a card that was found or picked, **Tip** (#1E1C24) the figures over a chart.
+- **Lit** and **Hover** are 7% and 5% white over any of them: the current row, and the row under the pointer.
 
-### Primary
-- **Ink** (#E6EBF4): main text, and the fill of the main button with Night text on it.
+### Lines
+White at 7% (**Line**) parts rows and panes, 10% (**Line2**) goes round a box in the page, 14% (**Edge**) round a button or a field, and 26% (**Edge2**) round one under the pointer or open.
 
-### Secondary
-The four signals.
-- **Amber** (#FBBF24): it waits on you, something holds it back, or it is a warning. Amber Text (#FCD34D) is the lighter one for a sentence or a held state.
-- **Green** (#4ADE80): yes, on, passed, saved or working now. Text on a green fill is Green Ink (#06240F). The rig-roll logo is green too.
-- **Red** (#F87171): failed, refused or destructive. Red Text (#FCA5A5) is for words.
-- **Blue** (#7DB7FF): links, the focus ring, open work, and a task that waits on the Lead.
+### Inks
+- **Ink** (#ECEAF0): what you read. It also fills the main button, with Bg as its text.
+- **Soft** (#C2BFCA): rows, buttons and secondary text.
+- **Mute** (#9895A3): help, times, ids and labels.
+- **Dim** (#8A8699): placeholders and key hints. **Off** (#6E6A7A) is only for what cannot be used.
 
-### Tertiary
-Role colours. Each has a 14 to 16% tint of itself for backgrounds.
-- **Lead** (#FF8A7A)
-- **Analyst** (#F5C451), also Investigator and Researcher.
-- **Builder** (#3DD6C3), also Fixer.
-- **Reviewer** (#B4A0FF)
-- **Tester** (#F9A8D4)
-- Designer and Writer use Blue (#7DB7FF).
-- A role without a colour of its own takes the next of #93C5FD, #FDBA74, #86EFAC and #C4B5FD.
+### Signals
+- **Accent** (#B69CFF): links, the focus ring, a switch that is on, what is chosen. **Accent2** (#CDBBFF) is a link under the pointer.
+- **You** (#EDB07A): it waits on you, or something needs a look: a limit that is near, a program that is out of date, a task that cannot go on.
+- **Go** (#6CCFBF): a task in progress.
+- **Ok** (#86D99A): done, passed, saved, working now.
+- **Bad** (#F08A8A): failed, refused, or an act that takes something away.
 
-### Neutral
-Surfaces, darkest first.
-- **Night** (#0B0F17): the page, and the inside of every field.
-- **Side Pane** (#0E131D): the panes at the sides and the row of member tabs.
-- **Panel** (#101622): the top bar, factory cards, groups of settings.
-- **Window** (#131A27): windows and decision cards.
-- **Raised** (#161D2B): plain buttons, menus, the selected row of a list.
-- **Lit** (#1B2435): hover, and the current page in the settings list.
+You, Ok and Bad each have an edge (40 to 45%) and a tint (10%).
 
-Borders and text.
-- **Hairline** (#232C3D): between panes, around cards and groups, between rows.
-- **Window Edge** (#2B3548): around a window.
-- **Control Edge** (#334056): around buttons and fields.
-- **Open Edge** (#4A5870): around an open menu and the current item.
-- **Prose Ink** (#D5DCE8): long text in a conversation.
-- **Soft Ink** (#C3CCDA): secondary text and group headings.
-- **Muted Ink** (#9AA6BA): help, times, ids and labels.
+### Roles
+A role has one colour wherever it appears: its ring, its name in a chat, its part of a chart.
+- **Lead** #B69CFF
+- **Analyst**, Investigator and Researcher #93B4F0
+- **Builder** and Fixer #6CCFBF
+- **Reviewer** #E79BC6
+- **Tester** #C3CC7A
+- **Designer** and Writer #8FC4DB
+- Any other role takes the next of #A9B9CC, #C9B79C, #A8CBA0 and #C6A9DE.
 
-### Named Rules
-**The Lit Signal Rule.** Amber means it waits on you or is held back. It also marks a warning, such as uncommitted changes in the checkout or a high token count on Analytics. Anything else is not amber.
+### Charts
+A filled bar needs a stronger colour than a letter does, so the charts have fills of their own for the same roles: Lead #9887EF, Builder #00A888, Analyst #338CED, Reviewer #E24D8B, Tester #8F9A1C, any other #1F9BB5. A bar that stands for no role is **Bar** (#77738A). Each fill has its word beside it.
 
-**The No Decoration Rule.** Colour is never decoration. Every coloured thing states a signal or a role, and the words beside it say the same.
+### Rules
+**You means you.** The warm colour marks what waits on the owner or needs their look. It is never decoration.
+
+**A colour never speaks alone.** The word beside it says the same.
+
+**A colour is a token.** Only the roles, the links between factories and the charts keep theirs in the script, as data.
 
 ## Typography
 
-**Body Font:** IBM Plex Sans (with system-ui, sans-serif)
-**Label/Mono Font:** JetBrains Mono (with monospace)
+**Geist** (400, 500, 600) and **Geist Mono** (400, 500) ship in the binary. Sizes stay close together; weight and ink part the levels.
 
-Both ship in the binary, Plex in weights 400, 500 and 600 and JetBrains Mono in 400 and 500. The scale is small and tight. Weight and colour separate levels more than size does.
+- **Headline** (22px, 600): the title of an open task.
+- **Title** (18px, 600): a window, a Settings page.
+- **Question** (17px, 600): what a card asks.
+- **Prose** (14px, 1.55): what a member or you wrote.
+- **Control** (13px): rows, buttons, fields, most of the page.
+- **Meta** (12px): times, help, who works on what.
+- **Label** (11px, 600, capitals): the heading of a list in the sidebar or of a group.
+- **Mono** (11 to 13px): ids, paths, commands, branches, key hints.
+- Figures in tables and charts have equal widths (`tabular-nums`).
 
-### Hierarchy
-- **Headline** (600, 24px, -0.01em): the title of an open task. The largest text on the page.
-- **Title** (600, 20px): the heading of a page or a window.
-- **Subtitle** (600, 18px): the question on a decision card, and main figures in mono.
-- **Prose** (400, 15px, 1.6): what a member writes to the owner.
-- **Body** (400, 14px, 1.45): the default.
-- **Control** (500, 13px): buttons, fields, and settings help at 400.
-- **Meta** (400, 12px): summaries, times and status.
-- **Label** (600, 11px, 0.08em, uppercase): the name of a group in a list. The amber line above a decision has 0.1em.
-- **Mono** (400, 11 to 13px): ids, paths, commands, addresses, amounts and key hints.
-
-### Named Rules
-**The Mono Means Exact Rule.** Mono is for text the owner may copy or compare: an id, a path, a command, an amount. Sentences are in Plex.
+**Mono means exact.** Mono is for what the owner may copy or compare. A sentence is in Geist.
 
 ## Layout
 
-The page fills the window and its panes scroll on their own.
+The page is made for a computer's screen. It fills the window, and each part scrolls on its own.
 
-- **Hub:** the factory cards in a grid (columns of at least 300px, 14px apart), and a 372px pane at the right for templates.
-- **Factory:** the top bar, the member tabs, then three panes. The task list is 320px wide, the live session is 400px, and the conversation takes the rest. The live session can fill the screen.
-- **Settings:** a window of at most 1120 by 820px with a 228px list at the left.
-- **Settings rows:** label and help at the left, the control at the right edge, so the controls of a page line up. Help is at most 64 characters wide.
+| Part | Width | Holds |
+|---|---|---|
+| Sidebar | 256px | the factory and its switcher, the search, Chat, Board and Analytics, the tasks in groups, All factories and Settings |
+| Header | 48px high | where you are, then the signs and Auto, today's spend, Rebuild |
+| Column | 720px, centred | the open task, or a chat |
+| Team | 268px | every member and what it does, Live, what the chosen member did, today's figures |
 
-Spacing is mostly 6, 8, 10, 12 and 14px inside things, 16px in cards and rows, and 24px at the edge of a page and between groups. Controls are 36px high. Large answers and member tabs are 44px, and controls inside dense rows are 26 to 32px.
+- **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box. You make a task in the Lead's chat or with the plus beside Tasks.
+- **The chat alone** (`F`, or the button at the end of its line) has no sidebar and no team, only the header, the chat's line and the column. What waits on you then stands in the header. The other views always keep the sidebar.
+- **The Board** takes the whole width and has no team column. A card opens its task in a 420px panel over the right side.
+- **Analytics** is at most 1240px wide: one strip of figures, then the charts and tables. One seat has its conversations at the left (248px).
+- **All factories** has the same sidebar with what the wall shows and the templates, then what waits on you as a list, then the wall: cards of at least 320px, 14px apart.
+- **Settings** is a window of at most 1120 by 820px with a 228px list. A row has its words at the left and its control at the right edge.
 
-Breakpoints:
-- **1100px:** the Analytics tiles go from six columns to three.
-- **900px:** the panes stack and the page scrolls as a whole.
-- **760px:** Settings becomes one column, its list folds into one button, and rows stack. A row with only a switch keeps the switch at the right.
+Space is 4, 6, 8, 10, 12 and 14px inside things, 16px in cards and 24px at the edge of the page. A row of the sidebar is 30px high, a button in the header 32px, any other control 36px, a field on a card that asks 40px. In a dense row a control is 28px.
 
-## Elevation & Depth
+Under 1180px the team stands as one row under the header. Under 900px the page stacks, so that it can be used in a small window; that layout gets no design of its own.
 
-Depth is tonal. A surface nearer the reader is one step lighter and has a 1px border. Shadows are for things that float over the page. A window has no shadow: the page behind it goes dark (rgba(4, 7, 12, 0.84)).
+## Depth
 
-### Shadow Vocabulary
-- **Menu** (`box-shadow: 0 10px 28px rgba(0,0,0,.5)`): the list under a picker.
-- **Pop-up** (`box-shadow: 0 12px 32px rgba(0,0,0,.45)`): panels that hang from a button.
-- **Tooltip** (`box-shadow: 0 8px 24px rgba(0,0,0,.5)`): the figures over a chart.
-- **Question** (`box-shadow: 0 16px 40px rgba(0,0,0,.55)`): the question the Board asks before a move.
-- **Side panel** (`box-shadow: -12px 0 32px rgba(0,0,0,.5)`): the task that opens over the Board.
-- **Board card** (`box-shadow: 0 1px 2px rgba(0,0,0,.35)`): the one resting shadow, on cards that can be dragged.
+A surface nearer to you is a little lighter and has a thin line round it. A shadow is only for what lies over other content: a menu (`0 10px 28px`), a panel that hangs from a button (`0 12px 32px`), the Board's question (`0 16px 40px`), the Board's side panel (`-12px 0 32px`) and the figures over a chart (`0 8px 24px`), all in **Shade**. Behind a window the page goes dark (**Veil**).
 
-### Named Rules
-**The Floating Rule.** A thing gets a shadow when it covers other content. Cards, groups and panes that sit in the page have a border instead. The Board card is the exception.
-
-**The Named Layer Rule.** Every z-index is one of the `--z-` names in `page.html`, never a number. `layers_test.go` checks it.
+Every z-index is one of the `--z-` names in `page.html`, never a number. `layers_test.go` checks it.
 
 ## Shapes
 
-Corners grow with the size of the thing: 4px on tags and key hints, 6px on small buttons, 8px on controls, 10px on groups, 12px on cards and 14px on windows. Pills (999px) are for status and for the switch.
+Corners: 4px on tags and key hints, 6px on rows, 7px on controls, 8px on cards in the page, 10px on groups and the message box, 14px on windows. Lines are 1px. A dashed line marks an empty place, such as the card for a new factory.
 
-Borders are 1px and solid. A dashed border marks an empty place, such as the one for a new factory or for a tool just removed. Small squares with 2 or 3px corners stand for a member, and round dots stand for a status. Icons are line drawings with a stroke of about 2 on a 24 grid, in the colour of the text beside them.
+Icons are line drawings on a 24 grid with a stroke of about 2, in the colour of the words beside them. Nothing is an emoji.
+
+**The logo** is a ring with a violet dot off its centre: the team, and the one who steers.
 
 ## Components
 
+### Rings
+A member is a ring in its role's colour with its first letter, 16 to 24px. A copy adds its number (B2). A member that is off or not at work is fainter where the ring stands alone.
+
+### Task signs
+A task's state is a small round sign, always beside a word or under a heading that says it.
+
+| Sign | Means |
+|---|---|
+| ring with a dot, warm | waits on you |
+| half filled, teal | in progress |
+| empty ring | next, in line |
+| ring with a stroke | stands still |
+| dashed ring | Backlog |
+| green with a check | done |
+| ring with a dash | ended without a merge |
+
 ### Buttons
-Compact and plain. The label says what happens.
-- **Shape:** 8px corners, 36px high, 40px for the main action of a page and 44px for an answer.
-- **Main:** Ink fill with Night text, weight 600. White on hover.
-- **Plain:** Raised fill, Control Edge border, weight 500. Lit on hover.
-- **Yes:** Green fill with Green Ink text, weight 600.
-- **No and destructive:** a Red border with Red Text and no fill. A light red tint on hover.
-- **Merge anyway:** the one button with a red fill. It confirms a merge whose check failed.
-- **Focus:** a 2px Blue outline, 2px outside the edge, on every control.
-- **Disabled:** 55% opacity.
+The label says what happens.
+- **Main:** Ink fill with Bg text. One in a group at most: Yes, Save, Start it, Launch.
+- **Plain:** no fill, an Edge line.
+- **Takes something away:** Bad line and text, no fill. A Bad tint under the pointer.
+- **Icon:** 32px square with a line, and a name for screen readers.
+- **Link:** Accent text. It goes somewhere or shows more.
+- Focus is a 2px Accent outline, 2px outside. A button that cannot be used is at half strength.
 
-### Status pills
-Small and always in words.
-- **Style:** the signal colour as text on a 12 to 14% tint of it, fully round.
-- **On the hub:** 24px high with a 7px dot. Waiting on you is Amber, Working is Green, Idle is Muted Ink.
-- **In a list:** 11px text without a dot. Open is Blue, Waiting on you is Amber, Done is Muted Ink.
+### Sidebar rows
+30px high: a sign, the id in mono, the title cut to one line, then one short word at the end (*merge*, *reply*, *next*, *2*) or the ring of who works on it. The current row is Lit.
 
-### Cards
-- **Factory card:** Panel fill, Hairline border, 12px corners, 16px padding, at least 172px high. The border turns amber when a card waits on the owner and red when the factory cannot start.
-- **Decision card:** Window fill, 12px corners, 20px padding. The border is amber until it is answered, then Hairline. It has an uppercase amber line, the question at 18px, then Yes, No and Other.
-- **Board card:** 8px corners and tight padding (8px 10px 9px). The border is amber when the card waits on the owner and Blue when it is open.
+### The story of a task
+A thin line down the left with a point for each step: the request, the criteria, who worked on it and for how long, what they said, the check, the card. A card that waits on you is the last point, filled with the warm colour. Older or finished detail folds into one line that says what is in it.
 
-### Fields
-Darker than what they sit on, so they read as a place to type.
-- **Style:** Night fill, Control Edge border, 8px corners, 36px high.
-- **Error:** a number field turns its border Red. The page says in words what was refused.
-- **Number field:** minus, number, plus, then the unit. The browser's own spinner is hidden.
-- **Picker:** the page's own list under a button, in place of a native select. The open one has an Open Edge border.
+### Decision card
+Ask fill and a warm line round it until it is answered. The question comes first, then what speaks for it (the criteria, the check, the changed files), then Yes, No and Other.
+
+### Message box
+One box with the text on top and its controls inside at the bottom: Attach, what else applies, and the main button. Its line turns Accent while you write in it.
+
+### Steps
+Finished steps in a row fold into one line, for example *12 steps · read 5, bash 4*. A step that runs or that failed stays in sight.
 
 ### Switch
-The one control for on and off in Settings. It is 44 by 26px with a 20px knob. On is Green with a Green Ink knob at the right. Off is Night with a Muted Ink knob at the left.
+36 by 20px in Settings and 24 by 14px in the header. On is Accent with the knob at the right.
 
-### Settings group
-A bordered Panel of rows with a Hairline between them. A 13px Soft Ink heading stands above it, with an optional line of help.
+### Choice of a few
+A row of words in one thin frame, the chosen one Lit. It is used for the period on Analytics, for the thinking level and for what a tools page shows.
 
-### Navigation
-- **Top bar:** Panel fill, with the way back to the hub, the factory's name as a switcher, the status, the spend and the settings.
-- **Member tabs:** 44px high, each with the member's square, name, status and number key. The selected one has the role's colour as border and text on its tint.
-- **Settings list:** 36px items under uppercase group names. The current one is Lit with an Open Edge border.
-
-### Live mark
-A dot or square that pulses while a member works (1.6s, down to 35% opacity). It stops when the computer asks for reduced motion.
+### Lists to pick from
+The page's own list under a button, never the browser's. One native list is left, on a Board card (*Move to*).
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** use Amber (#FBBF24) only for what waits on the owner, what is held back, and warnings.
-- **Do** give a role its own colour everywhere it appears: tab, name, square and tint.
-- **Do** put the state in words beside its colour.
-- **Do** use the main button (#E6EBF4 on #0B0F17) for the action that finishes the job, such as Save or Launch.
-- **Do** keep a control 36px high with 8px corners unless it sits in a dense row or answers a card.
-- **Do** use the green switch for on and off in Settings.
-- **Do** keep the 2px Blue (#7DB7FF) focus outline on every control.
-- **Do** use a `--z-` layer name for every z-index.
+- **Do** use the warm colour only for what waits on the owner or needs their look.
+- **Do** give a member its role's colour everywhere it appears.
+- **Do** put the state in words beside its sign.
+- **Do** keep the open task and the chat in the centred column.
+- **Do** fold detail into a line that says what is in it, with a number.
+- **Do** use a token for every colour and a `--z-` name for every layer.
+- **Do** keep a function where the owner finds it when you change the look.
 
 ### Don't:
-- **Don't** use colour as decoration.
-- **Don't** add animations. The page has the live mark's pulse and small transitions of 0.15s or less: the hover fades, the link dot that grows and the arrow that turns on Analytics. For reduced motion the pulse, the button fades and the arrow stop. The Board card's fade and the link dot do not yet.
-- **Don't** add themes or preferences for the look.
-- **Don't** add nav bars.
-- **Don't** use a native select. One is left, on Board cards ("Move to another lane"), and it is to be replaced.
-- **Don't** put a shadow on something that does not float.
+- **Don't** put a message box on an open task (the owner took it out twice).
+- **Don't** let a key answer a card. Keys only move around the page.
+- **Don't** make Board cards draggable. *Move to* asks first.
+- **Don't** use colour or shadow as decoration, or a gradient.
+- **Don't** add animations. There is the pulse of a live mark, and changes of 0.15s or less. All stop for reduced motion.
+- **Don't** add themes or settings for the look.
+- **Don't** spend design on phone widths. Your phone talks to the team through Telegram.
 - **Don't** load a font, an icon or an image from another host.

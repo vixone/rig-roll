@@ -183,7 +183,7 @@ func TestPageHasTheContentPolicy(t *testing.T) {
 			t.Errorf("the page contains %q", bad)
 		}
 	}
-	resp, _ := e.do("GET", "/fonts/ibm-plex-sans-latin-400-normal.woff2", "", nil, nil)
+	resp, _ := e.do("GET", "/fonts/geist-latin-400-normal.woff2", "", nil, nil)
 	if resp.StatusCode != 200 {
 		t.Errorf("font: %d", resp.StatusCode)
 	}

@@ -16,13 +16,14 @@ func navKeysJS(t *testing.T) string {
 	if keys == "" {
 		t.Fatal("the page lacks the keys")
 	}
-	js := treeJS + viewsJS(t, src)
-	for _, name := range []string{"isMac", "keyRows", "viewKeys", "navKey", "openNextWaiting", "teamStep", "swKey", "swPick",
+	js := treeJS + strings.Replace(viewsJS(t, src), viewStubs, "\nconst itemsOf = (m) => (S.fac && S.fac.items || []).filter((x) => x.member === m);\n", 1)
+	for _, name := range []string{"keyRows", "viewKeys", "navKey", "openNextWaiting", "teamStep", "swKey", "swPick",
 		"homeAll", "hubFactory", "hubLead", "serverOf", "teamSwitched", "enter", "openFactory", "openItem", "showColumns",
-		"pickMember", "loadFactory", "members", "lead", "anTeam"} {
+		"pickMember", "loadFactory", "members", "lead", "anTeam", "waitsOnYou", "slOf"} {
 		js += fn(t, src, name)
 	}
 	return js + `
+const SL = { open: ['Open'], waiting: ['Waiting on you'], done: ['Done'] }, ENDED = {};
 let keydown; const document = { addEventListener: (_, f) => { keydown = f; }, activeElement: null };
 ` + keys + `
 const member = (name, key) => ({ name, key, lead: key === 1, displayName: name });
@@ -40,7 +41,7 @@ const api = async (method, path) => {
 let boards = 0, answered = 0, flows = [];
 const render = () => {}, focusAfterDraw = () => {}, syncAddress = () => {}, promptKeep = () => false, toast = () => {};
 const connectHub = () => {}, connectFactory = () => {}, loadHub = () => {}, loadItem = () => {}, loadBoard = () => { boards++; }, anEnter = () => {};
-const firstShown = (m) => (S.fac.items || []).find((x) => x.member === m), shownItems = () => [], homeShown = () => [];
+const homeShown = () => [], sideRows = () => (S.fac && S.fac.items) || [];
 const answer = () => { answered++; }, loadFlow = () => { flows.push(S.fid); };
 const planEscape = () => false, moreEscape = () => false, pickEscape = () => false, newConversation = () => {}, setMember = () => {};
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -64,7 +65,7 @@ const start = async () => { await loadFactory(); };
 func TestWOpensWhatWaitsOnYou(t *testing.T) {
 	js := navKeysJS(t) + `
 (async () => {
-  teams.a.items = [{ id: 'T-1', member: 'lead' }, { id: 'T-2', member: 'builder' }, { id: 'T-3', member: 'lead', state: 'waiting' }];
+  teams.a.items = [{ id: 'T-1', member: 'lead' }, { id: 'T-2', member: 'builder' }, { id: 'T-3', member: 'lead', state: 'waiting', wait: 'lead' }];
   S.hub.factories[0].members = teams.a.members;
   await start();
   console.log('nothing', press('w'), at());
@@ -237,7 +238,7 @@ func TestQuestionMarkOpensTheListOfKeys(t *testing.T) {
 	got := node(t, js)
 	for _, line := range []string{
 		"factory true keys true  true  \n", "home true keys true  true  \n", "\ntrue\n",
-		"1 to 9: Switch to that member (in the switcher: that member of the team shown;",
+		"1 to 9: Open that member's chat (in the switcher: that member of the team shown;",
 		"`: Open or close the factory and member switcher", "↑ ↓: In the switcher: the team above or below",
 		"[ / ]: Go to the previous or next team, in the same view", "W: Open what waits on you; again for the next one",
 		"?: Show this list of keys",

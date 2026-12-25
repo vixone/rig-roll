@@ -19,6 +19,7 @@ function h(tag, props, ...kids) {
 }
 const clicks = {}; let draws = 0;
 function render() { draws++; } function icon() { return ''; } const I = {};
+function glyph() { return ''; } function seatRing() { return ''; }
 `
 
 func criteriaJS(t *testing.T, src string) string {
@@ -104,10 +105,10 @@ console.log(String(criteriaBox('T-1', [{ text: '<img src=x onerror=alert(1)>', m
 // the merge card repeats it and says the count in its headline.
 func TestTheTaskAndItsMergeCardShowTheCriteria(t *testing.T) {
 	src := pageScript(t)
-	js := criteriaJS(t, src) + fn(t, src, "centrePane") + fn(t, src, "decHead") + `
-const lead = { name: 'lead', lead: true, displayName: 'Lead', copies: [] };
+	js := criteriaJS(t, src) + paneJS(t, src) + fn(t, src, "decHead") + `
+const LEAD = { name: 'lead', lead: true, displayName: 'Lead', copies: [] }, lead = () => 'lead';
 const S = { m: 'lead', critOpen: {}, items: {}, otherText: '', fac: { items: [] } };
-function curOpenId() { return 'T-1'; } function members() { return [lead]; }
+function curOpenId() { return 'T-1'; } function members() { return [LEAD]; }
 function slOf() { return ['Building', '', '']; } function memberLook() { return { color: '', tint: '' }; }
 function blockColor() { return ''; } function blockTo() { return ''; } function nameOf(x) { return x; } function originText() { return ''; }
 function canEditTask() { return false; } function canRenameTask() { return false; } function lineMoves() { return {}; } function stateButton() { return ''; }
@@ -116,7 +117,7 @@ function linkify(x) { return x; } function md(x) { return x; } function fileRow(
 const cs = ` + judgedThree + `;
 const show = (step, criteria, decisions) => {
   S.items['T-1'] = { id: 'T-1', kind: 'conversation', member: 'lead', title: 'x', state: 'open', run: { step, criteria }, blocks: [{ who: 'you', text: 'THE REQUEST' }, { who: 'builder', text: 'THE BUILD' }], decisions };
-  return String(centrePane(lead, { color: '' })).replace(/\n/g, ' ');
+  return String(centrePane(LEAD, { color: '' })).replace(/\n/g, ' ');
 };
 const card = (kind, criteria) => [{ id: 'D-1', kind, question: 'Merge it?', evidence: [], criteria }];
 console.log([show('work', cs), show('merge', cs, card('merge', cs)), show('work', undefined, card('merge')), show('done', cs), show('work', cs, card('ask', cs))].join('\n'));
@@ -133,7 +134,7 @@ console.log([show('work', cs), show('merge', cs, card('merge', cs)), show('work'
 	if strings.Contains(running, "●") || strings.Contains(running, "Met") {
 		t.Errorf("a running task shows marks:\n%s", running)
 	}
-	if n := strings.Count(merging, `aria-label="Criteria"`); n != 2 || !strings.Contains(merging, "Merge it? Met 1 of 3</h2>") || !strings.Contains(merging, `id="crit-T-1-1"`) || !strings.Contains(merging, `id="crit-D-1-1"`) {
+	if n := strings.Count(merging, `aria-label="Criteria"`); n != 2 || !strings.Contains(merging, "Merge it?<span> Met 1 of 3</span></h2>") || !strings.Contains(merging, `id="crit-T-1-1"`) || !strings.Contains(merging, `id="crit-D-1-1"`) {
 		t.Errorf("the card lacks the list or the count (%d lists):\n%s", n, merging)
 	}
 	if strings.Contains(none, "Criteria") || !strings.Contains(none, "Merge it?</h2>") {
