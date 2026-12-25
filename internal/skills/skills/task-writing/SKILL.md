@@ -28,7 +28,7 @@ Each line is something a person can check and answer with yes or no: a command t
 
 ## A member's prompt
 
-A prompt is paid for on every turn and read for every task, so it holds only what is always true for that role: what it does, what it must not do, how it reports and when its work counts as done. What only one task needs goes in the task.
+Before you write or change one, read role-prompts.md beside this file: what a prompt holds, what it leaves out and how to write it.
 
 ## Pointers
 

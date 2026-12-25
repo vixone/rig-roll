@@ -2338,7 +2338,9 @@ decision.
 - In the templates, every seat but the one that builds is limited to
   `read, grep, find, ls` (no `bash`, `edit` or `write`): the Lead, Analyst,
   Reviewer, Investigator and rig-roll's own Lead, Analyst and Reviewer. Only
-  the Builder (or Fixer) writes.
+  the Builder (or Fixer) writes. The Starter Reviewer and the Debug
+  Investigator also have the extra `shell` (below), so they have `bash`: to
+  run what settles a doubt, and to make a reported fault happen (T-232).
 - The extra `shell` (`x-rig-roll.extras`) adds Pi's `bash` for looking
   things up, fetching and running checks, started from the scratch folder
   `.rig-roll/lead-scratch` (made at start). Every Lead file has it (rig-roll's
@@ -2369,8 +2371,8 @@ that edits files. In the New factory chat "a lead and N workers" is this
 template with highest N (N = 1: lowest 1 too).
 
 **Solo template and Results (`.53` point 5).**
-- Template *Solo*: one member, Solo, a foreman with all tools, and one
-  stage. It goes through the same check and merge card.
+- Template *Solo*: one member, Solo, a foreman with all tools and web
+  search, and one stage. It goes through the same check and merge card.
 - When a task ends, rig-roll keeps a record of it:
   - wall time from start to end;
   - cost (spend reported while it was the running task);
