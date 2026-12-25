@@ -393,7 +393,7 @@ func TestARestartKeepsEveryPartOnce(t *testing.T) {
 	const yes = splitYes + "\nPART C covers:\n1. c.txt holds a line."
 	check := func(t *testing.T, f *Factory) {
 		t.Helper()
-			partsBuilt(t, f, "T-1", "T-2")
+		partsBuilt(t, f, "T-1", "T-2")
 		waitFor(t, "T-3", func() bool { _, ok := f.Item("T-3"); return ok })
 		c := item(t, f, "T-3")
 		if got := taskIDs(f); got != "T-1 T-2 T-3" || c.SplitFrom.Key != "C" || c.Lane != LaneBlocked || strings.Join(c.Needs, " ") != "T-1" {
