@@ -84,6 +84,8 @@ The page is made for a computer's screen. A team has four views:
 
 At the right of Tasks and Chat stands the team: who works on what, and the last steps as they happen. At the top are *Auto* (the team goes on without asking unless it is really blocked), today's spend, and *Rebuild*, which builds rig-roll from its source and restarts it.
 
+**A restart and running work.** *Rebuild* (also by the Lead, and auto mode's own update) builds while the team works. Then, before it restarts, each member finishes the command it is in and waits before the next one, a running check or merge ends, and no new one starts. After the restart each member goes on where it was. rig-roll waits at most 5 minutes. After that *Rebuild* restarts anyway and names what it cut; auto mode's update lets the members go on and tries again later. A merge is never cut. While it waits, the page names what it waits for, and you can press *Restart now* or *Cancel*. Commands a member started in the background are not waited for.
+
 Keys take you around. None of them answers a card.
 
 | Key | Goes to |
@@ -103,9 +105,11 @@ Keys take you around. None of them answers a card.
 
 On a Mac, rig-roll keeps the computer awake while a member works or a check or merge runs (it runs `caffeinate`), and lets it sleep again when every team is idle. The screen can still go dark. On Linux and in Docker it does nothing about sleep, so there you keep the computer awake yourself.
 
-    rig-roll stop    # stop the server and every team
+    rig-roll stop    # stop the server and every team, at once
     rig-roll list    # factories and what they are doing
     rig-roll log merge check    # search the team's decisions log, from its project folder
+
+`rig-roll stop` and Ctrl-C do not wait for running commands, checks or merges.
 
 In a team member's shell, `stop`, `new`, `import`, `remove`, `restore`, `release` and `save --move` refuse the rig-roll that runs that member, so a member cannot stop or change it by mistake. They still work on a test server started with its own `RIGROLL_HOME`.
 

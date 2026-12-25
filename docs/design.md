@@ -228,7 +228,8 @@ update.
 members that have none set (default: Pi's own). `new --from` takes a
 template id (`starter`, `debug`, `rig-roll`) or a spec folder. When the
 server is running, `new`, `import`, `list` and `remove` go through it, so
-the registry has one writer.
+the registry has one writer. `stop` stops at once; unlike a rebuild (8.1) it
+does not wait for running work.
 
 In a member's shell, `stop`, `key`, `new`, `import`, `remove`, `restore`, `release`
 and `save --move` refuse the server that
@@ -1538,7 +1539,8 @@ address (`?view=`), so a reload and the browser's Back keep it.
 - **Header** (`headBar`): where you are. At the right come the signs, only
   when they have something to say, then Auto, today's spend with a bar of the
   daily limit and the plan limits (8.6), and the button of rig-roll itself
-  (*Rebuild*, *Update · 3 new*, or how to update).
+  (*Rebuild*, *Update · 3 new*, or how to update; *Restart waits for 2* while
+  a restart waits, 8.1).
 - **Signs in the header.** The tasks that waited too long (4.3). What is held:
   "1 task held." and the held task's own words, which opens that task. The
   scaling sign (T-46), worked out by the server in `Summary.scaling`: "Scaling:
@@ -1836,21 +1838,44 @@ on the mission.
   dropped untold. Every other line, and every `TellLead`, starts a turn.
   That two open tasks change the same files (`clash.go`) is said on the task
   only, never to the Lead (T-238).
+- A restart cuts no running command (T-273), for the page's *Rebuild*, a
+  Lead's `hub_rebuild` and auto mode alike. `go build` runs while the
+  members work, so a failed build disturbs nobody. Once it works, and
+  before the binary is swapped, every team holds its members
+  (`factory/restarthold.go`): the extension asks before each tool call and
+  each model call (member call `hold`) and waits there, so each member, the
+  Lead too, finishes the command or reply it is in and starts no other. No
+  new stage, check or merge starts; a handover note written in idle time is
+  not held, and Stop still works on a held member. rig-roll restarts once
+  nothing is at work, and each member goes on from its session, with the
+  finished command's result in it.
+  - It waits at most 5 minutes (`RestartLimit`): of commands running at a
+    random moment, 89% had ended within 5 minutes and 72% within 3. Past
+    that the button and `hub_rebuild` restart anyway and name what they cut
+    (a toast, the Lead's line); auto mode's update gives up, the held
+    members go on with the call they were held at, one line in the team's
+    activity says so, and it is tried again. A merge is never cut; a check
+    that is cut runs again after the restart.
+  - While it waits the page names what it waits for and offers *Restart
+    now*, which ends the wait as the limit does for the button, and
+    *Cancel*, which lets the members go on. After a Cancel auto mode leaves
+    that head alone.
+  - `rig-roll stop` and Ctrl-C do not wait. Commands a member started in
+    the background are not waited for. A member's turn in its own chat is
+    not started again after a restart, and a message steered to a held
+    member may be lost.
 - Self-update, in auto mode (T-125): while the team on rig-roll's own
   checkout has auto mode on and the checkout has commits the running
-  binary lacks, rig-roll sets a rebuild itself through the path of
-  `hub_rebuild` (the drain, then the wait for every team to be idle): at
-  once when no stage, check or merge runs or waits in any team; while
-  teams work, only once no check or merge runs or waits, and at most one
-  in 30 minutes (`SelfUpdateGap`). A self-update holds the teams for 10
-  minutes at most (`SelfUpdateWait`): if a stage still runs then, it
-  gives way, the drain ends, one line in the team's activity says so and
-  names what still runs, and the next one is set `SelfUpdateGap`
-  later, or at once when every team is quiet. A rebuild the Lead set waits
-  as long as it takes. Any waiting rebuild, the Lead's too,
-  starts only when no check and no merge runs in any team; success is one
-  line in the team's activity, and a failed build is told to the Lead
-  once and not tried again for the same head.
+  binary lacks, rig-roll builds them at once and restarts as above, so it
+  gets through while stages still run: at once when no stage, check or
+  merge runs or waits in any team; while teams work, only once no check or
+  merge runs or waits, and at most one in 30 minutes (`SelfUpdateGap`). An
+  update that gave up is tried again `SelfUpdateGap` later, or at once when
+  every team is quiet. Switching auto mode off while it waits ends it. A
+  rebuild the Lead set drains first: it waits for every team to be idle, as
+  long as it takes, and starts only when no check and no merge runs.
+  Success is one line in the team's activity, and a failed build is told to
+  the Lead once and not tried again for the same head.
 - Messages between members arrive as `prompt` or `steer` with "From
   <member>:" in front and are recorded in the task. After 20 such
   messages in one task without a word from the owner, delivery pauses
