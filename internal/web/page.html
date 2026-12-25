@@ -3998,7 +3998,7 @@ function roleStatus(m) {
 function alsoLine(mem, pad) {
   if (!mem.also) return null;
   const own = mem.status === 'working' && mem.statusText !== mem.also ? mem.statusText + '. ' : '';
-  return h('div', { class: 'also', role: 'status', style: 'padding: 6px ' + pad + '; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 1.4; color: var(--ok); overflow-wrap: anywhere' }, own + 'Second session: ' + mem.also);
+  return h('div', { class: 'also', role: 'status', style: 'padding: 6px ' + pad + '; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 1.4; color: var(--ok); overflow-wrap: anywhere' }, (own + 'Second session: ' + mem.also).replace(/-(?=\d)/g, '\u2011')); // T-9 stays on one line
 }
 // isOff says a role is fixed at 0 copies by hand: nothing will start.
 function isOff(m) { return !m.lead && !!m.pin && m.pin.n === 0; }
