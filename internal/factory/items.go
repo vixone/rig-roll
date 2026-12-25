@@ -1618,6 +1618,9 @@ func runWord(r *Run) string {
 // heldLine is the top bar's note on held work: per held role, how many
 // tasks wait and the same words their task line says. Call with f.mu held.
 func (f *Factory) heldLine() (line, first string) {
+	if f.st.Held {
+		return HeldSaid(f.ID), ""
+	}
 	var parts []string
 	for _, r := range f.roles {
 		h, ok := f.holds[r.Name]
