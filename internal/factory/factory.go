@@ -482,7 +482,8 @@ func Open(opt Options) (_ *Factory, err error) {
 		return nil, err
 	}
 	f.def = def
-	f.git = worktree.IsRepo(opt.Project)
+	repo := worktree.IsRepo(opt.Project)
+	f.git = repo && !def.Report // a research team makes no branch and no merge
 	// Files from a newer rig-roll: nothing is written, not even the lock.
 	if _, err := readFormat(f.dir); err != nil {
 		return nil, err
@@ -514,6 +515,9 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.leftOut = importLeftOut(f.dir)
 	f.work = opt.Project
+	if repo && !f.git {
+		worktree.Exclude(opt.Project, "/.rig-roll/")
+	}
 	if f.git {
 		f.work = filepath.Join(f.dir, "work")
 		worktree.Exclude(opt.Project, "/.rig-roll/")

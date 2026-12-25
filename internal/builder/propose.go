@@ -56,7 +56,9 @@ type Proposal struct {
 	Why         string       `json:"why,omitempty"`
 	Copies      []CopySpec   `json:"copies,omitempty"`
 	Cap         int          `json:"cap,omitempty"` // the team cap, when above the default
-	spec        string       // the checked spec folder
+	// Schedule is the task the new team opens by itself (schedule.go).
+	Schedule *Schedule `json:"schedule,omitempty"`
+	spec     string    // the checked spec folder
 }
 
 var nameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
@@ -80,6 +82,9 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	p.Folder = folder
 	if existing := b.factoryIn(folder); existing != "" {
 		return "", fmt.Errorf("The factory %q already works in %s. One folder has one factory; propose another folder.", existing, folder)
+	}
+	if err := checkSchedule(p.Schedule); err != nil {
+		return "", err
 	}
 	b.mu.Lock()
 	c.proposed++
@@ -142,6 +147,9 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	if manyCopies(p.Copies) {
 		said += " Also say in one sentence what copies are: rig-roll starts copies as work waits and stops them when they are idle, each copy on a task of its own."
 	}
+	if factory.ResearchNeedsWeb(def) && !b.opt.Hub.WebReady() {
+		said += " Web search is not installed on this computer: tell the owner to press Install web search on the card; the team is made only after that."
+	}
 	return said, nil
 }
 
@@ -180,6 +188,7 @@ func (b *Builder) ConfirmFrom(chat, name, folder string, from hub.GitSource, pro
 		if out.Reused && !sameCopies(b.opt.Hub.Factory(out.ID).Def(), p.Members) {
 			out.Notes = append(out.Notes, "The project folder already had a team in .rig-roll/factory, and that one is used: its members or their numbers of copies differ from the card. See Settings, Members.")
 		}
+		b.addSchedule(c, out, p.Schedule)
 		b.finish(c, out.ID, strings.Join(append([]string{"Launched " + name + "."}, out.Notes...), " "))
 		return out, nil
 	}

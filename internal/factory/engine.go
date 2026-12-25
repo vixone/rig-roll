@@ -651,6 +651,9 @@ func (f *Factory) step(id string) (bool, error) {
 		if r.Step == "start" && !f.leadLike() {
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This team has no Lead, so no criteria were set.", At: now()})
 		}
+		if r.Step == "start" && f.def.Report {
+			f.setBrief(it, "") // the Lead's "- Always:" lines, no turn (report.go)
+		}
 		if r.Step == "start" && (f.sizeAsked() || f.briefAsked()) {
 			f.advance(it, "size", r.Stage)
 			f.saveItem(it)
@@ -1182,6 +1185,13 @@ func (f *Factory) step(id string) (bool, error) {
 		return true, nil
 
 	case "report":
+		if f.def.Report {
+			f.writeResult(it)
+			f.advance(it, "merge", r.Stage)
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
 		judge := f.judged(it)
 		if judge && f.git {
 			// The criteria are judged with rig-roll's check and the diff; a
