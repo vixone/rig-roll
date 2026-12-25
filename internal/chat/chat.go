@@ -617,8 +617,12 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 				return true
 			}
 		}
+		if len(teams) == 1 {
+			shown = b.st.Team != teams[0].ID
+			b.st.Team = teams[0].ID
+		}
 		say(teamList(teams, b.st.Team))
-		return false
+		return shown
 	}
 	t, ok := chosen(teams, b.st.Team)
 	switch {
@@ -630,6 +634,8 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 		say("Your message was not sent. " + teamList(teams, ""))
 	case b.st.Team != "":
 		say("Your message was not sent: the team you were talking to is gone. " + teamList(teams, ""))
+		b.st.Team = "" // told once: the next goes to the only team left, or asks to choose
+		return true
 	default:
 		say("Your message was not sent: choose a team first. " + teamList(teams, ""))
 	}

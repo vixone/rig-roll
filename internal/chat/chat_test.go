@@ -397,6 +397,35 @@ func TestTheOwnerSeesAndSwitchesTeams(t *testing.T) {
 	}
 }
 
+func TestOneTeamLeftAfterTheChosenOneGoes(t *testing.T) {
+	for _, next := range []string{"hi again", "/team"} {
+		r := newRig(t, "Alpha", "Beta")
+		r.pair()
+		r.tg.Say(standin.From{Text: "/team 2"})
+		r.sent(2)
+		r.hub.mu.Lock()
+		r.hub.teams = []chat.Team{{ID: "alpha", Name: "Alpha"}}
+		r.hub.mu.Unlock()
+		if next != "/team" {
+			r.tg.Say(standin.From{Text: "still there?"})
+			if got := r.sent(3)[2]; !strings.Contains(got, "is gone") {
+				t.Fatalf("sent: %q", got)
+			}
+		} else {
+			r.tg.Say(standin.From{Text: next})
+			r.sent(3)
+		}
+		if st := r.b.Status(); st.Team != "Alpha" {
+			t.Fatalf("after %q: %+v", next, st)
+		}
+		r.tg.Say(standin.From{Text: "hello"})
+		waitFor(t, "the message", func() bool { return len(r.hub.got()) == 1 })
+		if got := r.hub.got()[0]; !strings.Contains(got, "hello") || !strings.Contains(got, "alpha") {
+			t.Fatalf("got: %q", got)
+		}
+	}
+}
+
 func TestNoticesAndTheLeadsAnswer(t *testing.T) {
 	r := newRig(t, "Alpha")
 	r.pair()
