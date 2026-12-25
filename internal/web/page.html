@@ -3584,12 +3584,17 @@ function panelWho(mem, lk, now, own) {
     S.moreOpen ? moreMenu(mem, cp, own) : null);
 }
 // ctxActs are Compact and Fresh start, for the More menu and ctxRow. They
-// act on cp, the copy the row names (null: the member). off greys them out
-// while it works; on the Board, while any copy of the member works.
+// act on cp, the copy the row names (null: the member), also while it works:
+// then they come after the step under way, and off says one is asked for.
 function ctxActs(mem, own, cp) {
-  const who = cp || mem, waits = own ? who : mem, off = waits.status === 'working';
-  const act = (label, title, what, busy) => ({ label, off, title: off ? 'Waits until ' + waits.displayName + ' is not working' : title, act: () => memberAction(who.name, what, busy) });
-  return [act('Compact', 'Have Pi summarise older messages now', 'compact', 'Compacting…'),
+  const who = cp || mem, asked = who.asked || '';
+  const act = (label, title, what, busy) => {
+    const mine = asked === what, needless = what === 'compact' && asked === 'fresh';
+    return { label: mine ? label + ' asked' : label, off: mine || needless,
+      title: mine ? 'Comes after the step under way; the work then goes on' : needless ? 'A fresh start is asked for, which makes it needless' : title,
+      act: () => memberAction(who.name, what, busy) };
+  };
+  return [act('Compact', 'Have Pi summarise older messages; a working member goes on after it', 'compact', 'Compacting…'),
     act('Fresh start', 'Write a handover note, then continue in a new session', 'fresh', 'Writing a handover note…')];
 }
 // moreEntries are the More menu's entries, in order; '-' is a divider. own is a member's own chat (panelWho): no Show in

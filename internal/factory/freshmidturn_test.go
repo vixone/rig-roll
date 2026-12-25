@@ -1,0 +1,445 @@
+package factory
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+
+	"rigroll/internal/pirun/pitest"
+)
+
+// Fresh start and Compact while a member works, and at the limit for a Lead
+// that works a stage itself (asked.go, midstage.go).
+
+const (
+	freshWords   = "you are in a fresh session now"
+	compactWords = "to summarise your older messages"
+	noteWords    = "Write a handover note for yourself"
+)
+
+var soloStage = strings.Replace(buildOnly, "worker: builder", "worker: lead", 1)
+
+// stepRule is a turn that sits in a tool call until the gate opens.
+func stepRule(match string, g pitest.Gate) pitest.Rule {
+	return pitest.Rule{Match: match, Reply: "An answer from before the note.",
+		Tools: []map[string]any{{"name": "bash", "args": map[string]any{"command": "sleep"}, "until": g.File}}}
+}
+
+// sent are the commands of a type whose line holds words, as "session line".
+func sentAs(log, typ, words string) []string {
+	b, _ := os.ReadFile(log)
+	var out []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if strings.Contains(l, `"type":"`+typ+`"`) && strings.Contains(l, words) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func on(lines []string, session string) bool {
+	return len(lines) == 1 && strings.HasPrefix(lines[0], session+" ")
+}
+
+// lineAt is the session in use now on the line with this root.
+func lineAt(f *Factory, key string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if s := f.st.Sessions[key]; s != nil {
+		return s.ID
+	}
+	return ""
+}
+
+// inTool waits until the member is in a tool call.
+func inTool(t *testing.T, f *Factory, name string) {
+	t.Helper()
+	waitFor(t, "the step under way", func() bool {
+		m := f.Member(name)
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return len(m.calls) > 0
+	})
+}
+
+func inNote(t *testing.T, f *Factory, name string) {
+	t.Helper()
+	waitFor(t, "the note's turn", func() bool {
+		m := f.Member(name)
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return m.midNote
+	})
+}
+
+func handedOver(t *testing.T, f *Factory, words string) {
+	t.Helper()
+	waitFor(t, "the hand-over", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		it := f.items["T-1"]
+		return it != nil && it.Run != nil && strings.Contains(it.Run.Handover, words)
+	})
+}
+
+// quiet waits until the member is done with its turns and what follows them.
+func settled(t *testing.T, f *Factory, name string) {
+	t.Helper()
+	waitFor(t, "the member to be idle", func() bool {
+		m := f.Member(name)
+		if m.Busy() || f.Asked(name) != "" || !m.askMu.TryLock() {
+			return false
+		}
+		m.askMu.Unlock()
+		return true
+	})
+}
+
+func itemText(t *testing.T, f *Factory, id string) string {
+	t.Helper()
+	b, _ := json.Marshal(item(t, f, id))
+	return string(b)
+}
+
+func noErrors(t *testing.T, f *Factory) {
+	t.Helper()
+	for _, e := range f.Since(0) {
+		if e.Kind == "error" {
+			t.Fatalf("an error: %s", e.Text)
+		}
+	}
+}
+
+func TestALeadThatWorksAStageGoesOnInAFreshSession(t *testing.T) {
+	dir := project(t, soloStage)
+	log := pitest.Use(t,
+		pitest.Rule{Match: freshWords, Reply: "Built all of it."},
+		pitest.Rule{Match: midStageMark, Reply: "NOTE: half of it is built."},
+		pitest.Rule{Match: `Stage "build"`, Reply: "An answer from before the note.", Context: DefaultHandoverAt + 1, DelayMs: 400})
+	f := open(t, dir)
+	f.Say("lead", "Make alpha", "")
+	handedOver(t, f, "Built all of it.")
+	settled(t, f, "lead")
+	if got := sentAs(log, "steer", midStageMark); !on(got, "test-lead") {
+		t.Fatalf("notes asked for: %v", got)
+	}
+	if got := sentAs(log, "prompt", freshWords); !on(got, "test-lead.1") || !strings.Contains(got[0], `Stage \"build\"`) {
+		t.Fatalf("the request again: %v", got)
+	}
+	if got := itemText(t, f, "T-1"); strings.Contains(got, "NOTE:") {
+		t.Fatalf("the note is in the task: %s", got)
+	}
+	noErrors(t, f)
+}
+
+func TestFreshStartPressedInAStageGoesOnInAFreshSession(t *testing.T) {
+	for name, c := range map[string]struct {
+		blueprint, member string
+		workers           []string
+	}{
+		"a member":            {buildOnly, "builder", []string{"builder:implement"}},
+		"a Lead on its stage": {soloStage, "lead", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := project(t, c.blueprint, c.workers...)
+			g := pitest.NewGate(t)
+			log := pitest.Use(t,
+				pitest.Rule{Match: freshWords, Reply: "Built all of it."},
+				pitest.Rule{Match: midStageMark, Reply: "NOTE: half of it is built."},
+				stepRule(`Stage "build"`, g))
+			f := open(t, dir)
+			f.Say("lead", "Make alpha", "")
+			inTool(t, f, c.member)
+			for range 2 {
+				if err := f.FreshStart(c.member); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if f.Asked(c.member) != "fresh" {
+				t.Fatalf("asked %q", f.Asked(c.member))
+			}
+			for _, m := range f.Members() {
+				if m.Name == c.member && (m.Asked != "fresh" || m.Copies[0].Asked != "fresh") {
+					t.Fatalf("the page is told %q and %q", m.Asked, m.Copies[0].Asked)
+				}
+			}
+			if err := f.Compact(c.member, ""); err == nil {
+				t.Fatal("compacting was asked for on top of a fresh start")
+			}
+			g.Open()
+			handedOver(t, f, "Built all of it.")
+			settled(t, f, c.member)
+			if got := sentAs(log, "steer", midStageMark); len(got) != 1 {
+				t.Fatalf("steers: %v", got)
+			}
+			if got := sentAs(log, "prompt", freshWords); len(got) != 1 || !strings.Contains(got[0], ".1 ") {
+				t.Fatalf("the request again: %v", got)
+			}
+			if got := sentAs(log, "prompt", noteWords); len(got) != 0 {
+				t.Fatalf("a second note: %v", got)
+			}
+			noErrors(t, f)
+		})
+	}
+}
+
+func TestCompactPressedInAStageGoesOnAfterIt(t *testing.T) {
+	dir := project(t, buildOnly, "builder:implement")
+	g := pitest.NewGate(t)
+	log := pitest.Use(t,
+		pitest.Rule{Match: compactWords, Reply: "Built all of it."},
+		pitest.Rule{Match: midStageMark, Reply: "OK"},
+		stepRule(`Stage "build"`, g))
+	f := open(t, dir)
+	f.Say("lead", "Make alpha", "")
+	inTool(t, f, "builder")
+	f.Compact("builder", "keep the names")
+	// Compact then Fresh: the fresh start replaces it (tried elsewhere).
+	f.Compact("builder", "")
+	if f.Asked("builder") != "compact" {
+		t.Fatalf("asked %q", f.Asked("builder"))
+	}
+	if got := sentAs(log, "compact", ""); len(got) != 0 {
+		t.Fatalf("compacted in the turn: %v", got)
+	}
+	g.Open()
+	handedOver(t, f, "Built all of it.")
+	settled(t, f, "builder")
+	if got := sentAs(log, "compact", "keep the names"); !on(got, "test-builder-T-1") {
+		t.Fatalf("compact: %v", got)
+	}
+	if got := sentAs(log, "prompt", compactWords); !on(got, "test-builder-T-1") || !strings.Contains(got[0], `Stage \"build\"`) {
+		t.Fatalf("the request again: %v", got)
+	}
+	noErrors(t, f)
+}
+
+// The owner's own words: a Lead's turn in its queue, and a turn in a
+// member's chat that nothing waits for.
+func TestPressedInATurnThatIsNoStage(t *testing.T) {
+	for name, c := range map[string]struct{ member, press, again string }{
+		"the Lead, fresh":   {"lead", "fresh", freshWords},
+		"a member, fresh":   {"builder", "fresh", freshWords},
+		"a member, compact": {"builder", "compact", compactWords},
+		"the Lead, compact": {"lead", "compact", compactWords},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := project(t, buildOnly, "builder:implement")
+			g := pitest.NewGate(t)
+			log := pitest.Use(t,
+				pitest.Rule{Match: c.again, Reply: "All said."},
+				pitest.Rule{Match: midStageMark, Reply: "NOTE: half said."},
+				stepRule("long words", g))
+			f := open(t, dir)
+			if _, err := f.Say(c.member, "long words", ""); err != nil {
+				t.Fatal(err)
+			}
+			inTool(t, f, c.member)
+			var err error
+			if c.press == "fresh" {
+				err = f.FreshStart(c.member)
+			} else {
+				err = f.Compact(c.member, "")
+			}
+			if err != nil || f.Asked(c.member) != c.press {
+				t.Fatalf("%v, asked %q", err, f.Asked(c.member))
+			}
+			g.Open()
+			waitFor(t, "the answer", func() bool {
+				for _, e := range f.Since(0) {
+					if e.Kind == "text" && e.Text == "All said." {
+						return true
+					}
+				}
+				return false
+			})
+			settled(t, f, c.member)
+			if got := sentAs(log, "prompt", c.again); len(got) != 1 || !strings.Contains(got[0], "long words") {
+				t.Fatalf("the request again: %v", got)
+			}
+			noErrors(t, f)
+		})
+	}
+}
+
+// A turn that is writing its answer is not stopped: what was asked follows
+// it, and nothing is sent again.
+func TestPressedDuringTheFinalAnswer(t *testing.T) {
+	for _, press := range []string{"fresh", "compact"} {
+		t.Run(press, func(t *testing.T) {
+			dir := project(t, buildOnly, "builder:implement")
+			g := pitest.NewGate(t)
+			log := pitest.Use(t,
+				pitest.Rule{Match: noteWords, Reply: "NOTE: all built."},
+				pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: g.File})
+			f := open(t, dir)
+			f.Say("lead", "Make alpha", "")
+			waitFor(t, "the stage", func() bool { return len(sentAs(log, "prompt", `Stage \"build\"`)) == 1 })
+			if press == "fresh" {
+				f.FreshStart("builder")
+			} else {
+				f.Compact("builder", "")
+			}
+			g.Open()
+			handedOver(t, f, "Built it.")
+			waitFor(t, "what was asked", func() bool {
+				if press == "fresh" {
+					return lineAt(f, "test-builder-T-1") == "test-builder-T-1.1"
+				}
+				return len(sentAs(log, "compact", "")) == 1
+			})
+			settled(t, f, "builder")
+			if got := sentAs(log, "steer", midStageMark); len(got) != 0 {
+				t.Fatalf("steered onto a final answer: %v", got)
+			}
+			if got := sentAs(log, "prompt", `Stage \"build\"`); len(got) != 1 {
+				t.Fatalf("the stage ran %d times", len(got))
+			}
+			noErrors(t, f)
+		})
+	}
+}
+
+func TestStopBeforeTheNoteStillStartsFreshAndRunsNothingAgain(t *testing.T) {
+	dir := project(t, buildOnly, "builder:implement")
+	g := pitest.NewGate(t)
+	log := pitest.Use(t,
+		pitest.Rule{Match: noteWords, Reply: "NOTE: half built."},
+		stepRule(`Stage "build"`, g))
+	f := open(t, dir)
+	f.Say("lead", "Make alpha", "")
+	inTool(t, f, "builder")
+	f.FreshStart("builder")
+	f.Stop("builder")
+	waitFor(t, "the fresh session", func() bool { return lineAt(f, "test-builder-T-1") == "test-builder-T-1.1" })
+	settled(t, f, "builder")
+	if got := sentAs(log, "prompt", `Stage \"build\"`); len(got) != 1 {
+		t.Fatalf("the stage ran %d times", len(got))
+	}
+}
+
+func TestStopDuringTheNoteKeepsTheSession(t *testing.T) {
+	for _, member := range []string{"builder", "chat"} {
+		t.Run(member, func(t *testing.T) {
+			dir := project(t, buildOnly, "builder:implement")
+			g, note := pitest.NewGate(t), pitest.NewGate(t)
+			log := pitest.Use(t,
+				pitest.Rule{Match: midStageMark, Reply: "NOTE: half.", Until: note.File},
+				stepRule("long words", g),
+				stepRule(`Stage "build"`, g))
+			f := open(t, dir)
+			if member == "chat" {
+				f.Say("builder", "long words", "")
+			} else {
+				f.Say("lead", "Make alpha", "")
+			}
+			inTool(t, f, "builder")
+			f.FreshStart("builder")
+			g.Open()
+			inNote(t, f, "builder")
+			f.Stop("builder")
+			settled(t, f, "builder")
+			for _, key := range []string{"test-builder", "test-builder-T-1"} {
+				if s := lineAt(f, key); strings.HasSuffix(s, ".1") {
+					t.Fatalf("on %s", s)
+				}
+			}
+			if !hasNote(f, "builder", "so the session was kept") {
+				t.Fatal("the chat does not say the request was dropped")
+			}
+			if got := sentAs(log, "prompt", freshWords); len(got) != 0 {
+				t.Fatalf("it went on: %v", got)
+			}
+		})
+	}
+}
+
+// A press survives a restart, during the step and during the note: the fresh
+// session comes before the stage runs again, and it runs once more only.
+func TestARestartAfterThePressStartsFreshBeforeTheStageGoesOn(t *testing.T) {
+	for _, when := range []string{"before the note", "during the note"} {
+		t.Run(when, func(t *testing.T) {
+			dir := project(t, soloStage)
+			g, note := pitest.NewGate(t), pitest.NewGate(t)
+			pitest.Use(t,
+				pitest.Rule{Match: midStageMark, Reply: "NOTE: half.", Until: note.File},
+				stepRule(`Stage "build"`, g))
+			f := open(t, dir)
+			f.Say("lead", "Make alpha", "")
+			inTool(t, f, "lead")
+			f.FreshStart("lead")
+			if when == "during the note" {
+				g.Open()
+				inNote(t, f, "lead")
+			}
+			f.Close()
+			log := pitest.Use(t,
+				pitest.Rule{Match: noteWords, Reply: "NOTE: half built."},
+				pitest.Rule{Match: `Stage "build"`, Reply: "Built the rest."})
+			f = open(t, dir)
+			handedOver(t, f, "Built the rest.")
+			settled(t, f, "lead")
+			if got := sentAs(log, "prompt", noteWords); !on(got, "test-lead") {
+				t.Fatalf("the note: %v", got)
+			}
+			if got := sentAs(log, "prompt", `Stage \"build\"`); !on(got, "test-lead.1") {
+				t.Fatalf("the stage: %v", got)
+			}
+		})
+	}
+}
+
+func TestASessionOverTheLimitStartsFreshBeforeItsNextTurnAfterARestart(t *testing.T) {
+	for _, member := range []string{"lead", "builder"} {
+		t.Run(member, func(t *testing.T) {
+			dir := project(t, buildOnly, "builder:implement")
+			log := pitest.Use(t, pitest.Rule{Match: noteWords, Reply: "NOTE: so far."})
+			f := open(t, dir)
+			setHandover(t, f, 100000)
+			saidIn(t, f, log, member, "hello")
+			settled(t, f, member)
+			m := f.Member(member)
+			f.mu.Lock()
+			m.sess().Tokens = 200000
+			f.saveState()
+			f.mu.Unlock()
+			f.Close()
+			log = pitest.Use(t, pitest.Rule{Match: noteWords, Reply: "NOTE: so far."})
+			f = open(t, dir)
+			if _, err := f.Say(member, "again", ""); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, "the message", func() bool { return len(sentAs(log, "prompt", "again")) > 0 })
+			settled(t, f, member)
+			b, _ := os.ReadFile(log)
+			all := string(b)
+			note, again := strings.Index(all, noteWords), strings.Index(all, "again")
+			if note < 0 || again < note {
+				t.Fatalf("note at %d, the message at %d", note, again)
+			}
+			if got := sentAs(log, "prompt", "again"); !strings.HasPrefix(got[0], "test-"+member+".1 ") {
+				t.Fatalf("the message: %v", got)
+			}
+		})
+	}
+}
+
+// The Lead's team_seat does as the buttons do.
+func TestTheLeadsFreshAndCompactOfAWorkingMemberAreKept(t *testing.T) {
+	dir := project(t, buildOnly, "builder:implement")
+	g := pitest.NewGate(t)
+	pitest.Use(t, stepRule("long words", g))
+	f := open(t, dir)
+	f.Say("builder", "long words", "")
+	inTool(t, f, "builder")
+	if err := f.CompactBy("builder", ""); err != nil || f.Asked("builder") != "compact" {
+		t.Fatalf("%v, asked %q", err, f.Asked("builder"))
+	}
+	if err := f.FreshStartBy("builder", "it is full"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the fresh start to replace it", func() bool { return f.Asked("builder") == "fresh" })
+	g.Open()
+	settled(t, f, "builder")
+}
