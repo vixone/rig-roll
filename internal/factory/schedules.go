@@ -51,6 +51,8 @@ type Schedule struct {
 	Failed []string `json:"failed,omitempty"`
 	// Restored says a restore from a save switched it off.
 	Restored bool `json:"restored,omitempty"`
+	// Send is the switch "Send me the result" (phonetasks.go).
+	Send bool `json:"send,omitempty"`
 }
 
 // ScheduleChange is what a new schedule is made of, or what changes in one:
@@ -64,6 +66,7 @@ type ScheduleChange struct {
 	Cron    *string `json:"cron"`
 	Zone    *string `json:"zone"`
 	Enabled *bool   `json:"enabled"`
+	Send    *bool   `json:"send"`
 }
 
 // ScheduleRun is how the last task of a schedule stands.
@@ -229,6 +232,9 @@ func (f *Factory) apply(s Schedule, in ScheduleChange) (*Schedule, error) {
 	}
 	if in.Enabled != nil {
 		s.Enabled = *in.Enabled
+	}
+	if in.Send != nil {
+		s.Send = *in.Send
 	}
 	if s.Text == "" {
 		return nil, errors.New("Write what the task is.")
