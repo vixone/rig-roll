@@ -5025,7 +5025,7 @@ function promptSave(mem) {
   const sec = S.prompt.sections;
   return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
       S.promptLeave && S.prompt.dirty ? h('span', { id: 'prompt-leave', role: 'alert', style: 'flex: 1 1 100%; font-size: 13px; color: var(--you)' }, PROMPT_LEAVE) : null,
-      h('span', { style: 'font-size: 12px; color: var(--mute); flex: 1' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
+      h('span', { style: 'font-size: 12px; color: var(--mute); flex: 1 1 200px; overflow-wrap: anywhere' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
       h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { const p = S.prompt, sent = promptChanged(p); if (!await patchMember(mem.name, { sections: sent }, 'Prompt saved. It applies from the next message.')) return; Object.assign(p.was, sent); p.dirty = Object.keys(promptChanged(p)).length > 0; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: var(--ink); color: var(--bg); font-weight: 600' }, 'Save prompt'));
 }
 // offeredRow is a package of others that an extra needs (offered.go), as a
