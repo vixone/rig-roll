@@ -4,6 +4,8 @@ Roll your own rig. A local hub for software factories: standing teams of [Pi](ht
 
 This is rig-roll version 0.1.0. You build it from a clone, in Docker or directly on macOS or Linux.
 
+To run it on a rented server with one command (beta), see [Your own rented server](#your-own-rented-server-beta).
+
 Nobody has tried it yet on a clean Mac, on Windows, in Docker on a Linux computer, or with a real model working inside the container.
 
 ## Quick start with Docker (Windows, macOS, Linux)
@@ -316,9 +318,58 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 
     pi --agent-dir ~/.rig-roll/pi-agent     # then type /login
 
+### Your own rented server (beta)
+
+Beta: tried on a simulated server in Docker, not yet on a rented one.
+
+One command puts rig-roll on an Ubuntu or Debian server, x86-64 or ARM, and puts that server on your page. Your computer needs rig-roll built from a clone (not in Docker), Go, and `ssh` with a key. On the server you sign in as root, or as a user whose `sudo` asks no password, and it should have nothing else on it. Any provider works. These steps use Hetzner.
+
+1. **Rent it.** In Hetzner Cloud, create a server with Ubuntu 24.04 and your SSH key. Pick a size [below](#which-size). Hetzner bills it until you delete it, also while it is switched off.
+2. **Set it up**, on your computer:
+
+        rig-roll server setup root@203.0.113.7
+
+   It shows what it will install, and the server's fingerprint if your computer does not know it, and asks once. It takes some minutes and about 3 GB of disk there. If a step fails, it names the step; run the same command again and it goes on. `--name` names the server on your page (else its address does); `--port` and `--key-file` are for `ssh`.
+3. **Sign in to a model there**, once. Run this, type `/login` and follow it, then type `/quit`:
+
+        ssh -t root@203.0.113.7 pi --agent-dir /home/rigroll/.rig-roll/pi-agent
+
+   Open the address it shows in your own browser. If the browser then cannot reach the page it is sent to, paste that page's address back into Pi.
+4. **First team and task.** On your page, press *New factory* and pick the server under *Where*. Give a folder such as `/home/rigroll/demo`, or a git address. Launch, press *New task*, and say Yes on the cards as at home.
+
+**Getting the work back.** Merged work stays in the project folder on the server: rig-roll does not push it. In your own clone, fetch it and merge it:
+
+    git fetch --upload-pack='runuser -u rigroll -- git-upload-pack' root@203.0.113.7:/home/rigroll/demo main
+    git merge FETCH_HEAD
+
+**A project's own tools.** rig-roll and its members run there as the user `rigroll`, which has no `sudo`. Git, Node 22, Go 1.27, Python 3 with pip, a C compiler, make and Chromium are already there. A member can install what goes into its own home, with `npm install -g`, `pip install`, `go install` or [rustup](https://rustup.rs). Debian packages you add yourself: `ssh root@203.0.113.7 apt-get install -y postgresql`. A project whose own Playwright wants another browser gets it like this, with the project's Playwright version in place of `1.55.0`:
+
+    ssh root@203.0.113.7 'PATH=/opt/rig-roll/node/bin:$PATH PLAYWRIGHT_BROWSERS_PATH=/opt/rig-roll/playwright npx -y playwright@1.55.0 install --with-deps chromium'
+
+#### Which size
+
+Processors matter most: size them by the commands the members run, not by the number of members. Measured on the owner's Mac in Docker: a member at rest takes about 95 to 140 MB (with a real model 190 to 350 MB), and 20 ran at once in 1.9 GB. With each member running a small Go test, a member takes about 410 to 550 MB: 10 fit in 6 GB, but 4 processors were full from 5 members on. The member counts below are worked out from that, not measured on a server.
+
+| Hetzner server | Processors and memory | Price without VAT, December 2026 | Members (estimate) |
+|---|---|---|---|
+| CPX32 | 4 shared, 8 GB | about €30 a month | about 8, of which 4 can run their tests at once |
+| CX43, often sold out | 8 shared, 16 GB | about €16 a month | about 16, of which 8 can run their tests at once |
+| CPX62 | 16 shared, 32 GB | €0.178 an hour | 20 |
+| CCX53 | 32 dedicated, 128 GB | €0.727 an hour | 20 whose commands are heavy |
+
+**Bigger for a day, then smaller again.** Switch the server off (in Hetzner's console, or `ssh root@203.0.113.7 poweroff`). Under *Rescale*, choose the other size and **keep the disk size**, or you cannot go back to the smaller one. Switch it on: rig-roll starts by itself, the tasks go on and your page connects again. Do the same to go back.
+
+**Looking after it.** `NAME` is the server's name on your page.
+
+- `rig-roll server update NAME` builds rig-roll from your clone and puts it there. Teams, tasks and the model sign-in stay.
+- `rig-roll server remove NAME` names the teams there, offers to save each into the folder you are in ([restore](#moving-a-team-to-another-computer) them anywhere), and removes rig-roll only on your Yes. The project folders there go with it. Then delete the server at Hetzner, so it is no longer billed.
+- rig-roll comes back by itself after a crash and after a reboot, and its tasks go on. On the server, `journalctl -u rig-roll` shows its log, and `systemctl stop rig-roll` stops it (`rig-roll stop` does not: the service starts it again).
+
 ### A server's teams on your own page
 
 The rig-roll on your computer can show the teams of a rig-roll on a server beside your own, and you work with them as with yours. Your browser talks only to your own rig-roll, which passes the calls on.
+
+A server set up with `rig-roll server setup` ([above](#your-own-rented-server-beta)) is on your page already. For one where you installed rig-roll yourself:
 
 1. **On the server**, install rig-roll and sign in to Pi there (see above), then start it. You can make a team there, or later from your computer (below):
 
@@ -348,7 +399,7 @@ The server's teams show under *Remote server* with its name. While the server ca
 
 **Mock pages** of a server's team open on your computer, with the *Tell the Lead* bar, picking and impeccable's live mode. rig-roll opens a tab (in Docker it cannot; use the link), and the Lead's link in the chat shows the address on your computer. It goes through the connection you already have, so the server needs no further open port. If the connection drops, the mock page says so. Both computers need a rig-roll that has this; with an older one on the server, the chat says to update it.
 
-**What you cannot do from your computer:** sign in to Pi or install it on the server, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams.
+**What you cannot do from your page:** sign in to Pi or install it on the server, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams.
 
 **If your own rig-roll runs in Docker**, your SSH config and keys are not in the container, so saved SSH does not work, and neither does a tunnel opened on your computer. Give the server's `https://` address.
 
