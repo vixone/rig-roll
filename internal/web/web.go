@@ -166,6 +166,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/f/{id}/analytics/conv/{conv}/item/{item}", s.analyticsItem)
 	m.HandleFunc("GET /api/f/{id}/analytics/conv/{conv}/find", s.analyticsFind)
 	m.HandleFunc("POST /api/f/{id}/retro", s.retroNow)
+	s.scheduleRoutes(m)
 	m.HandleFunc("GET /api/f/{id}/archive", s.archived)
 	m.HandleFunc("GET /api/f/{id}/tidy", s.tidyPlan)
 	m.HandleFunc("POST /api/f/{id}/tidy", s.tidyNow)
@@ -385,11 +386,13 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request) {
 		Files               []string
 		Marks               []int // [image-N] per file, 0 for none; nil from an older page
 		New                 bool
-		Later               bool // a new task goes to the Backlog, not in line
+		Later               bool   // a new task goes to the Backlog, not in line
+		Zone                string // the browser's time zone, for schedules
 	}
 	if !read(w, r, &in) {
 		return
 	}
+	f.SeenZone(in.Zone)
 	var id string
 	var err error
 	if in.Later && in.New && in.About == "" && in.Member == f.Lead() {

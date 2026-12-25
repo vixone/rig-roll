@@ -478,6 +478,24 @@ export default function (pi: any) {
 	);
 
 	group(
+		"team_schedule",
+		"Schedules",
+		"Lead only. The tasks the team opens by itself, when the owner asks (\"do this every morning\"). list; add (text, kind, and its time: at for daily and weekdays, every for every, pause for always, cron for cron); change (id and what changes); switch (id, enabled); remove (id); run (id) opens its task now. Times are in the owner's time zone; give zone only when the owner names one. \"always\" starts the next task a pause after the last ended and needs a daily spend limit. No card is raised: do it on the owner's word.",
+		["list", "add", "change", "switch", "remove", "run"],
+		{
+			id: opt("change, switch, remove, run: the schedule, e.g. SC-1"),
+			text: opt("add, change: the task's text, as the owner would write it"),
+			kind: { type: "string", enum: ["daily", "weekdays", "every", "always", "cron"], description: "add, change: when it runs" },
+			at: opt("daily, weekdays: the time of day, e.g. 08:00"),
+			every: num("every: hours between two runs"),
+			pause: num("always: minutes after the last task ended"),
+			cron: opt("cron: five fields, @daily or @every 90m"),
+			zone: opt("A time zone such as Europe/Berlin"),
+			enabled: bool("switch: on or off"),
+		},
+	);
+
+	group(
 		"team_notes",
 		"Any member's notes",
 		"Lead only. list, add (text) or remove (id) the notes of any member, as the owner can on its tab.",

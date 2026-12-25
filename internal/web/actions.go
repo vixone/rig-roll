@@ -113,6 +113,10 @@ type actArgs struct {
 	Limit                                   int
 	Period                                  string
 	Address, Path, Commit, Hash             string
+	// team_schedule (schedules.go).
+	Kind, At, Cron, Zone string
+	Every, Pause         *int
+	Enabled              *bool
 }
 
 // actCtx is one call of an action.
@@ -719,6 +723,7 @@ func init() {
 		{Name: "page.upload", Route: "POST /api/f/{id}/uploads", Why: "Attaches a file from the owner's computer; members reach the project's files already."},
 		{Name: "page.reveal", Route: "POST /api/f/{id}/reveal", Why: "Opens a window on the owner's screen; members show the owner a file with send_file."},
 	}
+	actions = append(actions, scheduleActions...)
 }
 
 // actionFor is the row for a tool and its action field.
