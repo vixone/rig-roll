@@ -42,8 +42,8 @@ type FlowPage struct {
 	// no lane has any time.
 	Lanes []FlowLane `json:"lanes"`
 	Amber string     `json:"amber"`
-	// SentBack counts the moves from a review or the merge back to an
-	// implement stage in the period;
+	// SentBack is how often in the period a review's verdict, and a clash with
+	// merged work, sent a task back to an implement stage (sentback.go);
 	// CheckFailed the tasks whose last check failed in it.
 	SentBack    []FlowBack `json:"sentBack"`
 	CheckFailed int        `json:"checkFailed"`
@@ -71,16 +71,13 @@ type FlowLane struct {
 	Total   float64 `json:"total"`
 }
 
-// FlowBack is one kind of move back to an implement stage; the names are
-// for the page.
+// FlowBack is one figure of the tasks sent back to an implement stage.
 type FlowBack struct {
-	From     string `json:"from"`
-	To       string `json:"to"`
-	FromName string `json:"fromName"`
-	ToName   string `json:"toName"`
-	Count    int    `json:"count"`
-	Worst    string `json:"worst,omitempty"` // the task sent back most
-	Times    int    `json:"times,omitempty"` // how often it was
+	Kind  string `json:"kind"` // verdict | clash
+	Name  string `json:"name"` // as the page and the retro say it
+	Count int    `json:"count"`
+	Worst string `json:"worst,omitempty"` // the task sent back most
+	Times int    `json:"times,omitempty"` // how often it was
 }
 
 // FlowSeat is one seat's spend over all time.
@@ -398,40 +395,8 @@ func flowBetween(lanes []teamLane, since, at time.Time, moves []MoveLine, tasks 
 		p.PerMerged = round2(p.Spend / float64(p.Merged))
 	}
 
-	// Sent back in the period.
-	for _, b := range sendBacks(lanes) {
-		count := map[string]int{}
-		for _, l := range moves {
-			if l.From == b.From && l.To == b.To && in(l.At) {
-				b.Count++
-				count[l.Task]++
-			}
-		}
-		for id, n := range count {
-			if n > b.Times || n == b.Times && taskLess(id, b.Worst) {
-				b.Worst, b.Times = id, n
-			}
-		}
-		p.SentBack = append(p.SentBack, b)
-	}
+	p.SentBack = sentBackRows(lanes, moves, in)
 	return p
-}
-
-// sendBacks are the moves of a team that send a task back: from a review
-// stage or the merge to an implement stage.
-func sendBacks(lanes []teamLane) []FlowBack {
-	var out []FlowBack
-	for _, from := range lanes {
-		if from.Role != "review" && from.Role != "verify" && from.Kind != KindMerge {
-			continue
-		}
-		for _, to := range lanes {
-			if to.Role == "implement" {
-				out = append(out, FlowBack{From: from.ID, To: to.ID, FromName: from.Name, ToName: to.Name})
-			}
-		}
-	}
-	return out
 }
 
 // quantile is the q-th quantile of sorted values (nearest rank), 0 when
