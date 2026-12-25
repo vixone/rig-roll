@@ -104,6 +104,7 @@ type actArgs struct {
 	ID, Card, Answer, Text, Title, Add      string
 	Where, Ref, About, Wait, Instructions   string
 	Model, Thinking, DisplayName            *string
+	HandoverTokens                          *int // team_seat set
 	Extra                                   string
 	ToolsOff, Needs                         *[]string
 	Sections                                map[string]string
@@ -252,7 +253,7 @@ func init() {
 
 		// --- seats ---
 		{Name: "seat.set", Tool: "team_seat", Verb: "set", Route: "PATCH /api/f/{id}/members/{m}",
-			Say: "change a member's settings: model, thinking, name, tools off, prompt sections",
+			Say: "change a member's settings: model, thinking, fresh start, name, tools off, prompt sections",
 			run: func(c *actCtx) (string, error) {
 				if err := c.needTarget(); err != nil {
 					return "", err
@@ -260,9 +261,9 @@ func init() {
 				if c.f.RoleOf(c.target()) == c.f.Lead() && (c.a.ToolsOff != nil || len(c.a.Sections) > 0) {
 					return "", errors.New("You are the Lead: you cannot change your own tools or prompt; the owner can, on your tab.")
 				}
-				p := factory.MemberPatch{DisplayName: c.a.DisplayName, Model: c.a.Model, Thinking: c.a.Thinking, ToolsOff: c.a.ToolsOff, Sections: c.a.Sections}
+				p := factory.MemberPatch{DisplayName: c.a.DisplayName, Model: c.a.Model, Thinking: c.a.Thinking, HandoverAt: c.a.HandoverTokens, ToolsOff: c.a.ToolsOff, Sections: c.a.Sections}
 				if len(patched(c)) == 0 {
-					return "", errors.New("Say what to change: model, thinking, displayName, toolsOff or sections.")
+					return "", errors.New("Say what to change: model, thinking, handoverTokens, displayName, toolsOff or sections.")
 				}
 				role := c.f.RoleOf(c.target())
 				if len(c.a.Sections) > 0 {
@@ -481,7 +482,7 @@ func init() {
 
 		// --- the team's settings ---
 		{Name: "settings.set", Tool: "team_settings", Verb: "set", Route: "PATCH /api/f/{id}/config",
-			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route, how often a retro comes, how many tasks are started at once",
+			Say: "change the team's settings: name, team cap, idle wait, check, small route, how often a retro comes, how many tasks are started at once",
 			run: func(c *actCtx) (string, error) {
 				p := c.a.ConfigPatch
 				if p.SpendLimit != nil || p.SlowAtPercent != nil {
@@ -1031,6 +1032,9 @@ func patched(c *actCtx) []string {
 	if a.Thinking != nil {
 		out = append(out, "thinking "+*a.Thinking)
 	}
+	if a.HandoverTokens != nil {
+		out = append(out, fmt.Sprintf("fresh start at %d tokens", *a.HandoverTokens))
+	}
 	if a.DisplayName != nil {
 		out = append(out, "name "+*a.DisplayName)
 	}
@@ -1061,9 +1065,6 @@ func configFields(p factory.ConfigPatch) []string {
 	}
 	if p.IdleMinutes != nil {
 		out = append(out, fmt.Sprintf("idle wait %g minutes", *p.IdleMinutes))
-	}
-	if p.HandoverAt != nil {
-		out = append(out, fmt.Sprintf("handover at %d tokens", *p.HandoverAt))
 	}
 	if p.Check != nil {
 		out = append(out, "check "+firstOf(*p.Check, "none"))
@@ -1147,6 +1148,7 @@ type readSeat struct {
 	Lead        bool                 `json:"lead,omitempty"`
 	Model       string               `json:"model"`
 	Thinking    string               `json:"thinking"`
+	HandoverAt  int                  `json:"handoverTokens"`
 	Status      string               `json:"status"`
 	StatusText  string               `json:"statusText"`
 	Context     factory.ContextUsage `json:"context"`
@@ -1168,7 +1170,7 @@ type readCopy struct {
 func shortTeam(sum factory.Summary) map[string]any {
 	seats := []readSeat{}
 	for _, m := range sum.Members {
-		st := readSeat{Name: m.Name, DisplayName: m.DisplayName, Lead: m.Lead, Model: m.Model, Thinking: m.Thinking,
+		st := readSeat{Name: m.Name, DisplayName: m.DisplayName, Lead: m.Lead, Model: m.Model, Thinking: m.Thinking, HandoverAt: m.HandoverAt,
 			Status: m.Status, StatusText: m.StatusText, Context: m.Context, RunsOn: m.RunsOn, Missing: m.Missing, Copies: []readCopy{}}
 		if m.Hold != nil {
 			st.Hold = m.Hold.Short
@@ -1366,7 +1368,7 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 		go p.Refresh(context.Background())
 	}
 	if want("settings") {
-		settings := map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
+		settings := map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check,
 			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "retroEvery": sum.RetroEvery, "tasksAtOnce": atOnce(sum), "leadMayWithoutAsking": askList(f),
 			"modelFallbacks": sum.Fallbacks, "sendMergedWorkTo": f.SendTo()}
 		if lines := shortIgnored(sum); len(lines) != 0 {
