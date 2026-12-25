@@ -1970,7 +1970,10 @@ starts to the card where he ends.
     that rig-roll's random id, so two teams with the same id are told apart.
   - **Trouble** shows on the link: a server too old ("runs an older rig-roll
     that cannot pass work. Update rig-roll on …"), or a team that was made
-    anew, whose link has to be made again. A held team gets nothing, and the
+    anew, whose link has to be made again. *Change* can put another computer
+    behind a server, so a link keeps the feed id of its server team: rig-roll
+    asks for it before it sends anything, and takes and sends nothing over a
+    link whose team now has another. A held team gets nothing, and the
     sending task says so.
   - Removing the link, or disconnecting the server, drops what waits for it,
     open cards included.

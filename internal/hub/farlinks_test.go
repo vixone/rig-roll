@@ -565,3 +565,44 @@ func TestTheCardOfServerWorkSaysWhatItSendsAndWhatBecameOfIt(t *testing.T) {
 		t.Fatalf("still in line for a server that is gone: %v", q)
 	}
 }
+
+// Change can point a server's id at another computer. Nothing is sent to or
+// taken from the team there with the same id over the old links, also after a
+// new link has been made with it.
+func TestNothingPassesOverALinkToATeamMadeAnew(t *testing.T) {
+	p, other := twoComputers(t), twoComputers(t)
+	out, in := p.link("a", "lab~a", false), p.link("lab~a", "b", false)
+	p.w.set(func() { p.w.cut = true })
+	p.finish(p.la, "T-1") // waits to go out
+	if _, _, err := other.serve.FarServe("a", "next", FarRequest{Sub: "x", Join: true}); err != nil {
+		t.Fatal(err) // another computer reads that team too
+	}
+	p.w.set(func() { p.w.server, p.w.cut = other.serve, false })
+	anew := func(id string) bool {
+		for _, l := range p.laptop.Links() {
+			if l.ID == id {
+				return strings.Contains(l.Trouble, "was made anew")
+			}
+		}
+		return false
+	}
+	p.wait("the trouble", func() bool { return anew(out.ID) && anew(in.ID) })
+	if _, ok := other.sa.Item("T-1"); ok {
+		t.Fatal("the other computer got the work")
+	}
+
+	p.link("b", "lab~a", false) // the laptop now knows the new team
+	p.finish(other.sa, "T-1")
+	p.rounds()
+	if _, ok := other.sa.Item("T-2"); ok {
+		t.Fatal("the old link sent to the other computer")
+	}
+	if _, ok := p.lb.Item("T-1"); ok {
+		t.Fatal("the old link took work from the other computer")
+	}
+	if !anew(out.ID) || !anew(in.ID) {
+		t.Fatalf("links = %+v", p.laptop.Links())
+	}
+	p.finish(p.lb, "T-1")
+	p.wait("work over the new link", func() bool { _, ok := other.sa.Item("T-2"); return ok })
+}

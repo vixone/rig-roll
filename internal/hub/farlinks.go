@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -92,6 +93,7 @@ type farState struct {
 	Hub   string             `json:"hub"`   // this rig-roll, in chains
 	Ends  map[string]*farEnd `json:"ends"`  // by team, here or server~team
 	Since map[string]int     `json:"since"` // the feed's head when a link was made
+	Feeds map[string]string  `json:"feeds"` // by link, the server team's feed id then
 	Queue []string           `json:"queue"` // items to go out, in order
 	Sent  map[string]farSent `json:"sent"`  // by "team/task" it was opened as
 }
@@ -105,6 +107,8 @@ type farItem struct {
 	ToName string     `json:"toName"`
 	Op     string     `json:"op"` // work | note
 	Req    FarRequest `json:"req"`
+	// Feed is the link's server team, by its feed id: nothing is sent to another.
+	Feed string `json:"feed,omitempty"`
 }
 
 type far struct {
@@ -132,6 +136,9 @@ func (h *Hub) loadFar() error {
 	}
 	if st.Since == nil {
 		st.Since = map[string]int{}
+	}
+	if st.Feeds == nil {
+		st.Feeds = map[string]string{}
 	}
 	if st.Sent == nil {
 		st.Sent = map[string]farSent{}
@@ -404,6 +411,11 @@ func (h *Hub) addFarLink(l Link) (Link, error) {
 		}
 	}
 	h.far.st.Since[l.ID] = joined[l.From].Head
+	if isFar(l.From) {
+		h.far.st.Feeds[l.ID] = joined[l.From].Feed
+	} else {
+		h.far.st.Feeds[l.ID] = joined[l.To].Feed
+	}
 	if err := h.saveFar(); err != nil {
 		return Link{}, err
 	}
@@ -550,7 +562,7 @@ func (h *Hub) noteCard(key string, it farItem, text string) {
 func (h *Hub) noteLocked(key string, it farItem, text string) {
 	h.noteCard(key, it, text)
 	k := farKey("note", key)
-	n := farItem{Link: it.Link, From: it.From, To: it.From, Task: it.Task, Op: "note",
+	n := farItem{Link: it.Link, From: it.From, To: it.From, Task: it.Task, Op: "note", Feed: it.Feed,
 		Req: FarRequest{Key: k, Task: it.Task, Note: text}}
 	err := h.saveItemFile(k, n)
 	if err == nil {
@@ -602,6 +614,13 @@ func (h *Hub) farRound() {
 			}
 		}
 	}
+	// A newer link to the same team moves rig-roll's place to the new feed, so
+	// farRead says nothing about the older ones.
+	for _, l := range links {
+		if ref, stale := h.farStale(l); stale {
+			blame(l.ID, h.madeAnew(ref))
+		}
+	}
 	h.farSend(blame)
 	h.mu.Lock()
 	changed := !mapsEqual(h.far.trouble, trouble)
@@ -641,6 +660,7 @@ func (h *Hub) farForget(links []Link) {
 	for id := range h.far.st.Since {
 		if _, ok := h.link(id); !live[id] && !ok {
 			delete(h.far.st.Since, id)
+			delete(h.far.st.Feeds, id)
 			changed = true
 		}
 	}
@@ -677,6 +697,22 @@ func (h *Hub) farLinked(ref string) bool {
 	return false
 }
 
+// farStale says the team on a server is no longer the one l was made with.
+func (h *Hub) farStale(l Link) (ref string, stale bool) {
+	ref = l.From
+	if !isFar(ref) {
+		ref = l.To
+	}
+	h.far.mu.Lock()
+	defer h.far.mu.Unlock()
+	e := h.far.st.Ends[ref]
+	return ref, e != nil && e.Feed != h.far.st.Feeds[l.ID]
+}
+
+func (h *Hub) madeAnew(ref string) error {
+	return errors.New(h.endName(ref) + " was made anew. Remove this link and make it again.")
+}
+
 // farRead takes a team's finished work, in order. An entry counts as taken
 // once everything it leads to is on disk here.
 func (h *Hub) farRead(ref string) error {
@@ -696,7 +732,7 @@ func (h *Hub) farRead(ref string) error {
 			return err
 		}
 		if a.Feed != at.Feed {
-			return errors.New(h.endName(ref) + " was made anew. Remove this link and make it again.")
+			return h.madeAnew(ref)
 		}
 		if a.Entry == nil || a.Entry.Seq <= at.Cursor {
 			return nil
@@ -755,11 +791,12 @@ func (h *Hub) farTake(ref string, at farEnd, e factory.Passed) error {
 	h.far.mu.Lock()
 	me := h.far.st.Hub
 	sent, wasSent := h.far.st.Sent[ref+"/"+e.Task]
+	feed := h.far.st.Feeds[sent.Link]
 	h.far.mu.Unlock()
 	if e.Nothing != "" {
 		// Told only where this task's work came over one of these links.
 		if wasSent {
-			h.note(farKey("nothing", ref, at.Feed, fmt.Sprint(e.Seq)), farItem{Link: sent.Link, From: sent.Ref, Task: sent.Task},
+			h.note(farKey("nothing", ref, at.Feed, fmt.Sprint(e.Seq)), farItem{Link: sent.Link, From: sent.Ref, Task: sent.Task, Feed: feed},
 				fmt.Sprintf("%s %s had nothing to do: %s", h.endName(ref), e.Task, e.Nothing))
 		}
 		return nil
@@ -780,8 +817,9 @@ func (h *Hub) farTake(ref string, at farEnd, e factory.Passed) error {
 	for _, l := range h.farLinks() {
 		h.far.mu.Lock()
 		since, known := h.far.st.Since[l.ID]
+		anew := isFar(ref) && h.far.st.Feeds[l.ID] != at.Feed
 		h.far.mu.Unlock()
-		if l.From != ref || !known || e.Seq <= since {
+		if l.From != ref || !known || anew || e.Seq <= since {
 			continue
 		}
 		if err := h.farPass(l, at, e, chain); err != nil {
@@ -803,10 +841,11 @@ func (h *Hub) farPass(l Link, at farEnd, e factory.Passed, chain []string) error
 		}
 		toHub, toTeam = end.Hub, team
 	}
+	feed := h.far.st.Feeds[l.ID]
 	h.far.mu.Unlock()
 	fromName, toName := h.endName(l.From), h.endName(l.To)
 	key := farKey("work", l.From, at.Feed, fmt.Sprint(e.Seq), l.ID)
-	it := farItem{Link: l.ID, From: l.From, Task: e.Task, To: l.To, ToName: toName, Op: "work"}
+	it := farItem{Link: l.ID, From: l.From, Task: e.Task, To: l.To, ToName: toName, Op: "work", Feed: feed}
 	destKey := toTeam
 	if toHub != me {
 		destKey = toHub + ":" + toTeam
@@ -942,24 +981,26 @@ func (h *Hub) farSend(blame func(string, error)) {
 			h.far.mu.Unlock()
 			continue
 		}
-		if blocked[it.To] {
+		at := it.To + " " + it.Feed // an old link's work never holds up a new one's
+		if blocked[at] {
 			i++
 			continue
 		}
 		if it.Op == "work" {
 			it.Req.Into = l.Into // the lane set when it is passed on counts
 		}
-		a, err := h.farOp(h.ctx, it.To, it.Op, it.Req)
-		if errors.Is(err, errNotConnected) && it.Op == "note" {
+		a, err := h.farDeliver(it)
+		var away *farAway
+		if err != nil && it.Op == "note" && !errors.As(err, &away) {
 			h.far.mu.Lock()
-			h.dropItem(key) // the server is gone for good: nobody to tell
+			h.dropItem(key) // the server or its team is gone: nobody to tell
 			h.saveFar()
 			h.far.mu.Unlock()
 			continue
 		}
 		if err != nil {
 			blame(it.Link, err)
-			blocked[it.To] = true
+			blocked[at] = true
 			i++
 			continue
 		}
@@ -985,4 +1026,23 @@ func (h *Hub) farSend(blame func(string, error)) {
 		}
 		h.far.mu.Unlock()
 	}
+}
+
+// farDeliver sends one item. Change can point a server's id at another
+// computer, so a team there is first asked whether it is still the linked one.
+func (h *Hub) farDeliver(it farItem) (FarAnswer, error) {
+	if isFar(it.To) {
+		h.far.mu.Lock()
+		me := h.far.st.Hub
+		h.far.mu.Unlock()
+		// After the last entry there can be: nothing is read or marked as read.
+		a, err := h.farOp(h.ctx, it.To, "next", FarRequest{Sub: me, After: math.MaxInt32 - 1})
+		if err == nil && a.Feed != it.Feed {
+			err = h.madeAnew(it.To)
+		}
+		if err != nil {
+			return FarAnswer{}, err
+		}
+	}
+	return h.farOp(h.ctx, it.To, it.Op, it.Req)
 }
