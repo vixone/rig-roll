@@ -2634,8 +2634,13 @@ know neither.
   also send the six digits alone as an ordinary message, which the window
   says, since Telegram has no pair button. Pairing saves the Telegram account, not a device,
   so it may be done on the computer.
-- **Who is answered.** Only the paired user in his private chat. A stranger,
-  a group and an unpaired phone get nothing and reach no Lead.
+- **Who is answered.** Once paired, only the paired user in his private chat:
+  a stranger gets nothing. While no phone is paired, a private message gets one
+  of two fixed answers, how to pair the bot or that a code did not work, each
+  at most once a minute per chat; they name no team, project, person or
+  computer. rig-roll counts 100 answers a minute at most and keeps none on
+  disk, and each is sent once. A group gets nothing, paired or not. Only the
+  paired phone reaches a Lead.
 - **To the Lead.** A message is a turn of the Lead's queue as `say` to the
   Lead makes it: no item of its own, marked "From your phone" on the page.
   The Lead's final reply of that turn goes back as plain text, cut into

@@ -66,7 +66,18 @@ func TestACodeHasTheSameLimitsTypedOrInALink(t *testing.T) {
 			}
 			r.forward(9 * time.Minute)
 			say(code)
-			r.sent(1)
+			paired := func(n int) {
+				waitFor(t, "the welcome", func() bool {
+					got := 0
+					for _, s := range r.tg.Sent() {
+						if strings.HasPrefix(s.Text, "This phone is paired") {
+							got++
+						}
+					}
+					return got == n
+				})
+			}
+			paired(1)
 			if st := r.b.Status(); !st.Paired || st.Code != "" {
 				t.Fatalf("status: %+v", st)
 			}
@@ -78,9 +89,7 @@ func TestACodeHasTheSameLimitsTypedOrInALink(t *testing.T) {
 			say(code)
 			next, _ := fresh()
 			say(next)
-			if got := r.sent(2); len(got) != 2 || !strings.Contains(got[1], "paired") {
-				t.Fatalf("sent: %q", got)
-			}
+			paired(2)
 		})
 	}
 }

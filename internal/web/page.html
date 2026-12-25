@@ -2473,7 +2473,7 @@ function viewPhone() {
         para('Works once, until ' + new Date(p.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.', '#9AA6BA')) : null,
       p.spent ? para(p.spent === 'old' ? 'The last code is too old and no longer works.' : 'The last code was guessed wrong too many times and no longer works.', '#FCD34D') : null,
       p.code ? null : h('div', null, btn('phone-new-code', p.spent ? 'Show a new code' : 'Show a code', () => phoneDo('POST', 'code'))),
-      para('The bot says nothing until it gets the code.', '#9AA6BA')];
+      para('Until it is paired, the bot only answers how to pair it.', '#9AA6BA')];
   } else {
     body = [
       para('Paired with ' + (p.phone || 'a phone') + ', through ' + bot + '.'),
