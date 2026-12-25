@@ -23,6 +23,7 @@ import (
 	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/platform"
+	"rigroll/internal/sshlink"
 	"rigroll/internal/update"
 )
 
@@ -80,9 +81,12 @@ type Server struct {
 	// it counts as unreachable, and RemoteRetry how soon it is tried again
 	// (remote.go); zero means 45 and 5 seconds.
 	RemoteSilence, RemoteRetry time.Duration
-	remotes                    remotes
-	epoch                      string
-	mux                        *http.ServeMux
+	// SSH opens the connections to servers saved with their SSH details; the
+	// zero value is the computer's own ssh.
+	SSH     sshlink.Client
+	remotes remotes
+	epoch   string
+	mux     *http.ServeMux
 
 	rmu     sync.Mutex
 	pending *pendingRebuild
@@ -179,6 +183,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/f/{id}/analytics/conv/{conv}/item/{item}", s.analyticsItem)
 	m.HandleFunc("GET /api/f/{id}/analytics/conv/{conv}/find", s.analyticsFind)
 	m.HandleFunc("POST /api/f/{id}/retro", s.retroNow)
+	s.scheduleRoutes(m)
 	m.HandleFunc("GET /api/f/{id}/archive", s.archived)
 	m.HandleFunc("GET /api/f/{id}/tidy", s.tidyPlan)
 	m.HandleFunc("POST /api/f/{id}/tidy", s.tidyNow)
@@ -187,6 +192,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.uploaded)
 	m.HandleFunc("POST /api/f/{id}/reveal", s.reveal)
 	m.HandleFunc("POST /api/servers", s.addServer)
+	m.HandleFunc("GET /api/servers/ssh", s.sshHosts)
+	m.HandleFunc("POST /api/servers/test", s.testServer)
+	m.HandleFunc("PATCH /api/servers/{server}", s.changeServer)
 	m.HandleFunc("DELETE /api/servers/{server}", s.removeServer)
 	m.HandleFunc("/api/s/{server}/{path...}", s.relay)
 	s.chatRoutes(m)
@@ -417,11 +425,13 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request) {
 		Files               []string
 		Marks               []int // [image-N] per file, 0 for none; nil from an older page
 		New                 bool
-		Later               bool // a new task goes to the Backlog, not in line
+		Later               bool   // a new task goes to the Backlog, not in line
+		Zone                string // the browser's time zone, for schedules
 	}
 	if !read(w, r, &in) {
 		return
 	}
+	f.SeenZone(in.Zone)
 	var id string
 	var err error
 	if in.Later && in.New && in.About == "" && in.Member == f.Lead() {

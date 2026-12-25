@@ -1123,8 +1123,8 @@ gzip's checksum covers all of it, so a file cut short or changed is refused.
 
 **Saving while the team works.** A running server saves through a route that
 only the command line can call; with no server the command line does it itself.
-`state.json`, tasks, messages, notes, the definition and the decisions are read
-while the team writes nothing. Sessions and logs are read after, cut at their
+`state.json`, tasks, messages, notes, the definition, the decisions and the
+schedules (8.4) are read while the team writes nothing. Sessions and logs are read after, cut at their
 last whole line. The git snapshot is taken outside that lock and writes no ref:
 every branch, tag and remote branch, and each worktree's index and files,
 committed or not. A folder there that is a git repository of its own is left
@@ -1158,7 +1158,8 @@ no message is delivered, a link gives it no work and the page changes nothing
 (removing it still works).
 `restore --go` lets it work at once, for a server with no person there.
 `save --move` holds the old team. No lock reaches from one computer to another:
-that only one copy is released is the owner's to see to.
+that only one copy is released is the owner's to see to. Its schedules come
+back switched off (8.4), also with `--go`.
 
 ## 5. The run engine (slice 1)
 
@@ -1319,11 +1320,37 @@ under an open task.
   body and a content type that cannot run pass (JSON, an event stream, PNG,
   JPEG, GIF, WebP), under `default-src 'none'; sandbox`; redirects are not
   followed.
-- A server's address is `https`, or `http` on a loopback name (an SSH tunnel).
-  Its key is in `servers.json` in rig-roll's home, mode 0600, goes to that
-  address alone and is in no answer and no log. The call carries the server's
-  own address as `Host` and `Origin`: behind a tunnel on another port,
+- A server is reached at an address, `https` or `http` on a loopback name (a
+  tunnel opened by hand), or over SSH (T-225). Its key is in `servers.json` in
+  rig-roll's home, mode 0600, goes to that address alone and is in no answer and
+  no log. The call carries the server's own address as `Host` and `Origin`: behind a tunnel on another port,
   rig-roll learns it from the server's `403` "This server only answers at …".
+- **Saved SSH** (`internal/sshlink`). `servers.json` keeps the host, user, ports,
+  the path of the key file and the accepted fingerprint's `known_hosts` line;
+  never a key or a passphrase. For each server rig-roll runs the computer's own
+  `ssh`, which forwards a free port of `127.0.0.1` to the server's rig-roll and
+  runs `cat` there, so it ends when rig-roll dies. It is opened at start and
+  anew after every drop, and ends on stop and forget. Like a tunnel opened by
+  hand, the local port is open to this computer's processes.
+- ssh is run so that it never asks (`BatchMode`, no askpass, no terminal), with
+  no other forwarding, no remote or local command, no shared connection and no
+  fork into the background. The fields go as separate arguments after their
+  flags, the host after `--`; host and user are letters, digits, `.`, `-` and
+  `_` (the host may be an IPv6 address), a key file an existing file whose path
+  has no `%` or `$`.
+- The fingerprint is checked with `StrictHostKeyChecking=yes` against the
+  owner's `known_hosts` files and the line rig-roll keeps. For a server neither
+  knows, rig-roll asks for it without signing in, shows it, and keeps the line
+  only after the owner's yes to that same fingerprint. Another one later is
+  refused; rig-roll never takes a new one by itself.
+- In Docker the container has no SSH config or keys, so saved SSH is not
+  offered; only an `https` address reaches a server.
+- **What is passed on** to a server is a short named list (6.2), and no other
+  call: a team's own, the models and packages of its computer, and the New
+  factory window's (T-217). Never the server's setup changes or the builder's
+  tools. An access token or deploy key typed for a server goes on to it in the
+  body of `factories` or `confirm`; this rig-roll writes it nowhere and puts it
+  in no answer or log.
 
 ### 6.2 Routes
 
@@ -1372,16 +1399,25 @@ id is `server~id` (a slug holds no `~`):
 
 | Method and path | Purpose |
 |---|---|
-| `POST /api/servers` | `{name, url, key}`: connect a server, after one check that it answers and takes the key |
+| `GET /api/servers/ssh` | `{hosts, unavailable}`: the hosts of the owner's SSH config, or why SSH cannot be used here |
+| `POST /api/servers/test` | `{ssh: {host, user, port, keyFile, serverPort} or url, key, accept, id}`: try a connection and save nothing; `id` alone tries a saved one. Answers `{ok}`, `{fingerprint}` to ask about, or the part that failed |
+| `POST /api/servers` | `{name, ssh or url, key, accept}`: connect a server, after one check that it answers and takes the key |
+| `PATCH /api/servers/{server}` | The same fields: change it. The id and the place in the list stay; a change of the connection is saved only when it works, a rename needs no check |
 | `DELETE /api/servers/{server}` | Forget it here; nothing on the server changes |
-| `/api/s/{server}/...` | Passed on to the server's `/api/...`: only `f/{id}...`, `models` and `offered/...`, with the body, query, `Content-Type`, `Last-Event-ID` and the key |
+| `/api/s/{server}/...` | Passed on to the server's `/api/...`, with the body, query, `Content-Type`, `Last-Event-ID` and the key: only `f/{id}...`, `models`, `offered/...`, `GET setup`, `POST folders`, `POST factories`, `POST factories/preview`, `POST builder/chats`, `GET builder/chats/{id}` and `POST builder/chats/{id}/say` and `/confirm` |
 
 `GET /api/hub` lists them apart from the local `factories`, as `servers`:
-`{id, name, address, state, since, error, note, factories, waiting, links}`,
+`{id, name, address, ssh, hasKey, state, since, error, note, factories, waiting, links, templates}`,
 with what each server last said. rig-roll holds each server's `/api/events`
 and reads its `/api/hub` at each change; 45 s of silence means unreachable.
-It tries again every 5 s, or every 60 s when the key is refused. `note` names
-the side to update when the two builds differ. While a server is away, calls
+A call passed on has no time limit of its own, so a slow clone is not cut off.
+When the answer to `factories` or `confirm` is lost, cannot be read or is a
+5xx, the words say that the team may still be made on that server, and to look
+there before trying again. A call that never left says only that the server
+cannot be reached.
+It tries again every 5 s, or every 60 s when the key, the sign-in or the
+fingerprint is refused. A server saved with SSH gets a new ssh at each try.
+`note` names the side to update when the two builds differ. While a server is away, calls
 to it fail at once with `unreachable: true`, and a team's event stream is held
 open until the server is back, then ended so the browser reads the team anew.
 
@@ -1777,6 +1813,15 @@ on the mission.
   `factory.yaml`). A failed check puts the old file back.
 - The pages behind an open dialog are inert, and the dialog's text box gets
   the focus once it is drawn (finding .50).
+- With a server connected (T-217), the dialog asks **Where**: this computer,
+  chosen at first, or a server by name; one that cannot be reached cannot be
+  picked. With a server the whole dialog is about that server (6.1): its
+  builder, models, templates, folders, projects folder (`GET /api/setup`
+  gives it as `projects`) and git address, and the team is made there.
+  Choosing another place clears the chat, folder, address, token and key.
+  Above Launch it names a missing or old Pi and a missing model sign-in, with
+  the command to run on the server; signing in and installing Pi stay there.
+  With no server the dialog has no Where.
 
 ### 8.3 Slice 4: links
 
@@ -1871,11 +1916,36 @@ starts to the card where he ends.
 
 ### 8.4 Slice 5: schedules
 
-- `.rig-roll/schedules.json` per factory: `{id, every|at, text, enabled}`.
-  A schedule opens a task with its text at the set time.
-- Runs only while the server is running; missed times are not replayed.
-- A Schedules page in settings: list, add, switch off, remove. On import,
-  cron automations of a spec folder become schedules, switched off.
+- `.rig-roll/schedules.json` per factory: `{id, text, kind, at | every |
+  pause | cron, zone, enabled, next, last, failed, restored}`. The id is `SC-n`
+  (`S-n` is a work item). `kind` is daily, weekdays, every n hours, always
+  ("all the time") or a cron line, which rig-roll reads itself
+  (`factory/cron.go`).
+- A schedule opens a task with its text at its time. The task goes in line
+  like one the owner writes and names its schedule.
+- Times are read in the schedule's time zone, so a server on another zone
+  keeps the owner's morning. A schedule made without one takes the zone of the
+  owner's browser as last seen, else the computer's.
+- It runs only while rig-roll runs. A time that passed while rig-roll was off
+  or the computer slept runs once afterwards, however many were missed. A held
+  team (4.11) opens none until it is released.
+- While a task of a schedule is unfinished, also one that waits on the owner,
+  it starts no second one and says so. A task stopped on an error does not
+  count: it failed. After three failed runs in a row the schedule switches
+  itself off and a card says why. A task the owner stopped or refused does not
+  count, and a merged or finished one sets the count back to zero.
+- "All the time" starts the next task a set pause after the last one ended. It
+  cannot be switched on without a daily spend limit, and starts nothing at the
+  limit or when the limit is removed.
+- A Schedules page in settings lists them: add, change, switch, remove, run
+  now, with the next time, how the last run ended and what it cost. The Lead
+  does the same with `team_schedule`, without a card.
+- A restore from a save (4.11) switches every schedule off, so that two copies
+  of one team do not both run them. The restore names them, and the page says
+  why on each until it is switched on.
+- On import, cron automations of a spec folder become schedules, switched off;
+  an export writes them back (rig-roll's own fields in `x-rig-roll`, cron read
+  as UTC without them).
 
 ### 8.5 Slice 6: Linux, Windows, Docker
 
