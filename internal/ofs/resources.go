@@ -15,6 +15,7 @@ func (l *loader) validateResources() {
 		l.f.Automations = append(l.f.Automations, path.Base(path.Dir(file)))
 		l.advise(file, "Automation")
 		l.checkAutomation(file, l.docs[file].raw)
+		l.f.Crons = append(l.f.Crons, cronsOf(file, l.docs[file])...)
 	}
 	for _, file := range l.paths("webhook") {
 		l.f.Webhooks = append(l.f.Webhooks, slug(file))

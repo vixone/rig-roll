@@ -495,6 +495,9 @@ func (h *Hub) Create(req CreateRequest) (_ *Created, failed error) {
 		if err := factory.SaveImportReport(project, rep); err != nil {
 			out.Notes = append(out.Notes, fmt.Sprintf("The import's report could not be kept, so Settings, Definition will not list what was left out: %v.", err))
 		}
+		if d, err := ofs.Load(def); err == nil {
+			out.Notes = append(out.Notes, factory.ImportSchedules(project, d.Crons)...)
+		}
 	}
 	h.dmu.Lock() // until it is open, so a removal meanwhile stops it too
 	defer h.dmu.Unlock()
@@ -669,8 +672,14 @@ func Export(project, dir string) error {
 	if _, err := os.Stat(dst); err == nil {
 		return fmt.Errorf("%s already exists. Name a new folder.", dst)
 	}
-	_, err = ofs.Write(factory.DefDir(project), dst, def.Revision)
-	return err
+	if _, err = ofs.Write(factory.DefDir(project), dst, def.Revision); err != nil {
+		return err
+	}
+	if err := factory.ExportSchedules(project, dst); err != nil {
+		os.RemoveAll(dst)
+		return err
+	}
+	return nil
 }
 
 // Close stops every factory, in order, and lets a removal under way finish.

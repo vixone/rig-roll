@@ -28,7 +28,20 @@ func (f *Factory) ignored() []string {
 		}
 	}
 	say("Runners", f.Runners, "are not used. Every member runs where rig-roll runs.")
-	say("Automations", f.Automations, "are not run.")
+	timed := map[string]bool{}
+	for _, c := range f.Crons {
+		timed[c.Automation] = true
+	}
+	var crons, other []string
+	for _, a := range f.Automations {
+		if timed[a] {
+			crons = append(crons, a)
+		} else {
+			other = append(other, a)
+		}
+	}
+	say("Automations", other, "are not run.")
+	say("Automations", crons, "are not run as they are. Their cron times can be schedules: see Settings, Schedules.")
 	say("Webhooks", f.Webhooks, "are not received.")
 	say("Scorers", f.Scorers, "do not score any work.")
 	say("Benchmarks", f.Benchmarks, "are not run.")
