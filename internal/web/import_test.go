@@ -113,7 +113,8 @@ func TestAnImportWithNeitherGoesThrough(t *testing.T) {
 // for the folders it was made for, and sends no template with a folder.
 func TestThePageOffersTheImportWithoutHooksOnce(t *testing.T) {
 	src := pageScript(t)
-	js := escJS + fn(t, src, "launch") + fn(t, src, "nfClear") + fn(t, src, "nfFolder") + fn(t, src, "folderLine") + fn(t, src, "anSeg") + fn(t, src, "nfGit") + fn(t, src, "gitKind") + fn(t, src, "nfForgetGit") + fn(t, src, "nfFrom") + fn(t, src, "slug") + fn(t, src, "viewNewFactory") + `
+	js := escJS + fn(t, src, "launch") + fn(t, src, "nfClear") + fn(t, src, "nfFolder") + fn(t, src, "folderLine") + fn(t, src, "anSeg") + fn(t, src, "nfGit") + fn(t, src, "gitKind") + fn(t, src, "nfForgetGit") + fn(t, src, "nfFrom") + fn(t, src, "slug") + fn(t, src, "viewNewFactory") +
+		fn(t, src, "nfPath") + fn(t, src, "nfTemplates") + fn(t, src, "nfError") + fn(t, src, "nfWhereRow") + `
 const S = { hub: { templates: [{ id: 'starter', name: 'Starter', roles: ['lead'] }] }, nf: { name: 'A', folder: '/p', tpl: 'starter', specDir: '', hooks: null, mode: 'form', error: '' } };
 const location = { host: 'x' }, sent = [];
 function nfCheck() {}
