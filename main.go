@@ -435,15 +435,15 @@ func templates() (map[string]fs.FS, []string) {
 
 func newHub(model string) (*hub.Hub, error) {
 	tiers, _ := hub.SaveTiers("", "")
-	return newHubAt(model, "", nil, tiers, "")
+	return newHubAt(model, "", nil, tiers, nil, "")
 }
 
 // newHubAt makes the hub for a server at url; members then get the team
 // tools, which call back with tokens made from key. self is rig-roll's own
 // checkout, whose factory's Lead may rebuild rig-roll; "" when unknown.
-func newHubAt(model, url string, key []byte, tiers map[string]string, self string) (*hub.Hub, error) {
+func newHubAt(model, url string, key []byte, tiers, flags map[string]string, self string) (*hub.Hub, error) {
 	tpl, order := templates()
-	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, URL: url, AgentKey: key, SelfSource: self, Keeps: keptFolders(), Projects: projectsFolder()})
+	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, FlagTiers: flags, URL: url, AgentKey: key, SelfSource: self, Keeps: keptFolders(), Projects: projectsFolder()})
 }
 
 func serve(args []string) error {
@@ -471,12 +471,14 @@ func serve(args []string) error {
 	}
 	_, mainFile, _, _ := runtime.Caller(0)
 	source := update.SourceFrom(os.Getenv("RIGROLL_SOURCE"), mainFile)
-	h, err := newHubAt(sf.model, "http://"+addr, key, tiers, source)
+	flags := map[string]string{"strong": sf.strong, "review": sf.review}
+	h, err := newHubAt(sf.model, "http://"+addr, key, tiers, flags, source)
 	if err != nil {
 		ln.Close()
 		return err
 	}
 	h.Start()
+	h.KeepModelsNew()
 	tok := make([]byte, 16)
 	rand.Read(tok)
 	si := serverInfo{PID: os.Getpid(), Addr: addr, Token: hex.EncodeToString(tok), Allow: sf.allow, Keyed: exposed}

@@ -24,7 +24,8 @@ func TestAStoppedTaskNamesThisHubsSignInCommand(t *testing.T) {
 			}
 			a.Say("lead", "First", "")
 			waitFor(t, "T-1 to stop", func() bool { return item(t, a, "T-1").Lane == factory.LaneStopped })
-			want := "Stopped: Lead cannot work: Pi is not signed in. To sign in, run: " + command + "."
+			// The new team's Lead is on an Anthropic model, so the provider is named.
+			want := "Stopped: Lead cannot work: Pi is not signed in to anthropic. To sign in, run: " + command + "."
 			if it := item(t, a, "T-1"); it.Summary != want {
 				t.Fatalf("summary: %q, want %q", it.Summary, want)
 			}
