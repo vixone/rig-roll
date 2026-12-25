@@ -152,7 +152,7 @@ its first card with an **Ignored** row, only when there is something to list:
   skills, routers, MCP servers, secrets, the network policy, cloud providers,
   integrations, required repositories, code forges, repositories, scorer
   defaults, and a `model`, `harness` or `runner` on the worker defaults or a
-  worker. They are read from the folder each time it is loaded;
+  worker (a `model` Pi offers counts once, when the team is made: Model mix). They are read from the folder each time it is loaded;
 - what the last import left out, from `.rig-roll/factory-import.json`. A
   folder that was converted has lost those parts, so only this file names
   them. A definition update leaves it as it is, and a team made before T-148
@@ -278,6 +278,9 @@ Server-wide, in `~/.rig-roll/`:
 - `server.json`: pid and address of the running server. `serve.log`.
 - `key.json`: the SHA-256 of the server's key, once one was made (6.1).
 - `links.json` (slice 4), `builder/` (slice 3).
+- `plan.json`: how much of the owner's subscription limits is used, one record
+  for all teams: percents, reset and seen times and labels, no token and no
+  header (T-229).
 - `skills/`: the files of the skills added from the internet, one folder per
   skill and commit, shared by all teams (T-165; 6.5).
 
@@ -660,6 +663,7 @@ so each part can be tested alone:
 | `internal/worktree` | Git worktree, branch, merge | nothing |
 | `internal/skills` | Reads a skill from GitHub or pasted text, keeps it with its hash (T-165) | `platform` |
 | `internal/hub` | Registry, templates, starting and stopping factories | `factory` |
+| `internal/plan` | The subscription limits of Anthropic and ChatGPT: keeps what members' answers say (`factory/planlimits.go`), and asks the provider's own address, at most once in five minutes, for what is missing or old. Reads Pi's `auth.json`, never writes it (T-229) | `store` |
 | `internal/web` | HTTP handlers, SSE, the security checks, the embedded page and fonts | `hub` |
 | `internal/platform` | Process groups, background start, opening a browser or file manager; one file per operating system behind build tags | nothing |
 
@@ -1310,6 +1314,17 @@ under an open task.
 - Text from agents is put into the page as text, never as HTML.
 - Paths that arrive from the page (project folder, export folder, reveal) are
   made absolute and checked before use.
+- **A server's teams** (T-212) show on this computer's own page. The browser
+  talks only to this rig-roll, which calls the server. The page is always its
+  own: from a server it takes data alone. Of an answer only the status, the
+  body and a content type that cannot run pass (JSON, an event stream, PNG,
+  JPEG, GIF, WebP), under `default-src 'none'; sandbox`; redirects are not
+  followed.
+- A server's address is `https`, or `http` on a loopback name (an SSH tunnel).
+  Its key is in `servers.json` in rig-roll's home, mode 0600, goes to that
+  address alone and is in no answer and no log. The call carries the server's
+  own address as `Host` and `Origin`: behind a tunnel on another port,
+  rig-roll learns it from the server's `403` "This server only answers at …".
 
 ### 6.2 Routes
 
@@ -1319,6 +1334,7 @@ under an open task.
 | `GET /fonts/...` | Fonts |
 | `GET /api/hub` | Factories with state, current activity, members, counts; templates; everything waiting for the owner across factories |
 | `GET /api/events` | SSE for the hub: a factory changed state, a card appeared or was answered |
+| `POST /api/limits` | The panel under the spend was opened: asks the providers for plan limits that are missing or old, and answers `{providers, warnAt}`, the same as `plan` in `GET /api/hub` (T-229) |
 | `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}`; a project folder that is missing is made (8.2). `{git, branch, token, deployKey}` in place of `project` clones first and answers when the factory is made |
 | `POST /api/folders` | `{path, browse}`: what the Project folder line names (`state`: empty, exists, new, bad; `noGit` for a folder that is there without git); with `browse` also `at`, `parent` and the names of its folders, no files and no hidden folders. `{git}` answers the folder that address would be cloned into (`new`), or why it cannot be (`bad`) |
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
@@ -1331,7 +1347,9 @@ under an open task.
 | `GET /api/chat` | The phone (8.11): whether a token is saved, the bot's name, the paired phone, the one-time code or why it is spent, the chosen team, what is wrong. Never the token |
 | `PUT /api/chat/token`, `DELETE /api/chat/token` | `{token}`: check it with the service and keep it (it unpairs); or forget the bot |
 | `POST /api/chat/code`, `DELETE /api/chat/pair` | A new one-time code; unpair the phone |
-| `GET /api/models` | From `get_available_models`, cached for the life of the server; refreshed on request |
+| `PUT /api/chat/cards` | `{on}`: whether cards that wait on the owner are sent to the phone |
+| `GET /api/models` | From `get_available_models`, cached until the daily fetch of Pi's list; refreshed on request. Also the lines to follow (`latest/opus`) |
+| `POST /api/factories/preview` | The body of a new factory, or a builder chat: the makers to choose from and each member's model. Writes nothing |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
 | `POST /api/f/{id}/skills/preview` | `{from, member, path, commit, hash}`: read a skill from an address or from the text of a SKILL.md (`from`). Answers `{skill, source}` with every file's text, or `{repo, choices}` when the repository has several; keeps nothing |
 | `POST /api/f/{id}/skills` | `{from, path, commit, hash, members}`: add the skill that was shown |
@@ -1349,6 +1367,24 @@ under an open task.
 | `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
 | `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order, each with its `id`, `name`, `kind` (park, line, work, ask, merge, end), the `role` that works it, who `acts` and whether it is folded at first (`fold`), and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to, what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) and the task whose merge it waits for (`held`: `id`, `place`, and `clash`) |
 | `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure`. One whose `seen` is not the task's lane now is refused with the lane it is in, and the page reads the list again |
+
+A server's teams are reached through these (T-212). In the page such a team's
+id is `server~id` (a slug holds no `~`):
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/servers` | `{name, url, key}`: connect a server, after one check that it answers and takes the key |
+| `DELETE /api/servers/{server}` | Forget it here; nothing on the server changes |
+| `/api/s/{server}/...` | Passed on to the server's `/api/...`: only `f/{id}...`, `models` and `offered/...`, with the body, query, `Content-Type`, `Last-Event-ID` and the key |
+
+`GET /api/hub` lists them apart from the local `factories`, as `servers`:
+`{id, name, address, state, since, error, note, factories, waiting, links}`,
+with what each server last said. rig-roll holds each server's `/api/events`
+and reads its `/api/hub` at each change; 45 s of silence means unreachable.
+It tries again every 5 s, or every 60 s when the key is refused. `note` names
+the side to update when the two builds differ. While a server is away, calls
+to it fail at once with `unreachable: true`, and a team's event stream is held
+open until the server is back, then ended so the browser reads the team anew.
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 
@@ -2002,7 +2038,7 @@ decision.
      build (a conditional edge; the five-visit limit still holds) or lets it
      end.
    - The Team models page warns when the reviewer is on the same provider
-     as the member who builds.
+     as the member who builds, unless both follow the default line (T-231).
 2. *Routing by size.*
    - The small route is on unless `x-rig-roll.smallRoute` in the team's
      `factory.yaml` is false (the Small route switch in Factory config). After
@@ -2046,8 +2082,30 @@ decision.
    - Template workers carry `x-rig-roll: {tier: strong | review}`.
      `rig-roll up` takes `--strong-model` and `--review-model`, kept in
      `~/.rig-roll/settings.json`.
-   - A new member gets its tier's model when one is set, and otherwise the
-     default `--model`.
+   - A new team (T-231, `latest.go`) runs on one maker the owner is signed in
+     to: the Lead on its strong line, every other member on its worker line.
+     Anthropic: Opus, Sonnet; ChatGPT (`openai-codex`, then `openai`): Astra,
+     Sol; Gemini (`google-ai-ultra`, then `google`): Carbon, Neon; Grok
+     (`xai`): Grok for both. The newest is read from Pi's list by version
+     number; dated copies, special editions and names without a version do
+     not count. The Reviewer is a worker, so it shares the Builder's provider
+     by default.
+   - In order: the flags of this start (`--strong-model`, `--review-model`,
+     `--model`), the folder's own `model` when Pi offers it, the maker's line,
+     then what counted before. With none of the four makers it goes as
+     before. The maker is the one chosen in the New factory window, else that
+     of the newest team's Lead, else the first of the four.
+   - A seat keeps the line, not the version ("Latest Opus (now 5.6)"). A
+     session keeps the version it took; a fresh session of a role's chat, or
+     a new task's session, takes the newest, and the activity names both. A
+     version the provider refuses (not a spent limit, an overload or a lost
+     sign-in) is left for a day and the seat goes back to the one before. When
+     that moves it from one sign-in or key to another, the activity names
+     both, since a key costs extra. A model picked by hand ends the line. The server has Pi fetch its list
+     once a day (`pi update --models`).
+   - A member of a team made before this gets its tier's model when one is
+     set, and otherwise the default `--model`. Its seats can take a line on
+     the Team models page.
    - Results shows the model of each stage, so the mix can be judged.
 5. *Each criterion judged (T-141).*
    - The Reviewer ends its hand-over with one line per criterion of the
@@ -2342,7 +2400,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
 The owner talks to a team's Lead from his phone. There is one bot and one
 paired phone for the whole rig-roll. Telegram is the only service; it sits
 behind `chat.Service` (`internal/chat`: check a token, receive after a
-place, send plain text, the longest message), and the teams are behind
+place, send plain text with buttons, rewrite a sent message, end a press,
+the longest message), and the teams are behind
 `chat.Teams`. A second service is a second `Service`; `factory` and `hub`
 know neither.
 
@@ -2378,6 +2437,39 @@ know neither.
 - **Testing.** `RIGROLL_TELEGRAM_API` names a stand-in on this computer
   (`internal/chat/telegram/standin`), which the test hub runs. Nothing but a
   loopback address is taken.
+
+**Cards on the phone (T-211).** Every card that waits on the owner, in any
+team on this rig-roll, is sent to the paired phone, without the page open.
+A card auto mode answers or the Lead holds is not sent; it goes once the
+Lead passes it on, with his reason. A team's server sends its own teams'
+cards through its own bot.
+
+- **The message** names the team and the task and holds the kind, the
+  question and the facts; a merge card also says how its check went and how
+  its criteria stand, and is sent once a running check has ended. A long
+  card goes in several messages, with *Yes* and *No* under the last.
+  Telegram can read it.
+- **Answering.** *Yes*, *No* and a reply to any of the card's messages (the
+  owner's own words) are the page's answers (`AnswerWith`). A reply to a
+  card never goes to the Lead. *Yes* on a merge whose check failed rewrites
+  the message to *Merge anyway?* with *Merge anyway* and *Cancel*. A refused
+  answer (the check still runs, a retro proposal or the card about old
+  tasks takes only Yes or No) is sent back in the same words and the card
+  stays open.
+- **Settled.** A card answered anywhere, or closed because its task stopped
+  or moved, or its team was removed, has its message rewritten to say so,
+  without buttons. A late or second press or reply changes nothing and says
+  what became of the card. A team that cannot be opened keeps its cards.
+- **Restarts.** `chat.json` keeps each card's pieces and message numbers,
+  saved before the first is sent and after each, and a press before it is
+  given to its card. So no card is lost, none sent twice and no answer
+  carried out twice, with one exception: a crash or a lost answer between
+  Telegram taking a message and rig-roll saving that can send that message
+  once more. Telegram gives no way to ask whether it arrived.
+- **The switch** in the Phone window (`PUT /api/chat/cards`) is on by
+  default. Off, no new card is sent; a card already on the phone can still
+  be answered and is still rewritten. Turned on again, or with a phone newly
+  paired, the cards still open are sent once.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 

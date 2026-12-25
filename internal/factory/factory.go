@@ -17,6 +17,7 @@ import (
 
 	"rigroll/internal/offered"
 	"rigroll/internal/ofs"
+	"rigroll/internal/plan"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
 	"rigroll/internal/usage"
@@ -32,8 +33,16 @@ type Options struct {
 	AgentDir     string            // Pi's --agent-dir for members; empty means Pi's own
 	HubHome      string            // the hub's own data folder; a test hub may never use it
 	TierModels   map[string]string // model per x-rig-roll tier, for new members
-	TeamTools    bool              // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
-	SignIn       string            // the command that signs Pi in, for a member with no sign-in (signin.go)
+
+	// FlagTiers are the tier models given on this start, which also count
+	// for a team being made; Provider is the maker it is made on, and
+	// Models the list Pi offers, kept by the server (latest.go).
+	FlagTiers map[string]string
+	Provider  string
+	Models    func() []ModelRef
+
+	TeamTools bool   // load rig-roll's tools extension; Env must then give RIGROLL_URL and RIGROLL_TOKEN
+	SignIn    string // the command that signs Pi in, for a member with no sign-in (signin.go)
 	// CanRebuild gives the Lead hub_rebuild: the factory works on
 	// rig-roll's own checkout, and the server can build it.
 	CanRebuild bool
@@ -54,6 +63,9 @@ type Options struct {
 	// Offered holds the packages rig-roll installed; nil means there are
 	// none, and only the owner's own Pi is looked in.
 	Offered *offered.Store
+	// Plan keeps the owner's subscription limits, one for the hub; nil
+	// means they are not kept (planlimits.go).
+	Plan *plan.Store
 }
 
 // Done is a task that ended as done, as a link passes it on.
@@ -98,10 +110,16 @@ type State struct {
 	Members map[string]*MemberState `json:"members"`
 	// Limits is the last reading of each Anthropic model's own usage
 	// limit, by provider/id (fallback.go).
-	Limits   map[string]*LimitReading `json:"limits,omitempty"`
-	Config   Config                   `json:"config"`
-	Counters map[string]int           `json:"counters"`
-	Spend    map[string]float64       `json:"spend"`
+	Limits map[string]*LimitReading `json:"limits,omitempty"`
+
+	// Provider is the maker the team was made on, for the members added
+	// later; Refused when a provider last refused a model (latest.go).
+	Provider string               `json:"provider,omitempty"`
+	Refused  map[string]time.Time `json:"refused,omitempty"`
+
+	Config   Config             `json:"config"`
+	Counters map[string]int     `json:"counters"`
+	Spend    map[string]float64 `json:"spend"`
 	// Order is the owner's own order of the members, set by drag and drop.
 	Order []string `json:"order,omitempty"`
 	// LeadQueue is the Lead's turns, waiting or running (leadq.go).
@@ -178,8 +196,14 @@ type MemberState struct {
 	Worker      string    `json:"worker"`
 	DisplayName string    `json:"displayName"`
 	Model       *ModelRef `json:"model,omitempty"`
-	Thinking    string    `json:"thinking,omitempty"`
-	ToolsOff    []string  `json:"toolsOff,omitempty"`
+
+	// Line is the line of models the seat follows (opus), or "" for the one
+	// model in Model; Pick counts the owner's choices (latest.go).
+	Line string `json:"line,omitempty"`
+	Pick int    `json:"pick,omitempty"`
+
+	Thinking string   `json:"thinking,omitempty"`
+	ToolsOff []string `json:"toolsOff,omitempty"`
 	// SessionID, Handover, Fresh and Work are from older state.json files,
 	// read once and moved to State.Sessions.
 	SessionID string  `json:"sessionId,omitempty"`
@@ -300,6 +324,7 @@ type Factory struct {
 	logMu             sync.Mutex // the decisions log: next id and append (declog.go)
 	ID, Name, Project string
 	opt               Options
+	creating          bool     // the team is being made, while Open runs
 	lock              *hubLock // the folder's hub.lock (lock.go)
 	dir, work         string
 	git               bool
@@ -510,7 +535,11 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.startLead()
 	f.migrateSessions()
+	if f.creating = !old; f.creating {
+		f.st.Provider = opt.Provider
+	}
 	f.buildRoles()
+	f.creating = false
 	f.dropOldWriting()
 	if err := f.loadItems(); err != nil {
 		return nil, err

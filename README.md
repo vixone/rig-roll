@@ -124,6 +124,7 @@ The merge card shows the files the branch changed, with their diffs, and the res
 - **Teamwork.** Members message each other, ask you questions on cards, keep notes between tasks, and show you files. You can attach screenshots and files to any message.
 - **Rules.** Rules you want a member to follow in every task go in the *Rules* box on its *Prompt* page. Only you change them, or say Yes to one a retro proposes.
 - **Spend.** Each factory has a daily spend limit (10 USD unless you change it). At the limit it pauses and asks you.
+- **Plan limits.** Signed in with a Claude or ChatGPT subscription, point at *$… today* in the top bar (or reach it with the keyboard) to see how much of each limit is used and when it starts over. From 80% the top bar says so without pointing. The Lead reads the same figures. The dollars are list prices, not a bill. rig-roll takes the figures from your members' model answers; for what they do not give it asks `api.anthropic.com/api/oauth/usage` or `chatgpt.com/backend-api/wham/usage`, at most once in five minutes. Neither address is documented for other programs, so they may change or stop; the figures then read as not known. It reads Pi's sign-in token for this and never renews or keeps it.
 - **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
 - **Links.** On the hub, drag from the dot on one factory's card to the dot on another's, or click one dot and then the other, and say what should happen between the two. Each finished task of the first factory then goes to the other's Lead, or into its Backlog, with your words. A link asks you before each handover until you set it to *Automatic*.
 
@@ -240,7 +241,7 @@ A team that is already on version `"0.2.0"` does not start if its folder gets ho
 
 ## Your phone
 
-You can talk to a team's Lead from your phone, through a Telegram bot of your own. rig-roll asks Telegram for your messages, so it works behind a home router and opens nothing.
+You can talk to a team's Lead and answer its cards from your phone, through a Telegram bot of your own. rig-roll asks Telegram for your messages, so it works behind a home router and opens nothing.
 
 1. In Telegram, open @BotFather, send `/newbot` and follow it. Copy the token it gives you.
 2. On the All factories page press *Phone*, paste the token and press *Save*.
@@ -248,11 +249,24 @@ You can talk to a team's Lead from your phone, through a Telegram bot of your ow
 
 What you write to the bot reaches the Lead of the team you chose, and only the Lead's answer comes back. Send `/team` to see your teams and `/team 2` to switch. Only your paired phone is answered. Text only, for now.
 
+Cards that wait on you, from any team, come to your phone too, with *Yes* and *No* buttons; reply to a card to answer in your own words. In auto mode a card comes only once the Lead passes it on to you. An answer does what it does on the page, and a card settled elsewhere says so and loses its buttons. To stop them, clear *Send cards that wait on you* in the Phone window.
+
 The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other. Give each rig-roll a bot of its own: two on one bot get in each other's way.
 
 ## Models
 
-`--model` is the default for members with no model of their own. `--strong-model` (for Leads) and `--review-model` (for Reviewers; best from another provider than the Builder) apply to the members of new factories, and are remembered. Every member's model can be changed on the page. rig-roll runs members with its own Pi folder (`~/.rig-roll/pi-agent`) that shares your Pi sign-in.
+A new team runs on the latest models of a provider you are signed in to: the Lead on the strong one, every other member on the worker one.
+
+| Provider | Lead | Other members |
+|---|---|---|
+| Anthropic | latest Opus | latest Sonnet |
+| ChatGPT | latest Astra | latest Sol |
+| Gemini | latest Carbon | latest Neon |
+| Grok | latest Grok | latest Grok |
+
+The New factory window shows each member's model before you launch, and with several sign-ins you choose the provider there. A member stays on the latest: when Pi offers a newer version, it moves to it at its next fresh session, never in the middle of a task, and the team's activity says so. If the provider refuses the new one, it goes back to the one before. A model you pick by hand stays; pick *Latest Opus* and its like to go back. Teams you already have keep their models.
+
+Flags given when rig-roll starts win over this: `--model` for members with no model of their own, `--strong-model` (for Leads) and `--review-model` (for Reviewers). A folder that names a model Pi offers keeps it. Signed in to none of the four, members get `--model`, the remembered strong or review model, or Pi's own default. Every member's model can be changed on the page. rig-roll runs members with its own Pi folder (`~/.rig-roll/pi-agent`) that shares your Pi sign-in.
 
 ## What it does not do yet
 
@@ -293,16 +307,37 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 
     pi --agent-dir ~/.rig-roll/pi-agent     # then type /login
 
+### A server's teams on your own page
+
+The rig-roll on your computer can show the teams of a rig-roll on a server beside your own, and you work with them as with yours. Your browser talks only to your own rig-roll, which passes the calls on.
+
+1. **On the server**, install rig-roll and sign in to Pi there (see above), then start it and make a team:
+
+        rig-roll up
+        rig-roll new --project ~/code/demo
+
+2. **On your computer**, open a tunnel on a free port and keep it open. Your own rig-roll has 4600, so take another, such as 4700:
+
+        ssh -L 4700:127.0.0.1:4600 you@server
+
+3. **On the hub page**, press *Connect a server*: give it a name and the address `http://127.0.0.1:4700`, and leave the key empty.
+
+The server's teams show under *Remote server* with its name. *Disconnect* takes them off your page and changes nothing on the server. While the server cannot be reached, its cards stay and say since when; they come back by themselves, and your own teams are not affected. If the two computers run different versions of rig-roll, the page says which one to update.
+
+**When a key is needed.** Not through a tunnel like the one above. A server started with `--allow-host` or a wider `--listen` (below) asks for its key: give its `https://` address, or the tunnel's, and the key. Plain http to another computer is refused, because the key would be readable on the way. The key is kept in `~/.rig-roll/servers.json` on your computer, readable by you only, and never reaches the browser.
+
+**What you cannot do from your computer:** make a team on the server (use its command line or its own page), see its design mock pages, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams. If your own rig-roll runs in Docker, it cannot use a tunnel opened on your computer; give it an `https://` address.
+
 ### On a server that others reach
 
-The tunnel above needs no key, and it is the way to use the page in a browser. A rig-roll that other computers can reach without such a tunnel answers only with its key, and rig-roll refuses to start that way without one. Make the key, then start with the address you reach it at:
+The tunnel above needs no key. A rig-roll that other computers can reach without such a tunnel answers only with its key, and rig-roll refuses to start that way without one. Make the key, then start with the address you reach it at:
 
     rig-roll key      # shows the key once; keep it
     rig-roll up --allow-host server.example:4600
 
 rig-roll still listens only on 127.0.0.1 of the server. An https proxy or a tunnel on the server passes requests on to 127.0.0.1:4600, with `Host: server.example:4600`. Only on a network that already encrypts, such as a VPN, let rig-roll listen there itself: add `--listen <the server's address on it>:4600`.
 
-Every request then carries the key in the header `X-Rigroll-Key`; without it the answer is 401. rig-roll's page in a browser does not send it yet. `rig-roll key` again replaces the key: the old one stops working at once. Members and the command line on the server need nothing new.
+Every request then carries the key in the header `X-Rigroll-Key`; without it the answer is 401. A browser cannot send it, so connect to such a server from the rig-roll on your computer ([above](#a-servers-teams-on-your-own-page)). `rig-roll key` again replaces the key: the old one stops working at once. Members and the command line on the server need nothing new.
 
 **Never send the key over plain http across a network.** rig-roll does not encrypt: put it behind https or an SSH tunnel. Always give `--allow-host` behind a proxy or a tunnel that passes others on: without it, one that rewrites the address to 127.0.0.1 cannot be detected, and rig-roll asks for no key.
 
