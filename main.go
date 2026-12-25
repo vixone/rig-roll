@@ -91,6 +91,11 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
                               --delete-files the team's own folder, .rig-roll in the
                               project, is deleted too: tasks, chats, notes, worktrees.
                               The project's files and git branches stay
+  rig-roll server setup [user@]host [--port N] [--key-file FILE] [--name NAME]
+                              put rig-roll on an Ubuntu or Debian server over SSH and
+                              save it on your page. It shows what it installs and asks once
+  rig-roll server update NAME put this computer's build of rig-roll on that server
+  rig-roll server remove NAME take rig-roll off that server; it offers to save its teams
   rig-roll version            what this program was built from
 
 Options for up and serve:
@@ -145,6 +150,8 @@ func main() {
 		err = list()
 	case "log":
 		err = logCmd(args)
+	case "server":
+		err = serverCmd(args)
 	case "remove":
 		err = remove(args)
 	case "version", "--version":
@@ -687,6 +694,9 @@ func ownServer(command string) error {
 	if command == "stop" {
 		return errors.New(whose + "so rig-roll did not stop it. Only the owner stops it, in their own terminal. " +
 			"To stop a test server of your own, give the RIGROLL_HOME you started it with: RIGROLL_HOME=<folder> rig-roll stop")
+	}
+	if strings.HasPrefix(command, "server ") {
+		return fmt.Errorf(whose+"so rig-roll %s changed nothing. Only the owner sets up, updates or removes a server, in their own terminal.", command)
 	}
 	return fmt.Errorf(whose+"so rig-roll %s changed nothing. Make or remove teams on the page, or ask your Lead. "+
 		"To try the command, start a test server of your own with RIGROLL_HOME=<folder> rig-roll up --port 0, "+
