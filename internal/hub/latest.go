@@ -147,6 +147,10 @@ type Preview struct {
 	// Web is web search's row for a research team, which cannot be made
 	// until it is installed.
 	Web *factory.OfferedRow `json:"web,omitempty"`
+	// Limit is the daily limit the template gives the team, when that is not
+	// the usual one, and LimitWhy the reason.
+	Limit    float64 `json:"limit,omitempty"`
+	LimitWhy string  `json:"limitWhy,omitempty"`
 }
 
 // Preview says which model each member would get if Create were called with
@@ -173,6 +177,8 @@ func (h *Hub) Preview(req CreateRequest) (*Preview, error) {
 	}
 	opt := factory.Options{DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, FlagTiers: h.opt.FlagTiers}
 	out.Seats = opt.PreviewSeats(def, roles(def), project, out.Provider, list)
+	limit := dailyLimits[h.ownTemplate(req, project)]
+	out.Limit, out.LimitWhy = limit.USD, limit.Why
 	if factory.ResearchNeedsWeb(def) {
 		row := factory.OfferedExtra(h.offered, "web")
 		out.Web = &row

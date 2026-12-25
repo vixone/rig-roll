@@ -1,0 +1,28 @@
+schemaVersion: "0.2.0"
+name: Swarm crew
+description: You send one big goal, and workers build its pieces side by side. You approve the plan and one merge. Six workers cost about $40 an hour at list prices with Claude Sonnet.
+repositories: []
+workerDefaults: {}
+blueprint:
+  worker: lead
+  start:
+    to: work
+  stages:
+    work:
+      worker: worker
+      prompt: Build your piece in the files it owns, run the tests of your part, and commit on the branch you are on.
+      to: review
+    review:
+      worker: reviewer
+      prompt: Read the whole goal once, as someone who did not build it, and say what is wrong or missing.
+      to: end
+x-rig-roll:
+  # A task is a goal: the Lead splits it into pieces and the owner answers one
+  # plan card.
+  goals: true
+  # rig-roll takes the blueprint's next stage; ask has the Lead choose it.
+  leadRoutes: rig-roll
+  # Every task is split, so none goes to a Worker as small work.
+  smallRoute: false
+  # Auto mode: the team goes on without asking, except when really blocked.
+  auto: false

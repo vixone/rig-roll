@@ -202,7 +202,7 @@ func (b *Builder) ConfirmFrom(chat, name, folder string, from hub.GitSource, pro
 		if strings.TrimSpace(folder) == "" && from.Git == "" {
 			folder = p.Folder
 		}
-		out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec, FitCap: true, GitSource: from, Provider: strings.Join(provider, "")})
+		out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec, Builtin: p.Template, FitCap: true, GitSource: from, Provider: strings.Join(provider, "")})
 		if err != nil {
 			return nil, err
 		}
@@ -399,6 +399,17 @@ func roleOf(def *ofs.Factory, name string) string {
 		return "foreman"
 	}
 	return "custom"
+}
+
+// ProposedTemplate is the built-in template a chat's proposal was written
+// from, or "".
+func (b *Builder) ProposedTemplate(chat string) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if c := b.chat[chat]; c != nil && c.Proposal != nil {
+		return c.Proposal.Template
+	}
+	return ""
 }
 
 // Proposed is the spec folder and the project folder of a chat's proposal,

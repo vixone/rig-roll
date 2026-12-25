@@ -4581,7 +4581,7 @@ async function makeCrew() {
   } catch (e) { cw.busy = false; cw.error = e.message; focusAfterDraw('cw-error'); }
 }
 function viewCrew() {
-  const cw = S.cw, p = cw.plan, refused = p && p.refused;
+  const cw = S.cw, p = cw.plan, refused = p && p.refused, tpl = crewTemplates().find((t) => t.id === cw.tpl);
   const para = (t) => h('p', { style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere' }, t);
   const label = (id, t) => h('label', { for: id, style: 'font-size: 13px; font-weight: 500' }, t);
   const part = (...kids) => h('div', { style: 'display: flex; flex-direction: column; gap: 6px; min-width: 0' }, ...kids);
@@ -4603,7 +4603,7 @@ function viewCrew() {
           h('textarea', { id: 'cw-prompt', rows: '3', maxlength: '1000', value: cw.prompt === null ? (p ? p.prompt : '') : cw.prompt, disabled: cw.busy, oninput: (ev) => { cw.prompt = ev.target.value; }, style: 'box-sizing: border-box; width: 100%; resize: vertical; padding: 8px 12px; border-radius: 7px; border: 1px solid var(--edge); background: var(--bg); font-size: 13px; line-height: 1.5' })),
         p ? h('div', { id: 'cw-words', style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card)' },
           p.folder ? para('rig-roll clones the project into ' + homePath(p.folder) + ', from the branch ' + p.branch + ' as last committed. Changes not committed are not in the clone, and neither are files git ignores.') : null,
-          para('The crew has a daily limit of its own: ' + money(p.limit) + '. You can change it in the crew\'s settings.'),
+          para('The crew has a daily limit of its own: ' + money((tpl && tpl.limit) || p.limit) + '. ' + (tpl && tpl.limit ? tpl.limitWhy + ' ' : '') + 'You can change it in the crew\'s settings.'),
           para('Both teams use the same model sign-in, so together they reach its usage limit sooner.'),
           para('Before each hand-over a card asks you.' + (p.check ? ' The crew gets the same check command: ' + p.check : ''))) : para('Looking at the project…')],
       cw.busy ? h('p', { role: 'status', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--soft)' }, 'Cloning the project and making the crew. A large repository can take some minutes.') : null,
@@ -4647,7 +4647,8 @@ function seatPreview(req, of) {
       h('span', { style: 'flex: 0 0 clamp(80px, 24%, 110px); min-width: 0; font-weight: 500; overflow-wrap: anywhere' }, titleCase(s.name)),
       h('div', { style: 'flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere' },
         h('span', { style: 'color: var(--soft)' }, s.words),
-        s.model && s.model !== s.words ? h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, s.model) : null))));
+        s.model && s.model !== s.words ? h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, s.model) : null))),
+    r.limit ? h('p', { id: 'nf-limit', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--you); overflow-wrap: anywhere' }, 'Daily limit: ' + money(r.limit) + '. ' + r.limitWhy) : null);
   // A research team cannot be launched until web search is installed.
   return r.web && !r.web.ready ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' }, nfWebBox(r.web), models) : models;
 }

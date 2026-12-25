@@ -89,6 +89,7 @@ func (f *Factory) endHanded(it *Item) error {
 	said := "Handed back to " + it.Origin.FactoryName + " " + it.Origin.Task + ". Nothing was merged here."
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said, At: now()})
 	it.Summary = said
+	f.dropPieceBranches(it)
 	f.finish(it, EndHandedBack)
 	f.dropWork(it)
 	// A branch with no commit of its own goes, as in endNothing: a tidy-up
@@ -109,6 +110,9 @@ func (f *Factory) reportOf(it *Item, merged bool) string {
 	}
 	if report == "(none)" {
 		report = it.Summary
+	}
+	if it.Goal != nil {
+		report = goalHandedReport(it)
 	}
 	if report = forOthers(report, len(it.Run.Criteria) > 0, merged); report == "" {
 		report = it.Summary
@@ -396,6 +400,7 @@ func (f *Factory) HandedTask(key string) string {
 // Theirs is a handed task as the team that has it sees it.
 type Theirs struct {
 	At, LaneName, Ended, Summary, Nothing, Branch, Report string
+	Asks                                                  bool // a card there waits on the owner
 }
 
 // TheirTask reads the task of a hand-over.
@@ -406,7 +411,7 @@ func (f *Factory) TheirTask(id, key string) (Theirs, bool) {
 	if it == nil || it.Run == nil || it.Origin == nil || it.Origin.Key != key {
 		return Theirs{}, false
 	}
-	t := Theirs{At: it.Lane, LaneName: f.laneName(it.Lane), Ended: it.Ended, Summary: firstLine(it.Summary), Nothing: it.Run.Nothing, Branch: it.Branch}
+	t := Theirs{At: it.Lane, LaneName: f.laneName(it.Lane), Ended: it.Ended, Summary: firstLine(it.Summary), Nothing: it.Run.Nothing, Branch: it.Branch, Asks: f.asksOwner(it)}
 	if it.Ended == EndHandedBack {
 		t.Report = f.reportOf(it, false)
 	}

@@ -142,7 +142,8 @@ func (f *Factory) goalFailed(it *Item, p goalProblem) (bool, error) {
 			return false, nil
 		}
 	}
-	f.goalCard(it, fmt.Sprintf("%s: the goal's branch is still not clean after fix pieces and the Lead's try. Go on to the merge card as it is?", it.ID), what)
+	goOn, _, _ := goalAfter(it)
+	f.goalCard(it, fmt.Sprintf("%s: the goal's branch is still not clean after fix pieces and the Lead's try. %s", it.ID, goOn), what)
 	return false, nil
 }
 
@@ -194,7 +195,8 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 	} else {
 		b.WriteString(". There were two rounds of such pieces already, so the owner is asked before any more is built: write your report all the same, saying what is left.")
 	}
-	b.WriteString("\n\nOtherwise write a short report for the owner, under ten lines, in plain words: what was done, what was checked and how, and what is left or uncertain. rig-roll then asks the owner whether to merge the goal; the merge is theirs.")
+	goOn, _, then := goalAfter(it)
+	b.WriteString("\n\nOtherwise write a short report for the owner, under ten lines, in plain words: what was done, what was checked and how, and what is left or uncertain. " + then)
 	if f.judged(it) {
 		b.WriteString("\n\n## Then judge each criterion\n\n" + criteriaList(r.Criteria) + "\nAfter the report, one line for each criterion, by its number:\n\n1: met – <why>\n2: not met – <why>\n3: could not verify – <why>")
 	}
@@ -221,7 +223,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d, At: now()})
 	}
 	if len(found) > 0 {
-		f.goalCard(it, fmt.Sprintf("%s: after two rounds of fixes there is more to fix. Go on to the merge card as it is?", it.ID), "Still to fix: "+strings.Join(found, "; ")+".")
+		f.goalCard(it, fmt.Sprintf("%s: after two rounds of fixes there is more to fix. %s", it.ID, goOn), "Still to fix: "+strings.Join(found, "; ")+".")
 		return false, nil
 	}
 	f.advance(it, "merge", r.Stage)
@@ -232,7 +234,7 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 // goalCard asks the owner how a goal's end goes on.
 // Git cannot merge a clash, so then Yes is one more try.
 func (f *Factory) goalCard(it *Item, question, why string) {
-	yes := "Yes asks you to merge it as it is."
+	_, yes, _ := goalAfter(it)
 	if it.Goal.Clashed != nil {
 		question = fmt.Sprintf("%s: %s still clashes with the goal's branch after fix pieces and the Lead's try. Try one more fix piece?", it.ID, it.Run.Base)
 		yes = "Yes has a worker try once more to take " + it.Run.Base + " in."

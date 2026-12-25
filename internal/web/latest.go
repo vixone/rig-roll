@@ -28,7 +28,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusConflict, errors.New("There is nothing proposed to confirm."))
 			return
 		}
-		in.SpecDir = spec
+		in.SpecDir, in.Builtin = spec, s.Builder.ProposedTemplate(in.Chat)
 		// A git address takes the folder's place (ConfirmFrom).
 		if in.Project == "" && in.Git == "" {
 			in.Project = folder
