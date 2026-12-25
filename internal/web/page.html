@@ -228,6 +228,7 @@ button.sb-grp:hover{color:var(--ink)}
 .by{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;font-size:12px;color:var(--mute)}.by b{font-weight:600}
 .tl .prose{font-size:14px;line-height:1.55;margin-top:3px}
 .tl .ev .prose{font-size:12.5px;color:var(--mute);margin:0}
+.tl .result .prose{font-size:14px;color:var(--ink);margin:3px 0 8px}
 .rc{border:1px solid var(--line2);border-radius:8px;background:var(--card)}
 .rc>*+*{border-top:1px solid var(--line)}
 .rc-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:9px 12px;font-size:13px;color:var(--soft)}
@@ -3716,7 +3717,7 @@ function centrePane(mem, lk) {
   if (!it) return pane(h('div', { id: openId ? null : 'new-task-page', style: 'flex: 1; min-height: 0; overflow: auto' },
     h('div', { class: 'col', style: 'padding-top: calc(14vh / var(--scale)); display: flex; flex-direction: column; gap: 10px' },
       h('h1', { style: 'margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em' }, openId ? 'Loading ' + openId + '…' : mem.lead ? 'New task' : mem.displayName + ' has nothing open'),
-      openId ? null : h('p', { style: 'margin: 0 0 8px; max-width: 64ch; color: var(--mute); line-height: 1.55' }, mem.lead ? 'A task is one thing you ask the team to do. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.'),
+      openId ? null : h('p', { style: 'margin: 0 0 8px; max-width: 64ch; color: var(--mute); line-height: 1.55' }, mem.lead ? ((S.fac || {}).report ? 'A task is one thing you ask the team to find out. The team searches the web, checks what it found and ends in a result, kept as a file in the project\'s results folder.' : 'A task is one thing you ask the team to do. The Lead takes it through the team, reports back here, and asks you when a decision is yours.') : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.'),
       !openId && mem.lead ? replyBox() : null)));
   // The list's line, so both name the same one at work.
   const line = ((S.fac && S.fac.items) || []).find((x) => x.id === openId);
@@ -3742,7 +3743,7 @@ function centrePane(mem, lk) {
     if (editing && !S.edit.titleOnly && i === 0 && (b.who !== 'rig-roll' || it.schedule)) return null; // the form shows it
     const c = blockColor(b.who), files = (b.files || []).map(fileRow), when = atTime(b.at);
     return b.who === 'rig-roll'
-      ? h('li', { class: 'ev' }, when ? h('span', { class: 'by' }, when) : null, b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files)
+      ? h('li', { class: b.result ? 'ev result' : 'ev' }, when ? h('span', { class: 'by' }, when) : null, b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files)
       : h('li', { style: '--node: ' + c }, h('div', { class: 'by' }, h('b', { style: 'color: ' + c }, nameOf(b.who)), blockTo(b) ? h('span', null, blockTo(b)) : null, when ? h('span', null, '· ' + when) : null),
         b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files);
   };
@@ -4692,7 +4693,7 @@ function viewSettings() {
     prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with. The Rules are yours: no member can change them, and a retro adds one only with your Yes.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
     spend: ['Spend', 'What ' + (f.name || 'the team') + ' spent today, and the limits that slow it down and pause it.'],
-    work: ['How work runs', 'The stages every task goes through, what holds for each task, where merged work is sent, and what the Lead does without asking you.'],
+    work: ['How work runs', f.report ? 'The stages every task goes through, what holds for each task, and what the Lead does without asking you.' : 'The stages every task goes through, what holds for each task, where merged work is sent, and what the Lead does without asking you.'],
     schedules: ['Schedules', 'Tasks that ' + (f.name || 'the team') + ' opens by itself. rig-roll must be running for this; a time it missed runs once when it is back.'],
     definition: ['Definition', 'What ' + (f.name || 'this factory') + ' is: its name, where it works, and the folder its team came from.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
@@ -5553,18 +5554,19 @@ function setWork(f) {
       stageForm(f)),
     setPart('For each task', '',
       h('div', { class: 'sgrp' },
-        setRow({ label: 'Check command', forId: 'cfg-check', help: 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.',
+        // A research team has no branch, check or merge for these to act on.
+        f.report ? null : [setRow({ label: 'Check command', forId: 'cfg-check', help: 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.',
           ctl: cfgText({ id: 'cfg-check', key: 'cfgCheck', saved: f.check || '', placeholder: 'go test ./... && go vet ./...', mono: true, patch: (v) => ({ check: v }) }) }),
         setRow({ sw: true, label: 'Small route', help: 'The Lead may send small work straight to the builder and the check.',
-          ctl: setSwitch({ id: 'cfg-route', on: !!f.route, label: 'Small route', onSet: (on) => patchConfig({ route: on }) }) }),
-        setRow({ sw: true, label: 'Auto mode', help: 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck).',
+          ctl: setSwitch({ id: 'cfg-route', on: !!f.route, label: 'Small route', onSet: (on) => patchConfig({ route: on }) }) })],
+        setRow({ sw: true, label: 'Auto mode', help: 'The team goes on without asking, except when really blocked (spend limit, ' + (f.report ? '' : 'failed check, ') + 'a member truly stuck).',
           ctl: setSwitch({ id: 'cfg-auto', on: !!f.auto, label: 'Auto mode', onSet: (on) => patchConfig({ auto: on }) }) }))),
-    sendPart(f),
-    setPart('Sessions and retros', '',
+    f.report ? null : sendPart(f),
+    setPart(f.report ? 'Sessions' : 'Sessions and retros', '',
       h('div', { class: 'sgrp' },
         setRow({ label: 'Fresh start at', forId: 'cfg-handover', help: 'When a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.',
           ctl: cfgStep({ id: 'cfg-handover', key: 'cfgHandover', saved: f.handoverTokens === undefined ? 175000 : f.handoverTokens, label: 'Fresh start at', unit: 'tokens', wide: true, min: 0, range: 'a whole number of tokens, 0 or more', patch: (n) => ({ handoverTokens: n }) }) }),
-        setRow({ label: 'Retro after', forId: 'cfg-retro', help: 'Counted in merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Analytics page asks for one at any time.',
+        f.report ? null : setRow({ label: 'Retro after', forId: 'cfg-retro', help: 'Counted in merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Analytics page asks for one at any time.',
           ctl: cfgStep({ id: 'cfg-retro', key: 'cfgRetro', saved: f.retroEvery === undefined ? 20 : f.retroEvery, label: 'Retro after', unit: 'tasks', min: 0, range: 'a whole number, 0 or more', patch: (n) => ({ retroEvery: n }) }) })),
       h('details', { id: 'work-help', style: 'padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 13px; color: var(--soft)' },
         h('summary', { style: 'cursor: pointer; font-weight: 600' }, 'How sessions work'),
@@ -5649,7 +5651,8 @@ function stageForm(f) {
 // Lead can do what you can, and these few ask you first on a card unless
 // you switch them on here.
 function leadFreeCard(f) {
-  const list = f.leadAsk || [];
+  // A research team has no merge card to say Yes on.
+  const list = (f.leadAsk || []).filter((a) => !(f.report && a.key === 'card.merge'));
   if (!list.length) return null;
   return setPart('The Lead may do without asking', 'The Lead can do what you can do on the team\'s page. These few ask you first, on a card, even in auto mode. Switch one on to let the Lead do it without asking; you still see each one in the team\'s activity.',
     h('div', { class: 'sgrp' }, list.map((a) => setRow({ sw: true, label: a.say, help: a.ask,
@@ -6115,7 +6118,7 @@ function retroRow() {
     h('div', { style: 'flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 3px' },
       h('h2', null, 'Retro'),
       h('span', { style: 'font-size: 13px; line-height: 1.5; color: var(--mute)' }, turn ? (turn.running ? 'The Lead is holding a retro now.' : 'A retro waits for the Lead, behind your messages and the tasks.') + ' Its proposals come to you as cards.'
-        : 'The Lead looks at these figures and proposes at most three changes, each on a card for you. ' + (every ? 'It comes after every ' + (every === 1 ? 'merged task' : every + ' merged tasks') + '; ' : 'By itself it is off; ') + 'change that in Settings, How work runs.')),
+        : 'The Lead looks at these figures and proposes at most three changes, each on a card for you.' + (f.report ? '' : ' ' + (every ? 'It comes after every ' + (every === 1 ? 'merged task' : every + ' merged tasks') + '; ' : 'By itself it is off; ') + 'change that in Settings, How work runs.'))),
     h('button', { class: 'gbtn small', id: 'retro-now', disabled: off, onclick: retroNow }, 'Retro now'));
 }
 async function retroNow() {

@@ -130,6 +130,9 @@ type Block struct {
 	Text  string   `json:"text"`
 	Files []string `json:"files,omitempty"` // files shown with the block
 	At    string   `json:"at"`
+	// Result marks a research team's result (report.go): the page shows it
+	// as text of its own, not as a note of rig-roll's.
+	Result bool `json:"result,omitempty"`
 }
 
 // Decision is a card waiting for the owner's Yes, No or Other.
@@ -364,6 +367,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		r.Notes = append([]string(nil), it.Run.Notes...)
 		r.Answers = append([]string(nil), it.Run.Answers...)
 		r.Told = append([]string(nil), it.Run.Told...)
+		r.RefusedPages = append([]string(nil), it.Run.RefusedPages...)
 		r.Log = append([]StageRun(nil), it.Run.Log...)
 		c.Run = &r
 	}
