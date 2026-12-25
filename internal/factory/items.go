@@ -234,6 +234,9 @@ type ItemSummary struct {
 	// LeadWait says the task waits for a turn of the Lead, in plain words:
 	// "Waiting for the Lead: route choice (2 ahead)."
 	LeadWait string `json:"leadWait,omitempty"`
+	// Limit says why a goal, or a piece of it, waits at a limit
+	// (goallimits.go).
+	Limit string `json:"limit,omitempty"`
 	// Ended is how a finished task ended; Stuck that an open task is not in
 	// line and nothing will run it.
 	Ended string `json:"ended,omitempty"`

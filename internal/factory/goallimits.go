@@ -99,7 +99,7 @@ func (f *Factory) goalStop(g *Item) string {
 		return fmt.Sprintf("Resting until %s: the account is at its usage limit. %s goes on by itself then.", f.restWords(t), g.ID)
 	}
 	if overCap(g) {
-		return fmt.Sprintf("Held at the spending cap of %s: %s spent %s. No new turn starts until you raise it.", g.ID, dollars(cents(g.GoalSpent)), dollars(g.Goal.Cap))
+		return fmt.Sprintf("%s is held at its spending cap: it spent %s of %s. No new turn starts until you raise it.", g.ID, dollars(cents(g.GoalSpent)), dollars(g.Goal.Cap))
 	}
 	return ""
 }
@@ -360,15 +360,24 @@ func (f *Factory) holdsWorker(id string) bool {
 	return false
 }
 
+// limitWords is the sentence a goal's or a piece's page shows while the goal
+// is at a limit, or "". Call with f.mu held.
+func (f *Factory) limitWords(it *Item) string {
+	g := f.limitGoal(it)
+	if g == nil || it.State == "done" || g.State == "done" || it.Lane == LaneDone || g.Lane == LaneDone {
+		return ""
+	}
+	if why := f.goalStop(g); why != "" {
+		return why
+	}
+	return f.shortWords(g)
+}
+
 // limitLines adds each goal's limit to the top bar's line on held work.
 // Call with f.mu held.
 func (f *Factory) limitLines(parts []string, first string) ([]string, string) {
 	for _, g := range f.openGoals() {
-		why := f.goalStop(g)
-		if why == "" {
-			why = f.shortWords(g)
-		}
-		if why != "" {
+		if why := f.limitWords(g); why != "" {
 			parts = append(parts, why)
 			if first == "" {
 				first = g.ID
@@ -408,10 +417,7 @@ func (f *Factory) lookAtLimits() {
 		if overCap(g) {
 			f.askCap(g)
 		}
-		why := f.goalStop(g)
-		if why == "" {
-			why = f.shortWords(g)
-		}
+		why := f.limitWords(g)
 		switch {
 		case g.pending() != nil: // its card's question stands there
 		case why != "":

@@ -206,6 +206,13 @@ func notRepaired(t *testing.T, r *goalRig) {
 // stageBrief is in a stage's brief and in no other prompt.
 const stageBrief = "of the blueprint, recorded as"
 
+// limitOf is what a task's own page says of its goal's limit.
+func (r *goalRig) limitOf(id string) string {
+	r.f.mu.Lock()
+	defer r.f.mu.Unlock()
+	return r.f.summaryOf(r.f.items[id]).Limit
+}
+
 // restingGoal waits until the goal rests and checks that the page says so.
 func restingGoal(t *testing.T, r *goalRig) {
 	t.Helper()
@@ -213,6 +220,12 @@ func restingGoal(t *testing.T, r *goalRig) {
 	line, _ := func() (string, string) { r.f.mu.Lock(); defer r.f.mu.Unlock(); return r.f.heldLine() }()
 	if !strings.Contains(line, "Resting until ") {
 		t.Fatal("held line: " + line)
+	}
+	// A piece already merged waits for nothing.
+	for _, id := range []string{"T-1", "T-2"} {
+		if why, done := r.limitOf(id), item(t, r.f, id).Lane == LaneDone; strings.HasPrefix(why, "Resting until ") == done {
+			t.Fatalf("%s's page: %q, done %v", id, why, done)
+		}
 	}
 }
 

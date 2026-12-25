@@ -240,6 +240,7 @@ func (f *Factory) summaryOf(it *Item) *ItemSummary {
 	s := it.summary()
 	if it.Kind == "conversation" {
 		s.LeadWait = f.leadWaitOf(it.ID)
+		s.Limit = f.limitWords(it)
 		s.Stuck = f.stuckOf(it)
 		s.AtWork = f.atWorkOf(it)
 		s.Needs, s.Held = f.needsOf(it), f.heldOf(it)

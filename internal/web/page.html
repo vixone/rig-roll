@@ -3875,6 +3875,7 @@ function centrePane(mem, lk) {
         it.schedule ? fact('From schedule', h('button', { class: 'lnk', type: 'button', title: 'Open the schedules', onclick: () => openSettings('schedules') }, it.schedule)) : null),
       it.away ? awayBox(it) : null,
       (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
+      line && line.limit ? h('p', { id: 'limit-why', style: 'margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--you); overflow-wrap: anywhere' }, line.limit) : null,
       it.kept && it.lane === 'backlog' && !editing ? h('p', { id: 'kept-why', style: 'margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere' }, 'Kept in the Backlog: ' + it.kept.why) : null,
       h('ol', { class: 'tl' },
         (it.blocks || []).map((b, i) => [entry(b, i), i === 0 && r.criteria ? h('li', { class: 'ev' }, criteriaBox(it.id, r.criteria, judged)) : null]), // under the request

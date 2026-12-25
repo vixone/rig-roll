@@ -42,3 +42,25 @@ Today's spend limit is $50.00, lower than this cap: rig-roll asks you about that
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }
+
+// The goal's own page says in full why the goal or a piece waits; the top
+// bar's line is cut off on a narrow screen.
+func TestATaskHeldAtALimitSaysWhyOnItsPage(t *testing.T) {
+	src := pageScript(t)
+	js := treeJS + paneJS(t, src) + `
+const LEAD = { name: 'lead', lead: true, displayName: 'Lead', copies: [] }, lead = () => 'lead';
+const S = { m: 'lead', critOpen: {}, items: {}, otherText: '', fac: { items: [] } };
+function curOpenId() { return 'T-1'; } function members() { return [LEAD]; }
+function slOf() { return ['Blocked', '', '']; } function memberLook() { return { color: '', tint: '' }; }
+function blockColor() { return ''; } function blockTo() { return ''; } function nameOf(x) { return x; }
+function canEditTask() { return false; } function canRenameTask() { return false; } function lineMoves() { return {}; } function stateButton() { return ''; }
+function criteriaBox() { return null; } function metWords() { return ''; }
+function doneForGood() { return false; } function linkify(x) { return x; } function md(x) { return x; }
+S.items['T-1'] = { id: 'T-1', kind: 'conversation', member: 'lead', title: 'x', state: 'open', lane: 'blocked', run: { step: 'goal' }, blocks: [] };
+const show = (limit) => { S.fac.items = [{ id: 'T-1', limit }]; return all(centrePane(LEAD, { color: '' }), (n) => n.props.id === 'limit-why').map(text).join() || '-'; };
+console.log([show('Resting until 14:00: <b>x</b>.'), show(undefined)].join('\n'));
+`
+	if got, want := node(t, js), "Resting until 14:00: <b>x</b>.\n-"; got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
