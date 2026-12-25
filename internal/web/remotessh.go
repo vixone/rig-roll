@@ -23,8 +23,8 @@ type serverInput struct {
 	Accept             string // the fingerprint the owner said yes to
 }
 
-// sameTarget says whether two entries lead to the same computer and port, so
-// that the key and the fingerprint kept for one hold for the other.
+// sameTarget says whether two entries lead to the same computer and ports, so
+// that the key kept for one holds for the other.
 func sameTarget(a, b serverEntry) bool {
 	if a.SSH == nil || b.SSH == nil {
 		return a.SSH == nil && b.SSH == nil && a.URL == b.URL
@@ -60,8 +60,12 @@ func (s *Server) serverEntryOf(in serverInput, old *serverEntry) (serverEntry, e
 		if e.Name == "" {
 			e.Name = old.Name
 		}
+		// The fingerprint is the SSH server's: another rig-roll port keeps it.
+		if o, n := old.SSH, e.SSH; o != nil && n != nil && o.Host == n.Host && o.Port == n.Port {
+			e.Pin = old.Pin
+		}
 		if sameTarget(*old, e) {
-			e.Host, e.Pin = old.Host, old.Pin
+			e.Host = old.Host
 			if e.Key == "" {
 				e.Key = old.Key
 			}

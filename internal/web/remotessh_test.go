@@ -412,3 +412,23 @@ func TestSavedSSHSaysItDoesNotWorkInDocker(t *testing.T) {
 		t.Error(code, got, far.asked())
 	}
 }
+
+// The fingerprint belongs to the SSH server, so another rig-roll port there
+// does not make a new one askable.
+func TestAnotherRigRollPortKeepsTheFingerprint(t *testing.T) {
+	laptop, _, far, key := sshLab(t)
+	far.add(laptop, "Lab", key)
+	laptop.waitServer("ok")
+	far.newKey("other")
+	change := far.input("Lab", key)
+	change["ssh"] = map[string]any{"host": "lab", "serverPort": far.port + 1}
+	for _, call := range [][2]string{{"PATCH", "/api/servers/lab"}, {"POST", "/api/servers/test"}} {
+		change["id"] = "lab"
+		if call[0] == "PATCH" {
+			delete(change, "id")
+		}
+		if code, got := laptop.ask(call[0], call[1], change); code != 400 || got.Fingerprint != "" || !strings.Contains(got.Error, "does not connect") {
+			t.Error(call[0], code, got)
+		}
+	}
+}
