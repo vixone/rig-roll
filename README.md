@@ -428,9 +428,13 @@ One command puts rig-roll on an Ubuntu or Debian server, x86-64 or ARM, and puts
    Open the address it shows in your own browser. If the browser then cannot reach the page it is sent to, paste that page's address back into Pi.
 4. **First team and task.** On your page, press *New factory* and pick the server under *Where*. Give a folder such as `/home/rigroll/demo`, or a git address. Launch, press *New task*, and say Yes on the cards as at home.
 
-**Getting the work back.** Merged work stays in the project folder on the server: rig-roll does not push it. In your own clone, fetch it and merge it:
+**Getting the work back.** If the project has a git address and you name a branch under [*Send merged work to*](#send-merged-work-to), rig-roll sends merged work there. Otherwise it stays in the project folder on the server. To get it from there the first time, for a folder you have no copy of, clone it on your computer:
 
-    git fetch --upload-pack='runuser -u rigroll -- git-upload-pack' root@203.0.113.7:/home/rigroll/demo main
+    git clone --upload-pack='runuser -u rigroll -- git-upload-pack' root@203.0.113.7:/home/rigroll/demo
+
+Later, in that clone, or in your own clone of the project's repository, fetch and merge:
+
+    git fetch --upload-pack='runuser -u rigroll -- git-upload-pack' root@203.0.113.7:/home/rigroll/demo
     git merge FETCH_HEAD
 
 **A project's own tools.** rig-roll and its members run there as the user `rigroll`, which has no `sudo`. Git, Node 22, Go 1.27, Python 3 with pip, a C compiler, make and Chromium are already there. A member can install what goes into its own home, with `npm install -g`, `pip install`, `go install` or [rustup](https://rustup.rs). Debian packages you add yourself: `ssh root@203.0.113.7 apt-get install -y postgresql`. A project whose own Playwright wants another browser gets it like this, with the project's Playwright version in place of `1.55.0`:
