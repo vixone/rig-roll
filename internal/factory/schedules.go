@@ -459,7 +459,7 @@ func (f *Factory) runsAlways(s *Schedule) time.Time {
 // tickSchedules opens the tasks whose time has come. A time missed while
 // rig-roll was off or the computer slept runs once. f.mu is held.
 func (f *Factory) tickSchedules() {
-	if f.shut || f.isClosed() {
+	if f.shut || f.isClosed() || f.st.Held {
 		return
 	}
 	now, changed := scheduleNow(), false

@@ -1880,7 +1880,8 @@ starts to the card where he ends.
   keeps the owner's morning. A schedule made without one takes the zone of the
   owner's browser as last seen, else the computer's.
 - It runs only while rig-roll runs. A time that passed while rig-roll was off
-  or the computer slept runs once afterwards, however many were missed.
+  or the computer slept runs once afterwards, however many were missed. A held
+  team (4.11) opens none until it is released.
 - While a task of a schedule is unfinished, also one that waits on the owner,
   it starts no second one and says so. A task stopped on an error does not
   count: it failed. After three failed runs in a row the schedule switches
