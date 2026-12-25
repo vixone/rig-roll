@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1536,6 +1537,9 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		ToolsOff: f.toolsOff(r.Name), Skills: []string{}, AddedSkills: []SkillRow{}, Thinking: ms.Thinking, HandoverAt: ms.handoverAt(), Lead: r.Name == f.def.Foreman,
 		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{},
 		Waits: f.waitsFor(r.Name)}
+	if f.alone() {
+		info.Tools = slices.DeleteFunc(slices.Clone(info.Tools), func(t ToolInfo) bool { return slices.Contains(aloneDrops, t.Name) })
+	}
 	if f.opt.TeamTools {
 		extras := extOf(f.def.Workers[r.Name]).Extras
 		info.Missing, info.Offered = f.extraMissing(extras), f.offeredRows(extras)

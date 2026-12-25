@@ -23,6 +23,8 @@ func (f *Factory) failedCard(it *Item, said string) *Decision {
 	builder := "the Builder"
 	if s := f.implementStage(); s != nil {
 		builder = f.heldName(it, s)
+	} else if f.alone() {
+		builder = f.memberName(f.def.Foreman)
 	}
 	d := &Decision{
 		Kind:     "merge",
