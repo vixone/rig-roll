@@ -43,6 +43,10 @@ type SessionState struct {
 	// Work is the task worktree the session was made in, relative to
 	// .rig-roll; empty for the shared worktree.
 	Work string `json:"work,omitempty"`
+	// Tokens is the context size last reported, and Called when the model
+	// was last called: what a stage starts on (startfresh.go).
+	Tokens int       `json:"tokens,omitempty"`
+	Called time.Time `json:"called,omitzero"`
 	// Model is the version this session took for a seat on a line, as of the
 	// owner's choice Pick (latest.go).
 	Model *ModelRef `json:"model,omitempty"`

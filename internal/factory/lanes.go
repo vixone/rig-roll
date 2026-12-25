@@ -245,6 +245,7 @@ func (f *Factory) advance(it *Item, step, stage string) {
 	f.goLane(it, f.laneOfStep(it, step, stage))
 	if step == "merge" && r.Step != "merge" {
 		it.Rank = f.nextRank()
+		r.ready()
 	}
 	r.Step, r.Stage = step, stage
 	if step != "gates" {
@@ -1116,6 +1117,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		}
 		if r.Step != "merge" {
 			it.Rank = f.nextRank() // behind the tasks that wait to merge
+			r.ready()
 		}
 		r.Step = "merge"
 		it.Summary = "Moved to the merge by " + by + "."

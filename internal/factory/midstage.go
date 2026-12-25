@@ -46,6 +46,7 @@ const midStageGoOn = "Your context passed the team's limit in the middle of this
 // limit and going on is asked for its handover note, once.
 func (m *Member) contextNow(tokens int, going bool) {
 	f := m.f
+	m.onPiSession(func(s *SessionState) { s.Tokens, s.Called = tokens, time.Now() })
 	f.mu.Lock()
 	at := f.st.Config.handoverAt()
 	f.mu.Unlock()

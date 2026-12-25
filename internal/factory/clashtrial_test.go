@@ -100,6 +100,7 @@ func TestOnlyATaskThatWouldClashWaits(t *testing.T) {
 	seen := filepath.Join(t.TempDir(), "seen")
 	command := "cat a.txt >> '" + seen + "'"
 	f.PatchConfig(ConfigPatch{Check: &command})
+	clashedAgo(f, "T-2", time.Minute) // before the others were ready
 	yes(t, f, "T-1")
 	words := "T-2 merges first: it clashed, and merging both would clash in a.txt."
 	waitFor(t, "T-4 waiting for T-2", func() bool { return item(t, f, "T-4").Summary == words })

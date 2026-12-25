@@ -14,11 +14,13 @@ import (
 // it is merged, the tasks that would clash with it, by a trial merge of the
 // two branches, wait at their merge, so no other merge makes it clash again.
 // Where git cannot make the trial, those that change at least one of the
-// same files wait. The wait ends when it
-// is merged, stopped, closed, blocked, put in the Backlog or waits on the
-// owner, and at the latest clashHold after it first went back. Of several
-// clashed tasks the one that clashed first goes first. The order is the
-// saved Run.ClashedAt, so a restart keeps it.
+// same files wait. A task that was ready to merge before that clash is not
+// passed by it: the clashed task waits for that one instead. The wait ends
+// when the task waited for is merged, stopped, closed, blocked, put in the
+// Backlog or waits on the owner; one for a clashed task also clashHold after
+// it first went back, and one for a ready task when that leaves its merge
+// step. Of several clashed tasks the one that clashed first goes first. The
+// order is the saved Run.ClashedAt and Run.ReadyAt, so a restart keeps it.
 
 // clashHold is how long a clashed task holds others back; clashNow is the
 // clock of that.
@@ -35,16 +37,47 @@ func (r *Run) clashed() {
 	}
 }
 
-// holdsOthers says whether the task holds others back now. Call with f.mu held.
-func (f *Factory) holdsOthers(it *Item) bool {
-	if it.Run == nil || f.goalOf(it) != nil || it.Run.ClashedAt == "" || !openTask(it) || parked(it.Lane) || it.Lane == LaneOwner || it.ownerPending() != nil {
+// ready notes that the run reached its merge step; each time it gets there
+// counts anew.
+func (r *Run) ready() { r.ReadyAt = clashNow().UTC().Format(time.RFC3339Nano) }
+
+// canHold says whether the task can hold others back at all: it is open and
+// waits neither on the owner nor for anything parked. Call with f.mu held.
+func (f *Factory) canHold(it *Item) bool {
+	if it.Run == nil || f.goalOf(it) != nil || !openTask(it) || parked(it.Lane) || it.Lane == LaneOwner || it.ownerPending() != nil {
 		return false
 	}
-	if _, who := askWait(it); who == "you" {
+	_, who := askWait(it)
+	return who != "you"
+}
+
+// holdsOthers says whether the task holds others back now as a clashed one.
+// Call with f.mu held.
+func (f *Factory) holdsOthers(it *Item) bool {
+	if !f.canHold(it) {
 		return false
 	}
 	at, ok := parseAt(it.Run.ClashedAt)
 	return ok && clashNow().Sub(at) < clashHold
+}
+
+// goesFirst says whether x's merge goes before that of it, when the two
+// would clash, and the time x holds it with; mine says that it holds others
+// as a clashed task. Every such wait is for an earlier time, so no two wait
+// for each other. Call with f.mu held.
+func (f *Factory) goesFirst(x, it *Item, mine bool) (time.Time, bool) {
+	ready, isReady := parseAt(it.Run.ReadyAt)
+	clashed, hasClashed := parseAt(it.Run.ClashedAt)
+	if f.holdsOthers(x) {
+		at, _ := parseAt(x.Run.ClashedAt)
+		if mine {
+			return at, clashedBefore(x, it)
+		}
+		return at, !isReady || at.Before(ready) // no time: saved before ReadyAt
+	}
+	at, ok := parseAt(x.Run.ReadyAt)
+	ok = ok && hasClashed && at.Before(clashed)
+	return at, ok && x.Run.Step == "merge" && !handedIn(x) && f.canHold(x)
 }
 
 // clashedBefore says whether a clashed before b.
@@ -57,11 +90,9 @@ func clashedBefore(a, b *Item) bool {
 	return idNum(a.ID) < idNum(b.ID)
 }
 
-// clashAhead names the clashed task this one waits for at its merge, or "".
-// A task that holds others itself waits only for one that clashed before
-// it, so no two wait for each other. The owner's answer on its own merge
-// card is acted on at once, and so is any answer but a Yes. Call with f.mu
-// held.
+// clashAhead names the task this one waits for at its merge because the two
+// would clash, or "". The owner's answer on its own merge card is acted on
+// at once, and so is any answer but a Yes. Call with f.mu held.
 func (f *Factory) clashAhead(it *Item) string {
 	id, _, _ := f.clashOf(it)
 	return id
@@ -79,12 +110,21 @@ func (f *Factory) clashOf(it *Item) (id string, files []string, trial bool) {
 	}
 	mine := f.holdsOthers(it)
 	var first []*Item
+	since := map[*Item]time.Time{}
 	for _, x := range f.items {
-		if x != it && f.holdsOthers(x) && x.Run.Base == it.Run.Base && (!mine || clashedBefore(x, it)) {
-			first = append(first, x)
+		if x == it || x.Run == nil || x.Run.Base != it.Run.Base {
+			continue
+		}
+		if at, ok := f.goesFirst(x, it, mine); ok {
+			first, since[x] = append(first, x), at
 		}
 	}
-	sort.Slice(first, func(i, j int) bool { return clashedBefore(first[i], first[j]) })
+	sort.Slice(first, func(i, j int) bool {
+		if a, b := since[first[i]], since[first[j]]; !a.Equal(b) {
+			return a.Before(b)
+		}
+		return idNum(first[i].ID) < idNum(first[j].ID)
+	})
 	for _, x := range first {
 		mine, theirs := f.filesOf(it), f.filesOf(x)
 		shared := overlap(mine.files, theirs.files)
@@ -140,7 +180,7 @@ func (f *Factory) filesOf(it *Item) taskFiles {
 	return at
 }
 
-// holdBack keeps a task that waits for a clashed one from being merged on
+// holdBack keeps a task that waits for one it would clash with from being merged on
 // what was judged before that one's merge: it drops the task's shared check
 // and takes back a Yes not used yet, so it gets a fresh sync, check and card
 // when its turn comes. Call with f.mu held.
@@ -166,13 +206,16 @@ func (f *Factory) holdBack(it *Item) {
 }
 
 // clashWait starts the end of the words of a task that waits for a clashed
-// one.
-const clashWait = " merges first: it clashed"
+// one, and readyWait of one that waits for a task ready before its clash.
+const (
+	clashWait = " merges first: it clashed"
+	readyWait = " merges first: it was ready before this task clashed"
+)
 
 // waitsForMerge says whether a task's line says it waits for another's
 // merge.
 func waitsForMerge(summary string) bool {
-	return strings.HasPrefix(summary, "Waiting for the merge of") || strings.Contains(summary, clashWait)
+	return strings.HasPrefix(summary, "Waiting for the merge of") || strings.Contains(summary, clashWait) || strings.Contains(summary, readyWait)
 }
 
 // allFiles is the files of every clash of this fix, the last one and those
