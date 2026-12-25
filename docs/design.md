@@ -922,9 +922,14 @@ order).
   - A clash: the task goes back to its Builder with the conflicting files
     named, as before a new card. The old card is closed unanswered, and no
     check runs. Who asked for the check is told so.
-  - A clash when the task's tries to fix one are used up: rig-roll undoes
-    the merge, the check runs on the branch as it is, and the task says that
-    the result does not cover the newest base.
+  - A clash when the task's tries to fix one are used up, on a second
+    check the owner or the Lead asked for: the task goes back to its
+    Builder all the same. Their asking is the decision the limit waits for,
+    and it counts each time they ask.
+  - The same on a second check rig-roll starts itself (after a restart,
+    or the watchdog's): rig-roll undoes the merge, the check runs on the
+    branch as it is, and the task says that the result does not cover the
+    newest base.
   - A base that moves after a task's own check does not start another one:
     a Yes merges, and the merged result is not checked. A shared check that
     no longer fits the base is replaced before the merge, as above.
@@ -1523,7 +1528,9 @@ address (`?view=`), so a reload and the browser's Back keep it.
 
 - **Sidebar** (`sideBar`): the factory with its folder, which opens the
   switcher; the number of cards that wait on the owner; *Jump to a task*, which
-  finds by number or words; Chat, Board and Analytics with their keys; then
+  finds by number or words and shows what it finds in the same groups, all
+  open, so the state shows (pieces of a task's work are left out; the whole id
+  of one finds it); Chat, Board and Analytics with their keys; then
   Tasks with the groups of 4.3 and a plus for a new one. A row ends in one word
   or sign: what a card asks for (*merge*, *question*, *reply*), the ring of the
   copy at work, or the place in line. At the foot, All factories (with how many
@@ -1588,7 +1595,9 @@ and the team go, and the sign for what waits on the owner moves into the header
 the Chat view only, so a reload or a look at the Board does not lose it. `/`
 opens the sidebar to find a task, until `Esc`.
 
-**Board.** Every task as a card in its lane (T-99). Backlog, Done and Stopped
+**Board.** Every task as a card in its lane (T-99). With words in *Jump to a
+task* only the cards that hold them stay, each lane says *2 of 11*, and the
+header says how many there are. Backlog, Done and Stopped
 are folded until clicked. *Move to* on a card asks before it moves; cards are
 not dragged. A card opens the chat on its task in a panel at the right (T-112):
 row 1 has the task's id, its title and Close; row 2 the copy on it, its state
@@ -1640,7 +1649,7 @@ slow-down point, the tasks started at once, and every change with its time.
 | `T`, `C`, `B`, `A` | Tasks, Chat, Board, Analytics; `T` on Tasks starts a new task, `C` on Chat goes to the box |
 | `F` | on Chat, the chat alone, and back |
 | `←`, `→` | on the bars of a member's Analytics, the request before or after; with Shift the turn |
-| `/` | finds a task; on All factories a factory |
+| `/` | finds a task; on the Board only the cards it finds stay, `Enter` goes to the first and `Esc` clears; on All factories a factory |
 | `,` | Settings |
 | `G` then `H` | All factories |
 | `N` | a new factory, on All factories |

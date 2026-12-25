@@ -133,7 +133,7 @@ for (const r of keyRows().kids) { const [key, does] = r.kids.map(text); if (['T'
 		"F: On Chat, full screen: only the chat, without the tasks and the team; again to bring them back\n" +
 		"B: Go to Board\n" +
 		"A: Go to Analytics\n" +
-		"/: Find a task (on All factories: a factory)"
+		"/: Find a task (on the Board: only the cards it finds; on All factories: a factory)"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
