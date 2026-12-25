@@ -128,11 +128,11 @@ func TestPicturesSentTogetherAreOneMessage(t *testing.T) {
 	r := newRig(t, "Shop")
 	r.pair()
 	r.tg.Say(inAlbum(photo(jpeg, "both of these"), "a1"))
-	r.tg.Say(inAlbum(file(png, ""), "a1"))
+	r.tg.Say(inAlbum(file(png, "and this"), "a1"))
 	if got := r.took(1); got != jpeg+"+"+png {
 		t.Fatalf("got %q", got)
 	}
-	r.said("shop: both of these")
+	r.said("shop: both of these\nand this")
 
 	// Another message ends an album at once, and comes after it.
 	r.b.Close()
@@ -204,14 +204,14 @@ func TestThePicturesWaitWithWhichTeam(t *testing.T) {
 	}
 	r.b.Close()
 	// A part that comes late joins the question.
-	r.tg.Say(inAlbum(photo(gif, ""), "a1"))
+	r.tg.Say(inAlbum(photo(gif, "late words"), "a1"))
 	r.start()
 	r.read()
 	has(t, r.tap(q, "Books"), "Sent to Books.", "Your 3 pictures")
 	if got := r.took(1); got != jpeg+"+"+png+"+"+gif {
 		t.Fatalf("got %q", got)
 	}
-	r.said("books: where")
+	r.said("books: where\nlate words")
 
 	// The same rules as for words: the name, the pinned team.
 	r.tg.Say(photo(jpeg, "shop: here"))
@@ -262,6 +262,9 @@ func TestWhatIsNotTakenIsSaidOnThePhone(t *testing.T) {
 	say(big, "Nothing was sent", "larger than 20 MB")
 	say(file(heic, "from my iPhone"), "Nothing was sent", "HEIC", "as a photo")
 	say(file("%PDF-1.7", "the bill"), "Nothing was sent", "not a PNG, JPEG, WebP or GIF picture")
+	bill := file("%PDF-1.7", "the big bill")
+	bill.Size = 50 << 20
+	say(bill, "Nothing was sent", "a file is larger than 20 MB")
 	for kind, name := range map[string]string{"voice": "a voice message", "video": "a video", "video_note": "a video message",
 		"audio": "an audio file", "sticker": "a sticker", "animation": "an animation"} {
 		say(standin.From{Kind: kind, File: []byte("x"), Text: "hear this"}, "Nothing was sent", name+" is not taken")
@@ -323,6 +326,26 @@ func TestAPictureAsAReplyToACard(t *testing.T) {
 	r.tells(n, "did not go along")
 	waitFor(t, "the answer", func() bool { return len(r.hub.answers()) == 1 })
 	if a := r.hub.answers()[0]; !strings.Contains(a, "Green") {
+		t.Fatalf("answered: %q", a)
+	}
+	// A settled card takes neither, and is not called open.
+	r.hub.raise(chat.Card{Team: "shop", TeamName: "Shop", ID: "D-2", Item: "T-2", Question: "Which size?", Words: true})
+	card = r.card("Which size?")
+	r.hub.close("D-2", "Closed, not answered: the task was stopped.")
+	r.shows(card.ID, "Closed, not answered")
+	for _, words := range []string{"", "Blue"} {
+		n = r.sentCount()
+		m = photo(jpeg, words)
+		m.ReplyTo = card.ID
+		r.tg.Say(m)
+		r.tells(n, "did not go along", "Nothing was changed. Closed, not answered")
+		r.read()
+		// One reply, then /help's: nothing calls it open or answered.
+		if got := r.sent(n + 2)[n:]; len(got) != 2 || strings.Contains(got[0], "still open") || strings.Contains(got[0], "are the answer") {
+			t.Fatalf("%q", got)
+		}
+	}
+	if a := r.hub.answers(); len(a) != 1 {
 		t.Fatalf("answered: %q", a)
 	}
 	if got := r.tg.Fetched(); len(got) != 0 {

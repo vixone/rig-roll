@@ -3177,16 +3177,18 @@ know neither.
 - **Pictures (T-278).** A photo, or a PNG, JPEG, GIF or WebP sent as a file,
   of at most 20 MB (the page's limit and the most Telegram lets a bot
   download), goes with its caption, or alone, to the Lead as a page attachment
-  does: saved in the team's `.rig-roll/uploads` (I17 tidies them), marked
-  `[image-N]` in the text, shown to a model that takes images (Pi resizes a
-  large one) and otherwise named by path, which the phone is told. `/task`
-  with words makes a task that has the files; other commands, and `/task`
-  without words, say the picture did not go. In a reply to a card the words
-  answer it and the picture does not go; without words the card stays open.
+  does: saved in the team's `.rig-roll/uploads` (I17: one that nothing names
+  can go after 30 days), marked `[image-N]` in the text, shown to a model
+  that takes images (Pi resizes a large one) and otherwise named by path,
+  which the phone is told. `/task` with words makes a task that has the
+  files; other commands, and `/task` without words, say the picture did not
+  go. In a reply to a card the words answer it and the picture does not go;
+  without words the card stays open.
   Refused with the reason in one sentence: over 20 MB, HEIC (send it as a
   photo), a file that is none of the four kinds by its first bytes, voice,
   video, animation, sticker. With some pictures good, they and the words go
-  and the rest is named; with none, nothing goes, words included.
+  and the rest is named; with none, nothing goes, words included. Telegram
+  can see every picture sent.
   - `chat.json` keeps Telegram's file id with the read position. The download
     happens at hand-over, once the team is known, so a restart repeats it and
     the message's ref keeps the team from taking it twice; a picture waiting
@@ -3195,8 +3197,8 @@ know neither.
     are tried three times. Unpair and a new token drop it.
   - An album comes as one message per picture with no end mark. Its parts are
     saved until none came for 3 seconds or another message of the owner's
-    comes, then go as one. A later part joins its open "Which team?" question,
-    else it goes on its own.
+    comes, then go as one, with every caption. A later part joins its open
+    "Which team?" question, else it goes on its own.
   - The download address holds the token: errors are rig-roll's own words and
     redirects are not followed.
 - **Which team (T-247).** With one team everything goes to it. With several,

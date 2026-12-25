@@ -33,7 +33,7 @@ const (
 	// fetchTries is how often a download fails before it is given up.
 	fetchTries = 3
 
-	tooBig     = "a picture is larger than 20 MB"
+	tooBig     = "a file is larger than 20 MB" // it may be no picture
 	noDownload = "a picture could not be downloaded from Telegram, so send it again"
 	heic       = "a HEIC picture cannot be read, so send it as a photo"
 	notPicture = "a file is not a PNG, JPEG, WebP or GIF picture"
@@ -86,18 +86,28 @@ func (p message) quoted() string {
 }
 
 // pictureReply is a reply to a card that holds something besides words: the
-// words are the answer, the rest does not go. Call with b.mu held.
+// words are the answer, the rest does not go. A settled card takes neither.
+// Call with b.mu held.
 func (b *Bridge) pictureReply(m Message, text string) {
 	what := "The picture"
 	if slices.ContainsFunc(m.Attached, func(a Attached) bool { return a.Other != "" }) {
 		what = "What you attached"
 	}
 	what += " did not go along, since a card takes only words"
-	if text != "" && b.replied(m, text) {
+	switch c := b.cardOf(m.ReplyTo); {
+	case c.End != "":
+		b.put(teamKey{}, what+". Nothing was changed. "+c.End)
+	case text != "":
+		b.replied(m, text)
 		b.put(teamKey{}, what+": your words are the answer.")
-		return
+	default:
+		b.put(teamKey{}, what+": it is still open, so answer it in words.")
 	}
-	b.put(teamKey{}, what+": it is still open, so answer it in words.")
+}
+
+// joinWords puts the captions of an album's pictures together.
+func joinWords(a, b string) string {
+	return strings.TrimSpace(strings.TrimSpace(a) + "\n" + strings.TrimSpace(b))
 }
 
 // albumPart keeps a part of an album. One that comes after its album went to
@@ -109,9 +119,7 @@ func (b *Bridge) albumPart(m Message) {
 		b.st.Asked = slices.Clone(b.st.Asked)
 		a := &b.st.Asked[i]
 		a.Attached = append(slices.Clip(a.Attached), pictures...)
-		if a.Text == "" {
-			a.Text = strings.TrimSpace(m.Text)
-		}
+		a.Text = joinWords(a.Text, m.Text)
 		if len(left) > 0 {
 			b.put(teamKey{}, leftOut(left))
 		}
@@ -121,9 +129,7 @@ func (b *Bridge) albumPart(m Message) {
 	if was := b.st.Album; was != nil {
 		album = *was
 		album.Attached = append(slices.Clip(was.Attached), m.Attached...)
-		if album.Text == "" {
-			album.Text = m.Text
-		}
+		album.Text = joinWords(album.Text, m.Text)
 		if album.ReplyTo == 0 {
 			album.ReplyTo = m.ReplyTo
 		}
