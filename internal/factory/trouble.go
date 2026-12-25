@@ -215,6 +215,7 @@ func (f *Factory) spentOn(sid string, d float64) {
 	id, _, _ := strings.Cut(sid[i+1:], ".")
 	if it := f.items[id]; it != nil && it.PartOf != "" && it.Run != nil {
 		it.Run.Spent += d
+		it.PieceSpent += d
 		f.saveItem(it)
 	}
 }

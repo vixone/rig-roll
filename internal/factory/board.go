@@ -58,6 +58,8 @@ type BoardCard struct {
 	// merged since (stale.go).
 	Written string `json:"written,omitempty"`
 	Merges  int    `json:"merges,omitempty"`
+	// Goal is what a goal shows of its pieces, which have no card (goalview.go).
+	Goal *GoalView `json:"goal,omitempty"`
 }
 
 // Board is the whole board.
@@ -93,7 +95,7 @@ func (f *Factory) Board() Board {
 		b.Lanes = append(b.Lanes, bl)
 	}
 	for _, it := range f.items {
-		if it.Kind != "conversation" || it.Lane == "" {
+		if it.Kind != "conversation" || it.Lane == "" || f.inGoal(it) {
 			continue
 		}
 		c := &BoardCard{ID: it.ID, Schedule: it.Schedule, Title: it.Title, LaneID: it.Lane, Why: it.LaneWhy, Since: it.LaneAt, MayGo: []string{}}
@@ -116,7 +118,8 @@ func (f *Factory) Board() Board {
 			}
 			c.MayGo = append(c.MayGo, l)
 		}
-		c.ForYou = it.Lane != LaneDone && it.Lane != LaneStopped && it.ownerPending() != nil
+		c.Goal = f.goalView(it)
+		c.ForYou = it.Lane != LaneDone && it.Lane != LaneStopped && (it.ownerPending() != nil || c.Goal != nil && c.Goal.Ask)
 		if it.Lane == LaneBacklog && it.Run != nil {
 			c.Written, c.Merges = writtenAt(it), len(f.mergedSince(it))
 		}

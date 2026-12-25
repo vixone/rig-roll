@@ -181,6 +181,11 @@ func doneAt(it *Item) string {
 // their id, title, summary or messages (all of them when there are none),
 // the last one done first: at most limit of them, and how many there are.
 func (f *Factory) Archived(words string, limit int) ([]*ItemSummary, int) {
+	return f.archivedList(words, limit, func(*Item) bool { return true })
+}
+
+// archivedList is Archived for the tasks keep holds for.
+func (f *Factory) archivedList(words string, limit int, keep func(*Item) bool) ([]*ItemSummary, int) {
 	f.loadArchive()
 	f.mu.Lock()
 	all := f.archived()
@@ -194,12 +199,15 @@ func (f *Factory) Archived(words string, limit int) ([]*ItemSummary, int) {
 	want := strings.Fields(strings.ToLower(words))
 	out, n := []*ItemSummary{}, 0
 	for _, it := range all {
-		if len(want) > 0 && !holds(f.readArchived(it.ID), want) {
+		if !keep(it) || len(want) > 0 && !holds(f.readArchived(it.ID), want) {
 			continue
 		}
 		if n++; n <= limit {
 			s := it.summary()
-			s.Archived = true
+			s.Archived, s.PartOf = true, it.PartOf
+			f.mu.Lock()
+			s.Goal = f.goalView(it)
+			f.mu.Unlock()
 			out = append(out, s)
 		}
 	}
@@ -376,7 +384,7 @@ func (f *Factory) archive(id string) error {
 	it.Archived = true // whoever still holds it cannot write the file again
 	delete(f.items, id)
 	f.keepSlim(it)
-	if it.Kind == "conversation" {
+	if it.Kind == "conversation" && it.PartOf == "" {
 		f.archN++
 	}
 	return nil

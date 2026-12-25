@@ -292,6 +292,18 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .bwho{margin:7px 0 0;font-size:12px;color:var(--soft);display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .bwhy{margin:5px 0 0;font-size:12px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere}
 .bask{margin:7px 0 0;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--you)}
+.goal{margin-top:16px;padding:10px 12px 4px;border:1px solid var(--line2);border-radius:8px;background:var(--card);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.goal p{margin:0 0 7px}
+.goal ul{margin:0;padding:0;list-style:none}
+.goal li{border-top:1px solid var(--line)}
+.goal li>*{display:flex;align-items:flex-start;gap:8px;box-sizing:border-box;width:100%;padding:7px 0;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left}
+.goal li>button:hover{background:var(--hover)}
+.goal li svg{flex:none;margin-top:3px}
+.goal li .sb-id{line-height:19px}
+.goal li .piece{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.goal .facts{font-size:12px;color:var(--mute)}
+.goal .bad{color:var(--you)}
+.sb-goal{display:block;font-size:11px;color:var(--mute)}
 .waits{margin-top:9px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere}
 .col>.waits{margin-top:16px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card);font-size:13px}
 .waits p{margin:0 0 4px}
@@ -820,6 +832,7 @@ function slOf(it) {
   const open = (it.decisions || []).filter((x) => !x.answer && !x.withdrawn);
   const onLead = open.length > 0 && open.every((x) => x.to === 'lead');
   const at = it.atWork, busy = () => [workTag(at)].concat(SL.open.slice(1));
+  if (it.goal && it.goal.ask && it.state !== 'done') return SL.waiting; // a piece of it may ask
   if (at && at.over && it.state === 'waiting') return busy(); // a check run again by hand
   if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on the Lead', 'var(--accent)', 'var(--accent-tint)'];
   if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' || it.ended === 'on-goal' ? [ENDED[it.ended], 'var(--mute)', 'var(--lit)'] : [ENDED[it.ended], 'var(--you)', 'var(--you-tint)'];
@@ -2850,7 +2863,7 @@ function phoneReports(p, busy) {
 function openHolds(it) { return it.state !== 'done' && it.phase !== 'backlog'; }
 // firstShown is the task a page opens with: the first open one, else its
 // newest.
-function firstShown(m) { return lineOrder(itemsOf(m).filter(openHolds))[0] || itemsOf(m)[0]; }
+function firstShown(m) { return lineOrder(itemsOf(m).filter((it) => !it.partOf && openHolds(it)))[0] || itemsOf(m)[0]; }
 // waitsOnYou says whether an item waits on the owner. Who is at work moves
 // no task: a check on its card keeps it there.
 function waitsOnYou(it) { return slOf(Object.assign({}, it, { atWork: null }))[0] === 'Waiting on you'; }
@@ -2859,12 +2872,14 @@ function waitsOnYou(it) { return slOf(Object.assign({}, it, { atWork: null }))[0
 // order it starts, what stands still, then the Backlog and the finished
 // ones, which stay folded until the owner opens them.
 function taskGroups() {
-  const mine = lineOrder(itemsOf(lead())), rest = mine.filter((it) => !waitsOnYou(it)), open = rest.filter(openHolds);
-  const blocked = (it) => it.place === 'Blocked' || (it.phase === 'stopped' && (it.needs || []).some((n) => !n.met));
+  const mine = lineOrder(itemsOf(lead()).filter((it) => !it.partOf)), rest = mine.filter((it) => !waitsOnYou(it)), open = rest.filter(openHolds);
+  // A goal whose pieces are tasks is under way, though it stands in Blocked.
+  const under = (it) => !!it.goal && it.goal.pieces.some((p) => p.id);
+  const blocked = (it) => !under(it) && (it.place === 'Blocked' || (it.phase === 'stopped' && (it.needs || []).some((n) => !n.met)));
   const next = open.filter((it) => it.queue > 0 || it.phase === 'not-started').concat(open.filter((it) => !(it.queue > 0) && it.phase !== 'not-started' && blocked(it)));
-  const still = open.filter((it) => next.indexOf(it) < 0 && (it.phase === 'stopped' || it.stuck));
+  const still = open.filter((it) => next.indexOf(it) < 0 && (it.phase === 'stopped' && !under(it) || it.stuck));
   return [
-    { id: 'waiting', name: 'Waiting on you', glyph: 'wait', items: ((S.fac && S.fac.items) || []).filter(waitsOnYou) },
+    { id: 'waiting', name: 'Waiting on you', glyph: 'wait', items: ((S.fac && S.fac.items) || []).filter((it) => !it.partOf && waitsOnYou(it)) },
     { id: 'going', name: 'In progress', glyph: 'going', items: open.filter((it) => next.indexOf(it) < 0 && still.indexOf(it) < 0) },
     { id: 'next', name: 'Up next', glyph: 'next', items: next },
     { id: 'still', name: 'Stopped', glyph: 'stop', items: still },
@@ -2940,6 +2955,7 @@ function canRenameTask(it) {
 // started, else what it waits for, in the words task_list and Settings, Scaling
 // use. A running task has none; its line says what it does.
 function lineTag(it) {
+  if (it.goal && it.place === 'Blocked') return ''; // it waits for its own pieces
   if (it.queue > 0) return it.queue === 1 ? 'Next in line' : 'In line ' + it.queue;
   return it.place && it.phase && !['backlog', 'running', 'not-started', 'handed'].includes(it.phase) ? it.place : '';
 }
@@ -3020,7 +3036,7 @@ function seatRing(mem, copy, size, dim) { return ring(seatLetters(mem, copy), me
 // rowEnd is the short word or sign at the end of a task's row.
 function rowEnd(it, group) {
   const words = (w, colour) => w ? h('span', { class: 'sb-end', style: colour ? 'color: ' + colour : null }, w) : null;
-  if (group === 'waiting') return words(cardWord(it.id));
+  if (group === 'waiting') return words(cardWord(it.id) || (it.goal ? 'reply' : ''));
   if (group === 'next') return it.queue === 1 ? words('next') : it.queue > 1 ? words(String(it.queue)) : words('waits');
   if (group === 'still') return words(it.stuck ? 'stuck' : 'stopped', it.stuck ? 'var(--you)' : '');
   if (group === 'done') return it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' ? words((ENDED[it.ended] || it.ended).toLowerCase()) : null;
@@ -3035,9 +3051,10 @@ function rowEnd(it, group) {
 // the rest: the whole title, where it stands, what it waits for.
 function taskRow(it, group) {
   const on = S.mode === 'tasks' && it.member === S.m && it.id === curOpenId();
-  const says = [it.title, slOf(it)[0], lineTag(it), it.summary, it.leadWait, it.schedule ? 'From schedule ' + it.schedule : ''].filter((x, i, all) => x && all.indexOf(x) === i);
+  const goal = it.goal ? goalLine(it.goal) : '', title = h('span', { class: 'ellip item-title', style: 'flex: 1; min-width: 0' }, it.title);
+  const says = [it.title, slOf(it)[0], lineTag(it), goal, it.summary, it.leadWait, it.schedule ? 'From schedule ' + it.schedule : ''].filter((x, i, all) => x && all.indexOf(x) === i);
   return h('button', { class: 'sb-row', type: 'button', 'data-item': it.id, 'aria-current': on ? 'page' : null, title: says.join('\n'), onclick: () => openItem(it.member, it.id) },
-    h('span', { class: 'mono sb-id' }, it.id), h('span', { class: 'ellip item-title', style: 'flex: 1; min-width: 0' }, it.title),
+    h('span', { class: 'mono sb-id' }, it.id), goal ? h('span', { style: 'flex: 1; min-width: 0; padding: 4px 0' }, h('span', { class: 'ellip item-title', style: 'display: block' }, it.title), h('span', { class: 'sb-goal' }, goal)) : title,
     it.schedule && group !== 'waiting' ? icon(I.clock, 12, { stroke: 'var(--mute)', style: 'flex: none' }) : null, rowEnd(it, group));
 }
 function doneToday(items) { const day = new Date().toDateString(); return items.filter((it) => new Date(it.updated).toDateString() === day).length; }
@@ -3152,7 +3169,7 @@ function seatParts(mem) {
 }
 function teamPane(mem) {
   // A team without git merges nothing: its tasks are done when their run ends.
-  const ms = members(), git = S.fac.git !== false, ended = itemsOf(lead()).filter((it) => it.ended === 'merged' || (!git && it.state === 'done' && !it.ended));
+  const ms = members(), git = S.fac.git !== false, ended = itemsOf(lead()).filter((it) => !it.partOf && (it.ended === 'merged' || (!git && it.state === 'done' && !it.ended)));
   return h('aside', { class: 'tm', id: 'team-pane', 'aria-label': 'Team' },
     h('div', { class: 'tm-who' },
       h('div', { style: 'display: flex; align-items: center; justify-content: space-between; padding: 0 2px 4px 8px' },
@@ -3229,7 +3246,11 @@ function boardColumns(b) {
 }
 // boardHits are the columns with only the cards the Jump box finds; of is how
 // many a column holds without it.
-function boardHits(cols) { return S.jump.trim() ? cols.map((c) => Object.assign({}, c, { of: c.cards.length, cards: c.cards.filter(jumpHit) })) : cols; }
+function boardHits(cols) {
+  // A piece has no card: its whole id finds its goal's.
+  const hit = (c) => jumpHit(c) || !!c.goal && c.goal.pieces.some((p) => !!p.id && jumpWhole(p));
+  return S.jump.trim() ? cols.map((c) => Object.assign({}, c, { of: c.cards.length, cards: c.cards.filter(hit) })) : cols;
+}
 function laneWord(id) { const l = ((S.board && S.board.lanes) || []).find((x) => x.id === id); return l ? l.name : id; }
 // boardWaits says whether a card waits on the owner where the board shows
 // it: every lane but Done and Stopped.
@@ -3321,7 +3342,7 @@ function boardCard(c, now, late) {
   const needs = c.needs || [];
   // "Blocked: it needs T-9 merged first." and a merge wait say no more than
   // the checklist.
-  const why = c.held || needs.length && /^Blocked: it needs /.test(c.why || '') || /^Merge \S+ into \S+\?$/.test(c.why || '') ? '' : c.why;
+  const why = c.held || (needs.length || c.goal) && /^Blocked: it needs /.test(c.why || '') || /^Merge \S+ into \S+\?$/.test(c.why || '') ? '' : c.why;
   const find = (n) => { const t = !n.met && ((S.board && S.board.tasks) || []).find((x) => x.id === n.id); return t ? () => findCard(t) : null; };
   const waits = boardWaits(c), who = seatOf(c.owner) || seatOf(c.ownerRole);
   const amber = pastLate(c.since, now, late);
@@ -3338,11 +3359,12 @@ function boardCard(c, now, late) {
     (c.mayGo || []).length ? moveMenu(c) : null,
     h('h3', { class: 'btitle' }, c.title),
     c.ownerRole === 'you' ? null : h('p', { class: 'bwho' }, who ? seatRing(who.mem, who.copy, 16) : null, h('span', { style: 'min-width: 0' }, c.owner + (c.check ? ' · ' + checkBeside(c.check, c.checkSince) : ''))),
+    c.goal ? h('p', { class: 'bwhy' }, goalLine(c.goal)) : null,
     why ? h('p', { class: 'bwhy' }, why) : null,
     waits ? h('p', { class: 'bask' }, glyph('wait'), ({ merge: 'Merge?', 'merge failed': 'The merge failed' })[cardWord(c.id)] || 'Your reply') : null,
     c.schedule ? h('p', { class: 'bwhy' }, 'From schedule ' + c.schedule) : null,
     old ? h('p', { class: 'bwhy bwritten' }, 'Written ' + old + (old === 'just now' ? '' : ' ago') + (c.merges ? ', ' + c.merges + (c.merges === 1 ? ' merge' : ' merges') + ' since' : '')) : null,
-    c.held || needs.some((n) => !n.met) ? waitList(needs, c.held, find) : null,
+    !c.goal && (c.held || needs.some((n) => !n.met)) ? waitList(needs, c.held, find) : null,
     amber ? h('p', { class: 'blate' }, ageText(c.since, now) + ', past ' + past) : null);
 }
 function boardLane(col, now) {
@@ -3702,18 +3724,20 @@ function moreButton(label, id) {
 function taskActs(it) {
   const items = (S.fac && S.fac.items) || [], isConv = it.kind === 'conversation';
   const moves = isConv ? lineMoves(items, it.id) : {}, editable = canEditTask(it, items), end = isConv ? stateButton(it) : '';
-  const now = [], menu = [], done = it.state === 'done';
+  const now = [], menu = [], done = it.state === 'done', goal = (items.find((x) => x.id === it.id) || {}).goal;
   const reopen = () => setItemState(it.id, 'open');
   if (isConv && it.stuck && !done && !doneForGood(it)) now.push({ label: 'Run it', title: 'Put this task back in line', act: () => continueItem(it.id) });
   if (isConv && it.lane === 'backlog') now.push({ label: 'Move to Waiting', id: 'from-backlog', title: 'Put this task in line; it starts by itself from there', act: () => laneItem(it, 'waiting') });
-  if (isConv && it.run && it.run.paused === 'stopped' && !done) now.push({ label: 'Continue', title: 'Go on where the run stopped', act: () => continueItem(it.id) });
-  if (end === 'Reopen') now.push({ label: end, title: 'Open this task again', act: reopen });
+  if (!goal && isConv && it.run && it.run.paused === 'stopped' && !done) now.push({ label: 'Continue', title: 'Go on where the run stopped', act: () => continueItem(it.id) });
+  if (!goal && end === 'Reopen') now.push({ label: end, title: 'Open this task again', act: reopen });
+  if (goal && goal.stopped) now.push({ label: 'Continue', title: 'Go on with the pieces that are not done', act: () => continueItem(it.id) });
+  else if (goal && !done && it.lane !== 'backlog') now.push({ label: 'Stop goal', id: 'stop-goal', title: 'Stop the goal and all its pieces; what is done stays on its branch', act: () => { if (!confirm('Stop ' + it.id + ' and all its pieces? The work so far stays on its branches.')) { render(); return; } setItemState(it.id, 'done'); } });
   if (editable) menu.push({ label: 'Edit', title: 'Change the title and text before the task starts', act: () => editItem(it) });
   else if (canRenameTask(it)) menu.push({ label: 'Rename', title: 'Change the title; the text stays as it is', act: () => editItem(it, true) });
   if (moves.first) menu.push({ label: 'Run next', title: 'Put this task first in line', act: () => moveItem(it.id, 'first', '') });
   if (moves.up) menu.push({ label: 'Move up', title: 'Put this task before ' + moves.up, act: () => moveItem(it.id, 'before', moves.up) });
   if (moves.down) menu.push({ label: 'Move down', title: 'Put this task after ' + moves.down, act: () => moveItem(it.id, 'after', moves.down) });
-  if (end && end !== 'Reopen') menu.push('-', { label: end, bad: true, title: end === 'Stop' ? 'Stop the work; what is done stays on its branch' : 'End this task', act: () => { if (it.active === 'running' && !confirm('Stop ' + it.id + '? The work so far stays on its branch.')) { render(); return; } setItemState(it.id, 'done'); } });
+  if (!goal && end && end !== 'Reopen') menu.push('-', { label: end, bad: true, title: end === 'Stop' ? 'Stop the work; what is done stays on its branch' : 'End this task', act: () => { if (it.active === 'running' && !confirm('Stop ' + it.id + '? The work so far stays on its branch.')) { render(); return; } setItemState(it.id, 'done'); } });
   return { now, menu: menu[0] === '-' ? menu.slice(1) : menu };
 }
 // showOnBoard goes to the board with the task's card found.
@@ -3736,6 +3760,32 @@ function workBox(it) {
       h('span', { style: 'flex: 1' }),
       r.part ? h('button', { class: 'lnk', type: 'button', 'data-part': r.part.id, title: r.part.title, onclick: () => openItem(r.part.member, r.part.id) }, 'Open ' + r.part.id) : null);
   }));
+}
+// A goal is one card and one row; its pieces stand inside it (it.partOf).
+// goalLine is how far it is and what it cost: "3 of 20 done · $4.10 of $20".
+function goalLine(g) { return g.done + ' of ' + g.total + ' done · ' + money(g.spent) + ' of ' + money(g.cap).replace('.00', ''); }
+const PIECE_STATES = { waiting: ['Waiting', 'next'], working: ['Working', 'going'], done: ['Done', 'done'], trouble: ['In trouble', 'wait'], dropped: ['Dropped', 'ended'] };
+// goalBox is a goal's page: how far it is, why it stands or goes slowly and
+// every piece. Its own last line shows once the pieces are all in or it is
+// stopped; before that it only names the pieces. A piece that is a task opens
+// on a click.
+function goalBox(g, summary) {
+  return h('section', { class: 'goal', id: 'goal', 'aria-label': 'Pieces of the goal' },
+    h('p', { style: 'font-weight: 600' }, goalLine(g)),
+    g.why ? h('p', { id: 'goal-why', class: 'bad' }, linkify(g.why)) : summary && (g.stopped || g.done === g.total) ? h('p', { style: 'color: var(--soft)' }, linkify(summary)) : null,
+    h('ul', null, g.pieces.map((p) => {
+      const [word, mark] = PIECE_STATES[p.state] || PIECE_STATES.waiting;
+      const facts = [p.worker, (p.needs || []).length ? 'needs ' + p.needs.join(', ') : '', p.id ? money(p.cost) : ''].filter(Boolean);
+      const inside = [glyph(mark), h('span', { class: 'mono sb-id' }, p.id || p.key), h('span', { class: 'piece' }, h('span', null, p.title),
+        h('span', { class: 'facts' }, h('span', { class: p.state === 'trouble' ? 'bad' : null }, word), facts.map((f) => ' · ' + f)))];
+      return h('li', { 'data-piece': p.id || p.key }, p.id ? h('button', { type: 'button', onclick: () => openItem(lead(), p.id) }, inside) : h('div', null, inside));
+    })));
+}
+// opensAtTop says whether an item opens at its top: a goal with no card to
+// answer does, so that its pieces show.
+function opensAtTop(id) {
+  const it = S.items[id], line = ((S.fac && S.fac.items) || []).find((x) => x.id === id);
+  return !!((line && line.goal) || it.view) && !(it.decisions || []).some((d) => !d.answer && !d.withdrawn);
 }
 // cardWords are the words of a card's three answers. A merge says what each
 // does: Yes merges, No ends the task and keeps its branch, Other sends the
@@ -3839,9 +3889,10 @@ function centrePane(mem, lk) {
   const items = (S.fac && S.fac.items) || [];
   const editable = canEditTask(it, items), renamable = !editable && canRenameTask(it);
   const needs = (line && line.needs) || [], held = line && line.held;
+  const goal = (line && line.goal) || it.view;
   const editing = !!(S.edit && S.edit.id === it.id && (S.edit.titleOnly ? renamable : editable));
   const acts = taskActs(it), open = !!S.moreOpen && acts.menu.length > 0;
-  const state = sl[0] === 'Waiting on you' ? 'wait' : it.state === 'done' ? (it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' ? 'ended' : 'done') : sl[0] === 'Backlog' ? 'back' : line && (line.phase === 'stopped' || line.stuck || line.phase === 'handed' && /^Trouble/.test(line.place)) ? 'stop' : line && line.queue > 0 ? 'next' : 'going';
+  const state = sl[0] === 'Waiting on you' ? 'wait' : it.state === 'done' ? (it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' ? 'ended' : 'done') : sl[0] === 'Backlog' ? 'back' : line && (line.phase === 'stopped' && !goal || line.stuck || line.phase === 'handed' && /^Trouble/.test(line.place)) ? 'stop' : line && line.queue > 0 ? 'next' : 'going';
   const seats = Object.keys(r.members || {}).map((role) => seatOf(r.members[role]) || seatOf(role)).filter(Boolean);
   if (!seats.length && !isConv) { const own = seatOf(it.member); if (own) seats.push(own); }
   const fact = (name, ...kids) => h('div', null, h('dt', null, name), h('dd', null, kids));
@@ -3856,11 +3907,12 @@ function centrePane(mem, lk) {
   };
   return pane(h('div', { id: 'centre-scroll', style: 'flex: 1; min-height: 0; overflow: auto' },
     h('article', { class: 'col', 'aria-labelledby': editing ? null : 'item-title' },
-      h('div', { style: 'display: flex; align-items: flex-start; gap: 16px' },
-        h('div', { style: 'flex: 1; min-width: 0' }, editing ? editForm() : h('h1', { id: 'item-title', style: 'margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.28; overflow-wrap: anywhere; text-wrap: pretty' }, it.title)),
+      // A goal's "Stop goal" goes under its title where the two have no room side by side.
+      h('div', { style: 'display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px' },
+        h('div', { style: 'flex: ' + (goal ? '1 1 200px' : '1') + '; min-width: 0' }, editing ? editForm() : h('h1', { id: 'item-title', style: 'margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.28; overflow-wrap: anywhere; text-wrap: pretty' }, it.title)),
         editing ? null : h('div', { style: 'position: relative; flex: none; display: flex; gap: 6px' },
           acts.now.map((a) => h('button', { class: 'gbtn small', id: a.id || null, type: 'button', title: a.title, onclick: a.act }, a.label)),
-          isConv ? h('button', { class: 'ibtn', id: 'on-board', type: 'button', 'aria-label': 'Show ' + it.id + ' on the Board', title: 'Show on the Board', onclick: () => showOnBoard(it) }, icon(I.board, 15, { sw: '1.8' })) : null,
+          isConv ? h('button', { class: 'ibtn', id: 'on-board', type: 'button', 'aria-label': 'Show ' + it.id + ' on the Board', title: 'Show on the Board', onclick: () => { const g = items.find((x) => x.id === it.partOf); showOnBoard(g ? { id: g.id, title: g.title, lane: g.goal && g.goal.lane } : it); } }, icon(I.board, 15, { sw: '1.8' })) : null,
           acts.menu.length ? moreButton('More for ' + it.id) : null,
           open ? menuBox('More for ' + it.id, acts.menu, '0') : null)),
       h('dl', { class: 'props' },
@@ -3869,13 +3921,14 @@ function centrePane(mem, lk) {
         seats.length ? fact(it.state === 'done' ? 'Built by' : 'With', seats.map((s) => h('span', { style: 'display: inline-flex; align-items: center; gap: 6px' }, seatRing(s.mem, s.copy, 18), s.copy ? ((s.mem.copies || []).find((c) => c.name === s.copy) || s.mem).displayName : s.mem.displayName))) : null,
         it.branch ? fact(it.ended === 'merged' ? 'Merged from' : 'Branch', h('span', { class: 'mono', style: 'font-size: 12px' }, it.branch)) : null,
         it.parent ? fact('Part of', h('button', { class: 'lnk mono', type: 'button', id: 'part-of', style: 'font-size: 12px', onclick: () => openItem(lead(), it.parent) }, it.parent)) : null,
+        it.partOf ? fact('Part of', h('button', { class: 'lnk mono', type: 'button', id: 'part-of', style: 'font-size: 12px', onclick: () => openItem(lead(), it.partOf) }, it.partOf)) : null,
         // A team of another computer's hub, seen from there: it cannot be opened.
         it.origin && it.origin.factory.indexOf(':') >= 0 ? fact('From', h('span', null, originText(it.origin).replace(/^From /, '')))
           : it.origin ? fact('From', h('button', { class: 'lnk', type: 'button', title: 'Open the task this came from', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + it.origin.factory, '', it.origin.task) }, originText(it.origin).replace(/^From /, ''))) : null,
         it.schedule ? fact('From schedule', h('button', { class: 'lnk', type: 'button', title: 'Open the schedules', onclick: () => openSettings('schedules') }, it.schedule)) : null),
       it.away ? awayBox(it) : null,
-      (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
-      line && line.limit ? h('p', { id: 'limit-why', style: 'margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--you); overflow-wrap: anywhere' }, line.limit) : null,
+      goal ? goalBox(goal, (line || it).summary) : (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
+      !goal && line && line.limit ? h('p', { id: 'limit-why', style: 'margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--you); overflow-wrap: anywhere' }, line.limit) : null,
       it.kept && it.lane === 'backlog' && !editing ? h('p', { id: 'kept-why', style: 'margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere' }, 'Kept in the Backlog: ' + it.kept.why) : null,
       h('ol', { class: 'tl' },
         (it.blocks || []).map((b, i) => [entry(b, i), i === 0 && r.criteria ? h('li', { class: 'ev' }, criteriaBox(it.id, r.criteria, judged)) : null]), // under the request
@@ -4883,7 +4936,7 @@ function viewSwitcher() {
           h('button', { class: 'ibtn', type: 'button', onclick: () => { S.switcher = false; render(); }, 'aria-label': 'Close', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
         h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px' },
           (swf.members || []).map((m) => {
-            const l = memberLook(m), list = items ? items.filter((it) => it.member === m.name) : null;
+            const l = memberLook(m), list = items ? items.filter((it) => !it.partOf && it.member === m.name) : null;
             return h('button', { class: 'swm', type: 'button', 'aria-current': swf.id === S.fid && m.name === S.m ? 'true' : null, onclick: () => swPick(swf, m) },
               h('span', { style: 'display: flex; align-items: center; gap: 9px; width: 100%' }, seatRing(m, '', 24, m.status !== 'working'),
                 h('span', { class: 'ellip', style: 'min-width: 0; font-weight: 600' }, m.displayName),
@@ -7142,7 +7195,7 @@ function draw() {
   const ce = document.getElementById('centre-scroll');
   const shownId = curOpenId();
   if (ce && shownId && S.items[shownId] && (S.toBottom || centreStick || S.centreShown !== shownId)) {
-    ce.scrollTop = ce.scrollHeight;
+    ce.scrollTop = (S.toBottom || S.centreShown !== shownId) && opensAtTop(shownId) ? 0 : ce.scrollHeight;
     S.toBottom = false;
   }
   // When the middle pane is not on screen (another view), forget it, so it opens at the bottom again.

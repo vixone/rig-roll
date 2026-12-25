@@ -96,6 +96,7 @@ func (f *Factory) dropCheck(r *checkRun, keep []string) {
 // tellItem sends the page the task's line again. Call with f.mu held.
 func (f *Factory) tellItem(it *Item) {
 	f.log.add(Event{Kind: "item", Item: f.summaryOf(it)})
+	f.tellGoal(it)
 }
 
 // atWorkOf is who works on a task now, or nil when nobody does or the task
