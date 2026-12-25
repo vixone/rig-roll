@@ -386,9 +386,9 @@ func TestNoHandoverAtStartUp(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	setHandover(t, f, 1500) // the saved session is now past the limit
 	f.Close()
 	f = open(t, dir)
+	setHandover(t, f, 1500) // the saved session is past the limit; set here, so no note goes before the restart
 	quiet(t, log, "test-lead", 0)
 	if _, _, err := f.leadTurn("", "check", "first after restart", nil, false); err != nil {
 		t.Fatal(err)
