@@ -28,8 +28,9 @@ func TestTheBoardListsTheLanesInOrderAndTheTablesMoves(t *testing.T) {
 			t.Errorf("lane %s has no name", l.ID)
 		}
 	}
-	if !reflect.DeepEqual(ids, Lanes) {
-		t.Fatalf("lanes %v, want %v", ids, Lanes)
+	want := dropName(append([]string(nil), Lanes...), LaneHanded) // shown only while a task is in it
+	if !reflect.DeepEqual(ids, want) {
+		t.Fatalf("lanes %v, want %v", ids, want)
 	}
 	if b.Lanes[0].Name != "Backlog" || b.Lanes[7].Name != "Waiting on you" {
 		t.Fatalf("the owner's lane is %q, the first %q", b.Lanes[7].Name, b.Lanes[0].Name)
@@ -43,8 +44,9 @@ func TestTheBoardListsTheLanesInOrderAndTheTablesMoves(t *testing.T) {
 	b = f.Board()
 	for _, id := range []string{one, two} {
 		c := boardCard(t, b, id)
-		if !reflect.DeepEqual(c.MayGo, f.movesFrom(c.LaneID)) {
-			t.Errorf("%s in %s may go to %v, want %v", id, c.LaneID, c.MayGo, f.movesFrom(c.LaneID))
+		may := dropName(f.movesFrom(c.LaneID), LaneHanded) // only a hand-over puts a task there
+		if !reflect.DeepEqual(c.MayGo, may) {
+			t.Errorf("%s in %s may go to %v, want %v", id, c.LaneID, c.MayGo, may)
 		}
 		if c.Since == "" || c.Why == "" || c.Title == "" {
 			t.Errorf("card %+v lacks since, why or title", c)

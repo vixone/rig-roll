@@ -420,7 +420,7 @@ each other's processes, so the lock does not tell them apart.
 
 **Lanes (T-89, build L1; T-138, build L2; T-153, build L6).** Every task sits
 in exactly one lane with one owner: `Item.Lane` (backlog, waiting, blocked, a
-stage's own lane, lead, owner, merging, done, stopped), with `LaneWhy`
+stage's own lane, handed, lead, owner, merging, done, stopped), with `LaneWhy`
 (plain words), `LaneOwner` (a copy, a role, the Lead, you or rig-roll),
 `LaneAt`, `LanePrev` (the lane it was stopped in) and `Gen` (raised by every
 move; an answer from before the last move is dropped). The lane is the one
@@ -435,7 +435,8 @@ build order are in the lanes spec (`2026-12-22-lanes-design.md`).
 
 **The watchdog (T-157, build L3; `internal/factory/watch.go`).** Every 30 s,
 and once when the team opens, before any task starts, each task outside
-backlog, stopped and done must have its lane's proof that somebody will act:
+backlog, handed (the hub looks after it, section 8.3), stopped and done must
+have its lane's proof that somebody will act:
 
 | Kind (lanes) | Proof | Repair |
 |---|---|---|
@@ -752,7 +753,8 @@ order).
   `<project>/.rig-roll/tasks/<item-id>` and its own branch
   `rig-roll/<item-id>-<slug>`. Both are made when the task starts, from the
   current tip of the branch the owner's checkout is on (`git worktree add -b
-  <branch> <folder> <base>`). The owner's checkout is never switched or
+  <branch> <folder> <base>`); a task handed over by another team starts from
+  the branch that team sent (section 8.3). The owner's checkout is never switched or
   changed. This replaces the one shared `.rig-roll/work` that switched
   branches from task to task.
 - The task records its folder in `items/<id>.json` (`work`). Members, the
@@ -1997,11 +1999,12 @@ on the mission.
 ### 8.3 Slice 4: links
 
 A link passes each finished task of one factory to the Lead of another,
-with the owner's own words. It is one-way: from the card where the owner
-starts to the card where he ends.
+with the owner's own words. A link of the second kind passes only what the
+Lead hands over (T-266, at the end of this section). Either is one-way: from
+the card where the owner starts to the card where he ends.
 
 - `~/.rig-roll/links.json`: `{id, from, to, when, prompt, ask}`. `when` is
-  always "done". A file from before T-72 with `why` and no `prompt` is read
+  "done" or "hand". A file from before T-72 with `why` and no `prompt` is read
   with the why as the prompt, and an empty `when` as "done".
 - **Making a link (T-72).** Every factory card on the home page has a
   connector, a dot on its right edge. The owner drags a line from one
@@ -2010,7 +2013,9 @@ starts to the card where he ends.
   the line, Tab or the arrow keys move to another card's connector, Enter
   picks it, Escape cancels. When the line lands, a small tag opens at its
   end with one question, "What should happen between these two?", one text
-  box and Link / Cancel. No other field: no When, no Why, no drop-downs.
+  box and Link / Cancel. No other field, except what the link passes on
+  (Finished tasks or What the Lead hands over, between two teams here) and,
+  for finished tasks, Into: no Why, no drop-downs.
   Cancel or Escape drops the line and makes no link. An empty prompt is
   refused with "Say what should happen between these two."; a prompt is at
   most 1000 characters; a second link between the same two in the same
@@ -2049,12 +2054,12 @@ starts to the card where he ends.
   factory" starts a new line from it (a drag from a yellow connector
   always works too). Escape or a click outside closes it. There is no
   Links panel and no link form.
-- Routes: `POST /api/links {from, to, prompt, ask, into}` (ask defaults to true,
-  into to waiting;
-  `why` is still read as the prompt; `when` is ignored), `PATCH
+- Routes: `POST /api/links {from, to, prompt, ask, into, when}` (ask defaults
+  to true, into to waiting, when to done;
+  `why` is still read as the prompt), `PATCH
   /api/links/{id} {ask?, prompt?, into?}` (400 when none is given),
-  `DELETE /api/links/{id}`. The Lead's `team_links` has add (with prompt
-  and into), ask, prompt, into and remove.
+  `DELETE /api/links/{id}`. The Lead's `team_links` has add (with prompt,
+  into and when), ask, prompt, into and remove.
 - A handover carries the chain of factories it has passed through and is not
   delivered to a factory already in that chain.
 - As built (T-27): a link fires when a task's run ends as done (merged, no
@@ -2137,6 +2142,40 @@ starts to the card where he ends.
   page's routes in `internal/web/links_test.go`; the prompt in the Lead's
   turn and a changed prompt in `TestTheLinkedLeadsTurnCarriesTheOwnersPrompt`
   and `TestAChangedPromptGoesWithTheNextHandover`.
+- **Handed work (T-266).** A link with `when: hand` passes nothing by itself.
+  When the owner asks, the Lead hands over with `team_task hand`: tasks that
+  have not started (Waiting or Backlog, what they need merged), or a new goal
+  in words, which first becomes a task here. `take_back`, or a move by hand to
+  Waiting, Backlog, Stopped or Done, ends it, and the other team's task is
+  stopped. Both teams are on this computer and their folders are clones of one
+  repository; anything else (no git, a research team, another repository) is
+  refused in plain words. A task that was handed to a team cannot be handed on
+  to another, and nothing goes back to a team it came through.
+  - **Here** the task stands in the lane *With another team*, shown on the
+    Board only when it holds something. It takes no member, tasks that need it
+    wait, and it says which team has it, as which task and in which lane
+    there. What is known of it is saved with it (`Item.Away`,
+    `internal/factory/away.go`; format 6, so an older rig-roll does not start
+    it).
+  - **One loop** in the hub (`internal/hub/handed.go`) acts on that saved
+    state alone, at each change and every 3 seconds, so a restart goes on where
+    it stood. One key per hand-over means the other team takes it once.
+    *Ask me first* is a card here; Yes sends it, No puts the task back.
+  - **There** the newest commit of the branch this team merges into is fetched
+    into a branch `rig-roll/handed/…` of their clone, and the task, with all
+    that was asked, starts from that branch. It ends where another task would
+    ask to merge: what is left uncommitted is committed, and nothing is merged,
+    no card raised and no link fired (`Ended: handed-back`).
+  - **Back** their branch is fetched into this task's own branch, their report
+    goes along as content to judge and never an order, and the task goes on
+    after its implement stage (at the report where the blueprint has none):
+    review, check and one merge card here, a clash as for any branch. Their
+    temporary branches are then deleted.
+  - **Trouble** (stopped, closed, held, gone, or nothing to do) is said on the
+    task and told to the Lead once. The Lead may hand it again, take it back
+    or close it. A task their team goes on with clears the trouble.
+  - Removing the link cancels what has not gone yet; what is there comes back.
+  - Tests: two teams and a stand-in Pi in `internal/hub/handed_test.go`.
 
 ### 8.4 Slice 5: schedules
 

@@ -332,18 +332,8 @@ func (f *Factory) drive(id string) {
 			merged = it.Result.Merged
 			// Finished work goes on along the factory's links, unless the
 			// owner kept it out of their checkout.
-			if f.opt.OnDone != nil && it.Summary != notMerged && !f.isClosed() {
-				done = &Done{ID: it.ID, Title: it.Title, Report: lastFrom(it, f.def.Foreman), Branch: it.Branch, MergeCommit: it.MergeCommit}
-				if done.Report == "(none)" && strings.TrimSpace(it.Run.Handover) != "" {
-					// rig-roll wrote the report: the last hand-over says more.
-					done.Report = it.Run.Handover
-				}
-				if done.Report == "(none)" {
-					done.Report = it.Summary
-				}
-				if done.Report = forOthers(done.Report, len(it.Run.Criteria) > 0, done.MergeCommit != ""); done.Report == "" {
-					done.Report = it.Summary
-				}
+			if f.opt.OnDone != nil && it.Summary != notMerged && it.Ended != EndHandedBack && !f.isClosed() {
+				done = &Done{ID: it.ID, Title: it.Title, Report: f.reportOf(it, it.MergeCommit != ""), Branch: it.Branch, MergeCommit: it.MergeCommit}
 				done.Nothing = it.Run.Nothing
 				if it.Origin != nil {
 					o := *it.Origin
@@ -642,7 +632,7 @@ func (f *Factory) step(id string) (bool, error) {
 		first := f.def.Blueprint.Root.Start
 		r.ShotAsked, r.ShotMissing = false, false
 		if r.Step == "start" && f.git {
-			base, err := worktree.Current(f.Project)
+			base, err := f.startBase(it)
 			if err != nil {
 				f.mu.Unlock()
 				return false, err
@@ -1279,6 +1269,10 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return false, nil
 		}
+		if handedIn(it) {
+			defer f.mu.Unlock()
+			return false, f.endHanded(it)
+		}
 		if r.MergeFrom == "" {
 			r.MergeFrom = now()
 		}
@@ -1471,6 +1465,7 @@ const (
 	EndNothingBuilt = "nothing-built" // the run made no commits
 	EndStopped      = "stopped"       // stopped by the owner or the Lead
 	EndClosed       = "closed"        // closed by the owner or the Lead
+	EndHandedBack   = "handed-back"   // handed to this team: its branch went back (away.go)
 )
 
 // endedOf works out how an older task, saved before Item.Ended, ended. It
