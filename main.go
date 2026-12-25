@@ -514,6 +514,8 @@ func serve(args []string) error {
 		stopNow()
 	}
 	srv.Update = up
+	// No ssh of a saved server is left behind, however serve ends.
+	defer srv.Close()
 	// In auto mode rig-roll updates itself from merged work (T-125).
 	stopSelf := srv.StartSelfUpdate()
 	defer stopSelf()
@@ -562,6 +564,7 @@ func serve(args []string) error {
 	}()
 	fmt.Println(time.Now().Format(time.RFC3339), "rig-roll is running at "+si.page())
 	err = hs.Serve(ln)
+	srv.Close()
 	if srv.Chat != nil {
 		srv.Chat.Close()
 	}
