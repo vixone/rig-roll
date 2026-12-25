@@ -142,7 +142,18 @@ func Start(work, ownerHome string) (*Hub, error) {
 	}
 	// A test hub's data need not outlive a power cut, so its saves skip the
 	// flush to disk: the seed tasks save often.
-	henv := env(store.NoSyncEnv+"=1", "RIGROLL_HOME="+l.Home, "RIGROLL_PI="+fake, "FAKEPI_SCRIPT="+script)
+	// The test hub never calls Telegram: its phone talks to a stand-in.
+	tg, tgClose, err := standIn(l)
+	if err != nil {
+		return nil, err
+	}
+	started := false
+	defer func() {
+		if !started {
+			tgClose()
+		}
+	}()
+	henv := env(store.NoSyncEnv+"=1", "RIGROLL_HOME="+l.Home, "RIGROLL_PI="+fake, "FAKEPI_SCRIPT="+script, "RIGROLL_TELEGRAM_API="+tg)
 	fresh := false
 	if _, err := os.Stat(filepath.Join(l.Project, ".rig-roll")); err != nil {
 		fresh = true
@@ -180,7 +191,8 @@ func Start(work, ownerHome string) (*Hub, error) {
 		return nil, err
 	}
 	h := &Hub{Layout: l, cmd: cmd, done: make(chan struct{})}
-	go func() { cmd.Wait(); logf.Close(); close(h.done) }()
+	go func() { cmd.Wait(); logf.Close(); tgClose(); close(h.done) }()
+	started = true
 	deadline := time.Now().Add(startTimeout)
 	for time.Now().Before(deadline) {
 		select {
