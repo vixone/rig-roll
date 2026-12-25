@@ -170,7 +170,11 @@ func criteriaList(cs []Criterion) string {
 // criteria. The caller holds f.mu.
 func (f *Factory) acceptPrompt(it *Item) string {
 	var b strings.Builder
-	b.WriteString("\n\n## Then judge each criterion\n\nYou own \"done\". These are the task's criteria:\n\n" + criteriaList(it.Run.Criteria) + "\nWhat to judge them from:\n")
+	b.WriteString("\n\n## Then judge each criterion\n\nYou own \"done\". These are the task's criteria:\n\n" + criteriaList(it.Run.Criteria))
+	if line := f.partLine(it); line != "" {
+		b.WriteString("\n" + line + "\n")
+	}
+	b.WriteString("\nWhat to judge them from:\n")
 	for _, p := range f.handoverFiles(it.ID) {
 		b.WriteString("- hand-over: " + p + "\n")
 	}

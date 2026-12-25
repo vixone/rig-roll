@@ -208,7 +208,7 @@ func (f *Factory) checkNeeds(id string, needs []string) ([]string, error) {
 		}
 		out = append(out, n)
 	}
-	return out, nil
+	return f.withParts(id, out) // parts.go
 }
 
 // needCircle refuses a need whose task already waits for this one, itself
