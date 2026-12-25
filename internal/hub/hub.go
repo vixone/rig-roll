@@ -23,6 +23,7 @@ import (
 	"rigroll/internal/offered"
 	"rigroll/internal/ofs"
 	"rigroll/internal/pirun"
+	"rigroll/internal/plan"
 	"rigroll/internal/store"
 	"rigroll/internal/worktree"
 )
@@ -124,6 +125,10 @@ type Hub struct {
 	// offered are the packages installed on the owner's click (offered.go).
 	offered *offered.Store
 
+	// plan is how much of the owner's subscription limits is used, for all
+	// teams.
+	plan *plan.Store
+
 	// approve runs an action the Lead asked for once the owner said Yes on
 	// its approve card; the server sets it (SetApprover).
 	amu     sync.Mutex
@@ -179,6 +184,7 @@ func New(opt Options) (*Hub, error) {
 		return nil, err
 	}
 	h.offered = offered.NewStore(opt.Home, h.offeredChanged)
+	h.plan = plan.Open(filepath.Join(opt.Home, "plan.json"), h.AgentDir(), h.notify)
 	return h, nil
 }
 
@@ -252,6 +258,9 @@ func copyFS(src fs.FS, dst string) error {
 	})
 }
 
+// Plan is the hub's record of the subscription limits.
+func (h *Hub) Plan() *plan.Store { return h.plan }
+
 // Templates lists the templates.
 func (h *Hub) Templates() []Template { return h.templates }
 
@@ -273,6 +282,7 @@ func (h *Hub) open(e Entry) (*factory.Factory, error) {
 		OnLinkAnswer: h.onLinkAnswer,
 		OnApprove:    h.onApprove,
 		Offered:      h.offered,
+		Plan:         h.plan,
 		TeamTools:    h.opt.URL != "" && len(h.opt.AgentKey) > 0,
 		CanRebuild:   h.opt.SelfSource != "" && same(e.Project, h.opt.SelfSource),
 		Container:    len(h.opt.Keeps) > 0, // only Docker keeps to some folders
@@ -326,6 +336,7 @@ type Overview struct {
 	Templates []Template        `json:"templates"`
 	Waiting   []WaitingCard     `json:"waiting"`
 	Links     []Link            `json:"links"`
+	Plan      plan.View         `json:"plan"`
 }
 
 // WaitingCard is one decision waiting for the owner, across factories.
@@ -348,7 +359,7 @@ func (h *Hub) Overview() Overview {
 		broken[k] = v
 	}
 	h.mu.Unlock()
-	o := Overview{Templates: h.templates, Factories: []factory.Summary{}, Waiting: []WaitingCard{}, Links: h.Links()}
+	o := Overview{Templates: h.templates, Factories: []factory.Summary{}, Waiting: []WaitingCard{}, Links: h.Links(), Plan: h.plan.View()}
 	for _, e := range reg {
 		f := fs[e.ID]
 		if f == nil {

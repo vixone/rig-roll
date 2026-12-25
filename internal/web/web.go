@@ -4,6 +4,7 @@
 package web
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
@@ -103,6 +104,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /favicon.svg", favicon)
 	m.HandleFunc("GET /favicon.ico", favicon)
 	m.HandleFunc("GET /api/hub", s.overview)
+	m.HandleFunc("POST /api/limits", s.limits)
 	m.HandleFunc("GET /api/events", s.hubEvents)
 	m.HandleFunc("POST /api/factories", s.create)
 	m.HandleFunc("POST /api/folders", s.folders)
@@ -268,6 +270,14 @@ func (s *Server) fac(w http.ResponseWriter, r *http.Request) *factory.Factory {
 
 func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, s.Hub.Overview())
+}
+
+// limits asks the providers for what is old of the plan limits, for the
+// panel the page just opened, and answers with them.
+func (s *Server) limits(w http.ResponseWriter, _ *http.Request) {
+	// Not the request's context: a closed page does not make the question fail.
+	s.Hub.Plan().Refresh(context.Background())
+	reply(w, 200, s.Hub.Plan().View())
 }
 
 func (s *Server) create(w http.ResponseWriter, r *http.Request) {

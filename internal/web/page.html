@@ -82,6 +82,13 @@ select{background:#0B0F17;border:1px solid #334056;border-radius:8px;height:36px
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}
+/* The plan limits under the spend (T-229): open while it is pointed at or
+   focused by keyboard; Escape shuts it. */
+.planpop{display:none}
+.planwrap:hover>.planpop,.planwrap:has(:focus-visible)>.planpop{display:block}
+.planwrap.shut>.planpop{display:none}
+/* On its own line on a phone, the hub's spend has no rule before it. */
+@media (max-width: 520px){.spendall{border-left:none !important;padding-left:0 !important;margin-left:-8px}}
 @media (max-width: 900px){
 .root{height:auto !important;overflow:visible !important}
 .panes{flex-wrap:wrap}
@@ -276,7 +283,7 @@ function onEvent(type) {
     }
   };
 }
-['click', 'input', 'keydown', 'paste', 'dragover', 'drop', 'change', 'toggle', 'pointerdown'].forEach((t) => document.addEventListener(t, onEvent(t), t === 'toggle'));
+['click', 'input', 'keydown', 'paste', 'dragover', 'drop', 'change', 'toggle', 'pointerdown', 'pointerover', 'focusin'].forEach((t) => document.addEventListener(t, onEvent(t), t === 'toggle'));
 
 function morph(old, nu) {
   if (old.nodeType !== nu.nodeType || old.nodeName !== nu.nodeName) { old.parentNode.replaceChild(nu, old); applyValue(nu); return; }
@@ -514,7 +521,7 @@ function applyValue(n) {
 // ---------- state ----------
 const S = {
   view: 'home', fid: '', m: '', open: {},
-  hub: null, fac: null, items: {}, feeds: {}, partial: {}, models: null,
+  hub: null, fac: null, items: {}, feeds: {}, partial: {}, models: null, planShut: false, planAsked: 0,
   homeFilter: 'all', homeQuery: '', filter: '', mode: 'tasks',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
@@ -605,6 +612,84 @@ function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn,
 
 setInterval(loadApp, 60000);
 async function loadHub() { if (!S.app) loadApp(); try { const was = S.hub; S.hub = await api('GET', '/api/hub'); goneFrom(was, S.hub).forEach(factoryGone); notifyWaiting(); render(); } catch (e) { toast(e.message); } loadSetup(); }
+// ---------- plan limits (T-229) ----------
+// How much of the owner's subscription limits is used, in a panel under the
+// spend in both top bars. The hub's overview holds the figures; opening the
+// panel asks the server to get what is old.
+function homeSpend() { return homeAll().reduce((a, f) => a + (f.spend || 0), 0); }
+// planKnown says whether a limit's percent still holds: it is not known, or
+// the limit has started over since, otherwise.
+function planKnown(l) { return typeof l.percent === 'number' && !(Date.parse(l.resetAt) <= Date.now()); }
+function planAge(seen) {
+  const min = Math.floor((Date.now() - Date.parse(seen)) / 60000);
+  if (isNaN(min)) return 'no figures yet';
+  if (min < 1) return 'figures from just now';
+  if (min < 60) return 'figures from ' + min + ' min ago';
+  if (min < 48 * 60) return 'figures from ' + Math.floor(min / 60) + ' h ago';
+  return 'figures from ' + Math.floor(min / 1440) + ' days ago';
+}
+// planWarn names each provider with a limit at the warning point or above.
+function planWarn(plan) {
+  return ((plan && plan.providers) || []).map((p) => {
+    const high = Math.max(-1, ...(p.limits || []).filter(planKnown).map((l) => l.percent));
+    return high >= plan.warnAt ? p.name + ' ' + Math.floor(high) + '%' : '';
+  }).filter(Boolean).join(', ');
+}
+function planSign() {
+  const warn = planWarn(S.hub && S.hub.plan);
+  return warn ? h('span', { style: 'margin-left: 8px; color: #FBBF24' }, warn) : null;
+}
+function planRow(p, l, warnAt) {
+  const known = planKnown(l), v = known ? Math.floor(l.percent) : 0, high = known && l.percent >= warnAt;
+  return h('div', { class: 'planrow', style: 'display: flex; flex-direction: column; gap: 4px' },
+    h('div', { style: 'display: flex; justify-content: space-between; gap: 12px' },
+      h('span', { style: 'overflow-wrap: anywhere; min-width: 0' }, l.label),
+      h('span', { style: 'flex: none; color: ' + (high ? '#FBBF24' : known ? '#E6EBF4' : '#9AA6BA') }, known ? v + '%' : 'not known')),
+    known ? h('div', { role: 'meter', 'aria-label': p.name + ' ' + l.label, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(v), style: 'height: 6px; border-radius: 3px; background: #232C3D; overflow: hidden' },
+      h('div', { style: 'height: 100%; width: ' + Math.min(100, l.percent) + '%; background: ' + (high ? '#FBBF24' : '#7DB7FF') })) : null,
+    l.resetAt ? h('span', { style: 'font-size: 11px; color: #9AA6BA' }, (Date.parse(l.resetAt) <= Date.now() ? 'Started over ' : 'Starts over ') + scaleTime(l.resetAt)) : null);
+}
+function planPanel(plan) {
+  if (!plan) return [h('span', null, 'Plan limits are not known yet.')];
+  const all = plan.providers || [], signed = all.filter((p) => p.kind === 'plan');
+  const head = h('span', { style: 'font-weight: 600; font-size: 13px' }, 'Plan limits');
+  if (!signed.length) return [head, h('span', { style: 'color: #9AA6BA' }, all.some((p) => p.kind === 'key')
+    ? 'No plan limits: you are signed in with API keys and pay by use.'
+    : 'No plan limits: you are not signed in to a Claude or ChatGPT subscription.')];
+  return [head].concat(signed.map((p) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #232C3D' },
+    h('div', { style: 'display: flex; justify-content: space-between; align-items: baseline; gap: 12px' },
+      h('span', { style: 'font-weight: 600' }, p.name), h('span', { style: 'font-size: 11px; color: #9AA6BA' }, planAge(p.seen))),
+    (p.limits || []).map((l) => planRow(p, l, plan.warnAt)),
+    p.note ? h('span', { style: 'color: #FCD34D' }, p.note) : null)),
+  h('span', { style: 'padding-top: 10px; border-top: 1px solid #232C3D; color: #9AA6BA' }, 'Dollars are list prices, not a bill.'));
+}
+// planAsk asks for newer figures; the server asks a provider only for what
+// is old, and this page at most twice a minute.
+function planAsk() {
+  if (Date.now() - S.planAsked < 30000) return;
+  S.planAsked = Date.now();
+  api('POST', '/api/limits').then((plan) => { if (S.hub) { S.hub.plan = plan; render(); } }).catch(() => { });
+}
+// planBox puts the panel under the spend.
+function planBox(button) {
+  const opened = (ev, el) => {
+    if (el.contains(ev.relatedTarget)) return;
+    if (S.planShut) { S.planShut = false; render(); }
+    planAsk();
+  };
+  return h('div', { class: 'appwrap planwrap' + (S.planShut ? ' shut' : ''), style: 'position: relative; flex: none', onpointerover: opened, onfocusin: opened }, button,
+    h('div', { class: 'apppop planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; right: 0; top: 100%; z-index: var(--z-topbar); width: 320px; padding-top: 8px; font-family: \'IBM Plex Sans\', system-ui, sans-serif; font-size: 12px; font-weight: 400; color: #E6EBF4; cursor: default' },
+      h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 12px; background: #101622; box-shadow: 0 12px 32px rgba(0,0,0,.5); max-height: 70vh; overflow: auto' }, planPanel(S.hub && S.hub.plan))));
+}
+function planEscape() {
+  const w = document.querySelector('.planwrap');
+  if (S.planShut || !w || !w.matches(':hover, :has(:focus-visible)')) return false;
+  S.planShut = true; render();
+  return true;
+}
+// Ages and passed resets move on an open page.
+setInterval(() => { if (S.hub && S.hub.plan && S.hub.plan.providers.some((p) => p.kind === 'plan')) render(); }, 30000);
+
 // ---------- notifications (8.6) ----------
 function pref(k, def) { try { const v = localStorage.getItem('rigroll.' + k); return v === null ? def : v === '1'; } catch (e) { return def; } }
 function setPref(k, on) { try { localStorage.setItem('rigroll.' + k, on ? '1' : '0'); } catch (e) { /* private mode */ } render(); }
@@ -1314,6 +1399,7 @@ document.addEventListener('keydown', (ev) => {
       S.tag = null; S.wire = null; S.linkPop = null; render();
       const c = back && connEl(back); if (c) c.focus();
     }
+    else if (planEscape()) ev.preventDefault();
     else if (S.appOpen) { ev.preventDefault(); S.appOpen = false; render(); }
     else if (moreEscape()) ev.preventDefault();
     else if (pickEscape()) ev.preventDefault();
@@ -1436,10 +1522,11 @@ function viewHome() {
       h('div', { style: 'display: flex; align-items: center; gap: 10px' }, icon(I.logo, 22, { stroke: '#4ADE80' }), h('span', { style: 'font-weight: 600; font-size: 15px; letter-spacing: 0.01em' }, 'rig-roll')),
       h('span', { class: 'addr mono', style: 'font-size: 12px; color: #9AA6BA; background: #0B0F17; border: 1px solid #232C3D; border-radius: 6px; padding: 5px 10px' }, location.host),
       h('div', { style: 'flex: 1' }),
-      h('div', { style: 'display: flex; align-items: center; gap: 14px; font-size: 13px; color: #9AA6BA' },
+      h('div', { style: 'display: flex; align-items: center; flex-wrap: wrap; gap: 14px; font-size: 13px; color: #9AA6BA' },
         [[count('waiting') + ' waiting on you', '#FBBF24'], [count('working') + ' working', '#4ADE80'], [count('idle') + ' idle', '#9AA6BA']].map(([t, c]) =>
           h('span', { style: 'display: inline-flex; align-items: center; gap: 7px' }, h('span', { style: 'width: 8px; height: 8px; border-radius: 50%; background: ' + c }), t)),
-        h('span', { class: 'mono', title: 'Spent today by all factories', style: 'padding-left: 14px; border-left: 1px solid #232C3D' }, money(homeAll().reduce((a, f) => a + (f.spend || 0), 0)) + ' today')),
+        h('div', { class: 'spendall', style: 'padding-left: 14px; border-left: 1px solid #232C3D' }, planBox(h('button', { class: 'hv mono', id: 'spend-all', type: 'button', 'aria-describedby': 'plan-panel', 'aria-label': money(homeSpend()) + ' spent today by all factories. ' + planWarn(S.hub && S.hub.plan), style: 'height: 30px; white-space: nowrap; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font-size: 13px; color: #9AA6BA; cursor: default' },
+          money(homeSpend()) + ' today', planSign())))),
       appButton(),
       h('button', { class: 'pri', onclick: () => openNewFactory(), style: 'display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' },
         icon(I.plus, 16, { sw: '2.4' }), 'New factory', h('span', { class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(11,15,23,.3)' }, 'N'))),
@@ -1992,7 +2079,7 @@ function viewFactory() {
       f.heldLine ? h('button', { class: 'hv ellip', id: 'held-line', title: f.heldLine, onclick: f.heldItem ? () => openItem(heldWho, f.heldItem) : null, style: SIGN_FLEX + 'height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.12); font-family: inherit; cursor: ' + (f.heldItem ? 'pointer' : 'default') },
         h('span', { class: 'ellip', style: 'display: block; max-width: 336px' }, f.heldLine)) : null,
       h('button', { class: 'hv', id: 'auto-toggle', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked', style: 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (f.auto ? '#4ADE80' : '#334056') + '; color: ' + (f.auto ? '#4ADE80' : '#9AA6BA') + '; background: ' + (f.auto ? 'rgba(74,222,128,.12)' : '#101622') }, f.auto ? 'Auto: on' : 'Auto'),
-      h('button', { class: 'hv mono', id: 'spend-open', title: 'Spend and its limits', 'aria-label': money(f.spend) + ' spent today. Open Settings, Spend', onclick: () => openSettings('spend'), style: 'flex: none; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font-size: 12px; color: #9AA6BA' }, money(f.spend) + ' today'),
+      planBox(h('button', { class: 'hv mono', id: 'spend-open', 'aria-describedby': 'plan-panel', 'aria-label': money(f.spend) + ' spent today. ' + planWarn(S.hub && S.hub.plan) + ' Open Settings, Spend', onclick: () => openSettings('spend'), style: 'height: 30px; white-space: nowrap; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font-size: 12px; color: #9AA6BA' }, money(f.spend) + ' today', planSign())),
       appButton(),
       h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Settings', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622' }, icon(I.sliders, 16))),
     h('div', { 'aria-live': 'polite', class: 'sr-only', style: 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)' }, S.orderNote || ''),
