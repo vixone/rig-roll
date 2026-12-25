@@ -73,7 +73,7 @@ func TestTheSignCountsOnlyCardsOnTheOwner(t *testing.T) {
 // The card's heading says who it waits on: the Lead while it holds the
 // card, the owner once the Lead hands it on.
 func TestTheCardHeadingSaysWhoItWaitsOn(t *testing.T) {
-	js := fn(t, pageScript(t), "decHead") + `
+	js := fn(t, pageScript(t), "theLead") + fn(t, pageScript(t), "decHead") + `
 const name = (x) => x;
 console.log([
   decHead({ kind: 'merge', to: 'lead' }, true, name),
