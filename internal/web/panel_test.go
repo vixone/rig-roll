@@ -74,7 +74,7 @@ console.log(pane2.kids[0].props.class + ' ' + pane2.kids[1].props.id);
 }
 
 // The More menu holds Open the task, Change model, Compact and Fresh start
-// (greyed while the copy works, with the fresh-start figure) and Settings
+// (on while the copy works too, with the fresh-start figure) and Settings
 // for the seat. Each does what it says and closes the menu first; Escape
 // and a press outside close it; the arrow keys move in it.
 func TestTheMoreMenuOfTheBoardPanel(t *testing.T) {
@@ -87,9 +87,10 @@ console.log(S.moreOpen + ' ' + focused + ' ' + more().props['aria-expanded']);
 const menu = () => find(panelOf(BUILDER), (n) => n.props.id === 'more-menu');
 const items = () => all(menu(), (n) => n.props.role === 'menuitem');
 console.log(menu().props.role + ' | ' + items().map((b) => text(b) + (b.props['aria-disabled'] ? ' (off)' : '')).join(' | '));
-// Greyed while the copy works: a click does nothing and the menu stays.
+// Pressed while the copy works, they ask too (T-284).
 items()[2].props.onclick();
-console.log(actions.length + ' ' + S.moreOpen);
+console.log(actions.join(',') + ' ' + S.moreOpen);
+actions.length = 0;
 BUILDER.status = 'idle';
 const pick = (i) => { S.moreOpen = true; const b = items()[i]; b.props.onclick(); return text(b.kids[0]) + ' -> ' + S.moreOpen; };
 console.log(pick(2) + ' ' + actions.join(','));
@@ -116,8 +117,8 @@ console.log([key('ArrowDown'), key('ArrowDown'), key('ArrowDown'), key('ArrowUp'
 `
 	want := "menu false false\n" +
 		"true more-0 true\n" +
-		"menu | Open the task | Change modelclaude-opus-5-5 | Compact12k of 1M used · fresh start at 175k (off) | Fresh start (off) | Settings for Builder\n" +
-		"0 true\n" +
+		"menu | Open the task | Change modelclaude-opus-5-5 | Compact12k of 1M used · fresh start at 175k | Fresh start | Settings for Builder\n" +
+		"compact false\n" +
 		"Compact -> false compact\n" +
 		"Fresh start -> false compact,fresh\n" +
 		"Change model -> false agent model-q\n" +
