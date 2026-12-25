@@ -48,9 +48,7 @@ func (f *Factory) PhoneCards() []PhoneCard {
 func mergeFacts(d *Decision) []string {
 	var out []string
 	switch c := d.Check; {
-	case c == nil && d.Failed:
-	case c == nil:
-		out = append(out, "No check ran on this branch.")
+	case c == nil: // the card's evidence says why nothing ran
 	case c.Error != "":
 		out = append(out, "The check could not be run: "+c.Error)
 	case c.OK:
