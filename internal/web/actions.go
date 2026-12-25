@@ -716,6 +716,7 @@ func init() {
 		{Name: "page.skill_undo", Route: "POST /api/f/{id}/members/{m}/skills/{name}/undo", Why: "The owner takes back a Remove of his own; the Lead proposes a skill with skill_propose."},
 		extraInstall,
 		{Name: "page.extra_remove", Route: "DELETE /api/offered/{extra}", Why: "It takes a package away from every team on this computer, which the owner does himself; the Lead switches a member's web search or mock pages off with team_seat set, toolsOff."},
+		{Name: "page.chat_awake", Route: "PUT /api/chat/awake", Why: "Whether the owner's computer may sleep is his own choice, for every team."},
 		{Name: "page.chat_token", Route: "PUT /api/chat/token", Why: "The bot's token is the owner's secret, for every team; no member sees it."},
 		{Name: "page.chat_remove", Route: "DELETE /api/chat/token", Why: "The owner's bot and phone are his own, for every team."},
 		{Name: "page.chat_code", Route: "POST /api/chat/code", Why: "Pairing a phone gives it the owner's voice to every Lead; only the owner does it."},

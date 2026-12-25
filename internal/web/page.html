@@ -2703,6 +2703,21 @@ async function phoneDo(method, path, body) {
   try { const p = await api(method, '/api/chat/' + path, body); S.phoneToken = ''; setPhone(p); } catch (e) { S.phoneErr = e.message; }
   S.phoneBusy = false; render();
 }
+// phoneAwake is the switch that keeps this computer awake for the phone, and
+// where it does not help: only what was tried or caffeinate's manual says.
+function phoneAwake(p, busy) {
+  const text = 'font-size: 13px; line-height: 1.5; overflow-wrap: anywhere';
+  if (p.canAwake === false) return h('p', { id: 'phone-no-awake', style: 'margin: 0; ' + text }, 'rig-roll does nothing about sleep on this computer. Keep it awake yourself.');
+  if (!p.set) return null;
+  const note = (t) => h('span', { style: 'color: var(--mute)' }, t);
+  return h('label', { style: 'display: flex; gap: 10px; align-items: flex-start; cursor: pointer' },
+    h('input', { type: 'checkbox', id: 'phone-awake', checked: !!p.awake, disabled: busy, onchange: (ev) => phoneDo('PUT', 'awake', { on: ev.target.checked }), style: 'flex: 0 0 auto; margin: 3px 0 0' }),
+    h('span', { style: 'display: flex; flex-direction: column; gap: 4px; min-width: 0; ' + text },
+      h('span', { style: 'font-weight: 500' }, 'Keep this computer awake for your phone'),
+      note('While this is on and a phone is paired, this Mac does not go to sleep by itself, also when no team is working. That uses more power.'),
+      note('Lid closed on mains power: tried on one Mac, Dec 24, 2026. It stopped going to sleep.'),
+      note('Lid closed on battery: not tried. caffeinate\'s manual says its -s option works only on mains power, and -i holds off only the sleep of an idle Mac. So do not count on an answer.')));
+}
 // tmeLink is the address of a bot's chat in Telegram, a link to follow, not a
 // load. With the code in it, pressing Start there sends "/start <code>".
 function tmeLink(bot, code) { return 'https://t.me/' + encodeURIComponent(bot) + (code ? '?start=' + encodeURIComponent(code) : ''); }
@@ -2772,6 +2787,7 @@ function viewPhone() {
           h('span', { style: 'font-weight: 500' }, 'Send cards that wait on you'),
           h('span', { style: 'color: var(--mute)' }, 'Each comes with Yes and No; reply to it to answer in your own words.'))) : null,
       p.set ? phoneReports(p, busy) : null,
+      phoneAwake(p, busy),
       S.phoneErr ? h('p', { id: 'phone-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--bad); overflow-wrap: anywhere' }, S.phoneErr) : null,
       h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
         p.set ? btn('phone-remove', 'Remove the bot', () => phoneDo('DELETE', 'token'), 'bad') : null,
