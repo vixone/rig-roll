@@ -1454,8 +1454,10 @@ member, the check or an answer; time and cost are saved, so they count on
 after a restart, and a turn under way is cut. Only that piece stops
 (Stopped, not ended): its cards are withdrawn, its branch and work are kept,
 and the other pieces go on. A piece the owner stops by hand does not go to
-the Lead, and Stop or a move by hand ends a piece's trouble. Continue on a
-piece in trouble starts it anew.
+the Lead, and Stop or a move by hand ends a piece's trouble. A move starts
+its time, cost and tries anew; a stop keeps them until Continue, which
+starts a piece in trouble anew. Stopping the goal keeps its trouble for when
+it goes on.
 
 The Lead gets one turn for each piece in trouble, which says what happened
 and lists the pieces, and settles it with one `goal_change` call: `retry`

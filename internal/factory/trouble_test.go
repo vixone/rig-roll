@@ -541,11 +541,12 @@ func TestAClashWhenAPieceStartsAgainIsCheckedForMarkers(t *testing.T) {
 func TestAHandMoveEndsATroubleAndItsCounts(t *testing.T) {
 	shortLimits(t, time.Hour, 1)
 	dear := pitest.Rule{Match: "Add p1 part", Reply: "Built it.", Until: filepath.Join(t.TempDir(), "never"), Cost: 2, Once: true}
-	r, lead := troubled(t, "true", []pitest.Rule{dear}, pc(1))
+	// The piece's Pi goes on over the move, with the rule for after it.
+	then := pitest.Rule{Match: "Add p1 part", Reply: "Built it.", Write: &pitest.Write{Path: "p1.txt", Text: "p1\n"}}
+	r, lead := troubled(t, "true", []pitest.Rule{dear, then}, pc(1))
 	x := r.stopped(1)
 	r.turn(1)
-	r.script(parts(1, "")...)
-	if _, err := r.f.MoveLaneByOwner(x.ID, LaneWaiting, HandMove{}); err != nil {
+	if _, err := r.f.MoveLaneByOwner(x.ID, LaneWaiting, HandMove{Seen: LaneStopped}); err != nil {
 		t.Fatal(err)
 	}
 	if p := r.goal().Goal.Pieces[0]; p.Trouble != "" {
@@ -564,9 +565,10 @@ func TestAStoppedGoalKeepsItsTroubleForLater(t *testing.T) {
 	r.stopped(1)
 	r.turn(1)
 	r.onGoalAlready(2)
+	leads := r.log // the Lead's Pi goes on, and writes where it did
 	r.stopAndContinue(lead.Next)
 	// The Lead has its turn about the piece again.
-	r.turn(1)
+	waitFor(t, "a new trouble turn", func() bool { return prompts(t, leads, troubleAsk) >= 2 })
 	if x := r.piece(1); x.Lane != LaneStopped || r.goal().Goal.Pieces[0].Trouble == "" {
 		t.Errorf("p1 in %s", x.Lane)
 	}
