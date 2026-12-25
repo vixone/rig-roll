@@ -35,6 +35,11 @@ func (l *loader) loadSwitches(f *Factory) {
 	}
 	f.SmallRoute = read(smallRouteKey, "whether the Lead may send small work straight to the builder", true)
 	f.Auto = read(autoKey, "whether the team goes on without asking", false)
+	if v, ok := ext["ends"]; ok {
+		if f.Report = v == "report"; !f.Report {
+			l.problem("factory.yaml", "Set x-rig-roll.ends to report, or leave it out: with report a task ends in a result and not in a merge.")
+		}
+	}
 }
 
 // SetSwitches writes x-rig-roll.smallRoute and x-rig-roll.auto into

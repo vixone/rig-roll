@@ -76,9 +76,10 @@ func mergedOne(t *testing.T, f *Factory, id string) {
 }
 
 // A real clash: the task that went back gets the next merge. A task of the
-// same file waits and says why, one of other files merges as usual, and a
+// same lines waits and says why, one of other files merges as usual, and a
 // newer clash is not needed for the waiting one once the first is merged.
 func TestAClashedTaskGetsTheNextMerge(t *testing.T) {
+	needsTrial(t)
 	text := func(first, last string) string { return first + "\n2\n3\n4\n5\n6\n7\n8\n" + last + "\n" }
 	dir := project(t, buildOnly, "builder:implement")
 	git(t, dir, "checkout", "-q", "-b", "work")
@@ -90,7 +91,7 @@ func TestAClashedTaskGetsTheNextMerge(t *testing.T) {
 		pitest.Rule{Match: fixBrief, Reply: "a.txt: kept both.", Until: fix.File, Write: &pitest.Write{Path: "a.txt", Text: text("owner alpha", "9")}},
 		pitest.Rule{Match: "Make blocker", Reply: "Built it.", Write: &pitest.Write{Path: "blocker.txt", Text: "b\n"}},
 		pitest.Rule{Match: "Make alpha", Reply: "Built it.", Write: &pitest.Write{Path: "a.txt", Text: text("alpha", "9")}},
-		pitest.Rule{Match: "Make beta", Reply: "Built it.", Write: &pitest.Write{Path: "a.txt", Text: text("1", "beta")}},
+		pitest.Rule{Match: "Make beta", Reply: "Built it.", Write: &pitest.Write{Path: "a.txt", Text: text("beta", "9")}},
 		pitest.Rule{Match: "Make gamma", Reply: "Built it.", Write: &pitest.Write{Path: "g.txt", Text: "g\n"}},
 	)
 	f := open(t, dir)
@@ -110,7 +111,7 @@ func TestAClashedTaskGetsTheNextMerge(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte(text("owner", "9")), 0o644)
 	git(t, dir, "commit", "-q", "-am", "owner")
 	yes(t, f, "T-1")
-	words := "T-2 merges first: it clashed and changes the same files."
+	words := "T-2 merges first: it clashed, and merging both would clash in a.txt."
 	waitFor(t, "T-3 waiting for T-2", func() bool { return item(t, f, "T-3").Summary == words })
 	yes(t, f, "T-4") // no file of T-2's
 	mergedOne(t, f, "T-4")
@@ -126,10 +127,9 @@ func TestAClashedTaskGetsTheNextMerge(t *testing.T) {
 	fix.Open()
 	yes(t, f, "T-2")
 	mergedOne(t, f, "T-2")
-	yes(t, f, "T-3") // goes on by itself
-	mergedOne(t, f, "T-3")
+	waitFor(t, "T-3 goes on by itself", func() bool { return item(t, f, "T-3").Run.Conflict != nil })
 	got, _ := os.ReadFile(filepath.Join(dir, "a.txt"))
-	if string(got) != text("owner alpha", "beta") {
+	if string(got) != text("owner alpha", "9") {
 		t.Fatalf("a.txt = %q", got)
 	}
 }
@@ -205,7 +205,7 @@ func TestAClashedTaskHoldsForAnHourAtMost(t *testing.T) {
 	f.active = append(f.active, "T-3") // at work: it does not merge here
 	f.mu.Unlock()
 	yes(t, f, "T-1")
-	waitFor(t, "T-2 held", func() bool { return item(t, f, "T-2").Summary == "T-3"+clashWait })
+	waitFor(t, "T-2 held", func() bool { return strings.HasPrefix(item(t, f, "T-2").Summary, "T-3"+clashWait) })
 	if pending(item(t, f, "T-2")) != nil {
 		t.Fatal("a held task has a card")
 	}
@@ -305,7 +305,7 @@ func TestAHeldTaskGetsNoCheckAndNoWatchdog(t *testing.T) {
 	command := "true"
 	f.PatchConfig(ConfigPatch{Check: &command})
 	clashedAgo(f, "T-3", time.Minute)
-	if _, err := f.Recheck("T-2"); err == nil || err.Error() != "T-3"+clashWait {
+	if _, err := f.Recheck("T-2"); err == nil || !strings.HasPrefix(err.Error(), "T-3"+clashWait) {
 		t.Fatalf("recheck: %v", err)
 	}
 	old := mergeNow

@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"rigroll/internal/worktree"
@@ -72,7 +73,11 @@ func (f *Factory) Guard(copyName, tool, path, command string) string {
 		return ""
 	}
 	fc := f.fenceFor(m)
+	reads := f.webReader(m)
 	f.mu.Unlock()
+	if reads && slices.Contains([]string{"edit", "write", "bash", "powershell"}, tool) {
+		return noWebWrites
+	}
 	switch tool {
 	case "edit", "write":
 		return fc.file(path)

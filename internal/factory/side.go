@@ -92,7 +92,7 @@ func (f *Factory) queuedText(it *Item) string {
 		return "Queued: " + drainWait + " no new task starts until rig-roll has restarted."
 	}
 	if !f.git {
-		return "Queued: " + noGitWhy
+		return "Queued: " + f.oneByOneWhy()
 	}
 	why := f.slotsWhy()
 	if f.sharedActive() || why == "" {

@@ -150,7 +150,7 @@ func (f *Factory) memberEnv(m *Member) []string {
 			env = append(env, "RIGROLL_EXTRAS="+strings.Join(ex, ","))
 		}
 	}
-	return env
+	return append(env, f.reportEnv(m)...)
 }
 
 func (m *Member) displayName() string {
