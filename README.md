@@ -323,7 +323,9 @@ What you write to the bot reaches a team's Lead, and only the Lead's answer come
 
 The bot always says which team got a message, and every answer names its team. `/team` lists your teams.
 
-Only your paired phone is answered. Until one is paired, the bot tells whoever writes to it in private how to pair it, or that a code did not work, at most once a minute each; a group gets nothing. Messages sent before pairing are not passed on, so send them again. Text only, for now.
+Only your paired phone is answered. Until one is paired, the bot tells whoever writes to it in private how to pair it, or that a code did not work, at most once a minute each; a group gets nothing. Messages sent before pairing are not passed on, so send them again. From the phone only text is taken, for now.
+
+A file that the Lead of any team shows you (its `send_file`) comes to your phone too, with its caption and the team's name, before anything the Lead writes after it. A PNG, JPEG or WebP picture of up to 10 MB shows as a picture, and as a file when Telegram will not take it as one. Other files can be up to 50 MB. A file that cannot go (too big, empty, gone or refused) becomes one line that says so; it is on the page either way. Files from other members stay on the page. Telegram can read the files, so have nothing secret sent while a phone is paired.
 
 The bot's menu lists its commands, which rig-roll answers itself, without a turn of any member:
 
@@ -335,7 +337,7 @@ When a task you added with `/task` ends, its short report comes to your phone. I
 
 Cards that wait on you, from any team, come to your phone too, with *Yes* and *No* buttons; reply to a card to answer in your own words. In auto mode a card comes only once the Lead passes it on to you. An answer does what it does on the page, and a card settled elsewhere says so and loses its buttons. To stop them, clear *Send cards that wait on you* in the Phone window.
 
-The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other, so also your tasks, the reports and the results. Give each rig-roll a bot of its own: two on one bot get in each other's way.
+The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other, so also your tasks, the reports, the results and the Lead's files. Give each rig-roll a bot of its own: two on one bot get in each other's way.
 
 With every team idle a Mac may sleep, and then the bot answers nothing until it wakes (Telegram keeps your messages for 24 hours). To prevent that, turn on *Keep this computer awake for your phone* in the Phone window. It is off until you do. While it is on and a phone is paired, rig-roll runs `caffeinate` all the time, so the Mac does not go to sleep by itself. That uses more power. Where it helps with the lid closed:
 

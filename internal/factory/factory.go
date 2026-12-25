@@ -141,6 +141,9 @@ type State struct {
 	// given, OutsideReplies its answers not sent back yet (outside.go).
 	OutsideTaken   []string       `json:"outsideTaken,omitempty"`
 	OutsideReplies []OutsideReply `json:"outsideReplies,omitempty"`
+	// PhoneFiles are the files the Lead showed that wait to go to the
+	// owner's phone (phonefiles.go).
+	PhoneFiles []PhoneFile `json:"phoneFiles,omitempty"`
 	// Sessions are the session lines of roles and tasks, by their root id
 	// (roles.go).
 	Sessions map[string]*SessionState `json:"sessions,omitempty"`
