@@ -702,6 +702,11 @@ function serverButton(id, label, fn, danger, off) {
   return h('button', { class: danger ? 'no' : 'hv', type: 'button', id, disabled: off, onclick: fn, style: 'flex: none; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; border: 1px solid ' + (danger ? '#F87171' : '#334056') + '; background: ' + (danger ? 'transparent' : '#161D2B') + (danger ? '; color: #FCA5A5' : '') }, label);
 }
 const CARD_GRID = 'display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px';
+// linkedWith says whether links made here reach a server's teams; forgetting
+// it removes them.
+function linkedWith(s) {
+  return ((S.hub && S.hub.links) || []).some((l) => !serverOf(l.id) && (serverOf(l.from) === s.id || serverOf(l.to) === s.id));
+}
 // serverLine, over a server team's page, says what is wrong with its server.
 function serverLine(id) {
   const s = ((S.hub && S.hub.servers) || []).find((x) => x.id === id);
@@ -802,7 +807,7 @@ function viewServers() {
       svWords(null, r.error, '#FCA5A5', 'alert'),
       h('div', { style: 'display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
         S.dropping === s.id ? [
-          h('span', { style: 'font-size: 13px; color: #C3CCDA' }, 'Forget it here? Nothing on the server changes.'),
+          h('span', { style: 'font-size: 13px; color: #C3CCDA' }, 'Forget it here? ' + (linkedWith(s) ? 'Its links with teams here are removed. ' : '') + 'Nothing on the server changes.'),
           h('span', { style: 'display: inline-flex; gap: 8px' }, serverButton('sv-yes-' + s.id, 'Yes, forget', () => forgetServer(s), true),
             serverButton('sv-keep-' + s.id, 'Cancel', () => { S.dropping = ''; focusAfterDraw('sv-drop-' + s.id); render(); }))] : [
           serverButton('sv-test-' + s.id, r.busy ? 'Testing…' : 'Test', () => testSaved(s), false, r.busy),
@@ -1889,18 +1894,29 @@ function viewHome() {
                 h('div', { style: 'display: flex; flex-wrap: wrap; gap: 5px' }, t.roles.map((r, i) => { const l = look(r, '', i); return h('span', { class: 'mono', style: 'font-size: 11px; padding: 2px 7px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, r); }))),
               h('button', { class: 'hv', onclick: () => openNewFactory(t.id), 'aria-label': 'Use ' + t.name, style: 'flex: 0 0 auto; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500' }, 'Use'))))))));
 }
-// Links whose two factories are both on the page.
+// Links whose factories are on the page, and links made here with a server's
+// team that is not listed now (its server is away, or the team is gone), so
+// that they can still be seen and removed.
 function liveLinks() {
   const ids = new Set(homeAll().map((f) => f.id));
-  return ((S.hub && S.hub.links) || []).filter((l) => ids.has(l.from) && ids.has(l.to));
+  return ((S.hub && S.hub.links) || []).filter((l) => {
+    const here = (id) => ids.has(id) || (!serverOf(l.id) && serverOf(id) !== '');
+    return here(l.from) && here(l.to) && (ids.has(l.from) || ids.has(l.to));
+  });
 }
-function factoryName(id) { const f = homeAll().find((x) => x.id === id); return f ? f.name : id; }
+function factoryName(id) {
+  const f = homeAll().find((x) => x.id === id);
+  if (f) return f.name + (f.server ? ' on ' + f.server.name : '');
+  const on = serverOf(id), s = on && ((S.hub && S.hub.servers) || []).find((x) => x.id === on);
+  return s ? id.slice(on.length + 1) + ' on ' + s.name : id;
+}
 function linkMarks(f) {
   const ls = liveLinks();
-  const marks = ls.filter((l) => l.from === f.id).map((l) => ({ text: factoryName(l.to), title: 'Sends work to ' + factoryName(l.to), path: 'M4 12h15M13 6l6 6-6 6' }))
-    .concat(ls.filter((l) => l.to === f.id).map((l) => ({ text: factoryName(l.from), title: 'Receives work from ' + factoryName(l.from), path: 'M20 12H5M11 6l-6 6 6 6' })));
+  const mark = (l, other, words, path) => ({ text: factoryName(other), title: words + factoryName(other) + (l.trouble ? '. ' + l.trouble : ''), path, colour: l.trouble ? '#FCD34D' : '#7DB7FF' });
+  const marks = ls.filter((l) => l.from === f.id).map((l) => mark(l, l.to, 'Sends work to ', 'M4 12h15M13 6l6 6-6 6'))
+    .concat(ls.filter((l) => l.to === f.id).map((l) => mark(l, l.from, 'Receives work from ', 'M20 12H5M11 6l-6 6 6 6')));
   if (!marks.length) return [h('span', null, 'Works on its own')];
-  return marks.map((m) => h('span', { title: m.title, style: 'display: inline-flex; align-items: center; gap: 5px; color: #7DB7FF' }, icon(m.path, 13, { sw: '2.2' }), m.text));
+  return marks.map((m) => h('span', { title: m.title, style: 'display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; color: ' + m.colour }, icon(m.path, 13, { sw: '2.2' }), m.text));
 }
 async function changeLink(method, path, body) {
   try { await api(method, path, body); await loadHub(); } catch (e) { toast(e.message); }
@@ -2057,6 +2073,7 @@ addEventListener('pointermove', (ev) => {
 });
 // The tag after the drop: one question, one box, Link and Cancel.
 function openTag(from, to) {
+  if (serverOf(from) && serverOf(to)) { dropWire(); toast('A link needs one team on this computer: two teams on servers cannot be linked here.'); return; }
   S.linkPop = null;
   S.wire = Object.assign(S.wire || { how: 'click' }, { from, over: to });
   S.tag = { from, to, text: '', into: '', error: '', busy: false };
@@ -2091,7 +2108,7 @@ const popArea = 'width: 100%; box-sizing: border-box; min-height: 72px; resize: 
 function viewTag() {
   const tg = S.tag, end = connMid(tg.to);
   if (!end) return null;
-  const at = popAt(end.x, end.y, 340, 270, innerWidth, innerHeight);
+  const at = popAt(end.x, end.y, 340, 300, innerWidth, innerHeight);
   return h('div', { id: 'link-tag', role: 'dialog', 'aria-labelledby': 'lk-q', style: popBox + '; width: 340px; left: ' + at.left + 'px; top: ' + at.top + 'px' },
     h('label', { id: 'lk-q', for: 'lk-prompt', style: 'font-size: 14px; font-weight: 600' }, 'What should happen between these two?'),
     h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #9AA6BA' },
@@ -2124,7 +2141,7 @@ function viewLinkPop() {
   if (!mid || !ls.length) return null;
   const at = popAt(mid.x, mid.y, 360, 120 + ls.length * 226, innerWidth, innerHeight);
   const seg = (on) => 'height: 28px; padding: 0 10px; border: none; font-size: 12px; background: ' + (on ? '#E6EBF4' : '#161D2B') + '; color: ' + (on ? '#0B0F17' : '#C3CCDA');
-  return h('div', { id: 'link-pop', role: 'dialog', 'aria-labelledby': 'lp-title', style: popBox + '; width: 360px; max-height: calc(100vh - 16px); overflow: auto; left: ' + at.left + 'px; top: ' + at.top + 'px' },
+  return h('div', { id: 'link-pop', role: 'dialog', 'aria-labelledby': 'lp-title', style: popBox + '; width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; left: ' + at.left + 'px; top: ' + at.top + 'px' },
     h('div', { style: 'display: flex; align-items: center; gap: 8px' },
       h('h2', { id: 'lp-title', style: 'margin: 0; flex: 1; font-size: 14px; font-weight: 600' }, 'Links of ' + factoryName(lp.fid)),
       h('button', { class: 'hv', onclick: () => { S.linkPop = null; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 14, { sw: '2.2' }))),
@@ -2134,6 +2151,10 @@ function viewLinkPop() {
       return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
         h('div', { style: 'display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-weight: 600; font-size: 13px' },
           h('span', null, factoryName(l.from)), icon('M4 12h15M13 6l6 6-6 6', 14, { stroke: CONN_ON, sw: '2.2' }), h('span', null, factoryName(l.to))),
+        l.trouble ? h('p', { class: 'link-trouble', style: 'margin: 0; font-size: 12px; color: #FCD34D; overflow-wrap: anywhere' }, l.trouble) : null,
+        // A server's own link is changed on the server's page, not here.
+        serverOf(l.id) ? [h('p', { style: 'margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere' }, l.prompt || ''),
+          h('span', { style: 'font-size: 12px; color: #9AA6BA' }, (l.ask ? 'Asks first' : 'Automatic') + (l.into === 'backlog' ? ', into the Backlog' : '') + '. The server\'s own link: change it there.')] : [
         h('label', { class: 'sr', for: 'lp-' + l.id }, 'What should happen between ' + factoryName(l.from) + ' and ' + factoryName(l.to)),
         h('textarea', { id: 'lp-' + l.id, value: text, maxlength: '1000', rows: '3', oninput: (ev) => { lp.drafts[l.id] = ev.target.value; render(); }, style: popArea }),
         intoGroup(factoryName(l.to), l.into, (v) => changeLink('PATCH', url, { into: v })),
@@ -2143,10 +2164,10 @@ function viewLinkPop() {
             h('button', { onclick: () => changeLink('PATCH', url, { ask: false }), 'aria-pressed': String(!l.ask), style: seg(!l.ask) }, 'Automatic')),
           h('span', { style: 'flex: 1' }),
           changed ? h('button', { class: 'pri', onclick: () => saveLinkPrompt(l), style: 'height: 28px; padding: 0 12px; border-radius: 7px; border: none; background: #E6EBF4; color: #0B0F17; font-size: 12px; font-weight: 600' }, 'Save') : null,
-          h('button', { class: 'hv', onclick: () => removeLink(l), style: 'display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #232C3D; background: #101622; color: #C3CCDA; font-size: 12px' }, icon(I.trash, 13), 'Remove')));
+          h('button', { class: 'hv', onclick: () => removeLink(l), style: 'display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #232C3D; background: #101622; color: #C3CCDA; font-size: 12px' }, icon(I.trash, 13), 'Remove'))]);
     }),
     lp.error ? h('p', { role: 'alert', style: 'margin: 0; font-size: 13px; color: #FCA5A5' }, lp.error) : null,
-    homeAll().filter((f) => !f.server).length > 1 ? h('button', { class: 'hv', onclick: () => { const c = connEl(lp.fid); armWire(lp.fid, 'click'); if (c) c.focus(); }, style: 'display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #334056; background: #161D2B; font-size: 13px' },
+    homeAll().some((f) => f.id !== lp.fid && !(serverOf(f.id) && serverOf(lp.fid))) ? h('button', { class: 'hv', onclick: () => { const c = connEl(lp.fid); armWire(lp.fid, 'click'); if (c) c.focus(); }, style: 'display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #334056; background: #161D2B; font-size: 13px' },
       icon(I.plus, 13, { sw: '2.4' }), 'Link to another factory') : null);
 }
 // viewWireHint says what to do while a line waits for its other end.
@@ -2190,7 +2211,7 @@ function factoryCard(f, i, groups) {
   return h('div', { class: 'hv card', role: 'button', tabindex: '0', 'data-card': f.id, 'aria-label': f.name, onclick: open,
     onkeydown: (ev) => { if (ev.target.getAttribute('data-card') === f.id && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); open(); } },
     style: 'position: relative; cursor: pointer; display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 16px; min-width: 0; border-radius: 12px; border: 1px solid ' + (f.status === 'waiting' ? 'rgba(251,191,36,.35)' : f.error ? 'rgba(248,113,113,.45)' : '#232C3D') + '; background: #101622; min-height: 172px' + (colour ? '; box-shadow: 0 0 0 2px ' + colour : '') },
-    f.server ? null : connector(f, colour), // no link from a team there to one here
+    connector(f, colour),
     h('div', { style: 'display: flex; align-items: flex-start; gap: 10px; width: 100%' },
       h('div', { style: 'display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0' },
         h('span', { class: 'ellip', style: 'font-size: 16px; font-weight: 600' }, f.name),
@@ -2987,7 +3008,9 @@ function centrePane(mem, lk) {
             (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
             it.kept && it.lane === 'backlog' && !editing ? h('p', { id: 'kept-why', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, 'Kept in the Backlog: ' + it.kept.why) : null,
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, (it.ended === 'merged' ? 'Merged from ' : 'Branch ') + it.branch) : null,
-            it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null,
+            // A team of another computer's hub, seen from there: it cannot be opened.
+            it.origin && it.origin.factory.indexOf(':') >= 0 ? h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, originText(it.origin))
+              : it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null,
             it.schedule ? h('button', { class: 'hv', title: 'Open the schedules', onclick: () => openSettings('schedules'), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, 'From schedule ' + it.schedule) : null),
           (it.blocks || []).map((b, i) => {
             const crit = i === 0 && r.criteria ? criteriaBox(it.id, r.criteria, judged) : null; // under the request

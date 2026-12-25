@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"rigroll/internal/factory"
@@ -26,6 +27,9 @@ type Link struct {
 	Ask    bool   `json:"ask"`    // ask the owner before each handover
 	// Into is the lane the work lands in: "" for Waiting, or "backlog".
 	Into string `json:"into,omitempty"`
+	// Trouble is why a link with a server's team passes nothing now; it is
+	// not kept in links.json.
+	Trouble string `json:"trouble,omitempty"`
 	// Why is the old name of Prompt; a links.json from before is read
 	// with it moved into Prompt.
 	Why string `json:"why,omitempty"`
@@ -84,13 +88,19 @@ func (h *Hub) Links() []Link {
 	out := []Link{}
 	for _, l := range h.links {
 		if h.knownLocked(l.From) && h.knownLocked(l.To) {
+			l.Trouble = h.far.trouble[l.ID]
 			out = append(out, l)
 		}
 	}
 	return out
 }
 
+// knownLocked says whether id is a team of this rig-roll, or names a
+// server's team, which only disconnecting the server takes away.
 func (h *Hub) knownLocked(id string) bool {
+	if isFar(id) {
+		return farRef.MatchString(id)
+	}
 	for _, e := range h.reg {
 		if e.ID == id {
 			return true
@@ -117,18 +127,34 @@ func (h *Hub) AddLinkInto(from, to, prompt string, ask bool, into string) (Link,
 		return Link{}, err
 	}
 	l := Link{From: from, To: to, When: "done", Prompt: p, Ask: ask, Into: into}
+	if isFar(from) || isFar(to) {
+		return h.addFarLink(l)
+	}
 	h.mu.Lock()
-	if !h.knownLocked(from) || !h.knownLocked(to) {
-		h.mu.Unlock()
+	known := h.knownLocked(from) && h.knownLocked(to)
+	h.mu.Unlock()
+	if !known {
 		return Link{}, errors.New("Pick two factories that exist.")
 	}
 	if from == to {
-		h.mu.Unlock()
 		return Link{}, errors.New("A factory cannot hand work to itself.")
 	}
+	if l, err = h.keepLink(l); err != nil {
+		return Link{}, err
+	}
+	h.notify()
+	return l, nil
+}
+
+var farRef = regexp.MustCompile(`^[a-z0-9-]+~[a-z0-9-]+$`)
+
+// keepLink gives a checked link its id and writes it, unless the two are
+// linked already.
+func (h *Hub) keepLink(l Link) (Link, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	for _, x := range h.links {
-		if x.From == from && x.To == to {
-			h.mu.Unlock()
+		if x.From == l.From && x.To == l.To {
 			return Link{}, ErrLinkExists
 		}
 	}
@@ -142,12 +168,9 @@ func (h *Hub) AddLinkInto(from, to, prompt string, ask bool, into string) (Link,
 	}
 	next := append(append([]Link(nil), h.links...), l)
 	if err := store.WriteJSON(h.linksPath(), next); err != nil {
-		h.mu.Unlock()
 		return Link{}, err
 	}
 	h.links = next
-	h.mu.Unlock()
-	h.notify()
 	return l, nil
 }
 

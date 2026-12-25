@@ -332,6 +332,12 @@ func (s *Server) addServer(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, map[string]string{"fingerprint": fp})
 		return
 	}
+	// Nothing of an earlier server of this name goes to this one.
+	if err := s.Hub.DropServer(e.ID, e.Name); err != nil {
+		rm.hangUp()
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
 	s.remotes.mu.Lock()
 	err = s.connected(rm.entry) // another window may have been faster
 	if err == nil {
