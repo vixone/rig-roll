@@ -276,7 +276,7 @@ function onEvent(type) {
     }
   };
 }
-['click', 'input', 'keydown', 'paste', 'dragover', 'drop', 'change', 'toggle', 'pointerdown'].forEach((t) => document.addEventListener(t, onEvent(t), t === 'toggle'));
+['click', 'input', 'keydown', 'paste', 'dragover', 'drop', 'change', 'toggle', 'pointerdown', 'submit'].forEach((t) => document.addEventListener(t, onEvent(t), t === 'toggle'));
 
 function morph(old, nu) {
   if (old.nodeType !== nu.nodeType || old.nodeName !== nu.nodeName) { old.parentNode.replaceChild(nu, old); applyValue(nu); return; }
@@ -664,8 +664,8 @@ function serverSection(s, shown, groups) {
       h('span', { class: 'server-state', style: 'font-size: 13px; color: ' + (s.state === 'ok' ? '#4ADE80' : s.state === 'connecting' ? '#9AA6BA' : '#FBBF24') }, serverState(s)),
       h('div', { style: 'flex: 1' }),
       ask ? [h('span', { style: 'font-size: 13px; color: #C3CCDA' }, 'Nothing on the server changes.'),
-        btn('sv-yes-' + s.id, 'Yes, disconnect', () => disconnect(s), true),
-        btn('sv-keep-' + s.id, 'Cancel', () => { S.dropping = ''; focusAfterDraw('sv-drop-' + s.id); })]
+        h('span', { style: 'display: inline-flex; gap: 8px' }, btn('sv-yes-' + s.id, 'Yes, disconnect', () => disconnect(s), true),
+          btn('sv-keep-' + s.id, 'Cancel', () => { S.dropping = ''; focusAfterDraw('sv-drop-' + s.id); }))]
         : btn('sv-drop-' + s.id, 'Disconnect', () => { S.dropping = s.id; focusAfterDraw('sv-keep-' + s.id); })),
     s.error && s.state !== 'ok' ? line(s.error, '#C3CCDA') : null,
     s.note ? line(s.note, '#FCD34D') : null,
@@ -707,7 +707,7 @@ function viewConnect() {
       para('Its factories show on this page beside your own, and you work with them from here.'),
       field('sv-name', 'name', 'Name', 'text', 'Lab'),
       field('sv-url', 'url', 'Address', 'text', 'http:/' + '/127.0.0.1:4700'),
-      para('Over SSH: start rig-roll on the server, then open a tunnel from this computer with ', h('code', { class: 'mono', style: 'font-size: 12px' }, 'ssh -L 4700:127.0.0.1:4600 you@server'), ' and give the address above. A server with its own https address: give that one.'),
+      para('Over SSH: start rig-roll on the server, then open a tunnel from this computer with ', h('code', { class: 'mono', style: 'display: inline-block; max-width: 100%; font-size: 12px' }, 'ssh -L 4700:127.0.0.1:4600 you@server'), ' and give the address above. A server with its own https address: give that one.'),
       field('sv-key', 'key', 'Key', 'password', 'only if the server asks for one'),
       para('The key stays on this computer, in rig-roll\'s home folder.'),
       sv.error ? h('p', { id: 'sv-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #FCA5A5; overflow-wrap: anywhere' }, sv.error) : null,
@@ -4260,7 +4260,7 @@ function setDefinition(f) {
     setPart('Export', 'Write this factory\'s definition to a new folder as an Open Factory Spec folder.',
       h('div', { class: 'sgrp' },
         setRow({ label: 'New folder', forId: 'cfg-export',
-          ctl: [h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') exportNow(); }, placeholder: '~/factories/' + (S.fid || 'factory'), spellcheck: 'false', autocomplete: 'off', style: SET_FIELD + '; width: 320px; max-width: 100%; font-family: \'JetBrains Mono\', monospace' }),
+          ctl: [h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') exportNow(); }, placeholder: '~/factories/' + ((S.fid || 'factory').split('~').pop()), spellcheck: 'false', autocomplete: 'off', style: SET_FIELD + '; width: 320px; max-width: 100%; font-family: \'JetBrains Mono\', monospace' }),
             h('button', { class: 'hv', id: 'cfg-export-go', onclick: exportNow, style: SET_BTN }, 'Export')] }))),
     defCard(f),
     h('div', { class: 'sgrp' },
