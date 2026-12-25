@@ -256,7 +256,18 @@ The token stays in `chat.json` in rig-roll's home folder, readable by you only. 
 
 ## Models
 
-`--model` is the default for members with no model of their own. `--strong-model` (for Leads) and `--review-model` (for Reviewers; best from another provider than the Builder) apply to the members of new factories, and are remembered. Every member's model can be changed on the page. rig-roll runs members with its own Pi folder (`~/.rig-roll/pi-agent`) that shares your Pi sign-in.
+A new team runs on the latest models of a provider you are signed in to: the Lead on the strong one, every other member on the worker one.
+
+| Provider | Lead | Other members |
+|---|---|---|
+| Anthropic | latest Opus | latest Sonnet |
+| ChatGPT | latest Astra | latest Sol |
+| Gemini | latest Carbon | latest Neon |
+| Grok | latest Grok | latest Grok |
+
+The New factory window shows each member's model before you launch, and with several sign-ins you choose the provider there. A member stays on the latest: when Pi offers a newer version, it moves to it at its next fresh session, never in the middle of a task, and the team's activity says so. If the provider refuses the new one, it goes back to the one before. A model you pick by hand stays; pick *Latest Opus* and its like to go back. Teams you already have keep their models.
+
+Flags given when rig-roll starts win over this: `--model` for members with no model of their own, `--strong-model` (for Leads) and `--review-model` (for Reviewers). A folder that names a model Pi offers keeps it. Signed in to none of the four, members get `--model`, the remembered strong or review model, or Pi's own default. Every member's model can be changed on the page. rig-roll runs members with its own Pi folder (`~/.rig-roll/pi-agent`) that shares your Pi sign-in.
 
 ## What it does not do yet
 

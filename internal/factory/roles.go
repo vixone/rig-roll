@@ -43,6 +43,10 @@ type SessionState struct {
 	// Work is the task worktree the session was made in, relative to
 	// .rig-roll; empty for the shared worktree.
 	Work string `json:"work,omitempty"`
+	// Model is the version this session took for a seat on a line, as of the
+	// owner's choice Pick (latest.go).
+	Model *ModelRef `json:"model,omitempty"`
+	Pick  int       `json:"pick,omitempty"`
 }
 
 // copyName is the name of copy n of a role: builder-2. The Lead's copy has
@@ -117,12 +121,9 @@ func (f *Factory) buildRoles() []*Member {
 			ms.Model, ms.Thinking = nil, "" // saved with no sign-in (signin.go)
 		}
 		if ms.Model == nil {
-			model := f.opt.DefaultModel
-			if t := f.opt.TierModels[extOf(w).Tier]; t != "" {
-				model = t
-			}
+			model, line := f.opt.seatStart(f.def, n, f.creating, f.st.Provider, f.models)
 			if p, id, ok := strings.Cut(model, "/"); ok {
-				ms.Model = &ModelRef{p, id}
+				ms.Model, ms.Line = &ModelRef{p, id}, line
 			}
 		}
 		r := old[n]
