@@ -3,7 +3,8 @@
 // For a git project rig-roll keeps one git worktree per factory (at
 // <project>/.rig-roll/work). Each conversation runs on its own branch in that
 // worktree, and when it ends with commits the owner can merge the branch into
-// the branch their own checkout is on. rig-roll never pushes.
+// the branch their own checkout is on. rig-roll pushes only that branch, and
+// only when the owner has turned sending on (remote.go).
 //
 // Everything goes through the git command line, without a shell, so it works
 // the same on macOS and Linux.
@@ -492,6 +493,11 @@ func Merge(project, branch string) error {
 	if !branchExists(project, branch) {
 		return fmt.Errorf("there is no branch %s to merge", branch)
 	}
+	return merge(project, branch, branch, "--no-edit")
+}
+
+// merge merges rev, called name, into the branch checked out at project.
+func merge(project, rev, name string, message ...string) error {
 	target := onBranch(project)
 	if target == "" {
 		return errors.New("your checkout is not on a branch (detached HEAD), so there is nothing to merge into; check out a branch and try again")
@@ -508,7 +514,7 @@ func Merge(project, branch string) error {
 		return fmt.Errorf("could not read the state of your checkout: %w", err)
 	}
 
-	args := append(identity(project), "merge", "--no-ff", "--no-edit", branch)
+	args := append(append(identity(project), "merge", "--no-ff"), append(message, rev)...)
 	stdout, stderr, mergeErr := gitRaw(project, args...)
 	if mergeErr == nil {
 		return nil
@@ -521,7 +527,7 @@ func Merge(project, branch string) error {
 	if merging(project) {
 		files := unmerged(project)
 		_, abortErr := git(project, "merge", "--abort")
-		ce := &ConflictError{Branch: branch, Target: target, Files: files, Said: said}
+		ce := &ConflictError{Branch: name, Target: target, Files: files, Said: said}
 		if abortErr == nil {
 			return ce
 		}
@@ -533,9 +539,9 @@ func Merge(project, branch string) error {
 	// Git refused before it started. Make sure HEAD did not move.
 	after, _ := Head(project, "HEAD")
 	if after != before {
-		return fmt.Errorf("the merge of %s into %s failed after git had moved your branch (from %s to %s). Git said: %s", branch, target, before, after, said)
+		return fmt.Errorf("the merge of %s into %s failed after git had moved your branch (from %s to %s). Git said: %s", name, target, before, after, said)
 	}
-	why := fmt.Sprintf("Git refused to merge %s into %s", branch, target)
+	why := fmt.Sprintf("Git refused to merge %s into %s", name, target)
 	switch {
 	case strings.Contains(said, "untracked working tree files would be"):
 		why += " because untracked files in your checkout are in the way"
