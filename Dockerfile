@@ -32,7 +32,7 @@ COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules/npm /usr/local/lib
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
  && apt-get update \
- && apt-get install -y --no-install-recommends git tini ca-certificates less procps ripgrep fd-find python3-pip python3-venv \
+ && apt-get install -y --no-install-recommends git openssh-client tini ca-certificates less procps ripgrep fd-find python3-pip python3-venv \
  && ln -s /usr/bin/fdfind /usr/local/bin/fd \
  && rm -rf /var/lib/apt/lists/* \
  && git config --system --add safe.directory '*'
