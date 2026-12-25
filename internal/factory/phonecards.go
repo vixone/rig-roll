@@ -84,6 +84,8 @@ func (f *Factory) cardKind(d *Decision) string {
 		return "Damaged files"
 	case "branches":
 		return "Unmerged branches"
+	case "diverged", "refused":
+		return "Not sent"
 	case "look":
 		return "Old tasks"
 	case "approve":

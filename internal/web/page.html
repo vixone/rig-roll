@@ -763,7 +763,7 @@ const S = {
   homeFilter: 'all', homeQuery: '', mode: 'tasks',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
-  nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
+  nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', sendTo: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   lastFid: '', boxes: {}, dropping: '', sv: null,
@@ -1661,6 +1661,12 @@ async function loadScale() {
   const fid = S.fid;
   try { const d = await api('GET', '/api/f/' + encodeURIComponent(fid) + '/scale'); if (S.fid !== fid) return; S.scale = d; render(); } catch (e) { toast(e.message); }
 }
+// nfNoSend says that a server would drop "Send merged work to": an older
+// rig-roll reads the request without it and makes the team with it off.
+async function nfNoSend(git, where) {
+  if ((await api('POST', nfPath('/api/folders', where), { git })).send) return '';
+  return S.nf.whereName + ' runs an older rig-roll that cannot send merged work to the git address. Update rig-roll on ' + S.nf.whereName + ', or leave "Send merged work to" empty.';
+}
 // launch makes the factory, from the template or from the folder to import.
 // withoutHooks is true only from the button that a stop for hooks offers.
 async function launch(withoutHooks) {
@@ -1675,6 +1681,8 @@ async function launch(withoutHooks) {
   if (provider) req.provider = provider;
   nf.busy = true; nf.busyName = req.name; nfClear(); render();
   try {
+    const old = where && git && git.sendTo ? await nfNoSend(git.git, where) : '';
+    if (old) { nf.busy = false; nf.error = old; S.focusNext = 'nf-error'; render(); return; }
     const r = await api('POST', nfPath('/api/factories', where), req);
     S.modal = null; nf.busy = false; nf.name = ''; nf.folder = ''; nf.specDir = ''; nfForgetGit();
     const left = r.dropped && r.dropped.length ? ['Left out of the definition:'].concat(r.dropped) : [];
@@ -2140,6 +2148,8 @@ async function bdConfirm() {
   if (git || bd.where) { nf.busy = true; nf.busyName = bd.name.trim(); }
   render();
   try {
+    const old = bd.where && git && git.sendTo ? await nfNoSend(git.git, bd.where) : '';
+    if (old) { bd.busy = false; nf.busy = false; bd.error = old; render(); return; }
     const r = await api('POST', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', bd.where), Object.assign({ name: bd.name.trim(), folder, provider: nfProvider(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }, git));
     S.modal = null; S.bd = null; nf.busy = false; nfForgetGit();
     await loadHub(); openFactory(bd.where ? bd.where + '~' + r.result : r.result, '', '');
@@ -3587,6 +3597,7 @@ function decisionCard(dec, it, pending) {
       h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
         h('button', { class: 'gbtn ink', 'data-answer': 'yes', onclick: () => { if (merge && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes'); } }, yes),
         merge && !plain ? null : h('button', { class: 'gbtn', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', dec.kind === 'retro' ? noReason(dec.id) : '') }, no),
+        dec.kind === 'refused' ? h('button', { class: 'gbtn', id: 'card-new-key', onclick: () => { if (S.send) S.send.of = S.send.v = null; S.revealNext = 'send-key'; openSettings('work'); } }, 'Give a new key') : null,
         plain ? null : h('button', { class: 'gbtn', 'data-answer': 'other', 'aria-expanded': String(!!S.otherOpen), title: merge ? 'Say what to change; the task goes back to the team' : 'Answer in your own words', onclick: () => { S.otherOpen = !S.otherOpen; if (S.otherOpen) focusAfterDraw('other-answer'); else render(); } }, other),
         merge ? h('button', { class: 'gbtn', 'data-answer': 'no', style: 'margin-left: auto; color: var(--soft)', title: 'End the task without merging; its branch is kept', onclick: () => answer(dec.id, 'no', '') }, no) : null),
       dec.kind === 'retro' ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
@@ -3594,7 +3605,7 @@ function decisionCard(dec, it, pending) {
         h('input', { id: 'no-reason', class: 'field', value: noReason(dec.id), oninput: (ev) => { S.noText = { id: dec.id, text: ev.target.value }; }, placeholder: 'The reason for a No' })) : null,
       !plain && S.otherOpen ? h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
         h('label', { for: 'other-answer', class: 'sr' }, 'Your answer'),
-        h('input', { id: 'other-answer', class: 'field', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: dec.kind === 'link' ? 'A note to send along with it' : dec.kind === 'branches' ? 'keep T-4, T-9 (the others are deleted)' : 'Say what you want instead', style: 'flex: 1 1 240px' }),
+        h('input', { id: 'other-answer', class: 'field', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: dec.kind === 'link' ? 'A note to send along with it' : dec.kind === 'branches' ? 'keep T-4, T-9 (the others are deleted)' : dec.kind === 'diverged' || dec.kind === 'refused' ? 'Another branch name' : 'Say what you want instead', style: 'flex: 1 1 240px' }),
         h('button', { class: 'gbtn ink', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, 'Send answer')) : null)
       : dec.withdrawn ? h('span', { style: 'font-weight: 500; color: var(--soft)' }, dec.by === 'rig-roll' && dec.text ? 'Closed, not answered: ' + dec.text + '.' : 'Closed, not answered: the task was stopped.')
       : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
@@ -3706,7 +3717,7 @@ function criteriaBox(key, cs, marks) {
 function decHead(dec, pending, nameOf) {
   const onLead = pending && dec.to === 'lead';
   if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on the Lead' : '');
-  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : dec.kind === 'schedule' ? 'Schedule switched off' : '';
+  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : dec.kind === 'schedule' ? 'Schedule switched off' : dec.kind === 'diverged' ? 'New commits on both sides' : dec.kind === 'refused' ? 'Merged work not sent' + (pending ? ', for you to decide' : '') : '';
   if (onLead) return (what || 'Decision') + ', waiting on the Lead';
   if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by the Lead';
   return what || 'Decision for you';
@@ -4340,11 +4351,14 @@ function gitLines(field, enter) {
     h('input', { id: 'nf-git', value: nf.git, 'aria-describedby': 'nf-folder-note', placeholder: 'https:' + '//github.com/you/project.git or git@github.com:you/project.git', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => nfFolder('git', ev.target.value), onkeydown: enter, style: field }),
     label('nf-branch', 'Branch'),
     h('input', { id: 'nf-branch', value: nf.branch, placeholder: 'The default branch', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => { nf.branch = ev.target.value; nfClear(); render(); }, onkeydown: enter, style: field }),
+    label('nf-send', 'Send merged work to'),
+    h('input', { id: 'nf-send', value: nf.sendTo, 'aria-describedby': 'nf-send-note', placeholder: 'Off', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => { nf.sendTo = ev.target.value; nfClear(); render(); }, onkeydown: enter, style: field }),
+    h('span', { id: 'nf-send-note', style: 'font-size: 12px; line-height: 1.5; color: var(--mute)' }, 'Empty is off. With a branch named here, rig-roll sends the merged work to it after each merge. That needs a key that may write.'),
     kind === 'https' ? [label('nf-token', 'Access token, only for a private repository'),
       h('input', { id: 'nf-token', type: 'password', value: nf.token, 'aria-describedby': 'nf-key-warn', autocomplete: 'new-password', oninput: (ev) => { nf.token = ev.target.value; nfClear(); render(); }, onkeydown: enter, style: field })] : null,
     kind === 'ssh' ? [label('nf-key', 'Deploy key, only for a private repository'),
       h('textarea', { id: 'nf-key', rows: '4', value: nf.key, 'aria-describedby': 'nf-key-warn', placeholder: 'The private key, from its -----BEGIN line to its -----END line', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => { nf.key = ev.target.value; nfClear(); render(); }, style: field + '; height: auto; padding: 10px 12px; line-height: 1.45; resize: vertical' })] : null,
-    kind ? h('span', { id: 'nf-key-warn', style: 'font-size: 12px; line-height: 1.5; color: var(--you)' }, 'Every member of every team on ' + (nf.where ? nf.whereName : 'this computer') + ' can read this key. Use a key for this one repository only; read access is enough.') : null];
+    kind ? h('span', { id: 'nf-key-warn', style: 'font-size: 12px; line-height: 1.5; color: var(--you)' }, 'Every member of every team on ' + (nf.where ? nf.whereName : 'this computer') + ' can read this key. Use a key for this one repository only. Read access is enough to clone; sending merged work back needs write access.') : null];
 }
 function nfFrom(from) {
   const nf = S.nf;
@@ -4357,10 +4371,10 @@ function nfGit() {
   const nf = S.nf;
   if (nf.from !== 'git') return null;
   const kind = gitKind(nf.git);
-  return { git: nf.git.trim(), branch: nf.branch.trim(), token: kind === 'https' ? nf.token.trim() : '', deployKey: kind === 'ssh' ? nf.key.trim() : '' };
+  return { git: nf.git.trim(), branch: nf.branch.trim(), sendTo: (nf.sendTo || '').trim(), token: kind === 'https' ? nf.token.trim() : '', deployKey: kind === 'ssh' ? nf.key.trim() : '' };
 }
 // nfForgetGit drops the address and, above all, the token or key.
-function nfForgetGit() { Object.assign(S.nf, { from: 'folder', git: '', branch: '', token: '', key: '' }); }
+function nfForgetGit() { Object.assign(S.nf, { from: 'folder', git: '', branch: '', sendTo: '', token: '', key: '' }); }
 // browsePanel lists the folders of one folder on this computer.
 function browsePanel(br) {
   return h('div', { role: 'group', 'aria-label': 'Folders on ' + (S.nf.where ? S.nf.whereName : 'this computer'), style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg)' },
@@ -4585,7 +4599,7 @@ function viewSettings() {
     prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with. The Rules are yours: no member can change them, and a retro adds one only with your Yes.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
     spend: ['Spend', 'What ' + (f.name || 'the team') + ' spent today, and the limits that slow it down and pause it.'],
-    work: ['How work runs', 'The stages every task goes through, what holds for each task, and what the Lead does without asking you.'],
+    work: ['How work runs', 'The stages every task goes through, what holds for each task, where merged work is sent, and what the Lead does without asking you.'],
     schedules: ['Schedules', 'Tasks that ' + (f.name || 'the team') + ' opens by itself. rig-roll must be running for this; a time it missed runs once when it is back.'],
     definition: ['Definition', 'What ' + (f.name || 'this factory') + ' is: its name, where it works, and the folder its team came from.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
@@ -4664,7 +4678,7 @@ function setRow(o) {
   return h('div', { class: 'srow' + (o.sw ? ' sw' : '') + (o.cls ? ' ' + o.cls : ''), id: o.id },
     h('div', { style: 'display: flex; flex-direction: column; gap: 2px; min-width: 0' },
       h(o.forId ? 'label' : 'span', { for: o.forId || null, style: 'font-weight: 500; overflow-wrap: anywhere' }, o.label),
-      o.help ? h('span', { class: 'srow-help', style: SET_HELP + '; max-width: 64ch' }, o.help) : null),
+      o.help ? h('span', { class: 'srow-help', style: SET_HELP + '; max-width: 64ch; overflow-wrap: anywhere' }, o.help) : null),
     h('div', { class: 'sctl' }, o.ctl));
 }
 // setSwitch is the one on and off control of the settings window. o: id,
@@ -5452,6 +5466,7 @@ function setWork(f) {
           ctl: setSwitch({ id: 'cfg-route', on: !!f.route, label: 'Small route', onSet: (on) => patchConfig({ route: on }) }) }),
         setRow({ sw: true, label: 'Auto mode', help: 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck).',
           ctl: setSwitch({ id: 'cfg-auto', on: !!f.auto, label: 'Auto mode', onSet: (on) => patchConfig({ auto: on }) }) }))),
+    sendPart(f),
     setPart('Sessions and retros', '',
       h('div', { class: 'sgrp' },
         setRow({ label: 'Fresh start at', forId: 'cfg-handover', help: 'When a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.',
@@ -5465,6 +5480,48 @@ function setWork(f) {
           'The Lead, or a member in its own chat, that ends a turn past the limit starts fresh by itself while idle, so its next turn starts at once.',
           'Below the limit, Pi summarises older messages on its own when the context is nearly full.'].map((x) => h('li', null, x))))),
     leadFreeCard(f));
+}
+// sendPart is "Send merged work to", on How work runs: the branch at the
+// project's git address that gets each merge, a new key for the address, and
+// what waits to go. It is fetched when shown, and again when the team's data
+// is new.
+function sendPart(f) {
+  const fid = S.fid, url = '/api/f/' + encodeURIComponent(fid) + '/send';
+  let st = S.send;
+  if (!st || st.fid !== fid || st.of !== f) {
+    if (st && st.fid !== fid) S.sendTo = S.sendKey = null; // typed for another team
+    st = S.send = { fid, of: f, v: st && st.fid === fid ? st.v : null };
+    const mine = st;
+    api('GET', url).then((v) => { if (S.send === mine) { mine.v = v; render(); } }, (e) => toast(e.message));
+  }
+  const v = st.v;
+  if (!v) return null;
+  const post = async (to, body, done) => {
+    try { const now = await api('POST', to, body); if (S.send && S.send.fid === fid) S.send.v = now; }
+    catch (e) { toast(e.message); return; }
+    done(); S.saved = 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 2500); render();
+  };
+  const help = v.cannot || (v.branch ? 'After each merge, rig-roll sends the checkout\'s branch ' + v.local + ' to this branch at ' + v.address + '. Empty turns it off.'
+    : 'Off: merged work stays in the checkout. Name a branch at ' + v.address + ' and rig-roll sends each merge to it.');
+  const giveKey = () => {
+    const key = (S.sendKey || '').trim();
+    if (key) post(url + '/key', v.ssh ? { deployKey: key } : { token: key }, () => { S.sendKey = ''; });
+  };
+  const field = { id: 'send-key', value: S.sendKey || '', spellcheck: 'false', autocomplete: v.ssh ? 'off' : 'new-password', oninput: (ev) => { S.sendKey = ev.target.value; },
+    style: SET_FIELD + '; width: 320px; max-width: 100%' + (v.ssh ? '; height: auto; padding: 8px 10px; line-height: 1.45; resize: vertical; font-family: \'Geist Mono\', ui-monospace, monospace' : '') };
+  return setPart('Send merged work to', 'rig-roll itself sends it. It never forces and deletes nothing there, and members still cannot push.',
+    h('div', { class: 'sgrp', id: 'send-to' },
+      setRow({ label: 'Branch at the git address', forId: v.cannot ? null : 'cfg-send', help,
+        ctl: v.cannot ? null : h('input', { id: 'cfg-send', value: S.sendTo != null ? S.sendTo : v.branch, placeholder: 'Off', spellcheck: 'false', autocomplete: 'off',
+          oninput: (ev) => { S.sendTo = ev.target.value; },
+          onchange: (ev) => { const to = ev.target.value.trim(); if (to === v.branch) { S.sendTo = null; return; } post(url, { branch: to }, () => { S.sendTo = null; }); },
+          style: SET_FIELD + '; width: 320px; max-width: 100%; font-family: \'Geist Mono\', ui-monospace, monospace' }) }),
+      v.branch && (v.why || v.waiting.length) ? setRow({ id: 'send-waiting', label: v.waiting.length ? 'Not sent yet: ' + v.waiting.join(', ') : 'Nothing can be sent now', help: v.why || 'It is being sent.' }) : null,
+      v.branch ? setRow({ label: v.ssh ? 'New deploy key' : 'New access token', forId: 'send-key',
+        help: 'Only to replace the team\'s key for this address. Sending needs one that may write. Every member of every team on this computer can read it, so use one for this repository only.',
+        ctl: h('div', { style: 'display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: 8px; min-width: 0' },
+          v.ssh ? h('textarea', Object.assign(field, { rows: '3', placeholder: 'From its -----BEGIN line to its -----END line' })) : h('input', Object.assign(field, { type: 'password', onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); giveKey(); } } })),
+          h('button', { class: 'gbtn', id: 'send-key-give', onclick: giveKey }, 'Give the new key')) }) : null));
 }
 // stageForm is Add a stage, under the list of stages. Closed, it is one
 // button. Open, it asks which stage the new one follows, which member
