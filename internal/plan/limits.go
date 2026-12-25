@@ -419,6 +419,12 @@ func WindowLabel(minutes float64, name string) string {
 	return label
 }
 
+// ByKey says whether Pi calls provider with an API key, paid by use, and not
+// with a subscription sign-in.
+func (s *Store) ByKey(provider string) bool {
+	return s.signIn(s.auth(), provider).kind == "key"
+}
+
 var client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 // AuthDir is the folder whose auth.json says how the owner is signed in.

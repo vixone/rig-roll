@@ -80,7 +80,7 @@ blueprint:
 		"Code forges (github) are not used.",
 		"Repositories (acme/api) are not fetched. The team works in its project folder.",
 		"Scorer defaults (model) are not used.",
-		"The model setting (worker lead) has no effect. Each member uses the model set in Settings > Members.",
+		"The model setting (worker lead) counts only when the team is made, and only if it names a model Pi offers, as provider/id. Settings > Members shows each member's model.",
 		"The harness setting (worker defaults, worker builder) has no effect. Every member runs with Pi.",
 		"The runner setting (worker defaults) has no effect. Every member runs where rig-roll runs.",
 	}

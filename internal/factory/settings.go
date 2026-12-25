@@ -43,12 +43,20 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 		return fmt.Errorf("This factory has no member called %q.", name)
 	}
 	var model *ModelRef
+	line := ""
 	if p.Model != nil {
 		prov, id, ok := strings.Cut(strings.TrimSpace(*p.Model), "/")
 		if !ok || prov == "" || id == "" {
 			return errors.New("Name the model as provider/id, for example anthropic/claude-haiku-4-5.")
 		}
 		model = &ModelRef{prov, id}
+		if prov == lineChoice {
+			on, err := f.pickLatest(id)
+			if err != nil {
+				return err
+			}
+			model, line = &on, id
+		}
 	}
 	if p.Thinking != nil && !contains(thinkingLevels, *p.Thinking) {
 		return fmt.Errorf("Thinking is one of %s.", strings.Join(thinkingLevels, ", "))
@@ -85,8 +93,12 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	f.mu.Lock()
 	ms := m.state()
 	if model != nil {
-		ms.Model = model
+		ms.Model, ms.Line = model, line
+		ms.Pick++
 		for _, c := range copies {
+			if line != "" {
+				c.pinLocked(*model)
+			}
 			c.levels = nil // not known for the new model until Pi says
 			c.mu.Lock()
 			c.fellBack, c.liveModel = nil, model // the owner's pick; the next turn checks its limit
