@@ -17,6 +17,7 @@ import (
 
 	"rigroll/internal/offered"
 	"rigroll/internal/ofs"
+	"rigroll/internal/plan"
 	"rigroll/internal/store"
 	"rigroll/internal/testhub"
 	"rigroll/internal/usage"
@@ -62,6 +63,9 @@ type Options struct {
 	// Offered holds the packages rig-roll installed; nil means there are
 	// none, and only the owner's own Pi is looked in.
 	Offered *offered.Store
+	// Plan keeps the owner's subscription limits, one for the hub; nil
+	// means they are not kept (planlimits.go).
+	Plan *plan.Store
 }
 
 // Done is a task that ended as done, as a link passes it on.

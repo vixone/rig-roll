@@ -113,25 +113,39 @@ func (b *Bot) Check(ctx context.Context, token string) (string, error) {
 	return me.Username, err
 }
 
+type user struct {
+	ID       int64  `json:"id"`
+	First    string `json:"first_name"`
+	Username string `json:"username"`
+}
+
+type message struct {
+	ID   int64  `json:"message_id"`
+	Text string `json:"text"`
+	From user   `json:"from"`
+	Chat struct {
+		ID   int64  `json:"id"`
+		Type string `json:"type"`
+	} `json:"chat"`
+	ReplyTo *struct {
+		ID int64 `json:"message_id"`
+	} `json:"reply_to_message"`
+}
+
 type update struct {
-	ID      int64 `json:"update_id"`
-	Message *struct {
-		ID   int64  `json:"message_id"`
-		Text string `json:"text"`
-		From struct {
-			ID       int64  `json:"id"`
-			First    string `json:"first_name"`
-			Username string `json:"username"`
-		} `json:"from"`
-		Chat struct {
-			ID   int64  `json:"id"`
-			Type string `json:"type"`
-		} `json:"chat"`
-	} `json:"message"`
+	ID      int64    `json:"update_id"`
+	Message *message `json:"message"`
+	// Press is a button of one of the bot's messages (Message).
+	Press *struct {
+		ID      string   `json:"id"`
+		From    user     `json:"from"`
+		Data    string   `json:"data"`
+		Message *message `json:"message"`
+	} `json:"callback_query"`
 }
 
 func (b *Bot) Receive(ctx context.Context, token string, after int64) ([]chat.Message, error) {
-	in := map[string]any{"timeout": int(poll / time.Second), "allowed_updates": []string{"message"}}
+	in := map[string]any{"timeout": int(poll / time.Second), "allowed_updates": []string{"message", "callback_query"}}
 	if after != 0 {
 		in["offset"] = after + 1
 	}
@@ -150,6 +164,14 @@ func (b *Bot) Receive(ctx context.Context, token string, after int64) ([]chat.Me
 			if x.From.Username != "" {
 				m.Name = strings.TrimSpace(m.Name + " (@" + x.From.Username + ")")
 			}
+			if x.ReplyTo != nil {
+				m.ReplyTo = x.ReplyTo.ID
+			}
+		}
+		if p := u.Press; p != nil && p.Message != nil {
+			x := p.Message
+			m.ID, m.Chat, m.From, m.Private = x.ID, x.Chat.ID, p.From.ID, x.Chat.Type == "private"
+			m.Press, m.PressID = p.Data, p.ID
 		}
 		out = append(out, m)
 	}
@@ -157,6 +179,34 @@ func (b *Bot) Receive(ctx context.Context, token string, after int64) ([]chat.Me
 }
 
 // Send sends plain text: no parse_mode, so nothing in it is read as markup.
-func (b *Bot) Send(ctx context.Context, token string, to int64, text string) error {
-	return b.call(ctx, 15*time.Second, token, "sendMessage", map[string]any{"chat_id": to, "text": text}, nil)
+func (b *Bot) Send(ctx context.Context, token string, to int64, text string, buttons []chat.Button) (int64, error) {
+	var sent struct {
+		ID int64 `json:"message_id"`
+	}
+	err := b.call(ctx, 15*time.Second, token, "sendMessage", words(map[string]any{"chat_id": to, "text": text}, buttons), &sent)
+	return sent.ID, err
+}
+
+// Edit rewrites a message the bot sent. Without buttons it loses those it
+// had.
+func (b *Bot) Edit(ctx context.Context, token string, to, id int64, text string, buttons []chat.Button) error {
+	return b.call(ctx, 15*time.Second, token, "editMessageText", words(map[string]any{"chat_id": to, "message_id": id, "text": text}, buttons), nil)
+}
+
+// Ack ends a press: the phone stops waiting and shows text, if any.
+func (b *Bot) Ack(ctx context.Context, token, press, text string) error {
+	return b.call(ctx, 15*time.Second, token, "answerCallbackQuery", map[string]any{"callback_query_id": press, "text": text}, nil)
+}
+
+// words adds a message's buttons, in one row.
+func words(in map[string]any, buttons []chat.Button) map[string]any {
+	if len(buttons) == 0 {
+		return in
+	}
+	row := make([]map[string]string, len(buttons))
+	for i, x := range buttons {
+		row[i] = map[string]string{"text": x.Text, "callback_data": x.Data}
+	}
+	in["reply_markup"] = map[string]any{"inline_keyboard": [][]map[string]string{row}}
+	return in
 }

@@ -250,6 +250,7 @@ func readLimit(h map[string]string, at time.Time) (own *LimitReading, others map
 // LimitSeen takes the rate-limit headers of one model response a member's
 // Pi received.
 func (f *Factory) LimitSeen(copyName string, in LimitHeaders) (string, error) {
+	f.planSeen(in)
 	if in.Provider != "anthropic" {
 		return "Not an Anthropic model: nothing to keep.", nil
 	}
