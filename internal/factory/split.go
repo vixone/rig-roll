@@ -1,6 +1,9 @@
 package factory
 
-import "fmt"
+import (
+	"fmt"
+	"regexp"
+)
 
 // What a Lead is told about splitting work to go faster. rig-roll adds it,
 // and not a worker.md, so that teams that exist already get it too.
@@ -34,14 +37,30 @@ This is your second session: you cannot file or split tasks here, whatever else 
 
 `
 
+// passText is the second session's whole answer to a task the Lead should
+// split: rig-roll then gives the turn to the Lead's own session.
+const passText = "THE LEAD TAKES THIS TURN"
+
+var passLine = regexp.MustCompile(`(?m)^\W*` + passText + `\W*$`)
+
+const splitPass = `If the request holds two or more parts that could be built at the same time in files of their own, also after shared groundwork, the Lead has to split it. Then do not size the task and write no criteria: your whole answer is this one line, whatever the turn says to end with:
+` + passText + `
+A renamed label or a one-line fix is not a part. A request that is one change, or that says not to split it, you answer as asked.
+
+`
+
 // splitBlock is that text for the Lead of a team that can run several tasks
-// at once, and "" for any other; the second session gets splitNotHere instead.
-// The caller holds f.mu.
+// at once, and "" for any other. The second session gets splitNotHere, and
+// splitPass where the Lead splits a task at its start. The caller holds f.mu.
 func (f *Factory) splitBlock(aside bool) string {
+	splits := len(f.roles) >= 2 && f.slots() >= 2
 	if aside {
+		if splits && !f.def.Goals { // a goal is split in a turn of its own
+			return splitNotHere + splitPass
+		}
 		return splitNotHere
 	}
-	if len(f.roles) < 2 || f.slots() < 2 {
+	if !splits {
 		return ""
 	}
 	if f.def.Goals {

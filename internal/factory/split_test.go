@@ -2,6 +2,7 @@ package factory
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -121,15 +122,16 @@ func TestALeadThatRunsOneTaskAtATimeIsNotToldToSplit(t *testing.T) {
 }
 
 // The second session cannot file tasks: told to split, it would narrow a
-// task's criteria to one part and nothing would file the others.
+// task's criteria to one part and nothing would file the others. Where the
+// Lead splits, it leaves a task of several parts to the Lead.
 func TestTheSecondSessionIsNotToldToSplit(t *testing.T) {
 	pitest.Use(t)
-	for _, team := range []string{"starter", "workers", "swarm", "solo"} {
+	for team, passes := range map[string]bool{"starter": true, "workers": true, "swarm": false, "solo": false} {
 		f := open(t, fromTemplate(t, "../../templates/"+team))
 		f.mu.Lock()
 		p := f.composePrompt(f.aside, f.work)
 		f.mu.Unlock()
-		if strings.Contains(p, splitTitle) {
+		if strings.Contains(p, splitTitle) || strings.Contains(p, "task_create") {
 			t.Errorf("%s: the second session is told to split:\n%s", team, p)
 		}
 		for _, want := range []string{"cannot file or split tasks", "cover all that the task asks for"} {
@@ -137,5 +139,36 @@ func TestTheSecondSessionIsNotToldToSplit(t *testing.T) {
 				t.Errorf("%s: the second session is not told %q", team, want)
 			}
 		}
+		if got := strings.Contains(p, passText); got != passes {
+			t.Errorf("%s: told to leave several parts to the Lead: %v", team, got)
+		}
+	}
+}
+
+func TestASecondSessionLeavesATaskOfSeveralPartsToTheLead(t *testing.T) {
+	asideNow(t)
+	long := pitest.NewGate(t)
+	dir := project(t, linear, "analyst:spec", "builder:implement:1:3")
+	log := pitest.Use(t,
+		pitest.Rule{Match: "LONGTALK", Reply: "The long answer.", Until: long.File},
+		// "Once" is once for each Pi: the Lead's own takes it on the first
+		// message below, the second session's on the size turn.
+		pitest.Rule{Match: "A new task starts.", Reply: "**" + passText + ".**", Once: true},
+		pitest.Rule{Match: "Is this small?", Reply: asideSize},
+	)
+	f := open(t, dir)
+	f.queueLeadNote("", "note", "PRIME: A new task starts.", "", false, nil)
+	waitFor(t, "the first message", func() bool { return prompts(t, log, "PRIME") == 1 })
+	longTurn(t, f, log)
+	f.Say(f.Lead(), "Second thing", "")
+	waitFor(t, "the turn put back", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return slices.ContainsFunc(f.st.LeadQueue, func(x *LeadTurn) bool { return x.Main && !x.Running })
+	})
+	long.Next()
+	waitFor(t, "T-2 sized", func() bool { return item(t, f, "T-2").Title == "Lead: sized beside" })
+	if got := sentTo(t, log, "Is this small?"); !slices.Equal(got, []string{"test-lead-2.1", "test-lead"}) {
+		t.Fatalf("the size turn went to %v", got)
 	}
 }
