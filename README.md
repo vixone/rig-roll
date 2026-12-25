@@ -71,7 +71,7 @@ You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodej
 
 The hub opens at http://127.0.0.1:4600. Each factory is a team on one folder: a Lead who talks to you, and members who plan, build and review. You tell the Lead what you want. Each request becomes a task that runs through the team's blueprint, and you watch any member's live session and can write to it while it works.
 
-The server listens only on 127.0.0.1, checks the Host and Origin of every request, and never loads anything from another host.
+The page is served on 127.0.0.1, and a rig-roll on a server answers only with its key ([On a server](#on-a-server-that-others-reach)). It checks the Host and Origin of every request, and never loads anything from another host.
 
 On a Mac, rig-roll keeps the computer awake while a member works or a check or merge runs (it runs `caffeinate`), and lets it sleep again when every team is idle. The screen can still go dark. On Linux and in Docker it does nothing about sleep, so there you keep the computer awake yourself.
 
@@ -268,6 +268,19 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 
     pi --agent-dir ~/.rig-roll/pi-agent     # then type /login
 
+### On a server that others reach
+
+The tunnel above needs no key, and it is the way to use the page in a browser. A rig-roll that other computers can reach without such a tunnel answers only with its key, and rig-roll refuses to start that way without one. Make the key, then start with the address you reach it at:
+
+    rig-roll key      # shows the key once; keep it
+    rig-roll up --allow-host server.example:4600
+
+rig-roll still listens only on 127.0.0.1 of the server. An https proxy or a tunnel on the server passes requests on to 127.0.0.1:4600, with `Host: server.example:4600`. Only on a network that already encrypts, such as a VPN, let rig-roll listen there itself: add `--listen <the server's address on it>:4600`.
+
+Every request then carries the key in the header `X-Rigroll-Key`; without it the answer is 401. rig-roll's page in a browser does not send it yet. `rig-roll key` again replaces the key: the old one stops working at once. Members and the command line on the server need nothing new.
+
+**Never send the key over plain http across a network.** rig-roll does not encrypt: put it behind https or an SSH tunnel. Always give `--allow-host` behind a proxy or a tunnel that passes others on: without it, one that rewrites the address to 127.0.0.1 cannot be detected, and rig-roll asks for no key.
+
 ### With Docker (Windows, macOS, Linux)
 
 Everything runs inside one container: rig-roll, Pi, Node, git, Go, Python 3, gcc, make and a browser for the members' page checks. You need only **Docker** (Docker Desktop on Windows and macOS, Docker Engine with the compose plugin on Linux) and **git** to clone this repository. On Windows, clone with Git for Windows; the repository keeps LF line endings (`.gitattributes`), which the image needs.
@@ -280,7 +293,7 @@ In a Unix shell (macOS, Linux):
 
     RIGROLL_PROJECTS=~/code docker compose up --build -d
 
-On Linux, first run the `printf` line of step 2 in the [quick start](#quick-start-with-docker-windows-macos-linux): it saves `RIGROLL_UID` and `RIGROLL_GID` in `.env`, so the files the team makes in your folder are yours. Every `up` needs them, updates too: without them the image is built for user 1000, which may not be able to write your folder or what the volumes already hold. Then open http://127.0.0.1:4600 in your browser. The port is published on your computer's 127.0.0.1 only, and rig-roll answers only for that address. Another port: set `RIGROLL_PORT` (for example `RIGROLL_PORT=4700`) the same way.
+On Linux, first run the `printf` line of step 2 in the [quick start](#quick-start-with-docker-windows-macos-linux): it saves `RIGROLL_UID` and `RIGROLL_GID` in `.env`, so the files the team makes in your folder are yours. Every `up` needs them, updates too: without them the image is built for user 1000, which may not be able to write your folder or what the volumes already hold. Then open http://127.0.0.1:4600 in your browser. The port is published on your computer's 127.0.0.1 only, and rig-roll answers only for that address, so it needs no key. Publish it no wider as it is: from inside the container rig-roll cannot see that others reach it (an edited `ports` line, or a plain `docker run -p 4600:4600`), and it would ask them for no key. On a server others reach, set `--allow-host` in `compose.yaml` to the address they use ([On a server](#on-a-server-that-others-reach)); make the first key with `docker compose run --rm rig-roll key`, and replace it later with `docker compose exec rig-roll rig-roll key`. Another port: set `RIGROLL_PORT` (for example `RIGROLL_PORT=4700`) the same way.
 
 **Projects.** Inside the container your projects are under `/projects`. With `RIGROLL_PROJECTS` set, that is a folder of your computer (`C:\code` above): `C:\code\my-app` is `/projects/my-app`, and that is the path you give a new factory. Without it, `/projects` is a Docker volume of its own (named `projects`): faster on Windows and macOS. To put a repository there, give the new factory its git address ([Making one](#making-one)), or clone it from inside, `docker compose exec rig-roll git clone <url> /projects/my-app`. A new factory in Docker must be on a folder under `/projects`; rig-roll refuses any other, except `/rig-roll` in the development way below (a `~` path is a folder inside the container, not on your computer). What your own git sees of a project folder on your computer: the branches and commits the team makes, as usual. The task worktrees, though, are registered with their inside paths (`/projects/…`), so your git lists them as missing: **never run `git worktree prune` on your computer**, or the team loses them.
 

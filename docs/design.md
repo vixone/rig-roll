@@ -192,6 +192,7 @@ rig-roll up                 start the server in the background if it is not runn
 rig-roll serve              run the server in the foreground
 rig-roll open [id]          open the hub or one factory
 rig-roll stop               stop the server and every member, in order
+rig-roll key                make or replace the key of a rig-roll on a server; shown once (6.1)
 rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME] [--without-hooks]
 rig-roll new --git ADDR [--branch B] [--token-file F | --key-file F] [--from ...] [--name NAME] [--without-hooks]
                             clone ADDR (8.2) and make a factory on the clone;
@@ -221,7 +222,7 @@ template id (`starter`, `debug`, `rig-roll`) or a spec folder. When the
 server is running, `new`, `import`, `list` and `remove` go through it, so
 the registry has one writer.
 
-In a member's shell, `stop`, `new`, `import` and `remove` refuse the server that
+In a member's shell, `stop`, `key`, `new`, `import` and `remove` refuse the server that
 runs that member, also when it does not answer: its `RIGROLL_URL` is the address
 in `server.json`. A test server with its own `RIGROLL_HOME` is not refused. This
 stops mistakes, not a member that wants to get round it.
@@ -267,6 +268,7 @@ Server-wide, in `~/.rig-roll/`:
   process is gone. Removing the factory deletes them. Members can read them
   (4.6).
 - `server.json`: pid and address of the running server. `serve.log`.
+- `key.json`: the SHA-256 of the server's key, once one was made (6.1).
 - `links.json` (slice 4), `builder/` (slice 3).
 - `skills/`: the files of the skills added from the internet, one folder per
   skill and commit, shared by all teams (T-165; 6.5).
@@ -1213,8 +1215,28 @@ under an open task.
 
 ### 6.1 Security, unchanged in kind
 
-- Listens on `127.0.0.1` only. Every request's `Host` must be the server's own
-  address.
+- The page is served on `127.0.0.1`, with no key. A rig-roll on a server
+  answers only with its key (T-207). Every request's `Host` must be the
+  server's own address, or the one of `--allow-host`.
+- A start needs a key when `--allow-host` names another computer, or when
+  `--listen` is not `localhost` or a loopback address. One exception: in the
+  Docker image (`RIGROLL_DOCKER=1`) with a local `--allow-host`, which says the
+  port is published on the host's `127.0.0.1` only. `serve` and `up` refuse
+  such a start while there is no key, and name `rig-roll key`. What cannot be
+  seen from inside: a port Docker publishes more widely, and a proxy or tunnel
+  that sends `Host: 127.0.0.1`.
+- `rig-roll key` makes or replaces the one key and shows it once.
+  `key.json` in rig-roll's home holds only its SHA-256, mode 0600, and is read
+  at every check.
+- Such a server answers a request (page, fonts, API, event streams) only with
+  the key in `X-Rigroll-Key`, else `401` in plain words that name no team. From
+  its own computer it also takes the command line's token (`server.json`), and
+  a member's or the builder's token on their own routes. A replaced key ends
+  what it opened, event streams too, within a second.
+- After five wrong keys each further one is answered later, one a second, at
+  most 30 seconds; the right key never waits.
+- There is no encryption: that is https or an SSH tunnel. The key never goes
+  over plain http across a network.
 - Every request that changes something must carry `Origin` equal to the
   server's own origin.
 - Pages are served with
@@ -1765,7 +1787,8 @@ starts to the card where he ends.
 - In a container the server must listen beyond loopback, so `serve` gains
   `--listen <addr>` and `--allow-host <host:port>`; the Host and Origin checks
   then compare against the allowed host. The documented way to run it
-  publishes the port on the host's `127.0.0.1` only.
+  publishes the port on the host's `127.0.0.1` only, and then needs no key;
+  any other start that another computer could reach does (6.1).
 - Read Pi's `containerization.md` and `windows.md` first.
 
 ### 8.6 Trust and team quality (decisions `.53`, `.56`, `.60`)

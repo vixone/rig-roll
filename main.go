@@ -52,6 +52,8 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
   rig-roll serve              run the server in this terminal
   rig-roll open [ID]          open the hub, or one factory
   rig-roll stop               stop the server and every member, in order
+  rig-roll key                make the key that a rig-roll on a server asks for, or
+                              replace it; it is shown only once
   rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME] [--without-hooks]
                               make a factory on a project folder
   rig-roll new --git ADDR [--branch NAME] [--token-file FILE | --key-file FILE]
@@ -86,7 +88,8 @@ Options for up and serve:
   --listen ADDR   listen on ADDR (host:port) instead, e.g. 0.0.0.0:4600 inside Docker;
                   members still call back on 127.0.0.1
   --allow-host H  also answer the browser at H (host:port), e.g. 127.0.0.1:4600 for a
-                  port Docker publishes; nothing else is answered
+                  port Docker publishes; nothing else is answered.
+                  A start that another computer could reach needs a key first: rig-roll key
   --model P/ID    the model for members that have none set, e.g. anthropic/claude-haiku-4-5
                   (default: Pi's own default)
   --strong-model P/ID
@@ -114,6 +117,8 @@ func main() {
 		err = openCmd(args)
 	case "stop":
 		err = stop()
+	case "key":
+		err = keyCmd(args)
 	case "new":
 		err = newCmd(args, false)
 	case "import":
@@ -153,6 +158,9 @@ type serverInfo struct {
 	// Allow is the address the browser uses, when it is not Addr
 	// (serve --allow-host).
 	Allow string `json:"allow,omitempty"`
+	// Keyed says it answers only with its key, so a browser opened on it
+	// would be refused.
+	Keyed bool `json:"keyed,omitempty"`
 }
 
 // page is the address to open in a browser.
@@ -175,8 +183,12 @@ func running() (*serverInfo, bool) {
 	if si.PID > 0 && !platform.Alive(si.PID) {
 		return nil, false
 	}
-	c := http.Client{Timeout: 2 * time.Second}
-	resp, err := c.Get("http://" + si.Addr + "/api/hub")
+	req, err := http.NewRequest("GET", "http://"+si.Addr+"/api/hub", nil)
+	if err != nil {
+		return nil, false
+	}
+	req.Header.Set("X-Rigroll-Token", si.Token)
+	resp, err := (&http.Client{Timeout: 2 * time.Second}).Do(req)
 	if err != nil {
 		return nil, false
 	}
@@ -197,6 +209,7 @@ func call(si *serverInfo, method, path string, body, out any) error {
 	}
 	req.Header.Set("Origin", "http://"+si.Addr)
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Rigroll-Token", si.Token)
 	timeout := 5 * time.Minute
 	if r, ok := body.(hub.CreateRequest); ok && r.Git != "" {
 		timeout = 0 // a clone takes as long as it takes
@@ -277,11 +290,11 @@ func up(args []string) error {
 		return err
 	}
 	if si, ok := running(); ok {
-		fmt.Println("rig-roll is running at " + si.page())
-		if !sf.noOpen {
-			platform.OpenURL(si.page() + "/")
-		}
+		show(si, !sf.noOpen)
 		return nil
+	}
+	if _, err := needKey(sf); err != nil {
+		return err
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -328,14 +341,60 @@ func up(args []string) error {
 		case <-time.After(150 * time.Millisecond):
 		}
 		if si, ok := running(); ok {
-			fmt.Println("rig-roll is running at " + si.page())
-			if !sf.noOpen {
-				platform.OpenURL(si.page() + "/")
-			}
+			show(si, !sf.noOpen)
 			return nil
 		}
 	}
 	return fmt.Errorf("The server did not answer within 30 seconds. See %s.", filepath.Join(hub.Home(), "serve.log"))
+}
+
+// show says where the running server is and opens it in the browser, unless
+// it answers only with its key.
+func show(si *serverInfo, open bool) {
+	fmt.Println("rig-roll is running at " + si.page())
+	if si.Keyed {
+		fmt.Println(keyedWords)
+	} else if open {
+		platform.OpenURL(si.page() + "/")
+	}
+}
+
+const keyedWords = "It answers only with its key, so it is not opened in a browser here."
+
+// needKey says whether others could reach this start, and refuses it when
+// there is no key yet.
+func needKey(sf *serveFlags) (exposed bool, err error) {
+	if !web.Reachable(sf.listen, sf.allow, inContainer()) {
+		return false, nil
+	}
+	if web.HasKey(hub.Home()) {
+		return true, nil
+	}
+	const why = "rig-roll did not start: it could be reached from another computer, and there is no key yet. Make one with: "
+	if inContainer() {
+		return true, errors.New(why + "docker compose run --rm rig-roll key")
+	}
+	return true, errors.New(why + "rig-roll key\nOr start it for this computer only, without --listen and --allow-host.")
+}
+
+// keyCmd makes the key, or replaces it, and shows it once.
+func keyCmd(args []string) error {
+	if err := ownServer("key"); err != nil {
+		return err
+	}
+	if len(args) > 0 {
+		return errors.New("Use: rig-roll key")
+	}
+	key, replaced, err := web.NewKey(hub.Home())
+	if err != nil {
+		return fmt.Errorf("The key could not be saved, so nothing changed: %w", err)
+	}
+	fmt.Printf("The key of this rig-roll, shown only this once:\n\n  %s\n\n", key)
+	if replaced {
+		fmt.Println("The old key stopped working.")
+	}
+	fmt.Println("Never send it over plain http across a network: use https or an SSH tunnel.")
+	return nil
 }
 
 func logTail(n int) string {
@@ -379,6 +438,10 @@ func serve(args []string) error {
 	if si, ok := running(); ok {
 		return fmt.Errorf("rig-roll is already running at %s (process %d). Stop it with: rig-roll stop", si.page(), si.PID)
 	}
+	exposed, err := needKey(sf)
+	if err != nil {
+		return err
+	}
 	ln, addr, err := listenAt(sf.listen, sf.port)
 	if err != nil {
 		return err
@@ -400,7 +463,7 @@ func serve(args []string) error {
 	h.Start()
 	tok := make([]byte, 16)
 	rand.Read(tok)
-	si := serverInfo{PID: os.Getpid(), Addr: addr, Token: hex.EncodeToString(tok), Allow: sf.allow}
+	si := serverInfo{PID: os.Getpid(), Addr: addr, Token: hex.EncodeToString(tok), Allow: sf.allow, Keyed: exposed}
 	stopping := make(chan struct{}, 1)
 	stopNow := func() {
 		select {
@@ -408,7 +471,8 @@ func serve(args []string) error {
 		default:
 		}
 	}
-	srv := &web.Server{Hub: h, Host: addr, AllowHost: sf.allow, Token: si.Token, Stop: stopNow, Container: inContainer()}
+	srv := &web.Server{Hub: h, Host: addr, AllowHost: sf.allow, Token: si.Token, Stop: stopNow, Container: inContainer(),
+		Exposed: exposed, KeyDir: hub.Home()}
 	// "Build and restart" on the page: the new binary replaces this one,
 	// then the server stops as with rig-roll stop and starts it again. The
 	// teams are stopped while the server still answers, so the page can
@@ -578,6 +642,10 @@ func ownServer(command string) error {
 		return nil
 	}
 	const whose = "This shell belongs to a member of a team that this rig-roll runs, "
+	if command == "key" {
+		return errors.New(whose + "so rig-roll key changed nothing. Only the owner makes or replaces the key, in their own terminal. " +
+			"To try the command, give a folder of your own: RIGROLL_HOME=<folder> rig-roll key")
+	}
 	if command == "stop" {
 		return errors.New(whose + "so rig-roll did not stop it. Only the owner stops it, in their own terminal. " +
 			"To stop a test server of your own, give the RIGROLL_HOME you started it with: RIGROLL_HOME=<folder> rig-roll stop")
@@ -624,6 +692,10 @@ func openCmd(args []string) error {
 		u += "f/" + args[0]
 	}
 	fmt.Println(u)
+	if si.Keyed {
+		fmt.Println(keyedWords)
+		return nil
+	}
 	return platform.OpenURL(u)
 }
 
