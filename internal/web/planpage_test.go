@@ -153,7 +153,7 @@ func TestBothTopBarsHaveThePlanPanel(t *testing.T) {
 		t.Error("a redraw does not place the panel again")
 	}
 	all := string(page)
-	for _, w := range []string{".planwrap:hover>.planpop", ".planwrap:has(:focus-visible)>.planpop", "id: 'spend-open', 'aria-describedby': 'plan-panel'", "onclick: () => openSettings('spend')"} {
+	for _, w := range []string{".planwrap:hover>.planpop", ".planwrap:has(:focus-visible)>.planpop", "id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel'", "onclick: () => openSettings('spend')"} {
 		if !strings.Contains(all, w) {
 			t.Errorf("the page misses %q", w)
 		}

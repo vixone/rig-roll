@@ -126,6 +126,9 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	}
 	f.saveState()
 	f.mu.Unlock()
+	if line != "" {
+		f.sayPaidPick(m, line, *model)
+	}
 	if len(p.Sections) > 0 {
 		if err := f.SetPromptSections(name, p.Sections); err != nil {
 			return err
@@ -511,7 +514,7 @@ func (f *Factory) AnyRunning() *Member {
 
 // FreshStart has a member write a handover note and continue in a new session.
 func (f *Factory) FreshStart(name string) error {
-	m := f.Member(name)
+	m := f.ChatMember(name)
 	if m == nil {
 		return fmt.Errorf("This factory has no member called %q.", name)
 	}
@@ -520,7 +523,7 @@ func (f *Factory) FreshStart(name string) error {
 
 // Compact has Pi summarise a member's older messages now.
 func (f *Factory) Compact(name, instructions string) error {
-	m := f.Member(name)
+	m := f.ChatMember(name)
 	if m == nil {
 		return fmt.Errorf("This factory has no member called %q.", name)
 	}

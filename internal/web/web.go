@@ -265,7 +265,10 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	w.Write(page)
 }
 
-const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg>`
+// icon is the mark of the page (logo in page.html): a ring and, off its
+// centre, the one who steers. It has a ground of its own, so that it shows on
+// a light tab bar too.
+const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#111014"/><circle cx="12" cy="12" r="8" fill="none" stroke="#ECEAF0" stroke-width="1.6"/><circle cx="14.5" cy="12" r="3.6" fill="#B69CFF"/></svg>`
 
 func favicon(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/svg+xml")

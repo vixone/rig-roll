@@ -204,6 +204,10 @@ type Bridge struct {
 	recv, send string
 	takenAt    time.Time
 	stopRecv   context.CancelFunc
+	// The answers to unpaired chats and when each was last given
+	// (unpaired.go).
+	answers  []unpairedAnswer
+	answered map[unpairedAnswer]time.Time
 
 	ctx              context.Context
 	stop             context.CancelFunc
@@ -308,7 +312,7 @@ func (b *Bridge) reset(to state) error {
 
 // dropWork gives up what is under way for the old bot or phone. Call with
 // b.mu held.
-func (b *Bridge) dropWork() { b.gen++; b.send = "" }
+func (b *Bridge) dropWork() { b.gen++; b.send, b.answers = "", nil }
 
 // NewCode makes a one-time code to pair the phone with.
 func (b *Bridge) NewCode() error {
@@ -559,10 +563,11 @@ func (b *Bridge) take(token string, m Message) error {
 	was := b.st
 	b.st.Seq, b.st.SeqAt = m.Seq, b.opt.Now()
 	shown := false // the page shows what changed
+	reply := ""    // to a chat that is not paired
 	switch p := b.st.Phone; {
 	case !m.Private:
 	case p == nil:
-		shown = b.pair(m)
+		shown, reply = b.pair(m)
 	case m.Chat != p.Chat || m.From != p.User:
 	case m.Press != "":
 		b.pressed(m)
@@ -573,6 +578,9 @@ func (b *Bridge) take(token string, m Message) error {
 		b.st = was
 		return fmt.Errorf("%w: %v", errSave, err)
 	}
+	if reply != "" {
+		b.answerUnpaired(m.Chat, reply)
+	}
 	if shown {
 		b.opt.Teams.Changed()
 	}
@@ -582,24 +590,28 @@ func (b *Bridge) take(token string, m Message) error {
 
 var sixDigits = regexp.MustCompile(`^[0-9]{6}$`)
 
-// pair takes a code from a phone that is not paired. Anything else gets no
-// answer. Call with b.mu held.
-func (b *Bridge) pair(m Message) bool {
+// pair takes a code from a phone that is not paired. reply says what a
+// message that did not pair is answered (unpaired.go); a button press is not.
+// Call with b.mu held.
+func (b *Bridge) pair(m Message) (shown bool, reply string) {
+	if m.Press != "" {
+		return false, ""
+	}
 	text := strings.TrimSpace(m.Text)
 	if rest, ok := strings.CutPrefix(text, "/start "); ok {
 		text = strings.TrimSpace(rest)
 	} else if !sixDigits.MatchString(text) {
-		return false
+		return false, notPaired
 	}
 	c := b.st.Code
 	if c == nil || c.Wrong >= codeTries || !b.opt.Now().Before(c.Until) {
-		return false
+		return false, badCode
 	}
 	if text != c.Code {
 		wrong := *c
 		wrong.Wrong++
 		b.st.Code = &wrong
-		return true
+		return true, badCode
 	}
 	b.st.Phone, b.st.Code, b.st.Team = &phone{Chat: m.Chat, User: m.From, Name: m.Name}, nil, ""
 	teams := b.opt.Teams.ChatTeams()
@@ -611,7 +623,7 @@ func (b *Bridge) pair(m Message) bool {
 		said += teamList(teams, "")
 	}
 	b.st.Out = append(b.st.Out, said)
-	return true
+	return true, ""
 }
 
 // teamList names the teams and marks the chosen one.
@@ -741,6 +753,9 @@ func (b *Bridge) deliverOut() {
 	for b.ctx.Err() == nil {
 		b.collect()
 		b.syncCards()
+		if !b.sendUnpaired() {
+			return
+		}
 		b.tx.Lock()
 		b.mu.Lock()
 		var send func(context.Context) (int64, error)

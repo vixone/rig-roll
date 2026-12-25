@@ -1121,6 +1121,7 @@ func (f *Factory) step(id string) (bool, error) {
 				return false, nil
 			}
 			f.goTo(it, next)
+			f.saveItem(it) // the move's reason is the card's answer (sentback.go)
 			f.mu.Unlock()
 			return true, nil
 		}
