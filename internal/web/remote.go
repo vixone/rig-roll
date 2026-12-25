@@ -622,9 +622,10 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 	rm.mu.Lock()
 	up, changed, view := rm.up, rm.changed, rm.view
 	rm.mu.Unlock()
+	parts := strings.Split(path, "/")
+	events := r.Method == http.MethodGet && len(parts) == 3 && parts[0] == "f" && parts[2] == "events"
 	if up == nil {
-		parts := strings.Split(path, "/")
-		if r.Method == http.MethodGet && len(parts) == 3 && parts[0] == "f" && parts[2] == "events" {
+		if events {
 			s.waitFor(w, r, rm, changed)
 			return
 		}
@@ -650,12 +651,21 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 		body = r.Body
 	}
 	resp, err := rm.call(ctx, r.Method, to, body, r.ContentLength, hdr)
+	var kind string
+	if err == nil {
+		defer resp.Body.Close()
+		kind, _, _ = mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	}
+	// A browser never asks for an event stream again after an error answer;
+	// after a stream that ends, it does.
+	if events && (err != nil || resp.StatusCode != http.StatusOK || kind != "text/event-stream") {
+		sse(w)
+		return
+	}
 	if err != nil {
 		away(w, http.StatusBadGateway, view.Name+" cannot be reached. "+rm.lost(err).words)
 		return
 	}
-	defer resp.Body.Close()
-	kind, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
 		away(w, http.StatusBadGateway, rm.keyRefused().words)

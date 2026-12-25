@@ -362,6 +362,24 @@ func TestAServerThatCannotBeReached(t *testing.T) {
 	}
 }
 
+// An event stream opened while the server hangs, before it counts as
+// unreachable, ends when the call fails. A browser asks again after that,
+// and never after a 502.
+func TestAStreamOpenedAsTheServerHangsEndsSoThatTheBrowserAsksAgain(t *testing.T) {
+	laptop, _, tun, key := pair(t)
+	if code, msg := laptop.connect("Lab", tun.ts.URL, key); code != 200 {
+		t.Fatal(code, msg)
+	}
+	laptop.waitServer("ok")
+	tun.mode.Store(farHangs) // what is open stays open
+	drop := time.AfterFunc(300*time.Millisecond, tun.ts.CloseClientConnections)
+	defer drop.Stop()
+	got, b := laptop.do("GET", "/api/s/lab/f/team/events", "", nil, nil)
+	if got.StatusCode != 200 || got.Header.Get("Content-Type") != "text/event-stream" || len(b) != 0 {
+		t.Error(got.Status, got.Header.Get("Content-Type"), string(b))
+	}
+}
+
 func TestAServersKey(t *testing.T) {
 	laptop, server, tun, key := pair(t)
 	for wrong, want := range map[string]string{"": "asks for its key", "rigroll_wrong": "does not accept the key"} {
@@ -509,6 +527,8 @@ func TestAServersAnswersCannotRunAndAreNotFollowed(t *testing.T) {
 			<-r.Context().Done()
 		case "/api/app":
 			reply(w, 200, map[string]any{"running": map[string]string{"revision": "aaa", "time": "2026-12-20T10:00:00Z"}})
+		case "/api/f/down/events": // as a proxy says while rig-roll restarts
+			http.Error(w, "bad gateway", http.StatusBadGateway)
 		case "/api/f/redirect":
 			http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
 		default:
@@ -538,6 +558,9 @@ func TestAServersAnswersCannotRunAndAreNotFollowed(t *testing.T) {
 	}
 	if _, b := e.do("GET", "/api/s/lab/f/missing", "", nil, nil); !strings.Contains(string(b), "Update rig-roll on Lab") {
 		t.Error(string(b))
+	}
+	if got, b := e.do("GET", "/api/s/lab/f/down/events", "", nil, nil); got.StatusCode != 200 || got.Header.Get("Content-Type") != "text/event-stream" || len(b) != 0 {
+		t.Error("the browser would stop asking:", got.Status, got.Header, string(b))
 	}
 	if elsewhere.Load() != 0 {
 		t.Error("a redirect was followed")
