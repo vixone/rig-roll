@@ -141,6 +141,7 @@ func (f *Factory) memberEnv(m *Member) []string {
 	if m.Name == f.def.Foreman {
 		// The extension registers the Lead's own tools for the Lead alone.
 		env = append(env, "RIGROLL_LEAD=1")
+		env = append(env, f.goalEnv()...)
 	}
 	if f.rebuilds(m) {
 		env = append(env, "RIGROLL_CAN_REBUILD=1")
@@ -318,6 +319,9 @@ func (m *Member) start() error {
 			allow = append(append([]string(nil), allow...), TeamToolNames...)
 			if m.Name == f.def.Foreman {
 				allow = append(allow, LeadToolNames...)
+				if f.def.Goals {
+					allow = append(allow, GoalToolNames...)
+				}
 			}
 			if f.rebuilds(m) {
 				allow = append(allow, "hub_rebuild")
