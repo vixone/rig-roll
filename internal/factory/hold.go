@@ -2,7 +2,7 @@ package factory
 
 // A held team does no work: a team restored from a save, or moved away
 // with one, so that two copies of a team do not work on the same tasks
-// (design 4.9). It opens and shows everything, but no loop runs, no member
+// (design 4.11). It opens and shows everything, but no loop runs, no member
 // starts and the page changes nothing, until the owner releases it. No lock
 // reaches from one computer to another: releasing both copies is the
 // owner's own choice.
@@ -16,7 +16,7 @@ import (
 
 // HeldSaid is what a held team answers, with its id.
 func HeldSaid(id string) string {
-	return fmt.Sprintf("This team is held. To let it work here: rig-roll release %s", id)
+	return fmt.Sprintf("This team is held. Run: rig-roll release %s", id)
 }
 
 func (f *Factory) errHeld() error { return errors.New(HeldSaid(f.ID)) }

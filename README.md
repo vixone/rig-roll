@@ -212,6 +212,19 @@ The team is an [Open Factory Spec](https://github.com/warpdotdev/open-factory-sp
 - **Changes.** Edit members' prompts, tools and models on the page, or export the folder with `rig-roll export`.
 - **A new role.** It gets into a team only through a template, or by adding a folder `.rig-roll/factory/workers/<name>/` with its `worker.md` to the team's spec. Restart the hub (`rig-roll stop`, then `rig-roll up`) and the team picks it up. Name it in a stage in *Settings > How work runs* to give it work.
 
+### Moving a team to another computer
+
+`export` takes only the team's definition. To take the whole team, with its tasks, chats, notes, decisions and git branches:
+
+    rig-roll save ID team.rig-roll --move                  # on the old computer
+    rig-roll restore team.rig-roll --project ~/code/shop   # on the new one
+    rig-roll release ID                                    # let it work there
+
+- Saving works while the team works and does not stop it. Without `--move` it is a backup and the team goes on; with it the old team is held and does no work.
+- Restore into an empty folder or a clone of the project that has no team. The restored team is held until `release`; `restore --go` lets it work at once, for a server with no person there.
+- Release only one copy. Nothing stops two computers from working on the same tasks.
+- Sign-ins and API keys are not in the file: the restore names what to sign in to again. The project's git remotes, hooks and settings, links to other teams and uncommitted work in your own checkout are not in it either. What the team wrote is, a secret too, so keep the file private.
+
 ### Importing a team
 
 To make a team from a folder you already have, choose *New factory* > *Pick a template or import a folder* and fill in *Or import a factory folder*, or run `rig-roll import DIR --project DIR`. rig-roll reads the versions `"0.2.0"`, `"0.1"` and `v1alpha1`, and lists what it left out. Two things stop an import before anything is made, and the message names each one:

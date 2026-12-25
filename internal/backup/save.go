@@ -1,5 +1,5 @@
 // Package backup saves a whole team to one file and restores it (design
-// 4.9): the team's own folder, the skills the owner added for it, and the
+// 4.11): the team's own folder, the skills the owner added for it, and the
 // project's git branches and worktrees. The file is a gzipped tar:
 // manifest.json, team/…, skills/…, git.pack, end. Gzip's own checksum
 // covers all of it, so a file cut short or changed is refused.

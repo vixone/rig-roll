@@ -1,6 +1,6 @@
 package hub
 
-// A whole team to one file and back (internal/backup, design 4.9). The
+// A whole team to one file and back (internal/backup, design 4.11). The
 // server does it for the teams it has open; with the server stopped, the
 // command line does it itself.
 
@@ -142,7 +142,6 @@ func (h *Hub) RestoreTeam(file, project string, goOn bool) (*RestoredTeam, error
 	if err != nil {
 		return nil, err
 	}
-	r.Done()
 	h.mu.Lock()
 	h.reg = append(h.reg, e)
 	if err = store.WriteJSON(filepath.Join(h.opt.Home, "registry.json"), h.reg); err != nil {
@@ -154,6 +153,7 @@ func (h *Hub) RestoreTeam(file, project string, goOn bool) (*RestoredTeam, error
 		r.Undo()
 		return nil, errors.New("The team could not be restored, and nothing was kept: " + err.Error())
 	}
+	r.Done() // only now: cut short before this, the next restore starts again
 	out := &RestoredTeam{ID: e.ID, Name: e.Name, Project: project, Held: !goOn,
 		Notes: append(r.Notes, m.Warnings...), SignIns: m.SignIns, Packages: m.Packages}
 	if started {

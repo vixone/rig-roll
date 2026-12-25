@@ -197,6 +197,13 @@ rig-roll import DIR --project DIR [--name NAME] [--without-hooks]
                             make a factory from a spec folder; hooks stop it
                             unless --without-hooks is given
 rig-roll export ID DIR      write the factory's definition as a spec folder
+rig-roll save ID FILE [--move]
+                            save a whole team to one file (4.11); with --move
+                            it is then held here
+rig-roll restore FILE --project DIR [--go]
+                            restore it into a folder that has no team; it is
+                            held unless --go is given
+rig-roll release ID         let a held team work again
 rig-roll list               factories and their state
 rig-roll remove ID [--delete-files]
                             stop and forget a factory; its files stay, or with
@@ -1081,6 +1088,55 @@ state.json, saved before the move, so the archive is not read for it.
 entries in state.json. First what a session cost, when and on which tools is
 written to `usage-archive/`, so every figure still counts it once. Its text
 is gone: opening it says so. A session a copy still sits on stays.
+
+### 4.11 Save and restore: a whole team in one file (T-209)
+
+`export` writes the team's definition only. `save` writes the whole team, so
+that it can go to another computer, or come back after a disk that is empty
+after every stop. The code is `internal/backup`, `internal/worktree/snapshot.go`
+and `internal/factory/{save,hold}.go`.
+
+**The file** is a gzipped tar, readable by its owner only (0600): the manifest
+(with the format number of 4.3; a newer one is refused), the team's files, the
+added skills, one git pack and an end mark. It is written beside its name and
+then renamed. A restore reads it to the end before it writes anything, and
+gzip's checksum covers all of it, so a file cut short or changed is refused.
+
+**Saving while the team works.** A running server saves through a route that
+only the command line can call; with no server the command line does it itself.
+`state.json`, tasks, messages, notes, the definition and the decisions are read
+while the team writes nothing. Sessions and logs are read after, cut at their
+last whole line. The git snapshot is taken outside that lock and writes no ref:
+every branch, tag and remote branch, and each worktree's index and files,
+committed or not.
+
+**What stays out.** `tasks/` and `work/` (built again from git), `check/`,
+`run/`, `*-scratch`, `hub.lock`, the raw output and errors of the agents (the
+chat's events stay), the copies an upgrade made (`backups/format-…`), symbolic
+links, `auth.json` and `models.json`; git's settings, remotes and hooks; the
+offered packages (named, to install again); links to other teams; the hub's
+own model settings; and what is not committed in your own checkout (the save
+says so). What the team itself wrote into chats or files is in the file, a
+secret too.
+
+**Restoring** needs an empty folder, a clone, or a path that is not there yet,
+and no `.rig-roll` in it. The team keeps its id, so it is refused where that id
+or that folder is taken. A branch that is here with other commits is never
+moved: a `rig-roll/…` one stops the restore, another one gets the saved
+commits as `rig-roll/restored/<name>`. A restore that fails takes back what it
+made; one that was cut off is started again by the next. The `.rig-roll` paths
+in tasks, state and the Lead's messages are given the new folder, and so is the
+first line of every Pi session: Pi finds a session only by the folder that line
+names (4.6), so the member goes on with its conversation. The members are told
+the old and the new folder, and may read the old one if it is there. The
+restore names the model providers to sign in to and the packages to install.
+
+**Two copies of a team.** A restored team is **held** until
+`rig-roll release ID`: it shows everything, but no loop runs, no member starts,
+no message is delivered and the page changes nothing (removing it still works).
+`restore --go` lets it work at once, for a server with no person there.
+`save --move` holds the old team. No lock reaches from one computer to another:
+that only one copy is released is the owner's to see to.
 
 ## 5. The run engine (slice 1)
 

@@ -1578,6 +1578,8 @@ type Summary struct {
 	// task, which the note opens.
 	HeldLine string `json:"heldLine,omitempty"`
 	HeldItem string `json:"heldItem,omitempty"`
+	// TeamHeld: the whole team is held, and HeldLine says how to release it.
+	TeamHeld bool `json:"teamHeld,omitempty"`
 	// The three scaling fields: two in Settings, Scaling and one in Settings, Spend.
 	TeamCap       int     `json:"teamCap"`
 	IdleMinutes   float64 `json:"idleMinutes"`
@@ -1662,6 +1664,7 @@ func (f *Factory) Summary() Summary {
 		s.TasksAtOnce = *c.TasksAtOnce
 	}
 	s.HeldLine, s.HeldItem = f.heldLine()
+	s.TeamHeld = f.st.Held
 	s.Scaling = f.scalingSign()
 	s.Removed = f.removedSeats()
 	s.Fallbacks = f.fallbackRulesLocked()
