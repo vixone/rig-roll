@@ -143,6 +143,9 @@ func (f *Factory) criteriaAsked(it *Item, s *ofs.Stage) string {
 	if m := f.member(s.Worker); m == nil || m.Kind != "review" || it.Run.Conflict != nil || !f.judged(it) {
 		return ""
 	}
+	if f.def.Report {
+		return reportMarks(it.Run.Criteria)
+	}
 	return "## Judge each criterion\n\n" + criteriaList(it.Run.Criteria) + `
 Right before your VERDICT line, write one line for each criterion above, by its number, in one of these forms:
 

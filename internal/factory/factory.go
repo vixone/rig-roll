@@ -412,7 +412,7 @@ type Factory struct {
 	fails      map[string]*startFail
 	lastDemand map[string]time.Time
 	lineAt     map[string]time.Time
-	clashFiles map[string][]string // the files each task changes (clashhold.go)
+	clashFiles map[string]taskFiles // the files each task changes (clashhold.go)
 	msgWait    map[string]int
 	// waits are the messages waiting for a free copy, by id (W-n), so the
 	// owner can send one to a busy copy at once (SendNow). Guarded by mu.
@@ -493,7 +493,8 @@ func Open(opt Options) (_ *Factory, err error) {
 		return nil, err
 	}
 	f.def = def
-	f.git = worktree.IsRepo(opt.Project)
+	repo := worktree.IsRepo(opt.Project)
+	f.git = repo && !def.Report // a research team makes no branch and no merge
 	// Files from a newer rig-roll: nothing is written, not even the lock.
 	if _, err := readFormat(f.dir); err != nil {
 		return nil, err
@@ -525,6 +526,9 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.leftOut = importLeftOut(f.dir)
 	f.work = opt.Project
+	if repo && !f.git {
+		worktree.Exclude(opt.Project, "/.rig-roll/")
+	}
 	if f.git {
 		f.work = filepath.Join(f.dir, "work")
 		worktree.Exclude(opt.Project, "/.rig-roll/")

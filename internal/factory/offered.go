@@ -16,7 +16,11 @@ import (
 // findExtra is rig-roll's copy of an extra's package, or the owner's: the
 // path Pi loads and its version, own true for the owner's. "" when neither.
 func (f *Factory) findExtra(id string) (path, version string, own bool) {
-	if path, version = f.opt.Offered.Find(id); path != "" {
+	return findExtra(f.opt.Offered, id)
+}
+
+func findExtra(store *offered.Store, id string) (path, version string, own bool) {
+	if path, version = store.Find(id); path != "" {
 		return path, version, false
 	}
 	path, version = offered.Find(id, ownerPiDir())
@@ -86,13 +90,22 @@ func (f *Factory) extrasOn(role string) []string {
 
 // offeredRows are the rows of a role's extras that need a package.
 func (f *Factory) offeredRows(extras []string) []OfferedRow {
+	return offeredRows(f.opt.Offered, extras)
+}
+
+// OfferedExtra is one extra's row on this computer, for a team not yet made.
+func OfferedExtra(store *offered.Store, id string) OfferedRow {
+	return offeredRows(store, []string{id})[0]
+}
+
+func offeredRows(store *offered.Store, extras []string) []OfferedRow {
 	var out []OfferedRow
 	for _, e := range offered.Extras {
 		if !contains(extras, e.ID) {
 			continue
 		}
 		state, text := "none", e.Before+" "+e.About+"."
-		path, version, own := f.findExtra(e.ID)
+		path, version, own := findExtra(store, e.ID)
 		where := "installed by rig-roll"
 		switch {
 		case path == "":
@@ -100,7 +113,7 @@ func (f *Factory) offeredRows(extras []string) []OfferedRow {
 		case own:
 			where = "from your Pi"
 		}
-		installing, failure := f.opt.Offered.Status(e.ID)
+		installing, failure := store.Status(e.ID)
 		switch {
 		case installing:
 			state = "installing"
