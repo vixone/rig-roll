@@ -173,6 +173,7 @@ func TestAtTheCapTheReportWaitsAndNoStopsTheGoal(t *testing.T) {
 	if r.asked(reportAsk) != 0 {
 		t.Fatal("the report was asked past the cap")
 	}
+	notRepaired(t, r)
 	r.answer(d, "no", "")
 	waitFor(t, "the goal stopped", func() bool { return r.goal().Lane == LaneStopped })
 	if !r.has(r.goal().Branch, "p1.txt") {
@@ -184,6 +185,22 @@ func TestAtTheCapTheReportWaitsAndNoStopsTheGoal(t *testing.T) {
 	d = r.card("cap")
 	r.answer(d, "yes", "")
 	r.waitSaid(reportAsk, 1)
+}
+
+// notRepaired says that the watchdog takes a task held at a limit for one
+// that waits, not for a lost one.
+func notRepaired(t *testing.T, r *goalRig) {
+	t.Helper()
+	r.f.mu.Lock()
+	defer r.f.mu.Unlock()
+	for range 3 {
+		r.f.watchOnce()
+	}
+	for _, it := range r.f.items {
+		if it.Repairs != 0 {
+			t.Fatalf("%s was repaired %d times in %s: %s", it.ID, it.Repairs, it.Lane, it.Summary)
+		}
+	}
 }
 
 // stageBrief is in a stage's brief and in no other prompt.
@@ -215,8 +232,10 @@ func TestAtChatGPTsLimitTheGoalRestsAndTheTurnGoesOn(t *testing.T) {
 	if p := r.goal().Goal.Pieces[0]; p.Trouble != "" || p.Reached {
 		t.Fatal("the Lead got the piece: " + p.Trouble)
 	}
+	notRepaired(t, r)
 	r.restart()
 	restingGoal(t, r)
+	notRepaired(t, r)
 	time.Sleep(300 * time.Millisecond)
 	if r.asked("Add p1 part") != 0 {
 		t.Fatal("asked while resting")
@@ -269,8 +288,12 @@ func TestAtClaudesLimitTheLeadsTurnIsKeptAndSentAgain(t *testing.T) {
 	if r.asked(reportAsk) != 1 {
 		t.Fatal("asked", r.asked(reportAsk))
 	}
+	r.rules = slices.Delete(r.rules, 0, 1) // the account is over its limit no more
+	r.restart()
+	restingGoal(t, r)
+	notRepaired(t, r)
 	movedOn(t, r.f, 2*time.Hour)
-	r.waitSaid(reportAsk, 2)
+	r.waitSaid(reportAsk, 1)
 	r.waitSaid("cut off by the account's usage limit", 1)
 	waitFor(t, "the merge card", func() bool { d := pending(r.goal()); return d != nil && d.Kind == "merge" })
 }
@@ -312,19 +335,7 @@ func TestNoWorkerStartsWhileMemoryIsShort(t *testing.T) {
 	if r.asked(stageBrief) != 0 {
 		t.Fatal("a worker started after the restart")
 	}
-	// The watchdog takes a held piece for one that waits, not for a lost one.
-	r.f.mu.Lock()
-	for range 3 {
-		r.f.watchOnce()
-	}
-	repairs := 0
-	for _, it := range r.f.items {
-		repairs += it.Repairs
-	}
-	r.f.mu.Unlock()
-	if repairs != 0 {
-		t.Fatal("repairs", repairs)
-	}
+	notRepaired(t, r)
 	fakeFree.Store(workerMemory + workerMemory/2) // room for one
 	waitFor(t, "one worker", func() bool { r.f.wakeScale(); return r.asked(stageBrief) == 1 })
 	time.Sleep(300 * time.Millisecond)
