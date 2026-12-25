@@ -25,6 +25,8 @@ console.log(fields().join(' '));
 yes(); out();
 set('plan-workers', '2.5'); set('plan-cap', '');
 yes(); out();
+S.fid = 'another-team';
+console.log(fields().join(' '));
 console.log(all(decisionCard({ id: 'D-2', kind: 'gate', question: 'Go?' }, { id: 'T-1' }, true), (n) => n.tag === 'input').length);
 `
 	want := `plan-workers=6 plan-cap=100
@@ -32,6 +34,7 @@ console.log(all(decisionCard({ id: 'D-2', kind: 'gate', question: 'Go?' }, { id:
 plan-workers=3 plan-cap=12.5
 ["D-1","yes","",false,{"workers":3,"cap":12.5}]
 ["D-1","yes","",false,{"workers":0,"cap":0}]
+plan-workers=6 plan-cap=100
 0`
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)

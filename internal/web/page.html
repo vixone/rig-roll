@@ -3740,7 +3740,8 @@ function cardQuestion(dec) { const m = dec.kind === 'merge' && /^Merge \S+ into 
 // planDraft is what the two fields of a goal's plan card show: the card's
 // numbers until the owner types others.
 function planDraft(dec) {
-  if (!S.plan || S.plan.id !== dec.id) S.plan = { id: dec.id, workers: String(dec.plan.workers), cap: String(dec.plan.cap) };
+  const id = S.fid + ' ' + dec.id; // card ids repeat between teams
+  if (!S.plan || S.plan.id !== id) S.plan = { id, workers: String(dec.plan.workers), cap: String(dec.plan.cap) };
   return S.plan;
 }
 function planNumbers(dec) {

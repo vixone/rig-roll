@@ -1280,7 +1280,8 @@ Rules:
 
 Goals (step 2 of 8 of the swarm). In a team whose blueprint sets
 `x-rig-roll.goals: true` (not together with `ends: report`), every task the
-owner sends is a goal:
+owner sends is a goal. A task handed over from a linked team (T-266) is not:
+its work goes back as one branch. A goal's piece cannot be handed over.
 
 1. In place of the size turn the Lead splits it, and files all its pieces
    with one `goal_split` call: for each a key, a title, what it is, how to
