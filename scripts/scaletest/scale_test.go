@@ -56,8 +56,10 @@ func runScript(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	tmp := needPi(t)
 	var out syncBuffer
+	gone := follow(t, os.Getpid())
 	err := run(context.Background(), append([]string{"-stream", "2s", "-limit", "90s"}, args...), &out)
 	nothingLeft(t, tmp)
+	gone()
 	return out.String(), err
 }
 
@@ -73,6 +75,48 @@ func needPi(t *testing.T) string {
 	}
 	t.Setenv("TMPDIR", tmp)
 	return tmp
+}
+
+// follow notes every process under root while it runs; what it returns fails
+// for one that is still there. Pi writes over its environment with its title,
+// so the mark alone would not show a Pi left behind.
+func follow(t *testing.T, root int) func() {
+	seen := map[int]string{}
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			ps, _ := processes()
+			for pid, p := range ps {
+				for q, i := p, 0; q.ppid > 1 && i < 64; q, i = ps[q.ppid], i+1 {
+					if q.ppid == root {
+						seen[pid] = p.start
+						break
+					}
+				}
+			}
+			select {
+			case <-stop:
+				return
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+	}()
+	return func() {
+		t.Helper()
+		close(stop)
+		<-done
+		time.Sleep(time.Second) // a killed process takes a moment to go
+		ps, _ := processes()
+		for pid, start := range seen {
+			if p, ok := ps[pid]; ok && p.start == start && !p.zombie {
+				t.Errorf("process %d is left", pid)
+			}
+		}
+		if len(seen) < 2 {
+			t.Errorf("only %d processes seen, so this check saw too little", len(seen))
+		}
+	}
 }
 
 // nothingLeft fails when the script's folder or a process of it remains.
@@ -161,6 +205,8 @@ func TestInterruptLeavesNothing(t *testing.T) {
 			t.Fatalf("no turn started:\n%s", out.String())
 		}
 	}
+	gone := follow(t, cmd.Process.Pid)
+	time.Sleep(time.Second)
 	if len(marked(tmp)) == 0 {
 		t.Fatal("the marked processes are not found, so nothingLeft would see nothing")
 	}
@@ -171,6 +217,7 @@ func TestInterruptLeavesNothing(t *testing.T) {
 	}
 	want(t, out.String(), "Interrupted", "Left behind: nothing")
 	nothingLeft(t, tmp)
+	gone()
 }
 
 func TestLinuxFiguresAreRead(t *testing.T) {
