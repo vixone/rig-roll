@@ -439,7 +439,10 @@ type Factory struct {
 	// holdShown are the holds the Scaling list says now; holdGone when
 	// each went missing, so a hold that flickers between two stages writes
 	// no line (scaling.go). Guarded by mu.
-	drain     bool
+	drain bool
+	// hold is set while a restart holds the members, and closed when they
+	// go on (restarthold.go). Guarded by mu.
+	hold      chan struct{}
 	holdShown map[string]ScaleHold
 	holdGone  map[string]time.Time
 	// tests are the members' test hubs (testtools.go).
