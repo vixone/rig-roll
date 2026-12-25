@@ -25,9 +25,16 @@ licence, Copyright (c) 2026 Warp. Each folder's `SOURCE.md` names the commit:
 - `internal/ofs/schemas/0.2.0/`: version 0.2.0, commit
   `131a6e04ef01c287967a0470a55a9cf48b05b907`
 
+## Geist and Geist Mono
+
+The page's fonts in `internal/web/fonts/` are Geist and Geist Mono by Vercel
+(<https://github.com/vercel/geist-font>), SIL Open Font License 1.1, as the
+woff2 files of the packages `@fontsource/geist` and `@fontsource/geist-mono`.
+Their licences are beside them in `Geist-OFL.txt` and `Geist-Mono-OFL.txt`.
+
 ## MIT License
 
-The licence each of the works above is under, with its own copyright line:
+The licence of the works above that name it, each with its own copyright line:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

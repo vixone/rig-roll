@@ -1,397 +1,472 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-23T20:40:36Z",
+  "generatedAt": "2026-12-25T15:55:47Z",
   "title": "Design System: rig-roll",
   "extensions": {
     "colorMeta": {
-      "night": {
+      "bg": {
         "role": "neutral",
-        "displayName": "Night",
-        "canonical": "#0B0F17",
+        "displayName": "Bg",
+        "canonical": "#111014",
         "tonalRamp": [
-          "#090B0F",
-          "#23262D",
-          "#41454E",
-          "#616671",
-          "#848994",
-          "#A8AEB9",
-          "#CDD1D8",
-          "#EDEEF2"
+          "#0B0B0D",
+          "#27262A",
+          "#464449",
+          "#66656A",
+          "#89888D",
+          "#AEADB2",
+          "#D1D0D5",
+          "#EFEEF1"
         ]
       },
-      "side-pane": {
+      "side": {
         "role": "neutral",
-        "displayName": "Side Pane",
-        "canonical": "#0E131D",
+        "displayName": "Side",
+        "canonical": "#0D0C10",
         "tonalRamp": [
-          "#090B0F",
-          "#23262E",
-          "#404550",
-          "#606673",
-          "#828997",
-          "#A7AEBC",
-          "#CCD1DA",
-          "#ECEEF3"
+          "#0B0B0D",
+          "#27262A",
+          "#464449",
+          "#66656B",
+          "#89888E",
+          "#AEADB2",
+          "#D1D0D5",
+          "#EFEEF2"
         ]
       },
-      "panel": {
+      "card": {
         "role": "neutral",
-        "displayName": "Panel",
-        "canonical": "#101622",
+        "displayName": "Card",
+        "canonical": "#17161B",
         "tonalRamp": [
-          "#090B10",
-          "#222630",
-          "#3F4552",
-          "#5E6675",
-          "#818999",
-          "#A6AEBE",
-          "#CCD1DC",
-          "#ECEEF4"
+          "#0B0B0D",
+          "#27262A",
+          "#45444A",
+          "#66656B",
+          "#89888E",
+          "#AEACB3",
+          "#D1D0D6",
+          "#EFEEF2"
         ]
       },
-      "window": {
+      "ask": {
         "role": "neutral",
-        "displayName": "Window",
-        "canonical": "#131A27",
+        "displayName": "Ask",
+        "canonical": "#19171D",
         "tonalRamp": [
-          "#080B11",
-          "#212730",
-          "#3E4553",
-          "#5E6676",
-          "#808A9B",
-          "#A5AEBF",
-          "#CBD1DC",
-          "#EBEFF4"
+          "#0B0A0D",
+          "#27262B",
+          "#46444B",
+          "#67656C",
+          "#8A878F",
+          "#AFACB4",
+          "#D2CFD6",
+          "#EFEEF3"
+        ]
+      },
+      "pop": {
+        "role": "neutral",
+        "displayName": "Pop",
+        "canonical": "#1A1920",
+        "tonalRamp": [
+          "#0B0A0E",
+          "#27262C",
+          "#45444C",
+          "#66656E",
+          "#898891",
+          "#ADACB6",
+          "#D1D0D8",
+          "#EFEEF3"
         ]
       },
       "raised": {
         "role": "neutral",
         "displayName": "Raised",
-        "canonical": "#161D2B",
+        "canonical": "#1D1C22",
         "tonalRamp": [
-          "#080B11",
-          "#212631",
-          "#3E4553",
-          "#5E6677",
-          "#80899B",
-          "#A5AEC0",
-          "#CBD1DD",
-          "#EBEFF5"
+          "#0B0A0D",
+          "#27262B",
+          "#45444B",
+          "#66656C",
+          "#89888F",
+          "#AEACB4",
+          "#D1D0D6",
+          "#EFEEF3"
+        ]
+      },
+      "tip": {
+        "role": "neutral",
+        "displayName": "Tip",
+        "canonical": "#1E1C24",
+        "tonalRamp": [
+          "#0B0A0E",
+          "#27252C",
+          "#46444D",
+          "#67646E",
+          "#8A8791",
+          "#AEACB7",
+          "#D1CFD8",
+          "#EFEEF4"
         ]
       },
       "lit": {
         "role": "neutral",
         "displayName": "Lit",
-        "canonical": "#1B2435",
+        "canonical": "rgba(255,255,255,.07)",
         "tonalRamp": [
-          "#080B12",
-          "#202733",
-          "#3C4556",
-          "#5C667A",
-          "#7E8A9F",
-          "#A3AEC3",
-          "#CAD1DF",
-          "#EBEFF6"
+          "#0B0B0D",
+          "#272629",
+          "#464449",
+          "#67656A",
+          "#8A888D",
+          "#AEACB2",
+          "#D1D0D4",
+          "#EFEEF1"
         ]
       },
-      "hairline": {
+      "hover": {
         "role": "neutral",
-        "displayName": "Hairline",
-        "canonical": "#232C3D",
+        "displayName": "Hover",
+        "canonical": "rgba(255,255,255,.05)",
         "tonalRamp": [
-          "#080B12",
-          "#202732",
-          "#3C4556",
-          "#5C667A",
-          "#7E8A9E",
-          "#A3AEC3",
-          "#CAD1DF",
-          "#EBEFF5"
+          "#0B0B0D",
+          "#272629",
+          "#464449",
+          "#67656A",
+          "#8A888D",
+          "#AEACB2",
+          "#D1D0D4",
+          "#EFEEF1"
         ]
       },
-      "window-edge": {
+      "line": {
         "role": "neutral",
-        "displayName": "Window Edge",
-        "canonical": "#2B3548",
+        "displayName": "Line",
+        "canonical": "rgba(255,255,255,.07)",
         "tonalRamp": [
-          "#080B12",
-          "#202733",
-          "#3C4557",
-          "#5B667C",
-          "#7E8AA0",
-          "#A2AEC5",
-          "#C9D1E0",
-          "#EBEFF6"
+          "#0B0B0D",
+          "#272629",
+          "#464449",
+          "#67656A",
+          "#8A888D",
+          "#AEACB2",
+          "#D1D0D4",
+          "#EFEEF1"
         ]
       },
-      "control-edge": {
+      "line2": {
         "role": "neutral",
-        "displayName": "Control Edge",
-        "canonical": "#334056",
+        "displayName": "Line2",
+        "canonical": "rgba(255,255,255,.1)",
         "tonalRamp": [
-          "#070B13",
-          "#1E2735",
-          "#3A4559",
-          "#59677F",
-          "#7B8AA3",
-          "#A0AFC8",
-          "#C8D2E2",
-          "#EAEFF7"
+          "#0B0B0D",
+          "#272629",
+          "#464449",
+          "#67656A",
+          "#8A888D",
+          "#AEACB2",
+          "#D1D0D4",
+          "#EFEEF1"
         ]
       },
-      "open-edge": {
+      "edge": {
         "role": "neutral",
-        "displayName": "Open Edge",
-        "canonical": "#4A5870",
+        "displayName": "Edge",
+        "canonical": "rgba(255,255,255,.14)",
         "tonalRamp": [
-          "#070B13",
-          "#1E2735",
-          "#39455A",
-          "#58677F",
-          "#7B8AA4",
-          "#A0AFC9",
-          "#C8D2E2",
-          "#EAEFF7"
+          "#0B0B0D",
+          "#272629",
+          "#464449",
+          "#67656A",
+          "#8A888D",
+          "#AEACB2",
+          "#D1D0D4",
+          "#EFEEF1"
+        ]
+      },
+      "edge2": {
+        "role": "neutral",
+        "displayName": "Edge2",
+        "canonical": "rgba(255,255,255,.26)",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#272629",
+          "#464449",
+          "#67656A",
+          "#8A888D",
+          "#AEACB2",
+          "#D1D0D4",
+          "#EFEEF1"
+        ]
+      },
+      "track": {
+        "role": "neutral",
+        "displayName": "Track",
+        "canonical": "#2E2C36",
+        "tonalRamp": [
+          "#0B0A0F",
+          "#27252D",
+          "#46444E",
+          "#666470",
+          "#898793",
+          "#AEACB8",
+          "#D1CFDA",
+          "#EFEEF5"
+        ]
+      },
+      "bar": {
+        "role": "neutral",
+        "displayName": "Bar",
+        "canonical": "#77738A",
+        "tonalRamp": [
+          "#0B0912",
+          "#272433",
+          "#464257",
+          "#676379",
+          "#89859D",
+          "#AEAAC3",
+          "#D1CEE2",
+          "#EFEDFB"
         ]
       },
       "ink": {
-        "role": "primary",
+        "role": "neutral",
         "displayName": "Ink",
-        "canonical": "#E6EBF4",
+        "canonical": "#ECEAF0",
         "tonalRamp": [
-          "#0A0B0E",
-          "#24272B",
-          "#42454C",
-          "#62666E",
-          "#858991",
-          "#AAAEB6",
-          "#CED1D6",
-          "#EDEEF1"
+          "#0B0B0D",
+          "#272629",
+          "#464449",
+          "#67656A",
+          "#8A888D",
+          "#AEACB2",
+          "#D1D0D4",
+          "#EFEEF1"
         ]
       },
-      "ink-prose": {
+      "soft": {
         "role": "neutral",
-        "displayName": "Prose Ink",
-        "canonical": "#D5DCE8",
+        "displayName": "Soft",
+        "canonical": "#C2BFCA",
         "tonalRamp": [
-          "#090B0F",
-          "#23272D",
-          "#40454E",
-          "#606671",
-          "#838994",
-          "#A8AEB9",
-          "#CDD1D8",
-          "#ECEEF2"
+          "#0B0A0E",
+          "#27252C",
+          "#46444D",
+          "#67646E",
+          "#8A8791",
+          "#AFACB6",
+          "#D2CFD8",
+          "#EFEEF4"
         ]
       },
-      "ink-soft": {
+      "mute": {
         "role": "neutral",
-        "displayName": "Soft Ink",
-        "canonical": "#C3CCDA",
+        "displayName": "Mute",
+        "canonical": "#9895A3",
         "tonalRamp": [
-          "#090B0F",
-          "#22272E",
-          "#3F4550",
-          "#5F6773",
-          "#818A97",
-          "#A6AFBB",
-          "#CCD1DA",
-          "#ECEFF3"
+          "#0B0A0F",
+          "#27252E",
+          "#46434F",
+          "#676471",
+          "#8A8794",
+          "#AEABBA",
+          "#D1CFDB",
+          "#EFEDF6"
         ]
       },
-      "ink-muted": {
+      "dim": {
         "role": "neutral",
-        "displayName": "Muted Ink",
-        "canonical": "#9AA6BA",
+        "displayName": "Dim",
+        "canonical": "#8A8699",
         "tonalRamp": [
-          "#080B11",
-          "#202732",
-          "#3C4555",
-          "#5C6779",
-          "#7E8A9D",
-          "#A3AFC2",
-          "#CAD1DE",
-          "#EBEFF5"
+          "#0B0A11",
+          "#272531",
+          "#464253",
+          "#676375",
+          "#8A8699",
+          "#AFAABE",
+          "#D1CEDF",
+          "#EFEDF8"
         ]
       },
-      "amber": {
-        "role": "secondary",
-        "displayName": "Amber",
-        "canonical": "#FBBF24",
+      "accent": {
+        "role": "primary",
+        "displayName": "Accent",
+        "canonical": "#B69CFF",
         "tonalRamp": [
-          "#120900",
-          "#332400",
-          "#594100",
-          "#826001",
-          "#AD8104",
-          "#DAA40A",
-          "#EFCC84",
-          "#FEEDCA"
+          "#0F0127",
+          "#2D1456",
+          "#4D2E87",
+          "#6D52AD",
+          "#9075D5",
+          "#B49AFD",
+          "#D4C8FE",
+          "#EFECFF"
         ]
       },
-      "amber-text": {
-        "role": "secondary",
-        "displayName": "Amber Text",
-        "canonical": "#FCD34D",
+      "accent2": {
+        "role": "primary",
+        "displayName": "Accent2",
+        "canonical": "#CDBBFF",
         "tonalRamp": [
-          "#110A00",
-          "#302500",
-          "#554300",
-          "#7C6303",
-          "#A58506",
-          "#D0AA21",
-          "#E7D08A",
-          "#FAEECC"
+          "#0E051E",
+          "#2B1D47",
+          "#4B3872",
+          "#6C5A96",
+          "#8E7DBC",
+          "#B3A1E4",
+          "#D5C7FE",
+          "#F0ECFF"
         ]
       },
-      "green": {
+      "you": {
         "role": "secondary",
-        "displayName": "Green",
-        "canonical": "#4ADE80",
+        "displayName": "You",
+        "canonical": "#EDB07A",
         "tonalRamp": [
-          "#001003",
-          "#003013",
-          "#005427",
-          "#037B3C",
-          "#03A453",
-          "#40CC74",
-          "#9AE6AD",
-          "#D5FADD"
+          "#170600",
+          "#3C1E00",
+          "#663902",
+          "#8E5820",
+          "#B47B45",
+          "#DB9F6A",
+          "#F7C69B",
+          "#FFEBDA"
         ]
       },
-      "green-ink": {
+      "go": {
         "role": "secondary",
-        "displayName": "Green Ink",
-        "canonical": "#06240F",
+        "displayName": "Go",
+        "canonical": "#6CCFBF",
         "tonalRamp": [
-          "#040E06",
-          "#182C1D",
-          "#324C37",
-          "#506F56",
-          "#729378",
-          "#98B89D",
-          "#C3D7C6",
-          "#E7F2E9"
+          "#000F0C",
+          "#002E28",
+          "#015148",
+          "#0B766A",
+          "#349C8D",
+          "#5EC2B2",
+          "#96E2D4",
+          "#C8FBF1"
         ]
       },
-      "red": {
+      "ok": {
         "role": "secondary",
-        "displayName": "Red",
-        "canonical": "#F87171",
+        "displayName": "Ok",
+        "canonical": "#86D99A",
         "tonalRamp": [
-          "#200001",
-          "#4F000A",
-          "#830B1C",
-          "#B12F37",
-          "#DB5759",
-          "#FF8482",
-          "#FEBFBB",
-          "#FEE9E7"
+          "#001002",
+          "#013012",
+          "#005425",
+          "#227940",
+          "#4B9D62",
+          "#71C385",
+          "#A2E3B0",
+          "#D0FCD8"
         ]
       },
-      "red-text": {
+      "bad": {
         "role": "secondary",
-        "displayName": "Red Text",
-        "canonical": "#FCA5A5",
+        "displayName": "Bad",
+        "canonical": "#F08A8A",
         "tonalRamp": [
-          "#1B0304",
-          "#431417",
-          "#6E2D30",
-          "#984B4D",
-          "#C06E6F",
-          "#E69495",
-          "#F7C1C1",
-          "#FEE9E8"
-        ]
-      },
-      "blue": {
-        "role": "secondary",
-        "displayName": "Blue",
-        "canonical": "#7DB7FF",
-        "tonalRamp": [
-          "#000A21",
-          "#02264E",
-          "#13457D",
-          "#3067A9",
-          "#538BD0",
-          "#7AB1F5",
-          "#B2D4FF",
-          "#E4F0FF"
+          "#200002",
+          "#4C0610",
+          "#7A1F27",
+          "#A14447",
+          "#C96768",
+          "#F28C8C",
+          "#FEBEBC",
+          "#FFE9E8"
         ]
       },
       "role-lead": {
         "role": "tertiary",
         "displayName": "Lead",
-        "canonical": "#FF8A7A",
+        "canonical": "#B69CFF",
         "tonalRamp": [
-          "#200000",
-          "#4D0604",
-          "#7C1E16",
-          "#A93D31",
-          "#D26254",
-          "#F98A7A",
-          "#FEBFB5",
-          "#FEE9E6"
+          "#0F0127",
+          "#2D1456",
+          "#4D2E87",
+          "#6D52AD",
+          "#9075D5",
+          "#B49AFD",
+          "#D4C8FE",
+          "#EFECFF"
         ]
       },
       "role-analyst": {
         "role": "tertiary",
         "displayName": "Analyst",
-        "canonical": "#F5C451",
+        "canonical": "#93B4F0",
         "tonalRamp": [
-          "#120900",
-          "#332400",
-          "#584101",
-          "#816104",
-          "#AC8200",
-          "#D4A738",
-          "#EACD90",
-          "#FBEDCF"
+          "#020920",
+          "#11254B",
+          "#284477",
+          "#48659C",
+          "#6A89C2",
+          "#8DAEEA",
+          "#B9D2FD",
+          "#E7EFFF"
         ]
       },
       "role-builder": {
         "role": "tertiary",
         "displayName": "Builder",
-        "canonical": "#3DD6C3",
+        "canonical": "#6CCFBF",
         "tonalRamp": [
           "#000F0C",
-          "#002E29",
-          "#025148",
-          "#06766B",
-          "#059F8F",
-          "#37C7B5",
-          "#97E2D5",
-          "#D3F7F1"
+          "#002E28",
+          "#015148",
+          "#0B766A",
+          "#349C8D",
+          "#5EC2B2",
+          "#96E2D4",
+          "#C8FBF1"
         ]
       },
       "role-reviewer": {
         "role": "tertiary",
         "displayName": "Reviewer",
-        "canonical": "#B4A0FF",
+        "canonical": "#E79BC6",
         "tonalRamp": [
-          "#0D0422",
-          "#29194F",
-          "#49347F",
-          "#6A54AB",
-          "#8C78D3",
-          "#B19EF8",
-          "#D2C9FF",
-          "#EEECFE"
+          "#1A0110",
+          "#411130",
+          "#6B2A52",
+          "#904B74",
+          "#B66E98",
+          "#DE92BD",
+          "#FABBDE",
+          "#FFE7F3"
         ]
       },
       "role-tester": {
         "role": "tertiary",
         "displayName": "Tester",
-        "canonical": "#F9A8D4",
+        "canonical": "#C3CC7A",
         "tonalRamp": [
-          "#19030F",
-          "#3F142E",
-          "#692C50",
-          "#924A73",
-          "#B86D97",
-          "#DE93BC",
-          "#F2C0DA",
-          "#FFE7F3"
+          "#0B0C00",
+          "#272A00",
+          "#454A02",
+          "#666C15",
+          "#88903F",
+          "#ADB564",
+          "#D0D897",
+          "#EEF4C7"
+        ]
+      },
+      "role-designer": {
+        "role": "tertiary",
+        "displayName": "Designer",
+        "canonical": "#8FC4DB",
+        "tonalRamp": [
+          "#000D15",
+          "#012B3A",
+          "#164C60",
+          "#3B6E83",
+          "#5E91A7",
+          "#82B6CD",
+          "#AED8EB",
+          "#DBF3FF"
         ]
       }
     },
@@ -402,41 +477,37 @@
       },
       "title": {
         "displayName": "Title",
-        "purpose": "The heading of a page or a window."
+        "purpose": "A window, a Settings page."
       },
-      "subtitle": {
-        "displayName": "Subtitle",
-        "purpose": "The question on a decision card, and main figures in mono."
+      "question": {
+        "displayName": "Question",
+        "purpose": "What a card asks."
       },
       "prose": {
         "displayName": "Prose",
-        "purpose": "What a member writes to the owner."
-      },
-      "body": {
-        "displayName": "Body",
-        "purpose": "The default."
+        "purpose": "What a member or the owner wrote."
       },
       "control": {
         "displayName": "Control",
-        "purpose": "Buttons and fields."
+        "purpose": "Rows, buttons, fields, most of the page."
       },
       "meta": {
         "displayName": "Meta",
-        "purpose": "Summaries, times and status."
+        "purpose": "Times, help, who works on what."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Group names and the line above a decision."
+        "purpose": "The heading of a list in the sidebar or of a group."
       },
       "mono": {
         "displayName": "Mono",
-        "purpose": "Ids, paths, commands, addresses, amounts and key hints."
+        "purpose": "Ids, paths, commands, branches and key hints."
       }
     },
     "shadows": [
       {
         "name": "menu",
-        "value": "0 10px 28px rgba(0,0,0,.5)",
+        "value": "0 10px 28px rgba(0,0,0,.45)",
         "purpose": "the list under a picker."
       },
       {
@@ -446,43 +517,42 @@
       },
       {
         "name": "tooltip",
-        "value": "0 8px 24px rgba(0,0,0,.5)",
-        "purpose": "the figures over a chart."
+        "value": "0 8px 24px rgba(0,0,0,.45)",
+        "purpose": "the figures over a chart, and a hint."
       },
       {
         "name": "question",
-        "value": "0 16px 40px rgba(0,0,0,.55)",
+        "value": "0 16px 40px rgba(0,0,0,.45)",
         "purpose": "the question the Board asks before a move."
       },
       {
         "name": "side-panel",
-        "value": "-12px 0 32px rgba(0,0,0,.5)",
+        "value": "-12px 0 32px rgba(0,0,0,.45)",
         "purpose": "the task that opens over the Board."
-      },
-      {
-        "name": "board-card",
-        "value": "0 1px 2px rgba(0,0,0,.35)",
-        "purpose": "the one resting shadow, on cards that can be dragged."
       }
     ],
     "motion": [
       {
         "name": "live-pulse",
         "value": "pulse 1.6s ease-in-out infinite",
-        "purpose": "The live mark: a member is working."
+        "purpose": "The live mark: a member is working. It stops for reduced motion."
       },
       {
         "name": "hover-fade",
         "value": ".15s ease",
-        "purpose": "Background and border on hover."
+        "purpose": "Background and line under the pointer, and the knob of a switch."
       },
       {
         "name": "small-turn",
-        "value": ".12s",
-        "purpose": "The link dot that grows and the arrow that turns on Analytics."
+        "value": ".12s ease",
+        "purpose": "The arrow of a line that opens, and the link dot that grows."
       }
     ],
     "breakpoints": [
+      {
+        "name": "team-row",
+        "value": "1180px"
+      },
       {
         "name": "analytics",
         "value": "1100px"
@@ -490,10 +560,6 @@
       {
         "name": "stack",
         "value": "900px"
-      },
-      {
-        "name": "narrow",
-        "value": "760px"
       }
     ]
   },
@@ -501,34 +567,26 @@
     {
       "name": "Main button",
       "kind": "button",
-      "refersTo": "button-primary",
-      "description": "The action that finishes the job, such as Save or Launch.",
-      "html": "<button class=\"ds-btn-main\">New factory</button>",
-      "css": ".ds-btn-main { height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color .15s ease; } .ds-btn-main:hover, .ds-btn-main:active { background: #FFFFFF; } .ds-btn-main:focus-visible { outline: 2px solid #7DB7FF; outline-offset: 2px; } .ds-btn-main:disabled { opacity: .55; cursor: default; }"
+      "refersTo": "button-main",
+      "description": "The action that finishes the job, such as Save, Launch or Merge into main. One in a group at most.",
+      "html": "<button class=\"ds-btn-main\">Start it</button>",
+      "css": ".ds-btn-main { height: 36px; box-sizing: border-box; padding: 0 14px; border: 1px solid #ECEAF0; border-radius: 7px; background: #ECEAF0; color: #111014; font-family: Geist, system-ui, sans-serif; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; } .ds-btn-main:hover, .ds-btn-main:active { background: #FFFFFF; border-color: #FFFFFF; } .ds-btn-main:focus-visible { outline: 2px solid #B69CFF; outline-offset: 2px; } .ds-btn-main:disabled { opacity: .5; cursor: default; }"
     },
     {
       "name": "Plain button",
       "kind": "button",
       "refersTo": "button-plain",
       "description": "Every other action.",
-      "html": "<button class=\"ds-btn-plain\">Add a stage</button>",
-      "css": ".ds-btn-plain { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; color: #E6EBF4; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color .15s ease; } .ds-btn-plain:hover, .ds-btn-plain:active { background: #1B2435; } .ds-btn-plain:focus-visible { outline: 2px solid #7DB7FF; outline-offset: 2px; } .ds-btn-plain:disabled { opacity: .55; cursor: default; }"
+      "html": "<button class=\"ds-btn-plain\">Send back</button>",
+      "css": ".ds-btn-plain { height: 36px; box-sizing: border-box; padding: 0 14px; border: 1px solid rgba(255,255,255,.14); border-radius: 7px; background: transparent; color: #ECEAF0; font-family: Geist, system-ui, sans-serif; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; } .ds-btn-plain:hover, .ds-btn-plain:active { border-color: rgba(255,255,255,.26); } .ds-btn-plain:focus-visible { outline: 2px solid #B69CFF; outline-offset: 2px; } .ds-btn-plain:disabled { opacity: .5; cursor: default; }"
     },
     {
-      "name": "Yes",
+      "name": "Button that takes something away",
       "kind": "button",
-      "refersTo": "button-yes",
-      "description": "The Yes answer on a decision card.",
-      "html": "<button class=\"ds-btn-yes\">Yes</button>",
-      "css": ".ds-btn-yes { height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #4ADE80; color: #06240F; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color .15s ease; } .ds-btn-yes:hover, .ds-btn-yes:active { background: #6EE7A0; } .ds-btn-yes:focus-visible { outline: 2px solid #7DB7FF; outline-offset: 2px; } .ds-btn-yes:disabled { opacity: .55; cursor: default; }"
-    },
-    {
-      "name": "No",
-      "kind": "button",
-      "refersTo": "button-no",
-      "description": "The No answer, and destructive actions.",
-      "html": "<button class=\"ds-btn-no\">No</button>",
-      "css": ".ds-btn-no { height: 44px; padding: 0 20px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color .15s ease; } .ds-btn-no:hover, .ds-btn-no:active { background: rgba(248,113,113,.14); } .ds-btn-no:focus-visible { outline: 2px solid #7DB7FF; outline-offset: 2px; } .ds-btn-no:disabled { opacity: .55; cursor: default; }"
+      "refersTo": "button-bad",
+      "description": "Delete, remove, stop for good.",
+      "html": "<button class=\"ds-btn-bad\">Remove</button>",
+      "css": ".ds-btn-bad { height: 36px; box-sizing: border-box; padding: 0 14px; border: 1px solid rgba(240,138,138,.45); border-radius: 7px; background: transparent; color: #F08A8A; font-family: Geist, system-ui, sans-serif; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; } .ds-btn-bad:hover, .ds-btn-bad:active { background: rgba(240,138,138,.1); } .ds-btn-bad:focus-visible { outline: 2px solid #B69CFF; outline-offset: 2px; } .ds-btn-bad:disabled { opacity: .5; cursor: default; }"
     },
     {
       "name": "Field",
@@ -536,110 +594,128 @@
       "refersTo": "field",
       "description": "One line of text; mono for a path or a command.",
       "html": "<input class=\"ds-field\" aria-label=\"Check command\" value=\"go test ./...\">",
-      "css": ".ds-field { width: 320px; max-width: 100%; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; color: #E6EBF4; font-family: 'JetBrains Mono', monospace; font-size: 13px; } .ds-field:focus-visible { outline: 2px solid #7DB7FF; outline-offset: 2px; }"
+      "css": ".ds-field { width: 320px; max-width: 100%; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 7px; background: #111014; color: #ECEAF0; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 13px; } .ds-field:focus-visible { outline: 2px solid #B69CFF; outline-offset: 2px; }"
     },
     {
       "name": "Switch",
       "kind": "input",
       "refersTo": "switch-on",
       "description": "On and off in Settings.",
-      "html": "<button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\" aria-label=\"Auto mode\"><span class=\"ds-switch-knob\"></span></button>",
-      "css": ".ds-switch { display: flex; justify-content: flex-end; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: #4ADE80; cursor: pointer; box-sizing: border-box; } .ds-switch-knob { width: 20px; height: 20px; border-radius: 50%; background: #06240F; } .ds-switch[aria-checked=\"false\"] { justify-content: flex-start; background: #0B0F17; } .ds-switch[aria-checked=\"false\"] .ds-switch-knob { background: #9AA6BA; } .ds-switch:focus-visible { outline: 2px solid #7DB7FF; outline-offset: 2px; }"
+      "html": "<button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\" aria-label=\"Auto mode\"><i></i></button>",
+      "css": ".ds-switch { position: relative; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 10px; background: #2E2C36; cursor: pointer; transition: background-color .15s ease; } .ds-switch i { position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #9895A3; transition: left .15s ease; } .ds-switch[aria-checked=\"true\"] { background: #B69CFF; } .ds-switch[aria-checked=\"true\"] i { left: 19px; background: #111014; } .ds-switch:focus-visible { outline: 2px solid #B69CFF; outline-offset: 2px; }"
     },
     {
-      "name": "Status pill",
-      "kind": "chip",
-      "refersTo": "status-pill",
-      "description": "What a factory is doing, in words and a signal colour.",
-      "html": "<span class=\"ds-pill\"><span class=\"ds-pill-dot\"></span>Waiting on you</span>",
-      "css": ".ds-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 12px; font-weight: 500; color: #FBBF24; background: rgba(251,191,36,.12); } .ds-pill-dot { width: 7px; height: 7px; border-radius: 50%; background: #FBBF24; }"
+      "name": "Member ring",
+      "kind": "custom",
+      "description": "A member, in the colour of its role, with its first letter.",
+      "html": "<span class=\"ds-ring\" title=\"Builder\">B</span>",
+      "css": ".ds-ring { display: inline-grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; border: 1.5px solid #6CCFBF; border-radius: 50%; color: #6CCFBF; font-family: Geist, system-ui, sans-serif; font-size: 10px; font-weight: 600; }"
     },
     {
-      "name": "Settings list item",
+      "name": "Sidebar row",
       "kind": "nav",
-      "refersTo": "nav-item-current",
-      "description": "A page in the settings list; the pressed one is the current page.",
-      "html": "<div class=\"ds-nav\"><button class=\"ds-nav-item\" aria-pressed=\"true\">Spend</button><button class=\"ds-nav-item\" aria-pressed=\"false\">How work runs</button></div>",
-      "css": ".ds-nav { display: flex; flex-direction: column; gap: 4px; width: 204px; } .ds-nav-item { height: 36px; padding: 0 10px; text-align: left; border-radius: 8px; border: 1px solid transparent; background: #101622; color: #C3CCDA; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; } .ds-nav-item:hover, .ds-nav-item:active { background: #1B2435; } .ds-nav-item[aria-pressed=\"true\"] { border-color: #4A5870; background: #1B2435; color: #E6EBF4; } .ds-nav-item:focus-visible { outline: 2px solid #7DB7FF; outline-offset: 2px; }"
+      "refersTo": "sidebar-row-current",
+      "description": "A task in the sidebar: its id, its title on one line, and one short word at the end. The current row is Lit.",
+      "html": "<div class=\"ds-side\"><button class=\"ds-side-row\" aria-current=\"true\"><span class=\"ds-side-id\">T-8</span><span class=\"ds-side-title\">Open the note you read last</span><span class=\"ds-side-end\">merge</span></button><button class=\"ds-side-row\"><span class=\"ds-side-id\">T-4</span><span class=\"ds-side-title\">Write the help page about tags</span><span class=\"ds-side-end\">reply</span></button></div>",
+      "css": ".ds-side { width: 236px; padding: 10px; background: #0D0C10; } .ds-side-row { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #C2BFCA; font-family: Geist, system-ui, sans-serif; font-size: 13px; text-align: left; cursor: pointer; } .ds-side-row:hover { background: rgba(255,255,255,.05); } .ds-side-row[aria-current] { background: rgba(255,255,255,.07); color: #ECEAF0; } .ds-side-id { flex: none; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; color: #9895A3; } .ds-side-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ds-side-end { flex: none; font-size: 11px; color: #9895A3; } .ds-side-row:focus-visible { outline: 2px solid #B69CFF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Factory card",
+      "kind": "card",
+      "refersTo": "factory-card",
+      "description": "One factory on All factories. Its line is warm while something in it waits on the owner.",
+      "html": "<div class=\"ds-fcard\"><div class=\"ds-fcard-top\"><b>Notes app</b><span>Waiting on you</span></div><span class=\"ds-fcard-path\">~/code/notes</span><p>T-8 needs your answer: Merge into main?</p></div>",
+      "css": ".ds-fcard { width: 340px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 15px 16px 12px; border: 1px solid rgba(237,176,122,.42); border-radius: 10px; background: #17161B; color: #ECEAF0; font-family: Geist, system-ui, sans-serif; font-size: 13px; } .ds-fcard-top { display: flex; justify-content: space-between; } .ds-fcard-top b { font-size: 15px; font-weight: 600; } .ds-fcard-top span { font-size: 12px; color: #EDB07A; } .ds-fcard-path { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; color: #9895A3; } .ds-fcard p { margin: 4px 0 0; color: #C2BFCA; }"
     },
     {
       "name": "Settings row",
       "kind": "custom",
       "refersTo": "settings-group",
       "description": "Label and help at the left, the control at the right edge.",
-      "html": "<div class=\"ds-group\"><div class=\"ds-row\"><div class=\"ds-row-text\"><span class=\"ds-row-label\">Small route</span><span class=\"ds-row-help\">The Lead may send small work straight to the builder and the check.</span></div><button class=\"ds-row-switch\" role=\"switch\" aria-checked=\"true\" aria-label=\"Small route\"><span class=\"ds-row-knob\"></span></button></div></div>",
-      "css": ".ds-group { border: 1px solid #232C3D; border-radius: 10px; background: #101622; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #E6EBF4; font-size: 14px; line-height: 1.45; } .ds-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px 24px; padding: 12px 16px; } .ds-row-text { display: flex; flex-direction: column; gap: 2px; } .ds-row-label { font-weight: 500; } .ds-row-help { font-size: 13px; color: #9AA6BA; max-width: 64ch; } .ds-row-switch { display: flex; justify-content: flex-end; width: 44px; height: 26px; padding: 2px; border-radius: 999px; border: 1px solid #334056; background: #4ADE80; cursor: pointer; box-sizing: border-box; } .ds-row-knob { width: 20px; height: 20px; border-radius: 50%; background: #06240F; } .ds-row-switch[aria-checked=\"false\"] { justify-content: flex-start; background: #0B0F17; } .ds-row-switch[aria-checked=\"false\"] .ds-row-knob { background: #9AA6BA; } .ds-row-switch:focus-visible { outline: 2px solid #7DB7FF; outline-offset: 2px; }"
+      "html": "<div class=\"ds-group\"><div class=\"ds-row\"><div class=\"ds-row-text\"><span class=\"ds-row-label\">Small route</span><span class=\"ds-row-help\">The Lead may send small work straight to the builder and the check.</span></div><button class=\"ds-row-switch\" role=\"switch\" aria-checked=\"true\" aria-label=\"Small route\"><i></i></button></div></div>",
+      "css": ".ds-group { border: 1px solid rgba(255,255,255,.07); border-radius: 10px; background: #17161B; color: #ECEAF0; font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; } .ds-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px 24px; padding: 12px 16px; } .ds-row-text { display: flex; flex-direction: column; gap: 2px; } .ds-row-label { font-weight: 500; } .ds-row-help { font-size: 13px; color: #9895A3; max-width: 64ch; } .ds-row-switch { position: relative; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 10px; background: #2E2C36; cursor: pointer; transition: background-color .15s ease; } .ds-row-switch i { position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #9895A3; transition: left .15s ease; } .ds-row-switch[aria-checked=\"true\"] { background: #B69CFF; } .ds-row-switch[aria-checked=\"true\"] i { left: 19px; background: #111014; } .ds-row-switch:focus-visible { outline: 2px solid #B69CFF; outline-offset: 2px; }"
     },
     {
       "name": "Decision card",
       "kind": "card",
       "refersTo": "decision-card",
-      "description": "A question the team puts to the owner. Amber until it is answered.",
-      "html": "<div class=\"ds-decision\"><span class=\"ds-decision-head\">Waiting on you</span><h2 class=\"ds-decision-q\">Merge this branch?</h2></div>",
-      "css": ".ds-decision { display: flex; flex-direction: column; gap: 6px; padding: 20px; border-radius: 12px; border: 1px solid rgba(251,191,36,.45); background: #131A27; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #E6EBF4; } .ds-decision-head { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #FBBF24; } .ds-decision-q { margin: 0; font-size: 18px; font-weight: 600; }"
+      "description": "A question the team puts to the owner: the question, what speaks for it, then the answers. Its line is warm until it is answered.",
+      "html": "<div class=\"ds-ask\"><h2>Merge into main? <span>Met 2 of 2</span></h2><p>1 commit on rig-roll/T-8. The check passed.</p><div class=\"ds-ask-foot\"><button class=\"ds-ask-main\">Merge into main</button><button class=\"ds-ask-plain\">Send back</button><button class=\"ds-ask-plain ds-ask-last\">Do not merge</button></div></div>",
+      "css": ".ds-ask { width: 560px; max-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border: 1px solid rgba(237,176,122,.42); border-radius: 9px; background: #19171D; color: #ECEAF0; font-family: Geist, system-ui, sans-serif; } .ds-ask h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; } .ds-ask h2 span { font-weight: 400; color: #9895A3; } .ds-ask p { margin: 0; font-size: 13px; color: #C2BFCA; } .ds-ask-foot { display: flex; gap: 8px; } .ds-ask-last { margin-left: auto; } .ds-ask-main { height: 36px; box-sizing: border-box; padding: 0 14px; border: 1px solid #ECEAF0; border-radius: 7px; background: #ECEAF0; color: #111014; font-family: Geist, system-ui, sans-serif; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; } .ds-ask-main:hover, .ds-ask-main:active { background: #FFFFFF; border-color: #FFFFFF; } .ds-ask-main:focus-visible { outline: 2px solid #B69CFF; outline-offset: 2px; } .ds-ask-main:disabled { opacity: .5; cursor: default; } .ds-ask-plain { height: 36px; box-sizing: border-box; padding: 0 14px; border: 1px solid rgba(255,255,255,.14); border-radius: 7px; background: transparent; color: #ECEAF0; font-family: Geist, system-ui, sans-serif; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; } .ds-ask-plain:hover, .ds-ask-plain:active { border-color: rgba(255,255,255,.26); } .ds-ask-plain:focus-visible { outline: 2px solid #B69CFF; outline-offset: 2px; } .ds-ask-plain:disabled { opacity: .5; cursor: default; }"
     }
   ],
   "narrative": {
-    "northStar": "The Night Control Room",
-    "overview": "rig-roll is a quiet, dark room where only what needs you lights up. The page stays dark and even while the teams work. When a card waits on the owner, amber shows on the hub, on the factory's card and on the card itself.\n\nThe page is flat, compact and calm. Most text is 12 or 13px, so a factory's tasks, its conversation and a member's live session fit side by side. Depth comes from lighter surfaces and thin borders. Colour states a fact about the work.\n\nThe names in this file are for talking about the design. The page, `internal/web/page.html`, writes its colours, sizes and radii as literal values. Its only CSS variables are the `--z-` layers.",
+    "northStar": "Graphite",
+    "overview": "The look is called Graphite. It is a quiet, dark workspace. The tasks stand in a sidebar at the left, the thing you read is one column in the middle, and the team is at the right. The page is calm while the team works. Only what waits on you takes a warm colour.\n\nThree questions decide where a thing goes:\n\n1. What waits on me? It is the first group of the sidebar, in the header and in the tab's title.\n2. What is happening? The team column says who works on what, and Live shows the last steps.\n3. What was done? The open task tells its story from the request to the merge, on one line down the page.\n\nThe page is `internal/web/page.html`. Its colours are CSS variables with the names used here (`--bg`, `--ink`, `--you`). `tokens_test.go` fails when a colour stands anywhere else, and when an ink is hard to read on a surface.\n\n`docs/mockup/` has the mockups the owner approved: `task.html`, `chat.html`, `board.html` and `analytics.html`. Open one in a browser.",
     "keyCharacteristics": [
-      "Dark surfaces in small steps, separated by 1px borders.",
-      "A near-white main button.",
-      "Amber, green, red and blue, each with set meanings.",
-      "One colour for each role, the same wherever that role appears.",
-      "IBM Plex Sans for words, JetBrains Mono for ids, paths, commands and amounts.",
+      "Neutral graphite surfaces, close together, parted by thin lines.",
+      "One accent, a soft violet, for links, focus and what is chosen.",
+      "One warm colour, for what waits on you.",
+      "Members are rings with a letter. Tasks are small round signs.",
+      "Geist for words, Geist Mono for ids, paths, commands and figures.",
       "Almost no motion."
     ],
     "rules": [
       {
-        "name": "The Lit Signal Rule",
-        "body": "Amber means it waits on you or is held back. It also marks a warning, such as uncommitted changes in the checkout or a high token count on Analytics. Anything else is not amber.",
+        "name": "You means you",
+        "body": "The warm colour marks what waits on the owner or needs their look. It is never decoration.",
         "section": "colors"
       },
       {
-        "name": "The No Decoration Rule",
-        "body": "Colour is never decoration. Every coloured thing states a signal or a role, and the words beside it say the same.",
+        "name": "A colour never speaks alone",
+        "body": "The word beside it says the same.",
         "section": "colors"
       },
       {
-        "name": "The Mono Means Exact Rule",
-        "body": "Mono is for text the owner may copy or compare: an id, a path, a command, an amount. Sentences are in Plex.",
+        "name": "A colour is a token",
+        "body": "Only the roles, the links between factories and the charts keep theirs in the script, as data.",
+        "section": "colors"
+      },
+      {
+        "name": "The page is drawn at 125%",
+        "body": "Every size in this document is a measure before that: a 13px button is 16px on the screen. The owner reads the page from a distance. The scale is one value, `--scale` in `page.html`; a part of the window (`vh`, `vw`) is divided by it, a place the pointer gives goes through `pg()`, and a breakpoint is the width of the window. `scale_test.go` checks it.",
         "section": "typography"
       },
       {
-        "name": "The Floating Rule",
-        "body": "A thing gets a shadow when it covers other content. Cards, groups and panes that sit in the page have a border instead. The Board card is the exception.",
+        "name": "Mono means exact",
+        "body": "Mono is for what the owner may copy or compare. A sentence is in Geist.",
+        "section": "typography"
+      },
+      {
+        "name": "A shadow means it floats",
+        "body": "A shadow is only for what lies over other content. What sits in the page has a thin line instead.",
         "section": "elevation"
       },
       {
-        "name": "The Named Layer Rule",
+        "name": "A layer has a name",
         "body": "Every z-index is one of the `--z-` names in `page.html`, never a number. `layers_test.go` checks it.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do use Amber (#FBBF24) only for what waits on the owner, what is held back, and warnings.",
-      "Do give a role its own colour everywhere it appears: tab, name, square and tint.",
-      "Do put the state in words beside its colour.",
-      "Do use the main button (#E6EBF4 on #0B0F17) for the action that finishes the job, such as Save or Launch.",
-      "Do keep a control 36px high with 8px corners unless it sits in a dense row or answers a card.",
-      "Do use the green switch for on and off in Settings.",
-      "Do keep the 2px Blue (#7DB7FF) focus outline on every control.",
-      "Do use a `--z-` layer name for every z-index."
+      "Do use the warm colour only for what waits on the owner or needs their look.",
+      "Do give a member its role's colour everywhere it appears.",
+      "Do put the state in words beside its sign.",
+      "Do keep the open task and the chat in the centred column.",
+      "Do fold detail into a line that says what is in it, with a number.",
+      "Do use a token for every colour and a `--z-` name for every layer.",
+      "Do keep a function where the owner finds it when you change the look."
     ],
     "donts": [
-      "Don't use colour as decoration.",
-      "Don't add animations. The page has the live mark's pulse and small transitions of 0.15s or less: the hover fades, the link dot that grows and the arrow that turns on Analytics. For reduced motion the pulse, the button fades and the arrow stop. The Board card's fade and the link dot do not yet.",
-      "Don't add themes or preferences for the look.",
-      "Don't add nav bars.",
-      "Don't use a native select. One is left, on Board cards (\"Move to another lane\"), and it is to be replaced.",
-      "Don't put a shadow on something that does not float.",
+      "Don't put a message box on an open task (the owner took it out twice).",
+      "Don't let a key answer a card. Keys only move around the page.",
+      "Don't make Board cards draggable. *Move to* asks first.",
+      "Don't use colour or shadow as decoration, or a gradient.",
+      "Don't add animations. There is the pulse of a live mark, and changes of 0.15s or less. All stop for reduced motion.",
+      "Don't put a sign, a key or a fact in a frame when a word in Mute says it.",
+      "Don't add themes or settings for the look.",
+      "Don't spend design on phone widths. Your phone talks to the team through Telegram.",
       "Don't load a font, an icon or an image from another host."
     ]
   },
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "5a52419e59e3b3fdc83145f3e3c4da74f118de0d00b929af3f752c62d566c5b5"
+    "digest": "cdfcf51bb49e20f270593259a27005411ad1ff4d41e0a30df382276b50788166"
   }
 }

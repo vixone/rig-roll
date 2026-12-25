@@ -1,6 +1,9 @@
 package web
 
-import "testing"
+import (
+	"regexp"
+	"testing"
+)
 
 // S4: an amber age says its lane's limit in hours or days, not in minutes.
 func TestS4AnAmberAgeNamesItsLimit(t *testing.T) {
@@ -37,7 +40,7 @@ for (const x of [{ written: '2026-11-11T12:00:00Z', merges: 12 }, { written: '20
 
 // S4: the top bar's count shows the server's words and opens the board.
 func TestS4TheTopBarCountOpensTheBoard(t *testing.T) {
-	js := signJS + `
+	js := signJS + regexp.MustCompile(`(?m)^const SIGN = .*$`).FindString(pageScript(t)) + `
 let mode = ''; function setMode(m) { mode = m; }
 ` + fn(t, pageScript(t), "lateSign") + `
 const b = lateSign({ lateLine: '3 tasks waited on you over 7 days' });

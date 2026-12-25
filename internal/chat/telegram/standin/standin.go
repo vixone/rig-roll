@@ -60,6 +60,7 @@ type Server struct {
 	reader  int           // the number of the latest getUpdates
 	news    chan struct{} // closed when something changes
 	fail    map[string][]int
+	menu    []string // the commands of the bot's menu
 }
 
 // New makes an empty stand-in.
@@ -131,6 +132,13 @@ func (s *Server) Sent() []Sent {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]Sent{}, s.sent...)
+}
+
+// Commands are the names in the bot's menu.
+func (s *Server) Commands() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string{}, s.menu...)
 }
 
 // Fail makes the next call of method answer with this HTTP status; status 0
@@ -209,7 +217,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Text    string `json:"text"`
 		Message int64  `json:"message_id"`
 		Ack     string `json:"callback_query_id"`
-		Markup  struct {
+		Menu    []struct {
+			Command string `json:"command"`
+		} `json:"commands"`
+		Markup struct {
 			Rows [][]struct {
 				Text string `json:"text"`
 				Data string `json:"callback_data"`
@@ -260,6 +271,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		answer(w, 200, map[string]any{})
+	case method == "setMyCommands":
+		s.mu.Lock()
+		s.menu = nil
+		for _, c := range in.Menu {
+			s.menu = append(s.menu, c.Command)
+		}
+		s.mu.Unlock()
+		answer(w, 200, true)
 	case method == "answerCallbackQuery":
 		s.mu.Lock()
 		s.acks = append(s.acks, in.Text)

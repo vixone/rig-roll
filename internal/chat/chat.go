@@ -13,6 +13,7 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -47,6 +48,8 @@ type Service interface {
 	Ack(ctx context.Context, token, press, text string) error
 	// Longest is the most one message holds, in UTF-16 units.
 	Longest() int
+	// SetCommands sets the commands the bot's menu lists (tasks.go).
+	SetCommands(ctx context.Context, token string, commands []Command) error
 }
 
 // Message is one message the service received.
@@ -107,6 +110,15 @@ type Teams interface {
 	// tells the page that something did.
 	Subscribe() (chan struct{}, func())
 	Changed()
+	// AddTask puts a task with these words in line, once per ref, and
+	// gives its number (tasks.go).
+	AddTask(team, text, ref string) (string, error)
+	// Standing is how a team stands; false when it cannot be opened.
+	Standing(team string) (Standing, bool)
+	// News are the ends of tasks, and the waits of scheduled ones, not yet
+	// taken over with NewsSent, in every team.
+	News() []News
+	NewsSent(team, item, card string)
 }
 
 // Options make a Bridge.
@@ -146,6 +158,7 @@ type message struct {
 	Team string `json:"team"`
 	Text string `json:"text"`
 	Ref  string `json:"ref"`
+	Kind string `json:"kind,omitempty"` // "": words for the Lead; task, status
 }
 
 // state is chat.json.
@@ -171,6 +184,9 @@ type state struct {
 	Cards   []sentCard `json:"cards,omitempty"`
 	Press   *press     `json:"press,omitempty"`
 	NoCards bool       `json:"noCards,omitempty"` // the switch is off
+	// Reports says whose ends are sent: "" those of tasks from the phone,
+	// all or none (tasks.go).
+	Reports string `json:"reports,omitempty"`
 }
 
 // Status is what the page shows. It never holds the token.
@@ -190,7 +206,8 @@ type Status struct {
 	Spent   string `json:"spent,omitempty"`
 	Team    string `json:"team,omitempty"`
 	Teams   int    `json:"teams"`
-	Cards   bool   `json:"cards"` // cards are sent to the phone
+	Cards   bool   `json:"cards"`   // cards are sent to the phone
+	Reports string `json:"reports"` // phone, all or none
 	Problem string `json:"problem,omitempty"`
 }
 
@@ -212,6 +229,10 @@ type Bridge struct {
 	recv, send string
 	takenAt    time.Time
 	stopRecv   context.CancelFunc
+	// The answers to unpaired chats and when each was last given
+	// (unpaired.go).
+	answers  []unpairedAnswer
+	answered map[unpairedAnswer]time.Time
 
 	ctx              context.Context
 	stop             context.CancelFunc
@@ -298,7 +319,7 @@ func (b *Bridge) reset(to state) error {
 	defer b.mu.Unlock()
 	to.Awake = b.st.Awake
 	was := b.st
-	to.NoCards = was.NoCards
+	to.NoCards, to.Reports = was.NoCards, was.Reports
 	b.st = to
 	if err := b.save(); err != nil {
 		b.st = was
@@ -317,7 +338,7 @@ func (b *Bridge) reset(to state) error {
 
 // dropWork gives up what is under way for the old bot or phone. Call with
 // b.mu held.
-func (b *Bridge) dropWork() { b.gen++; b.send = "" }
+func (b *Bridge) dropWork() { b.gen++; b.send, b.answers = "", nil }
 
 // NewCode makes a one-time code to pair the phone with.
 func (b *Bridge) NewCode() error {
@@ -364,7 +385,7 @@ func (b *Bridge) Status() Status {
 	teams := b.opt.Teams.ChatTeams()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	s := Status{Service: b.opt.Service.Name(), Set: b.st.Token != "", Bot: b.st.Bot, Paired: b.st.Phone != nil, Teams: len(teams), Cards: !b.st.NoCards, Problem: b.recv}
+	s := Status{Service: b.opt.Service.Name(), Set: b.st.Token != "", Bot: b.st.Bot, Paired: b.st.Phone != nil, Teams: len(teams), Cards: !b.st.NoCards, Reports: cmp.Or(b.st.Reports, "phone"), Problem: b.recv}
 	if s.Problem == "" {
 		s.Problem = b.send
 	}
@@ -461,7 +482,7 @@ func (b *Bridge) problem(at *string, words string) {
 
 func (b *Bridge) receive() {
 	defer b.wg.Done()
-	fails := 0
+	fails, menu := 0, ""
 	for b.ctx.Err() == nil {
 		b.handOver()
 		b.mu.Lock()
@@ -478,6 +499,9 @@ func (b *Bridge) receive() {
 				return
 			}
 			continue
+		}
+		if menu != token {
+			menu = b.setMenu(ctx, token)
 		}
 		msgs, err := b.opt.Service.Receive(ctx, token, after)
 		changed := ctx.Err() != nil
@@ -535,18 +559,15 @@ func (b *Bridge) handOver() {
 	if p == nil || b.ctx.Err() != nil {
 		return
 	}
-	waits, err := b.opt.Teams.SayOutside(p.Team, p.Text, p.Ref)
+	said := b.deliver(p)
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.st.Pending != p {
 		return // unpaired meanwhile
 	}
 	b.st.Pending = nil
-	switch {
-	case err != nil:
-		b.st.Out = append(b.st.Out, "The team could not take your message, so send it again later. "+err.Error())
-	case waits:
-		b.st.Out = append(b.st.Out, "The Lead is busy. Your message is next in line.")
+	if said != "" {
+		b.st.Out = append(b.st.Out, split(said, b.opt.Service.Longest())...)
 	}
 	if err := b.save(); err != nil {
 		b.opt.Log("chat.json could not be saved: " + err.Error())
@@ -569,10 +590,11 @@ func (b *Bridge) take(token string, m Message) error {
 	was := b.st
 	b.st.Seq, b.st.SeqAt = m.Seq, b.opt.Now()
 	shown := false // the page shows what changed
+	reply := ""    // to a chat that is not paired
 	switch p := b.st.Phone; {
 	case !m.Private:
 	case p == nil:
-		shown = b.pair(m)
+		shown, reply = b.pair(m)
 	case m.Chat != p.Chat || m.From != p.User:
 	case m.Press != "":
 		b.pressed(m)
@@ -583,6 +605,9 @@ func (b *Bridge) take(token string, m Message) error {
 		b.st = was
 		return fmt.Errorf("%w: %v", errSave, err)
 	}
+	if reply != "" {
+		b.answerUnpaired(m.Chat, reply)
+	}
 	if shown {
 		b.opt.Teams.Changed()
 	}
@@ -592,24 +617,28 @@ func (b *Bridge) take(token string, m Message) error {
 
 var sixDigits = regexp.MustCompile(`^[0-9]{6}$`)
 
-// pair takes a code from a phone that is not paired. Anything else gets no
-// answer. Call with b.mu held.
-func (b *Bridge) pair(m Message) bool {
+// pair takes a code from a phone that is not paired. reply says what a
+// message that did not pair is answered (unpaired.go); a button press is not.
+// Call with b.mu held.
+func (b *Bridge) pair(m Message) (shown bool, reply string) {
+	if m.Press != "" {
+		return false, ""
+	}
 	text := strings.TrimSpace(m.Text)
 	if rest, ok := strings.CutPrefix(text, "/start "); ok {
 		text = strings.TrimSpace(rest)
 	} else if !sixDigits.MatchString(text) {
-		return false
+		return false, notPaired
 	}
 	c := b.st.Code
 	if c == nil || c.Wrong >= codeTries || !b.opt.Now().Before(c.Until) {
-		return false
+		return false, badCode
 	}
 	if text != c.Code {
 		wrong := *c
 		wrong.Wrong++
 		b.st.Code = &wrong
-		return true
+		return true, badCode
 	}
 	b.st.Phone, b.st.Code, b.st.Team = &phone{Chat: m.Chat, User: m.From, Name: m.Name}, nil, ""
 	teams := b.opt.Teams.ChatTeams()
@@ -621,7 +650,7 @@ func (b *Bridge) pair(m Message) bool {
 		said += teamList(teams, "")
 	}
 	b.st.Out = append(b.st.Out, said)
-	return true
+	return true, ""
 }
 
 // teamList names the teams and marks the chosen one.
@@ -656,11 +685,12 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 		return false
 	}
 	teams := b.opt.Teams.ChatTeams()
-	switch f := strings.Fields(text); strings.ToLower(f[0]) {
-	case "/start", "/help":
-		say("What you write here goes to your team's Lead, and its answer comes back. /team shows your teams and switches between them.")
-		return false
-	case "/team":
+	f, kind, command := strings.Fields(text), "", ""
+	if m := commandWord.FindStringSubmatch(f[0]); m != nil {
+		command = strings.ToLower(m[1])
+	}
+	switch command {
+	case "team":
 		if len(f) > 1 {
 			if n, err := strconv.Atoi(f[1]); err == nil && n >= 1 && n <= len(teams) {
 				b.st.Team = teams[n-1].ID
@@ -674,13 +704,32 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 		}
 		say(teamList(teams, b.st.Team))
 		return shown
+	case "status":
+		kind = command
+	case "task":
+		kind = command
+		if text = strings.TrimSpace(strings.TrimPrefix(text, f[0])); text == "" {
+			say("Write what the task is after the command, for example: /task Fix the typo on the start page.")
+			return false
+		}
+	case "":
+	case "start", "help":
+		say(commandList)
+		return false
+	default:
+		say("There is no command /" + command + ".\n\n" + commandList)
+		return false
 	}
 	t, ok := chosen(teams, b.st.Team)
+	bot, _, _ := strings.Cut(b.st.Token, ":")
+	ref := fmt.Sprintf("%s:%d:%d", bot, m.Chat, m.ID)
 	switch {
 	case ok:
 		b.st.Team = t.ID
-		bot, _, _ := strings.Cut(b.st.Token, ":")
-		b.st.Pending = &message{Team: t.ID, Text: text, Ref: fmt.Sprintf("%s:%d:%d", bot, m.Chat, m.ID)}
+		b.st.Pending = &message{Team: t.ID, Text: text, Ref: ref, Kind: kind}
+	case kind == "status":
+		// Every team has its line without one chosen.
+		b.st.Pending = &message{Ref: ref, Kind: kind}
 	case len(teams) == 0:
 		say("Your message was not sent. " + teamList(teams, ""))
 	case b.st.Team != "":
@@ -698,6 +747,7 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 // collect moves the Leads' answers into the pieces that wait to be sent.
 // An answer to another bot or phone than the present one is dropped.
 func (b *Bridge) collect() {
+	b.collectNews() // ends of tasks (tasks.go)
 	teams := b.opt.Teams.ChatTeams()
 	for _, t := range teams {
 		for _, r := range b.opt.Teams.OutsideReplies(t.ID) {
@@ -751,6 +801,9 @@ func (b *Bridge) deliverOut() {
 	for b.ctx.Err() == nil {
 		b.collect()
 		b.syncCards()
+		if !b.sendUnpaired() {
+			return
+		}
 		b.tx.Lock()
 		b.mu.Lock()
 		var send func(context.Context) (int64, error)

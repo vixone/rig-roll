@@ -20,7 +20,7 @@ function h(tag, props, ...kids) {
 const SET_FIELD = '', S = { phoneToken: 'SECRET' };
 ` + fn(t, src, "phoneAwake") + `
 function closePhone() {}
-` + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "viewPhone") + `
+` + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "phoneReports") + fn(t, src, "viewPhone") + `
 const view = (p) => { S.phone = p; return viewPhone(); };
 console.log(JSON.stringify({
   none: view({}),
@@ -57,16 +57,16 @@ console.log(JSON.stringify({
 	}
 }
 
-// TestThePhoneButtonSaysWhatIsLeft: grey with no bot, amber while the bot is
+// TestThePhoneButtonSaysWhatIsLeft: grey with no bot, warm while the bot is
 // not paired, green once it is, red on a problem.
 func TestThePhoneButtonSaysWhatIsLeft(t *testing.T) {
 	src := pageScript(t)
 	js := `
-function h(tag, props, ...kids) { return { props, kids }; }
+` + treeJS + `
 function openPhone() {}
 const S = {};
 ` + fn(t, src, "phoneButton") + `
-const show = (p) => { S.phone = p; const b = phoneButton(); return [b.kids[0].props.style.split('background: ')[1], b.kids[1], b.props.title].join(' | '); };
+const show = (p) => { S.phone = p; const b = phoneButton(); return [all(b, (n) => /background: /.test(n.props.style || ''))[0].props.style.split('background: ')[1], b.kids.map(text).join(': '), b.props.title].join(' | '); };
 console.log(JSON.stringify([show({}), show({ set: true }), show({ set: true, paired: true }),
   show({ set: true, problem: 'Telegram refused it.' }), show({ set: true, paired: true, problem: 'Telegram refused it.' })]));
 `
@@ -75,11 +75,11 @@ console.log(JSON.stringify([show({}), show({ set: true }), show({ set: true, pai
 		t.Fatal(err)
 	}
 	want := []string{
-		"#9AA6BA | Phone | Talk to a team's Lead from your phone",
-		"#FBBF24 | Phone: not paired yet | One step is left: pair it with your Telegram account",
-		"#4ADE80 | Phone | A phone is paired",
-		"#F87171 | Phone | Telegram refused it.",
-		"#F87171 | Phone | Telegram refused it.",
+		"var(--mute) | Phone: not set up | Talk to a team's Lead from your phone",
+		"var(--you) | Phone: not paired yet | One step is left: pair it with your Telegram account",
+		"var(--ok) | Phone: paired | A phone is paired",
+		"var(--bad) | Phone: problem | Telegram refused it.",
+		"var(--bad) | Phone: problem | Telegram refused it.",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

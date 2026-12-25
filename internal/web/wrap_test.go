@@ -1,6 +1,8 @@
 package web
 
 import (
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -9,7 +11,8 @@ import (
 // finds nodes by their text.
 const wrapJS = `
 const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false) });
-const icon = () => null, I = {};
+const icon = () => null, I = {}, glyph = () => null, ring = () => null;
+let seatRing = () => null;
 function find(n, pred, up) {
   if (!n || typeof n !== 'object') return null;
   if (pred(n)) return n;
@@ -26,24 +29,22 @@ const style = (n) => (n && n.attrs && n.attrs.style) || '';
 const long = 'Fix the flaky test ' + 'TestAMessageToARoleReachesTheCopyOnTheTask'.padEnd(80, 'X') + ' now';
 `
 
-// A task title with an 80-character word wraps in the task list, and the
-// list scrolls up and down only.
-func TestALongTaskTitleWrapsInTheList(t *testing.T) {
-	src := pageScript(t)
-	js := wrapJS + fn(t, src, "listPane") + fn(t, src, "lineTag") + `
-const item = { id: 'T-9', title: long, summary: 'short', state: 'open' };
-const S = { filter: 'all', fac: null };
-const shownItems = () => [item], listFilter = () => 'all', curOpenId = () => '', slOf = () => ['Open', '#fff', '#000'];
-const newConversation = () => {}, pickItem = () => {};
-const pane = listPane({ lead: true, displayName: 'Lead' }, { color: '#fff', list: 'Tasks' });
-const title = find(pane, hasText(long));
-const row = parentOf(pane, title), list = parentOf(pane, row);
-console.log(/overflow-wrap: anywhere/.test(style(title)));
-console.log(list.attrs.id, /overflow-x: hidden/.test(style(list)), /overflow-y: auto/.test(style(list)), /(^|; )overflow: auto/.test(style(list)));
+// A task title with an 80-character word stays on the list's one line, cut,
+// with the whole title as its hint; the list scrolls up and down only.
+func TestALongTaskTitleStaysInTheList(t *testing.T) {
+	js := openListJS(t) + `
+S.fac.items[1].title = long;
+const row = all(draw(), (n) => n.attrs['data-item'] === 'T-2')[0], title = find(row, hasText(long));
+console.log(/\bellip\b/.test(title.attrs.class), /min-width: 0/.test(style(title)), row.attrs.title.startsWith(long), by(draw(), 'task-list').attrs.class);
 `
-	got := node(t, js)
-	if got != "true\ntask-list true true false" {
+	if got := node(t, js); got != "true true true sb-list" {
 		t.Errorf("got %q", got)
+	}
+	src, _ := os.ReadFile("page.html")
+	for _, rule := range []string{`\.ellip\{white-space:nowrap;overflow:hidden;text-overflow:ellipsis\}`, `\.sb-list\{[^}]*overflow-x:hidden;overflow-y:auto`} {
+		if !regexp.MustCompile(rule).Match(src) {
+			t.Errorf("the page's styles lack %s", rule)
+		}
 	}
 }
 
@@ -52,13 +53,16 @@ console.log(list.attrs.id, /overflow-x: hidden/.test(style(list)), /overflow-y: 
 func TestALongTitleWrapsOnATeamCard(t *testing.T) {
 	src := pageScript(t)
 	js := wrapJS + fn(t, src, "factoryCard") + `
-const statusOf = () => ['Working', '#fff', '#000'], openFactory = () => {}, connector = () => null, linkMarks = () => null, memberLook = () => ({ color: '#fff', tint: '#000' });
+const statusOf = () => ['Working', '#fff', '#000'], openFactory = () => {}, connector = () => null, linkMarks = () => null, memberLook = () => ({ color: '#fff', tint: '#000' }), homePath = (p) => p;
 const card = factoryCard({ id: 'a', name: 'A', project: '/p', open: 1, done: 0, status: 'working', activity: 'Builder works on T-9 ' + long, members: [] }, 0, {});
 const act = find(card, hasText('Builder works on T-9 ' + long));
-console.log(/overflow-wrap: anywhere/.test(style(act)), /min-width: 0/.test(style(card)));
+console.log(/overflow-wrap: anywhere/.test(style(act)), card.attrs.class.split(' ')[0]);
 `
-	if got := node(t, js); got != "true true" {
+	if got := node(t, js); got != "true fcard" {
 		t.Errorf("got %q", got)
+	}
+	if page, _ := os.ReadFile("page.html"); !regexp.MustCompile(`\n\.fcard\{[^}]*min-width:0`).Match(page) {
+		t.Error("a team card can widen its column")
 	}
 }
 
@@ -67,8 +71,8 @@ console.log(/overflow-wrap: anywhere/.test(style(act)), /min-width: 0/.test(styl
 func TestALongTitleWrapsInTheStripAndTheHeader(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
-		"h('span', { class: 'wait-question', title: w.question, style: 'font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden' }, w.question)",
-		"h('h1', { id: 'item-title', style: 'margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere' }, it.title)",
+		"h('span', { class: 'wait-question', title: w.question, style: 'min-width: 0; font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden' }, w.question)",
+		"h('h1', { id: 'item-title', style: 'margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.28; overflow-wrap: anywhere; text-wrap: pretty' }, it.title)",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %s", want)

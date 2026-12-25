@@ -10,7 +10,7 @@ func planJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	code := treeJS
-	for _, name := range []string{"money", "scaleTime", "planKnown", "planAge", "planRow", "planPanel", "planWarn", "planPlace", "planBox", "planAsk", "planEscape"} {
+	for _, name := range []string{"money", "scaleTime", "planKnown", "planAge", "planRow", "planPanel", "planWarn", "pg", "planPlace", "planBox", "planAsk", "planEscape"} {
 		code += fn(t, src, name)
 	}
 	return code + `
@@ -153,7 +153,7 @@ func TestBothTopBarsHaveThePlanPanel(t *testing.T) {
 		t.Error("a redraw does not place the panel again")
 	}
 	all := string(page)
-	for _, w := range []string{".planwrap:hover>.planpop", ".planwrap:has(:focus-visible)>.planpop", "id: 'spend-open', 'aria-describedby': 'plan-panel'", "onclick: () => openSettings('spend')"} {
+	for _, w := range []string{".planwrap:hover>.planpop", ".planwrap:has(:focus-visible)>.planpop", "id: 'spend-open', type: 'button', 'aria-describedby': 'plan-panel'", "onclick: () => openSettings('spend')"} {
 		if !strings.Contains(all, w) {
 			t.Errorf("the page misses %q", w)
 		}
