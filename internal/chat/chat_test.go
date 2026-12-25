@@ -33,6 +33,7 @@ type hubStub struct {
 	onSay   func()
 	cardStub
 	taskStub
+	fileStub
 }
 
 func newStub(names ...string) *hubStub {
@@ -68,6 +69,7 @@ func (s *hubStub) SayOutside(team, text, ref string) (bool, error) {
 func (s *hubStub) OutsideReplies(team string) []chat.Reply {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.before("replies")
 	return slices.Clone(s.replies[team])
 }
 

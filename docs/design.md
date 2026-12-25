@@ -1777,7 +1777,8 @@ on the mission.
   about)` which makes a decision card ("Question from <member>") whose
   answer goes back to that member as a message and does not touch the run
   (a question asked inside a stage is different, see the next point),
-  `note_add`, `note_list`, `note_remove`, `send_file(path, caption)`,
+  `note_add`, `note_list`, `note_remove`, `send_file(path, caption, about)`
+  (the Lead's files also go to the paired phone, 8.11),
   `item_update(id, state, summary)`, and for the Lead only
   `task_create(text, title, about, lane, needs)`, which starts a new task, or
   keeps an undecided idea with `lane: backlog` (default waiting), or holds it in
@@ -2784,8 +2785,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
 The owner talks to a team's Lead from his phone. There is one bot and one
 paired phone for the whole rig-roll. Telegram is the only service; it sits
 behind `chat.Service` (`internal/chat`: check a token, receive after a
-place, send plain text with buttons, rewrite a sent message, end a press,
-the longest message), and the teams are behind
+place, send plain text with buttons, send a file, rewrite a sent message,
+end a press, the longest message and file), and the teams are behind
 `chat.Teams`. A second service is a second `Service`; `factory` and `hub`
 know neither.
 
@@ -2892,6 +2893,29 @@ again until it works).
   taken over, so a restart sends nothing twice. With no phone paired an end is
   dropped, so pairing one does not bring everything that ever ended.
 - Telegram can read what is sent: tasks, reports and results too.
+
+**Files (T-259).** A file the Lead of any team shows with `send_file` also
+goes to the paired phone; files of other members stay on the page. No switch,
+the cards' and reports' ones included, changes this.
+
+- **What arrives.** The file, under the team's name and the caption (or else
+  its name), cut to 1,024 units. A PNG, JPEG or WebP of at most 10 MB goes as
+  a photo, and as a document when Telegram refuses it; everything else goes as
+  a document of at most 50 MB. Telegram can read it. The tool's description
+  says so, and its answer says whether the file goes to the phone.
+- **Order.** It arrives before a card, an answer or a report the Lead wrote
+  after it: the bridge takes the waiting files over after each read of those
+  and before it lines them up.
+- **Once.** The team keeps the path until `chat.json` has it; the file is read
+  when it is sent, and must still be inside the project then. With no phone
+  paired nothing is kept. As for text, a crash between Telegram taking it and
+  rig-roll saving that can send it once more.
+- **What cannot go** (too big, empty, gone, refused) becomes one line in its
+  place with its name, the reason and that it is on the page. An upload may
+  take a minute and a second for each 100 KB. After three failed tries while
+  Telegram answers otherwise, the line goes instead; while Telegram cannot be
+  reached the file waits. Presses are answered during an upload, and
+  unpairing cuts it off. Closing rig-roll gives it 15 more seconds.
 
 **Cards on the phone (T-211).** Every card that waits on the owner, in any
 team on this rig-roll, is sent to the paired phone, without the page open.

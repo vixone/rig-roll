@@ -346,8 +346,10 @@ type FileRef struct {
 }
 
 // SendFile shows the owner a file a member made or found. The path must be
-// inside the project or the factory's own folder.
-func (f *Factory) SendFile(member, path, caption string) (string, error) {
+// inside the project or the factory's own folder. about is the task or item it
+// stands on, "" for the current one; phoneLimit is the largest file the
+// paired phone takes, 0 with none.
+func (f *Factory) SendFile(member, path, caption, about string, phoneLimit int) (string, error) {
 	m := f.Member(member)
 	if m == nil {
 		return "", fmt.Errorf("There is no member %q.", member)
@@ -367,18 +369,38 @@ func (f *Factory) SendFile(member, path, caption string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, err := os.Stat(abs); err != nil {
+	info, err := os.Stat(abs)
+	if err != nil {
 		return "", fmt.Errorf("There is no file %s.", abs)
 	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a file, so it cannot be shown.", abs)
+	}
+	caption, about = strings.TrimSpace(caption), strings.TrimSpace(about)
 	f.mu.Lock()
-	if conv := f.currentConversation(m, ""); conv != nil {
-		conv.Blocks = append(conv.Blocks, Block{Who: member, To: "you", Text: strings.TrimSpace(caption), Files: []string{abs}, At: now()})
+	var conv *Item
+	if about == "" {
+		conv = f.currentConversation(m, "")
+	} else if err := f.closedTo(about); err != nil {
+		f.mu.Unlock()
+		return "", err
+	} else if conv = f.conversationOf(about); conv == nil {
+		// Not the task worked on last: the owner would look in the wrong place.
+		err := f.noItem("item", about)
+		f.mu.Unlock()
+		return "", err
+	}
+	where := "in your live session (it stands on no task)"
+	if conv != nil {
+		where = "on " + conv.ID
+		conv.Blocks = append(conv.Blocks, Block{Who: member, To: "you", Text: caption, Files: []string{abs}, At: now()})
 		f.saveItem(conv)
 	}
+	phone := f.forPhone(member, abs, caption, info.Size(), phoneLimit)
 	f.mu.Unlock()
-	f.emit(Event{Kind: "file", Member: member, Copy: m.Copy, Text: strings.TrimSpace(caption), Raw: abs})
+	f.emit(Event{Kind: "file", Member: member, Copy: m.Copy, Text: caption, Raw: abs})
 	f.changed()
-	return "The owner can see " + abs + " now.", nil
+	return "The owner can see " + abs + " on the page, " + where + ". " + phone, nil
 }
 
 // Inside makes a path absolute, resolves its links, and checks that it is
