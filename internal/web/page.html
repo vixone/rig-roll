@@ -2569,7 +2569,7 @@ function canRenameTask(it) {
 // use. A running task has none; its line says what it does.
 function lineTag(it) {
   if (it.queue > 0) return it.queue === 1 ? 'Next in line' : 'In line ' + it.queue;
-  return it.place && it.phase && it.phase !== 'backlog' && it.phase !== 'running' && it.phase !== 'not-started' ? it.place : '';
+  return it.place && it.phase && !['backlog', 'running', 'not-started', 'handed'].includes(it.phase) ? it.place : '';
 }
 function viewFactory() {
   const f = S.fac;
