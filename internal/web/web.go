@@ -22,6 +22,7 @@ import (
 	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/platform"
+	"rigroll/internal/sshlink"
 	"rigroll/internal/update"
 )
 
@@ -79,9 +80,12 @@ type Server struct {
 	// it counts as unreachable, and RemoteRetry how soon it is tried again
 	// (remote.go); zero means 45 and 5 seconds.
 	RemoteSilence, RemoteRetry time.Duration
-	remotes                    remotes
-	epoch                      string
-	mux                        *http.ServeMux
+	// SSH opens the connections to servers saved with their SSH details; the
+	// zero value is the computer's own ssh.
+	SSH     sshlink.Client
+	remotes remotes
+	epoch   string
+	mux     *http.ServeMux
 
 	rmu     sync.Mutex
 	pending *pendingRebuild
@@ -184,6 +188,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.uploaded)
 	m.HandleFunc("POST /api/f/{id}/reveal", s.reveal)
 	m.HandleFunc("POST /api/servers", s.addServer)
+	m.HandleFunc("GET /api/servers/ssh", s.sshHosts)
+	m.HandleFunc("POST /api/servers/test", s.testServer)
+	m.HandleFunc("PATCH /api/servers/{server}", s.changeServer)
 	m.HandleFunc("DELETE /api/servers/{server}", s.removeServer)
 	m.HandleFunc("/api/s/{server}/{path...}", s.relay)
 	s.chatRoutes(m)

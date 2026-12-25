@@ -1312,11 +1312,31 @@ under an open task.
   body and a content type that cannot run pass (JSON, an event stream, PNG,
   JPEG, GIF, WebP), under `default-src 'none'; sandbox`; redirects are not
   followed.
-- A server's address is `https`, or `http` on a loopback name (an SSH tunnel).
-  Its key is in `servers.json` in rig-roll's home, mode 0600, goes to that
-  address alone and is in no answer and no log. The call carries the server's
-  own address as `Host` and `Origin`: behind a tunnel on another port,
+- A server is reached at an address, `https` or `http` on a loopback name (a
+  tunnel opened by hand), or over SSH (T-225). Its key is in `servers.json` in
+  rig-roll's home, mode 0600, goes to that address alone and is in no answer and
+  no log. The call carries the server's own address as `Host` and `Origin`: behind a tunnel on another port,
   rig-roll learns it from the server's `403` "This server only answers at …".
+- **Saved SSH** (`internal/sshlink`). `servers.json` keeps the host, user, ports,
+  the path of the key file and the accepted fingerprint's `known_hosts` line;
+  never a key or a passphrase. For each server rig-roll runs the computer's own
+  `ssh`, which forwards a free port of `127.0.0.1` to the server's rig-roll and
+  runs `cat` there, so it ends when rig-roll dies. It is opened at start and
+  anew after every drop, and ends on stop and forget. Like a tunnel opened by
+  hand, the local port is open to this computer's processes.
+- ssh is run so that it never asks (`BatchMode`, no askpass, no terminal), with
+  no other forwarding, no remote or local command, no shared connection and no
+  fork into the background. The fields go as separate arguments after their
+  flags, the host after `--`; host and user are letters, digits, `.`, `-` and
+  `_` (the host may be an IPv6 address), a key file an existing file whose path
+  has no `%` or `$`.
+- The fingerprint is checked with `StrictHostKeyChecking=yes` against the
+  owner's `known_hosts` files and the line rig-roll keeps. For a server neither
+  knows, rig-roll asks for it without signing in, shows it, and keeps the line
+  only after the owner's yes to that same fingerprint. Another one later is
+  refused; rig-roll never takes a new one by itself.
+- In Docker the container has no SSH config or keys, so saved SSH is not
+  offered; only an `https` address reaches a server.
 
 ### 6.2 Routes
 
@@ -1362,16 +1382,20 @@ id is `server~id` (a slug holds no `~`):
 
 | Method and path | Purpose |
 |---|---|
-| `POST /api/servers` | `{name, url, key}`: connect a server, after one check that it answers and takes the key |
+| `GET /api/servers/ssh` | `{hosts, unavailable}`: the hosts of the owner's SSH config, or why SSH cannot be used here |
+| `POST /api/servers/test` | `{ssh: {host, user, port, keyFile, serverPort} or url, key, accept, id}`: try a connection and save nothing; `id` alone tries a saved one. Answers `{ok}`, `{fingerprint}` to ask about, or the part that failed |
+| `POST /api/servers` | `{name, ssh or url, key, accept}`: connect a server, after one check that it answers and takes the key |
+| `PATCH /api/servers/{server}` | The same fields: change it. The id and the place in the list stay; a change of the connection is saved only when it works, a rename needs no check |
 | `DELETE /api/servers/{server}` | Forget it here; nothing on the server changes |
 | `/api/s/{server}/...` | Passed on to the server's `/api/...`: only `f/{id}...`, `models` and `offered/...`, with the body, query, `Content-Type`, `Last-Event-ID` and the key |
 
 `GET /api/hub` lists them apart from the local `factories`, as `servers`:
-`{id, name, address, state, since, error, note, factories, waiting, links}`,
+`{id, name, address, ssh, hasKey, state, since, error, note, factories, waiting, links}`,
 with what each server last said. rig-roll holds each server's `/api/events`
 and reads its `/api/hub` at each change; 45 s of silence means unreachable.
-It tries again every 5 s, or every 60 s when the key is refused. `note` names
-the side to update when the two builds differ. While a server is away, calls
+It tries again every 5 s, or every 60 s when the key, the sign-in or the
+fingerprint is refused. A server saved with SSH gets a new ssh at each try.
+`note` names the side to update when the two builds differ. While a server is away, calls
 to it fail at once with `unreachable: true`, and a team's event stream is held
 open until the server is back, then ended so the browser reads the team anew.
 
