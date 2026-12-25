@@ -2703,6 +2703,16 @@ template with highest N (N = 1: lowest 1 too).
 **Solo template and Results (`.53` point 5).**
 - Template *Solo*: one member, Solo, a foreman with all tools and web
   search, and one stage. It goes through the same check and merge card.
+- **An agent alone (T-283).** A team with one seat (its Lead; not a Report
+  team) gets no tool, skill or prompt text about others: no
+  `message_member`, `item_update`, `card_answer`, `scale_role`,
+  `seat_remove`, `team_seat`, `team_settings`, `team_links`, `team_notes`,
+  `team_read`, `skill_propose`, `extra_install` or skill `task-writing`, and
+  no word of a Reviewer, other members or copies. It keeps `team_task` and
+  `team_card`, which rig-roll's own turns ask for. The owner does the rest
+  on the page. The rule follows the number of seats, not the template: a
+  second seat brings all of it back at the Lead's next session, and it goes
+  again with the last other seat.
 - When a task ends, rig-roll keeps a record of it:
   - wall time from start to end;
   - cost (spend reported while it was the running task);

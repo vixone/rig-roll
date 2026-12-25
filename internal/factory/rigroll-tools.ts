@@ -63,8 +63,11 @@ export default function (pi: any) {
 	// Lead alone. The hub refuses it to every other member anyway, and a
 	// tool's definition is sent with every request of a member that has it,
 	// used or not.
+	// An agent alone in its team goes without the tools about others (alone.go).
+	const skip = (process.env.RIGROLL_SKIP || "").split(",");
 	const registerTool = (tool: any) => {
 		if (!LEAD && String(tool.description).startsWith("Lead only.")) return;
+		if (skip.includes(tool.name)) return;
 		pi.registerTool(tool);
 	};
 	// A restart of rig-roll cuts no running command (restarthold.go): while

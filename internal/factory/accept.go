@@ -189,7 +189,7 @@ func (f *Factory) acceptPrompt(it *Item) string {
 	b.WriteString("\nAfter the report, end with one line for each criterion, by its number, in one of these forms, and then one VERDICT line:\n\n1: met – <why>\n2: not met – <why>\n3: could not verify – <why>\nVERDICT: accept\n\n")
 	stages := f.backStages(it)
 	if len(stages) == 0 {
-		why := "no other member worked on it"
+		why := f.noOneElse()
 		if it.Run.SentBack >= SendBackLimit {
 			why = "it was sent back " + times(it.Run.SentBack) + " already"
 		}
@@ -247,7 +247,7 @@ func (f *Factory) accept(it *Item, reply string) bool {
 		case r.SentBack >= SendBackLimit:
 			no = "it was sent back " + times(r.SentBack) + " already"
 		case len(f.backStages(it)) == 0:
-			no = "no other member worked on it"
+			no = f.noOneElse()
 		}
 		r.Criteria = marks
 		r.Refused = fmt.Sprintf("Warning: the Lead wanted to send this back to %s because criterion %d was not met. rig-roll did not: %s.", back, n, no)

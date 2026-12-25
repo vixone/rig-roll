@@ -335,7 +335,7 @@ func TestSoloIsNotOfferedASendBack(t *testing.T) {
 		t.Fatalf("card %q", got)
 	}
 	prompts, _ := leadPrompts(t, log)
-	if countIn(prompts, "This task cannot be sent back: no other member worked on it.") != 1 || countIn(prompts, "VERDICT: back") != 0 {
+	if countIn(prompts, "This task cannot be sent back: you did all of it yourself.") != 1 || countIn(prompts, "VERDICT: back") != 0 {
 		t.Fatal("Solo was offered a send-back")
 	}
 }

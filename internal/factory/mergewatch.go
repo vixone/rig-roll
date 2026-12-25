@@ -216,6 +216,6 @@ func (f *Factory) stuckText(it *Item, card *Decision, why string, t time.Time) s
 			b.WriteString("rig-roll has not tried anything yet.\n")
 		}
 	}
-	b.WriteString("Look at the check result and the card, then run the check again (team_task recheck), answer the card (card_answer) or send the task back, and tell the owner in one line.")
+	b.WriteString("Look at the check result and the card, then run the check again (team_task recheck), answer the card (" + f.cardTool() + ") or send the task back, and tell the owner in one line.")
 	return b.String()
 }

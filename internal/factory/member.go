@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -266,6 +267,7 @@ func (m *Member) start() error {
 	ms := *m.state()
 	ms.Model = f.seatModelLocked(m)
 	toolsOff, skillArgs := f.toolsOff(m.Name), f.skillArgs(m.Name, dir)
+	alone := f.alone()
 	sess := m.sess()
 	sessionID := sess.ID
 	var scratch string
@@ -344,6 +346,9 @@ func (m *Member) start() error {
 				allow = append(allow, t)
 			}
 		}
+		if alone {
+			allow = slices.DeleteFunc(slices.Clone(allow), func(t string) bool { return slices.Contains(aloneDrops, t) })
+		}
 		args = append(args, "--tools", strings.Join(allow, ","))
 	}
 	if len(tools) > 0 {
@@ -365,6 +370,10 @@ func (m *Member) start() error {
 		args = append(args, f.opt.ExtraArgs(m.Copy)...)
 	}
 	env := f.memberEnv(m)
+	if alone {
+		// The extension registers none of these.
+		env = append(env, "RIGROLL_SKIP="+strings.Join(aloneDrops, ","))
+	}
 	raw, err := openDayFile(agents, m.Copy, ".jsonl")
 	if err != nil {
 		return err
