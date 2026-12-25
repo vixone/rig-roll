@@ -561,6 +561,9 @@ func (s *Server) addServer(w http.ResponseWriter, r *http.Request) {
 
 // removeServer forgets a server here; nothing on the server changes.
 func (s *Server) removeServer(w http.ResponseWriter, r *http.Request) {
+	if s.Hub != nil && s.findServer(r.PathValue("server")) != nil {
+		s.Hub.LeaveServer(r.PathValue("server")) // while it can still be called
+	}
 	s.remotes.mu.Lock()
 	var gone *remote
 	var rest []*remote

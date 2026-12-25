@@ -88,6 +88,11 @@ func TestWorkPassesFromAServerOverItsConnection(t *testing.T) {
 	if ls := hubLinks(t, laptop); len(ls) != 0 {
 		t.Fatalf("links after disconnecting = %v", ls)
 	}
+	// The server heard of it while it still could: it keeps work for nobody.
+	b, err := os.ReadFile(filepath.Join(there.Dir(), "passed", "feed.json"))
+	if err != nil || !strings.Contains(strings.ReplaceAll(string(b), " ", ""), `"subs":{}`) {
+		t.Fatalf("the server's feed: %s %v", b, err)
+	}
 }
 
 // The page: a server's team is named with its server, and a line between two
@@ -107,6 +112,22 @@ console.log(JSON.stringify([factoryName('a'), factoryName('lab~a'), refused, !!S
 `
 	want := `["A","A on Lab",true,true,["A link needs one team on this computer: two teams on servers cannot be linked here."]]`
 	if got := node(t, js); got != want {
+		t.Fatalf("got %s\nwant %s", got, want)
+	}
+}
+
+// A link with a team that is not listed now, its server being away, stays on
+// the card of the team here, named by server and team.
+func TestThePageKeepsALinkToAServerThatIsAway(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "serverOf") + fn(t, src, "factoryName") + fn(t, src, "liveLinks") + `
+const homeAll = () => [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+const S = { hub: { servers: [{ id: 'lab', name: 'Lab' }], links: [
+  { id: 'l1', from: 'a', to: 'lab~scout' }, { id: 'l2', from: 'lab~scout', to: 'b' },
+  { id: 'l3', from: 'a', to: 'gone' }, { id: 'lab~l4', from: 'lab~x', to: 'lab~y' }] } };
+console.log(JSON.stringify([liveLinks().map((l) => l.id), factoryName('lab~scout')]));
+`
+	if got, want := node(t, js), `[["l1","l2"],"scout on Lab"]`; got != want {
 		t.Fatalf("got %s\nwant %s", got, want)
 	}
 }

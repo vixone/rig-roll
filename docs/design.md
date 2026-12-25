@@ -1867,7 +1867,8 @@ starts to the card where he ends.
   two teams on servers cannot be linked here." The link is kept here alone,
   and the server knows nothing of it, so nothing a server says can make one.
   Making one needs the server to answer. A server's own links show in the
-  popover, read-only.
+  popover, read-only. A link stays on the local team's card and in its
+  popover while the server is away, so it can be seen and removed.
   - **Who calls.** Only this rig-roll opens connections, over the one way it
     calls a server. A team that a link reads keeps a feed of its finished
     tasks, with copies of their files, in `.rig-roll/passed/out`
@@ -1878,8 +1879,12 @@ starts to the card where he ends.
     (`internal/hub/farlinks.go`). Each piece has a key that the receiving
     team takes once, so work that ends while the other side is off, asleep
     or away waits where it ended and arrives once, in order. It is tried at
-    each change of a server, and every 10 seconds.
-  - **Files.** The files the report names inside the sending project travel:
+    each change of a server, and every 10 seconds. A feed that no link with
+    another computer reads any more is left, so that it keeps nothing: after
+    a removal, and before a disconnect drops the connection. A server that is
+    away then is told when it, or one of its name, is connected again.
+  - **Files.** The files the report names inside the sending project travel
+    (a name with spaces only in backticks or as a link):
     at most 20, 5 MB each and 10 MB together, no hidden files or folders, and
     nothing outside the project. They are copied to
     `.rig-roll/passed/in/<key>/` of the receiving project; each file left out
@@ -1888,7 +1893,9 @@ starts to the card where he ends.
     computer.
   - **Ask me first** for work from a server is a card here, in the receiving
     team, on an item of its own, and only the owner answers it. For work from
-    a team here it stays in the sending task.
+    a team here it stays in the sending task. The item holds the report as it
+    will be sent and the files with it and left out, and afterwards what
+    became of the work, a refusal too.
   - **What a server sends** is checked and capped: the task's id, title,
     report, chain and files. File names are flattened. It cannot choose the
     team or the lane, which are the link's.

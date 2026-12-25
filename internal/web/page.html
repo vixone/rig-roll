@@ -1735,12 +1735,22 @@ function viewHome() {
                 h('div', { style: 'display: flex; flex-wrap: wrap; gap: 5px' }, t.roles.map((r, i) => { const l = look(r, '', i); return h('span', { class: 'mono', style: 'font-size: 11px; padding: 2px 7px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, r); }))),
               h('button', { class: 'hv', onclick: () => openNewFactory(t.id), 'aria-label': 'Use ' + t.name, style: 'flex: 0 0 auto; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500' }, 'Use'))))))));
 }
-// Links whose two factories are both on the page.
+// Links whose factories are on the page, and links made here with a server's
+// team that is not listed now (its server is away, or the team is gone), so
+// that they can still be seen and removed.
 function liveLinks() {
   const ids = new Set(homeAll().map((f) => f.id));
-  return ((S.hub && S.hub.links) || []).filter((l) => ids.has(l.from) && ids.has(l.to));
+  return ((S.hub && S.hub.links) || []).filter((l) => {
+    const here = (id) => ids.has(id) || (!serverOf(l.id) && serverOf(id) !== '');
+    return here(l.from) && here(l.to) && (ids.has(l.from) || ids.has(l.to));
+  });
 }
-function factoryName(id) { const f = homeAll().find((x) => x.id === id); return f ? f.name + (f.server ? ' on ' + f.server.name : '') : id; }
+function factoryName(id) {
+  const f = homeAll().find((x) => x.id === id);
+  if (f) return f.name + (f.server ? ' on ' + f.server.name : '');
+  const on = serverOf(id), s = on && ((S.hub && S.hub.servers) || []).find((x) => x.id === on);
+  return s ? id.slice(on.length + 1) + ' on ' + s.name : id;
+}
 function linkMarks(f) {
   const ls = liveLinks();
   const mark = (l, other, words, path) => ({ text: factoryName(other), title: words + factoryName(other) + (l.trouble ? '. ' + l.trouble : ''), path, colour: l.trouble ? '#FCD34D' : '#7DB7FF' });

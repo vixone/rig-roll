@@ -110,6 +110,7 @@ type farItem struct {
 type far struct {
 	mu      sync.Mutex // guards st and the files; never held over a call
 	round   sync.Mutex // one round at a time
+	join    sync.Mutex // a leave never crosses a new link's join
 	st      farState
 	trouble map[string]string // by link, guarded by Hub.mu
 	caller  FarCaller         // set once, by SetFar
@@ -259,7 +260,7 @@ func (h *Hub) running(id string) (*factory.Factory, string) {
 }
 
 // farOp is FarServe for a team here or on a server. An error means: not now.
-func (h *Hub) farOp(ref, op string, req FarRequest) (FarAnswer, error) {
+func (h *Hub) farOp(ctx context.Context, ref, op string, req FarRequest) (FarAnswer, error) {
 	server, team, far := strings.Cut(ref, "~")
 	if !far {
 		a, _, err := h.FarServe(ref, op, req)
@@ -267,14 +268,14 @@ func (h *Hub) farOp(ref, op string, req FarRequest) (FarAnswer, error) {
 	}
 	var a FarAnswer
 	if h.far.caller == nil || h.far.caller.ServerName(server) == "" {
-		return a, errors.New("That server is not connected.")
+		return a, errNotConnected
 	}
 	name := h.far.caller.ServerName(server)
 	body, err := json.Marshal(req)
 	if err != nil {
 		return a, err
 	}
-	status, resp, err := h.far.caller.Call(h.ctx, server, "/api/far/"+team+"/"+op, body)
+	status, resp, err := h.far.caller.Call(ctx, server, "/api/far/"+team+"/"+op, body)
 	if err != nil {
 		return a, &farAway{name}
 	}
@@ -291,6 +292,8 @@ func (h *Hub) farOp(ref, op string, req FarRequest) (FarAnswer, error) {
 	}
 	return a, &farAway{name}
 }
+
+var errNotConnected = errors.New("That server is not connected.")
 
 // farAway is a server that cannot be reached now: its card says so already.
 type farAway struct{ name string }
@@ -369,6 +372,8 @@ func (h *Hub) addFarLink(l Link) (Link, error) {
 	h.far.mu.Lock()
 	me := h.far.st.Hub
 	h.far.mu.Unlock()
+	h.far.join.Lock()
+	defer h.far.join.Unlock()
 	joined := map[string]FarAnswer{}
 	for _, ref := range []string{l.From, l.To} {
 		h.mu.Lock()
@@ -377,7 +382,7 @@ func (h *Hub) addFarLink(l Link) (Link, error) {
 		if !known {
 			return Link{}, errors.New("Pick two factories that exist.")
 		}
-		a, err := h.farOp(ref, "next", FarRequest{Sub: me, Join: true})
+		a, err := h.farOp(h.ctx, ref, "next", FarRequest{Sub: me, Join: true})
 		if err != nil {
 			return Link{}, err
 		}
@@ -405,6 +410,47 @@ func (h *Hub) addFarLink(l Link) (Link, error) {
 	h.notify()
 	h.FarKick()
 	return l, nil
+}
+
+// LeaveServer stops reading a server's teams while it can still be reached,
+// before it is disconnected. What it does not hear now it is told once a
+// server of that name is connected again.
+func (h *Hub) LeaveServer(server string) {
+	ctx, cancel := context.WithTimeout(h.ctx, 5*time.Second)
+	defer cancel()
+	h.far.join.Lock()
+	defer h.far.join.Unlock()
+	h.far.mu.Lock()
+	var refs []string
+	for ref := range h.far.st.Ends {
+		if strings.HasPrefix(ref, server+"~") {
+			refs = append(refs, ref)
+		}
+	}
+	h.far.mu.Unlock()
+	for _, ref := range refs {
+		h.leave(ctx, ref)
+	}
+}
+
+// leave stops reading a team's finished work. Its place is kept until its
+// computer has heard it, or else it would keep every report for good. Call
+// with far.join held.
+func (h *Hub) leave(ctx context.Context, ref string) {
+	h.far.mu.Lock()
+	me := h.far.st.Hub
+	h.far.mu.Unlock()
+	_, err := h.farOp(ctx, ref, "next", FarRequest{Sub: me, Leave: true})
+	var away *farAway
+	if errors.As(err, &away) || errors.Is(err, errNotConnected) {
+		return // tried again each round
+	}
+	h.far.mu.Lock()
+	defer h.far.mu.Unlock()
+	delete(h.far.st.Ends, ref)
+	if err := h.saveFar(); err != nil {
+		h.logFar(err)
+	}
 }
 
 // DropServer removes the links with a disconnected server's teams, and what
@@ -438,16 +484,14 @@ func (h *Hub) DropServer(server, name string) error {
 		switch {
 		case ok && on(it.From):
 			h.dropItem(key)
+			if it.Op == "work" {
+				h.noteCard(key, it, "Not sent to "+it.ToName+": "+name+" was disconnected.")
+			}
 		case ok && on(it.To):
 			h.dropItem(key)
 			if it.Op == "work" {
 				h.noteLocked(key, it, "Not sent to "+it.ToName+": "+name+" was disconnected.")
 			}
-		}
-	}
-	for ref := range h.far.st.Ends {
-		if on(ref) {
-			delete(h.far.st.Ends, ref)
 		}
 	}
 	for k, s := range h.far.st.Sent {
@@ -493,8 +537,18 @@ func farKey(parts ...string) string {
 	return hex.EncodeToString(sum[:16])
 }
 
+// noteCard says on the laptop's card what became of work from a server.
+func (h *Hub) noteCard(key string, it farItem, text string) {
+	if isFar(it.From) && it.To != "" && !isFar(it.To) {
+		if f := h.Factory(it.To); f != nil {
+			f.NotePassedCard(key, text)
+		}
+	}
+}
+
 // noteLocked queues a line for the sending task of it. Call with far.mu held.
 func (h *Hub) noteLocked(key string, it farItem, text string) {
+	h.noteCard(key, it, text)
 	k := farKey("note", key)
 	n := farItem{Link: it.Link, From: it.From, To: it.From, Task: it.Task, Op: "note",
 		Req: FarRequest{Key: k, Task: it.Task, Note: text}}
@@ -580,10 +634,8 @@ func (h *Hub) farForget(links []Link) {
 	h.far.mu.Lock()
 	changed := false
 	for ref := range h.far.st.Ends {
-		// A link may have been made since links was read.
-		if !used[ref] && !h.linked(ref) {
-			delete(h.far.st.Ends, ref)
-			gone, changed = append(gone, ref), true
+		if !used[ref] {
+			gone = append(gone, ref)
 		}
 	}
 	for id := range h.far.st.Since {
@@ -598,7 +650,6 @@ func (h *Hub) farForget(links []Link) {
 			changed = true
 		}
 	}
-	me := h.far.st.Hub
 	if changed {
 		if err := h.saveFar(); err != nil {
 			h.logFar(err)
@@ -606,13 +657,19 @@ func (h *Hub) farForget(links []Link) {
 	}
 	h.far.mu.Unlock()
 	for _, ref := range gone {
-		// Best effort: a feed nobody takes from only takes room.
-		h.farOp(ref, "next", FarRequest{Sub: me, Leave: true})
+		h.far.join.Lock()
+		// A link may have been made since links was read.
+		if !h.farLinked(ref) {
+			h.leave(h.ctx, ref)
+		}
+		h.far.join.Unlock()
 	}
 }
 
-func (h *Hub) linked(ref string) bool {
-	for _, l := range h.Links() {
+// farLinked says whether a link with a server's team still reaches ref: a
+// link between two teams here reads no feed.
+func (h *Hub) farLinked(ref string) bool {
+	for _, l := range h.farLinks() {
 		if l.From == ref || l.To == ref {
 			return true
 		}
@@ -634,7 +691,7 @@ func (h *Hub) farRead(ref string) error {
 		if end == nil {
 			return errors.New("rig-roll lost its place with " + h.endName(ref) + ". Remove this link and make it again.")
 		}
-		a, err := h.farOp(ref, "next", FarRequest{Sub: me, After: at.Cursor})
+		a, err := h.farOp(h.ctx, ref, "next", FarRequest{Sub: me, After: at.Cursor})
 		if err != nil {
 			return err
 		}
@@ -800,11 +857,31 @@ func (h *Hub) farPass(l Link, at farEnd, e factory.Passed, chain []string) error
 	if f == nil {
 		return errors.New(strings.TrimSpace(toName + " is not running. " + why))
 	}
-	if err := f.RaisePassedCard(fmt.Sprintf("Work from %s %s", fromName, e.Task), q, ev, ho); err != nil {
+	if err := f.RaisePassedCard(fmt.Sprintf("Work from %s %s", fromName, e.Task), q, cardHolds(fromName, e), ev, ho); err != nil {
 		return err
 	}
 	h.notify()
 	return nil
+}
+
+// cardHolds is what the owner reads before he lets server work through: the
+// report as it will be sent, quoted, and the files with it and left out.
+func cardHolds(fromName string, e factory.Passed) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s %s reported:\n\n> %s\n", fromName, e.Task, strings.ReplaceAll(strings.TrimSpace(e.Report), "\n", "\n> "))
+	if len(e.Files) > 0 {
+		b.WriteString("\nFiles that go with it:\n")
+		for _, f := range e.Files {
+			fmt.Fprintf(&b, "- `%s`\n", clipOne(f.Name, 200))
+		}
+	}
+	if len(e.Left) > 0 {
+		b.WriteString("\nNamed in the report and not sent:\n")
+		for _, l := range e.Left {
+			fmt.Fprintf(&b, "- `%s`: %s\n", clipOne(l.Name, 200), clipOne(l.Why, 200))
+		}
+	}
+	return b.String()
 }
 
 // farPaths ends the first message of work from another computer.
@@ -872,7 +949,14 @@ func (h *Hub) farSend(blame func(string, error)) {
 		if it.Op == "work" {
 			it.Req.Into = l.Into // the lane set when it is passed on counts
 		}
-		a, err := h.farOp(it.To, it.Op, it.Req)
+		a, err := h.farOp(h.ctx, it.To, it.Op, it.Req)
+		if errors.Is(err, errNotConnected) && it.Op == "note" {
+			h.far.mu.Lock()
+			h.dropItem(key) // the server is gone for good: nobody to tell
+			h.saveFar()
+			h.far.mu.Unlock()
+			continue
+		}
 		if err != nil {
 			blame(it.Link, err)
 			blocked[it.To] = true

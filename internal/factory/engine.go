@@ -327,7 +327,6 @@ func (f *Factory) drive(id string) {
 		if it := f.items[id]; it != nil && it.State == "done" && it.Run != nil && it.Run.Step == "done" && it.Result == nil {
 			it.Result = f.resultOf(it)
 			merged = it.Result.Merged
-			f.saveItem(it)
 			// Finished work goes on along the factory's links, unless the
 			// owner kept it out of their checkout.
 			if f.opt.OnDone != nil && it.Summary != notMerged && !f.isClosed() {
@@ -349,6 +348,8 @@ func (f *Factory) drive(id string) {
 				}
 				f.passOut(it, done)
 			}
+			// After passOut: a task saved with its result has its work kept.
+			f.saveItem(it)
 		}
 		for _, qi := range f.line() {
 			// The task just driven keeps its own summary: the owner's

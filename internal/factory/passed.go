@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -56,9 +57,9 @@ type Passed struct {
 	Left    []LeftFile   `json:"left,omitempty"`
 }
 
-// feed is passed/feed.json. Subs are the computers that read it, each with
+// passFeed is passed/feed.json. Subs are the computers that read it, each with
 // the last entry it has safely taken.
-type feed struct {
+type passFeed struct {
 	ID   string         `json:"id"`
 	Last int            `json:"last"`
 	Subs map[string]int `json:"subs"`
@@ -71,8 +72,8 @@ func (f *Factory) entryPath(seq int) string {
 }
 
 // readFeed reads the feed, making its id when there is none. Call with f.mu held.
-func (f *Factory) readFeed() (feed, error) {
-	var d feed
+func (f *Factory) readFeed() (passFeed, error) {
+	var d passFeed
 	_, err := store.ReadJSON(f.feedPath(), &d)
 	if d.Subs == nil {
 		d.Subs = map[string]int{}
@@ -80,7 +81,7 @@ func (f *Factory) readFeed() (feed, error) {
 	return d, err
 }
 
-func (f *Factory) saveFeed(d feed) error {
+func (f *Factory) saveFeed(d passFeed) error {
 	// Entries every reader has are done with.
 	low := d.Last
 	for _, ack := range d.Subs {
@@ -171,21 +172,33 @@ func (f *Factory) passOut(it *Item, done *Done) {
 
 var lineSuffix = regexp.MustCompile(`(:\d+)+$|#L\d+.*$`)
 
-// namedPaths are the words of a report that may name a file.
+// spanned is where a report gives a name whole, spaces and all: in
+// backticks, or as where a link leads.
+var spanned = regexp.MustCompile("`([^`\n]+)`|\\]\\(<([^>\n]+)>\\)|\\]\\(([^)\n]+)\\)")
+
+// namedPaths are the parts of a report that may name a file.
 func namedPaths(report string) []string {
 	var out []string
 	seen := map[string]bool{}
+	add := func(w string) {
+		w = lineSuffix.ReplaceAllString(strings.TrimRight(w, ".:!?"), "")
+		if len(out) == 200 || len(w) > 300 || strings.Contains(w, "://") || !strings.ContainsAny(w, "./") || seen[w] {
+			return
+		}
+		seen[w] = true
+		out = append(out, w)
+	}
+	for _, m := range spanned.FindAllStringSubmatch(report, -1) {
+		link := m[2] + m[3]
+		if p, err := url.PathUnescape(link); err == nil {
+			link = p
+		}
+		add(strings.TrimSpace(m[1] + link)) // only one of them is there
+	}
 	for _, w := range strings.FieldsFunc(report, func(r rune) bool {
 		return unicode.IsSpace(r) || strings.ContainsRune("`\"'()[]<>{},;*|=", r)
 	}) {
-		w = lineSuffix.ReplaceAllString(strings.TrimRight(w, ".:!?"), "")
-		if len(w) > 300 || strings.Contains(w, "://") || !strings.ContainsAny(w, "./") || seen[w] {
-			continue
-		}
-		seen[w] = true
-		if out = append(out, w); len(out) == 200 {
-			break
-		}
+		add(w)
 	}
 	return out
 }
@@ -471,9 +484,21 @@ func (f *Factory) NotePassed(key, task, text string) {
 	f.mu.Unlock()
 }
 
+// NotePassedCard says what became of the work a card here asked about, when
+// there is such a card.
+func (f *Factory) NotePassedCard(key, text string) {
+	f.mu.Lock()
+	id := f.st.Received["card "+key]
+	f.mu.Unlock()
+	if id != "" {
+		f.Note(id, text)
+	}
+}
+
 // RaisePassedCard asks the owner about work that waits on a server, on a
-// card of its own in the team it would go to, once per h.Key.
-func (f *Factory) RaisePassedCard(title, question string, evidence []string, h Handover) error {
+// card of its own in the team it would go to, once per h.Key. holds is the
+// report and the files, for the owner to read before he answers.
+func (f *Factory) RaisePassedCard(title, question, holds string, evidence []string, h Handover) error {
 	f.passMu.Lock()
 	defer f.passMu.Unlock()
 	f.mu.Lock()
@@ -494,7 +519,8 @@ func (f *Factory) RaisePassedCard(title, question string, evidence []string, h H
 	id := f.nextID("C")
 	it := &Item{ID: id, Kind: "team", Member: f.def.Foreman, Title: title, State: "open", Created: now()}
 	f.items[id] = it
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: question, At: now()})
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: question, At: now()},
+		Block{Who: "rig-roll", To: "you", Text: holds, At: now()})
 	h.Owner = true
 	f.raiseCard(it, &Decision{Kind: "link", Question: question, Evidence: evidence, Handover: &h})
 	f.remember("card "+h.Key, id)

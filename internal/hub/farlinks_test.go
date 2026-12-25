@@ -23,10 +23,13 @@ type wire struct {
 	lose   string // the op whose next reply is lost after the server acted
 	lost   int
 	fake   func(team, op string) (int, []byte, bool) // a server that is not honest
+	gone   bool                                      // the server is disconnected
 }
 
 func (w *wire) ServerName(s string) string {
-	if s == "lab" {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if s == "lab" && !w.gone {
 		return "Lab"
 	}
 	return ""
@@ -454,5 +457,111 @@ func TestALyingServer(t *testing.T) {
 	}
 	if after := p.laptop.Links(); len(after) != len(before) || after[0].ID != l.ID || after[0].To != "b" || !strings.Contains(got.Blocks[0].Text, "big: it is over the size limit") {
 		t.Fatalf("links = %+v\n%s", after, got.Blocks[0].Text)
+	}
+}
+
+// keptFor is how many finished tasks a team keeps for the computers that read it.
+func keptFor(t *testing.T, f *factory.Factory) int {
+	t.Helper()
+	all, err := filepath.Glob(filepath.Join(f.Dir(), "passed", "out", "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(all)
+}
+
+// A team stops keeping its work when its last link to another computer goes,
+// also when it still has a link here.
+func TestALocalFeedIsLeftWithTheLastFarLink(t *testing.T) {
+	p := twoComputers(t)
+	p.link("a", "b", false)
+	l := p.link("a", "lab~b", false)
+	if err := p.laptop.RemoveLink(l.ID); err != nil {
+		t.Fatal(err)
+	}
+	p.rounds()
+	p.finish(p.la, "T-1")
+	if n := keptFor(t, p.la); n != 0 {
+		t.Fatalf("%d entries kept for nobody", n)
+	}
+}
+
+// A server is told when nothing reads a team of it any more: after a removal,
+// also one made while it was away, and after a disconnect.
+func TestAServersFeedIsLeft(t *testing.T) {
+	p := twoComputers(t)
+	l := p.link("lab~a", "b", false)
+	p.w.set(func() { p.w.cut = true })
+	if err := p.laptop.RemoveLink(l.ID); err != nil {
+		t.Fatal(err)
+	}
+	p.rounds()
+	p.w.set(func() { p.w.cut = false })
+	p.rounds()
+	p.finish(p.sa, "T-1")
+	if n := keptFor(t, p.sa); n != 0 {
+		t.Fatalf("after a removal while away: %d entries kept", n)
+	}
+
+	p.link("lab~a", "b", false)
+	p.laptop.LeaveServer("lab")
+	if err := p.laptop.DropServer("lab", "Lab"); err != nil {
+		t.Fatal(err)
+	}
+	p.finish(p.sa, "T-2")
+	if n := keptFor(t, p.sa); n != 0 {
+		t.Fatalf("after a disconnect: %d entries kept", n)
+	}
+
+	// Disconnected while away: told once a server of that name is back.
+	p.link("lab~a", "b", false)
+	p.w.set(func() { p.w.cut = true })
+	p.laptop.LeaveServer("lab")
+	if err := p.laptop.DropServer("lab", "Lab"); err != nil {
+		t.Fatal(err)
+	}
+	p.w.set(func() { p.w.gone = true })
+	p.rounds()
+	p.w.set(func() { p.w.cut, p.w.gone = false, false })
+	p.rounds()
+	p.finish(p.sa, "T-3")
+	if n := keptFor(t, p.sa); n != 0 {
+		t.Fatalf("after a disconnect while away: %d entries kept", n)
+	}
+}
+
+// The card of server work holds what the owner approves, and then what became
+// of it, also when nothing could be sent.
+func TestTheCardOfServerWorkSaysWhatItSendsAndWhatBecameOfIt(t *testing.T) {
+	p := twoComputers(t)
+	p.link("lab~a", "b", true)
+	p.finish(p.sa, "T-1")
+	var card string
+	p.wait("the card", func() bool { card, _ = openCard(p.lb); return card != "" })
+	for _, want := range []string{"> Report: see `research/notes.md`", "Files that go with it:\n- `research/notes.md`", "- `.env`: it is a hidden file or folder"} {
+		if !said(item(t, p.lb, "C-1"), want) {
+			t.Fatalf("the card lacks %q: %+v", want, item(t, p.lb, "C-1").Blocks)
+		}
+	}
+	if err := p.lb.Answer(card, "yes", ""); err != nil {
+		t.Fatal(err)
+	}
+	p.wait("the note on the card", func() bool { return said(item(t, p.lb, "C-1"), "Sent to B's Lead as T-1.") })
+
+	p.finish(p.sa, "T-2")
+	p.wait("the second card", func() bool { card, _ = openCard(p.lb); return card != "" })
+	if err := p.laptop.DropServer("lab", "Lab"); err != nil {
+		t.Fatal(err)
+	}
+	p.w.set(func() { p.w.gone = true })
+	if err := p.lb.Answer(card, "yes", ""); err != nil {
+		t.Fatal(err)
+	}
+	p.wait("the refusal on the card", func() bool { return said(item(t, p.lb, "C-2"), "Not sent to B: the link was removed.") })
+	p.rounds()
+	p.laptop.far.mu.Lock()
+	defer p.laptop.far.mu.Unlock()
+	if q := p.laptop.far.st.Queue; len(q) != 0 {
+		t.Fatalf("still in line for a server that is gone: %v", q)
 	}
 }
