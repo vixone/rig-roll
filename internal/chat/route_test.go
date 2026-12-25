@@ -138,6 +138,24 @@ func TestTheFirstWayThatFitsFindsTheTeam(t *testing.T) {
 	r.said("books: free")
 }
 
+func TestThePinHoldsOverARestart(t *testing.T) {
+	r := newRig(t, "Shop", "Books")
+	r.pair()
+	r.say("/team shop")
+	r.b.Close()
+	r.start()
+	r.forward(31 * time.Minute)
+	r.say("still pinned")
+	r.said("shop: still pinned")
+
+	has(t, r.say("/unpin"), "Unpinned")
+	r.b.Close()
+	r.start()
+	r.forward(31 * time.Minute)
+	r.ask("free")
+	r.said()
+}
+
 func TestAReplyToAnyPieceOfATeamsMessageReachesIt(t *testing.T) {
 	r := newRig(t, "Shop", "Books")
 	r.hub.stands = map[string]chat.Standing{"shop": {}, "books": {}}
@@ -161,7 +179,9 @@ func TestAReplyToAnyPieceOfATeamsMessageReachesIt(t *testing.T) {
 	r.hub.Changed()
 	r.sent(n + 3)
 	has(t, r.tg.Sent()[n].Text, "Books:\n")
+	first := r.tg.Sent()[n]
 	replyTo(r.last())
+	replyTo(first)
 
 	// A report.
 	news := news("done")

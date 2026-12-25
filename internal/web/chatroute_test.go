@@ -73,13 +73,13 @@ console.log(JSON.stringify({ one: view({ teams: 1, team: 'Shop' }), pinned: view
 	if err := json.Unmarshal([]byte(node(t, js)), &got); err != nil {
 		t.Fatal(err)
 	}
-	for state, want := range map[string]string{"one": "goes to the Lead of Shop", "pinned": "You pinned Shop", "free": "the bot asks which team"} {
+	for state, want := range map[string]string{"one": "goes to the Lead of Shop", "pinned": "You chose Shop with /team", "free": "the bot asks which team"} {
 		if !strings.Contains(got[state], want) {
 			t.Errorf("%s lacks %q: %s", state, want, got[state])
 		}
 	}
-	for state, not := range map[string]string{"one": "pin", "pinned": "to pin a team", "free": "No team is chosen"} {
-		if strings.Contains(strings.ReplaceAll(got[state], "Unpair", ""), not) {
+	for state, not := range map[string]string{"one": "/team", "pinned": "to keep to one team", "free": "You chose"} {
+		if strings.Contains(got[state], not) {
 			t.Errorf("%s says %q: %s", state, not, got[state])
 		}
 	}
