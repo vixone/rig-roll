@@ -47,7 +47,7 @@ const member = {
 
 const copies = {
 	type: "array",
-	description: "How many copies of a member may run at once, the same for a custom team and a template. A member left out keeps its own numbers (custom: one). Never list the Lead.",
+	description: "How many copies of a member may run at once, the same for a custom team and a template. A member left out keeps its own numbers (custom: one). More than one switches Scaling on for the new team, so give it only when the owner asks for several. Never list the Lead.",
 	items: {
 		type: "object",
 		properties: {

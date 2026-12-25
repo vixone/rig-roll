@@ -156,9 +156,13 @@ A number of people doing the same job is one member that runs as copies, never
 ten members. Copies work side by side only in a git repository, each on a task
 of its own.
 
+A new team starts with Scaling off and one copy of each member. Only Swarm
+crew (up to 10 Workers) and Lead and workers (up to 2) start with it on.
+Giving `copies` above 1 switches it on for that team, so give `copies` only
+when the owner asks for several. The card shows whether it is on.
+
 - A lead and N who build code, nothing else: the template `workers` with
-  `copies` `[{"name": "worker", "highest": N}]`; its own `lowest`, two, stays.
-  For one of them give both: `[{"name": "worker", "lowest": 1, "highest": 1}]`.
+  `copies` `[{"name": "worker", "highest": N}]`; its own `lowest`, one, stays.
 - A lead and N who do another job: a custom team of `lead` and one `worker`
   (role `custom`) with `copies` `[{"name": "worker", "lowest": 1, "highest": N}]`.
 - The owner's number is `highest`. In a team that is not from `workers`,

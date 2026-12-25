@@ -8,17 +8,20 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// The two switches of a team that live in factory.yaml, under x-rig-roll:
+// The switches of a team that live in factory.yaml, under x-rig-roll:
 // smallRoute (the Lead may send small work straight to the builder; on when
 // it is not set) and auto (auto mode; off when it is not set). The folder is
-// their only stored copy, so an exported team keeps them.
+// their only stored copy, so an exported team keeps them. scaling (off when
+// it is not set) is only what a new team starts with: from then on the
+// team's own settings hold it.
 
 const (
 	smallRouteKey = "smallRoute"
 	autoKey       = "auto"
+	scalingKey    = "scaling"
 )
 
-// loadSwitches reads x-rig-roll.smallRoute and x-rig-roll.auto.
+// loadSwitches reads x-rig-roll.smallRoute, x-rig-roll.auto and the rest.
 func (l *loader) loadSwitches(f *Factory) {
 	ext := object(f.Raw[ownKey])
 	read := func(key, what string, def bool) bool {
@@ -35,6 +38,7 @@ func (l *loader) loadSwitches(f *Factory) {
 	}
 	f.SmallRoute = read(smallRouteKey, "whether the Lead may send small work straight to the builder", true)
 	f.Auto = read(autoKey, "whether the team goes on without asking", false)
+	f.Scaling = read(scalingKey, "whether a new team starts with Scaling on", false)
 	f.Goals = read("goals", "whether a task is a goal that is split into pieces", false)
 	if v, ok := ext["ends"]; ok {
 		if f.Report = v == "report"; !f.Report {
@@ -52,6 +56,15 @@ func (l *loader) loadSwitches(f *Factory) {
 // is loaded again to check it; on any problem the old file is put back and
 // the problem returned.
 func SetSwitches(root string, smallRoute, auto *bool) error {
+	return setSwitches(root, map[string]*bool{smallRouteKey: smallRoute, autoKey: auto})
+}
+
+// SetScaling writes x-rig-roll.scaling the same way.
+func SetScaling(root string, on bool) error {
+	return setSwitches(root, map[string]*bool{scalingKey: &on})
+}
+
+func setSwitches(root string, set map[string]*bool) error {
 	path := filepath.Join(root, "factory.yaml")
 	old, err := os.ReadFile(path)
 	if err != nil {
@@ -79,11 +92,10 @@ func SetSwitches(root string, smallRoute, auto *bool) error {
 	}
 	changed := false
 	ext := mapChild(top, ownKey)
-	if smallRoute != nil {
-		changed = setBool(ext, smallRouteKey, *smallRoute) || changed
-	}
-	if auto != nil {
-		changed = setBool(ext, autoKey, *auto) || changed
+	for _, key := range []string{smallRouteKey, autoKey, scalingKey} {
+		if v := set[key]; v != nil {
+			changed = setBool(ext, key, *v) || changed
+		}
 	}
 	if !changed {
 		return nil

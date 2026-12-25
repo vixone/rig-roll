@@ -582,6 +582,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.migrateSessions()
 	if f.creating = !old; f.creating {
 		f.st.Provider = opt.Provider
+		f.st.Config.NoScale = !f.def.Scaling
 	}
 	f.buildRoles()
 	f.creating = false

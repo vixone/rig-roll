@@ -70,6 +70,9 @@ type Proposal struct {
 	Result bool       `json:"result,omitempty"`
 	Copies []CopySpec `json:"copies,omitempty"`
 	Cap    int        `json:"cap,omitempty"` // the team cap, when above the default
+	// Scaling says whether the new team starts with Scaling on; it is read
+	// from the checked definition, never from the builder.
+	Scaling bool `json:"scaling"`
 	// Schedule is the task the new team opens by itself (schedule.go).
 	Schedule *Schedule `json:"schedule,omitempty"`
 	spec     string    // the checked spec folder
@@ -147,6 +150,7 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	if def, err = setCopies(dir, def, p.Copies); err != nil {
 		return "", err
 	}
+	p.Scaling = def.Scaling
 	p.Members = slices.Clone(p.Members)
 	for i, m := range p.Members {
 		fillSeat(&p.Members[i], def)
@@ -208,6 +212,15 @@ func (b *Builder) ConfirmFrom(chat, name, folder string, from hub.GitSource, pro
 		}
 		if out.Reused && !sameCopies(b.opt.Hub.Factory(out.ID).Def(), p.Members) {
 			out.Notes = append(out.Notes, "The project folder already had a team in .rig-roll/factory, and that one is used: its members or their numbers of copies differ from the card. See Settings, Members.")
+		}
+		if out.Reused {
+			if on := !b.opt.Hub.Factory(out.ID).Config().NoScale; on != p.Scaling {
+				said := "off"
+				if on {
+					said = "on"
+				}
+				out.Notes = append(out.Notes, "Scaling is "+said+" for the team in this folder, not as the card said. Change it in Settings, Scaling.")
+			}
 		}
 		b.addSchedule(c, out, p.Schedule)
 		b.finish(c, out.ID, strings.Join(append([]string{"Launched " + name + "."}, out.Notes...), " "))

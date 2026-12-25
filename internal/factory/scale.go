@@ -108,6 +108,15 @@ func startBackoff(fails int) time.Duration {
 	return d
 }
 
+// lowest is the fewest copies the loop keeps. With Scaling off that is at
+// least one, or a role with a lowest of 0 would never get to its tasks.
+func (r *ScaleRole) lowest(off bool) int {
+	if off {
+		return max(r.Lowest, 1)
+	}
+	return r.Lowest
+}
+
 // Scale is one pass of the loop.
 func Scale(in ScaleInput) ScaleOutput {
 	var out ScaleOutput
@@ -148,7 +157,7 @@ func Scale(in ScaleInput) ScaleOutput {
 		}
 		p.wanted = clampInt(r.Running+r.Waiting, r.Lowest, r.Highest)
 		if in.Off {
-			p.wanted = r.Lowest
+			p.wanted = r.lowest(true)
 		}
 		if p.pin != nil {
 			p.wanted = p.pin.N
@@ -184,7 +193,8 @@ func Scale(in ScaleInput) ScaleOutput {
 	for _, p := range order {
 		r := p.r
 		n := len(p.live)
-		below := n < r.Lowest && (p.pin == nil || n < p.pin.N)
+		lowest := r.lowest(in.Off)
+		below := n < lowest && (p.pin == nil || n < p.pin.N)
 		need := !in.Off && r.Waiting > p.free && n < p.wanted
 		pinUp := p.pin != nil && n < p.pin.N
 		if !below && !need && !pinUp {
@@ -207,7 +217,7 @@ func Scale(in ScaleInput) ScaleOutput {
 		case below && p.ended[num]:
 			reason = fmt.Sprintf("Started %s again: %s ended unexpectedly.", label, label)
 		case below:
-			reason = fmt.Sprintf("Started %s: %s's lowest is %d.", label, r.Label, r.Lowest)
+			reason = fmt.Sprintf("Started %s: %s's lowest is %d.", label, r.Label, lowest)
 		case need:
 			reason = fmt.Sprintf("Started %s: %d %s waiting for %s.", label, r.Waiting, plural2(r.Waiting, "stage", "stages"), r.Label)
 		default:
@@ -279,7 +289,7 @@ func Scale(in ScaleInput) ScaleOutput {
 			c := idle[k]
 			reason := fmt.Sprintf("Stopped %s: idle for %s.", c.Label, durWords(in.IdleWait))
 			if in.Off && p.pin == nil {
-				reason = fmt.Sprintf("Stopped %s: scaling is switched off, so %s stays at its lowest of %d.", c.Label, p.r.Label, p.r.Lowest)
+				reason = fmt.Sprintf("Stopped %s: scaling is switched off, so %s stays at its lowest of %d.", c.Label, p.r.Label, p.r.lowest(true))
 			} else if fixedDown {
 				reason = fmt.Sprintf("Stopped %s: %s is fixed at %d.", c.Label, p.r.Label, p.pin.N)
 			}

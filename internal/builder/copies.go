@@ -33,6 +33,7 @@ func manyCopies(copies []CopySpec) bool {
 // rules of the factory format, and gives the definition as it then is.
 func setCopies(dir string, def *ofs.Factory, copies []CopySpec) (*ofs.Factory, error) {
 	var bad []string
+	several := false // the owner asked for copies, so he asked for Scaling
 	seen := map[string]bool{}
 	for _, c := range copies {
 		w := def.Workers[c.Name]
@@ -58,12 +59,18 @@ func setCopies(dir string, def *ofs.Factory, copies []CopySpec) (*ofs.Factory, e
 			}
 			continue
 		}
+		several = several || (c.Highest != nil && hi > 1) || (c.Lowest != nil && lo > 1)
 		if err := ofs.SetScale(dir, c.Name, lo, hi); err != nil {
 			bad = append(bad, err.Error())
 		}
 	}
 	if len(bad) > 0 {
 		return nil, errors.New("Fix these and propose again:\n- " + strings.Join(bad, "\n- "))
+	}
+	if several {
+		if err := ofs.SetScaling(dir, true); err != nil {
+			return nil, err
+		}
 	}
 	return ofs.Load(dir)
 }
