@@ -660,17 +660,18 @@ function mergeServers(hub) {
     (s.links || []).forEach((l) => links.push(Object.assign({}, l, { id: id(l.id), from: id(l.from), to: id(l.to) })));
   });
 }
-// teamSwitched drops what belongs to the team left behind, and on a change
-// of computer the models and what is typed or attached: a file uploaded to
-// one computer is not there on another.
+// teamSwitched drops what belongs to the team left behind: every team counts
+// its own tasks, decisions and members. What is typed or attached is put by
+// for its team, and a change of computer also drops the models.
 function teamSwitched() {
   if (S.view !== 'factory' || S.fid === S.lastFid) return;
   const was = serverOf(S.lastFid), now = serverOf(S.fid);
-  S.lastFid = S.fid; S.diffs = {}; S.scale = null;
-  if (was === now) return;
-  S.models = null; S.scaleDraft = {};
-  S.boxes[was] = [S.drafts, S.atts];
-  [S.drafts, S.atts] = S.boxes[now] || [{}, {}];
+  S.boxes[S.lastFid] = [S.drafts, S.atts];
+  [S.drafts, S.atts] = S.boxes[S.fid] || [{}, {}];
+  S.lastFid = S.fid; S.diffs = {}; S.scale = null; S.scaleDraft = {}; S.scaleAsk = null;
+  S.boardOpen = ''; S.boardAsk = null; S.boardFound = ''; S.findNext = ''; S.edit = null; S.flowFailed = false;
+  S.otherOpen = false; S.otherText = ''; S.confirmMerge = ''; S.later = false; S.copySel = {}; S.critOpen = {}; S.openFiles = {};
+  if (was !== now) S.models = null;
 }
 function sinceWords(t) {
   const d = new Date(t || '');
@@ -1382,7 +1383,7 @@ async function send(mode) {
   try {
     const r = await api('POST', '/api/f/' + encodeURIComponent(fid) + '/say', { member: S.m, text, about, new: isNew, later, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
     drafts[key] = ''; boxes[key] = []; if (isNew) S.later = false;
-    const el = document.getElementById(reply ? 'reply' : 'say'); if (el) { el.value = ''; }
+    const el = document.getElementById(reply ? 'reply' : 'say'); if (el && S.drafts === drafts) { el.value = ''; }
     // A new task: a pressed pill stays if it holds it, else Open.
     if (r && r.item && S.fid === fid) { S.open[S.m] = S.reveal = r.item; if (S.filter !== 'all' && !(later && S.filter === 'backlog')) S.filter = ''; loadItem(r.item); syncAddress(); }
     loadFactory();
@@ -1563,9 +1564,9 @@ function uploadURL(path) { return farPath('/api/f/' + encodeURIComponent(S.fid) 
 // for a paste ({start, end}), or null for the file button and a drop.
 function addFiles(list, key, at) {
   const files = Array.prototype.slice.call(list || []);
-  const fid = S.fid;
+  const fid = S.fid, drafts = S.drafts, atts = S.atts; // as they are now, as in send
   key = key || S.m;
-  const box = S.atts[key] || (S.atts[key] = []);
+  const box = atts[key] || (atts[key] = []);
   const ns = [];
   files.forEach((file) => {
     if (file.size > 20 * 1024 * 1024) { toast(file.name + ' is larger than 20 MB.'); return; }
@@ -1574,7 +1575,14 @@ function addFiles(list, key, at) {
     box.push(a);
     fetch(farPath('/api/f/' + encodeURIComponent(fid) + '/uploads?name=' + encodeURIComponent(file.name || 'pasted.png')), { method: 'POST', body: file })
       .then((r) => r.json().then((d) => { if (!r.ok) throw new Error(d.error || 'The upload failed.'); a.path = d.path; render(); }))
-      .catch((e) => { if ((S.atts[key] || []).indexOf(a) >= 0) syncBox(key, a); toast(e.message); render(); });
+      .catch((e) => {
+        // A chip already removed is left alone: its marker's number may be another image's now.
+        if ((atts[key] || []).indexOf(a) >= 0) {
+          if (S.atts === atts) syncBox(key, a);
+          else { const r = syncMarks(drafts[key] || '', atts[key], 0, a); drafts[key] = r.text; atts[key] = r.atts; }
+        }
+        toast(e.message); render();
+      });
   });
   if (ns.length) {
     const r = putMarkers(S.drafts[key] || '', ns, at ? at.start : null, at ? at.end : null);
@@ -1722,10 +1730,14 @@ document.addEventListener('keydown', (ev) => {
     else if (typing) ev.target.blur();
     return;
   }
-  if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  // Some keyboards type [ and ] with Option (Mac) or AltGr, which Windows sends as Ctrl and Alt.
+  if (typing || ev.metaKey || ((ev.ctrlKey || ev.altKey) && !(ev.altKey && (ev.key === '[' || ev.key === ']')))) return;
+  if (S.switcher && !S.settings && !S.modal) { if (swKey(ev.key)) ev.preventDefault(); return; }
+  if (S.modal === 'keys' && ev.key === '?') { ev.preventDefault(); S.modal = null; render(); return; }
   // With the settings window open, keys 1 to 9 pick the member it is about.
   if (S.settings && S.view === 'factory' && !S.switcher && !S.modal && ev.key >= '1' && ev.key <= '9' && members()[Number(ev.key) - 1]) { ev.preventDefault(); setMember(members()[Number(ev.key) - 1].name); return; }
   if (S.settings || S.switcher || S.modal || S.wire || S.tag) return;
+  if (/^[w?\[\]]$/i.test(ev.key) && navKey(ev.key)) { ev.preventDefault(); return; }
   const k = ev.key.toLowerCase();
   let hit = true;
   if (S.view === 'home') {
@@ -1759,6 +1771,68 @@ document.addEventListener('keydown', (ev) => {
   else hit = false;
   if (hit) ev.preventDefault();
 });
+
+// ---------- keys to get around ----------
+// navKey is W (what waits on the owner), ? (the list of keys) and [ ] (the
+// team before or after). None answers a card. A small window or a question
+// that is up holds them back.
+function navKey(key) {
+  if (S.linkPop || S.appOpen || (S.view === 'factory' && S.mode === 'board' && S.boardAsk)) return false;
+  if (key === '?') { S.modal = 'keys'; focusAfterDraw('keys-close'); return true; }
+  if (key === 'w' || key === 'W') return openNextWaiting();
+  const f = S.view === 'factory' && teamStep(S.fid, key === ']' ? 1 : -1);
+  if (!f || f.id === S.fid) return false;
+  openFactory(f.id, '', '');
+  return true;
+}
+// openNextWaiting opens the first thing that waits on the owner, with each
+// press the next one, and after the last the first again. S.wAt is the card
+// opened last. A card the Lead holds is in neither list.
+function openNextWaiting() {
+  const home = S.view === 'home';
+  const list = (home ? S.hub && S.hub.waiting : S.fac && S.fac.waiting) || [];
+  if (!list.length) return false;
+  const num = (w) => Number(w.decision.replace(/\D/g, ''));
+  const last = !home && S.wAt && S.wAt.fid === S.fid ? S.wAt.n : 0;
+  const w = list.find((x) => num(x) > last) || list[0];
+  S.wAt = { fid: home ? w.factory : S.fid, n: num(w) };
+  // A focused button must not become the new card's: Enter would press it.
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (home) openFactory(w.factory, hubLead(w.factory) || '', w.item);
+  else openItem(((S.fac.items || []).find((x) => x.id === w.item) || {}).member || lead(), w.item);
+  return true;
+}
+// teamStep is the team d places on from a team in the switcher's order,
+// round at the ends.
+function teamStep(id, d) {
+  const all = homeAll(), i = all.findIndex((f) => f.id === id);
+  return i < 0 ? null : all[(i + d + all.length) % all.length];
+}
+// swKey is the switcher's own keys: 1 to 9 a member of the team shown, the
+// arrows the team above or below, ` closes it.
+function swKey(key) {
+  if (key === '`' || key === '~') { S.switcher = false; render(); return true; }
+  const swf = hubFactory(S.swFid) || hubFactory(S.fid);
+  if (!swf) return false;
+  if (key === 'ArrowUp' || key === 'ArrowDown') {
+    S.swFid = teamStep(swf.id, key === 'ArrowUp' ? -1 : 1).id;
+    focusAfterDraw('sw-team-' + S.swFid); // and into view, in a long list
+    return true;
+  }
+  const m = (swf.members || []).find((x) => String(x.key) === key);
+  if (m) swPick(swf, m);
+  return !!m;
+}
+function swPick(swf, m) { S.switcher = false; if (swf.id === S.fid) pickMember(m.name); else openFactory(swf.id, m.name, ''); }
+// viewKeys is the small window ? opens: the list of keys Settings also shows.
+function viewKeys() {
+  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: hidden' },
+    h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'keys-title', style: 'width: 100%; max-width: 640px; max-height: 100%; overflow: auto; box-sizing: border-box; padding: 18px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
+      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px' },
+        h('h2', { id: 'keys-title', style: 'margin: 0; font-size: 18px; font-weight: 600' }, 'Keys'),
+        h('button', { class: 'hv', id: 'keys-close', onclick: () => { S.modal = null; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
+      keyRows()));
+}
 function openNewFactory(tpl) {
   S.modal = 'new'; S.nf.nameError = false; nfClear(); S.nf.mode = tpl ? 'form' : 'chat';
   S.nf.folder = ''; S.nf.check = null; S.nf.browse = null; nfForgetGit();
@@ -2633,7 +2707,9 @@ function waitList(needs, held, go) {
   const all = held ? [held, ...needs.filter((n) => n.id !== held.id)] : needs;
   const open = all.filter((n) => !n.met);
   const head = !held ? 'Waits for ' + open.length + ' of ' + all.length
-    : 'Waits for ' + held.id + (held.clash ? ', as both change the same files' : ' to merge first');
+    : 'Waits for ' + held.id + (!held.clash ? ' to merge first'
+      : !held.files ? ', as both change the same files'
+      : (held.shared ? ', as both change ' : ', which would clash in ') + held.files);
   const merged = S.fac && S.fac.git === false ? 'done' : 'merged';
   const item = (n) => {
     const click = go(n);
@@ -3903,7 +3979,7 @@ function viewSwitcher() {
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sw-title', style: 'width: 100%; max-width: 1080px; box-sizing: border-box; display: flex; flex-wrap: wrap; border-radius: 14px; border: 1px solid #2B3548; background: #131A27; overflow: hidden' },
       h('div', { style: 'flex: 1 1 240px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 6px; background: #101622; border-right: 1px solid #232C3D' },
         h('span', { style: 'font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA; padding: 4px 8px 8px' }, 'Factories'),
-        facs.map((f) => { const on = f.id === swf.id, st = statusOf(f); return h('button', { class: 'hv', onclick: () => { S.swFid = f.id; render(); }, 'aria-pressed': String(on), style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? '#4A5870' : 'transparent') + '; background: ' + (on ? '#1B2435' : '#101622') },
+        facs.map((f) => { const on = f.id === swf.id, st = statusOf(f); return h('button', { class: 'hv', id: 'sw-team-' + f.id, onclick: () => { S.swFid = f.id; render(); }, 'aria-pressed': String(on), style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? '#4A5870' : 'transparent') + '; background: ' + (on ? '#1B2435' : '#101622') },
           h('span', { style: 'font-weight: 600' }, f.server ? f.name + ' · ' + f.server.name : f.name),
           h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: ' + st[1] }, h('span', { style: 'width: 7px; height: 7px; border-radius: 50%; background: ' + st[1] }), st[0])); }),
         h('div', { style: 'flex: 1; min-height: 12px' }),
@@ -3917,7 +3993,7 @@ function viewSwitcher() {
         h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px' },
           (swf.members || []).map((m) => {
             const l = memberLook(m), list = items ? items.filter((it) => it.member === m.name) : null;
-            return h('button', { class: 'hv', onclick: () => { S.switcher = false; if (swf.id === S.fid) pickMember(m.name); else openFactory(swf.id, m.name, ''); }, style: 'display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 14px; min-height: 190px; border-radius: 10px; border: 1px solid ' + (swf.id === S.fid && m.name === S.m ? l.color : '#232C3D') + '; background: #101622' },
+            return h('button', { class: 'hv', onclick: () => swPick(swf, m), style: 'display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 14px; min-height: 190px; border-radius: 10px; border: 1px solid ' + (swf.id === S.fid && m.name === S.m ? l.color : '#232C3D') + '; background: #101622' },
               h('span', { style: 'display: flex; align-items: center; gap: 8px; width: 100%' },
                 h('span', { class: 'mono', style: 'font-size: 11px; padding: 3px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, m.displayName),
                 h('span', { class: 'mono', style: 'font-size: 11px; color: #9AA6BA; border: 1px solid #2B3548; border-radius: 4px; padding: 1px 6px' }, String(m.key)),
@@ -5803,8 +5879,10 @@ function pageNext(mine, served, typed) {
 }
 function typedSomething() {
   if (S.modal || S.settings || S.edit) return true;
-  for (const k in S.drafts) if (S.drafts[k]) return true;
-  for (const k in S.atts) if (S.atts[k] && S.atts[k].length) return true;
+  for (const [drafts, atts] of [[S.drafts, S.atts]].concat(Object.values(S.boxes))) {
+    for (const k in drafts) if (drafts[k]) return true;
+    for (const k in atts) if (atts[k] && atts[k].length) return true;
+  }
   return Array.prototype.some.call(document.querySelectorAll('textarea'), (t) => t.value.trim() !== '');
 }
 function stalePage() {
@@ -5964,7 +6042,24 @@ function setKeys() {
     keyRows());
 }
 function keyRows() {
-  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory; on Analytics: that seat, and 0 the team)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Go to Tasks; on Tasks, start a new task with the Lead'], ['C', 'Go to Chat'], ['B', 'Go to Board'], ['A', 'Go to Analytics'], ['/', 'Type in the live session box (on the hub: find a factory)'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
+  const rows = [
+    ['1 to 9', 'Switch to that member (in the switcher: that member of the team shown; on the hub: open that factory; on Analytics: that seat, and 0 the team)'],
+    ['`', 'Open or close the factory and member switcher'],
+    ['↑ ↓', 'In the switcher: the team above or below'],
+    ['[ / ]', 'Go to the previous or next team, in the same view'],
+    ['W', 'Open what waits on you; again for the next one'],
+    ['J / K', 'Open the next or previous item in the list'],
+    ['T', 'Go to Tasks; on Tasks, start a new task with the Lead'],
+    ['C', 'Go to Chat'],
+    ['B', 'Go to Board'],
+    ['A', 'Go to Analytics'],
+    ['/', 'Type in the live session box (on the hub: find a factory)'],
+    [',', 'Settings'],
+    ['G then H', 'Back to all factories'],
+    ['N', 'New factory, on the hub'],
+    ['?', 'Show this list of keys'],
+    ['Esc', 'Close whatever is open'],
+  ];
   return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
     rows.map((r) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #232C3D' },
       h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 12px; border: 1px solid #334056; border-radius: 5px; padding: 2px 8px; background: #0B0F17' }, r[0])),
@@ -6026,6 +6121,7 @@ function draw() {
     S.modal === 'remove' && S.rm ? viewRemove() : null,
     S.modal === 'skill' && S.sk ? viewSkill() : null,
     S.modal === 'phone' && S.phone ? viewPhone() : null,
+    S.modal === 'keys' ? viewKeys() : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');
   keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); });

@@ -501,16 +501,27 @@ What else says where a task is follows from the lane:
   go in the order they got there.
 - **A clashed task merges next** (T-175, `clashhold.go`). From the moment a
   task goes back to its Builder for a clash until it is merged, other tasks
-  that change at least one of the same files wait at their merge; tasks that
-  share none merge as usual and pass the waiting ones. Of several clashed
-  tasks the one that clashed first goes first. The wait ends when the clashed
-  task is merged, stopped, closed, Blocked, in the Backlog or waiting on the
-  owner, and 60 minutes after it first went back at the latest; a later clash
-  does not start the time again. The order is the saved `Run.ClashedAt`. A
-  waiting task says "T-n merges first: it clashed and changes the same
-  files", gets no check and no card, and an unused Yes of auto mode or the
-  Lead is taken back, on a failed merge card too. The owner's own answer on
-  its merge card is acted on at once.
+  wait at their merge only if they would clash with it (T-245,
+  `worktree/trial.go`); the rest merge as usual and pass the waiting ones. A
+  trial merge says so: `git merge-tree`, which touches no folder, merges the
+  waiting task's own changes, those since it left the branch it merges into,
+  into the clashed task's work. What that branch has and the clashed task
+  has not taken in yet is no clash between the two. Work a task has not
+  committed counts too, but for a clash still being fixed the last commit on
+  its branch counts. The trial is made
+  again when either task branch or the branch they merge into has a new
+  commit; until then a look at the line or the Board starts no git for it.
+  Where git cannot make it (before 2.38, or it fails), tasks that change at
+  least one of the same files wait. Of several clashed tasks the one that
+  clashed first goes first. The wait ends when the clashed task is merged,
+  stopped, closed, Blocked, in the Backlog or waiting on the owner, and 60
+  minutes after it first went back at the latest; a later clash does not
+  start the time again. The order is the saved `Run.ClashedAt`. A waiting
+  task says "T-n merges first: it clashed, and merging both would clash in
+  <files>", or without a trial "it clashed and both change <files>", gets no
+  check and no card, and an unused Yes of auto mode or the Lead is taken
+  back, on a failed merge card too. The owner's own answer on its merge card
+  is acted on at once.
 - **A role's line** is the tasks whose stage waits for a free copy, by when
   each came into its lane.
 - Which tasks are driven now is kept in memory only.
@@ -679,7 +690,7 @@ would import each other.
 Embedded in the binary: `internal/web/page.html` (one page, plain JavaScript, inline
 script and style, no build step), `web/fonts/` (IBM Plex Sans 400/500/600 and
 JetBrains Mono 400/500 as woff2, with their OFL licence texts; Figtree goes),
-`templates/starter`, `templates/debug`, `templates/research`, and the repository's own `factory/`
+`templates/starter`, `templates/workers`, `templates/debug`, `templates/solo`, `templates/research`, and the repository's own `factory/`
 (embedded by `main`, which sits next to them).
 
 ### 4.5 Starting a member
@@ -1749,15 +1760,16 @@ on the mission.
   waiting."). "Waiting on you" on the page only ever means the owner; a
   task whose only open cards wait on the Lead reads "Waiting on the
   Lead".
-- Two lines for the Lead ask nothing of it and start no turn (T-177): that
-  two open tasks change the same files (`clash.go`), and that the owner
-  answered a card the Lead held. The page shows the clash line as it arises,
-  and the answer as the task's "Decision" and the Lead feed's "You
-  answered". Both lines wait in `state.json` (`heldNotes`: text, tasks named, time) and go in
+- One line for the Lead asks nothing of it and starts no turn (T-177): that
+  the owner answered a card the Lead held. The page shows the answer as the
+  task's "Decision" and the Lead feed's "You answered". The line waits in
+  `state.json` (`heldNotes`: text, tasks named, time) and goes in
   front of the Lead's next turn of any kind, after the team, cards and notes
   lines, under "For your information, nothing here needs an answer or a tool
-  call:", and are then forgotten. A line whose tasks have all ended is
+  call:", and is then forgotten. A line whose tasks have all ended is
   dropped untold. Every other line, and every `TellLead`, starts a turn.
+  That two open tasks change the same files (`clash.go`) is said on the task
+  only, never to the Lead (T-238).
 - Self-update, in auto mode (T-125): while the team on rig-roll's own
   checkout has auto mode on and the checkout has commits the running
   binary lacks, rig-roll sets a rebuild itself through the path of
@@ -2209,6 +2221,14 @@ decision.
   naming the factory and the card. Clicking it opens that factory.
 - Both can be turned off in Hotkeys and app settings. The choice is kept in
   the browser.
+
+**Lead and workers template (T-230).** Template `workers`, offered right
+after Starter team: a Lead and one Worker that runs as two to four copies,
+and one stage worked by the Worker, who checks its own diff. The Lead splits
+big work into tasks with files of their own, and with no Reviewer judges
+each from the diff and the check; its shell runs commands, it has no tool
+that edits files. In the New factory chat "a lead and N workers" is this
+template with highest N (N = 1: lowest 1 too).
 
 **Solo template and Results (`.53` point 5).**
 - Template *Solo*: one member, Solo, a foreman with all tools, and one
