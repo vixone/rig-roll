@@ -76,6 +76,7 @@ function h(tag, props, ...kids) {
 }
 const SET_FIELD = '', S = { phoneToken: '' };
 function closePhone() {}
+function phoneReports() { return null; } // the reports' choice (T-216) stands beside the switch
 ` + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "phoneAwake") + fn(t, src, "viewPhone") + `
 const view = (p) => { S.phone = p; return viewPhone(); };
 console.log(JSON.stringify({
