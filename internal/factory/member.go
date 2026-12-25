@@ -91,6 +91,10 @@ type Member struct {
 	// cut is set when the copy's Pi ended in the middle of a turn, until the
 	// next request (askLocked).
 	cut bool
+	// piSess is the record of the session the Pi was started on, piID its
+	// id then (startfresh.go). Guarded by mu.
+	piSess *SessionState
+	piID   string
 	// noting is set while the copy writes a handover note (freshLocked);
 	// idleNote while it starts fresh in idle time, so a rebuild waits.
 	// Guarded by mu.
@@ -261,7 +265,8 @@ func (m *Member) start() error {
 	ms := *m.state()
 	ms.Model = f.seatModelLocked(m)
 	toolsOff, skillArgs := f.toolsOff(m.Name), f.skillArgs(m.Name, dir)
-	sessionID := m.sess().ID
+	sess := m.sess()
+	sessionID := sess.ID
 	var scratch string
 	if f.opt.TeamTools && contains(extOf(f.def.Workers[m.Name]).Extras, "shell") {
 		scratch = f.scratchOf(m)
@@ -378,6 +383,7 @@ func (m *Member) start() error {
 	m.mu.Lock()
 	m.proc, m.closing, m.needRestart, m.status, m.tail, m.dir = p, false, false, "idle", nil, dir
 	m.unsigned = false
+	m.piSess, m.piID = sess, sessionID
 	m.fellBack = nil // a new Pi starts on the member's own model
 	if m.busy {
 		m.busy = false
@@ -670,6 +676,12 @@ func (m *Member) onEvent(e pirun.Event) {
 		var s struct{ Aborted bool }
 		e.Decode(&s)
 		m.mu.Lock()
+		answered := m.runErr == ""
+		m.mu.Unlock()
+		if answered {
+			m.onPiSession(func(s *SessionState) { s.Called = time.Now() })
+		}
+		m.mu.Lock()
 		m.lastText, m.lastErr, m.aborted = m.runText, m.runErr, s.Aborted
 		replyTo, text := m.replyTo, m.runText
 		if n := len(m.after); n > 0 {
@@ -717,6 +729,8 @@ func (m *Member) onEvent(e pirun.Event) {
 		}
 		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: text})
 	case "compaction_start":
+		// The size is not known again until the next call.
+		m.onPiSession(func(s *SessionState) { s.Tokens = 0 })
 		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Summarising older messages to make room in the context."})
 	}
 }
@@ -817,6 +831,9 @@ func (m *Member) refreshStats() {
 		// the difference must not be counted again.
 		ms.SessionCost[sid] = s.Cost
 	}
+	if c := s.ContextUsage; c != nil && c.Tokens != nil && sid == on {
+		m.sess().Tokens = *c.Tokens
+	}
 	f.saveState()
 	f.mu.Unlock()
 	m.mu.Lock()
@@ -845,7 +862,11 @@ func (m *Member) ask(text string) (reply string, aborted bool, err error) {
 func (m *Member) askWith(text string, images []Image, stage string) (reply string, aborted bool, err error) {
 	m.askMu.Lock()
 	defer m.askMu.Unlock()
-	if m.overThreshold() {
+	if stage != "" {
+		if err := m.freshForStage(); err != nil {
+			return "", false, err
+		}
+	} else if m.overThreshold() {
 		if err := m.freshLocked("its context passed the factory's limit"); err != nil {
 			return "", false, err
 		}
@@ -1285,6 +1306,7 @@ func (m *Member) startFreshOn(key, note string) error {
 	id := fmt.Sprintf("%s.%d", key, s.Fresh)
 	s.ID = id
 	s.Handover = note
+	s.Tokens, s.Called = 0, time.Time{}
 	m.freshPinLocked(key)
 	f.saveState()
 	f.mu.Unlock()
@@ -1292,7 +1314,11 @@ func (m *Member) startFreshOn(key, note string) error {
 	m.needRestart = true
 	m.ctx = ContextUsage{}
 	m.mu.Unlock()
-	f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Fresh session " + id + ". It starts from the member's prompt and its handover note."})
+	from := "the member's prompt"
+	if note != "" {
+		from += " and its handover note"
+	}
+	f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Fresh session " + id + ". It starts from " + from + "."})
 	f.emitMember(m)
 	return m.ensure()
 }
