@@ -126,6 +126,9 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	}
 	f.saveState()
 	f.mu.Unlock()
+	if line != "" {
+		f.sayPaidPick(m, line, *model)
+	}
 	if len(p.Sections) > 0 {
 		if err := f.SetPromptSections(name, p.Sections); err != nil {
 			return err

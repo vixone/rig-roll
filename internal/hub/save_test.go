@@ -2,6 +2,7 @@ package hub
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"encoding/json"
 	"io"
@@ -296,6 +297,33 @@ func TestMovingATeamHoldsItHereAndGoLetsTheRestoredOneWork(t *testing.T) {
 	waitFor(t, "the task to go on", func() bool { return len(item(t, g, "T-1").Decisions) == 1 })
 }
 
+// unpacked is what a gzip file holds, nil when it cannot be unpacked.
+func unpacked(file []byte) []byte {
+	zr, err := gzip.NewReader(bytes.NewReader(file))
+	if err != nil {
+		return nil
+	}
+	b, err := io.ReadAll(zr)
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+// flipped is a copy of a gzip file with one bit changed, in the byte at i or
+// in the first after it where that changes what is unpacked: some bits, such
+// as those of unused header fields, change nothing there.
+func flipped(whole []byte, i int) []byte {
+	content := unpacked(whole)
+	for ; ; i++ {
+		b := slices.Clone(whole)
+		b[i] ^= 0x10
+		if !bytes.Equal(unpacked(b), content) {
+			return b
+		}
+	}
+}
+
 func TestADamagedFileAndAFolderWithATeamAreRefused(t *testing.T) {
 	h, old, file := savedTeam(t)
 	h.Close()
@@ -319,9 +347,7 @@ func TestADamagedFileAndAFolderWithATeamAreRefused(t *testing.T) {
 		refused("cut short", bad, filepath.Join(at, "p"), "damaged")
 	}
 	for _, i := range []int{len(whole) / 3, len(whole) / 2, len(whole) - 6} {
-		b := slices.Clone(whole)
-		b[i] ^= 0x10
-		os.WriteFile(bad, b, 0o600)
+		os.WriteFile(bad, flipped(whole, i), 0o600)
 		refused("a byte changed", bad, filepath.Join(at, "p"), "damaged")
 	}
 	refused("a folder with a team", file, old, "already has a team")

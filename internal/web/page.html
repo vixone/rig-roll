@@ -2414,10 +2414,13 @@ async function loadPhone() { try { setPhone(await api('GET', '/api/chat')); } ca
 function phoneButton() {
   const p = S.phone;
   if (!p) return null;
-  const col = p.problem ? '#F87171' : p.paired ? '#4ADE80' : '#9AA6BA';
-  return h('button', { class: 'hv', id: 'phone-button', onclick: openPhone, title: p.problem || (p.paired ? 'A phone is paired' : 'Talk to a team\'s Lead from your phone'),
+  // green only once paired: a saved bot alone answers nobody
+  const left = !p.problem && p.set && !p.paired;
+  const col = p.problem ? '#F87171' : p.paired ? '#4ADE80' : left ? '#FBBF24' : '#9AA6BA';
+  const title = p.problem || (p.paired ? 'A phone is paired' : left ? 'One step is left: pair it with your Telegram account' : 'Talk to a team\'s Lead from your phone');
+  return h('button', { class: 'hv', id: 'phone-button', onclick: openPhone, title,
     style: 'display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (p.problem ? col : '#334056') + '; color: ' + (p.problem ? col : '#C3CCDA') + '; background: #101622' },
-    h('span', { style: 'width: 7px; height: 7px; border-radius: 50%; background: ' + col }), 'Phone');
+    h('span', { style: 'width: 7px; height: 7px; border-radius: 50%; background: ' + col }), left ? 'Phone: not paired yet' : 'Phone');
 }
 function openPhone() { S.modal = 'phone'; S.phoneToken = ''; S.phoneErr = ''; loadPhone(); focusAfterDraw('phone-close'); }
 function closePhone() { S.modal = null; S.phoneToken = ''; focusAfterDraw('phone-button'); }
@@ -2427,24 +2430,46 @@ async function phoneDo(method, path, body) {
   try { const p = await api(method, '/api/chat/' + path, body); S.phoneToken = ''; setPhone(p); } catch (e) { S.phoneErr = e.message; }
   S.phoneBusy = false; render();
 }
+// tmeLink is the address of a bot's chat in Telegram, a link to follow, not a
+// load. With the code in it, pressing Start there sends "/start <code>".
+function tmeLink(bot, code) { return 'https://t.me/' + encodeURIComponent(bot) + (code ? '?start=' + encodeURIComponent(code) : ''); }
+// webLink is the same chat in Telegram Web, for a computer without the app.
+function webLink(bot, code) { return 'https://web.telegram.org/k/#?tgaddr=' + encodeURIComponent('tg://resolve?domain=' + bot + (code ? '&start=' + code : '')); }
 function viewPhone() {
   const p = S.phone, busy = !!S.phoneBusy, bot = p.bot ? '@' + p.bot : 'your bot';
   const btn = (id, label, go, more) => h('button', { class: 'hv', id, disabled: busy, onclick: go, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' + (more || '') }, label);
   const para = (t, col) => h('p', { style: 'margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; color: ' + (col || '#C3CCDA') }, t);
   const steps = (list) => h('ol', { style: 'margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, list.map((t) => h('li', null, t)));
   const save = () => phoneDo('PUT', 'token', { token: S.phoneToken });
+  const link = (id, href, text) => h('a', { id, class: 'lk', href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  // the two ways to one chat: the app, and the browser
+  const chat = (id, name, label, code) => h('div', { style: 'display: flex; flex-wrap: wrap; gap: 2px 18px' },
+    link(id, tmeLink(name, code), 'Open ' + label + ' in Telegram'), link(id + '-web', webLink(name, code), 'No Telegram app here? Use Telegram Web'));
+  const botChat = p.bot ? chat('phone-botlink', p.bot, bot, p.code) : null;
+  const signIn = 'To sign in to Telegram Web, once: on your phone open Telegram, Settings, Devices, "Link Desktop Device" (or "Add Device"), and scan the code on the screen.';
   let body;
   if (!p.set) {
     body = [
-      steps(['On your phone, open @BotFather in Telegram and send /newbot.', 'Give the bot a name, then a username that ends in "bot". BotFather answers with a token.', 'Copy the token, paste it here and save it.']),
+      steps([
+        ['Open BotFather on this computer, so you can copy the token and paste it here.', chat('phone-botfather', 'BotFather', 'BotFather'), 'By hand: type @BotFather in Telegram\'s search and take the one with the check mark.'],
+        'In its chat press Start, then send /newbot.',
+        'It asks for a name for your bot, then for a username that ends in "bot".',
+        'It answers with a token that looks like 123456789:AAExampleLetters. Copy it, paste it below and save.']),
+      para(signIn, '#9AA6BA'),
+      para('Made the bot on your phone already? Open Telegram Web: the token is in your chat with BotFather. Copy it from there.'),
       h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
         h('input', { id: 'phone-token', type: 'password', class: 'mono', value: S.phoneToken, placeholder: 'The bot\'s token', 'aria-label': 'The bot\'s token', autocomplete: 'off', spellcheck: 'false', oninput: (ev) => { S.phoneToken = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') save(); }, style: SET_FIELD + '; flex: 1 1 200px' }),
         btn('phone-save', busy ? 'Checking…' : 'Save', save)),
       para('rig-roll keeps the token on this computer and never shows it again. Telegram can read what you and a bot write to each other.', '#9AA6BA')];
   } else if (!p.paired) {
     body = [
-      para('The bot is ' + bot + '. Now pair your phone:'),
-      steps(['On your phone, open ' + bot + ' in Telegram and press Start.', p.code ? 'Send it the code below.' : 'Press the button below and send the bot the code it shows.']),
+      para('The bot ' + bot + ' is saved. One step is left: pair it with your Telegram account.', '#FCD34D'),
+      para('Pairing counts for the account, so you can do it on this computer and it then works on your phone.'),
+      p.code ? [botChat,
+        para('Press Start there. There is nothing to type.'),
+        para('If you found the bot by searching, or Start did not pair you, send the six digits below in the bot\'s chat: an ordinary message with nothing else in it. Telegram itself has no pair button.')]
+        : steps(['Press "' + (p.spent ? 'Show a new code' : 'Show a code') + '" below.', ['Then open the bot and press Start:', botChat]]),
+      para(signIn, '#9AA6BA'),
       p.code ? h('div', { style: 'display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px; border-radius: 10px; border: 1px solid #334056; background: #0B0F17' },
         h('span', { id: 'phone-code', class: 'mono', style: 'font-size: 30px; font-weight: 600; letter-spacing: 0.18em' }, p.code),
         para('Works once, until ' + new Date(p.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.', '#9AA6BA')) : null,
@@ -2702,7 +2727,9 @@ function waitList(needs, held, go) {
   const all = held ? [held, ...needs.filter((n) => n.id !== held.id)] : needs;
   const open = all.filter((n) => !n.met);
   const head = !held ? 'Waits for ' + open.length + ' of ' + all.length
-    : 'Waits for ' + held.id + (held.clash ? ', as both change the same files' : ' to merge first');
+    : 'Waits for ' + held.id + (!held.clash ? ' to merge first'
+      : !held.files ? ', as both change the same files'
+      : (held.shared ? ', as both change ' : ', which would clash in ') + held.files);
   const merged = S.fac && S.fac.git === false ? 'done' : 'merged';
   const item = (n) => {
     const click = go(n);
@@ -5503,8 +5530,8 @@ function anTeam() {
         })))),
     h('div', { class: 'an-half' },
       box('Sent back',
-        back.map((b) => line(h('span', { style: 'flex: 1 1 auto; color: #C3CCDA' }, (b.fromName || b.from) + ' → ' + (b.toName || b.to)), h('span', { class: 'mono', style: 'font-size: 12px' }, String(b.count || 0)),
-          b.worst ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, '(', flowTask(b.worst), ' ×' + b.times + ')') : null)),
+        back.map((b) => line(h('span', { style: 'flex: 1 1 auto; color: #C3CCDA' }, b.name), h('span', { class: 'mono', style: 'font-size: 12px' }, String(b.count || 0)),
+          b.worst ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; white-space: nowrap' }, '(', flowTask(b.worst), ' ×' + b.times + ')') : null)),
         line(h('span', { style: 'flex: 1 1 auto; color: #C3CCDA' }, 'Check failed'), h('span', { class: 'mono', style: 'font-size: 12px' }, String(p.checkFailed || 0)))),
       box(a.day ? 'Standing longest' : 'Standing longest now',
         longest.length ? longest.map((t) => h('div', { style: 'display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 2px; font-size: 13px; min-width: 0' },
