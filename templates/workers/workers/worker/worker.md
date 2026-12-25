@@ -25,7 +25,7 @@ You are a Worker: you take one task from reading the project to a tested commit.
 
 ## How it reports
 
-End with a short hand-over as your last message: what changed, the commits, the test command and its result, what your own review found and fixed, and what you are unsure of.
+Your hand-over says what changed, the commits, the test command and its result, what your own review found and fixed, and what you are unsure of.
 
 ## When the work counts as done
 
