@@ -293,16 +293,37 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 
     pi --agent-dir ~/.rig-roll/pi-agent     # then type /login
 
+### A server's teams on your own page
+
+The rig-roll on your computer can show the teams of a rig-roll on a server beside your own, and you work with them as with yours. Your browser talks only to your own rig-roll, which passes the calls on.
+
+1. **On the server**, install rig-roll and sign in to Pi there (see above), then start it and make a team:
+
+        rig-roll up
+        rig-roll new --project ~/code/demo
+
+2. **On your computer**, open a tunnel on a free port and keep it open. Your own rig-roll has 4600, so take another, such as 4700:
+
+        ssh -L 4700:127.0.0.1:4600 you@server
+
+3. **On the hub page**, press *Connect a server*: give it a name and the address `http://127.0.0.1:4700`, and leave the key empty.
+
+The server's teams show under *Remote server* with its name. *Disconnect* takes them off your page and changes nothing on the server. While the server cannot be reached, its cards stay and say since when; they come back by themselves, and your own teams are not affected. If the two computers run different versions of rig-roll, the page says which one to update.
+
+**When a key is needed.** Not through a tunnel like the one above. A server started with `--allow-host` or a wider `--listen` (below) asks for its key: give its `https://` address, or the tunnel's, and the key. Plain http to another computer is refused, because the key would be readable on the way. The key is kept in `~/.rig-roll/servers.json` on your computer, readable by you only, and never reaches the browser.
+
+**What you cannot do from your computer:** make a team on the server (use its command line or its own page), see its design mock pages, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams. If your own rig-roll runs in Docker, it cannot use a tunnel opened on your computer; give it an `https://` address.
+
 ### On a server that others reach
 
-The tunnel above needs no key, and it is the way to use the page in a browser. A rig-roll that other computers can reach without such a tunnel answers only with its key, and rig-roll refuses to start that way without one. Make the key, then start with the address you reach it at:
+The tunnel above needs no key. A rig-roll that other computers can reach without such a tunnel answers only with its key, and rig-roll refuses to start that way without one. Make the key, then start with the address you reach it at:
 
     rig-roll key      # shows the key once; keep it
     rig-roll up --allow-host server.example:4600
 
 rig-roll still listens only on 127.0.0.1 of the server. An https proxy or a tunnel on the server passes requests on to 127.0.0.1:4600, with `Host: server.example:4600`. Only on a network that already encrypts, such as a VPN, let rig-roll listen there itself: add `--listen <the server's address on it>:4600`.
 
-Every request then carries the key in the header `X-Rigroll-Key`; without it the answer is 401. rig-roll's page in a browser does not send it yet. `rig-roll key` again replaces the key: the old one stops working at once. Members and the command line on the server need nothing new.
+Every request then carries the key in the header `X-Rigroll-Key`; without it the answer is 401. A browser cannot send it, so connect to such a server from the rig-roll on your computer ([above](#a-servers-teams-on-your-own-page)). `rig-roll key` again replaces the key: the old one stops working at once. Members and the command line on the server need nothing new.
 
 **Never send the key over plain http across a network.** rig-roll does not encrypt: put it behind https or an SSH tunnel. Always give `--allow-host` behind a proxy or a tunnel that passes others on: without it, one that rewrites the address to 127.0.0.1 cannot be detected, and rig-roll asks for no key.
 
