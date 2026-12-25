@@ -162,6 +162,28 @@ func TestAtTheCapNoNewTurnStartsAndTheOwnersYesGoesOn(t *testing.T) {
 	}
 }
 
+// The sum is the goal's own counter: a piece tried again or dropped takes
+// nothing out of it, and what its session still costs is added.
+func TestARetriedOrDroppedPieceStillCounts(t *testing.T) {
+	g, rules := costly(t, 1.5, 0)
+	r := cappedGoal(t, 1, 100, rules, 1, pc(1), pc(2))
+	g[0].Open()
+	waitFor(t, "piece 1 merged", func() bool { return r.pieceDone(1) })
+	x := r.piece(1)
+	r.f.mu.Lock()
+	defer r.f.mu.Unlock()
+	goal, piece := r.f.items["T-1"], r.f.items[x.ID]
+	countAnew(piece)
+	goal.Goal.Pieces[0].Dropped = true
+	if got := goal.GoalSpent; got < 2.5 || got > 2.51 {
+		t.Fatal("after try again and drop, spent", got)
+	}
+	r.f.billGoal(r.f.member("builder"), "builder-"+x.ID, 0.5)
+	if got := goal.GoalSpent; got < 3 || got > 3.01 {
+		t.Fatal("with the dropped piece's late cost, spent", got)
+	}
+}
+
 func TestAtTheCapTheReportWaitsAndNoStopsTheGoal(t *testing.T) {
 	g, rules := costly(t, 3)
 	r := cappedGoal(t, 2, 2, rules, 0, pc(1))
