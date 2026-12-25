@@ -273,6 +273,9 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 		p.Phase, p.Short = PhaseStopped, "Blocked"
 	case it.Lane == LaneHanded && it.Away != nil:
 		p.Phase, p.Short = PhaseHanded, "With "+it.Away.Name
+		if it.Away.Trouble != "" {
+			p.Short, p.Text = "Trouble at "+it.Away.Name, it.Away.Trouble
+		}
 	case f.stuckOf(it):
 		p.Phase, p.Short, p.Text = PhaseStopped, "Stuck", "Stuck: its card is gone."
 	case runCard(it) != nil:

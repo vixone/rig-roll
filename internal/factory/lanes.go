@@ -774,6 +774,9 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	if to == LaneHanded {
 		return "", nil, fmt.Errorf("%s goes to another team only when it is handed over (team_task hand).", id)
 	}
+	if from == LaneHanded && !outOfHanded(to) {
+		return "", nil, fmt.Errorf("%s is with another team. Take it back to Waiting first.", id)
+	}
 	if !f.laneAllowed(from, to) {
 		return "", nil, fmt.Errorf("%s cannot go from %s to %s. From %s it can go to: %s.", id, f.laneName(from), f.laneName(to), f.laneName(from), strings.Join(dropName(f.movesFrom(from), LaneHanded), ", "))
 	}

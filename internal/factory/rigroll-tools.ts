@@ -400,8 +400,8 @@ export default function (pi: any) {
 	group(
 		"team_task",
 		"Change a task",
-		"Lead only. Do to a task what the owner can on the page. create (title, text, about, needs, lane: waiting or backlog), edit a task that has not started (id, title, text or add, needs), or only the title of a started one, close any task or item (a running one stops; nothing is merged), reopen (back in line), stop, continue a stopped one, move in line (where first, last, before or after, ref), recheck (run the check again).",
-		["create", "edit", "close", "reopen", "stop", "continue", "move", "recheck"],
+		"Lead only. Do to a task what the owner can on the page. create (title, text, about, needs, lane: waiting or backlog), edit a task that has not started (id, title, text or add, needs), or only the title of a started one, close any task or item (a running one stops; nothing is merged), reopen (back in line), stop, continue a stopped one, move in line (where first, last, before or after, ref), recheck (run the check again), hand (team, then ids for tasks that have not started, or title and text for a new goal: a linked team does the work and it comes back here for review and merge; only when the owner asked you to), take_back (id: a task another team has comes back to Waiting and that team stops).",
+		["create", "edit", "close", "reopen", "stop", "continue", "move", "recheck", "hand", "take_back"],
 		{
 			id: opt("The task, e.g. T-7"),
 			title: opt("create, edit: the title"),
@@ -412,6 +412,8 @@ export default function (pi: any) {
 			lane: { type: "string", enum: ["waiting", "backlog"], description: "create: waiting (the default) puts it in line; backlog is only for an idea still to be decided" },
 			where: opt("move: first, last, before or after"),
 			ref: opt("move: the other task"),
+			team: opt("hand: the linked team, by name or id"),
+			ids: { type: "array", items: { type: "string" }, description: "hand: the tasks, e.g. [\"T-5\", \"T-8\"]" },
 		},
 	);
 
@@ -467,7 +469,7 @@ export default function (pi: any) {
 	group(
 		"team_links",
 		"Change links to other teams",
-		"Lead only. Links pass a team's finished work on to another team. add (to, from, prompt, ask, into): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), into (link, into: waiting, the default, or backlog, where the other team keeps the work for later), remove (link). One end may be a team on a connected server, written server~team (both ids). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
+		"Lead only. Links pass a team's finished work on to another team. A link with when \"hand\" passes only what you hand over (team_task hand), to a team on this computer that works on a clone of this repository. add (to, from, prompt, ask, into, when): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), into (link, into: waiting, the default, or backlog, where the other team keeps the work for later), remove (link). One end may be a team on a connected server, written server~team (both ids). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
 		["add", "ask", "prompt", "into", "remove"],
 		{
 			link: opt("ask, prompt, remove: the link's id"),
@@ -476,6 +478,7 @@ export default function (pi: any) {
 			prompt: opt("add, prompt: what should happen with the work passed on, in plain words"),
 			ask: bool("add, ask: ask the owner before passing work on"),
 			into: { type: "string", enum: ["waiting", "backlog"], description: "add, into: the other team's lane the work goes into" },
+			when: { type: "string", enum: ["done", "hand"], description: "add: done (the default) passes finished work on; hand passes only what you hand over" },
 		},
 	);
 

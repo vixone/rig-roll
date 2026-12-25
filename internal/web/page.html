@@ -597,6 +597,7 @@ function slOf(it) {
   if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on the Lead', '#7DB7FF', 'rgba(125,183,255,.14)'];
   if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' ? [ENDED[it.ended], '#9AA6BA', 'rgba(154,166,186,.14)'] : [ENDED[it.ended], '#FBBF24', 'rgba(251,191,36,.14)'];
   if (it.phase === 'backlog' || (it.lane === 'backlog' && it.state === 'open')) return ['Backlog', '#9AA6BA', 'rgba(154,166,186,.14)'];
+  if (it.phase === 'handed') return /^Trouble/.test(it.place) ? [it.place, '#FBBF24', 'rgba(251,191,36,.14)'] : [it.place, '#7DB7FF', 'rgba(125,183,255,.14)'];
   if (it.state !== 'done' && it.stuck) return ['Not in line', '#FBBF24', 'rgba(251,191,36,.14)'];
   if (at && it.state === 'open') return busy();
   return SL[it.state] || SL.open;
@@ -2006,6 +2007,20 @@ async function changeLink(method, path, body) {
 // a tag asking for the owner's prompt; the prompt is the link.
 function linkErrorText(e) { return e.status === 409 ? 'These two factories are already linked.' : e.message; }
 // originText says where a task that came in through a link came from.
+// awayBox says which linked team has a task or built it, how far it is there
+// or why nothing comes of it, with the ways to open theirs and take it back.
+function awayBox(it) {
+  const a = it.away, there = a.state !== 'back';
+  if (there && it.lane !== 'handed') return null;
+  const theirs = a.name + (a.task ? ' ' + a.task : '');
+  const btn = 'height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; color: #E6EBF4';
+  return h('div', { id: 'away', style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; border: 1px solid ' + (a.trouble ? 'rgba(251,191,36,.45)' : '#232C3D') + '; background: #131A27' },
+    h('p', { style: 'margin: 0; line-height: 1.5; overflow-wrap: anywhere; color: ' + (a.trouble ? '#FCD34D' : '#C3CCDA') }, there ? it.summary : 'Built by ' + theirs + '. It is reviewed and merged here.'),
+    a.trouble ? h('p', { style: 'margin: 0; font-size: 13px; color: #9AA6BA' }, 'Ask the Lead to try again, take it back, or close it.') : null,
+    h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+      a.task ? h('button', { class: 'hv', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + a.team, '', a.task), style: btn }, 'Open ' + theirs) : null,
+      there ? h('button', { class: 'hv', id: 'take-back', title: 'It comes back to Waiting here, and ' + a.name + ' stops working on it', onclick: () => laneItem(it, 'waiting'), style: btn }, 'Take it back') : null));
+}
 function originText(o) { return o && o.task ? 'From ' + (o.factoryName || o.factory) + ' ' + o.task : ''; }
 const LINK_COLOURS = ['#7DB7FF', '#B4A0FF', '#3DD6C3', '#F9A8D4', '#FF8A7A'];
 const CONN_ON = '#FBBF24';
@@ -2154,7 +2169,7 @@ function openTag(from, to) {
   if (serverOf(from) && serverOf(to)) { dropWire(); toast('A link needs one team on this computer: two teams on servers cannot be linked here.'); return; }
   S.linkPop = null;
   S.wire = Object.assign(S.wire || { how: 'click' }, { from, over: to });
-  S.tag = { from, to, text: '', into: '', error: '', busy: false };
+  S.tag = { from, to, text: '', into: '', when: 'done', error: '', busy: false };
   focusAfterDraw('lk-prompt');
 }
 function cancelTag() { const from = S.tag && S.tag.from; dropWire(); if (from) { const c = connEl(from); if (c) c.focus(); } }
@@ -2165,7 +2180,7 @@ async function saveTag() {
   if (!prompt) { tg.error = 'Say what should happen between these two.'; render(); return; }
   tg.busy = true; tg.error = ''; render();
   try {
-    await api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true, into: tg.into });
+    await api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true, into: tg.into, when: tg.when });
     dropWire();
     await loadHub();
     toast('Linked ' + factoryName(tg.from) + ' to ' + factoryName(tg.to) + '.', true);
@@ -2182,21 +2197,35 @@ function intoGroup(name, into, pick) {
       h('button', { type: 'button', title: 'It joins the line and starts by itself', onclick: () => pick('waiting'), 'aria-pressed': String(!back), style: seg(!back) }, 'Waiting'),
       h('button', { type: 'button', title: 'It is kept for later, until someone moves it to Waiting', onclick: () => pick('backlog'), 'aria-pressed': String(back), style: seg(back) }, 'Backlog')));
 }
+// kindGroup picks what a new link passes on: every finished task, or only
+// what the Lead hands over and gets back.
+function kindGroup(when, pick) {
+  const seg = (on) => 'height: 28px; padding: 0 10px; border: none; font-size: 12px; background: ' + (on ? '#E6EBF4' : '#161D2B') + '; color: ' + (on ? '#0B0F17' : '#C3CCDA');
+  const hand = when === 'hand';
+  return h('div', { class: 'kind', style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #9AA6BA' }, h('span', { 'aria-hidden': 'true' }, 'Passes on:'),
+    h('div', { role: 'group', 'aria-label': 'What the link passes on', style: 'display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden' },
+      h('button', { type: 'button', title: 'Each finished task goes to the other team', onclick: () => pick('done'), 'aria-pressed': String(!hand), style: seg(!hand) }, 'Finished tasks'),
+      h('button', { type: 'button', title: 'Only the tasks or goals the Lead hands over; their work comes back here', onclick: () => pick('hand'), 'aria-pressed': String(hand), style: seg(hand) }, 'What the Lead hands over')));
+}
 const popArea = 'width: 100%; box-sizing: border-box; min-height: 72px; resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px; line-height: 1.45';
 function viewTag() {
   const tg = S.tag, end = connMid(tg.to);
   if (!end) return null;
-  const at = popAt(end.x, end.y, 340, 300, innerWidth, innerHeight);
+  const at = popAt(end.x, end.y, 340, 370, innerWidth, innerHeight);
+  const local = !serverOf(tg.from) && !serverOf(tg.to), hand = local && tg.when === 'hand';
   return h('div', { id: 'link-tag', role: 'dialog', 'aria-labelledby': 'lk-q', style: popBox + '; width: 340px; left: ' + at.left + 'px; top: ' + at.top + 'px' },
     h('label', { id: 'lk-q', for: 'lk-prompt', style: 'font-size: 14px; font-weight: 600' }, 'What should happen between these two?'),
     h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #9AA6BA' },
       factoryName(tg.from), icon('M4 12h15M13 6l6 6-6 6', 13, { stroke: CONN_ON, sw: '2.2' }), factoryName(tg.to)),
     h('textarea', { id: 'lk-prompt', value: tg.text, maxlength: '1000', rows: '3', 'aria-describedby': 'lk-help',
-      placeholder: 'e.g. when ' + factoryName(tg.from) + ' finishes a report, turn it into tasks',
+      placeholder: hand ? 'e.g. build what you are given and test it well' : 'e.g. when ' + factoryName(tg.from) + ' finishes a report, turn it into tasks',
       oninput: (ev) => { tg.text = ev.target.value; if (tg.error) { tg.error = ''; render(); } },
       onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); saveTag(); } }, style: popArea }),
-    h('span', { id: 'lk-help', style: 'font-size: 12px; color: #9AA6BA' }, 'Each finished task of ' + factoryName(tg.from) + ' goes to ' + factoryName(tg.to) + '\'s ' + (tg.into === 'backlog' ? 'Backlog' : 'Lead') + ' with these words. You are asked before each one.'),
-    intoGroup(factoryName(tg.to), tg.into, (v) => { tg.into = v; render(); }),
+    local ? kindGroup(tg.when, (v) => { tg.when = v; tg.error = ''; render(); }) : null,
+    h('span', { id: 'lk-help', style: 'font-size: 12px; color: #9AA6BA' }, hand
+      ? factoryName(tg.from) + '\'s Lead hands over tasks when you say so. ' + factoryName(tg.to) + ' does them on its clone of the same repository, and ' + factoryName(tg.from) + ' reviews and merges. You are asked before each one.'
+      : 'Each finished task of ' + factoryName(tg.from) + ' goes to ' + factoryName(tg.to) + '\'s ' + (tg.into === 'backlog' ? 'Backlog' : 'Lead') + ' with these words. You are asked before each one.'),
+    hand ? null : intoGroup(factoryName(tg.to), tg.into, (v) => { tg.into = v; render(); }),
     tg.error ? h('p', { role: 'alert', style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap' }, tg.error) : null,
     h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' },
       h('button', { class: 'hv', onclick: cancelTag, style: 'height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
@@ -2235,7 +2264,8 @@ function viewLinkPop() {
           h('span', { style: 'font-size: 12px; color: #9AA6BA' }, (l.ask ? 'Asks first' : 'Automatic') + (l.into === 'backlog' ? ', into the Backlog' : '') + '. The server\'s own link: change it there.')] : [
         h('label', { class: 'sr', for: 'lp-' + l.id }, 'What should happen between ' + factoryName(l.from) + ' and ' + factoryName(l.to)),
         h('textarea', { id: 'lp-' + l.id, value: text, maxlength: '1000', rows: '3', oninput: (ev) => { lp.drafts[l.id] = ev.target.value; render(); }, style: popArea }),
-        intoGroup(factoryName(l.to), l.into, (v) => changeLink('PATCH', url, { into: v })),
+        l.when === 'hand' ? h('span', { style: 'font-size: 12px; color: #9AA6BA' }, 'Passes only what the Lead hands over.')
+          : intoGroup(factoryName(l.to), l.into, (v) => changeLink('PATCH', url, { into: v })),
         h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
           h('div', { role: 'group', 'aria-label': 'Before work is passed on', style: 'display: flex; border: 1px solid #334056; border-radius: 7px; overflow: hidden' },
             h('button', { onclick: () => changeLink('PATCH', url, { ask: true }), 'aria-pressed': String(l.ask), style: seg(l.ask) }, 'Ask me first'),
@@ -2805,6 +2835,7 @@ function boardAskBox() {
 // stands in their place with the counts of the folded ones, so the board
 // never looks empty while Backlog, Done and Stopped hold tasks.
 function boardLanes(cols, now) {
+  cols = cols.filter((c) => c.id !== 'handed' || c.cards.length); // shown only when a task is there
   const rails = cols.filter((c) => c.fold);
   const open = cols.filter((c) => !c.fold);
   if (open.some((c) => c.cards.length)) return cols.map((c) => boardLane(c, now));
@@ -3088,6 +3119,7 @@ function centrePane(mem, lk) {
             (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
             it.kept && it.lane === 'backlog' && !editing ? h('p', { id: 'kept-why', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, 'Kept in the Backlog: ' + it.kept.why) : null,
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, (it.ended === 'merged' ? 'Merged from ' : 'Branch ') + it.branch) : null,
+            it.away ? awayBox(it) : null,
             // A team of another computer's hub, seen from there: it cannot be opened.
             it.origin && it.origin.factory.indexOf(':') >= 0 ? h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, originText(it.origin))
               : it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null,

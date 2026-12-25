@@ -97,6 +97,9 @@ func (f *Factory) Board() Board {
 		if it.Kept != nil {
 			c.Why = keptPrefix + it.Kept.Why // also while a card on it is open
 		}
+		if it.Lane == LaneHanded && it.Away != nil {
+			c.Why = awayWords(it.Away) // how far it is there
+		}
 		c.Owner, c.OwnerRole = f.boardOwner(it)
 		if a := f.atWorkOf(it); a != nil && a.Check != "" {
 			c.Check, c.CheckSince = a.Check, a.Since
@@ -105,7 +108,7 @@ func (f *Factory) Board() Board {
 			if l == LaneBacklog && it.Lane == LaneWaiting && (!unstarted(it) || f.isActive(it.ID)) {
 				continue // handMove refuses a task that has started
 			}
-			if l == LaneHanded {
+			if l == LaneHanded || it.Lane == LaneHanded && !outOfHanded(l) {
 				continue // only a hand-over puts a task there
 			}
 			c.MayGo = append(c.MayGo, l)

@@ -50,6 +50,12 @@ type Away struct {
 // handedIn says whether a task was handed to this team.
 func handedIn(it *Item) bool { return it.Origin != nil && it.Origin.Handed }
 
+// outOfHanded are the lanes a hand move takes a handed task to: it has not
+// started, so a work lane or a merge is nothing it can be moved into.
+func outOfHanded(lane string) bool {
+	return lane == LaneWaiting || lane == LaneBacklog || lane == LaneStopped || lane == LaneDone
+}
+
 // startBase is the branch a task's own branch starts from and is judged
 // against: what was sent with a handed task, else the checkout's. Call with
 // f.mu held.

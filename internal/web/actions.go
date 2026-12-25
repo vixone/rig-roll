@@ -110,6 +110,8 @@ type actArgs struct {
 	Lowest, Highest                         *int
 	After, Stage, Worker, Prompt, Dir, What string
 	From, To, When, Link, Into, Lane        string
+	Team                                    string
+	IDs                                     []string
 	Ask                                     *bool
 	Limit                                   int
 	Period                                  string
@@ -135,6 +137,15 @@ type actCtx struct {
 }
 
 func (c *actCtx) lead() string { return c.f.Lead() }
+
+// handed are the tasks a hand-over names: ids, or the one id.
+func (c *actCtx) handed() []string {
+	ids := c.a.IDs
+	if len(ids) == 0 && strings.TrimSpace(c.a.ID) != "" {
+		ids = []string{c.a.ID}
+	}
+	return slices.Clone(ids)
+}
 
 // target is the member the action names: member, role or copy.
 func (c *actCtx) target() string {
@@ -437,6 +448,19 @@ func init() {
 				return "ran the check again on " + c.a.ID
 			}},
 
+		{Name: "task.hand", Tool: "team_task", Verb: "hand", Say: "hand tasks or a goal to a linked team, when the owner asked for it",
+			run: func(c *actCtx) (string, error) {
+				return c.s.Hub.Hand(c.f.ID, c.a.Team, c.handed(), c.a.Title, c.a.Text)
+			},
+			did: func(c *actCtx) string {
+				return "handed " + firstOf(strings.Join(c.handed(), ", "), c.a.Title, c.a.Text) + " to " + c.a.Team
+			}, Undo: "Take it back on the task brings it here again"},
+		{Name: "task.take_back", Tool: "team_task", Verb: "take_back", Say: "take back a task another team has",
+			run: func(c *actCtx) (string, error) {
+				return c.f.MoveLane(c.lead(), strings.TrimSpace(c.a.ID), factory.LaneWaiting, factory.HandMove{Seen: factory.LaneHanded})
+			},
+			did: func(c *actCtx) string { return "took back " + c.a.ID }},
+
 		// --- cards ---
 		{Name: "card.answer", Tool: "team_card", Verb: "answer", Route: "POST /api/f/{id}/decisions/{d}", Say: "answer any open card, whoever raised it",
 			run: func(c *actCtx) (string, error) { return c.f.LeadAnswer(c.a.Card, c.a.Answer, c.a.Text, c.a.Confirm) },
@@ -593,14 +617,19 @@ func init() {
 			run: func(c *actCtx) (string, error) {
 				from := firstOf(c.a.From, c.f.ID)
 				ask := c.a.Ask == nil || *c.a.Ask
-				l, err := c.s.Hub.AddLinkInto(from, c.a.To, firstOf(c.a.Prompt, c.a.Why), ask, c.a.Into)
+				l, err := c.s.Hub.AddLinkWhen(from, c.a.To, firstOf(c.a.Prompt, c.a.Why), ask, c.a.Into, c.a.When)
 				if err != nil {
 					return "", err
 				}
 				return "Added the link " + l.ID + ".", nil
 			},
-			did:  func(c *actCtx) string { return "linked " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To },
-			want: func(c *actCtx) string { return "link " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To }},
+			did: func(c *actCtx) string { return "linked " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To },
+			want: func(c *actCtx) string {
+				if strings.EqualFold(strings.TrimSpace(c.a.When), "hand") {
+					return "link " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To + ", to hand work over"
+				}
+				return "link " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To
+			}},
 		{Name: "hub.links.ask", Key: factory.ActLinks, Tool: "team_links", Verb: "ask", Route: "PATCH /api/links/{link}",
 			Say: "say whether a link asks first", Ask: "It reaches past this team.",
 			run: func(c *actCtx) (string, error) {
