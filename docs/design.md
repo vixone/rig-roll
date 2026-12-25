@@ -1196,6 +1196,7 @@ under an open task.
   stopped, the message continues it; a done task stays done.
 - A chat message to any member, the Lead included, goes to that member
   directly and creates no item.
+- The owner's paired phone writes to a team's Lead in the same way (8.11).
 
 ## 6. The page and the server interface
 
@@ -1229,6 +1230,9 @@ under an open task.
 | `POST /api/f/{id}/stop` | `{member}` |
 | `POST /api/f/{id}/decisions/{d}` | `{answer: "yes"|"no"|"other", text}` |
 | `POST /api/f/{id}/items/{item}/state` | `{state: "done"|"open"}` |
+| `GET /api/chat` | The phone (8.11): whether a token is saved, the bot's name, the paired phone, the one-time code or why it is spent, the chosen team, what is wrong. Never the token |
+| `PUT /api/chat/token`, `DELETE /api/chat/token` | `{token}`: check it with the service and keep it (it unpairs); or forget the bot |
+| `POST /api/chat/code`, `DELETE /api/chat/pair` | A new one-time code; unpair the phone |
 | `GET /api/models` | From `get_available_models`, cached for the life of the server; refreshed on request |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
 | `POST /api/f/{id}/skills/preview` | `{from, member, path, commit, hash}`: read a skill from an address or from the text of a SKILL.md (`from`). Answers `{skill, source}` with every file's text, or `{repo, choices}` when the repository has several; keeps nothing |
@@ -2217,6 +2221,48 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
     always kept, whatever backups of an upgrade are newer.
   - A member keeps at most 100 notes, rules not counted, so a full list never
     refuses the owner's Yes on a rule.
+
+### 8.11 The owner's phone (T-206)
+
+The owner talks to a team's Lead from his phone. There is one bot and one
+paired phone for the whole rig-roll. Telegram is the only service; it sits
+behind `chat.Service` (`internal/chat`: check a token, receive after a
+place, send plain text, the longest message), and the teams are behind
+`chat.Teams`. A second service is a second `Service`; `factory` and `hub`
+know neither.
+
+- **Setting up.** The *Phone* button on All factories opens one window: the
+  steps at @BotFather, the token, the one-time code, unpair, remove the bot,
+  and what is wrong. The code has six digits, works once, for 10 minutes and
+  until 5 wrong tries. The owner sends it to the bot.
+- **Who is answered.** Only the paired user in his private chat. A stranger,
+  a group and an unpaired phone get nothing and reach no Lead.
+- **To the Lead.** A message is a turn of the Lead's queue as `say` to the
+  Lead makes it: no item of its own, marked "From your phone" on the page.
+  The Lead's final reply of that turn goes back as plain text, cut into
+  messages of at most 4096 UTF-16 units. Nothing else of the turn does. The
+  phone is also told when the Lead is busy, was stopped or gave no answer,
+  and when a message is not text.
+- **Teams.** `/team` lists them and marks the chosen one, `/team 2` picks
+  another. With several, an answer starts with its team's name.
+- **Long polling.** rig-roll calls `getUpdates`, so no address is opened on
+  the computer.
+- **Once in.** A message read is saved in `chat.json` with the place read up
+  to, then handed to the team, which takes each ref (bot, chat, message)
+  once and saves it with its queue. After six idle days no place is asked
+  for, since Telegram may number updates anew after a week.
+- **Once out.** The team keeps the reply until the bridge has saved its
+  pieces; each piece is dropped once Telegram took it. A crash or a lost
+  answer between the two can repeat one piece.
+- **The token** is in `<home>/chat.json`, mode 0600. No API answer, log,
+  error, prompt or export holds it; errors of the Telegram calls carry no
+  address, since the token is part of it. Members run as the owner's user,
+  so the file's mode does not hide it from them.
+- **Refusals.** A refused token and a second program reading the same bot
+  (Telegram's 409) are said in plain words in the window.
+- **Testing.** `RIGROLL_TELEGRAM_API` names a stand-in on this computer
+  (`internal/chat/telegram/standin`), which the test hub runs. Nothing but a
+  loopback address is taken.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 
