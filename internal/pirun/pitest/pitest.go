@@ -56,6 +56,9 @@ func Main(m *testing.M) {
 		// No test reads the owner's own Pi folder (his skills and packages).
 		os.Setenv("RIGROLL_OWNER_PI", filepath.Join(dir, "no-owner-pi"))
 	}
+	// No test takes the owner's plan token, which would make rig-roll ask
+	// the real provider for its limits.
+	os.Unsetenv("ANTHROPIC_OAUTH_TOKEN")
 	// Saves skip the flush to disk in tests: see store.NoSyncEnv. The copies
 	// started below and any hub a test starts inherit it.
 	os.Setenv(noSyncEnv, "1")
