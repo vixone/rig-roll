@@ -150,6 +150,8 @@ type message struct {
 
 // state is chat.json.
 type state struct {
+	Awake bool `json:"awake,omitempty"` // stay awake for the phone
+
 	Token string   `json:"token,omitempty"`
 	Bot   string   `json:"bot,omitempty"`
 	Phone *phone   `json:"phone,omitempty"`
@@ -169,11 +171,14 @@ type state struct {
 	Cards   []sentCard `json:"cards,omitempty"`
 	Press   *press     `json:"press,omitempty"`
 	NoCards bool       `json:"noCards,omitempty"` // the switch is off
-	Awake   bool       `json:"awake,omitempty"`   // stay awake for the phone
 }
 
 // Status is what the page shows. It never holds the token.
 type Status struct {
+	// Awake is the switch (awake.go), offered only where CanAwake.
+	Awake    bool `json:"awake"`
+	CanAwake bool `json:"canAwake"`
+
 	Service string `json:"service"`
 	Set     bool   `json:"set"` // a token is saved
 	Bot     string `json:"bot,omitempty"`
@@ -187,10 +192,6 @@ type Status struct {
 	Teams   int    `json:"teams"`
 	Cards   bool   `json:"cards"` // cards are sent to the phone
 	Problem string `json:"problem,omitempty"`
-
-	// Awake is the switch (awake.go), offered only where CanAwake.
-	Awake    bool `json:"awake"`
-	CanAwake bool `json:"canAwake"`
 }
 
 // Bridge carries messages between the phone and the teams.
@@ -295,9 +296,9 @@ func (b *Bridge) took() []string {
 func (b *Bridge) reset(to state) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	to.Awake = b.st.Awake
 	was := b.st
 	to.NoCards = was.NoCards
-	to.Awake = was.Awake
 	b.st = to
 	if err := b.save(); err != nil {
 		b.st = was
@@ -364,10 +365,10 @@ func (b *Bridge) Status() Status {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	s := Status{Service: b.opt.Service.Name(), Set: b.st.Token != "", Bot: b.st.Bot, Paired: b.st.Phone != nil, Teams: len(teams), Cards: !b.st.NoCards, Problem: b.recv}
-	s.Awake, s.CanAwake = b.st.Awake, b.opt.CanAwake
 	if s.Problem == "" {
 		s.Problem = b.send
 	}
+	s.Awake, s.CanAwake = b.st.Awake, b.opt.CanAwake
 	if p := b.st.Phone; p != nil {
 		s.Phone = p.Name
 		if t, ok := chosen(teams, b.st.Team); ok {

@@ -1421,8 +1421,8 @@ under an open task.
 | `GET /api/chat` | The phone (8.11): whether a token is saved, the bot's name, the paired phone, the one-time code or why it is spent, the chosen team, what is wrong. Never the token |
 | `PUT /api/chat/token`, `DELETE /api/chat/token` | `{token}`: check it with the service and keep it (it unpairs); or forget the bot |
 | `POST /api/chat/code`, `DELETE /api/chat/pair` | A new one-time code; unpair the phone |
-| `PUT /api/chat/cards` | `{on}`: whether cards that wait on the owner are sent to the phone |
 | `PUT /api/chat/awake` | `{on}`: whether this computer stays awake for the paired phone |
+| `PUT /api/chat/cards` | `{on}`: whether cards that wait on the owner are sent to the phone |
 | `GET /api/models` | From `get_available_models`, cached until the daily fetch of Pi's list; refreshed on request. Also the lines to follow (`latest/opus`) |
 | `POST /api/factories/preview` | The body of a new factory, or a builder chat: the makers to choose from and each member's model. Writes nothing |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
@@ -2680,16 +2680,6 @@ cards through its own bot.
   or moved, or its team was removed, has its message rewritten to say so,
   without buttons. A late or second press or reply changes nothing and says
   what became of the card. A team that cannot be opened keeps its cards.
-- **Restarts.** `chat.json` keeps each card's pieces and message numbers,
-  saved before the first is sent and after each, and a press before it is
-  given to its card. So no card is lost, none sent twice and no answer
-  carried out twice, with one exception: a crash or a lost answer between
-  Telegram taking a message and rig-roll saving that can send that message
-  once more. Telegram gives no way to ask whether it arrived.
-- **The switch** in the Phone window (`PUT /api/chat/cards`) is on by
-  default. Off, no new card is sent; a card already on the phone can still
-  be answered and is still rewritten. Turned on again, or with a phone newly
-  paired, the cards still open are sent once.
 - **Staying awake.** A sleeping computer stops every member and leaves the
   phone without an answer. On a Mac rig-roll holds `caffeinate -i -s -w
   <pid>` while a member is in a turn or a check or merge runs, looking every
@@ -2703,6 +2693,16 @@ cards through its own bot.
   only on AC power, and `-i` only prevents idle sleep. Elsewhere than on a
   Mac (Linux, Docker) rig-roll does nothing about sleep: the window offers
   no switch and says to keep the computer awake yourself.
+- **Restarts.** `chat.json` keeps each card's pieces and message numbers,
+  saved before the first is sent and after each, and a press before it is
+  given to its card. So no card is lost, none sent twice and no answer
+  carried out twice, with one exception: a crash or a lost answer between
+  Telegram taking a message and rig-roll saving that can send that message
+  once more. Telegram gives no way to ask whether it arrived.
+- **The switch** in the Phone window (`PUT /api/chat/cards`) is on by
+  default. Off, no new card is sent; a card already on the phone can still
+  be answered and is still rewritten. Turned on again, or with a phone newly
+  paired, the cards still open are sent once.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 

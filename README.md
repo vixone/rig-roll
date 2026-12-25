@@ -273,14 +273,14 @@ What you write to the bot reaches the Lead of the team you chose, and only the L
 
 Cards that wait on you, from any team, come to your phone too, with *Yes* and *No* buttons; reply to a card to answer in your own words. In auto mode a card comes only once the Lead passes it on to you. An answer does what it does on the page, and a card settled elsewhere says so and loses its buttons. To stop them, clear *Send cards that wait on you* in the Phone window.
 
+The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other. Give each rig-roll a bot of its own: two on one bot get in each other's way.
+
 With every team idle a Mac may sleep, and then the bot answers nothing until it wakes (Telegram keeps your messages for 24 hours). To prevent that, turn on *Keep this computer awake for your phone* in the Phone window. It is off until you do. While it is on and a phone is paired, rig-roll runs `caffeinate` all the time, so the Mac does not go to sleep by itself. That uses more power. Where it helps with the lid closed:
 
 - On mains power: tried on one Mac, on Dec 24, 2026. It stopped going to sleep.
 - On battery: not tried. `caffeinate`'s manual says its `-s` option works only on mains power, and `-i` holds off only the sleep of an idle Mac. So do not count on an answer.
 
 On Linux and in Docker there is no switch: rig-roll does nothing about sleep there, so you keep the computer awake yourself.
-
-The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other. Give each rig-roll a bot of its own: two on one bot get in each other's way.
 
 ## Models
 
