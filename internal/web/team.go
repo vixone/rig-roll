@@ -122,7 +122,11 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	case "design":
 		out, err = f.Design(copyName, in.Action, in.Path, in.Text, in.Args)
 	case "send_file":
-		out, err = f.SendFile(copyName, in.Path, in.Caption)
+		limit := 0
+		if s.Chat != nil {
+			limit = s.Chat.FileLimit()
+		}
+		out, err = f.SendFile(copyName, in.Path, in.Caption, in.About, limit)
 	case "item_update":
 		out, err = f.UpdateItem(member, in.ID, in.State, in.Summary)
 	case "task_create":

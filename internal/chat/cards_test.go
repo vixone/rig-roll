@@ -25,6 +25,7 @@ type cardStub struct {
 func (s *hubStub) OpenCards() []chat.Card {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.before("cards")
 	return slices.Clone(s.cards)
 }
 

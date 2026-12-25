@@ -170,13 +170,19 @@ export default function (pi: any) {
 		name: "send_file",
 		label: "Show the owner a file",
 		description:
-			"Show the owner a file in the project: a screenshot, a report, a changed file. It appears on their page with a button to open its folder. The path must be inside the project.",
+			"Show the owner a file in the project: a screenshot, a report, a changed file. It appears on their page with a button to open its folder. The path must be inside the project. When a phone is paired, the Lead's files also go there through Telegram, which can read them: send nothing secret. The answer says whether the file goes to the phone.",
 		promptSnippet: "Show the owner a file",
 		parameters: {
 			type: "object",
-			properties: { path: str("Path of the file, absolute or relative to your working folder"), caption: opt("One line about it") },
+			properties: {
+				path: str("Path of the file, absolute or relative to your working folder"),
+				caption: opt("One line about it"),
+				about: opt("The task or item it is about, e.g. T-3 (optional)"),
+			},
 			required: ["path"],
 		},
+		// So that an ask_owner in the same reply cannot reach the owner first.
+		executionMode: "sequential",
 		async execute(_id: string, p: any) {
 			return text(await call("send_file", p));
 		},

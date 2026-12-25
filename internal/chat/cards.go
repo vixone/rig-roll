@@ -222,6 +222,7 @@ func (b *Bridge) syncCards() {
 	if on {
 		open = b.opt.Teams.OpenCards()
 	}
+	b.collectFiles() // as for answers (collect)
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if gen != b.gen {
