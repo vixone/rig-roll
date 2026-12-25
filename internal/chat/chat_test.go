@@ -31,6 +31,7 @@ type hubStub struct {
 	waits   bool
 	err     error
 	onSay   func()
+	cardStub
 }
 
 func newStub(names ...string) *hubStub {
