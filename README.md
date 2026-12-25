@@ -297,7 +297,7 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 
 The rig-roll on your computer can show the teams of a rig-roll on a server beside your own, and you work with them as with yours. Your browser talks only to your own rig-roll, which passes the calls on.
 
-1. **On the server**, install rig-roll and sign in to Pi there (see above), then start it and make a team:
+1. **On the server**, install rig-roll and sign in to Pi there (see above), then start it. You can make a team there, or later from your computer (below):
 
         rig-roll up
         rig-roll new --project ~/code/demo
@@ -310,9 +310,11 @@ The rig-roll on your computer can show the teams of a rig-roll on a server besid
 
 The server's teams show under *Remote server* with its name. *Disconnect* takes them off your page and changes nothing on the server. While the server cannot be reached, its cards stay and say since when; they come back by themselves, and your own teams are not affected. If the two computers run different versions of rig-roll, the page says which one to update.
 
+**Making a team there.** With a server connected, *New factory* asks *Where*: this computer or one of your servers. For a server, the builder, its models, the templates, the folders and the git address are that server's, and the team is made and runs there. A token or deploy key you give goes to that server only and is kept there. If Pi or a model sign-in is missing, the window says which command to run on the server. If the connection drops while the server clones or makes the team, it may still be made: look under *Remote server* before you try again. To remove the team, press the bin on its card; the window names the server, and nothing on your computer is removed.
+
 **When a key is needed.** Not through a tunnel like the one above. A server started with `--allow-host` or a wider `--listen` (below) asks for its key: give its `https://` address, or the tunnel's, and the key. Plain http to another computer is refused, because the key would be readable on the way. The key is kept in `~/.rig-roll/servers.json` on your computer, readable by you only, and never reaches the browser.
 
-**What you cannot do from your computer:** make a team on the server (use its command line or its own page), see its design mock pages, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams. If your own rig-roll runs in Docker, it cannot use a tunnel opened on your computer; give it an `https://` address.
+**What you cannot do from your computer:** sign in to Pi or install it on the server, see its design mock pages, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams. If your own rig-roll runs in Docker, it cannot use a tunnel opened on your computer; give it an `https://` address.
 
 ### On a server that others reach
 
