@@ -26,7 +26,7 @@ func (f *Factory) holdForLead(it *Item, d *Decision) bool {
 	if !f.st.Config.Auto || f.shut || d.To != "" || d.Passed || d.Answer != "" || d.Withdrawn {
 		return false
 	}
-	if ownerKeeps(d.Kind) || f.member(f.def.Foreman) == nil || f.leadMayAnswer(d, "no", true) != nil {
+	if ownerKeeps(d.Kind) || f.member(f.def.Foreman) == nil || f.leadMayAnswer(d, settleWith(d.Kind), true) != nil {
 		return false
 	}
 	d.To = "lead"
@@ -43,10 +43,11 @@ func (f *Factory) holdForLead(it *Item, d *Decision) bool {
 // itself), a task moved to the owner by hand or by the watchdog (hand,
 // lane), a change to the team (fold), the list of damaged files (damaged),
 // a retro's proposal (retro), the branches that were never merged
-// (branches), and the old tasks of a team with no Lead (look).
+// (branches), the old tasks of a team with no Lead (look), and a git address
+// that refused the merged work (refused): that takes a key or a permission.
 func ownerKeeps(kind string) bool {
 	switch kind {
-	case "approve", "ask", "hand", "lane", "fold", "damaged", "retro", "branches", "look":
+	case "approve", "ask", "hand", "lane", "fold", "damaged", "retro", "branches", "look", "refused":
 		return true
 	}
 	return false
@@ -111,6 +112,8 @@ func (f *Factory) cardPrompt(it *Item, d *Decision) string {
 		fmt.Fprintf(&b, "- run the check again: team_task action recheck, id %s. Its new result comes to you in a turn of its own.\n", it.ID)
 		fmt.Fprintf(&b, "- send the task back to the team in your own words: team_card action answer, card %s, answer other, text saying what to fix.\n", d.ID)
 		fmt.Fprintf(&b, "- say No: team_card action answer, card %s, answer no. It is not merged and its branch is kept.\n", d.ID)
+	} else if d.Kind == "diverged" {
+		fmt.Fprintf(&b, "- merge their commits and send: team_card action answer, card %s, answer yes. No and another branch stay the owner's.\n", d.ID)
 	} else {
 		fmt.Fprintf(&b, "- answer it: team_card action answer, card %s, answer yes, no, or other with your own words in text.\n", d.ID)
 	}

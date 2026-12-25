@@ -146,6 +146,8 @@ type State struct {
 	// Damaged are the files in items/damaged/ the owner was told of on a
 	// card (damaged.go).
 	Damaged []string `json:"damaged,omitempty"`
+	// Send is "Send merged work to" while it is on (send.go).
+	Send *Send `json:"send,omitempty"`
 	// SwitchesInFolder: the small route and auto mode are read from the
 	// folder. A state.json without it is from before they moved there, and
 	// its own values are written to the folder once (folderSwitches).
@@ -335,6 +337,7 @@ type Factory struct {
 	log         eventLog
 	wake        chan struct{}
 	closed      chan struct{}
+	send        sender
 	// free is signalled, on mu, when a copy is let go or a task stops
 	// waiting: the tasks waiting for a copy look again.
 	free *sync.Cond
@@ -528,11 +531,13 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.initRetro()
 	f.offerDamaged()
 	f.saveState()
+	f.initSend()
 	if holdEngine {
 		return f, nil
 	}
 	f.recheckAfterRestart()
-	f.engine.Add(4)
+	f.engine.Add(5)
+	go f.sendLoop()
 	go f.loop()
 	go f.leadLoop()
 	go f.scaleLoop()

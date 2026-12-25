@@ -174,6 +174,8 @@ func (f *Factory) cardsList() []string {
 			on = "waits on the owner's own Yes to something you asked; do not answer it"
 		case c.d.Kind == "retro":
 			on = "a proposal of your retro; only the owner answers it"
+		case c.d.Kind == "refused":
+			on = "the git address refused the merged work; only the owner answers it"
 		case c.d.Kind == "branches":
 			on = "it deletes branches for good; only the owner answers it"
 		}
@@ -226,5 +228,5 @@ func (f *Factory) leadSettles(d *Decision) bool {
 	if !f.st.Config.Auto || d.Passed {
 		return false
 	}
-	return !ownerKeeps(d.Kind) && f.leadMayAnswer(d, "no", true) == nil
+	return !ownerKeeps(d.Kind) && f.leadMayAnswer(d, settleWith(d.Kind), true) == nil
 }
