@@ -46,7 +46,9 @@ const usage = `Use: go run ./scripts/scaletest [flags] NUMBER...   e.g. 5 10 20
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	signal.Ignore(syscall.SIGPIPE) // a closed output must not skip the clean-up
+	// A closed output must not skip the clean-up. Caught, not ignored: what the
+	// script starts would inherit an ignored signal.
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	defer stop()
 	if err := run(ctx, os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -106,6 +108,9 @@ func parse(args []string) (options, error) {
 	o.numbers = append(o.numbers, 1)
 	slices.Sort(o.numbers)
 	o.numbers = slices.Compact(o.numbers)
+	if o.dir != "" && o.command == "" {
+		return o, errors.New("-dir is the folder the command runs in: give the command too, with -run.\n" + usage)
+	}
 	if keep != "" {
 		v, err := parseSize(keep)
 		if err != nil {
@@ -208,9 +213,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	defer s.model.srv.Close()
-	top, stopTop := context.WithCancel(ctx)
+	stopTop := watchTop(&s.busy)
 	defer stopTop()
-	watchTop(top, &s.busy)
 
 	if s.rigroll == "" {
 		s.say("Building rig-roll...")
@@ -276,6 +280,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		s.say("Limits used: %s; slower than %g times one member's time does not fit (a difference under 1s is not counted).", limits, s.slower)
 		s.say("Real members use more memory than this: the stand-in keeps conversations short and no web extension is loaded.")
 	}
+	stopTop()
 	if err := removeAll(s.root); err != nil {
 		s.say("Left behind: %s (%v)", s.root, err)
 	} else if len(left) > 0 {
@@ -390,6 +395,7 @@ type hub struct {
 	cmd      *exec.Cmd
 	ended    chan struct{}
 	watch    *sampler
+	awake    int // members whose Pi has answered
 }
 
 // one runs n members and returns what it measured, and the processes it
@@ -400,17 +406,29 @@ func (s *script) one(ctx context.Context, n int, command bool) (*result, []int) 
 	defer cancel(nil)
 	h := &hub{s: s, dir: filepath.Join(s.root, strconv.Itoa(n)), ended: make(chan struct{})}
 	phase, err := h.work(ctx, cancel, r, command)
+	failed := err != nil
 	var st stopped
 	if cause := context.Cause(ctx); errors.As(cause, &st) {
-		// The sampler stopped it: the figures up to there still count.
-		if h.watch != nil && err != nil {
+		err = st // the sampler stopped it
+	}
+	// Short of memory, from the sampler or from room: everything ends at once.
+	short := errors.As(err, &st) && st.what == "memory"
+	awake := ""
+	if short && h.watch != nil {
+		// The figures up to there still count, once all were awake and a row
+		// had begun: before, they would be shared among members not there.
+		if failed && !h.watch.started.IsZero() {
 			s.row(n, phase, h.watch.end())
 		}
-		s.say("Stopped: %s. All processes are ended.", st.why)
-		err = st
+		if h.awake < n {
+			awake = fmt.Sprintf(" (%d of %d members were awake)", h.awake, n)
+		}
 	}
-	left := h.close(st.what == "memory" || ctx.Err() != nil)
+	left := h.close(short || ctx.Err() != nil)
 	removeAll(h.dir)
+	if short {
+		s.say("Stopped: %s%s. All processes are ended.", st.why, awake)
+	}
 	if err != nil && ctx.Err() != nil && !errors.As(context.Cause(ctx), &st) {
 		return r, left // interrupted: nothing to judge
 	}
@@ -454,6 +472,7 @@ func (h *hub) work(ctx context.Context, cancel context.CancelCauseFunc, r *resul
 		if _, err := h.await(ctx, p, []string{name}); err != nil {
 			return "resting", err
 		}
+		h.awake = i
 	}
 	h.watch.begin()
 	if err := sleep(ctx, 3*time.Second); err != nil {
@@ -565,7 +584,7 @@ blueprint:
 			return err
 		}
 	}
-	if s.dir != "" && s.command != "" {
+	if s.dir != "" {
 		s.progress("%d members: copying %s for each", n, s.dir)
 		entries, err := os.ReadDir(s.dir)
 		if err != nil {

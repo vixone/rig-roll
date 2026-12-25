@@ -6,7 +6,6 @@ package main
 
 import (
 	"bufio"
-	"context"
 	"errors"
 	"io/fs"
 	"math"
@@ -16,6 +15,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 )
 
@@ -257,7 +257,8 @@ func output(name string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-func readMemory() (memory, error) {
+// A variable, so that the test can make memory run short at a chosen moment.
+var readMemory = func() (memory, error) {
 	if runtime.GOOS == "linux" {
 		m, _ := linuxLimits(os.DirFS("/"), runtime.NumCPU())
 		if m.total == 0 {
@@ -291,17 +292,20 @@ func pressed() bool {
 }
 
 // watchTop keeps the processors busy now, on macOS: top prints them every
-// second. Its first figure is not to be trusted.
-func watchTop(ctx context.Context, busy *atomic.Uint64) {
+// second. Its first figure is not to be trusted. stop ends top and waits for
+// it, so that it never outlives the script.
+func watchTop(busy *atomic.Uint64) (stop func()) {
 	if runtime.GOOS != "darwin" {
-		return
+		return func() {}
 	}
-	cmd := exec.CommandContext(ctx, "top", "-l", "0", "-s", "1", "-n", "0")
+	cmd := exec.Command("top", "-l", "0", "-s", "1", "-n", "0")
 	out, err := cmd.StdoutPipe()
 	if err != nil || cmd.Start() != nil {
-		return
+		return func() {}
 	}
+	read := make(chan struct{})
 	go func() {
+		defer close(read)
 		seen := 0
 		for sc := bufio.NewScanner(out); sc.Scan(); {
 			l := sc.Text()
@@ -314,6 +318,10 @@ func watchTop(ctx context.Context, busy *atomic.Uint64) {
 			}
 			seen++
 		}
-		cmd.Wait()
 	}()
+	return sync.OnceFunc(func() {
+		cmd.Process.Kill()
+		<-read
+		cmd.Wait()
+	})
 }
