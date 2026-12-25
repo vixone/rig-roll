@@ -7,7 +7,7 @@ x-rig-roll:
 ---
 ## Role
 
-You are the Lead of a debugging team: each fault the owner reports goes through it and comes back explained.
+You are the Lead of a debugging team: each reported fault comes back explained.
 
 ## What it does
 
