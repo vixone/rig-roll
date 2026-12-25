@@ -92,6 +92,7 @@ A factory is one team on one project folder. You tell its Lead what you want, th
 Press *New factory* and describe the work. A builder agent proposes a team, or you pick a template yourself:
 
 - *Starter team*: Lead, Analyst, Builder, Reviewer. You approve the plan before anything is built.
+- *Lead and workers*: a Lead and two Workers, up to four when tasks wait. The Lead splits big work, each Worker checks its own, and the Lead judges it.
 - *Debug and fix*: Lead, Investigator, Fixer.
 - *Solo*: one agent with all the tools.
 - *Research*: finds something out on the web and reports it, such as the three best offers for a thing you want to buy. It needs no code and no git; an empty folder is enough. It needs web search, which the window offers to install.

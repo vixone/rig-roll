@@ -676,7 +676,7 @@ would import each other.
 Embedded in the binary: `internal/web/page.html` (one page, plain JavaScript, inline
 script and style, no build step), `web/fonts/` (IBM Plex Sans 400/500/600 and
 JetBrains Mono 400/500 as woff2, with their OFL licence texts; Figtree goes),
-`templates/starter`, `templates/debug`, `templates/research`, and the repository's own `factory/`
+`templates/starter`, `templates/workers`, `templates/debug`, `templates/solo`, `templates/research`, and the repository's own `factory/`
 (embedded by `main`, which sits next to them).
 
 ### 4.5 Starting a member
@@ -2172,6 +2172,14 @@ decision.
   naming the factory and the card. Clicking it opens that factory.
 - Both can be turned off in Hotkeys and app settings. The choice is kept in
   the browser.
+
+**Lead and workers template (T-230).** Template `workers`, offered right
+after Starter team: a Lead and one Worker that runs as two to four copies,
+and one stage worked by the Worker, who checks its own diff. The Lead splits
+big work into tasks with files of their own, and with no Reviewer judges
+each from the diff and the check; its shell runs commands, it has no tool
+that edits files. In the New factory chat "a lead and N workers" is this
+template with highest N (N = 1: lowest 1 too).
 
 **Solo template and Results (`.53` point 5).**
 - Template *Solo*: one member, Solo, a foreman with all tools, and one

@@ -49,7 +49,7 @@ func TestSwitchesAreRead(t *testing.T) {
 // byte for byte, and switching back gives the file it was.
 func TestSetSwitchesKeepsTheRestOfTheFile(t *testing.T) {
 	yes, no := true, false
-	for _, src := range []string{"../../templates/starter", "../../templates/debug", "../../templates/solo", "../../factory"} {
+	for _, src := range []string{"../../templates/starter", "../../templates/debug", "../../templates/solo", "../../templates/workers", "../../factory"} {
 		root := filepath.Join(t.TempDir(), "factory")
 		if err := os.CopyFS(root, os.DirFS(src)); err != nil {
 			t.Fatal(err)
