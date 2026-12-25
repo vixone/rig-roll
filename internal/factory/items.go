@@ -1020,12 +1020,13 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 	}
 	heldByLead := d.To == "lead"
-	if d.Kind == "merge" && answer == "yes" && !confirm {
+	if d.Kind == "merge" && answer == "yes" {
+		// Also a second Yes: it was asked about a result a recheck dropped.
 		if it.Checking {
 			f.mu.Unlock()
 			return errors.New("The check is still running. Wait for its result, then answer.")
 		}
-		if d.Check != nil && !d.Check.OK {
+		if !confirm && d.Check != nil && !d.Check.OK {
 			f.mu.Unlock()
 			return ErrCheckFailed
 		}
@@ -1054,7 +1055,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		// As for a fold: the change first, then the answer (retro.go).
 		if answer == "other" {
 			f.mu.Unlock()
-			return errors.New("Answer a retro proposal with Yes or No; with No you can give your reason.")
+			return errors.New("Answer a retro proposal with Yes or No. A reason for No is given on the page.")
 		}
 		if d.doing {
 			f.mu.Unlock()

@@ -1,6 +1,8 @@
 package web
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -61,6 +63,31 @@ func TestAPhoneAnswersATeamsCards(t *testing.T) {
 	e.shows(gate.ID, "You answered: Yes")
 
 	merge := e.card("Check failed: false (exit 1)")
+	e.tg.Press(standin.From{}, merge.ID, "yes")
+	e.shows(merge.ID, "Merge anyway?", "merge", "cancel")
+
+	// The check runs again while "Merge anyway" waits: the press merges
+	// nothing. The new check runs until the gate file is there, then fails.
+	gateFile := filepath.Join(t.TempDir(), "gate")
+	release := func() { os.WriteFile(gateFile, nil, 0o600) }
+	t.Cleanup(release)
+	slow := "while [ ! -f '" + filepath.ToSlash(gateFile) + "' ]; do sleep 0.1; done; false"
+	if err := f.PatchConfig(factory.ConfigPatch{Check: &slow}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Recheck("T-1"); err != nil {
+		t.Fatal(err)
+	}
+	e.tg.Press(standin.From{}, merge.ID, "merge")
+	e.until("the refusal", func() bool {
+		return slices.ContainsFunc(e.tg.Sent(), func(m standin.Sent) bool { return strings.HasPrefix(m.Text, "The check is still running.") })
+	})
+	e.shows(merge.ID, "Check failed", "yes", "no")
+	if it, _ := f.Item("T-1"); it.State == "done" {
+		t.Fatal("merged while the check ran")
+	}
+	release()
+	e.until("the new result", func() bool { it, _ := f.Item("T-1"); return !it.Checking })
 	e.tg.Press(standin.From{}, merge.ID, "yes")
 	e.shows(merge.ID, "Merge anyway?", "merge", "cancel")
 	e.tg.Press(standin.From{}, merge.ID, "merge")
