@@ -10,6 +10,7 @@ import (
 
 func (s *Server) chatRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/chat", s.chatDo(func(*http.Request) error { return nil }))
+	m.HandleFunc("PUT /api/chat/awake", s.chatAwake) // awake.go
 	m.HandleFunc("PUT /api/chat/token", s.chatToken)
 	m.HandleFunc("DELETE /api/chat/token", s.chatDo(func(*http.Request) error { return s.Chat.RemoveToken() }))
 	m.HandleFunc("POST /api/chat/code", s.chatDo(func(*http.Request) error { return s.Chat.NewCode() }))
