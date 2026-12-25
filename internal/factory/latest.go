@@ -433,7 +433,7 @@ func (m *Member) shownNameLocked() string {
 // freshPinLocked drops the version of a role's own chat that starts fresh.
 // A task's session keeps it, also through fresh starts. Call with f.mu held.
 func (m *Member) freshPinLocked(key string) {
-	if key == m.f.chatSession(m.Name) || key == m.f.ID+"-"+m.Copy {
+	if m.ownChat(key) {
 		if s := m.f.st.Sessions[key]; s != nil {
 			s.Model = nil
 		}
