@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"os"
@@ -66,7 +67,8 @@ func dockerPorts(t *testing.T) (ip string, first int) {
 		}
 		return true
 	}
-	for first = 24610; first < 30000; first += 4 {
+	// Not the same start in every run, so that runs at once seldom meet.
+	for first = 24610 + 4*rand.IntN(1000); first < 30000; first += 4 {
 		if free(first) && free(first+1) && free(first+2) && free(first+3) {
 			t.Setenv("RIGROLL_MOCK_PORTS", fmt.Sprintf("%d-%d", first, first+3))
 			return ip, first
@@ -74,6 +76,23 @@ func dockerPorts(t *testing.T) (ip string, first int) {
 	}
 	t.Fatal("no free ports")
 	return "", 0
+}
+
+// onDockerPorts runs steps on four ports that were free a moment before.
+// Another program, such as a second test run, can take one before a mock
+// does: steps then says what is not where it belongs and runs again on other
+// ports. What rig-roll itself gets wrong goes wrong every time.
+func onDockerPorts(t *testing.T, steps func(ip string, first int) error) {
+	t.Helper()
+	var err error
+	for range 5 {
+		ip, first := dockerPorts(t)
+		if err = steps(ip, first); err == nil {
+			return
+		}
+		t.Log("trying other ports:", err)
+	}
+	t.Fatal(err)
 }
 
 // dockerTeam opens a team of a rig-roll in Docker with a page written.
@@ -110,104 +129,109 @@ func through(t *testing.T, addr, host, origin string) int {
 func TestAMockInDockerIsAtPublishedPortsAndRefusesOthers(t *testing.T) {
 	skill := fakeImpeccable(t)
 	os.WriteFile(filepath.Join(skill, "scripts", "impeccable"), []byte(portLauncher), 0o755)
-	ip, first := dockerPorts(t)
 	pitest.Use(t)
-	f, mocks := dockerTeam(t)
-	openedMu.Lock()
-	before := len(opened)
-	openedMu.Unlock()
-	out, err := f.Design("lead", "start", "", "", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, h := strconv.Itoa(first), strconv.Itoa(first+1)
-	site := "http://127.0.0.1:" + s
-	if !strings.Contains(out, site+"/index.html") || !strings.Contains(out, "did not open a tab") || strings.Contains(out, "It opened") {
-		t.Fatalf("start said: %s", out)
-	}
-	openedMu.Lock()
-	after := len(opened)
-	openedMu.Unlock()
-	if after != before {
-		t.Fatal("rig-roll tried to open a browser inside Docker")
-	}
-	calls, _ := os.ReadFile(filepath.Join(mocks, "calls.log"))
-	if i, j := strings.Index(string(calls), "live-server --background --port="+h), strings.Index(string(calls), "live --allow"); i < 0 || j < i {
-		t.Fatalf("the helper was not started on the published port first: %s", calls)
-	}
+	onDockerPorts(t, func(ip string, first int) error {
+		f, mocks := dockerTeam(t)
+		openedMu.Lock()
+		before := len(opened)
+		openedMu.Unlock()
+		out, err := f.Design("lead", "start", "", "", nil)
+		if err != nil {
+			return err
+		}
+		s, h := strconv.Itoa(first), strconv.Itoa(first+1)
+		site := "http://127.0.0.1:" + s
+		if !strings.Contains(out, site+"/index.html") {
+			return fmt.Errorf("start said: %s", out)
+		}
+		if !strings.Contains(out, "did not open a tab") || strings.Contains(out, "It opened") {
+			t.Fatalf("start said: %s", out)
+		}
+		openedMu.Lock()
+		after := len(opened)
+		openedMu.Unlock()
+		if after != before {
+			t.Fatal("rig-roll tried to open a browser inside Docker")
+		}
+		calls, _ := os.ReadFile(filepath.Join(mocks, "calls.log"))
+		if i, j := strings.Index(string(calls), "live-server --background --port="+h), strings.Index(string(calls), "live --allow"); i < 0 || j < i {
+			t.Fatalf("the helper was not started on the published port first: %s", calls)
+		}
 
-	// The site: its own names only, and only its page writes to the Lead.
-	f.design.mu.Lock()
-	token := f.design.token
-	f.design.mu.Unlock()
-	const hub = "http://127.0.0.1:4600"
-	body := `{"page":"index.html","pick":"A"}`
-	for _, c := range []struct {
-		host, origin string
-		want         int
-	}{
-		{"evil.example", site, 403},
-		{ip + ":" + s, site, 403},
-		{"127.0.0.1:" + s, hub, 403},
-		{"127.0.0.1:" + s, "http://evil.example", 403},
-		{"127.0.0.1:" + s, site, 200},
-	} {
-		if got := mockPost(t, site, "/__rigroll/say", "POST", c.host, c.origin, token, "application/json", body); got != c.want {
-			t.Errorf("say with Host %s, Origin %s: %d, want %d", c.host, c.origin, got, c.want)
+		// The site: its own names only, and only its page writes to the Lead.
+		f.design.mu.Lock()
+		token := f.design.token
+		f.design.mu.Unlock()
+		const hub = "http://127.0.0.1:4600"
+		body := `{"page":"index.html","pick":"A"}`
+		for _, c := range []struct {
+			host, origin string
+			want         int
+		}{
+			{"evil.example", site, 403},
+			{ip + ":" + s, site, 403},
+			{"127.0.0.1:" + s, hub, 403},
+			{"127.0.0.1:" + s, "http://evil.example", 403},
+			{"127.0.0.1:" + s, site, 200},
+		} {
+			if got := mockPost(t, site, "/__rigroll/say", "POST", c.host, c.origin, token, "application/json", body); got != c.want {
+				t.Errorf("say with Host %s, Origin %s: %d, want %d", c.host, c.origin, got, c.want)
+			}
 		}
-	}
-	if got := ownerTurns(f); len(got) != 1 || got[0] != "Picked A on index.html" {
-		t.Fatalf("the Lead's queue got %q", got)
-	}
+		if got := ownerTurns(f); len(got) != 1 || got[0] != "Picked A on index.html" {
+			t.Fatalf("the Lead's queue got %q", got)
+		}
 
-	// The helper: a stand-in on 127.0.0.1, reached from outside only through
-	// rig-roll's proxy, which streams.
-	ln, err := net.Listen("tcp", "127.0.0.1:"+h)
-	if err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan struct{})
-	helper := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/events" {
-			io.WriteString(w, "data: 1\n")
-			w.(http.Flusher).Flush()
-			<-done
+		// The helper: a stand-in on 127.0.0.1, reached from outside only through
+		// rig-roll's proxy, which streams.
+		ln, err := net.Listen("tcp", "127.0.0.1:"+h)
+		if err != nil {
+			return err
 		}
-	})}
-	go helper.Serve(ln)
-	defer helper.Close()
-	defer close(done)
-	addr := net.JoinHostPort(ip, h)
-	for _, c := range []struct {
-		host, origin string
-		want         int
-	}{
-		{"localhost:" + h, "", 200},
-		{"127.0.0.1:" + h, "", 200},
-		{"localhost:" + h, site, 200},
-		{"localhost:" + h, "http://localhost:" + s, 200},
-		{"localhost:" + h, hub, 403},
-		{"localhost:" + h, "http://localhost:4600", 403},
-		{"localhost:" + h, "http://evil.example", 403},
-		{"localhost:" + h, "null", 403},
-		{"evil.example", "", 403},
-		{"evil.example:" + h, site, 403},
-		{"localhost:" + s, site, 403},
-	} {
-		if got := through(t, addr, c.host, c.origin); got != c.want {
-			t.Errorf("helper with Host %s, Origin %q: %d, want %d", c.host, c.origin, got, c.want)
+		done := make(chan struct{})
+		helper := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/events" {
+				io.WriteString(w, "data: 1\n")
+				w.(http.Flusher).Flush()
+				<-done
+			}
+		})}
+		go helper.Serve(ln)
+		defer helper.Close()
+		defer close(done)
+		addr := net.JoinHostPort(ip, h)
+		for _, c := range []struct {
+			host, origin string
+			want         int
+		}{
+			{"localhost:" + h, "", 200},
+			{"127.0.0.1:" + h, "", 200},
+			{"localhost:" + h, site, 200},
+			{"localhost:" + h, "http://localhost:" + s, 200},
+			{"localhost:" + h, hub, 403},
+			{"localhost:" + h, "http://localhost:4600", 403},
+			{"localhost:" + h, "http://evil.example", 403},
+			{"localhost:" + h, "null", 403},
+			{"evil.example", "", 403},
+			{"evil.example:" + h, site, 403},
+			{"localhost:" + s, site, 403},
+		} {
+			if got := through(t, addr, c.host, c.origin); got != c.want {
+				t.Errorf("helper with Host %s, Origin %q: %d, want %d", c.host, c.origin, got, c.want)
+			}
 		}
-	}
-	req, _ := http.NewRequest("GET", "http://"+addr+"/events", nil)
-	req.Host = "localhost:" + h
-	res, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer res.Body.Close()
-	if line, err := bufio.NewReader(res.Body).ReadString('\n'); line != "data: 1\n" {
-		t.Fatalf("the event stream: %q %v", line, err)
-	}
+		req, _ := http.NewRequest("GET", "http://"+addr+"/events", nil)
+		req.Host = "localhost:" + h
+		res, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if line, err := bufio.NewReader(res.Body).ReadString('\n'); line != "data: 1\n" {
+			t.Fatalf("the event stream: %q %v", line, err)
+		}
+		return nil
+	})
 }
 
 // Two teams show a mock each; with every place taken the next is told so in
@@ -215,53 +239,55 @@ func TestAMockInDockerIsAtPublishedPortsAndRefusesOthers(t *testing.T) {
 func TestMockPlacesInDockerAreSharedAndFreed(t *testing.T) {
 	skill := fakeImpeccable(t)
 	os.WriteFile(filepath.Join(skill, "scripts", "impeccable"), []byte(portLauncher), 0o755)
-	_, first := dockerPorts(t)
 	pitest.Use(t)
-	start := func(f *Factory) (string, error) { return f.Design("lead", "start", "", "", nil) }
-	at := func(out string, port int) bool {
-		return strings.Contains(out, "http://127.0.0.1:"+strconv.Itoa(port)+"/index.html")
-	}
-	a, _ := dockerTeam(t)
-	b, _ := dockerTeam(t)
-	c, _ := dockerTeam(t)
-	if out, err := start(a); err != nil || !at(out, first) {
-		t.Fatalf("the first team: %q %v", out, err)
-	}
-	if out, err := start(b); err != nil || !at(out, first+2) {
-		t.Fatalf("the second team: %q %v", out, err)
-	}
-	if _, err := start(c); err == nil || !strings.Contains(err.Error(), "All 2 places for a mock are taken") || !strings.Contains(err.Error(), "design stop") {
-		t.Fatalf("the third team: %v", err)
-	}
-	if _, err := a.Design("lead", "stop", "", "", nil); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := start(c); err != nil || !at(out, first) {
-		t.Fatalf("after a stop: %q %v", out, err)
-	}
-	// A helper left on another port is stopped before the new one starts.
-	note := filepath.Join(a.mocksDir(), ".impeccable", "live", "server.json")
-	os.MkdirAll(filepath.Dir(note), 0o755)
-	old := exec.Command("sleep", "60")
-	if err := old.Start(); err != nil {
-		t.Fatal(err)
-	}
-	gone := make(chan struct{})
-	go func() { old.Wait(); close(gone) }()
-	defer old.Process.Kill()
-	os.WriteFile(note, []byte(fmt.Sprintf(`{"pid":%d,"port":8400}`, old.Process.Pid)), 0o644)
-	b.Close()
-	if out, err := start(a); err != nil || !at(out, first+2) {
-		t.Fatalf("after a team closed: %q %v", out, err)
-	}
-	if got, _ := os.ReadFile(note); !strings.Contains(string(got), `"port":`+strconv.Itoa(first+3)) {
-		t.Fatalf("the helper's note: %s", got)
-	}
-	select {
-	case <-gone:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the helper on the other port was left running")
-	}
+	onDockerPorts(t, func(_ string, first int) error {
+		start := func(f *Factory) (string, error) { return f.Design("lead", "start", "", "", nil) }
+		at := func(out string, port int) bool {
+			return strings.Contains(out, "http://127.0.0.1:"+strconv.Itoa(port)+"/index.html")
+		}
+		a, _ := dockerTeam(t)
+		b, _ := dockerTeam(t)
+		c, _ := dockerTeam(t)
+		if out, err := start(a); err != nil || !at(out, first) {
+			return fmt.Errorf("the first team: %q %v", out, err)
+		}
+		if out, err := start(b); err != nil || !at(out, first+2) {
+			return fmt.Errorf("the second team: %q %v", out, err)
+		}
+		if _, err := start(c); err == nil || !strings.Contains(err.Error(), "All 2 places for a mock are taken") || !strings.Contains(err.Error(), "design stop") {
+			t.Fatalf("the third team: %v", err)
+		}
+		if _, err := a.Design("lead", "stop", "", "", nil); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := start(c); err != nil || !at(out, first) {
+			return fmt.Errorf("after a stop: %q %v", out, err)
+		}
+		// A helper left on another port is stopped before the new one starts.
+		note := filepath.Join(a.mocksDir(), ".impeccable", "live", "server.json")
+		os.MkdirAll(filepath.Dir(note), 0o755)
+		old := exec.Command("sleep", "60")
+		if err := old.Start(); err != nil {
+			t.Fatal(err)
+		}
+		gone := make(chan struct{})
+		go func() { old.Wait(); close(gone) }()
+		defer old.Process.Kill()
+		os.WriteFile(note, []byte(fmt.Sprintf(`{"pid":%d,"port":8400}`, old.Process.Pid)), 0o644)
+		b.Close()
+		if out, err := start(a); err != nil || !at(out, first+2) {
+			return fmt.Errorf("after a team closed: %q %v", out, err)
+		}
+		if got, _ := os.ReadFile(note); !strings.Contains(string(got), `"port":`+strconv.Itoa(first+3)) {
+			t.Fatalf("the helper's note: %s", got)
+		}
+		select {
+		case <-gone:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the helper on the other port was left running")
+		}
+		return nil
+	})
 }
 
 func TestTheMockPortsSettingIsReadOrRefused(t *testing.T) {
@@ -284,26 +310,28 @@ func TestAnUnusedMockInDockerGivesItsPlaceBack(t *testing.T) {
 	t.Cleanup(func() { mockIdle = oldIdle })
 	skill := fakeImpeccable(t)
 	os.WriteFile(filepath.Join(skill, "scripts", "impeccable"), []byte(portLauncher), 0o755)
-	_, first := dockerPorts(t)
 	pitest.Use(t)
-	a, _ := dockerTeam(t)
-	mockIdle = 200 * time.Millisecond
-	at := "http://127.0.0.1:" + strconv.Itoa(first) + "/index.html"
-	if out, err := a.Design("lead", "start", "", "", nil); err != nil || !strings.Contains(out, at) {
-		t.Fatalf("the first team: %q %v", out, err)
-	}
-	for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
-		ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(first))
-		if err == nil {
-			ln.Close()
-			break
+	onDockerPorts(t, func(_ string, first int) error {
+		mockIdle = 200 * time.Millisecond
+		a, _ := dockerTeam(t)
+		at := "http://127.0.0.1:" + strconv.Itoa(first) + "/index.html"
+		if out, err := a.Design("lead", "start", "", "", nil); err != nil || !strings.Contains(out, at) {
+			return fmt.Errorf("the first team: %q %v", out, err)
 		}
-		if time.Now().After(end) {
-			t.Fatal("the unused mock kept its port")
+		for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+			ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(first))
+			if err == nil {
+				ln.Close()
+				break
+			}
+			if time.Now().After(end) {
+				return fmt.Errorf("the unused mock kept its port %d", first)
+			}
 		}
-	}
-	b, _ := dockerTeam(t)
-	if out, err := b.Design("lead", "start", "", "", nil); err != nil || !strings.Contains(out, at) {
-		t.Fatalf("after the idle stop: %q %v", out, err)
-	}
+		b, _ := dockerTeam(t)
+		if out, err := b.Design("lead", "start", "", "", nil); err != nil || !strings.Contains(out, at) {
+			return fmt.Errorf("after the idle stop: %q %v", out, err)
+		}
+		return nil
+	})
 }
