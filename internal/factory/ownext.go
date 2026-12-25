@@ -407,10 +407,7 @@ func (m *Member) ownError(file, said string) {
 // ownCrashed switches off what a Pi that ended by itself named on stderr.
 func (m *Member) ownCrashed(stderr string) {
 	if bad := ownNamed(m.ownLoaded(), stderr); len(bad) > 0 {
-		m.mu.Lock()
-		name := m.displayName()
-		m.mu.Unlock()
-		m.f.switchOwnOff(m, bad, "Switched off for "+name+": its Pi ended unexpectedly and named this extension.")
+		m.f.switchOwnOff(m, bad, "Switched off for "+m.DisplayName()+": its Pi ended unexpectedly and named this extension.")
 	}
 }
 
@@ -431,8 +428,8 @@ func (m *Member) ownCompacted() {
 	m.shortened = true
 	again := !m.asking && m.aborted && time.Since(m.turnEnd) < 5*time.Second
 	replyTo := m.lastReplyTo
-	name := m.displayName()
 	m.mu.Unlock()
+	name := m.DisplayName() // under f.mu, which is taken before m.mu
 	why := "Switched off for " + name + ": it shortened the session by itself, which rig-roll does itself."
 	if len(exts) > 1 {
 		why = "Switched off for " + name + ": one of its extensions shortened the session by itself, and rig-roll cannot tell which."

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"rigroll/internal/offered"
 	"rigroll/internal/pirun/pitest"
 )
 
@@ -303,5 +304,31 @@ const by = Object.fromEntries(sent.map((t) => [t.name, t.source]));
 console.log(by.log_search, by.message_member, by.greet);`
 	if got := extRunAs(t, true, "", body); got != "rigroll rigroll cli" {
 		t.Fatalf("sources: %q", got)
+	}
+}
+
+// A switch-off names the member while the owner may be changing its name:
+// both sides go through the factory's lock (go test -race).
+func TestASwitchOffReadsTheNameUnderTheFactoryLock(t *testing.T) {
+	ids := ownerExts(t, "works")
+	dir := webTeam(t)
+	pitest.Use(t)
+	f := openTeam(t, dir)
+	t.Cleanup(f.Close)
+	m := f.Member("lead")
+	exts := []offered.OwnExt{{ID: ids[0], Name: "works", Files: ids}}
+	for _, off := range []func(){
+		func() { m.ownCrashed("Error in " + ids[0]) },
+		m.ownCompacted,
+	} {
+		m.mu.Lock()
+		m.own = exts
+		m.mu.Unlock()
+		name, done := "Boss", make(chan error)
+		go func() { done <- f.PatchMember("lead", MemberPatch{DisplayName: &name}) }()
+		off()
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
 	}
 }
