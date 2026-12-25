@@ -502,6 +502,9 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 	if err != nil {
 		return nil, err
 	}
+	if err := h.needsWeb(req, project); err != nil {
+		return nil, err // before anything is written
+	}
 	out := &Created{Project: project}
 	def := factory.DefDir(project)
 	if _, err := os.Stat(filepath.Join(def, "factory.yaml")); err == nil {
