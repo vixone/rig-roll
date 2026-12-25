@@ -1422,6 +1422,7 @@ under an open task.
 | `PUT /api/chat/token`, `DELETE /api/chat/token` | `{token}`: check it with the service and keep it (it unpairs); or forget the bot |
 | `POST /api/chat/code`, `DELETE /api/chat/pair` | A new one-time code; unpair the phone |
 | `PUT /api/chat/cards` | `{on}`: whether cards that wait on the owner are sent to the phone |
+| `PUT /api/chat/awake` | `{on}`: whether this computer stays awake for the paired phone |
 | `GET /api/models` | From `get_available_models`, cached until the daily fetch of Pi's list; refreshed on request. Also the lines to follow (`latest/opus`) |
 | `POST /api/factories/preview` | The body of a new factory, or a builder chat: the makers to choose from and each member's model. Writes nothing |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
@@ -2689,6 +2690,19 @@ cards through its own bot.
   default. Off, no new card is sent; a card already on the phone can still
   be answered and is still rewritten. Turned on again, or with a phone newly
   paired, the cards still open are sent once.
+- **Staying awake.** A sleeping computer stops every member and leaves the
+  phone without an answer. On a Mac rig-roll holds `caffeinate -i -s -w
+  <pid>` while a member is in a turn or a check or merge runs, looking every
+  10 seconds, and lets go when every team is idle. The switch *Keep this
+  computer awake for your phone* (`PUT /api/chat/awake`, page only, one for
+  the whole rig-roll, off by default, saved in `chat.json`) also holds it
+  while a phone is paired; unpaired, the choice stays saved and holds
+  nothing. It uses more power, and the screen may still go dark. Lid closed
+  on mains power: tried on one Mac on 2026-12-24, it stopped going to sleep.
+  Lid closed on battery: not tried; `caffeinate`'s manual says `-s` is valid
+  only on AC power, and `-i` only prevents idle sleep. Elsewhere than on a
+  Mac (Linux, Docker) rig-roll does nothing about sleep: the window offers
+  no switch and says to keep the computer awake yourself.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 

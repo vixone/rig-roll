@@ -2495,10 +2495,27 @@ function viewPhone() {
         h('span', { style: 'display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.5' },
           h('span', { style: 'font-weight: 500' }, 'Send cards that wait on you'),
           h('span', { style: 'color: #9AA6BA' }, 'Each comes with Yes and No; reply to it to answer in your own words.'))) : null,
+      phoneAwake(p, busy),
       S.phoneErr ? h('p', { id: 'phone-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #FCA5A5; overflow-wrap: anywhere' }, S.phoneErr) : null,
       h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
         p.set ? btn('phone-remove', 'Remove the bot', () => phoneDo('DELETE', 'token'), '; margin-right: auto; border-color: #F87171; color: #FCA5A5') : null,
         h('button', { class: 'hv', id: 'phone-close', onclick: closePhone, style: 'height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #101622; font-weight: 500' }, 'Close'))));
+}
+
+// phoneAwake is the switch that keeps this computer awake for the phone, and
+// where it does not help: only what was tried or caffeinate's manual says.
+function phoneAwake(p, busy) {
+  const text = 'font-size: 13px; line-height: 1.5; overflow-wrap: anywhere';
+  if (p.canAwake === false) return h('p', { id: 'phone-no-awake', style: 'margin: 0; ' + text }, 'rig-roll does nothing about sleep on this computer. Keep it awake yourself.');
+  if (!p.set) return null;
+  const note = (t) => h('span', { style: 'opacity: 0.72' }, t);
+  return h('label', { style: 'display: flex; gap: 10px; align-items: flex-start; cursor: pointer' },
+    h('input', { type: 'checkbox', id: 'phone-awake', checked: !!p.awake, disabled: busy, onchange: (ev) => phoneDo('PUT', 'awake', { on: ev.target.checked }), style: 'flex: 0 0 auto; margin: 3px 0 0' }),
+    h('span', { style: 'display: flex; flex-direction: column; gap: 4px; min-width: 0; ' + text },
+      h('span', { style: 'font-weight: 500' }, 'Keep this computer awake for your phone'),
+      note('While this is on and a phone is paired, this Mac does not go to sleep by itself, also when no team is working. That uses more power.'),
+      note('Lid closed on mains power: tried on one Mac, Dec 24, 2026. It stopped going to sleep.'),
+      note('Lid closed on battery: not tried. caffeinate\'s manual says its -s option works only on mains power, and -i holds off only the sleep of an idle Mac. So do not count on an answer.')));
 }
 
 // ---------- views: a factory ----------
