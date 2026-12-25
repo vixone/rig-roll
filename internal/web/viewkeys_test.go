@@ -15,7 +15,7 @@ func viewKeysJS(t *testing.T) string {
 	if keys == "" {
 		t.Fatal("the page lacks the keys")
 	}
-	return treeJS + viewsJS(t, src) + fn(t, src, "keyRows") + `
+	return treeJS + viewsJS(t, src) + fn(t, src, "isMac") + fn(t, src, "keyRows") + `
 let keydown; const document = { addEventListener: (_, f) => { keydown = f; } };
 ` + keys + `
 let made = 0, pushed = 0, hit = false;
