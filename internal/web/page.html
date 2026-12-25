@@ -3476,7 +3476,7 @@ function nfNotice() {
   if (!nf.where) return null;
   const set = s && s.state === 'ok' && nf.setup;
   const line = (...k) => h('p', { style: 'margin: 0; overflow-wrap: anywhere' }, k);
-  const cmd = (t) => h('code', { class: 'mono', style: 'font-size: 12px; padding: 2px 6px; border-radius: 5px; background: #0B0F17; border: 1px solid #2B3548; color: #E6EBF4' }, t);
+  const cmd = (t) => h('code', { class: 'mono', style: 'display: block; width: fit-content; max-width: 100%; margin-top: 4px; font-size: 12px; padding: 4px 8px; border-radius: 5px; background: #0B0F17; border: 1px solid #2B3548; color: #E6EBF4' }, t);
   const lines = [];
   if (!s) lines.push(line(name + ' is not connected any more. Connect it again, or pick This computer.'));
   else if (s.state !== 'ok') lines.push(line(name + ': ' + serverState(s) + '. ' + (s.error || '')));
