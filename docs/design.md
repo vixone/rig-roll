@@ -295,7 +295,8 @@ adds it to `.git/info/exclude` when the project is a git repository):
   absent), `auto` (auto mode, true or false; false when absent) and
   `leadRoutes` (`rig-roll`: rig-roll routes by the Reviewer's verdict, also
   when absent; `ask`: the Lead does). The templates and `factory/` write all
-  three out. The page's two switches and the Lead's `team_settings` write
+  three out. A research team's file has `ends: report` beside them: its tasks
+  end in a result file, not a merge (8.2). The page's two switches and the Lead's `team_settings` write
   the folder at once, without restarting a member; a hand edit counts from
   the next time the definition is loaded.
   A new role gets into a team only through a template, or by adding a
@@ -686,7 +687,7 @@ would import each other.
 Embedded in the binary: `internal/web/page.html` (one page, plain JavaScript, inline
 script and style, no build step), `web/fonts/` (IBM Plex Sans 400/500/600 and
 JetBrains Mono 400/500 as woff2, with their OFL licence texts; Figtree goes),
-`templates/starter`, `templates/debug`, and the repository's own `factory/`
+`templates/starter`, `templates/workers`, `templates/debug`, `templates/solo`, `templates/research`, and the repository's own `factory/`
 (embedded by `main`, which sits next to them).
 
 ### 4.5 Starting a member
@@ -1200,7 +1201,7 @@ about an existing item. The engine then walks the factory's blueprint:
    once more; after that the owner gets a card listing the choices.
 6. At `end`: the Lead writes a short report for the owner, the merge card of
    4.6 is raised when there is something to merge, and the task is
-   done.
+   done. A research team's task ends in its result file instead (8.2).
 
 Rules:
 
@@ -1840,6 +1841,26 @@ on the mission.
   member's copies ("1 to 10 copies"), a raised team cap, and, when the folder
   in the line is there without git, that more copies won't help until it is a
   git repository.
+- The Research template (T-228, `templates/research`) has a Lead (tier
+  strong), a Searcher and a Checker with the extra `web`, all with read-only
+  file tools, in auto mode, with `x-rig-roll.ends: report`. Such a team works
+  in the project folder itself, also in a git repository: no worktree, check
+  or merge card. A task takes no turn of the Lead: the criteria are the Lead
+  prompt's "- Always:" lines, there is no size or brief turn, and the Checker
+  marks them. Each stage brief gives the day and the result of the run before
+  (of the same schedule, or of no schedule). The Checker's hand-over without
+  its mark lines is written to `results/<day>[-SC-n]-T-n.md` in the project
+  folder and shown on the task; a run that ended before the check says "Not
+  checked". The members that read web pages get no edit, write or shell (the
+  guard refuses them too), and pi-web-access keeps its downloads in the
+  team's folder.
+- A research team is made only when web search is installed: New factory says
+  so before Launch, offers the install (`/api/offered/web/install`) and keeps
+  Launch off, and Create refuses.
+- A proposal may carry a schedule (the task's text and when). It is checked
+  when proposed ("all the time" is refused, since a new team has no daily
+  spend limit), shown on the card, and made right after the team, in the time
+  zone of the owner's browser unless one is named.
 - A new role gets into a team only through a template, or by adding a
   folder under `.rig-roll/factory/workers/` to the team's spec file; the
   team reads it when it starts. Putting a member into the blueprint is
@@ -2162,6 +2183,14 @@ decision.
   naming the factory and the card. Clicking it opens that factory.
 - Both can be turned off in Hotkeys and app settings. The choice is kept in
   the browser.
+
+**Lead and workers template (T-230).** Template `workers`, offered right
+after Starter team: a Lead and one Worker that runs as two to four copies,
+and one stage worked by the Worker, who checks its own diff. The Lead splits
+big work into tasks with files of their own, and with no Reviewer judges
+each from the diff and the check; its shell runs commands, it has no tool
+that edits files. In the New factory chat "a lead and N workers" is this
+template with highest N (N = 1: lowest 1 too).
 
 **Solo template and Results (`.53` point 5).**
 - Template *Solo*: one member, Solo, a foreman with all tools, and one

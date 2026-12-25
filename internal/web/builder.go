@@ -68,11 +68,13 @@ func (s *Server) builderConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Name, Folder, Provider string
+		Zone                   string // the browser's time zone, for a schedule
 		hub.GitSource
 	}
 	if !read(w, r, &in) {
 		return
 	}
+	s.Builder.SetZone(r.PathValue("chat"), in.Zone)
 	out, err := s.Builder.ConfirmFrom(r.PathValue("chat"), in.Name, in.Folder, in.GitSource, in.Provider)
 	if err != nil {
 		fail(w, http.StatusConflict, err)

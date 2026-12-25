@@ -127,6 +127,9 @@ type Preview struct {
 	Makers   []factory.Maker       `json:"makers"`
 	Provider string                `json:"provider"`
 	Seats    []factory.SeatPreview `json:"seats"`
+	// Web is web search's row for a research team, which cannot be made
+	// until it is installed.
+	Web *factory.OfferedRow `json:"web,omitempty"`
 }
 
 // Preview says which model each member would get if Create were called with
@@ -153,7 +156,27 @@ func (h *Hub) Preview(req CreateRequest) (*Preview, error) {
 	}
 	opt := factory.Options{DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, FlagTiers: h.opt.FlagTiers}
 	out.Seats = opt.PreviewSeats(def, roles(def), project, out.Provider, list)
+	if factory.ResearchNeedsWeb(def) {
+		row := factory.OfferedExtra(h.offered, "web")
+		out.Web = &row
+	}
 	return out, nil
+}
+
+// WebReady says whether web search is installed on this computer.
+func (h *Hub) WebReady() bool { return factory.OfferedExtra(h.offered, "web").Ready }
+
+// needsWeb refuses a research team while web search is not installed: it
+// could not search.
+func (h *Hub) needsWeb(req CreateRequest, project string) error {
+	def, err := h.previewDef(req, project)
+	if err != nil {
+		return nil // create says what is wrong with the definition
+	}
+	if factory.ResearchNeedsWeb(def) && !h.WebReady() {
+		return errors.New("This team searches the web, and web search is not installed on this computer, so no team was made. Install it with Install web search on New factory, then make the team.")
+	}
+	return nil
 }
 
 // previewDef is the definition Create would open for req.
