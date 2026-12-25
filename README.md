@@ -71,7 +71,7 @@ You need git, [Go](https://go.dev/dl/) 1.27 or newer and [Node.js](https://nodej
 
 The hub opens at http://127.0.0.1:4600. Each factory is a team on one folder: a Lead who talks to you, and members who plan, build and review. You tell the Lead what you want. Each request becomes a task that runs through the team's blueprint, and you watch any member's live session and can write to it while it works.
 
-The page is served on 127.0.0.1, and a rig-roll on a server answers only with its key ([On a server](#on-a-server-that-others-reach)). It checks the Host and Origin of every request, and never loads anything from another host.
+The page is served on 127.0.0.1, and a rig-roll on a server answers only with its key ([On a server](#on-a-server-that-others-reach)). It checks the Host and Origin of every request, and the page never loads anything from another host. The server calls Telegram only once you give it a bot ([Your phone](#your-phone)).
 
 On a Mac, rig-roll keeps the computer awake while a member works or a check or merge runs (it runs `caffeinate`), and lets it sleep again when every team is idle. The screen can still go dark. On Linux and in Docker it does nothing about sleep, so there you keep the computer awake yourself.
 
@@ -221,6 +221,18 @@ To make a team from a folder you already have, choose *New factory* > *Pick a te
 
 A team that is already on version `"0.2.0"` does not start if its folder gets hooks or shared parts later.
 
+## Your phone
+
+You can talk to a team's Lead from your phone, through a Telegram bot of your own. rig-roll asks Telegram for your messages, so it works behind a home router and opens nothing.
+
+1. In Telegram, open @BotFather, send `/newbot` and follow it. Copy the token it gives you.
+2. On the All factories page press *Phone*, paste the token and press *Save*.
+3. Open your bot in Telegram, press *Start*, then on the page press *Show a code* and send the bot that code.
+
+What you write to the bot reaches the Lead of the team you chose, and only the Lead's answer comes back. Send `/team` to see your teams and `/team 2` to switch. Only your paired phone is answered. Text only, for now.
+
+The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other. Give each rig-roll a bot of its own: two on one bot get in each other's way.
+
 ## Models
 
 `--model` is the default for members with no model of their own. `--strong-model` (for Leads) and `--review-model` (for Reviewers; best from another provider than the Builder) apply to the members of new factories, and are remembered. Every member's model can be changed on the page. rig-roll runs members with its own Pi folder (`~/.rig-roll/pi-agent`) that shares your Pi sign-in.
@@ -283,7 +295,7 @@ The server's teams show under *Remote server* with its name. *Disconnect* takes 
 
 **When a key is needed.** Not through a tunnel like the one above. A server started with `--allow-host` or a wider `--listen` (below) asks for its key: give its `https://` address, or the tunnel's, and the key. Plain http to another computer is refused, because the key would be readable on the way. The key is kept in `~/.rig-roll/servers.json` on your computer, readable by you only, and never reaches the browser.
 
-**What you cannot do from your computer:** make a team on the server (use its command line or its own page), see its design mock pages, or link one of your teams to one of its teams. *Show in folder* and *Build and restart* are not offered for its teams. If your own rig-roll runs in Docker, it cannot use a tunnel opened on your computer; give it an `https://` address.
+**What you cannot do from your computer:** make a team on the server (use its command line or its own page), see its design mock pages, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams. If your own rig-roll runs in Docker, it cannot use a tunnel opened on your computer; give it an `https://` address.
 
 ### On a server that others reach
 
