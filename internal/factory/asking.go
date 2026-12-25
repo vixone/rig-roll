@@ -102,7 +102,11 @@ func (f *Factory) withBrief(m *Member, task, text string) string {
 	if it == nil || it.Run == nil || !it.Run.Asking || it.Run.Brief == "" || it.Run.BriefIn == m.sess().ID {
 		return text
 	}
-	return text + "\n\nYou are in a fresh session that does not have the stage's brief, so here it is again as it was sent. Do not start over: go on from your handover note and from what is in the folder.\n\n" + it.Run.Brief
+	from := "from what is in the folder"
+	if m.sess().Handover != "" {
+		from = "from your handover note and " + from
+	}
+	return text + "\n\nYou are in a fresh session that does not have the stage's brief, so here it is again as it was sent. Do not start over: go on " + from + ".\n\n" + it.Run.Brief
 }
 
 // briefGiven notes that m's session has the brief of the task's stage now:
