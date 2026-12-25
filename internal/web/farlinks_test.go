@@ -1,6 +1,9 @@
 package web
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -129,5 +132,20 @@ console.log(JSON.stringify([liveLinks().map((l) => l.id), factoryName('lab~scout
 `
 	if got, want := node(t, js), `[["l1","l2"],"scout on Lab"]`; got != want {
 		t.Fatalf("got %s\nwant %s", got, want)
+	}
+}
+
+// A connection cut while the server's teams are read means the server does
+// not answer, not that something else than a rig-roll is there.
+func TestACutReadOfAServerIsNoAnswer(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"factories":[`))
+		w.(http.Flusher).Flush()
+		panic(http.ErrAbortHandler)
+	}))
+	defer ts.Close()
+	err := (&Server{}).fetch(context.Background(), newRemote(serverEntry{ID: "lab", Name: "Lab", URL: ts.URL}))
+	if err == nil || !strings.Contains(err.Error(), "Nothing answers at") {
+		t.Fatal(err)
 	}
 }

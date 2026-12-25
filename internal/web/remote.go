@@ -309,7 +309,11 @@ func (s *Server) fetch(ctx context.Context, rm *remote) error {
 		return rm.refused(resp)
 	}
 	var h struct{ Factories, Waiting, Links []json.RawMessage }
-	if json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&h) != nil || h.Factories == nil {
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return rm.lost(err) // cut on the way
+	}
+	if json.Unmarshal(body, &h) != nil || h.Factories == nil {
 		return &farError{"unreachable", rm.conf().URL + " does not answer like a rig-roll."}
 	}
 	rm.mu.Lock()
