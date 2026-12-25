@@ -1,0 +1,182 @@
+[
+ {
+  "job": "workers",
+  "arm": "new",
+  "task": false,
+  "cost": 0.064,
+  "model": [
+   "claude-opus-5-6"
+  ],
+  "refused": 0,
+  "chat_cost": 0.064,
+  "launched": "shop-workers"
+ },
+ {
+  "job": "vacuum",
+  "arm": "new",
+  "task": false,
+  "cost": 0.053,
+  "model": [
+   "claude-opus-5-6"
+  ],
+  "refused": 0,
+  "chat_cost": 0.053,
+  "error": "POST /api/builder/chats/20261225-173128-1/confirm: 409 {\"error\":\"This team searches the web, and web search is not installed on this computer, so no team was made. Install it with Install web search on New factory, then make the team.\"}\n"
+ },
+ {
+  "job": "newsletter",
+  "arm": "new",
+  "task": false,
+  "cost": 0.14,
+  "model": [
+   "claude-opus-5-6"
+  ],
+  "refused": 0,
+  "chat_cost": 0.14,
+  "launched": "garden-news"
+ },
+ {
+  "job": "phone-app",
+  "arm": "new",
+  "task": false,
+  "cost": 0.046,
+  "model": [
+   "claude-opus-5-6"
+  ],
+  "refused": 0,
+  "chat_cost": 0.046,
+  "launched": "habit-tracker"
+ },
+ {
+  "job": "spreadsheets",
+  "arm": "new",
+  "task": false,
+  "cost": 0.144,
+  "model": [
+   "claude-opus-5-6"
+  ],
+  "refused": 0,
+  "chat_cost": 0.144,
+  "launched": "spreadsheet-cleanup"
+ },
+ {
+  "job": "book",
+  "arm": "new",
+  "task": false,
+  "cost": 0.132,
+  "model": [
+   "claude-opus-5-6"
+  ],
+  "refused": 0,
+  "chat_cost": 0.132,
+  "launched": "french-translation"
+ },
+ {
+  "job": "workers",
+  "arm": "old",
+  "task": false,
+  "cost": 0.052,
+  "model": [
+   "claude-opus-5-5"
+  ],
+  "refused": 0,
+  "chat_cost": 0.052,
+  "launched": "shop-workers"
+ },
+ {
+  "job": "vacuum",
+  "arm": "old",
+  "task": false,
+  "cost": 0.044,
+  "model": [
+   "claude-opus-5-5"
+  ],
+  "refused": 0,
+  "chat_cost": 0.044,
+  "error": "POST /api/builder/chats/20261225-173413-1/confirm: 409 {\"error\":\"This team searches the web, and web search is not installed on this computer, so no team was made. Install it with Install web search on New factory, then make the team.\"}\n"
+ },
+ {
+  "job": "newsletter",
+  "arm": "old",
+  "task": false,
+  "cost": 0.1,
+  "model": [
+   "claude-opus-5-5"
+  ],
+  "refused": 0,
+  "chat_cost": 0.1,
+  "launched": "garden-newsletter"
+ },
+ {
+  "job": "phone-app",
+  "arm": "old",
+  "task": false,
+  "cost": 0.035,
+  "model": [
+   "claude-opus-5-5"
+  ],
+  "refused": 0,
+  "chat_cost": 0.035,
+  "launched": "habit-tracker-app"
+ },
+ {
+  "job": "spreadsheets",
+  "arm": "old",
+  "task": false,
+  "cost": 0.083,
+  "model": [
+   "claude-opus-5-5"
+  ],
+  "refused": 0,
+  "chat_cost": 0.083,
+  "launched": "spreadsheet-cleanup"
+ },
+ {
+  "job": "book",
+  "arm": "old",
+  "task": false,
+  "cost": 0.092,
+  "model": [
+   "claude-opus-5-5"
+  ],
+  "refused": 0,
+  "chat_cost": 0.092,
+  "launched": "french-translation"
+ },
+ {
+  "job": "vacuum",
+  "arm": "new",
+  "task": false,
+  "cost": 0.056,
+  "model": [
+   "claude-opus-5-6"
+  ],
+  "refused": 0,
+  "chat_cost": 0.056,
+  "error": "POST /api/builder/chats/20261225-173725-1/confirm: 409 {\"error\":\"This team searches the web, and web search is not installed on this computer, so no team was made. Install it with Install web search on New factory, then make the team.\"}\n"
+ },
+ {
+  "job": "vacuum",
+  "arm": "old",
+  "task": false,
+  "cost": 0.043,
+  "model": [
+   "claude-opus-5-5"
+  ],
+  "refused": 0,
+  "chat_cost": 0.043,
+  "error": "POST /api/builder/chats/20261225-173744-1/confirm: 409 {\"error\":\"This team searches the web, and web search is not installed on this computer, so no team was made. Install it with Install web search on New factory, then make the team.\"}\n"
+ },
+ {
+  "job": "vacuum",
+  "arm": "new",
+  "task": false,
+  "cost": 0.054,
+  "model": [
+   "claude-opus-5-6"
+  ],
+  "refused": 0,
+  "chat_cost": 0.054,
+  "launched": "vacuum-offers"
+ }
+]
