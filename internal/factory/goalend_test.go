@@ -305,10 +305,13 @@ func TestAPieceThatClashesOrFailsGoesBackToItsWorker(t *testing.T) {
 		if it := r.goal(); it.Lane != LaneBlocked || r.has(it.Branch, "p1.txt") {
 			t.Errorf("goal in %s", it.Lane)
 		}
+		// The Lead's turns settle nothing here, so the owner is asked.
+		d := r.card("pieces")
 		openGate(t, check)
 		if err := r.f.Continue(pieceTasks(t, r.f, "T-1")[0].ID); err != nil {
 			t.Fatal(err)
 		}
+		r.answer(d, "yes", "")
 		r.card("merge")
 		r.quietPieces()
 	})

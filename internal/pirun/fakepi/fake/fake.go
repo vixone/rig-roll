@@ -50,6 +50,8 @@ type rule struct {
 	// Context makes the turn report a model call that used this many
 	// tokens and called tools, before the turn's delay.
 	Context int `json:"context,omitempty"`
+	// Cost is dollars the session has spent when the turn's delay starts.
+	Cost float64 `json:"cost,omitempty"`
 	// SignIn, when set, is the file that stands for Pi's sign-in: a fake
 	// started without it refuses prompts that hold Match, as Pi does, until
 	// it is started again (signin.go).
@@ -545,6 +547,9 @@ func turn(msg string) bool {
 		if r.Context > 0 {
 			emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "toolUse", "usage": map[string]any{"totalTokens": r.Context}}})
 		}
+		mu.Lock()
+		cost += r.Cost
+		mu.Unlock()
 		if (r.DelayMs > 0 || r.Until != "") && held(r, abort) {
 			return aborted()
 		}

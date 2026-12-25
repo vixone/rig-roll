@@ -277,6 +277,56 @@ export default function (pi: any) {
 		},
 	});
 
+	if (process.env.RIGROLL_GOALS === "1") registerTool({
+		name: "goal_change",
+		label: "Settle a piece in trouble",
+		description: "Lead only. Settle a goal's pieces in trouble in one call; all of it happens or nothing. retry: keys of pieces in trouble to try again as they are, keeping their branch and work. drop: keys of unfinished pieces to leave out; pieces that need one wait until you replace it or take it out of their needs. change: unfinished pieces to change (a changed piece in trouble is tried again). add: new pieces, to split a piece again. Finished pieces cannot change, needs must not go in a circle, and two unfinished pieces that could run together must not own the same file or folder.",
+		parameters: {
+			type: "object",
+			properties: {
+				task: opt("The goal, e.g. T-4; left out, the goal of the turn you are on"),
+				retry: needs("Keys of pieces in trouble to try again (optional)"),
+				drop: needs("Keys of unfinished pieces to leave out (optional)"),
+				change: {
+					type: "array",
+					items: {
+						type: "object",
+						properties: {
+							key: str("The piece to change"),
+							title: opt("A new title (optional)"),
+							what: opt("What the piece is now (optional)"),
+							done: opt("How to tell it is done now (optional)"),
+							files: needs("The files or folders it owns now (optional)"),
+							needs: needs("The keys of the pieces it needs now; an empty list for none (optional)"),
+						},
+						required: ["key"],
+					},
+					description: "Unfinished pieces to change (optional)",
+				},
+				add: {
+					type: "array",
+					items: {
+						type: "object",
+						properties: {
+							key: str("A key not used before"),
+							title: str("A short title"),
+							what: str("What the piece is"),
+							done: str("How to tell it is done"),
+							files: needs("The files or folders it owns"),
+							needs: needs("The keys of the pieces it needs first (optional)"),
+							replaces: opt("The piece this one stands in for; pieces that needed it need this one (optional)"),
+						},
+						required: ["key", "title", "what", "done", "files"],
+					},
+					description: "New pieces (optional)",
+				},
+			},
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("goal_change", p));
+		},
+	});
+
 	registerTool({
 		name: "task_edit",
 		label: "Edit a waiting task",

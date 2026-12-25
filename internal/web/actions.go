@@ -248,6 +248,7 @@ func init() {
 
 		// Only in a team whose blueprint asks for goals (factory/goal.go).
 		{Name: "goal.split", Tool: "goal_split", Say: "split a goal into its pieces"},
+		{Name: "goal.change", Tool: "goal_change", Say: "settle a goal's pieces in trouble"},
 
 		// --- seats ---
 		{Name: "seat.set", Tool: "team_seat", Verb: "set", Route: "PATCH /api/f/{id}/members/{m}",
