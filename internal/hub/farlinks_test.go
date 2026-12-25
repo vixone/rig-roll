@@ -199,6 +199,30 @@ func TestServerWorkArrivesOnceThroughCutsAndRestarts(t *testing.T) {
 	}
 }
 
+// Work that waits on a server is still there after the server's rig-roll
+// restarts.
+func TestServerWorkWaitsThroughAServerRestart(t *testing.T) {
+	p := twoComputers(t)
+	p.link("lab~a", "b", false)
+	p.w.set(func() { p.w.cut = true })
+	p.finish(p.sa, "T-1")
+
+	p.serve.Close()
+	h, err := New(Options{Home: p.serve.opt.Home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.Close)
+	h.Start()
+	p.serve, p.sa, p.sb = h, h.Factory("a"), h.Factory("b")
+
+	p.w.set(func() { p.w.server, p.w.cut = h, false })
+	p.wait("the note", func() bool { return said(item(t, p.sa, "T-1"), "Sent to B's Lead as T-1.") })
+	if _, ok := p.lb.Item("T-2"); ok {
+		t.Fatal("sent twice")
+	}
+}
+
 // A laptop's work waits on the laptop while the server is away, and a reply
 // lost after the server took it does not open a second task.
 func TestLaptopWorkReachesTheServerOnce(t *testing.T) {
