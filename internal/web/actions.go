@@ -107,6 +107,7 @@ type actArgs struct {
 	HandoverTokens                          *int // team_seat set
 	Extra                                   string
 	ToolsOff, Needs                         *[]string
+	Extensions                              json.RawMessage // team_seat set: refused
 	Sections                                map[string]string
 	Order                                   []string
 	Count                                   json.RawMessage
@@ -260,6 +261,9 @@ func init() {
 				}
 				if c.f.RoleOf(c.target()) == c.f.Lead() && (c.a.ToolsOff != nil || len(c.a.Sections) > 0) {
 					return "", errors.New("You are the Lead: you cannot change your own tools or prompt; the owner can, on your tab.")
+				}
+				if c.a.Extensions != nil {
+					return "", errors.New("Only the owner switches an extension on, on the member's Tools and skills page. You can switch one off: toolsOff ext:<id>. Nothing was changed.")
 				}
 				p := factory.MemberPatch{DisplayName: c.a.DisplayName, Model: c.a.Model, Thinking: c.a.Thinking, HandoverAt: c.a.HandoverTokens, ToolsOff: c.a.ToolsOff, Sections: c.a.Sections}
 				if len(patched(c)) == 0 {
