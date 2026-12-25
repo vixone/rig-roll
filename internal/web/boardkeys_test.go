@@ -15,7 +15,7 @@ func boardKeysJS(t *testing.T) string {
 		t.Fatal("the page lacks the keys")
 	}
 	js := boardJS(t)
-	for _, name := range []string{"boardEl", "boardNext", "boardKey", "boardChoose", "keepChosen", "keyRows", "onEvent"} {
+	for _, name := range []string{"boardEl", "boardNext", "boardKey", "boardChoose", "keepChosen", "isMac", "keyRows", "onEvent"} {
 		js += fn(t, src, name)
 	}
 	return js + `
@@ -34,11 +34,13 @@ const wrap = (n, i) => {
   };
   return el;
 };
-const drawn = () => all(boardView({ name: S.m }, {}), (n) => n.props.class === 'blane').map((s) => all(s, (n) => n.props['data-stop']).map(wrap));
+const sections = () => all(boardView({ name: S.m }, {}), (n) => n.props.class === 'blane');
+const stops = (s) => all(s, (n) => n.props['data-stop']).map(wrap);
+const drawn = () => sections().map(stops);
 document.body = {};
 document.activeElement = document.body;
 document.addEventListener = (_, f) => { keydown = f; };
-document.querySelectorAll = () => drawn().map((l) => ({ querySelectorAll: () => l }));
+document.querySelectorAll = () => sections().map((s) => ({ getAttribute: (k) => s.props[k], querySelectorAll: () => stops(s) }));
 document.querySelector = (q) => drawn().flat().find((e) => q.includes('"' + e.id + '"')) || null;
 let picked = [], swKeys = [];
 const shownItems = () => [{ id: 'T-1' }, { id: 'T-2' }], curOpenId = () => 'T-1', pickItem = (id) => picked.push(id);
@@ -182,6 +184,48 @@ console.log('old', !!byData(boardView({ name: S.m }, {}), 'card', 'T-139'));
 		"folded T-5 lane:done\n" +
 		"gone - true T-1\n" +
 		"old true"
+	if got := node(t, js); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// With a chat open, a press focuses a card before it clicks it, so focus alone
+// must not move the lanes; an arrow makes room beside the panel.
+func TestOnlyAKeyMakesRoomBesideTheOpenChat(t *testing.T) {
+	js := boardKeysJS(t) + `
+const view = () => boardView({ name: S.m }, {});
+const style = () => find(view(), (n) => n.props.id === 'board').props.style;
+const room = () => style().includes('padding-right: 420px');
+S.boardOpen = S.boardSel = 'T-2';
+byData(view(), 'card', 'T-5').props.onfocusin(); console.log('card', S.boardSel, room());
+find(view(), (n) => n.props['data-stop'] === 'lane:done').props.onfocusin(); console.log('lane', S.boardSel, room());
+document.querySelector('[data-stop="T-2"]').focus(); press('ArrowDown'); console.log('arrow', S.boardSel, room());
+openBoardChat(boardTask('T-4')); console.log('opened', S.boardOpen, room());
+// A lane unfolded by key chooses a card, which must show beside the panel.
+find(view(), (n) => n.props['data-stop'] === 'lane:done').props.onclick({ detail: 0 }); console.log('unfolded', S.boardSel, room());
+`
+	want := "card T-5 false\n" +
+		"lane lane:done false\n" +
+		"arrow T-3 true\n" +
+		"opened T-4 false\n" +
+		"unfolded T-7 true"
+	if got := node(t, js); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A lane that unfolds with no card chosen in it is still where the next arrow
+// starts from: left and right go to the lane beside, down to its first card.
+func TestAnArrowStartsFromAnUnfoldedLane(t *testing.T) {
+	js := boardKeysJS(t) + `
+board(card('T-1', 'waiting'), card('T-4', 'building'));
+S.boardSel = 'lane:backlog'; press('Enter');
+console.log(!!S.boardUnfold.backlog, ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].map((k) => { press(k); return S.boardSel; }).join(' '));
+board(card('T-9', 'backlog'), card('T-10', 'backlog'), card('T-4', 'building'));
+S.boardSel = 'lane:backlog'; press('ArrowDown'); console.log(S.boardSel);
+`
+	want := "true lane:backlog lane:backlog lane:backlog T-1\n" +
+		"T-9"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}

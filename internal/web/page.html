@@ -558,7 +558,7 @@ const S = {
   lastFid: '', boxes: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   schedules: null, sch: null,
-  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', findNext: '', later: false, older: null, listNo: 0
+  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', boardPad: false, findNext: '', later: false, older: null, listNo: 0
 };
 const ROLES = {
   lead: ['Lead', '#FF8A7A', 'rgba(255,138,122,.14)', 'Tasks'],
@@ -2779,7 +2779,10 @@ function boardLane(col, now) {
   const fold = (ev) => {
     const opened = S.boardUnfold[col.id] = !S.boardUnfold[col.id];
     // Opened by key (a click with no pointer): one of its cards is chosen.
-    if (opened && ev && ev.detail === 0 && col.cards.length) S.findNext = S.boardSel = col.cards.some((c) => c.id === S.boardSel) ? S.boardSel : col.cards[0].id;
+    if (opened && ev && ev.detail === 0 && col.cards.length) {
+      S.findNext = S.boardSel = col.cards.some((c) => c.id === S.boardSel) ? S.boardSel : col.cards[0].id;
+      S.boardPad = S.boardSel !== S.boardOpen;
+    }
     render();
   };
   const stop = 'lane:' + col.id;
@@ -2806,7 +2809,7 @@ function openBoardChat(c) {
   let who = lead();
   const m = members().find((x) => !x.lead && (x.copies || []).some((k) => k.task === c.id && k.status === 'working'));
   if (m) { who = m.name; if ((m.copies || []).length > 1) S.copySel[who] = m.copies.find((k) => k.task === c.id).name; }
-  S.boardOpen = S.boardSel = c.id; S.boardFound = ''; S.m = who; S.open[lead()] = S.reveal = c.id; S.toBottom = true; S.moreOpen = false;
+  S.boardOpen = S.boardSel = c.id; S.boardFound = ''; S.boardPad = false; S.m = who; S.open[lead()] = S.reveal = c.id; S.toBottom = true; S.moreOpen = false;
   if (!S.items[c.id]) loadItem(c.id);
   syncAddress(); render();
 }
@@ -2831,14 +2834,15 @@ function boardChoose(stop) { if (boardStop(S.boardSel) !== stop) { S.boardSel = 
 // from the top. From no stop: the first card that waits on the owner, else the
 // first card, else the first folded lane.
 function boardNext(lanes, at, key) {
-  const i = lanes.findIndex((l) => l.some((s) => s.id === at));
+  const i = lanes.findIndex((l) => l.lane === at || l.some((s) => s.id === at));
   if (i < 0) {
     const all = lanes.flat();
     const first = all.find((s) => s.waits) || all.find((s) => !s.id.startsWith('lane:')) || all[0];
     return first ? first.id : '';
   }
-  const j = lanes[i].findIndex((s) => s.id === at), top = lanes[i][j].top;
-  if (key === 'ArrowUp' || key === 'ArrowDown') return lanes[i][Math.max(0, Math.min(lanes[i].length - 1, j + (key === 'ArrowDown' ? 1 : -1)))].id;
+  // An unfolded lane has no stop of its own (j < 0): it counts from its top.
+  const j = lanes[i].findIndex((s) => s.id === at), top = j < 0 ? 0 : lanes[i][j].top;
+  if (key === 'ArrowUp' || key === 'ArrowDown') return lanes[i].length ? lanes[i][Math.max(0, Math.min(lanes[i].length - 1, j + (key === 'ArrowDown' ? 1 : -1)))].id : at;
   const d = key === 'ArrowRight' ? 1 : -1;
   for (let n = i + d; lanes[n]; n += d) if (lanes[n].length) return lanes[n].reduce((a, b) => (Math.abs(b.top - top) < Math.abs(a.top - top) ? b : a)).id;
   return at;
@@ -2856,12 +2860,14 @@ function boardKey(ev) {
   }
   const key = { j: 'ArrowDown', k: 'ArrowUp' }[ev.key.toLowerCase()] || (ev.key.startsWith('Arrow') && !ev.shiftKey ? ev.key : '');
   if (!key) return false;
-  const lanes = Array.from(document.querySelectorAll('#board .blane'), (l) => Array.from(l.querySelectorAll('[data-stop]'),
-    (el) => ({ id: el.getAttribute('data-stop'), top: el.getBoundingClientRect().top, waits: el.classList.contains('foryou') })));
+  const lanes = Array.from(document.querySelectorAll('#board .blane'), (l) => Object.assign(Array.from(l.querySelectorAll('[data-stop]'),
+    (el) => ({ id: el.getAttribute('data-stop'), top: el.getBoundingClientRect().top, waits: el.classList.contains('foryou') })), { lane: 'lane:' + l.getAttribute('data-lane') }));
   const at = boardStop(S.boardSel), next = boardNext(lanes, at, key);
   if (!next) return false;
   if (next !== at) S.boardSel = next;
-  S.findNext = next; S.boardFound = ''; render();
+  // Only a key makes room beside an open chat: focus comes before a click, and
+  // lanes that moved then would take the card from under the pointer.
+  S.findNext = next; S.boardFound = ''; S.boardPad = next !== S.boardOpen; render();
   return true;
 }
 // keepChosen runs a draw while a stop has the focus. morph reuses nodes by
@@ -3048,8 +3054,8 @@ function boardView(mem, lk) {
   const now = Date.now();
   const cols = S.board ? boardColumns(S.board) : null;
   return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
-    // An open chat panel lies over the board: a found or chosen card scrolls clear of it.
-    h('main', { id: 'board', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px; align-items: stretch' + (S.boardOpen && (S.boardFound || S.boardSel !== S.boardOpen) ? '; padding-right: 420px; scroll-padding-right: 416px' : '') },
+    // An open chat panel lies over the board: a card found or reached by key scrolls clear of it.
+    h('main', { id: 'board', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 20px; display: flex; gap: 10px; align-items: stretch' + (S.boardOpen && (S.boardFound || S.boardPad) ? '; padding-right: 420px; scroll-padding-right: 416px' : '') },
       cols ? boardLanes(cols, now) : h('p', { style: 'margin: auto; color: #9AA6BA' }, 'Loading the board…')),
     S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: var(--z-panel); width: 400px; max-width: 100%; display: flex; flex-direction: column; border-left: 1px solid #334056; background: #0E131D; box-shadow: -12px 0 32px rgba(0,0,0,.5)' },
       // Two rows, then the chat (T-112): the task, and the copy on it.
