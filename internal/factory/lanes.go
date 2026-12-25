@@ -906,6 +906,7 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	}
 	f.shift(it, to, who, why)
 	f.seatRun(it, from, who, stage, need)
+	f.troubleMoved(it) // trouble.go
 	said := why
 	if from == LaneBacklog && to == LaneWaiting && !f.needsMet(it) {
 		f.block(it, "rig-roll")

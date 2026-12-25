@@ -907,7 +907,10 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		f.releaseMember(held.Copy, it.ID)
 		if m == nil {
-			return false, nil // the task was closed or paused between tries
+			// Closed, paused or past a piece's limit, perhaps before the
+			// prompt went: its notes stay for the next one.
+			r.Notes = append(notes, r.Notes...)
+			return false, nil
 		}
 		if stoppedByHand(it) && (aborted || failedTry(reply, err) != "") {
 			// Stopped by the owner or the Lead: the stop has said so.

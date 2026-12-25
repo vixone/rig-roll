@@ -143,11 +143,7 @@ func (f *Factory) pieceTrouble(it *Item, why string) bool {
 	}
 	p.Trouble, p.Reached = clip(why, 3000), true
 	it.Run.noAsk()
-	for _, d := range it.Decisions {
-		if d.Answer == "" && !d.Withdrawn {
-			d.Withdrawn = true
-		}
-	}
+	withdrawCards(it)
 	m := f.cutTurn(it)
 	f.park(it, LaneStopped, "")
 	it.Summary = "Stopped: " + sentence(firstLine(why)) + " The Lead decides what to do."
@@ -160,6 +156,16 @@ func (f *Factory) pieceTrouble(it *Item, why string) bool {
 	}
 	f.tend(goal)
 	return true
+}
+
+// withdrawCards takes back a piece's open cards: they ask about work that
+// stops or starts anew.
+func withdrawCards(it *Item) {
+	for _, d := range it.Decisions {
+		if d.Answer == "" && !d.Withdrawn {
+			d.Withdrawn = true
+		}
+	}
 }
 
 // splitWrong reads a hand-over whose last line says the split is wrong.
@@ -447,12 +453,15 @@ func (f *Factory) troubleEnded(t *LeadTurn) {
 // and the goal's branch taken in when it starts. Call with f.mu held.
 func (f *Factory) redo(x *Item, note string) {
 	r := x.Run
-	r.Ran, r.Spent, r.PieceFails, r.Fixes, r.GaveUp, x.Failed = 0, 0, 0, 0, "", false
-	if c := r.Conflict; c != nil && c.When == "goal" {
+	countAnew(x)
+	// A clash with the goal's branch is met again by takeGoal; a fix piece's
+	// clash with the owner's branch is its work and stays.
+	if c := r.Conflict; c != nil && c.When != "goalfix" {
 		worktree.AbortMerge(f.workOf(x))
-		r.Conflict = nil
+		r.dropConflict()
 	}
 	r.noAsk()
+	withdrawCards(x)
 	st := f.implementStage()
 	if st == nil {
 		return
@@ -464,15 +473,31 @@ func (f *Factory) redo(x *Item, note string) {
 	r.Notes = append(r.Notes, note)
 }
 
-// troubleOver is a Continue on a piece in trouble: the trouble is over and
-// its counts start anew. Call with f.mu held.
-func (f *Factory) troubleOver(it *Item) {
+// countAnew gives a piece its limits and tries from the start.
+func countAnew(x *Item) {
+	r := x.Run
+	r.Ran, r.Spent, r.PieceFails, r.Fixes, r.GaveUp, x.Failed = 0, 0, 0, 0, "", false
+}
+
+// troubled is the goal and the piece of a task with a trouble not yet over,
+// or nils. Call with f.mu held.
+func (f *Factory) troubled(it *Item) (*Item, *Piece) {
 	goal := f.goalOf(it)
 	if goal == nil {
-		return
+		return nil, nil
 	}
 	p := pieceAt(goal.Goal, it.ID)
 	if p == nil || p.Trouble == "" || p.Dropped {
+		return nil, nil
+	}
+	return goal, p
+}
+
+// troubleOver is a Continue on a piece in trouble: the trouble is over and
+// it starts anew. Call with f.mu held.
+func (f *Factory) troubleOver(it *Item) {
+	goal, p := f.troubled(it)
+	if p == nil {
 		return
 	}
 	f.redo(it, "This piece had stopped ("+firstLine(p.Trouble)+") and is now continued. What was done before is on the branch.")
@@ -480,9 +505,24 @@ func (f *Factory) troubleOver(it *Item) {
 	f.saveItem(goal)
 }
 
+// troubleMoved is a move by hand of a piece in trouble, which says itself
+// where the piece goes on: the trouble is over and its counts start anew. A
+// stop by hand keeps them for Continue. Call with f.mu held.
+func (f *Factory) troubleMoved(it *Item) {
+	goal, p := f.troubled(it)
+	if p == nil || it.Lane == LaneStopped {
+		return
+	}
+	countAnew(it)
+	p.Trouble = ""
+	f.saveItem(it)
+	f.saveItem(goal)
+}
+
 // takeGoal brings the goal's branch into a piece that starts again, so it has
-// what its needs built. A clash is left open for its worker. Call with f.mu
-// held.
+// what its needs built. A clash is one to fix before the stage, as any: its
+// worker resolves it and rig-roll looks for markers before it commits. Call
+// with f.mu held.
 func (f *Factory) takeGoal(it *Item) {
 	r := it.Run
 	goal := f.goalOf(it)
@@ -493,7 +533,14 @@ func (f *Factory) takeGoal(it *Item) {
 	work := f.workOf(it)
 	worktree.AbortMerge(work)
 	_, err := worktree.CommitAll(work, fmt.Sprintf("%s: %s (changes the team left uncommitted)", it.ID, it.Title))
+	var before, head string
 	var files []string
+	if err == nil {
+		before, err = worktree.Head(work, "HEAD")
+	}
+	if err == nil {
+		head, err = worktree.Head(f.Project, goal.Branch)
+	}
 	if err == nil {
 		files, err = worktree.BeginMerge(work, goal.Branch)
 	}
@@ -501,7 +548,8 @@ func (f *Factory) takeGoal(it *Item) {
 	case err != nil:
 		r.Notes = append(r.Notes, "Merge "+goal.Branch+" into this branch yourself; rig-roll could not: "+err.Error())
 	case len(files) > 0:
-		r.Notes = append(r.Notes, fmt.Sprintf("rig-roll started merging %s, the goal's branch, into this one, and it clashes in %s. Resolve those files, keeping both sides' intent, and commit the merge before anything else.", goal.Branch, fileList(files)))
+		r.Conflict = &ConflictFix{Target: goal.Branch, Head: head, Files: files, Before: before, Phase: "build", When: "stage", Resume: r.Stage, Handover: r.Handover, From: r.From}
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Merging %s, the goal's branch, into this piece's branch clashes in %s. Its worker resolves that first.", goal.Branch, fileList(files))})
 	}
 }
 

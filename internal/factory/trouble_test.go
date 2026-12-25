@@ -167,6 +167,11 @@ func TestTheLimitsCountOnAfterARestart(t *testing.T) {
 			if got := r.piece(1).Run; got.Spent < 2 || got.Ran <= 0.1 {
 				t.Errorf("counts lost: %v s, $%v", got.Ran, got.Spent)
 			}
+			// Past its cost before it is sent again: what it was to be told
+			// is kept.
+			if name == "cost" && !slices.Contains(r.piece(1).Run.Notes, interrupted) {
+				t.Errorf("notes lost: %q", r.piece(1).Run.Notes)
+			}
 		})
 	}
 }
@@ -315,11 +320,23 @@ func TestAChangedPieceAtWorkStartsAgainAndOneThatGainsANeedWaits(t *testing.T) {
 	r.turn(1)
 	waitFor(t, "p2 and p3 at work", func() bool { return atWork(r.f) == 2 })
 	r.script(append([]pitest.Rule{{Match: "Write p2 anew", Reply: "Built it.", Until: g.File, Write: &pitest.Write{Path: "p2.txt", Text: "new\n"}}}, parts(3, g.File)...)...)
+	r.f.mu.Lock()
+	asker := r.f.holder(r.f.items["T-1"].Goal.Pieces[1].Task)
+	r.f.mu.Unlock()
+	if _, err := r.f.AskOwner(asker.Copy, "Which colour?", nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if pending(r.piece(2)) == nil {
+		t.Fatal("no card on p2")
+	}
 	needs := []string{"p1"}
 	r.change(GoalChange{Retry: []string{"p1"}, Change: []PieceChange{
 		{Key: "p2", What: "Write p2 anew.", Files: []string{"p2.txt", "more.txt"}},
 		{Key: "p3", Needs: &needs},
 	}})
+	if d := pending(r.piece(2)); d != nil {
+		t.Errorf("p2's card is still open: %s", d.Question)
+	}
 	if x := r.piece(3); x.Lane != LaneBlocked {
 		t.Errorf("p3 in %s: %s", x.Lane, x.Summary)
 	}
@@ -494,4 +511,63 @@ func TestAHandEndsATroubleAndOtherTasksAreAsBefore(t *testing.T) {
 			t.Error("a task that is no goal's piece is handled as one")
 		}
 	})
+}
+
+func TestAClashWhenAPieceStartsAgainIsCheckedForMarkers(t *testing.T) {
+	// The first turn on the clash leaves the markers.
+	leaves := pitest.Rule{Match: "Fix the merge conflict", Reply: "Looked.", Once: true}
+	fixes := pitest.Rule{Match: "Fix the merge conflict", Reply: "Kept both.", Write: &pitest.Write{Path: "same.txt", Text: "p1\np2\n"}}
+	rules := []pitest.Rule{leaves, fixes,
+		{Match: "Add p1 part", Reply: "SPLIT WRONG: the same file", Once: true, Write: &pitest.Write{Path: "same.txt", Text: "p1\n"}},
+		{Match: "Add p2 part", Reply: "Built it.", Write: &pitest.Write{Path: "same.txt", Text: "p2\n"}},
+	}
+	// No check command: only the look for markers stands between.
+	r, lead := troubled(t, "", rules, pc(1), pc(2))
+	r.stopped(1)
+	r.turn(1)
+	r.onGoalAlready(2)
+	r.script(leaves, fixes, pitest.Rule{Match: "Add p1 part", Reply: "Built it."})
+	r.change(GoalChange{Retry: []string{"p1"}})
+	lead.Open()
+	r.card("merge")
+	if got := git(t, r.dir, "show", r.goal().Branch+":same.txt"); got != "p1\np2" {
+		t.Errorf("same.txt on the goal: %q", got)
+	}
+	if r.said("conflict markers") == 0 {
+		t.Error("the markers left were not sent back")
+	}
+}
+
+func TestAHandMoveEndsATroubleAndItsCounts(t *testing.T) {
+	shortLimits(t, time.Hour, 1)
+	dear := pitest.Rule{Match: "Add p1 part", Reply: "Built it.", Until: filepath.Join(t.TempDir(), "never"), Cost: 2, Once: true}
+	r, lead := troubled(t, "true", []pitest.Rule{dear}, pc(1))
+	x := r.stopped(1)
+	r.turn(1)
+	r.script(parts(1, "")...)
+	if _, err := r.f.MoveLaneByOwner(x.ID, LaneWaiting, HandMove{}); err != nil {
+		t.Fatal(err)
+	}
+	if p := r.goal().Goal.Pieces[0]; p.Trouble != "" {
+		t.Errorf("still in trouble: %q", p.Trouble)
+	}
+	lead.Open()
+	r.card("merge")
+	if got := r.piece(1).Run; got.Spent >= 1 {
+		t.Errorf("counts not anew: $%v", got.Spent)
+	}
+}
+
+func TestAStoppedGoalKeepsItsTroubleForLater(t *testing.T) {
+	rules := append([]pitest.Rule{wrong("p1")}, parts(2, "")...)
+	r, lead := troubled(t, "true", rules, pc(1), pc(2))
+	r.stopped(1)
+	r.turn(1)
+	r.onGoalAlready(2)
+	r.stopAndContinue(lead.Next)
+	// The Lead has its turn about the piece again.
+	r.turn(1)
+	if x := r.piece(1); x.Lane != LaneStopped || r.goal().Goal.Pieces[0].Trouble == "" {
+		t.Errorf("p1 in %s", x.Lane)
+	}
 }
