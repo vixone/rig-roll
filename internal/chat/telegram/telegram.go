@@ -1,0 +1,212 @@
+// Package telegram is chat's Service on Telegram's Bot API
+// (core.telegram.org/bots/api). rig-roll asks for messages (getUpdates, long
+// polling), so no address is opened on this computer.
+//
+// The token is part of every address Telegram is called at, so no error here
+// carries the address or anything Go or the network said about it.
+package telegram
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"rigroll/internal/chat"
+)
+
+const (
+	real = "https://api.telegram.org"
+	// poll is how long Telegram holds a getUpdates that has nothing.
+	poll = 50 * time.Second
+)
+
+// Bot calls the Bot API.
+type Bot struct {
+	base string
+	http *http.Client
+}
+
+// New calls Telegram. standIn, when it is an address on this computer, is
+// called instead: the test hub and the tests use one (standin).
+func New(standIn string) *Bot {
+	base := real
+	if u, err := url.Parse(standIn); err == nil && u.Scheme == "http" {
+		if ip := net.ParseIP(u.Hostname()); ip != nil && ip.IsLoopback() {
+			base = strings.TrimRight(standIn, "/")
+		}
+	}
+	return &Bot{base: base, http: &http.Client{
+		// The token goes nowhere else.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
+}
+
+var errUnreachable = errors.New("Telegram cannot be reached")
+
+func (b *Bot) call(ctx context.Context, wait time.Duration, token, method string, in, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	body, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.base+"/bot"+token+"/"+method, bytes.NewReader(body))
+	if err != nil {
+		return errUnreachable
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := b.http.Do(req)
+	if err != nil {
+		return errUnreachable
+	}
+	defer resp.Body.Close()
+	var r struct {
+		OK         bool            `json:"ok"`
+		Result     json.RawMessage `json:"result"`
+		Parameters struct {
+			RetryAfter int `json:"retry_after"`
+		} `json:"parameters"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&r); err != nil {
+		return errUnreachable
+	}
+	if r.OK {
+		if out == nil {
+			return nil
+		}
+		if err := json.Unmarshal(r.Result, out); err != nil {
+			return errUnreachable
+		}
+		return nil
+	}
+	switch resp.StatusCode {
+	case http.StatusUnauthorized, http.StatusNotFound:
+		return chat.ErrRefused
+	case http.StatusConflict:
+		return chat.ErrTaken
+	case http.StatusBadRequest, http.StatusForbidden:
+		return chat.ErrRejected
+	case http.StatusTooManyRequests:
+		return chat.RetryAfter(time.Duration(max(r.Parameters.RetryAfter, 1)) * time.Second)
+	}
+	return fmt.Errorf("Telegram answered with error %d", resp.StatusCode)
+}
+
+func (b *Bot) Name() string { return "Telegram" }
+
+// Longest is Telegram's limit of one message.
+func (b *Bot) Longest() int { return 4096 }
+
+func (b *Bot) Check(ctx context.Context, token string) (string, error) {
+	var me struct {
+		Username string `json:"username"`
+	}
+	err := b.call(ctx, 15*time.Second, token, "getMe", struct{}{}, &me)
+	return me.Username, err
+}
+
+type user struct {
+	ID       int64  `json:"id"`
+	First    string `json:"first_name"`
+	Username string `json:"username"`
+}
+
+type message struct {
+	ID   int64  `json:"message_id"`
+	Text string `json:"text"`
+	From user   `json:"from"`
+	Chat struct {
+		ID   int64  `json:"id"`
+		Type string `json:"type"`
+	} `json:"chat"`
+	ReplyTo *struct {
+		ID int64 `json:"message_id"`
+	} `json:"reply_to_message"`
+}
+
+type update struct {
+	ID      int64    `json:"update_id"`
+	Message *message `json:"message"`
+	// Press is a button of one of the bot's messages (Message).
+	Press *struct {
+		ID      string   `json:"id"`
+		From    user     `json:"from"`
+		Data    string   `json:"data"`
+		Message *message `json:"message"`
+	} `json:"callback_query"`
+}
+
+func (b *Bot) Receive(ctx context.Context, token string, after int64) ([]chat.Message, error) {
+	in := map[string]any{"timeout": int(poll / time.Second), "allowed_updates": []string{"message", "callback_query"}}
+	if after != 0 {
+		in["offset"] = after + 1
+	}
+	var ups []update
+	// Longer than the poll: a connection that died in the computer's sleep
+	// is given up.
+	if err := b.call(ctx, poll+15*time.Second, token, "getUpdates", in, &ups); err != nil {
+		return nil, err
+	}
+	out := make([]chat.Message, 0, len(ups))
+	for _, u := range ups {
+		m := chat.Message{Seq: u.ID}
+		if x := u.Message; x != nil {
+			m.ID, m.Text, m.Chat, m.From, m.Private = x.ID, x.Text, x.Chat.ID, x.From.ID, x.Chat.Type == "private"
+			m.Name = x.From.First
+			if x.From.Username != "" {
+				m.Name = strings.TrimSpace(m.Name + " (@" + x.From.Username + ")")
+			}
+			if x.ReplyTo != nil {
+				m.ReplyTo = x.ReplyTo.ID
+			}
+		}
+		if p := u.Press; p != nil && p.Message != nil {
+			x := p.Message
+			m.ID, m.Chat, m.From, m.Private = x.ID, x.Chat.ID, p.From.ID, x.Chat.Type == "private"
+			m.Press, m.PressID = p.Data, p.ID
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// Send sends plain text: no parse_mode, so nothing in it is read as markup.
+func (b *Bot) Send(ctx context.Context, token string, to int64, text string, buttons []chat.Button) (int64, error) {
+	var sent struct {
+		ID int64 `json:"message_id"`
+	}
+	err := b.call(ctx, 15*time.Second, token, "sendMessage", words(map[string]any{"chat_id": to, "text": text}, buttons), &sent)
+	return sent.ID, err
+}
+
+// Edit rewrites a message the bot sent. Without buttons it loses those it
+// had.
+func (b *Bot) Edit(ctx context.Context, token string, to, id int64, text string, buttons []chat.Button) error {
+	return b.call(ctx, 15*time.Second, token, "editMessageText", words(map[string]any{"chat_id": to, "message_id": id, "text": text}, buttons), nil)
+}
+
+// Ack ends a press: the phone stops waiting and shows text, if any.
+func (b *Bot) Ack(ctx context.Context, token, press, text string) error {
+	return b.call(ctx, 15*time.Second, token, "answerCallbackQuery", map[string]any{"callback_query_id": press, "text": text}, nil)
+}
+
+// words adds a message's buttons, in one row.
+func words(in map[string]any, buttons []chat.Button) map[string]any {
+	if len(buttons) == 0 {
+		return in
+	}
+	row := make([]map[string]string, len(buttons))
+	for i, x := range buttons {
+		row[i] = map[string]string{"text": x.Text, "callback_data": x.Data}
+	}
+	in["reply_markup"] = map[string]any{"inline_keyboard": [][]map[string]string{row}}
+	return in
+}

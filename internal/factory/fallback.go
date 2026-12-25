@@ -250,6 +250,7 @@ func readLimit(h map[string]string, at time.Time) (own *LimitReading, others map
 // LimitSeen takes the rate-limit headers of one model response a member's
 // Pi received.
 func (f *Factory) LimitSeen(copyName string, in LimitHeaders) (string, error) {
+	f.planSeen(in)
 	if in.Provider != "anthropic" {
 		return "Not an Anthropic model: nothing to keep.", nil
 	}
@@ -321,11 +322,11 @@ func (f *Factory) limitHit(m *Member) bool {
 // ruleOfLocked is m's own model and the rule for it that is on, if any.
 // Call with f.mu held.
 func (f *Factory) ruleOfLocked(m *Member) (*ModelRef, *FallbackInfo) {
-	ms := m.state()
-	if ms == nil || ms.Model == nil || ms.Model.Provider != "anthropic" {
+	on := f.seatModelLocked(m)
+	if on == nil || on.Provider != "anthropic" {
 		return nil, nil
 	}
-	base := *ms.Model
+	base := *on
 	for _, r := range f.fallbackRulesLocked() {
 		if r.Model == base.String() && r.On {
 			r := r

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"rigroll/internal/builder"
+	"rigroll/internal/hub"
 )
 
 func (s *Server) builderReady(w http.ResponseWriter) bool {
@@ -65,11 +66,14 @@ func (s *Server) builderConfirm(w http.ResponseWriter, r *http.Request) {
 	if !s.builderReady(w) {
 		return
 	}
-	var in struct{ Name, Folder string }
+	var in struct {
+		Name, Folder, Provider string
+		hub.GitSource
+	}
 	if !read(w, r, &in) {
 		return
 	}
-	out, err := s.Builder.Confirm(r.PathValue("chat"), in.Name, in.Folder)
+	out, err := s.Builder.ConfirmFrom(r.PathValue("chat"), in.Name, in.Folder, in.GitSource, in.Provider)
 	if err != nil {
 		fail(w, http.StatusConflict, err)
 		return

@@ -146,8 +146,15 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 }
 
 // Confirm makes the factory the dialog's card proposes. The owner may have
-// changed the name on the card, and the folder in the line counts.
-func (b *Builder) Confirm(chat, name, folder string) (*hub.Created, error) {
+// changed the name on the card, and the folder in the line counts; provider
+// is the one chosen on the card, if any.
+func (b *Builder) Confirm(chat, name, folder string, provider ...string) (*hub.Created, error) {
+	return b.ConfirmFrom(chat, name, folder, hub.GitSource{}, provider...)
+}
+
+// ConfirmFrom is Confirm for a factory that may start from a git address,
+// which then counts in place of any folder.
+func (b *Builder) ConfirmFrom(chat, name, folder string, from hub.GitSource, provider ...string) (*hub.Created, error) {
 	b.mu.Lock()
 	c := b.chat[chat]
 	var p *Proposal
@@ -163,10 +170,10 @@ func (b *Builder) Confirm(chat, name, folder string) (*hub.Created, error) {
 		if strings.TrimSpace(name) == "" {
 			name = p.Name
 		}
-		if strings.TrimSpace(folder) == "" {
+		if strings.TrimSpace(folder) == "" && from.Git == "" {
 			folder = p.Folder
 		}
-		out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec, FitCap: true})
+		out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec, FitCap: true, GitSource: from, Provider: strings.Join(provider, "")})
 		if err != nil {
 			return nil, err
 		}
@@ -376,4 +383,15 @@ func roleOf(def *ofs.Factory, name string) string {
 		return "foreman"
 	}
 	return "custom"
+}
+
+// Proposed is the spec folder and the project folder of a chat's proposal,
+// or empty when it has none.
+func (b *Builder) Proposed(chat string) (spec, folder string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if c := b.chat[chat]; c != nil && c.Proposal != nil {
+		return c.Proposal.spec, c.Proposal.Folder
+	}
+	return "", ""
 }

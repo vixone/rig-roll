@@ -106,7 +106,7 @@ async function api(m, p) { calls.push(m + ' ' + p); return answer(m, p); }
 function toast(m, ok) { toasts.push((ok ? 'ok ' : 'bad ') + m); }
 function render() {} function syncAddress() {} function enter() { calls.push('enter ' + S.view); }
 function focusAfterDraw(id) { S.focusNext = id; }
-function notifyWaiting() {} function loadSetup() {} function loadApp() {}
+function notifyWaiting() {} function loadSetup() {} function loadApp() {} function loadPhone() {}
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const info = { folder: '/p/one/.rig-roll', running: [], links: [], unsaved: [] };
 const busyInfo = { folder: '/p/one/.rig-roll', running: [{ id: 'T-3', title: 'Build the parser' }], links: [{ from: 'One', to: 'Two' }], unsaved: [{ id: 'T-3', title: 'Build the parser', files: 2 }] };

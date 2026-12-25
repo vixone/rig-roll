@@ -33,6 +33,8 @@ import (
 	"time"
 
 	"rigroll/internal/builder"
+	"rigroll/internal/chat"
+	"rigroll/internal/chat/telegram"
 	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/platform"
@@ -56,11 +58,29 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
                               replace it; it is shown only once
   rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME] [--without-hooks]
                               make a factory on a project folder
+  rig-roll new --git ADDR [--branch NAME] [--token-file FILE | --key-file FILE]
+                              clone a repository (https or ssh address) into the
+                              projects folder, /projects in Docker and else
+                              ~/rig-roll-projects, and make a factory on it, with the
+                              other options of new. A private repository needs an access
+                              token (https) or a deploy key (ssh), read from a file, or
+                              from stdin with -. rig-roll keeps it in its home folder.
+                              Every member of every team on this computer can read this
+                              key. Use a key for this one repository only; read access
+                              is enough
   rig-roll import DIR --project DIR [--name NAME] [--without-hooks]
                               make a factory from a spec folder. rig-roll does not run
                               hooks, so a folder with hooks stops the import; with
                               --without-hooks it is imported without them
   rig-roll export ID DIR      write a factory's definition to a new folder
+  rig-roll save ID FILE [--move]
+                              save a whole team to one file: tasks, chats, notes,
+                              decisions and git branches, also while it works. Sign-ins
+                              and keys are not in it. With --move the team is held here
+  rig-roll restore FILE --project DIR [--go]
+                              restore a saved team into a folder that has none. It is
+                              held, doing no work, until released; --go lets it work
+  rig-roll release ID         let a held team work again
   rig-roll list               factories and what they are doing
   rig-roll log [--team ID] [WORDS]
                               search a team's decisions log: the newest 20 entries that
@@ -115,6 +135,12 @@ func main() {
 		err = newCmd(args, true)
 	case "export":
 		err = exportCmd(args)
+	case "save":
+		err = saveCmd(args)
+	case "restore":
+		err = restoreCmd(args)
+	case "release":
+		err = releaseCmd(args)
 	case "list":
 		err = list()
 	case "log":
@@ -199,8 +225,12 @@ func call(si *serverInfo, method, path string, body, out any) error {
 	}
 	req.Header.Set("Origin", "http://"+si.Addr)
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Rigroll-Token", si.Token)
-	resp, err := (&http.Client{Timeout: 5 * time.Minute}).Do(req)
+	req.Header.Set("X-Rigroll-Token", si.Token) // save, restore, release and a server with a key ask for it
+	timeout := 30 * time.Minute
+	if r, ok := body.(hub.CreateRequest); ok && r.Git != "" {
+		timeout = 0 // a clone takes as long as it takes
+	}
+	resp, err := (&http.Client{Timeout: timeout}).Do(req)
 	if err != nil {
 		return err
 	}
@@ -405,15 +435,15 @@ func templates() (map[string]fs.FS, []string) {
 
 func newHub(model string) (*hub.Hub, error) {
 	tiers, _ := hub.SaveTiers("", "")
-	return newHubAt(model, "", nil, tiers, "")
+	return newHubAt(model, "", nil, tiers, nil, "")
 }
 
 // newHubAt makes the hub for a server at url; members then get the team
 // tools, which call back with tokens made from key. self is rig-roll's own
 // checkout, whose factory's Lead may rebuild rig-roll; "" when unknown.
-func newHubAt(model, url string, key []byte, tiers map[string]string, self string) (*hub.Hub, error) {
+func newHubAt(model, url string, key []byte, tiers, flags map[string]string, self string) (*hub.Hub, error) {
 	tpl, order := templates()
-	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, URL: url, AgentKey: key, SelfSource: self, Keeps: keptFolders()})
+	return hub.New(hub.Options{Home: hub.Home(), Templates: tpl, Order: order, DefaultModel: model, TierModels: tiers, FlagTiers: flags, URL: url, AgentKey: key, SelfSource: self, Keeps: keptFolders(), Projects: projectsFolder()})
 }
 
 func serve(args []string) error {
@@ -441,12 +471,14 @@ func serve(args []string) error {
 	}
 	_, mainFile, _, _ := runtime.Caller(0)
 	source := update.SourceFrom(os.Getenv("RIGROLL_SOURCE"), mainFile)
-	h, err := newHubAt(sf.model, "http://"+addr, key, tiers, source)
+	flags := map[string]string{"strong": sf.strong, "review": sf.review}
+	h, err := newHubAt(sf.model, "http://"+addr, key, tiers, flags, source)
 	if err != nil {
 		ln.Close()
 		return err
 	}
 	h.Start()
+	h.KeepModelsNew()
 	tok := make([]byte, 16)
 	rand.Read(tok)
 	si := serverInfo{PID: os.Getpid(), Addr: addr, Token: hex.EncodeToString(tok), Allow: sf.allow, Keyed: exposed}
@@ -473,6 +505,9 @@ func serve(args []string) error {
 		up.SetStep(words)
 		fmt.Println(time.Now().Format(time.RFC3339), "restart:", words)
 		start := time.Now()
+		if srv.Chat != nil {
+			srv.Chat.Close()
+		}
 		h.Close()
 		fmt.Println(time.Now().Format(time.RFC3339), "restart: every team stopped in", time.Since(start).Round(100*time.Millisecond))
 		up.SetStep("Starting")
@@ -498,6 +533,17 @@ func serve(args []string) error {
 		return err
 	}
 	defer srv.Builder.Close()
+	// The owner's phone (internal/chat). It stops before the teams do, so
+	// no message of his meets a team that is stopping.
+	phone, err := chat.New(chat.Options{Home: hub.Home(), Teams: h, Service: telegram.New(os.Getenv("RIGROLL_TELEGRAM_API"))})
+	if err != nil {
+		// A damaged chat.json costs the phone, not the teams.
+		fmt.Println(time.Now().Format(time.RFC3339), "phone:", err)
+	} else {
+		srv.Chat = phone
+		phone.Start()
+		defer phone.Close()
+	}
 	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	if err := store.WriteJSON(infoPath(), si); err != nil {
 		return err
@@ -516,6 +562,9 @@ func serve(args []string) error {
 	}()
 	fmt.Println(time.Now().Format(time.RFC3339), "rig-roll is running at "+si.page())
 	err = hs.Serve(ln)
+	if srv.Chat != nil {
+		srv.Chat.Close()
+	}
 	h.Close()
 	var now serverInfo
 	if ok, _ := store.ReadJSON(infoPath(), &now); ok && now.PID == os.Getpid() {
@@ -599,6 +648,18 @@ func keptFolders() []string {
 		keeps = append(keeps, src)
 	}
 	return keeps
+}
+
+// projectsFolder is where a git address is cloned into.
+func projectsFolder() string {
+	if inContainer() {
+		return "/projects"
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, "rig-roll-projects")
 }
 
 // ownServer refuses a command that would stop or change the rig-roll that
@@ -694,10 +755,17 @@ func newCmd(args []string, isImport bool) error {
 	from := fl.String("from", "starter", "")
 	fname := fl.String("name", "", "")
 	withoutHooks := fl.Bool("without-hooks", false, "")
+	var clone gitFlags
+	if !isImport {
+		clone.add(fl)
+	}
 	if err := fl.Parse(args); err != nil {
 		return fmt.Errorf("%v\n\n%s", err, usage)
 	}
-	if *project == "" {
+	if clone != (gitFlags{}) && clone.git == "" {
+		return errors.New("--branch, --token-file and --key-file go with --git ADDR.")
+	}
+	if *project == "" && clone.git == "" {
 		return fmt.Errorf("Say which folder the factory works in: rig-roll %s --project DIR", name)
 	}
 	req := hub.CreateRequest{Project: *project, Name: *fname, WithoutHooks: *withoutHooks}
@@ -708,19 +776,24 @@ func newCmd(args []string, isImport bool) error {
 	} else {
 		req.Template = *from
 	}
-	// The project folder need not exist yet; a relative one is from here.
-	if !strings.HasPrefix(req.Project, "~") {
-		abs, err := filepath.Abs(req.Project)
-		if err != nil {
+	var err error
+	if clone.git != "" {
+		if err := clone.fill(&req); err != nil {
 			return err
 		}
-		req.Project = abs
+	} else {
+		// The project folder need not exist yet; a relative one is from here.
+		if !strings.HasPrefix(req.Project, "~") {
+			abs, err := filepath.Abs(req.Project)
+			if err != nil {
+				return err
+			}
+			req.Project = abs
+		}
+		if req.Project, _, err = hub.Folder(req.Project); err != nil {
+			return err
+		}
 	}
-	dir, _, err := hub.Folder(req.Project)
-	if err != nil {
-		return err
-	}
-	req.Project = dir
 	if req.SpecDir != "" {
 		if req.SpecDir, err = hub.CheckDir(req.SpecDir); err != nil {
 			return err
@@ -739,14 +812,16 @@ func newCmd(args []string, isImport bool) error {
 		if err != nil {
 			return err
 		}
+		stopClones := stopOnInterrupt(h, req.Git != "")
 		res, err := h.Create(req)
+		stopClones()
 		h.Close()
 		if err != nil {
 			return err
 		}
 		out = *res
 	}
-	fmt.Printf("Made the factory %q (%s) on %s.\n", req.Name, out.ID, req.Project)
+	fmt.Printf("Made the factory %q (%s) on %s.\n", req.Name, out.ID, out.Project)
 	if out.Reused {
 		fmt.Println("The folder already had a factory definition in .rig-roll/factory; it is used as it is.")
 	}
@@ -782,6 +857,175 @@ func exportCmd(args []string) error {
 		}
 	}
 	return fmt.Errorf("There is no factory %q. See: rig-roll list", args[0])
+}
+
+// --- a whole team to one file and back ---
+
+// words reads a command's plain words and its flags, in any order.
+func words(fl *flag.FlagSet, args []string, n int, use string) ([]string, error) {
+	fl.SetOutput(io.Discard)
+	var plain []string
+	for {
+		if err := fl.Parse(args); err != nil {
+			return nil, errors.New("Use: " + use)
+		}
+		if fl.NArg() == 0 {
+			break
+		}
+		plain, args = append(plain, fl.Arg(0)), fl.Args()[1:]
+	}
+	if len(plain) != n {
+		return nil, errors.New("Use: " + use)
+	}
+	return plain, nil
+}
+
+// changingServer is the running server that a command which changes teams
+// goes through, or nil when none runs.
+func changingServer() (*serverInfo, error) {
+	if si, ok := running(); ok {
+		return si, nil
+	}
+	var si serverInfo
+	if ok, _ := store.ReadJSON(infoPath(), &si); ok && si.PID > 0 && platform.Alive(si.PID) {
+		return nil, fmt.Errorf("rig-roll seems to be running (process %d) but does not answer, so nothing was done. Try again, or stop it first with: rig-roll stop", si.PID)
+	}
+	return nil, nil
+}
+
+func saveCmd(args []string) error {
+	fl := flag.NewFlagSet("save", flag.ContinueOnError)
+	move := fl.Bool("move", false, "")
+	in, err := words(fl, args, 2, "rig-roll save ID FILE [--move]")
+	if err != nil {
+		return err
+	}
+	if *move {
+		if err := ownServer("save --move"); err != nil {
+			return err
+		}
+	}
+	id := in[0]
+	file, err := filepath.Abs(in[1])
+	if err != nil {
+		return err
+	}
+	si, err := changingServer()
+	if err != nil {
+		return err
+	}
+	start := time.Now()
+	out := &hub.SavedTeam{}
+	if si != nil {
+		err = call(si, "POST", "/api/save", map[string]any{"id": id, "file": file, "move": *move}, out)
+	} else {
+		var h *hub.Hub
+		if h, err = newHub(""); err == nil {
+			out, err = h.SaveTeam(id, file, *move)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Saved %s to %s (%.1f MB in %s).\n", out.ID, out.File, float64(out.Bytes)/1e6, time.Since(start).Round(100*time.Millisecond))
+	for _, w := range out.Warnings {
+		fmt.Println(w)
+	}
+	fmt.Println("Sign-ins and keys are not in the file. It holds everything the team wrote, so only you can read it.")
+	if out.Held {
+		fmt.Printf("The team is held here now and does no work. To let it work here again: rig-roll release %s\n", out.ID)
+	}
+	return nil
+}
+
+func restoreCmd(args []string) error {
+	const use = "rig-roll restore FILE --project DIR [--go]"
+	fl := flag.NewFlagSet("restore", flag.ContinueOnError)
+	project := fl.String("project", "", "")
+	goOn := fl.Bool("go", false, "")
+	in, err := words(fl, args, 1, use)
+	if err != nil || *project == "" {
+		return errors.New("Use: " + use)
+	}
+	if err := ownServer("restore"); err != nil {
+		return err
+	}
+	file, err := filepath.Abs(in[0])
+	if err != nil {
+		return err
+	}
+	dir := *project
+	if !strings.HasPrefix(dir, "~") { // the hub reads ~ itself
+		if dir, err = filepath.Abs(dir); err != nil {
+			return err
+		}
+	}
+	si, err := changingServer()
+	if err != nil {
+		return err
+	}
+	out := &hub.RestoredTeam{}
+	if si != nil {
+		err = call(si, "POST", "/api/restore", map[string]any{"file": file, "project": dir, "go": *goOn}, out)
+	} else {
+		var h *hub.Hub
+		if h, err = newHub(""); err == nil {
+			out, err = h.RestoreTeam(file, dir, *goOn)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Restored the team %q (%s) into %s.\n", out.Name, out.ID, out.Project)
+	for _, n := range out.Notes {
+		fmt.Println(n)
+	}
+	who := "the model providers the team uses"
+	if len(out.SignIns) > 0 {
+		who = strings.Join(out.SignIns, ", ")
+	}
+	fmt.Printf("Pi's sign-ins and API keys are not in the file. On this computer, sign in to: %s.\n", who)
+	if len(out.Packages) > 0 {
+		fmt.Printf("Install again, on the team's page: %s.\n", strings.Join(out.Packages, ", "))
+	}
+	fmt.Println("Also not in the file: the project's git remotes, hooks and settings, and links to other teams.")
+	if out.Held {
+		fmt.Printf("The team is held and does no work until you run: rig-roll release %s\n", out.ID)
+		fmt.Println("Release it only when the team it was saved from works no more: no lock reaches from one computer to another.")
+	} else {
+		fmt.Println("The team goes on now. See that the team it was saved from works no more: no lock reaches from one computer to another.")
+	}
+	if si == nil {
+		fmt.Println("rig-roll is not running. Start it with: rig-roll up")
+	}
+	return nil
+}
+
+func releaseCmd(args []string) error {
+	in, err := words(flag.NewFlagSet("release", flag.ContinueOnError), args, 1, "rig-roll release ID")
+	if err != nil {
+		return err
+	}
+	if err := ownServer("release"); err != nil {
+		return err
+	}
+	si, err := changingServer()
+	if err != nil {
+		return err
+	}
+	if si != nil {
+		err = call(si, "POST", "/api/release", map[string]any{"id": in[0]}, nil)
+	} else {
+		var h *hub.Hub
+		if h, err = newHub(""); err == nil {
+			err = h.Release(in[0])
+		}
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Println(in[0], "works again. See that no other copy of this team works on the same tasks.")
+	return nil
 }
 
 func list() error {

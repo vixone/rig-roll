@@ -1020,12 +1020,13 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 	}
 	heldByLead := d.To == "lead"
-	if d.Kind == "merge" && answer == "yes" && !confirm {
+	if d.Kind == "merge" && answer == "yes" {
+		// Also a second Yes: it was asked about a result a recheck dropped.
 		if it.Checking {
 			f.mu.Unlock()
 			return errors.New("The check is still running. Wait for its result, then answer.")
 		}
-		if d.Check != nil && !d.Check.OK {
+		if !confirm && d.Check != nil && !d.Check.OK {
 			f.mu.Unlock()
 			return ErrCheckFailed
 		}
@@ -1054,7 +1055,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		// As for a fold: the change first, then the answer (retro.go).
 		if answer == "other" {
 			f.mu.Unlock()
-			return errors.New("Answer a retro proposal with Yes or No; with No you can give your reason.")
+			return errors.New("Answer a retro proposal with Yes or No. A reason for No is given on the page.")
 		}
 		if d.doing {
 			f.mu.Unlock()
@@ -1288,35 +1289,7 @@ func (f *Factory) waiting() []Waiting {
 		// A task that is done can still have a card: a link, or a member's
 		// question about it.
 		if d := it.ownerPending(); d != nil {
-			kind := "Decision from " + Title(f.def.Foreman)
-			switch d.Kind {
-			case "merge":
-				kind = "Merge"
-				if d.Failed {
-					kind = "Merge failed"
-				}
-			case "ask":
-				kind = "Question from " + f.memberName(d.From)
-			case "talk":
-				kind = "Team talk paused"
-			case "spend":
-				kind = "Spend limit"
-			case "link":
-				kind = "Pass work on"
-			case "fold":
-				kind = "Team change"
-			case "damaged":
-				kind = "Damaged files"
-			case "branches":
-				kind = "Unmerged branches"
-			case "look":
-				kind = "Old tasks"
-			case "approve":
-				kind = "The Lead asks"
-			case "retro":
-				kind = "Retro proposal"
-			}
-			out = append(out, Waiting{it.ID, d.ID, kind, d.Question})
+			out = append(out, Waiting{it.ID, d.ID, f.cardKind(d), d.Question})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return idNum(out[i].Decision) < idNum(out[j].Decision) })
@@ -1332,7 +1305,11 @@ type MemberInfo struct {
 	Status      string `json:"status"`
 	StatusText  string `json:"statusText"`
 	Model       string `json:"model"`
-	Thinking    string `json:"thinking"`
+	// Line is the line of models the seat follows, and Latest that choice
+	// in words (latest.go).
+	Line     string `json:"line,omitempty"`
+	Latest   string `json:"latest,omitempty"`
+	Thinking string `json:"thinking"`
 	// ThinkingLevels are the levels the member's model offers, as its Pi
 	// reported them; empty until the Pi has started.
 	ThinkingLevels []string     `json:"thinkingLevels"`
@@ -1481,6 +1458,7 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 	}
 	if ms.Model != nil {
 		info.Model = ms.Model.String()
+		info.Line, info.Latest = ms.Line, latestLabel(ms.Line, *ms.Model)
 	}
 	for _, s := range f.skillsOf(r.Name, f.work) {
 		if s.added == nil {
@@ -1578,6 +1556,8 @@ type Summary struct {
 	// task, which the note opens.
 	HeldLine string `json:"heldLine,omitempty"`
 	HeldItem string `json:"heldItem,omitempty"`
+	// TeamHeld: the whole team is held, and HeldLine says how to release it.
+	TeamHeld bool `json:"teamHeld,omitempty"`
 	// The three scaling fields: two in Settings, Scaling and one in Settings, Spend.
 	TeamCap       int     `json:"teamCap"`
 	IdleMinutes   float64 `json:"idleMinutes"`
@@ -1618,6 +1598,9 @@ func runWord(r *Run) string {
 // heldLine is the top bar's note on held work: per held role, how many
 // tasks wait and the same words their task line says. Call with f.mu held.
 func (f *Factory) heldLine() (line, first string) {
+	if f.st.Held {
+		return HeldSaid(f.ID), ""
+	}
 	var parts []string
 	for _, r := range f.roles {
 		h, ok := f.holds[r.Name]
@@ -1659,6 +1642,7 @@ func (f *Factory) Summary() Summary {
 		s.TasksAtOnce = *c.TasksAtOnce
 	}
 	s.HeldLine, s.HeldItem = f.heldLine()
+	s.TeamHeld = f.st.Held
 	s.Scaling = f.scalingSign()
 	s.Removed = f.removedSeats()
 	s.Fallbacks = f.fallbackRulesLocked()
