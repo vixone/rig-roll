@@ -343,10 +343,11 @@ type Factory struct {
 	// (.rig-roll/check), so a check never runs on files another check
 	// checked out under it. A merge's check goes before a review's.
 	checkMu checkLock
-	// pieceMu keeps one piece at a time going onto its goal's branch
-	// (goalbranch.go).
-	pieceMu sync.Mutex
-	checks  atomic.Int32 // checks running now, for the restart's words
+	// pieces wait to go onto their goal's branch, and piecesOn says a
+	// runner takes them (goalbatch.go). Both under mu.
+	pieces   []*waitingPiece
+	piecesOn bool
+	checks   atomic.Int32 // checks running now, for the restart's words
 	// checkJobs counts checkBranch calls and shared merge checks under way,
 	// the wait for checkMu included: a rebuild waits for them (selfupdate.go).
 	checkJobs         atomic.Int32
