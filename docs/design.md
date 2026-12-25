@@ -1533,7 +1533,29 @@ its goal under "Part of". The goal's buttons are "Stop goal" while it is
 under way and "Continue" once it is stopped. A goal with no card to answer
 opens at its top, not at its latest block as other tasks do.
 
-**The Swarm crew (step 8).** Template `swarm` (`templates/swarm`), "Swarm
+**The Swarm crew (step 8).** A swarm crew is a team for one big goal: its
+Lead cuts the goal into pieces that edit different files, up to ten Workers
+build the pieces side by side, and a Reviewer reads the whole result once.
+It has been tried only with a stand-in model.
+
+- **What you send:** one goal in words, on a git project.
+- **The cards you answer:** the plan card (the pieces, 6 Workers at once and
+  a $100 spending cap, both numbers yours to change), and at the end one
+  merge card. Other cards come only when something is stuck: pieces in
+  trouble, the cap reached, or a result that is still not clean.
+- **What it costs:** six Workers cost about $40 an hour at list prices with
+  Claude Sonnet. The crew's daily limit starts at $150; *Settings* changes
+  it.
+- **Stopping:** *Stop goal* stops every unfinished piece and keeps the work;
+  *Continue* goes on.
+- **Linking it to your team:** press *Make a crew* on your team's card, pick
+  *Swarm crew*, and tell your Lead "give this goal to the crew". A card asks
+  you before it goes, and the plan card asks you in the crew. There is no
+  merge card in the crew: the work comes back to your team as one branch,
+  which your team reviews, checks and asks you to merge. Taking the task back
+  stops it.
+
+As built: template `swarm` (`templates/swarm`), "Swarm
 crew": a Lead (tier strong) that splits, settles trouble and judges, a Worker
 that runs as 1 to 10 copies, and a Reviewer that reads the whole goal once,
 with `x-rig-roll.goals: true`. It names no models, so Workers get the model
