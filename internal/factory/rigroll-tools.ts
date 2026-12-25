@@ -67,10 +67,32 @@ export default function (pi: any) {
 		if (!LEAD && String(tool.description).startsWith("Lead only.")) return;
 		pi.registerTool(tool);
 	};
+	// A restart of rig-roll cuts no running command (restarthold.go): while
+	// one waits, a member stops here before its next tool call and its next
+	// model call. Once told to wait, only "go" releases it: the server it
+	// asks is gone while it restarts. An abort ends the wait, and Pi then
+	// runs nothing.
+	const held = async (signal?: AbortSignal) => {
+		let waiting = false;
+		while (!signal?.aborted) {
+			try {
+				if ((await call("hold", {})) !== "wait") return;
+				waiting = true;
+			} catch {
+				if (!waiting) return;
+			}
+			await new Promise((r) => setTimeout(r, 500));
+		}
+	};
+	pi.on("context", async (_event: any, ctx: any) => {
+		await held(ctx?.signal);
+	});
 	// The owner's checkout changes only by a merge: rig-roll judges every
 	// edit, write and shell command before it runs (guard.go). When it
 	// cannot be asked, the call does not run.
-	pi.on("tool_call", async (event: any) => {
+	pi.on("tool_call", async (event: any, ctx: any) => {
+		// A call another tool makes is part of the command under way.
+		if (!event.parentToolCallId) await held(ctx?.signal);
 		// A research team's searches open no browser window of their own.
 		if (process.env.RIGROLL_REPORT === "1" && event.toolName === "web_search") event.input.workflow = "none";
 		if (!["edit", "write", "bash", "powershell"].includes(event.toolName)) return;

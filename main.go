@@ -516,6 +516,7 @@ func serve(args []string) error {
 		stopNow()
 	}
 	srv.Update = up
+	up.Wait = srv.WaitForMembers
 	// No ssh of a saved server is left behind, however serve ends.
 	defer srv.Close()
 	// In auto mode rig-roll updates itself from merged work (T-125).

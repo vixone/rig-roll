@@ -133,29 +133,25 @@ func TestAWorkingTeamGetsOneSelfUpdateInHalfAnHour(t *testing.T) {
 	other.SayWith("builder", "slow", "", nil, false)
 	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
 	setAuto(t, e, "self", true)
-	wait(t, "the first self-update set", func() bool { return e.srv.pendingRebuild() != nil })
-	if p := e.srv.pendingRebuild(); !p.auto || p.by != "auto mode" {
-		t.Fatalf("pending %+v", p)
+	wait(t, "the first build, while a member works", func() bool { return u.count() == 1 })
+	if len(e.hub.Busy()) == 0 {
+		t.Fatal("the stage ended before the build, so the test showed nothing")
 	}
-	if u.count() != 0 {
-		t.Fatal("built while a member worked")
-	}
-	slow.Next()
-	wait(t, "the first build", func() bool { return u.count() == 1 })
-	// The restart: the binary runs the checkout's head, and the drain ends.
+	// The restart: the binary runs the checkout's head.
 	u.set(func(u *fakeUpdater) { u.newer = 0 })
-	e.hub.SetDrain(false)
+	slow.Next()
+	wait(t, "quiet", func() bool { return len(e.hub.Busy()) == 0 })
 
 	// Another merge five minutes later, members working.
 	c.add(5 * time.Minute)
 	other.SayWith("builder", "slow", "", nil, false)
 	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
 	u.set(func(u *fakeUpdater) { u.newer, u.head = 2, "second-merge" })
-	never(t, "a second self-update inside half an hour", 400*time.Millisecond, func() bool { return e.srv.pendingRebuild() != nil })
+	never(t, "a second self-update inside half an hour", 400*time.Millisecond, func() bool { return u.count() > 1 })
 
 	// Past the gap it is set.
 	c.add(26 * time.Minute)
-	wait(t, "the second self-update", func() bool { return e.srv.pendingRebuild() != nil || u.count() == 2 })
+	wait(t, "the second self-update", func() bool { return u.count() == 2 })
 }
 
 // mergeCard runs a task in Other to its merge card, answering Yes to the
@@ -326,72 +322,4 @@ func TestAFailedSelfUpdateIsToldOnceAndNotTriedAgain(t *testing.T) {
 	c.add(time.Minute)
 	u.set(func(u *fakeUpdater) { u.head, u.state = "fixed-head", "restarting" })
 	wait(t, "a build of the new head", func() bool { return u.count() == 2 })
-}
-
-// While a self-update waits, the page's sign names auto mode where it
-// names a Lead.
-func TestTheSignSaysAutoModeSetTheRebuild(t *testing.T) {
-	u := &fakeUpdater{state: "restarting", newer: 2, head: "abc"}
-	e, _ := startAuto(t, u, pitest.Rule{Match: "slow", Reply: "ok", DelayMs: 1500})
-	e.hub.Factory("other").SayWith("builder", "slow", "", nil, false)
-	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
-	setAuto(t, e, "self", true)
-	wait(t, "the self-update set", func() bool { return e.srv.pendingRebuild() != nil })
-	_, b := e.do("GET", "/api/app", "", nil, nil)
-	var a AppStatus
-	json.Unmarshal(b, &a)
-	if !a.Pending || a.PendingBy != "auto mode" || !strings.HasPrefix(a.Waits, "Rebuild ") {
-		t.Fatalf("app: %s", b)
-	}
-	if !strings.Contains(string(page), "', set by ' + (a.pendingBy || 'a Lead') + '.") {
-		t.Fatal("the sign no longer says who set the rebuild")
-	}
-	// Auto mode switched off: the waiting self-update goes, and the drain.
-	setAuto(t, e, "self", false)
-	wait(t, "the self-update dropped", func() bool { return e.srv.pendingRebuild() == nil && !e.hub.Draining() })
-	never(t, "built after auto mode went off", 300*time.Millisecond, func() bool { return u.count() > 0 })
-}
-
-// A self-update holds the teams for SelfUpdateWait at most. A stage that
-// runs on keeps its turn: the rebuild gives way, the line goes on, and
-// auto mode sets the next one SelfUpdateGap later.
-func TestASelfUpdateGivesWayToAStageThatRunsOn(t *testing.T) {
-	u := &fakeUpdater{newer: 1, head: "first-merge"}
-	e, c := startAuto(t, u, pitest.Rule{Match: "slow", Reply: "ok", DelayMs: 5000})
-	e.hub.Factory("other").SayWith("builder", "slow", "", nil, false)
-	wait(t, "busy", func() bool { return len(e.hub.Busy()) > 0 })
-	setAuto(t, e, "self", true)
-	wait(t, "the self-update set", func() bool { return e.srv.pendingRebuild() != nil && e.hub.Draining() })
-
-	c.add(SelfUpdateWait - time.Second)
-	never(t, "the rebuild gave way before its time", 300*time.Millisecond, func() bool { return e.srv.pendingRebuild() == nil })
-	c.add(time.Second)
-	wait(t, "the rebuild to give way", func() bool { return e.srv.pendingRebuild() == nil && !e.hub.Draining() })
-	if u.count() != 0 {
-		t.Fatal("it built instead of giving way")
-	}
-	// One line in the team's activity says so, and the Lead gets no turn.
-	self := e.hub.Factory("self")
-	want := "rig-roll put off its own update after waiting 10 minutes: Other: Builder-1 is working. It tries again in 30 minutes, or sooner once every team is quiet."
-	var notes []string
-	for _, x := range self.Since(0) {
-		if x.Kind == "note" {
-			notes = append(notes, x.Text)
-		}
-	}
-	if len(notes) != 1 || notes[0] != want {
-		t.Fatalf("the activity's notes: %q", notes)
-	}
-	if q := len(self.Summary().LeadQueue); q != 0 {
-		t.Fatalf("the Lead got %d turns", q)
-	}
-
-	// The gap to the next one counts from here.
-	c.add(SelfUpdateGap - time.Minute)
-	never(t, "a self-update was set again inside the gap", 300*time.Millisecond, func() bool { return e.srv.pendingRebuild() != nil })
-	if len(e.hub.Busy()) == 0 {
-		t.Fatal("the stage ended, so the test showed nothing about the gap")
-	}
-	c.add(time.Minute)
-	wait(t, "the next self-update", func() bool { return e.srv.pendingRebuild() != nil })
 }

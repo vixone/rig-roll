@@ -89,6 +89,8 @@ type session struct {
 	// Cwd is the folder the session was made in. Like Pi with
 	// --session-dir, a session id is only found again from that folder.
 	Cwd string `json:"cwd,omitempty"`
+	// Done names the "once" tool calls that have their result (hold.go).
+	Done []string `json:"done,omitempty"`
 }
 
 var (
@@ -492,6 +494,13 @@ func run(msg string) {
 	emit(map[string]any{"type": "agent_settled", "aborted": aborted})
 }
 
+// aborted ends a turn that was aborted.
+func aborted() bool {
+	emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "aborted"}})
+	emit(map[string]any{"type": "turn_end"})
+	return true
+}
+
 // turn answers one message; it reports whether it was aborted.
 func turn(msg string) bool {
 	emit(map[string]any{"type": "turn_start"})
@@ -519,10 +528,13 @@ func turn(msg string) bool {
 			emit(map[string]any{"type": "turn_end"})
 			return false
 		}
+		mu.Lock()
+		abort := abortCh
+		mu.Unlock()
 		for i, t := range r.Tools {
-			callID := fmt.Sprintf("call-%d-%d", sess.Turns, i)
-			emit(map[string]any{"type": "tool_execution_start", "toolCallId": callID, "toolName": t["name"], "args": t["args"]})
-			emit(map[string]any{"type": "tool_execution_end", "toolCallId": callID, "toolName": t["name"], "result": map[string]any{"content": []any{map[string]any{"type": "text", "text": "ok"}}}, "isError": false})
+			if runTool(fmt.Sprintf("call-%d-%d", sess.Turns, i), t, abort) {
+				return aborted()
+			}
 		}
 		if r.Write != nil {
 			os.MkdirAll(filepath.Dir(r.Write.Path), 0o755)
@@ -531,16 +543,16 @@ func turn(msg string) bool {
 		if r.Context > 0 {
 			emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "toolUse", "usage": map[string]any{"totalTokens": r.Context}}})
 		}
-		if r.DelayMs > 0 || r.Until != "" {
-			mu.Lock()
-			ch := abortCh
-			mu.Unlock()
-			if held(r, ch) {
-				emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "content": []any{}, "stopReason": "aborted"}})
-				emit(map[string]any{"type": "turn_end"})
-				return true
-			}
+		if (r.DelayMs > 0 || r.Until != "") && held(r, abort) {
+			return aborted()
 		}
+	}
+	// The model call that writes the reply.
+	mu.Lock()
+	ch := abortCh
+	mu.Unlock()
+	if hold(ch) {
+		return aborted()
 	}
 	emit(map[string]any{"type": "message_start", "message": map[string]any{"role": "assistant", "content": []any{}}})
 	for _, part := range strings.SplitAfter(reply, " ") {

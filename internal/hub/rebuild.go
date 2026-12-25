@@ -3,7 +3,9 @@ package hub
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"rigroll/internal/factory"
@@ -24,6 +26,8 @@ type rebuildNote struct {
 	// many commits it brought.
 	Auto  bool `json:"auto,omitempty"`
 	Newer int  `json:"newer,omitempty"`
+	// Cut is what the restart did not wait for.
+	Cut []string `json:"cut,omitempty"`
 }
 
 // noteFresh is how old a note may be and still be told: a build is
@@ -46,6 +50,17 @@ func (h *Hub) SaveRebuildNote(factory string) error {
 // team of factory, bringing newer commits.
 func (h *Hub) SaveSelfNote(factory string, newer int) error {
 	return store.WriteJSON(h.notePath(), rebuildNote{Factory: factory, By: "auto mode", At: time.Now().UTC().Format(time.RFC3339), Auto: true, Newer: newer})
+}
+
+// SaveCut adds to the note what the restart cuts, or leaves a note with
+// that alone: the page's Rebuild has none.
+func (h *Hub) SaveCut(cut []string) error {
+	var n rebuildNote
+	if ok, err := store.ReadJSON(h.notePath(), &n); !ok || err != nil {
+		n = rebuildNote{By: "page"}
+	}
+	n.At, n.Cut = time.Now().UTC().Format(time.RFC3339), cut
+	return store.WriteJSON(h.notePath(), n)
 }
 
 // DropRebuildNote forgets the note, when the build did not start or failed.
@@ -82,13 +97,20 @@ func (h *Hub) AfterRestart(commit string) {
 		return
 	}
 	line := "rig-roll was rebuilt and restarted at " + time.Now().Format("2006-01-02 15:04") + ", now at " + commit + "."
+	if len(n.Cut) > 0 {
+		line += " It did not wait for: " + strings.Join(n.Cut, "; ") + "."
+	}
 
 	name := n.Factory
 	if f != nil {
 		name = f.Name
 	}
+	said := line
+	if name != "" {
+		said += " The Lead of " + name + " asked for it."
+	}
 	h.mu.Lock()
-	h.rebuilt = line + " The Lead of " + name + " asked for it."
+	h.rebuilt = said
 	h.mu.Unlock()
 	if f != nil {
 		f.TellLead(line)
@@ -275,4 +297,36 @@ func stopWords(members, checks int) string {
 		return "Stopping " + count(checks, "check")
 	}
 	return "Stopping"
+}
+
+// SetHold holds every team's members for a restart, and each team opened
+// meanwhile, or lets them go on (factory/restarthold.go).
+func (h *Hub) SetHold(on bool) {
+	h.mu.Lock()
+	h.hold = on
+	h.mu.Unlock()
+	for _, f := range h.allFactories() {
+		f.SetHold(on)
+	}
+	h.notify()
+}
+
+// AtWork lists what a restart would cut now, in every team, and whether a
+// merge is among it.
+func (h *Hub) AtWork() (what []string, merging bool) {
+	h.mu.Lock()
+	reg := slices.Clone(h.reg)
+	h.mu.Unlock()
+	for _, e := range reg {
+		f := h.Factory(e.ID)
+		if f == nil {
+			continue
+		}
+		busy, m := f.AtWork()
+		merging = merging || m
+		for _, b := range busy {
+			what = append(what, e.Name+": "+b)
+		}
+	}
+	return what, merging
 }

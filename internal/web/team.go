@@ -90,6 +90,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	switch r.PathValue("tool") {
 	case "guard":
 		out = f.Guard(copyName, in.Tool, in.Path, in.Command)
+	case "hold":
+		out = f.Hold(copyName)
 	case "message_member":
 		out, err = f.MessageMember(copyName, in.To, in.Text, in.About)
 	case "ask_owner":
