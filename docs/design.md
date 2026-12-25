@@ -266,6 +266,21 @@ worktrees with uncommitted changes; Cancel has the focus.
 - Every open tab drops the card through the hub's stream; a tab on the
   removed factory goes to the hub page and says it was removed.
 
+**A crew (T-267).** *Make a crew* on a team's card, or in New factory, makes a
+second team beside it from a name and a template. rig-roll clones the branch
+the team's folder is on, at its last commit, into the projects folder
+(`Slug(name)`, `-2` and on when taken), removes the clone's `origin` so that
+the crew cannot send or push into the first folder, makes the team there on
+the Lead's model maker, gives it the first team's check command and links the
+two with *What the Lead hands over* (8.3). The first folder is never changed.
+A taken team name is refused, as
+work is handed over by name; the window offers a free one. A step that fails
+leaves no clone, team or link. Refused in plain words: a team on a server,
+held or not started, a research team or template, no git, no commit, a detached HEAD, a folder inside a repository, committed `.rig-roll`
+files (they would replace the picked template). Removing a crew is as for any
+team; the window says that the clone stays. The code is
+`internal/hub/crew.go`, the routes `GET` and `POST /api/f/{id}/crew`.
+
 ### 4.3 Files
 
 Server-wide, in `~/.rig-roll/`:
@@ -1314,6 +1329,46 @@ Rules:
 - rig-roll's own status lines in a task ("Started T-1 ...", the
   merge result) are shown as written by `rig-roll`.
 
+Goals (step 2 of 8 of the swarm). In a team whose blueprint sets
+`x-rig-roll.goals: true` (not together with `ends: report`), every task the
+owner sends is a goal. A task handed over from a linked team (T-266) is not:
+its work goes back as one branch. A goal's piece cannot be handed over.
+
+1. In place of the size turn the Lead splits it, and files all its pieces
+   with one `goal_split` call: for each a key, a title, what it is, how to
+   tell it is done, the files or folders it owns and the pieces it needs
+   first. rig-roll refuses needs that go in a circle, and two pieces that
+   could run together (neither needs the other, also through others) and own
+   the same file, or a folder that holds it. It names both pieces and the
+   file; paths are compared written one way, without case. A refused split
+   files nothing.
+2. One plan card shows the pieces, the number of workers (6 at first, 1 to
+   10) and the spending cap ($100 at first, above $0). The owner can change
+   both on the page; a Yes on the phone takes the numbers shown. Only the
+   owner answers it, in auto mode too. No starts nothing and stops the goal
+   (Reopen plans again). Other goes to the Lead, whose new split replaces
+   the old one.
+3. On Yes each piece becomes a task of its own, and the goal waits in
+   Blocked. A piece takes "how to tell it is done" as its criterion and goes
+   straight to the implement stage, with no Lead turn; it is then reviewed
+   and merged like any task, and a piece that needs it starts after that
+   merge. At most the card's number of a goal's pieces have a member at
+   once; the team's own limits can make it fewer.
+4. When every piece is merged the goal is done, with a report of rig-roll's
+   own and no Lead turn. A goal has no branch and is never moved by hand
+   into a stage or into Merging.
+5. Stop on the goal (also moving it to Stopped or Done) stops every
+   unfinished piece: its turn ends, its branch stays, and nothing more
+   starts, also after a restart. Continue (the page's Reopen button) goes on
+   with the stopped pieces; a finished piece is not built again and a closed
+   one stays closed.
+
+Later steps add: a branch for the goal and its merge (3), shared checks (4),
+what happens when a piece fails (5; until then a stopped or closed piece
+leaves the goal waiting, and the Lead is told), holding the goal to its cap
+(6; now the cap is only saved) and the goal's own view on the page (7). No
+template asks for goals before step 8.
+
 ### 5.2 Items
 
 Every member has a list in the left pane. In slice 1:
@@ -1330,6 +1385,12 @@ Every member has a list in the left pane. In slice 1:
   member's hand-over text.
 
 `items/<id>.json`:
+
+A goal (5.1) is a task that also has `goal`: its pieces (`key`, `title`,
+`what`, `done`, `files`, `needs`, and `task` once the owner said Yes),
+`workers` and `cap`. Each piece's task has `partOf`, the goal's id, and the
+goal `needs` all of them. The plan card (`kind` `plan`) carries the two
+numbers as `plan`.
 
 ```json
 {"id":"T-3","kind":"conversation","member":"lead","title":"Add tags to notes",
@@ -2237,6 +2298,8 @@ the card where the owner starts to the card where he ends.
     or close it. A task their team goes on with clears the trouble.
   - Removing the link cancels what has not gone yet; what is there comes back.
   - Tests: two teams and a stand-in Pi in `internal/hub/handed_test.go`.
+  - **A crew** (T-267, 4.2) makes such a link by itself: from the team to a new
+    team on a clone of its folder, with *Ask me first*.
 
 ### 8.4 Slice 5: schedules
 

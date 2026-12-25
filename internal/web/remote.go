@@ -614,8 +614,8 @@ func relayed(method, path string) bool {
 		}
 	}
 	switch parts[0] {
-	case "f": // a mock goes through its own ports (mockrelay.go)
-		return len(parts) >= 2 && (len(parts) == 2 || parts[2] != "mock")
+	case "f": // a mock goes through its own ports (mockrelay.go); a crew is made here only
+		return len(parts) >= 2 && (len(parts) == 2 || parts[2] != "mock" && parts[2] != "crew")
 	case "models":
 		return len(parts) == 1
 	case "offered":

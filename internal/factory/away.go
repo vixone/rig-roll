@@ -136,6 +136,8 @@ func (f *Factory) canHand(id string) error {
 		return f.noItem("task", id)
 	case handedIn(it):
 		return fmt.Errorf("%s was handed to this team, so it cannot be handed on.", id)
+	case it.PartOf != "":
+		return fmt.Errorf("%s is a piece of %s, so it is built here and cannot be handed over.", id, it.PartOf)
 	case it.Lane == LaneHanded && it.Away != nil && it.Away.Trouble != "":
 		return nil // try again
 	case it.Lane == LaneHanded && it.Away != nil:

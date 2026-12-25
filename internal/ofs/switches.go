@@ -35,10 +35,14 @@ func (l *loader) loadSwitches(f *Factory) {
 	}
 	f.SmallRoute = read(smallRouteKey, "whether the Lead may send small work straight to the builder", true)
 	f.Auto = read(autoKey, "whether the team goes on without asking", false)
+	f.Goals = read("goals", "whether a task is a goal that is split into pieces", false)
 	if v, ok := ext["ends"]; ok {
 		if f.Report = v == "report"; !f.Report {
 			l.problem("factory.yaml", "Set x-rig-roll.ends to report, or leave it out: with report a task ends in a result and not in a merge.")
 		}
+	}
+	if f.Goals && f.Report {
+		l.problem("factory.yaml", "Leave out x-rig-roll.goals or x-rig-roll.ends: a research team has no pieces to build.")
 	}
 }
 
