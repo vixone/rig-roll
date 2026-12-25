@@ -2,12 +2,12 @@ package factory
 
 import "time"
 
-// A stage that begins in an almost full chat passes the team's limit after
+// A stage that begins in an almost full chat passes the member's limit after
 // a few calls and is moved in the middle (midstage.go). So it starts in a
 // fresh session from the beginning. A chat whose Pi is not running has a
 // size too: it is kept with the session.
 
-// stageFreshShare is the share of the team's limit, in percent, at which a
+// stageFreshShare is the share of the member's limit, in percent, at which a
 // member's stage starts in a fresh session.
 const stageFreshShare = 85
 
@@ -27,7 +27,7 @@ func (m *Member) freshForStage() error {
 		}
 	}
 	f.mu.Lock()
-	at, key, s := f.st.Config.handoverAt(), m.sessKey(), m.sess()
+	at, key, s := m.state().handoverAt(), m.sessKey(), m.sess()
 	tokens, called := s.Tokens, s.Called
 	f.mu.Unlock()
 	if at <= 0 || tokens < at*stageFreshShare/100 {
@@ -38,9 +38,9 @@ func (m *Member) freshForStage() error {
 		if err := m.ensure(); err != nil {
 			return err
 		}
-		return m.freshLocked("its context is close to the team's limit")
+		return m.freshLocked("its context is close to its limit")
 	}
-	f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Starting a fresh session before the stage because its context is close to the team's limit. No handover note: the model's cache has run out, so writing one would load the whole chat again. The stage's request brings what it needs."})
+	f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Starting a fresh session before the stage because its context is close to its limit. No handover note: the model's cache has run out, so writing one would load the whole chat again. The stage's request brings what it needs."})
 	return m.startFreshOn(key, "")
 }
 

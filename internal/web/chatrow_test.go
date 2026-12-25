@@ -12,7 +12,7 @@ func chatRowJS(t *testing.T) string {
 	return panelJS(t) + `
 S.mode = 'chat';
 const seat = (n, more) => Object.assign({}, BUILDER, { copies: BUILDER.copies.slice(0, n) }, more);
-const LEAD = { name: 'lead', lead: true, displayName: 'Lead', status: 'idle', model: 'anthropic/claude-opus-5-5', running: true, context: { tokens: 12000, window: 1000000 },
+const LEAD = { name: 'lead', lead: true, displayName: 'Lead', handoverTokens: 175000, status: 'idle', model: 'anthropic/claude-opus-5-5', running: true, context: { tokens: 12000, window: 1000000 },
   copies: [{ name: 'lead', displayName: 'Lead', task: '', status: 'idle', running: true }] };
 const NONE = seat(0, { status: 'idle', context: {} });
 const draw = (mem) => { S.m = mem.name; S.mode = 'chat'; return chatPane(mem, LK, true); };

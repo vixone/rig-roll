@@ -284,10 +284,7 @@ func TestFreshStartBetweenLeadTurns(t *testing.T) {
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	log := pitest.Use(t, slowNote(600, pitest.Rule{Match: "fresh session", Reply: "Handover: nothing open."})...)
 	f := open(t, dir)
-	f.mu.Lock()
-	at := 1500
-	f.st.Config.HandoverAt = &at
-	f.mu.Unlock()
+	setHandover(t, f, 1500)
 	f.TellLead("first note, slow note")
 	waitFor(t, "the Lead on the note", func() bool { q := leadQueue(f); return len(q) == 1 && q[0].Running })
 	f.TellLead("second note")
