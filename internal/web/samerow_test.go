@@ -33,7 +33,7 @@ const title = byData(panelOf(BUILDER), 'row', 'task');
 console.log(all(title, (n) => n.tag === 'button').map((b) => b.props.id).join(','));
 `
 	panel := "|opus-5-5 · 12k of 1M > more-btn,chat-full right: 16px\n"
-	chat := "|opus-5-5|12k of 1M|CompactFresh start > ctx-compact,ctx-fresh,more-btn right: 16px\n"
+	chat := "|opus-5-5|12k of 1M|CompactFresh start > ctx-compact,ctx-fresh,more-btn,chat-full right: 16px\n"
 	want := "Builder-1|building · 2 h" + panel +
 		"Builder-1|T-5 building · 2 h" + chat +
 		"Lead|idle" + panel +

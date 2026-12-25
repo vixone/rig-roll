@@ -118,6 +118,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* The shell (DESIGN.md, Layout): the sidebar, the header, the page's own
    column and the team at the right. */
 .shell{display:flex;flex:1;min-height:0}
+/* The chat alone (F): no sidebar, no team. "/" shows the sidebar to search it. */
+.shell.alone>.sb:not(.open),.shell.alone .tm{display:none}
 .sb{flex:0 0 256px;min-width:0;box-sizing:border-box;min-height:0;display:flex;flex-direction:column;gap:1px;padding:12px 10px 10px;background:var(--side);border-right:1px solid var(--line)}
 .sb-fac{display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;text-align:left}
 .sb-fac:hover,.sb-row:hover{background:var(--hover);color:var(--ink)}
@@ -465,7 +467,7 @@ const I = {
   phone: ['rect:7,3,10,18,2', 'M11 18h2'], server: ['rect:4,4,16,7,2', 'rect:4,13,16,7,2', 'M8 7.5h0M8 16.5h0'],
   plus: 'M12 5v14M5 12h14', chev: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', x: 'M6 6l12 12M18 6L6 18',
   find: ['circle:11,11,7', 'M20 20l-3.5-3.5'], check: 'M5 12l4 4 10-10',
-  list: ['rect:3,4,18,16,2', 'M9 4v16'], chat: ['rect:3,4,18,16,2', 'M15 4v16'], full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  list: ['rect:3,4,18,16,2', 'M9 4v16'], chat: ['rect:3,4,18,16,2', 'M15 4v16'], full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', unfull: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   sliders: ['M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0', 'circle:15,6,2.5', 'circle:9,12,2.5', 'circle:17,18,2.5'],
   chip: ['rect:5,5,14,14,2', 'M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3'],
   send: 'M12 19V5M5 12l7-7 7 7', stop: 'fillrect:5,5,14,14,2', file: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5'],
@@ -767,7 +769,7 @@ const S = {
   lastFid: '', boxes: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   schedules: null, sch: null,
-  unfold: {}, jump: '', sideOpen: false, partsAll: false, setBack: '',
+  unfold: {}, jump: '', sideOpen: false, chatAlone: pref('chatAlone', false), partsAll: false, setBack: '',
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', findNext: '', later: false, older: null, listNo: 0
 };
 const ROLES = {
@@ -1881,10 +1883,17 @@ function viewSwitch() {
   return h('div', { id: 'view-switch', class: 'sb-views', role: 'group', 'aria-label': 'View' },
     VIEWS.filter((v) => v[0] !== 'tasks').map((v) => viewButton(v, 'sb-row', icon(VIEW_ICON[v[0]], 15, { sw: '1.8' }), h('span', null, v[1]), h('span', { class: 'kbd', 'aria-hidden': 'true' }, v[2]))));
 }
-// fullButton stands at the end of the board panel's chat row: the same
-// chat over the whole page, as the Chat view shows it.
-function fullButton() {
-  return h('button', { class: 'ibtn', id: 'chat-full', type: 'button', title: 'Full screen', 'aria-label': 'Full screen', onclick: () => setMode('chat') }, icon(I.full, 14));
+// The chat can stand alone, without the tasks at the left and the team at the
+// right (F, or the button at the end of its row). The choice is the owner's
+// for the Chat view and stays over a reload; the other views never change.
+function chatAlone() { return S.mode === 'chat' && !!S.chatAlone; }
+function setAlone(on) { S.sideOpen = false; S.chatAlone = on; setPref('chatAlone', on); }
+// fullButton stands at the end of a chat's row. In the Chat view it turns
+// full screen on and off; in the Board's panel it opens that chat so.
+function fullButton(own) {
+  const on = !!own && chatAlone();
+  return h('button', { class: 'ibtn', id: 'chat-full', type: 'button', title: (on ? 'Leave full screen' : 'Full screen') + (own ? ' (F)' : ''), 'aria-label': 'Full screen', 'aria-pressed': own ? String(on) : null, 'aria-keyshortcuts': own ? 'F' : null,
+    onclick: () => { setAlone(!on); if (!own) setMode('chat'); } }, icon(on ? I.unfull : I.full, 14));
 }
 // A sign in the header is one quiet line of words; a long one is cut before
 // the header breaks onto a second line.
@@ -1894,13 +1903,13 @@ const SIGN = 'flex: 0 1 auto; min-width: 0; max-width: 320px; height: 32px; padd
 function scaleShown(sc) { return !!sc && (sc.state === 'held' || sc.state === 'off'); }
 // ownerSign is the team's sign while a card waits on the owner: "Waiting on
 // you · 1 decision", and a click opens the first waiting item. The sidebar
-// lists them all, so the sign shows only where the list is folded away (a
-// narrow window). Only the waiting state shows: no "working" sign, and no
+// lists them all, so the sign shows only where the list is folded away: a
+// narrow window, and in the header (head) while the chat stands alone. Only the waiting state shows: no "working" sign, and no
 // sign for a card the Lead holds (those never make the status "waiting").
-function ownerSign(f) {
+function ownerSign(f, head) {
   if (!f || f.status !== 'waiting' || !f.pill || !f.pillItem) return null;
   const who = f.pillMember || lead(), text = f.pill;
-  return h('button', { class: 'gbtn small ellip sb-open', id: 'owner-sign', title: 'Open ' + f.pillItem, onclick: () => openItem(who, f.pillItem), style: 'flex: 0 1 auto; min-width: 0; color: var(--you)' }, text);
+  return h('button', { class: 'gbtn small ellip' + (head ? '' : ' sb-open'), id: head ? 'owner-sign-head' : 'owner-sign', title: 'Open ' + f.pillItem, onclick: () => openItem(who, f.pillItem), style: 'flex: 0 1 auto; min-width: 0; color: var(--you)' + (head ? '; margin-left: 8px' : '') }, text);
 }
 // lateSign counts the tasks that waited long on the owner, in the server's
 // words, and opens the board; it shows beside ownerSign, or alone.
@@ -1956,6 +1965,7 @@ document.addEventListener('keydown', (ev) => {
     else if (ev.target.id === 'jump' && S.jump) { ev.preventDefault(); S.jump = ev.target.value = ''; render(); }
     else if (S.sideOpen) { ev.preventDefault(); S.sideOpen = false; if (typing) ev.target.blur(); render(); }
     else if (typing) ev.target.blur();
+    else if (chatAlone()) { ev.preventDefault(); setAlone(false); }
     return;
   }
   // Some keyboards type [ and ] with Option (Mac) or AltGr, which Windows sends as Ctrl and Alt.
@@ -1993,6 +2003,7 @@ document.addEventListener('keydown', (ev) => {
   else if (k === '/') { S.sideOpen = true; focusAfterDraw('jump'); }
   else if (k === 't' && S.mode === 'tasks') newConversation();
   else if (k === 'c' && S.mode === 'chat') focusSay();
+  else if (k === 'f' && S.mode === 'chat') setAlone(!S.chatAlone);
   else if (view) setMode(view[0]);
   else if (k === ',') openSettings('agent');
   else if (k === 'g') S.gAt = Date.now();
@@ -3054,13 +3065,13 @@ function viewFactory() {
     h('button', { class: 'gbtn', onclick: goHome }, 'All factories'));
   const mem = cur() || { name: '', displayName: '', role: '' };
   const lk = memberLook(mem), id = curOpenId();
-  const board = S.mode === 'board', figures = S.mode === 'analytics', chat = S.mode === 'chat';
+  const board = S.mode === 'board', figures = S.mode === 'analytics', chat = S.mode === 'chat', alone = chatAlone();
   const where = chat ? [['Chat'], [mem.displayName]] : board ? [['Board']] : figures ? (an().seat ? [['Analytics', () => anGo('')], [anSeatName(an().seat)]] : [['Analytics']])
     : [['Tasks'], ...(mem.lead ? [] : [[mem.displayName, () => pickMember(mem.name)]]), id ? [id, null, true] : ['New task']];
-  const counts = board && S.board ? h('span', { style: 'margin-left: 8px; font-size: 12.5px' }, f.open + ' open · ' + f.done + ' done') : null;
-  return h('div', { class: 'shell' },
+  const counts = board && S.board ? h('span', { style: 'margin-left: 8px; font-size: 12.5px' }, f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f, true) : null;
+  return h('div', { class: 'shell' + (alone ? ' alone' : '') },
     sideBar(f),
-    h('div', { class: 'fgrid' + (board || figures ? '' : ' withteam') },
+    h('div', { class: 'fgrid' + (board || figures || alone ? '' : ' withteam') },
       headBar(f, where, counts),
       h('main', { class: 'fbody' },
         h('div', { 'aria-live': 'polite', class: 'sr' }, S.orderNote || ''),
@@ -3327,8 +3338,8 @@ function chatState(mem, cp, now, here) {
 // state, the model and the context, then More (⋯). It is the same row on
 // the Board (the panel's second row, about the copy on the task, else the
 // seat's only one) and, with own, over a member's own chat, which has the
-// room for the context's bar, Compact and Fresh start. tail stands after
-// More. In a narrow row the model is cut first, then the name and the
+// room for the context's bar, Compact and Fresh start. Full screen stands
+// last. In a narrow row the model is cut first, then the name and the
 // state; the context never is.
 function panelWho(mem, lk, now, own) {
   const only = (mem.copies || []).length === 1 ? mem.copies[0] : null;
@@ -3350,7 +3361,7 @@ function panelWho(mem, lk, now, own) {
           h('span', { class: 'ellip', style: 'display: block; text-align: right' + (ctx ? '; margin-right: 6px' : '') }, model + (ctx ? ' · ' : ''))),
         ctx ? h('span', { style: 'flex: none' }, h('span', { class: 'panel-ctx', style: col === 'var(--soft)' ? null : 'color: ' + col }, ctx)) : null),
     moreButton('More'),
-    own ? own.tail || null : fullButton(),
+    fullButton(!!own),
     S.moreOpen ? moreMenu(mem, cp, own) : null);
 }
 // ctxActs are Compact and Fresh start, for the More menu and ctxRow. They
@@ -6077,7 +6088,7 @@ function anChart(c) {
   });
   if (!added && hand) kids.push(sv('line', { x1: L, x2: W - Rp, y1: y(hand), y2: y(hand), stroke: 'var(--ink)', 'stroke-opacity': 0.7, 'stroke-dasharray': '4 4' }),
     // The words stand on a patch of the card's colour, so they read over the bars.
-    sv('rect', { x: L + 4, y: y(hand) - 8, width: ('handover limit ' + anTk(hand)).length * 6.7 + 10, height: 16, rx: 4, fill: 'var(--bg)', stroke: 'var(--edge2)' }),
+    sv('rect', { x: L + 4, y: y(hand) - 8, width: ('handover limit ' + anTk(hand)).length * 5.55 + 10, height: 16, rx: 4, fill: 'var(--bg)', stroke: 'var(--edge2)' }),
     sv('text', { x: L + 9, y: y(hand) + 4, style: 'fill: var(--ink)' }, 'handover limit ' + anTk(hand)));
   // The clock under the axis, where there is room for it.
   let last = -99;
@@ -6609,6 +6620,7 @@ function keyRows() {
     ['J / K', 'Open the next or previous item in the list'],
     ['T', 'Go to Tasks; on Tasks, start a new task with the Lead'],
     ['C', 'Go to Chat; on Chat, write a message'],
+    ['F', 'On Chat, full screen: only the chat, without the tasks and the team; again to bring them back'],
     ['B', 'Go to Board'],
     ['A', 'Go to Analytics'],
     ['/', 'Find a task (on All factories: a factory)'],
@@ -6698,7 +6710,7 @@ function draw() {
     ce.scrollTop = ce.scrollHeight;
     S.toBottom = false;
   }
-  // When the middle pane is not on screen (chat full screen), forget it, so it opens at the bottom again.
+  // When the middle pane is not on screen (another view), forget it, so it opens at the bottom again.
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
   // An item opened from home or a notification is scrolled into view in the list.
   if (S.reveal) { const li = document.querySelector('[data-item="' + CSS.escape(S.reveal) + '"]'); if (li) { li.scrollIntoView({ block: 'nearest' }); S.reveal = ''; } }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-25T15:04:15Z",
+  "generatedAt": "2026-12-25T15:21:37Z",
   "title": "Design System: rig-roll",
   "extensions": {
     "colorMeta": {
@@ -710,6 +710,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "64504db78ecd9b8516b098cba0b8733b7ebb829bdd2bf42d89be9b94727f4cf6"
+    "digest": "c686385ab25b185a55b89efdd30bc7c7deb7a17d6b98c9c295f73423a25823f6"
   }
 }

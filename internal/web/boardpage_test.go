@@ -15,8 +15,8 @@ func boardJS(t *testing.T) string {
 	if len(consts) != 3 {
 		t.Fatalf("the board's constants: %v", consts)
 	}
-	code := strings.Join(consts, "\n") + "\n"
-	for _, name := range []string{"ageText", "pastLate", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "waitList", "findCard", "boardCard", "boardLane", "boardCols", "boardLanes", "seatOf", "cardWord", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton",
+	code := strings.Join(consts, "\n") + "\nconst setPref = () => {};\n"
+	for _, name := range []string{"ageText", "pastLate", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "waitList", "findCard", "boardCard", "boardLane", "boardCols", "boardLanes", "seatOf", "cardWord", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton", "chatAlone", "setAlone",
 		"boardTask", "panelTask", "taskState", "chatState", "chatCopy", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "menuBox", "moreMenu", "moreButton", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor", "ctxActs"} {
 		code += fn(t, src, name)
 	}
@@ -177,14 +177,14 @@ const panel = find(v, (n) => n.props.id === 'board-panel');
 const full = find(panel, (n) => n.props.id === 'chat-full');
 console.log(!!find(v, (n) => n.props.id === 'board') + ' ' + panel.props.style.includes('right: 0') + ' ' + text(panel).includes('Make the parser') + ' ' + !!find(panel, (n) => n.props.id === 'chat-of-builder') + ' ' + full.props.title);
 full.props.onclick();
-console.log(S.mode);
+console.log(S.mode + ' ' + chatAlone());
 S.mode = 'board';
 boardCard(BOARD.tasks[1], NOW).props.onclick();
 console.log(S.boardOpen + ' ' + S.m);
 closeBoardChat();
 console.log('[' + S.boardOpen + '] ' + !find(boardView({ name: S.m }, {}), (n) => n.props.id === 'board-panel'));
 `
-	want := "T-5 builder undefined T-5\ntrue true true true Full screen\nchat\nT-6 lead\n[] true"
+	want := "T-5 builder undefined T-5\ntrue true true true Full screen\nchat true\nT-6 lead\n[] true"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

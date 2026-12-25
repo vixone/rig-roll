@@ -252,6 +252,7 @@ The page is made for a computer's screen. It fills the window, and each part scr
 | Team | 268px | every member and what it does, Live, what the chosen member did, today's figures |
 
 - **The task and the chat** are one column of the same width in the middle of the page. An open task has no message box. You make a task in the Lead's chat or with the plus beside Tasks.
+- **The chat alone** (`F`, or the button at the end of its line) has no sidebar and no team, only the header, the chat's line and the column. What waits on you then stands in the header. The other views always keep the sidebar.
 - **The Board** takes the whole width and has no team column. A card opens its task in a 420px panel over the right side.
 - **Analytics** is at most 1240px wide: one strip of figures, then the charts and tables. One seat has its conversations at the left (248px).
 - **All factories** has the same sidebar with what the wall shows and the templates, then what waits on you as a list, then the wall: cards of at least 320px, 14px apart.

@@ -31,7 +31,7 @@ func viewsJS(t *testing.T, src string) string {
 	if marks == "" {
 		t.Fatal("the page has no VIEW_ICON")
 	}
-	return v + "\n" + marks + viewStubs + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "viewButton") + fn(t, src, "viewSwitch") + fn(t, src, "firstShown") + fn(t, src, "lineOrder") + fn(t, src, "openHolds") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "an") + fn(t, src, "curOpenId")
+	return v + "\n" + marks + viewStubs + fn(t, src, "viewOf") + fn(t, src, "setMode") + fn(t, src, "viewButton") + fn(t, src, "viewSwitch") + fn(t, src, "chatAlone") + fn(t, src, "setAlone") + fn(t, src, "firstShown") + fn(t, src, "lineOrder") + fn(t, src, "openHolds") + fn(t, src, "fullButton") + fn(t, src, "address") + fn(t, src, "readAddress") + fn(t, src, "an") + fn(t, src, "curOpenId")
 }
 
 // allViews is every way to a view: the heading over the tasks, and the rows
@@ -101,11 +101,12 @@ console.log(out.join(' '));
 
 // The Board's panel has a full-screen button. A click opens the same chat in
 // the Chat view, with its mark and address, and keeps the typed text, which
-// lives in S.drafts. The Chat view is that chat already, so it has none.
+// lives in S.drafts. There the same button leaves full screen again.
 func TestTheBoardsChatOpensFullScreen(t *testing.T) {
 	src := pageScript(t)
 	js := treeJS + viewsJS(t, src) + allViews + `
 function render() {}
+const setPref = () => {};
 const location = { pathname: '/f/team', search: '' };
 let addr = '';
 function syncAddress() { addr = address(); }
@@ -114,14 +115,18 @@ const b = fullButton();
 console.log(b.props.id + ' "' + b.props.title + '"');
 b.props.onclick();
 console.log(S.mode + ' ' + marks() + ' ' + addr + ' ' + S.drafts.builder);
+const own = () => { const x = fullButton(true); return chatAlone() + ' "' + x.props.title + '" ' + x.props['aria-pressed']; };
+console.log(own()); fullButton(true).props.onclick(); console.log(S.mode, own());
 `
 	want := `chat-full "Full screen"
-chat tasks=false,chat=true,board=false,analytics=false /f/team?m=builder&view=chat half a sentence`
+chat tasks=false,chat=true,board=false,analytics=false /f/team?m=builder&view=chat half a sentence
+true "Leave full screen (F)" true
+chat false "Full screen (F)" false`
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	if !strings.Contains(fn(t, src, "panelWho"), "own ? own.tail || null : fullButton()") {
-		t.Error("the Board's panel has no full-screen button")
+	if !strings.Contains(fn(t, src, "panelWho"), "fullButton(!!own),") {
+		t.Error("a chat's row has no full-screen button")
 	}
 }
 

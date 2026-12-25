@@ -34,7 +34,7 @@ S.mode = 'board'; S.boardOpen = 'T-5';
 console.log(!!bar(panelOf(BUILDER)) + ' ' + text(byData(panelOf(BUILDER), 'row', 'who')));
 `
 	want := "who\n" +
-		"ctx-compact,ctx-fresh,more-btn\n" +
+		"ctx-compact,ctx-fresh,more-btn,chat-full\n" +
 		"who,runs-on,copies\n" +
 		"false Builder-1building · 2 hopus-5-5 · 12k of 1M"
 	if got := node(t, js); got != want {

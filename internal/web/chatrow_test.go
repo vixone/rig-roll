@@ -85,7 +85,7 @@ console.log(q.kids.map((k) => text(k) + ' [' + (k.props.class || '') + '] ' + k.
 		"chosen copy gone: Builder|2 working" + quiet + " / All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 build\n" +
 		"a,b\n" +
 		"Builder-1 is working, Builder is working, none\n" +
-		"who ctx-compact=Compact,ctx-fresh=Fresh start,more-btn=More 0\n" +
+		"who ctx-compact=Compact,ctx-fresh=Fresh start,more-btn=More,chat-full=Full screen 0\n" +
 		"Builder-1building · 2 hopus-5-5 · 12k of 1M\n" +
 		"null, color: var(--you), color: var(--bad)\n" +
 		"opus-5-5 ·  [panel-model] flex: 1 1 0 | 12k of 1M [] flex: none"

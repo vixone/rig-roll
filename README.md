@@ -78,7 +78,7 @@ The page is served on 127.0.0.1, and a rig-roll on a server answers only with it
 The page is made for a computer's screen. A team has four views:
 
 - **Tasks.** The sidebar holds every task, with what waits on you first. The one you open tells its story from top to bottom: what you asked, how it is judged, who worked on it, and the card that wants your answer.
-- **Chat.** Your talk with one member, the Lead for most things. Pick a member at the right to read or write in its session while it works.
+- **Chat.** Your talk with one member, the Lead for most things. Pick a member at the right to read or write in its session while it works. `F` shows the chat alone, without the tasks and the team, and `F` again brings them back.
 - **Board.** Every task as a card in its lane. *Move to* on a card moves it by hand.
 - **Analytics.** What the team spent, where the time goes, and what fills each member's context.
 
@@ -89,6 +89,7 @@ Keys take you around. None of them answers a card.
 | Key | Goes to |
 |---|---|
 | `T` `C` `B` `A` | Tasks, Chat, Board, Analytics |
+| `F` | the chat in full screen, and back |
 | `W` | what waits on you, and with each press the next |
 | `J` `K` | the next or previous task |
 | `1` to `9` | that member's chat (on All factories: that factory) |

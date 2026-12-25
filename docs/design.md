@@ -1543,12 +1543,18 @@ step that runs or failed stays in sight. The box holds Send, Steer and Stop,
 Attach, and `@` to reach a member. A message that waits for a free copy shows
 "Send to Builder-1 now".
 
+`F`, or the button at the end of the line, shows the chat alone: the sidebar
+and the team go, and the sign for what waits on the owner moves into the header
+(`chatAlone`). `F` or `Esc` brings them back. The browser keeps the choice, for
+the Chat view only, so a reload or a look at the Board does not lose it. `/`
+opens the sidebar to find a task, until `Esc`.
+
 **Board.** Every task as a card in its lane (T-99). Backlog, Done and Stopped
 are folded until clicked. *Move to* on a card asks before it moves; cards are
 not dragged. A card opens the chat on its task in a panel at the right (T-112):
 row 1 has the task's id, its title and Close; row 2 the copy on it, its state
-with the time, the short model, the context, More and Full screen. The feed
-shows only that copy.
+with the time, the short model, the context, More and Full screen, which opens the chat alone
+in the Chat view. The feed shows only that copy.
 
 **Analytics.** Figures for a period and for the team or one seat. A strip of six
 figures, the spend for each day by seat, the seats, where the time goes lane by
@@ -1580,6 +1586,7 @@ slow-down point, the tasks started at once, and every change with its time.
 | `W` | opens what waits on you, and with each press the next |
 | `J`, `K` | the next or previous task of the list |
 | `T`, `C`, `B`, `A` | Tasks, Chat, Board, Analytics; `T` on Tasks starts a new task, `C` on Chat goes to the box |
+| `F` | on Chat, the chat alone, and back |
 | `/` | finds a task; on All factories a factory |
 | `,` | Settings |
 | `G` then `H` | All factories |
