@@ -47,7 +47,7 @@ func (f *Factory) holdForLead(it *Item, d *Decision) bool {
 // that switched itself off (schedule).
 func ownerKeeps(kind string) bool {
 	switch kind {
-	case "approve", "ask", "hand", "lane", "fold", "damaged", "retro", "branches", "look", "schedule":
+	case "plan", "approve", "ask", "hand", "lane", "fold", "damaged", "retro", "branches", "look", "schedule":
 		return true
 	}
 	return false

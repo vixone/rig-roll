@@ -79,6 +79,9 @@ func (f *Factory) stopTask(id, who, reason string) error {
 	if it.Branch != "" {
 		kept += " The work so far stays on the branch " + it.Branch + "."
 	}
+	if released(it) {
+		kept = "Its unfinished pieces stop too; their work stays on their branches."
+	}
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept + " Reopen it, or send a message about " + id + ", to go on from " + where(r) + ".", At: now()})
 	// The member working a stage for this task now ends its turn. The Lead
 	// is shared by every task, so its turn is not cut: the run stops once
@@ -122,6 +125,9 @@ func (f *Factory) stopTask(id, who, reason string) error {
 			// answer first.
 			go m.stop()
 		}
+	}
+	if goal := released(it); goal {
+		f.stopPieces(id, who)
 	}
 	f.wakeEngine()
 	return nil

@@ -291,7 +291,9 @@ func (f *Factory) tellLost(it *Item) bool {
 		}
 		it.NeedTold = append(it.NeedTold, id)
 		do := "Change what it needs (task_edit with needs)"
-		if !unstarted(it) {
+		if it.Goal != nil {
+			do = "Continue that piece"
+		} else if !unstarted(it) {
 			do = "Move it to waiting (task_move) to go on without it"
 		}
 		f.st.NotesTold = append(f.st.NotesTold, fmt.Sprintf("%s %q needs %s, and %s %s, so %s stays in Blocked. %s, or stop %s.", it.ID, it.Title, id, id, w, it.ID, do, it.ID))

@@ -1,0 +1,532 @@
+package factory
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"path"
+	"slices"
+	"strings"
+)
+
+// Goals: in a team whose blueprint asks for them (x-rig-roll.goals), a task
+// the owner sends is a goal. In place of the size turn the Lead splits it
+// into pieces with one goal_split call. The owner answers one plan card (the
+// pieces, the workers, the spending cap) and no piece starts before their
+// Yes. Then each piece is a task of its own that goes straight to the
+// implement stage, never more of them at work than the card says, while the
+// goal waits in Blocked until all are merged.
+
+const (
+	goalWorkers     = 6
+	goalMostWorkers = 10
+	goalCap         = 100.0 // dollars; only saved for now
+)
+
+// GoalToolNames are the Lead's tools of a team with goals.
+var GoalToolNames = []string{"goal_split"}
+
+// Goal is what a goal carries: the Lead's split and the owner's numbers.
+type Goal struct {
+	Pieces []Piece `json:"pieces"`
+	PlanNumbers
+}
+
+// Piece is one part of a goal. Task is its task, once the owner said Yes.
+type Piece struct {
+	Key   string   `json:"key"`
+	Title string   `json:"title"`
+	What  string   `json:"what"`
+	Done  string   `json:"done"`
+	Files []string `json:"files"`
+	Needs []string `json:"needs,omitempty"`
+	Task  string   `json:"task,omitempty"`
+}
+
+// PlanNumbers are the two numbers of a plan card: how many pieces are at
+// work at once, and the spending cap in dollars.
+type PlanNumbers struct {
+	Workers int     `json:"workers"`
+	Cap     float64 `json:"cap"`
+}
+
+// PlanAnswer are the numbers the owner gave with an answer; a nil one keeps
+// what the card shows.
+type PlanAnswer struct {
+	Workers *int
+	Cap     *float64
+}
+
+// goalMove is why a goal cannot be moved by hand to a lane, or "". Its
+// pieces are built, never the goal itself.
+func goalMove(it *Item, to string) string {
+	switch {
+	case workLane(to) || to == LaneMerging:
+		return it.ID + " is a goal: its pieces are built, not the goal itself. Move a piece, or stop the goal."
+	case released(it) && to != LaneStopped && to != LaneWaiting && to != LaneBlocked && to != LaneDone:
+		return it.ID + " is a goal with its pieces under way. Stop it, or close it."
+	}
+	return ""
+}
+
+// isGoal says whether a task is a goal: its pieces are built, never the task
+// itself, so it has no branch. The caller holds f.mu.
+func (f *Factory) isGoal(it *Item) bool {
+	if !isTask(it) || it.PartOf != "" || it.Branch != "" {
+		return false
+	}
+	return it.Goal != nil || f.def.Goals && f.leadLike() && f.implementStage() != nil
+}
+
+// released says whether the owner said Yes and the pieces are tasks.
+func released(it *Item) bool {
+	return it.Goal != nil && len(it.Goal.Pieces) > 0 && it.Goal.Pieces[0].Task != ""
+}
+
+// GoalSplit is the Lead's goal_split: it files all the pieces of a goal at
+// once, in place of any filed before. task may be empty: the goal of the
+// split turn the Lead is on.
+func (f *Factory) GoalSplit(member, task string, pieces []Piece) (string, error) {
+	if member != f.def.Foreman {
+		return "", errors.New("Only the Lead can split a goal.")
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.def.Goals {
+		return "", errors.New("This team's blueprint does not ask for goals, so there is nothing to split.")
+	}
+	task = taskID(task)
+	for _, t := range f.st.LeadQueue {
+		if task == "" && t.Kind == "split" && t.Running {
+			task = t.Task
+		}
+	}
+	it := f.items[task]
+	switch {
+	case task == "":
+		return "", errors.New("Name the goal (task).")
+	case it == nil:
+		return "", f.noItem("task", task)
+	case !f.isGoal(it):
+		return "", fmt.Errorf("%s is not a goal.", task)
+	case released(it):
+		return "", fmt.Errorf("The pieces of %s are tasks already, so its split cannot change.", task)
+	case runCard(it) != nil:
+		return "", fmt.Errorf("The plan of %s is with the owner: wait for their answer.", task)
+	case it.Run.Step != "size" || it.Lane != LaneLead:
+		return "", fmt.Errorf("%s is not waiting to be split.", task)
+	}
+	clean, err := checkSplit(pieces)
+	if err != nil {
+		return "", err
+	}
+	it.Goal = &Goal{Pieces: clean, PlanNumbers: PlanNumbers{Workers: goalWorkers, Cap: goalCap}}
+	f.saveItem(it)
+	return fmt.Sprintf("Filed %d pieces of %s. rig-roll asks the owner about the plan when you end your turn.", len(clean), task), nil
+}
+
+// checkSplit reads the Lead's pieces: each complete, the needs known and
+// without a circle, and no two pieces that could run together owning the
+// same file. The files come back written one way.
+func checkSplit(in []Piece) ([]Piece, error) {
+	if len(in) == 0 {
+		return nil, errors.New("A split has at least one piece.")
+	}
+	out := make([]Piece, len(in))
+	byKey := map[string]int{}
+	for i, p := range in {
+		p.Key, p.Title, p.What, p.Done, p.Task = strings.TrimSpace(p.Key), strings.TrimSpace(p.Title), strings.TrimSpace(p.What), strings.TrimSpace(p.Done), ""
+		if p.Key == "" {
+			return nil, fmt.Errorf("Piece %d has no key. Give each a short one, such as p1.", i+1)
+		}
+		if _, twice := byKey[p.Key]; twice {
+			return nil, fmt.Errorf("Two pieces have the key %s.", p.Key)
+		}
+		byKey[p.Key] = i
+		for name, v := range map[string]string{"title": p.Title, "what it is (what)": p.What, "how to tell it is done (done)": p.Done} {
+			if v == "" {
+				return nil, fmt.Errorf("Piece %s has no %s.", p.Key, name)
+			}
+		}
+		var files []string
+		for _, name := range p.Files {
+			c := path.Clean(strings.ReplaceAll(strings.TrimSpace(name), `\`, "/"))
+			switch {
+			case strings.TrimSpace(name) == "":
+				continue
+			case strings.ContainsAny(c, "*?"):
+				return nil, fmt.Errorf("Piece %s owns %s: name files or folders, not patterns.", p.Key, name)
+			case path.IsAbs(c) || c == ".." || strings.HasPrefix(c, "../") || len(c) > 1 && c[1] == ':':
+				return nil, fmt.Errorf("Piece %s owns %s: name it from the project's root.", p.Key, name)
+			}
+			files = append(files, c)
+		}
+		if len(files) == 0 {
+			return nil, fmt.Errorf("Piece %s names no file it owns.", p.Key)
+		}
+		p.Files = files
+		out[i] = p
+	}
+	for i := range out {
+		var needs []string
+		for _, n := range out[i].Needs {
+			if n = strings.TrimSpace(n); n == "" || slices.Contains(needs, n) {
+				continue
+			}
+			if _, ok := byKey[n]; !ok {
+				return nil, fmt.Errorf("Piece %s needs %s, which is not one of the pieces.", out[i].Key, n)
+			}
+			needs = append(needs, n)
+		}
+		out[i].Needs = needs
+	}
+
+	// before[i] holds every piece i waits for, directly or through others.
+	before := make([]map[int]bool, len(out))
+	var walk func(i int, trail []string) error
+	walk = func(i int, trail []string) error {
+		if at := slices.Index(trail, out[i].Key); at >= 0 {
+			return fmt.Errorf("The needs go in a circle: %s. Each of these waits for the next, so none could start.", strings.Join(append(trail[at:], out[i].Key), " needs "))
+		}
+		if before[i] != nil {
+			return nil
+		}
+		all := map[int]bool{}
+		for _, n := range out[i].Needs {
+			j := byKey[n]
+			if err := walk(j, append(trail, out[i].Key)); err != nil {
+				return err
+			}
+			all[j] = true
+			for k := range before[j] {
+				all[k] = true
+			}
+		}
+		before[i] = all
+		return nil
+	}
+	for i := range out {
+		if err := walk(i, nil); err != nil {
+			return nil, err
+		}
+	}
+	for i := range out {
+		for j := i + 1; j < len(out); j++ {
+			if before[i][j] || before[j][i] {
+				continue
+			}
+			for _, a := range out[i].Files {
+				for _, b := range out[j].Files {
+					if within(a, b) || within(b, a) {
+						return nil, fmt.Errorf("Pieces %s and %s could run together, and %s owns %s while %s owns %s. Make one need the other, or give the file to one of them.", out[i].Key, out[j].Key, out[i].Key, a, out[j].Key, b)
+					}
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+// within says whether file b is a, or lies in the folder a. Case is not
+// told apart: on some disks it is one file.
+func within(a, b string) bool {
+	a, b = strings.ToLower(a), strings.ToLower(b)
+	return a == "." || a == b || strings.HasPrefix(b, a+"/")
+}
+
+func (f *Factory) splitPrompt(it *Item) string {
+	notes := strings.Join(it.Run.Notes, "\n")
+	if notes != "" {
+		notes = "\n\n" + notes
+	}
+	return fmt.Sprintf(`# %s: %s
+
+A new goal starts. The owner asked:
+
+%s%s
+
+Split it into pieces that many workers build side by side. Read what you need of the project first. Then call goal_split once, with every piece: a key (p1, p2 ...), a title, what it is (its builder sees this and the goal's words), how to tell it is done, the files or folders it owns (from the project's root) and the keys of the pieces it needs first. Two pieces that could run together (neither needs the other, also through others) must not own the same file, or a folder that holds it. Pieces that do not need each other finish soonest. rig-roll then asks the owner about the plan; no piece starts before their Yes. After the call, answer in a line or two.`,
+		it.ID, it.Title, strings.TrimSpace(it.Run.Request)+f.sinceAsk(it), notes)
+}
+
+// startGoal begins a goal: no branch, straight to the split turn. Call with
+// f.mu held.
+func (f *Factory) startGoal(it *Item) {
+	it.Run.Visits, it.Run.Answers, it.Run.Declined = map[string]int{}, nil, false
+	f.advance(it, "size", "")
+	f.saveItem(it)
+}
+
+// splitStep is the size step of a goal: the Lead splits it, the owner
+// answers the plan card, and on Yes the pieces become tasks. Call with f.mu
+// held; it lets go of it.
+func (f *Factory) splitStep(it *Item) (bool, error) {
+	r := it.Run
+	if released(it) {
+		f.awaitPieces(it)
+		f.saveItem(it)
+		f.mu.Unlock()
+		return false, nil
+	}
+	if d := lastKind(it, "plan"); d != nil && !d.Used && !d.Withdrawn && d.Answer != "" {
+		d.Used = true
+		switch d.Answer {
+		case "yes":
+			f.release(it)
+			f.mu.Unlock()
+			return false, nil
+		case "no":
+			it.Goal = nil
+			f.park(it, LaneStopped, EndStopped)
+			it.Summary = "You said No to the plan, so nothing was started. Press Continue and the Lead plans again."
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
+			f.saveItem(it)
+			f.saveState()
+			f.mu.Unlock()
+			return false, nil
+		}
+		r.Notes = append(r.Notes, "The owner answered your last plan with: "+d.Text)
+		it.Goal = nil
+	}
+	if it.Goal != nil {
+		f.raise(it, planCard(it))
+		f.mu.Unlock()
+		return false, nil
+	}
+	id, gen, images, prompt := it.ID, it.Gen, r.Images, f.splitPrompt(it)
+	f.mu.Unlock()
+	reply, _, err := f.leadTurn(id, "split", prompt, f.leadImages(images), false)
+	f.mu.Lock()
+	if err == nil && it.Goal == nil && !stoppedByHand(it) && it.Gen == gen {
+		f.mu.Unlock()
+		reply, _, err = f.leadTurn(id, "split", "You filed no pieces, so there is no plan to show the owner. Call goal_split now with every piece.", nil, true)
+		f.mu.Lock()
+	}
+	defer f.mu.Unlock()
+	if stoppedByHand(it) || f.moved(it, gen, "Lead answer (split)") {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if it.Goal == nil {
+		f.toOwner(it, fmt.Sprintf("The Lead filed no pieces for %s. Ask it again?", id),
+			[]string{"The Lead said: " + clip(reply, 500), "Yes asks it again. No stops the goal.", "Other: your words go to the Lead with the goal."}, "", "The Lead filed no pieces.")
+		return false, nil
+	}
+	return true, nil
+}
+
+// planCard is the card that shows the owner a split.
+func planCard(it *Item) *Decision {
+	g := it.Goal
+	d := &Decision{Kind: "plan", Plan: &PlanNumbers{Workers: g.Workers, Cap: g.Cap}}
+	pieces := plural2(len(g.Pieces), "piece", "pieces")
+	d.Question = fmt.Sprintf("Start the %s of %s with up to %d workers and a %s spending cap?", pieces, it.ID, g.Workers, dollars(g.Cap))
+	for _, p := range g.Pieces {
+		line := fmt.Sprintf("%s · %s. %s Done when: %s Owns: %s.", p.Key, p.Title, sentence(p.What), sentence(p.Done), strings.Join(p.Files, ", "))
+		if len(p.Needs) > 0 {
+			line += " Needs: " + strings.Join(p.Needs, ", ") + "."
+		}
+		d.Evidence = append(d.Evidence, line)
+	}
+	d.Evidence = append(d.Evidence, "Yes starts them, never more at once than the number of workers. No starts nothing. Other: your words go to the Lead, who plans again.")
+	return d
+}
+
+func dollars(v float64) string {
+	if v == math.Trunc(v) {
+		return fmt.Sprintf("$%.0f", v)
+	}
+	return fmt.Sprintf("$%.2f", v)
+}
+
+// takePlanNumbers puts the numbers given with a Yes on a plan card on the
+// goal and the card, or refuses both. Call with f.mu held.
+func takePlanNumbers(it *Item, d *Decision, in []PlanAnswer) error {
+	if it.Goal == nil {
+		return errors.New("This goal has no plan any more.")
+	}
+	n := it.Goal.PlanNumbers
+	for _, a := range in {
+		if a.Workers != nil {
+			n.Workers = *a.Workers
+		}
+		if a.Cap != nil {
+			n.Cap = *a.Cap
+		}
+	}
+	if n.Workers < 1 || n.Workers > goalMostWorkers {
+		return fmt.Errorf("The number of workers is from 1 to %d.", goalMostWorkers)
+	}
+	if !(n.Cap > 0) || math.IsInf(n.Cap, 0) {
+		return errors.New("The spending cap is more than $0.")
+	}
+	it.Goal.PlanNumbers, d.Plan = n, &n
+	return nil
+}
+
+// release makes a task of every piece, the needed ones first, and sets the
+// goal to wait for them. Call with f.mu held.
+func (f *Factory) release(it *Item) {
+	ids := map[string]string{}
+	var all []string
+	for made := true; made; {
+		made = false
+		for i := range it.Goal.Pieces {
+			p := &it.Goal.Pieces[i]
+			var needs []string
+			for _, n := range p.Needs {
+				if ids[n] != "" {
+					needs = append(needs, ids[n])
+				}
+			}
+			if ids[p.Key] != "" || len(needs) != len(p.Needs) {
+				continue
+			}
+			p.Task = f.openTask(LaneWaiting, pieceText(it, *p), p.Title, f.def.Foreman, nil, nil, func(x *Item) { x.PartOf = it.ID }, needs...)
+			ids[p.Key], made = p.Task, true
+		}
+	}
+	for _, p := range it.Goal.Pieces {
+		all = append(all, p.Task)
+	}
+	it.Needs = all
+	f.awaitPieces(it)
+	it.Summary = fmt.Sprintf("Waits for its %s, at most %d at work at once.", plural2(len(all), "piece", "pieces"), it.Goal.Workers)
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s of %s: %s. Up to %d at work at once; the spending cap saved on the goal is %s.", plural2(len(all), "piece", "pieces"), it.ID, strings.Join(all, ", "), it.Goal.Workers, dollars(it.Goal.Cap))})
+	f.saveItem(it)
+	f.saveState()
+	f.wakeEngine()
+}
+
+// pieceText is what a piece's task asks for.
+func pieceText(goal *Item, p Piece) string {
+	return fmt.Sprintf("Piece %s of goal %s: %s\n\n%s\n\nDone when: %s\n\nFiles it owns: %s. Change no file that another piece owns.\n\nThe goal it is part of:\n%s",
+		p.Key, goal.ID, p.Title, p.What, p.Done, strings.Join(p.Files, ", "), strings.TrimSpace(goal.Run.Request))
+}
+
+// startPiece sends a piece straight to the implement stage, with how to
+// tell it is done as its criterion: no Lead turn. It says false when the
+// team has no such stage. Call with f.mu held, once its branch is made.
+func (f *Factory) startPiece(it *Item) bool {
+	st := f.implementStage()
+	goal := f.items[it.PartOf]
+	if st == nil || goal == nil || goal.Goal == nil {
+		return false
+	}
+	for _, p := range goal.Goal.Pieces {
+		if p.Task == it.ID {
+			it.Run.Criteria = nil
+			for _, text := range append(f.standingCriteria(), strings.Join(strings.Fields(p.Done), " ")) {
+				it.Run.Criteria = append(it.Run.Criteria, Criterion{Text: text})
+			}
+			f.writeBrief(it, "")
+		}
+	}
+	f.advance(it, "work", st.Name)
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s, a piece of %s. %s builds it (%s).%s", it.ID, goal.ID, f.memberName(st.Worker), st.Name, branchLine(it, f))})
+	f.saveItem(it)
+	return true
+}
+
+// goalHolds says whether a piece may not be driven now: its goal is
+// stopped, or has as many pieces at work as the owner allowed. Call with
+// f.mu held.
+func (f *Factory) goalHolds(it *Item) bool {
+	g := f.items[it.PartOf]
+	if it.PartOf == "" || g == nil || g.Goal == nil {
+		return false
+	}
+	why := ""
+	if g.Lane == LaneStopped {
+		why = fmt.Sprintf("Held: its goal %s is stopped. Continue the goal to go on.", g.ID)
+	} else {
+		n := 0
+		for _, id := range f.active {
+			if x := f.items[id]; x != nil && x.PartOf == g.ID {
+				n++
+			}
+		}
+		if n < g.Goal.Workers {
+			return false
+		}
+		why = fmt.Sprintf("Waits: %s has its %s at work.", g.ID, plural2(g.Goal.Workers, "worker", "workers"))
+	}
+	if it.Summary != why {
+		it.Summary = why
+		f.saveItem(it)
+	}
+	return true
+}
+
+// goalStep ends a goal whose pieces are all merged, with a report of
+// rig-roll's own; until then it waits. Call with f.mu held.
+func (f *Factory) goalStep(it *Item) {
+	if !f.needsMet(it) {
+		f.awaitPieces(it)
+		it.Summary = f.blockedText(it)
+		f.tellLost(it)
+		f.saveItem(it)
+		return
+	}
+	var lines []string
+	for _, id := range it.Needs {
+		if x := f.find(id); x != nil {
+			lines = append(lines, id+" "+x.Title)
+		}
+	}
+	done := fmt.Sprintf("All %s of this goal are merged", plural2(len(it.Needs), "piece", "pieces"))
+	if !f.git {
+		done = fmt.Sprintf("All %s of this goal are done", plural2(len(it.Needs), "piece", "pieces"))
+	}
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: done + ":\n" + strings.Join(lines, "\n"), At: now()})
+	it.Summary = done + "."
+	f.endGoal(it)
+	f.saveItem(it)
+	f.saveState()
+}
+
+// piecesWhere are the tasks of a released goal for which keep holds.
+// Call with f.mu held.
+func (f *Factory) piecesWhere(goal *Item, keep func(*Item) bool) []*Item {
+	var out []*Item
+	if goal.Goal == nil {
+		return nil
+	}
+	for _, p := range goal.Goal.Pieces {
+		if x := f.items[p.Task]; x != nil && keep(x) {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// stopPieces stops every piece of a stopped goal that is not finished; their
+// turns end and their branches stay.
+func (f *Factory) stopPieces(goal, who string) {
+	f.mu.Lock()
+	var ids []string
+	if g := f.items[goal]; g != nil {
+		for _, x := range f.piecesWhere(g, func(x *Item) bool { return stoppable(x) && x.Lane != LaneStopped && x.Lane != LaneDone }) {
+			ids = append(ids, x.ID)
+		}
+	}
+	f.mu.Unlock()
+	for _, id := range ids {
+		// A piece that finished meanwhile says so, which is fine.
+		f.stopTask(id, who, goal+" was stopped")
+	}
+}
+
+// resumePieces takes on every stopped piece of a goal that goes on again.
+// One that was closed stays closed. Call with f.mu held.
+func (f *Factory) resumePieces(goal *Item) {
+	for _, x := range f.piecesWhere(goal, func(x *Item) bool { return x.Lane == LaneStopped && x.Ended == EndStopped }) {
+		if started(x) {
+			x.Run.Notes = append(x.Run.Notes, "This task was stopped earlier and has now been continued. Go on from where the work stopped; what was done before is on the branch.")
+		}
+		f.carryOn(x)
+		f.saveItem(x)
+	}
+}

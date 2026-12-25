@@ -88,25 +88,25 @@ var errLeadDropped = errors.New("the Lead's turn was dropped because the task st
 // again and takes it over, keeping its id and its place.
 func driven(kind string) bool {
 	switch kind {
-	case "size", "brief", "gate", "route", "report", "stage":
+	case "size", "split", "brief", "gate", "route", "report", "stage":
 		return true
 	}
 	return false
 }
 
 // turnStep is the step of a run at which each kind of driven turn is asked.
-var turnStep = map[string]string{"size": "size", "brief": "size", "gate": "gates", "route": "route", "report": "report", "stage": "work"}
+var turnStep = map[string]string{"size": "size", "split": "size", "brief": "size", "gate": "gates", "route": "route", "report": "report", "stage": "work"}
 
 // kindWords names a kind of turn for the page.
 var kindWords = map[string]string{
-	"size": "size check", "brief": "brief", "gate": "gate question", "route": "route choice", "report": "report",
+	"size": "size check", "split": "split of a goal", "brief": "brief", "gate": "gate question", "route": "route choice", "report": "report",
 	"stage": "stage", "card": "question card", "member": "message from a member", "note": "note from rig-roll",
 	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks",
 }
 
 // kindShort is the shorter word for the line "3 waiting on Lead: ...".
 var kindShort = map[string]string{
-	"size": "size", "brief": "brief", "gate": "gate", "route": "route", "report": "report", "stage": "stage",
+	"size": "size", "split": "split", "brief": "brief", "gate": "gate", "route": "route", "report": "report", "stage": "stage",
 	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look",
 }
 
@@ -474,6 +474,8 @@ func activityOf(t *LeadTurn) string {
 	switch t.Kind {
 	case "size":
 		return "Judging the size of the work" + on
+	case "split":
+		return "Splitting the goal into pieces" + on
 	case "brief":
 		return "Writing the acceptance criteria" + on
 	case "gate":
