@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -719,6 +720,7 @@ func init() {
 		{Name: "page.restore", Route: "POST /api/restore", Why: "The command line's restore of a saved team, with its own token; it makes a team, which the owner does."},
 		{Name: "page.release", Route: "POST /api/release", Why: "The command line's release of a held team, with its own token; a held team has no Lead at work."},
 		{Name: "page.agent", Route: "POST /api/agent/{tool}", Why: "This is where the members' tools come in."},
+		{Name: "page.limits", Route: "POST /api/limits", Why: "Opening the top bar's panel asks for newer plan limits; the Lead reads the same figures with team_read, what money, which asks too."},
 		{Name: "page.folders", Route: "POST /api/folders", Why: "The folder line of the New factory window on the hub: it lists this computer's folders for the owner to pick from."},
 		{Name: "page.builder_open", Route: "POST /api/builder/chats", Why: "The hub's builder makes new teams in its own chat with the owner; it is not a part of this team."},
 		{Name: "page.builder_say", Route: "POST /api/builder/chats/{chat}/say", Why: "The hub's builder chat is the owner's own."},
@@ -1303,6 +1305,12 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 	}
 	if want("money") || want("settings") {
 		out["money"] = map[string]any{"spentToday": sum.Spend, "dailyLimit": sum.SpendLimit, "setLimit": sum.BaseLimit, "slowAtPercent": sum.SlowAtPercent}
+	}
+	if p := f.Plan(); want("money") && p != nil {
+		// What the owner's top bar shows. The Lead's turn never waits for a
+		// provider: what is old is asked for in the background.
+		out["money"].(map[string]any)["plan"] = p.View()
+		go p.Refresh(context.Background())
 	}
 	if want("settings") {
 		settings := map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,

@@ -278,6 +278,9 @@ Server-wide, in `~/.rig-roll/`:
 - `server.json`: pid and address of the running server. `serve.log`.
 - `key.json`: the SHA-256 of the server's key, once one was made (6.1).
 - `links.json` (slice 4), `builder/` (slice 3).
+- `plan.json`: how much of the owner's subscription limits is used, one record
+  for all teams: percents, reset and seen times and labels, no token and no
+  header (T-229).
 - `skills/`: the files of the skills added from the internet, one folder per
   skill and commit, shared by all teams (T-165; 6.5).
 
@@ -660,6 +663,7 @@ so each part can be tested alone:
 | `internal/worktree` | Git worktree, branch, merge | nothing |
 | `internal/skills` | Reads a skill from GitHub or pasted text, keeps it with its hash (T-165) | `platform` |
 | `internal/hub` | Registry, templates, starting and stopping factories | `factory` |
+| `internal/plan` | The subscription limits of Anthropic and ChatGPT: keeps what members' answers say (`factory/planlimits.go`), and asks the provider's own address, at most once in five minutes, for what is missing or old. Reads Pi's `auth.json`, never writes it (T-229) | `store` |
 | `internal/web` | HTTP handlers, SSE, the security checks, the embedded page and fonts | `hub` |
 | `internal/platform` | Process groups, background start, opening a browser or file manager; one file per operating system behind build tags | nothing |
 
@@ -1326,6 +1330,7 @@ under an open task.
 | `GET /fonts/...` | Fonts |
 | `GET /api/hub` | Factories with state, current activity, members, counts; templates; everything waiting for the owner across factories |
 | `GET /api/events` | SSE for the hub: a factory changed state, a card appeared or was answered |
+| `POST /api/limits` | The panel under the spend was opened: asks the providers for plan limits that are missing or old, and answers `{providers, warnAt}`, the same as `plan` in `GET /api/hub` (T-229) |
 | `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}`; a project folder that is missing is made (8.2). `{git, branch, token, deployKey}` in place of `project` clones first and answers when the factory is made |
 | `POST /api/folders` | `{path, browse}`: what the Project folder line names (`state`: empty, exists, new, bad; `noGit` for a folder that is there without git); with `browse` also `at`, `parent` and the names of its folders, no files and no hidden folders. `{git}` answers the folder that address would be cloned into (`new`), or why it cannot be (`bad`) |
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
