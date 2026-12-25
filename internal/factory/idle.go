@@ -2,13 +2,13 @@ package factory
 
 // A session that lives across tasks (the Lead's, a member's own chat and a
 // copy's) starts fresh in idle time: right after the turn that took its
-// context past the team's limit, while the model's prompt cache is still
+// context past the member's limit, while the model's prompt cache is still
 // warm, so the next turn starts at once on a small context. A copy's session
 // for one task keeps starting fresh before its next request (askWith), since
 // most of those never get another turn.
 
 // idleFreshWords is the chat's note when a fresh start happens in idle time.
-const idleFreshWords = "Starting a fresh session while idle because its context passed the team's limit. Asking for a handover note first."
+const idleFreshWords = "Starting a fresh session while idle because its context passed its limit. Asking for a handover note first."
 
 // idleFailWords follows a handover note that failed or was stopped.
 const idleFailWords = "The handover note failed, so the session was kept. It is tried again before the next turn"
@@ -87,7 +87,7 @@ func (m *Member) idleScope() bool {
 // idleScopeLocked is idleScope's rule. Call with f.mu held.
 func (m *Member) idleScopeLocked() bool {
 	f := m.f
-	return !f.shut && !f.drain && !f.overLimit() && f.st.Config.handoverAt() > 0 &&
+	return !f.shut && !f.drain && !f.overLimit() && m.state().handoverAt() > 0 &&
 		m.ownChat(m.sessKey())
 }
 

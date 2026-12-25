@@ -1027,9 +1027,13 @@ mission-vuhq.40.
    busy Lead go to a second one (below, T-272). What a member knows across
    tasks comes from its notes (slice 2) and the project's own files,
    not from a transcript.
-2. **Handover at a token limit.** Each factory has a limit, default 175,000
-   tokens (the owner's `auto-handover.json`), set in Factory config; 0 turns
-   it off. Before rig-roll gives a member its next request, it checks the
+2. **Handover at a token limit.** Each member has its own limit, *Fresh start
+   at*, default 175,000 tokens (the owner's `auto-handover.json`), set in
+   Settings, Members, or by the Lead with `team_seat` set; 0 turns it off. All
+   its copies share it, and a change counts from the next time it is
+   compared. It is kept in the member's saved state (`handoverTokens`); a team
+   from before had one number, which each member takes over once, when the
+   team opens. Before rig-roll gives a member its next request, it checks the
    session's `contextUsage.tokens` from `get_session_stats`. At or over the
    limit, the member is asked for a handover note (under 400 words, files
    named not pasted), then Pi is started again with the session id
@@ -1042,7 +1046,7 @@ mission-vuhq.40.
    request; none while the daily limit holds or a rebuild or close has
    begun; a turn that comes in meanwhile waits for the new session).
    A stage of a member other than the Lead starts fresh earlier: at 85
-   percent of the limit, so it is not moved in its middle a few calls
+   percent of its limit, so it is not moved in its middle a few calls
    later. rig-roll keeps each session's last size and the time of its
    last model call, so this holds after a restart too, while the member's
    Pi is not running. The handover note loads the whole chat, so it is
@@ -1051,7 +1055,8 @@ mission-vuhq.40.
    fresh session with no note: its request brings the brief and the
    earlier hand-overs, and the folder holds the work. Pi's own auto-compaction stays
    on as the safety net; for a model whose window is at or below the limit,
-   compaction is what applies.
+   compaction is what applies, and Settings, Members says so beside the
+   number.
    *Not `new_session`:* the check in .40 showed that `new_session`, like the
    owner's auto-handover extension, gives the new session a random id, which
    rig-roll could not find again after a restart. Starting Pi with an id
@@ -1768,11 +1773,11 @@ under an open task.
 | `PUT /api/chat/reports` | `{which}`: phone, all or none, whose ends are sent to the phone |
 | `GET /api/models` | From `get_available_models`, cached until the daily fetch of Pi's list; refreshed on request. Also the lines to follow (`latest/opus`) |
 | `POST /api/factories/preview` | The body of a new factory, or a builder chat: the makers to choose from and each member's model. Writes nothing |
-| `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
+| `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, handoverTokens, sections, toolsOff}` |
 | `POST /api/f/{id}/skills/preview` | `{from, member, path, commit, hash}`: read a skill from an address or from the text of a SKILL.md (`from`). Answers `{skill, source}` with every file's text, or `{repo, choices}` when the repository has several; keeps nothing |
 | `POST /api/f/{id}/skills` | `{from, path, commit, hash, members}`: add the skill that was shown |
 | `DELETE /api/f/{id}/members/{m}/skills/{name}` | Take an added skill from a member |
-| `PATCH /api/f/{id}/config` | Name, handover limit, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery`; `tasksAtOnce` (a whole number, 1 or more; `""` or `"auto"`: rig-roll decides) |
+| `PATCH /api/f/{id}/config` | Name, check, spend limit, auto, route; scaling: `teamCap`, `idleMinutes`, `slowAtPercent`; `retroEvery`; `tasksAtOnce` (a whole number, 1 or more; `""` or `"auto"`: rig-roll decides) |
 | `POST /api/f/{id}/retro` | Retro now: the Lead's next retro at once (8.10); 409 while one is with the Lead |
 | `GET /api/f/{id}/archive?words=` | The archived tasks that hold every word, the last one done first (4.10): `{items, total}`, at most 200 items |
 | `GET /api/f/{id}/tidy` | What the next tidy-up removes and keeps, with sizes and reasons (4.9): `{remove, keep, size, last, card, cardItem}`. It changes nothing |
@@ -1886,7 +1891,7 @@ main", "Send back", "Do not merge"); they are Yes, Other and No of the engine
 
 **Chat.** One member's session in the same column. The line over it names the
 member or copy with its task, stage and time, the short model, and how full its
-context is, with a mark where the fresh start comes. On its right are *Compact*
+context is, with a mark where the member's fresh start comes. On its right are *Compact*
 and *Fresh start* and More: Change model, How many copies (Settings, Members,
 with that seat in view; T-112), and Settings for the member. The copies stand
 as chips when two or more run. Under it, only when there is something to say:
@@ -1922,7 +1927,7 @@ figures, the spend for each day by seat, the seats, where the time goes lane by
 lane, the retro, then what was sent back, what stands longest, what the tasks
 cost and which tools ran. One seat has its conversations at the left, by day,
 each with its cost and the most its context held, with an arrow when that
-went past the handover limit. The chosen one shows the
+went past the seat's limit. The chosen one shows the
 facts that stand out, each a button to its place, and a bar for every request
 with what filled the context. A click on a colour opens what is in it, a click
 on a band under the bars goes to that turn, and the signs above say where the
@@ -1938,8 +1943,9 @@ the left has the member's pages (Agent, Prompt, Tools and skills), the team's
 Tidy) and the app's (Notifications and hotkeys). The list and the title stay
 put; the page scrolls, and starts at the top. A field saves on its own. A page
 with one Save for all of it (Prompt) keeps that in a footer that is always in
-view. Members holds each seat's model, thinking and copies: "rig-roll decides"
-with a lowest and a highest, or "Fixed number"; a role at 0 copies stays.
+view. Members holds each seat's model, thinking, copies ("rig-roll decides"
+with a lowest and a highest, or "Fixed number"; a role at 0 copies stays) and
+*Fresh start at*, with "How sessions work" under them.
 Scaling has the switch, the team cap, how long an idle copy stays, the
 slow-down point, the tasks started at once, and every change with its time.
 
