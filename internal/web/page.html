@@ -4670,11 +4670,17 @@ function builderChat(agent, intro, placeholder, working) {
 }
 function proposalCard(p) {
   const bd = S.bd;
-  const rows = p.members.map((m, i) => { const l = look(m.name, m.role, i + 1); return h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
+  const open = bd.openSeats || (bd.openSeats = {}), line = 'display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap';
+  const rows = p.members.map((m, i) => { const l = look(m.name, m.role, i + 1), row = [
     h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 11px; padding: 3px 8px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, titleCase(m.name))),
     h('span', { style: 'flex: 1 1 160px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px' },
       h('span', { style: 'flex: 1 1 200px; min-width: 0; font-size: 13px; color: var(--soft)' }, m.job || ''),
-      h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute); white-space: nowrap; min-width: 15ch' }, copiesText(m)))); });
+      h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute); white-space: nowrap; min-width: 15ch' }, copiesText(m)))];
+    // A server older than this page sends no prompt: its rows do not open.
+    if (!m.prompt) return h('div', { style: line }, row);
+    return h('details', { id: 'np-seat-' + m.name, open: !!open[m.name], ontoggle: (ev) => { open[m.name] = ev.target.open; } },
+      h('summary', { style: 'display: flex; align-items: flex-start; gap: 10px' }, h('span', { class: 'chev', style: 'display: flex; flex: 0 0 auto; margin-top: 5px; color: var(--mute)' }, icon(I.chev, 12, { sw: '2.4' })), h('span', { style: line + '; flex: 1; min-width: 0' }, row)),
+      seatDetail(m)); });
   const note = (color, text) => h('span', { style: 'font-size: 12px; line-height: 1.5; color: ' + color }, text);
   const noGit = S.nf.check && S.nf.check.noGit && !(S.nf.seats && S.nf.seats.web) && p.members.some((m) => m.highest > 1);
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid var(--ok-edge); border-radius: 12px; background: var(--card)' },
@@ -4682,7 +4688,7 @@ function proposalCard(p) {
       h('span', { class: 'cap' }, p.custom ? 'Custom team, built for this' : 'Fits an existing template'),
       h('span', { style: 'font-size: 17px; font-weight: 600' }, p.custom ? (p.description || p.name) : (nfTemplates().find((t) => t.id === p.template) || { name: p.template }).name)),
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, rows),
-    p.custom && (p.stages || []).length ? h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '')).join(' → ')) : null,
+    p.custom && (p.stages || []).length ? h('span', { class: 'mono', style: 'font-size: 12px; color: var(--mute)' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '') + (s.back ? ' (can send back to ' + s.back + ')' : '')).join(' → ')) : null,
     p.cap ? note('var(--soft)', 'Team cap: ' + p.cap + ' copies, the Lead included (usually 6).') : null,
     noGit ? note('var(--you)', 'More copies won\'t help until this folder is a git repository.') : null,
     p.schedule ? h('div', { id: 'np-schedule', style: 'display: flex; flex-direction: column; gap: 4px' },
@@ -4694,6 +4700,22 @@ function proposalCard(p) {
       h('input', { id: 'np-name', value: bd.name, oninput: (ev) => { bd.name = ev.target.value; bd.nameTouched = true; }, style: 'height: 36px; box-sizing: border-box; padding: 0 11px; border-radius: 7px; background: var(--bg); border: 1px solid var(--edge)' })),
     h('div', { style: 'display: flex; justify-content: flex-end' },
       h('button', { class: 'gbtn ink', onclick: bdConfirm, disabled: bd.busy || !!(S.nf.seats && S.nf.seats.web && !S.nf.seats.web.ready) }, bd.busy ? 'Launching…' : 'Launch this factory')));
+}
+// seatDetail is what an opened member of the card shows: its tools and
+// extras in plain words, its whole prompt and its stages' prompts, as text.
+const SEAT_EXTRAS = { browser: 'a browser on a test copy of rig-roll', checks: 'go vet and go test', git: 'read-only git history and diff', design: 'mock pages to pick from', writing: 'the guide for writing tasks', web: 'web search', shell: 'a shell for commands' };
+function seatDetail(m) {
+  const t = m.tools, text = (s) => h('div', { style: 'white-space: pre-wrap; overflow-wrap: anywhere' }, s);
+  const block = (title, ...kids) => h('div', { style: 'display: flex; flex-direction: column; gap: 4px' }, h('span', { style: 'font-weight: 600; color: var(--ink)' }, title), kids);
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 12px; margin: 4px 0 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 13px; line-height: 1.6; color: var(--soft)' },
+    h('div', { style: 'overflow-wrap: anywhere' },
+      h('div', null, !t ? 'Tools: all of Pi\'s, so it can edit and write files and run commands.'
+        : 'Tools: ' + t.join(', ') + '.' + (t.includes('edit') || t.includes('write') ? '' : ' It cannot edit or write files.')),
+      h('div', null, 'Extras: ' + ((m.extras || []).map((x) => SEAT_EXTRAS[x] || x).join(', ') || 'none'))),
+    block('Prompt', text(m.prompt)),
+    (m.steps || []).map((s) => block('Stage: ' + s.name, text(s.prompt),
+      s.ask ? text('Then asks you: ' + s.ask) : null,
+      s.back ? text('Can send work back to ' + s.back + '.') : null)));
 }
 // copiesText is a proposed member's numbers of copies in plain words.
 function copiesText(m) {
