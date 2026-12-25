@@ -670,15 +670,27 @@ function planAsk() {
   S.planAsked = Date.now();
   api('POST', '/api/limits').then((plan) => { if (S.hub) { S.hub.plan = plan; render(); } }).catch(() => { });
 }
+// planPlace hangs the panel from the spend's right edge, moved as far as it
+// takes to stay on the screen: the top bar wraps, so CSS cannot say it. A
+// redraw writes the style anew, so draw calls this again.
+function planPlace() {
+  const w = document.querySelector('.planwrap');
+  if (!w) return;
+  const r = w.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+  const x = Math.max(16, Math.min(r.right - 320, vw - 16 - Math.min(320, vw - 32)));
+  w.lastChild.style.left = x - r.left + 'px';
+}
+addEventListener('resize', planPlace);
 // planBox puts the panel under the spend.
 function planBox(button) {
   const opened = (ev, el) => {
     if (el.contains(ev.relatedTarget)) return;
+    planPlace();
     if (S.planShut) { S.planShut = false; render(); }
     planAsk();
   };
-  return h('div', { class: 'appwrap planwrap' + (S.planShut ? ' shut' : ''), style: 'position: relative; flex: none', onpointerover: opened, onfocusin: opened }, button,
-    h('div', { class: 'apppop planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; right: 0; top: 100%; z-index: var(--z-topbar); width: 320px; padding-top: 8px; font-family: \'IBM Plex Sans\', system-ui, sans-serif; font-size: 12px; font-weight: 400; color: #E6EBF4; cursor: default' },
+  return h('div', { class: 'planwrap' + (S.planShut ? ' shut' : ''), style: 'position: relative; flex: none', onpointerover: opened, onfocusin: opened }, button,
+    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; left: 0; top: 100%; z-index: var(--z-topbar); width: min(320px, calc(100vw - 32px)); padding-top: 8px; font-family: \'IBM Plex Sans\', system-ui, sans-serif; font-size: 12px; font-weight: 400; color: #E6EBF4; cursor: default' },
       h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #334056; border-radius: 12px; background: #101622; box-shadow: 0 12px 32px rgba(0,0,0,.5); max-height: 70vh; overflow: auto' }, planPanel(S.hub && S.hub.plan))));
 }
 function planEscape() {
@@ -5455,6 +5467,7 @@ function draw() {
   const app = document.getElementById('app');
   keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); });
   fitBoxes();
+  planPlace();
   anAfter();
   const fe = document.getElementById('feed');
   if (fe && stick) fe.scrollTop = fe.scrollHeight;

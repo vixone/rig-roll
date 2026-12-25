@@ -10,7 +10,7 @@ func planJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	code := treeJS
-	for _, name := range []string{"money", "scaleTime", "planKnown", "planAge", "planRow", "planPanel", "planWarn", "planBox", "planAsk", "planEscape"} {
+	for _, name := range []string{"money", "scaleTime", "planKnown", "planAge", "planRow", "planPanel", "planWarn", "planPlace", "planBox", "planAsk", "planEscape"} {
 		code += fn(t, src, name)
 	}
 	return code + `
@@ -90,7 +90,7 @@ console.log('[' + planWarn(undefined) + ']');`)
 func TestThePlanPanelOpensAsksAndShuts(t *testing.T) {
 	got := node(t, planJS(t)+`
 let open = true;
-const document = { querySelector: () => ({ matches: () => open }) };
+const document = { documentElement: { clientWidth: 1440 }, querySelector: () => ({ matches: () => open, getBoundingClientRect: () => ({ left: 0, right: 80 }), lastChild: { style: {} } }) };
 const box = () => planBox(h('button'));
 const el = { contains: (x) => x === 'inside' };
 box().props.onpointerover({ relatedTarget: null }, el);
@@ -101,7 +101,28 @@ console.log(planEscape() + ' ' + box().props.class + ' ' + planEscape());
 box().props.onpointerover({ relatedTarget: 'inside' }, el); console.log(box().props.class);
 box().props.onfocusin({ relatedTarget: null }, el); console.log(box().props.class);
 open = false; console.log(planEscape());`)
-	want := "POST /api/limits appwrap planwrap\ntrue appwrap planwrap shut false\nappwrap planwrap shut\nappwrap planwrap\nfalse"
+	want := "POST /api/limits planwrap\ntrue planwrap shut false\nplanwrap shut\nplanwrap\nfalse"
+	if got != want {
+		t.Errorf("got\n%s", got)
+	}
+}
+
+// The top bar wraps at some widths, so the spend is not always at the right:
+// the panel hangs from the spend's right edge, moved as far as it takes to
+// stay on the screen.
+func TestThePlanPanelStaysOnScreenUnderTheSpend(t *testing.T) {
+	got := node(t, planJS(t)+`
+let w, vw;
+const document = { documentElement: { get clientWidth() { return vw; } }, querySelector: () => w };
+// Where the panel starts and ends on the screen, for a spend from l to r.
+for (const [width, l, r] of [[1440, 1100, 1278], [1100, 16, 191], [920, 16, 110], [900, 489, 778], [360, 16, 191], [360, 200, 344], [300, 16, 191]]) {
+  vw = width; w = { getBoundingClientRect: () => ({ left: l, right: r }), lastChild: { style: {} } };
+  planPlace();
+  const x = l + parseFloat(w.lastChild.style.left);
+  console.log(width + ' ' + x + '-' + (x + Math.min(320, width - 32)));
+}
+w = null; planPlace();`)
+	want := "1440 958-1278\n1100 16-336\n920 16-336\n900 458-778\n360 16-336\n360 24-344\n300 16-284"
 	if got != want {
 		t.Errorf("got\n%s", got)
 	}
@@ -111,6 +132,9 @@ func TestBothTopBarsHaveThePlanPanel(t *testing.T) {
 	src := pageScript(t)
 	if n := strings.Count(src, "planBox(h('button'"); n != 2 {
 		t.Errorf("%d top bars have the panel", n)
+	}
+	if !strings.Contains(fn(t, src, "draw"), "planPlace()") {
+		t.Error("a redraw does not place the panel again")
 	}
 	all := string(page)
 	for _, w := range []string{".planwrap:hover>.planpop", ".planwrap:has(:focus-visible)>.planpop", "id: 'spend-open', 'aria-describedby': 'plan-panel'", "onclick: () => openSettings('spend')"} {
