@@ -36,6 +36,10 @@ type hubLock struct {
 
 func lockPath(dir string) string { return filepath.Join(dir, "hub.lock") }
 
+// Challenge is the WWW-Authenticate header of a rig-roll that answers only
+// with its key: its answer to a call without one says it is a rig-roll.
+const Challenge = `Bearer realm="rig-roll"`
+
 // probeWait is how long another hub gets to answer.
 const probeWait = 2 * time.Second
 
@@ -169,6 +173,9 @@ func answers(at string) bool {
 		return ctx.Err() != nil
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized && resp.Header.Get("WWW-Authenticate") == Challenge {
+		return true
+	}
 	var o struct {
 		Factories *json.RawMessage `json:"factories"`
 		Templates *json.RawMessage `json:"templates"`
