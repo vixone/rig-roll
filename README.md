@@ -266,14 +266,16 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 
 ### On a server that others reach
 
-The tunnel above needs no key, and it is the way to use the page in a browser. A rig-roll that another computer can reach by itself answers only with its key, and rig-roll refuses to start that way without one. Make the key, then start with the address it listens on and the address you reach it at:
+The tunnel above needs no key, and it is the way to use the page in a browser. A rig-roll that other computers can reach without such a tunnel answers only with its key, and rig-roll refuses to start that way without one. Make the key, then start with the address you reach it at:
 
     rig-roll key      # shows the key once; keep it
-    rig-roll up --listen 0.0.0.0:4600 --allow-host server.example:4600
+    rig-roll up --allow-host server.example:4600
+
+rig-roll still listens only on 127.0.0.1 of the server. An https proxy or a tunnel on the server passes requests on to 127.0.0.1:4600, with `Host: server.example:4600`. Only on a network that already encrypts, such as a VPN, let rig-roll listen there itself: add `--listen <the server's address on it>:4600`.
 
 Every request then carries the key in the header `X-Rigroll-Key`; without it the answer is 401. rig-roll's page in a browser does not send it yet. `rig-roll key` again replaces the key: the old one stops working at once. Members and the command line on the server need nothing new.
 
-**Never send the key over plain http across a network.** rig-roll does not encrypt: put it behind https or an SSH tunnel. Behind a proxy or a tunnel that passes others on, start with `--allow-host` set to the address they use. One that rewrites the address to 127.0.0.1 cannot be detected, and rig-roll then asks for no key.
+**Never send the key over plain http across a network.** rig-roll does not encrypt: put it behind https or an SSH tunnel. Always give `--allow-host` behind a proxy or a tunnel that passes others on: without it, one that rewrites the address to 127.0.0.1 cannot be detected, and rig-roll asks for no key.
 
 ### With Docker (Windows, macOS, Linux)
 
