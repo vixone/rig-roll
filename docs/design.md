@@ -2097,8 +2097,10 @@ decision.
      version the provider refuses (not a spent limit, an overload or a lost
      sign-in) is left for a day and the seat goes back to the one before. When
      that moves it from one sign-in or key to another, the activity names
-     both, since a key costs extra. A model picked by hand ends the line. The server has Pi fetch its list
-     once a day (`pi update --models`).
+     both, since a key costs extra. A model picked by hand ends the line. A
+     line picked by hand that starts on a paid key, while the owner is signed
+     in to the maker's subscription, is said there too (T-241). The server has
+     Pi fetch its list once a day (`pi update --models`).
    - A member of a team made before this gets its tier's model when one is
      set, and otherwise the default `--model`. Its seats can take a line on
      the Team models page.
