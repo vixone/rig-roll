@@ -82,6 +82,8 @@ type Run struct {
 	// counts how often a merge was sent back for one in this task.
 	Conflict *ConflictFix `json:"conflict,omitempty"`
 	Fixes    int          `json:"fixes,omitempty"`
+	// PieceFails counts a piece's failed checks (goalbranch.go).
+	PieceFails int `json:"pieceFails,omitempty"`
 	// GaveUp is the base's commit whose clash the Builder could not fix: no
 	// stage start tries that one again (clash.go).
 	GaveUp string `json:"gaveUp,omitempty"`
@@ -331,7 +333,7 @@ func (f *Factory) drive(id string) {
 		// A conversation that ran to its end leaves a record for Results.
 		var done *Done
 		merged := false
-		if it := f.items[id]; it != nil && it.State == "done" && it.Run != nil && it.Run.Step == "done" && it.Result == nil {
+		if it := f.items[id]; it != nil && it.State == "done" && it.Run != nil && it.Run.Step == "done" && it.Result == nil && f.goalOf(it) == nil {
 			it.Result = f.resultOf(it)
 			merged = it.Result.Merged
 			// Finished work goes on along the factory's links, unless the
@@ -624,9 +626,12 @@ func (f *Factory) step(id string) (bool, error) {
 	switch r.Step {
 	case "goal":
 		f.goalStep(it)
-		done := it.Run.Step == "done"
+		more := it.Run.Step == "done" || it.Run.Step == "goalsync"
 		f.mu.Unlock()
-		return done, nil
+		return more, nil
+
+	case "goalsync":
+		return f.goalSync(it)
 
 	case "start", "restart":
 		if r.Step == "start" && f.git && it.Branch == "" && f.st.Send != nil {
@@ -674,7 +679,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if r.Step == "start" && f.def.Report {
 			f.setBrief(it, "") // the Lead's "- Always:" lines, no turn (report.go)
 		}
-		if r.Step == "start" && it.PartOf != "" && f.startPiece(it) {
+		if (r.Step == "start" || f.goalOf(it) != nil) && it.PartOf != "" && f.startPiece(it) {
 			f.mu.Unlock()
 			return true, nil
 		}
@@ -999,6 +1004,17 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return true, nil
 		}
+		if f.onGoalRoad(it) {
+			// A piece goes on to its goal's branch, a goal to its report.
+			next := "merge"
+			if it.Goal != nil {
+				next = "report"
+			}
+			f.advance(it, next, r.Stage)
+			f.saveItem(it)
+			f.mu.Unlock()
+			return true, nil
+		}
 		stage := f.stageOf(r.Stage)
 		if stage == nil || r.Gate >= len(stage.Gates) {
 			f.advance(it, "route", r.Stage)
@@ -1214,6 +1230,17 @@ func (f *Factory) step(id string) (bool, error) {
 		return true, nil
 
 	case "report":
+		if f.goalOf(it) != nil {
+			// No piece has a report: the owner said No at its run limit.
+			f.park(it, LaneStopped, "")
+			it.Summary = "Stopped before it was finished. Press Continue to go on."
+			f.saveItem(it)
+			f.mu.Unlock()
+			return false, nil
+		}
+		if f.onGoalRoad(it) {
+			return f.goalReport(it)
+		}
 		if f.def.Report {
 			f.writeResult(it)
 			f.advance(it, "merge", r.Stage)
@@ -1295,6 +1322,9 @@ func (f *Factory) step(id string) (bool, error) {
 			defer f.mu.Unlock()
 			return false, f.endHanded(it)
 		}
+		if g := f.goalOf(it); g != nil {
+			return f.mergePiece(it, g)
+		}
 		if r.MergeFrom == "" {
 			r.MergeFrom = now()
 		}
@@ -1324,6 +1354,11 @@ func (f *Factory) step(id string) (bool, error) {
 					f.mu.Unlock()
 					return true, nil
 				}
+				if it.Goal != nil && !f.freshBase(it, d) {
+					f.saveItem(it)
+					f.mu.Unlock()
+					return it.Run.Step == "goalsync", nil
+				}
 				it.Merging = true // no move while the merge runs (rule e)
 				f.tellItem(it)
 				f.mu.Unlock()
@@ -1331,6 +1366,12 @@ func (f *Factory) step(id string) (bool, error) {
 				f.mu.Lock()
 				it.Merging = false
 				var ce *worktree.ConflictError
+				if errors.As(err, &ce) && it.Goal != nil {
+					f.advance(it, "goalsync", "") // their branch moved just now
+					f.saveItem(it)
+					f.mu.Unlock()
+					return true, nil
+				}
 				if errors.As(err, &ce) && f.sendBack(it, ce) {
 					f.saveItem(it)
 					f.mu.Unlock()
@@ -1362,14 +1403,21 @@ func (f *Factory) step(id string) (bool, error) {
 				f.mu.Unlock()
 				return false, nil
 			default:
+				who := "The owner"
+				if d.By == "lead" {
+					who = "The Lead"
+				}
+				if it.Goal != nil {
+					// One more piece, then the goal ends again (goalend.go).
+					f.addFix(it, who+" did not merge and said instead:\n"+d.Text, nil, true)
+					f.saveItem(it)
+					f.mu.Unlock()
+					return false, nil
+				}
 				if d.Failed && f.failedOther(it, d) {
 					f.saveItem(it)
 					f.mu.Unlock()
 					return true, nil
-				}
-				who := "The owner"
-				if d.By == "lead" {
-					who = "The Lead"
 				}
 				r.Notes = append(r.Notes, who+" did not merge and said instead:\n"+d.Text)
 				f.advance(it, "restart", "")
@@ -1463,6 +1511,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		ev = conflictEvidence(r.Conflict, ev)
 		ev = append(f.skippedEvidence(it), ev...)
+		ev = append(goalEvidence(it), ev...)
 		ev = append(criteriaEvidence(r), ev...)
 		r.Conflict = nil
 		if r.MergeFrom != "" {

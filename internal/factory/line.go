@@ -121,7 +121,7 @@ func (f *Factory) placeAt(it *Item, others []*Item, at int) {
 func (f *Factory) mergeLine() []*Item {
 	var out []*Item
 	for _, it := range f.items {
-		if isTask(it) && it.Run.Step == "merge" && it.State != "done" && !handedIn(it) && (it.Run.Paused == "" || it.Run.Paused == "decision") {
+		if isTask(it) && it.Run.Step == "merge" && it.State != "done" && !handedIn(it) && f.goalOf(it) == nil && (it.Run.Paused == "" || it.Run.Paused == "decision") {
 			out = append(out, it)
 		}
 	}

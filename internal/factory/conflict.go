@@ -83,7 +83,7 @@ func (f *Factory) reviewStage() *ofs.Stage {
 // the merge card when no one reviews. The check runs again before either.
 func (f *Factory) afterResolved(it *Item) {
 	r := it.Run
-	if rs := f.reviewStage(); rs != nil {
+	if rs := f.reviewStage(); rs != nil && f.goalOf(it) == nil {
 		r.Conflict.Phase = "review"
 		f.advance(it, "work", rs.Name)
 		return
@@ -205,7 +205,11 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 			f.resumeStage(it, fmt.Sprintf("Before this %s, %s changed the same files as this task; the Builder merged it into the branch and resolved the conflict in %s. %s", this, target, strings.Join(files, ", "), then))
 			break
 		}
-		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s resolved the merge conflict with %s in %s and committed the merge. %s before a new merge card.", who, target, strings.Join(files, ", "), next), At: now()})
+		then := next + " before a new merge card"
+		if f.goalOf(it) != nil {
+			then = "rig-roll puts it onto the goal's branch"
+		}
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("%s resolved the merge conflict with %s in %s and committed the merge. %s.", who, target, strings.Join(files, ", "), then), At: now()})
 		f.afterResolved(it)
 	case !giveUp:
 		again("The merge conflict is not resolved yet: " + problem + ".")
@@ -269,6 +273,10 @@ func (f *Factory) conflictPrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	fmt.Fprintf(&b, "# %s: %s\n\nStage %q of the blueprint, recorded as %s. Work on the branch %s in %s.\n\n", it.ID, it.Title, s.Name, wi.ID, it.Branch, f.workOf(it))
 	b.WriteString("## Fix the merge conflict\n\n")
 	switch {
+	case c.When == "goal" && len(c.Earlier) == 0:
+		fmt.Fprintf(&b, "Other pieces of the same goal were put onto %s meanwhile, and merging it into this piece's branch conflicts in %s.\n\n", c.Target, strings.Join(c.Files, ", "))
+	case c.When == "goalfix" && len(c.Earlier) == 0:
+		fmt.Fprintf(&b, "%s changed the same lines as the goal's pieces, and merging it into this piece's branch conflicts in %s. Nothing was changed in the owner's checkout.\n\n", c.Target, strings.Join(c.Files, ", "))
 	case len(c.Earlier) > 0:
 		fmt.Fprintf(&b, "Your last resolution is committed, but %s moved on meanwhile, and merging the newer %s into this task's branch conflicts in %s. Nothing was changed in the owner's checkout.\n\n", c.Target, c.Target, strings.Join(c.Files, ", "))
 	case c.When != "":

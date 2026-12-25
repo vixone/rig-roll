@@ -74,6 +74,9 @@ func (f *Factory) startBase(it *Item) (string, error) {
 	if handedIn(it) {
 		return it.Origin.Base, nil
 	}
+	if g := f.goalOf(it); g != nil {
+		return g.Branch, nil
+	}
 	return worktree.Current(f.Project)
 }
 

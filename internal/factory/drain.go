@@ -88,7 +88,7 @@ func (f *Factory) parkForDrain(it *Item) bool {
 		return false
 	}
 	switch it.Run.Step {
-	case "merge", "conflict", "goal", "done":
+	case "merge", "conflict", "goal", "goalsync", "done":
 		// rig-roll's own steps go on: they start no member.
 		return false
 	}

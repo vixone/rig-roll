@@ -50,7 +50,7 @@ func (f *Factory) holdForLead(it *Item, d *Decision) bool {
 // work (refused): that takes a key or a permission.
 func ownerKeeps(kind string) bool {
 	switch kind {
-	case "plan", "approve", "ask", "hand", "lane", "fold", "damaged", "retro", "branches", "look", "schedule", "refused":
+	case "plan", "goal", "approve", "ask", "hand", "lane", "fold", "damaged", "retro", "branches", "look", "schedule", "refused":
 		return true
 	}
 	return false

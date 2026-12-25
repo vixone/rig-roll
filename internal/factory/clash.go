@@ -59,7 +59,7 @@ func overlap(a, b []string) []string {
 func (f *Factory) otherOpen(it *Item) []*Item {
 	var out []*Item
 	for id, x := range f.items {
-		if id != it.ID && openTask(x) && x.Branch != "" && x.Run.Paused != "closed" {
+		if id != it.ID && id != it.PartOf && x.PartOf != it.ID && openTask(x) && x.Branch != "" && x.Run.Paused != "closed" {
 			out = append(out, x)
 		}
 	}
@@ -201,7 +201,7 @@ func (f *Factory) syncBase(it *Item, when string) bool {
 		when = "card" // a clash is fixed as one found before a new card
 	}
 	impl := f.implementStage()
-	if !f.git || impl == nil || r.Base == "" || it.Branch == "" || r.Conflict != nil {
+	if !f.git || impl == nil || r.Base == "" || it.Branch == "" || r.Conflict != nil || f.onGoalRoad(it) {
 		return false
 	}
 	spent := r.Fixes >= ConflictRounds && !asked

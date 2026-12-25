@@ -294,12 +294,12 @@ func builtPieces(t *testing.T, n int) (pitest.Gate, []pitest.Rule) {
 	return g, rules
 }
 
-// mergeAll says Yes on every merge card until done holds.
-func mergePieces(t *testing.T, f *Factory, goal string, done func() bool) {
+// mergeGoal says Yes on the goal's one merge card and waits until done holds.
+func mergeGoal(t *testing.T, f *Factory, goal string, done func() bool) {
 	t.Helper()
-	waitFor(t, "the pieces to merge", func() bool {
-		for _, p := range pieceTasks(t, f, goal) {
-			if d := pending(p); d != nil && d.Kind == "merge" && !p.Checking {
+	waitFor(t, "the goal to merge", func() bool {
+		if it := item(t, f, goal); !it.Checking {
+			if d := pending(it); d != nil && d.Kind == "merge" {
 				f.AnswerWith(d.ID, "yes", "", false)
 			}
 		}
@@ -362,15 +362,15 @@ func TestPiecesGoToWorkersUpToTheCardsNumberWithNoLeadTurn(t *testing.T) {
 	f = open(t, dir)
 	waitFor(t, "two pieces at work again", func() bool { never(); return atWork(f) == 2 })
 	bg.Open()
-	mergePieces(t, f, "T-1", func() bool { never(); it := item(t, f, "T-1"); return it.State == "done" && it.Result != nil })
+	mergeGoal(t, f, "T-1", func() bool { never(); it := item(t, f, "T-1"); return it.State == "done" && it.Result != nil })
 
 	for _, p := range pieceTasks(t, f, "T-1") {
-		if p.Ended != EndMerged {
+		if p.Ended != EndOnGoal {
 			t.Errorf("%s ended %q", p.ID, p.Ended)
 		}
 	}
 	goal = item(t, f, "T-1")
-	if goal.Ended != EndMerged || !strings.Contains(goal.Summary, "5 pieces") {
+	if goal.Ended != EndMerged {
 		t.Errorf("goal ended %q: %s", goal.Ended, goal.Summary)
 	}
 	if n := leadTurnsRun(log, "size", "brief", "route", "gate"); n != 0 {
@@ -393,12 +393,9 @@ func TestStopAGoalAndContinueIt(t *testing.T) {
 	// The first piece finishes and merges; the fourth takes its place.
 	bg.Next()
 	var first string
-	waitFor(t, "one merged", func() bool {
+	waitFor(t, "one on the goal", func() bool {
 		for _, p := range pieceTasks(t, f, "T-1") {
-			if d := pending(p); d != nil && d.Kind == "merge" && !p.Checking {
-				f.AnswerWith(d.ID, "yes", "", false)
-			}
-			if p.Ended == EndMerged {
+			if p.Ended == EndOnGoal {
 				first = p.ID
 				return true
 			}
@@ -440,14 +437,11 @@ func TestStopAGoalAndContinueIt(t *testing.T) {
 		t.Errorf("the stopped goal says %q", said)
 	}
 	for _, p := range pieceTasks(t, f, "T-1") {
-		// The merged one's branch is tidied away, as any merged branch.
-		if p.ID != first {
-			if p.Branch == "" {
-				t.Errorf("%s has no branch", p.ID)
-				continue
-			}
-			git(t, dir, "rev-parse", "--verify", p.Branch)
+		if p.Branch == "" {
+			t.Errorf("%s has no branch", p.ID)
+			continue
 		}
+		git(t, dir, "rev-parse", "--verify", p.Branch)
 	}
 	f.Close()
 	bg, rules = builtPieces(t, 4)
@@ -466,10 +460,10 @@ func TestStopAGoalAndContinueIt(t *testing.T) {
 	}
 	waitFor(t, "three at work", func() bool { return atWork(f) == 3 })
 	bg.Open()
-	mergePieces(t, f, "T-1", func() bool { return item(t, f, "T-1").State == "done" })
+	mergeGoal(t, f, "T-1", func() bool { return item(t, f, "T-1").State == "done" })
 	b, _ := os.ReadFile(log)
 	for _, p := range pieceTasks(t, f, "T-1") {
-		if p.Ended != EndMerged {
+		if p.Ended != EndOnGoal {
 			t.Errorf("%s ended %q", p.ID, p.Ended)
 		}
 		if p.ID == first && strings.Contains(string(b), "# "+first+":") {
