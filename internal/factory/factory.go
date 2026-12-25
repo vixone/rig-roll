@@ -114,6 +114,10 @@ type State struct {
 	// the hub stopped: the next turn tells the Lead not to answer them
 	// there (leadq.go).
 	LeadCut []LeadCut `json:"leadCut,omitempty"`
+	// OutsideTaken are the messages from outside the page the Lead was
+	// given, OutsideReplies its answers not sent back yet (outside.go).
+	OutsideTaken   []string       `json:"outsideTaken,omitempty"`
+	OutsideReplies []OutsideReply `json:"outsideReplies,omitempty"`
 	// Sessions are the session lines of roles and tasks, by their root id
 	// (roles.go).
 	Sessions map[string]*SessionState `json:"sessions,omitempty"`
@@ -759,6 +763,7 @@ type Event struct {
 	Raw    string       `json:"raw,omitempty"`
 	Bad    bool         `json:"bad,omitempty"`
 	About  string       `json:"about,omitempty"`
+	Via    string       `json:"via,omitempty"` // you: "phone" when it came from the owner's phone
 	Item   *ItemSummary `json:"item,omitempty"`
 	List   int64        `json:"list,omitempty"` // item: its list number, one higher per item event of the team
 	At     string       `json:"at"`

@@ -1,0 +1,217 @@
+// Package standin is a stand-in for Telegram's Bot API, for the tests and the
+// test hub, so that neither ever calls Telegram.
+//
+// Any token is a bot's, except one that begins with 401, which is refused,
+// and one that begins with 409, which another program reads. As at Telegram,
+// a message stays until a getUpdates asks past it, and a second getUpdates
+// ends the first with 409.
+//
+// A message from a phone is put in with Say, or over HTTP:
+//
+//	curl -d '{"text":"hello"}' <address>/control/say
+//	curl <address>/control/sent
+package standin
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Sent is a message the bot sent.
+type Sent struct {
+	Chat int64  `json:"chat_id"`
+	Text string `json:"text"`
+}
+
+// From is who a message is from. The zero value is one person, ID 1000, in
+// his private chat with the bot.
+type From struct {
+	Text  string `json:"text"`
+	User  int64  `json:"user"`
+	Chat  int64  `json:"chat"`
+	Group bool   `json:"group"`
+	Photo bool   `json:"photo"` // a message with no text
+}
+
+type update map[string]any
+
+// Server is the stand-in; it is an http.Handler.
+type Server struct {
+	mu      sync.Mutex
+	updates []update
+	seq     int
+	sent    []Sent
+	reader  int           // the number of the latest getUpdates
+	news    chan struct{} // closed when something changes
+	fail    map[string][]int
+}
+
+// New makes an empty stand-in.
+func New() *Server { return &Server{news: make(chan struct{}), fail: map[string][]int{}} }
+
+func (s *Server) changed() {
+	close(s.news)
+	s.news = make(chan struct{})
+}
+
+// Say puts a message in the bot's line.
+func (s *Server) Say(f From) {
+	if f.User == 0 {
+		f.User = 1000
+	}
+	if f.Chat == 0 {
+		f.Chat = f.User
+	}
+	kind := "private"
+	if f.Group {
+		kind = "group"
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.seq++
+	m := map[string]any{"message_id": s.seq, "from": map[string]any{"id": f.User, "first_name": "Ann"}, "chat": map[string]any{"id": f.Chat, "type": kind}}
+	if f.Photo {
+		m["photo"] = []any{}
+	} else {
+		m["text"] = f.Text
+	}
+	s.updates = append(s.updates, update{"update_id": s.seq, "message": m})
+	s.changed()
+}
+
+// Sent are the messages the bot sent, oldest first.
+func (s *Server) Sent() []Sent {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Sent{}, s.sent...)
+}
+
+// Fail makes the next call of method answer with this HTTP status; status 0
+// cuts the connection, as a lost network does.
+func (s *Server) Fail(method string, status int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.fail[method] = append(s.fail[method], status)
+}
+
+func (s *Server) failing(method string) (int, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	q := s.fail[method]
+	if len(q) == 0 {
+		return 0, false
+	}
+	s.fail[method] = q[1:]
+	return q[0], true
+}
+
+func answer(w http.ResponseWriter, status int, result any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	body := map[string]any{"ok": status == 200, "result": result}
+	if status != 200 {
+		body = map[string]any{"ok": false, "error_code": status, "description": http.StatusText(status), "parameters": map[string]any{"retry_after": 1}}
+	}
+	json.NewEncoder(w).Encode(body)
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	switch r.URL.Path {
+	case "/control/say":
+		var f From
+		if json.NewDecoder(r.Body).Decode(&f) != nil {
+			answer(w, 400, nil)
+			return
+		}
+		s.Say(f)
+		answer(w, 200, true)
+		return
+	case "/control/sent":
+		answer(w, 200, s.Sent())
+		return
+	}
+	token, method, ok := strings.Cut(strings.TrimPrefix(r.URL.Path, "/bot"), "/")
+	if !ok {
+		answer(w, 404, nil)
+		return
+	}
+	var in struct {
+		Offset  int    `json:"offset"`
+		Timeout int    `json:"timeout"`
+		ChatID  int64  `json:"chat_id"`
+		Text    string `json:"text"`
+	}
+	json.NewDecoder(r.Body).Decode(&in)
+	if status, ok := s.failing(method); ok {
+		if status == 0 {
+			panic(http.ErrAbortHandler)
+		}
+		answer(w, status, nil)
+		return
+	}
+	switch {
+	case strings.HasPrefix(token, "401"):
+		answer(w, 401, nil)
+	case method == "getMe":
+		answer(w, 200, map[string]any{"id": 1, "is_bot": true, "username": "standin_bot"})
+	case method == "sendMessage":
+		if in.Text == "" || len([]rune(in.Text)) > 4096 {
+			answer(w, 400, nil)
+			return
+		}
+		s.mu.Lock()
+		s.sent = append(s.sent, Sent{in.ChatID, in.Text})
+		s.mu.Unlock()
+		answer(w, 200, map[string]any{})
+	case method == "getUpdates" && strings.HasPrefix(token, "409"):
+		answer(w, 409, nil)
+	case method == "getUpdates":
+		s.getUpdates(w, r, in.Offset, time.Duration(in.Timeout)*time.Second)
+	default:
+		answer(w, 404, nil)
+	}
+}
+
+func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request, offset int, wait time.Duration) {
+	over := time.After(wait)
+	s.mu.Lock()
+	s.reader++
+	me := s.reader
+	s.changed()
+	for {
+		if me != s.reader {
+			s.mu.Unlock()
+			answer(w, 409, nil)
+			return
+		}
+		if offset > 0 {
+			kept := s.updates[:0:0]
+			for _, u := range s.updates {
+				if u["update_id"].(int) >= offset {
+					kept = append(kept, u)
+				}
+			}
+			s.updates = kept
+		}
+		if len(s.updates) > 0 {
+			break
+		}
+		news := s.news
+		s.mu.Unlock()
+		select {
+		case <-news:
+		case <-over:
+			answer(w, 200, []update{})
+			return
+		case <-r.Context().Done():
+			return
+		}
+		s.mu.Lock()
+	}
+	got := append([]update{}, s.updates...)
+	s.mu.Unlock()
+	answer(w, 200, got)
+}
