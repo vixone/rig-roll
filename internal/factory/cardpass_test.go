@@ -97,11 +97,12 @@ func TestAHandedOnMergeCardTakesTheOwnersAnswer(t *testing.T) {
 // Another card the run waits on: the limit card that auto mode leaves to
 // the Lead.
 func TestAHandedOnLimitCardTakesTheOwnersAnswer(t *testing.T) {
+	const words = "Make the ending shorter."
 	for _, h := range handOns {
-		for _, answer := range []string{"yes", "no"} {
+		for _, answer := range []string{"yes", "no", "other"} {
 			t.Run(h.name+"/"+answer, func(t *testing.T) {
 				dir := project(t, loop, "analyst:spec")
-				pitest.Use(t, pitest.Rule{Match: "Choose where the run goes next", Reply: "Again.\nNEXT: revise"})
+				log := pitest.Use(t, pitest.Rule{Match: "Choose where the run goes next", Reply: "Again.\nNEXT: revise"})
 				f := open(t, dir)
 				if err := f.PatchConfig(ConfigPatch{Auto: ptr(true)}); err != nil {
 					t.Fatal(err)
@@ -115,10 +116,13 @@ func TestAHandedOnLimitCardTakesTheOwnersAnswer(t *testing.T) {
 					f.Close()
 					f = open(t, dir)
 				}
-				if err := f.Answer(card, answer, ""); err != nil {
+				if err := f.Answer(card, answer, words); err != nil {
 					t.Fatal(err)
 				}
-				if answer == "yes" {
+				if answer == "other" {
+					waitFor(t, "the stage run again with the words", func() bool { return count(t, log, "The owner said: "+words) > 0 })
+				}
+				if answer != "no" {
 					// The loop runs on until it is at the limit again.
 					waitFor(t, "the next limit card", func() bool {
 						d := pending(item(t, f, "T-1"))
