@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -82,6 +83,18 @@ type pageStats struct {
 	}
 }
 
+// pageDur writes seconds as dur() in page.html does.
+func pageDur(seconds float64) string {
+	s := int(math.Round(seconds))
+	switch {
+	case s < 60:
+		return fmt.Sprintf("%ds", s)
+	case s < 3600:
+		return fmt.Sprintf("%dm %ds", s/60, s%60)
+	}
+	return fmt.Sprintf("%dh %dm", s/3600, s%3600/60)
+}
+
 // /stats on the phone says what the Analytics page shows, starts no turn of
 // any member and leaves the next message's team alone.
 func TestStatsOnThePhoneAreTheAnalyticsPagesFigures(t *testing.T) {
@@ -107,13 +120,13 @@ func TestStatsOnThePhoneAreTheAnalyticsPagesFigures(t *testing.T) {
 	say("/team Beta")
 	teams := say("/team")
 
-	for _, c := range []struct{ period, word, head, short, took string }{
-		{"7d", "", "last 7 days", "Last 7 days", "10m 0s"},
-		{"today", " today", "today", "Today", "2h 10m"},
+	for _, c := range []struct{ period, word, head, short string }{
+		{"7d", "", "last 7 days", "Last 7 days"},
+		{"today", " today", "today", "Today"},
 	} {
 		_, b := e.do("GET", "/api/f/"+alpha+"/analytics?period="+c.period, "", nil, nil)
 		var p pageStats
-		if err := json.Unmarshal(b, &p); err != nil || p.Read != p.Total || p.Spend == 0 || p.Flow.Merged == 0 {
+		if err := json.Unmarshal(b, &p); err != nil || p.Read != p.Total || p.Spend == 0 || p.Flow.Merged == 0 || p.Flow.ToMerge == 0 {
 			t.Fatalf("%s: %v %s", c.period, err, b)
 		}
 		back := map[string]int{}
@@ -133,7 +146,7 @@ func TestStatsOnThePhoneAreTheAnalyticsPagesFigures(t *testing.T) {
 			t.Fatalf("%s:\n%q\n%q", c.period, got, want)
 		}
 		full := fmt.Sprintf("Alpha, %s\n\nMerged: %d\nSpent: $%.2f\nRequest to merge: %s (median)\nSent back by the review's verdict: %d\nSent back for a clash with merged work: %d\n\nSpend by member:",
-			c.head, p.Flow.Merged, p.Spend, c.took, back["verdict"], back["clash"])
+			c.head, p.Flow.Merged, p.Spend, pageDur(p.Flow.ToMerge), back["verdict"], back["clash"])
 		sort.SliceStable(p.Seats, func(i, j int) bool { return p.Seats[i].Spend > p.Seats[j].Spend })
 		for _, s := range p.Seats {
 			if s.Spend > 0 {
