@@ -564,9 +564,7 @@ func (f *Factory) goalStep(it *Item) {
 	if f.git && it.Branch != "" {
 		it.Summary = fmt.Sprintf("All %s are on %s.", pieceCount(len(it.Needs)), it.Branch)
 		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
-		it.Run.Step = "goalsync"
-		f.shift(it, LaneMerging, "rig-roll", "Every piece is in.")
-		f.derive(it)
+		f.startGoalEnd(it)
 		f.saveItem(it)
 		f.saveState()
 		return

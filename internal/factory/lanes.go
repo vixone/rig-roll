@@ -312,6 +312,15 @@ func (f *Factory) awaitPieces(it *Item) {
 	f.derive(it)
 }
 
+// startGoalEnd takes a goal whose pieces are all on its branch to the end
+// (goalend.go). Like awaitPieces it is a goal's own move, outside the table.
+// Call with f.mu held; the caller saves.
+func (f *Factory) startGoalEnd(it *Item) {
+	it.Run.Step = "goalsync"
+	f.shift(it, LaneMerging, "rig-roll", "Every piece is in.")
+	f.derive(it)
+}
+
 // endGoal ends a goal whose pieces are all merged: it counts as merged, so
 // a task that needs it goes on. Call with f.mu held; the caller saves.
 func (f *Factory) endGoal(it *Item) {

@@ -815,14 +815,14 @@ const SL = { open: ['Open', 'var(--accent)', 'var(--accent-tint)'], waiting: ['W
 // grey; one that ended with nothing merged reads so in amber. An open task
 // that nothing will run reads Not in line. An open task that somebody
 // works on says who (it.atWork, from the server).
-const ENDED = { merged: 'Merged', refused: 'Not merged', 'not-merged': 'Not merged', 'nothing-built': 'Nothing built', stopped: 'Stopped', closed: 'Closed' };
+const ENDED = { merged: 'Merged', 'on-goal': 'On the goal’s branch', refused: 'Not merged', 'not-merged': 'Not merged', 'nothing-built': 'Nothing built', stopped: 'Stopped', closed: 'Closed' };
 function slOf(it) {
   const open = (it.decisions || []).filter((x) => !x.answer && !x.withdrawn);
   const onLead = open.length > 0 && open.every((x) => x.to === 'lead');
   const at = it.atWork, busy = () => [workTag(at)].concat(SL.open.slice(1));
   if (at && at.over && it.state === 'waiting') return busy(); // a check run again by hand
   if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on the Lead', 'var(--accent)', 'var(--accent-tint)'];
-  if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' ? [ENDED[it.ended], 'var(--mute)', 'var(--lit)'] : [ENDED[it.ended], 'var(--you)', 'var(--you-tint)'];
+  if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' || it.ended === 'on-goal' ? [ENDED[it.ended], 'var(--mute)', 'var(--lit)'] : [ENDED[it.ended], 'var(--you)', 'var(--you-tint)'];
   if (it.phase === 'backlog' || (it.lane === 'backlog' && it.state === 'open')) return ['Backlog', 'var(--mute)', 'var(--lit)'];
   if (it.phase === 'handed') return /^Trouble/.test(it.place) ? [it.place, 'var(--you)', 'var(--you-tint)'] : [it.place, 'var(--accent)', 'var(--accent-tint)'];
   if (it.state !== 'done' && it.stuck) return ['Not in line', 'var(--you)', 'var(--you-tint)'];
@@ -2984,7 +2984,7 @@ function jumpBox() {
       : h('span', { class: 'kbd', 'aria-hidden': 'true' }, '/'));
 }
 // CARD_WORD is what kind of answer a waiting card asks for, in a word.
-const CARD_WORD = [[/^Merge failed/, 'merge failed'], [/^Merge/, 'merge'], [/^Plan/, 'plan'], [/^Question/, 'question'], [/^Spend/, 'spend'], [/^Pass work/, 'pass on'], [/^Retro/, 'retro'], [/^Schedule/, 'schedule'], [/^Team/, 'team'], [/^Damaged/, 'files'], [/branches$/, 'branches'], [/^Old tasks/, 'old tasks']];
+const CARD_WORD = [[/^Merge failed/, 'merge failed'], [/^Merge/, 'merge'], [/^Plan/, 'plan'], [/^Goal/, 'goal'], [/^Question/, 'question'], [/^Spend/, 'spend'], [/^Pass work/, 'pass on'], [/^Retro/, 'retro'], [/^Schedule/, 'schedule'], [/^Team/, 'team'], [/^Damaged/, 'files'], [/branches$/, 'branches'], [/^Old tasks/, 'old tasks']];
 function cardWord(id) {
   const w = ((S.fac && S.fac.waiting) || []).find((x) => x.item === id);
   return w ? (CARD_WORD.find((c) => c[0].test(w.kind)) || [0, 'reply'])[1] : '';
@@ -3831,7 +3831,7 @@ function centrePane(mem, lk) {
   const needs = (line && line.needs) || [], held = line && line.held;
   const editing = !!(S.edit && S.edit.id === it.id && (S.edit.titleOnly ? renamable : editable));
   const acts = taskActs(it), open = !!S.moreOpen && acts.menu.length > 0;
-  const state = sl[0] === 'Waiting on you' ? 'wait' : it.state === 'done' ? (it.ended && it.ended !== 'merged' ? 'ended' : 'done') : sl[0] === 'Backlog' ? 'back' : line && (line.phase === 'stopped' || line.stuck || line.phase === 'handed' && /^Trouble/.test(line.place)) ? 'stop' : line && line.queue > 0 ? 'next' : 'going';
+  const state = sl[0] === 'Waiting on you' ? 'wait' : it.state === 'done' ? (it.ended && it.ended !== 'merged' && it.ended !== 'on-goal' ? 'ended' : 'done') : sl[0] === 'Backlog' ? 'back' : line && (line.phase === 'stopped' || line.stuck || line.phase === 'handed' && /^Trouble/.test(line.place)) ? 'stop' : line && line.queue > 0 ? 'next' : 'going';
   const seats = Object.keys(r.members || {}).map((role) => seatOf(r.members[role]) || seatOf(role)).filter(Boolean);
   if (!seats.length && !isConv) { const own = seatOf(it.member); if (own) seats.push(own); }
   const fact = (name, ...kids) => h('div', null, h('dt', null, name), h('dd', null, kids));
