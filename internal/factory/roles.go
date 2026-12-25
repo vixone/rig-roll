@@ -152,6 +152,7 @@ func (f *Factory) buildRoles() []*Member {
 		f.roles = append(f.roles, r)
 		f.members = append(f.members, r.copies...)
 	}
+	f.members = append(f.members, f.seatAside()...)
 	for _, r := range old {
 		dropped = append(dropped, r.copies...)
 		if r.parked != nil {
@@ -343,6 +344,9 @@ func (f *Factory) migrateSessions() {
 // copyLabel is a copy as the owner reads it: "Builder-2", or the role's
 // own name for the Lead. Call with f.mu held.
 func (m *Member) copyLabel() string {
+	if m.aside {
+		return m.displayName() + " · sizing"
+	}
 	if m.Copy == m.Name {
 		return m.displayName()
 	}
