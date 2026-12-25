@@ -1501,6 +1501,9 @@ func plural(n int) string {
 }
 
 func branchLine(it *Item, f *Factory) string {
+	if f.def.Report {
+		return reportStarted
+	}
 	if !f.git {
 		return " The team works in the project folder itself: it is not a git repository."
 	}

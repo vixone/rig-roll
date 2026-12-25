@@ -3859,7 +3859,7 @@ function proposalCard(p) {
       h('span', { style: 'flex: 1 1 200px; min-width: 0; font-size: 13px; color: #C3CCDA' }, m.job || ''),
       h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; white-space: nowrap; min-width: 15ch' }, copiesText(m)))); });
   const note = (color, text) => h('span', { style: 'font-size: 12px; line-height: 1.5; color: ' + color }, text);
-  const noGit = S.nf.check && S.nf.check.noGit && p.members.some((m) => m.highest > 1);
+  const noGit = S.nf.check && S.nf.check.noGit && !(S.nf.seats && S.nf.seats.web) && p.members.some((m) => m.highest > 1);
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid rgba(74,222,128,.4); border-radius: 12px; background: #101622' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 4px' },
       h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, p.custom ? 'Custom team, built for this' : 'Fits an existing template'),
@@ -4624,7 +4624,7 @@ function setScale() {
           ctl: cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap || 6, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) }) }),
         setRow({ label: 'Stop idle copies after', forId: 'cfg-idle', help: 'A copy with nothing to do stops after this long, down to its seat\'s Lowest.',
           ctl: cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: idle, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }) }),
-        setRow({ label: 'Tasks started at once', forId: 'cfg-atonce', help: 'Empty means rig-roll decides, from the highest number of copies of the members that build. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : ' This folder has no git, so it is always one.'),
+        setRow({ label: 'Tasks started at once', forId: 'cfg-atonce', help: 'Empty means rig-roll decides, from the highest number of copies of the members that build. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : f.report ? ' A research team runs one task at a time.' : ' This folder has no git, so it is always one.'),
           ctl: cfgStep({ id: 'cfg-atonce', key: 'cfgAtOnce', saved: f.tasksAtOnce || '', label: 'Tasks started at once', unit: 'tasks', min: 1, empty: 'auto', range: 'a whole number, 1 or more, or nothing for rig-roll to decide', patch: (n) => ({ tasksAtOnce: n }) }) })),
       h('span', { style: SET_HELP }, 'Each seat\'s own copies are in ', setLink('Members', 'members'), '. The spend limit and the slow-down point, which also hold scaling back, are in ', setLink('Spend', 'spend'), '.')),
     (v.notes || []).map((x) => h('span', { class: 'scale-note', style: 'font-size: 13px; color: #FCD34D' }, x)),
@@ -4894,7 +4894,7 @@ function setDefinition(f) {
       h('div', { class: 'sgrp', id: 'def-facts' },
         fact('Address', f.address || '', true),
         fact('Project folder', f.project || '', true),
-        fact('Works in', f.git ? [h('span', { class: 'mono' }, f.work), ' (a git worktree; each task gets its own branch)'] : [h('span', { class: 'mono' }, f.project), ' itself: it is not a git repository, so there is no branch to review and no merge card.']),
+        fact('Works in', f.git ? [h('span', { class: 'mono' }, f.work), ' (a git worktree; each task gets its own branch)'] : [h('span', { class: 'mono' }, f.project), f.report ? ' itself: each task ends in a result file there, with no branch to review and no merge card.' : ' itself: it is not a git repository, so there is no branch to review and no merge card.']),
         fact('State folder', f.stateDir || '', true),
         f.template ? fact('Template', f.template) : null,
         fact('Members', members().map((m) => m.displayName).join(', ')),

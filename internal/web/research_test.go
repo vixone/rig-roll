@@ -39,3 +39,27 @@ async function api() { return { makers: [], seats: [], web }; }
 		}
 	}
 }
+
+// A research team's folder may be a git repository, so the page does not say
+// it is not one, or that it has no git.
+func TestThePageDoesNotSayAResearchTeamsFolderHasNoGit(t *testing.T) {
+	src := pageScript(t)
+	got := node(t, escJS+fn(t, src, "ignoredList")+fn(t, src, "setHead")+fn(t, src, "setPart")+fn(t, src, "setRow")+fn(t, src, "setDefinition")+`
+const Node = Tag, S = { exportDir: '' }, f = { git: false, report: true, project: '/offers' };
+const SET_HELP = '', SET_BTN = '', SET_FIELD = '';
+const none = () => null, members = () => [], cfgText = none, defCard = none, openRemove = none;
+const page = String(setDefinition(f));
+console.log([/each task ends in a result file there, with no branch to review and no merge card/.test(page), /not a git repository/.test(page)].join('|'));
+`)
+	if want := "true|false"; strings.TrimSpace(got) != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+	for _, want := range []string{
+		"f.git ? '' : f.report ? ' A research team runs one task at a time.' : ' This folder has no git, so it is always one.'",
+		"S.nf.check.noGit && !(S.nf.seats && S.nf.seats.web)",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+}

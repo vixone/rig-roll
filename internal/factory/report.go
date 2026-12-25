@@ -27,6 +27,28 @@ const reportLead = "As the Lead, a task takes no turn of yours: rig-roll sets th
 
 const noWebWrites = "rig-roll did not allow this: a member that reads web pages writes no files and runs no commands. Put what you found in your hand-over."
 
+// A research team has no branch and no merge, though its folder may well be a
+// git repository: what it is told never says that the folder has no git.
+const reportStarted = " The task ends in a result file in the team's folder, with no branch and no merge."
+const reportOneByOne = "a research team runs one task at a time."
+
+// oneByOneWhy is why a task waits for the one before it in a team that works
+// in the project folder itself.
+func (f *Factory) oneByOneWhy() string {
+	if f.def.Report {
+		return reportOneByOne
+	}
+	return noGitWhy
+}
+
+// oneByOneNote is the Scaling list's standing note for such a team.
+func (f *Factory) oneByOneNote() string {
+	if f.def.Report {
+		return "A research team runs one task at a time."
+	}
+	return noGitNote
+}
+
 // ResearchNeedsWeb says whether def is a research team that cannot work
 // without web search: no team of it is made until that is installed.
 func ResearchNeedsWeb(def *ofs.Factory) bool {
