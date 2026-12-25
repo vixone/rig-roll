@@ -197,6 +197,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("PATCH /api/servers/{server}", s.changeServer)
 	m.HandleFunc("DELETE /api/servers/{server}", s.removeServer)
 	m.HandleFunc("/api/s/{server}/{path...}", s.relay)
+	m.HandleFunc("/api/f/{id}/mock/{part}/{path...}", s.mockFar)
 	s.chatRoutes(m)
 	s.mux = m
 	if s.Hub != nil {
