@@ -6,6 +6,7 @@ package factory
 // fresh session takes the newest one Pi offers. No version stands here.
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -272,7 +273,10 @@ type SeatPreview struct {
 // keeps that team's models.
 func (o Options) PreviewSeats(def *ofs.Factory, names []string, project, makerKey string, list []ModelRef) []SeatPreview {
 	var st State
-	had, _ := store.ReadJSON(filepath.Join(StateDir(project), "state.json"), &st)
+	had := false
+	if project != "" {
+		had, _ = store.ReadJSON(filepath.Join(StateDir(project), "state.json"), &st)
+	}
 	if had {
 		makerKey = st.Provider
 	}
@@ -501,14 +505,14 @@ func (m *Member) goOnAfterRefusal(replyTo string) {
 func (f *Factory) pickLatest(key string) (ModelRef, error) {
 	l := lineOf(key)
 	if l == nil {
-		return ModelRef{}, userErr("There is no line of models called %q.", key)
+		return ModelRef{}, fmt.Errorf("There is no line of models called %q.", key)
 	}
 	list := f.models()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	m, ok := newest(list, key, f.refusedLocked)
 	if !ok {
-		return ModelRef{}, userErr("Pi offers no %s model with this sign-in.", l.name)
+		return ModelRef{}, fmt.Errorf("Pi offers no %s model with this sign-in.", l.name)
 	}
 	return m, nil
 }

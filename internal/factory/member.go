@@ -72,7 +72,11 @@ type Member struct {
 	// fellBack is the fallback model this copy's Pi was put on while its
 	// own model is at its usage limit (fallback.go); nil on its own model.
 	fellBack *ModelRef
-	images   bool // the model takes images
+	// moved is set when the turn in hand was refused its model and the copy
+	// was put back on the one before; asking while askLocked waits for a
+	// turn, which then asks again itself (latest.go). Guarded by mu.
+	moved, asking bool
+	images        bool // the model takes images
 	// levels are the thinking levels the model offers, as Pi reported them;
 	// empty until its Pi has started. Guarded by the factory's mu.
 	levels []string
@@ -234,6 +238,7 @@ func (m *Member) ensure() error {
 
 func (m *Member) start() error {
 	f := m.f
+	m.takeLatest()
 	f.mu.Lock()
 	dir, err := f.memberDir(m)
 	if err != nil {
@@ -242,6 +247,7 @@ func (m *Member) start() error {
 	}
 	prompt := f.composePrompt(m, dir)
 	ms := *m.state()
+	ms.Model = f.seatModelLocked(m)
 	toolsOff, skillArgs := f.toolsOff(m.Name), f.skillArgs(m.Name, dir)
 	sessionID := m.sess().ID
 	var scratch string
@@ -505,6 +511,7 @@ func (m *Member) onEvent(e pirun.Event) {
 	case "agent_start":
 		m.mu.Lock()
 		m.userMsgs, m.side, m.sideText, m.sideLast = 0, false, "", false
+		m.moved = false
 		m.mu.Unlock()
 		m.setBusy(true)
 	case "message_update":
@@ -585,6 +592,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			if isLimitError(msg.Message.ErrorMessage) {
 				f.limitHit(m)
 			}
+			f.modelRefused(m, msg.Message.ErrorMessage)
 		}
 	case "tool_execution_start":
 		var t struct {
@@ -642,6 +650,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		noting := m.noting
 		m.mu.Unlock()
 		m.setBusy(false)
+		m.goOnAfterRefusal(replyTo)
 		if m.Name != f.def.Foreman && !noting {
 			// A member's own chat starts fresh in idle time once past the
 			// limit (idle.go); the Lead's queue does it after the turn's
@@ -832,11 +841,14 @@ func (m *Member) askTurn(text string, images []Image, replyTo, task, stage, acti
 // goes to does not have it: any fresh start has happened by now (asking.go).
 func (m *Member) askLocked(text string, images []Image, stage string) (reply string, aborted bool, err error) {
 	limitRetried := false
-	mids := 0
+	mids, refusals := 0, 0
+	m.mu.Lock()
+	m.asking = true
+	m.mu.Unlock()
 	defer func() {
 		// However the turn ends, no later turn is taken for a stage's.
 		m.mu.Lock()
-		m.midOn, m.midAsked, m.midNote = false, false, false
+		m.midOn, m.midAsked, m.midNote, m.asking = false, false, false, false
 		m.mu.Unlock()
 	}()
 	for tries := 0; ; tries++ {
@@ -919,6 +931,13 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 			// fallback (fallback.go). Pi skips the failed answer, so the
 			// message is still the last one it has.
 			limitRetried, text, images = true, limitGoOn, nil
+			continue
+		}
+		if failed != "" && !aborted && refusals < len(modelLines) && m.takeMoved() {
+			// The provider refused the model: the same turn goes on, on the
+			// version before (latest.go).
+			refusals++
+			text, images = refusedGoOn, nil
 			continue
 		}
 		if failed != "" && !aborted {
@@ -1217,6 +1236,7 @@ func (m *Member) startFreshOn(key, note string) error {
 	id := fmt.Sprintf("%s.%d", key, s.Fresh)
 	s.ID = id
 	s.Handover = note
+	m.freshPinLocked(key)
 	f.saveState()
 	f.mu.Unlock()
 	m.mu.Lock()

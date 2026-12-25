@@ -53,8 +53,13 @@ type Options struct {
 	// TierModels are the models for template workers marked strong or
 	// review (x-rig-roll tier), for members that have no model yet.
 	TierModels map[string]string
-	Env        func(factoryID, member string) []string
-	ExtraArgs  func(factoryID, member string) []string
+
+	// FlagTiers are those of them given on this start, which also count for
+	// a team being made (latest.go).
+	FlagTiers map[string]string
+
+	Env       func(factoryID, member string) []string
+	ExtraArgs func(factoryID, member string) []string
 	// URL is the running server's address (http://127.0.0.1:4600). When it
 	// is set, members get rig-roll's team tools, which call back to it with a
 	// token made from AgentKey.
@@ -95,6 +100,8 @@ type Hub struct {
 
 	mmu    sync.Mutex
 	models json.RawMessage
+	// stopModels ends KeepModelsNew; nil when it was not called.
+	stopModels func()
 
 	imu        sync.Mutex
 	installing bool
@@ -266,8 +273,11 @@ func (h *Hub) Start() {
 	}
 }
 
-func (h *Hub) open(e Entry) (*factory.Factory, error) {
-	f, err := factory.Open(factory.Options{ID: e.ID, Name: e.Name, Project: e.Project, URL: h.opt.URL, DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, AgentDir: h.AgentDir(), HubHome: h.opt.Home, SignIn: h.signIn(),
+// open opens one factory; provider, when given, is the maker a team being
+// made runs on.
+func (h *Hub) open(e Entry, provider ...string) (*factory.Factory, error) {
+	f, err := factory.Open(factory.Options{FlagTiers: h.opt.FlagTiers, Provider: strings.Join(provider, ""), Models: h.ModelList,
+		ID: e.ID, Name: e.Name, Project: e.Project, URL: h.opt.URL, DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, AgentDir: h.AgentDir(), HubHome: h.opt.Home, SignIn: h.signIn(),
 		OnChange:     func(*factory.Factory) { h.notify() },
 		OnDone:       h.onDone,
 		OnLinkAnswer: h.onLinkAnswer,
@@ -388,6 +398,9 @@ type CreateRequest struct {
 	// WithoutHooks is the owner's word that SpecDir may be imported without
 	// its hooks, which rig-roll does not run.
 	WithoutHooks bool `json:"withoutHooks,omitempty"`
+	// Provider is the maker the new team runs on (anthropic, chatgpt,
+	// gemini, grok); empty takes the preselected one (latest.go).
+	Provider string `json:"provider,omitempty"`
 	// FitCap raises the new team's cap to what its members' highest numbers
 	// need, as the builder's card says. The page's form cannot set it.
 	FitCap bool `json:"-"`
@@ -431,6 +444,10 @@ func (h *Hub) Create(req CreateRequest) (_ *Created, failed error) {
 	h.mu.Lock()
 	err = h.freeLocked(project)
 	h.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	maker, err := h.newMaker(req.Provider, project)
 	if err != nil {
 		return nil, err
 	}
@@ -523,7 +540,7 @@ func (h *Hub) Create(req CreateRequest) (_ *Created, failed error) {
 		return nil, err
 	}
 	out.ID = id
-	f, err := h.open(e)
+	f, err := h.open(e, maker)
 	if err != nil {
 		if isNew {
 			return nil, fmt.Errorf("The factory cannot start, so it was not made: %w", err)
@@ -675,6 +692,9 @@ func Export(project, dir string) error {
 
 // Close stops every factory, in order, and lets a removal under way finish.
 func (h *Hub) Close() {
+	if h.stopModels != nil {
+		h.stopModels()
+	}
 	h.offered.Close()
 	h.mu.Lock()
 	h.closing = true

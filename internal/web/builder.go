@@ -65,11 +65,11 @@ func (s *Server) builderConfirm(w http.ResponseWriter, r *http.Request) {
 	if !s.builderReady(w) {
 		return
 	}
-	var in struct{ Name, Folder string }
+	var in struct{ Name, Folder, Provider string }
 	if !read(w, r, &in) {
 		return
 	}
-	out, err := s.Builder.Confirm(r.PathValue("chat"), in.Name, in.Folder)
+	out, err := s.Builder.Confirm(r.PathValue("chat"), in.Name, in.Folder, in.Provider)
 	if err != nil {
 		fail(w, http.StatusConflict, err)
 		return
