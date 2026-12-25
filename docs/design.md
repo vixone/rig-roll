@@ -973,7 +973,8 @@ mission-vuhq.40.
    brief starts it from the member's prompt and the brief, nothing else. A
    message about one of its items goes back to that task's session;
    a direct message with no item goes to the session it is on. The Lead keeps
-   one session for the factory (`<factory>-lead`). What a member knows across
+   one session for the factory (`<factory>-lead`); only the size checks of a
+   busy Lead go to a second one (below, T-272). What a member knows across
    tasks comes from its notes (slice 2) and the project's own files,
    not from a transcript.
 2. **Handover at a token limit.** Each factory has a limit, default 175,000
@@ -1018,6 +1019,39 @@ mission-vuhq.40.
 
 Session cost is counted per session id, so the factory's spend stays right
 when a member moves between sessions or returns to an old one.
+
+**The Lead's second session (T-272).** The Lead takes its turns one at a time,
+so a new task, which needs its size and criteria first, stood behind a trial,
+a retro or a talk with the owner. A second, short-lived session of the Lead
+now takes those turns (`internal/factory/aside.go`).
+
+- **Which turns:** the size check (and the second try after a refused title),
+  and the brief turn of a team with no size check. All other turns stay in the
+  Lead's own session, so two sessions never act on the same task. A team with
+  a gate question before its first stage still waits for the Lead there.
+- **When:** only while the Lead's own session is busy, and once the turn has
+  waited a minute (a second try for the task just sized does not wait). Not
+  while the team is held or a rebuild waits. It takes one turn at a time; the
+  long turn is not touched.
+- **What it has:** the Lead's prompt, notes and log. It gets the turn's own
+  words only: news the Lead is told once (team changes, cards handed on, held
+  notes, turns cut by a restart) stays for the Lead's own session.
+- **What it may do:** read files, keep notes and add to the decisions log. It
+  gets no other tools, skills or web search, and the hub refuses it every
+  other call: it cannot answer a card, move a task or write to a member.
+- **Its session:** `<factory>-lead-2`. It starts empty, with no handover note,
+  when it was unused for five minutes, after a restart, or past the handover
+  limit. Its Pi stops when nothing waits.
+- **When it fails** or gives no answer, the Lead's own session takes the turn.
+  A restart asks its unfinished turn again; an answer for a task that was
+  stopped or moved meanwhile is dropped and logged.
+- **On the page** the Lead stays one member, also in Scaling. While the second
+  session works, a line in the Lead's chat says what each of the two is on,
+  and its words stand under "Lead · sizing". Its spend counts as the Lead's,
+  the task's and the day's. The Lead's Stop button stops its own session only.
+- **Cost (estimate):** a size check in a fresh session about $0.20 to $0.30,
+  against about $0.17 in the Lead's own session, since the fresh one reads the
+  prompt with no cache. Turns within five minutes of each other share it.
 
 ### 4.8 A clean Pi (decisions `.41` and `.42`)
 

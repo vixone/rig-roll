@@ -440,6 +440,7 @@ type Factory struct {
 	// each went missing, so a hold that flickers between two stages writes
 	// no line (scaling.go). Guarded by mu.
 	drain     bool
+	aside     *Member // the Lead's second session (aside.go)
 	holdShown map[string]ScaleHold
 	holdGone  map[string]time.Time
 	// tests are the members' test hubs (testtools.go).
@@ -607,10 +608,11 @@ func (f *Factory) startWork() {
 	f.mu.Lock()
 	f.recheckAfterRestart()
 	f.mu.Unlock()
-	f.engine.Add(5)
+	f.engine.Add(6)
 	go f.sendLoop()
 	go f.loop()
 	go f.leadLoop()
+	go f.asideLoop()
 	go f.scaleLoop()
 	go f.watchLoop()
 	f.wakeScale()

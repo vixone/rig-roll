@@ -3559,6 +3559,7 @@ function boardView(mem, lk) {
         h('button', { class: 'gbtn small', id: 'panel-open', type: 'button', title: 'Open ' + S.boardOpen + ' in Tasks', onclick: () => openItem(lead(), S.boardOpen) }, 'Open'),
         h('button', { class: 'ibtn', id: 'board-close', type: 'button', onclick: closeBoardChat, 'aria-label': 'Close the chat', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
       panelWho(mem, lk, now),
+      alsoLine(mem, '16px'),
       h('div', { style: 'flex: 1; min-height: 0; display: flex' }, chatPane(mem, lk, false, true))) : null,
     S.boardAsk ? boardAskBox() : null);
 }
@@ -3891,7 +3892,7 @@ function filesBox(dec, it) {
 function feedRows(list, mem, lk) {
   const out = []; let who = '';
   const by = (e) => {
-    const c = e.copy && (mem.copies || []).find((x) => x.name === e.copy), name = c ? c.displayName : e.copy ? e.copy.charAt(0).toUpperCase() + e.copy.slice(1) : mem.displayName;
+    const c = e.copy && (mem.copies || []).find((x) => x.name === e.copy), name = c ? c.displayName : mem.lead && e.copy === mem.name + '-2' ? mem.displayName + ' · sizing' : e.copy ? e.copy.charAt(0).toUpperCase() + e.copy.slice(1) : mem.displayName;
     if (who === name) return null;
     who = name;
     return h('div', { class: 'by' }, h('b', { style: 'color: ' + lk.color }, name));
@@ -3989,8 +3990,15 @@ function roleStatus(m) {
   if (m.hold && m.hold.kind === 'failing') return 'cannot start';
   if (isOff(m)) return offText(m);
   if (n === 0 && !m.lead) return 'starts when needed';
-  if (n < 2 || m.status === 'ended') return m.statusText;
+  if (n < 2 || m.status === 'ended') return m.statusText + (m.also && m.also !== m.statusText ? '. Second session: ' + m.also : '');
   return m.working ? m.working + ' working' : 'Idle';
+}
+// alsoLine stands under the Lead's row while its second session sizes a task:
+// what each of the two is on.
+function alsoLine(mem, pad) {
+  if (!mem.also) return null;
+  const own = mem.status === 'working' && mem.statusText !== mem.also ? mem.statusText + '. ' : '';
+  return h('div', { class: 'also', role: 'status', style: 'padding: 6px ' + pad + '; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 1.4; color: var(--ok); overflow-wrap: anywhere' }, own + 'Second session: ' + mem.also);
 }
 // isOff says a role is fixed at 0 copies by hand: nothing will start.
 function isOff(m) { return !m.lead && !!m.pin && m.pin.n === 0; }
@@ -4271,8 +4279,9 @@ async function memberAction(name, what, busyText) {
 // here, and the feed shows only the copy on the task.
 function chatPane(mem, lk, full, board) {
   const pad = full ? 'max(16px, calc(50% - 360px))' : '16px';
-  const working = mem.status === 'working';
   const cp = board ? panelCopy(mem, S.boardOpen) : chatCopy(mem);
+  // While only the second session works, there is no run of the Lead's to steer or stop.
+  const working = mem.status === 'working' && !(mem.also && cp && cp.status !== 'working');
   const liveName = cp ? cp.displayName : mem.displayName, live = cp ? cp.status === 'working' : working;
   // A seat's only copy shows the whole feed, what earlier copies did too.
   const sel = cp && (board || mem.copies.length > 1) ? cp.name : '';
@@ -4281,6 +4290,7 @@ function chatPane(mem, lk, full, board) {
   const tail = f.length > 400 ? f.slice(-400) : f;
   return h('section', { class: 'pane', 'aria-label': 'Chat with ' + mem.displayName, style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0' },
     board ? null : panelWho(mem, lk, Date.now(), { pad: '16px', full }),
+    board ? null : alsoLine(mem, pad),
     mem.runsOn ? h('div', { class: 'runs-on', role: 'status', style: 'padding: 8px ' + pad + '; border-bottom: 1px solid var(--line); background: var(--you-tint); font-size: 12px; color: var(--you)' }, mem.runsOn) : null,
     board ? null : copyChips(mem, '24px'),
     h('div', { id: 'feed', style: 'flex: 1; overflow: auto; padding: 22px ' + pad + '; display: flex; flex-direction: column; gap: ' + (full ? 18 : 14) + 'px; min-height: 160px' },
@@ -5897,6 +5907,7 @@ function anSeatName(seat) { const m = members().find((x) => x.name === seat); re
 function anConvName(x) {
   if (x.task) return x.task + (x.n ? ' · part ' + (x.n + 1) : '');
   const m = members().find((y) => y.name === an().seat);
+  if (m && m.lead && x.id.indexOf('-' + m.name + '-2') >= 0) return 'Sizing' + (x.n > 1 ? ' · part ' + x.n : '');
   if (m && m.lead) return x.n ? 'Chat ' + x.n : 'First chat';
   return 'No task' + (x.n ? ' · part ' + (x.n + 1) : '');
 }
