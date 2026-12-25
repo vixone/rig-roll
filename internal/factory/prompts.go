@@ -18,7 +18,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	var b strings.Builder
 	if m.Name == f.def.Foreman && !f.def.Report {
 		b.WriteString(leadBlock)
-		b.WriteString(f.splitBlock())
+		b.WriteString(f.splitBlock(m.aside))
 	}
 	b.WriteString(strings.TrimSpace(w.Prompt))
 	b.WriteString("\n\n## How this team works\n\n")

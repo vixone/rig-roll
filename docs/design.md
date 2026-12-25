@@ -1103,6 +1103,9 @@ now takes those turns (`internal/factory/aside.go`).
 - **What it may do:** read files, keep notes and add to the decisions log. It
   gets no other tools, skills or web search, and the hub refuses it every
   other call: it cannot answer a card, move a task or write to a member.
+- **No splitting:** it cannot file tasks, so its prompt leaves out how to split
+  work (4.5) and says its criteria cover all that the task asks for. A task
+  sized there is not split at that point.
 - **Its session:** `<factory>-lead-2`. It starts empty, with no handover note,
   when it was unused for five minutes, after a restart, or past the handover
   limit. Its Pi stops when nothing waits.

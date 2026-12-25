@@ -26,9 +26,21 @@ const splitRules = `- Use needs only when a part cannot be built or tested witho
 
 `
 
+// The Lead's second session cannot file tasks. It is told so, also against a
+// worker.md that says to split.
+const splitNotHere = `## No splitting in this session
+
+This is your second session: you cannot file or split tasks here, whatever else your instructions say. The criteria you write cover all that the task asks for, since nothing would file a part you left out.
+
+`
+
 // splitBlock is that text for the Lead of a team that can run several tasks
-// at once, and "" for any other. The caller holds f.mu.
-func (f *Factory) splitBlock() string {
+// at once, and "" for any other; the second session gets splitNotHere instead.
+// The caller holds f.mu.
+func (f *Factory) splitBlock(aside bool) string {
+	if aside {
+		return splitNotHere
+	}
 	if len(f.roles) < 2 || f.slots() < 2 {
 		return ""
 	}

@@ -119,3 +119,23 @@ func TestALeadThatRunsOneTaskAtATimeIsNotToldToSplit(t *testing.T) {
 		}
 	}
 }
+
+// The second session cannot file tasks: told to split, it would narrow a
+// task's criteria to one part and nothing would file the others.
+func TestTheSecondSessionIsNotToldToSplit(t *testing.T) {
+	pitest.Use(t)
+	for _, team := range []string{"starter", "workers", "swarm", "solo"} {
+		f := open(t, fromTemplate(t, "../../templates/"+team))
+		f.mu.Lock()
+		p := f.composePrompt(f.aside, f.work)
+		f.mu.Unlock()
+		if strings.Contains(p, splitTitle) {
+			t.Errorf("%s: the second session is told to split:\n%s", team, p)
+		}
+		for _, want := range []string{"cannot file or split tasks", "cover all that the task asks for"} {
+			if !strings.Contains(p, want) {
+				t.Errorf("%s: the second session is not told %q", team, want)
+			}
+		}
+	}
+}
