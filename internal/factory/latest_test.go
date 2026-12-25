@@ -301,6 +301,9 @@ func TestARefusedSayGoesOn(t *testing.T) {
 	waitFor(t, "the second try", func() bool {
 		return !m.Busy() && liveModel(m) == "anthropic/claude-sonnet-5-5" && strings.Contains(feed(f), "Done: "+strings.Split(refusedGoOn, "\n")[0][:30])
 	})
+	if strings.Contains(feed(f), "handover note") {
+		t.Fatalf("the second try is told as if a handover note held it:\n%s", feed(f))
+	}
 }
 
 func TestWhatIsARefusal(t *testing.T) {

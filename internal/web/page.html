@@ -3191,10 +3191,11 @@ function seatPreview(req, of) {
       h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Models'),
       r.makers.length > 1 ? h('div', { role: 'group', 'aria-label': 'Provider', style: 'display: flex; flex-wrap: wrap; gap: 6px' },
         r.makers.map((m) => h('button', { class: 'hv', type: 'button', id: 'nf-on-' + m.key, 'aria-pressed': String(on === m.key), onclick: () => { nf.provider = m.key; render(); }, style: 'height: 36px; padding: 0 12px; border-radius: 8px; font-size: 13px; border: 1px solid ' + (on === m.key ? '#7DB7FF' : '#334056') + '; background: ' + (on === m.key ? 'rgba(125,183,255,.08)' : '#0B0F17') }, m.name))) : null),
-    r.seats.map((s) => h('div', { class: 'nf-seat', style: 'display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; font-size: 13px' },
-      h('span', { style: 'flex: 0 0 110px; font-weight: 500' }, titleCase(s.name)),
-      h('span', { style: 'color: #C3CCDA; overflow-wrap: anywhere' }, s.words),
-      s.model && s.model !== s.words ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, s.model) : null)));
+    r.seats.map((s) => h('div', { class: 'nf-seat', style: 'display: flex; align-items: baseline; gap: 10px; font-size: 13px' },
+      h('span', { style: 'flex: 0 0 clamp(80px, 24%, 110px); min-width: 0; font-weight: 500; overflow-wrap: anywhere' }, titleCase(s.name)),
+      h('div', { style: 'flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere' },
+        h('span', { style: 'color: #C3CCDA' }, s.words),
+        s.model && s.model !== s.words ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, s.model) : null))));
 }
 
 // folderLine is the New factory window's one place for the project folder,
@@ -3602,9 +3603,9 @@ function modelPicker(o) {
   // A pick empties the search box itself too: the box keeps its own value
   // across a redraw, so clearing S.modelQ alone left the typed text there.
   const pick = (r) => { S.modelQ = ''; S.modelSel = 0; S.modelArrow = false; const box = document.getElementById(qid); if (box) box.value = ''; o.onPick(r.id, r.mo); };
-  const row = (r, isCur, isSel) => h('button', { class: 'hv', 'data-mrow': isSel ? 'sel' : null, onclick: () => pick(r), 'aria-pressed': String(isCur), style: 'display: flex; align-items: center; gap: 12px; flex: 0 0 auto; text-align: left; min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid ' + (isCur ? o.color : isSel ? '#9AA6BA' : '#334056') + '; background: ' + (isCur ? o.tint : isSel ? '#161D2B' : '#0B0F17') },
+  const row = (r, isCur, isSel) => h('button', { class: 'hv', 'data-mrow': isSel ? 'sel' : null, onclick: () => pick(r), 'aria-pressed': String(isCur), style: 'display: flex; align-items: center; gap: 12px; flex: 0 0 auto; text-align: left; min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid ' + (isCur ? o.color : isSel ? '#9AA6BA' : '#334056') + '; background: ' + (isCur ? o.tint : isSel ? '#161D2B' : '#0B0F17') + (r.mo.now ? '; flex-wrap: wrap; row-gap: 2px' : '') },
     h('span', { style: 'width: 14px; height: 14px; flex: 0 0 auto; border-radius: 50%; box-sizing: border-box; border: 4px solid ' + (isCur ? o.color : '#334056') + '; background: #0B0F17' }),
-    h('span', { class: r.mo.now ? null : 'mono', style: 'font-size: 13px; overflow-wrap: anywhere; color: #C3CCDA' }, r.mo.now ? markMatch(r.mo.name, r.nameIdx) : markMatch(r.id, r.idIdx)),
+    h('span', { class: r.mo.now ? null : 'mono', style: 'font-size: 13px; overflow-wrap: anywhere; color: #C3CCDA' + (r.mo.now ? '; flex: 1 1 150px' : '') }, r.mo.now ? markMatch(r.mo.name, r.nameIdx) : markMatch(r.id, r.idIdx)),
     h('span', { style: 'margin-left: auto; font-size: 12px; color: #9AA6BA; text-align: right' },
       isCur ? h('span', { style: 'color: #E6EBF4; font-weight: 600' }, r.miss ? 'Current, not in this search · ' : 'Current · ') : null,
       r.mo.now ? r.mo.now : modelDetails(markMatch(r.mo.name || '', r.nameIdx), r.mo)));

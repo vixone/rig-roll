@@ -456,7 +456,7 @@ func (f *Factory) modelRefused(m *Member, said string) {
 	back, ok := newest(list, line, f.refusedLocked)
 	mk := makerOfLine(line)
 	name := m.shownNameLocked()
-	text := mk.name + " refused " + seatWords(bad) + " and Pi offers no other version, so " + name + " has no model to move to."
+	text := mk.name + " refused " + seatWords(bad) + " and Pi offers no other version to try, so " + name + " cannot work on " + lineOf(line).name + ". Pick another model in Settings > Members."
 	if ok {
 		m.pinLocked(back)
 		if ms.Model != nil && *ms.Model == bad {
@@ -495,7 +495,11 @@ func (m *Member) goOnAfterRefusal(replyTo string) {
 		return
 	}
 	go func() {
-		if err := m.sayWith(refusedGoOn, replyTo, nil); err != nil {
+		// Not sayWith: the message before this one may still be on its way,
+		// and waiting for it is not the handover note sayWith would name.
+		m.idleMu.Lock()
+		defer m.idleMu.Unlock()
+		if err := m.sayLocked(refusedGoOn, replyTo, nil); err != nil {
 			m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given again: " + err.Error()})
 		}
 	}()
