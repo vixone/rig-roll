@@ -26,7 +26,7 @@ func (f *Factory) implementStage() *ofs.Stage {
 // sizeAsked says whether the Lead is asked for a size when a conversation
 // starts. The caller holds f.mu.
 func (f *Factory) sizeAsked() bool {
-	return !f.st.Config.NoRoute && len(f.def.Blueprint.Root.Stages) > 1 && f.implementStage() != nil
+	return !f.def.Report && !f.st.Config.NoRoute && len(f.def.Blueprint.Root.Stages) > 1 && f.implementStage() != nil
 }
 
 func (f *Factory) sizePrompt(it *Item) string {
@@ -102,7 +102,11 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 		for _, p := range files {
 			b.WriteString("- " + p + "\n")
 		}
-		b.WriteString("\nRead the first one, the plan, in full before you start, and any other you need. The one above is the last of them.")
+		if f.def.Report {
+			b.WriteString("\nRead any of them you need. The one above is the last of them.")
+		} else {
+			b.WriteString("\nRead the first one, the plan, in full before you start, and any other you need. The one above is the last of them.")
+		}
 		if f.opt.TeamTools && it.Run.From != "" && it.Run.From != who {
 			fmt.Fprintf(&b, " If something in it is unclear, ask %s (worker %s) with message_member instead of guessing.", f.memberName(it.Run.From), it.Run.From)
 		}

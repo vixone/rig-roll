@@ -815,7 +815,7 @@ func (f *Factory) Scale() ScaleView {
 	v := ScaleView{Summary: f.teamLine(0), TeamCap: c.teamCap(), IdleMinutes: c.idleWait().Minutes(), SlowAtPercent: c.slowAt(),
 		Roles: []ScaleRoleView{}, Holds: []ScaleHold{}, Entries: []ScaleEntry{}, Pins: map[string]*Pin{}, Notes: []string{}}
 	if !f.git {
-		v.Notes = append(v.Notes, noGitNote)
+		v.Notes = append(v.Notes, f.oneByOneNote())
 	}
 	if _, line := f.leadQueueInfo(); line != "" {
 		v.Notes = append(v.Notes, "The Lead always runs as one, so more copies do not help with this: "+line+".")

@@ -98,8 +98,11 @@ func togetherWords(it *Item) string {
 // ahead: that ahead clashed (clashhold.go), its shared check when ahead is
 // in it, or else the wait for ahead's merge.
 func (f *Factory) mergeWaitWords(it *Item, ahead string) string {
-	if f.clashAhead(it) == ahead {
-		return ahead + clashWait
+	if id, files, trial := f.clashOf(it); id == ahead {
+		if trial {
+			return ahead + clashWait + ", and merging both would clash in " + fileList(files) + "."
+		}
+		return ahead + clashWait + " and both change " + fileList(files) + "."
 	}
 	if it.Run != nil && len(it.Run.Together) > 1 && inList(it.Run.Together, ahead) {
 		return togetherWords(it)

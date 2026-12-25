@@ -79,7 +79,11 @@ func (f *Factory) needsOf(it *Item) []Need {
 type Held struct {
 	ID    string `json:"id"`
 	Place string `json:"place"`           // as in Need
-	Clash bool   `json:"clash,omitempty"` // it clashed, and both change the same files
+	Clash bool   `json:"clash,omitempty"` // it clashed, and the two would clash
+	// Files are the files of that clash, as fileList names them; Shared says
+	// no trial merge could be made and they are those both change.
+	Files  string `json:"files,omitempty"`
+	Shared bool   `json:"shared,omitempty"`
 }
 
 // heldOf is the task a task waits for at its merge, or nil: only while its
@@ -96,7 +100,12 @@ func (f *Factory) heldOf(it *Item) *Held {
 	if !waitsForMerge(words) {
 		return nil
 	}
-	return &Held{ID: ahead, Place: f.needPlace(ahead, f.boardName), Clash: strings.HasSuffix(words, clashWait)}
+	held := &Held{ID: ahead, Place: f.needPlace(ahead, f.boardName)}
+	if strings.Contains(words, clashWait) {
+		_, files, trial := f.clashOf(it)
+		held.Clash, held.Files, held.Shared = true, fileList(files), !trial
+	}
+	return held
 }
 
 // needPlace is where a needed task is, with lane names as name gives them.
