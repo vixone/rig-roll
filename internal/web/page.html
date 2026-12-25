@@ -4283,13 +4283,13 @@ function modelPicker(o) {
       searching && !rows.length ? h('span', { style: 'padding: 8px 4px; font-size: 13px; color: #9AA6BA' }, 'No model matches ', h('span', { class: 'mono' }, q.trim())) : null));
 }
 const PROMPT_SECS = [
-  ['role', 'Role', 2, 'One or two sentences: who this member is and what it is responsible for.'],
-  ['does', 'What it does', 4, '- Break the request into small tasks\n- Hand each task to the member best placed to do it\n- Report back when something is done or blocked'],
-  ['never', 'What it must not do', 3, '- Never start a build without a Yes from the person\n- Never change files outside the project folder'],
-  ['report', 'How it reports', 3, 'Say what changed, what is left and what you need from the person. Keep a report under ten lines.'],
-  ['done', 'When the work counts as done', 2, 'The tests pass, the reviewer has approved, and the person has been told.'],
+  ['role', 'Role', 2, 'You are the tester: you check that each change does what was asked.'],
+  ['does', 'What it does', 4, '- Read the code a change touches, and what calls it\n- Run it and try the awkward cases\n- Where the request, the plan and the code disagree and nothing settles it, ask'],
+  ['never', 'What it must not do', 3, '- Never delete or loosen a test to make it pass\n- Never change files outside the project folder'],
+  ['report', 'How it reports', 3, 'What you ran and saw, then what is wrong, worst first. Under ten lines.'],
+  ['done', 'When the work counts as done', 2, 'Every detail of the request was seen to work, or is named as not working.'],
   ['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.'],
-  ['rules', 'Rules', 3, '- Never push to main\n- Ask me before you add a dependency']
+  ['rules', 'Rules', 3, '- Use plain words in everything a person reads\n- Ask me before you add a dependency']
 ];
 const PROMPT_LEAVE = 'This prompt has changes that are not saved. Press Save prompt to keep them, or do the same again (Escape, Close, another page) to leave without saving.';
 function setPrompt(mem) {
