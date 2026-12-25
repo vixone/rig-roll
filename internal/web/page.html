@@ -5022,13 +5022,13 @@ function modelPicker(o) {
       searching && !rows.length ? h('span', { style: 'padding: 8px 4px; font-size: 13px; color: var(--mute)' }, 'No model matches ', h('span', { class: 'mono' }, q.trim())) : null));
 }
 const PROMPT_SECS = [
-  ['role', 'Role', 2, 'One or two sentences: who this member is and what it is responsible for.'],
-  ['does', 'What it does', 4, '- Break the request into small tasks\n- Hand each task to the member best placed to do it\n- Report back when something is done or blocked'],
-  ['never', 'What it must not do', 3, '- Never start a build without a Yes from the person\n- Never change files outside the project folder'],
-  ['report', 'How it reports', 3, 'Say what changed, what is left and what you need from the person. Keep a report under ten lines.'],
-  ['done', 'When the work counts as done', 2, 'The tests pass, the reviewer has approved, and the person has been told.'],
-  ['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.'],
-  ['rules', 'Rules', 3, '- Never push to main\n- Ask me before you add a dependency']
+  ['role', 'Role', 2, 'You are the tester: you check every change.'],
+  ['does', 'What it does', 5, '- Read what a change touches\n- Try the awkward cases\n- If request and code disagree, ask'],
+  ['never', 'What it must not do', 4, '- Never loosen a test to pass it\n- Stay in the project folder'],
+  ['report', 'How it reports', 3, 'What you ran, then what is wrong, worst first. Under ten lines.'],
+  ['done', 'When the work counts as done', 2, 'Each detail asked was seen to work.'],
+  ['facts', 'Project facts', 4, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.'],
+  ['rules', 'Rules', 3, '- Write in plain words\n- Ask me before you add a dependency']
 ];
 const PROMPT_LEAVE = 'This prompt has changes that are not saved. Press Save prompt to keep them, or do the same again (Escape, Close, another page) to leave without saving.';
 function setPrompt(mem) {
@@ -5057,7 +5057,7 @@ function promptSave(mem) {
   const sec = S.prompt.sections;
   return h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
       S.promptLeave && S.prompt.dirty ? h('span', { id: 'prompt-leave', role: 'alert', style: 'flex: 1 1 100%; font-size: 13px; color: var(--you)' }, PROMPT_LEAVE) : null,
-      h('span', { style: 'font-size: 12px; color: var(--mute); flex: 1' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
+      h('span', { style: 'font-size: 12px; color: var(--mute); flex: 1 1 200px; overflow-wrap: anywhere' }, 'Saved as one file, ', h('span', { class: 'mono' }, S.prompt.path), ', with a heading per section. Empty sections are left out.'),
       h('button', { class: 'pri', disabled: !S.prompt.dirty, onclick: async () => { const p = S.prompt, sent = promptChanged(p); if (!await patchMember(mem.name, { sections: sent }, 'Prompt saved. It applies from the next message.')) return; Object.assign(p.was, sent); p.dirty = Object.keys(promptChanged(p)).length > 0; S.promptLeave = false; render(); }, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: var(--ink); color: var(--bg); font-weight: 600' }, 'Save prompt'));
 }
 // offeredRow is a package of others that an extra needs (offered.go), as a

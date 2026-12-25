@@ -80,6 +80,9 @@ func (f *Factory) builtinFolder(name string) string {
 // start does it, so a new rig-roll brings the new text.
 func (f *Factory) writeBuiltinSkills() error {
 	text, _ := skills.Builtin(taskWriting)
+	if err := store.WriteFile(filepath.Join(f.builtinFolder(taskWriting), "role-prompts.md"), skills.RolePrompts()); err != nil {
+		return err
+	}
 	return store.WriteFile(filepath.Join(f.builtinFolder(taskWriting), "SKILL.md"), text)
 }
 

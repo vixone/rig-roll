@@ -94,7 +94,7 @@ func TestASnapshotLeavesOutAFolderThatIsItsOwnRepository(t *testing.T) {
 	run(t, dir, "init", "-q", "bare")
 	write(t, filepath.Join(dir, "bare", "f"), "f\n")
 	run(t, dir, "init", "-q", "made [1]")
-	run(t, filepath.Join(dir, "made [1]"), "commit", "-q", "--allow-empty", "-m", "x")
+	run(t, filepath.Join(dir, "made [1]"), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
 
 	s, err := Snapshot(dir)
 	if err != nil {
