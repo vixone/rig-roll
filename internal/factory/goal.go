@@ -351,7 +351,7 @@ func planCard(it *Item) *Decision {
 
 func planQuestion(it *Item) string {
 	g := it.Goal
-	return fmt.Sprintf("Start the %s of %s with up to %d workers and a %s spending cap?", pieceCount(len(g.Pieces)), it.ID, g.Workers, dollars(g.Cap))
+	return fmt.Sprintf("Start the %s of %s with up to %d worker%s and a %s spending cap?", pieceCount(len(g.Pieces)), it.ID, g.Workers, plural(g.Workers), dollars(g.Cap))
 }
 
 func pieceCount(n int) string { return fmt.Sprintf("%d piece%s", n, plural(n)) }

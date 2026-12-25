@@ -336,6 +336,10 @@ func TestPiecesGoToWorkersUpToTheCardsNumberWithNoLeadTurn(t *testing.T) {
 	if goal.Goal.Workers != 2 || goal.Goal.Cap != 100 || goal.Lane != LaneBlocked || len(goal.Needs) != 5 {
 		t.Fatalf("goal %+v lane %s needs %v", goal.Goal, goal.Lane, goal.Needs)
 	}
+	// The page offers Stop for a task that is running or in line.
+	if c, _ := f.Item("T-1"); c.Active != "queued" {
+		t.Errorf("a goal that waits for its pieces is %q, so it has no Stop", c.Active)
+	}
 	p := pieceTasks(t, f, "T-1")
 	if p[4].Lane != LaneBlocked || p[0].PartOf != "T-1" || len(p[4].Needs) != 1 || p[4].Needs[0] != p[0].ID {
 		t.Fatalf("p5 %s needs %v", p[4].Lane, p[4].Needs)

@@ -33,7 +33,8 @@ func where(r *Run) string {
 	return "the start"
 }
 
-// activeOf says whether a task is running or waits in line. The caller
+// activeOf says whether a task is running or waits in line, which is when
+// it can be stopped from the page. The caller
 // holds f.mu.
 func (f *Factory) activeOf(it *Item) string {
 	if it.Kind != "conversation" {
@@ -42,7 +43,7 @@ func (f *Factory) activeOf(it *Item) string {
 	if f.isActive(it.ID) {
 		return "running"
 	}
-	if f.inLine(it) {
+	if f.inLine(it) || released(it) && it.Lane == LaneBlocked { // a goal at work through its pieces
 		return "queued"
 	}
 	return ""
