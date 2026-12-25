@@ -131,3 +131,17 @@ func TestTheChecklistStylesMergedNumbersAndTheFoundCard(t *testing.T) {
 		}
 	}
 }
+
+// A clash wait names the files that would clash, or, where no trial merge
+// could be made, those both tasks change.
+func TestAHeldCardNamesTheClashingFiles(t *testing.T) {
+	js := waitsJS(t) + `
+console.log(list(card({ held: { id: 'T-5', place: 'Building', clash: true, files: 'a.txt, b.txt' } })));
+console.log(list(card({ held: { id: 'T-5', place: 'Building', clash: true, files: 'a.txt', shared: true } })));
+`
+	want := "Waits for T-5, which would clash in a.txt, b.txt | T-5 in Building\n" +
+		"Waits for T-5, as both change a.txt | T-5 in Building"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
