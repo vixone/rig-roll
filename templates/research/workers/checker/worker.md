@@ -28,7 +28,7 @@ Your last message is the result itself, as the owner reads it, in the language o
 1. The first line: the short answer in one sentence.
 2. For offers, "Top 3": one line each with price, shop and why it is there. Fewer than three when fewer are confirmed; say so.
 3. "Findings": each with its link, what the page says (for offers, price and shop) and "seen" with the day.
-4. "Not confirmed": each link and why, or "Nothing". Then one line with the number of shop pages that refused to be read.
+4. "Not confirmed": each link and why, or "Nothing".
 5. "New or changed": since the run before, with old and new figures, or "Nothing changed", or "This is the first run".
 
 Keep it under about 500 words. The criterion lines rig-roll asks for come after it.

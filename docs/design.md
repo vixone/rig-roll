@@ -1455,7 +1455,7 @@ under an open task.
 | `POST /api/f/{id}/stop` | `{member}` |
 | `POST /api/f/{id}/decisions/{d}` | `{answer: "yes"|"no"|"other", text}` |
 | `POST /api/f/{id}/items/{item}/state` | `{state: "done"|"open"}` |
-| `GET /api/chat` | The phone (8.11): whether a token is saved, the bot's name, the paired phone, the one-time code or why it is spent, the chosen team, what is wrong. Never the token |
+| `GET /api/chat` | The phone (8.11): whether a token is saved, the bot's name, the paired phone, the one-time code or why it is spent, the only or pinned team, what is wrong. Never the token |
 | `PUT /api/chat/token`, `DELETE /api/chat/token` | `{token}`: check it with the service and keep it (it unpairs); or forget the bot |
 | `POST /api/chat/code`, `DELETE /api/chat/pair` | A new one-time code; unpair the phone |
 | `PUT /api/chat/awake` | `{on}`: whether this computer stays awake for the paired phone |
@@ -1957,7 +1957,16 @@ on the mission.
   (of the same schedule, or of no schedule). The Checker's hand-over without
   its mark lines is written to `results/<day>[-SC-n]-T-n.md` in the project
   folder and shown on the task; a run that ended before the check says "Not
-  checked". The members that read web pages get no edit, write or shell (the
+  checked". The result's block takes the place of the block of the hand-over
+  it was made from, so it shows once, as text and not as a grey note; the
+  Searcher's hand-over stays. It ends with "Pages that refused to be read:
+  N.", which rig-roll counts and the members do not: each page whose
+  `fetch_content` answered 401, 403, 429, 451 or 503, or a Cloudflare
+  challenge, once per address over both members (not a gone or slow page, and
+  not what a search tool could not read). For such a team How work runs has
+  no check, small route, sending of merged work, retro count or Yes on merge
+  cards, and New task says that it searches, checks and ends in a result.
+  The members that read web pages get no edit, write or shell (the
   guard refuses them too), and pi-web-access keeps its downloads in the
   team's folder.
 - A research team is made only when web search is installed: New factory says
@@ -2737,8 +2746,30 @@ know neither.
   messages of at most 4096 UTF-16 units. Nothing else of the turn does. The
   phone is also told when the Lead is busy, was stopped or gave no answer,
   and when a message is not text.
-- **Teams.** `/team` lists them and marks the chosen one, `/team 2` picks
-  another. With several, an answer starts with its team's name.
+- **Which team (T-247).** With one team everything goes to it. With several,
+  rig-roll itself, without a model, takes the first of these that fits, for a
+  message and for `/task`:
+  1. the team whose message is replied to (an answer, a confirmation, a report
+     or result, a card's error, a full `/status`; the last 500 sent are kept);
+  2. the team whose name the message starts with, before a colon or a comma,
+     in any case, the longest name first; the Lead gets the words after it;
+  3. the team pinned with `/team 2` or `/team` and a name; `/unpin` lets it go;
+  4. the team the last message went to or came from, within 30 minutes (a
+     guess): a message that arrived, a Lead's answer or a typed reply to a
+     card, not a button, a report or a card;
+  5. else the bot asks "Which team?", quoting the message, with one button for
+     each team. A tap sends the waiting message and rewrites the question to
+     say what became of it (a new message if Telegram refuses the change).
+  A reply to a card answers only the card. A reply to a removed team's message,
+  and a removed pinned team, are said and asked about. Every message waits with
+  its own question, 20 at most, and no turn of any member starts before the tap.
+  A tap moves it from the waiting ones to the one being handed over in one save,
+  so it is sent once; a team removed, held or closed by then is answered "Not
+  sent" with why. Teams with the same name are asked between, shown with their
+  IDs. With several teams each message is confirmed with the team's name, and
+  every answer starts with it. A team is saved as its computer, its ID and when
+  it was made. A team chosen before counts as talked with, not pinned. `/team`
+  lists the teams and marks the pinned one and the one talked with.
 - **Long polling.** rig-roll calls `getUpdates`, so no address is opened on
   the computer.
 - **Once in.** A message read is saved in `chat.json` with the place read up
@@ -2764,14 +2795,15 @@ costs a turn of a member or waits for a busy Lead. The bot's menu lists them
 again until it works).
 
 - `/status`: one line per team on this rig-roll (name, tasks running, cards
-  that wait on the owner), then the chosen team in full: what runs, in which
+  that wait on the owner), then in full the team the rules above find, if any
+  (it never asks, and does not count as talking): what runs, in which
   stage and who, what waits in line, those cards, and today's spend and limit.
   A list shows at most 10. A connected server's teams are not in it.
-- `/task` and a text: a new task for the chosen team, in line like one from
+- `/task` and a text: a new task for the team found as above, in line like one from
   the page, answered with its number. The task keeps the message's ref, so
-  the same message read twice makes one task. An empty text, no chosen team
-  and a held team are said in plain words.
-- `/team` and `/help` as above; any other command (`/word`) answers with the
+  the same message read twice makes one task. An empty text and a held team
+  are said in plain words.
+- `/team`, `/unpin` and `/help` as above; any other command (`/word`) answers with the
   list and reaches no Lead. A reply to a card still answers the card.
 - **Reports.** When a task ends (done, stopped or failed) its short report
   goes to the phone once, with the team and the task. A choice in the Phone

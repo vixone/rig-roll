@@ -20,16 +20,18 @@ type Command struct{ Name, About string }
 var commands = []Command{
 	{"status", "How your teams stand"},
 	{"task", "Add a task: /task and what to do"},
-	{"team", "Your teams, and switch between them"},
+	{"team", "Your teams, and pin one"},
+	{"unpin", "Let the pinned team go"},
 	{"help", "The commands"},
 }
 
 const commandList = `/status shows how your teams stand.
-/task and what to do adds a task for the team you are talking to.
-/team shows your teams; /team 2 switches to the second.
+/task and what to do adds a task.
+/team shows your teams; /team 2 or /team and a name pins one.
+/unpin lets the pinned team go.
 /help shows this list.
 
-Anything else you write goes to the Lead of your team, and its answer comes back.`
+Anything else you write goes to the Lead of a team, and its answer comes back. With several teams, a message and a /task go to the first of these that fits: the team whose message you reply to, the team whose name it starts with ("shop: fix the login"), the pinned team, the team you have just been talking with. Without one, rig-roll asks which team.`
 
 // commandWord is a command, with or without the bot's name after it. A path
 // such as /tmp/x is not one.
@@ -96,50 +98,71 @@ func (b *Bridge) SetReports(which string) error {
 	return nil
 }
 
-// deliver does what a message from the phone asks and gives what to answer,
-// "" for nothing: the Lead answers later.
-func (b *Bridge) deliver(p *message) string {
-	switch p.Kind {
-	case "status":
-		return b.standing(p.Team)
-	case "task":
-		id, err := b.opt.Teams.AddTask(p.Team, p.Text, p.Ref)
+// deliver does what a message from the phone asks. It gives what to answer,
+// "" for nothing (the Lead answers later), and whether the team took it.
+func (b *Bridge) deliver(p *message) (string, bool) {
+	teams := b.opt.Teams.ChatTeams()
+	if p.Kind == "status" {
+		return b.standing(teams, p.teamKey), false
+	}
+	t, ok := find(teams, p.teamKey)
+	if !ok {
+		return "Not sent: that team was removed.", false
+	}
+	// With several teams, every message is told which one got it.
+	name, several, to := label(teams, t), len(teams) > 1 || p.Question != 0, ""
+	if several {
+		to = " to " + name
+	}
+	if p.Kind == "task" {
+		id, err := b.opt.Teams.AddTask(t.ID, p.Text, p.Ref)
 		if err != nil {
-			return "The task was not added. " + err.Error()
+			return "The task was not added" + to + ". " + err.Error(), false
 		}
-		t, _ := chosen(b.opt.Teams.ChatTeams(), p.Team)
-		return id + " is in line for " + t.Name + "."
+		return id + " is in line for " + name + ".", true
 	}
-	waits, err := b.opt.Teams.SayOutside(p.Team, p.Text, p.Ref)
+	waits, err := b.opt.Teams.SayOutside(t.ID, p.Text, p.Ref)
 	switch {
+	case err != nil && several:
+		return "Not sent" + to + ". " + err.Error(), false
 	case err != nil:
-		return "The team could not take your message, so send it again later. " + err.Error()
-	case waits:
-		return "The Lead is busy. Your message is next in line."
+		return "The team could not take your message, so send it again later. " + err.Error(), false
 	}
-	return ""
+	said := ""
+	if several {
+		said = "Sent" + to + "."
+	}
+	if waits {
+		said = strings.TrimSpace(said + " The Lead is busy. Your message is next in line.")
+	}
+	return said, true
 }
 
-// standing is the answer to /status: a line per team, then the chosen one.
-func (b *Bridge) standing(chosenID string) string {
-	teams := b.opt.Teams.ChatTeams()
+// standing is the answer to /status: a line per team, then in full the one
+// the message was for, if any.
+func (b *Bridge) standing(teams []Team, chosen teamKey) string {
 	if len(teams) == 0 {
-		return teamList(teams, "")
+		return teamList(teams, teamKey{}, teamKey{})
 	}
 	var lines []string
-	full := ""
+	full := "Reply to a team's message, or pin one with /team, to see it in full."
 	for _, t := range teams {
+		name := label(teams, t)
+		_, this := find([]Team{t}, chosen)
 		s, ok := b.opt.Teams.Standing(t.ID)
 		if !ok {
-			lines = append(lines, t.Name+": cannot be opened. See rig-roll on your computer.")
+			lines = append(lines, name+": cannot be opened. See rig-roll on your computer.")
+			if this {
+				full = ""
+			}
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("%s: %s running, %s on you", t.Name,
+		lines = append(lines, fmt.Sprintf("%s: %s running, %s on you", name,
 			count(len(s.Running), "task", "tasks"), count(len(s.Cards), "card waits", "cards wait")))
-		if t.ID != chosenID {
+		if !this {
 			continue
 		}
-		full = t.Name
+		full = name
 		if s.Held {
 			full += " (held: nothing new starts)"
 		}
@@ -148,9 +171,6 @@ func (b *Bridge) standing(chosenID string) string {
 		if s.Limit > 0 {
 			full += fmt.Sprintf(" of $%.2f", s.Limit)
 		}
-	}
-	if chosenID == "" {
-		full = "Choose a team with /team to see it in full."
 	}
 	return strings.TrimSpace(strings.Join(lines, "\n") + "\n\n" + full)
 }
@@ -183,6 +203,7 @@ func list(head string, lines []string) string {
 // settings say. Without a paired phone it is dropped, so that pairing one
 // does not bring everything that ever ended.
 func (b *Bridge) collectNews() {
+	teams := b.opt.Teams.ChatTeams()
 	for _, n := range b.opt.Teams.News() {
 		key := "news:" + n.Team + ":" + n.Item + ":" + n.Key
 		b.mu.Lock()
@@ -190,7 +211,11 @@ func (b *Bridge) collectNews() {
 		if !slices.Contains(b.st.Took, key) {
 			was := b.st
 			if b.st.Phone != nil && (n.Send || b.st.Reports == "all" || b.st.Reports == "" && n.Phone) {
-				b.st.Out = append(b.st.Out, split(newsText(n), b.opt.Service.Longest())...)
+				from := teamKey{}
+				if t, ok := find(teams, teamKey{Team: n.Team}); ok {
+					from = keyOf(t)
+				}
+				b.put(from, newsText(n))
 			}
 			b.st.Took = append(b.st.Took, key)
 			if i := len(b.st.Took) - keptRefs; i > 0 {
