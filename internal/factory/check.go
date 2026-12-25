@@ -442,7 +442,8 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 	}
 	if again && r != nil && d != nil && d.Kind == "merge" && !d.Withdrawn && d.Answer == "" &&
 		(d.Gen == 0 || d.Gen == it.Gen) {
-		if f.autoAnswer(it, d) {
+		// A card the Lead handed on is the owner's: auto mode leaves it.
+		if !d.Passed && f.autoAnswer(it, d) {
 			f.seatCard(it)
 		} else if it.Summary == againWords {
 			it.Summary = d.Question
