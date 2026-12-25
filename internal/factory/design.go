@@ -42,8 +42,8 @@ var ownerPiDir = func() string {
 	return filepath.Join(home, ".pi", "agent")
 }
 
-// openInBrowser opens an address in the owner's browser; tests replace it.
-var openInBrowser = platform.OpenURL
+// OpenInBrowser opens an address in the owner's browser; tests replace it.
+var OpenInBrowser = platform.OpenURL
 
 // designRunMost is the longest one launcher run may take: rig-roll's
 // tools wait at most five minutes for an answer.
@@ -78,6 +78,8 @@ type designRun struct {
 	token string
 	live  bool   // the helper may run
 	by    string // the copy that started them
+	page  string // the page design start or open showed last
+	shows int    // counts those showings (mockrelay.go)
 
 	picked bool      // the owner picked an option of the page shown
 	last   time.Time // the last use
@@ -423,13 +425,14 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 			}
 			said = out + "\n\n" + said
 		}
+		f.mockShown(filepath.ToSlash(p))
 		opened := "It opened in a new tab of the owner's browser."
 		if f.opt.Container {
 			opened = "rig-roll runs in Docker and did not open a tab: the owner opens the page by your link."
-		} else if err := openInBrowser(page); err != nil {
+		} else if err := OpenInBrowser(page); err != nil {
 			opened = "It could not open the owner's browser (" + err.Error() + ")."
 		}
-		return said + "The mock is at " + page + " . " + opened + " Give the owner this address in your reply as well, as a link; it is on this computer only. The owner can answer in the \"Tell the Lead\" bar at the bottom of the page; that comes to you as his message. To catch a pick made in impeccable's own controls, wait with action run and args [\"live-poll\"].", nil
+		return said + "The mock is at " + page + " . " + opened + " Give the owner this address in your reply as well, as a link; it is on this computer only; when the owner watches this team from another computer, the page there shows your link with its own address, so give it as it is. The owner can answer in the \"Tell the Lead\" bar at the bottom of the page; that comes to you as his message. To catch a pick made in impeccable's own controls, wait with action run and args [\"live-poll\"].", nil
 	case "run":
 		a, err := designArgs(dir, args)
 		if err != nil {
@@ -580,6 +583,7 @@ func (f *Factory) mockSite(copy, dir string) (string, error) {
 	go srv.Serve(ln)
 	d.site, d.unasked, d.url, d.by, d.token = srv, quiet, "http://127.0.0.1:"+port, copy, token
 	d.helper = helper
+	f.changed()
 	return d.url, nil
 }
 
@@ -628,13 +632,14 @@ func (f *Factory) stopDesignLocked(copy string) string {
 		return ""
 	}
 	site, quiet, live := d.site, d.unasked, d.live
-	d.site, d.unasked, d.url, d.live, d.by, d.token, d.picked = nil, nil, "", false, "", "", false
+	d.site, d.unasked, d.url, d.live, d.by, d.token, d.picked, d.page = nil, nil, "", false, "", "", false, ""
 	if d.timer != nil {
 		d.timer.Stop()
 		d.timer = nil
 	}
 	d.mu.Unlock()
 	if site != nil {
+		f.changed()
 		// Requests being answered get 2 seconds to end; what is left then is
 		// closed too.
 		quiet.close()

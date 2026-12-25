@@ -737,6 +737,7 @@ func init() {
 		{Name: "page.server_test", Route: "POST /api/servers/test", Why: "The owner tries a connection with his own SSH keys or a server's key."},
 		{Name: "page.server_change", Route: "PATCH /api/servers/{server}", Why: "The owner changes how his hub reaches a server, with his own keys."},
 		{Name: "page.server_remove", Route: "DELETE /api/servers/{server}", Why: "The owner takes a server off his hub; it is not a change to this team."},
+		{Name: "page.far", Route: "POST /api/far/{id}/{op}", Why: "Another rig-roll passes linked work to and from a team here; the link is what the owner or the Lead makes."},
 	}
 	actions = append(actions, scheduleActions...)
 }

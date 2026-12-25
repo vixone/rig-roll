@@ -123,7 +123,7 @@ function h(tag, props, ...kids) {
   const flat = (x) => Array.isArray(x) ? x.map(flat).join('') : x == null || x === false ? '' : String(x);
   return '<' + tag + a + '>' + flat(kids) + '</' + tag + '>';
 }
-` + "const S = { view: 'home' };" + fn(t, src, "farLocal") + fn(t, src, "linkAt") + fn(t, src, "linkOf") + fn(t, src, "linkify") + fn(t, src, "mdInline") + fn(t, src, "mdLines") + fn(t, src, "mdList") + fn(t, src, "mdHeading") + fn(t, src, "md") + `
+` + "const S = { view: 'home' };" + fn(t, src, "farLocal") + fn(t, src, "mockLink") + fn(t, src, "linkAt") + fn(t, src, "linkOf") + fn(t, src, "linkify") + fn(t, src, "mdInline") + fn(t, src, "mdLines") + fn(t, src, "mdList") + fn(t, src, "mdHeading") + fn(t, src, "md") + `
 const flat = (x) => Array.isArray(x) ? x.map(flat).join('') : String(x);
 `
 }

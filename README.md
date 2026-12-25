@@ -333,7 +333,7 @@ That is all: from then on rig-roll opens the connection itself, when it starts a
 
 The first time it reaches a server your ssh does not know, the page shows the server's fingerprint and asks. If the server has another one later, rig-roll does not connect and says so.
 
-*Servers* on the hub page lists what you saved: *Test*, *Change* or *Forget* each one. Forgetting takes its teams off your page and changes nothing on the server.
+*Servers* on the hub page lists what you saved: *Test*, *Change* or *Forget* each one. Forgetting takes its teams off your page, removes your links with them and changes nothing on the server.
 
 **The two other ways**, under *Address*:
 
@@ -346,9 +346,13 @@ The server's teams show under *Remote server* with its name. While the server ca
 
 **When a key is needed.** Not through SSH or a tunnel to a server started as above. A server started with `--allow-host` or a wider `--listen` (below) asks for its rig-roll key: give it with the server. Plain http to another computer is refused, because the key would be readable on the way. The key is kept in `~/.rig-roll/servers.json` on your computer, readable by you only, and never reaches the browser.
 
-**What you cannot do from your computer:** sign in to Pi or install it on the server, see its design mock pages, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams.
+**Mock pages** of a server's team open on your computer, with the *Tell the Lead* bar, picking and impeccable's live mode. rig-roll opens a tab (in Docker it cannot; use the link), and the Lead's link in the chat shows the address on your computer. It goes through the connection you already have, so the server needs no further open port. If the connection drops, the mock page says so. Both computers need a rig-roll that has this; with an older one on the server, the chat says to update it.
+
+**What you cannot do from your computer:** sign in to Pi or install it on the server, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams.
 
 **If your own rig-roll runs in Docker**, your SSH config and keys are not in the container, so saved SSH does not work, and neither does a tunnel opened on your computer. Give the server's `https://` address.
+
+**Passing work between computers.** Draw a link between one of your teams and a server's team, in either direction, as between two of yours. The files a report names travel with it (at most 20, 5 MB each, 10 MB together). Your computer does all the calling: work that ends while it is off or the server is away waits, and arrives once. *Ask me first* is on by default: a report can hold text from the web, and the team that gets it can run commands on its computer. Two servers' teams cannot be linked.
 
 ### On a server that others reach
 
