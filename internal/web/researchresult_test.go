@@ -17,11 +17,11 @@ const sendPart = () => 'Send merged work to';
 const leadAsk = [{ key: 'card.merge', say: 'Say Yes on merge cards' }, { key: 'hub.links', say: 'Links to other teams' }];
 const shown = (report) => {
   const page = String(setWork({ report, stages: ['search (searcher)'], leadAsk }));
-  return ['Check command', 'Small route', 'Send merged work to', 'Retro after', 'and retros', 'merge', 'failed check', 'Auto mode', 'Fresh start at', 'Links to other teams'].filter((w) => page.includes(w)).join(',');
+  return ['Check command', 'Small route', 'Send merged work to', 'Retro after', 'Retros', 'merge', 'failed check', 'Auto mode', 'Sessions', 'Fresh start at', 'Links to other teams'].filter((w) => page.includes(w)).join(',');
 };
 console.log(shown(true) + '|' + shown(false));
 `)
-	want := "Auto mode,Fresh start at,Links to other teams|Check command,Small route,Send merged work to,Retro after,and retros,merge,failed check,Auto mode,Fresh start at,Links to other teams"
+	want := "Auto mode,Links to other teams|Check command,Small route,Send merged work to,Retro after,Retros,merge,failed check,Auto mode,Links to other teams"
 	if got != want {
 		t.Fatalf("got %s\nwant %s", got, want)
 	}

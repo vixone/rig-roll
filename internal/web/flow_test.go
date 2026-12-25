@@ -139,7 +139,7 @@ function render() {} function toast() {} function promptKeep() { return false; }
 const ROLES = { lead: 1, analyst: 1, builder: 1, reviewer: 1, tester: 1, investigator: 1, fixer: 1, researcher: 1 };
 function icon() { return ''; } const I = {}; function seatRing() { return '<i></i>'; } function glyph() { return ''; }
 function lead() { return 'lead'; } function openItem(m, id) { opened.push(m + ' ' + id); }
-const team = [{ name: 'lead', displayName: 'Lead', lead: true, copies: [] }, { name: 'builder', displayName: 'Builder', copies: [{}, {}] }];
+const team = [{ name: 'lead', displayName: 'Lead', lead: true, copies: [], handoverTokens: 175000 }, { name: 'builder', displayName: 'Builder', copies: [{}, {}], handoverTokens: 175000 }];
 function members() { return team; } function memberLook(m) { return { color: m.lead ? '#FF8A7A' : '#3DD6C3' }; }
 function tipHide() {} function syncAddress() {} function soon(k, f) { f(); } let anGeo = null;
 const document = { documentElement: {}, getElementById() { return null; }, hidden: false };
@@ -161,9 +161,9 @@ func TestTheFlowPageShowsEveryPart(t *testing.T) {
 const S = { fid: 'f', flow: null };
 anTeam();
 const lane = (lane, name, x) => Object.assign({ lane, name, now: 0, median: 0, under90: 0, total: 0 }, x);
-S.flow = { fid: 'f', period: '7d', a: { spend: 512.5, requests: 1234, perMerged: 12.5, cached: 0.93, read: 3, total: 9, handoverTokens: 175000, hourly: false,
+S.flow = { fid: 'f', period: '7d', a: { spend: 512.5, requests: 1234, perMerged: 12.5, cached: 0.93, read: 3, total: 9, hourly: false,
   bars: [{ at: Date.UTC(2026, 11, 21, 12), seats: { builder: 300 } }, { at: Date.UTC(2026, 11, 22, 12), seats: { builder: 10, lead: 202.5 } }],
-  seats: [{ seat: 'lead', name: 'Lead', spend: 202.5, cached: 0.9, active: [] }, { seat: 'builder', name: 'Builder', spend: 310, cached: 0.95, active: [{ copy: 'Builder 2', task: 'T-9', conv: 'f-builder-T-9', context: 180400 }] }, { seat: '', name: 'Other', spend: 0, active: [] }],
+  seats: [{ seat: 'lead', name: 'Lead', spend: 202.5, cached: 0.9, active: [] }, { seat: 'builder', name: 'Builder', spend: 310, cached: 0.95, handoverTokens: 175000, active: [{ copy: 'Builder 2', task: 'T-9', conv: 'f-builder-T-9', context: 180400 }] }, { seat: '', name: 'Other', spend: 0, active: [] }],
   tasks: [{ id: 'T-50', title: 'A costly one', spend: 42, sentBack: 2 }], tools: [{ name: 'bash', calls: 100, failed: 12 }, { name: 'read', calls: 2000, failed: 0 }] },
   p: { period: '7d', merged: 41, ended: 45, toMerge: 2280, workShare: 0.27, perMerged: 4.3,
   lanes: [lane('waiting', 'Waiting to start', { now: 3, oldest: 'T-131', oldestSeconds: 3120, median: 2340, under90: 7800, total: 68400 }),
@@ -271,7 +271,7 @@ const conv = () => ({ id: 'f-builder-T-7', model: 'anthropic/claude-opus', think
 // facts that stand out, the chart and the chosen request.
 func TestASeatShowsItsConversationAndTheChosenRequest(t *testing.T) {
 	js := flowJS(t) + convJS + `
-const S = { fid: 'f', mode: 'analytics', view: 'factory', fac: { handoverTokens: 175000 } };
+const S = { fid: 'f', mode: 'analytics', view: 'factory', fac: {} };
 const answers = { '/api/f/f/analytics/seats/builder': { convs: [{ id: 'f-builder-T-7', task: 'T-7', title: 'Make it blue', n: 0, from: t0, to: t0 + 3600000, cost: 1.5, requests: 3, context: 180000, peak: 180000, copy: 'Builder 2' }, { id: 'f-builder-T-6.1', task: 'T-6', n: 1, from: t0 - 9e6, to: t0 - 8e6, cost: 0.2, requests: 4, context: 9000, peak: 9000 }] },
   '/api/f/f/analytics/conv/f-builder-T-7': conv(), '/api/f/f/analytics/conv/f-builder-T-7/item/8': { text: '<b>stop</b> now' }, '/api/f/f/analytics/conv/f-builder-T-7/find?q=needle': { items: [6] } };
 api = (m, p) => { calls.push(p); return p in answers ? Promise.resolve(answers[p]) : Promise.reject(new Error('no ' + p)); };

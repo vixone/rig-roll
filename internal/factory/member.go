@@ -870,7 +870,7 @@ func (m *Member) askWith(text string, images []Image, stage string) (reply strin
 			return "", false, err
 		}
 	} else if m.overThreshold() {
-		if err := m.freshLocked("its context passed the factory's limit"); err != nil {
+		if err := m.freshLocked("its context passed its limit"); err != nil {
 			return "", false, err
 		}
 	}
@@ -890,7 +890,7 @@ func (m *Member) askTurn(text string, images []Image, replyTo, task, stage, acti
 	// The context size as it is after the last turn, not as last read.
 	m.refreshStats()
 	if m.overThreshold() {
-		if err := m.freshLocked("its context passed the factory's limit"); err != nil {
+		if err := m.freshLocked("its context passed its limit"); err != nil {
 			return "", false, err
 		}
 	}
@@ -1169,11 +1169,11 @@ func (m *Member) stop() error {
 	return err
 }
 
-// overThreshold reports whether the member's context is fuller than the
-// factory lets it get before a fresh start.
+// overThreshold reports whether the member's context is fuller than its
+// role lets it get before a fresh start.
 func (m *Member) overThreshold() bool {
 	m.f.mu.Lock()
-	at := m.f.st.Config.handoverAt()
+	at := m.state().handoverAt()
 	m.f.mu.Unlock()
 	m.mu.Lock()
 	defer m.mu.Unlock()
