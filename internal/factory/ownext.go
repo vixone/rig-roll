@@ -40,14 +40,26 @@ type ownLoad struct {
 	tools []string
 }
 
-func (o ownLoad) args() []string {
-	var out []string
+// add gives Pi's arguments the extensions, last, and their tools to an
+// allowlist, or Pi would hide them.
+func (o ownLoad) add(args []string) []string {
+	if i := slices.Index(args, "--tools"); i >= 0 && len(o.tools) > 0 {
+		args[i+1] = strings.Join(append([]string{args[i+1]}, o.tools...), ",")
+	}
 	for _, e := range o.exts {
 		for _, file := range e.Files {
-			out = append(out, "-e", file)
+			args = append(args, "-e", file)
 		}
 	}
-	return out
+	return args
+}
+
+// env adds ownEnv where some are loaded.
+func (o ownLoad) env(env []string) []string {
+	if len(o.exts) == 0 {
+		return env
+	}
+	return append(env, ownEnv...)
 }
 
 // ownEnv is what a Pi with some of them gets: rig-roll's tools then keep its
@@ -114,8 +126,8 @@ func (f *Factory) ownRows(role string) []OwnRow {
 }
 
 // loadOwn is what the member's next Pi loads: the extensions switched on for
-// it that are here and start. base are the other -e arguments of that Pi.
-func (f *Factory) loadOwn(m *Member, dir string, base, env []string) ownLoad {
+// it that are here and start. args are that Pi's arguments without them.
+func (f *Factory) loadOwn(m *Member, dir string, args []string) ownLoad {
 	var load ownLoad
 	f.mu.Lock()
 	var on []string
@@ -135,7 +147,15 @@ func (f *Factory) loadOwn(m *Member, dir string, base, env []string) ownLoad {
 	if len(exts) == 0 {
 		return load
 	}
-	res := f.probeOwn(dir, base, env, exts)
+	// The probe gets rig-roll's Pi folder and our own extensions too.
+	var base []string
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == "--agent-dir" || args[i] == "-e" {
+			base = append(base, args[i], args[i+1])
+			i++
+		}
+	}
+	res := f.probeOwn(dir, base, slices.Concat(f.memberEnv(m), ownEnv), exts)
 	var said []string
 	f.mu.Lock()
 	ms := m.state()
@@ -198,7 +218,7 @@ func (f *Factory) probeOwn(dir string, base, env []string, exts []offered.OwnExt
 	env = append(slices.Clone(env), "RIGROLL_URL=", "RIGROLL_TOKEN=")
 	for left := exts; len(left) > 0; {
 		args := append([]string{"--no-session", "--no-skills"}, base...)
-		args = append(append(args, ownLoad{exts: left}.args()...), "-e", probe)
+		args = append(ownLoad{exts: left}.add(args), "-e", probe)
 		tools, stderr, err := f.runProbe(dir, args, env)
 		if errors.Is(err, errClosed) {
 			return res

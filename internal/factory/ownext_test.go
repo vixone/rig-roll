@@ -297,7 +297,7 @@ func TestRigRollNamesItsOwnTools(t *testing.T) {
 let sent;
 globalThis.fetch = async (url, o) => { if (String(url).endsWith("/tools")) sent = JSON.parse(o.body).tools; return { ok: true, status: 200, text: async () => "{}", json: async () => ({}) }; };
 mod.default({ registerTool(t) { all.push(t); }, on(e, fn) { if (e === "session_start") starts.push(fn); },
-  getAllTools: () => all.concat([{ name: "greet", sourceInfo: { source: "cli" } }]) });
+  getAllTools: () => all.map((t) => ({ name: t.name, sourceInfo: { source: "cli", path: "/x/run/rigroll-tools.ts" } })).concat([{ name: "greet", sourceInfo: { source: "cli", path: "/x/greet.ts" } }]) });
 for (const fn of starts) await fn({}, {});
 const by = Object.fromEntries(sent.map((t) => [t.name, t.source]));
 console.log(by.log_search, by.message_member, by.greet);`

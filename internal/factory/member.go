@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -334,31 +333,6 @@ func (m *Member) startWith(own bool) error {
 	if !contains(pkgOff, "web") {
 		webExt = f.webExtension(m)
 	}
-	// Ours: web search and rig-roll's tools, with -e.
-	var exts []string
-	if webExt != "" && !m.aside {
-		// The owner's pi-web-access: Pi loads the extensions its package.json names.
-		exts = append(exts, "-e", webExt)
-	}
-	if f.opt.TeamTools {
-		ext := filepath.Join(run, "rigroll-tools.ts")
-		if err := store.WriteFile(ext, toolsExtension); err != nil {
-			return err
-		}
-		exts = append(exts, "-e", ext)
-	}
-	env := f.memberEnv(m)
-	var load ownLoad
-	if own {
-		base := exts
-		if f.opt.AgentDir != "" {
-			base = append([]string{"--agent-dir", f.opt.AgentDir}, exts...)
-		}
-		load = f.loadOwn(m, dir, base, slices.Concat(env, ownEnv))
-	}
-	if len(load.exts) > 0 {
-		env = append(env, ownEnv...)
-	}
 	if m.aside {
 		skillArgs, webExt = []string{"--no-skills"}, ""
 		args = append(args, "--tools", strings.Join(f.asideTools(extOf(f.def.Workers[m.Name]).Tools), ","))
@@ -382,17 +356,33 @@ func (m *Member) startWith(own bool) error {
 				allow = append(allow, t)
 			}
 		}
-		// The tools of the owner's extensions, or Pi would hide them.
-		args = append(args, "--tools", strings.Join(slices.Concat(allow, load.tools), ","))
+		args = append(args, "--tools", strings.Join(allow, ","))
 	}
 	if len(tools) > 0 {
 		args = append(args, "--exclude-tools", strings.Join(tools, ","))
 	}
 	args = append(args, skillArgs...)
-	args = append(append(args, exts...), load.args()...) // the owner's last
+	if webExt != "" {
+		// The owner's pi-web-access: Pi loads the extensions its package.json names.
+		args = append(args, "-e", webExt)
+	}
+	if f.opt.TeamTools {
+		ext := filepath.Join(run, "rigroll-tools.ts")
+		if err := store.WriteFile(ext, toolsExtension); err != nil {
+			return err
+		}
+		args = append(args, "-e", ext)
+	}
+	// The owner's extensions that are on for the member, last (ownext.go).
+	var load ownLoad
+	if own {
+		load = f.loadOwn(m, dir, args)
+		args = load.add(args)
+	}
 	if f.opt.ExtraArgs != nil {
 		args = append(args, f.opt.ExtraArgs(m.Copy)...)
 	}
+	env := f.memberEnv(m)
 	raw, err := openDayFile(agents, m.Copy, ".jsonl")
 	if err != nil {
 		return err
@@ -403,7 +393,7 @@ func (m *Member) startWith(own bool) error {
 		return err
 	}
 	tail := &tailWriter{w: errLog, m: m}
-	p, err := pirun.Start(pirun.Config{Args: args, Dir: dir, Env: env, Stderr: tail, Raw: raw}, m.onEvent)
+	p, err := pirun.Start(pirun.Config{Args: args, Dir: dir, Env: load.env(env), Stderr: tail, Raw: raw}, m.onEvent)
 	if err != nil {
 		raw.Close()
 		errLog.Close()
