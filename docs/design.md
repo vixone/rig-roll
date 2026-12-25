@@ -2380,8 +2380,21 @@ know neither.
 
 - **Setting up.** The *Phone* button on All factories opens one window: the
   steps at @BotFather, the token, the one-time code, unpair, remove the bot,
-  and what is wrong. The code has six digits, works once, for 10 minutes and
-  until 5 wrong tries. The owner sends it to the bot.
+  and what is wrong. The button's dot is grey with no bot, amber with "Phone:
+  not paired yet" while a saved bot is not paired, green once paired, and red
+  on a problem. The steps follow BotFather (Start, `/newbot`, a name, a
+  username ending in "bot", a token like
+  `123456789:AAExampleLetters`). Each chat has two plain links that
+  open in a new tab: Telegram (`https://t.me/BotFather`,
+  `https://t.me/<bot>`) and, for a computer without the app, Telegram Web
+  (`https://web.telegram.org/k/#?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3DBotFather`),
+  with how to sign in there and where to find an already made token. The code
+  has six digits, works once, for 10 minutes and until 5 wrong tries. While it
+  is shown the bot's links carry it (`?start=<code>`, in Telegram Web
+  `%26start%3D<code>`), so pressing Start sends `/start <code>`; the owner may
+  also send the six digits alone as an ordinary message, which the window
+  says, since Telegram has no pair button. Pairing saves the Telegram account, not a device,
+  so it may be done on the computer.
 - **Who is answered.** Only the paired user in his private chat. A stranger,
   a group and an unpaired phone get nothing and reach no Lead.
 - **To the Lead.** A message is a turn of the Lead's queue as `say` to the
