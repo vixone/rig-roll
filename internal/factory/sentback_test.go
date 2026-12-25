@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"rigroll/internal/pirun/pitest"
 )
 
 // sb is a move as the moves log has it, with its reason; the time is that many seconds after
@@ -37,7 +39,11 @@ func sentBackMoves() []MoveLine {
 		// was answered.
 		sb(30, "T-10", rv, lead, done), sb(40, "T-10", lead, b, "Sent back to Build: criterion 1 was not met."),
 		sb(50, "T-11", rv, lead, done), sb(60, "T-11", lead, b, "The Lead is choosing what comes after review."),
-		sb(61, "T-12", rv, owner, "Where should the run go after review?"), sb(62, "T-12", owner, b, "You answered: Where should the run go after review? → build"),
+		// A route card the owner answered, as the engine logs it, and one held for
+		// the Lead in auto mode: the move to Building does not say who chose.
+		sb(61, "T-12", rv, lead, done), sb(61, "T-12", lead, owner, "Where should the run go after review?"),
+		sb(62, "T-12", owner, lead, "Going back to the team now."), sb(62, "T-12", lead, b, "Builder is building."),
+		sb(67, "T-17", rv, lead, "Waiting on the Lead: Where should the run go after review?"), sb(68, "T-17", lead, b, "Builder is building."),
 		sb(63, "T-13", rv, lead, done), sb(64, "T-13", lead, b, "The Lead answered: D-2 → build"),
 		sb(65, "T-14", rv, owner, done), sb(66, "T-14", owner, b, "Auto mode answered: Go on?"),
 		// Neither: the check of a clash fix failed, a start, and a move by hand.
@@ -89,4 +95,36 @@ func TestSentBackCountsVerdictsAndClashes(t *testing.T) {
 
 func defOfNoImplement() []teamLane {
 	return teamLanes(defOf("lead", "find:a:triage", "look:c:review"), true)
+}
+
+// A route card sends the task back through the real engine: the owner's answer,
+// or auto mode's, is nobody's verdict.
+func TestARouteCardsSendBackIsNoVerdict(t *testing.T) {
+	for _, auto := range []bool{false, true} {
+		t.Run(fmt.Sprintf("auto=%v", auto), func(t *testing.T) {
+			dir := project(t, verdictWays, "builder:implement", "reviewer:review")
+			// The Lead names no next stage, so the question becomes a card.
+			pitest.Use(t, append([]pitest.Rule{{Match: "Choose where the run goes next", Reply: "I cannot say."}}, verdictRules(
+				pitest.Rule{Match: `Stage "review"`, Reply: "Not sure.", Once: true},
+				pitest.Rule{Match: `Stage "review"`, Reply: "Fine now.\nVERDICT: ready"})...)...)
+			f := open(t, dir)
+			f.mu.Lock()
+			f.st.Config.Auto = auto
+			f.mu.Unlock()
+			f.Say("lead", "Make it", "")
+			if !auto {
+				waitFor(t, "route card", func() bool { d := pending(item(t, f, "T-1")); return d != nil && d.Kind == "route" })
+				if err := f.Answer(pending(item(t, f, "T-1")).ID, "other", "build"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			waitFor(t, "merge card", func() bool { return lastKind(item(t, f, "T-1"), "merge") != nil })
+			if got := stagesOf(item(t, f, "T-1")); got != "build review build review" {
+				t.Fatalf("stages %s", got)
+			}
+			if p := f.Flow(FlowAll); p.SentBack[0].Count != 0 {
+				t.Errorf("counted as a verdict: %+v\nmoves: %+v", p.SentBack, f.readMoves())
+			}
+		})
+	}
 }

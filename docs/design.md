@@ -486,7 +486,9 @@ clash or a merge conflict is being fixed, whichever lane it was found in. Neithe
 counts a task the Lead or the owner sent back on their own: the Lead's judgment
 of the criteria, the way he chose, an answered card or a move by hand; nor the
 way back from the merge after a failed check. A clash found while the task is
-in the implement stage already moves nothing and is not counted.
+in the implement stage already moves nothing and is not counted. Logs from
+before T-246 may hold no trace of a route card that auto mode answered while the
+task waited on the Lead; such a send-back counts as a verdict there.
 
 What else says where a task is follows from the lane:
 

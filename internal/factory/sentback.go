@@ -22,8 +22,12 @@ var (
 	clashWhys = []string{"Fixing a clash with ", "Fixing a merge conflict in "}
 	// A decision of the Lead's or the owner's: his judgment of the criteria,
 	// the way he chose, a card he answered.
-	decisionWhys = []string{"Sent back to ", "The Lead is choosing", "The Lead answered: ", "You answered: ", "Auto mode answered: ", "Where should the run go after "}
+	decisionWhys = []string{"Sent back to ", "The Lead is choosing", "The Lead answered: ", "You answered: ", "Auto mode answered: "}
 )
+
+// routeAsk is in the reason of a move that put a route card. The moves after it
+// need not say who answered, so it counts anywhere on the way from the review.
+const routeAsk = "Where should the run go after "
 
 func startsWithOne(s string, prefixes []string) bool {
 	return slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(s, p) })
@@ -72,10 +76,12 @@ func fromReview(ls []MoveLine, review map[string]bool) bool {
 	if ls[i].From == LaneMerging {
 		return i > 0 && review[ls[i-1].From] && ls[i-1].To == LaneMerging && logTime(ls[i].At).Sub(logTime(ls[i-1].At)) <= 5*time.Second
 	}
-	for i > 0 && (ls[i].From == LaneLead || ls[i].From == LaneOwner || ls[i].From == LaneStopped) {
-		i--
+	for ; !strings.Contains(ls[i].Why, routeAsk); i-- {
+		if i == 0 || ls[i].From != LaneLead && ls[i].From != LaneOwner && ls[i].From != LaneStopped {
+			return review[ls[i].From]
+		}
 	}
-	return review[ls[i].From]
+	return false
 }
 
 // sentBackRows are the two figures over the send-backs made in the period; none
