@@ -329,6 +329,36 @@ func TestHandedTaskTroubleIsSaidAndCanBeTriedAgain(t *testing.T) {
 	trouble("B T-2")
 }
 
+func TestHandedTaskOfAHeldTeamIsSaidUntilItIsReleased(t *testing.T) {
+	h, a, b := crewHub(t, false, crewRules(60000))
+	home, bDir := h.opt.Home, b.Project
+	id := keptTask(t, a, "First")
+	hand(t, h, id)
+	waitFor(t, "B at work", func() bool { return item(t, b, "T-1").Lane == "work" })
+	h.Close()
+	if _, err := factory.SetHeld(bDir, true); err != nil {
+		t.Fatal(err)
+	}
+	h, err := New(crewOptions(home))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.Close)
+	h.Start()
+	a = h.Factory("a")
+	waitFor(t, "the held team", func() bool {
+		it := item(t, a, id)
+		return it.Away != nil && strings.Contains(it.Away.Trouble, "is held") && said(it, "is held")
+	})
+	if err := h.Release("b"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the trouble to go", func() bool {
+		it := item(t, a, id)
+		return it.Away != nil && it.Away.Trouble == "" && it.Away.Task == "T-1"
+	})
+}
+
 func TestHandedTaskWithNothingToDo(t *testing.T) {
 	rules := []pitest.Rule{
 		{Match: `Stage "work"`, Reply: "Nothing to change."},
