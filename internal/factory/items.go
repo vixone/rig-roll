@@ -501,6 +501,9 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 	}
 	f.mu.Lock()
 	m := f.member(member)
+	if m != nil && m.aside {
+		m, member = f.member(m.Name), m.Name // the owner writes to the Lead
+	}
 	var direct *Member // the owner wrote to one copy by its name
 	if m != nil && f.role(member) == nil {
 		direct = m
@@ -1420,6 +1423,8 @@ type MemberInfo struct {
 	// RunsOn is the line on the tab while a copy runs on a fallback model
 	// because its own is near its usage limit (fallback.go).
 	RunsOn string `json:"runsOn,omitempty"`
+	// Also is what the Lead's second session is on (aside.go).
+	Also string `json:"also,omitempty"`
 	// BuiltinSkills are those of Skills that rig-roll carries, by name, each
 	// with its description.
 	BuiltinSkills map[string]string `json:"builtinSkills,omitempty"`
@@ -1557,6 +1562,7 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 	default:
 		info.StatusText = "Idle"
 	}
+	f.asideInfo(&info)
 	return info
 }
 

@@ -453,6 +453,7 @@ type Factory struct {
 	// hold is set while a restart holds the members, and closed when they
 	// go on (restarthold.go). Guarded by mu.
 	hold      chan struct{}
+	aside     *Member // the Lead's second session (aside.go)
 	holdShown map[string]ScaleHold
 	holdGone  map[string]time.Time
 	// tests are the members' test hubs (testtools.go).
@@ -620,10 +621,11 @@ func (f *Factory) startWork() {
 	f.mu.Lock()
 	f.recheckAfterRestart()
 	f.mu.Unlock()
-	f.engine.Add(5)
+	f.engine.Add(6)
 	go f.sendLoop()
 	go f.loop()
 	go f.leadLoop()
+	go f.asideLoop()
 	go f.scaleLoop()
 	go f.watchLoop()
 	f.wakeScale()

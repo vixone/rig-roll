@@ -453,6 +453,9 @@ func (f *Factory) WorkingMembers() int {
 	defer f.mu.Unlock()
 	n := 0
 	for _, m := range f.members {
+		if m.aside && f.leadBusy() {
+			continue // the Lead is counted once
+		}
 		m.mu.Lock()
 		if m.status == "working" {
 			n++
@@ -474,7 +477,9 @@ func (f *Factory) Busy() []string {
 		working, noting := m.status == "working", m.idleNote
 		m.mu.Unlock()
 		if working {
-			out = append(out, f.workerLabel(m)+" is working")
+			if line := f.workerLabel(m) + " is working"; !inList(out, line) { // the Lead's two sessions
+				out = append(out, line)
+			}
 		} else if noting {
 			out = append(out, f.workerLabel(m)+" is writing its handover note")
 		}

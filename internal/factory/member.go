@@ -30,6 +30,7 @@ type Member struct {
 	Kind  string // the worker's workerRole in the spec
 	Index int    // the role's place in the team
 	role  *Role
+	aside bool // the Lead's second session (aside.go)
 	// session is the session line the copy is on (a key of State.Sessions);
 	// empty for its role's own chat. Guarded by the factory's mu.
 	session string
@@ -313,7 +314,10 @@ func (m *Member) start() error {
 	if !contains(pkgOff, "web") {
 		webExt = f.webExtension(m)
 	}
-	if allow := extOf(f.def.Workers[m.Name]).Tools; allow != nil {
+	if m.aside {
+		skillArgs, webExt = []string{"--no-skills"}, ""
+		args = append(args, "--tools", strings.Join(f.asideTools(extOf(f.def.Workers[m.Name]).Tools), ","))
+	} else if allow := extOf(f.def.Workers[m.Name]).Tools; allow != nil {
 		// The worker's own allowlist, with rig-roll's team tools.
 		if f.opt.TeamTools {
 			allow = append(append([]string(nil), allow...), TeamToolNames...)
@@ -796,9 +800,9 @@ func (m *Member) refreshStats() {
 		// The cost goes to the task the member works for: the one task
 		// running, or with several side by side, the member's own.
 		var it *Item
-		if len(f.active) == 1 {
+		if len(f.active) == 1 && !m.aside {
 			it = f.items[f.active[0]]
-		} else if len(f.active) > 1 {
+		} else if len(f.active) > 1 || m.aside {
 			it = f.currentConversation(m, "")
 		}
 		if it != nil {

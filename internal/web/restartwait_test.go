@@ -442,3 +442,16 @@ console.log([text(n.kids[0]), text(all(n, (x) => x.props.id === 'app-holds')[0])
 		t.Errorf("Build and restart still shows: %s", got)
 	}
 }
+
+// The Lead's second session may make few hub calls, but a restart holds it
+// like any member.
+func TestARestartHoldsTheLeadsSecondSession(t *testing.T) {
+	e := start(t)
+	l := &leadEnv{env: e, id: e.create("Tools")}
+	f := e.hub.Factory(l.id)
+	f.SetHold(true)
+	defer f.SetHold(false)
+	if code, out := l.call(f.Lead()+"-2", "hold", map[string]any{}); code != 200 || !strings.Contains(string(out), "wait") {
+		t.Fatalf("hold: %d %s", code, out)
+	}
+}
