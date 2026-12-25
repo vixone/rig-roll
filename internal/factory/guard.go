@@ -83,6 +83,9 @@ func (f *Factory) Guard(copyName, tool, path, command string) string {
 		return fc.file(path)
 	case "bash", "powershell":
 		why, _ := fc.shell(command)
+		if why == noPush {
+			why = f.Named(why)
+		}
 		return why
 	}
 	return ""

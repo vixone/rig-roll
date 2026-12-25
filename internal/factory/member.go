@@ -503,7 +503,7 @@ func (m *Member) exited(p *pirun.Proc) {
 	}
 	m.mu.Unlock()
 	if !closing {
-		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "This member's Pi ended unexpectedly. The next message starts it again with the same session. " + m.stderrTail()})
+		m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: m.f.Named("This member's Pi ended unexpectedly. The next message starts it again with the same session. ") + m.stderrTail()})
 	}
 	m.f.emitMember(m)
 	go m.f.stopTestHub(m)
@@ -1259,11 +1259,11 @@ func (m *Member) Fresh(why string) error {
 		if m.idleNoting() {
 			return nil // it starts fresh already (idle.go): no second one
 		}
-		return errors.New("This member is busy with a stage. Stop it first, or wait until it is idle.")
+		return errors.New(m.f.Named("This member is busy with a stage. Stop it first, or wait until it is idle."))
 	}
 	defer m.askMu.Unlock()
 	if m.Busy() {
-		return errors.New("This member is working. Stop it first, or wait until it is idle.")
+		return errors.New(m.f.Named("This member is working. Stop it first, or wait until it is idle."))
 	}
 	return m.freshLocked(why)
 }
@@ -1330,7 +1330,7 @@ func (m *Member) startFreshOn(key, note string) error {
 	m.needRestart = true
 	m.ctx = ContextUsage{}
 	m.mu.Unlock()
-	from := "the member's prompt"
+	from := f.Named("the member's prompt")
 	if note != "" {
 		from += " and its handover note"
 	}
@@ -1342,11 +1342,11 @@ func (m *Member) startFreshOn(key, note string) error {
 // Compact asks Pi to summarise the member's older messages now.
 func (m *Member) Compact(instructions string) error {
 	if m.Busy() {
-		return errors.New("This member is working. Compact it when it is idle.")
+		return errors.New(m.f.Named("This member is working. Compact it when it is idle."))
 	}
 	p := m.running()
 	if p == nil {
-		return errors.New("This member's Pi is not running, so there is nothing to compact.")
+		return errors.New(m.f.Named("This member's Pi is not running, so there is nothing to compact."))
 	}
 	m.f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Compacting the context."})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)

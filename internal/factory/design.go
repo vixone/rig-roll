@@ -355,7 +355,7 @@ func (f *Factory) Design(copy, action, file, text string, args []string) (string
 	}
 	skill, err := f.findImpeccable()
 	if err != nil {
-		return "", err
+		return "", errors.New(f.Named(err.Error()))
 	}
 	select {
 	case <-f.closed:

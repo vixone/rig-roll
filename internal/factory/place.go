@@ -263,7 +263,7 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 	switch {
 	case asks != "":
 		// A stage waits for the answer to its member's question (asking.go).
-		p.Phase, p.Short, p.Text = PhaseWaitsLead, "Waits for the Lead", asks
+		p.Phase, p.Short, p.Text = PhaseWaitsLead, f.named("Waits for the Lead"), asks
 		if who == "you" {
 			p.Phase, p.Short = PhaseWaitsOwner, "Waits for you"
 		}
@@ -282,7 +282,7 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 		d := it.pending()
 		switch {
 		case d.To == "lead" && it.ownerPending() == nil:
-			p.Phase, p.Short, p.Text = PhaseWaitsLead, "Waits for the Lead", "Waiting for the Lead to answer "+d.ID+"."
+			p.Phase, p.Short, p.Text = PhaseWaitsLead, f.named("Waits for the Lead"), f.named("Waiting for the Lead to answer ")+d.ID+"."
 		case d.Kind == "merge":
 			p.Phase, p.Short, p.Text = PhaseWaitsOwner, "Waits for your merge", "Waiting for you: the merge card "+d.ID+"."
 		default:
@@ -301,14 +301,14 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 			if !strings.HasPrefix(p.Text, "Waiting for") {
 				p.Text = "Waiting for " + f.memberName(role) + "."
 			}
-		case strings.HasPrefix(lw, "Waiting for the Lead"):
-			p.Phase, p.Short, p.Text = PhaseWaitsLead, "Waits for the Lead", lw
+		case strings.HasPrefix(lw, f.named("Waiting for the Lead")):
+			p.Phase, p.Short, p.Text = PhaseWaitsLead, f.named("Waits for the Lead"), lw
 		case strings.HasPrefix(it.Summary, drainWait):
 			p.Phase, p.Short = PhaseGoesOn, "Waits for the rebuild"
 		default:
 			p.Phase, p.Short = PhaseRunning, "Running: starting"
 			if r.Step != "start" {
-				p.Short = "Running: " + runWord(r)
+				p.Short = "Running: " + f.named(runWord(r))
 			}
 		}
 	case !started(it):
@@ -329,7 +329,7 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 		case f.drain:
 			p.Short, p.Text = "Waits for the rebuild", drainWait+" no new stage starts."
 		case !strings.HasPrefix(p.Text, "Going back") && !strings.HasPrefix(p.Text, "Held"):
-			p.Text = "Started: it goes on (" + runWord(r) + ") before any task that has not started."
+			p.Text = "Started: it goes on (" + f.named(runWord(r)) + ") before any task that has not started."
 		}
 	}
 	return p

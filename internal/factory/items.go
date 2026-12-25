@@ -731,7 +731,7 @@ func (f *Factory) ContinueBy(by, id string) error {
 		// Run it, on a task that nothing would run.
 		who := "you"
 		if by == "lead" {
-			who = "the Lead"
+			who = f.named("the Lead")
 		}
 		err := f.backInLine(it, "Put back in line by "+who+".")
 		f.mu.Unlock()
@@ -954,11 +954,11 @@ func (f *Factory) findDecision(id string) (*Item, *Decision) {
 
 // answeredBy is the refusal for a card that already has its answer, in the
 // words of who reads it: by is who tries to answer now.
-func answeredBy(d *Decision, by string) error {
+func (f *Factory) answeredBy(d *Decision, by string) error {
 	who := "you"
 	switch d.By {
 	case "lead":
-		who = "the Lead"
+		who = f.named("the Lead")
 	case "auto":
 		who = "auto mode"
 	default:
@@ -993,7 +993,7 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 		if inStage {
 			return "Answered " + card + ". Your answer starts the next turn of the stage it was asked in.", nil
 		}
-		return "Answered " + card + ". The member who asked gets your answer as a message.", nil
+		return "Answered " + card + f.Named(". The member who asked gets your answer as a message."), nil
 	}
 	f.mu.Lock()
 	it, d := f.findDecision(card)
@@ -1003,7 +1003,7 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	}
 	if d.Answer != "" {
 		f.mu.Unlock()
-		return "", answeredBy(d, "lead")
+		return "", f.answeredBy(d, "lead")
 	}
 	if d.To != "lead" {
 		f.mu.Unlock()
@@ -1015,10 +1015,10 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 		return "", errors.New("Say why the owner must decide this: hand a card on only with a reason.")
 	}
 	d.To, d.Passed, d.Reason = "", true, reason
-	said := "The Lead passed this question on to you (" + d.ID + "): " + d.Question
+	said := f.named("The Lead passed this question on to you (") + d.ID + "): " + d.Question
 	if reason != "" {
-		d.Evidence = append([]string{"The Lead handed this to you: " + reason + "."}, d.Evidence...)
-		said = "The Lead handed " + d.ID + " to you: " + reason + "."
+		d.Evidence = append([]string{f.named("The Lead handed this to you: ") + reason + "."}, d.Evidence...)
+		said = f.named("The Lead handed ") + d.ID + " to you: " + reason + "."
 	}
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: said, At: now()})
 	it.Summary = d.Question
@@ -1032,7 +1032,7 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	if d.Kind != "ask" {
 		about, id := it.ID, d.ID
 		f.mu.Unlock()
-		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "The Lead handed " + id + " on " + about + " to you: " + reason + "."})
+		f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: f.Named("The Lead handed ") + id + " on " + about + " to you: " + reason + "."})
 		f.changed()
 		return "Handed " + id + " to the owner with your reason. It waits on them now.", nil
 	}
@@ -1050,7 +1050,7 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	if asker != "" {
 		go f.deliver(asker, task, "["+about+"] The Lead passed your question "+id+" on to the owner. Their answer comes to you as a message.", "", nil)
 	}
-	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: "The Lead passed " + id + " on " + about + " to you."})
+	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: f.Named("The Lead passed ") + id + " on " + about + " to you."})
 	f.changed()
 	return "Passed " + id + " on to the owner.", nil
 }
@@ -1079,7 +1079,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	}
 	if d.Answer != "" {
 		f.mu.Unlock()
-		return answeredBy(d, by)
+		return f.answeredBy(d, by)
 	}
 	if d.Withdrawn {
 		f.mu.Unlock()
@@ -1237,7 +1237,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	}
 	who, whoName, summary := "you", "The owner", "You answered: "
 	if by == "lead" {
-		who, whoName, summary = f.def.Foreman, "The Lead", "The Lead answered: "
+		who, whoName, summary = f.def.Foreman, f.named("The Lead"), f.named("The Lead answered: ")
 	}
 	if d.Kind == "link" {
 		to = "you"
@@ -1382,7 +1382,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	}
 	note := "You answered "
 	if by == "lead" {
-		note = "The Lead answered "
+		note = f.Named("The Lead answered ")
 	}
 	f.emit(Event{Kind: "note", Member: f.def.Foreman, Text: note + d.ID + " on " + it.ID + ": " + said})
 	f.wakeEngine()
@@ -1870,7 +1870,7 @@ func (f *Factory) Summary() Summary {
 					names = append(names, "…")
 					break
 				}
-				names = append(names, r.ID+" "+runWord(r.Run))
+				names = append(names, r.ID+" "+f.named(runWord(r.Run)))
 			}
 			s.Pill = fmt.Sprintf("%d working: %s", len(runs), strings.Join(names, ", "))
 			for _, r := range runs {
@@ -1893,7 +1893,7 @@ func (f *Factory) Summary() Summary {
 		s.Status = "idle"
 		s.Pill = "Idle"
 		if convs == 0 {
-			s.Activity = "No tasks yet. Open it and tell the Lead what you want."
+			s.Activity = f.named("No tasks yet. Open it and tell the Lead what you want.")
 		} else {
 			s.Activity = "Nothing running."
 			var last *Item

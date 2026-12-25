@@ -178,11 +178,13 @@ func (f *Factory) addNote(member string, note Note, others bool) (Note, error) {
 	if len(note.Text) > noteLen {
 		return Note{}, errors.New("A note is at most 4,000 characters. Keep notes short; name files instead of pasting them.")
 	}
+	// Before notesMu: Named takes f.mu.
+	full := f.Named("This member already has 100 notes. Remove some (note_remove, or team_notes for another member).")
 	f.notesMu.Lock()
 	defer f.notesMu.Unlock()
 	ns := f.Notes(member)
 	if len(ns) >= notesMax {
-		return Note{}, errors.New("This member already has 100 notes. Remove some (note_remove, or team_notes for another member).")
+		return Note{}, errors.New(full)
 	}
 	n := 1
 	for _, x := range ns {

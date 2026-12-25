@@ -481,7 +481,7 @@ func (f *Factory) CreateTaskIn(member, title, text, about, lane string, needs ..
 		return "", errors.New("Say what the task is.")
 	}
 	if about = strings.TrimSpace(about); about != "" {
-		text = "Made by the Lead, split from " + about + ":\n\n" + text
+		text = f.named("Made by the Lead, split from ") + about + ":\n\n" + text
 	}
 	title = strings.TrimSpace(title)
 	if title == "" {

@@ -231,7 +231,7 @@ func (f *Factory) toolChanges(p *ofs.UpdatePlan) string {
 			lines = append(lines, f.MemberName(fu.Worker)+" "+strings.Join(parts, " and ")+".")
 		}
 	}
-	if w := def.Workers[def.Foreman]; w != nil && !slices.Contains(extOf(w).Extras, "browser") {
+	if w := def.Workers[def.Foreman]; w != nil && len(def.Workers) > 1 && !slices.Contains(extOf(w).Extras, "browser") {
 		lines = append(lines, "The Lead gets no browser: it has no test hub of its own, so it sees pages in the screenshots the Builder and the Reviewer send.")
 	}
 	if len(lines) == 0 {

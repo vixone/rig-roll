@@ -16,7 +16,7 @@ func (f *Factory) extraMissing(extras []string) []string {
 			_, err = f.findWebAccess()
 		}
 		if err != nil {
-			out = append(out, err.Error())
+			out = append(out, f.named(err.Error()))
 		}
 	}
 	return out

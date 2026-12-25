@@ -360,7 +360,7 @@ func (f *Factory) cleanUp() {
 	}
 	said := c.Failed
 	if c.changes() {
-		said = strings.TrimSpace(fmt.Sprintf("Retro %d cleaned up the notes. %s To put a member's notes back, copy its file from there to .rig-roll/notes/. %s", c.N, figures, said))
+		said = strings.TrimSpace(fmt.Sprintf("Retro %d cleaned up the notes. %s To put %s back, copy its file from there to .rig-roll/notes/. %s", c.N, figures, f.Named("a member's notes"), said))
 	} else if said != "" {
 		// The number tells this retro's message from the last one's, so that a
 		// fault that stays is said each time.

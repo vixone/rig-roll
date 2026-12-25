@@ -633,7 +633,7 @@ func (f *Factory) oldPlace(it *Item) (string, string) {
 		if c := runCard(it); c != nil {
 			who := "waits on you"
 			if c.To == "lead" {
-				who = "waits on the Lead"
+				who = f.named("waits on the Lead")
 			}
 			return f.cardLane(c), "its card " + c.ID + " " + who
 		}
@@ -642,7 +642,7 @@ func (f *Factory) oldPlace(it *Item) (string, string) {
 	case "merge", "conflict", "goalsync":
 		return LaneMerging, "it was at the merge"
 	case "size", "route", "gates", "report":
-		return LaneLead, "it was at the Lead's " + r.Step + " step"
+		return LaneLead, f.named("it was at the Lead's ") + r.Step + " step"
 	case "work":
 		return stageLane(teamLanes(f.def, f.git), r.Stage), "it was at the stage " + r.Stage
 	case "start", "restart":
@@ -755,7 +755,7 @@ func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
 	f.saveState()
 	f.mu.Unlock()
 	if stopPieces {
-		f.stopPieces(id, whoWords(who))
+		f.stopPieces(id, f.named(whoWords(who)))
 	}
 	for _, m := range stop {
 		if who == "lead" {
@@ -904,9 +904,9 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	}
 	// Checked: the move is made.
 	stop := f.leaveLane(it, from, to, who, stage)
-	why := fmt.Sprintf("Moved by %s from %s to %s.", whoWords(who), f.laneName(from), f.laneName(to))
+	why := fmt.Sprintf("Moved by %s from %s to %s.", f.named(whoWords(who)), f.laneName(from), f.laneName(to))
 	if from == LaneBlocked && to == LaneWaiting {
-		why = fmt.Sprintf("Started anyway by %s: moved out of Blocked although it needs %s.", whoWords(who), strings.Join(it.Needs, ", "))
+		why = fmt.Sprintf("Started anyway by %s: moved out of Blocked although it needs %s.", f.named(whoWords(who)), strings.Join(it.Needs, ", "))
 	}
 	f.shift(it, to, who, why)
 	f.seatRun(it, from, who, stage, need)
@@ -1065,13 +1065,13 @@ func (f *Factory) dropDrivenTurns(task string) {
 // engine goes on from there (rule j). Call with f.mu held, after shift.
 func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 	r, to := it.Run, it.Lane
-	by := whoWords(who)
+	by := f.named(whoWords(who))
 	defer f.derive(it)
 	it.Ended = ""
 	if from == LaneStopped && !parked(to) {
 		f.st.Config.StoppedOn = ""
 	}
-	note := fmt.Sprintf("You were moved here by %s.", map[string]string{"owner": "the owner", "lead": "the Lead"}[who])
+	note := fmt.Sprintf("You were moved here by %s.", map[string]string{"owner": "the owner", "lead": f.named("the Lead")}[who])
 	switch to {
 	case LaneBacklog:
 		it.Summary, it.Filed = backlogText, who
@@ -1121,7 +1121,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 				r.Stage = ""
 			}
 		}
-		it.Summary = "Moved to the Lead by " + by + "."
+		it.Summary = f.named("Moved to the Lead by ") + by + "."
 	case LaneMerging:
 		if workLane(from) || from == LaneLead {
 			r.Skipped = f.skippedFrom(it, from)
