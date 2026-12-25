@@ -94,6 +94,8 @@ type Factory struct {
 	Warnings []string
 
 	Runners, Automations, Scorers, Webhooks, Benchmarks, Skills, Routers []string
+	// Crons are the cron times of the automations (schedules.go).
+	Crons []Cron
 
 	// Advisories are parts of the tree that are read and checked but not
 	// acted on, sorted by where they are.
