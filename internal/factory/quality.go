@@ -96,6 +96,10 @@ func (f *Factory) handoverFiles(id string) []string {
 func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 	var b strings.Builder
 	b.WriteString(f.briefLine(it))
+	if line := f.partLine(it); line != "" {
+		b.WriteString(line + "\n\n")
+	}
+	b.WriteString(f.partsAsk(it, s))
 	files := f.handoverFiles(it.ID)
 	if len(files) > 0 {
 		b.WriteString("## Every hand-over so far, as files\n\n")
