@@ -65,6 +65,7 @@ function h(tag, props, ...kids) {
 }
 const SET_FIELD = '', S = {};
 function closePhone() {}
+function phoneAwake() {} // the keep-awake switch, not what this test reads
 ` + fn(t, src, "tmeLink") + fn(t, src, "webLink") + fn(t, src, "phoneReports") + fn(t, src, "viewPhone") + `
 const view = (p) => { S.phone = { set: true, paired: true, bot: 'my_bot', ...p }; return viewPhone(); };
 console.log(JSON.stringify({ one: view({ teams: 1, team: 'Shop' }), pinned: view({ teams: 2, team: 'Shop' }), free: view({ teams: 2 }) }));
