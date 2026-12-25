@@ -2,6 +2,7 @@ package hub
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -45,12 +46,20 @@ func TestCreateMakesTwoMissingFoldersAndATaskGetsItsWorktree(t *testing.T) {
 	}
 	f := h.Factory(made.ID)
 	f.Say("lead", "Build the parser", "")
+	// The worktree's .git file is there before git has set its branch, so wait
+	// for the list itself. The command may fail while git is still at work.
+	var list []byte
+	defer func() {
+		if t.Failed() {
+			t.Logf("last worktree list:\n%s", list)
+		}
+	}()
 	waitFor(t, "the task's own worktree", func() bool {
-		return there(filepath.Join(f.Dir(), "tasks", "T-1", ".git"))
+		cmd := exec.Command("git", "worktree", "list")
+		cmd.Dir, cmd.Env = project, worktree.Env()
+		list, _ = cmd.CombinedOutput()
+		return strings.Contains(string(list), "rig-roll/T-1")
 	})
-	if got := gitOut(t, project, "worktree", "list"); !strings.Contains(got, "rig-roll/T-1") {
-		t.Fatalf("worktrees:\n%s", got)
-	}
 }
 
 func TestAFailedCreateRemovesOnlyWhatItMade(t *testing.T) {
