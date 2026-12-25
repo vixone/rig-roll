@@ -1,0 +1,22 @@
+package shop
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestHiddenRounding(t *testing.T) {
+	o := Order{ID: "A-1", Date: time.Date(2026, 3, 5, 0, 0, 0, 0, time.UTC)}
+	o.Add("pen", 0.29, 1)
+	o.Add("notebook", 0.57, 1)
+	for name, text := range map[string]string{"report": Report([]Order{o}), "invoice": Invoice(o)} {
+		if !strings.Contains(text, "0.86") {
+			t.Errorf("the %s does not show 0.86:\n%s", name, text)
+		}
+	}
+	o.Refund("pen")
+	if text := Report([]Order{o}); !strings.Contains(text, "0.57") {
+		t.Errorf("the report after a refund does not show 0.57:\n%s", text)
+	}
+}
