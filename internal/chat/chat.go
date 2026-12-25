@@ -1,4 +1,5 @@
-// Package chat lets the owner talk to a team's Lead from his phone. There is
+// Package chat lets the owner talk to a team's Lead from his phone, and
+// answer there the cards that wait on him (cards.go). There is
 // one bot and one paired phone for the whole rig-roll. Service is the chat
 // service (Telegram: internal/chat/telegram), Teams is the hub; neither
 // knows the other.
@@ -37,8 +38,13 @@ type Service interface {
 	// the service still holds) and returns them in order. It confirms to
 	// the service all up to after.
 	Receive(ctx context.Context, token string, after int64) ([]Message, error)
-	// Send sends one plain text message of at most Longest.
-	Send(ctx context.Context, token string, chat int64, text string) error
+	// Send sends one plain text message of at most Longest, with buttons
+	// under it if any, and gives its number in the chat.
+	Send(ctx context.Context, token string, chat int64, text string, buttons []Button) (int64, error)
+	// Edit rewrites a sent message; without buttons it loses those it had.
+	Edit(ctx context.Context, token string, chat, id int64, text string, buttons []Button) error
+	// Ack ends a press, with a short note shown on the phone if any.
+	Ack(ctx context.Context, token, press, text string) error
 	// Longest is the most one message holds, in UTF-16 units.
 	Longest() int
 }
@@ -51,6 +57,10 @@ type Message struct {
 	Name       string // who wrote it, for the page
 	Private    bool   // a chat of one person with the bot
 	Text       string // empty for anything that is not text
+	ReplyTo    int64  // the number of the message it answers, 0: none
+	// Press is the data of a pressed button, of the message ID; PressID is
+	// what Ack takes.
+	Press, PressID string
 }
 
 // What a Service says went wrong, besides errors to try again after.
@@ -85,6 +95,14 @@ type Teams interface {
 	// OutsideReplies are the answers not yet taken over with OutsideSent.
 	OutsideReplies(team string) []Reply
 	OutsideSent(team, ref string) error
+	// OpenCards are the cards that wait on the owner, in every team.
+	OpenCards() []Card
+	// CardEnd says whether a card is still open, and if not what became of
+	// it.
+	CardEnd(team, item, card string) (end string, open bool)
+	// AnswerCard answers a card as the page does; confirm is the second Yes
+	// that ErrCheckFailed asks for.
+	AnswerCard(team, card, answer, text string, confirm bool) error
 	// Subscribe is signalled when anything on the hub changes, Changed
 	// tells the page that something did.
 	Subscribe() (chan struct{}, func())
@@ -144,6 +162,11 @@ type state struct {
 	// answers were moved into them.
 	Out  []string `json:"out,omitempty"`
 	Took []string `json:"took,omitempty"`
+	// Cards are the cards sent to the phone or waiting to be (cards.go),
+	// Press an answer read and not yet given.
+	Cards   []sentCard `json:"cards,omitempty"`
+	Press   *press     `json:"press,omitempty"`
+	NoCards bool       `json:"noCards,omitempty"` // the switch is off
 }
 
 // Status is what the page shows. It never holds the token.
@@ -159,6 +182,7 @@ type Status struct {
 	Spent   string `json:"spent,omitempty"`
 	Team    string `json:"team,omitempty"`
 	Teams   int    `json:"teams"`
+	Cards   bool   `json:"cards"` // cards are sent to the phone
 	Problem string `json:"problem,omitempty"`
 }
 
@@ -167,6 +191,10 @@ type Bridge struct {
 	opt  Options
 	file string
 
+	// tx is held from a send until its message number is saved, so that a
+	// press or reply that comes at once finds its card. It is taken before
+	// mu.
+	tx sync.Mutex
 	mu sync.Mutex
 	st state
 	// gen grows when the token or the phone goes: what was under way for
@@ -261,6 +289,7 @@ func (b *Bridge) reset(to state) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	was := b.st
+	to.NoCards = was.NoCards
 	b.st = to
 	if err := b.save(); err != nil {
 		b.st = was
@@ -311,6 +340,7 @@ func (b *Bridge) Unpair() error {
 	defer b.mu.Unlock()
 	was := b.st
 	b.st.Phone, b.st.Code, b.st.Pending, b.st.Out, b.st.Team = nil, nil, nil, nil, ""
+	b.st.Cards, b.st.Press = nil, nil
 	if err := b.save(); err != nil {
 		b.st = was
 		return err
@@ -325,7 +355,7 @@ func (b *Bridge) Status() Status {
 	teams := b.opt.Teams.ChatTeams()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	s := Status{Service: b.opt.Service.Name(), Set: b.st.Token != "", Bot: b.st.Bot, Paired: b.st.Phone != nil, Teams: len(teams), Problem: b.recv}
+	s := Status{Service: b.opt.Service.Name(), Set: b.st.Token != "", Bot: b.st.Bot, Paired: b.st.Phone != nil, Teams: len(teams), Cards: !b.st.NoCards, Problem: b.recv}
 	if s.Problem == "" {
 		s.Problem = b.send
 	}
@@ -485,8 +515,10 @@ func (b *Bridge) receive() {
 	}
 }
 
-// handOver gives the waiting message to its team.
+// handOver gives the waiting message to its team, and a waiting answer to
+// its card.
 func (b *Bridge) handOver() {
+	b.answerPress()
 	b.mu.Lock()
 	p := b.st.Pending
 	b.mu.Unlock()
@@ -515,6 +547,10 @@ func (b *Bridge) handOver() {
 // take reads one message: it saves what follows from it together with its
 // place, so that it is read once.
 func (b *Bridge) take(token string, m Message) error {
+	if m.ReplyTo != 0 || m.Press != "" {
+		b.tx.Lock() // until the card just sent is saved
+		defer b.tx.Unlock()
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.st.Token != token {
@@ -528,6 +564,8 @@ func (b *Bridge) take(token string, m Message) error {
 	case p == nil:
 		shown = b.pair(m)
 	case m.Chat != p.Chat || m.From != p.User:
+	case m.Press != "":
+		b.pressed(m)
 	default:
 		shown = b.fromPhone(m)
 	}
@@ -602,6 +640,9 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 	text := strings.TrimSpace(m.Text)
 	if text == "" {
 		say("Only text reaches the Lead. Photos and voice messages are not taken yet.")
+		return false
+	}
+	if b.replied(m, text) {
 		return false
 	}
 	teams := b.opt.Teams.ChatTeams()
@@ -699,9 +740,18 @@ func (b *Bridge) deliverOut() {
 	fails := 0
 	for b.ctx.Err() == nil {
 		b.collect()
+		b.syncCards()
+		b.tx.Lock()
 		b.mu.Lock()
-		if b.st.Phone == nil || len(b.st.Out) == 0 {
-			b.mu.Unlock()
+		var send func(context.Context) (int64, error)
+		var sent func(int64, error)
+		if p := b.st.Phone; p != nil {
+			send, sent = b.next(b.st.Token, p.Chat)
+		}
+		gen := b.gen
+		b.mu.Unlock()
+		if send == nil {
+			b.tx.Unlock()
 			select {
 			case <-b.ctx.Done():
 				return
@@ -710,19 +760,18 @@ func (b *Bridge) deliverOut() {
 			}
 			continue
 		}
-		token, chat, piece, gen := b.st.Token, b.st.Phone.Chat, b.st.Out[0], b.gen
-		b.mu.Unlock()
 		// Not cut off by Close: a send cut off may be repeated.
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		err := b.opt.Service.Send(ctx, token, chat, piece)
+		id, err := send(ctx)
 		cancel()
 		b.mu.Lock()
 		if gen != b.gen {
 			b.mu.Unlock()
+			b.tx.Unlock()
 			continue
 		}
 		if err == nil || errors.Is(err, ErrRejected) {
-			b.st.Out = b.st.Out[1:]
+			sent(id, err)
 			if serr := b.save(); serr != nil {
 				b.opt.Log("chat.json could not be saved: " + serr.Error())
 			}
@@ -735,6 +784,7 @@ func (b *Bridge) deliverOut() {
 			b.problem(&b.send, b.words(err))
 		}
 		b.mu.Unlock()
+		b.tx.Unlock()
 		if err == nil || errors.Is(err, ErrRejected) {
 			fails = 0
 			continue
@@ -751,4 +801,17 @@ func (b *Bridge) deliverOut() {
 			return
 		}
 	}
+}
+
+// next is what goes to the phone now: the call, and what to note once the
+// service took it or rejected it. Both are nil with nothing to send. Call
+// with b.mu held; the note is made with it held too.
+func (b *Bridge) next(token string, chat int64) (func(context.Context) (int64, error), func(int64, error)) {
+	if len(b.st.Out) > 0 {
+		piece := b.st.Out[0]
+		return func(ctx context.Context) (int64, error) {
+			return b.opt.Service.Send(ctx, token, chat, piece, nil)
+		}, func(int64, error) { b.st.Out = b.st.Out[1:] }
+	}
+	return b.nextCard(token, chat)
 }
