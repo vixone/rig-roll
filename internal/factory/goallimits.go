@@ -135,16 +135,6 @@ func (f *Factory) heldTurn(t *LeadTurn) bool {
 	return !t.Owner && t.Kind != "member" && f.goalStop(f.limitGoal(f.items[t.Task])) != ""
 }
 
-// sessionTask is the task a member's session is for, read from its id.
-func sessionTask(sid string) string {
-	i := strings.LastIndex(sid, "-T-")
-	if i < 0 {
-		return ""
-	}
-	id, _, _ := strings.Cut(sid[i+1:], ".")
-	return id
-}
-
 // billGoal counts new cost against its goal: a member's by the task of its
 // session, the Lead's, who keeps one session, by the task of the turn it is
 // on. Call with f.mu held.
@@ -161,7 +151,7 @@ func (f *Factory) billGoal(m *Member, sid string, d float64) {
 	}
 }
 
-// usageLimit is Pi's words for ChatGPT's usage limit.
+// tryAgain is how long Pi's words for ChatGPT's limit say to wait.
 var tryAgain = regexp.MustCompile(`(?i)try again in ~?(\d+) min`)
 
 // accountLimit says whether a failed model call of m was the account's
@@ -355,6 +345,12 @@ func (f *Factory) shortWords(g *Item) string {
 	return ""
 }
 
+// atLimit says whether a task waits for its goal's limit: its run is not
+// lost. Call with f.mu held.
+func (f *Factory) atLimit(it *Item) bool {
+	return f.limits.short[it.ID] != "" || f.goalStop(f.limitGoal(it)) != ""
+}
+
 func (f *Factory) holdsWorker(id string) bool {
 	for _, on := range f.busy {
 		if on == id {
@@ -367,7 +363,7 @@ func (f *Factory) holdsWorker(id string) bool {
 // limitLines adds each goal's limit to the top bar's line on held work.
 // Call with f.mu held.
 func (f *Factory) limitLines(parts []string, first string) ([]string, string) {
-	for _, g := range f.line0() {
+	for _, g := range f.openGoals() {
 		why := f.goalStop(g)
 		if why == "" {
 			why = f.shortWords(g)
@@ -383,7 +379,7 @@ func (f *Factory) limitLines(parts []string, first string) ([]string, string) {
 }
 
 // openGoals are the goals not yet ended, by number. Call with f.mu held.
-func (f *Factory) line0() []*Item {
+func (f *Factory) openGoals() []*Item {
 	var out []*Item
 	for _, g := range f.items {
 		if (g.Goal != nil || g.RestUntil != "") && g.State != "done" && g.Lane != LaneDone && g.Lane != LaneStopped {
@@ -404,7 +400,7 @@ func (f *Factory) lookAtLimits() {
 		return
 	}
 	woke, changed := false, false
-	for _, g := range f.line0() {
+	for _, g := range f.openGoals() {
 		if _, on := resting(g); g.RestUntil != "" && !on {
 			g.RestUntil, woke = "", true
 			f.saveItem(g)
@@ -433,6 +429,9 @@ func (f *Factory) lookAtLimits() {
 			changed = true
 			f.saveItem(g)
 		}
+	}
+	if woke || len(f.limits.short) > 0 {
+		f.free.Broadcast() // a stage waiting for a member looks again
 	}
 	if woke {
 		f.wakeEngine()

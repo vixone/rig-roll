@@ -68,6 +68,9 @@ func (f *Factory) workedOn(it *Item) bool {
 	if s, _ := askWait(it); s != "" {
 		return true
 	}
+	if f.atLimit(it) {
+		return true // goallimits.go
+	}
 	for _, r := range f.roles {
 		if f.waitsForRole(r.Name, it.ID) {
 			return true

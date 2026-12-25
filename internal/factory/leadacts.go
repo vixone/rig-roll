@@ -52,6 +52,8 @@ func (f *Factory) leadMayAnswer(d *Decision, answer string, any bool) error {
 		return errors.New("This card starts a goal's pieces and spends the owner's money. Only the owner answers it, in auto mode too.")
 	case d.Kind == "goal":
 		return errors.New("This card says a goal's end still fails after your try. Only the owner answers it, in auto mode too.")
+	case d.Kind == "cap":
+		return errors.New("This card says a goal reached its spending cap. Only the owner answers it, in auto mode too.")
 	case d.Kind == "pieces":
 		return errors.New("This card says a goal's split may be bad. Only the owner answers it, in auto mode too.")
 	case d.Kind == "approve":

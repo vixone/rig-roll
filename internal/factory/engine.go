@@ -53,10 +53,10 @@ type Run struct {
 	// Asking: the stage's member ended its turn with a question open, so
 	// the stage waits for the answer, which starts its next turn. Told are
 	// the questions whose answers the turn in flight was given (asking.go).
-	Asking bool     `json:"asking,omitempty"`
+	Asking bool `json:"asking,omitempty"`
 	// CutOff: the account's limit cut the stage's turn off; its session has
 	// what was sent, and the next turn carries on (goallimits.go).
-	CutOff bool `json:"cutOff,omitempty"`
+	CutOff bool     `json:"cutOff,omitempty"`
 	Told   []string `json:"told,omitempty"`
 	// Brief is the brief of the stage in flight as it was sent, and BriefIn
 	// the session that has it: an answer that goes to another session (a

@@ -264,6 +264,7 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 		if len(line) == 0 || line[0] == it.ID {
 			if m := f.freeCopy(it, r); m != nil {
 				f.busy[m.Copy] = it.ID
+				f.workerGiven(it) // goallimits.go
 				m.usedAt = time.Now()
 				if it.Run.Members == nil {
 					it.Run.Members = map[string]string{}
