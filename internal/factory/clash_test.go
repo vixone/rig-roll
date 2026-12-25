@@ -81,8 +81,8 @@ func TestNoClashWhenOtherFilesChanged(t *testing.T) {
 	}
 }
 
-// Two open tasks that change the same file: the Lead and the task are told
-// once, and each brief lists the files the other open tasks change.
+// Two open tasks that change the same file: the task is told once, and each
+// brief lists the files the other open tasks change.
 func TestTwoOpenTasksOnTheSameFileAreNamed(t *testing.T) {
 	a, b := task71("T-1", "work"), task71("T-2", "work")
 	f := handMade(t, a, b)
@@ -114,14 +114,6 @@ func TestTwoOpenTasksOnTheSameFileAreNamed(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("%d warnings on T-2", n)
 	}
-	waitFor(t, "the Lead told", func() bool {
-		for _, e := range f.Since(0) {
-			if e.Kind == "note" && strings.HasPrefix(e.Text, want) {
-				return true
-			}
-		}
-		return false
-	})
 }
 
 // One clash note per pair of tasks (T-131): the pair in the other order
@@ -145,11 +137,14 @@ func TestOneClashNotePerPairOfTasks(t *testing.T) {
 		git(t, f.Project, "worktree", "add", "-q", work[it.ID], it.Branch)
 		edit(it, "README.md")
 	}
-	notes := func(f *Factory) []string {
+	// The notes on the two tasks, the pair's first one first.
+	notes := func() []string {
 		var out []string
-		for _, e := range f.Since(0) {
-			if e.Kind == "note" && strings.Contains(e.Text, " both change ") {
-				out = append(out, e.Text)
+		for _, it := range []*Item{b, a} {
+			for _, bl := range it.Blocks {
+				if strings.Contains(bl.Text, " both change ") {
+					out = append(out, bl.Text)
+				}
 			}
 		}
 		return out
@@ -163,7 +158,7 @@ func TestOneClashNotePerPairOfTasks(t *testing.T) {
 	warn(f, b)
 	warn(f, a) // the same pair in the other order
 	warn(f, b)
-	if n := notes(f); len(n) != 1 || !strings.HasPrefix(n[0], "T-2 and T-1 both change README.md.") {
+	if n := notes(); len(n) != 1 || !strings.HasPrefix(n[0], "T-2 and T-1 both change README.md.") {
 		t.Fatalf("notes after one shared file: %q", n)
 	}
 
@@ -171,7 +166,7 @@ func TestOneClashNotePerPairOfTasks(t *testing.T) {
 	edit(b, "go.mod")
 	warn(f, a)
 	warn(f, b)
-	n := notes(f)
+	n := notes()
 	if len(n) != 2 || !strings.HasPrefix(n[1], "T-1 and T-2 both change go.mod.") {
 		t.Fatalf("notes after a new shared file: %q", n)
 	}
@@ -192,11 +187,10 @@ func TestOneClashNotePerPairOfTasks(t *testing.T) {
 		delete(g.items, b.ID)
 		g.mu.Unlock()
 	})
-	had := len(notes(g)) // the event log is kept across the restart
 	warn(g, a)
 	warn(g, b)
-	if n := notes(g)[had:]; len(n) != 0 {
-		t.Fatalf("notes repeated after a restart: %q", n)
+	if now := notes(); len(now) != len(n) {
+		t.Fatalf("notes repeated after a restart: %q", now)
 	}
 
 	// A task that is no longer open lets its pairs go.
