@@ -345,9 +345,9 @@ func TestWhatTheRetroIsGiven(t *testing.T) {
 	before, rest, _ := strings.Cut(rest, "## Tasks sent back more than once")
 	for _, c := range []struct{ in, want string }{
 		{now, "Retro 3."}, {now, "## The figures since the last retro (" + stamp(24) + ")"}, {now, "Tasks merged: 1 (of 1 that ended)"},
-		{now, "Merging and check: 1 stays, median 1 h, 9 in 10 under 1 h, total 1 h"}, {now, "Sent back from Review to Build: 2 times"},
-		{before, "Tasks merged: 1 (of 1 that ended)"}, {before, "Merging and check: 1 stays, median 3 h, 9 in 10 under 3 h, total 3 h"}, {before, "Sent back from Review to Build: 1 times"},
-		{rest, `T-3 "Three": 2 times`},
+		{now, "Merging and check: 1 stays, median 1 h, 9 in 10 under 1 h, total 1 h"}, {now, "Sent back by the review's verdict: 2 times"}, {now, "Sent back for a clash with merged work: 0 times"},
+		{before, "Tasks merged: 1 (of 1 that ended)"}, {before, "Merging and check: 1 stays, median 3 h, 9 in 10 under 3 h, total 3 h"}, {before, "Sent back by the review's verdict: 1 times"},
+		{rest, `T-3 "Three": 2 times (2 by the review's verdict, 0 for a clash)`},
 		{rest, "Let Builder run 1 to 3 copies. The figures showed: Building waits. Should move: median time in Waiting, under 10 min. Answer: the owner said Yes on 2026-12-22T10:00:00Z. Builder runs 1 to 3 copies now."},
 		{rest, "- run Builder on x/y (E-1): The owner's reason: too dear."},
 		{rest, "- builder (Builder): lowest 1, highest 1, model"}, {rest, "Fewer than three is fine"},

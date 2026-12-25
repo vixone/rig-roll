@@ -195,7 +195,7 @@ func TestOldMovesCountForTheTeamsOwnLanes(t *testing.T) {
 	if r := laneRow(t, p, "find"); r.Total != 3600 {
 		t.Errorf("%+v", r)
 	}
-	if b := p.SentBack[0]; b.Count != 1 || b.FromName != "Look" || b.ToName != "Fix" {
+	if b := p.SentBack[0]; b.Kind != "verdict" || b.Count != 1 {
 		t.Errorf("%+v", p.SentBack)
 	}
 	// A stage that has an old name keeps its moves.

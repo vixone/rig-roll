@@ -92,6 +92,7 @@ A factory is one team on one project folder. You tell its Lead what you want, th
 Press *New factory* and describe the work. A builder agent proposes a team, or you pick a template yourself:
 
 - *Starter team*: Lead, Analyst, Builder, Reviewer. You approve the plan before anything is built.
+- *Lead and workers*: a Lead and two Workers, up to four when tasks wait. The Lead splits big work, each Worker checks its own, and the Lead judges it.
 - *Debug and fix*: Lead, Investigator, Fixer.
 - *Solo*: one agent with all the tools.
 - *Research*: finds something out on the web and reports it, such as the three best offers for a thing you want to buy. It needs no code and no git; an empty folder is enough. It needs web search, which the window offers to install.
@@ -257,9 +258,16 @@ A team that is already on version `"0.2.0"` does not start if its folder gets ho
 
 You can talk to a team's Lead and answer its cards from your phone, through a Telegram bot of your own. rig-roll asks Telegram for your messages, so it works behind a home router and opens nothing.
 
-1. In Telegram, open @BotFather, send `/newbot` and follow it. Copy the token it gives you.
-2. On the All factories page press *Phone*, paste the token and press *Save*.
-3. Open your bot in Telegram, press *Start*, then on the page press *Show a code* and send the bot that code.
+Do this on the computer that runs the page, so you can copy the token and paste it. The *Phone* window has the same steps and links.
+
+1. Open BotFather: [in Telegram](https://t.me/BotFather), or without the app [in Telegram Web](https://web.telegram.org/k/#?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3DBotFather). By hand: type @BotFather in Telegram's search and take the one with the check mark.
+2. Press *Start*, send `/newbot`, give the bot a name, then a username that ends in "bot". BotFather answers with a token like `123456789:AAExampleLetters`. Copy it.
+3. On the All factories page press *Phone*, paste the token and press *Save*. One step is left: the *Phone* button stays amber until you pair.
+4. Press *Show a code*. The window then links to your bot with the code in it (`https://t.me/<your bot>?start=<code>`, and the same chat in Telegram Web). Open it and press *Start*: there is nothing to type. You can also find the bot yourself and send the six digits in its chat, as an ordinary message with nothing else in it; Telegram itself has no pair button. A code works once, for 10 minutes, and until 5 wrong tries.
+
+To sign in to Telegram Web, once: on your phone open Telegram, *Settings*, *Devices*, *Link Desktop Device* (or *Add Device*), and scan the code on the screen. If you made the bot on your phone already, open Telegram Web: the token is in your chat with BotFather. Copy it from there.
+
+Pairing counts for your Telegram account, so you can pair on your computer and it then works on your phone.
 
 What you write to the bot reaches the Lead of the team you chose, and only the Lead's answer comes back. Send `/team` to see your teams and `/team 2` to switch. Only your paired phone is answered. Text only, for now.
 

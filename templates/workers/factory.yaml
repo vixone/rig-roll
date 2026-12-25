@@ -1,0 +1,21 @@
+schemaVersion: "0.2.0"
+name: Lead and workers
+description: A Lead and Workers that run side by side when tasks wait. Each Worker tests and checks its own work, and the Lead judges it.
+repositories: []
+workerDefaults: {}
+blueprint:
+  worker: lead
+  start:
+    to: work
+  stages:
+    work:
+      worker: worker
+      prompt: Do the task from reading the project to a tested commit on the branch you are on, look over your own diff, then report.
+      to: end
+x-rig-roll:
+  # rig-roll takes the blueprint's next stage; ask has the Lead choose it.
+  leadRoutes: rig-roll
+  # The Lead may send small work straight to the Worker and the check.
+  smallRoute: true
+  # Auto mode: the team goes on without asking, except when really blocked.
+  auto: false

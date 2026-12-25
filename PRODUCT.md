@@ -37,7 +37,7 @@ Success is a team that works unattended while the user only answers cards.
 
 What it does:
 
-- A factory is made from a description, for which a builder agent proposes a team, or from a template: Starter team, Debug and fix, Solo, or rig-roll's own team.
+- A factory is made from a description, for which a builder agent proposes a team, or from a template: Starter team, Lead and workers, Debug and fix, Solo, or rig-roll's own team.
 - A team's folder can be imported, exported and updated from the folder it came from.
 - The user reads and writes in any member's live session, and answers cards with Yes, No or Other.
 - The Lead can do with its tools what the user can do on the page. A few things ask the user first on a card, even in auto mode.
