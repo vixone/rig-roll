@@ -1723,15 +1723,16 @@ on the mission.
   waiting."). "Waiting on you" on the page only ever means the owner; a
   task whose only open cards wait on the Lead reads "Waiting on the
   Lead".
-- Two lines for the Lead ask nothing of it and start no turn (T-177): that
-  two open tasks change the same files (`clash.go`), and that the owner
-  answered a card the Lead held. The page shows the clash line as it arises,
-  and the answer as the task's "Decision" and the Lead feed's "You
-  answered". Both lines wait in `state.json` (`heldNotes`: text, tasks named, time) and go in
+- One line for the Lead asks nothing of it and starts no turn (T-177): that
+  the owner answered a card the Lead held. The page shows the answer as the
+  task's "Decision" and the Lead feed's "You answered". The line waits in
+  `state.json` (`heldNotes`: text, tasks named, time) and goes in
   front of the Lead's next turn of any kind, after the team, cards and notes
   lines, under "For your information, nothing here needs an answer or a tool
-  call:", and are then forgotten. A line whose tasks have all ended is
+  call:", and is then forgotten. A line whose tasks have all ended is
   dropped untold. Every other line, and every `TellLead`, starts a turn.
+  That two open tasks change the same files (`clash.go`) is said on the task
+  only, never to the Lead (T-238).
 - Self-update, in auto mode (T-125): while the team on rig-roll's own
   checkout has auto mode on and the checkout has commits the running
   binary lacks, rig-roll sets a rebuild itself through the path of
@@ -2287,8 +2288,10 @@ template with highest N (N = 1: lowest 1 too).
      version the provider refuses (not a spent limit, an overload or a lost
      sign-in) is left for a day and the seat goes back to the one before. When
      that moves it from one sign-in or key to another, the activity names
-     both, since a key costs extra. A model picked by hand ends the line. The server has Pi fetch its list
-     once a day (`pi update --models`).
+     both, since a key costs extra. A model picked by hand ends the line. A
+     line picked by hand that starts on a paid key, while the owner is signed
+     in to the maker's subscription, is said there too (T-241). The server has
+     Pi fetch its list once a day (`pi update --models`).
    - A member of a team made before this gets its tier's model when one is
      set, and otherwise the default `--model`. Its seats can take a line on
      the Team models page.
@@ -2593,8 +2596,21 @@ know neither.
 
 - **Setting up.** The *Phone* button on All factories opens one window: the
   steps at @BotFather, the token, the one-time code, unpair, remove the bot,
-  and what is wrong. The code has six digits, works once, for 10 minutes and
-  until 5 wrong tries. The owner sends it to the bot.
+  and what is wrong. The button's dot is grey with no bot, amber with "Phone:
+  not paired yet" while a saved bot is not paired, green once paired, and red
+  on a problem. The steps follow BotFather (Start, `/newbot`, a name, a
+  username ending in "bot", a token like
+  `123456789:AAExampleLetters`). Each chat has two plain links that
+  open in a new tab: Telegram (`https://t.me/BotFather`,
+  `https://t.me/<bot>`) and, for a computer without the app, Telegram Web
+  (`https://web.telegram.org/k/#?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3DBotFather`),
+  with how to sign in there and where to find an already made token. The code
+  has six digits, works once, for 10 minutes and until 5 wrong tries. While it
+  is shown the bot's links carry it (`?start=<code>`, in Telegram Web
+  `%26start%3D<code>`), so pressing Start sends `/start <code>`; the owner may
+  also send the six digits alone as an ordinary message, which the window
+  says, since Telegram has no pair button. Pairing saves the Telegram account, not a device,
+  so it may be done on the computer.
 - **Who is answered.** Only the paired user in his private chat. A stranger,
   a group and an unpaired phone get nothing and reach no Lead.
 - **To the Lead.** A message is a turn of the Lead's queue as `say` to the
