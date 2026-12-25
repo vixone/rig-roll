@@ -106,16 +106,17 @@ console.log([w(5, 20), w(16, 20), w(40, 20), w(0, 20), w(3, 0)].join(' | '));
 }
 
 // "Show on the Board" opens the Board with the task's lane unfolded and its
-// card marked.
+// card marked; a search that would hide the card is cleared.
 func TestShowOnTheBoardFindsTheCard(t *testing.T) {
 	src := pageScript(t)
-	js := fn(t, src, "showOnBoard") + `
-const S = { boardUnfold: {} }; let mode = '';
+	js := fn(t, src, "showOnBoard") + fn(t, src, "jumpKeeps") + fn(t, src, "jumpHit") + fn(t, src, "jumpClear") + `
+const document = { getElementById: () => null };
+const S = { boardUnfold: {}, jump: 'plum' }; let mode = '';
 function setMode(m) { mode = m; }
 showOnBoard({ id: 'T-4', lane: 'backlog' });
-console.log(mode, S.boardFound, S.findNext, JSON.stringify(S.boardUnfold));
+console.log(mode, S.boardFound, S.findNext, JSON.stringify(S.boardUnfold), '[' + S.jump + ']');
 `
-	if got := node(t, js); got != `board T-4 T-4 {"backlog":true}` {
+	if got := node(t, js); got != `board T-4 T-4 {"backlog":true} []` {
 		t.Fatalf("got %s", got)
 	}
 }
