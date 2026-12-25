@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"rigroll/internal/factory"
 	"rigroll/internal/pirun/pitest"
@@ -357,6 +358,24 @@ func TestHandedTaskOfAHeldTeamIsSaidUntilItIsReleased(t *testing.T) {
 		it := item(t, a, id)
 		return it.Away != nil && it.Away.Trouble == "" && it.Away.Task == "T-1"
 	})
+}
+
+func TestHandedTaskThatFailsThereIsSaid(t *testing.T) {
+	h, a, b := crewHub(t, false, []pitest.Rule{{Match: `Stage "work"`, Fail: "the model said no"}})
+	id := keptTask(t, a, "First")
+	hand(t, h, id)
+	// Three tries, with 20 seconds of waits between them, before it fails.
+	time.Sleep(15 * time.Second)
+	waitFor(t, "the failure", func() bool {
+		it := item(t, a, id)
+		return it.Away != nil && it.Away.Trouble != "" && said(it, "B T-1")
+	})
+	if it := item(t, a, id); it.Lane != factory.LaneHanded {
+		t.Fatalf("A's task is in %s", it.Lane)
+	}
+	if it := item(t, b, "T-1"); !it.Failed {
+		t.Fatalf("B's task did not fail: %s", it.Lane)
+	}
 }
 
 func TestHandedTaskWithNothingToDo(t *testing.T) {
