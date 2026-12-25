@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>rig-roll</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.svg?v=340438dd" type="image/svg+xml">
 <style>
 @font-face{font-family:Geist;font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/geist-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:Geist;font-weight:500;font-style:normal;font-display:swap;src:url(/fonts/geist-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -26,7 +26,7 @@
   --z-window:100; /* the backdrop of a window */
   --z-toast:200; /* the error message, readable over a window */
 }
-/* The colours of the page (DESIGN.md). Every colour in the page is one of
+/* The scale and the colours of the page (DESIGN.md). Every colour in the page is one of
    these names; only the hues of roles, links and charts stand in the script,
    as data. tokens_test.go checks it. */
 :root{
@@ -40,8 +40,13 @@
   --ok:#86D99A;--ok-edge:rgba(134,217,154,.4);--ok-tint:rgba(134,217,154,.1);--ok-solid:#17231B;
   --bad:#F08A8A;--bad-edge:rgba(240,138,138,.45);--bad-tint:rgba(240,138,138,.1);--bad-solid:#2A1C1F;
   --turn:#1C1B21;--turn-on:#2A2833;
+  --scale:1; /* 1.25 where the browser can draw the page larger, below */
   --veil:rgba(8,7,10,.66);--shade:rgba(0,0,0,.45);--on-ink:rgba(17,16,20,.35);
 }
+/* The page is drawn a quarter larger than its measures, so it reads from a
+   distance. A height or width of the window (vh, vw) is divided by --scale,
+   and the breakpoints below are widths of the window, not of the page. */
+@supports (zoom: 1){:root{--scale:1.25;zoom:var(--scale)}}
 html,body{margin:0;background:var(--bg);height:100%}
 *{scrollbar-width:thin;scrollbar-color:var(--track) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}
@@ -52,7 +57,7 @@ html,body{margin:0;background:var(--bg);height:100%}
 a{color:var(--accent)}a:hover{color:var(--accent2)}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
-input[type=checkbox]{accent-color:var(--accent)}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 button:disabled{cursor:default;opacity:.55}
 .hv{transition:background-color .15s ease,border-color .15s ease}
 .hv:hover{background-color:var(--hover) !important}
@@ -95,7 +100,7 @@ summary::-webkit-details-marker{display:none}
 .md .mdtable{overflow:auto;margin:0 0 .6em}.md table{border-collapse:collapse;font-size:.92em}
 .md th,.md td{border:1px solid var(--line);padding:4px 8px;text-align:left}.md th{background:var(--bg)}
 .toast.ok{border-color:var(--ok-edge);background:var(--ok-solid);color:var(--ok)}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;box-sizing:border-box;max-width:min(640px,calc(100vw - 32px));padding:10px 14px;border-radius:10px;border:1px solid var(--bad-edge);background:var(--bad-solid);color:var(--bad);z-index:var(--z-toast);white-space:pre-wrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;box-sizing:border-box;max-width:min(640px,calc(100vw / var(--scale) - 32px));padding:10px 14px;border-radius:10px;border:1px solid var(--bad-edge);background:var(--bad-solid);color:var(--bad);z-index:var(--z-toast);white-space:pre-wrap}
 select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;height:36px;padding:0 8px}
 /* Number fields: no browser spinner; numField adds the page's own minus and plus. */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
@@ -105,7 +110,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .planpop{display:none}
 .planwrap:hover>.planpop,.planwrap:has(:focus-visible)>.planpop{display:block}
 .planwrap.shut>.planpop{display:none}
-@media (max-width: 900px){
+@media (max-width: 1125px){
 .root{height:auto !important;overflow:visible !important}
 .panes{flex-wrap:wrap}
 .pane{flex:1 1 100% !important;max-width:none !important;border-right:none !important;border-bottom:1px solid var(--line)}
@@ -241,27 +246,27 @@ button.sb-grp:hover{color:var(--ink)}
 .steps>summary{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12.5px;color:var(--mute)}.steps>summary:hover{color:var(--ink)}
 .steps>div{display:flex;flex-direction:column;gap:6px;padding:0 8px 8px}
 details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev{transform:rotate(90deg)}
-@media (max-width: 1180px){
+@media (max-width: 1475px){
 .fgrid.withteam{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"head" "team" "body"}
 .tm{flex-direction:row;align-items:center;gap:6px;padding:6px 16px;border-left:0;border-bottom:1px solid var(--line);overflow-x:auto}
 .tm h2,.tm-box,.tm-foot,.tm-parts{display:none}
 .tm-who{display:flex;flex-direction:row-reverse;align-items:center;gap:6px}
 .tm-list{flex-direction:row;gap:4px}.tm-row{white-space:nowrap}.tm-row .st{margin-left:0}
 }
-@media (max-width: 900px){
+@media (max-width: 1125px){
 .shell{flex-direction:column}
 .sb{flex:none;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px}
 .sb-open{display:inline-flex !important}
 .sb-views{flex-direction:row;flex-wrap:wrap}.sb-views .sb-row{width:auto}.sb-views .kbd{display:none}
 .sb-list,.sb-jump,.sb-foot,.sb-head{display:none}
 .home{padding:16px 14px 32px}.hwait{grid-template-columns:14px 40px minmax(0,1fr) auto}.hwait .hw-from{display:none}
-.sb.open .sb-list{display:flex;max-height:60vh}.sb.open .sb-jump,.sb.open .sb-foot,.sb.open .sb-head{display:flex}
+.sb.open .sb-list{display:flex;max-height:calc(60vh / var(--scale))}.sb.open .sb-jump,.sb.open .sb-foot,.sb.open .sb-head{display:flex}
 .fgrid,.fgrid.withteam{grid-template-rows:none}
 .hd{padding:8px 12px}
 .sb .ellip.sb-open{display:block !important}
 .col{padding:20px 16px 40px}
 }
-@media (max-width: 560px){.sb-fac .mono,#owner-sign{display:none !important}}
+@media (max-width: 700px){.sb-fac .mono,#owner-sign{display:none !important}}
 /* The board (lanes spec §8): cards in lanes, as in docs/mockup/board.html.
    Two short lanes share a column, and an empty lane is only its header. */
 .bcol{flex:1 1 0;min-width:156px;display:flex;flex-direction:column;gap:20px}
@@ -299,6 +304,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .waits .met button{color:inherit}
 .waits .lost,.waits .lost button{color:var(--you)}
 .waits p.lost{margin:6px 0 0}
+.bcard.sel,.bcard.sel:hover,.bcard.sel:focus-within,.bfold.sel{outline:2px solid var(--accent);outline-offset:2px;background:var(--raised);scroll-margin:100px 8px 16px}
 .bcard select.moveto{position:absolute;right:7px;top:7px;max-width:calc(100% - 60px);height:22px;padding:0 4px;border-radius:5px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);font-size:11.5px;opacity:0}
 .bcard:hover select.moveto,.bcard:focus-within select.moveto{opacity:1}
 @media (hover: none){.bcard select.moveto{opacity:1}.bcard .bage{visibility:hidden}.bcard .blate{display:block}}
@@ -325,12 +331,12 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .skill-row:focus{outline:none}.skill-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sk-fact{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px}
 .set-navtoggle{display:none}
-@media (max-width: 760px){
+@media (max-width: 950px){
 .setwin{flex-direction:column !important}
 .setnav{flex:none !important;border-right:none !important;border-bottom:1px solid var(--line);padding:8px 12px !important;overflow:visible !important}
 .set-navtoggle{display:flex}
 .setnav>.set-navlist{display:none !important}
-.setnav.open>.set-navlist{display:flex !important;max-height:50vh;overflow-y:auto;padding-top:8px}
+.setnav.open>.set-navlist{display:flex !important;max-height:calc(50vh / var(--scale));overflow-y:auto;padding-top:8px}
 .srow{grid-template-columns:minmax(0,1fr)}
 .tidy-row{grid-template-columns:minmax(0,1fr)}
 .tidy-size{text-align:left}
@@ -360,7 +366,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .an-seg button{height:28px;padding:0 11px;border-radius:6px;border:0;background:transparent;color:var(--soft);font-size:13px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 .an-seg button:hover{color:var(--ink)}
 .an-seg button[aria-pressed=true]{background:var(--lit);color:var(--ink)}
-.an-dot{width:10px;height:10px;border-radius:2px;flex:none;display:inline-block}
+.an-dot{width:9px;height:9px;border-radius:2px;flex:none;display:inline-block}
 .an-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--soft)}
 .an-legend span{display:inline-flex;align-items:center;gap:6px}
 .an-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -375,12 +381,17 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .an-list .num{margin-left:auto;flex:none;font-variant-numeric:tabular-nums}
 .an-hb{display:inline-block;height:8px;border-radius:0 3px 3px 0;background:var(--bar);flex:none}
 .an-seat{display:grid;grid-template-columns:248px minmax(0,1fr);gap:24px;align-items:start}
-.an-convs{position:sticky;top:0;max-height:calc(100vh - 130px);overflow:auto;margin-left:-10px}
-.an-conv{display:block;width:100%;text-align:left;padding:8px 10px 10px;border-radius:7px;border:0;background:transparent}
+.an-convs{position:sticky;top:0;max-height:calc(100vh / var(--scale) - 130px);overflow:auto;margin-left:-10px}
+.an-day-h{padding:12px 10px 5px;font-size:12px;color:var(--mute)}.an-day-h:first-child{padding-top:2px}
+.an-conv{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;padding:7px 10px 8px;border-radius:7px;border:0;background:transparent;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.an-conv>span{display:flex;align-items:baseline;gap:8px;min-width:0}.an-conv>span>:last-child:not(:first-child){margin-left:auto;flex:none}
+.an-conv b{font-size:13px;font-weight:500;color:var(--ink)}.an-conv .live{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none;align-self:center}
 .an-conv:hover{background:var(--hover)}.an-conv[aria-current=true]{background:var(--lit)}
-.an-track{height:4px;border-radius:2px;background:var(--track);position:relative;margin-top:7px}.an-track i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--bar)}
-.an-hint{display:flex;gap:6px;flex-wrap:wrap}
-.an-hint button{border:1px solid var(--line2);background:transparent;border-radius:7px;padding:6px 10px;font-size:12.5px;max-width:100%;text-align:left}.an-hint button:hover{border-color:var(--edge2)}
+/* The facts of a conversation: one ruled strip, each a button to its place. */
+.an-facts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.an-facts button{display:flex;flex-direction:column;gap:1px;min-width:0;padding:10px 14px 11px;border:0;border-left:1px solid var(--line);background:transparent;text-align:left;font-size:12px;color:var(--mute)}
+.an-facts button:first-child{border-left:0;padding-left:2px}.an-facts button:hover b{color:var(--accent2)}
+.an-facts b{font-size:16px;font-weight:500;letter-spacing:-0.01em;color:var(--ink);font-variant-numeric:tabular-nums}.an-facts span{max-width:100%}
 .an-chart text{font-family:Geist,system-ui,sans-serif;font-size:11.5px;font-variant-numeric:tabular-nums;fill:var(--mute)}
 .an-chart svg{display:block}.an-chart svg:focus,.an-chart rect:focus{outline:none}.an-chart svg:focus-visible,.an-chart rect:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .an-chart .an-day:hover{fill:var(--hover)}
@@ -388,16 +399,18 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .an-tip{position:fixed;z-index:var(--z-pop);pointer-events:none;background:var(--tip);border:1px solid var(--edge2);border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.45;color:var(--ink);max-width:340px;box-shadow:0 8px 24px var(--shade);display:none;font-family:Geist,system-ui,sans-serif;overflow-wrap:anywhere}
 .an-kv{display:flex;gap:12px;align-items:center;justify-content:space-between}.an-kv>span{color:var(--soft);display:flex;align-items:center;gap:6px}.an-kv>b{font-weight:500}
 .an-key{width:8px;height:8px;border-radius:2px;display:inline-block}
-.an-det{position:sticky;top:0;z-index:var(--z-stick);background:var(--bg);margin:-14px -16px 0;padding:12px 16px;border-radius:10px 10px 0 0;border-bottom:1px solid var(--line)}
+/* The chosen request stands on the page itself, under a line. */
+.an-det{position:sticky;top:0;z-index:var(--z-stick);background:var(--bg);padding:16px 0 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .an-find{background:var(--bg);border:1px solid var(--edge);border-radius:7px;height:32px;padding:0 10px;font-size:13px;min-width:0;width:210px;box-sizing:border-box}
-.an-stack{display:flex;gap:2px;height:14px;margin:14px 0 12px}.an-stack button{height:100%;border:none;padding:0;border-radius:2px;min-width:3px}.an-stack button:hover{filter:brightness(1.2)}
+.an-stack{display:flex;gap:2px;height:10px;margin:14px 0 12px}.an-stack button{height:100%;border:none;padding:0;border-radius:2px;min-width:3px}.an-stack button:hover{filter:brightness(1.2)}
 .an-cat{border-top:1px solid var(--line)}.an-det+.an-cat{border-top:0}
 .an-cat>button{display:flex;align-items:center;gap:9px;width:100%;padding:10px 6px;border:none;border-radius:6px;background:transparent;text-align:left;font-size:14px}.an-cat>button:hover{background:var(--hover)}
 .an-it{border-top:1px solid var(--line)}.an-row{display:flex;align-items:center;gap:10px;padding:7px 6px;font-size:13px}.an-row:hover{background:var(--hover)}
 .an-main{display:flex;align-items:center;gap:9px;flex:1;min-width:0;border:none;background:transparent;padding:0;text-align:left}
 .an-chev{display:grid;color:var(--mute);flex:none;transition:transform .12s}[aria-expanded=true]>.an-chev{transform:rotate(90deg)}
-.an-chip{font-size:11px;padding:1px 7px;border-radius:5px;background:var(--track);color:var(--soft);white-space:nowrap;flex:none}.an-chip.a{background:var(--you-tint);color:var(--you)}.an-chip.e{background:var(--bad-tint);color:var(--bad)}
-.an-time{color:var(--accent);font-size:12px;flex:none;border:none;background:transparent;padding:0}.an-time:hover{text-decoration:underline;text-underline-offset:2px}
+/* What is true of an item, in plain words: only a failure has a colour. */
+.an-chip{font-size:12px;color:var(--mute);white-space:nowrap;flex:none}.an-chip.a{color:var(--soft)}.an-chip.e{color:var(--bad)}
+.an-time{color:var(--accent);font-size:12px;flex:none;border:none;background:transparent;padding:0}.an-time:hover{text-decoration:underline;text-underline-offset:2px}.an-row .an-time{color:var(--mute)}.an-row .an-time:hover{color:var(--accent)}
 .an-sz{width:62px;text-align:right;flex:none;font-size:12px}.an-pc{width:42px;text-align:right;color:var(--mute);font-size:12px;flex:none}
 .an-pre{margin:0 6px 10px 27px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:7px;font:12px/1.5 'Geist Mono',ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft);max-height:320px;overflow:auto}
 .an-pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -409,9 +422,9 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .an-tbl .r{text-align:right}
 .an-tbl tr.an-go:hover{background:var(--hover)}.an-tbl tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .an-ctx{display:flex;align-items:center;gap:8px;font-size:12px}.an-ctx .bul{flex:0 0 72px;overflow:visible}
-@media (max-width: 1180px){.an-two{grid-template-columns:minmax(0,1fr)}}
-@media (max-width: 1100px){.an-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.an-strip>div:nth-child(4){border-left:0;padding-left:2px}.an-seat{grid-template-columns:minmax(0,1fr)}.an-convs{position:static;max-height:240px}}
-@media (max-width: 620px){.an-page{padding:14px 16px 40px}.an-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.an-strip>div{border-left:0;padding-left:2px}.an-find{width:100%}.an-pre{margin-left:6px}}
+@media (max-width: 1475px){.an-two{grid-template-columns:minmax(0,1fr)}}
+@media (max-width: 1375px){.an-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.an-strip>div:nth-child(4){border-left:0;padding-left:2px}.an-seat{grid-template-columns:minmax(0,1fr)}.an-convs{position:static;max-height:240px}}
+@media (max-width: 775px){.an-page{padding:14px 16px 40px}.an-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.an-strip>div{border-left:0;padding-left:2px}.an-facts{grid-auto-flow:row}.an-facts button{border-left:0}.an-find{width:100%}.an-pre{margin-left:6px}}
 </style>
 </head>
 <body>
@@ -763,14 +776,14 @@ const S = {
   homeFilter: 'all', homeQuery: '', mode: 'tasks',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
-  nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
+  nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', sendTo: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   lastFid: '', boxes: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   schedules: null, sch: null,
   unfold: {}, jump: '', sideOpen: false, chatAlone: pref('chatAlone', false), partsAll: false, setBack: '',
-  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', findNext: '', later: false, older: null, listNo: 0
+  board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', boardSel: '', boardPad: false, findNext: '', later: false, older: null, listNo: 0
 };
 const ROLES = {
   lead: ['Lead', '#B69CFF', 'rgba(182,156,255,.14)', 'Tasks'],
@@ -882,7 +895,7 @@ function teamSwitched() {
   S.boxes[S.lastFid] = [S.drafts, S.atts];
   [S.drafts, S.atts] = S.boxes[S.fid] || [{}, {}];
   S.lastFid = S.fid; S.diffs = {}; S.scale = null; S.scaleDraft = {}; S.scaleAsk = null;
-  S.boardOpen = ''; S.boardAsk = null; S.boardFound = ''; S.findNext = ''; S.edit = null; S.flowFailed = false;
+  S.boardOpen = ''; S.boardAsk = null; S.boardFound = ''; S.boardSel = ''; S.findNext = ''; S.edit = null; S.flowFailed = false;
   S.otherOpen = false; S.otherText = ''; S.confirmMerge = ''; S.later = false; S.copySel = {}; S.critOpen = {}; S.openFiles = {};
   S.jump = ''; S.partsAll = false; S.moreOpen = false;
   if (was !== now) S.models = null;
@@ -1167,9 +1180,9 @@ function planAsk() {
 function planPlace() {
   const w = document.querySelector('.planwrap');
   if (!w) return;
-  const r = w.getBoundingClientRect(), vw = document.documentElement.clientWidth;
-  const x = Math.max(16, Math.min(r.right - 320, vw - 16 - Math.min(320, vw - 32)));
-  w.lastChild.style.left = x - r.left + 'px';
+  const r = w.getBoundingClientRect(), left = pg(r.left), vw = pg(document.documentElement.clientWidth);
+  const x = Math.max(16, Math.min(pg(r.right) - 320, vw - 16 - Math.min(320, vw - 32)));
+  w.lastChild.style.left = x - left + 'px';
 }
 addEventListener('resize', planPlace);
 // planBox puts the panel under the spend.
@@ -1181,8 +1194,8 @@ function planBox(button) {
     planAsk();
   };
   return h('div', { class: 'planwrap' + (S.planShut ? ' shut' : ''), style: 'position: relative; flex: none', onpointerover: opened, onfocusin: opened }, button,
-    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; left: 0; top: 100%; z-index: var(--z-topbar); width: min(320px, calc(100vw - 32px)); padding-top: 8px; font-family: Geist, system-ui, sans-serif; font-size: 12px; font-weight: 400; color: var(--ink); cursor: default' },
-      h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); box-shadow: 0 12px 32px var(--shade); max-height: 70vh; overflow: auto' }, planPanel(S.hub && S.hub.plan))));
+    h('div', { class: 'planpop', id: 'plan-panel', role: 'tooltip', style: 'position: absolute; left: 0; top: 100%; z-index: var(--z-topbar); width: min(320px, calc(100vw / var(--scale) - 32px)); padding-top: 8px; font-family: Geist, system-ui, sans-serif; font-size: 12px; font-weight: 400; color: var(--ink); cursor: default' },
+      h('div', { style: 'display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); box-shadow: 0 12px 32px var(--shade); max-height: calc(70vh / var(--scale)); overflow: auto' }, planPanel(S.hub && S.hub.plan))));
 }
 function planEscape() {
   const w = document.querySelector('.planwrap');
@@ -1661,6 +1674,12 @@ async function loadScale() {
   const fid = S.fid;
   try { const d = await api('GET', '/api/f/' + encodeURIComponent(fid) + '/scale'); if (S.fid !== fid) return; S.scale = d; render(); } catch (e) { toast(e.message); }
 }
+// nfNoSend says that a server would drop "Send merged work to": an older
+// rig-roll reads the request without it and makes the team with it off.
+async function nfNoSend(git, where) {
+  if ((await api('POST', nfPath('/api/folders', where), { git })).send) return '';
+  return S.nf.whereName + ' runs an older rig-roll that cannot send merged work to the git address. Update rig-roll on ' + S.nf.whereName + ', or leave "Send merged work to" empty.';
+}
 // launch makes the factory, from the template or from the folder to import.
 // withoutHooks is true only from the button that a stop for hooks offers.
 async function launch(withoutHooks) {
@@ -1675,6 +1694,8 @@ async function launch(withoutHooks) {
   if (provider) req.provider = provider;
   nf.busy = true; nf.busyName = req.name; nfClear(); render();
   try {
+    const old = where && git && git.sendTo ? await nfNoSend(git.git, where) : '';
+    if (old) { nf.busy = false; nf.error = old; S.focusNext = 'nf-error'; render(); return; }
     const r = await api('POST', nfPath('/api/factories', where), req);
     S.modal = null; nf.busy = false; nf.name = ''; nf.folder = ''; nf.specDir = ''; nfForgetGit();
     const left = r.dropped && r.dropped.length ? ['Left out of the definition:'].concat(r.dropped) : [];
@@ -1976,6 +1997,7 @@ document.addEventListener('keydown', (ev) => {
   if (S.settings && S.view === 'factory' && !S.switcher && !S.modal && ev.key >= '1' && ev.key <= '9' && members()[Number(ev.key) - 1]) { ev.preventDefault(); setMember(members()[Number(ev.key) - 1].name); return; }
   if (S.settings || S.switcher || S.modal || S.wire || S.tag) return;
   if (/^[w?\[\]]$/i.test(ev.key) && navKey(ev.key)) { ev.preventDefault(); return; }
+  if (S.view === 'factory' && S.mode === 'board' && boardKey(ev)) { ev.preventDefault(); return; }
   const k = ev.key.toLowerCase();
   let hit = true;
   if (S.view === 'home') {
@@ -1995,7 +2017,7 @@ document.addEventListener('keydown', (ev) => {
   if (S.mode === 'analytics' && (k === '0' || (k >= '1' && k <= '9' && ms[Number(k) - 1]))) anGo(k === '0' ? '' : ms[Number(k) - 1].name);
   else if (k >= '1' && k <= '9' && ms[Number(k) - 1]) pickMember(ms[Number(k) - 1].name);
   else if (k === '`' || k === '~') { S.switcher = true; S.swFid = S.fid; render(); }
-  else if ((k === 'j' || k === 'k') && shown.length) {
+  else if ((k === 'j' || k === 'k') && S.mode !== 'board' && shown.length) {
     const at = shown.findIndex((it) => it.id === curOpenId());
     const next = shown[Math.max(0, Math.min(shown.length - 1, at + (k === 'j' ? 1 : -1)))];
     openItem(next.member, next.id);
@@ -2140,6 +2162,8 @@ async function bdConfirm() {
   if (git || bd.where) { nf.busy = true; nf.busyName = bd.name.trim(); }
   render();
   try {
+    const old = bd.where && git && git.sendTo ? await nfNoSend(git.git, bd.where) : '';
+    if (old) { bd.busy = false; nf.busy = false; bd.error = old; render(); return; }
     const r = await api('POST', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', bd.where), Object.assign({ name: bd.name.trim(), folder, provider: nfProvider(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }, git));
     S.modal = null; S.bd = null; nf.busy = false; nfForgetGit();
     await loadHub(); openFactory(bd.where ? bd.where + '~' + r.result : r.result, '', '');
@@ -2277,6 +2301,10 @@ function linkGroups(ids, links) {
   });
   return out;
 }
+// pg turns a place on the screen into the page's own pixels: the page is
+// drawn larger (--scale), and the browser gives the pointer, the window and
+// the place of a part as they are on the screen.
+function pg(v) { return v / (document.documentElement.currentCSSZoom || 1); }
 function linksOf(fid) { return liveLinks().filter((l) => l.from === fid || l.to === fid); }
 // wirePath is the curve of the line from one connector to a point.
 function wirePath(x1, y1, x2, y2) {
@@ -2295,7 +2323,7 @@ function connMid(fid) {
   const el = connEl(fid);
   if (!el) return null;
   const r = el.getBoundingClientRect();
-  return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  return { x: Math.round(pg(r.left + r.width / 2)), y: Math.round(pg(r.top + r.height / 2)) };
 }
 function connAt(x, y) {
   const el = document.elementFromPoint(x, y);
@@ -2344,7 +2372,7 @@ function connDown(ev, fid) {
     }
     e.preventDefault();
     const over = connAt(e.clientX, e.clientY);
-    S.wire.x = e.clientX; S.wire.y = e.clientY;
+    S.wire.x = pg(e.clientX); S.wire.y = pg(e.clientY);
     const next = over && over !== fid ? over : '';
     if (next !== S.wire.over) { S.wire.over = next; render(); } else moveWire();
   };
@@ -2393,7 +2421,7 @@ document.addEventListener('focusin', (ev) => {
 addEventListener('pointermove', (ev) => {
   const w = S.wire;
   if (!w || S.tag || w.how === 'drag') return;
-  w.x = ev.clientX; w.y = ev.clientY;
+  w.x = pg(ev.clientX); w.y = pg(ev.clientY);
   const c = connAt(ev.clientX, ev.clientY), over = c && c !== w.from ? c : (w.how === 'key' ? w.over : '');
   if (over !== w.over) { w.over = over; render(); } else moveWire();
 });
@@ -2433,7 +2461,7 @@ const popArea = 'width: 100%; box-sizing: border-box; min-height: 72px; resize: 
 function viewTag() {
   const tg = S.tag, end = connMid(tg.to);
   if (!end) return null;
-  const at = popAt(end.x, end.y, 340, 300, innerWidth, innerHeight);
+  const at = popAt(end.x, end.y, 340, 300, pg(innerWidth), pg(innerHeight));
   return h('div', { id: 'link-tag', role: 'dialog', 'aria-labelledby': 'lk-q', style: popBox + '; width: 340px; left: ' + at.left + 'px; top: ' + at.top + 'px' },
     h('label', { id: 'lk-q', for: 'lk-prompt', style: 'font-size: 14px; font-weight: 600' }, 'What should happen between these two?'),
     h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mute)' },
@@ -2464,8 +2492,8 @@ async function removeLink(l) {
 function viewLinkPop() {
   const lp = S.linkPop, mid = connMid(lp.fid), ls = linksOf(lp.fid);
   if (!mid || !ls.length) return null;
-  const at = popAt(mid.x, mid.y, 360, 120 + ls.length * 226, innerWidth, innerHeight);
-  return h('div', { id: 'link-pop', role: 'dialog', 'aria-labelledby': 'lp-title', style: popBox + '; width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; left: ' + at.left + 'px; top: ' + at.top + 'px' },
+  const at = popAt(mid.x, mid.y, 360, 120 + ls.length * 226, pg(innerWidth), pg(innerHeight));
+  return h('div', { id: 'link-pop', role: 'dialog', 'aria-labelledby': 'lp-title', style: popBox + '; width: min(360px, calc(100vw / var(--scale) - 16px)); max-height: calc(100vh / var(--scale) - 16px); overflow: auto; left: ' + at.left + 'px; top: ' + at.top + 'px' },
     h('div', { style: 'display: flex; align-items: center; gap: 8px' },
       h('h2', { id: 'lp-title', style: 'margin: 0; flex: 1; font-size: 14px; font-weight: 600' }, 'Links of ' + factoryName(lp.fid)),
       h('button', { class: 'ibtn', type: 'button', onclick: () => { S.linkPop = null; render(); }, 'aria-label': 'Close', title: 'Close (Escape)' }, icon(I.x, 14, { sw: '2.2' }))),
@@ -2727,6 +2755,7 @@ function viewPhone() {
         : p.team ? 'What you write to the bot goes to the Lead of ' + p.team + ', and its answer comes back.'
           : 'No team is chosen. Send /team to the bot to choose one.'),
       p.teams > 1 ? para('Send /team to the bot to see your teams and switch between them.', 'var(--mute)') : null,
+      para('Send /status to see how your teams stand, or /task and what to do to add a task.', 'var(--mute)'),
       h('div', null, btn('phone-unpair', 'Unpair this phone', () => phoneDo('DELETE', 'pair')))];
   }
   return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; box-sizing: border-box; background: var(--veil); overflow: auto' },
@@ -2741,10 +2770,22 @@ function viewPhone() {
         h('span', { style: 'display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.5' },
           h('span', { style: 'font-weight: 500' }, 'Send cards that wait on you'),
           h('span', { style: 'color: var(--mute)' }, 'Each comes with Yes and No; reply to it to answer in your own words.'))) : null,
+      p.set ? phoneReports(p, busy) : null,
       S.phoneErr ? h('p', { id: 'phone-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--bad); overflow-wrap: anywhere' }, S.phoneErr) : null,
       h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
         p.set ? btn('phone-remove', 'Remove the bot', () => phoneDo('DELETE', 'token'), 'bad') : null,
         h('button', { class: 'gbtn', id: 'phone-close', onclick: closePhone }, 'Close'))));
+}
+
+// phoneReports chooses whose ends are sent to the phone.
+function phoneReports(p, busy) {
+  const pick = (v, text) => h('label', { style: 'display: flex; gap: 10px; align-items: flex-start; cursor: pointer' },
+    h('input', { type: 'radio', name: 'phone-reports', id: 'phone-reports-' + v, value: v, checked: p.reports === v, disabled: busy, onchange: () => phoneDo('PUT', 'reports', { which: v }), style: 'flex: 0 0 auto; margin: 3px 0 0' }),
+    h('span', { style: 'min-width: 0' }, text));
+  return h('fieldset', { id: 'phone-reports', style: 'margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5' },
+    h('legend', { style: 'padding: 0; margin: 0 0 6px; font-weight: 500' }, 'Send a short report when a task ends'),
+    pick('phone', 'Tasks you added from the phone'), pick('all', 'All tasks, of every team'), pick('none', 'None'),
+    h('span', { style: 'color: var(--mute)' }, 'A schedule with “Send me the result” on sends the whole result, whatever you choose here.'));
 }
 
 // ---------- views: a factory ----------
@@ -3076,7 +3117,7 @@ function viewFactory() {
       h('main', { class: 'fbody' },
         h('div', { 'aria-live': 'polite', class: 'sr' }, S.orderNote || ''),
         // In a factory it stays short of the team's own page, and scrolls.
-        f.far ? serverLine(f.far) : setupBanner('margin: 10px 16px; flex: 0 0 auto; max-height: 34vh; overflow: auto'),
+        f.far ? serverLine(f.far) : setupBanner('margin: 10px 16px; flex: 0 0 auto; max-height: calc(34vh / var(--scale)); overflow: auto'),
         h('div', { class: 'fview', style: 'flex: 1; min-height: 0; display: flex' },
           board ? boardView(mem, lk) : figures ? analyticsView() : chat ? chatPane(mem, lk, true) : centrePane(mem, lk))),
       board || figures ? null : teamPane(mem)));
@@ -3208,8 +3249,8 @@ function boardCard(c, now, late) {
   const past = amber ? span(late * 60000) : '';
   // In the Backlog: how old its request is, and what was merged since.
   const wrote = Date.parse(c.written || ''), old = isNaN(wrote) ? '' : span(Math.max(0, now - wrote));
-  return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : '') + (S.boardFound === c.id ? ' found' : ''), tabindex: '0', 'data-card': c.id, 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
-    onclick: open, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target === ev.currentTarget) { ev.preventDefault(); open(); } } },
+  return h('article', { class: 'bcard' + (waits ? ' foryou' : '') + (S.boardOpen === c.id ? ' on' : '') + (S.boardFound === c.id ? ' found' : '') + (S.boardSel === c.id ? ' sel' : ''), tabindex: '0', 'data-card': c.id, 'data-stop': c.id, onfocusin: () => boardChoose(c.id), 'aria-label': c.id + ': ' + c.title + (waits ? '. Waits on you' : ''),
+    onclick: open, onkeydown: (ev, el) => { if (ev.key === 'Enter' && ev.target === el) { ev.preventDefault(); open(); } } },
     h('div', { class: 'brow' },
       h('span', { class: 'mono', style: 'color: var(--soft)' }, c.id),
       h('span', { class: 'bage' + (amber ? ' late' : ''), title: amber ? 'Past ' + past + ' in this lane' : null }, ageText(c.since, now))),
@@ -3227,9 +3268,18 @@ function boardLane(col, now) {
   const rail = col.fold, open = !rail || !!S.boardUnfold[col.id];
   const yellow = col.id === 'owner', mine = yellow ? 0 : col.cards.filter(boardWaits).length;
   const n = h('span', { class: 'n' }, String(col.cards.length));
-  const fold = () => { S.boardUnfold[col.id] = !S.boardUnfold[col.id]; render(); };
-  if (!open) return h('button', { class: 'bfold', type: 'button', 'data-lane': col.id, 'aria-expanded': 'false', title: 'Open ' + col.name, onclick: fold }, h('span', null, col.name), n);
-  const shown = col.kind === 'end' ? col.cards.filter((c, i) => i < BOARD_SHOWN || c.id === S.boardFound) : col.cards;
+  const fold = (ev) => {
+    const opened = S.boardUnfold[col.id] = !S.boardUnfold[col.id];
+    // Opened by key (a click with no pointer): one of its cards is chosen.
+    if (opened && ev && ev.detail === 0 && col.cards.length) {
+      S.findNext = S.boardSel = col.cards.some((c) => c.id === S.boardSel) ? S.boardSel : col.cards[0].id;
+      S.boardPad = S.boardSel !== S.boardOpen;
+    }
+    render();
+  };
+  const stop = 'lane:' + col.id;
+  if (!open) return h('button', { class: 'bfold' + (boardStop(S.boardSel) === stop ? ' sel' : ''), type: 'button', 'data-lane': col.id, 'data-stop': stop, 'aria-expanded': 'false', title: 'Open ' + col.name, onclick: fold, onfocusin: () => boardChoose(stop) }, h('span', null, col.name), n);
+  const shown = col.kind === 'end' ? col.cards.filter((c, i) => i < BOARD_SHOWN || c.id === S.boardFound || c.id === S.boardSel) : col.cards;
   return h('section', { class: 'blane' + (col.cards.length ? '' : ' none') + (yellow && col.cards.length ? ' you' : ''), 'data-lane': col.id, 'aria-label': col.name },
     h('header', null,
       rail ? h('button', { class: 'bhead', type: 'button', 'aria-expanded': 'true', title: 'Fold ' + col.name, onclick: fold }, h('span', null, col.name), n)
@@ -3247,13 +3297,79 @@ function openBoardChat(c) {
   let who = lead();
   const m = members().find((x) => !x.lead && (x.copies || []).some((k) => k.task === c.id && k.status === 'working'));
   if (m) { who = m.name; if ((m.copies || []).length > 1) S.copySel[who] = m.copies.find((k) => k.task === c.id).name; }
-  S.boardOpen = c.id; S.boardFound = ''; S.m = who; S.open[lead()] = S.reveal = c.id; S.toBottom = true; S.moreOpen = false;
+  S.boardOpen = S.boardSel = c.id; S.boardFound = ''; S.boardPad = false; S.m = who; S.open[lead()] = S.reveal = c.id; S.toBottom = true; S.moreOpen = false;
   if (!S.items[c.id]) loadItem(c.id);
   syncAddress(); render();
 }
 function closeBoardChat() {
   const id = S.boardOpen; S.boardOpen = ''; S.moreOpen = false; render();
   const el = id && document.querySelector('[data-card="' + id + '"]'); if (el) el.focus();
+}
+// The Board's keys go from stop to stop: a card that shows, or a folded lane.
+// S.boardSel is the chosen one, a card's id or 'lane:<id>'. boardStop is the
+// stop it shows at now: its lane's when that is folded, '' once it is gone.
+function boardStop(sel) {
+  if (!sel || sel.startsWith('lane:')) return sel || '';
+  const t = boardTask(sel);
+  if (!t) return '';
+  const folded = !S.boardUnfold[t.lane] && ((S.board && S.board.lanes) || []).some((l) => l.id === t.lane && l.fold);
+  return folded ? 'lane:' + t.lane : sel;
+}
+function boardEl(sel) { const stop = boardStop(sel); return stop ? document.querySelector('[data-stop="' + CSS.escape(stop) + '"]') : null; }
+// A focused stop is the chosen one; a folded lane keeps the card it holds.
+function boardChoose(stop) { if (boardStop(S.boardSel) !== stop) { S.boardSel = stop; render(); } }
+// boardNext is the stop an arrow reaches from at; lanes are each lane's stops
+// from the top. From no stop: the first card that waits on the owner, else the
+// first card, else the first folded lane.
+function boardNext(lanes, at, key) {
+  const i = lanes.findIndex((l) => l.lane === at || l.some((s) => s.id === at));
+  if (i < 0) {
+    const all = lanes.flat();
+    const first = all.find((s) => s.waits) || all.find((s) => !s.id.startsWith('lane:')) || all[0];
+    return first ? first.id : '';
+  }
+  // An unfolded lane has no stop of its own (j < 0): it counts from its top.
+  const j = lanes[i].findIndex((s) => s.id === at), top = j < 0 ? 0 : lanes[i][j].top;
+  if (key === 'ArrowUp' || key === 'ArrowDown') return lanes[i].length ? lanes[i][Math.max(0, Math.min(lanes[i].length - 1, j + (key === 'ArrowDown' ? 1 : -1)))].id : at;
+  const d = key === 'ArrowRight' ? 1 : -1;
+  for (let n = i + d; lanes[n]; n += d) if (lanes[n].length) return lanes[n].reduce((a, b) => (Math.abs(b.top - top) < Math.abs(a.top - top) ? b : a)).id;
+  return at;
+}
+// boardKey is the arrows, J and K, which choose a card, and Enter with no
+// button focused, which opens it. None moves or answers one. With a chat open
+// they act only from a card or lane, so a clicked chat keeps its arrows.
+function boardKey(ev) {
+  const t = ev.target, on = t.getAttribute && t.getAttribute('data-stop');
+  if (S.boardAsk || S.appOpen || S.linkPop || (S.boardOpen && !on)) return false;
+  if (ev.key === 'Enter') {
+    const el = t === document.body && boardEl(S.boardSel);
+    if (el) el.click();
+    return !!el;
+  }
+  const key = { j: 'ArrowDown', k: 'ArrowUp' }[ev.key.toLowerCase()] || (ev.key.startsWith('Arrow') && !ev.shiftKey ? ev.key : '');
+  if (!key) return false;
+  // A column, which may stack two lanes, is one line of stops; a folded lane is its own.
+  const lanes = Array.from(document.querySelectorAll('#board > .bcol, #board > .bfold'), (col) => {
+    const fold = col.getAttribute('data-stop'), lane = fold ? col : col.querySelector('.blane');
+    return Object.assign((fold ? [col] : Array.from(col.querySelectorAll('[data-stop]'))).map(
+      (el) => ({ id: el.getAttribute('data-stop'), top: el.getBoundingClientRect().top, waits: el.classList.contains('foryou') })), { lane: 'lane:' + lane.getAttribute('data-lane') });
+  });
+  const at = boardStop(S.boardSel), next = boardNext(lanes, at, key);
+  if (!next) return false;
+  if (next !== at) S.boardSel = next;
+  // Only a key makes room beside an open chat: focus comes before a click, and
+  // lanes that moved then would take the card from under the pointer.
+  S.findNext = next; S.boardFound = ''; S.boardPad = next !== S.boardOpen; render();
+  return true;
+}
+// keepChosen runs a draw while a stop has the focus. morph reuses nodes by
+// place, so the focus goes back to the chosen one, not scrolled, or leaves.
+function keepChosen(drawIt) {
+  const a = document.activeElement, had = a && a.getAttribute && a.getAttribute('data-stop');
+  drawIt();
+  if (!had) return;
+  const el = boardEl(S.boardSel);
+  if (el) el.focus({ preventScroll: true }); else if (document.activeElement === a) a.blur();
 }
 // boardAskBox asks before a move: which task a card into Blocked waits for,
 // or whether to stop a member's stage.
@@ -3432,8 +3548,8 @@ function boardView(mem, lk) {
   const now = Date.now();
   const cols = S.board ? boardColumns(S.board) : null;
   return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
-    // An open chat panel lies over the board: a found card scrolls clear of it.
-    h('div', { id: 'board', role: 'region', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 18px 20px; display: flex; gap: 10px; align-items: stretch' + (S.boardOpen && S.boardFound ? '; padding-right: 440px; scroll-padding-right: 436px' : '') },
+    // An open chat panel lies over the board: a card found or reached by key scrolls clear of it.
+    h('div', { id: 'board', role: 'region', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 18px 20px; display: flex; gap: 10px; align-items: stretch' + (S.boardOpen && (S.boardFound || S.boardPad) ? '; padding-right: 440px; scroll-padding-right: 436px' : '') },
       cols ? boardLanes(cols, now) : h('p', { style: 'margin: auto; color: var(--mute)' }, 'Loading the board…')),
     S.boardOpen ? h('div', { id: 'board-panel', role: 'complementary', 'aria-label': S.boardOpen + ' chat', style: 'position: absolute; top: 0; right: 0; bottom: 0; z-index: var(--z-panel); width: 420px; max-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; border-left: 1px solid var(--edge); background: var(--bg); box-shadow: -12px 0 32px var(--shade)' },
       // Two rows, then the chat (T-112): the task, and the copy on it.
@@ -3486,7 +3602,7 @@ function atTime(at) { return at && !isNaN(new Date(at)) ? scaleTime(at) : ''; }
 function menuBox(label, entries, right) {
   let k = 0;
   return h('div', { id: 'more-menu', role: 'menu', 'aria-label': label, onkeydown: moreKey,
-    style: 'position: absolute; right: ' + right + '; top: calc(100% + 4px); z-index: var(--z-menu); width: 250px; max-width: calc(100vw - 32px); box-sizing: border-box; display: flex; flex-direction: column; padding: 6px; border-radius: 9px; border: 1px solid var(--edge); background: var(--pop); box-shadow: 0 10px 30px var(--shade)' },
+    style: 'position: absolute; right: ' + right + '; top: calc(100% + 4px); z-index: var(--z-menu); width: 250px; max-width: calc(100vw / var(--scale) - 32px); box-sizing: border-box; display: flex; flex-direction: column; padding: 6px; border-radius: 9px; border: 1px solid var(--edge); background: var(--pop); box-shadow: 0 10px 30px var(--shade)' },
     entries.map((e) => e === '-' ? h('div', { role: 'separator', style: 'height: 1px; margin: 5px 4px; background: var(--line2)' })
       : h('button', { class: 'hv', role: 'menuitem', id: 'more-' + (k++), type: 'button', tabindex: '-1', 'aria-disabled': e.off ? 'true' : null, title: e.title || null, onclick: () => morePick(e),
         style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 7px 9px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; color: ' + (e.off ? 'var(--off)' : e.bad ? 'var(--bad)' : 'var(--ink)') + '; cursor: ' + (e.off ? 'default' : 'pointer') },
@@ -3574,6 +3690,7 @@ function decisionCard(dec, it, pending) {
       h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
         h('button', { class: 'gbtn ink', 'data-answer': 'yes', onclick: () => { if (merge && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes'); } }, yes),
         merge && !plain ? null : h('button', { class: 'gbtn', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', dec.kind === 'retro' ? noReason(dec.id) : '') }, no),
+        dec.kind === 'refused' ? h('button', { class: 'gbtn', id: 'card-new-key', onclick: () => { if (S.send) S.send.of = S.send.v = null; S.revealNext = 'send-key'; openSettings('work'); } }, 'Give a new key') : null,
         plain ? null : h('button', { class: 'gbtn', 'data-answer': 'other', 'aria-expanded': String(!!S.otherOpen), title: merge ? 'Say what to change; the task goes back to the team' : 'Answer in your own words', onclick: () => { S.otherOpen = !S.otherOpen; if (S.otherOpen) focusAfterDraw('other-answer'); else render(); } }, other),
         merge ? h('button', { class: 'gbtn', 'data-answer': 'no', style: 'margin-left: auto; color: var(--soft)', title: 'End the task without merging; its branch is kept', onclick: () => answer(dec.id, 'no', '') }, no) : null),
       dec.kind === 'retro' ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
@@ -3581,7 +3698,7 @@ function decisionCard(dec, it, pending) {
         h('input', { id: 'no-reason', class: 'field', value: noReason(dec.id), oninput: (ev) => { S.noText = { id: dec.id, text: ev.target.value }; }, placeholder: 'The reason for a No' })) : null,
       !plain && S.otherOpen ? h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
         h('label', { for: 'other-answer', class: 'sr' }, 'Your answer'),
-        h('input', { id: 'other-answer', class: 'field', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: dec.kind === 'link' ? 'A note to send along with it' : dec.kind === 'branches' ? 'keep T-4, T-9 (the others are deleted)' : 'Say what you want instead', style: 'flex: 1 1 240px' }),
+        h('input', { id: 'other-answer', class: 'field', value: S.otherText, oninput: (ev) => { S.otherText = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, placeholder: dec.kind === 'link' ? 'A note to send along with it' : dec.kind === 'branches' ? 'keep T-4, T-9 (the others are deleted)' : dec.kind === 'diverged' || dec.kind === 'refused' ? 'Another branch name' : 'Say what you want instead', style: 'flex: 1 1 240px' }),
         h('button', { class: 'gbtn ink', onclick: () => { if (S.otherText.trim()) answer(dec.id, 'other', S.otherText.trim()); } }, 'Send answer')) : null)
       : dec.withdrawn ? h('span', { style: 'font-weight: 500; color: var(--soft)' }, dec.by === 'rig-roll' && dec.text ? 'Closed, not answered: ' + dec.text + '.' : 'Closed, not answered: the task was stopped.')
       : h('div', { style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap' },
@@ -3597,7 +3714,7 @@ function centrePane(mem, lk) {
   const it = openId ? S.items[openId] : null;
   const pane = (...kids) => h('section', { class: 'pane', style: 'flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0' }, kids);
   if (!it) return pane(h('div', { id: openId ? null : 'new-task-page', style: 'flex: 1; min-height: 0; overflow: auto' },
-    h('div', { class: 'col', style: 'padding-top: 14vh; display: flex; flex-direction: column; gap: 10px' },
+    h('div', { class: 'col', style: 'padding-top: calc(14vh / var(--scale)); display: flex; flex-direction: column; gap: 10px' },
       h('h1', { style: 'margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em' }, openId ? 'Loading ' + openId + '…' : mem.lead ? 'New task' : mem.displayName + ' has nothing open'),
       openId ? null : h('p', { style: 'margin: 0 0 8px; max-width: 64ch; color: var(--mute); line-height: 1.55' }, mem.lead ? 'A task is one thing you ask the team to do. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.'),
       !openId && mem.lead ? replyBox() : null)));
@@ -3693,7 +3810,7 @@ function criteriaBox(key, cs, marks) {
 function decHead(dec, pending, nameOf) {
   const onLead = pending && dec.to === 'lead';
   if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on the Lead' : '');
-  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : dec.kind === 'schedule' ? 'Schedule switched off' : '';
+  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : dec.kind === 'schedule' ? 'Schedule switched off' : dec.kind === 'diverged' ? 'New commits on both sides' : dec.kind === 'refused' ? 'Merged work not sent' + (pending ? ', for you to decide' : '') : '';
   if (onLead) return (what || 'Decision') + ', waiting on the Lead';
   if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by the Lead';
   return what || 'Decision for you';
@@ -4327,11 +4444,14 @@ function gitLines(field, enter) {
     h('input', { id: 'nf-git', value: nf.git, 'aria-describedby': 'nf-folder-note', placeholder: 'https:' + '//github.com/you/project.git or git@github.com:you/project.git', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => nfFolder('git', ev.target.value), onkeydown: enter, style: field }),
     label('nf-branch', 'Branch'),
     h('input', { id: 'nf-branch', value: nf.branch, placeholder: 'The default branch', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => { nf.branch = ev.target.value; nfClear(); render(); }, onkeydown: enter, style: field }),
+    label('nf-send', 'Send merged work to'),
+    h('input', { id: 'nf-send', value: nf.sendTo, 'aria-describedby': 'nf-send-note', placeholder: 'Off', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => { nf.sendTo = ev.target.value; nfClear(); render(); }, onkeydown: enter, style: field }),
+    h('span', { id: 'nf-send-note', style: 'font-size: 12px; line-height: 1.5; color: var(--mute)' }, 'Empty is off. With a branch named here, rig-roll sends the merged work to it after each merge. That needs a key that may write.'),
     kind === 'https' ? [label('nf-token', 'Access token, only for a private repository'),
       h('input', { id: 'nf-token', type: 'password', value: nf.token, 'aria-describedby': 'nf-key-warn', autocomplete: 'new-password', oninput: (ev) => { nf.token = ev.target.value; nfClear(); render(); }, onkeydown: enter, style: field })] : null,
     kind === 'ssh' ? [label('nf-key', 'Deploy key, only for a private repository'),
       h('textarea', { id: 'nf-key', rows: '4', value: nf.key, 'aria-describedby': 'nf-key-warn', placeholder: 'The private key, from its -----BEGIN line to its -----END line', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => { nf.key = ev.target.value; nfClear(); render(); }, style: field + '; height: auto; padding: 10px 12px; line-height: 1.45; resize: vertical' })] : null,
-    kind ? h('span', { id: 'nf-key-warn', style: 'font-size: 12px; line-height: 1.5; color: var(--you)' }, 'Every member of every team on ' + (nf.where ? nf.whereName : 'this computer') + ' can read this key. Use a key for this one repository only; read access is enough.') : null];
+    kind ? h('span', { id: 'nf-key-warn', style: 'font-size: 12px; line-height: 1.5; color: var(--you)' }, 'Every member of every team on ' + (nf.where ? nf.whereName : 'this computer') + ' can read this key. Use a key for this one repository only. Read access is enough to clone; sending merged work back needs write access.') : null];
 }
 function nfFrom(from) {
   const nf = S.nf;
@@ -4344,10 +4464,10 @@ function nfGit() {
   const nf = S.nf;
   if (nf.from !== 'git') return null;
   const kind = gitKind(nf.git);
-  return { git: nf.git.trim(), branch: nf.branch.trim(), token: kind === 'https' ? nf.token.trim() : '', deployKey: kind === 'ssh' ? nf.key.trim() : '' };
+  return { git: nf.git.trim(), branch: nf.branch.trim(), sendTo: (nf.sendTo || '').trim(), token: kind === 'https' ? nf.token.trim() : '', deployKey: kind === 'ssh' ? nf.key.trim() : '' };
 }
 // nfForgetGit drops the address and, above all, the token or key.
-function nfForgetGit() { Object.assign(S.nf, { from: 'folder', git: '', branch: '', token: '', key: '' }); }
+function nfForgetGit() { Object.assign(S.nf, { from: 'folder', git: '', branch: '', sendTo: '', token: '', key: '' }); }
 // browsePanel lists the folders of one folder on this computer.
 function browsePanel(br) {
   return h('div', { role: 'group', 'aria-label': 'Folders on ' + (S.nf.where ? S.nf.whereName : 'this computer'), style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg)' },
@@ -4572,7 +4692,7 @@ function viewSettings() {
     prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with. The Rules are yours: no member can change them, and a retro adds one only with your Yes.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
     spend: ['Spend', 'What ' + (f.name || 'the team') + ' spent today, and the limits that slow it down and pause it.'],
-    work: ['How work runs', 'The stages every task goes through, what holds for each task, and what the Lead does without asking you.'],
+    work: ['How work runs', 'The stages every task goes through, what holds for each task, where merged work is sent, and what the Lead does without asking you.'],
     schedules: ['Schedules', 'Tasks that ' + (f.name || 'the team') + ' opens by itself. rig-roll must be running for this; a time it missed runs once when it is back.'],
     definition: ['Definition', 'What ' + (f.name || 'this factory') + ' is: its name, where it works, and the folder its team came from.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
@@ -4651,7 +4771,7 @@ function setRow(o) {
   return h('div', { class: 'srow' + (o.sw ? ' sw' : '') + (o.cls ? ' ' + o.cls : ''), id: o.id },
     h('div', { style: 'display: flex; flex-direction: column; gap: 2px; min-width: 0' },
       h(o.forId ? 'label' : 'span', { for: o.forId || null, style: 'font-weight: 500; overflow-wrap: anywhere' }, o.label),
-      o.help ? h('span', { class: 'srow-help', style: SET_HELP + '; max-width: 64ch' }, o.help) : null),
+      o.help ? h('span', { class: 'srow-help', style: SET_HELP + '; max-width: 64ch; overflow-wrap: anywhere' }, o.help) : null),
     h('div', { class: 'sctl' }, o.ctl));
 }
 // setSwitch is the one on and off control of the settings window. o: id,
@@ -4849,7 +4969,7 @@ function setPrompt(mem) {
         h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px' },
           h('label', { for: 'ps-' + d[0], style: 'font-weight: 600' }, d[1]),
           !val ? h('button', { class: 'gbtn small', onclick: () => { sec[d[0]] = d[3]; S.prompt.dirty = true; S.promptLeave = false; render(); } }, 'Start from the example') : null),
-        h('textarea', { id: 'ps-' + d[0], rows: String(Math.max(d[2], Math.min(14, val.split('\n').length + 1))), value: val, oninput: (ev) => { sec[d[0]] = ev.target.value; S.prompt.dirty = true; if (S.promptLeave) { S.promptLeave = false; render(); } else soon('pd', render, 300); }, placeholder: d[3], style: 'box-sizing: border-box; width: 100%; resize: vertical; max-height: 40vh; padding: 10px 12px; border-radius: 7px; border: 1px solid var(--edge); background: var(--bg); font-family: \'Geist Mono\', ui-monospace, monospace; font-size: 13px; line-height: 1.55' }));
+        h('textarea', { id: 'ps-' + d[0], rows: String(Math.max(d[2], Math.min(14, val.split('\n').length + 1))), value: val, oninput: (ev) => { sec[d[0]] = ev.target.value; S.prompt.dirty = true; if (S.promptLeave) { S.promptLeave = false; render(); } else soon('pd', render, 300); }, placeholder: d[3], style: 'box-sizing: border-box; width: 100%; resize: vertical; max-height: calc(40vh / var(--scale)); padding: 10px 12px; border-radius: 7px; border: 1px solid var(--edge); background: var(--bg); font-family: \'Geist Mono\', ui-monospace, monospace; font-size: 13px; line-height: 1.55' }));
     }));
 }
 // promptChanged is the sections whose text differs from what was read. Only
@@ -5125,7 +5245,7 @@ function viewSkill() {
       h('h2', { id: 'sk-title', tabindex: '-1', style: 'flex: none; margin: 0; padding: 18px 24px 14px; border-bottom: 1px solid var(--line); font-size: 18px; font-weight: 600; outline: none; overflow-wrap: anywhere' }, s ? s.name : sk.card ? 'The skill the Lead proposes' : 'Add a skill to ' + mem.displayName),
       h('div', { id: 'sk-body', style: 'flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px' }, s ? look() : sk.card ? null : several ? picks() : paste()),
       h('div', { style: 'flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--line)' },
-        sk.error ? h('p', { id: 'sk-error', role: 'alert', style: 'margin: 0; max-height: 30vh; overflow-y: auto; font-size: 13px; line-height: 1.5; color: var(--bad); overflow-wrap: anywhere' }, sk.error.replace(/--(?=\w)/g, '\u2011\u2011')) : null, // --skill stays on one line
+        sk.error ? h('p', { id: 'sk-error', role: 'alert', style: 'margin: 0; max-height: calc(30vh / var(--scale)); overflow-y: auto; font-size: 13px; line-height: 1.5; color: var(--bad); overflow-wrap: anywhere' }, sk.error.replace(/--(?=\w)/g, '\u2011\u2011')) : null, // --skill stays on one line
         sk.busy === 'look' ? wait('Fetching the skill. This can take a minute.') : sk.busy === 'add' ? wait('Adding the skill…') : null,
         h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
           !sk.card && (s || several) ? btn('sk-back', 'Back', back, sk.busy) : null,
@@ -5303,7 +5423,7 @@ function schedURL(id) { return '/api/f/' + encodeURIComponent(S.fid) + '/schedul
 function browserZone() { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
 async function loadSchedules() {
   const fid = S.fid;
-  try { const r = await api('GET', schedURL()); if (fid === S.fid) { S.schedules = r.schedules; render(); } } catch (e) { toast(e.message); }
+  try { const r = await api('GET', schedURL()); if (fid === S.fid) { S.schedules = r.schedules; S.paired = r.paired; render(); } } catch (e) { toast(e.message); }
 }
 // schedTime is a time as the schedule's own zone reads it.
 function schedTime(at, zone) {
@@ -5334,6 +5454,9 @@ function schedCard(s) {
     setRow({ sw: true, label: h('span', { title: s.text, style: 'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line' }, s.text),
       help: s.id + ' · ' + s.when + ' · ' + s.zone,
       ctl: setSwitch({ id: 'sch-on-' + s.id, on: s.enabled, label: 'Schedule ' + s.id + ' on', onSet: (on) => schedCall('PATCH', schedURL(s.id), { enabled: on }) }) }),
+    setRow({ sw: true, label: 'Send me the result',
+      help: S.paired ? 'The whole result of each task it opens comes to your phone, also when the run fails or waits for you.' : 'Pair your phone first: All factories, Phone.',
+      ctl: setSwitch({ id: 'sch-send-' + s.id, on: s.send, disabled: !S.paired && !s.send, label: 'Send me the result of ' + s.id, onSet: (on) => schedCall('PATCH', schedURL(s.id), { send: on }) }) }),
     h('div', { style: 'display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; font-size: 13px' },
       s.note ? line(s.note, 'var(--you)') : null,
       s.next ? line('Next: ' + schedTime(s.next, s.zone)) : !s.enabled && !s.note ? line('Switched off', 'var(--mute)') : null,
@@ -5436,6 +5559,7 @@ function setWork(f) {
           ctl: setSwitch({ id: 'cfg-route', on: !!f.route, label: 'Small route', onSet: (on) => patchConfig({ route: on }) }) }),
         setRow({ sw: true, label: 'Auto mode', help: 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck).',
           ctl: setSwitch({ id: 'cfg-auto', on: !!f.auto, label: 'Auto mode', onSet: (on) => patchConfig({ auto: on }) }) }))),
+    sendPart(f),
     setPart('Sessions and retros', '',
       h('div', { class: 'sgrp' },
         setRow({ label: 'Fresh start at', forId: 'cfg-handover', help: 'When a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.',
@@ -5449,6 +5573,48 @@ function setWork(f) {
           'The Lead, or a member in its own chat, that ends a turn past the limit starts fresh by itself while idle, so its next turn starts at once.',
           'Below the limit, Pi summarises older messages on its own when the context is nearly full.'].map((x) => h('li', null, x))))),
     leadFreeCard(f));
+}
+// sendPart is "Send merged work to", on How work runs: the branch at the
+// project's git address that gets each merge, a new key for the address, and
+// what waits to go. It is fetched when shown, and again when the team's data
+// is new.
+function sendPart(f) {
+  const fid = S.fid, url = '/api/f/' + encodeURIComponent(fid) + '/send';
+  let st = S.send;
+  if (!st || st.fid !== fid || st.of !== f) {
+    if (st && st.fid !== fid) S.sendTo = S.sendKey = null; // typed for another team
+    st = S.send = { fid, of: f, v: st && st.fid === fid ? st.v : null };
+    const mine = st;
+    api('GET', url).then((v) => { if (S.send === mine) { mine.v = v; render(); } }, (e) => toast(e.message));
+  }
+  const v = st.v;
+  if (!v) return null;
+  const post = async (to, body, done) => {
+    try { const now = await api('POST', to, body); if (S.send && S.send.fid === fid) S.send.v = now; }
+    catch (e) { toast(e.message); return; }
+    done(); S.saved = 'Saved.'; soon('saved', () => { S.saved = ''; render(); }, 2500); render();
+  };
+  const help = v.cannot || (v.branch ? 'After each merge, rig-roll sends the checkout\'s branch ' + v.local + ' to this branch at ' + v.address + '. Empty turns it off.'
+    : 'Off: merged work stays in the checkout. Name a branch at ' + v.address + ' and rig-roll sends each merge to it.');
+  const giveKey = () => {
+    const key = (S.sendKey || '').trim();
+    if (key) post(url + '/key', v.ssh ? { deployKey: key } : { token: key }, () => { S.sendKey = ''; });
+  };
+  const field = { id: 'send-key', value: S.sendKey || '', spellcheck: 'false', autocomplete: v.ssh ? 'off' : 'new-password', oninput: (ev) => { S.sendKey = ev.target.value; },
+    style: SET_FIELD + '; width: 320px; max-width: 100%' + (v.ssh ? '; height: auto; padding: 8px 10px; line-height: 1.45; resize: vertical; font-family: \'Geist Mono\', ui-monospace, monospace' : '') };
+  return setPart('Send merged work to', 'rig-roll itself sends it. It never forces and deletes nothing there, and members still cannot push.',
+    h('div', { class: 'sgrp', id: 'send-to' },
+      setRow({ label: 'Branch at the git address', forId: v.cannot ? null : 'cfg-send', help,
+        ctl: v.cannot ? null : h('input', { id: 'cfg-send', value: S.sendTo != null ? S.sendTo : v.branch, placeholder: 'Off', spellcheck: 'false', autocomplete: 'off',
+          oninput: (ev) => { S.sendTo = ev.target.value; },
+          onchange: (ev) => { const to = ev.target.value.trim(); if (to === v.branch) { S.sendTo = null; return; } post(url, { branch: to }, () => { S.sendTo = null; }); },
+          style: SET_FIELD + '; width: 320px; max-width: 100%; font-family: \'Geist Mono\', ui-monospace, monospace' }) }),
+      v.branch && (v.why || v.waiting.length) ? setRow({ id: 'send-waiting', label: v.waiting.length ? 'Not sent yet: ' + v.waiting.join(', ') : 'Nothing can be sent now', help: v.why || 'It is being sent.' }) : null,
+      v.branch ? setRow({ label: v.ssh ? 'New deploy key' : 'New access token', forId: 'send-key',
+        help: 'Only to replace the team\'s key for this address. Sending needs one that may write. Every member of every team on this computer can read it, so use one for this repository only.',
+        ctl: h('div', { style: 'display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: 8px; min-width: 0' },
+          v.ssh ? h('textarea', Object.assign(field, { rows: '3', placeholder: 'From its -----BEGIN line to its -----END line' })) : h('input', Object.assign(field, { type: 'password', onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); giveKey(); } } })),
+          h('button', { class: 'gbtn', id: 'send-key-give', onclick: giveKey }, 'Give the new key')) }) : null));
 }
 // stageForm is Add a stage, under the list of stages. Closed, it is one
 // button. Open, it asks which stage the new one follows, which member
@@ -5578,7 +5744,7 @@ const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];
 // The six parts of a context, in the order they are stacked. The colours are
 // checked to stay apart for every kind of colour vision on the card's
 // background.
-const AN_CATS = [['Pi system prompt', '#338ced'], ['Tool definitions', '#e76624'], ['rig-roll prompt', '#00a888'], ['Messages in', '#d28e05'], ['Its own replies', '#e24d8b'], ['Tool results', '#0aac23']];
+const AN_CATS = [['Pi system prompt', '#bdbbd0'], ['Tool definitions', '#615f72'], ['rig-roll prompt', '#8e8ca4'], ['Messages in', '#66c4be'], ['Its own replies', '#daccf7'], ['Tool results', '#816dd2']];
 const AN_PROMPT = 2, AN_TOOLS = 1, AN_IN = 3, AN_OUT = 4, AN_RES = 5;
 // an is what the page shows: the seat ('' for the team), its conversation,
 // the request (null for the latest) and what is open.
@@ -5750,7 +5916,7 @@ function tipShow(ev, kids) {
   let x = ev.clientX + 16, y = ev.clientY + 14;
   if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 16;
   if (y + r.height > innerHeight - 8) y = innerHeight - r.height - 8;
-  tipEl.style.left = Math.max(8, x) + 'px'; tipEl.style.top = Math.max(8, y) + 'px';
+  tipEl.style.left = pg(Math.max(8, x)) + 'px'; tipEl.style.top = pg(Math.max(8, y)) + 'px';
 }
 function anPointer(ev) {
   let n = ev.target, tip = null, point = null;
@@ -6045,12 +6211,30 @@ function anCause(c, i) {
   if (ps > (big ? big.size : 0)) return i ? 'rig-roll prompt sent again' : 'the prompt and the tools';
   return (big.cat === AN_RES ? 'result of ' : big.cat === AN_IN ? 'message: ' : '') + big.label;
 }
+// AN_MARKS are the signs over the bars: the letter, what it says, its colour.
+const AN_MARKS = { resend: ['P', 'rig-roll prompt sent again', 'var(--soft)'], compact: ['C', 'context compacted', 'var(--soft)'], err: ['!', 'a tool failed', 'var(--bad)'] };
+// anMarks gives the signs of a conversation by request.
+function anMarks(c) {
+  const n = c.requests.length, ev = {};
+  c.marks.forEach((m) => { if ((m.kind === 'resend' || m.kind === 'compact') && m.request < n) (ev[m.request] = ev[m.request] || []).push(m.kind); });
+  c.items.forEach((it) => { if (it.failed && it.from < n) { const a = ev[it.from] = ev[it.from] || []; if (!a.includes('err')) a.push('err'); } });
+  return ev;
+}
+// anLegend names the colours, and the signs this conversation has.
+function anLegend(c) {
+  const has = new Set([].concat(...Object.values(anMarks(c))));
+  return h('div', { class: 'an-legend', style: 'margin-top: 10px; gap: 6px 16px' },
+    AN_CATS.map((k) => h('span', null, h('i', { class: 'an-dot', style: 'background: ' + k[1] }), k[0])),
+    Object.keys(AN_MARKS).filter((k) => has.has(k)).map((k) => h('span', null, h('b', { style: 'font-weight: 600; color: ' + AN_MARKS[k][2] }, AN_MARKS[k][0]), AN_MARKS[k][1])));
+}
 // anChart draws the conversation: one bar per request, stacked by what the
 // context held. A pause of more than five minutes is a gap. The bars keep a
 // width a pointer can hit, so a long conversation scrolls sideways.
 function anChart(c) {
   const A = an(), R = c.requests, n = R.length, hand = anHand(), sel = anReq(c);
-  const L = 44, Rp = 8, T = 44, PH = 210, B = 46, GW = 30, H = T + PH + B;
+  // The room above the bars is for the signs, as many rows as one request has.
+  const ev = anMarks(c), rows = Math.max(0, ...Object.values(ev).map((a) => a.length));
+  const L = 44, Rp = 8, T = rows ? 14 + 15 * rows : 12, PH = 210, B = 46, GW = 30, H = T + PH + B;
   const gap = (i) => i > 0 && R[i].at - R[i - 1].at > 5 * 6e4;
   let gaps = 0; for (let i = 0; i < n; i++) if (gap(i)) gaps++;
   const avail = Math.max(320, AN_W.main || 900), bw = Math.max(5, Math.min(34, (avail - L - Rp - gaps * GW) / n)), W = Math.round(Math.max(avail, L + Rp + gaps * GW + bw * n));
@@ -6086,20 +6270,20 @@ function anChart(c) {
         sv('text', { x: gx, y: T + PH / 2, 'text-anchor': 'middle', transform: 'rotate(-90 ' + gx + ' ' + (T + PH / 2) + ')', style: 'paint-order: stroke; stroke: var(--bg); stroke-width: 5px' }, anGap(q.at - R[i - 1].at) + ' idle'));
     }
   });
-  if (!added && hand) kids.push(sv('line', { x1: L, x2: W - Rp, y1: y(hand), y2: y(hand), stroke: 'var(--ink)', 'stroke-opacity': 0.7, 'stroke-dasharray': '4 4' }),
-    // The words stand on a patch of the card's colour, so they read over the bars.
-    sv('rect', { x: L + 4, y: y(hand) - 8, width: ('handover limit ' + anTk(hand)).length * 5.55 + 10, height: 16, rx: 4, fill: 'var(--bg)', stroke: 'var(--edge2)' }),
-    sv('text', { x: L + 9, y: y(hand) + 4, style: 'fill: var(--ink)' }, 'handover limit ' + anTk(hand)));
+  if (!added && hand) kids.push(sv('line', { x1: L, x2: W - Rp, y1: y(hand), y2: y(hand), stroke: 'var(--ink)', 'stroke-opacity': 0.6, 'stroke-dasharray': '4 4' }),
+    // The words stand on a patch of the page's colour, so they read over the bars.
+    sv('rect', { x: L, y: y(hand) - 8, width: ('handover limit ' + anTk(hand)).length * 5.55 + 10, height: 16, fill: 'var(--bg)' }),
+    sv('text', { x: L + 2, y: y(hand) + 4, style: 'fill: var(--soft)' }, 'handover limit ' + anTk(hand)));
   // The clock under the axis, where there is room for it.
   let last = -99;
   for (let i = 0; i < n; i++) {
     const lab = anHM(R[i].at);
-    if (x[i] - last >= 62 && (i === 0 || anHM(R[i - 1].at) !== lab || gap(i))) { kids.push(sv('line', { x1: x[i], x2: x[i], y1: T + PH, y2: T + PH + 4, stroke: 'var(--edge2)' }), sv('text', { x: x[i], y: T + PH + 16 }, lab)); last = x[i]; }
+    if (x[i] - last >= 62 && x[i] < W - 34 && (i === 0 || anHM(R[i - 1].at) !== lab || gap(i))) { kids.push(sv('line', { x1: x[i], x2: x[i], y1: T + PH, y2: T + PH + 4, stroke: 'var(--edge2)' }), sv('text', { x: x[i], y: T + PH + 16 }, lab)); last = x[i]; }
   }
   // One area over all the bars takes the pointer: which bar, and which
   // colour of it.
   const barAt = (ev, el) => {
-    const b = (el || ev.target).ownerSVGElement.getBoundingClientRect(), px = ev.clientX - b.left, py = ev.clientY - b.top;
+    const b = (el || ev.target).ownerSVGElement.getBoundingClientRect(), px = pg(ev.clientX - b.left), py = pg(ev.clientY - b.top);
     let i = -1; for (let k = 0; k < n; k++) { if (px >= x[k] && px < x[k] + bw) { i = k; break; } }
     return { i, v: max - (py - T) / PH * (max - min) };
   };
@@ -6131,15 +6315,11 @@ function anChart(c) {
   });
   // What happened, above the bars: the prompt sent again, a compaction, a
   // tool that failed.
-  const ev = {};
-  c.marks.forEach((m) => { if ((m.kind === 'resend' || m.kind === 'compact') && m.request < n) (ev[m.request] = ev[m.request] || []).push(m.kind); });
-  c.items.forEach((it) => { if (it.failed && it.from < n) { const a = ev[it.from] = ev[it.from] || []; if (!a.includes('err')) a.push('err'); } });
-  const EV = { resend: ['P', '#00a888', 'rig-roll prompt sent again'], compact: ['C', 'var(--accent)', 'context compacted'], err: ['!', 'var(--bad)', 'a tool failed'] };
   Object.keys(ev).forEach((k) => ev[k].forEach((kind, j) => {
-    const i = Number(k), cx = x[i] + bw / 2, cy = T - 16 - j * 15, e = EV[kind];
-    kids.push(sv('g', { class: 'an-go', onclick: () => anPick(i, 'new'), ontip: () => [h('b', { class: 'mono' }, anHMS(R[i].at)), h('div', null, e[2])] },
-      sv('rect', { x: cx - 8, y: cy - 8, width: 16, height: 16, fill: 'transparent' }), sv('circle', { cx, cy, r: 6.5, fill: 'var(--bg)', stroke: e[1], 'stroke-width': 1.5 }),
-      sv('text', { x: cx, y: cy + 3.5, 'text-anchor': 'middle', style: 'font-size: 9px; font-weight: 700; fill: ' + e[1] }, e[0])));
+    const i = Number(k), cx = x[i] + bw / 2, cy = T - 14 - j * 15, e = AN_MARKS[kind];
+    kids.push(sv('g', { class: 'an-go', onclick: () => anPick(i, 'new'), ontip: () => [h('b', { class: 'mono' }, anHMS(R[i].at)), h('div', null, e[1])] },
+      sv('rect', { x: cx - 8, y: cy - 8, width: 16, height: 16, fill: 'transparent' }),
+      sv('text', { x: cx, y: cy + 4, 'text-anchor': 'middle', style: 'font-size: 12px; font-weight: 600; fill: ' + e[2] }, e[0])));
   }));
   kids.push(sv('path', { id: 'an-from', d: 'M0 0', fill: 'var(--accent)' }));
   return h('div', { class: 'an-chart', id: 'an-main', style: 'overflow-x: auto; margin-top: 6px' },
@@ -6169,7 +6349,7 @@ function anRow(c, it, i, opt) {
     h('div', { class: 'an-row' },
       h('button', { class: 'an-main', 'aria-expanded': String(open), onclick: () => anOpen(it.id) }, h('span', { class: 'an-chev', 'aria-hidden': 'true' }, icon(I.chev, 11, { sw: '2.2' })),
         opt.dot ? h('i', { class: 'an-dot', style: 'background: ' + AN_CATS[it.cat][1] }) : null,
-        h('span', { class: 'ellip' + (mono ? ' mono' : ''), style: mono ? 'font-size: 12px' : null }, it.label || '(empty)')),
+        h('span', { class: 'ellip' + (mono ? ' mono' : ''), style: mono ? 'font-size: 12px; color: var(--soft)' : null }, it.label || '(empty)')),
       it.kind === 'thinking' ? h('span', { class: 'an-chip' }, 'thinking') : null,
       it.task ? h('span', { class: 'an-chip mono' }, it.task) : null,
       it.cat === AN_IN && it.kind === 'owner' ? h('span', { class: 'an-chip' }, 'from you') : null,
@@ -6202,15 +6382,15 @@ function anDetail(c) {
   const head = h('div', { class: 'an-det' },
     h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
       h('div', { style: 'display: flex; gap: 6px' },
-        h('button', { class: 'ibtn', 'aria-label': 'Previous request', title: 'Previous request (←)', disabled: !i, onclick: () => anPick(i - 1) }, h('span', { style: 'display: grid; transform: rotate(180deg)' }, icon(I.chev, 13, { sw: '2.2' }))),
-        h('button', { class: 'ibtn', 'aria-label': 'Next request', title: 'Next request (→)', disabled: i === n - 1, onclick: () => anPick(i + 1) }, icon(I.chev, 13, { sw: '2.2' }))),
+        h('button', { class: 'ibtn', 'aria-label': 'Previous request', title: 'Previous request (←), with Shift the turn before', disabled: !i, onclick: () => anPick(i - 1) }, h('span', { style: 'display: grid; transform: rotate(180deg)' }, icon(I.chev, 13, { sw: '2.2' }))),
+        h('button', { class: 'ibtn', 'aria-label': 'Next request', title: 'Next request (→), with Shift the next turn', disabled: i === n - 1, onclick: () => anPick(i + 1) }, icon(I.chev, 13, { sw: '2.2' })),
+        h('button', { class: 'gbtn', style: 'height: 32px; min-height: 0; padding: 0 11px; font-size: 13px', disabled: i === n - 1, title: 'The latest request (End)', onclick: () => anPick(n - 1) }, 'Latest')),
       h('div', { style: 'min-width: 0; flex: 1 1 260px' },
         h('div', { style: 'display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap' }, h('b', { style: 'font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums' }, anHMS(q.at)),
           h('span', { style: 'color: var(--mute)' }, 'request ' + (i + 1) + ' of ' + n), t ? h('button', { class: 'an-time', style: 'font-size: 13px', onclick: () => anPick(t.from) }, anTurnLong(t.m)) : null),
         h('div', { style: 'font-size: 12px; margin-top: 2px; color: var(--mute)' }, (prev ? anGap(q.at - prev.at) + ' after the one before' : 'the first request') + ' · $' + q.cost.toFixed(q.cost < 0.1 ? 3 : 2) + ' · ' + Math.round(q.cached * 100) + '% from cache · answered ' + anTk(q.output) + ' tokens')),
       h('div', { style: 'text-align: right' }, h('div', { style: 'font-size: 20px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums' }, anTk(q.context)),
-        h('div', { style: 'font-size: 12px; color: ' + (prev && d > 15000 ? 'var(--you)' : 'var(--mute)') }, prev ? (d >= 0 ? '+' : '') + anTk(d) + ' in this request' : 'in context')),
-      i < n - 1 ? h('button', { class: 'gbtn small', onclick: () => anPick(n - 1) }, 'Latest') : null),
+        h('div', { style: 'font-size: 12px; color: ' + (prev && d > 15000 ? 'var(--ink)' : 'var(--mute)') }, prev ? (d >= 0 ? '+' : '') + anTk(d) + ' in this request' : 'in context'))),
     h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px' },
       anSeg('What to list', [['new', 'New in this request (' + nw.length + ')'], ['all', 'Everything in context (' + now.length + ')']], A.tab, (k) => { A.tab = k; render(); }),
       h('span', { style: 'flex: 1' }),
@@ -6221,7 +6401,7 @@ function anDetail(c) {
     const a = anSort(nw.filter(anHit)), es = nw.reduce((s, x) => s + x.size, 0) || 1, tokOf = (x) => prev && d > 0 ? d * x.size / es : anSize(c, x, i);
     const pr = i ? a.filter((x) => x.cat === AN_PROMPT) : [], rest = a.filter((x) => !pr.includes(x));
     body.push(h('div', { class: 'an-cat' }, h('div', { class: 'an-sub', style: 'border: 0' }, 'What came in before this request'),
-      pr.length ? [h('div', { class: 'an-sub', style: 'color: var(--you)' }, 'rig-roll prompt sent again (' + pr[0].copy + ' times so far): ' + pr.filter((x) => x.changed).length + ' of ' + pr.length + ' parts changed, all of it was added. ≈' + anTk(pr.reduce((s, x) => s + tokOf(x), 0))),
+      pr.length ? [h('div', { class: 'an-sub', style: 'color: var(--soft)' }, 'rig-roll prompt sent again (' + pr[0].copy + ' times so far): ' + pr.filter((x) => x.changed).length + ' of ' + pr.length + ' parts changed, all of it was added. ≈' + anTk(pr.reduce((s, x) => s + tokOf(x), 0))),
         anList(c, pr.slice().sort((x, y) => (y.changed ? 1 : 0) - (x.changed ? 1 : 0) || y.size - x.size), i, 'pr', { dot: 1 })] : null,
       rest.length ? anList(c, rest, i, 'new', { dot: 1 }) : pr.length ? null : h('div', { class: 'an-sub' }, A.q ? 'Nothing here matches.' : 'Nothing new: the seat went on from its own reply.')));
     body.push(h('div', { class: 'an-cat' }, h('div', { class: 'an-sub', style: 'border: 0' }, 'What it answered at ' + anHMS(q.at)),
@@ -6250,37 +6430,44 @@ function anDetail(c) {
         }) : anList(c, anSort(f), i, 'c' + j)));
     });
   }
-  return h('div', { class: 'an-card', id: 'an-detail' }, head, body);
+  return h('section', { id: 'an-detail', 'aria-label': 'The chosen request' }, head, body);
 }
-// anHints are the facts that stand out, each a button to the place.
+// anOver is the sign of a context that went past the handover limit: in the
+// list beside the figure, and at the fact that says when.
+function anOver() { return h('span', { role: 'img', 'aria-label': 'Past the handover limit', style: 'display: inline-block; margin-right: 4px; vertical-align: -1px; color: var(--you)' }, icon('M12 19V5M6 11l6-6 6 6', 11, { sw: '2.4' })); }
+// anHints are the facts that stand out, each a button to the place: what it
+// is, the figure, and where.
 function anHints(c) {
   const A = an(), R = c.requests, n = R.length, hand = anHand(), out = [];
-  const b = (kids, f) => h('button', { onclick: f }, kids), dim = (t) => h('span', { style: 'color: var(--mute)' }, t);
-  const cat = (k) => { A.cat = {}; A.cat[k] = true; anPick(n - 1, 'all'); };
+  const b = (what, figure, where, f) => out.push(h('button', { title: where, onclick: f }, h('span', { class: 'ellip' }, what), h('b', { class: 'ellip' }, figure), h('span', { class: 'ellip' }, where)));
+  const cat = (k) => { A.cat = {}; A.cat[k] = true; anPick(n - 1, 'all'); }, many = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
   let best = null; for (let i = 1; i < n; i++) { const d = R[i].context - R[i - 1].context; if (!best || d > best.d) best = { i, d }; }
-  if (best && best.d > 5000) out.push(b([dim('Biggest jump '), h('b', { class: 'mono' }, '+' + anTk(best.d)), dim(' at ' + anHM(R[best.i].at) + ', '), (anCause(c, best.i) || '').slice(0, 60)], () => anPick(best.i, 'new')));
-  const now = anHeld(c, n - 1), pr = now.filter((x) => x.cat === AN_PROMPT), k = new Set(pr.map((x) => x.copy)).size;
-  if (k > 1) out.push(b([h('b', null, k + ' copies'), dim(' of the rig-roll prompt fill '), h('b', { class: 'mono' }, anPct(pr.reduce((s, x) => s + anSize(c, x, n - 1), 0), R[n - 1].context)), dim(' at the end')], () => cat(AN_PROMPT)));
-  const un = now.filter((x) => x.cat === AN_TOOLS && !(c.calls[x.label] || []).length);
-  if (un.length) out.push(b([h('b', null, un.length + (un.length > 1 ? ' tools' : ' tool')), dim(un.length > 1 ? ' were never called, ' : ' was never called, '), h('b', { class: 'mono' }, '≈' + anTk(un.reduce((s, x) => s + anSize(c, x, n - 1), 0)))], () => cat(AN_TOOLS)));
-  const er = c.items.filter((x) => x.failed);
-  if (er.length) out.push(b([h('b', null, er.length + (er.length > 1 ? ' tool calls' : ' tool call')), dim(' failed, the first at ' + anHM(er[0].at))], () => anPick(Math.min(er[0].from, n - 1), 'new')));
+  if (best && best.d > 5000) b('Biggest jump', '+' + anTk(best.d), 'at ' + anHM(R[best.i].at) + ', ' + (anCause(c, best.i) || '').slice(0, 60), () => anPick(best.i, 'new'));
   const over = hand ? R.findIndex((q) => q.context >= hand) : -1;
-  if (over >= 0) out.push(b([dim('Passed ' + anTk(hand) + ' at '), h('b', { class: 'mono' }, anHM(R[over].at)), dim(', then ' + (n - 1 - over) + ' more ' + (n - 1 - over === 1 ? 'request' : 'requests'))], () => anPick(over, 'new')));
-  return out.length ? h('div', { class: 'an-hint', id: 'an-hints' }, out) : null;
+  if (over >= 0) b([anOver(), 'Passed ' + anTk(hand)], 'at ' + anHM(R[over].at), 'then ' + many(n - 1 - over, 'more request'), () => anPick(over, 'new'));
+  const now = anHeld(c, n - 1), pr = now.filter((x) => x.cat === AN_PROMPT), k = new Set(pr.map((x) => x.copy)).size;
+  if (k > 1) b('rig-roll prompt', k + ' copies', anPct(pr.reduce((s, x) => s + anSize(c, x, n - 1), 0), R[n - 1].context) + ' of the context at the end', () => cat(AN_PROMPT));
+  const un = now.filter((x) => x.cat === AN_TOOLS && !(c.calls[x.label] || []).length);
+  if (un.length) b('Never called', many(un.length, 'tool'), '≈' + anTk(un.reduce((s, x) => s + anSize(c, x, n - 1), 0)) + ' of the context', () => cat(AN_TOOLS));
+  const er = c.items.filter((x) => x.failed);
+  if (er.length) b('Failed', many(er.length, 'tool call'), 'the first at ' + anHM(er[0].at), () => anPick(Math.min(er[0].from, n - 1), 'new'));
+  return out.length ? h('div', { class: 'an-facts', id: 'an-hints', role: 'group', 'aria-label': 'What stands out' }, out) : null;
 }
-// anConvs is the seat's conversations, the one used last first.
+// anConvs is the seat's conversations by day, the one used last first. The
+// second figure of a row is the most its context held.
 function anConvs(list) {
-  const A = an(), hand = anHand(), most = Math.max(hand, 1, ...list.map((x) => x.peak || 0)), shown = A.more.convs ? list : list.slice(0, 40);
-  return h('div', { class: 'an-convs', id: 'an-convs', role: 'group', 'aria-label': 'Conversations' },
-    h('div', { style: 'padding: 2px 10px 8px; font-size: 12px; color: var(--mute)' }, list.length + (list.length === 1 ? ' conversation' : ' conversations, newest first')),
-    shown.map((x) => h('button', { class: 'an-conv', 'aria-current': String(x.id === A.conv), onclick: () => { if (x.id !== A.conv) anGo(A.seat, x.id); } },
-      h('div', { style: 'display: flex; align-items: center; gap: 7px' },
-        x.copy ? h('i', { class: 'live', title: 'Live', style: 'width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none' }) : null,
-        h('b', { style: 'font-size: 13px; font-weight: 500' }, anConvName(x)), h('span', { style: 'flex: 1' }), h('span', { style: 'font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums' }, anMoney(x.cost))),
-      x.title ? h('div', { class: 'ellip', style: 'font-size: 13px; color: var(--soft)' }, x.title) : null,
-      h('div', { style: 'font-size: 12px; color: var(--mute)' }, anSpan(x.from, x.to) + (x.copy ? ' · ' + x.copy : '')),
-      h('div', { class: 'an-track', title: 'The most its context held: ' + anTk(x.peak || 0) }, h('i', { style: 'width: ' + Math.min(100, (x.peak || 0) / most * 100) + '%' + (hand && x.peak >= hand ? '; background: var(--you)' : '') })))),
+  const A = an(), hand = anHand(), shown = A.more.convs ? list : list.slice(0, 40), out = [];
+  let day = '';
+  shown.forEach((x) => {
+    const d = anDay(x.to), peak = x.peak || 0;
+    if (d !== day) { day = d; out.push(h('div', { class: 'an-day-h' }, d[0].toUpperCase() + d.slice(1))); }
+    out.push(h('button', { class: 'an-conv', 'aria-current': String(x.id === A.conv), onclick: () => { if (x.id !== A.conv) anGo(A.seat, x.id); } },
+      h('span', null, x.copy ? h('i', { class: 'live', title: 'Live' }) : null, h('b', { class: 'ellip' }, anConvName(x)), h('span', { style: 'color: var(--soft)' }, anMoney(x.cost))),
+      x.title ? h('span', { class: 'ellip', style: 'display: block; color: var(--soft)' }, x.title) : null,
+      h('span', null, h('span', { class: 'ellip' }, (anDay(x.from) === d ? '' : anDay(x.from) + ' ') + anHM(x.from) + ' to ' + anHM(x.to) + (x.copy ? ' · ' + x.copy : '')),
+        h('span', { title: 'The most its context held' + (hand && peak >= hand ? ', past the handover limit of ' + anTk(hand) : '') }, hand && peak >= hand ? anOver() : null, hand && peak >= hand ? h('span', { style: 'color: var(--you)' }, anTk(peak)) : anTk(peak)))));
+  });
+  return h('div', { class: 'an-convs', id: 'an-convs', role: 'group', 'aria-label': list.length + (list.length === 1 ? ' conversation' : ' conversations, newest first') }, out,
     list.length > 40 && !A.more.convs ? h('button', { class: 'an-time', onclick: () => { A.more.convs = true; render(); }, style: 'margin: 6px 10px; font-size: 13px' }, 'Show all ' + list.length) : null);
 }
 // anSeat is one seat: its conversations at the left, the chosen one at the
@@ -6309,11 +6496,8 @@ function anSeat() {
           h('h2', { class: 'ellip', style: 'margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em' }, anConvName(cur) + (cur.title ? ' · ' + cur.title : '')),
           h('div', { style: 'font-size: 13px; margin-top: 2px; color: var(--mute)' }, anSpan(R[0].at, R[n - 1].at) + ' · ' + n + (n === 1 ? ' request' : ' requests') + ' · ' + anMoney(c.cost || 0) + (c.model ? ' · ' + shortModel(c.model).replace('claude-', '') : '') + (c.thinking ? ', thinking ' + c.thinking : '') + (cur.copy ? ' · live, run by ' + cur.copy : ''))),
         anSeg('What the bars show', [['total', 'In context'], ['added', 'Added per request']], A.mode, (k) => { A.mode = k; render(); })),
-      h('div', { style: 'margin: 12px 0' }, anHints(c)),
-      anChart(c),
-      h('div', { style: 'display: flex; align-items: center; gap: 6px 16px; margin-top: 8px; font-size: 12px; flex-wrap: wrap; color: var(--mute)' },
-        AN_CATS.map((k) => h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; color: var(--soft)' }, h('i', { class: 'an-dot', style: 'background: ' + k[1] }), k[0])), h('span', { style: 'flex: 1' }),
-        [['P', 'prompt sent again'], ['C', 'compacted'], ['!', 'tool failed'], ['← →', 'step'], ['Shift ← →', 'next turn']].map((k) => h('span', { style: 'white-space: nowrap' }, h('b', { class: 'mono', style: 'color: var(--soft)' }, k[0]), ' ' + k[1])))),
+      h('div', { style: 'margin: 14px 0 10px' }, anHints(c)),
+      anChart(c), anLegend(c)),
     anDetail(c),
     h('span', { style: 'font-size: 12px; color: var(--mute)' }, 'Sizes marked ≈ are estimated from the length of each text and scaled to the total; the totals are what the model reported.')];
   }
@@ -6615,14 +6799,16 @@ function keyRows() {
     ['1 to 9', 'Open that member\'s chat (in the switcher: that member of the team shown; on All factories: that factory; on Analytics: that seat, and 0 the team)'],
     ['`', 'Open or close the factory and member switcher'],
     ['↑ ↓', 'In the switcher: the team above or below'],
+    ['↑ ↓ ← →', 'On the Board: choose a card; Enter opens it, or a folded lane'],
     ['[ / ]', 'Go to the previous or next team, in the same view'],
     ['W', 'Open what waits on you; again for the next one'],
-    ['J / K', 'Open the next or previous item in the list'],
+    ['J / K', 'Open the next or previous item in the list (on the Board: the card below or above)'],
     ['T', 'Go to Tasks; on Tasks, start a new task with the Lead'],
     ['C', 'Go to Chat; on Chat, write a message'],
     ['F', 'On Chat, full screen: only the chat, without the tasks and the team; again to bring them back'],
     ['B', 'Go to Board'],
     ['A', 'Go to Analytics'],
+    ['← →', 'In a member\'s Analytics: the request before or after, with Shift the turn'],
     ['/', 'Find a task (on All factories: a factory)'],
     [',', 'Settings'],
     ['G then H', 'Back to all factories'],
@@ -6661,7 +6847,7 @@ function fitBox(el) {
     const pad = px(cs.paddingTop) + px(cs.paddingBottom);
     const border = px(cs.borderTopWidth) + px(cs.borderBottomWidth);
     el.style.height = 'auto'; // measure the text, not the box
-    g = growTo(el.scrollHeight + border, line, pad + border, window.innerHeight);
+    g = growTo(el.scrollHeight + border, line, pad + border, pg(window.innerHeight));
     el.__fit = { key, g };
   }
   el.style.height = g.height + 'px';
@@ -6682,7 +6868,7 @@ function draw() {
   const stick = !feedEl || feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 80;
   const ceOld = document.getElementById('centre-scroll');
   const centreStick = !!ceOld && ceOld.scrollHeight - ceOld.scrollTop - ceOld.clientHeight < 80;
-  const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: 100vh; min-height: 640px; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
+  const tree = h('div', { class: 'root', style: 'outline: none; position: relative; height: calc(100vh / var(--scale)); min-height: 640px; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden' },
     S.stale ? stalePage() : null,
     behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
@@ -6696,7 +6882,7 @@ function draw() {
     S.modal === 'keys' ? viewKeys() : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');
-  keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); });
+  keepChosen(() => keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); }));
   fitBoxes();
   planPlace();
   anAfter();
@@ -6714,8 +6900,8 @@ function draw() {
   if (!ce) S.centreShown = ''; else if (S.items[shownId]) S.centreShown = shownId;
   // An item opened from home or a notification is scrolled into view in the list.
   if (S.reveal) { const li = document.querySelector('[data-item="' + CSS.escape(S.reveal) + '"]'); if (li) { li.scrollIntoView({ block: 'nearest' }); S.reveal = ''; } }
-  // The card a checklist's number asked for.
-  if (S.findNext) { const el = document.querySelector('[data-card="' + CSS.escape(S.findNext) + '"]'); if (el) { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); el.focus({ preventScroll: true }); S.findNext = ''; } }
+  // The card a checklist's number asked for, or the stop an arrow reached.
+  if (S.findNext) { const el = document.querySelector('[data-stop="' + CSS.escape(S.findNext) + '"]'); if (el) { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); el.focus({ preventScroll: true }); S.findNext = ''; } }
   const nWait = ((S.hub && S.hub.waiting) || []).length;
   document.title = (nWait && pref('title', true) ? '(' + nWait + ') ' : '') + (S.view === 'factory' && S.fac && S.fac.name ? S.fac.name + ' · rig-roll' : 'rig-roll');
   // A picker that just opened puts the focus on its chosen line.

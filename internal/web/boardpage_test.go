@@ -16,7 +16,7 @@ func boardJS(t *testing.T) string {
 		t.Fatalf("the board's constants: %v", consts)
 	}
 	code := strings.Join(consts, "\n") + "\nconst setPref = () => {};\n"
-	for _, name := range []string{"ageText", "pastLate", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "waitList", "findCard", "boardCard", "boardLane", "boardCols", "boardLanes", "seatOf", "cardWord", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton", "chatAlone", "setAlone",
+	for _, name := range []string{"ageText", "pastLate", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "waitList", "findCard", "boardStop", "boardCard", "boardLane", "boardCols", "boardLanes", "seatOf", "cardWord", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton", "chatAlone", "setAlone",
 		"boardTask", "panelTask", "taskState", "chatState", "chatCopy", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "menuBox", "moreMenu", "moreButton", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor", "ctxActs"} {
 		code += fn(t, src, name)
 	}
