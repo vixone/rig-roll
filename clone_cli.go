@@ -49,7 +49,7 @@ func (g gitFlags) fill(req *hub.CreateRequest) error {
 		req.Name = a.Name
 	}
 	if g.tokenFile != "" || g.keyFile != "" {
-		fmt.Println("Every member of every team on this computer can read this key. Use a key for this one repository only; read access is enough.")
+		fmt.Println("Every member of every team on this computer can read this key. Use a key for this one repository only. Read access is enough to clone; sending merged work back needs write access.")
 	}
 	fmt.Printf("Cloning %s…\n", a.URL)
 	return nil

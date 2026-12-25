@@ -1310,8 +1310,9 @@ the server cannot clone a private repository.
 
 **No key.** rig-roll listens on `127.0.0.1:4600` only and the laptop reaches it
 through SSH (6.1), so SSH's own sign-in is the key. The setup opens no port and
-changes neither sshd nor the firewall. A project's merged work stays in its
-folder on the server: rig-roll does not push.
+changes neither sshd nor the firewall. A project's merged work goes to its
+git address when a branch is named under **Send merged work to** (T-215), and
+stays in its folder on the server otherwise.
 
 ## 5. The run engine (slice 1)
 
