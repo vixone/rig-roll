@@ -124,7 +124,7 @@ func flowJS(t *testing.T) string {
 	js := tagJS + "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];\nconst sv = h, AN_W = {};\n" + strings.Join(regexp.MustCompile(`(?m)^const (AN_CATS|AN_MARKS|AN_PROMPT|SEAT_FILLS|SEAT_LIKE|BY_ROLE) = .*$`).FindAllString(src, -1), "\n") + "\n"
 	for _, name := range []string{"money", "dur", "shortModel", "loadFlow", "flowTime", "flowShare", "openFlowTask", "flowTask", "flowSwitch", "retroRow", "analyticsView", "anTeam",
 		"an", "anPath", "loadConvs", "loadConv", "anPrep", "anEnter", "anGo", "anReq", "anPick", "anOpen", "anFind", "anHit", "an2", "anHM", "anHMS", "anDayKey", "anDay", "anSpan", "anGap", "anTk", "anPct", "anHand", "anSeatSlot", "anSeatFill", "anSeatName", "anConvName", "anKV", "anStep",
-		"anTile", "anSpend", "anMoney", "anSeats", "anBox", "anTasks", "anTools", "anLanes", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anMarks", "anLegend", "anChart", "pg", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anHints", "anConvs", "anSeat"} {
+		"anTile", "anSpend", "anMoney", "anSeats", "anBox", "anTasks", "anTools", "anLanes", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anMarks", "anLegend", "anChart", "pg", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anOver", "anHints", "anConvs", "anSeat"} {
 		js += fn(t, src, name)
 	}
 	if !strings.Contains(src, "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];") {
@@ -324,11 +324,13 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
 	if strings.Contains(got[6], "handover limit") || !strings.Contains(got[6], "#8e8ca4") {
 		t.Errorf("added per request: %s", got[6])
 	}
-	// Nothing in this view waits on the owner, so nothing wears their colour;
-	// the list says each day once and the signs it has.
-	if strings.Contains(got[1], "--you") || strings.Contains(got[4], "--you") {
-		t.Errorf("a conversation wears the owner's colour:\n%s", got[1])
+	// The list shows which conversation went past the handover limit, and only
+	// that one; the fact that says when has the same sign.
+	if n := strings.Count(got[1], `aria-label="Past the handover limit"`); n != 2 {
+		t.Errorf("the sign of the handover limit stands %d times, not at the one conversation and its fact:\n%s", n, got[1])
 	}
+	has("the conversation past the limit", got[1], `past the handover limit of 175k"><span role="img" aria-label="Past the handover limit"></span><span>180k<`, `title="The most its context held">9.0k<`)
+	// The list says each day once, and the legend only the signs it has.
 	if n := strings.Count(got[1], ">Tuesday<") + strings.Count(got[1], "22 Dec<") + strings.Count(got[1], "Dec 22<") + strings.Count(got[1], ">Today<") + strings.Count(got[1], ">Yesterday<"); n != 1 {
 		t.Errorf("the day of the two conversations is said %d times:\n%s", n, got[1])
 	}

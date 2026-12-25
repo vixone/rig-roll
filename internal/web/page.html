@@ -6298,6 +6298,9 @@ function anDetail(c) {
   }
   return h('section', { id: 'an-detail', 'aria-label': 'The chosen request' }, head, body);
 }
+// anOver is the sign of a context that went past the handover limit: in the
+// list beside the figure, and at the fact that says when.
+function anOver() { return h('span', { role: 'img', 'aria-label': 'Past the handover limit', style: 'display: inline-block; margin-right: 4px; vertical-align: -1px; color: var(--you)' }, icon('M12 19V5M6 11l6-6 6 6', 11, { sw: '2.4' })); }
 // anHints are the facts that stand out, each a button to the place: what it
 // is, the figure, and where.
 function anHints(c) {
@@ -6307,7 +6310,7 @@ function anHints(c) {
   let best = null; for (let i = 1; i < n; i++) { const d = R[i].context - R[i - 1].context; if (!best || d > best.d) best = { i, d }; }
   if (best && best.d > 5000) b('Biggest jump', '+' + anTk(best.d), 'at ' + anHM(R[best.i].at) + ', ' + (anCause(c, best.i) || '').slice(0, 60), () => anPick(best.i, 'new'));
   const over = hand ? R.findIndex((q) => q.context >= hand) : -1;
-  if (over >= 0) b('Passed ' + anTk(hand), 'at ' + anHM(R[over].at), 'then ' + many(n - 1 - over, 'more request'), () => anPick(over, 'new'));
+  if (over >= 0) b([anOver(), 'Passed ' + anTk(hand)], 'at ' + anHM(R[over].at), 'then ' + many(n - 1 - over, 'more request'), () => anPick(over, 'new'));
   const now = anHeld(c, n - 1), pr = now.filter((x) => x.cat === AN_PROMPT), k = new Set(pr.map((x) => x.copy)).size;
   if (k > 1) b('rig-roll prompt', k + ' copies', anPct(pr.reduce((s, x) => s + anSize(c, x, n - 1), 0), R[n - 1].context) + ' of the context at the end', () => cat(AN_PROMPT));
   const un = now.filter((x) => x.cat === AN_TOOLS && !(c.calls[x.label] || []).length);
@@ -6328,7 +6331,7 @@ function anConvs(list) {
       h('span', null, x.copy ? h('i', { class: 'live', title: 'Live' }) : null, h('b', { class: 'ellip' }, anConvName(x)), h('span', { style: 'color: var(--soft)' }, anMoney(x.cost))),
       x.title ? h('span', { class: 'ellip', style: 'display: block; color: var(--soft)' }, x.title) : null,
       h('span', null, h('span', { class: 'ellip' }, (anDay(x.from) === d ? '' : anDay(x.from) + ' ') + anHM(x.from) + ' to ' + anHM(x.to) + (x.copy ? ' · ' + x.copy : '')),
-        h('span', { title: 'The most its context held' + (hand && peak >= hand ? ', past the handover limit of ' + anTk(hand) : '') }, anTk(peak)))));
+        h('span', { title: 'The most its context held' + (hand && peak >= hand ? ', past the handover limit of ' + anTk(hand) : '') }, hand && peak >= hand ? anOver() : null, hand && peak >= hand ? h('span', { style: 'color: var(--you)' }, anTk(peak)) : anTk(peak)))));
   });
   return h('div', { class: 'an-convs', id: 'an-convs', role: 'group', 'aria-label': list.length + (list.length === 1 ? ' conversation' : ' conversations, newest first') }, out,
     list.length > 40 && !A.more.convs ? h('button', { class: 'an-time', onclick: () => { A.more.convs = true; render(); }, style: 'margin: 6px 10px; font-size: 13px' }, 'Show all ' + list.length) : null);

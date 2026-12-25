@@ -1569,7 +1569,8 @@ in the Chat view. The feed shows only that copy.
 figures, the spend for each day by seat, the seats, where the time goes lane by
 lane, the retro, then what was sent back, what stands longest, what the tasks
 cost and which tools ran. One seat has its conversations at the left, by day,
-each with its cost and the most its context held. The chosen one shows the
+each with its cost and the most its context held, with an arrow when that
+went past the handover limit. The chosen one shows the
 facts that stand out, each a button to its place, and a bar for every request
 with what filled the context. A click on a colour opens what is in it, a click
 on a band under the bars goes to that turn, and the signs above say where the
