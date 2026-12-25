@@ -40,6 +40,8 @@ func (f *Factory) SayOutside(text, ref string) (waits bool, err error) {
 		err = errors.New("This factory has no Lead.")
 	case f.shut || f.isClosed():
 		err = errClosed
+	case f.st.Held: // it would not be answered
+		err = f.errHeld()
 	}
 	if err != nil || slices.Contains(f.st.OutsideTaken, ref) {
 		f.mu.Unlock()

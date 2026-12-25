@@ -217,6 +217,9 @@ func (m *Member) ensure() error {
 	if gone {
 		return fmt.Errorf("%s has stopped.", m.Copy)
 	}
+	if m.f.Held() {
+		return m.f.errHeld()
+	}
 	if p != nil && !(restart && !busy) {
 		return nil
 	}
