@@ -2,6 +2,7 @@ package factory
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -10,6 +11,7 @@ import (
 
 	"rigroll/internal/ofs"
 	"rigroll/internal/pirun/pitest"
+	"rigroll/internal/plan"
 )
 
 // refs makes a list from "provider: id id id" lines.
@@ -287,6 +289,39 @@ func TestARefusedVersionGoesBackAndTheTurnGoesOn(t *testing.T) {
 	}
 	if got := liveModel(m); got != "anthropic/claude-sonnet-5-6" {
 		t.Fatalf("not tried again after a day: %s", got)
+	}
+}
+
+// A move from a subscription to the maker's paid key, and back, names what
+// each model is on.
+func TestAMoveToTheKeyIsNamed(t *testing.T) {
+	list := &piList{list: refs("openai-codex: gpt-6.3-astra gpt-6.3-sol", "openai: gpt-6.3-astra gpt-6.3-sol")}
+	dir := project(t, linearOf([]string{"builder:implement"}), "builder:implement")
+	pitest.Use(t, pitest.Rule{Model: "openai-codex/gpt-6.3-sol", Fail: "model_not_found: gpt-6.3-sol"})
+	auth := t.TempDir()
+	if err := os.WriteFile(filepath.Join(auth, "auth.json"), []byte(`{"openai":{"type":"api_key","key":"k"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := Open(Options{ID: "test", Name: "Test", Project: dir, Provider: "chatgpt", Models: list.get,
+		Plan: plan.Open(filepath.Join(auth, "plan.json"), auth, nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(f.Close)
+	m := f.Member("builder")
+	turnOf(t, m, "One")
+	want := "ChatGPT refused Sol 6.3 (your ChatGPT sign-in), so Builder now runs on Sol 6.3 (your OpenAI API key, which costs extra). rig-roll tries Sol 6.3 (your ChatGPT sign-in) again in a day at the earliest."
+	if said := feed(f); !strings.Contains(said, want) {
+		t.Fatalf("the activity does not name the key:\n%s", said)
+	}
+	refusedClock = func() time.Time { return time.Now().Add(25 * time.Hour) }
+	t.Cleanup(func() { refusedClock = time.Now })
+	if err := m.startFresh("note"); err != nil {
+		t.Fatal(err)
+	}
+	want = "Builder now runs on Sol 6.3 (your ChatGPT sign-in), the newest Pi offers, in place of Sol 6.3 (your OpenAI API key, which costs extra)."
+	if said := feed(f); !strings.Contains(said, want) {
+		t.Fatalf("the way back does not name both:\n%s", said)
 	}
 }
 

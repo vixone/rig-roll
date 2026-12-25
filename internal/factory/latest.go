@@ -151,6 +151,34 @@ func seatWords(m ModelRef) string {
 	return modelWords(m.String())
 }
 
+// movedWords names the two models of a note that says one took the other's
+// place. Across providers each gets the sign-in or key it is on, so a move to
+// a paid key is seen.
+func (f *Factory) movedWords(a, b ModelRef) (string, string) {
+	if a.Provider == b.Provider {
+		return seatWords(a), seatWords(b)
+	}
+	return seatWords(a) + " (" + f.paidWith(a.Provider) + ")", seatWords(b) + " (" + f.paidWith(b.Provider) + ")"
+}
+
+// paidWith is what a model of a Pi provider is paid with.
+func (f *Factory) paidWith(provider string) string {
+	switch provider {
+	case "openai-codex":
+		return "your ChatGPT sign-in"
+	case "google-ai-ultra":
+		return "your Google AI Ultra sign-in"
+	case "google":
+		return "your Google API key, which costs extra"
+	case "openai": // by ChatGPT sign-in or by key
+		if f.opt.Plan != nil && !f.opt.Plan.ByKey(provider) {
+			return "your OpenAI sign-in"
+		}
+		return "your OpenAI API key, which costs extra"
+	}
+	return provider
+}
+
 // latestLabel is the choice of a line as the page shows it.
 func latestLabel(key string, on ModelRef) string {
 	l := lineOf(key)
@@ -381,7 +409,8 @@ func (m *Member) takeLatest() {
 	m.pinLocked(on)
 	text := ""
 	if ms.Model != nil && *ms.Model != on {
-		text = m.shownNameLocked() + " now runs on " + seatWords(on) + ", the newest Pi offers, in place of " + seatWords(*ms.Model) + "."
+		now, was := f.movedWords(on, *ms.Model)
+		text = m.shownNameLocked() + " now runs on " + now + ", the newest Pi offers, in place of " + was + "."
 	}
 	ms.Model = &on
 	f.saveState()
@@ -462,7 +491,12 @@ func (f *Factory) modelRefused(m *Member, said string) {
 		if ms.Model != nil && *ms.Model == bad {
 			ms.Model = &back
 		}
-		text = mk.name + " refused " + seatWords(bad) + ", so " + name + " is back on " + seatWords(back) + ". rig-roll tries " + seatWords(bad) + " again in a day at the earliest."
+		badWords, backWords := f.movedWords(bad, back)
+		on := " is back on "
+		if back.Provider != bad.Provider {
+			on = " now runs on " // the same version, perhaps
+		}
+		text = mk.name + " refused " + badWords + ", so " + name + on + backWords + ". rig-roll tries " + badWords + " again in a day at the earliest."
 	}
 	f.saveState()
 	f.mu.Unlock()

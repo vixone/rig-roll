@@ -43,10 +43,15 @@ const S = { nf: { from: 'git', provider: '', seats: null, seatsKey: '' } };
 let ask = null; function soon(k, f) { ask = f; }
 function render() {}
 const asked = [];
-async function api(m, p, body) { asked.push(JSON.stringify(body)); return null; }
-(async () => { seatPreview({ template: 'starter', project: '/typed/before' }); await ask(); console.log(asked[0]); })();
+async function api(m, p, body) { asked.push(JSON.stringify(body)); return { makers: [], seats: [] }; }
+(async () => {
+  const shown = async (from) => { S.nf.from = from; S.nf.seatsKey = ''; seatPreview({ template: 'starter', project: '/typed/before' }); await ask(); return /team of its own/.test(String(seatPreview({ template: 'starter', project: '/typed/before' }))); };
+  const git = await shown('git'), folder = await shown('folder');
+  console.log([asked[0], git, folder].join('|'));
+})();
 `
-	if got, want := node(t, js), `{"template":"starter","project":"","git":"clone"}`; got != want {
+	// The line under Models says the repository's own team would win.
+	if got, want := node(t, js), `{"template":"starter","project":"","git":"clone"}|true|false`; got != want {
 		t.Errorf("the page asks %s, want %s", got, want)
 	}
 

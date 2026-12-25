@@ -2095,8 +2095,9 @@ decision.
      session keeps the version it took; a fresh session of a role's chat, or
      a new task's session, takes the newest, and the activity names both. A
      version the provider refuses (not a spent limit, an overload or a lost
-     sign-in) is left for a day and the seat goes back to the one before. A
-     model picked by hand ends the line. The server has Pi fetch its list
+     sign-in) is left for a day and the seat goes back to the one before. When
+     that moves it from one sign-in or key to another, the activity names
+     both, since a key costs extra. A model picked by hand ends the line. The server has Pi fetch its list
      once a day (`pi update --models`).
    - A member of a team made before this gets its tier's model when one is
      set, and otherwise the default `--model`. Its seats can take a line on
