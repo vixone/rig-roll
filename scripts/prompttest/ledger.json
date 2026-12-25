@@ -1,0 +1,112 @@
+{
+ "entries": [
+  {
+   "team": "solo",
+   "job": "rounding",
+   "arm": "old",
+   "round": 1,
+   "state": "infra",
+   "ok": false,
+   "why": "interrupted",
+   "cost": 0.27025000000000005,
+   "secs": 162.316160792,
+   "base": "994c41d",
+   "head": "c899178",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "rounding",
+   "arm": "new",
+   "round": 1,
+   "state": "infra",
+   "ok": false,
+   "why": "interrupted",
+   "cost": 0.2567794,
+   "secs": 162.317068708,
+   "base": "994c41d",
+   "head": "c899178",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "search",
+   "arm": "old",
+   "round": 1,
+   "state": "infra",
+   "ok": false,
+   "why": "interrupted",
+   "cost": 0.2295508,
+   "secs": 162.315123084,
+   "base": "994c41d",
+   "head": "c899178",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "rounding",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.2039022,
+   "secs": 68.822191292,
+   "base": "994c41d",
+   "head": "c899178",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "rounding",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.1924748,
+   "secs": 64.092874875,
+   "base": "994c41d",
+   "head": "c899178",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "search",
+   "arm": "old",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.17144020000000001,
+   "secs": 64.071812083,
+   "base": "994c41d",
+   "head": "c899178",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  },
+  {
+   "team": "solo",
+   "job": "search",
+   "arm": "new",
+   "round": 1,
+   "state": "done",
+   "ok": true,
+   "cost": 0.1380966,
+   "secs": 52.325713042,
+   "base": "994c41d",
+   "head": "c899178",
+   "models": [
+    "solo anthropic/claude-opus-5-6 medium"
+   ]
+  }
+ ]
+}
