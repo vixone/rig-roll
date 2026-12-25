@@ -14,10 +14,7 @@ import (
 	"rigroll/internal/worktree"
 )
 
-func TestMain(m *testing.M) {
-	scaleNewTeams = true // scalingdefault_test.go has the real default
-	pitest.Main(m)
-}
+func TestMain(m *testing.M) { pitest.Main(m) }
 
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()

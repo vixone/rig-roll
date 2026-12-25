@@ -9,6 +9,9 @@ import (
 	"rigroll/internal/pirun/pitest"
 )
 
+// Most tests here are about teams that scale; realDefault undoes this for one.
+func init() { scaleNewTeams = true }
+
 // setScaling is the switch in Settings, Scaling.
 func setScaling(t *testing.T, f *Factory, on bool) {
 	t.Helper()
