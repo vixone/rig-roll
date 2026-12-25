@@ -554,3 +554,22 @@ func TestAHeldTeamSendsNothingUntilReleased(t *testing.T) {
 	s.f.Release()
 	waitFor(t, "the send", func() bool { return s.at(t, "work") == head })
 }
+
+// A card about sending is named the same on the phone as on the page.
+func TestASendingCardOnThePhone(t *testing.T) {
+	s := sending(t, false, live)
+	os.WriteFile(filepath.Join(s.home, "keys", "test", "token"), []byte("s3cret-wrong-token-here"), 0o600)
+	s.on(t, "work")
+	s.merge(t)
+	d := s.openCard(t, "refused")
+	for _, c := range s.f.PhoneCards() {
+		if c.ID != d.ID {
+			continue
+		}
+		if c.Kind != "Not sent" || !c.Words || strings.Contains(strings.Join(c.Facts, " "), "s3cret") {
+			t.Errorf("on the phone: %+v", c)
+		}
+		return
+	}
+	t.Error("the card does not go to the phone")
+}

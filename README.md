@@ -137,6 +137,7 @@ The merge card shows the files the branch changed, with their diffs, and the res
 - **Teamwork.** Members message each other, ask you questions on cards, keep notes between tasks, and show you files. You can attach screenshots and files to any message.
 - **Rules.** Rules you want a member to follow in every task go in the *Rules* box on its *Prompt* page. Only you change them, or say Yes to one a retro proposes.
 - **Spend.** Each factory has a daily spend limit (10 USD unless you change it). At the limit it pauses and asks you.
+- **Plan limits.** Signed in with a Claude or ChatGPT subscription, point at *$… today* in the top bar (or reach it with the keyboard) to see how much of each limit is used and when it starts over. From 80% the top bar says so without pointing. The Lead reads the same figures. The dollars are list prices, not a bill. rig-roll takes the figures from your members' model answers; for what they do not give it asks `api.anthropic.com/api/oauth/usage` or `chatgpt.com/backend-api/wham/usage`, at most once in five minutes. Neither address is documented for other programs, so they may change or stop; the figures then read as not known. It reads Pi's sign-in token for this and never renews or keeps it.
 - **Notifications.** The tab title counts the cards waiting on you, and the browser can notify you of each new one.
 - **Links.** On the hub, drag from the dot on one factory's card to the dot on another's, or click one dot and then the other, and say what should happen between the two. Each finished task of the first factory then goes to the other's Lead, or into its Backlog, with your words. A link asks you before each handover until you set it to *Automatic*.
 
@@ -254,13 +255,15 @@ A team that is already on version `"0.2.0"` does not start if its folder gets ho
 
 ## Your phone
 
-You can talk to a team's Lead from your phone, through a Telegram bot of your own. rig-roll asks Telegram for your messages, so it works behind a home router and opens nothing.
+You can talk to a team's Lead and answer its cards from your phone, through a Telegram bot of your own. rig-roll asks Telegram for your messages, so it works behind a home router and opens nothing.
 
 1. In Telegram, open @BotFather, send `/newbot` and follow it. Copy the token it gives you.
 2. On the All factories page press *Phone*, paste the token and press *Save*.
 3. Open your bot in Telegram, press *Start*, then on the page press *Show a code* and send the bot that code.
 
 What you write to the bot reaches the Lead of the team you chose, and only the Lead's answer comes back. Send `/team` to see your teams and `/team 2` to switch. Only your paired phone is answered. Text only, for now.
+
+Cards that wait on you, from any team, come to your phone too, with *Yes* and *No* buttons; reply to a card to answer in your own words. In auto mode a card comes only once the Lead passes it on to you. An answer does what it does on the page, and a card settled elsewhere says so and loses its buttons. To stop them, clear *Send cards that wait on you* in the Phone window.
 
 The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other. Give each rig-roll a bot of its own: two on one bot get in each other's way.
 

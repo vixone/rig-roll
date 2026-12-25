@@ -278,6 +278,9 @@ Server-wide, in `~/.rig-roll/`:
 - `server.json`: pid and address of the running server. `serve.log`.
 - `key.json`: the SHA-256 of the server's key, once one was made (6.1).
 - `links.json` (slice 4), `builder/` (slice 3).
+- `plan.json`: how much of the owner's subscription limits is used, one record
+  for all teams: percents, reset and seen times and labels, no token and no
+  header (T-229).
 - `skills/`: the files of the skills added from the internet, one folder per
   skill and commit, shared by all teams (T-165; 6.5).
 
@@ -660,6 +663,7 @@ so each part can be tested alone:
 | `internal/worktree` | Git worktree, branch, merge | nothing |
 | `internal/skills` | Reads a skill from GitHub or pasted text, keeps it with its hash (T-165) | `platform` |
 | `internal/hub` | Registry, templates, starting and stopping factories | `factory` |
+| `internal/plan` | The subscription limits of Anthropic and ChatGPT: keeps what members' answers say (`factory/planlimits.go`), and asks the provider's own address, at most once in five minutes, for what is missing or old. Reads Pi's `auth.json`, never writes it (T-229) | `store` |
 | `internal/web` | HTTP handlers, SSE, the security checks, the embedded page and fonts | `hub` |
 | `internal/platform` | Process groups, background start, opening a browser or file manager; one file per operating system behind build tags | nothing |
 
@@ -1356,6 +1360,7 @@ under an open task.
 | `GET /fonts/...` | Fonts |
 | `GET /api/hub` | Factories with state, current activity, members, counts; templates; everything waiting for the owner across factories |
 | `GET /api/events` | SSE for the hub: a factory changed state, a card appeared or was answered |
+| `POST /api/limits` | The panel under the spend was opened: asks the providers for plan limits that are missing or old, and answers `{providers, warnAt}`, the same as `plan` in `GET /api/hub` (T-229) |
 | `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}`; a project folder that is missing is made (8.2). `{git, branch, token, deployKey}` in place of `project` clones first and answers when the factory is made |
 | `POST /api/folders` | `{path, browse}`: what the Project folder line names (`state`: empty, exists, new, bad; `noGit` for a folder that is there without git); with `browse` also `at`, `parent` and the names of its folders, no files and no hidden folders. `{git}` answers the folder that address would be cloned into (`new`), or why it cannot be (`bad`) |
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
@@ -1368,6 +1373,7 @@ under an open task.
 | `GET /api/chat` | The phone (8.11): whether a token is saved, the bot's name, the paired phone, the one-time code or why it is spent, the chosen team, what is wrong. Never the token |
 | `PUT /api/chat/token`, `DELETE /api/chat/token` | `{token}`: check it with the service and keep it (it unpairs); or forget the bot |
 | `POST /api/chat/code`, `DELETE /api/chat/pair` | A new one-time code; unpair the phone |
+| `PUT /api/chat/cards` | `{on}`: whether cards that wait on the owner are sent to the phone |
 | `GET /api/models` | From `get_available_models`, cached for the life of the server; refreshed on request |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
 | `POST /api/f/{id}/skills/preview` | `{from, member, path, commit, hash}`: read a skill from an address or from the text of a SKILL.md (`from`). Answers `{skill, source}` with every file's text, or `{repo, choices}` when the repository has several; keeps nothing |
@@ -2400,7 +2406,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
 The owner talks to a team's Lead from his phone. There is one bot and one
 paired phone for the whole rig-roll. Telegram is the only service; it sits
 behind `chat.Service` (`internal/chat`: check a token, receive after a
-place, send plain text, the longest message), and the teams are behind
+place, send plain text with buttons, rewrite a sent message, end a press,
+the longest message), and the teams are behind
 `chat.Teams`. A second service is a second `Service`; `factory` and `hub`
 know neither.
 
@@ -2436,6 +2443,39 @@ know neither.
 - **Testing.** `RIGROLL_TELEGRAM_API` names a stand-in on this computer
   (`internal/chat/telegram/standin`), which the test hub runs. Nothing but a
   loopback address is taken.
+
+**Cards on the phone (T-211).** Every card that waits on the owner, in any
+team on this rig-roll, is sent to the paired phone, without the page open.
+A card auto mode answers or the Lead holds is not sent; it goes once the
+Lead passes it on, with his reason. A team's server sends its own teams'
+cards through its own bot.
+
+- **The message** names the team and the task and holds the kind, the
+  question and the facts; a merge card also says how its check went and how
+  its criteria stand, and is sent once a running check has ended. A long
+  card goes in several messages, with *Yes* and *No* under the last.
+  Telegram can read it.
+- **Answering.** *Yes*, *No* and a reply to any of the card's messages (the
+  owner's own words) are the page's answers (`AnswerWith`). A reply to a
+  card never goes to the Lead. *Yes* on a merge whose check failed rewrites
+  the message to *Merge anyway?* with *Merge anyway* and *Cancel*. A refused
+  answer (the check still runs, a retro proposal or the card about old
+  tasks takes only Yes or No) is sent back in the same words and the card
+  stays open.
+- **Settled.** A card answered anywhere, or closed because its task stopped
+  or moved, or its team was removed, has its message rewritten to say so,
+  without buttons. A late or second press or reply changes nothing and says
+  what became of the card. A team that cannot be opened keeps its cards.
+- **Restarts.** `chat.json` keeps each card's pieces and message numbers,
+  saved before the first is sent and after each, and a press before it is
+  given to its card. So no card is lost, none sent twice and no answer
+  carried out twice, with one exception: a crash or a lost answer between
+  Telegram taking a message and rig-roll saving that can send that message
+  once more. Telegram gives no way to ask whether it arrived.
+- **The switch** in the Phone window (`PUT /api/chat/cards`) is on by
+  default. Off, no new card is sent; a card already on the phone can still
+  be answered and is still rewritten. Turned on again, or with a phone newly
+  paired, the cards still open are sent once.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 
