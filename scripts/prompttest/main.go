@@ -57,6 +57,7 @@ func run(ctx context.Context, args []string) error {
 	keep := f.String("keep", "", "keep each run's project and log below this folder")
 	arms := f.String("arms", "old,new", "the prompts to run")
 	table := f.Bool("table", false, "print the table of ledger.json and run nothing")
+	split := f.Bool("split", false, "try how the Lead splits work, its first turn only (split.go)")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -64,7 +65,12 @@ func run(ctx context.Context, args []string) error {
 	if _, err := os.Stat(here); err != nil {
 		return errors.New("run it from the repository's root: go run ./scripts/prompttest")
 	}
-	l, err := openLedger(filepath.Join(here, "ledger.json"), *cap)
+	book := "ledger.json"
+	if *split {
+		// Money of its own, at most splitLimit.
+		book, *cap = "splitledger.json", min(*cap, splitLimit)
+	}
+	l, err := openLedger(filepath.Join(here, book), *cap)
 	if err != nil {
 		return err
 	}
@@ -99,6 +105,9 @@ func run(ctx context.Context, args []string) error {
 	}
 	if err := t.prepare(ctx, tmp, *base); err != nil {
 		return err
+	}
+	if *split {
+		return t.splits(ctx, tmp, *rounds, *parallel, *only)
 	}
 	names := strings.Split(*teams, ",")
 	todo := jobs

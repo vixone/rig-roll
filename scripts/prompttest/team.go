@@ -118,60 +118,71 @@ func (t *trial) one(ctx context.Context, c cell) (got entry) {
 	return got
 }
 
-// work starts the server, gives the team the job and waits until it is done.
-// why says how it ended when that was not simply so.
-func (t *trial) work(ctx context.Context, s *server, project string, c cell, j job) (why string, asked bool, models []string, cost float64, err error) {
-	ctx, cancel := context.WithTimeout(ctx, runTime)
-	defer cancel()
+// begin starts a server with a copy of the shop and one team made from the
+// template folder spec, with the config given, and names its Lead.
+func (t *trial) begin(ctx context.Context, s *server, project, rigroll, spec string, config map[string]any) (lead string, err error) {
 	for _, d := range []string{"home", "tmp", "project"} {
 		if err := os.MkdirAll(filepath.Join(s.dir, d), 0o700); err != nil {
-			return "", false, nil, 0, err
+			return "", err
 		}
 	}
 	if err := copyFiles(filepath.Join(t.data, "shop"), project); err != nil {
-		return "", false, nil, 0, err
+		return "", err
 	}
 	environ := env(s.dir, t.owner)
 	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "-A"}, {"commit", "-qm", "the shop"}} {
 		git := exec.CommandContext(ctx, "git", args...)
 		git.Dir, git.Env = project, environ
 		if out, err := git.CombinedOutput(); err != nil {
-			return "", false, nil, 0, fmt.Errorf("git %v: %v: %s", args, err, out)
+			return "", fmt.Errorf("git %v: %v: %s", args, err, out)
 		}
 	}
-	if err := s.start(ctx, t.rigroll, environ); err != nil {
-		return "", false, nil, 0, err
+	if err := s.start(ctx, rigroll, environ); err != nil {
+		return "", err
 	}
 	if err := s.call(ctx, "POST", "/api/setup/login", map[string]any{}, nil); err != nil {
-		return "", false, nil, 0, err
+		return "", err
 	}
 	// A link, so that only Pi ever writes the sign-in, to the one file.
 	if fi, err := os.Lstat(filepath.Join(s.dir, "rig-roll", "pi-agent", "auth.json")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
-		return "", false, nil, 0, errors.New("the sign-in was not linked")
-	}
-	specs := t.newDir
-	if c.Arm == "old" {
-		specs = t.oldDir
+		return "", errors.New("the sign-in was not linked")
 	}
 	var made struct{ ID string }
-	if err := s.call(ctx, "POST", "/api/factories", map[string]any{"name": "trial", "project": project, "specDir": filepath.Join(specs, c.Team), "provider": "anthropic"}, &made); err != nil {
-		return "", false, nil, 0, err
+	if err := s.call(ctx, "POST", "/api/factories", map[string]any{"name": "trial", "project": project, "specDir": spec, "provider": "anthropic"}, &made); err != nil {
+		return "", err
 	}
 	s.id = made.ID
-	// Auto mode, so the Lead decides; no route choice, so every role runs.
-	if err := s.call(ctx, "PATCH", "/api/f/"+s.id+"/config", map[string]any{"auto": true, "route": false, "check": "go test ./...", "spendLimit": perRun}, nil); err != nil {
-		return "", false, nil, 0, err
+	if err := s.call(ctx, "PATCH", "/api/f/"+s.id+"/config", config, nil); err != nil {
+		return "", err
 	}
 	// Solo's one member leads its team, so the name is asked for.
 	var team view
 	if err := s.call(ctx, "GET", "/api/f/"+s.id, nil, &team); err != nil {
-		return "", false, nil, 0, err
+		return "", err
 	}
-	lead := "lead"
+	lead = "lead"
 	for _, m := range team.Members {
 		if m.Lead {
 			lead = m.Name
 		}
+	}
+	return lead, nil
+}
+
+// work starts the server, gives the team the job and waits until it is done.
+// why says how it ended when that was not simply so.
+func (t *trial) work(ctx context.Context, s *server, project string, c cell, j job) (why string, asked bool, models []string, cost float64, err error) {
+	ctx, cancel := context.WithTimeout(ctx, runTime)
+	defer cancel()
+	specs := t.newDir
+	if c.Arm == "old" {
+		specs = t.oldDir
+	}
+	// Auto mode, so the Lead decides; no route choice, so every role runs.
+	lead, err := t.begin(ctx, s, project, t.rigroll, filepath.Join(specs, c.Team),
+		map[string]any{"auto": true, "route": false, "check": "go test ./...", "spendLimit": perRun})
+	if err != nil {
+		return "", false, nil, 0, err
 	}
 	if err := s.call(ctx, "POST", "/api/f/"+s.id+"/say", map[string]any{"member": lead, "text": j.Ask, "new": true}, nil); err != nil {
 		return "", false, nil, 0, err
