@@ -526,7 +526,7 @@ const S = {
   homeFilter: 'all', homeQuery: '', filter: '', mode: 'tasks',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
-  nf: { name: '', from: 'folder', folder: '', git: '', branch: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
+  nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   lastFid: '', boxes: {}, dropping: '', sv: null,
@@ -1298,24 +1298,25 @@ async function loadScale() {
 // launch makes the factory, from the template or from the folder to import.
 // withoutHooks is true only from the button that a stop for hooks offers.
 async function launch(withoutHooks) {
-  const nf = S.nf, specDir = nf.specDir.trim();
+  const nf = S.nf, specDir = nf.specDir.trim(), where = nf.where;
   if (!nf.name.trim()) { nf.nameError = true; render(); return; }
   const git = nfGit();
   if (git && !git.git) { nf.error = 'Give the git address at the top.'; S.focusNext = 'nf-error'; render(); return; }
+  if (git && nf.check && nf.check.old) { nf.error = nf.check.error; S.focusNext = 'nf-error'; render(); return; }
   const req = Object.assign({ name: nf.name.trim() }, git || { project: nf.folder.trim() });
   if (specDir) { req.specDir = specDir; if (withoutHooks === true) req.withoutHooks = true; } else req.template = nf.tpl;
   const provider = nfProvider();
   if (provider) req.provider = provider;
   nf.busy = true; nf.busyName = req.name; nfClear(); render();
   try {
-    const r = await api('POST', '/api/factories', req);
+    const r = await api('POST', nfPath('/api/factories', where), req);
     S.modal = null; nf.busy = false; nf.name = ''; nf.folder = ''; nf.specDir = ''; nfForgetGit();
     const left = r.dropped && r.dropped.length ? ['Left out of the definition:'].concat(r.dropped) : [];
     if (specDir && r.reused) left.push('The project folder already had a team in .rig-roll/factory. That one is used, and nothing was imported.');
     await loadHub();
-    openFactory(r.id, '', '');
-    if (left.length || r.notes) toast(left.concat(r.notes || []).join('\n'), !left.length);
-  } catch (e) { nf.busy = false; nf.error = e.message; nf.hooks = (e.data && e.data.hooks) || null; S.focusNext = 'nf-error'; render(); }
+    openFactory(where ? where + '~' + r.id : r.id, '', '');
+    if (left.length || r.notes) toast((where ? 'On ' + nf.whereName + ':\n' : '') + left.concat(r.notes || []).join('\n'), !left.length);
+  } catch (e) { nf.busy = false; nf.error = nfError(e, where); nf.hooks = (e.data && e.data.hooks) || null; S.focusNext = 'nf-error'; render(); }
 }
 // nfClear takes the last refusal back, and with it the offer to import
 // without hooks: it holds only for the folders it was made for.
@@ -1602,9 +1603,11 @@ document.addEventListener('keydown', (ev) => {
 function openNewFactory(tpl) {
   S.modal = 'new'; S.nf.nameError = false; nfClear(); S.nf.mode = tpl ? 'form' : 'chat';
   S.nf.folder = ''; S.nf.check = null; S.nf.browse = null; nfForgetGit();
+  if (S.nf.where) S.nf.specDir = ''; // a folder of the server's
+  S.nf.where = ''; S.nf.setup = null; nfFixTpl();
   S.nf.provider = ''; S.nf.seats = null; S.nf.seatsKey = '';
   if (tpl) { S.nf.tpl = tpl; S.nf.specDir = ''; }
-  S.bd = { kind: 'factory', chat: null, draft: '', name: '', sent: '', error: '', busy: false };
+  S.bd = nfDialog('');
   render();
   focusAfterDraw(tpl ? 'nf-name' : 'bd-say');
 }
@@ -1614,20 +1617,22 @@ async function bdSend() {
   if (!text || (bd.chat && bd.chat.thinking)) return;
   bd.error = '';
   try {
-    if (!bd.chat) bd.chat = await api('POST', '/api/builder/chats', { kind: bd.kind });
+    if (!bd.chat) bd.chat = await api('POST', nfPath('/api/builder/chats', bd.where), { kind: bd.kind });
+    if (S.bd !== bd) return; // Where changed meanwhile
     bd.chat.messages.push({ who: 'you', text }); bd.chat.thinking = true;
     bd.draft = ''; const el = document.getElementById('bd-say'); if (el) el.value = '';
     bd.sent = S.nf.from === 'git' ? '' : S.nf.folder.trim();
     render();
-    await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/say', { text, folder: bd.sent });
+    await api('POST', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/say', bd.where), { text, folder: bd.sent });
     bdPoll();
-  } catch (e) { bd.error = e.message; if (bd.chat) bd.chat.thinking = false; render(); }
+  } catch (e) { bd.error = nfError(e, bd.where); if (bd.chat) bd.chat.thinking = false; render(); }
 }
 async function bdPoll() {
   const bd = S.bd; if (!bd || !bd.chat) return;
   try {
-    const c = await api('GET', '/api/builder/chats/' + encodeURIComponent(bd.chat.id));
+    const c = await api('GET', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id), bd.where));
     if (S.bd !== bd) return;
+    if (bd.away && bd.error === bd.away) bd.error = '';
     const before = bd.chat.proposal;
     bd.chat = c;
     if (c.proposal && c.proposal !== before && c.proposal.kind === 'factory') {
@@ -1643,7 +1648,12 @@ async function bdPoll() {
     render();
     const fe = document.getElementById('bd-feed'); if (fe) fe.scrollTop = fe.scrollHeight;
     if (c.thinking) setTimeout(bdPoll, 600);
-  } catch (e) { bd.error = e.message; render(); }
+  } catch (e) {
+    if (S.bd !== bd) return;
+    bd.error = nfError(e, bd.where); render();
+    // A server that cannot be reached may come back: ask again while the window is open.
+    if (bd.where && e.data && e.data.unreachable && S.modal === 'new') { bd.away = bd.error; setTimeout(bdPoll, 3000); }
+  }
 }
 async function bdConfirm() {
   const bd = S.bd; if (!bd || !bd.chat || bd.busy) return;
@@ -1651,16 +1661,17 @@ async function bdConfirm() {
   const nf = S.nf, git = nfGit(), folder = git ? '' : nf.folder.trim();
   if (git && !git.git) { bd.error = 'Give the git address at the top.'; render(); return; }
   if (!git && !folder) { bd.error = 'Name the project folder at the top, or press Browse to pick one.'; render(); return; }
+  if (git && nf.check && nf.check.old) { bd.error = nf.check.error; render(); return; }
   bd.busy = true; bd.error = '';
   // A clone takes a while: the window shows it, as at Launch in the form.
-  if (git) { nf.busy = true; nf.busyName = bd.name.trim(); }
+  if (git || bd.where) { nf.busy = true; nf.busyName = bd.name.trim(); }
   render();
   try {
-    const r = await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', Object.assign({ name: bd.name.trim(), folder, provider: nfProvider() }, git));
+    const r = await api('POST', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', bd.where), Object.assign({ name: bd.name.trim(), folder, provider: nfProvider() }, git));
     S.modal = null; S.bd = null; nf.busy = false; nfForgetGit();
-    await loadHub(); openFactory(r.result, '', '');
-    if (r.notes) toast(r.notes.join('\n'), true);
-  } catch (e) { bd.busy = false; nf.busy = false; bd.error = e.message; render(); }
+    await loadHub(); openFactory(bd.where ? bd.where + '~' + r.result : r.result, '', '');
+    if (r.notes) toast((bd.where ? 'On ' + nf.whereName + ':\n' : '') + r.notes.join('\n'), true);
+  } catch (e) { bd.busy = false; nf.busy = false; bd.error = nfError(e, bd.where); render(); }
 }
 
 // ---------- views: the hub ----------
@@ -3385,19 +3396,19 @@ function chatPane(mem, lk, full, board) {
 // ---------- the new factory dialog ----------
 function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 function viewNewFactory() {
-  const nf = S.nf, tpls = (S.hub && S.hub.templates) || [];
+  const nf = S.nf, tpls = nfTemplates(), on = nf.where ? ' on ' + nf.whereName : '', projects = nf.where && nf.setup && nf.setup.projects;
   return h('div', { style: 'position: absolute; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; background: rgba(4, 7, 12, 0.72); overflow: auto' },
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nf-title', style: 'width: 100%; max-width: 660px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
       h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
         h('h2', { id: 'nf-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'New factory'),
         h('button', { class: 'hv', onclick: () => { if (!nf.busy) { S.modal = null; render(); } }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
       nf.busy ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-        h('p', { style: 'margin: 0; color: #C3CCDA' }, 'Starting ', h('span', { style: 'font-weight: 600; color: #E6EBF4' }, nf.busyName)),
+        h('p', { style: 'margin: 0; color: #C3CCDA' }, 'Starting ', h('span', { style: 'font-weight: 600; color: #E6EBF4' }, nf.busyName), on),
         h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px' },
-          (nf.from === 'git' ? ['Cloning into ' + ((nf.check && nf.check.path) || 'the projects folder') + '. A large repository can take some minutes.'] : [])
+          (nf.from === 'git' ? ['Cloning into ' + ((nf.check && nf.check.path) || 'the projects folder') + on + '. A large repository can take some minutes.'] : [])
             .concat(nf.specDir.trim() ? 'Import the team into the project folder' : 'Copy the template into the project folder', 'Set up a git worktree for the team, if the folder is a git repository', 'Register the factory; members start on Pi when first needed').map((t, i) =>
             h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: #E6EBF4' }, h('span', { class: 'live', style: 'flex: none; width: 10px; height: 10px; border-radius: 50%; background: #FBBF24' }), h('span', { style: 'min-width: 0; overflow-wrap: anywhere' }, t)))))
-      : folderLine(),
+      : [nfWhereRow(), folderLine()],
       nf.busy ? null : nf.mode === 'chat' ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
         builderChat('Factory builder', 'What should this factory do? Describe the work in a sentence or two.',
           'For example: research note-taking apps and write up what we should copy', 'Working out a team'),
@@ -3407,7 +3418,7 @@ function viewNewFactory() {
           h('label', { for: 'nf-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
           h('input', { id: 'nf-name', value: nf.name, oninput: (ev) => { nf.name = ev.target.value; nf.nameError = false; render(); }, placeholder: 'Notes Factory', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (nf.nameError ? '#F87171' : '#334056') + '; background: #0B0F17' }),
           nf.nameError ? h('span', { style: 'font-size: 13px; color: #FCA5A5' }, 'Give the factory a name.') : null,
-          h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, location.host + '/f/' + (slug(nf.name) || 'your-factory'))),
+          h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, location.host + '/f/' + (nf.where ? nf.where + '~' : '') + (slug(nf.name) || 'your-factory'))),
         h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
           h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Template'),
           tpls.map((t) => { const on = !nf.specDir.trim() && nf.tpl === t.id; return h('button', { class: 'hv', onclick: () => { nf.tpl = t.id; nf.specDir = ''; nfClear(); render(); }, 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid ' + (on ? '#7DB7FF' : '#334056') + '; background: ' + (on ? 'rgba(125,183,255,.08)' : '#0B0F17') },
@@ -3416,8 +3427,8 @@ function viewNewFactory() {
             h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, t.roles.join(' · '))); })),
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
           h('label', { for: 'nf-spec', style: 'font-size: 13px; font-weight: 500' }, 'Or import a factory folder'),
-          h('input', { id: 'nf-spec', value: nf.specDir, 'aria-describedby': 'nf-spec-note', oninput: (ev) => nfFolder('specDir', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, placeholder: S.app && S.app.container ? '/projects/my-team' : '~/code/my-team', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
-          h('span', { id: 'nf-spec-note', style: 'font-size: 12px; color: #9AA6BA' }, 'An Open Factory Spec folder, the one with factory.yaml in it. It is used instead of a template.')),
+          h('input', { id: 'nf-spec', value: nf.specDir, 'aria-describedby': 'nf-spec-note', oninput: (ev) => nfFolder('specDir', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, placeholder: projects ? projects + '/my-team' : !nf.where && S.app && S.app.container ? '/projects/my-team' : '~/code/my-team', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
+          h('span', { id: 'nf-spec-note', style: 'font-size: 12px; color: #9AA6BA' }, 'An Open Factory Spec folder, the one with factory.yaml in it' + (on ? ', a folder' + on : '') + '. It is used instead of a template.')),
         seatPreview({ template: nf.tpl, specDir: nf.specDir.trim(), project: nf.folder.trim(), provider: nf.provider }),
         nf.error ? h('p', { id: 'nf-error', role: 'alert', tabindex: '-1', style: 'margin: 0; outline: none; scroll-margin-bottom: 150px; font-size: 13px; line-height: 1.5; color: #FCA5A5; white-space: pre-wrap; overflow-wrap: anywhere' }, nf.error) : null,
         h('div', { style: 'display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px' },
@@ -3435,12 +3446,12 @@ function nfProvider() { return S.nf.provider || (S.nf.seats && S.nf.seats.provid
 function seatPreview(req, of) {
   // A clone is not there yet: no folder counts, and its token or key stays out.
   if (S.nf.from === 'git') req = Object.assign({}, req, { project: '', git: 'clone' });
-  const nf = S.nf, key = JSON.stringify([req, of]);
+  const nf = S.nf, where = nf.where, key = JSON.stringify([where, req, of]);
   if (nf.seatsKey !== key) {
     nf.seatsKey = key;
     soon('seats', async () => {
       let r = null;
-      try { r = await api('POST', '/api/factories/preview', req); } catch (_) { /* Launch says what is wrong */ }
+      try { r = await api('POST', nfPath('/api/factories/preview', where), req); } catch (_) { /* Launch says what is wrong */ }
       if (S.nf.seatsKey === key) { S.nf.seats = r; render(); }
     });
   }
@@ -3464,7 +3475,9 @@ function seatPreview(req, of) {
 // a project folder or a git address, above the chat and the form; what it
 // says at Launch counts.
 function folderLine() {
-  const nf = S.nf, chk = nf.check, docker = S.app && S.app.container, git = nf.from === 'git';
+  const nf = S.nf, chk = nf.check, docker = !nf.where && S.app && S.app.container, git = nf.from === 'git';
+  const on = nf.where ? ' on ' + nf.whereName : '', projects = nf.where && nf.setup && nf.setup.projects;
+  const bad = () => note('#FCA5A5', nf.where && !chk.old ? 'On ' + nf.whereName + ': ' + chk.error : chk.error);
   const note = (color, text) => h('span', { id: 'nf-folder-note', style: 'font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; color: ' + color }, text);
   const field = 'width: 100%; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px';
   const enter = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (nf.mode === 'form') launch(); } };
@@ -3473,15 +3486,15 @@ function folderLine() {
     git ? gitLines(field, enter) : [
       h('label', { for: 'nf-folder', class: 'sr' }, 'Project folder'),
       h('div', { style: 'display: flex; gap: 8px' },
-        h('input', { id: 'nf-folder', value: nf.folder, 'aria-describedby': 'nf-folder-note', placeholder: docker ? '/projects/my-project' : '~/code/my-project', oninput: (ev) => nfFolder('folder', ev.target.value), onkeydown: enter, style: 'flex: 1; ' + field }),
-        h('button', { id: 'nf-browse', class: 'hv', 'aria-expanded': String(!!nf.browse), onclick: () => { if (S.nf.browse) closeBrowse(); else nfBrowse(S.nf.folder.trim()); }, style: 'height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Browse')),
+        h('input', { id: 'nf-folder', value: nf.folder, 'aria-describedby': 'nf-folder-note', placeholder: projects ? projects + '/my-project' : docker ? '/projects/my-project' : '~/code/my-project', oninput: (ev) => nfFolder('folder', ev.target.value), onkeydown: enter, style: 'flex: 1; ' + field }),
+        h('button', { id: 'nf-browse', class: 'hv', 'aria-expanded': String(!!nf.browse), onclick: () => { if (S.nf.browse) closeBrowse(); else nfBrowse(S.nf.folder.trim() || projects || ''); }, style: 'height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Browse')),
       nf.browse ? browsePanel(nf.browse) : null],
-    git ? (chk && chk.state === 'new' ? note('#F5D28A', 'rig-roll clones it into ' + chk.path + ' when you launch.')
-        : chk && chk.state === 'bad' ? note('#FCA5A5', chk.error)
-        : note('#9AA6BA', 'rig-roll clones the repository into ' + (docker ? '/projects' : 'its projects folder') + ' and the team works on that clone.'))
-      : chk && chk.state === 'new' ? note('#F5D28A', 'This folder does not exist yet. It is made when you launch, as a git repository of its own.')
-      : chk && chk.state === 'bad' ? note('#FCA5A5', chk.error)
-      : note('#9AA6BA', 'The team reads and changes files in this folder. In a git repository it works on its own branches in a worktree.' + (nf.mode === 'chat' ? ' Leave it empty and the builder proposes one.' : '') + (docker ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : '')));
+    git ? (chk && chk.state === 'new' ? note('#F5D28A', 'rig-roll clones it into ' + chk.path + on + ' when you launch.')
+        : chk && chk.state === 'bad' ? bad()
+        : note('#9AA6BA', 'rig-roll clones the repository into ' + (projects || (docker ? '/projects' : 'its projects folder')) + on + ' and the team works on that clone.'))
+      : chk && chk.state === 'new' ? note('#F5D28A', 'This folder does not exist yet' + on + '. It is made when you launch, as a git repository of its own.')
+      : chk && chk.state === 'bad' ? bad()
+      : note('#9AA6BA', 'The team reads and changes files in this folder' + on + '. In a git repository it works on its own branches in a worktree.' + (nf.mode === 'chat' ? ' Leave it empty and the builder proposes one.' : '') + (docker ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : '')));
 }
 // gitKind says what an address is, so the window asks for the right key.
 function gitKind(v) {
@@ -3502,7 +3515,7 @@ function gitLines(field, enter) {
       h('input', { id: 'nf-token', type: 'password', value: nf.token, 'aria-describedby': 'nf-key-warn', autocomplete: 'new-password', oninput: (ev) => { nf.token = ev.target.value; nfClear(); render(); }, onkeydown: enter, style: field })] : null,
     kind === 'ssh' ? [label('nf-key', 'Deploy key, only for a private repository'),
       h('textarea', { id: 'nf-key', rows: '4', value: nf.key, 'aria-describedby': 'nf-key-warn', placeholder: 'The private key, from its -----BEGIN line to its -----END line', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => { nf.key = ev.target.value; nfClear(); render(); }, style: field + '; height: auto; padding: 10px 12px; line-height: 1.45; resize: vertical' })] : null,
-    kind ? h('span', { id: 'nf-key-warn', style: 'font-size: 12px; line-height: 1.5; color: #F5D28A' }, 'Every member of every team on this computer can read this key. Use a key for this one repository only; read access is enough.') : null];
+    kind ? h('span', { id: 'nf-key-warn', style: 'font-size: 12px; line-height: 1.5; color: #F5D28A' }, 'Every member of every team on ' + (nf.where ? nf.whereName : 'this computer') + ' can read this key. Use a key for this one repository only; read access is enough.') : null];
 }
 function nfFrom(from) {
   const nf = S.nf;
@@ -3522,7 +3535,7 @@ function nfForgetGit() { Object.assign(S.nf, { from: 'folder', git: '', branch: 
 // browsePanel lists the folders of one folder on this computer.
 function browsePanel(br) {
   const btn = 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500';
-  return h('div', { role: 'group', 'aria-label': 'Folders on this computer', style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17' },
+  return h('div', { role: 'group', 'aria-label': 'Folders on ' + (S.nf.where ? S.nf.whereName : 'this computer'), style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17' },
     h('div', { style: 'display: flex; align-items: center; gap: 10px' },
       h('button', { id: 'nf-up', class: 'hv', onclick: () => nfBrowse(br.parent), disabled: !br.parent, style: btn }, 'Up'),
       h('span', { class: 'mono', style: 'flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; color: #C3CCDA' }, br.at)),
@@ -3535,11 +3548,12 @@ function browsePanel(br) {
       h('button', { id: 'nf-use', class: 'pri', onclick: () => { S.nf.browse = null; setFolderLine(br.at); focusAfterDraw('nf-browse'); }, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Use this folder')));
 }
 async function nfBrowse(path) {
+  const where = S.nf.where;
   try {
-    const r = await api('POST', '/api/folders', { path, browse: true });
-    if (S.modal !== 'new') return;
+    const r = await api('POST', nfPath('/api/folders', where), { path, browse: true });
+    if (S.modal !== 'new' || S.nf.where !== where) return;
     S.nf.browse = r; focusAfterDraw(r.folders ? 'nf-f0' : 'nf-use');
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(nfError(e, where)); }
 }
 function closeBrowse() { S.nf.browse = null; focusAfterDraw('nf-browse'); }
 // setFolderLine writes the line for the owner: from Browse or the builder.
@@ -3550,13 +3564,80 @@ function setFolderLine(v) {
 // nfCheck asks whether the folder in the line is there yet, so the window can
 // say before Launch that it will be made.
 function nfCheck() {
-  const from = S.nf.from, key = from === 'git' ? 'git' : 'folder', v = S.nf[key].trim();
+  const from = S.nf.from, key = from === 'git' ? 'git' : 'folder', v = S.nf[key].trim(), where = S.nf.where;
   soon('folder', async () => {
     try {
-      const r = v ? await api('POST', '/api/folders', from === 'git' ? { git: v } : { path: v }) : null;
-      if (S.nf.from === from && S.nf[key].trim() === v) { S.nf.check = r; render(); }
+      let r = v ? await api('POST', nfPath('/api/folders', where), from === 'git' ? { git: v } : { path: v }) : null;
+      // An older rig-roll takes a git address for an empty line.
+      if (where && from === 'git' && r && r.state === 'empty') r = { state: 'bad', old: true, error: S.nf.whereName + ' runs an older rig-roll that cannot start a team from a git address. Update rig-roll on ' + S.nf.whereName + ', or use a project folder there.' };
+      if (S.nf.where === where && S.nf.from === from && S.nf[key].trim() === v) { S.nf.check = r; render(); }
     } catch (_) { }
   });
+}
+
+// ---------- making a team on a server (design 6.1) ----------
+// nfPath is where a New factory call goes: to this computer, or through it to
+// the server chosen in Where. A call keeps the choice it began with.
+function nfPath(path, where = S.nf.where) { return where ? '/api/s/' + where + path.slice(4) : path; }
+function nfServer() { return ((S.hub && S.hub.servers) || []).find((s) => s.id === S.nf.where); }
+function nfTemplates() { const from = S.nf.where ? nfServer() : S.hub; return (from && from.templates) || []; }
+function nfFixTpl() { const t = nfTemplates(); if (t.length && !t.some((x) => x.id === S.nf.tpl)) S.nf.tpl = t[0].id; }
+// nfDialog is a chat with the builder of the computer chosen.
+function nfDialog(draft) { return { kind: 'factory', where: S.nf.where, chat: null, draft: draft || '', name: '', sent: '', error: '', busy: false }; }
+// nfError says which computer refused, unless the words do.
+function nfError(e, where) {
+  const name = S.nf.whereName;
+  return !where || (e.data && e.data.unreachable) || e.message.startsWith(name + ' ') ? e.message : 'On ' + name + ': ' + e.message;
+}
+// nfWhere turns the window to another computer. Nothing typed for the one
+// before goes along, above all no token or key.
+function nfWhere(where) {
+  const nf = S.nf;
+  if (where === nf.where || nf.busy || (S.bd && S.bd.busy)) return;
+  nf.where = where; nf.whereName = where ? nfServer().name : '';
+  Object.assign(nf, { folder: '', git: '', branch: '', token: '', key: '', specDir: '', check: null, browse: null, setup: null, provider: '', seats: null, seatsKey: '' });
+  nfClear(); nfFixTpl(); S.bd = nfDialog(S.bd && S.bd.draft);
+  nfLoadSetup(); render();
+}
+async function nfLoadSetup() {
+  const where = S.nf.where;
+  if (!where) return;
+  try {
+    const d = await api('GET', nfPath('/api/setup', where));
+    if (S.nf.where === where && JSON.stringify(d) !== JSON.stringify(S.nf.setup)) { S.nf.setup = d; render(); }
+  } catch (e) { /* the server's state says why */ }
+}
+// While something is missing there, look again, as for this computer.
+setInterval(() => { if (S.modal === 'new' && S.nf.where && !(S.nf.setup && S.nf.setup.ready) && !document.hidden) nfLoadSetup(); }, 5000);
+// nfWhereRow is there only with a server connected.
+function nfWhereRow() {
+  const nf = S.nf, servers = (S.hub && S.hub.servers) || [];
+  if (!servers.length && !nf.where) return null;
+  const btn = (id, where, label, off) => h('button', { id, 'aria-pressed': String(nf.where === where), disabled: off, onclick: () => nfWhere(where), style: 'height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; white-space: normal; text-align: left; overflow-wrap: anywhere' }, label);
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
+      h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Where'),
+      h('div', { class: 'an-seg', role: 'group', 'aria-label': 'Where' }, btn('nf-here', '', 'This computer'),
+        servers.map((s) => btn('nf-at-' + s.id, s.id, s.state === 'ok' ? s.name : s.name + ' · ' + serverState(s), s.state !== 'ok')))),
+    nfNotice());
+}
+// nfNotice says, before Launch, what is missing on the server chosen.
+function nfNotice() {
+  const nf = S.nf, s = nfServer(), name = nf.whereName;
+  if (!nf.where) return null;
+  const set = s && s.state === 'ok' && nf.setup;
+  const line = (...k) => h('p', { style: 'margin: 0; overflow-wrap: anywhere' }, k);
+  const cmd = (t) => h('code', { class: 'mono', style: 'display: block; width: fit-content; max-width: 100%; margin-top: 4px; font-size: 12px; padding: 4px 8px; border-radius: 5px; background: #0B0F17; border: 1px solid #2B3548; color: #E6EBF4' }, t);
+  const lines = [];
+  if (!s) lines.push(line(name + ' is not connected any more. Connect it again, or pick This computer.'));
+  else if (s.state !== 'ok') lines.push(line(name + ': ' + serverState(s) + '. ' + (s.error || '')));
+  if (set && !set.piOk) lines.push(line(set.pi ? 'Pi ' + set.pi + ' on ' + name + ' is older than ' + set.tested + ', the version rig-roll is tested with.' : 'Pi is not installed on ' + name + ', so no member can start there.',
+    set.nodeOk ? '' : ' Install Node.js 22.19 or newer there first.', ' On ' + name + ', run: ', cmd(set.install)));
+  if (set && !set.ready && (set.login === 'none' || set.login === 'available')) lines.push(line(name + ' has no model sign-in, so the builder and a team there get no answer. On ' + name + ', run: ', cmd(set.signIn)));
+  if (s && s.note) lines.push(line(s.note));
+  if (!lines.length) return null;
+  return h('div', { id: 'nf-missing', role: 'status', style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(251,191,36,.45); font-size: 13px; line-height: 1.6; color: #F5D28A' }, lines,
+    set && !set.ready ? h('button', { id: 'nf-recheck', class: 'hv', onclick: nfLoadSetup, style: 'align-self: flex-start; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; color: #E6EBF4' }, 'Check again') : null);
 }
 
 // ---------- the builder's dialogs ----------
@@ -3574,7 +3655,7 @@ function builderChat(agent, intro, placeholder, working) {
       c.partial ? h('div', { class: 'md', style: 'line-height: 1.55; overflow-wrap: anywhere; color: #D5DCE8' }, md(c.partial)) : null,
       c.thinking ? h('span', { class: 'live mono', style: 'font-size: 12px; color: #4ADE80' }, working) : null),
     p ? proposalCard(p) : null,
-    bd.error ? h('p', { style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap' }, bd.error) : null,
+    bd.error ? h('p', { style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap; overflow-wrap: anywhere' }, bd.error) : null,
     h('div', { style: 'display: flex; gap: 8px; align-items: flex-end' },
       h('label', { for: 'bd-say', class: 'sr' }, 'Describe what you want'),
       h('textarea', { id: 'bd-say', rows: '2', value: bd.draft || '', oninput: (ev) => { bd.draft = ev.target.value; fitBox(ev.target); }, onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); bdSend(); } },
@@ -3594,7 +3675,7 @@ function proposalCard(p) {
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid rgba(74,222,128,.4); border-radius: 12px; background: #101622' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 4px' },
       h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, p.custom ? 'Custom team, built for this' : 'Fits an existing template'),
-      h('span', { style: 'font-size: 17px; font-weight: 600' }, p.custom ? (p.description || p.name) : (((S.hub && S.hub.templates) || []).find((t) => t.id === p.template) || { name: p.template }).name)),
+      h('span', { style: 'font-size: 17px; font-weight: 600' }, p.custom ? (p.description || p.name) : (nfTemplates().find((t) => t.id === p.template) || { name: p.template }).name)),
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, rows),
     p.custom && (p.stages || []).length ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '')).join(' → ')) : null,
     p.cap ? note('#C3CCDA', 'Team cap: ' + p.cap + ' copies, the Lead included (usually 6).') : null,
