@@ -78,17 +78,17 @@ func TestThePhoneSeesHowTheTeamStandsWhileTheLeadIsBusy(t *testing.T) {
 		pitest.Rule{Match: `Stage "understand"`, Reply: "Plan.", Until: gate.File},
 	)
 	f := open(t, project(t, linear, "analyst:spec", "builder:implement"))
-	if _, err := f.SayOutside("slow one", "7:1:1"); err != nil {
-		t.Fatal(err)
-	}
 	a := phoneTask(t, f, "First thing", "7:1:2")
 	var s PhoneStanding
 	waitFor(t, "the first task to run", func() bool {
 		s = f.PhoneStanding()
-		return len(s.Running) == 1
+		return len(s.Running) == 1 && strings.Contains(s.Running[0], "understand")
 	})
 	if !strings.HasPrefix(s.Running[0], a+" First thing") || !strings.Contains(s.Running[0], "understand, Analyst") {
 		t.Fatalf("running: %q", s.Running)
+	}
+	if _, err := f.SayOutside("slow one", "7:1:1"); err != nil {
+		t.Fatal(err)
 	}
 	b := phoneTask(t, f, "Second thing", "7:1:3")
 	f.AddSpend(1.5)
@@ -122,7 +122,7 @@ func TestTheEndOfATaskIsNewsForThePhoneOnce(t *testing.T) {
 	theNews(t, f, 0)
 	f.mu.Lock()
 	it := f.items[id]
-	it.Report = "Done: found it.\nACCEPT: 1"
+	it.Report = "Done: found it.\nVERDICT: accept"
 	it.Run.Handover, it.Run.Work = "ready", "1. A\n2. B\n3. C"
 	f.mu.Unlock()
 	finish(f, id, LaneDone, EndNothingBuilt)
@@ -178,7 +178,7 @@ func TestAScheduleThatSendsItsResultSaysAlsoThatItWaits(t *testing.T) {
 		t.Fatalf("switch: %+v, %v", v, err)
 	}
 	n := theNews(t, f, 1)[0]
-	if n.How != "waiting" || n.Card == "" || !n.Send || n.Schedule != sc || !strings.Contains(n.Report, "Which shop?") {
+	if n.How != "waiting" || n.Card == "" || !n.Send || n.Schedule != sc || n.When != "Every day at 08:00" || !strings.Contains(n.Report, "Which shop?") {
 		t.Fatalf("news: %+v", n)
 	}
 	ask("And which colour?")

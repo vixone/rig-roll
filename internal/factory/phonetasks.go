@@ -94,11 +94,12 @@ type PhoneNews struct {
 	Key  string // tells two pieces of news of one task apart
 	Card string // the card it waits on, "" for an end
 	Task string // the number and the title
-	// Schedule is the schedule that opened the task, Send its switch "Send
-	// me the result". Phone says the owner made the task from the phone.
-	Schedule    string
-	Send, Phone bool
-	How         string // done, done (not merged), closed, failed, stopped or waiting
+	// Schedule is the schedule that opened the task and When its times,
+	// Send its switch "Send me the result". Phone says the owner made the
+	// task from the phone.
+	Schedule, When string
+	Send, Phone    bool
+	How            string // done, done (not merged), closed, failed, stopped or waiting
 	// Report is the short report, or why the run failed or what it asks.
 	// Result is the whole result of a run that is done.
 	Report, Result string
@@ -125,11 +126,14 @@ func (r *Run) keepWork(kind, reply string) {
 	}
 }
 
-// sends says whether a schedule's switch "Send me the result" is on. Call
-// with f.mu held.
-func (f *Factory) sends(schedule string) bool {
+// sends says whether a schedule's switch "Send me the result" is on, and
+// the times of the schedule. Call with f.mu held.
+func (f *Factory) sends(schedule string) (bool, string) {
 	_, s, err := f.schedule(schedule)
-	return err == nil && s.Send
+	if err != nil {
+		return false, ""
+	}
+	return s.Send, s.words()
 }
 
 // PhoneNews are the ends and waits not yet told, by task number.
@@ -138,8 +142,11 @@ func (f *Factory) PhoneNews() []PhoneNews {
 	defer f.mu.Unlock()
 	var out []PhoneNews
 	news := func(it *Item) PhoneNews {
-		return PhoneNews{Item: it.ID, Task: strings.TrimSpace(it.ID + " " + it.Title), Schedule: it.Schedule,
-			Send: it.Schedule != "" && f.sends(it.Schedule), Phone: it.PhoneRef != ""}
+		n := PhoneNews{Item: it.ID, Task: strings.TrimSpace(it.ID + " " + it.Title), Schedule: it.Schedule, Phone: it.PhoneRef != ""}
+		if it.Schedule != "" {
+			n.Send, n.When = f.sends(it.Schedule)
+		}
+		return n
 	}
 	for _, it := range f.items {
 		if !it.News || !isTask(it) || it.Lane != LaneDone && it.Lane != LaneStopped {
@@ -179,10 +186,13 @@ func (f *Factory) PhoneNews() []PhoneNews {
 			continue
 		}
 		seen[it.ID] = true // the first that waits; the next one once it is answered
-		if it.NewsCard == c.d.ID || it.Lane == LaneDone || it.Lane == LaneStopped || it.Schedule == "" || !f.sends(it.Schedule) {
+		if it.NewsCard == c.d.ID || it.Lane == LaneDone || it.Lane == LaneStopped || it.Schedule == "" {
 			continue
 		}
 		n := news(it)
+		if !n.Send {
+			continue
+		}
 		n.Key, n.Card, n.How = c.d.ID+" "+it.Created, c.d.ID, "waiting"
 		n.Report = f.cardKind(c.d) + ": " + c.d.Question
 		out = append(out, n)

@@ -32,6 +32,7 @@ type hubStub struct {
 	err     error
 	onSay   func()
 	cardStub
+	taskStub
 }
 
 func newStub(names ...string) *hubStub {
