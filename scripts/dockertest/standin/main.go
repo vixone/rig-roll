@@ -13,17 +13,22 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 )
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:4700", "where to answer")
+	delay := flag.Duration("delay", 0, "how long each answer takes, to restart a server in the middle of one")
 	flag.Parse()
 	l, err := net.Listen("tcp", *listen)
 	if err != nil {
 		log.Fatal(err)
 	}
 	log.Printf("listening on %s", l.Addr())
-	http.HandleFunc("POST /v1/chat/completions", complete)
+	http.HandleFunc("POST /v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(*delay)
+		complete(w, r)
+	})
 	log.Fatal(http.Serve(l, nil))
 }
 
