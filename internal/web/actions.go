@@ -229,6 +229,9 @@ func init() {
 		{Name: "hub.rebuild", Tool: "hub_rebuild", Route: "POST /api/app/rebuild", Say: "rebuild and restart rig-roll"},
 		{Name: "hub.rebuild_cancel", Tool: "hub_rebuild", Route: "POST /api/app/rebuild/cancel", Say: "cancel a rebuild set for later"},
 
+		// Only in a team whose blueprint asks for goals (factory/goal.go).
+		{Name: "goal.split", Tool: "goal_split", Say: "split a goal into its pieces"},
+
 		// --- seats ---
 		{Name: "seat.set", Tool: "team_seat", Verb: "set", Route: "PATCH /api/f/{id}/members/{m}",
 			Say: "change a member's settings: model, thinking, name, tools off, prompt sections",

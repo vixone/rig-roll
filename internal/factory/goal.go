@@ -57,6 +57,22 @@ type PlanAnswer struct {
 	Cap     *float64
 }
 
+// goalEnv makes the extension register the Lead's goal tools.
+func (f *Factory) goalEnv() []string {
+	if !f.def.Goals {
+		return nil
+	}
+	return []string{"RIGROLL_GOALS=1"}
+}
+
+// goalSection is what the Lead of a goals team is told.
+func (f *Factory) goalSection() string {
+	if !f.def.Goals {
+		return ""
+	}
+	return "- goal_split: in this team every task is a goal. rig-roll asks you to split it: file all its pieces in one call (pieces, each with key, title, what, done, files and needs). It refuses two pieces that could run together and own the same file, and needs that go in a circle; correct the split and call it again. The owner answers one plan card, which you cannot answer. After their Yes the pieces go to free workers without a turn of yours. Stopping the goal stops its pieces.\n"
+}
+
 // goalMove is why a goal cannot be moved by hand to a lane, or "". Its
 // pieces are built, never the goal itself.
 func goalMove(it *Item, to string) string {
@@ -321,7 +337,7 @@ func (f *Factory) splitStep(it *Item) (bool, error) {
 func planCard(it *Item) *Decision {
 	g := it.Goal
 	d := &Decision{Kind: "plan", Plan: &PlanNumbers{Workers: g.Workers, Cap: g.Cap}}
-	pieces := plural2(len(g.Pieces), "piece", "pieces")
+	pieces := pieceCount(len(g.Pieces))
 	d.Question = fmt.Sprintf("Start the %s of %s with up to %d workers and a %s spending cap?", pieces, it.ID, g.Workers, dollars(g.Cap))
 	for _, p := range g.Pieces {
 		line := fmt.Sprintf("%s · %s. %s Done when: %s Owns: %s.", p.Key, p.Title, sentence(p.What), sentence(p.Done), strings.Join(p.Files, ", "))
@@ -333,6 +349,8 @@ func planCard(it *Item) *Decision {
 	d.Evidence = append(d.Evidence, "Yes starts them, never more at once than the number of workers. No starts nothing. Other: your words go to the Lead, who plans again.")
 	return d
 }
+
+func pieceCount(n int) string { return fmt.Sprintf("%d piece%s", n, plural(n)) }
 
 func dollars(v float64) string {
 	if v == math.Trunc(v) {
@@ -393,8 +411,8 @@ func (f *Factory) release(it *Item) {
 	}
 	it.Needs = all
 	f.awaitPieces(it)
-	it.Summary = fmt.Sprintf("Waits for its %s, at most %d at work at once.", plural2(len(all), "piece", "pieces"), it.Goal.Workers)
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s of %s: %s. Up to %d at work at once; the spending cap saved on the goal is %s.", plural2(len(all), "piece", "pieces"), it.ID, strings.Join(all, ", "), it.Goal.Workers, dollars(it.Goal.Cap))})
+	it.Summary = fmt.Sprintf("Waits for its %s, at most %d at work at once.", pieceCount(len(all)), it.Goal.Workers)
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", At: now(), Text: fmt.Sprintf("Started %s of %s: %s. Up to %d at work at once; the spending cap saved on the goal is %s.", pieceCount(len(all)), it.ID, strings.Join(all, ", "), it.Goal.Workers, dollars(it.Goal.Cap))})
 	f.saveItem(it)
 	f.saveState()
 	f.wakeEngine()
@@ -431,8 +449,9 @@ func (f *Factory) startPiece(it *Item) bool {
 }
 
 // goalHolds says whether a piece may not be driven now: its goal is
-// stopped, or has as many pieces at work as the owner allowed. Call with
-// f.mu held.
+// stopped, or it needs a worker and the goal has as many pieces on the way
+// to one as the owner allowed. One at its report or merge needs none. Call
+// with f.mu held.
 func (f *Factory) goalHolds(it *Item) bool {
 	g := f.items[it.PartOf]
 	if it.PartOf == "" || g == nil || g.Goal == nil {
@@ -441,23 +460,50 @@ func (f *Factory) goalHolds(it *Item) bool {
 	why := ""
 	if g.Lane == LaneStopped {
 		why = fmt.Sprintf("Held: its goal %s is stopped. Continue the goal to go on.", g.ID)
-	} else {
+	} else if !pastStages(it.Run.Step) {
 		n := 0
 		for _, id := range f.active {
-			if x := f.items[id]; x != nil && x.PartOf == g.ID {
+			if x := f.items[id]; x != nil && x.PartOf == g.ID && !pastStages(x.Run.Step) {
 				n++
 			}
 		}
-		if n < g.Goal.Workers {
-			return false
+		if n >= g.Goal.Workers {
+			why = goalWait(g)
 		}
-		why = fmt.Sprintf("Waits: %s has its %s at work.", g.ID, plural2(g.Goal.Workers, "worker", "workers"))
+	}
+	if why == "" {
+		return false
 	}
 	if it.Summary != why {
 		it.Summary = why
 		f.saveItem(it)
 	}
 	return true
+}
+
+// goalFull says why a piece gets no member now: as many of its goal's
+// pieces have one as the owner allowed. It is what holds the number also
+// for a piece that is driven already, such as one sent back from its merge.
+// Call with f.mu held.
+func (f *Factory) goalFull(it *Item) string {
+	g := f.items[it.PartOf]
+	if it.PartOf == "" || g == nil || g.Goal == nil {
+		return ""
+	}
+	held := map[string]bool{}
+	for _, id := range f.busy {
+		if x := f.items[id]; id != it.ID && x != nil && x.PartOf == g.ID {
+			held[id] = true
+		}
+	}
+	if len(held) < g.Goal.Workers {
+		return ""
+	}
+	return goalWait(g)
+}
+
+func goalWait(g *Item) string {
+	return fmt.Sprintf("Waits: %s has its %d worker%s at work.", g.ID, g.Goal.Workers, plural(g.Goal.Workers))
 }
 
 // goalStep ends a goal whose pieces are all merged, with a report of
@@ -476,9 +522,9 @@ func (f *Factory) goalStep(it *Item) {
 			lines = append(lines, id+" "+x.Title)
 		}
 	}
-	done := fmt.Sprintf("All %s of this goal are merged", plural2(len(it.Needs), "piece", "pieces"))
+	done := fmt.Sprintf("All %s of this goal are merged", pieceCount(len(it.Needs)))
 	if !f.git {
-		done = fmt.Sprintf("All %s of this goal are done", plural2(len(it.Needs), "piece", "pieces"))
+		done = fmt.Sprintf("All %s of this goal are done", pieceCount(len(it.Needs)))
 	}
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: done + ":\n" + strings.Join(lines, "\n"), At: now()})
 	it.Summary = done + "."

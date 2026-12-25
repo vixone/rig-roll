@@ -478,11 +478,14 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Answer, Text string
 		Confirm      bool
+		// A plan card's numbers; left out, the card's own.
+		Workers *int
+		Cap     *float64
 	}
 	if !read(w, r, &in) {
 		return
 	}
-	if err := f.AnswerWith(r.PathValue("d"), in.Answer, in.Text, in.Confirm); err != nil {
+	if err := f.AnswerWith(r.PathValue("d"), in.Answer, in.Text, in.Confirm, factory.PlanAnswer{Workers: in.Workers, Cap: in.Cap}); err != nil {
 		fail(w, http.StatusConflict, err)
 		return
 	}

@@ -1600,8 +1600,8 @@ async function send(mode) {
 async function stopMember() {
   try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/stop', { member: S.m }); } catch (e) { toast(e.message); }
 }
-async function answer(d, ans, text, confirm) {
-  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/decisions/' + encodeURIComponent(d), { answer: ans, text: text || '', confirm: !!confirm }); S.otherOpen = false; S.otherText = ''; const o = curOpenId(); if (o) loadItem(o); loadFactory(); }
+async function answer(d, ans, text, confirm, more) {
+  try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/decisions/' + encodeURIComponent(d), Object.assign({ answer: ans, text: text || '', confirm: !!confirm }, more)); S.otherOpen = false; S.otherText = ''; const o = curOpenId(); if (o) loadItem(o); loadFactory(); }
   catch (e) { toast(e.message); }
 }
 async function continueItem(id) {
@@ -2893,7 +2893,7 @@ function jumpBox() {
     h('span', { class: 'kbd', 'aria-hidden': 'true' }, '/'));
 }
 // CARD_WORD is what kind of answer a waiting card asks for, in a word.
-const CARD_WORD = [[/^Merge failed/, 'merge failed'], [/^Merge/, 'merge'], [/^Question/, 'question'], [/^Spend/, 'spend'], [/^Pass work/, 'pass on'], [/^Retro/, 'retro'], [/^Schedule/, 'schedule'], [/^Team/, 'team'], [/^Damaged/, 'files'], [/branches$/, 'branches'], [/^Old tasks/, 'old tasks']];
+const CARD_WORD = [[/^Merge failed/, 'merge failed'], [/^Merge/, 'merge'], [/^Plan/, 'plan'], [/^Question/, 'question'], [/^Spend/, 'spend'], [/^Pass work/, 'pass on'], [/^Retro/, 'retro'], [/^Schedule/, 'schedule'], [/^Team/, 'team'], [/^Damaged/, 'files'], [/branches$/, 'branches'], [/^Old tasks/, 'old tasks']];
 function cardWord(id) {
   const w = ((S.fac && S.fac.waiting) || []).find((x) => x.item === id);
   return w ? (CARD_WORD.find((c) => c[0].test(w.kind)) || [0, 'reply'])[1] : '';
@@ -3563,6 +3563,27 @@ function cardWords(dec, it) {
 // cardQuestion is the card's heading; a merge's names the branch it goes
 // to, as the task's own branch stands above it.
 function cardQuestion(dec) { const m = dec.kind === 'merge' && /^Merge \S+ into (\S+?)\?$/.exec(dec.question); return m ? 'Merge into ' + m[1] + '?' : dec.question; }
+// planDraft is what the two fields of a goal's plan card show: the card's
+// numbers until the owner types others.
+function planDraft(dec) {
+  if (!S.plan || S.plan.id !== dec.id) S.plan = { id: dec.id, workers: String(dec.plan.workers), cap: String(dec.plan.cap) };
+  return S.plan;
+}
+function planNumbers(dec) {
+  const d = planDraft(dec);
+  const field = (key, label, o) => h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
+    h('label', { for: 'plan-' + key, style: 'color: var(--soft)' }, label),
+    numField(Object.assign({ id: 'plan-' + key, value: d[key], label, size: 36, onSet: (v) => { d[key] = v; render(); } }, o)));
+  return h('div', { style: 'display: flex; gap: 10px 24px; flex-wrap: wrap; font-size: 13px' },
+    field('workers', 'Workers at once', { min: 1, max: 10, width: '56px' }),
+    field('cap', 'Spending cap in dollars', { min: 0, step: 'any', width: '96px', buttons: false }));
+}
+// planSent is what a Yes sends; a field that holds no number goes as 0, which
+// the server refuses in plain words.
+function planSent(dec) {
+  const d = planDraft(dec), w = Number(d.workers);
+  return { workers: Number.isInteger(w) ? w : 0, cap: Number(d.cap) || 0 };
+}
 // decisionCard is the task's card: the question, what speaks for it, and
 // the answers, or how it was answered.
 function decisionCard(dec, it, pending) {
@@ -3584,8 +3605,9 @@ function decisionCard(dec, it, pending) {
       h('button', { class: 'gbtn', onclick: () => { S.confirmMerge = ''; render(); } }, 'Cancel')) : null,
     pending && dec.action === 'skill.propose' ? h('button', { class: 'gbtn', id: 'sk-read', style: 'align-self: flex-start', onclick: () => openSkillCard(dec) }, 'Read it first') : null,
     pending ? h('div', { style: 'display: flex; flex-direction: column; gap: 12px' },
+      dec.kind === 'plan' ? planNumbers(dec) : null,
       h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
-        h('button', { class: 'gbtn ink', 'data-answer': 'yes', onclick: () => { if (merge && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes'); } }, yes),
+        h('button', { class: 'gbtn ink', 'data-answer': 'yes', onclick: () => { if (merge && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes', '', false, dec.kind === 'plan' ? planSent(dec) : undefined); } }, yes),
         merge && !plain ? null : h('button', { class: 'gbtn', 'data-answer': 'no', onclick: () => answer(dec.id, 'no', dec.kind === 'retro' ? noReason(dec.id) : '') }, no),
         plain ? null : h('button', { class: 'gbtn', 'data-answer': 'other', 'aria-expanded': String(!!S.otherOpen), title: merge ? 'Say what to change; the task goes back to the team' : 'Answer in your own words', onclick: () => { S.otherOpen = !S.otherOpen; if (S.otherOpen) focusAfterDraw('other-answer'); else render(); } }, other),
         merge ? h('button', { class: 'gbtn', 'data-answer': 'no', style: 'margin-left: auto; color: var(--soft)', title: 'End the task without merging; its branch is kept', onclick: () => answer(dec.id, 'no', '') }, no) : null),

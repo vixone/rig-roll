@@ -216,6 +216,39 @@ export default function (pi: any) {
 		},
 	});
 
+	// Only a team whose blueprint asks for goals has this one.
+	if (process.env.RIGROLL_GOALS === "1") registerTool({
+		name: "goal_split",
+		label: "Split a goal",
+		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. The owner then answers one plan card; no piece starts before their Yes.",
+		parameters: {
+			type: "object",
+			properties: {
+				task: opt("The goal, e.g. T-4; left out, the goal of the split turn you are on"),
+				pieces: {
+					type: "array",
+					items: {
+						type: "object",
+						properties: {
+							key: str("A short name, e.g. p1"),
+							title: str("A short title"),
+							what: str("What the piece is"),
+							done: str("How to tell it is done"),
+							files: needs("The files or folders it owns"),
+							needs: needs("The keys of the pieces it needs first (optional)"),
+						},
+						required: ["key", "title", "what", "done", "files"],
+					},
+					description: "Every piece of the goal",
+				},
+			},
+			required: ["pieces"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("goal_split", p));
+		},
+	});
+
 	registerTool({
 		name: "task_edit",
 		label: "Edit a waiting task",

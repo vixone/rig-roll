@@ -703,6 +703,7 @@ func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
 	id = taskID(id)
 	f.mu.Lock()
 	to = f.laneNamed(to)
+	stoppedGoal := f.items[id] != nil && released(f.items[id]) && f.items[id].Lane == LaneStopped
 	out, stop, err := f.handMove(who, id, to, o)
 	if err != nil {
 		// A task in Done is final: asking to move it changes nothing, not
@@ -713,8 +714,21 @@ func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
 		f.mu.Unlock()
 		return "", err
 	}
+	// A goal stopped or closed by hand stops its pieces; one taken back in
+	// line goes on with them (goal.go).
+	it, stopPieces := f.items[id], false
+	switch {
+	case it == nil || !released(it):
+	case to == LaneStopped || to == LaneDone:
+		stopPieces = true
+	case stoppedGoal:
+		f.resumePieces(it)
+	}
 	f.saveState()
 	f.mu.Unlock()
+	if stopPieces {
+		f.stopPieces(id, whoWords(who))
+	}
 	for _, m := range stop {
 		if who == "lead" {
 			go m.stop() // the Lead's tool call answers first

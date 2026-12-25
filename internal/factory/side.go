@@ -248,6 +248,17 @@ func (f *Factory) takeMember(it *Item, stage *ofs.Stage) (*Member, error) {
 		if r == nil {
 			return nil, fmt.Errorf("the team has no %s any more", f.memberName(key))
 		}
+		if why := f.goalFull(it); why != "" { // goal.go
+			if !f.lineAt[lineKey(key, it.ID)].IsZero() {
+				f.leaveLine(key, it.ID)
+			}
+			if it.Summary != why {
+				it.Summary = why
+				f.saveItem(it)
+			}
+			f.free.Wait()
+			continue
+		}
 		line := f.roleLine(key)
 		if len(line) == 0 || line[0] == it.ID {
 			if m := f.freeCopy(it, r); m != nil {

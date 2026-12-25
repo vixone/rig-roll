@@ -61,10 +61,10 @@ func planned(t *testing.T, f *Factory, g pitest.Gate, pieces ...Piece) *Decision
 		t.Fatal(err)
 	}
 	g.Next()
-	return planCard(t, f, "T-1")
+	return planShown(t, f, "T-1")
 }
 
-func planCard(t *testing.T, f *Factory, id string) *Decision {
+func planShown(t *testing.T, f *Factory, id string) *Decision {
 	t.Helper()
 	waitFor(t, "plan card on "+id, func() bool { d := pending(item(t, f, id)); return d != nil && d.Kind == "plan" })
 	return pending(item(t, f, id))
@@ -82,7 +82,7 @@ func pieceTasks(t *testing.T, f *Factory, goal string) []*Item {
 	return out
 }
 
-func tasksOf(f *Factory) int {
+func taskCount(f *Factory) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	n := 0
@@ -94,17 +94,17 @@ func tasksOf(f *Factory) int {
 	return n
 }
 
-// atWork counts the pieces rig-roll drives now.
+// atWork counts the pieces a member works on now.
 func atWork(f *Factory) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	n := 0
-	for _, id := range f.active {
+	held := map[string]bool{}
+	for _, id := range f.busy {
 		if it := f.items[id]; it != nil && it.PartOf != "" {
-			n++
+			held[id] = true
 		}
 	}
-	return n
+	return len(held)
 }
 
 func TestOneLeadTurnFilesTwentyPiecesAndNothingStartsBeforeYes(t *testing.T) {
@@ -138,7 +138,7 @@ func TestOneLeadTurnFilesTwentyPiecesAndNothingStartsBeforeYes(t *testing.T) {
 	if _, err := f.CardAnswer("lead", d.ID, "yes", ""); err == nil {
 		t.Error("card_answer answered the plan card")
 	}
-	if n := tasksOf(f); n != 1 {
+	if n := taskCount(f); n != 1 {
 		t.Errorf("%d tasks before the Yes", n)
 	}
 	if b, _ := os.ReadFile(log); strings.Count(string(b), "Split it into pieces") != 1 {
@@ -147,8 +147,8 @@ func TestOneLeadTurnFilesTwentyPiecesAndNothingStartsBeforeYes(t *testing.T) {
 
 	f.Close()
 	f = open(t, dir)
-	d = planCard(t, f, "T-1")
-	if n := tasksOf(f); n != 1 {
+	d = planShown(t, f, "T-1")
+	if n := taskCount(f); n != 1 {
 		t.Errorf("%d tasks after a restart, before the Yes", n)
 	}
 }
@@ -209,7 +209,7 @@ func TestASplitIsRefusedWithWhatIsWrong(t *testing.T) {
 		t.Fatalf("corrected split: %v", err)
 	}
 	g.Next()
-	if d := planCard(t, f, "T-1"); !strings.Contains(d.Question, "3 pieces") {
+	if d := planShown(t, f, "T-1"); !strings.Contains(d.Question, "3 pieces") {
 		t.Errorf("card: %s", d.Question)
 	}
 	if _, err := f.GoalSplit("lead", "T-1", chain); err == nil {
@@ -235,7 +235,7 @@ func TestThePlanCardsNumbersAndNoAndOther(t *testing.T) {
 			t.Errorf("%s: answered", name)
 		}
 	}
-	if got := planCard(t, f, "T-1"); got.Plan.Workers != 6 || got.Plan.Cap != 100 {
+	if got := planShown(t, f, "T-1"); got.Plan.Workers != 6 || got.Plan.Cap != 100 {
 		t.Fatalf("a refused answer changed the numbers: %+v", got.Plan)
 	}
 
@@ -259,7 +259,7 @@ func TestThePlanCardsNumbersAndNoAndOther(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.Next()
-	d = planCard(t, f, "T-1")
+	d = planShown(t, f, "T-1")
 	if got := item(t, f, "T-1").Goal.Pieces; len(got) != 1 || got[0].Key != "p3" {
 		t.Fatalf("pieces %+v", got)
 	}
@@ -271,7 +271,7 @@ func TestThePlanCardsNumbersAndNoAndOther(t *testing.T) {
 	waitFor(t, "stopped", func() bool { return item(t, f, "T-1").Lane == LaneStopped })
 	f.Close()
 	f = open(t, dir)
-	if n := tasksOf(f); n != 1 || item(t, f, "T-1").Lane != LaneStopped {
+	if n := taskCount(f); n != 1 || item(t, f, "T-1").Lane != LaneStopped {
 		t.Fatalf("%d tasks, goal in %s", n, item(t, f, "T-1").Lane)
 	}
 	// Continue has the Lead plan again.
@@ -281,9 +281,9 @@ func TestThePlanCardsNumbersAndNoAndOther(t *testing.T) {
 	waitFor(t, "a third split turn", func() bool { return splitRunning(f) })
 }
 
-// built holds the builder's turns until the gate opens, and has each piece
+// builtPieces holds the builder's turns until the gate opens, and has each piece
 // write its own file.
-func built(t *testing.T, n int) (pitest.Gate, []pitest.Rule) {
+func builtPieces(t *testing.T, n int) (pitest.Gate, []pitest.Rule) {
 	g := pitest.NewGate(t)
 	// The Lead's report turn names the piece too, so it comes first.
 	rules := []pitest.Rule{{Match: "Then judge each criterion", Reply: "1: met – seen.\nVERDICT: accept"}}
@@ -295,7 +295,7 @@ func built(t *testing.T, n int) (pitest.Gate, []pitest.Rule) {
 }
 
 // mergeAll says Yes on every merge card until done holds.
-func mergeAll(t *testing.T, f *Factory, goal string, done func() bool) {
+func mergePieces(t *testing.T, f *Factory, goal string, done func() bool) {
 	t.Helper()
 	waitFor(t, "the pieces to merge", func() bool {
 		for _, p := range pieceTasks(t, f, goal) {
@@ -319,7 +319,7 @@ func leadTurnsRun(log string, kinds ...string) int {
 func TestPiecesGoToWorkersUpToTheCardsNumberWithNoLeadTurn(t *testing.T) {
 	dir := goalProject(t)
 	sg, split := splitGate(t)
-	bg, rules := built(t, 5)
+	bg, rules := builtPieces(t, 5)
 	log := pitest.Use(t, append([]pitest.Rule{split}, rules...)...)
 	f := open(t, dir)
 	d := planned(t, f, sg, pc(1), pc(2), pc(3), pc(4), pc(5, "p1"))
@@ -355,7 +355,7 @@ func TestPiecesGoToWorkersUpToTheCardsNumberWithNoLeadTurn(t *testing.T) {
 	f = open(t, dir)
 	waitFor(t, "two pieces at work again", func() bool { never(); return atWork(f) == 2 })
 	bg.Open()
-	mergeAll(t, f, "T-1", func() bool { never(); it := item(t, f, "T-1"); return it.State == "done" && it.Result != nil })
+	mergePieces(t, f, "T-1", func() bool { never(); it := item(t, f, "T-1"); return it.State == "done" && it.Result != nil })
 
 	for _, p := range pieceTasks(t, f, "T-1") {
 		if p.Ended != EndMerged {
@@ -374,7 +374,7 @@ func TestPiecesGoToWorkersUpToTheCardsNumberWithNoLeadTurn(t *testing.T) {
 func TestStopAGoalAndContinueIt(t *testing.T) {
 	dir := goalProject(t)
 	sg, split := splitGate(t)
-	bg, rules := built(t, 4)
+	bg, rules := builtPieces(t, 4)
 	log := pitest.Use(t, append([]pitest.Rule{split}, rules...)...)
 	f := open(t, dir)
 	d := planned(t, f, sg, pc(1), pc(2), pc(3), pc(4))
@@ -421,12 +421,17 @@ func TestStopAGoalAndContinueIt(t *testing.T) {
 	})
 	stopped()
 	for _, p := range pieceTasks(t, f, "T-1") {
-		if p.Branch != "" {
+		// The merged one's branch is tidied away, as any merged branch.
+		if p.ID != first {
+			if p.Branch == "" {
+				t.Errorf("%s has no branch", p.ID)
+				continue
+			}
 			git(t, dir, "rev-parse", "--verify", p.Branch)
 		}
 	}
 	f.Close()
-	bg, rules = built(t, 4)
+	bg, rules = builtPieces(t, 4)
 	log = pitest.Use(t, rules...)
 	f = open(t, dir)
 	f.wakeEngine()
@@ -442,7 +447,7 @@ func TestStopAGoalAndContinueIt(t *testing.T) {
 	}
 	waitFor(t, "three at work", func() bool { return atWork(f) == 3 })
 	bg.Open()
-	mergeAll(t, f, "T-1", func() bool { return item(t, f, "T-1").State == "done" })
+	mergePieces(t, f, "T-1", func() bool { return item(t, f, "T-1").State == "done" })
 	b, _ := os.ReadFile(log)
 	for _, p := range pieceTasks(t, f, "T-1") {
 		if p.Ended != EndMerged {
