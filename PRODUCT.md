@@ -20,7 +20,7 @@ Success is a team that works unattended while the user only answers cards.
 
 ## Positioning
 
-- It runs only on 127.0.0.1 and loads nothing from another host.
+- Its page is served on 127.0.0.1, a rig-roll on a server answers only with its key, and it loads nothing from another host.
 - Nothing reaches the user's checkout without their Yes on the merge card. Nothing is pushed.
 - A team is an Open Factory Spec folder, so it can be exported and imported.
 
@@ -47,7 +47,7 @@ What it does:
 What holds for every change:
 
 - The page is one HTML file inside the binary. It has no build step.
-- The server listens only on 127.0.0.1 and checks the Host and Origin of every request.
+- The page is served on 127.0.0.1, and a rig-roll on a server answers only with its key. The server checks the Host and Origin of every request.
 - The page has a strict content policy. Fonts and scripts ship in the binary, because nothing may load from another host.
 
 Words the product uses: hub, factory, team, member, seat, copies, Lead, task, card, stage, blueprint (the stages in order), check command, merge card, retro, decisions log. A conversation is called a task.
