@@ -335,7 +335,7 @@ func TestLinkingIsOnTheCards(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
 		"'What should happen between these two?'",
-		"api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true, into: tg.into })",
+		"api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true, into: tg.into, when: tg.when })",
 		"{ prompt: text }",
 		"'Ask me first'", "'Automatic'", "'Remove'",
 		"connector(f, colour)",
