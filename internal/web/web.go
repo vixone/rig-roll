@@ -1033,12 +1033,13 @@ func (s *Server) addLink(w http.ResponseWriter, r *http.Request) {
 		Why              string // the old name of prompt
 		Ask              *bool
 		Into             string // waiting (or empty) or backlog
+		When             string // done (or empty) or hand
 	}
 	if !read(w, r, &in) {
 		return
 	}
 	ask := in.Ask == nil || *in.Ask
-	l, err := s.Hub.AddLinkInto(in.From, in.To, firstOf(in.Prompt, in.Why), ask, in.Into)
+	l, err := s.Hub.AddLinkWhen(in.From, in.To, firstOf(in.Prompt, in.Why), ask, in.Into, in.When)
 	if err != nil {
 		linkFail(w, err)
 		return
