@@ -85,6 +85,9 @@ func (f *Factory) Board() Board {
 	defer f.mu.Unlock()
 	b := Board{Tasks: []*BoardCard{}}
 	for _, l := range f.lanes() {
+		if l.ID == LaneHanded && !f.anyHanded() {
+			continue
+		}
 		bl := BoardLane{ID: l.ID, Name: f.boardName(l.ID), Kind: l.Kind, Role: l.Worker, Fold: l.Kind == KindEnd || l.ID == LaneBacklog, Acts: f.laneActs(l)}
 		bl.Late = int(laneLimit(l) / time.Minute)
 		b.Lanes = append(b.Lanes, bl)
@@ -97,6 +100,9 @@ func (f *Factory) Board() Board {
 		if it.Kept != nil {
 			c.Why = keptPrefix + it.Kept.Why // also while a card on it is open
 		}
+		if it.Lane == LaneHanded && it.Away != nil {
+			c.Why = awayWords(it.Away) // how far it is there
+		}
 		c.Owner, c.OwnerRole = f.boardOwner(it)
 		if a := f.atWorkOf(it); a != nil && a.Check != "" {
 			c.Check, c.CheckSince = a.Check, a.Since
@@ -104,6 +110,9 @@ func (f *Factory) Board() Board {
 		for _, l := range f.movesFrom(it.Lane) {
 			if l == LaneBacklog && it.Lane == LaneWaiting && (!unstarted(it) || f.isActive(it.ID)) {
 				continue // handMove refuses a task that has started
+			}
+			if l == LaneHanded || it.Lane == LaneHanded && !outOfHanded(l) {
+				continue // only a hand-over puts a task there
 			}
 			c.MayGo = append(c.MayGo, l)
 		}
@@ -165,7 +174,7 @@ func (f *Factory) boardOwner(it *Item) (string, string) {
 
 var laneActs = map[string]string{
 	LaneBacklog: "You or the Lead",
-	LaneWaiting: "rig-roll starts it", LaneBlocked: "rig-roll, after a merge", LaneOwner: "You",
+	LaneWaiting: "rig-roll starts it", LaneBlocked: "rig-roll, after a merge", LaneOwner: "You", LaneHanded: "The other team",
 	LaneMerging: "rig-roll, then you", LaneDone: "Merged or closed", LaneStopped: "By you or the Lead",
 }
 

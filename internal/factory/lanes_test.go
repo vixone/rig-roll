@@ -159,6 +159,11 @@ func TestEveryHandMoveInTheTableWorks(t *testing.T) {
 	need := newTask(f, "Needed first")
 	reach := func(n string, lane string) string {
 		id := newTask(f, n)
+		if lane == LaneHanded { // only a hand-over puts a task there
+			if err := f.Hand(id, Away{Key: id, Team: "x", Name: "X"}); err != nil {
+				t.Fatal(err)
+			}
+		}
 		for _, l := range pathTo[lane] {
 			hand(t, f, id, l, HandMove{Need: need})
 		}
@@ -170,7 +175,7 @@ func TestEveryHandMoveInTheTableWorks(t *testing.T) {
 	for _, from := range Lanes {
 		still := reach("Refused from "+from, from)
 		for _, to := range Lanes {
-			if !inList(f.movesFrom(from), to) {
+			if !inList(f.movesFrom(from), to) || to == LaneHanded || from == LaneHanded && !outOfHanded(to) {
 				before := snapshot(f)
 				_, err := f.MoveLaneByOwner(still, to, HandMove{Seen: from, Sure: true, Need: need})
 				if err == nil {

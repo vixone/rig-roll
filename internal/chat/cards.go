@@ -14,7 +14,8 @@ import (
 
 // Card is an open card that waits on the owner.
 type Card struct {
-	// Team names the team for Teams; it is kept as given.
+	// Team names the team for Teams: its ID, then "@" and Team.Made. It is
+	// kept as given.
 	Team, ID, Item string
 	TeamName, Task string // Task is the task's number and title, or ""
 	Kind, Question string
@@ -99,6 +100,11 @@ func (b *Bridge) cardOf(msg int64) *sentCard {
 
 // pressed saves a button press of the paired phone. Call with b.mu held.
 func (b *Bridge) pressed(m Message) {
+	if data, ok := strings.CutPrefix(m.Press, "to:"); ok {
+		// A "Which team?" button (route.go).
+		b.st.Press = &press{Answer: "to", Text: b.tapped(data, m.ID), Ack: m.PressID}
+		return
+	}
 	p := &press{Answer: m.Press, Ack: m.PressID}
 	if c := b.cardOf(m.ID); c != nil {
 		p.Team, p.Item, p.ID = c.Team, c.Item, c.ID
@@ -114,6 +120,7 @@ func (b *Bridge) replied(m Message, text string) bool {
 		return false
 	}
 	b.st.Press = &press{Team: c.Team, Item: c.Item, ID: c.ID, Answer: "other", Text: text}
+	b.st.Talk = talk{cardKey(c.Team), b.opt.Now()}
 	return true
 }
 
@@ -134,6 +141,8 @@ func (b *Bridge) answerPress() {
 	}
 	end, open := rec.End, false
 	switch {
+	case p.Answer == "to":
+		end = p.Text
 	case p.ID == "":
 		end = "This card is no longer kept here. See rig-roll on your computer."
 	case end == "":
@@ -160,6 +169,10 @@ func (b *Bridge) answerPress() {
 			say = err.Error()
 		}
 	}
+	teams := b.opt.Teams.ChatTeams()
+	if t, ok := find(teams, cardKey(p.Team)); ok && say != "" && len(teams) > 1 {
+		say = label(teams, t) + ":\n" + say
+	}
 	b.mu.Lock()
 	if b.st.Press != p {
 		b.mu.Unlock()
@@ -170,7 +183,7 @@ func (b *Bridge) answerPress() {
 		c.Confirm, c.Edit = asks, true
 	}
 	if say != "" {
-		b.st.Out = append(b.st.Out, split(say, b.opt.Service.Longest())...)
+		b.put(cardKey(p.Team), say)
 	}
 	if err := b.save(); err != nil {
 		b.opt.Log("chat.json could not be saved: " + err.Error())

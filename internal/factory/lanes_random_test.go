@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strconv"
 	"testing"
+
+	"rigroll/internal/worktree"
 )
 
 // The seeded random test of the lanes (§9): hand moves, stage hand-overs,
@@ -115,7 +117,7 @@ func randomMoves(t *testing.T, dir string) {
 		}
 	}
 	t.Logf("%d moves by hand made", byHand)
-	for _, op := range []string{"hand", "refused", "take", "handover", "ask", "answer", "card", "reply", "stop", "continue", "restart", "reorder", "merge"} {
+	for _, op := range []string{"hand", "refused", "take", "handover", "ask", "answer", "card", "reply", "stop", "continue", "restart", "reorder", "merge", "away"} {
 		if counts[op] == 0 {
 			t.Errorf("the run never did %s", op)
 		}
@@ -124,7 +126,7 @@ func randomMoves(t *testing.T, dir string) {
 
 func (s *laneSim) pick() string {
 	ops := []string{"hand", "hand", "hand", "refused", "take", "take", "handover", "handover", "ask", "ask", "answer", "answer", "reorder",
-		"card", "reply", "reply", "stop", "continue", "merge", "merge"}
+		"card", "reply", "reply", "stop", "continue", "merge", "merge", "away"}
 	if s.step%250 == 0 {
 		return "restart"
 	}
@@ -145,6 +147,32 @@ func (s *laneSim) lane(id string) string { return laneOfTask(s.f, id) }
 func (s *laneSim) do(op string) {
 	f, t := s.f, s.t
 	switch op {
+	case "away":
+		// A task goes to another team, and from there it comes back, or
+		// never went after all.
+		id := s.any()
+		if s.lane(id) != LaneHanded {
+			if _, err := f.CanHand(id); err == nil {
+				if err := f.Hand(id, Away{Key: fmt.Sprintf("k%d", s.step), Team: "x", Name: "X", Status: AwayThere}); err != nil {
+					t.Fatalf("step %d: handing %s: %v", s.step, id, err)
+				}
+			}
+			return
+		}
+		a, _ := f.AwayOf(id)
+		if !f.git || s.rnd.Intn(2) == 0 {
+			f.Unhand(id, a.Key, "not after all")
+			return
+		}
+		commit, err := worktree.Head(s.dir, "HEAD")
+		if err != nil {
+			t.Fatal(err)
+		}
+		branch := f.NewBranch(id)
+		f.SetAway(id, a.Key, func(x *Away) { x.Branch, x.Commit = branch, commit })
+		if err := f.HandBack(id, a.Key, "Done."); err != nil {
+			t.Fatalf("step %d: %s back: %v", s.step, id, err)
+		}
 	case "hand":
 		id := s.any()
 		to := s.lanes[s.rnd.Intn(len(s.lanes))]

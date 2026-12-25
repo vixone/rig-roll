@@ -17,7 +17,7 @@ var errNoTeam = errors.New("That team is not running.")
 func (h *Hub) ChatTeams() []chat.Team {
 	var out []chat.Team
 	for _, e := range h.Entries() {
-		out = append(out, chat.Team{ID: e.ID, Name: e.Name})
+		out = append(out, chat.Team{ID: e.ID, Name: e.Name, Made: e.Created})
 	}
 	return out
 }

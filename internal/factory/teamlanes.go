@@ -36,6 +36,7 @@ func teamLanes(def *ofs.Factory, git bool) []teamLane {
 	frame(LaneBacklog, KindPark)
 	frame(LaneWaiting, KindLine)
 	frame(LaneBlocked, KindPark)
+	frame(LaneHanded, KindPark)
 	taken := map[string]bool{}
 	for id := range laneNames {
 		taken[id] = true
