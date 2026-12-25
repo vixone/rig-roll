@@ -1,0 +1,26 @@
+schemaVersion: "0.2.0"
+name: Research
+description: Finds something out on the web and reports it, such as the three best offers for a thing you want to buy, once or every morning. It needs no code and no git; an empty folder is enough. It only reads, and never buys or signs up.
+repositories: []
+workerDefaults: {}
+blueprint:
+  worker: lead
+  start:
+    to: search
+  stages:
+    search:
+      worker: searcher
+      prompt: Search the web for what the owner asked and open each page you cite. Hand over what the pages say, with their links, and what you could not open or confirm.
+      to: check
+    check:
+      worker: checker
+      prompt: Open the pages again and check every link and figure. Your hand-over is the result the owner reads, in the form your role gives.
+      to: end
+x-rig-roll:
+  # A task ends in a result file in the project's results folder, with no
+  # merge and no check of code.
+  ends: report
+  leadRoutes: rig-roll
+  smallRoute: false
+  # A scheduled run must not wait for anyone.
+  auto: true

@@ -149,7 +149,7 @@ const document = { getElementById() { return null; }, hidden: false };
 // standing longest.
 func TestTheFlowPageShowsEveryPart(t *testing.T) {
 	src := pageScript(t)
-	if !strings.Contains(src, "['analytics', 'Analytics']") || !strings.Contains(src, "figures ? analyticsView() : null") {
+	if !strings.Contains(src, "['analytics', 'Analytics', 'A']") || !strings.Contains(src, "figures ? analyticsView() : null") {
 		t.Fatal("no Analytics view in the top bar's switch")
 	}
 	if strings.Contains(src, "['flow', 'Flow']") || strings.Contains(src, "case 'flow'") {

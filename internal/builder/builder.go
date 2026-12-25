@@ -61,6 +61,7 @@ type Chat struct {
 	Folder   string    `json:"folder,omitempty"` // what the Project folder line says
 	told     string    // the folder the builder was last told, or set
 	proposed int
+	zone     string // the owner's browser's (schedule.go)
 }
 
 // Builder is the hub's builder agent.

@@ -92,8 +92,10 @@ A factory is one team on one project folder. You tell its Lead what you want, th
 Press *New factory* and describe the work. A builder agent proposes a team, or you pick a template yourself:
 
 - *Starter team*: Lead, Analyst, Builder, Reviewer. You approve the plan before anything is built.
+- *Lead and workers*: a Lead and two Workers, up to four when tasks wait. The Lead splits big work, each Worker checks its own, and the Lead judges it.
 - *Debug and fix*: Lead, Investigator, Fixer.
 - *Solo*: one agent with all the tools.
+- *Research*: finds something out on the web and reports it, such as the three best offers for a thing you want to buy. It needs no code and no git; an empty folder is enough. It needs web search, which the window offers to install.
 - *rig-roll's own team*: the team that develops rig-roll.
 
 **From a git address.** Instead of a project folder you can give an `https://…`, `ssh://…` or `git@host:owner/repository` address and, if you want, a branch: switch *New factory* to *Git address*, or run `rig-roll new --git ADDR --branch NAME`. rig-roll clones the repository into its projects folder (`~/rig-roll-projects`, in Docker `/projects`), into a folder named after the repository, and makes the team on that clone. It never clones over a folder that is there already, and a clone that fails leaves nothing behind. The team's work stays in the clone: rig-roll does not send it back to the address yet.
@@ -133,6 +135,10 @@ The merge card shows the files the branch changed, with their diffs, and the res
 A team can open a task by itself: every day at a time, on weekdays, every few hours, all the time (a set pause after the last task ended) or as a cron line. Add one in *Settings > Schedules*, or ask the Lead: "do this every morning". *All the time* needs a daily spend limit. A schedule starts no second task while one of its own is open, and after three failed runs in a row it switches itself off and a card says why.
 
 rig-roll must be running (`rig-roll up`, or on a server). A time it missed because it was off or the computer slept runs once when it is back.
+
+### Research
+
+A Research team answers a question from the web. Tell *New factory* what you want in a sentence ("every morning, the three best offers for a cordless vacuum cleaner"): the builder asks what is missing, such as country and budget, and proposes the team with its schedule. Each task ends in a result you read on the task and find as a file in the `results` folder of the team's folder: a short answer first, then each finding with its link, what the page says and the day it was seen, what could not be confirmed, and what changed since the run before. A second member checks the figures against the pages. There is no merge and no check of code, and the team never buys, orders, signs up or fills in a form.
 
 ### What the Lead can do
 
@@ -252,9 +258,16 @@ A team that is already on version `"0.2.0"` does not start if its folder gets ho
 
 You can talk to a team's Lead and answer its cards from your phone, through a Telegram bot of your own. rig-roll asks Telegram for your messages, so it works behind a home router and opens nothing.
 
-1. In Telegram, open @BotFather, send `/newbot` and follow it. Copy the token it gives you.
-2. On the All factories page press *Phone*, paste the token and press *Save*.
-3. Open your bot in Telegram, press *Start*, then on the page press *Show a code* and send the bot that code.
+Do this on the computer that runs the page, so you can copy the token and paste it. The *Phone* window has the same steps and links.
+
+1. Open BotFather: [in Telegram](https://t.me/BotFather), or without the app [in Telegram Web](https://web.telegram.org/k/#?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3DBotFather). By hand: type @BotFather in Telegram's search and take the one with the check mark.
+2. Press *Start*, send `/newbot`, give the bot a name, then a username that ends in "bot". BotFather answers with a token like `123456789:AAExampleLetters`. Copy it.
+3. On the All factories page press *Phone*, paste the token and press *Save*. One step is left: the *Phone* button stays amber until you pair.
+4. Press *Show a code*. The window then links to your bot with the code in it (`https://t.me/<your bot>?start=<code>`, and the same chat in Telegram Web). Open it and press *Start*: there is nothing to type. You can also find the bot yourself and send the six digits in its chat, as an ordinary message with nothing else in it; Telegram itself has no pair button. A code works once, for 10 minutes, and until 5 wrong tries.
+
+To sign in to Telegram Web, once: on your phone open Telegram, *Settings*, *Devices*, *Link Desktop Device* (or *Add Device*), and scan the code on the screen. If you made the bot on your phone already, open Telegram Web: the token is in your chat with BotFather. Copy it from there.
+
+Pairing counts for your Telegram account, so you can pair on your computer and it then works on your phone.
 
 What you write to the bot reaches the Lead of the team you chose, and only the Lead's answer comes back. Send `/team` to see your teams and `/team 2` to switch. Only your paired phone is answered. Text only, for now.
 
@@ -416,6 +429,13 @@ then type `/login` and follow it. Where Pi offers a *device code* or a code to p
 This clone is then mounted at `/rig-roll` (make the factory on `/rig-roll` with the template *rig-roll's own team*). *Rebuild* runs `go build` there, inside the container, keeps the binary on the volume `bin`, and restarts only rig-roll: the container stays, and the members go on where they were. A rebuilt rig-roll is still the one that runs after `docker compose down` and `up`; `up --build` brings the image's own build again.
 
 **Checking the image.** `go run ./scripts/dockertest` builds the image from a fresh clone of the committed HEAD and tries both ways on port 4697: the page from this computer only, a team running a task through build and check, *Rebuild* in the same container, and everything still there after `down` and `up`. It also checks that a package from `.env`, what `RIGROLL_SETUP` installs and what a member installs with cargo, `npm -g` and pip still run after `down` and `up --build`. Those runs use a fake Pi. One more task runs on the image's own Pi, from your message to the merge: a small stand-in model server inside the container plays the models, so nobody signs in and no provider is called. At the end, also after a failure or Ctrl-C, it removes its containers, volumes, clone and images. It builds under image names of its own, so `rig-roll:local` stays as it was, and it leaves the images of earlier runs and Docker's build cache. With `-keep` all it made stays, and it says how to remove it.
+
+**How many members fit.** `go run ./scripts/scaletest 5 10 20` starts a rig-roll of its own in a temporary home for each number, with that many members on the real Pi and a stand-in model, so it needs no sign-in and costs nothing. All members work at the same moment. It prints memory in all and per member, processor use and turn times, and ends with the largest number that fits this computer and what ran out first. To have every member also run a command at once, such as a project's tests, add `-run 'go test ./...' -dir ~/code/app` before the numbers: each member gets its own copy of the folder, and the command runs with your home folder and your rights. A number does not fit when work takes over twice as long as with one member (`-slower`). The script stops before memory runs out (`-keep-free`, by default 1 GB or a tenth of the memory) and leaves no process or folder behind, also after Ctrl+C; only killing it outright (`kill -9`) can. Real members need more memory than it measures, as their conversations grow. It runs on macOS and Linux. In the Docker image it measures against the container's limits; add `--memory 8g --cpus 4` to try smaller ones:
+
+    docker build -t rig-roll:scaletest .
+    docker run --rm -it --init -v "$PWD":/src:ro -w /src --entrypoint sh rig-roll:scaletest -c 'go build -buildvcs=false -o /tmp/st ./scripts/scaletest && exec /tmp/st 5 10 20'
+
+Its own test uses one and two members and is not part of `go test ./...`: `RIGROLL_TEST_CAP=0 go test -tags scaletest ./scripts/scaletest`.
 
 ## Build
 
