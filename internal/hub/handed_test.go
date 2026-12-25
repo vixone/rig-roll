@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"rigroll/internal/factory"
 	"rigroll/internal/pirun/pitest"
@@ -361,11 +360,10 @@ func TestHandedTaskOfAHeldTeamIsSaidUntilItIsReleased(t *testing.T) {
 }
 
 func TestHandedTaskThatFailsThereIsSaid(t *testing.T) {
-	h, a, b := crewHub(t, false, []pitest.Rule{{Match: `Stage "work"`, Fail: "the model said no"}})
+	h, a, b := crewHub(t, false, []pitest.Rule{{Match: `Stage "work"`, Fail: "401 authentication_error: invalid x-api-key"}})
 	id := keptTask(t, a, "First")
 	hand(t, h, id)
-	// Three tries, with 20 seconds of waits between them, before it fails.
-	time.Sleep(15 * time.Second)
+	// A refused sign-in is not tried again, so it fails at once.
 	waitFor(t, "the failure", func() bool {
 		it := item(t, a, id)
 		return it.Away != nil && it.Away.Trouble != "" && said(it, "B T-1")
@@ -390,8 +388,21 @@ func TestHandedTaskWithNothingToDo(t *testing.T) {
 		it := item(t, a, id)
 		return it.Away != nil && strings.Contains(it.Away.Trouble, "nothing")
 	})
-	if it := item(t, a, id); it.Lane != factory.LaneHanded {
+	it := item(t, a, id)
+	if it.Lane != factory.LaneHanded {
 		t.Fatalf("A's task is in %s", it.Lane)
+	}
+	// Their branch holds nothing, so it goes, and the trouble stays as said.
+	said := it.Away.Trouble
+	b := h.Factory("b")
+	if left := gitIn(t, b.Project, "branch", "--list", "rig-roll/T-*"); left != "" {
+		t.Fatalf("B keeps a branch with nothing on it: %s", left)
+	}
+	h.handMu.Lock()
+	h.handStep(a, id)
+	h.handMu.Unlock()
+	if got := item(t, a, id).Away.Trouble; got != said {
+		t.Fatalf("the trouble became %q", got)
 	}
 }
 

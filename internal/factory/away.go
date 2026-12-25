@@ -88,6 +88,11 @@ func (f *Factory) endHanded(it *Item) error {
 	it.Summary = said
 	f.finish(it, EndHandedBack)
 	f.dropWork(it)
+	// A branch with no commit of its own goes, as in endNothing: a tidy-up
+	// takes it later, and the other team would read that as a fault.
+	if it.Branch != "" && worktree.DeleteUnmerged(f.Project, it.Branch, it.Run.BaseCommit) == nil {
+		it.Branch, it.Work = "", ""
+	}
 	f.saveItem(it)
 	return nil
 }
