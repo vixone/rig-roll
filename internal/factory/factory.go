@@ -505,7 +505,7 @@ func Open(opt Options) (_ *Factory, err error) {
 		dir: filepath.Join(opt.Project, ".rig-roll"), items: map[string]*Item{},
 		wake: make(chan struct{}, 1), closed: make(chan struct{}),
 		busy: map[string]string{}, ending: map[string]string{}, checkStop: map[string]func(){},
-		limits:    goalLimits{short: map[string]string{}, said: map[string]bool{}},
+		limits:    goalLimits{short: map[string]string{}},
 		scaleWake: make(chan struct{}, 1), holds: map[string]ScaleHold{}, holdGone: map[string]time.Time{}, fails: map[string]*startFail{},
 		lastDemand: map[string]time.Time{}, lineAt: map[string]time.Time{}, msgWait: map[string]int{}, waits: map[string]*waitMsg{}, tests: testHubs{hubs: map[string]*testhub.Hub{}, starting: map[string]bool{}}}
 	f.tidyFailed, f.tidyQuiet = map[string]string{}, holdEngine

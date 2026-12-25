@@ -412,6 +412,118 @@ func TestNoWorkerStartsAtNinetyPercentOfTheWindow(t *testing.T) {
 	g.Open()
 }
 
+// spendPast puts the goal over its cap, as a turn's cost would.
+func (r *goalRig) spendPast() {
+	r.f.mu.Lock()
+	r.f.items["T-1"].Goal.Cap, r.f.items["T-1"].GoalSpent = 2, 3
+	r.f.mu.Unlock()
+	r.f.wakeScale()
+}
+
+// The report turn crosses the cap: only the merge is left, so no card stays.
+func TestTheCapCardGoesWhenOnlyTheMergeIsLeft(t *testing.T) {
+	g := pitest.NewGate(t)
+	report := reportRule
+	report.Until = g.File
+	r := startGoal(t, goalsBlueprint, "", append([]pitest.Rule{report}, parts(1, "")...), pc(1))
+	r.waitSaid(reportAsk, 1)
+	r.spendPast()
+	d := r.card("cap")
+	g.Open()
+	r.card("merge")
+	waitFor(t, "the cap card gone", func() bool { return openCaps(r.goal()) == 0 })
+	for _, x := range r.goal().Decisions {
+		if x.ID == d.ID && !x.Withdrawn {
+			t.Fatal("the cap card was not withdrawn")
+		}
+	}
+}
+
+// The goal's own review is a turn like any other: it waits at the cap.
+func TestAtTheCapTheGoalsReviewWaits(t *testing.T) {
+	g := pitest.NewGate(t)
+	rules := append([]pitest.Rule{reportRule, {Match: `Stage "review"`, Reply: "Read it.\nVERDICT: ready"}}, parts(1, g.File)...)
+	r := startGoal(t, goalsReviewed, "", rules, pc(1))
+	r.waitSaid("Add p1 part", 1)
+	r.spendPast()
+	d := r.card("cap")
+	g.Open()
+	waitFor(t, "piece 1 merged", func() bool { return r.pieceDone(1) })
+	time.Sleep(500 * time.Millisecond)
+	before := r.asked(`Stage \"review\"`)
+	if r.goal().Run.Step != "work" || r.goal().Run.Stage != "review" {
+		t.Fatalf("the goal is at %s %s", r.goal().Run.Step, r.goal().Run.Stage)
+	}
+	r.answer(d, "yes", "")
+	r.waitSaid(`Stage \"review\"`, before+1)
+	r.card("merge")
+}
+
+// A limit that ended while rig-roll was down leaves no stale line: a rest
+// that is over, and memory that is free again.
+func TestALimitGoneOverARestartLeavesNoStaleLine(t *testing.T) {
+	gone := func(t *testing.T, r *goalRig, said string) {
+		t.Helper()
+		waitFor(t, "the line gone", func() bool {
+			r.f.wakeScale()
+			return !strings.Contains(r.goal().Summary, said)
+		})
+		if it := r.goal(); it.Run.Step != "goal" {
+			t.Fatal("the goal moved on, which hides the line: " + it.Run.Step)
+		}
+	}
+	t.Run("rest", func(t *testing.T) {
+		g := pitest.NewGate(t)
+		rules := []pitest.Rule{reportRule, {Match: "cut off by the account's usage limit", Reply: "Done.", Until: g.File}, {Match: "Add p1 part", Fail: chatGPTLimit, Once: true}}
+		r := startGoal(t, goalsBlueprint, "", rules, pc(1))
+		restingGoal(t, r)
+		t.Cleanup(func() { clockAhead.Store(0) })
+		r.restart(func() { clockAhead.Add(int64(6 * time.Minute)) })
+		gone(t, r, "Resting until")
+	})
+	t.Run("memory", func(t *testing.T) {
+		g := pitest.NewGate(t)
+		t.Cleanup(func() { fakeFree.Store(0) })
+		fakeFree.Store(-1)
+		dir := project(t, goalsBlueprint, "builder:implement:1:10")
+		sg, split := splitGate(t)
+		r := &goalRig{t: t, dir: dir, rules: append(parts(1, g.File), split)}
+		r.log = pitest.Use(t, r.rules...)
+		r.open()
+		r.answer(planned(t, r.f, sg, pc(1)), "yes", "")
+		waitFor(t, "the reason on the page", heldSays(r, "starts no more workers"))
+		r.restart(func() { fakeFree.Store(100 * workerMemory) })
+		gone(t, r, "starts no more workers")
+	})
+}
+
+// A member's own chat after a goal's piece is not the goal's: at a model's
+// limit it still moves to the fallback.
+func TestAChatAfterAPieceStillFallsBack(t *testing.T) {
+	rules := append([]pitest.Rule{reportRule, {Match: "Hello there", Fail: fable429, Model: fable}}, parts(1, "")...)
+	r := startGoal(t, goalsBlueprint, "", rules, pc(1))
+	r.card("merge")
+	on, model := true, fable
+	if err := r.f.PatchConfig(ConfigPatch{ModelFallback: &FallbackPatch{Model: fable, Fallback: ptrS(opus), On: &on}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.f.PatchMember("builder", MemberPatch{Model: &model}); err != nil {
+		t.Fatal(err)
+	}
+	claude(t, r.f, "1.0")
+	r.f.Say("builder", "Hello there", "")
+	waitFor(t, "the answer", func() bool {
+		b := r.f.Member("builder")
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		return !b.busy && b.lastErr != ""
+	})
+	r.f.Say("builder", "And again", "")
+	waitFor(t, "the fallback", func() bool {
+		return slices.ContainsFunc(r.f.Since(0), func(e Event) bool { return strings.Contains(e.Text, "Builder now runs on Opus 5.5") })
+	})
+}
+
 func TestATaskThatIsNoGoalDoesNotRest(t *testing.T) {
 	f := open(t, project(t, linear, "analyst:spec", "builder:implement"))
 	f.mu.Lock()

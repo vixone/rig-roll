@@ -103,6 +103,7 @@ type Item struct {
 	// account's limit (goallimits.go).
 	GoalSpent float64 `json:"goalSpent,omitempty"`
 	RestUntil string  `json:"restUntil,omitempty"`
+	LimitSaid bool    `json:"limitSaid,omitempty"` // its line says a limit
 	// NeedTold are the needs that were lost and the Lead was told of
 	// (needs.go), so it hears of each once.
 	NeedTold []string `json:"needTold,omitempty"`

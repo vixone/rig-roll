@@ -1088,6 +1088,7 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 	if !working {
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 		m.late, m.after = false, nil
+		m.turnTask = "" // the owner's chat is no goal's (goallimits.go)
 	}
 	m.mu.Unlock()
 	if !working {

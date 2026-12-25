@@ -1495,7 +1495,7 @@ members' messages to each other still go.
   spent and which pieces are left, and proposes the cap plus the first cap.
   Only the owner answers it, in auto mode too: Yes with a cap above what was
   spent goes on, No stops the goal. When only the merge is left, no card is
-  raised. Today's spend limit works as before; the plan card warns when it
+  raised, and an open one is withdrawn, as it is when the goal ends. Today's spend limit works as before; the plan card warns when it
   is lower than the cap typed there.
 - **The account's usage limit**, told by ChatGPT's own words, or for
   Anthropic by a rate limit while the 5-hour or weekly window is full. The

@@ -49,7 +49,6 @@ type goalLimits struct {
 	labels  map[string]string  // provider -> that window in words
 	grants  []time.Time        // workers given a goal's piece lately
 	short   map[string]string  // piece -> why it got no worker
-	said    map[string]bool    // goals whose line says a limit
 }
 
 // limitGoal is the goal whose limits hold for a task: the goal itself, or
@@ -242,7 +241,7 @@ func (f *Factory) restTurn(task string, m *Member, msg string) bool {
 	if !on {
 		g.Blocks = append(g.Blocks, Block{Who: "rig-roll", To: "you", Text: g.Summary, At: now()})
 	}
-	f.limits.said[g.ID] = true
+	g.LimitSaid = true
 	f.saveItem(g)
 	f.saveState()
 	f.wakeScale()
@@ -409,6 +408,12 @@ func (f *Factory) lookAtLimits() {
 		return
 	}
 	woke, changed := false, false
+	// Over all of them: a goal that ended takes its cap card with it.
+	for _, g := range f.items {
+		if f.dropCap(g) {
+			woke = true
+		}
+	}
 	for _, g := range f.openGoals() {
 		if _, on := resting(g); g.RestUntil != "" && !on {
 			g.RestUntil, woke = "", true
@@ -421,13 +426,12 @@ func (f *Factory) lookAtLimits() {
 		switch {
 		case g.pending() != nil: // its card's question stands there
 		case why != "":
-			f.limits.said[g.ID] = true
-			if g.Summary != why {
-				g.Summary, changed = why, true
+			if g.Summary != why || !g.LimitSaid {
+				g.Summary, g.LimitSaid, changed = why, true, true
 				f.saveItem(g)
 			}
-		case f.limits.said[g.ID]:
-			delete(f.limits.said, g.ID)
+		case g.LimitSaid:
+			g.LimitSaid = false
 			g.Summary = "Going on."
 			if g.Run != nil && g.Run.Step == "goal" {
 				g.Summary = f.blockedText(g)
@@ -497,6 +501,31 @@ func (f *Factory) askCap(g *Item) {
 		f.saveItem(g)
 		f.job(f.changed)
 	}
+}
+
+// dropCap takes back a goal's cap card once the cap holds nothing: only the
+// merge is left, or the goal has ended. It is not a run's card, so nothing
+// else closes it. Call with f.mu held.
+func (f *Factory) dropCap(g *Item) bool {
+	if g.Goal == nil || overCap(g) {
+		return false
+	}
+	for _, d := range g.Decisions {
+		if d.Kind != "cap" || d.Answer != "" || d.Withdrawn {
+			continue
+		}
+		d.Withdrawn, d.By, d.Text = true, "rig-roll", "the cap holds nothing back any more"
+		f.seatCard(g)
+		if g.Summary == d.Question {
+			g.Summary = "Going on."
+			if p := g.pending(); p != nil {
+				g.Summary = p.Question
+			}
+		}
+		f.saveItem(g)
+		return true
+	}
+	return false
 }
 
 // takeCap puts the cap of a Yes on the goal, or refuses it. Call with f.mu
