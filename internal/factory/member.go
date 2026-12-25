@@ -100,6 +100,10 @@ type Member struct {
 	// may be asked for a note, midAsked once it was, midNote once Pi gave
 	// the request to the model.
 	midOn, midAsked, midNote bool
+	// calls are the tool calls the turn is in; held is set while a restart
+	// holds the copy before its next one (restarthold.go). Guarded by mu.
+	calls []openCall
+	held  bool
 }
 
 // ContextUsage is how full a member's context is.
@@ -191,6 +195,7 @@ func (m *Member) setBusy(b bool) {
 		return
 	}
 	m.busy = b
+	m.held, m.calls = false, nil
 	if b {
 		m.idle = make(chan struct{})
 		m.status = "working"
@@ -633,6 +638,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			m.mu.Unlock()
 		}
 		f.noteCommand(m, t.Name, t.Args)
+		m.openCall(t.ID, t.Name, t.Args)
 		raw, _ := json.MarshalIndent(t.Args, "", "  ")
 		if code, ok := t.Args["code"].(string); ok {
 			raw = []byte(code)
@@ -658,6 +664,7 @@ func (m *Member) onEvent(e pirun.Event) {
 				out = append(out, c.Text)
 			}
 		}
+		m.endCall(t.ID)
 		f.emit(Event{Kind: "tool_end", Member: m.Name, Copy: m.Copy, ID: t.ID, Bad: t.IsError, Raw: clip(strings.Join(out, "\n"), 4000)})
 	case "agent_settled":
 		var s struct{ Aborted bool }

@@ -127,3 +127,10 @@ func writes(tools []string) bool {
 	}
 	return false
 }
+
+// Seat is what a worker's spec gives it: Pi's tool list (nil: all of its
+// tools) and the extras.
+func Seat(w *ofs.Worker) (tools, extras []string) {
+	e := extOf(w)
+	return e.Tools, e.Extras
+}

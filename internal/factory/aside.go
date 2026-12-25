@@ -22,7 +22,7 @@ var (
 )
 
 // asideMayCall are the hub calls the second session's Pi may make.
-var asideMayCall = []string{"guard", "limit_seen", "note_add", "note_list", "note_search", "log_search", "log_add"}
+var asideMayCall = []string{"guard", "hold", "limit_seen", "note_add", "note_list", "note_search", "log_search", "log_add"}
 
 // AsideMay says whether the second session may make a hub call.
 func AsideMay(tool string) bool { return slices.Contains(asideMayCall, tool) }

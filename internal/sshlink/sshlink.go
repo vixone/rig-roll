@@ -1,5 +1,5 @@
-// Package sshlink opens a local port to a server's rig-roll with the
-// computer's own ssh (design §6.1), so the owner's config, agent and keychain
+// Package sshlink opens a local port to a server's rig-roll, and runs
+// commands there, with the computer's own ssh (design §6.1), so the owner's config, agent and keychain
 // work as in his terminal. It never waits for typed input, and nothing typed
 // on the page can reach ssh as an option or a command.
 package sshlink
@@ -303,19 +303,11 @@ func (c Client) Open(ctx context.Context, d Dest, known string) (*Tunnel, error)
 	if err != nil {
 		return nil, err
 	}
-	files := strings.Fields(first(conf, "userknownhostsfile"))
-	if known != "" {
-		dir, err := os.MkdirTemp("", "rigroll-ssh")
-		if err != nil {
-			return nil, err
-		}
-		defer os.RemoveAll(dir) // ssh reads it as it connects
-		file := filepath.Join(dir, "known")
-		if err := os.WriteFile(file, []byte(known), 0o600); err != nil {
-			return nil, err
-		}
-		files = append(files, file)
+	check, drop, err := hostCheck(conf, known)
+	if err != nil {
+		return nil, err
 	}
+	defer drop() // ssh reads it as it connects
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -324,10 +316,7 @@ func (c Client) Open(ctx context.Context, d Dest, known string) (*Tunnel, error)
 	ln.Close()
 
 	args := append([]string{"-T", "-L", fmt.Sprintf("%s:127.0.0.1:%d", local, d.ServerPort)}, options()...)
-	args = append(args, "-o", "StrictHostKeyChecking=yes")
-	if len(files) > 0 {
-		args = append(args, "-o", "UserKnownHostsFile="+quoteFiles(files))
-	}
+	args = append(args, check...)
 	// cat ends when its input does, so ssh ends too if rig-roll dies.
 	args = append(append(args, c.dest(d)...), "--", d.Host, "cat")
 	t := &Tunnel{Local: local, cmd: command(path, args...), done: make(chan struct{})}
@@ -370,6 +359,31 @@ func (c Client) Open(ctx context.Context, d Dest, known string) (*Tunnel, error)
 		t.Close()
 		return nil, &Error{Address, "The address does not work: " + d.Host + " did not answer in time."}
 	}
+}
+
+// hostCheck is the options that let ssh connect only to a fingerprint the
+// owner's files hold or the one in known. drop removes the file made for it.
+func hostCheck(conf map[string][]string, known string) (opts []string, drop func(), err error) {
+	files := strings.Fields(first(conf, "userknownhostsfile"))
+	drop = func() {}
+	if known != "" {
+		dir, err := os.MkdirTemp("", "rigroll-ssh")
+		if err != nil {
+			return nil, nil, err
+		}
+		drop = func() { os.RemoveAll(dir) }
+		file := filepath.Join(dir, "known")
+		if err := os.WriteFile(file, []byte(known), 0o600); err != nil {
+			drop()
+			return nil, nil, err
+		}
+		files = append(files, file)
+	}
+	opts = []string{"-o", "StrictHostKeyChecking=yes"}
+	if len(files) > 0 {
+		opts = append(opts, "-o", "UserKnownHostsFile="+quoteFiles(files))
+	}
+	return opts, drop, nil
 }
 
 // quoteFiles writes paths as one value of an ssh option.

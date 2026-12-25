@@ -1338,6 +1338,10 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		if d := lastKind(it, "merge"); d != nil && d.Answer != "" && !d.Used {
+			if f.mergeHeld(it, d) {
+				f.mu.Unlock()
+				return false, nil
+			}
 			d.Used = true
 			switch d.Answer {
 			case "yes":

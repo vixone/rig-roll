@@ -153,6 +153,9 @@ type Hub struct {
 	// drain is set while a rebuild waits: every team, and each one opened
 	// meanwhile, starts no new stage (rebuild.go). Guarded by mu.
 	drain bool
+	// hold is set while a built restart waits for the members. Guarded by
+	// mu.
+	hold bool
 
 	// offered are the packages installed on the owner's click (offered.go).
 	offered *offered.Store
@@ -353,7 +356,9 @@ func (h *Hub) open(e Entry, provider ...string) (*factory.Factory, error) {
 	}
 	delete(h.broken, e.ID)
 	h.factories[e.ID] = f
-	if h.drain {
+	if h.hold {
+		go f.SetHold(true)
+	} else if h.drain {
 		go f.SetDrain(true)
 	}
 	return f, nil

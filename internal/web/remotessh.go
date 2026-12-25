@@ -178,6 +178,7 @@ func (s *Server) followServer(rm *remote) {
 
 // Close stops watching the servers and ends every ssh, and waits for them.
 func (s *Server) Close() {
+	s.abandonWait()
 	s.remotes.mu.Lock()
 	s.remotes.closed = true
 	if s.remotes.end != nil {

@@ -213,6 +213,9 @@ rig-roll list               factories and their state
 rig-roll remove ID [--delete-files]
                             stop and forget a factory; its files stay, or with
                             --delete-files its .rig-roll folder goes too
+rig-roll server setup [user@]host [--port N] [--key-file FILE] [--name NAME]
+rig-roll server update NAME | server remove NAME
+                            rig-roll on a server of the owner's (4.12)
 rig-roll version            what this program was built from
 ```
 
@@ -228,10 +231,11 @@ update.
 members that have none set (default: Pi's own). `new --from` takes a
 template id (`starter`, `debug`, `rig-roll`) or a spec folder. When the
 server is running, `new`, `import`, `list` and `remove` go through it, so
-the registry has one writer.
+the registry has one writer. `stop` stops at once; unlike a rebuild (8.1) it
+does not wait for running work.
 
-In a member's shell, `stop`, `key`, `new`, `import`, `remove`, `restore`, `release`
-and `save --move` refuse the server that
+In a member's shell, `stop`, `key`, `new`, `import`, `remove`, `restore`, `release`,
+`server` and `save --move` refuse the server that
 runs that member, also when it does not answer: its `RIGROLL_URL` is the address
 in `server.json`. A test server with its own `RIGROLL_HOME` is not refused. This
 stops mistakes, not a member that wants to get round it.
@@ -1275,6 +1279,40 @@ no message is delivered, a link gives it no work and the page changes nothing
 that only one copy is released is the owner's to see to. Its schedules come
 back switched off (8.4), also with `--go`.
 
+### 4.12 rig-roll on a rented server (T-213, beta)
+
+Beta: it has been tried on a simulated server in Docker (`scripts/simserver`),
+not yet on a rented one.
+
+`rig-roll server setup` runs on the owner's computer and needs only SSH and root,
+or `sudo` without a password, on an Ubuntu or Debian server (x86-64 or ARM). No
+provider's API is used. It checks the server with a script that only reads, says
+what it will install, asks once, then runs named steps over `ssh`
+(`internal/serversetup`). Every step can be run again, so a failed setup is run
+again. `update` runs the same steps with the rig-roll built now; `remove` names
+the teams, offers to save each to this computer (4.11) and deletes only on a yes.
+Last, `setup` saves the server in the hub's list (6.1).
+
+**Directly, not in Docker.** rig-roll is a systemd service of a user `rigroll`
+that has no `sudo`. The server is rented for it alone, so a container would
+isolate nothing that matters, and it would put a second layer between the owner
+and `apt`, `ssh`, a project's tools and the sign-in. systemd starts it at boot
+and after a crash (`Restart=always`, with `RIGROLL_SUPERVISED`), and tasks go on
+as after any restart. `KillMode=mixed` leaves rig-roll to stop its members, and
+`OOMPolicy=continue` keeps it when a member's command runs out of memory.
+
+**Where things are.** `/opt/rig-roll` (rig-roll, Node, Go, Pi, playwright-cli,
+Chromium; written by root only), `/home/rigroll` (rig-roll's home, projects,
+what members install), and `rig-roll` and `pi` in `/usr/local/bin`, which switch
+to `rigroll`. The versions of Pi and playwright-cli are the Dockerfile's. The
+rig-roll binary is cross-built on the owner's computer from its source, because
+the server cannot clone a private repository.
+
+**No key.** rig-roll listens on `127.0.0.1:4600` only and the laptop reaches it
+through SSH (6.1), so SSH's own sign-in is the key. The setup opens no port and
+changes neither sshd nor the firewall. A project's merged work stays in its
+folder on the server: rig-roll does not push.
+
 ## 5. The run engine (slice 1)
 
 ### 5.1 One task is one run of the blueprint **[default, question .19]**
@@ -1653,7 +1691,8 @@ address (`?view=`), so a reload and the browser's Back keep it.
 - **Header** (`headBar`): where you are. At the right come the signs, only
   when they have something to say, then Auto, today's spend with a bar of the
   daily limit and the plan limits (8.6), and the button of rig-roll itself
-  (*Rebuild*, *Update · 3 new*, or how to update).
+  (*Rebuild*, *Update · 3 new*, or how to update; *Restart waits for 2* while
+  a restart waits, 8.1).
 - **Signs in the header.** The tasks that waited too long (4.3). What is held:
   "1 task held." and the held task's own words, which opens that task. The
   scaling sign (T-46), worked out by the server in `Summary.scaling`: "Scaling:
@@ -1952,21 +1991,44 @@ on the mission.
   dropped untold. Every other line, and every `TellLead`, starts a turn.
   That two open tasks change the same files (`clash.go`) is said on the task
   only, never to the Lead (T-238).
+- A restart cuts no running command (T-273), for the page's *Rebuild*, a
+  Lead's `hub_rebuild` and auto mode alike. `go build` runs while the
+  members work, so a failed build disturbs nobody. Once it works, and
+  before the binary is swapped, every team holds its members
+  (`factory/restarthold.go`): the extension asks before each tool call and
+  each model call (member call `hold`) and waits there, so each member, the
+  Lead too, finishes the command or reply it is in and starts no other. No
+  new stage, check or merge starts; a handover note written in idle time is
+  not held, and Stop still works on a held member. rig-roll restarts once
+  nothing is at work, and each member goes on from its session, with the
+  finished command's result in it.
+  - It waits at most 5 minutes (`RestartLimit`): of commands running at a
+    random moment, 89% had ended within 5 minutes and 72% within 3. Past
+    that the button and `hub_rebuild` restart anyway and name what they cut
+    (a toast, the Lead's line); auto mode's update gives up, the held
+    members go on with the call they were held at, one line in the team's
+    activity says so, and it is tried again. A merge is never cut; a check
+    that is cut runs again after the restart.
+  - While it waits the page names what it waits for and offers *Restart
+    now*, which ends the wait as the limit does for the button, and
+    *Cancel*, which lets the members go on. After a Cancel auto mode leaves
+    that head alone.
+  - `rig-roll stop` and Ctrl-C do not wait. Commands a member started in
+    the background are not waited for. A member's turn in its own chat is
+    not started again after a restart, and a message steered to a held
+    member may be lost.
 - Self-update, in auto mode (T-125): while the team on rig-roll's own
   checkout has auto mode on and the checkout has commits the running
-  binary lacks, rig-roll sets a rebuild itself through the path of
-  `hub_rebuild` (the drain, then the wait for every team to be idle): at
-  once when no stage, check or merge runs or waits in any team; while
-  teams work, only once no check or merge runs or waits, and at most one
-  in 30 minutes (`SelfUpdateGap`). A self-update holds the teams for 10
-  minutes at most (`SelfUpdateWait`): if a stage still runs then, it
-  gives way, the drain ends, one line in the team's activity says so and
-  names what still runs, and the next one is set `SelfUpdateGap`
-  later, or at once when every team is quiet. A rebuild the Lead set waits
-  as long as it takes. Any waiting rebuild, the Lead's too,
-  starts only when no check and no merge runs in any team; success is one
-  line in the team's activity, and a failed build is told to the Lead
-  once and not tried again for the same head.
+  binary lacks, rig-roll builds them at once and restarts as above, so it
+  gets through while stages still run: at once when no stage, check or
+  merge runs or waits in any team; while teams work, only once no check or
+  merge runs or waits, and at most one in 30 minutes (`SelfUpdateGap`). An
+  update that gave up is tried again `SelfUpdateGap` later, or at once when
+  every team is quiet. Switching auto mode off while it waits ends it. A
+  rebuild the Lead set drains first: it waits for every team to be idle, as
+  long as it takes, and starts only when no check and no merge runs.
+  Success is one line in the team's activity, and a failed build is told to
+  the Lead once and not tried again for the same head.
 - Messages between members arrive as `prompt` or `steer` with "From
   <member>:" in front and are recorded in the task. After 20 such
   messages in one task without a word from the owner, delivery pauses
@@ -2062,6 +2124,17 @@ on the mission.
   member's copies ("1 to 10 copies"), a raised team cap, and, when the folder
   in the line is there without git, that more copies won't help until it is a
   git repository.
+- What the builder can propose (T-233). A custom member has `who`, `does`,
+  `never`, `report` and `done`, and takes `tools` and `extras` from its role
+  when it names none (`internal/builder/checks.go`). A stage's `back` sends
+  work back from a review to an earlier stage, and `result` ends each task in
+  a result file instead of a merge. `facts`, what `inspect_project` found on
+  how the project is built and tested, goes into every member's Project facts,
+  for templates too. rig-roll refuses what it can check of the guide to a role
+  prompt, in words that say how to mend it. Each member's row on the card opens
+  to its whole prompt, tools, extras and stage prompts. The builder runs on the
+  strong model of the preselected provider; `--model` wins, and a refused
+  version is left for a day and the one before asked (`model.go`).
 - The Research template (T-228, `templates/research`) has a Lead (tier
   strong), a Searcher and a Checker with the extra `web`, all with read-only
   file tools, in auto mode, with `x-rig-roll.ends: report`. Such a team works
