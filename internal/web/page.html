@@ -4283,13 +4283,13 @@ function modelPicker(o) {
       searching && !rows.length ? h('span', { style: 'padding: 8px 4px; font-size: 13px; color: #9AA6BA' }, 'No model matches ', h('span', { class: 'mono' }, q.trim())) : null));
 }
 const PROMPT_SECS = [
-  ['role', 'Role', 2, 'You are the tester: you check that each change does what was asked.'],
-  ['does', 'What it does', 4, '- Read the code a change touches, and what calls it\n- Run it and try the awkward cases\n- Where the request, the plan and the code disagree and nothing settles it, ask'],
-  ['never', 'What it must not do', 3, '- Never delete or loosen a test to make it pass\n- Never change files outside the project folder'],
-  ['report', 'How it reports', 3, 'What you ran and saw, then what is wrong, worst first. Under ten lines.'],
-  ['done', 'When the work counts as done', 2, 'Every detail of the request was seen to work, or is named as not working.'],
+  ['role', 'Role', 2, 'You are the tester: you check every change.'],
+  ['does', 'What it does', 4, '- Read what a change touches\n- Try the awkward cases\n- If request and code disagree, ask'],
+  ['never', 'What it must not do', 3, '- Never loosen a test to pass it\n- Stay in the project folder'],
+  ['report', 'How it reports', 3, 'What you ran, then what is wrong, worst first. Under ten lines.'],
+  ['done', 'When the work counts as done', 2, 'Each detail asked was seen to work.'],
   ['facts', 'Project facts', 3, 'Tests run with go test ./...\nThe front end lives in ui/ and has no build step.'],
-  ['rules', 'Rules', 3, '- Use plain words in everything a person reads\n- Ask me before you add a dependency']
+  ['rules', 'Rules', 3, '- Write in plain words\n- Ask me before you add a dependency']
 ];
 const PROMPT_LEAVE = 'This prompt has changes that are not saved. Press Save prompt to keep them, or do the same again (Escape, Close, another page) to leave without saving.';
 function setPrompt(mem) {
@@ -4301,7 +4301,7 @@ function setPrompt(mem) {
       return h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
         h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px' },
           h('label', { for: 'ps-' + d[0], style: 'font-weight: 600' }, d[1]),
-          !val ? h('button', { class: 'hv', onclick: () => { sec[d[0]] = d[3]; S.prompt.dirty = true; S.promptLeave = false; render(); }, style: 'height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, 'Start from the example') : null),
+          !val ? h('button', { class: 'hv', onclick: () => { sec[d[0]] = d[3]; S.prompt.dirty = true; S.promptLeave = false; render(); }, style: 'flex: none; white-space: nowrap; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 12px' }, 'Start from the example') : null),
         h('textarea', { id: 'ps-' + d[0], rows: String(Math.max(d[2], Math.min(14, val.split('\n').length + 1))), value: val, oninput: (ev) => { sec[d[0]] = ev.target.value; S.prompt.dirty = true; if (S.promptLeave) { S.promptLeave = false; render(); } else soon('pd', render, 300); }, placeholder: d[3], style: 'box-sizing: border-box; width: 100%; resize: vertical; max-height: 40vh; padding: 10px 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px; line-height: 1.55' }));
     }));
 }
