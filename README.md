@@ -332,6 +332,7 @@ A file that the Lead of any team shows you (its `send_file`) comes to your phone
 The bot's menu lists its commands, which rig-roll answers itself, without a turn of any member:
 
 - `/status`: one line for each team, then one in full (pinned, replied to or just talked with): what runs and in which stage, what waits in line, the cards that wait on you and today's spend.
+- `/stats`: each team's last 7 days: tasks merged, spend, and how often work was sent back by the Reviewer's verdict or for a clash. `/stats shop` (the team's name or its number in `/team`) gives that team in full, also with the time from your request to the merge and the spend by member. Add `today` for today only (`/stats shop today`). The figures are those of the Analytics page.
 - `/task Fix the typo on the start page`: a new task, in line like one from the page. It finds its team as a message does (`/task shop: fix the login`). The answer gives its number.
 - `/team`, `/unpin` and `/help`.
 

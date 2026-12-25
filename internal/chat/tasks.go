@@ -19,6 +19,7 @@ type Command struct{ Name, About string }
 
 var commands = []Command{
 	{"status", "How your teams stand"},
+	{"stats", "Your teams' figures: the last 7 days or today"},
 	{"task", "Add a task: /task and what to do"},
 	{"team", "Your teams, and pin one"},
 	{"unpin", "Let the pinned team go"},
@@ -26,6 +27,7 @@ var commands = []Command{
 }
 
 const commandList = `/status shows how your teams stand.
+/stats shows each team's last 7 days; /stats and a team's number or name shows it in full. Add today for today only.
 /task and what to do adds a task.
 /team shows your teams; /team 2 or /team and a name pins one.
 /unpin lets the pinned team go.
@@ -104,6 +106,9 @@ func (b *Bridge) deliver(p *message) (string, bool) {
 	teams := b.opt.Teams.ChatTeams()
 	if p.Kind == "status" {
 		return b.standing(teams, p.teamKey), false
+	}
+	if p.Kind == "stats" {
+		return b.stats(teams, p.teamKey, p.Text), false
 	}
 	t, ok := find(teams, p.teamKey)
 	if !ok {

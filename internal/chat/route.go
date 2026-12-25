@@ -178,15 +178,19 @@ func (b *Bridge) tapped(data string, question int64) string {
 	return ""
 }
 
+// picked is the teams arg names, by its number in /team or by name.
+func picked(teams []Team, arg string) []Team {
+	if n, err := strconv.Atoi(arg); err == nil && n >= 1 && n <= len(teams) {
+		return teams[n-1 : n]
+	}
+	return named(teams, arg)
+}
+
 // pin answers /team: with a name or a number it pins that team. Call with
 // b.mu held.
 func (b *Bridge) pin(teams []Team, arg string) string {
 	if arg = strings.TrimRight(arg, ":, "); arg != "" {
-		found := named(teams, arg)
-		if n, err := strconv.Atoi(arg); err == nil && n >= 1 && n <= len(teams) {
-			found = teams[n-1 : n]
-		}
-		if len(found) == 1 {
+		if found := picked(teams, arg); len(found) == 1 {
 			b.st.Pin = keyOf(found[0])
 			return "Pinned " + label(teams, found[0]) + ": what you write goes to its Lead. /unpin lets it go."
 		}
