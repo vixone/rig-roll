@@ -574,3 +574,25 @@ func (f *Factory) pickLatest(key string) (ModelRef, error) {
 	}
 	return m, nil
 }
+
+// For the New factory chat (internal/builder), which follows a maker's strong
+// line as a new team's Lead does.
+
+// RefusedWait is how long a version the provider refused is left alone.
+const RefusedWait = refusedWait
+
+// RefusedGoOn is what a Pi is asked after it was moved off a refused model.
+const RefusedGoOn = refusedGoOn
+
+// StrongModel is the newest version of a maker's strong line that refused
+// does not rule out.
+func StrongModel(list []ModelRef, makerKey string, refused func(ModelRef) bool) (ModelRef, bool) {
+	mk := makerByKey(makerKey)
+	if mk == nil {
+		return ModelRef{}, false
+	}
+	return newest(list, mk.strong, refused)
+}
+
+// IsRefusal says whether a failed model call refuses the model id itself.
+func IsRefusal(said, id string) bool { return isRefusal(said, id) }

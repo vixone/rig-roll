@@ -1,9 +1,13 @@
 package builder
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -60,11 +64,9 @@ func (b *Builder) Inspect(dir string) (string, error) {
 	} else {
 		fmt.Fprintf(&s, "Top level: %s%s\n", strings.Join(names, ", "), more)
 	}
-	kinds := map[string]string{"go.mod": "Go", "package.json": "JavaScript or TypeScript (npm)", "pyproject.toml": "Python", "requirements.txt": "Python",
-		"Cargo.toml": "Rust", "pom.xml": "Java (Maven)", "build.gradle": "Java or Kotlin (Gradle)", "Gemfile": "Ruby", "composer.json": "PHP", "mix.exs": "Elixir"}
 	var found []string
-	for f, k := range kinds {
-		if _, err := os.Stat(filepath.Join(folder, f)); err == nil {
+	for f, k := range manifests {
+		if exists(folder, f) {
 			found = append(found, k+" ("+f+")")
 		}
 	}
@@ -72,17 +74,48 @@ func (b *Builder) Inspect(dir string) (string, error) {
 	if len(found) > 0 {
 		fmt.Fprintf(&s, "Looks like: %s\n", strings.Join(found, ", "))
 	}
-	for _, r := range []string{"README.md", "README", "readme.md", "AGENTS.md"} {
-		data, err := os.ReadFile(filepath.Join(folder, r))
-		if err != nil {
-			continue
+	howBuilt(&s, folder)
+	for _, r := range []string{"README.md", "README", "readme.md"} {
+		if firstLines(&s, folder, r) {
+			break
 		}
-		lines := strings.Split(string(data), "\n")
-		if len(lines) > 40 {
-			lines = append(lines[:40], "…")
-		}
-		fmt.Fprintf(&s, "\n%s, first lines:\n%s\n", r, strings.Join(lines, "\n"))
-		break
 	}
+	firstLines(&s, folder, "AGENTS.md")
 	return s.String(), nil
+}
+
+func firstLines(s *strings.Builder, folder, name string) bool {
+	data, err := os.ReadFile(filepath.Join(folder, name))
+	if err != nil {
+		return false
+	}
+	lines := strings.Split(string(data), "\n")
+	if len(lines) > 40 {
+		lines = append(lines[:40], "…")
+	}
+	fmt.Fprintf(s, "\n%s, first lines:\n%s\n", name, strings.Join(lines, "\n"))
+	return true
+}
+
+var makeTarget = regexp.MustCompile(`(?m)^([A-Za-z0-9][A-Za-z0-9_.-]*)[ \t]*:(?:[^=]|$)`)
+
+// howBuilt writes the commands the project names for itself: package.json's
+// scripts and the Makefile's targets.
+func howBuilt(s *strings.Builder, folder string) {
+	var pkg struct{ Scripts map[string]string }
+	data, _ := os.ReadFile(filepath.Join(folder, "package.json"))
+	if json.Unmarshal(data, &pkg) == nil && len(pkg.Scripts) > 0 {
+		s.WriteString("package.json scripts:\n")
+		for _, name := range slices.Sorted(maps.Keys(pkg.Scripts)) {
+			fmt.Fprintf(s, "  %s: %s\n", name, pkg.Scripts[name])
+		}
+	}
+	data, _ = os.ReadFile(filepath.Join(folder, "Makefile"))
+	var targets []string
+	for _, m := range makeTarget.FindAllStringSubmatch(string(data), 40) {
+		targets = append(targets, m[1])
+	}
+	if len(targets) > 0 {
+		fmt.Fprintf(s, "Makefile targets: %s\n", strings.Join(targets, ", "))
+	}
 }

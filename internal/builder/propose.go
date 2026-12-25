@@ -25,10 +25,19 @@ type MemberSpec struct {
 	Name   string `json:"name"`
 	Role   string `json:"role"`
 	Job    string `json:"job"`    // one line, shown on the card
+	Who    string `json:"who"`    // "Role"
 	Does   string `json:"does"`   // "What it does"
 	Never  string `json:"never"`  // "What it must not do"
 	Report string `json:"report"` // "How it reports"
 	Done   string `json:"done"`   // "When the work counts as done"
+	// Tools is Pi's tool list and Extras rig-roll's extra tools; left out,
+	// the role's own (checks.go). On the card no Tools means all of them.
+	Tools  []string `json:"tools,omitempty"`
+	Extras []string `json:"extras,omitempty"`
+	// Prompt and Steps are for the card: they are read from the checked
+	// definition, never from the builder (seats.go).
+	Prompt string `json:"prompt,omitempty"`
+	Steps  []Step `json:"steps,omitempty"`
 	// Lowest and Highest are the member's numbers of copies, for the card;
 	// they are read from the checked definition, never from the builder.
 	Lowest  int `json:"lowest"`
@@ -40,7 +49,8 @@ type StageSpec struct {
 	Name   string `json:"name"`
 	Worker string `json:"worker"`
 	Prompt string `json:"prompt"`
-	Ask    string `json:"ask,omitempty"` // a question for the owner after the stage
+	Ask    string `json:"ask,omitempty"`  // a question for the owner after the stage
+	Back   string `json:"back,omitempty"` // the earlier stage a review sends work back to
 }
 
 // Proposal is what the builder proposes, as the owner's card shows it.
@@ -54,8 +64,12 @@ type Proposal struct {
 	Members     []MemberSpec `json:"members"`
 	Stages      []StageSpec  `json:"stages,omitempty"`
 	Why         string       `json:"why,omitempty"`
-	Copies      []CopySpec   `json:"copies,omitempty"`
-	Cap         int          `json:"cap,omitempty"` // the team cap, when above the default
+	// Facts are the project's, for every member's prompt.
+	Facts string `json:"facts,omitempty"`
+	// Result makes a custom team's tasks end in a result file, not a merge.
+	Result bool       `json:"result,omitempty"`
+	Copies []CopySpec `json:"copies,omitempty"`
+	Cap    int        `json:"cap,omitempty"` // the team cap, when above the default
 	// Schedule is the task the new team opens by itself (schedule.go).
 	Schedule *Schedule `json:"schedule,omitempty"`
 	spec     string    // the checked spec folder
@@ -109,11 +123,17 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if err := addFacts(dir, p.Facts); err != nil {
+			return "", err
+		}
 		p.Members, p.Stages = membersOf(def), nil
 		p.Description, _ = def.Raw["description"].(string)
 	default:
 		p.Custom = true
 		if err := writeCustom(dir, p); err != nil {
+			return "", err
+		}
+		if err := addFacts(dir, p.Facts); err != nil {
 			return "", err
 		}
 	}
@@ -129,6 +149,7 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 	}
 	p.Members = slices.Clone(p.Members)
 	for i, m := range p.Members {
+		fillSeat(&p.Members[i], def)
 		p.Members[i].Lowest, p.Members[i].Highest = def.Workers[m.Name].Lowest, def.Workers[m.Name].Highest
 		if m.Name == def.Foreman {
 			p.Members[i].Lowest, p.Members[i].Highest = 1, 1
@@ -230,86 +251,52 @@ func same(a, b string) bool {
 	return ra == rb
 }
 
-func checkMember(m MemberSpec) error {
-	var bad []string
-	if !nameRe.MatchString(m.Name) {
-		bad = append(bad, "name: lower-case letters, digits and dashes, starting with a letter (for example tester)")
-	}
-	ok := false
-	for _, r := range Roles {
-		ok = ok || r == m.Role
-	}
-	if !ok {
-		bad = append(bad, "role: one of "+strings.Join(Roles, ", "))
-	}
-	if strings.TrimSpace(m.Job) == "" {
-		bad = append(bad, "job: one line saying what this member does")
-	}
-	if strings.TrimSpace(m.Does) == "" {
-		bad = append(bad, "does: the member's instructions")
-	}
-	if len(bad) > 0 {
-		return fmt.Errorf("Member %q: %s.", m.Name, strings.Join(bad, "; "))
-	}
-	return nil
-}
-
 // writeWorker writes workers/<name>/worker.md in the standard sections.
-func writeWorker(def string, m MemberSpec) error {
-	body := factory.FormatSections(map[string]string{"role": strings.TrimSpace(m.Job), "does": m.Does, "never": m.Never, "report": m.Report, "done": m.Done})
+func writeWorker(def string, m MemberSpec, tier string) error {
+	type ext struct {
+		Tools  []string `yaml:"tools,omitempty,flow"`
+		Extras []string `yaml:"extras,omitempty,flow"`
+		Tier   string   `yaml:"tier,omitempty"`
+	}
+	front, err := yaml.Marshal(struct {
+		Role string `yaml:"workerRole"`
+		Ext  ext    `yaml:"x-rig-roll"`
+	}{m.Role, ext{m.Tools, m.Extras, tier}})
+	if err != nil {
+		return err
+	}
+	body := factory.FormatSections(map[string]string{"role": m.Who, "does": m.Does, "never": m.Never, "report": m.Report, "done": m.Done})
 	dir := filepath.Join(def, "workers", m.Name)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "worker.md"), []byte("---\nworkerRole: "+m.Role+"\n---\n"+body), 0o644)
+	return os.WriteFile(filepath.Join(dir, "worker.md"), []byte("---\n"+string(front)+"---\n"+body), 0o644)
 }
 
+// verdictAsk ends the prompt of a stage that can send work back: rig-roll and
+// the Lead choose the way by this line.
+const verdictAsk = "End with a line that holds nothing else: `VERDICT: ready` or `VERDICT: changes needed`."
+
 // writeCustom writes a custom team as a spec folder: the members, and a
-// blueprint that runs the stages in order under the foreman.
+// blueprint that runs the stages in order under the foreman, back to an
+// earlier one where a review asks for changes.
 func writeCustom(dir string, p Proposal) error {
-	var bad []string
+	p.Members = slices.Clone(p.Members)
+	tiers := make([]string, len(p.Members))
 	foreman := ""
-	names := map[string]bool{}
-	for _, m := range p.Members {
-		if err := checkMember(m); err != nil {
-			bad = append(bad, err.Error())
-		}
-		if names[m.Name] {
-			bad = append(bad, fmt.Sprintf("Two members are called %q.", m.Name))
-		}
-		names[m.Name] = true
+	for i, m := range p.Members {
+		p.Members[i], tiers[i] = seated(m, p.Result)
 		if m.Role == "foreman" {
-			if foreman != "" {
-				bad = append(bad, "Only one member can be the foreman (the Lead).")
-			}
 			foreman = m.Name
 		}
 	}
-	if foreman == "" {
-		bad = append(bad, "One member must have the role foreman: the Lead who talks to the owner.")
-	}
-	if len(p.Stages) == 0 {
-		bad = append(bad, "Give at least one stage: which member works, in what order.")
-	}
-	stages := map[string]bool{}
-	for _, s := range p.Stages {
-		if !nameRe.MatchString(s.Name) {
-			bad = append(bad, fmt.Sprintf("Stage %q: name it with lower-case letters, digits and dashes.", s.Name))
-		}
-		if stages[s.Name] {
-			bad = append(bad, fmt.Sprintf("Two stages are called %q.", s.Name))
-		}
-		stages[s.Name] = true
-		if !names[s.Worker] {
-			bad = append(bad, fmt.Sprintf("Stage %q is worked by %q, who is not one of the members.", s.Name, s.Worker))
-		}
-		if strings.TrimSpace(s.Prompt) == "" {
-			bad = append(bad, fmt.Sprintf("Stage %q needs a prompt: what the member does in it.", s.Name))
-		}
-	}
-	if len(bad) > 0 {
+	if bad := checkTeam(p); len(bad) > 0 {
 		sort.Strings(bad)
 		return errors.New("Fix these and propose again:\n- " + strings.Join(bad, "\n- "))
+	}
+	type edge struct {
+		Stage string `yaml:"stage"`
+		When  string `yaml:"when"`
 	}
 	stageMap := yaml.Node{Kind: yaml.MappingNode}
 	for i, s := range p.Stages {
@@ -318,6 +305,13 @@ func writeCustom(dir string, p Proposal) error {
 			next = p.Stages[i+1].Name
 		}
 		st := map[string]any{"worker": s.Worker, "prompt": s.Prompt, "to": next}
+		if s.Back != "" {
+			st["prompt"] = strings.TrimSpace(s.Prompt) + " " + verdictAsk
+			st["to"] = []edge{
+				{s.Back, "The reviewer's verdict is changes needed."},
+				{next, "The reviewer's verdict is ready, or the owner should decide what is left."},
+			}
+		}
 		if q := strings.TrimSpace(s.Ask); q != "" {
 			st["gates"] = map[string]any{s.Name + "-approval": map[string]any{"prompt": q, "outputs": "yes or no"}}
 		}
@@ -335,6 +329,18 @@ func writeCustom(dir string, p Proposal) error {
 		Start  start      `yaml:"start"`
 		Stages *yaml.Node `yaml:"stages"`
 	}
+	// switches are those of the Research template: a task ends in a result,
+	// and a scheduled run waits for nobody.
+	type switches struct {
+		Ends       string `yaml:"ends"`
+		LeadRoutes string `yaml:"leadRoutes"`
+		SmallRoute bool   `yaml:"smallRoute"`
+		Auto       bool   `yaml:"auto"`
+	}
+	var sw *switches
+	if p.Result {
+		sw = &switches{"report", "rig-roll", false, p.Schedule != nil}
+	}
 	doc := struct {
 		SchemaVersion  string            `yaml:"schemaVersion"`
 		Name           string            `yaml:"name"`
@@ -342,8 +348,9 @@ func writeCustom(dir string, p Proposal) error {
 		Repositories   []string          `yaml:"repositories"`
 		WorkerDefaults map[string]string `yaml:"workerDefaults"`
 		Blueprint      blueprint         `yaml:"blueprint"`
+		Switches       *switches         `yaml:"x-rig-roll,omitempty"`
 	}{ofs.Dialect020, p.Name, strings.TrimSpace(p.Description), []string{}, map[string]string{},
-		blueprint{foreman, start{p.Stages[0].Name}, &stageMap}}
+		blueprint{foreman, start{p.Stages[0].Name}, &stageMap}, sw}
 	data, err := yaml.Marshal(doc)
 	if err != nil {
 		return err
@@ -354,11 +361,11 @@ func writeCustom(dir string, p Proposal) error {
 	if err := os.WriteFile(filepath.Join(dir, "factory.yaml"), data, 0o644); err != nil {
 		return err
 	}
-	for _, m := range p.Members {
+	for i, m := range p.Members {
 		if m.Name == foreman && manyCopies(p.Copies) {
 			m.Does = strings.TrimSpace(m.Does) + "\n" + sideBySide
 		}
-		if err := writeWorker(dir, m); err != nil {
+		if err := writeWorker(dir, m, tiers[i]); err != nil {
 			return err
 		}
 	}
