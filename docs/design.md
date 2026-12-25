@@ -1353,8 +1353,27 @@ under an open task.
   refused; rig-roll never takes a new one by itself.
 - In Docker the container has no SSH config or keys, so saved SSH is not
   offered; only an `https` address reaches a server.
+- **A server's mocks** (T-218) open on the laptop. While a team shows one, its
+  summary carries `mock` (the site's port, the page, a count of showings; never
+  the token) and `mockRelay`. The laptop opens two ports of its own for it, the
+  mock site and impeccable's helper, on `127.0.0.1` (in Docker: a free place of
+  the published mock ports; with none free the link says so, and the laptop
+  tries again until one is), so the mock is never at the page's address and
+  cannot act as the page. Each refuses another `Host` or `Origin`, then passes
+  the request on to the server's `/api/f/{id}/mock/...` with the key, which the
+  browser never gets. The server reaches that team's mock site and helper,
+  nothing else, and opens no further port. That route needs the header
+  `X-Rigroll-Mock`, which a browser opening an address does not send, and
+  answers under `Content-Security-Policy: sandbox`: a mock's page never runs at
+  the server rig-roll's address.
+- On the way the laptop writes its own helper port into the mock's pages and
+  `live.js`, and adds a line that says when the connection is lost or the mock
+  has closed. The ports stay open while the server is away, and close when the
+  mock stops or the server is disconnected. A new showing opens a tab, as for a
+  local team. The Lead's reply keeps the server's address; the laptop's page
+  shows and links its own in its place.
 - **What is passed on** to a server is a short named list (6.2), and no other
-  call: a team's own, the models and packages of its computer, and the New
+  call: a team's own (but not its mock, above), the models and packages of its computer, and the New
   factory window's (T-217). Never the server's setup changes or the builder's
   tools. An access token or deploy key typed for a server goes on to it in the
   body of `factories` or `confirm`; this rig-roll writes it nowhere and puts it
@@ -1412,11 +1431,14 @@ id is `server~id` (a slug holds no `~`):
 | `POST /api/servers` | `{name, ssh or url, key, accept}`: connect a server, after one check that it answers and takes the key |
 | `PATCH /api/servers/{server}` | The same fields: change it. The id and the place in the list stay; a change of the connection is saved only when it works, a rename needs no check |
 | `DELETE /api/servers/{server}` | Forget it here; nothing on the server changes |
-| `/api/s/{server}/...` | Passed on to the server's `/api/...`, with the body, query, `Content-Type`, `Last-Event-ID` and the key: only `f/{id}...`, `models`, `offered/...`, `GET setup`, `POST folders`, `POST factories`, `POST factories/preview`, `POST builder/chats`, `GET builder/chats/{id}` and `POST builder/chats/{id}/say` and `/confirm` |
+| `/api/s/{server}/...` | Passed on to the server's `/api/...`, with the body, query, `Content-Type`, `Last-Event-ID` and the key: only `f/{id}...` (not `f/{id}/mock`), `models`, `offered/...`, `GET setup`, `POST folders`, `POST factories`, `POST factories/preview`, `POST builder/chats`, `GET builder/chats/{id}` and `POST builder/chats/{id}/say` and `/confirm` |
+| `/api/f/{id}/mock/{site\|live}/...` | On the server, for a laptop's rig-roll only (6.1): the team's mock site, or impeccable's helper |
 
 `GET /api/hub` lists them apart from the local `factories`, as `servers`:
 `{id, name, address, ssh, hasKey, state, since, error, note, factories, waiting, links, templates}`,
-with what each server last said. rig-roll holds each server's `/api/events`
+with what each server last said, and `mocks`: per team, the port its mock has
+here, the server's port it stands for, and why it could not be opened. rig-roll
+holds each server's `/api/events`
 and reads its `/api/hub` at each change; 45 s of silence means unreachable.
 A call passed on has no time limit of its own, so a slow clone is not cut off.
 When the answer to `factories` or `confirm` is lost, cannot be read or is a

@@ -318,9 +318,25 @@ function linkAt(s, i) {
   if ('hH1lL'.indexOf(s[i]) < 0 || /\w/.test(s[i - 1] || '')) return null;
   return /^(?:https?:\/\/[^\s<>)\]]+|(?:127\.0\.0\.1|localhost):\d+(?:[/?#][^\s<>)\]]*)?)(?<![.,;:!?'"])/i.exec(s.slice(i));
 }
+// A server's mock is open on this computer at a port of its own (mockrelay.go):
+// where the Lead gives the server's address, the page shows this computer's.
+function mockLink(href) {
+  const i = S.view === 'factory' ? S.fid.indexOf('~') : -1;
+  const u = i > 0 && /^http:\/\/(?:127\.0\.0\.1|localhost):(\d+)(?=[/?#]|$)/i.exec(href);
+  if (!u) return null;
+  const s = ((S.hub && S.hub.servers) || []).find((x) => x.id === S.fid.slice(0, i));
+  const m = s && (s.mocks || {})[S.fid.slice(i + 1)];
+  if (m && m.far === +u[1]) return m.port ? { href: 'http:/' + '/127.0.0.1:' + m.port + href.slice(u[0].length) } : { note: m.error };
+  // An older server passes no mocks on.
+  const t = hubFactory(S.fid);
+  return s && t && !t.mockRelay && /\.html?([?#]|$)/i.test(href) ? { note: 'To open mock pages from ' + s.name + ' here, update rig-roll on it.' } : null;
+}
 function linkOf(text) {
-  const href = /^https?:\/\//i.test(text) ? text : 'http:/' + '/' + text; // split, so the page holds no address of its own
-  return farLocal(href) ? text : h('a', { class: 'lk', href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  let href = /^https?:\/\//i.test(text) ? text : 'http:/' + '/' + text; // split, so the page holds no address of its own
+  const mock = mockLink(href);
+  if (mock && mock.note) return text + ' (' + mock.note + ')';
+  if (mock) href = text = mock.href;
+  return !mock && farLocal(href) ? text : h('a', { class: 'lk', href, target: '_blank', rel: 'noopener noreferrer' }, text);
 }
 // linkify turns a string into text pieces and links: the one rule for
 // bare addresses, used by mdInline and by every plain-text chat line.
@@ -349,10 +365,16 @@ function mdInline(s) {
     if (c === '`' && (m = /^(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/.exec(s.slice(i)))) {
       // an address that is the whole span becomes a link in code style
       const t = m[2].trim(), k = linkAt(t, 0);
-      flush(); out.push(h('code', null, k && k[0] === t ? linkOf(t) : t)); i += m[0].length; continue;
+      const x = k && k[0] === t ? linkOf(t) : t, note = typeof x === 'string' && x.startsWith(t) ? x.slice(t.length) : ''; // what linkOf has to say goes after the box
+      flush(); out.push(h('code', null, note ? t : x)); if (note) out.push(note); i += m[0].length; continue;
     }
     if (c === '[' && (m = /^\[([^\]\n]+)\]\(\s*([^\s)]+)\s*\)/.exec(s.slice(i)))) {
-      if (farLocal(m[2])) { flush(); out.push(mdInline(m[1]), ' (' + m[2] + ')'); i += m[0].length; continue; }
+      const mock = mockLink(m[2]);
+      if (mock && mock.href) {
+        const k = linkAt(m[1], 0); // a label that is the address shows the new one
+        flush(); out.push(h('a', { href: mock.href, target: '_blank', rel: 'noopener noreferrer' }, k && k[0] === m[1] ? mock.href : mdInline(m[1]))); i += m[0].length; continue;
+      }
+      if (farLocal(m[2])) { flush(); out.push(mdInline(m[1]), ' (' + m[2] + ')' + (mock ? ' (' + mock.note + ')' : '')); i += m[0].length; continue; }
       if (/^https?:\/\//i.test(m[2])) {
         flush(); out.push(h('a', { href: m[2], target: '_blank', rel: 'noopener noreferrer' }, mdInline(m[1]))); i += m[0].length; continue;
       }

@@ -66,6 +66,9 @@ type ServerView struct {
 	Waiting   []json.RawMessage `json:"waiting"`
 	Links     []json.RawMessage `json:"links"`
 	Templates []json.RawMessage `json:"templates"`
+	// Mocks are the mocks of its teams as this computer shows them
+	// (mockrelay.go).
+	Mocks map[string]mockAt `json:"mocks,omitempty"`
 }
 
 // remote is one connected server.
@@ -84,6 +87,7 @@ type remote struct {
 	drop    context.CancelFunc
 	changed chan struct{}   // closed when State changes
 	tun     *sshlink.Tunnel // the open ssh of an SSH server
+	mocks   map[string]*farMock
 }
 
 type remotes struct {
@@ -114,6 +118,7 @@ func newRemote(parent context.Context, e serverEntry) *remote {
 		rm.view.Address = "SSH " + e.SSH.String()
 	}
 	rm.ctx, rm.stop = context.WithCancel(parent)
+	context.AfterFunc(rm.ctx, rm.closeMocks)
 	return rm
 }
 
@@ -380,7 +385,7 @@ func (s *Server) fetch(ctx context.Context, rm *remote) error {
 	same := equalRaw(rm.view.Factories, h.Factories) && equalRaw(rm.view.Waiting, h.Waiting) && equalRaw(rm.view.Links, h.Links) && equalRaw(rm.view.Templates, h.Templates)
 	rm.view.Factories, rm.view.Waiting, rm.view.Links, rm.view.Templates = h.Factories, nonNil(h.Waiting), nonNil(h.Links), nonNil(h.Templates)
 	rm.mu.Unlock()
-	if !same {
+	if s.showMocks(rm, h.Factories) || !same {
 		s.wakeServers()
 	}
 	return nil
@@ -468,6 +473,7 @@ func (s *Server) hold(rm *remote) error {
 	rm.mu.Unlock()
 	rm.setUp()
 	s.wakeServers()
+	go s.retryMocks(ctx, rm)
 	sc := bufio.NewScanner(resp.Body)
 	for sc.Scan() {
 		quiet.Reset(silence)
@@ -596,8 +602,8 @@ func relayed(method, path string) bool {
 		}
 	}
 	switch parts[0] {
-	case "f":
-		return len(parts) >= 2
+	case "f": // a mock goes through its own ports (mockrelay.go)
+		return len(parts) >= 2 && (len(parts) == 2 || parts[2] != "mock")
 	case "models":
 		return len(parts) == 1
 	case "offered":

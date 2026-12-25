@@ -68,13 +68,24 @@ func (f *Factory) mockListen() (ln net.Listener, helper int, err error) {
 		ln, err = net.Listen("tcp", "127.0.0.1:0")
 		return ln, 0, err
 	}
-	first, places, err := mockPorts(os.Getenv("RIGROLL_MOCK_PORTS"))
+	ln, out, helper, err := mockPlace()
 	if err != nil {
 		return nil, 0, err
 	}
+	site := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+	return &placeListener{ln, helperProxy(out, site, strconv.Itoa(helper))}, helper, nil
+}
+
+// mockPlace takes a free place in Docker: the mock site's listener, and the
+// one on the published port of its helper.
+func mockPlace() (ln, out net.Listener, helper int, err error) {
+	first, places, err := mockPorts(os.Getenv("RIGROLL_MOCK_PORTS"))
+	if err != nil {
+		return nil, nil, 0, err
+	}
 	ip, err := containerIP()
 	if err != nil {
-		return nil, 0, err
+		return nil, nil, 0, err
 	}
 	for i := range places {
 		site, helper := first+2*i, first+2*i+1
@@ -89,14 +100,21 @@ func (f *Factory) mockListen() (ln net.Listener, helper int, err error) {
 			continue
 		}
 		own.Close()
-		out, err := net.Listen("tcp", net.JoinHostPort(ip, strconv.Itoa(helper)))
+		out, err = net.Listen("tcp", net.JoinHostPort(ip, strconv.Itoa(helper)))
 		if err != nil {
 			ln.Close()
 			continue
 		}
-		return &placeListener{ln, helperProxy(out, strconv.Itoa(site), strconv.Itoa(helper))}, helper, nil
+		return ln, out, helper, nil
 	}
-	return nil, 0, fmt.Errorf("All %d places for a mock are taken (ports %d-%d). Stop another mock with design stop, then try again.", places, first, first+2*places-1)
+	return nil, nil, 0, placesTaken{first, places}
+}
+
+// placesTaken is mockPlace with no place left; its words are the Lead's.
+type placesTaken struct{ first, places int }
+
+func (p placesTaken) Error() string {
+	return fmt.Sprintf("All %d places for a mock are taken (ports %d-%d). Stop another mock with design stop, then try again.", p.places, p.first, p.first+2*p.places-1)
 }
 
 // placeListener is the mock site's listener in Docker; the helper's proxy
