@@ -194,10 +194,20 @@ rig-roll open [id]          open the hub or one factory
 rig-roll stop               stop the server and every member, in order
 rig-roll key                make or replace the key of a rig-roll on a server; shown once (6.1)
 rig-roll new --project DIR [--from TEMPLATE|DIR] [--name NAME] [--without-hooks]
+rig-roll new --git ADDR [--branch B] [--token-file F | --key-file F] [--from ...] [--name NAME] [--without-hooks]
+                            clone ADDR (8.2) and make a factory on the clone;
+                            F is - for stdin, a secret is never an argument
 rig-roll import DIR --project DIR [--name NAME] [--without-hooks]
                             make a factory from a spec folder; hooks stop it
                             unless --without-hooks is given
 rig-roll export ID DIR      write the factory's definition as a spec folder
+rig-roll save ID FILE [--move]
+                            save a whole team to one file (4.11); with --move
+                            it is then held here
+rig-roll restore FILE --project DIR [--go]
+                            restore it into a folder that has no team; it is
+                            held unless --go is given
+rig-roll release ID         let a held team work again
 rig-roll list               factories and their state
 rig-roll remove ID [--delete-files]
                             stop and forget a factory; its files stay, or with
@@ -219,7 +229,8 @@ template id (`starter`, `debug`, `rig-roll`) or a spec folder. When the
 server is running, `new`, `import`, `list` and `remove` go through it, so
 the registry has one writer.
 
-In a member's shell, `stop`, `key`, `new`, `import` and `remove` refuse the server that
+In a member's shell, `stop`, `key`, `new`, `import`, `remove`, `restore`, `release`
+and `save --move` refuse the server that
 runs that member, also when it does not answer: its `RIGROLL_URL` is the address
 in `server.json`. A test server with its own `RIGROLL_HOME` is not refused. This
 stops mistakes, not a member that wants to get round it.
@@ -257,7 +268,13 @@ worktrees with uncommitted changes; Cancel has the focus.
 
 Server-wide, in `~/.rig-roll/`:
 
-- `registry.json`: factories `{id, name, project, created}`.
+- `registry.json`: factories `{id, name, project, created}`; one made from a
+  git address also has `git` and `branch`.
+- `keys/<id>/`: that factory's access token (`token`) or deploy key
+  (`deploy-key`, `known_hosts`), folders 0700 and files 0600. A clone under
+  way has them in `keys/.new-<pid>-*`, which the next start removes when that
+  process is gone. Removing the factory deletes them. Members can read them
+  (4.6).
 - `server.json`: pid and address of the running server. `serve.log`.
 - `key.json`: the SHA-256 of the server's key, once one was made (6.1).
 - `links.json` (slice 4), `builder/` (slice 3).
@@ -763,7 +780,10 @@ order).
   cherry-pick, revert, restore, pull, am or clean there is refused, whether
   it gets there by `cd`, `git -C`, `--git-dir` or the shell's own folder.
   This stops mistakes; it is not a sandbox, and a shell can get round it
-  (a script, a redirect, a folder held in an unknown variable).
+  (a script, a redirect, a folder held in an unknown variable). It refuses
+  no reading at all, and members run as rig-roll's user, so every member of
+  every team can read a stored git key (4.3). The page, `rig-roll new --help`
+  and the README say so and recommend a key for one repository.
 - So rig-roll also looks: it reads the checkout's branch, commit and
   uncommitted files before and after each try of a stage. When they differ
   and a command of a member on that task ran in the checkout or named a file
@@ -1084,6 +1104,58 @@ entries in state.json. First what a session cost, when and on which tools is
 written to `usage-archive/`, so every figure still counts it once. Its text
 is gone: opening it says so. A session a copy still sits on stays.
 
+### 4.11 Save and restore: a whole team in one file (T-209)
+
+`export` writes the team's definition only. `save` writes the whole team, so
+that it can go to another computer, or come back after a disk that is empty
+after every stop. The code is `internal/backup`, `internal/worktree/snapshot.go`
+and `internal/factory/{save,hold}.go`.
+
+**The file** is a gzipped tar, readable by its owner only (0600): the manifest
+(with the format number of 4.3; a newer one is refused), the team's files, the
+added skills, one git pack and an end mark. It is written beside its name and
+then renamed. A restore reads it to the end before it writes anything, and
+gzip's checksum covers all of it, so a file cut short or changed is refused.
+
+**Saving while the team works.** A running server saves through a route that
+only the command line can call; with no server the command line does it itself.
+`state.json`, tasks, messages, notes, the definition and the decisions are read
+while the team writes nothing. Sessions and logs are read after, cut at their
+last whole line. The git snapshot is taken outside that lock and writes no ref:
+every branch, tag and remote branch, and each worktree's index and files,
+committed or not. A folder there that is a git repository of its own is left
+out, and the save names it.
+
+**What stays out.** `tasks/` and `work/` (built again from git), `check/`,
+`run/`, `*-scratch`, `hub.lock`, the raw output and errors of the agents (the
+chat's events stay), the copies an upgrade made (`backups/format-…`), symbolic
+links, `auth.json` and `models.json`; git's settings, remotes and hooks; the
+offered packages (named, to install again); links to other teams; the hub's
+own model settings; the git token or deploy key of a team made from a git
+address (4.3); and what is not committed in your own checkout (the save
+says so). What the team itself wrote into chats or files is in the file, a
+secret too.
+
+**Restoring** needs an empty folder, a clone, or a path that is not there yet,
+and no `.rig-roll` in it. The team keeps its id, so it is refused where that id
+or that folder is taken. A branch that is here with other commits is never
+moved: a `rig-roll/…` one stops the restore, another one gets the saved
+commits as `rig-roll/restored/<name>`. A restore that fails takes back what it
+made; one that was cut off is started again by the next. The `.rig-roll` paths
+in tasks, state and the Lead's messages are given the new folder, and so is the
+first line of every Pi session: Pi finds a session only by the folder that line
+names (4.6), so the member goes on with its conversation. The members are told
+the old and the new folder, and may read the old one if it is there. The
+restore names the model providers to sign in to and the packages to install.
+
+**Two copies of a team.** A restored team is **held** until
+`rig-roll release ID`: it shows everything, but no loop runs, no member starts,
+no message is delivered, a link gives it no work and the page changes nothing
+(removing it still works).
+`restore --go` lets it work at once, for a server with no person there.
+`save --move` holds the old team. No lock reaches from one computer to another:
+that only one copy is released is the owner's to see to.
+
 ## 5. The run engine (slice 1)
 
 ### 5.1 One task is one run of the blueprint **[default, question .19]**
@@ -1234,6 +1306,17 @@ under an open task.
 - Text from agents is put into the page as text, never as HTML.
 - Paths that arrive from the page (project folder, export folder, reveal) are
   made absolute and checked before use.
+- **A server's teams** (T-212) show on this computer's own page. The browser
+  talks only to this rig-roll, which calls the server. The page is always its
+  own: from a server it takes data alone. Of an answer only the status, the
+  body and a content type that cannot run pass (JSON, an event stream, PNG,
+  JPEG, GIF, WebP), under `default-src 'none'; sandbox`; redirects are not
+  followed.
+- A server's address is `https`, or `http` on a loopback name (an SSH tunnel).
+  Its key is in `servers.json` in rig-roll's home, mode 0600, goes to that
+  address alone and is in no answer and no log. The call carries the server's
+  own address as `Host` and `Origin`: behind a tunnel on another port,
+  rig-roll learns it from the server's `403` "This server only answers at …".
 
 ### 6.2 Routes
 
@@ -1243,8 +1326,8 @@ under an open task.
 | `GET /fonts/...` | Fonts |
 | `GET /api/hub` | Factories with state, current activity, members, counts; templates; everything waiting for the owner across factories |
 | `GET /api/events` | SSE for the hub: a factory changed state, a card appeared or was answered |
-| `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}`; a project folder that is missing is made (8.2) |
-| `POST /api/folders` | `{path, browse}`: what the Project folder line names (`state`: empty, exists, new, bad; `noGit` for a folder that is there without git); with `browse` also `at`, `parent` and the names of its folders, no files and no hidden folders |
+| `POST /api/factories` | Create: `{name, project, template}` or `{name, project, specDir}`; a project folder that is missing is made (8.2). `{git, branch, token, deployKey}` in place of `project` clones first and answers when the factory is made |
+| `POST /api/folders` | `{path, browse}`: what the Project folder line names (`state`: empty, exists, new, bad; `noGit` for a folder that is there without git); with `browse` also `at`, `parent` and the names of its folders, no files and no hidden folders. `{git}` answers the folder that address would be cloned into (`new`), or why it cannot be (`bad`) |
 | `GET /api/f/{id}` | Members (state, model, thinking, context, spend), item lists, config |
 | `GET /api/f/{id}/items/{item}` | One item in full |
 | `GET /api/f/{id}/events` | SSE for one factory, resumable with `Last-Event-ID`: member state, text deltas, finished text, tool start and end, item changes. Each item change carries `list`, one higher per item change of the team; when a number is missing, and after a reset, a lost connection or 60 s in a hidden tab, the page reads the list, the board and the open task again |
@@ -1274,6 +1357,24 @@ under an open task.
 | `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
 | `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order, each with its `id`, `name`, `kind` (park, line, work, ask, merge, end), the `role` that works it, who `acts` and whether it is folded at first (`fold`), and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to, what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) and the task whose merge it waits for (`held`: `id`, `place`, and `clash`) |
 | `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure`. One whose `seen` is not the task's lane now is refused with the lane it is in, and the page reads the list again |
+
+A server's teams are reached through these (T-212). In the page such a team's
+id is `server~id` (a slug holds no `~`):
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/servers` | `{name, url, key}`: connect a server, after one check that it answers and takes the key |
+| `DELETE /api/servers/{server}` | Forget it here; nothing on the server changes |
+| `/api/s/{server}/...` | Passed on to the server's `/api/...`: only `f/{id}...`, `models` and `offered/...`, with the body, query, `Content-Type`, `Last-Event-ID` and the key |
+
+`GET /api/hub` lists them apart from the local `factories`, as `servers`:
+`{id, name, address, state, since, error, note, factories, waiting, links}`,
+with what each server last said. rig-roll holds each server's `/api/events`
+and reads its `/api/hub` at each change; 45 s of silence means unreachable.
+It tries again every 5 s, or every 60 s when the key is refused. `note` names
+the side to update when the two builds differ. While a server is away, calls
+to it fail at once with `unreachable: true`, and a team's event stream is held
+open until the server is back, then ended so the browser reads the team anew.
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 
@@ -1630,6 +1731,18 @@ on the mission.
   so. A folder that was there is left as it is. When the launch fails after
   that, the folders it made are removed again, as long as they hold nothing
   but what rig-roll put there.
+- A git address in place of the folder (T-208): `https://`, `ssh://` or
+  `user@host:path`, with an optional branch; an https address with a user or
+  password in it is refused. It is cloned into the projects folder
+  (`/projects` in Docker, else `~/rig-roll-projects`), in a folder named
+  after the repository, which must not be there yet. A private repository
+  takes an access token (https, sent only to that host) or a deploy key
+  without a passphrase (ssh), kept as in 4.3 and in no `.git/config`, log,
+  error, prompt or export. Without a key, ssh uses the owner's own setup.
+  git never asks for input, and a transfer that stands still is given up. A
+  clone that fails, or a team that cannot be made on it, leaves no folder,
+  team or key. An empty repository and a tag given as the branch are
+  refused. No submodules or LFS.
 - New factory dialog: the chat from the mockup, with "Pick a template
   myself" keeping the plain form; the template cards on the hub open the
   form directly. One **Project folder** line stands above both, empty at the
@@ -1638,7 +1751,11 @@ on the mission.
   folder will be made. The builder is told what the line says and writes into
   it (`set_folder`, or a proposal); it never asks the owner to make a folder,
   and proposes one when none is named. The card has no folder of its own:
-  Launch takes the line. Its messages show `code` and simple marks as
+  Launch takes the line. A switch above the line, **Project folder** or
+  **Git address**, swaps it for the address, branch and, for https or ssh,
+  token or deploy key fields, with the warning of 4.6 and the folder it will
+  clone into. While it clones, the dialog shows that and cannot be closed.
+  The builder is not told of an address. Its messages show `code` and simple marks as
   formatted text. The card's name can be edited before Launch. It shows each
   member's copies ("1 to 10 copies"), a raised team cap, and, when the folder
   in the line is there without git, that more copies won't help until it is a

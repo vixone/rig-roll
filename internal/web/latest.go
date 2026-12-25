@@ -29,7 +29,8 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		in.SpecDir = spec
-		if in.Project == "" {
+		// A git address takes the folder's place (ConfirmFrom).
+		if in.Project == "" && in.Git == "" {
 			in.Project = folder
 		}
 	}

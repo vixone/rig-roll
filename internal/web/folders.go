@@ -32,12 +32,19 @@ func (s *Server) folders(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Path   string
 		Browse bool
+		Git    string // a git address in place of a folder: where it goes
 	}
 	if !read(w, r, &in) {
 		return
 	}
 	out := folderList{State: "empty"}
-	if strings.TrimSpace(in.Path) != "" {
+	if strings.TrimSpace(in.Git) != "" {
+		if _, dir, err := s.Hub.CloneTarget(in.Git); err != nil {
+			out.State, out.Error = "bad", err.Error()
+		} else {
+			out.State, out.Path = "new", dir
+		}
+	} else if strings.TrimSpace(in.Path) != "" {
 		dir, isNew, err := s.Hub.Folder(in.Path)
 		switch {
 		case err != nil:

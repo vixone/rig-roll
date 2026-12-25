@@ -1583,6 +1583,8 @@ type Summary struct {
 	// task, which the note opens.
 	HeldLine string `json:"heldLine,omitempty"`
 	HeldItem string `json:"heldItem,omitempty"`
+	// TeamHeld: the whole team is held, and HeldLine says how to release it.
+	TeamHeld bool `json:"teamHeld,omitempty"`
 	// The three scaling fields: two in Settings, Scaling and one in Settings, Spend.
 	TeamCap       int     `json:"teamCap"`
 	IdleMinutes   float64 `json:"idleMinutes"`
@@ -1623,6 +1625,9 @@ func runWord(r *Run) string {
 // heldLine is the top bar's note on held work: per held role, how many
 // tasks wait and the same words their task line says. Call with f.mu held.
 func (f *Factory) heldLine() (line, first string) {
+	if f.st.Held {
+		return HeldSaid(f.ID), ""
+	}
 	var parts []string
 	for _, r := range f.roles {
 		h, ok := f.holds[r.Name]
@@ -1664,6 +1669,7 @@ func (f *Factory) Summary() Summary {
 		s.TasksAtOnce = *c.TasksAtOnce
 	}
 	s.HeldLine, s.HeldItem = f.heldLine()
+	s.TeamHeld = f.st.Held
 	s.Scaling = f.scalingSign()
 	s.Removed = f.removedSeats()
 	s.Fallbacks = f.fallbackRulesLocked()

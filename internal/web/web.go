@@ -5,7 +5,6 @@ package web
 
 import (
 	"crypto/sha256"
-	"crypto/subtle"
 	"embed"
 	"encoding/hex"
 	"encoding/json"
@@ -76,8 +75,13 @@ type Server struct {
 	// its 30-minute gap; nil means time.Now.
 	SelfPoll time.Duration
 	Now      func() time.Time
-	epoch    string
-	mux      *http.ServeMux
+	// RemoteSilence is how long a server's event stream may be quiet before
+	// it counts as unreachable, and RemoteRetry how soon it is tried again
+	// (remote.go); zero means 45 and 5 seconds.
+	RemoteSilence, RemoteRetry time.Duration
+	remotes                    remotes
+	epoch                      string
+	mux                        *http.ServeMux
 
 	rmu     sync.Mutex
 	pending *pendingRebuild
@@ -154,6 +158,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("PATCH /api/links/{link}", s.patchLink)
 	m.HandleFunc("DELETE /api/links/{link}", s.removeLink)
 	m.HandleFunc("POST /api/shutdown", s.shutdown)
+	m.HandleFunc("POST /api/save", s.saveTeam)
+	m.HandleFunc("POST /api/restore", s.restoreTeam)
+	m.HandleFunc("POST /api/release", s.releaseTeam)
 	m.HandleFunc("GET /api/app", s.appStatus)
 	m.HandleFunc("POST /api/app/rebuild", s.appRebuild)
 	m.HandleFunc("POST /api/app/rebuild/cancel", s.appRebuildCancel)
@@ -177,11 +184,15 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/uploads", s.upload)
 	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.uploaded)
 	m.HandleFunc("POST /api/f/{id}/reveal", s.reveal)
+	m.HandleFunc("POST /api/servers", s.addServer)
+	m.HandleFunc("DELETE /api/servers/{server}", s.removeServer)
+	m.HandleFunc("/api/s/{server}/{path...}", s.relay)
 	s.chatRoutes(m)
 	s.mux = m
 	if s.Hub != nil {
 		s.Hub.SetApprover(s.runApproved)
 	}
+	s.loadServers()
 	return http.HandlerFunc(s.guard)
 }
 
@@ -203,14 +214,17 @@ func (s *Server) guard(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusForbidden, map[string]string{"error": "This server only answers at " + s.browserHost() + "."})
 		return
 	}
-	// The command line's stop and members' tools carry their own tokens
+	// The command line's calls and members' tools carry their own tokens
 	// instead of the page's Origin.
-	tokened := r.URL.Path == "/api/shutdown" || strings.HasPrefix(r.URL.Path, "/api/agent/") || strings.HasPrefix(r.URL.Path, "/api/builder/tool/")
+	tokened := commandLine(r.URL.Path) || strings.HasPrefix(r.URL.Path, "/api/agent/") || strings.HasPrefix(r.URL.Path, "/api/builder/tool/")
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && !tokened {
 		if o := r.Header.Get("Origin"); !strings.HasPrefix(o, "http://") || !s.ownHost(strings.TrimPrefix(o, "http://")) {
 			reply(w, http.StatusForbidden, map[string]string{"error": "Only rig-roll's own page can change things here."})
 			return
 		}
+	}
+	if s.heldTeam(w, r) {
+		return
 	}
 	s.mux.ServeHTTP(w, r)
 }
@@ -272,7 +286,10 @@ func (s *Server) fac(w http.ResponseWriter, r *http.Request) *factory.Factory {
 }
 
 func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
-	reply(w, 200, s.Hub.Overview())
+	reply(w, 200, struct {
+		hub.Overview
+		Servers []ServerView `json:"servers,omitempty"`
+	}{s.Hub.Overview(), s.serverViews()})
 }
 
 func (s *Server) create(w http.ResponseWriter, r *http.Request) {
@@ -855,9 +872,7 @@ func (s *Server) remove(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) shutdown(w http.ResponseWriter, r *http.Request) {
-	got := r.Header.Get("X-Rigroll-Token")
-	if s.Token == "" || subtle.ConstantTimeCompare([]byte(got), []byte(s.Token)) != 1 {
-		fail(w, http.StatusForbidden, errors.New("Only rig-roll's own command line can stop the server."))
+	if !s.ownCommand(w, r, "stop the server") {
 		return
 	}
 	reply(w, 200, map[string]string{})
@@ -886,6 +901,8 @@ func (s *Server) hubEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	wake, done := s.Hub.Subscribe()
 	defer done()
+	far, farDone := s.watchServers()
+	defer farDone()
 	fmt.Fprintf(w, "data: {\"seq\":%d,\"app\":%q}\n\n", s.Hub.Seq(), s.appMark())
 	fl.Flush()
 	for {
@@ -897,6 +914,8 @@ func (s *Server) hubEvents(w http.ResponseWriter, r *http.Request) {
 			case <-wake:
 			default:
 			}
+			fmt.Fprintf(w, "data: {\"seq\":%d,\"app\":%q}\n\n", s.Hub.Seq(), s.appMark())
+		case <-far:
 			fmt.Fprintf(w, "data: {\"seq\":%d,\"app\":%q}\n\n", s.Hub.Seq(), s.appMark())
 		case <-time.After(20 * time.Second):
 			fmt.Fprint(w, ": still here\n\n")
