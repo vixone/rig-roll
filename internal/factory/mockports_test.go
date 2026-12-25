@@ -311,8 +311,8 @@ func TestAnUnusedMockInDockerGivesItsPlaceBack(t *testing.T) {
 	skill := fakeImpeccable(t)
 	os.WriteFile(filepath.Join(skill, "scripts", "impeccable"), []byte(portLauncher), 0o755)
 	pitest.Use(t)
+	mockIdle = 200 * time.Millisecond
 	onDockerPorts(t, func(_ string, first int) error {
-		mockIdle = 200 * time.Millisecond
 		a, _ := dockerTeam(t)
 		at := "http://127.0.0.1:" + strconv.Itoa(first) + "/index.html"
 		if out, err := a.Design("lead", "start", "", "", nil); err != nil || !strings.Contains(out, at) {
