@@ -271,6 +271,32 @@ func (f *Factory) stoppedCopy(name string) error {
 // chatSession is the session of a role's own chat with the owner.
 func (f *Factory) chatSession(role string) string { return f.ID + "-" + role }
 
+// ownChat says whether the session line key is a chat and no task's: the
+// member's own, or this copy's.
+func (m *Member) ownChat(key string) bool {
+	return key == m.f.chatSession(m.Name) || key == m.f.ID+"-"+m.Copy
+}
+
+// ChatMember is what a member's name stands for where its chat is meant
+// (Fresh start, Compact, the context meter): the copy on the member's chat,
+// else whom Member gives.
+func (f *Factory) ChatMember(name string) *Member {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.chatMember(name)
+}
+
+func (f *Factory) chatMember(name string) *Member {
+	if r := f.role(name); r != nil {
+		for _, m := range r.copies {
+			if m.sessKey() == f.chatSession(name) {
+				return m
+			}
+		}
+	}
+	return f.member(name)
+}
+
 // sessKey is the session line a copy is on: the role's chat, a task's, or a
 // chat of its own. Call with f.mu held.
 func (m *Member) sessKey() string {

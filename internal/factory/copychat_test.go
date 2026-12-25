@@ -1,7 +1,9 @@
 package factory
 
 import (
+	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"rigroll/internal/pirun/pitest"
@@ -130,5 +132,60 @@ func TestChatsOfAnOldStateStay(t *testing.T) {
 	}
 	if got := saidIn(t, f, log, "builder", "and the member"); got != "test-builder.3" {
 		t.Fatalf("the member's chat is %s", got)
+	}
+}
+
+// A copy's own chat past the team's limit starts fresh in idle time, as the
+// member's chat does: nothing else checks it before the owner's next words.
+func TestACopysOwnChatStartsFreshInIdleTime(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement:2")
+	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply})
+	f := heldOpen(t, dir)
+	setHandover(t, f, 1500)
+	if _, err := f.Say("builder-2", "for the second", ""); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the fresh session", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		s := f.st.Sessions["test-builder-2"]
+		return s != nil && s.ID == "test-builder-2.1"
+	})
+	if p, _ := promptsOn(t, log, "test-builder-2"); handovers(p) != 1 {
+		t.Fatalf("prompts %+v", p)
+	}
+}
+
+// The member's name, as "All copies" sends it, stands for the copy on its
+// chat: for Fresh start, Compact and the context meter.
+func TestTheMembersNameStandsForTheCopyOnItsChat(t *testing.T) {
+	dir := project(t, linear, "analyst:spec", "builder:implement:2")
+	log := pitest.Use(t, pitest.Rule{Match: "fresh session", Reply: noteReply})
+	f := heldOpen(t, dir)
+	f.mu.Lock()
+	f.putOnSession(f.copyNamed("builder-1"), f.ConversationSession("builder", "T-9"), "")
+	f.putOnSession(f.copyNamed("builder-2"), f.chatSession("builder"), "")
+	f.mu.Unlock()
+	f.Close()
+	f = heldOpen(t, dir)
+	m := f.Member("builder-2")
+	m.mu.Lock()
+	m.ctx = ContextUsage{Tokens: 42}
+	m.mu.Unlock()
+	if got := roleInfo(t, f, "builder").Context.Tokens; got != 42 {
+		t.Fatalf("the meter shows %d tokens", got)
+	}
+	saidIn(t, f, log, "builder-2", "hello")
+	_ = f.Compact("builder", "keep it short") // the fake Pi refuses it; who was asked counts
+	if b, _ := os.ReadFile(log); !regexp.MustCompile(`(?m)^test-builder \{.*keep it short`).Match(b) {
+		t.Fatalf("the member's chat was not compacted:\n%s", b)
+	}
+	if err := f.FreshStart("builder"); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if s := f.st.Sessions["test-builder"]; s.ID != "test-builder.1" {
+		t.Fatalf("the member's chat is %s", s.ID)
 	}
 }

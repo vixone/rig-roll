@@ -1294,7 +1294,9 @@ under an open task.
   no "About" chip.
 - One copy at a time holds the member's own chat. Every other copy without a
   task has a chat of its own under its name, and keeps it after a restart. A
-  message to the member reaches the member's own chat.
+  message to the member reaches the member's own chat. Fresh start, Compact
+  and the context meter by the member's name mean the copy on that chat. A
+  copy's own chat starts fresh in idle time too (4.7).
 - A task is one thing the owner asks the team to do. The Lead's box in the
   middle pane shows only with nothing open, says "Say what you want done."
   and a message there starts a task. Its title is the first line of the
