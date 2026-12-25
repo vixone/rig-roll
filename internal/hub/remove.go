@@ -92,12 +92,24 @@ func (h *Hub) RemovalPreview(id string) (*Removal, error) {
 	for _, x := range h.reg {
 		names[x.ID] = x.Name
 	}
+	var mine []Link
 	for _, l := range h.links {
-		if (l.From == id || l.To == id) && names[l.From] != "" && names[l.To] != "" {
-			r.Links = append(r.Links, RemovalLink{names[l.From], names[l.To]})
+		if l.From == id || l.To == id {
+			mine = append(mine, l)
 		}
 	}
 	h.mu.Unlock()
+	name := func(ref string) string {
+		if isFar(ref) {
+			return h.endName(ref)
+		}
+		return names[ref]
+	}
+	for _, l := range mine {
+		if from, to := name(l.From), name(l.To); from != "" && to != "" {
+			r.Links = append(r.Links, RemovalLink{from, to})
+		}
+	}
 	if f != nil {
 		r.Running = f.RunningTasks()
 	}
