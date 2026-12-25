@@ -22,7 +22,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -48,6 +47,10 @@ type Service interface {
 	Ack(ctx context.Context, token, press, text string) error
 	// Longest is the most one message holds, in UTF-16 units.
 	Longest() int
+	// SendFile sends a file, and Largest is the most a file and a photo may
+	// hold, in bytes (files.go).
+	SendFile(ctx context.Context, token string, chat int64, u Upload) (int64, error)
+	Largest() (file, photo int)
 	// SetCommands sets the commands the bot's menu lists (tasks.go).
 	SetCommands(ctx context.Context, token string, commands []Command) error
 }
@@ -71,6 +74,7 @@ var (
 	ErrRefused  = errors.New("the token was refused")
 	ErrTaken    = errors.New("another program reads this bot")
 	ErrRejected = errors.New("the message was not accepted")
+	ErrTooBig   = fmt.Errorf("%w: it is too large", ErrRejected)
 )
 
 var errSave = errors.New("chat.json could not be saved")
@@ -80,8 +84,9 @@ type RetryAfter time.Duration
 
 func (r RetryAfter) Error() string { return "asked to wait " + time.Duration(r).String() }
 
-// Team is a team the phone can talk to.
-type Team struct{ ID, Name string }
+// Team is a team the phone can talk to. Made is when it was made: it tells a
+// team from one removed before it under the same ID.
+type Team struct{ ID, Name, Made string }
 
 // Reply is a Lead's answer to a message from the phone.
 type Reply struct {
@@ -98,6 +103,11 @@ type Teams interface {
 	// OutsideReplies are the answers not yet taken over with OutsideSent.
 	OutsideReplies(team string) []Reply
 	OutsideSent(team, ref string) error
+	// Files are those the team's Lead showed, not yet taken over with
+	// FileSent; ReadFile reads one, at most limit+1 bytes (files.go).
+	Files(team string) []File
+	FileSent(team, ref string) error
+	ReadFile(team, path string, limit int) ([]byte, error)
 	// OpenCards are the cards that wait on the owner, in every team.
 	OpenCards() []Card
 	// CardEnd says whether a card is still open, and if not what became of
@@ -115,6 +125,9 @@ type Teams interface {
 	AddTask(team, text, ref string) (string, error)
 	// Standing is how a team stands; false when it cannot be opened.
 	Standing(team string) (Standing, bool)
+	// Stats are a team's figures of a period, "7d" or "today"; false when it
+	// cannot be opened (stats.go).
+	Stats(team, period string) (Stats, bool)
 	// News are the ends of tasks, and the waits of scheduled ones, not yet
 	// taken over with NewsSent, in every team.
 	News() []News
@@ -129,6 +142,9 @@ type Options struct {
 	Now     func() time.Time // nil: time.Now
 	Retry   time.Duration    // the first wait after a failure; 0: a second
 	Log     func(string)     // nil: standard output
+	Upload  time.Duration    // the most one upload takes; 0: by its size
+	// CanAwake: rig-roll can hold off sleep on this computer (awake.go).
+	CanAwake bool
 }
 
 const (
@@ -153,19 +169,31 @@ type pairing struct {
 }
 
 type message struct {
-	Team string `json:"team"`
+	teamKey
 	Text string `json:"text"`
 	Ref  string `json:"ref"`
-	Kind string `json:"kind,omitempty"` // "": words for the Lead; task, status
+	Kind string `json:"kind,omitempty"` // "": words for the Lead; task, status, stats
+	// Question is the "Which team?" message the team was tapped on.
+	Question int64 `json:"question,omitempty"`
 }
 
 // state is chat.json.
 type state struct {
+	Awake bool `json:"awake,omitempty"` // stay awake for the phone
+
 	Token string   `json:"token,omitempty"`
 	Bot   string   `json:"bot,omitempty"`
 	Phone *phone   `json:"phone,omitempty"`
 	Code  *pairing `json:"code,omitempty"`
-	Team  string   `json:"team,omitempty"` // the one the phone talks to
+	// Team was the one the phone talked to; New moves it to Talk.
+	Team string `json:"team,omitempty"`
+	// Pin is the team pinned with /team, Talk the one talked with last.
+	Pin  teamKey `json:"pin,omitzero"`
+	Talk talk    `json:"talk,omitzero"`
+	// Asked are the messages that wait for their team, From whose the sent
+	// messages were (route.go).
+	Asked []asked    `json:"asked,omitempty"`
+	From  []sentFrom `json:"from,omitempty"`
 	// Seq is the last message read, at SeqAt.
 	Seq   int64     `json:"seq,omitempty"`
 	SeqAt time.Time `json:"seqAt,omitzero"`
@@ -173,7 +201,7 @@ type state struct {
 	Pending *message `json:"pending,omitempty"`
 	// Out are the pieces waiting to go to the phone; Took the refs whose
 	// answers were moved into them.
-	Out  []string `json:"out,omitempty"`
+	Out  []piece  `json:"out,omitempty"`
 	Took []string `json:"took,omitempty"`
 	// Cards are the cards sent to the phone or waiting to be (cards.go),
 	// Press an answer read and not yet given.
@@ -187,6 +215,10 @@ type state struct {
 
 // Status is what the page shows. It never holds the token.
 type Status struct {
+	// Awake is the switch (awake.go), offered only where CanAwake.
+	Awake    bool `json:"awake"`
+	CanAwake bool `json:"canAwake"`
+
 	Service string `json:"service"`
 	Set     bool   `json:"set"` // a token is saved
 	Bot     string `json:"bot,omitempty"`
@@ -221,6 +253,8 @@ type Bridge struct {
 	recv, send string
 	takenAt    time.Time
 	stopRecv   context.CancelFunc
+	// stopUpload cuts the upload under way (files.go).
+	stopUpload context.CancelFunc
 	// The answers to unpaired chats and when each was last given
 	// (unpaired.go).
 	answers  []unpairedAnswer
@@ -246,6 +280,10 @@ func New(opt Options) (*Bridge, error) {
 	b := &Bridge{opt: opt, file: filepath.Join(opt.Home, "chat.json"), wakeRecv: make(chan struct{}, 1), wakeTx: make(chan struct{}, 1)}
 	if _, err := store.ReadJSON(b.file, &b.st); err != nil {
 		return nil, fmt.Errorf("%s is damaged: %w", b.file, err)
+	}
+	// A team chosen before is not pinned: it was talked with last.
+	if b.st.Team != "" {
+		b.st.Talk, b.st.Team = talk{teamKey{Team: b.st.Team}, b.st.SeqAt}, ""
 	}
 	b.ctx, b.stop = context.WithCancel(context.Background())
 	return b, nil
@@ -309,6 +347,7 @@ func (b *Bridge) took() []string {
 func (b *Bridge) reset(to state) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	to.Awake = b.st.Awake
 	was := b.st
 	to.NoCards, to.Reports = was.NoCards, was.Reports
 	b.st = to
@@ -329,7 +368,13 @@ func (b *Bridge) reset(to state) error {
 
 // dropWork gives up what is under way for the old bot or phone. Call with
 // b.mu held.
-func (b *Bridge) dropWork() { b.gen++; b.send, b.answers = "", nil }
+func (b *Bridge) dropWork() {
+	b.gen++
+	b.send, b.answers = "", nil
+	if b.stopUpload != nil {
+		b.stopUpload()
+	}
+}
 
 // NewCode makes a one-time code to pair the phone with.
 func (b *Bridge) NewCode() error {
@@ -362,6 +407,7 @@ func (b *Bridge) Unpair() error {
 	was := b.st
 	b.st.Phone, b.st.Code, b.st.Pending, b.st.Out, b.st.Team = nil, nil, nil, nil, ""
 	b.st.Cards, b.st.Press = nil, nil
+	b.st.Pin, b.st.Talk, b.st.Asked, b.st.From = teamKey{}, talk{}, nil, nil
 	if err := b.save(); err != nil {
 		b.st = was
 		return err
@@ -380,10 +426,14 @@ func (b *Bridge) Status() Status {
 	if s.Problem == "" {
 		s.Problem = b.send
 	}
+	s.Awake, s.CanAwake = b.st.Awake, b.opt.CanAwake
 	if p := b.st.Phone; p != nil {
 		s.Phone = p.Name
-		if t, ok := chosen(teams, b.st.Team); ok {
-			s.Team = t.Name
+		// Team is where every message goes, when there is such a one.
+		if len(teams) == 1 {
+			s.Team = teams[0].Name
+		} else if t, ok := find(teams, b.st.Pin); ok {
+			s.Team = label(teams, t)
 		}
 	}
 	if c := b.st.Code; c != nil {
@@ -397,20 +447,6 @@ func (b *Bridge) Status() Status {
 		}
 	}
 	return s
-}
-
-// chosen is the team the phone talks to: the one picked, or the only one
-// when none was.
-func chosen(teams []Team, id string) (Team, bool) {
-	for _, t := range teams {
-		if t.ID == id {
-			return t, true
-		}
-	}
-	if id == "" && len(teams) == 1 {
-		return teams[0], true
-	}
-	return Team{}, false
 }
 
 // --- from the phone ---
@@ -549,15 +585,25 @@ func (b *Bridge) handOver() {
 	if p == nil || b.ctx.Err() != nil {
 		return
 	}
-	said := b.deliver(p)
+	said, took := b.deliver(p)
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.st.Pending != p {
 		return // unpaired meanwhile
 	}
 	b.st.Pending = nil
+	if took {
+		b.st.Talk = talk{p.teamKey, b.opt.Now()}
+	}
 	if said != "" {
-		b.st.Out = append(b.st.Out, split(said, b.opt.Service.Longest())...)
+		n := len(b.st.Out)
+		if p.Question != 0 {
+			said += "\n\n" + quote(p.Text)
+		}
+		b.put(p.teamKey, said)
+		if p.Question != 0 {
+			b.st.Out[n].Edit = p.Question
+		}
 	}
 	if err := b.save(); err != nil {
 		b.opt.Log("chat.json could not be saved: " + err.Error())
@@ -630,42 +676,26 @@ func (b *Bridge) pair(m Message) (shown bool, reply string) {
 		b.st.Code = &wrong
 		return true, badCode
 	}
-	b.st.Phone, b.st.Code, b.st.Team = &phone{Chat: m.Chat, User: m.From, Name: m.Name}, nil, ""
+	b.st.Phone, b.st.Code = &phone{Chat: m.Chat, User: m.From, Name: m.Name}, nil
 	teams := b.opt.Teams.ChatTeams()
 	said := "This phone is paired with rig-roll. "
-	if t, ok := chosen(teams, ""); ok {
-		b.st.Team = t.ID
-		said += "What you write here goes to the Lead of " + t.Name + "."
-	} else {
-		said += teamList(teams, "")
+	switch {
+	case len(teams) == 1:
+		said += "What you write here goes to the Lead of " + teams[0].Name + "."
+	default:
+		said += teamList(teams, teamKey{}, teamKey{})
+		if len(teams) > 1 {
+			said += "\n\nOr start a message with a team's name and a colon, or reply to its message. When rig-roll cannot tell, it asks which team."
+		}
 	}
-	b.st.Out = append(b.st.Out, said)
+	b.put(teamKey{}, said)
 	return true, ""
 }
 
-// teamList names the teams and marks the chosen one.
-func teamList(teams []Team, id string) string {
-	switch len(teams) {
-	case 0:
-		return "There is no team yet. Make one in rig-roll on your computer."
-	case 1:
-		return "You have one team: " + teams[0].Name + ". What you write here goes to its Lead."
-	}
-	s := "Your teams:\n"
-	for i, t := range teams {
-		s += strconv.Itoa(i+1) + ". " + t.Name
-		if t.ID == id {
-			s += " (you are talking to this one)"
-		}
-		s += "\n"
-	}
-	return s + "Send /team and its number to talk to another, for example /team 2."
-}
-
-// fromPhone is a message of the paired phone: a command, or words for the
-// chosen team's Lead. Call with b.mu held.
+// fromPhone is a message of the paired phone: a command, or words for a
+// team's Lead (route.go finds which). Call with b.mu held.
 func (b *Bridge) fromPhone(m Message) (shown bool) {
-	say := func(s string) { b.st.Out = append(b.st.Out, s) }
+	say := func(s string) { b.put(teamKey{}, s) }
 	text := strings.TrimSpace(m.Text)
 	if text == "" {
 		say("Only text reaches the Lead. Photos and voice messages are not taken yet.")
@@ -675,30 +705,27 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 		return false
 	}
 	teams := b.opt.Teams.ChatTeams()
-	f, kind, command := strings.Fields(text), "", ""
+	f, words, kind, command := strings.Fields(text), text, "", ""
 	if m := commandWord.FindStringSubmatch(f[0]); m != nil {
-		command = strings.ToLower(m[1])
+		command, words = strings.ToLower(m[1]), strings.TrimSpace(strings.TrimPrefix(text, f[0]))
 	}
 	switch command {
 	case "team":
-		if len(f) > 1 {
-			if n, err := strconv.Atoi(f[1]); err == nil && n >= 1 && n <= len(teams) {
-				b.st.Team = teams[n-1].ID
-				say("You are now talking to the Lead of " + teams[n-1].Name + ".")
-				return true
-			}
+		say(b.pin(teams, words))
+		return true
+	case "unpin":
+		if b.st.Pin.Team == "" {
+			say("No team is pinned.")
+			return false
 		}
-		if len(teams) == 1 {
-			shown = b.st.Team != teams[0].ID
-			b.st.Team = teams[0].ID
-		}
-		say(teamList(teams, b.st.Team))
-		return shown
-	case "status":
+		b.st.Pin = teamKey{}
+		say("Unpinned. A message goes to the team you are talking with again, and when there is none rig-roll asks which team.")
+		return true
+	case "status", "stats":
 		kind = command
 	case "task":
 		kind = command
-		if text = strings.TrimSpace(strings.TrimPrefix(text, f[0])); text == "" {
+		if words == "" {
 			say("Write what the task is after the command, for example: /task Fix the typo on the start page.")
 			return false
 		}
@@ -710,25 +737,56 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 		say("There is no command /" + command + ".\n\n" + commandList)
 		return false
 	}
-	t, ok := chosen(teams, b.st.Team)
 	bot, _, _ := strings.Cut(b.st.Token, ":")
-	ref := fmt.Sprintf("%s:%d:%d", bot, m.Chat, m.ID)
-	switch {
-	case ok:
-		b.st.Team = t.ID
-		b.st.Pending = &message{Team: t.ID, Text: text, Ref: ref, Kind: kind}
-	case kind == "status":
-		// Every team has its line without one chosen.
-		b.st.Pending = &message{Ref: ref, Kind: kind}
-	case len(teams) == 0:
-		say("Your message was not sent. " + teamList(teams, ""))
-	case b.st.Team != "":
-		say("Your message was not sent: the team you were talking to is gone. " + teamList(teams, ""))
-		b.st.Team = "" // told once: the next goes to the only team left, or asks to choose
-		return true
-	default:
-		say("Your message was not sent: choose a team first. " + teamList(teams, ""))
+	p := message{Ref: fmt.Sprintf("%s:%d:%d", bot, m.Chat, m.ID), Kind: kind}
+	if kind == "stats" { // it never asks which team, nor moves the pin
+		period, team, bad := statsAsked(teams, words)
+		if bad != "" {
+			say(bad)
+			return false
+		}
+		p.Text, p.teamKey = period, team
+		b.st.Pending = &p
+		return false
 	}
+	if kind != "status" && len(teams) < 2 {
+		if _, ok := find(teams, b.st.Pin); !ok && b.st.Pin.Team != "" {
+			// Told once: the next goes to the only team left.
+			b.st.Pin = teamKey{}
+			say("Your message was not sent: the team you pinned is gone. " + teamList(teams, teamKey{}, teamKey{}))
+			return true
+		}
+		if len(teams) == 0 {
+			say("Your message was not sent. " + teamList(teams, teamKey{}, teamKey{}))
+			return false
+		}
+	}
+	to, rest, ask, note := b.route(teams, m.ReplyTo, words)
+	if to.ID != "" {
+		p.teamKey = keyOf(to)
+	}
+	switch {
+	case kind == "status":
+		// Every team has its line without one; it never asks.
+		b.st.Pending = &p
+		return false
+	case rest == "":
+		name := to.Name
+		if len(ask) > 0 {
+			name = ask[0].Name
+		}
+		say("Write your message after the name, for example: " + name + ": fix the login")
+		return false
+	}
+	p.Text = rest
+	if note == pinGone {
+		b.st.Pin = teamKey{}
+	}
+	if len(ask) > 0 {
+		b.ask(teams, ask, note, m.ID, p)
+		return note == pinGone
+	}
+	b.st.Pending = &p
 	return false
 }
 
@@ -740,14 +798,17 @@ func (b *Bridge) collect() {
 	b.collectNews() // ends of tasks (tasks.go)
 	teams := b.opt.Teams.ChatTeams()
 	for _, t := range teams {
-		for _, r := range b.opt.Teams.OutsideReplies(t.ID) {
+		replies := b.opt.Teams.OutsideReplies(t.ID)
+		b.collectFiles() // after the read: a file shown before an answer goes first
+		for _, r := range replies {
 			b.mu.Lock()
 			var err error
 			if !slices.Contains(b.st.Took, r.Ref) {
 				was := b.st
 				bot, _, _ := strings.Cut(b.st.Token, ":")
 				if p := b.st.Phone; p != nil && strings.HasPrefix(r.Ref, fmt.Sprintf("%s:%d:", bot, p.Chat)) {
-					b.st.Out = append(b.st.Out, split(answer(t, r, len(teams) > 1), b.opt.Service.Longest())...)
+					b.put(keyOf(t), answer(label(teams, t), r, len(teams) > 1))
+					b.st.Talk = talk{keyOf(t), b.opt.Now()}
 				}
 				b.st.Took = append(b.st.Took, r.Ref)
 				if n := len(b.st.Took); n > keptRefs {
@@ -769,7 +830,7 @@ func (b *Bridge) collect() {
 }
 
 // answer is what the phone is sent for a reply.
-func answer(t Team, r Reply, named bool) string {
+func answer(team string, r Reply, named bool) string {
 	text := strings.TrimSpace(r.Text)
 	switch {
 	case r.Stopped:
@@ -778,7 +839,7 @@ func answer(t Team, r Reply, named bool) string {
 		text = "The Lead gave no answer. See rig-roll on your computer."
 	}
 	if named {
-		text = t.Name + ":\n" + text
+		text = team + ":\n" + text
 	}
 	return text
 }
@@ -802,6 +863,7 @@ func (b *Bridge) deliverOut() {
 			send, sent = b.next(b.st.Token, p.Chat)
 		}
 		gen := b.gen
+		upload := send != nil && len(b.st.Out) > 0 && b.st.Out[0].File != nil
 		b.mu.Unlock()
 		if send == nil {
 			b.tx.Unlock()
@@ -815,8 +877,14 @@ func (b *Bridge) deliverOut() {
 		}
 		// Not cut off by Close: a send cut off may be repeated.
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		if upload {
+			b.tx.Unlock() // it takes long, and a press must not wait for it
+		}
 		id, err := send(ctx)
 		cancel()
+		if upload {
+			b.tx.Lock()
+		}
 		b.mu.Lock()
 		if gen != b.gen {
 			b.mu.Unlock()
@@ -861,10 +929,25 @@ func (b *Bridge) deliverOut() {
 // with b.mu held; the note is made with it held too.
 func (b *Bridge) next(token string, chat int64) (func(context.Context) (int64, error), func(int64, error)) {
 	if len(b.st.Out) > 0 {
-		piece := b.st.Out[0]
+		p := b.st.Out[0]
+		if p.File != nil {
+			return b.nextFile(token, chat, p)
+		}
 		return func(ctx context.Context) (int64, error) {
-			return b.opt.Service.Send(ctx, token, chat, piece, nil)
-		}, func(int64, error) { b.st.Out = b.st.Out[1:] }
+				if p.Edit != 0 {
+					// Rejected: the question cannot be changed any
+					// more, so what it became goes as a new message.
+					if err := b.opt.Service.Edit(ctx, token, chat, p.Edit, p.Text, nil); !errors.Is(err, ErrRejected) {
+						return p.Edit, err
+					}
+				}
+				return b.opt.Service.Send(ctx, token, chat, p.Text, p.Buttons)
+			}, func(msg int64, err error) {
+				b.st.Out = b.st.Out[1:]
+				if err == nil {
+					b.wasFrom(p.teamKey, msg)
+				}
+			}
 	}
 	return b.nextCard(token, chat)
 }

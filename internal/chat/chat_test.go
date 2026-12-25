@@ -33,6 +33,7 @@ type hubStub struct {
 	onSay   func()
 	cardStub
 	taskStub
+	fileStub
 }
 
 func newStub(names ...string) *hubStub {
@@ -68,6 +69,7 @@ func (s *hubStub) SayOutside(team, text, ref string) (bool, error) {
 func (s *hubStub) OutsideReplies(team string) []chat.Reply {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.before("replies")
 	return slices.Clone(s.replies[team])
 }
 
@@ -370,34 +372,28 @@ func TestTheOwnerSeesAndSwitchesTeams(t *testing.T) {
 	if w := r.sent(1)[0]; !strings.Contains(w, "1. Alpha") || !strings.Contains(w, "2. Beta") {
 		t.Fatalf("welcome: %q", w)
 	}
-	r.tg.Say(standin.From{Text: "which?"})
-	if got := r.sent(2)[1]; !strings.Contains(got, "choose a team first") {
+	has(t, r.say("which?"), "Which team?")
+	if got := r.say("/team 2"); got != "Pinned Beta: what you write goes to its Lead. /unpin lets it go." {
 		t.Fatalf("sent: %q", got)
 	}
-	r.tg.Say(standin.From{Text: "/team 2"})
-	if got := r.sent(3)[2]; got != "You are now talking to the Lead of Beta." {
-		t.Fatalf("sent: %q", got)
-	}
-	r.tg.Say(standin.From{Text: "/team"})
-	if got := r.sent(4)[3]; !strings.Contains(got, "2. Beta (you are talking to this one)") {
-		t.Fatalf("sent: %q", got)
-	}
+	has(t, r.say("/team"), "2. Beta (pinned)")
 	if st := r.b.Status(); st.Team != "Beta" || st.Teams != 2 {
 		t.Fatalf("status: %+v", st)
 	}
-	r.tg.Say(standin.From{Text: "hi"})
-	waitFor(t, "the message", func() bool { return len(r.hub.got()) == 1 })
-	r.hub.answer("beta", 0, chat.Reply{Text: "Hello."})
-	if got := r.sent(5)[4]; got != "Beta:\nHello." {
+	if got := r.say("hi"); got != "Sent to Beta." {
 		t.Fatalf("sent: %q", got)
 	}
-	// The chosen team goes.
+	r.hub.answer("beta", 0, chat.Reply{Text: "Hello."})
+	if got := r.sent(6)[5]; got != "Beta:\nHello." {
+		t.Fatalf("sent: %q", got)
+	}
+	// The pinned team goes.
 	r.hub.mu.Lock()
 	r.hub.teams = []chat.Team{{ID: "alpha", Name: "Alpha"}, {ID: "c", Name: "Gamma"}}
 	r.hub.mu.Unlock()
-	r.tg.Say(standin.From{Text: "still there?"})
-	if got := r.sent(6)[5]; !strings.Contains(got, "is gone") || !strings.Contains(got, "2. Gamma") {
-		t.Fatalf("sent: %q", got)
+	has(t, r.say("still there?"), "pinned was removed", "Which team?")
+	if q := r.tg.Sent()[len(r.tg.Sent())-1]; !slices.Equal(q.Labels, []string{"Alpha", "Gamma"}) {
+		t.Fatalf("buttons: %q", q.Labels)
 	}
 	if n := len(r.hub.got()); n != 1 {
 		t.Fatalf("a Lead was told: %q", r.hub.got())

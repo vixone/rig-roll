@@ -20,6 +20,8 @@ type taskStub struct {
 	taskErr  error
 	stands   map[string]chat.Standing
 	news     []chat.News
+	figures  map[string]chat.Stats // by team (stats_test.go)
+	asked    []string              // "team period"
 }
 
 func (s *hubStub) AddTask(team, text, ref string) (string, error) {
@@ -91,7 +93,7 @@ func has(t *testing.T, text string, parts ...string) {
 func TestTaskFromThePhoneGoesToTheChosenTeam(t *testing.T) {
 	r := newRig(t, "Alpha", "Beta")
 	r.pair()
-	has(t, r.say("/task Fix it"), "choose a team", "/team 2")
+	has(t, r.say("/task Fix it"), "Which team?")
 	r.say("/team 2")
 	has(t, r.say("/task Fix the typo\nOn the start page."), "T-1", "Beta")
 	has(t, r.say("/task@standin_bot More"), "T-2")
@@ -151,7 +153,7 @@ func TestTheBotListsItsCommands(t *testing.T) {
 	r.pair()
 	// The first call failed: the next round of the reader tries again.
 	waitFor(t, "the menu", func() bool {
-		return slices.Equal(r.tg.Commands(), []string{"status", "task", "team", "help"})
+		return slices.Equal(r.tg.Commands(), []string{"status", "stats", "task", "team", "unpin", "help"})
 	})
 	for _, text := range []string{"/nope", "/Nope@standin_bot now", "/help", "/start"} {
 		has(t, r.say(text), "/status", "/task", "/team shows", "/help")

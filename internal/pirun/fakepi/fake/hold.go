@@ -2,6 +2,7 @@ package fake
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -54,7 +55,7 @@ func hold(abort <-chan struct{}) (aborted bool) {
 
 // runTool plays one of a rule's tool calls. A call may carry "until" (a
 // gate it runs at, as a rule's), "mark" (a file that gets a line each time
-// it runs) and "once" (a name; a session that holds it skips the call, as a
+// it runs), "result" (as Pi sends it on tool_execution_end) and "once" (a name; a session that holds it skips the call, as a
 // model that reads the result there does not ask again).
 func runTool(callID string, t map[string]any, abort <-chan struct{}) (aborted bool) {
 	once, _ := t["once"].(string)
@@ -74,7 +75,7 @@ func runTool(callID string, t map[string]any, abort <-chan struct{}) (aborted bo
 			f.Close()
 		}
 	}
-	emit(map[string]any{"type": "tool_execution_end", "toolCallId": callID, "toolName": t["name"], "result": map[string]any{"content": []any{map[string]any{"type": "text", "text": "ok"}}}, "isError": false})
+	emit(map[string]any{"type": "tool_execution_end", "toolCallId": callID, "toolName": t["name"], "result": cmp.Or(t["result"], any(map[string]any{"content": []any{map[string]any{"type": "text", "text": "ok"}}})), "isError": false})
 	if once != "" {
 		mu.Lock()
 		sess.Done = append(sess.Done, once)

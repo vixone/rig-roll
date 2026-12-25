@@ -228,6 +228,7 @@ button.sb-grp:hover{color:var(--ink)}
 .by{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;font-size:12px;color:var(--mute)}.by b{font-weight:600}
 .tl .prose{font-size:14px;line-height:1.55;margin-top:3px}
 .tl .ev .prose{font-size:12.5px;color:var(--mute);margin:0}
+.tl .result .prose{font-size:14px;color:var(--ink);margin:3px 0 8px}
 .rc{border:1px solid var(--line2);border-radius:8px;background:var(--card)}
 .rc>*+*{border-top:1px solid var(--line)}
 .rc-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:9px 12px;font-size:13px;color:var(--soft)}
@@ -823,6 +824,7 @@ function slOf(it) {
   if (it.state === 'waiting' && (it.wait === 'lead' || onLead)) return ['Waiting on the Lead', 'var(--accent)', 'var(--accent-tint)'];
   if (it.state === 'done' && ENDED[it.ended]) return it.ended === 'merged' ? [ENDED[it.ended], 'var(--mute)', 'var(--lit)'] : [ENDED[it.ended], 'var(--you)', 'var(--you-tint)'];
   if (it.phase === 'backlog' || (it.lane === 'backlog' && it.state === 'open')) return ['Backlog', 'var(--mute)', 'var(--lit)'];
+  if (it.phase === 'handed') return /^Trouble/.test(it.place) ? [it.place, 'var(--you)', 'var(--you-tint)'] : [it.place, 'var(--accent)', 'var(--accent-tint)'];
   if (it.state !== 'done' && it.stuck) return ['Not in line', 'var(--you)', 'var(--you-tint)'];
   if (at && it.state === 'open') return busy();
   return SL[it.state] || SL.open;
@@ -2277,6 +2279,19 @@ async function changeLink(method, path, body) {
 // from the card where it starts to the card where it ends. The drop opens
 // a tag asking for the owner's prompt; the prompt is the link.
 function linkErrorText(e) { return e.status === 409 ? 'These two factories are already linked.' : e.message; }
+// awayBox says which linked team has a task or built it, how far it is there
+// or why nothing comes of it, with the ways to open theirs and take it back.
+function awayBox(it) {
+  const a = it.away, there = a.status !== 'back';
+  if (there && it.lane !== 'handed') return null;
+  const theirs = a.name + (a.task ? ' ' + a.task : '');
+  return h('div', { id: 'away', style: 'display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (a.trouble ? 'var(--you-edge)' : 'var(--line2)') + '; background: var(--card); font-size: 13px' },
+    h('p', { style: 'margin: 0; line-height: 1.5; overflow-wrap: anywhere; color: ' + (a.trouble ? 'var(--you)' : 'var(--soft)') }, there ? it.summary : 'Built by ' + theirs + '. It is reviewed and merged here.'),
+    a.trouble ? h('p', { style: 'margin: 0; color: var(--mute)' }, 'Ask the Lead to try again, take it back, or close it.') : null,
+    h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+      a.task ? h('button', { class: 'gbtn small', type: 'button', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + a.team, '', a.task) }, 'Open ' + theirs) : null,
+      there ? h('button', { class: 'gbtn small', type: 'button', id: 'take-back', title: 'It comes back to Waiting here, and ' + a.name + ' stops working on it', onclick: () => laneItem(it, 'waiting') }, 'Take it back') : null));
+}
 // originText says where a task that came in through a link came from.
 function originText(o) { return o && o.task ? 'From ' + (o.factoryName || o.factory) + ' ' + o.task : ''; }
 const LINK_COLOURS = ['#93B4F0', '#B69CFF', '#6CCFBF', '#E79BC6', '#C3CC7A'];
@@ -2430,7 +2445,7 @@ function openTag(from, to) {
   if (serverOf(from) && serverOf(to)) { dropWire(); toast('A link needs one team on this computer: two teams on servers cannot be linked here.'); return; }
   S.linkPop = null;
   S.wire = Object.assign(S.wire || { how: 'click' }, { from, over: to });
-  S.tag = { from, to, text: '', into: '', error: '', busy: false };
+  S.tag = { from, to, text: '', into: '', when: 'done', error: '', busy: false };
   focusAfterDraw('lk-prompt');
 }
 function cancelTag() { const from = S.tag && S.tag.from; dropWire(); if (from) { const c = connEl(from); if (c) c.focus(); } }
@@ -2441,7 +2456,7 @@ async function saveTag() {
   if (!prompt) { tg.error = 'Say what should happen between these two.'; render(); return; }
   tg.busy = true; tg.error = ''; render();
   try {
-    await api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true, into: tg.into });
+    await api('POST', '/api/links', { from: tg.from, to: tg.to, prompt, ask: true, into: tg.into, when: tg.when });
     dropWire();
     await loadHub();
     toast('Linked ' + factoryName(tg.from) + ' to ' + factoryName(tg.to) + '.', true);
@@ -2457,21 +2472,34 @@ function intoGroup(name, into, pick) {
       h('button', { type: 'button', title: 'It joins the line and starts by itself', onclick: () => pick('waiting'), 'aria-pressed': String(!back) }, 'Waiting'),
       h('button', { type: 'button', title: 'It is kept for later, until someone moves it to Waiting', onclick: () => pick('backlog'), 'aria-pressed': String(back) }, 'Backlog')));
 }
+// kindGroup picks what a new link passes on: every finished task, or only
+// what the Lead hands over and gets back.
+function kindGroup(when, pick) {
+  const hand = when === 'hand';
+  return h('div', { class: 'kind', style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--mute)' }, h('span', { 'aria-hidden': 'true' }, 'Passes on:'),
+    h('div', { role: 'group', 'aria-label': 'What the link passes on', class: 'an-seg' },
+      h('button', { type: 'button', title: 'Each finished task goes to the other team', onclick: () => pick('done'), 'aria-pressed': String(!hand) }, 'Finished tasks'),
+      h('button', { type: 'button', title: 'Only the tasks or goals the Lead hands over; their work comes back here', onclick: () => pick('hand'), 'aria-pressed': String(hand) }, 'What the Lead hands over')));
+}
 const popArea = 'width: 100%; box-sizing: border-box; min-height: 72px; resize: vertical; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--edge); background: var(--bg); font-size: 13px; line-height: 1.45';
 function viewTag() {
   const tg = S.tag, end = connMid(tg.to);
   if (!end) return null;
-  const at = popAt(end.x, end.y, 340, 300, pg(innerWidth), pg(innerHeight));
-  return h('div', { id: 'link-tag', role: 'dialog', 'aria-labelledby': 'lk-q', style: popBox + '; width: 340px; left: ' + at.left + 'px; top: ' + at.top + 'px' },
+  const at = popAt(end.x, end.y, 340, 470, pg(innerWidth), pg(innerHeight)); // 470: its height on a narrow screen
+  const local = !serverOf(tg.from) && !serverOf(tg.to), hand = local && tg.when === 'hand';
+  return h('div', { id: 'link-tag', role: 'dialog', 'aria-labelledby': 'lk-q', style: popBox + '; width: min(340px, calc(100vw / var(--scale) - 16px)); max-height: calc(100vh / var(--scale) - 16px); overflow: auto; left: ' + at.left + 'px; top: ' + at.top + 'px' },
     h('label', { id: 'lk-q', for: 'lk-prompt', style: 'font-size: 14px; font-weight: 600' }, 'What should happen between these two?'),
     h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mute)' },
       factoryName(tg.from), icon('M4 12h15M13 6l6 6-6 6', 13, { stroke: CONN_ON, sw: '2.2' }), factoryName(tg.to)),
     h('textarea', { id: 'lk-prompt', value: tg.text, maxlength: '1000', rows: '3', 'aria-describedby': 'lk-help',
-      placeholder: 'e.g. when ' + factoryName(tg.from) + ' finishes a report, turn it into tasks',
+      placeholder: hand ? 'e.g. build what you are given and test it well' : 'e.g. when ' + factoryName(tg.from) + ' finishes a report, turn it into tasks',
       oninput: (ev) => { tg.text = ev.target.value; if (tg.error) { tg.error = ''; render(); } },
       onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); saveTag(); } }, style: popArea }),
-    h('span', { id: 'lk-help', style: 'font-size: 12px; color: var(--mute)' }, 'Each finished task of ' + factoryName(tg.from) + ' goes to ' + factoryName(tg.to) + '\'s ' + (tg.into === 'backlog' ? 'Backlog' : 'Lead') + ' with these words. You are asked before each one.'),
-    intoGroup(factoryName(tg.to), tg.into, (v) => { tg.into = v; render(); }),
+    local ? kindGroup(tg.when, (v) => { tg.when = v; tg.error = ''; render(); }) : null,
+    h('span', { id: 'lk-help', style: 'font-size: 12px; color: var(--mute)' }, hand
+      ? factoryName(tg.from) + '\'s Lead hands over tasks when you say so. ' + factoryName(tg.to) + ' does them on its clone of the same repository, and ' + factoryName(tg.from) + ' reviews and merges. You are asked before each one.'
+      : 'Each finished task of ' + factoryName(tg.from) + ' goes to ' + factoryName(tg.to) + '\'s ' + (tg.into === 'backlog' ? 'Backlog' : 'Lead') + ' with these words. You are asked before each one.'),
+    hand ? null : intoGroup(factoryName(tg.to), tg.into, (v) => { tg.into = v; render(); }),
     tg.error ? h('p', { role: 'alert', style: 'margin: 0; font-size: 13px; color: var(--bad); white-space: pre-wrap' }, tg.error) : null,
     h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px' },
       h('button', { class: 'gbtn small', onclick: cancelTag }, 'Cancel'),
@@ -2509,7 +2537,8 @@ function viewLinkPop() {
           h('span', { style: 'font-size: 12px; color: var(--mute)' }, (l.ask ? 'Asks first' : 'Automatic') + (l.into === 'backlog' ? ', into the Backlog' : '') + '. The server\'s own link: change it there.')] : [
         h('label', { class: 'sr', for: 'lp-' + l.id }, 'What should happen between ' + factoryName(l.from) + ' and ' + factoryName(l.to)),
         h('textarea', { id: 'lp-' + l.id, value: text, maxlength: '1000', rows: '3', oninput: (ev) => { lp.drafts[l.id] = ev.target.value; render(); }, style: popArea }),
-        intoGroup(factoryName(l.to), l.into, (v) => changeLink('PATCH', url, { into: v })),
+        l.when === 'hand' ? h('span', { style: 'font-size: 12px; color: var(--mute)' }, 'Passes only what the Lead hands over.')
+          : intoGroup(factoryName(l.to), l.into, (v) => changeLink('PATCH', url, { into: v })),
         h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap' },
           h('div', { role: 'group', 'aria-label': 'Before work is passed on', class: 'an-seg' },
             h('button', { onclick: () => changeLink('PATCH', url, { ask: true }), 'aria-pressed': String(l.ask) }, 'Ask me first'),
@@ -2702,6 +2731,21 @@ async function phoneDo(method, path, body) {
   try { const p = await api(method, '/api/chat/' + path, body); S.phoneToken = ''; setPhone(p); } catch (e) { S.phoneErr = e.message; }
   S.phoneBusy = false; render();
 }
+// phoneAwake is the switch that keeps this computer awake for the phone, and
+// where it does not help: only what was tried or caffeinate's manual says.
+function phoneAwake(p, busy) {
+  const text = 'font-size: 13px; line-height: 1.5; overflow-wrap: anywhere';
+  if (p.canAwake === false) return h('p', { id: 'phone-no-awake', style: 'margin: 0; ' + text }, 'rig-roll does nothing about sleep on this computer. Keep it awake yourself.');
+  if (!p.set) return null;
+  const note = (t) => h('span', { style: 'color: var(--mute)' }, t);
+  return h('label', { style: 'display: flex; gap: 10px; align-items: flex-start; cursor: pointer' },
+    h('input', { type: 'checkbox', id: 'phone-awake', checked: !!p.awake, disabled: busy, onchange: (ev) => phoneDo('PUT', 'awake', { on: ev.target.checked }), style: 'flex: 0 0 auto; margin: 3px 0 0' }),
+    h('span', { style: 'display: flex; flex-direction: column; gap: 4px; min-width: 0; ' + text },
+      h('span', { style: 'font-weight: 500' }, 'Keep this computer awake for your phone'),
+      note('While this is on and a phone is paired, this Mac does not go to sleep by itself, also when no team is working. That uses more power.'),
+      note('Lid closed on mains power: tried on one Mac, Dec 24, 2026. It stopped going to sleep.'),
+      note('Lid closed on battery: not tried. caffeinate\'s manual says its -s option works only on mains power, and -i holds off only the sleep of an idle Mac. So do not count on an answer.')));
+}
 // tmeLink is the address of a bot's chat in Telegram, a link to follow, not a
 // load. With the code in it, pressing Start there sends "/start <code>".
 function tmeLink(bot, code) { return 'https://t.me/' + encodeURIComponent(bot) + (code ? '?start=' + encodeURIComponent(code) : ''); }
@@ -2752,9 +2796,10 @@ function viewPhone() {
     body = [
       para('Paired with ' + (p.phone || 'a phone') + ', through ' + bot + '.'),
       para(!p.teams ? 'There is no team yet. Make one first, then write to the bot.'
-        : p.team ? 'What you write to the bot goes to the Lead of ' + p.team + ', and its answer comes back.'
-          : 'No team is chosen. Send /team to the bot to choose one.'),
-      p.teams > 1 ? para('Send /team to the bot to see your teams and switch between them.', 'var(--mute)') : null,
+        : p.teams === 1 ? 'What you write to the bot goes to the Lead of ' + p.team + ', and its answer comes back.'
+          : p.team ? 'You chose ' + p.team + ' with /team: what you write to the bot goes to its Lead, unless you reply to another team\'s message or start with another team\'s name. Send /unpin to let it go.'
+            : 'A message goes to the team whose message you reply to, or whose name it starts with, as in "shop: fix the login". Otherwise it goes to the team you have just been talking with, and when there is none the bot asks which team.'),
+      p.teams > 1 && !p.team ? para('Send /team and a name to the bot to keep to one team.', 'var(--mute)') : null,
       para('Send /status to see how your teams stand, or /task and what to do to add a task.', 'var(--mute)'),
       h('div', null, btn('phone-unpair', 'Unpair this phone', () => phoneDo('DELETE', 'pair')))];
   }
@@ -2771,6 +2816,7 @@ function viewPhone() {
           h('span', { style: 'font-weight: 500' }, 'Send cards that wait on you'),
           h('span', { style: 'color: var(--mute)' }, 'Each comes with Yes and No; reply to it to answer in your own words.'))) : null,
       p.set ? phoneReports(p, busy) : null,
+      phoneAwake(p, busy),
       S.phoneErr ? h('p', { id: 'phone-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--bad); overflow-wrap: anywhere' }, S.phoneErr) : null,
       h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
         p.set ? btn('phone-remove', 'Remove the bot', () => phoneDo('DELETE', 'token'), 'bad') : null,
@@ -2885,7 +2931,7 @@ function canRenameTask(it) {
 // use. A running task has none; its line says what it does.
 function lineTag(it) {
   if (it.queue > 0) return it.queue === 1 ? 'Next in line' : 'In line ' + it.queue;
-  return it.place && it.phase && it.phase !== 'backlog' && it.phase !== 'running' && it.phase !== 'not-started' ? it.place : '';
+  return it.place && it.phase && !['backlog', 'running', 'not-started', 'handed'].includes(it.phase) ? it.place : '';
 }
 // ---------- the sidebar ----------
 // homePath shortens the owner's own folder to ~ for the eye; the title of
@@ -2969,6 +3015,7 @@ function rowEnd(it, group) {
   if (group === 'still') return words(it.stuck ? 'stuck' : 'stopped', it.stuck ? 'var(--you)' : '');
   if (group === 'done') return it.ended && it.ended !== 'merged' ? words((ENDED[it.ended] || it.ended).toLowerCase()) : null;
   const a = it.atWork;
+  if (it.phase === 'handed') return /^Trouble/.test(it.place) ? words('trouble', 'var(--you)') : words('handed');
   if (!a) return /^Wait/.test(it.place || '') ? words('waits') : null;
   if (a.kind === 'check' || a.kind === 'merge') return words(workTag(a).toLowerCase());
   const who = seatOf(a.name);
@@ -3740,7 +3787,7 @@ function centrePane(mem, lk) {
   if (!it) return pane(h('div', { id: openId ? null : 'new-task-page', style: 'flex: 1; min-height: 0; overflow: auto' },
     h('div', { class: 'col', style: 'padding-top: calc(14vh / var(--scale)); display: flex; flex-direction: column; gap: 10px' },
       h('h1', { style: 'margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em' }, openId ? 'Loading ' + openId + '…' : mem.lead ? 'New task' : mem.displayName + ' has nothing open'),
-      openId ? null : h('p', { style: 'margin: 0 0 8px; max-width: 64ch; color: var(--mute); line-height: 1.55' }, mem.lead ? 'A task is one thing you ask the team to do. The Lead takes it through the team, reports back here, and asks you when a decision is yours.' : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.'),
+      openId ? null : h('p', { style: 'margin: 0 0 8px; max-width: 64ch; color: var(--mute); line-height: 1.55' }, mem.lead ? ((S.fac || {}).report ? 'A task is one thing you ask the team to find out. The team searches the web, checks what it found and ends in a result, kept as a file in the project\'s results folder.' : 'A task is one thing you ask the team to do. The Lead takes it through the team, reports back here, and asks you when a decision is yours.') : 'Items appear here when the Lead hands ' + mem.displayName + ' a part of a task. You can still message ' + mem.displayName + ' directly in the chat.'),
       !openId && mem.lead ? replyBox() : null)));
   // The list's line, so both name the same one at work.
   const line = ((S.fac && S.fac.items) || []).find((x) => x.id === openId);
@@ -3757,7 +3804,7 @@ function centrePane(mem, lk) {
   const needs = (line && line.needs) || [], held = line && line.held;
   const editing = !!(S.edit && S.edit.id === it.id && (S.edit.titleOnly ? renamable : editable));
   const acts = taskActs(it), open = !!S.moreOpen && acts.menu.length > 0;
-  const state = sl[0] === 'Waiting on you' ? 'wait' : it.state === 'done' ? (it.ended && it.ended !== 'merged' ? 'ended' : 'done') : sl[0] === 'Backlog' ? 'back' : line && (line.phase === 'stopped' || line.stuck) ? 'stop' : line && line.queue > 0 ? 'next' : 'going';
+  const state = sl[0] === 'Waiting on you' ? 'wait' : it.state === 'done' ? (it.ended && it.ended !== 'merged' ? 'ended' : 'done') : sl[0] === 'Backlog' ? 'back' : line && (line.phase === 'stopped' || line.stuck || line.phase === 'handed' && /^Trouble/.test(line.place)) ? 'stop' : line && line.queue > 0 ? 'next' : 'going';
   const seats = Object.keys(r.members || {}).map((role) => seatOf(r.members[role]) || seatOf(role)).filter(Boolean);
   if (!seats.length && !isConv) { const own = seatOf(it.member); if (own) seats.push(own); }
   const fact = (name, ...kids) => h('div', null, h('dt', null, name), h('dd', null, kids));
@@ -3766,7 +3813,7 @@ function centrePane(mem, lk) {
     if (editing && !S.edit.titleOnly && i === 0 && (b.who !== 'rig-roll' || it.schedule)) return null; // the form shows it
     const c = blockColor(b.who), files = (b.files || []).map(fileRow), when = atTime(b.at);
     return b.who === 'rig-roll'
-      ? h('li', { class: 'ev' }, when ? h('span', { class: 'by' }, when) : null, b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files)
+      ? h('li', { class: b.result ? 'ev result' : 'ev' }, when ? h('span', { class: 'by' }, when) : null, b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files)
       : h('li', { style: '--node: ' + c }, h('div', { class: 'by' }, h('b', { style: 'color: ' + c }, nameOf(b.who)), blockTo(b) ? h('span', null, blockTo(b)) : null, when ? h('span', null, '· ' + when) : null),
         b.text ? h('div', { class: 'prose md' }, md(b.text)) : null, files);
   };
@@ -3789,6 +3836,7 @@ function centrePane(mem, lk) {
         it.origin && it.origin.factory.indexOf(':') >= 0 ? fact('From', h('span', null, originText(it.origin).replace(/^From /, '')))
           : it.origin ? fact('From', h('button', { class: 'lnk', type: 'button', title: 'Open the task this came from', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + it.origin.factory, '', it.origin.task) }, originText(it.origin).replace(/^From /, ''))) : null,
         it.schedule ? fact('From schedule', h('button', { class: 'lnk', type: 'button', title: 'Open the schedules', onclick: () => openSettings('schedules') }, it.schedule)) : null),
+      it.away ? awayBox(it) : null,
       (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
       it.kept && it.lane === 'backlog' && !editing ? h('p', { id: 'kept-why', style: 'margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere' }, 'Kept in the Backlog: ' + it.kept.why) : null,
       h('ol', { class: 'tl' },
@@ -4716,7 +4764,7 @@ function viewSettings() {
     prompt: [mem.displayName + ' prompt', 'The standing instructions this member starts every session with. The Rules are yours: no member can change them, and a retro adds one only with your Yes.'],
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
     spend: ['Spend', 'What ' + (f.name || 'the team') + ' spent today, and the limits that slow it down and pause it.'],
-    work: ['How work runs', 'The stages every task goes through, what holds for each task, where merged work is sent, and what the Lead does without asking you.'],
+    work: ['How work runs', f.report ? 'The stages every task goes through, what holds for each task, and what the Lead does without asking you.' : 'The stages every task goes through, what holds for each task, where merged work is sent, and what the Lead does without asking you.'],
     schedules: ['Schedules', 'Tasks that ' + (f.name || 'the team') + ' opens by itself. rig-roll must be running for this; a time it missed runs once when it is back.'],
     definition: ['Definition', 'What ' + (f.name || 'this factory') + ' is: its name, where it works, and the folder its team came from.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
@@ -5577,18 +5625,19 @@ function setWork(f) {
       stageForm(f)),
     setPart('For each task', '',
       h('div', { class: 'sgrp' },
-        setRow({ label: 'Check command', forId: 'cfg-check', help: 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.',
+        // A research team has no branch, check or merge for these to act on.
+        f.report ? null : [setRow({ label: 'Check command', forId: 'cfg-check', help: 'rig-roll runs this itself on each task\'s branch, before review and before the merge card, in its own checkout. Empty means no check.',
           ctl: cfgText({ id: 'cfg-check', key: 'cfgCheck', saved: f.check || '', placeholder: 'go test ./... && go vet ./...', mono: true, patch: (v) => ({ check: v }) }) }),
         setRow({ sw: true, label: 'Small route', help: 'The Lead may send small work straight to the builder and the check.',
-          ctl: setSwitch({ id: 'cfg-route', on: !!f.route, label: 'Small route', onSet: (on) => patchConfig({ route: on }) }) }),
-        setRow({ sw: true, label: 'Auto mode', help: 'The team goes on without asking, except when really blocked (spend limit, failed check, a member truly stuck).',
+          ctl: setSwitch({ id: 'cfg-route', on: !!f.route, label: 'Small route', onSet: (on) => patchConfig({ route: on }) }) })],
+        setRow({ sw: true, label: 'Auto mode', help: 'The team goes on without asking, except when really blocked (spend limit, ' + (f.report ? '' : 'failed check, ') + 'a member truly stuck).',
           ctl: setSwitch({ id: 'cfg-auto', on: !!f.auto, label: 'Auto mode', onSet: (on) => patchConfig({ auto: on }) }) }))),
-    sendPart(f),
-    setPart('Sessions and retros', '',
+    f.report ? null : sendPart(f),
+    setPart(f.report ? 'Sessions' : 'Sessions and retros', '',
       h('div', { class: 'sgrp' },
         setRow({ label: 'Fresh start at', forId: 'cfg-handover', help: 'When a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.',
           ctl: cfgStep({ id: 'cfg-handover', key: 'cfgHandover', saved: f.handoverTokens === undefined ? 175000 : f.handoverTokens, label: 'Fresh start at', unit: 'tokens', wide: true, min: 0, range: 'a whole number of tokens, 0 or more', patch: (n) => ({ handoverTokens: n }) }) }),
-        setRow({ label: 'Retro after', forId: 'cfg-retro', help: 'Counted in merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Analytics page asks for one at any time.',
+        f.report ? null : setRow({ label: 'Retro after', forId: 'cfg-retro', help: 'Counted in merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Analytics page asks for one at any time.',
           ctl: cfgStep({ id: 'cfg-retro', key: 'cfgRetro', saved: f.retroEvery === undefined ? 20 : f.retroEvery, label: 'Retro after', unit: 'tasks', min: 0, range: 'a whole number, 0 or more', patch: (n) => ({ retroEvery: n }) }) })),
       h('details', { id: 'work-help', style: 'padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 13px; color: var(--soft)' },
         h('summary', { style: 'cursor: pointer; font-weight: 600' }, 'How sessions work'),
@@ -5673,7 +5722,8 @@ function stageForm(f) {
 // Lead can do what you can, and these few ask you first on a card unless
 // you switch them on here.
 function leadFreeCard(f) {
-  const list = f.leadAsk || [];
+  // A research team has no merge card to say Yes on.
+  const list = (f.leadAsk || []).filter((a) => !(f.report && a.key === 'card.merge'));
   if (!list.length) return null;
   return setPart('The Lead may do without asking', 'The Lead can do what you can do on the team\'s page. These few ask you first, on a card, even in auto mode. Switch one on to let the Lead do it without asking; you still see each one in the team\'s activity.',
     h('div', { class: 'sgrp' }, list.map((a) => setRow({ sw: true, label: a.say, help: a.ask,
@@ -6139,7 +6189,7 @@ function retroRow() {
     h('div', { style: 'flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 3px' },
       h('h2', null, 'Retro'),
       h('span', { style: 'font-size: 13px; line-height: 1.5; color: var(--mute)' }, turn ? (turn.running ? 'The Lead is holding a retro now.' : 'A retro waits for the Lead, behind your messages and the tasks.') + ' Its proposals come to you as cards.'
-        : 'The Lead looks at these figures and proposes at most three changes, each on a card for you. ' + (every ? 'It comes after every ' + (every === 1 ? 'merged task' : every + ' merged tasks') + '; ' : 'By itself it is off; ') + 'change that in Settings, How work runs.')),
+        : 'The Lead looks at these figures and proposes at most three changes, each on a card for you.' + (f.report ? '' : ' ' + (every ? 'It comes after every ' + (every === 1 ? 'merged task' : every + ' merged tasks') + '; ' : 'By itself it is off; ') + 'change that in Settings, How work runs.'))),
     h('button', { class: 'gbtn small', id: 'retro-now', disabled: off, onclick: retroNow }, 'Retro now'));
 }
 async function retroNow() {

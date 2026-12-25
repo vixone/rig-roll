@@ -92,6 +92,10 @@ type Origin struct {
 	Project string `json:"project,omitempty"`
 	// Key names work from another computer, so that it is taken once.
 	Key string `json:"key,omitempty"`
+	// Handed says the task was handed to this team (away.go): it starts
+	// from Base and ends without a merge, its branch going back.
+	Handed bool   `json:"handed,omitempty"`
+	Base   string `json:"base,omitempty"`
 }
 
 // Handover is what a link card keeps so the work can be sent once the owner
@@ -107,6 +111,9 @@ type Handover struct {
 	// (hub/farlinks.go); Owner, that only the owner answers its card.
 	Key   string `json:"key,omitempty"`
 	Owner bool   `json:"owner,omitempty"`
+	// Hand is set on a card that asks before a task is handed over, and
+	// names that hand-over (away.go).
+	Hand string `json:"hand,omitempty"`
 }
 
 // State is state.json.
@@ -141,6 +148,9 @@ type State struct {
 	// given, OutsideReplies its answers not sent back yet (outside.go).
 	OutsideTaken   []string       `json:"outsideTaken,omitempty"`
 	OutsideReplies []OutsideReply `json:"outsideReplies,omitempty"`
+	// PhoneFiles are the files the Lead showed that wait to go to the
+	// owner's phone (phonefiles.go).
+	PhoneFiles []PhoneFile `json:"phoneFiles,omitempty"`
 	// Sessions are the session lines of roles and tasks, by their root id
 	// (roles.go).
 	Sessions map[string]*SessionState `json:"sessions,omitempty"`

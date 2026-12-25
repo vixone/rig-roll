@@ -17,7 +17,7 @@ var errNoTeam = errors.New("That team is not running.")
 func (h *Hub) ChatTeams() []chat.Team {
 	var out []chat.Team
 	for _, e := range h.Entries() {
-		out = append(out, chat.Team{ID: e.ID, Name: e.Name})
+		out = append(out, chat.Team{ID: e.ID, Name: e.Name, Made: e.Created})
 	}
 	return out
 }
@@ -51,6 +51,37 @@ func (h *Hub) OutsideSent(team, ref string) error {
 		return errNoTeam
 	}
 	return f.OutsideSent(ref)
+}
+
+// Files are those a team's Lead showed that wait for the phone.
+func (h *Hub) Files(team string) []chat.File {
+	f := h.Factory(team)
+	if f == nil {
+		return nil
+	}
+	var out []chat.File
+	for _, x := range f.PhoneFiles() {
+		out = append(out, chat.File(x))
+	}
+	return out
+}
+
+// FileSent forgets a file that was taken over for sending.
+func (h *Hub) FileSent(team, ref string) error {
+	f := h.Factory(team)
+	if f == nil {
+		return errNoTeam
+	}
+	return f.PhoneFileSent(ref)
+}
+
+// ReadFile reads a file of a team for the phone.
+func (h *Hub) ReadFile(team, path string, limit int) ([]byte, error) {
+	f := h.Factory(team)
+	if f == nil {
+		return nil, errNoTeam
+	}
+	return f.ReadPhoneFile(path, limit)
 }
 
 // OpenCards are the cards that wait on the owner, in every team.
