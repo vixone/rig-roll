@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -207,7 +208,7 @@ func (b *Bot) SetCommands(ctx context.Context, token string, commands []chat.Com
 	return b.call(ctx, 15*time.Second, token, "setMyCommands", map[string]any{"commands": list}, nil)
 }
 
-// words adds a message's buttons, in one row.
+// words adds a message's buttons: two in one row, more one under another.
 func words(in map[string]any, buttons []chat.Button) map[string]any {
 	if len(buttons) == 0 {
 		return in
@@ -216,6 +217,10 @@ func words(in map[string]any, buttons []chat.Button) map[string]any {
 	for i, x := range buttons {
 		row[i] = map[string]string{"text": x.Text, "callback_data": x.Data}
 	}
-	in["reply_markup"] = map[string]any{"inline_keyboard": [][]map[string]string{row}}
+	rows := [][]map[string]string{row}
+	if len(row) > 2 {
+		rows = slices.Collect(slices.Chunk(row, 1))
+	}
+	in["reply_markup"] = map[string]any{"inline_keyboard": rows}
 	return in
 }

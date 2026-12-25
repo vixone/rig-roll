@@ -313,13 +313,23 @@ To sign in to Telegram Web, once: on your phone open Telegram, *Settings*, *Devi
 
 Pairing counts for your Telegram account, so you can pair on your computer and it then works on your phone.
 
-What you write to the bot reaches the Lead of the team you chose, and only the Lead's answer comes back. Send `/team` to see your teams and `/team 2` to switch. Only your paired phone is answered. Until one is paired, the bot tells whoever writes to it in private how to pair it, or that a code did not work, at most once a minute each; a group gets nothing. Messages sent before pairing are not passed on, so send them again. Text only, for now.
+What you write to the bot reaches a team's Lead, and only the Lead's answer comes back. With one team it goes there. With several, it goes to the first of these that fits:
+
+1. the team whose message you reply to;
+2. the team whose name it starts with, before a colon or a comma, in any case: `shop: fix the login` gives the Lead of Shop "fix the login";
+3. the team you pinned with `/team 2` or `/team shop`, until you send `/unpin`;
+4. the team you are talking with: the one the last message went to or came from, if that was less than 30 minutes ago;
+5. otherwise the bot asks *Which team?* with a button for each, and your tap sends the message there. You do not type it again.
+
+The bot always says which team got a message, and every answer names its team. `/team` lists your teams.
+
+Only your paired phone is answered. Until one is paired, the bot tells whoever writes to it in private how to pair it, or that a code did not work, at most once a minute each; a group gets nothing. Messages sent before pairing are not passed on, so send them again. Text only, for now.
 
 The bot's menu lists its commands, which rig-roll answers itself, without a turn of any member:
 
-- `/status`: one line for each team, then the chosen one in full: what runs and in which stage, what waits in line, the cards that wait on you and today's spend.
-- `/task Fix the typo on the start page`: a new task for the chosen team, in line like one from the page. The answer gives its number.
-- `/team` and `/help`.
+- `/status`: one line for each team, then one in full (pinned, replied to or just talked with): what runs and in which stage, what waits in line, the cards that wait on you and today's spend.
+- `/task Fix the typo on the start page`: a new task, in line like one from the page. It finds its team as a message does (`/task shop: fix the login`). The answer gives its number.
+- `/team`, `/unpin` and `/help`.
 
 When a task you added with `/task` ends, its short report comes to your phone. In the Phone window you can have the reports of all tasks, or of none. A schedule (Settings > Schedules) has a switch *Send me the result*: the whole result of each task it opens comes to your phone, in several messages when it is long, and it tells you when a run failed or waits for you.
 

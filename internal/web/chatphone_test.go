@@ -89,10 +89,14 @@ func TestAPhoneTalksToTheChosenTeamsLead(t *testing.T) {
 	}
 
 	e.tg.Say(standin.From{Text: "how is the parser?"})
+	e.until("the confirmation", func() bool { return len(e.tg.Sent()) >= 3 })
+	if got := e.tg.Sent()[2].Text; got != "Sent to Beta." {
+		t.Fatalf("confirmation: %q", got)
+	}
 	var got string
 	e.until("the whole answer", func() bool {
 		got = ""
-		for _, s := range e.tg.Sent()[2:] {
+		for _, s := range e.tg.Sent()[3:] {
 			got += s.Text
 		}
 		return len(got) > len(long)
@@ -101,8 +105,8 @@ func TestAPhoneTalksToTheChosenTeamsLead(t *testing.T) {
 	if got != "Beta:\n"+long {
 		t.Fatalf("the phone got %d bytes, want the reply of %d: %.80q", len(got), len(long), got)
 	}
-	if n := len(e.tg.Sent()); n < 5 {
-		t.Fatalf("an answer of %d characters went in %d messages", len(long), n-2)
+	if n := len(e.tg.Sent()); n < 6 {
+		t.Fatalf("an answer of %d characters went in %d messages", len(long), n-3)
 	}
 
 	marked := func(id string) (n int) {
