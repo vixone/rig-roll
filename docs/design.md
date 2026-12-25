@@ -1485,9 +1485,33 @@ goes on with the owner's words in the Lead's next trouble turn. rig-roll
 looks again after every change and on start, so a goal in trouble always has
 a piece going on, a Lead turn or a card.
 
-Later steps add: holding the goal to its cap (6; now
-the cap is only saved) and the goal's own view on the page (7). No template
-asks for goals before step 8.
+**A goal at its limits.** A limit starts no new turn and cuts none off:
+turns under way finish and all work is kept. The owner's messages and
+members' messages to each other still go.
+
+- **Its spending cap.** Every turn of the goal counts: the pieces, retried
+  and dropped ones too, the review and report, and the Lead's turns about
+  it. At the cap none of these starts. A card of kind `cap` says what was
+  spent and which pieces are left, and proposes the cap plus the first cap.
+  Only the owner answers it, in auto mode too: Yes with a cap above what was
+  spent goes on, No stops the goal. When only the merge is left, no card is
+  raised. Today's spend limit works as before; the plan card warns when it
+  is lower than the cap typed there.
+- **The account's usage limit**, told by ChatGPT's own words, or for
+  Anthropic by a rate limit while the 5-hour or weekly window is full. The
+  goal rests until the reset (the time in the words, else the window's,
+  else 30 minutes) and the page says "Resting until HH:MM", with the day
+  when it is not today. The turn that was cut off counts as no try and no
+  Lead turn, and moves to no fallback model; it goes on in its session. A
+  goal starts resting when one of its turns meets the limit.
+- **Memory and the window.** A piece gets no new worker while the computer
+  has less than 0.5 GB free for each, or while the 5-hour or weekly window
+  its worker's model uses is at 90% or more. A figure that cannot be read
+  (memory on Windows, a model or account rig-roll knows nothing of) holds
+  nothing back. The goal's line and the top bar say why fewer are at work.
+
+Tasks that are no goals do not rest or wait. Later steps add the goal's own
+view on the page (7). No template asks for goals before step 8.
 
 ### 5.2 Items
 
@@ -1510,7 +1534,8 @@ A goal (5.1) is a task that also has `goal`: its pieces (`key`, `title`,
 `what`, `done`, `files`, `needs`, and `task` once the owner said Yes),
 `workers` and `cap`. Each piece's task has `partOf`, the goal's id, and the
 goal `needs` all of them. The plan card (`kind` `plan`) carries the two
-numbers as `plan`.
+numbers as `plan`. `goal.firstCap` keeps the plan card's cap, `goalSpent`
+all that was spent on the goal and `restUntil` the end of a rest.
 
 ```json
 {"id":"T-3","kind":"conversation","member":"lead","title":"Add tags to notes",
