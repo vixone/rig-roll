@@ -1255,6 +1255,7 @@ under an open task.
 | `GET /api/chat` | The phone (8.11): whether a token is saved, the bot's name, the paired phone, the one-time code or why it is spent, the chosen team, what is wrong. Never the token |
 | `PUT /api/chat/token`, `DELETE /api/chat/token` | `{token}`: check it with the service and keep it (it unpairs); or forget the bot |
 | `POST /api/chat/code`, `DELETE /api/chat/pair` | A new one-time code; unpair the phone |
+| `PUT /api/chat/cards` | `{on}`: whether cards that wait on the owner are sent to the phone |
 | `GET /api/models` | From `get_available_models`, cached for the life of the server; refreshed on request |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
 | `POST /api/f/{id}/skills/preview` | `{from, member, path, commit, hash}`: read a skill from an address or from the text of a SKILL.md (`from`). Answers `{skill, source}` with every file's text, or `{repo, choices}` when the repository has several; keeps nothing |
@@ -2250,7 +2251,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
 The owner talks to a team's Lead from his phone. There is one bot and one
 paired phone for the whole rig-roll. Telegram is the only service; it sits
 behind `chat.Service` (`internal/chat`: check a token, receive after a
-place, send plain text, the longest message), and the teams are behind
+place, send plain text with buttons, rewrite a sent message, end a press,
+the longest message), and the teams are behind
 `chat.Teams`. A second service is a second `Service`; `factory` and `hub`
 know neither.
 
@@ -2286,6 +2288,39 @@ know neither.
 - **Testing.** `RIGROLL_TELEGRAM_API` names a stand-in on this computer
   (`internal/chat/telegram/standin`), which the test hub runs. Nothing but a
   loopback address is taken.
+
+**Cards on the phone (T-211).** Every card that waits on the owner, in any
+team on this rig-roll, is sent to the paired phone, without the page open.
+A card auto mode answers or the Lead holds is not sent; it goes once the
+Lead passes it on, with his reason. A team's server sends its own teams'
+cards through its own bot.
+
+- **The message** names the team and the task and holds the kind, the
+  question and the facts; a merge card also says how its check went and how
+  its criteria stand, and is sent once a running check has ended. A long
+  card goes in several messages, with *Yes* and *No* under the last.
+  Telegram can read it.
+- **Answering.** *Yes*, *No* and a reply to any of the card's messages (the
+  owner's own words) are the page's answers (`AnswerWith`). A reply to a
+  card never goes to the Lead. *Yes* on a merge whose check failed rewrites
+  the message to *Merge anyway?* with *Merge anyway* and *Cancel*. A refused
+  answer (the check still runs, a retro proposal or the card about old
+  tasks takes only Yes or No) is sent back in the same words and the card
+  stays open.
+- **Settled.** A card answered anywhere, or closed because its task stopped
+  or moved, or its team was removed, has its message rewritten to say so,
+  without buttons. A late or second press or reply changes nothing and says
+  what became of the card. A team that cannot be opened keeps its cards.
+- **Restarts.** `chat.json` keeps each card's pieces and message numbers,
+  saved before the first is sent and after each, and a press before it is
+  given to its card. So no card is lost, none sent twice and no answer
+  carried out twice, with one exception: a crash or a lost answer between
+  Telegram taking a message and rig-roll saving that can send that message
+  once more. Telegram gives no way to ask whether it arrived.
+- **The switch** in the Phone window (`PUT /api/chat/cards`) is on by
+  default. Off, no new card is sent; a card already on the phone can still
+  be answered and is still rewritten. Turned on again, or with a phone newly
+  paired, the cards still open are sent once.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 

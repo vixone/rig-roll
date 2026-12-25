@@ -223,13 +223,15 @@ A team that is already on version `"0.2.0"` does not start if its folder gets ho
 
 ## Your phone
 
-You can talk to a team's Lead from your phone, through a Telegram bot of your own. rig-roll asks Telegram for your messages, so it works behind a home router and opens nothing.
+You can talk to a team's Lead and answer its cards from your phone, through a Telegram bot of your own. rig-roll asks Telegram for your messages, so it works behind a home router and opens nothing.
 
 1. In Telegram, open @BotFather, send `/newbot` and follow it. Copy the token it gives you.
 2. On the All factories page press *Phone*, paste the token and press *Save*.
 3. Open your bot in Telegram, press *Start*, then on the page press *Show a code* and send the bot that code.
 
 What you write to the bot reaches the Lead of the team you chose, and only the Lead's answer comes back. Send `/team` to see your teams and `/team 2` to switch. Only your paired phone is answered. Text only, for now.
+
+Cards that wait on you, from any team, come to your phone too, with *Yes* and *No* buttons; reply to a card to answer in your own words. In auto mode a card comes only once the Lead passes it on to you. An answer does what it does on the page, and a card settled elsewhere says so and loses its buttons. To stop them, clear *Send cards that wait on you* in the Phone window.
 
 The token stays in `chat.json` in rig-roll's home folder, readable by you only. Telegram can read what you and a bot write to each other. Give each rig-roll a bot of its own: two on one bot get in each other's way.
 

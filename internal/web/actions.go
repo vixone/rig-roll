@@ -710,6 +710,7 @@ func init() {
 		{Name: "page.chat_remove", Route: "DELETE /api/chat/token", Why: "The owner's bot and phone are his own, for every team."},
 		{Name: "page.chat_code", Route: "POST /api/chat/code", Why: "Pairing a phone gives it the owner's voice to every Lead; only the owner does it."},
 		{Name: "page.chat_unpair", Route: "DELETE /api/chat/pair", Why: "The owner's bot and phone are his own, for every team."},
+		{Name: "page.chat_cards", Route: "PUT /api/chat/cards", Why: "Whether cards reach the owner's phone is his own choice, for every team."},
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer, which the owner picks on the hub; it is not a change to this team."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},

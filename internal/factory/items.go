@@ -1288,35 +1288,7 @@ func (f *Factory) waiting() []Waiting {
 		// A task that is done can still have a card: a link, or a member's
 		// question about it.
 		if d := it.ownerPending(); d != nil {
-			kind := "Decision from " + Title(f.def.Foreman)
-			switch d.Kind {
-			case "merge":
-				kind = "Merge"
-				if d.Failed {
-					kind = "Merge failed"
-				}
-			case "ask":
-				kind = "Question from " + f.memberName(d.From)
-			case "talk":
-				kind = "Team talk paused"
-			case "spend":
-				kind = "Spend limit"
-			case "link":
-				kind = "Pass work on"
-			case "fold":
-				kind = "Team change"
-			case "damaged":
-				kind = "Damaged files"
-			case "branches":
-				kind = "Unmerged branches"
-			case "look":
-				kind = "Old tasks"
-			case "approve":
-				kind = "The Lead asks"
-			case "retro":
-				kind = "Retro proposal"
-			}
-			out = append(out, Waiting{it.ID, d.ID, kind, d.Question})
+			out = append(out, Waiting{it.ID, d.ID, f.cardKind(d), d.Question})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return idNum(out[i].Decision) < idNum(out[j].Decision) })
