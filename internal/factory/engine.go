@@ -86,6 +86,11 @@ type Run struct {
 	Fixes    int          `json:"fixes,omitempty"`
 	// PieceFails counts a piece's failed checks (goalbranch.go).
 	PieceFails int `json:"pieceFails,omitempty"`
+	// Ran and Spent are the seconds and dollars of work on a piece; TakeGoal
+	// takes its goal's branch in before the next stage (trouble.go).
+	Ran      float64 `json:"ran,omitempty"`
+	Spent    float64 `json:"spent,omitempty"`
+	TakeGoal bool    `json:"takeGoal,omitempty"`
 	// GaveUp is the base's commit whose clash the Builder could not fix: no
 	// stage start tries that one again (clash.go).
 	GaveUp string `json:"gaveUp,omitempty"`
@@ -411,7 +416,7 @@ func (f *Factory) drive(id string) {
 		if err != nil {
 			f.mu.Lock()
 			if it := f.items[id]; it != nil && it.Run != nil && !stoppedByHand(it) {
-				if err != errClosed {
+				if err != errClosed && !(!isSignIn(err) && f.pieceTrouble(it, "its run stopped: "+err.Error())) {
 					f.park(it, LaneStopped, "")
 					it.Failed = true
 					it.Summary = "Stopped: " + err.Error()
@@ -502,6 +507,9 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 		f.saveItem(it)
 		f.saveState()
 		g := it.Gen
+		if f.overLimits(it) {
+			return nil, "", false, nil
+		}
 		if m.Name != lead {
 			// The Lead's turn sets these when it runs (leadq.go).
 			m.mu.Lock()
@@ -526,8 +534,9 @@ func (f *Factory) tryStage(it *Item, stage *ofs.Stage, wi *Item, prompt string) 
 			// other tasks' turns.
 			reply, aborted, err = f.leadTurn(it.ID, "stage", prompt, nil, false)
 		} else {
-			end := f.stopOnFailedCheck(it.ID, m)
+			end, watched := f.stopOnFailedCheck(it.ID, m), f.watchPiece(it, m, g)
 			reply, aborted, err = m.askWith(prompt, nil, it.ID)
+			watched()
 			end()
 			m.mu.Lock()
 			m.activity = ""
@@ -728,6 +737,9 @@ func (f *Factory) step(id string) (bool, error) {
 		if !reviews {
 			r.ReviewCommit, r.BriefPending = "", false
 		}
+		if r.TakeGoal {
+			f.takeGoal(it) // a piece that starts again (trouble.go)
+		}
 		if !reviews && !r.Fresh && !r.Asking && f.syncBase(it, "stage") {
 			// The branch was far behind and clashes with what was merged
 			// meanwhile: the Builder fixes that first (clash.go).
@@ -919,6 +931,15 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(it)
 			return false, nil
 		}
+		if why := failedTry(reply, err); why != "" && !void && !isSignIn(err) {
+			r.Fresh = false
+			r.noAsk()
+			if f.pieceTrouble(it, fmt.Sprintf("its worker could not answer %s: %s", times(stageTries()), why)) {
+				wi.Summary = "Stopped."
+				f.saveItem(wi)
+				return false, nil
+			}
+		}
 		if why := failedTry(reply, err); why != "" && !void {
 			// Every try failed: the stage did not happen. The task waits
 			// for the owner; it does not move on and is not done.
@@ -955,7 +976,9 @@ func (f *Factory) step(id string) (bool, error) {
 		toldAnswers(it)
 		r.noAsk()
 		r.Skipped = dropName(r.Skipped, stage.Name)
-		if m.Kind == "implement" && r.Conflict == nil && f.shotCheck(it) {
+		wrong, splits := splitWrong(reply)
+		splits = splits && f.goalOf(it) != nil
+		if m.Kind == "implement" && r.Conflict == nil && !splits && f.shotCheck(it) {
 			// A page change with no screenshot taken in the stage: the
 			// same stage goes back to the Builder once (shots.go).
 			if counted || asking {
@@ -993,6 +1016,10 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		wi.Blocks = append(wi.Blocks, Block{Who: who, To: to, Text: reply, At: now()})
 		it.Blocks = append(it.Blocks, Block{Who: who, To: to, Text: reply, At: now()})
+		if splits && f.pieceTrouble(it, "its worker says the split is wrong: "+wrong) {
+			f.saveItem(wi)
+			return false, nil
+		}
 		f.advance(it, "gates", r.Stage)
 		f.saveItem(wi)
 		f.saveItem(it)

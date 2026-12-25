@@ -239,6 +239,7 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	if v := strings.TrimSpace(s.Outputs); v != "" {
 		fmt.Fprintf(&b, "## What your hand-over must contain\n\n%s\n\n", v)
 	}
+	b.WriteString(f.splitWrongLine(it))
 	b.WriteString("The stage is done when everything under \"What this stage does\" is done and checked. Then end your turn with the hand-over as your last message")
 	if !f.def.Report { // the checker's hand-over is the whole result
 		b.WriteString(", under about 400 words: name files and commits instead of pasting them")

@@ -86,35 +86,7 @@ func (f *Factory) stopTask(id, who, reason string) error {
 		kept = "Its unfinished pieces stop too; their work stays on their branches. Reopen it to go on with them."
 	}
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept, At: now()})
-	// The member working a stage for this task now ends its turn. The Lead
-	// is shared by every task, so its turn is not cut: the run stops once
-	// its answer is in.
-	var m *Member
-	if f.isActive(id) {
-		if m = f.holder(id); m != nil {
-			// The copy no longer holds the task; it is not given out
-			// again until its turn has ended.
-			f.ending[m.Copy] = id
-		}
-		f.releaseTask(id)
-		if wi := f.items[r.WorkItem]; r.Step == "work" && wi != nil && wi.State != "done" {
-			wi.Summary = "Stopped."
-			f.saveItem(wi)
-		}
-	} else {
-		if m = f.holder(id); m != nil {
-			f.ending[m.Copy] = id
-		}
-		f.releaseTask(id)
-		// No one works there: the task's own folder goes, as on a close.
-		// Uncommitted changes are saved on the branch, and Reopen makes
-		// the folder again from it.
-		f.dropWork(it)
-	}
-	// Its turns waiting for the Lead go; one the Lead is on now finishes.
-	f.dropLeadTurns(id, false)
-	// A task waiting in line for a member stops waiting.
-	f.free.Broadcast()
+	m := f.cutTurn(it)
 	f.saveItem(it)
 	f.saveState()
 	lead := f.def.Foreman

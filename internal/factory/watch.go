@@ -108,6 +108,7 @@ func (f *Factory) watchOnce() {
 	woke := false
 	for _, id := range ids {
 		it := f.items[id]
+		f.tend(it) // a goal's trouble never stands still (trouble.go)
 		if it.Lane == LaneBlocked && f.lookAtNeeds(it) {
 			// rig-roll's own rule, run now (needs.go).
 			woke = true

@@ -152,6 +152,9 @@ func (f *Factory) pieceClash(it *Item, onto string, files []string) bool {
 		f.saveItem(it)
 		return true
 	}
+	if f.pieceTrouble(it, "it still clashes with "+onto+" and rig-roll cannot send it back again") {
+		return false
+	}
 	f.park(it, LaneStopped, "")
 	it.Summary = "Stopped: it still clashes with " + onto + " and rig-roll cannot send it back again."
 	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: it.Summary, At: now()})
@@ -160,7 +163,7 @@ func (f *Factory) pieceClash(it *Item, onto string, files []string) bool {
 }
 
 // pieceFailed sends a piece whose check failed back to its worker once; the
-// second time it stops, and its goal tells the Lead. Call with f.mu held.
+// second time it stops and goes to the Lead (trouble.go). Call with f.mu held.
 func (f *Factory) pieceFailed(it *Item, check *CheckResult) bool {
 	r := it.Run
 	impl := f.implementStage()
@@ -171,6 +174,9 @@ func (f *Factory) pieceFailed(it *Item, check *CheckResult) bool {
 	again := r.PieceFails < 2
 	if !again {
 		r.PieceFails = 0 // Continue gives it one more round
+		if f.pieceTrouble(it, fmt.Sprintf("rig-roll's check failed twice.\n$ %s\n%s\n%s", check.Command, check.Error, strings.TrimSpace(check.Output))) {
+			return false
+		}
 		f.park(it, LaneStopped, "")
 		it.Summary = "Stopped: rig-roll's check failed twice. Press Continue to have it tried again."
 	}

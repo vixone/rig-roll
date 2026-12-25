@@ -313,7 +313,7 @@ func (f *Factory) tellLost(it *Item) bool {
 	told := false
 	for _, id := range it.Needs {
 		w := f.needLost(id)
-		if w == "" || inList(it.NeedTold, id) {
+		if w == "" || inList(it.NeedTold, id) || f.quietPiece(id) {
 			continue
 		}
 		it.NeedTold = append(it.NeedTold, id)
