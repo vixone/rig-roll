@@ -202,7 +202,7 @@ func (f *Factory) conflictStep(it *Item) (bool, error) {
 			if c.When == "stage" {
 				this, then = "stage", "Work with that merge in it."
 			}
-			f.resumeStage(it, fmt.Sprintf("Before this %s, %s changed the same files as this task; the Builder merged it into the branch and resolved the conflict in %s. %s", this, target, strings.Join(files, ", "), then))
+			f.resumeStage(it, fmt.Sprintf("Before this %s, %s changed the same files as this task; %s merged it into the branch and resolved the conflict in %s. %s", this, target, f.merger(), strings.Join(files, ", "), then))
 			break
 		}
 		then := next + " before a new merge card"

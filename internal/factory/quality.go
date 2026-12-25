@@ -96,6 +96,10 @@ func (f *Factory) handoverFiles(id string) []string {
 func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 	var b strings.Builder
 	b.WriteString(f.briefLine(it))
+	if line := f.partLine(it); line != "" {
+		b.WriteString(line + "\n\n")
+	}
+	b.WriteString(f.partsAsk(it, s))
 	files := f.handoverFiles(it.ID)
 	if len(files) > 0 {
 		b.WriteString("## Every hand-over so far, as files\n\n")
@@ -107,7 +111,7 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 		} else {
 			b.WriteString("\nRead the first one, the plan, in full before you start, and any other you need. The one above is the last of them.")
 		}
-		if f.opt.TeamTools && it.Run.From != "" && it.Run.From != who {
+		if f.opt.TeamTools && it.Run.From != "" && it.Run.From != who && !f.alone() {
 			fmt.Fprintf(&b, " If something in it is unclear, ask %s (worker %s) with message_member instead of guessing.", f.memberName(it.Run.From), it.Run.From)
 		}
 		b.WriteString("\n\n")

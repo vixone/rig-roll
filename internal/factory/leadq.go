@@ -99,25 +99,25 @@ var errLeadDropped = errors.New("the Lead's turn was dropped because the task st
 // again and takes it over, keeping its id and its place.
 func driven(kind string) bool {
 	switch kind {
-	case "size", "split", "brief", "gate", "route", "report", "stage":
+	case "size", "split", "brief", "gate", "parts", "route", "report", "stage":
 		return true
 	}
 	return false
 }
 
 // turnStep is the step of a run at which each kind of driven turn is asked.
-var turnStep = map[string]string{"size": "size", "split": "size", "brief": "size", "gate": "gates", "route": "route", "report": "report", "stage": "work"}
+var turnStep = map[string]string{"size": "size", "split": "size", "brief": "size", "gate": "gates", "parts": "gates", "route": "route", "report": "report", "stage": "work"}
 
 // kindWords names a kind of turn for the page.
 var kindWords = map[string]string{
-	"size": "size check", "split": "split of a goal", "brief": "brief", "gate": "gate question", "route": "route choice", "report": "report",
+	"size": "size check", "split": "split of a goal", "brief": "brief", "gate": "gate question", "parts": "split of a plan", "route": "route choice", "report": "report",
 	"stage": "stage", "card": "question card", "member": "message from a member", "note": "note from rig-roll",
 	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks", "trouble": "a piece in trouble",
 }
 
 // kindShort is the shorter word for the line "3 waiting on Lead: ...".
 var kindShort = map[string]string{
-	"size": "size", "split": "split", "brief": "brief", "gate": "gate", "route": "route", "report": "report", "stage": "stage",
+	"size": "size", "split": "split", "brief": "brief", "gate": "gate", "parts": "plan split", "route": "route", "report": "report", "stage": "stage",
 	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look", "trouble": "trouble",
 }
 
@@ -513,6 +513,8 @@ func activityOf(t *LeadTurn) string {
 		return "Writing the acceptance criteria" + on
 	case "gate":
 		return "Writing a question for you" + on
+	case "parts":
+		return "Deciding whether to split the plan" + on
 	case "route":
 		return "Choosing the next stage" + on
 	case "report":

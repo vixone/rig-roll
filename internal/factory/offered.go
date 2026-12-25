@@ -81,7 +81,7 @@ func (f *Factory) extrasOn(role string) []string {
 	off := packagesOff(f.toolsOff(role))
 	var out []string
 	for _, e := range extOf(f.def.Workers[role]).Extras {
-		if !contains(off, e) {
+		if !contains(off, e) && !(e == "writing" && f.alone()) { // the skill is about briefing others
 			out = append(out, e)
 		}
 	}
