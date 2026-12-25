@@ -72,6 +72,22 @@ console.log(text(panel({ warnAt: 80, providers: [{ kind: 'none', limits: [] }] }
 	}
 }
 
+// A server's team runs on the server's sign-ins, whose limits this page does
+// not have: its panel says whose these are, and nothing about its dollars.
+func TestThePlanPanelOfAServersTeamSaysWhoseLimits(t *testing.T) {
+	got := node(t, planJS(t)+`
+S.view = 'factory'; S.fac = { far: 'srv' };
+console.log(text(panel(plan)));
+console.log(text(panel({ warnAt: 80, providers: [{ kind: 'key', limits: [] }] })));
+S.view = 'home'; console.log(text(panel(plan)));`)
+	lines := strings.Split(got, "\n")
+	const note = "These are the limits of this computer's sign-ins, not the server's."
+	if len(lines) != 3 || !strings.HasSuffix(lines[0], note) || !strings.HasSuffix(lines[1], "pay by use."+note) ||
+		strings.Contains(lines[0], "list prices") || strings.Contains(lines[2], note) || !strings.HasSuffix(lines[2], "list prices, not a bill.") {
+		t.Errorf("got %s", got)
+	}
+}
+
 // From 80% the top bar says it without pointing, unless the limit has
 // started over.
 func TestThePlanWarnsInTheTopBar(t *testing.T) {

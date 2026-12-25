@@ -283,7 +283,7 @@ function onEvent(type) {
     }
   };
 }
-['click', 'input', 'keydown', 'paste', 'dragover', 'drop', 'change', 'toggle', 'pointerdown', 'pointerover', 'focusin'].forEach((t) => document.addEventListener(t, onEvent(t), t === 'toggle'));
+['click', 'input', 'keydown', 'paste', 'dragover', 'drop', 'change', 'toggle', 'pointerdown', 'pointerover', 'focusin', 'submit'].forEach((t) => document.addEventListener(t, onEvent(t), t === 'toggle'));
 
 function morph(old, nu) {
   if (old.nodeType !== nu.nodeType || old.nodeName !== nu.nodeName) { old.parentNode.replaceChild(nu, old); applyValue(nu); return; }
@@ -320,7 +320,7 @@ function linkAt(s, i) {
 }
 function linkOf(text) {
   const href = /^https?:\/\//i.test(text) ? text : 'http:/' + '/' + text; // split, so the page holds no address of its own
-  return h('a', { class: 'lk', href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  return farLocal(href) ? text : h('a', { class: 'lk', href, target: '_blank', rel: 'noopener noreferrer' }, text);
 }
 // linkify turns a string into text pieces and links: the one rule for
 // bare addresses, used by mdInline and by every plain-text chat line.
@@ -352,6 +352,7 @@ function mdInline(s) {
       flush(); out.push(h('code', null, k && k[0] === t ? linkOf(t) : t)); i += m[0].length; continue;
     }
     if (c === '[' && (m = /^\[([^\]\n]+)\]\(\s*([^\s)]+)\s*\)/.exec(s.slice(i)))) {
+      if (farLocal(m[2])) { flush(); out.push(mdInline(m[1]), ' (' + m[2] + ')'); i += m[0].length; continue; }
       if (/^https?:\/\//i.test(m[2])) {
         flush(); out.push(h('a', { href: m[2], target: '_blank', rel: 'noopener noreferrer' }, mdInline(m[1]))); i += m[0].length; continue;
       }
@@ -528,6 +529,7 @@ const S = {
   nf: { name: '', from: 'folder', folder: '', git: '', branch: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
+  lastFid: '', boxes: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', findNext: '', later: false, older: null, listNo: 0
 };
@@ -601,12 +603,129 @@ const STATUS = { waiting: ['Waiting on you', '#FBBF24', 'rgba(251,191,36,.12)'],
 async function api(method, path, body) {
   const opt = { method, headers: {} };
   if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-  const r = await fetch(path, opt);
+  const r = await fetch(farPath(path), opt);
   let data = null;
   try { data = await r.json(); } catch (e) { data = null; }
   if (!r.ok) { const err = new Error((data && data.error) || ('The server answered ' + r.status + '.')); err.status = r.status; err.data = data; throw err; }
+  if (path === '/api/hub' && data) mergeServers(data);
   return data;
 }
+// ---------- a server's teams (design 6.1) ----------
+// A team on a connected server is "server~id" in this page; an id holds no
+// "~" of its own. farPath turns a call's path into the one rig-roll passes on to
+// the server: the team's own calls and, while it is open, the models and
+// packages of the computer it runs on.
+function farPath(path) {
+  const m = /^\/api\/f\/([^/?~]+)~([^/?]+)(.*)$/.exec(path);
+  if (m) return '/api/s/' + m[1] + '/f/' + m[2] + m[3];
+  if (!/^\/api\/(models\b|offered\/)/.test(path) || S.view !== 'factory' || S.modal === 'new') return path;
+  const i = S.fid.indexOf('~');
+  return i < 0 ? path : '/api/s/' + S.fid.slice(0, i) + path.slice(4);
+}
+function serverOf(fid) { const i = (fid || '').indexOf('~'); return i < 0 ? '' : fid.slice(0, i); }
+// mergeServers puts each server's teams, waiting cards and links with this
+// computer's, their ids prefixed.
+function mergeServers(hub) {
+  const teams = hub.factories || (hub.factories = []), waiting = hub.waiting || (hub.waiting = []), links = hub.links || (hub.links = []);
+  (hub.servers || []).forEach((s) => {
+    const id = (x) => s.id + '~' + x;
+    (s.factories || []).forEach((f) => teams.push(Object.assign({}, f, { id: id(f.id), server: s })));
+    (s.waiting || []).forEach((w) => waiting.push(Object.assign({}, w, { factory: id(w.factory), factoryName: w.factoryName + ' (' + s.name + ')' })));
+    (s.links || []).forEach((l) => links.push(Object.assign({}, l, { id: id(l.id), from: id(l.from), to: id(l.to) })));
+  });
+}
+// teamSwitched drops what belongs to the team left behind, and on a change
+// of computer the models and what is typed or attached: a file uploaded to
+// one computer is not there on another.
+function teamSwitched() {
+  if (S.view !== 'factory' || S.fid === S.lastFid) return;
+  const was = serverOf(S.lastFid), now = serverOf(S.fid);
+  S.lastFid = S.fid; S.diffs = {}; S.scale = null;
+  if (was === now) return;
+  S.models = null; S.scaleDraft = {};
+  S.boxes[was] = [S.drafts, S.atts];
+  [S.drafts, S.atts] = S.boxes[now] || [{}, {}];
+}
+function sinceWords(t) {
+  const d = new Date(t || '');
+  if (isNaN(d)) return '';
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return ' since ' + (d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + time);
+}
+function serverState(s) {
+  if (s.state === 'ok') return 'Connected';
+  if (s.state === 'connecting') return 'Connecting…';
+  return (s.state === 'key' ? 'Key not accepted' : 'Cannot be reached') + sinceWords(s.since);
+}
+// serverSection is one server's part of the hub page: its state, Disconnect
+// and its teams' cards.
+function serverSection(s, shown, groups) {
+  const ask = S.dropping === s.id;
+  const cards = shown.map((f, i) => f.server && f.server.id === s.id ? factoryCard(f, i, groups) : null).filter(Boolean);
+  const btn = (id, label, fn, danger) => h('button', { class: danger ? 'no' : 'hv', id, onclick: fn, style: 'flex: none; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; border: 1px solid ' + (danger ? '#F87171' : '#334056') + '; background: ' + (danger ? 'transparent' : '#161D2B') + (danger ? '; color: #FCA5A5' : '') }, label);
+  const line = (words, colour) => h('p', { style: 'margin: 0; font-size: 13px; overflow-wrap: anywhere; color: ' + colour }, words);
+  return h('section', { class: 'server', 'data-server': s.id, 'aria-label': 'Remote server ' + s.name, style: 'display: flex; flex-direction: column; gap: 10px; margin-top: 22px; padding-top: 16px; border-top: 1px solid #232C3D' },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
+      h('h2', { style: 'margin: 0; min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere' }, 'Remote server · ' + s.name),
+      h('span', { class: 'mono', style: 'min-width: 0; font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, s.address),
+      h('span', { class: 'server-state', style: 'font-size: 13px; color: ' + (s.state === 'ok' ? '#4ADE80' : s.state === 'connecting' ? '#9AA6BA' : '#FBBF24') }, serverState(s)),
+      h('div', { style: 'flex: 1' }),
+      ask ? h('div', { style: 'display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-left: auto' },
+        h('span', { style: 'font-size: 13px; color: #C3CCDA' }, 'Nothing on the server changes.'),
+        h('span', { style: 'display: inline-flex; gap: 8px' }, btn('sv-yes-' + s.id, 'Yes, disconnect', () => disconnect(s), true),
+          btn('sv-keep-' + s.id, 'Cancel', () => { S.dropping = ''; focusAfterDraw('sv-drop-' + s.id); })))
+        : btn('sv-drop-' + s.id, 'Disconnect', () => { S.dropping = s.id; focusAfterDraw('sv-keep-' + s.id); })),
+    s.error && s.state !== 'ok' ? line(s.error, '#C3CCDA') : null,
+    s.note ? line(s.note, '#FCD34D') : null,
+    cards.length ? h('div', { style: CARD_GRID }, cards)
+      : s.state === 'ok' && !(s.factories || []).length ? line('No factory on this server yet.', '#9AA6BA') : null);
+}
+const CARD_GRID = 'display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px';
+async function disconnect(s) {
+  try { await api('DELETE', '/api/servers/' + encodeURIComponent(s.id)); S.dropping = ''; await loadHub(); toast(s.name + ' is disconnected. Nothing on it changed.', true); } catch (e) { toast(e.message); }
+}
+// serverLine, over a server team's page, says what is wrong with its server.
+function serverLine(id) {
+  const s = ((S.hub && S.hub.servers) || []).find((x) => x.id === id);
+  const words = !s ? '' : s.state !== 'ok' ? s.name + ': ' + serverState(s) + '. ' + (s.error ? s.error + ' ' : '') + 'What shows here was read before.' : s.note || '';
+  return words ? h('div', { id: 'server-line', role: 'status', style: 'padding: 7px 16px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.1); border-bottom: 1px solid #232C3D; overflow-wrap: anywhere' }, words) : null;
+}
+function openConnect() { S.sv = { name: '', url: '', key: '', error: '', busy: false }; S.modal = 'server'; focusAfterDraw('sv-name'); }
+function closeConnect() { S.sv = null; S.modal = null; render(); }
+async function connectServer() {
+  const sv = S.sv;
+  if (!sv || sv.busy) return;
+  sv.busy = true; sv.error = ''; render();
+  try {
+    await api('POST', '/api/servers', { name: sv.name, url: sv.url, key: sv.key });
+  } catch (e) { sv.busy = false; sv.error = e.message; render(); return; }
+  if (S.sv === sv) closeConnect();
+  await loadHub();
+  toast(sv.name.trim() + ' is connected.', true);
+}
+function viewConnect() {
+  const sv = S.sv;
+  const field = (id, key, label, type, hint) => h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+    h('label', { for: id, style: 'font-weight: 500' }, label),
+    h('input', { id, type, value: sv[key], placeholder: hint, autocomplete: 'off', spellcheck: 'false', oninput: (ev) => { sv[key] = ev.target.value; }, style: SET_FIELD + '; width: 100%' }));
+  const para = (...k) => h('p', { style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, k);
+  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: auto' },
+    h('form', { id: 'sv-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sv-title', onsubmit: (ev) => { ev.preventDefault(); connectServer(); }, style: 'width: 100%; max-width: 520px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
+      h('h2', { id: 'sv-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'Connect a server'),
+      para('Its factories show on this page beside your own, and you work with them from here.'),
+      field('sv-name', 'name', 'Name', 'text', 'Lab'),
+      field('sv-url', 'url', 'Address', 'text', 'http:/' + '/127.0.0.1:4700'),
+      para('Over SSH: start rig-roll on the server, then open a tunnel from this computer with ', h('code', { class: 'mono', style: 'display: inline-block; max-width: 100%; font-size: 12px' }, 'ssh -L 4700:127.0.0.1:4600 you@server'), ' and give the address above. A server with its own https address: give that one.'),
+      field('sv-key', 'key', 'Key', 'password', 'only if the server asks for one'),
+      para('The key stays on this computer, in rig-roll\'s home folder.'),
+      sv.error ? h('p', { id: 'sv-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #FCA5A5; overflow-wrap: anywhere' }, sv.error) : null,
+      h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+        h('button', { class: 'hv', type: 'button', id: 'sv-cancel', onclick: closeConnect, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
+        h('button', { class: 'pri', type: 'submit', id: 'sv-go', disabled: sv.busy, style: 'height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, sv.busy ? 'Connecting…' : 'Connect'))));
+}
+// A server's own 127.0.0.1 is not this computer's: its team's pages get no
+// link for such an address.
+function farLocal(href) { return S.view === 'factory' && S.fid.indexOf('~') >= 0 && /^https?:\/\/(127\.[\d.]+|localhost|0\.0\.0\.0|\[::1\])(?![\w.-])/i.test(href); }
 function toast(msg, ok) { S.toast = msg; S.toastOk = !!ok; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 7000); }
 function soon(key, fn, ms) { clearTimeout(soon[key]); soon[key] = setTimeout(fn, ms || 200); }
 
@@ -653,15 +772,19 @@ function planPanel(plan) {
   if (!plan) return [h('span', null, 'Plan limits are not known yet.')];
   const all = plan.providers || [], signed = all.filter((p) => p.kind === 'plan');
   const head = h('span', { style: 'font-weight: 600; font-size: 13px' }, 'Plan limits');
+  // A server's team runs on the server's sign-ins, not the ones read here.
+  const far = S.view === 'factory' && S.fac && S.fac.far;
+  const foot = (words) => h('span', { style: 'padding-top: 10px; border-top: 1px solid #232C3D; color: #9AA6BA' }, words);
+  const whose = far ? foot('These are the limits of this computer\'s sign-ins, not the server\'s.') : null;
   if (!signed.length) return [head, h('span', { style: 'color: #9AA6BA' }, all.some((p) => p.kind === 'key')
     ? 'No plan limits: you are signed in with API keys and pay by use.'
-    : 'No plan limits: you are not signed in to a Claude or ChatGPT subscription.')];
+    : 'No plan limits: you are not signed in to a Claude or ChatGPT subscription.'), whose];
   return [head].concat(signed.map((p) => h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #232C3D' },
     h('div', { style: 'display: flex; justify-content: space-between; align-items: baseline; gap: 12px' },
       h('span', { style: 'font-weight: 600' }, p.name), h('span', { style: 'font-size: 11px; color: #9AA6BA' }, planAge(p.seen))),
     (p.limits || []).map((l) => planRow(p, l, plan.warnAt)),
     p.note ? h('span', { style: 'color: #FCD34D' }, p.note) : null)),
-  h('span', { style: 'padding-top: 10px; border-top: 1px solid #232C3D; color: #9AA6BA' }, 'Dollars are list prices, not a bill.'));
+  whose || foot('Dollars are list prices, not a bill.'));
 }
 // planAsk asks for newer figures; the server asks a provider only for what
 // is old, and this page at most twice a minute.
@@ -765,8 +888,12 @@ function setupBanner(style) {
 }
 async function loadFactory() { if (!S.app) loadApp();
   if (!S.fid) return;
+  const fid = S.fid;
   try {
-    const f = await api('GET', '/api/f/' + encodeURIComponent(S.fid));
+    const f = await api('GET', '/api/f/' + encodeURIComponent(fid));
+    if (S.fid !== fid) return; // another team's by now
+    // A server's team: its page address is this computer's, and nothing on it can be shown in a folder here.
+    if (fid.indexOf('~') >= 0) Object.assign(f, { id: fid, far: fid.split('~')[0], revealLabel: '', address: location.host + '/f/' + fid });
     S.fac = f;
     if (!S.m || !f.members.some((x) => x.name === S.m)) S.m = (f.members.find((x) => x.lead) || f.members[0] || {}).name || '';
     if (S.open[S.m] === undefined) {
@@ -780,22 +907,25 @@ async function loadFactory() { if (!S.app) loadApp();
     if (S.mode === 'board' || f.members.some((x) => (x.copies || []).some((c) => c.task))) loadBoard();
     render();
   } catch (e) {
+    if (S.fid !== fid) return;
     if (S.rm && S.rm.busy) return; // it is being removed here: the window says how that goes
     if (!e.status && S.fac) return; // no answer, as while rig-roll restarts: keep what is shown
-    const fid = S.fid;
+    if (e.data && e.data.unreachable && S.fac && !S.fac.error) return; // its server is away: the same
     if (e.status === 404 && hubFactory(fid)) { await loadHub(); if (S.fid !== fid || S.view !== 'factory') return; } // removed meanwhile: loadHub left it
     S.fac = { error: e.message, members: [], items: [] }; render();
   }
 }
 async function loadItem(id) {
-  try { S.items[id] = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(id)); render(); } catch (e) { /* a removed item is fine */ }
+  const fid = S.fid;
+  try { const it = await api('GET', '/api/f/' + encodeURIComponent(fid) + '/items/' + encodeURIComponent(id)); if (S.fid !== fid) return; S.items[id] = it; render(); } catch (e) { /* a removed item is fine */ }
 }
 async function loadModels(refresh) {
-  try { const d = await api('GET', '/api/models' + (refresh ? '?refresh=1' : '')); S.models = d.models || []; render(); } catch (e) { S.models = []; toast(e.message); }
+  const from = farPath('/api/models');
+  try { const d = await api('GET', '/api/models' + (refresh ? '?refresh=1' : '')); if (farPath('/api/models') !== from) return; S.models = d.models || []; render(); } catch (e) { if (farPath('/api/models') !== from) return; S.models = []; toast(e.message); }
 }
 async function loadPrompt() {
-  const m = S.m;
-  try { const d = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/members/' + encodeURIComponent(m)); S.prompt = { sections: d.sections || {}, was: Object.assign({}, d.sections), path: d.promptPath, dirty: false }; S.promptFor = m; render(); } catch (e) { toast(e.message); }
+  const m = S.m, fid = S.fid;
+  try { const d = await api('GET', '/api/f/' + encodeURIComponent(fid) + '/members/' + encodeURIComponent(m)); if (S.fid !== fid) return; S.prompt = { sections: d.sections || {}, was: Object.assign({}, d.sections), path: d.promptPath, dirty: false }; S.promptFor = m; render(); } catch (e) { toast(e.message); }
 }
 
 // rereadList reads again everything on screen that shows a task's lane: the
@@ -829,7 +959,7 @@ function connectFactory() {
   if (facES) facES.close();
   S.feeds = {}; S.partial = {}; S.listNo = 0;
   let lost = false;
-  facES = new EventSource('/api/f/' + encodeURIComponent(S.fid) + '/events');
+  facES = new EventSource(farPath('/api/f/' + encodeURIComponent(S.fid) + '/events'));
   facES.__fid = S.fid;
   facES.onopen = () => { loadApp(); if (lost) { lost = false; rereadList(); } };
   facES.onerror = () => { lost = true; followApp(); };
@@ -913,6 +1043,7 @@ function syncAddress(push) {
 }
 window.addEventListener('popstate', () => { readAddress(); enter(); });
 function enter() {
+  teamSwitched();
   if (S.view === 'home') { connectHub(); loadHub(); if (facES) { facES.close(); facES = null; } }
   else { connectHub(); loadHub(); connectFactory(); loadFactory(); }
   render();
@@ -1087,12 +1218,13 @@ async function send(mode) {
   if (reply && !openId && !mem.lead) return;
   const later = isNew && S.later; // S.later is cleared once it is sent
   S.sending = true; render();
+  const fid = S.fid, drafts = S.drafts, boxes = S.atts; // as they are now: another team may be open when it answers
   try {
-    const r = await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/say', { member: S.m, text, about, new: isNew, later, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
-    S.drafts[key] = ''; S.atts[key] = []; if (isNew) S.later = false;
+    const r = await api('POST', '/api/f/' + encodeURIComponent(fid) + '/say', { member: S.m, text, about, new: isNew, later, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
+    drafts[key] = ''; boxes[key] = []; if (isNew) S.later = false;
     const el = document.getElementById(reply ? 'reply' : 'say'); if (el) { el.value = ''; }
     // A new task: a pressed pill stays if it holds it, else Open.
-    if (r && r.item) { S.open[S.m] = S.reveal = r.item; if (S.filter !== 'all' && !(later && S.filter === 'backlog')) S.filter = ''; loadItem(r.item); syncAddress(); }
+    if (r && r.item && S.fid === fid) { S.open[S.m] = S.reveal = r.item; if (S.filter !== 'all' && !(later && S.filter === 'backlog')) S.filter = ''; loadItem(r.item); syncAddress(); }
     loadFactory();
   } catch (e) { toast(e.message); }
   S.sending = false; render();
@@ -1158,7 +1290,8 @@ async function sendNow(wait, copy) {
   catch (e) { toast(e.message); loadFactory(); }
 }
 async function loadScale() {
-  try { S.scale = await api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/scale'); render(); } catch (e) { toast(e.message); }
+  const fid = S.fid;
+  try { const d = await api('GET', '/api/f/' + encodeURIComponent(fid) + '/scale'); if (S.fid !== fid) return; S.scale = d; render(); } catch (e) { toast(e.message); }
 }
 // launch makes the factory, from the template or from the folder to import.
 // withoutHooks is true only from the button that a stop for hooks offers.
@@ -1192,7 +1325,6 @@ function promptKeep() {
   S.promptLeave = true; render(); return true;
 }
 function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.moreOpen = false; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'scale' || page === 'members') loadScale(); render(); }
-function uploadURL(path) { return '/api/f/' + encodeURIComponent(S.fid) + '/uploads/' + encodeURIComponent(path.split(/[\\/]/).pop()); }
 // An image added to a message puts the marker [image-N] into its text, N
 // counting from 1 within the message. A paste puts it at the cursor; the
 // file button and a drop, which have no cursor, put it at the end. Marker
@@ -1263,7 +1395,7 @@ function syncBox(key, gone) {
   }
   return r.changed;
 }
-function uploadURL(path) { return '/api/f/' + encodeURIComponent(S.fid) + '/uploads/' + encodeURIComponent(path.split(/[\\/]/).pop()); }
+function uploadURL(path) { return farPath('/api/f/' + encodeURIComponent(S.fid) + '/uploads/' + encodeURIComponent(path.split(/[\\/]/).pop())); }
 // addFiles adds files to the message of box key. at is the box's selection
 // for a paste ({start, end}), or null for the file button and a drop.
 function addFiles(list, key, at) {
@@ -1277,7 +1409,7 @@ function addFiles(list, key, at) {
     const a = { name: file.name || 'Pasted image', isImage: (file.type || '').indexOf('image/') === 0, path: '' };
     if (a.isImage) { a.n = box.filter((x) => x.isImage && x.n).length + 1; ns.push(a.n); }
     box.push(a);
-    fetch('/api/f/' + encodeURIComponent(fid) + '/uploads?name=' + encodeURIComponent(file.name || 'pasted.png'), { method: 'POST', body: file })
+    fetch(farPath('/api/f/' + encodeURIComponent(fid) + '/uploads?name=' + encodeURIComponent(file.name || 'pasted.png')), { method: 'POST', body: file })
       .then((r) => r.json().then((d) => { if (!r.ok) throw new Error(d.error || 'The upload failed.'); a.path = d.path; render(); }))
       .catch((e) => { if ((S.atts[key] || []).indexOf(a) >= 0) syncBox(key, a); toast(e.message); render(); });
   });
@@ -1333,7 +1465,7 @@ function fileRow(path) {
   return h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 6px 6px 10px; border: 1px solid #232C3D; border-radius: 8px; background: #0B0F17' },
     icon(I.file, 14, { stroke: '#9AA6BA' }),
     h('span', { class: 'mono', title: path, style: 'font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap' }, path),
-    !label ? (S.app && S.app.container ? h('span', { class: 'reveal-docker', style: 'font-size: 12px; color: #9AA6BA' }, DOCKER_REVEAL) : null) : h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/reveal', { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px' },
+    !label ? (S.app && S.app.container && !(S.fac && S.fac.far) ? h('span', { class: 'reveal-docker', style: 'font-size: 12px; color: #9AA6BA' }, DOCKER_REVEAL) : null) : h('button', { class: 'hv', onclick: async () => { try { await api('POST', '/api/f/' + encodeURIComponent(S.fid) + '/reveal', { path }); S.revealed[path] = true; render(); } catch (e) { toast(e.message); } }, style: 'height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px' },
       (shown ? 'Shown in ' : 'Show in ') + label.replace(/^Show in /, '')));
 }
 function focusSay() { focusAfterDraw('say'); }
@@ -1530,7 +1662,7 @@ async function bdConfirm() {
 function homeAll() { return ((S.hub && S.hub.factories) || []); }
 function homeShown() {
   const q = S.homeQuery.trim().toLowerCase();
-  return homeAll().filter((f) => (S.homeFilter === 'all' || f.status === S.homeFilter) && (!q || (f.name + ' ' + f.project).toLowerCase().indexOf(q) >= 0));
+  return homeAll().filter((f) => (S.homeFilter === 'all' || f.status === S.homeFilter) && (!q || (f.name + ' ' + f.project + ' ' + (f.server ? f.server.name : '')).toLowerCase().indexOf(q) >= 0));
 }
 function viewHome() {
   const all = homeAll(), shown = homeShown(), waiting = (S.hub && S.hub.waiting) || [], tpls = (S.hub && S.hub.templates) || [];
@@ -1548,6 +1680,7 @@ function viewHome() {
           money(homeSpend()) + ' today', planSign())))),
       appButton(),
       phoneButton(),
+      h('button', { class: 'hv', id: 'connect-server', onclick: openConnect, style: 'height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Connect a server'),
       h('button', { class: 'pri', onclick: () => openNewFactory(), style: 'display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' },
         icon(I.plus, 16, { sw: '2.4' }), 'New factory', h('span', { class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(11,15,23,.3)' }, 'N'))),
     h('div', { class: 'panes', style: 'display: flex; flex: 1; min-height: 0' },
@@ -1576,11 +1709,12 @@ function viewHome() {
             h('input', { id: 'home-find', value: S.homeQuery, oninput: (ev) => { S.homeQuery = ev.target.value; render(); }, 'aria-label': 'Find a factory', placeholder: 'Find a factory or folder', style: 'flex: 1; min-width: 0; height: 32px; border: none; outline: none; background: transparent; font-size: 13px' }),
             h('span', { 'aria-hidden': 'true', class: 'kbd' }, '/'))),
         h('div', { style: 'flex: 1; min-height: 0; overflow: auto; padding: 4px 24px 24px' },
-          h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px' },
-            shown.map((f, i) => factoryCard(f, i, groups)),
+          h('div', { style: CARD_GRID },
+            shown.map((f, i) => f.server ? null : factoryCard(f, i, groups)),
             S.homeFilter === 'all' && !S.homeQuery.trim() ? h('button', { class: 'hv', onclick: () => openNewFactory(), style: 'display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; border-radius: 12px; border: 1px dashed #334056; background: transparent; color: #9AA6BA; min-height: 172px' },
               icon(I.plus, 22), h('span', { style: 'font-weight: 500; color: #E6EBF4' }, 'New factory'),
               h('span', { style: 'font-size: 12px; text-align: center; max-width: 220px' }, 'Pick a template and the folder it works in.')) : null),
+          ((S.hub && S.hub.servers) || []).map((s) => serverSection(s, shown, groups)),
           S.hub && shown.length === 0 && (S.homeFilter !== 'all' || S.homeQuery.trim()) ? h('p', { style: 'margin: 16px 0 0; color: #9AA6BA' }, 'No factory matches. ',
             h('button', { onclick: () => { S.homeFilter = 'all'; S.homeQuery = ''; render(); }, style: 'background: none; border: none; padding: 0; color: #7DB7FF; text-decoration: underline' }, 'Show all')) : null)),
       h('aside', { class: 'pane', style: 'flex: 0 0 372px; max-width: 372px; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid #232C3D; background: #0E131D' },
@@ -1853,7 +1987,7 @@ function viewLinkPop() {
           h('button', { class: 'hv', onclick: () => removeLink(l), style: 'display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #232C3D; background: #101622; color: #C3CCDA; font-size: 12px' }, icon(I.trash, 13), 'Remove')));
     }),
     lp.error ? h('p', { role: 'alert', style: 'margin: 0; font-size: 13px; color: #FCA5A5' }, lp.error) : null,
-    homeAll().length > 1 ? h('button', { class: 'hv', onclick: () => { const c = connEl(lp.fid); armWire(lp.fid, 'click'); if (c) c.focus(); }, style: 'display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #334056; background: #161D2B; font-size: 13px' },
+    homeAll().filter((f) => !f.server).length > 1 ? h('button', { class: 'hv', onclick: () => { const c = connEl(lp.fid); armWire(lp.fid, 'click'); if (c) c.focus(); }, style: 'display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #334056; background: #161D2B; font-size: 13px' },
       icon(I.plus, 13, { sw: '2.4' }), 'Link to another factory') : null);
 }
 // viewWireHint says what to do while a line waits for its other end.
@@ -1892,17 +2026,19 @@ function factoryCard(f, i, groups) {
   // A card is a button in all but tag, so its connector can sit on its edge.
   const open = () => openFactory(f.id, '', '');
   const colour = groups && groups[f.id];
+  // A server's team that cannot be reached keeps what was last heard of it.
+  const away = f.server && f.server.state !== 'ok' ? serverState(f.server) : '';
   return h('div', { class: 'hv card', role: 'button', tabindex: '0', 'data-card': f.id, 'aria-label': f.name, onclick: open,
     onkeydown: (ev) => { if (ev.target.getAttribute('data-card') === f.id && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); open(); } },
     style: 'position: relative; cursor: pointer; display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 16px; min-width: 0; border-radius: 12px; border: 1px solid ' + (f.status === 'waiting' ? 'rgba(251,191,36,.35)' : f.error ? 'rgba(248,113,113,.45)' : '#232C3D') + '; background: #101622; min-height: 172px' + (colour ? '; box-shadow: 0 0 0 2px ' + colour : '') },
-    connector(f, colour),
+    f.server ? null : connector(f, colour), // no link from a team there to one here
     h('div', { style: 'display: flex; align-items: flex-start; gap: 10px; width: 100%' },
       h('div', { style: 'display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0' },
         h('span', { class: 'ellip', style: 'font-size: 16px; font-weight: 600' }, f.name),
-        h('span', { class: 'mono ellip', style: 'font-size: 12px; color: #9AA6BA' }, f.project)),
-      h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 500; color: ' + st[1] + '; background: ' + st[2] },
-        h('span', { class: f.status === 'working' ? 'live' : '', style: 'width: 7px; height: 7px; border-radius: 50%; background: ' + st[1] }), f.error ? 'Cannot start' : st[0])),
-    h('span', { style: 'font-size: 13px; color: #C3CCDA; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-height: 38px' }, f.activity),
+        h('span', { class: 'mono ellip', style: 'font-size: 12px; color: #9AA6BA' }, f.server ? f.server.name + ' · ' + f.project : f.project)),
+      h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 500; color: ' + (away ? '#9AA6BA' : st[1]) + '; background: ' + (away ? 'rgba(154,166,186,.12)' : st[2]) },
+        h('span', { class: !away && f.status === 'working' ? 'live' : '', style: 'width: 7px; height: 7px; border-radius: 50%; background: ' + (away ? '#9AA6BA' : st[1]) }), away ? 'Not reached' : f.error ? 'Cannot start' : st[0])),
+    h('span', { style: 'font-size: 13px; color: ' + (away ? '#FCD34D' : '#C3CCDA') + '; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-height: 38px' }, away ? away + '. This is what was last heard.' : f.activity),
     f.leadLine ? h('span', { class: 'ellip', style: 'font-size: 12px; color: #7DB7FF' }, f.leadLine) : null,
     h('div', { style: 'display: flex; flex-wrap: wrap; gap: 5px' }, (f.members || []).map((m) => { const l = memberLook(m); return h('span', { style: 'display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 7px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, h('span', { style: 'width: 6px; height: 6px; border-radius: 2px; background: ' + l.color }), m.displayName); })),
     h('div', { style: 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; margin-top: auto; padding-top: 10px; border-top: 1px solid #232C3D; font-size: 12px; color: #9AA6BA' },
@@ -1917,7 +2053,9 @@ function factoryCard(f, i, groups) {
 // goneFrom lists the factories the hub had and has no more.
 function goneFrom(was, now) {
   const has = {}; ((now && now.factories) || []).forEach((f) => { has[f.id] = true; });
-  return ((was && was.factories) || []).filter((f) => !has[f.id]);
+  // A server that does not answer has removed nothing.
+  const lost = {}; ((now && now.servers) || []).forEach((s) => { if (s.state !== 'ok') lost[s.id] = true; });
+  return ((was && was.factories) || []).filter((f) => !has[f.id] && !(f.server && lost[f.server.id]));
 }
 // factoryGone: a factory was removed, here or somewhere else. A page that
 // shows it goes to the hub and says so; the window that is removing it
@@ -1927,7 +2065,7 @@ function factoryGone(f) {
   if (rm && (rm.busy || rm.removed)) return;
   if (rm) { S.rm = null; S.modal = null; }
   if (here) leaveFactory();
-  if (rm || here) toast(f.name + ' was removed.', true);
+  if (rm || here) toast(f.name + (f.server ? ' on ' + f.server.name + ' is no longer here.' : ' was removed.'), true);
 }
 function leaveFactory() {
   if (S.modal === 'skill') { S.sk = null; S.modal = null; }
@@ -1938,7 +2076,8 @@ function leaveFactory() {
 // openRemove opens the one confirm window, from a card or from Factory
 // config. from is the button's id, which gets the focus back on Cancel.
 async function openRemove(f, from) {
-  const rm = S.rm = { fid: f.id, name: f.name, project: f.project, from, files: false, info: null, busy: false, error: '', removed: false };
+  const srv = ((S.hub && S.hub.servers) || []).find((s) => f.id.indexOf(s.id + '~') === 0);
+  const rm = S.rm = { server: srv ? srv.name : '', fid: f.id, name: f.name, project: f.project, from, files: false, info: null, busy: false, error: '', removed: false };
   S.modal = 'remove';
   focusAfterDraw('rm-cancel');
   try { rm.info = await api('GET', '/api/f/' + encodeURIComponent(f.id) + '/removal'); } catch (e) { rm.error = e.message; }
@@ -1984,7 +2123,7 @@ function viewRemove() {
   return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: auto' },
     h('div', { id: 'rm-window', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'rm-title', 'aria-describedby': 'rm-words', style: 'width: 100%; max-width: 560px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
       h('div', { style: 'display: flex; flex-direction: column; gap: 4px; min-width: 0' },
-        h('h2', { id: 'rm-title', style: 'margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere' }, rm.removed ? rm.name + ' was removed' : 'Remove ' + rm.name + '?'),
+        h('h2', { id: 'rm-title', style: 'margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere' }, rm.removed ? rm.name + ' was removed' : 'Remove ' + rm.name + (rm.server ? ' on ' + rm.server : '') + '?'),
         h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, rm.project)),
       rm.removed ? null : [
         !r ? (rm.error ? null : para('Looking at what this factory is doing…')) : [
@@ -2157,6 +2296,7 @@ function viewFactory() {
       h('span', { style: 'color: #5E6B82' }, '/'),
       h('button', { class: 'hv', onclick: () => { S.switcher = true; S.swFid = S.fid; render(); }, 'aria-label': 'Switch factory or member', style: 'display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #232C3D; background: #101622; font-weight: 600; font-size: 15px' },
         f.name, icon(I.down, 14, { stroke: '#9AA6BA', sw: '2.2' })),
+      f.far ? h('span', { id: 'server-name', class: 'ellip', title: 'This factory runs on a remote server', style: 'max-width: 240px; font-size: 12px; color: #9AA6BA; border: 1px solid #232C3D; border-radius: 6px; padding: 4px 8px' }, 'on ' + (((S.hub && S.hub.servers) || []).find((s) => s.id === f.far) || { name: f.far }).name) : null,
       viewSwitch(),
       h('div', { style: 'flex: 1' }),
       // The right side keeps what needs the owner or costs him: the waiting
@@ -2173,11 +2313,11 @@ function viewFactory() {
         h('span', { class: 'ellip', style: 'display: block; max-width: 336px' }, f.heldLine)) : null,
       h('button', { class: 'hv', id: 'auto-toggle', onclick: () => patchConfig({ auto: !f.auto }), 'aria-pressed': String(!!f.auto), title: 'Auto mode: the team goes on without asking, except when really blocked', style: 'height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid ' + (f.auto ? '#4ADE80' : '#334056') + '; color: ' + (f.auto ? '#4ADE80' : '#9AA6BA') + '; background: ' + (f.auto ? 'rgba(74,222,128,.12)' : '#101622') }, f.auto ? 'Auto: on' : 'Auto'),
       planBox(h('button', { class: 'hv mono', id: 'spend-open', 'aria-describedby': 'plan-panel', 'aria-label': money(f.spend) + ' spent today. ' + planWarn(S.hub && S.hub.plan) + ' Open Settings, Spend', onclick: () => openSettings('spend'), style: 'height: 30px; white-space: nowrap; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font-size: 12px; color: #9AA6BA' }, money(f.spend) + ' today', planSign())),
-      appButton(),
+      f.far ? null : appButton(),
       h('button', { class: 'hv', onclick: () => openSettings('agent'), 'aria-label': 'Settings', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #101622' }, icon(I.sliders, 16))),
     h('div', { 'aria-live': 'polite', class: 'sr-only', style: 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)' }, S.orderNote || ''),
     // In a factory it stays short of the team's own panes, and scrolls.
-    setupBanner('margin: 10px 16px; flex: 0 0 auto; max-height: 34vh; overflow: auto'),
+    f.far ? serverLine(f.far) : setupBanner('margin: 10px 16px; flex: 0 0 auto; max-height: 34vh; overflow: auto'),
     figures ? null : h('nav', { 'aria-label': 'Team members', style: 'display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #232C3D; background: #0E131D' },
       members().map((m) => {
         const l = memberLook(m), on = m.name === S.m;
@@ -2681,7 +2821,7 @@ function centrePane(mem, lk) {
             (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
             it.kept && it.lane === 'backlog' && !editing ? h('p', { id: 'kept-why', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, 'Kept in the Backlog: ' + it.kept.why) : null,
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, (it.ended === 'merged' ? 'Merged from ' : 'Branch ') + it.branch) : null,
-            it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory(it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),
+            it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),
           (it.blocks || []).map((b, i) => {
             const crit = i === 0 && r.criteria ? criteriaBox(it.id, r.criteria, judged) : null; // under the request
             if (editing && !S.edit.titleOnly && i === 0 && b.who !== 'rig-roll') return null; // the form shows it
@@ -2822,8 +2962,8 @@ function checkBox(dec, it, pending) {
       h('pre', { class: 'mono', style: 'margin: 6px 0 0; max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; color: #C3CCDA' }, (c.output || '(no output)').split('\n').slice(-40).join('\n'))));
 }
 function filesBox(dec, it) {
-  const d = (S.diffs || (S.diffs = {}))[it.id];
-  const load = () => { if (d) return; S.diffs[it.id] = { loading: true }; api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(it.id) + '/diff').then((r) => { S.diffs[it.id] = r; render(); }, (e) => { S.diffs[it.id] = { error: e.message }; render(); }); };
+  const diffs = S.diffs || (S.diffs = {}), d = diffs[it.id]; // this team's, also when it answers late
+  const load = () => { if (d) return; diffs[it.id] = { loading: true }; api('GET', '/api/f/' + encodeURIComponent(S.fid) + '/items/' + encodeURIComponent(it.id) + '/diff').then((r) => { diffs[it.id] = r; render(); }, (e) => { diffs[it.id] = { error: e.message }; render(); }); };
   const patchOf = (p) => { if (!d || d.loading) return 'Loading…'; if (d.error) return d.error; const f = (d.files || []).find((x) => x.path === p); return f ? f.patch : ''; };
   const line = diffLine;
   const open = S.openFiles || (S.openFiles = {});
@@ -3433,7 +3573,7 @@ function viewSwitcher() {
       h('div', { style: 'flex: 1 1 240px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 6px; background: #101622; border-right: 1px solid #232C3D' },
         h('span', { style: 'font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA; padding: 4px 8px 8px' }, 'Factories'),
         facs.map((f) => { const on = f.id === swf.id, st = statusOf(f); return h('button', { class: 'hv', onclick: () => { S.swFid = f.id; render(); }, 'aria-pressed': String(on), style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid ' + (on ? '#4A5870' : 'transparent') + '; background: ' + (on ? '#1B2435' : '#101622') },
-          h('span', { style: 'font-weight: 600' }, f.name),
+          h('span', { style: 'font-weight: 600' }, f.server ? f.name + ' · ' + f.server.name : f.name),
           h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: ' + st[1] }, h('span', { style: 'width: 7px; height: 7px; border-radius: 50%; background: ' + st[1] }), st[0])); }),
         h('div', { style: 'flex: 1; min-height: 12px' }),
         h('button', { class: 'hv', onclick: goHome, style: 'height: 40px; padding: 0 12px; text-align: left; border-radius: 8px; border: 1px solid #232C3D; background: #101622; color: #9AA6BA' }, 'All factories')),
@@ -3441,7 +3581,7 @@ function viewSwitcher() {
         h('div', { style: 'display: flex; align-items: flex-start; justify-content: space-between; gap: 12px' },
           h('div', { style: 'display: flex; flex-direction: column; gap: 4px; min-width: 0' },
             h('h2', { id: 'sw-title', style: 'margin: 0; font-size: 22px; font-weight: 600' }, swf.name),
-            h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, swf.project)),
+            h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, swf.server ? swf.server.name + ' · ' + swf.project : swf.project)),
           h('button', { class: 'hv', onclick: () => { S.switcher = false; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
         h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px' },
           (swf.members || []).map((m) => {
@@ -4351,7 +4491,7 @@ function setDefinition(f) {
     setPart('Export', 'Write this factory\'s definition to a new folder as an Open Factory Spec folder.',
       h('div', { class: 'sgrp' },
         setRow({ label: 'New folder', forId: 'cfg-export',
-          ctl: [h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') exportNow(); }, placeholder: '~/factories/' + (S.fid || 'factory'), spellcheck: 'false', autocomplete: 'off', style: SET_FIELD + '; width: 320px; max-width: 100%; font-family: \'JetBrains Mono\', monospace' }),
+          ctl: [h('input', { id: 'cfg-export', value: S.exportDir, oninput: (ev) => { S.exportDir = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') exportNow(); }, placeholder: '~/factories/' + ((S.fid || 'factory').split('~').pop()), spellcheck: 'false', autocomplete: 'off', style: SET_FIELD + '; width: 320px; max-width: 100%; font-family: \'JetBrains Mono\', monospace' }),
             h('button', { class: 'hv', id: 'cfg-export-go', onclick: exportNow, style: SET_BTN }, 'Export')] }))),
     defCard(f),
     h('div', { class: 'sgrp' },
@@ -5263,7 +5403,7 @@ async function cancelRebuild() { try { S.app = await api('POST', '/api/app/rebui
 function short(rev) { return rev ? rev.slice(0, 7) : 'unknown'; }
 function workingCount() {
   if (S.view === 'factory' && S.fac && S.fac.members) return S.fac.members.filter((m) => m.status === 'working').length;
-  return homeAll().filter((f) => f.status === 'working').length;
+  return homeAll().filter((f) => f.status === 'working' && !f.server).length; // a restart here stops only these
 }
 async function rebuild() {
   const from = S.app && S.app.running ? S.app.running.revision : '';
@@ -5457,6 +5597,7 @@ function draw() {
     S.stale ? stalePage() : null,
     behind(S.view === 'home' ? viewHome() : viewFactory()),
     S.modal === 'new' ? viewNewFactory() : null,
+    S.modal === 'server' && S.sv ? viewConnect() : null,
     viewLinking(),
     S.switcher ? viewSwitcher() : null,
     S.settings && S.view === 'factory' ? under(viewSettings()) : null,

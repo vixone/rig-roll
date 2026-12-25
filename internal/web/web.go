@@ -76,8 +76,13 @@ type Server struct {
 	// its 30-minute gap; nil means time.Now.
 	SelfPoll time.Duration
 	Now      func() time.Time
-	epoch    string
-	mux      *http.ServeMux
+	// RemoteSilence is how long a server's event stream may be quiet before
+	// it counts as unreachable, and RemoteRetry how soon it is tried again
+	// (remote.go); zero means 45 and 5 seconds.
+	RemoteSilence, RemoteRetry time.Duration
+	remotes                    remotes
+	epoch                      string
+	mux                        *http.ServeMux
 
 	rmu     sync.Mutex
 	pending *pendingRebuild
@@ -180,11 +185,15 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/uploads", s.upload)
 	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.uploaded)
 	m.HandleFunc("POST /api/f/{id}/reveal", s.reveal)
+	m.HandleFunc("POST /api/servers", s.addServer)
+	m.HandleFunc("DELETE /api/servers/{server}", s.removeServer)
+	m.HandleFunc("/api/s/{server}/{path...}", s.relay)
 	s.chatRoutes(m)
 	s.mux = m
 	if s.Hub != nil {
 		s.Hub.SetApprover(s.runApproved)
 	}
+	s.loadServers()
 	return http.HandlerFunc(s.guard)
 }
 
@@ -278,7 +287,10 @@ func (s *Server) fac(w http.ResponseWriter, r *http.Request) *factory.Factory {
 }
 
 func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
-	reply(w, 200, s.Hub.Overview())
+	reply(w, 200, struct {
+		hub.Overview
+		Servers []ServerView `json:"servers,omitempty"`
+	}{s.Hub.Overview(), s.serverViews()})
 }
 
 // limits asks the providers for what is old of the plan limits, for the
@@ -898,6 +910,8 @@ func (s *Server) hubEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	wake, done := s.Hub.Subscribe()
 	defer done()
+	far, farDone := s.watchServers()
+	defer farDone()
 	fmt.Fprintf(w, "data: {\"seq\":%d,\"app\":%q}\n\n", s.Hub.Seq(), s.appMark())
 	fl.Flush()
 	for {
@@ -909,6 +923,8 @@ func (s *Server) hubEvents(w http.ResponseWriter, r *http.Request) {
 			case <-wake:
 			default:
 			}
+			fmt.Fprintf(w, "data: {\"seq\":%d,\"app\":%q}\n\n", s.Hub.Seq(), s.appMark())
+		case <-far:
 			fmt.Fprintf(w, "data: {\"seq\":%d,\"app\":%q}\n\n", s.Hub.Seq(), s.appMark())
 		case <-time.After(20 * time.Second):
 			fmt.Fprint(w, ": still here\n\n")
