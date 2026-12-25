@@ -6,166 +6,235 @@ import (
 	"testing"
 )
 
-// openListJS is the task list and every way of opening a task, cut from the
-// page (T-172). The team: the Lead has a task in each state; Builder's tasks
-// are all finished.
+// sideJS is the sidebar's task list cut from the page, with its real groups
+// (T-172, T-163). shows(pane) lists the groups with their rows; a folded one
+// has "+" for its button and only the open task under it.
+func sideJS(t *testing.T, src string) string {
+	t.Helper()
+	js := wrapJS + strings.Join(regexp.MustCompile(`(?m)^const (DONE_SHOWN|VIEWS|ENDED|SL) = .*$`).FindAllString(src, -1), "\n") + "\n"
+	for _, name := range []string{"taskGroups", "groupRows", "foundItems", "sideRows", "firstShown", "openHolds", "waitsOnYou", "lineOrder", "lineTag",
+		"taskRow", "rowEnd", "cardWord", "workTag", "checkMin", "seatOf", "doneToday", "sideTasks", "viewButton", "setMode"} {
+		js += fn(t, src, name)
+	}
+	return js + `
+const slOf = (it) => [it.state === 'waiting' ? 'Waiting on you' : it.state === 'done' ? 'Done' : 'Open', '#fff', '#000'];
+const all = (n, pred, out = []) => { if (n && typeof n === 'object') { if (pred(n)) out.push(n); n.kids.forEach((k) => all(k, pred, out)); } return out; };
+const words = (n) => typeof n === 'object' ? n.kids.map(words).join('') : String(n);
+const by = (p, id) => all(p, (n) => n.attrs.id === id)[0];
+const draw = () => h('div', null, sideTasks());
+const groups = (p) => all(p, (n) => n.attrs['data-group']);
+const head = (g) => g.kids[0];
+const rowsOf = (n) => all(n, (x) => x.attrs['data-item']).map((x) => x.attrs['data-item']).join(' ');
+const shows = (p) => groups(p).map((g) => (head(g).tag === 'button' ? (head(g).attrs['aria-expanded'] === 'true' ? '-' : '+') : '') + words(head(g)) + ': ' + rowsOf(g)).join(' | ');
+const press = (id) => { head(groups(draw()).find((g) => g.attrs['data-group'] === id)).attrs.onclick(); return draw(); };
+const notes = () => all(draw(), (n) => n.tag === 'p').map(words).join('|');
+`
+}
+
+// openListJS is the task list and every way of opening a task (T-172). The
+// team: the Lead has a task in each state; Builder's are all finished.
 func openListJS(t *testing.T) string {
+	t.Helper()
 	src := pageScript(t)
 	keys := regexp.MustCompile(`(?s)\ndocument\.addEventListener\('keydown', \(ev\) => \{.*?\n\}\);\n`).FindString(src)
-	newLink := regexp.MustCompile(`onclick: (\(\) => \{[^\n]*?pickItem\(it\.parent\); \} \}), style`).FindStringSubmatch(src)
-	if keys == "" || newLink == nil {
+	partOf := regexp.MustCompile(`id: 'part-of', [^\n]*?onclick: (\(\) => openItem\(lead\(\), it\.parent\)) \}`).FindStringSubmatch(src)
+	if keys == "" || partOf == nil {
 		t.Fatal("the page lacks the keys or the Part of link")
 	}
-	js := wrapJS
-	for _, f := range []string{"listFilter", "openHolds", "shownItems", "firstShown", "lineOrder", "lineTag", "listPane",
-		"pickMember", "pickItem", "showColumns", "openItem", "openFactory", "readAddress", "address", "syncAddress", "viewOf",
+	js := sideJS(t, src)
+	for _, f := range []string{"pickMember", "showColumns", "openItem", "showItem", "openFactory", "readAddress", "address", "syncAddress", "viewOf",
 		"loadFactory", "openBoardChat", "closeBoardChat", "showOlder", "openOlder", "send"} {
 		js += fn(t, src, f)
 	}
 	return js + `
-const part = (id) => { const members = () => MS, it = { parent: id }; return (` + newLink[1] + `)(); };
+const part = (id) => { const it = { parent: id }; return (` + partOf[1] + `)(); };
 let keydown; const document = { addEventListener: (_, f) => { keydown = f; }, getElementById: () => null, querySelector: () => null };
 ` + keys + `
-const VIEWS = [['tasks'], ['board'], ['chat']];
 const location = { pathname: '/', search: '' };
 const history = { pushState: () => {}, replaceState: () => {} };
-const slOf = (it) => [it.state === 'waiting' ? 'Waiting on you' : 'Open', '#fff', '#000'];
 const MS = [{ name: 'lead', displayName: 'Lead', lead: true }, { name: 'builder', displayName: 'Builder' }];
-const task = (id, member, state, phase) => ({ id, member, state, phase });
+const task = (id, member, state, phase) => ({ id, member, state, phase, title: 'Task ' + id, kind: member === 'lead' ? 'conversation' : 'stage' });
 const ITEMS = () => [
 	task('T-1', 'lead', 'open', 'backlog'), task('T-2', 'lead', 'open', 'running'), task('T-3', 'lead', 'waiting', 'owner'), task('T-4', 'lead', 'done', 'done'),
 	task('S-1', 'builder', 'done', 'done'), task('S-2', 'builder', 'done', 'done'),
 ];
-const S = { view: 'factory', fid: 'a', m: 'lead', mode: 'tasks', filter: '', open: {}, items: {}, fac: null, drafts: {}, atts: {}, copySel: {} };
+const S = { hub: { waiting: [] }, drafts: {}, atts: {}, copySel: {} };
 const members = () => MS, lead = () => 'lead', cur = () => MS.find((m) => m.name === S.m), curOpenId = () => S.open[S.m] || '';
 const itemsOf = (m) => ((S.fac && S.fac.items) || []).filter((it) => it.member === m);
-let sent = null;
+let sent = null, made = 0;
 const api = async (method) => method === 'POST' ? sent : { members: MS, items: ITEMS() };
-const render = () => {}, loadItem = () => {}, newConversation = () => {}, enter = () => {}, loadApp = () => {}, syncBox = () => {}, loadPrompt = () => {};
-const promptKeep = () => false, hubLead = () => 'lead', toast = (m) => console.log('toast ' + m), focusAfterDraw = () => {}, loadOlder = () => {};
-const fresh = () => { Object.assign(S, { view: 'factory', fid: 'a', m: 'lead', mode: 'tasks', filter: '', open: {}, reveal: '', boardOpen: '', app: 1, fac: { members: MS, items: ITEMS() } }); };
+const render = () => {}, loadItem = () => {}, newConversation = () => { made++; }, enter = () => {}, loadApp = () => {}, syncBox = () => {}, loadBoard = () => {}, anEnter = () => {};
+const promptKeep = () => false, hubLead = () => 'lead', toast = (m) => console.log('toast ' + m), focusAfterDraw = () => {}, loadOlder = () => {}, focusSay = () => {};
+const fresh = () => { Object.assign(S, { view: 'factory', fid: 'a', m: 'lead', mode: 'tasks', unfold: {}, jump: '', open: {}, items: {}, reveal: '', boardOpen: '', app: 1, fac: { members: MS, items: ITEMS() } }); };
 fresh();
-const draw = () => listPane(cur(), { color: '#fff', list: 'Tasks' });
-const all = (n, pred, out = []) => { if (n && typeof n === 'object') { if (pred(n)) out.push(n); n.kids.forEach((k) => all(k, pred, out)); } return out; };
-const pillNodes = (p) => all(p, (n) => n.tag === 'button' && /border-radius: 999px/.test(style(n)));
-const pills = (p) => pillNodes(p).map((n) => n.attrs['aria-pressed'] === 'true' ? '[' + n.kids[0] + ']' : n.kids[0]).join(' ');
-const pressed = (p) => pillNodes(p).find((n) => n.attrs['aria-pressed'] === 'true').kids[0];
-const rows = (p) => all(p, (n) => n.attrs['data-item']).map((n) => n.attrs['data-item']).join(' ');
-const press = (label) => { pillNodes(draw()).find((n) => n.kids[0] === label).attrs.onclick(); return draw(); };
-const empty = () => all(draw(), (n) => n.tag === 'p').map((n) => n.kids[0]).join('|');
-const state = () => pressed(draw()) + ' ' + curOpenId() + ': ' + rows(draw());
+const state = () => curOpenId() + ' in ' + shows(draw());
 const key = (k) => keydown({ key: k, target: {}, preventDefault: () => {} });
 `
 }
 
-// Open is first and pressed, and holds every unfinished task outside the
-// Backlog, the ones waiting on the owner first. The others are as before.
-func TestTheListOpensOnOpen(t *testing.T) {
+const openGroups = "Waiting on you1: T-3 | In progress1: T-2 | "
+
+// The list holds every task of the Lead in a group that says what it is
+// doing, the ones waiting on the owner first. Backlog and Done are folded,
+// with their numbers; a click opens and shuts them.
+func TestTheListGroupsTheTasks(t *testing.T) {
 	js := openListJS(t) + `
-console.log(pills(draw()) + ': ' + rows(draw()));
-for (const l of ['All', 'Waiting', 'Backlog', 'Done']) console.log(l, rows(press(l)));
+console.log(shows(draw()));
+console.log(shows(press('backlog')));
+console.log(shows(press('done')));
+press('done'); console.log(shows(press('backlog')));
 `
-	want := "[Open] All Waiting Backlog Done: T-3 T-2\n" +
-		"All T-3 T-1 T-2 T-4\nWaiting T-3\nBacklog T-1\nDone T-4"
+	want := openGroups + "+Backlog1:  | +Done1: \n" +
+		openGroups + "-Backlog1: T-1 | +Done1: \n" +
+		openGroups + "-Backlog1: T-1 | -Done1: T-4\n" +
+		openGroups + "+Backlog1:  | +Done1:"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
-// Opening a team (first load) or choosing a member presses Open and opens
-// the first task of the list; with none, what it opened before, and the list
-// says so and names All. A second visit stays on Open.
-func TestChoosingAMemberStaysOnOpen(t *testing.T) {
+// A task in line, a blocked one and a stopped one have groups of their own
+// words: next with its place in line, and what stopped or is stuck.
+func TestTheListSaysWhatIsNextAndWhatStopped(t *testing.T) {
+	js := openListJS(t) + `
+const it = (id, more) => Object.assign(task(id, 'lead', 'open', 'running'), more);
+S.fac.items = [it('T-1', { phase: 'not-started', queue: 2 }), it('T-2', { phase: 'not-started', queue: 1 }), it('T-3', { phase: 'stopped', place: 'Blocked', needs: [{ id: 'T-9', met: false }] }),
+  it('T-4', { phase: 'stopped' }), it('T-5', { stuck: true }), it('T-6', { atWork: { kind: 'check' } }), it('T-7', {})];
+console.log(shows(draw()));
+console.log(all(draw(), (n) => n.attrs.class === 'sb-end').map(words).join(', '));
+`
+	want := "In progress2: T-6 T-7 | Up next3: T-2 T-1 T-3 | Stopped2: T-4 T-5\n" +
+		"checking, next, 2, waits, stopped, stuck"
+	if got := node(t, js); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A task of another member that waits on the owner is in the first group
+// too, and a click opens it in its own member's list.
+func TestAMembersCardIsUnderWaitingOnYou(t *testing.T) {
+	js := openListJS(t) + `
+S.fac.items.push(task('S-3', 'builder', 'waiting', 'owner'));
+console.log(rowsOf(groups(draw())[0]));
+all(draw(), (n) => n.attrs['data-item'] === 'S-3')[0].attrs.onclick(); console.log(S.m, curOpenId());
+`
+	if got, want := node(t, js), "T-3 S-3\nbuilder S-3"; got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Opening a team opens the first task of the list, waiting ones first.
+// Choosing a member goes to its chat; the list stays the Lead's.
+func TestATeamOpensOnItsFirstTask(t *testing.T) {
 	js := openListJS(t) + `
 (async () => {
 openFactory('b', '', ''); S.fac = null; await loadFactory(); console.log(state());
-press('Done'); pickMember('builder'); console.log(state(), empty(), pills(draw()));
-pickMember('lead'); console.log(state());
-pickMember('builder'); console.log(state());
-openFactory('a', 'builder', ''); await loadFactory(); console.log(state());
+pickMember('builder'); console.log(S.mode, S.m, shows(draw()));
+setMode('tasks'); console.log(S.m, curOpenId());
 })();
 `
-	// Builder's tasks are all finished: the first of them opens, as before.
-	nothing := "Open S-1: "
-	want := strings.Join([]string{
-		"Open T-3: T-3 T-2",
-		nothing + " Nothing open. All shows the finished ones. [Open] All Waiting Done",
-		"Open T-3: T-3 T-2",
-		nothing,
-		strings.TrimSpace(nothing),
-	}, "\n")
+	want := "T-3 in " + openGroups + "+Backlog1:  | +Done1: \n" +
+		"chat builder " + openGroups + "+Backlog1:  | +Done1: \n" +
+		"lead T-3"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
-// An empty Open names All; a member with no task at all keeps the old words.
-func TestAnEmptyOpenList(t *testing.T) {
+// With nothing open the list says so; a team with no task at all says how to
+// make one.
+func TestAnEmptyList(t *testing.T) {
 	js := openListJS(t) + `
-S.fac.items = [task('T-4', 'lead', 'done', 'done')]; console.log(empty()); console.log(rows(press('All')));
-fresh(); S.fac.items = [task('T-4', 'lead', 'done', 'done'), task('T-1', 'lead', 'open', 'backlog')]; console.log(empty());
-fresh(); S.fac.items = []; console.log(empty());
+S.fac.items = [task('T-4', 'lead', 'done', 'done')]; console.log(notes() + ' ' + shows(draw()));
+S.fac.items = []; console.log(notes() + ' [' + shows(draw()) + ']');
 `
-	want := "Nothing open. All shows the finished ones.\nT-4\nNothing open. All shows the rest.\n" +
-		"Nothing here yet. Ask Lead for something in the box in the middle."
+	want := "Nothing open. +Done1: \n" +
+		"No task yet. Say in the chat what you want done, or press +. []"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
-// A task that loads after it was opened leaves the pill; a pill the owner
-// pressed stays; another team or member by address presses Open.
-func TestAPressedPillStays(t *testing.T) {
+// Done draws its newest ones, and the rest on a click; the open task is
+// drawn however old it is.
+func TestDoneShowsItsNewest(t *testing.T) {
 	js := openListJS(t) + `
-openItem('lead', 'T-9'); console.log(pressed(draw()));
-S.fac.items.push(task('T-9', 'lead', 'done', 'done')); console.log(state());
-for (const l of ['Waiting', 'Open', 'Done']) { fresh(); press(l); pickItem('T-1'); console.log(pressed(draw())); }
-location.pathname = '/f/a'; location.search = '?m=builder'; readAddress(); console.log(pressed(draw()));
-press('All'); location.search = '?m=builder&view=chat'; readAddress(); console.log(pressed(draw()));
-location.pathname = '/f/b'; readAddress(); S.fac = { items: [] }; console.log(pressed(draw()));
+S.fac.items = [...Array(40).keys()].map((i) => task('T-' + (100 + i), 'lead', 'done', 'done'));
+S.open.lead = 'T-139'; press('done');
+const n = () => all(draw(), (x) => x.attrs['data-item']).length;
+console.log(n(), rowsOf(draw()).endsWith('T-129 T-139'), words(by(draw(), 'done-all')));
+by(draw(), 'done-all').attrs.onclick(); console.log(n(), !!by(draw(), 'done-all'));
+press('done'); press('done'); console.log(n());
 `
-	want := "Open\nOpen T-9: T-3 T-2\nWaiting\nOpen\nDone\nOpen\nAll\nOpen"
+	if got, want := node(t, js), "31 true Show all 40\n40 false\n31"; got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Jump to a task finds by id or by words in any order, in every state and
+// for every member; the id itself comes first, then the owner's tasks.
+func TestJumpFindsAnyTask(t *testing.T) {
+	js := openListJS(t) + `
+S.fac.items = [task('S-14', 'builder', 'done', 'done'), task('T-14', 'lead', 'done', 'done'), task('T-1', 'lead', 'open', 'backlog')];
+S.fac.items[0].title = 'Build for the red login page'; S.fac.items[1].title = 'Login page: a red button'; S.fac.items[2].title = 'Other';
+for (const q of ['t-1', 'red page', 'LOGIN', 'plum']) { S.jump = q; console.log(q + ': ' + rowsOf(draw()) + notes()); }
+`
+	want := "t-1: T-1 T-14\nred page: T-14 S-14\nLOGIN: T-14 S-14\nplum: No task holds “plum”."
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
-// A new task stays on Open, also one that is in the Backlog. All stays All.
+// A task just sent opens, in the group it belongs to; a folded group stays
+// folded and shows only that task.
 func TestSendingANewTask(t *testing.T) {
 	js := openListJS(t) + `
 (async () => {
-const make = async (phase) => { S.open.lead = ''; S.drafts['c:lead'] = 'do it'; sent = { item: 'T-9' }; await send('reply'); console.log(pressed(draw())); S.fac.items.push(task('T-9', 'lead', 'open', phase)); console.log(state()); };
+const make = async (phase) => { fresh(); S.later = phase === 'backlog'; S.drafts['c:lead'] = 'do it'; sent = { item: 'T-9' }; await send('reply'); S.fac.items.push(task('T-9', 'lead', 'open', phase)); console.log(state(), S.reveal, S.later); };
 loadFactory = () => {};
 await make('not-started');
-fresh(); await make('backlog');
-fresh(); press('All'); await make('not-started');
-fresh(); press('Done'); await make('not-started');
+await make('backlog');
 })();
 `
-	want := strings.Join([]string{
-		"Open", "Open T-9: T-3 T-2 T-9",
-		"Open", "Open T-9: T-3 T-2",
-		"All", "All T-9: T-3 T-1 T-2 T-4 T-9",
-		"Open", "Open T-9: T-3 T-2 T-9",
-	}, "\n")
+	want := "T-9 in " + openGroups + "Up next1: T-9 | +Backlog1:  | +Done1:  T-9 false\n" +
+		"T-9 in " + openGroups + "+Backlog2: T-9 | +Done1:  T-9 false"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
-// j and k walk the list shown, and Show older still lands on Done.
-func TestKeysWalkTheShownListAndShowOlderLandsOnDone(t *testing.T) {
+// j and k walk the list as it is drawn: a folded group is stepped over, an
+// open one is walked. With the open task not in it, both open the first.
+func TestKeysWalkTheShownList(t *testing.T) {
 	js := openListJS(t) + `
 const walk = (keys) => keys.split('').map((k) => { key(k); return curOpenId(); }).join(' ');
-pickMember('lead'); console.log(walk('jjk'), pressed(draw()));
-press('All'); console.log(walk('jjj'));
-pickMember('builder'); console.log(walk('jk'), pressed(draw()));
-S.mode = 'board'; S.open.lead = 'T-4'; showOlder(); console.log(state());
-S.mode = 'board'; openBoardChat({ id: 'T-1' }); showOlder(); console.log(pressed(draw()), rows(draw()));
+S.open.lead = 'T-3'; console.log(walk('jjk'));
+press('backlog'); console.log(walk('jjj'));
+for (const k of ['j', 'k']) { fresh(); S.open.lead = 'T-77'; key(k); console.log(k, curOpenId()); }
 `
-	// Builder's Open is empty: j and k have nothing to walk.
-	want := "T-2 T-2 T-3 Open\nT-1 T-2 T-4\nS-1 S-1 Open\nDone T-4: T-4\nDone T-4"
+	want := "T-2 T-2 T-3\nT-2 T-1 T-1\nj T-3\nk T-3"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Show older, from the Board too, opens the list's Done group.
+func TestShowOlderLandsOnDone(t *testing.T) {
+	js := openListJS(t) + `
+S.mode = 'board'; showOlder(); console.log(S.unfold.done, S.sideOpen, S.older.q === '');
+`
+	if got := node(t, js); got != "true true true" {
+		t.Errorf("got %s", got)
+	}
+}
+
+// The words the list says of a task are its title's hint, whole.
+func TestARowsHintHoldsWhatItLeavesOut(t *testing.T) {
+	js := openListJS(t) + `
+S.fac.items = [Object.assign(task('T-2', 'lead', 'open', 'running'), { summary: 'Builder is building.', place: 'Building', schedule: 'S-1' })];
+console.log(all(draw(), (n) => n.attrs['data-item'])[0].attrs.title.split('\n').join(' / '));
+`
+	if got := node(t, js); !strings.HasPrefix(got, "Task T-2 / Open") || !strings.Contains(got, "Builder is building.") || !strings.Contains(got, "From schedule S-1") {
+		t.Errorf("got %s", got)
 	}
 }
