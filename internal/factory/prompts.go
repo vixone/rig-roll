@@ -16,7 +16,7 @@ import (
 func (f *Factory) composePrompt(m *Member, dir string) string {
 	w := f.def.Workers[m.Name]
 	var b strings.Builder
-	if m.Name == f.def.Foreman {
+	if m.Name == f.def.Foreman && !f.def.Report {
 		b.WriteString(leadBlock)
 	}
 	b.WriteString(strings.TrimSpace(w.Prompt))
@@ -58,6 +58,8 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		fmt.Fprintf(&b, "Work only in %s. It is the git worktree of the task you are on, on that task's own branch. Commit your changes on that branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in the worktree, not there.\n\n", dir, f.Project)
 	} else if f.git {
 		fmt.Fprintf(&b, "Each task has its own git worktree and branch; the stage brief names them. Work only in the worktree the brief names, and outside a task in %s. Commit your changes on the task's branch with a clear message. Never merge, never push, never switch branches, never reset, rebase or otherwise rewrite the branch's history, and never touch the owner's checkout at %s: read and search files in a worktree, not there.\n\n", f.work, f.Project)
+	} else if f.def.Report {
+		fmt.Fprintf(&b, "Work in %s. This team's tasks end in a result, not in a change to code.\n\n", f.Project)
 	} else {
 		fmt.Fprintf(&b, "Work in %s. It is not a git repository, so change only what your stage needs.\n\n", f.Project)
 	}
@@ -66,7 +68,9 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 		extras = f.extrasOn(m.Name)
 	}
 	if !writes(extOf(w).Tools) {
-		if len(extras) == 0 {
+		if f.def.Report {
+			b.WriteString("Your tools only read: you cannot change files or run commands. These tools are your role's on purpose: work with them.\n\n")
+		} else if len(extras) == 0 {
 			b.WriteString("Your tools only read (" + strings.Join(extOf(w).Tools, ", ") + "): you cannot change files or run commands. Read, judge and report; another member of the team makes the changes. These tools are your role's on purpose: work with them.\n\n")
 		} else if contains(extras, "shell") {
 			b.WriteString("Your tools read (" + strings.Join(extOf(w).Tools, ", ") + ", and " + strings.Join(extraToolNames(extras), ", ") + "), and your shell runs commands to look things up and to check: you do not change the project's files. Read, check, judge and report; another member of the team makes the changes. These tools are your role's on purpose: work with them.\n\n")
@@ -85,7 +89,9 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 			b.WriteString("Right now web_search and fetch_content cannot run: " + err.Error() + " Say so in your hand-over when a question needs the web.\n\n")
 		}
 	}
-	if m.Name == f.def.Foreman {
+	if m.Name == f.def.Foreman && f.def.Report {
+		b.WriteString(reportLead)
+	} else if m.Name == f.def.Foreman {
 		b.WriteString("As the Lead, rig-roll also asks you to write questions for the owner at the blueprint's gates, to choose the next stage when the blueprint leaves a choice, and to write the report at the end of a task. Answer those in exactly the form asked.\n\n")
 		if !f.def.AskLead {
 			b.WriteString("When the Reviewer's verdict leaves only one way (ready to the end, changes needed back to the build), rig-roll takes it. It also writes the report itself, without a turn of yours, when the Reviewer found every criterion met and the check did not fail; you are asked only when there is something to judge.\n\n")
@@ -96,7 +102,9 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	if f.st.Config.Auto {
 		if m.Name == f.def.Foreman {
 			b.WriteString("Auto mode is on: the owner does not want to confirm things. Decide them yourself and say your assumptions in your hand-over. Use ask_owner only when you are truly blocked and no sensible choice exists.\n\n")
-			b.WriteString("As the Lead in auto mode, rig-roll skips its gate questions: at each gate, make the call yourself, and state the assumptions you made in the report.\n\n")
+			if !f.def.Report {
+				b.WriteString("As the Lead in auto mode, rig-roll skips its gate questions: at each gate, make the call yourself, and state the assumptions you made in the report.\n\n")
+			}
 			b.WriteString("Members' questions come to you in auto mode, as a message naming a card (D-n). Decide each for the owner and answer it with card_answer (yes, no, or other with your own words). Pass it on with answer \"owner\" only when it truly needs the owner. A message_member reply does not answer a card. " + CardSettleRule + "\n\n")
 		} else {
 			b.WriteString("Auto mode is on: questions go to the Lead, who decides for the owner. Decide what you can yourself and say your assumptions in your hand-over. When you truly need a decision, ask_owner puts it to the Lead. An answer from the Lead, as a card answer or a message, counts as the owner's: act on it and do not ask again.\n\n")
@@ -195,6 +203,7 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 		fmt.Fprintf(&b, "## What this stage takes in\n\n%s\n\n", v)
 	}
 	fmt.Fprintf(&b, "## What the owner asked\n\n%s\n\n", strings.TrimSpace(r.Request))
+	b.WriteString(f.reportBrief(it))
 	if !f.leadLike() && len(r.Log) == 0 {
 		// No Lead's turn told it (stale.go).
 		if since := f.sinceWritten(it); since != "" {
@@ -229,7 +238,11 @@ func (f *Factory) stagePrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	if v := strings.TrimSpace(s.Outputs); v != "" {
 		fmt.Fprintf(&b, "## What your hand-over must contain\n\n%s\n\n", v)
 	}
-	b.WriteString("The stage is done when everything under \"What this stage does\" is done and checked. Then end your turn with the hand-over as your last message, under about 400 words: name files and commits instead of pasting them.")
+	b.WriteString("The stage is done when everything under \"What this stage does\" is done and checked. Then end your turn with the hand-over as your last message")
+	if !f.def.Report { // the checker's hand-over is the whole result
+		b.WriteString(", under about 400 words: name files and commits instead of pasting them")
+	}
+	b.WriteString(".")
 	return b.String()
 }
 

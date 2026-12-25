@@ -165,6 +165,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wstage>:empty{display:none}
 .dfact{grid-template-columns:minmax(0,1fr)}
 .srow.sw{grid-template-columns:minmax(0,1fr) auto}
+#scale-state{grid-template-columns:minmax(0,1fr)}
+#scale-state>.sctl{justify-content:space-between}
+#scale-state>.sctl>span{text-align:left !important}
 .srow:not(.sw)>.sctl{justify-content:flex-start;flex-wrap:wrap}
 .mrow{grid-template-columns:minmax(0,1fr)}
 .mhead{display:none}.mcap{display:block}
@@ -1638,19 +1641,20 @@ function newConversation() {
 function showColumns() { S.mode = 'tasks'; }
 // VIEWS are the entries of the top bar's switch, in order: the task list
 // with the chat, the chat alone, the board of lanes over the whole width,
-// the figures over the whole width.
-const VIEWS = [['tasks', 'Tasks'], ['chat', 'Chat'], ['board', 'Board'], ['analytics', 'Analytics']];
+// the figures over the whole width. The third word is the view's key.
+const VIEWS = [['tasks', 'Tasks', 'T'], ['chat', 'Chat', 'C'], ['board', 'Board', 'B'], ['analytics', 'Analytics', 'A']];
 // viewOf reads the view from the address: an unknown name is Tasks.
 function viewOf(name) { return VIEWS.some((v) => v[0] === name) ? name : 'tasks'; }
 // setMode changes the view, puts it in the address and draws the page. The
-// typed text stays: it lives in S.drafts, not in the box.
-function setMode(mode) { S.mode = viewOf(mode); S.moreOpen = false; if (S.mode === 'board') loadBoard(); if (S.mode === 'analytics') anEnter(); syncAddress(true); render(); }
+// typed text stays: it lives in S.drafts, not in the box. A focus still
+// waiting for its box is dropped, so the next key is not typed into it.
+function setMode(mode) { S.mode = viewOf(mode); S.focusNext = ''; S.moreOpen = false; if (S.mode === 'board') loadBoard(); if (S.mode === 'analytics') anEnter(); syncAddress(true); render(); }
 // viewSwitch is the switch beside the team's name, the chosen view marked.
 function viewSwitch() {
   return h('div', { id: 'view-switch', role: 'group', 'aria-label': 'View', style: 'display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid #232C3D; background: #0B0F17' },
-    VIEWS.map(([id, word]) => {
+    VIEWS.map(([id, word, key]) => {
       const on = S.mode === id;
-      return h('button', { class: 'hv', 'data-view': id, 'aria-pressed': String(on), onclick: () => setMode(id), style: 'height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-family: inherit; font-size: 13px; cursor: pointer; background: ' + (on ? '#1F2A3D' : 'transparent') + '; color: ' + (on ? '#E6EBF4' : '#9AA6BA') + '; font-weight: ' + (on ? '600' : '400') }, word);
+      return h('button', { class: 'hv', 'data-view': id, title: word + ' (' + key + ')', 'aria-keyshortcuts': key, 'aria-pressed': String(on), onclick: () => setMode(id), style: 'height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-family: inherit; font-size: 13px; cursor: pointer; background: ' + (on ? '#1F2A3D' : 'transparent') + '; color: ' + (on ? '#E6EBF4' : '#9AA6BA') + '; font-weight: ' + (on ? '600' : '400') }, word);
     }));
 }
 // fullButton sits at the end of a chat's own row: full screen from Tasks
@@ -1736,6 +1740,7 @@ document.addEventListener('keydown', (ev) => {
   const wasG = S.gAt && Date.now() - S.gAt < 1500; S.gAt = 0;
   const ms = members();
   const shown = shownItems();
+  const view = VIEWS.find((v) => v[2] === ev.key.toUpperCase());
   // On the Analytics page the keys pick the seat to look at, 0 the team.
   if (S.mode === 'analytics' && (k === '0' || (k >= '1' && k <= '9' && ms[Number(k) - 1]))) anGo(k === '0' ? '' : ms[Number(k) - 1].name);
   else if (k >= '1' && k <= '9' && ms[Number(k) - 1]) pickMember(ms[Number(k) - 1].name);
@@ -1746,9 +1751,8 @@ document.addEventListener('keydown', (ev) => {
     pickItem(next.id);
   }
   else if (k === '/') { render(); focusSay(); }
-  else if (k === 't') newConversation();
-  else if (k === 'f') setMode(S.mode === 'chat' ? 'tasks' : 'chat');
-  else if (k === 'a') setMode(S.mode === 'analytics' ? 'tasks' : 'analytics');
+  else if (k === 't' && S.mode === 'tasks') newConversation();
+  else if (view) setMode(view[0]);
   else if (k === ',') openSettings('agent');
   else if (k === 'g') S.gAt = Date.now();
   else if (k === 'h' && wasG) goHome();
@@ -1822,7 +1826,7 @@ async function bdConfirm() {
   if (git || bd.where) { nf.busy = true; nf.busyName = bd.name.trim(); }
   render();
   try {
-    const r = await api('POST', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', bd.where), Object.assign({ name: bd.name.trim(), folder, provider: nfProvider() }, git));
+    const r = await api('POST', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', bd.where), Object.assign({ name: bd.name.trim(), folder, provider: nfProvider(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }, git));
     S.modal = null; S.bd = null; nf.busy = false; nfForgetGit();
     await loadHub(); openFactory(bd.where ? bd.where + '~' + r.result : r.result, '', '');
     if (r.notes) toast((bd.where ? 'On ' + nf.whereName + ':\n' : '') + r.notes.join('\n'), true);
@@ -3579,7 +3583,7 @@ function viewNewFactory() {
         h('p', { style: 'margin: 0; color: #C3CCDA' }, 'Starting ', h('span', { style: 'font-weight: 600; color: #E6EBF4' }, nf.busyName), on),
         h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px' },
           (nf.from === 'git' ? ['Cloning into ' + ((nf.check && nf.check.path) || 'the projects folder') + on + '. A large repository can take some minutes.'] : [])
-            .concat(nf.specDir.trim() ? 'Import the team into the project folder' : 'Copy the template into the project folder', 'Set up a git worktree for the team, if the folder is a git repository', 'Register the factory; members start on Pi when first needed').map((t, i) =>
+            .concat(nf.specDir.trim() ? 'Import the team into the project folder' : 'Copy the template into the project folder', nf.seats && nf.seats.web ? [] : 'Set up a git worktree for the team, if the folder is a git repository', 'Register the factory; members start on Pi when first needed').map((t, i) =>
             h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: #E6EBF4' }, h('span', { class: 'live', style: 'flex: none; width: 10px; height: 10px; border-radius: 50%; background: #FBBF24' }), h('span', { style: 'min-width: 0; overflow-wrap: anywhere' }, t)))))
       : [nfWhereRow(), folderLine()],
       nf.busy ? null : nf.mode === 'chat' ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
@@ -3597,7 +3601,8 @@ function viewNewFactory() {
           tpls.map((t) => { const on = !nf.specDir.trim() && nf.tpl === t.id; return h('button', { class: 'hv', onclick: () => { nf.tpl = t.id; nf.specDir = ''; nfClear(); render(); }, 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid ' + (on ? '#7DB7FF' : '#334056') + '; background: ' + (on ? 'rgba(125,183,255,.08)' : '#0B0F17') },
             h('span', { style: 'width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 4px solid ' + (on ? '#7DB7FF' : '#334056') + '; background: #0B0F17' }),
             h('span', { style: 'font-weight: 600; flex: 0 0 auto' }, t.name),
-            h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, t.roles.join(' · '))); })),
+            h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, t.roles.join(' · ')),
+            t.blurb ? h('span', { style: 'flex-basis: 100%; padding-left: 26px; font-size: 12px; line-height: 1.5; color: #9AA6BA' }, t.blurb) : null); })),
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
           h('label', { for: 'nf-spec', style: 'font-size: 13px; font-weight: 500' }, 'Or import a factory folder'),
           h('input', { id: 'nf-spec', value: nf.specDir, 'aria-describedby': 'nf-spec-note', oninput: (ev) => nfFolder('specDir', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, placeholder: projects ? projects + '/my-team' : !nf.where && S.app && S.app.container ? '/projects/my-team' : '~/code/my-team', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
@@ -3607,7 +3612,7 @@ function viewNewFactory() {
         h('div', { style: 'display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px' },
           nf.hooks ? h('button', { id: 'nf-nohooks', class: 'hv', onclick: () => launch(true), style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #FBBF24; background: #161D2B; color: #F5D28A; font-weight: 500' }, 'Import without these hooks') : null,
           h('button', { class: 'hv', onclick: () => { S.modal = null; render(); }, style: 'height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
-          h('button', { class: 'pri', onclick: () => launch(), style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Launch factory')))));
+          h('button', { class: 'pri', onclick: () => launch(), disabled: !!(nf.seats && nf.seats.web && !nf.seats.web.ready), style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Launch factory')))));
 }
 
 // nfProvider is the provider the new team is made on: the one chosen, else
@@ -3625,13 +3630,16 @@ function seatPreview(req, of) {
     soon('seats', async () => {
       let r = null;
       try { r = await api('POST', nfPath('/api/factories/preview', where), req); } catch (_) { /* Launch says what is wrong */ }
-      if (S.nf.seatsKey === key) { S.nf.seats = r; render(); }
+      if (S.nf.seatsKey !== key) return;
+      S.nf.seats = r; render();
+      // While web search installs, ask again until it is there.
+      if (r && r.web && r.web.state === 'installing') setTimeout(() => { if (S.nf.seatsKey === key) { S.nf.seatsKey = ''; render(); } }, 1500);
     });
   }
   const r = nf.seats;
   if (!r) return null;
   const on = nf.provider || r.provider;
-  return h('div', { role: 'group', 'aria-label': 'Models', style: 'display: flex; flex-direction: column; gap: 8px' },
+  const models = h('div', { role: 'group', 'aria-label': 'Models', style: 'display: flex; flex-direction: column; gap: 8px' },
     h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap' },
       h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Models'),
       r.makers.length > 1 ? h('div', { role: 'group', 'aria-label': 'Provider', style: 'display: flex; flex-wrap: wrap; gap: 6px' },
@@ -3642,6 +3650,23 @@ function seatPreview(req, of) {
       h('div', { style: 'flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere' },
         h('span', { style: 'color: #C3CCDA' }, s.words),
         s.model && s.model !== s.words ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, s.model) : null))));
+  // A research team cannot be launched until web search is installed.
+  return r.web && !r.web.ready ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' }, nfWebBox(r.web), models) : models;
+}
+function nfWebBox(w) {
+  const label = { installing: 'Installing…', failed: 'Try again' }[w.state] || 'Install web search';
+  return h('div', { id: 'nf-web', role: 'group', 'aria-label': w.title, style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #5B4A1F; border-radius: 8px; background: #101622' },
+    h('span', { style: 'font-size: 13px; line-height: 1.5; color: #F5D28A' }, 'This team searches the web, and web search is not installed. Install it before you launch.'),
+    h('span', { style: 'font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, w.text),
+    h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, w.from),
+    h('button', { id: 'nf-web-install', class: 'hv', type: 'button', disabled: w.state === 'installing', onclick: nfInstallWeb, style: 'align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500' }, label));
+}
+async function nfInstallWeb() {
+  const where = S.nf.where; // a server's team needs it on the server
+  try {
+    await api('POST', (where ? '/api/s/' + where : '/api') + '/offered/web/install');
+    S.nf.seatsKey = ''; render();
+  } catch (e) { toast(e.message); }
 }
 
 // folderLine is the New factory window's one place for where the team works,
@@ -3667,7 +3692,7 @@ function folderLine() {
         : note('#9AA6BA', 'rig-roll clones the repository into ' + (projects || (docker ? '/projects' : 'its projects folder')) + on + ' and the team works on that clone.'))
       : chk && chk.state === 'new' ? note('#F5D28A', 'This folder does not exist yet' + on + '. It is made when you launch, as a git repository of its own.')
       : chk && chk.state === 'bad' ? bad()
-      : note('#9AA6BA', 'The team reads and changes files in this folder' + on + '. In a git repository it works on its own branches in a worktree.' + (nf.mode === 'chat' ? ' Leave it empty and the builder proposes one.' : '') + (docker ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : '')));
+      : note('#9AA6BA', (nf.seats && nf.seats.web ? 'The team keeps its results in this folder' + on + '. It needs no code and no git.' : 'The team reads and changes files in this folder' + on + '. In a git repository it works on its own branches in a worktree.') + (nf.mode === 'chat' ? ' Leave it empty and the builder proposes one.' : '') + (docker ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : '')));
 }
 // gitKind says what an address is, so the window asks for the right key.
 function gitKind(v) {
@@ -3844,7 +3869,7 @@ function proposalCard(p) {
       h('span', { style: 'flex: 1 1 200px; min-width: 0; font-size: 13px; color: #C3CCDA' }, m.job || ''),
       h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA; white-space: nowrap; min-width: 15ch' }, copiesText(m)))); });
   const note = (color, text) => h('span', { style: 'font-size: 12px; line-height: 1.5; color: ' + color }, text);
-  const noGit = S.nf.check && S.nf.check.noGit && p.members.some((m) => m.highest > 1);
+  const noGit = S.nf.check && S.nf.check.noGit && !(S.nf.seats && S.nf.seats.web) && p.members.some((m) => m.highest > 1);
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid rgba(74,222,128,.4); border-radius: 12px; background: #101622' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 4px' },
       h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, p.custom ? 'Custom team, built for this' : 'Fits an existing template'),
@@ -3853,12 +3878,15 @@ function proposalCard(p) {
     p.custom && (p.stages || []).length ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '')).join(' → ')) : null,
     p.cap ? note('#C3CCDA', 'Team cap: ' + p.cap + ' copies, the Lead included (usually 6).') : null,
     noGit ? note('#F5D28A', 'More copies won\'t help until this folder is a git repository.') : null,
+    p.schedule ? h('div', { id: 'np-schedule', style: 'display: flex; flex-direction: column; gap: 4px' },
+      h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Schedule: ' + p.schedule.words),
+      h('span', { style: 'font-size: 12px; line-height: 1.5; color: #C3CCDA; white-space: pre-wrap; overflow-wrap: anywhere' }, p.schedule.text)) : null,
     seatPreview({ chat: bd.chat.id, project: S.nf.folder.trim(), provider: S.nf.provider }, p),
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
       h('label', { for: 'np-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
       h('input', { id: 'np-name', value: bd.name, oninput: (ev) => { bd.name = ev.target.value; bd.nameTouched = true; }, style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; background: #0B0F17; border: 1px solid #334056' })),
     h('div', { style: 'display: flex; justify-content: flex-end' },
-      h('button', { class: 'pri', onclick: bdConfirm, disabled: bd.busy, style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, bd.busy ? 'Launching…' : 'Launch this factory')));
+      h('button', { class: 'pri', onclick: bdConfirm, disabled: bd.busy || !!(S.nf.seats && S.nf.seats.web && !S.nf.seats.web.ready), style: 'height: 44px; padding: 0 20px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, bd.busy ? 'Launching…' : 'Launch this factory')));
 }
 // copiesText is a proposed member's numbers of copies in plain words.
 function copiesText(m) {
@@ -4606,7 +4634,7 @@ function setScale() {
           ctl: cfgStep({ id: 'cfg-cap', key: 'cfgCap', saved: f.teamCap || 6, label: 'Team cap', unit: 'copies', min: 1, range: 'a whole number, 1 or more', patch: (n) => ({ teamCap: n }) }) }),
         setRow({ label: 'Stop idle copies after', forId: 'cfg-idle', help: 'A copy with nothing to do stops after this long, down to its seat\'s Lowest.',
           ctl: cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: idle, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true, range: '0 or more', patch: (n) => ({ idleMinutes: n }) }) }),
-        setRow({ label: 'Tasks started at once', forId: 'cfg-atonce', help: 'Empty means rig-roll decides, from the highest number of copies of the members that build. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : ' This folder has no git, so it is always one.'),
+        setRow({ label: 'Tasks started at once', forId: 'cfg-atonce', help: 'Empty means rig-roll decides, from the highest number of copies of the members that build. A member that works before them, or a custom team\'s worker, counts instead when it may run more copies. Lowering it stops nothing: started tasks go on, and new ones wait until fewer are started.' + (f.git ? '' : f.report ? ' A research team runs one task at a time.' : ' This folder has no git, so it is always one.'),
           ctl: cfgStep({ id: 'cfg-atonce', key: 'cfgAtOnce', saved: f.tasksAtOnce || '', label: 'Tasks started at once', unit: 'tasks', min: 1, empty: 'auto', range: 'a whole number, 1 or more, or nothing for rig-roll to decide', patch: (n) => ({ tasksAtOnce: n }) }) })),
       h('span', { style: SET_HELP }, 'Each seat\'s own copies are in ', setLink('Members', 'members'), '. The spend limit and the slow-down point, which also hold scaling back, are in ', setLink('Spend', 'spend'), '.')),
     (v.notes || []).map((x) => h('span', { class: 'scale-note', style: 'font-size: 13px; color: #FCD34D' }, x)),
@@ -4876,7 +4904,7 @@ function setDefinition(f) {
       h('div', { class: 'sgrp', id: 'def-facts' },
         fact('Address', f.address || '', true),
         fact('Project folder', f.project || '', true),
-        fact('Works in', f.git ? [h('span', { class: 'mono' }, f.work), ' (a git worktree; each task gets its own branch)'] : [h('span', { class: 'mono' }, f.project), ' itself: it is not a git repository, so there is no branch to review and no merge card.']),
+        fact('Works in', f.git ? [h('span', { class: 'mono' }, f.work), ' (a git worktree; each task gets its own branch)'] : [h('span', { class: 'mono' }, f.project), f.report ? ' itself: each task ends in a result file there, with no branch to review and no merge card.' : ' itself: it is not a git repository, so there is no branch to review and no merge card.']),
         fact('State folder', f.stateDir || '', true),
         f.template ? fact('Template', f.template) : null,
         fact('Members', members().map((m) => m.displayName).join(', ')),
@@ -5936,7 +5964,7 @@ function setKeys() {
     keyRows());
 }
 function keyRows() {
-  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory; on Analytics: that seat, and 0 the team)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new task with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Switch between Tasks and Chat'], ['A', 'Open Analytics, or go back to Tasks'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
+  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory; on Analytics: that seat, and 0 the team)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Go to Tasks; on Tasks, start a new task with the Lead'], ['C', 'Go to Chat'], ['B', 'Go to Board'], ['A', 'Go to Analytics'], ['/', 'Type in the live session box (on the hub: find a factory)'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
   return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
     rows.map((r) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #232C3D' },
       h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 12px; border: 1px solid #334056; border-radius: 5px; padding: 2px 8px; background: #0B0F17' }, r[0])),

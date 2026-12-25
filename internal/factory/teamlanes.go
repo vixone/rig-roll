@@ -195,6 +195,9 @@ func (f *Factory) noLane(to string) string {
 	case LaneLead:
 		return "This team has no Lead."
 	case LaneMerging:
+		if f.def.Report {
+			return "A research team merges nothing."
+		}
 		return "This project has no git, so nothing is merged."
 	}
 	var ids []string
