@@ -26,7 +26,7 @@ var (
 
 func init() {
 	ownerPiDir = func() string { return testPiDir }
-	openInBrowser = func(u string) error {
+	OpenInBrowser = func(u string) error {
 		openedMu.Lock()
 		opened = append(opened, u)
 		openedMu.Unlock()

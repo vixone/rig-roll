@@ -100,16 +100,20 @@ func servePage(w http.ResponseWriter, r *http.Request, dir, token string) bool {
 	return true
 }
 
-// withBar puts the bar before the page's last </body>, or at its end.
+// withBar puts the bar into the page.
 func withBar(page []byte, name, token string) []byte {
-	bar := barHTML(name, token)
+	return BeforeBodyEnd(page, barHTML(name, token))
+}
+
+// BeforeBodyEnd puts add before the page's last </body>, or at its end.
+func BeforeBodyEnd(page []byte, add string) []byte {
 	i := bytes.LastIndex(bytes.ToLower(page), []byte("</body>"))
 	if i < 0 {
-		return append(append([]byte{}, page...), bar...)
+		return append(append([]byte{}, page...), add...)
 	}
-	out := make([]byte, 0, len(page)+len(bar))
+	out := make([]byte, 0, len(page)+len(add))
 	out = append(out, page[:i]...)
-	out = append(out, bar...)
+	out = append(out, add...)
 	return append(out, page[i:]...)
 }
 
