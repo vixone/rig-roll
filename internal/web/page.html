@@ -1249,19 +1249,20 @@ function newConversation() {
 function showColumns() { S.mode = 'tasks'; }
 // VIEWS are the entries of the top bar's switch, in order: the task list
 // with the chat, the chat alone, the board of lanes over the whole width,
-// the figures over the whole width.
-const VIEWS = [['tasks', 'Tasks'], ['chat', 'Chat'], ['board', 'Board'], ['analytics', 'Analytics']];
+// the figures over the whole width. The third word is the view's key.
+const VIEWS = [['tasks', 'Tasks', 'T'], ['chat', 'Chat', 'C'], ['board', 'Board', 'B'], ['analytics', 'Analytics', 'A']];
 // viewOf reads the view from the address: an unknown name is Tasks.
 function viewOf(name) { return VIEWS.some((v) => v[0] === name) ? name : 'tasks'; }
 // setMode changes the view, puts it in the address and draws the page. The
-// typed text stays: it lives in S.drafts, not in the box.
-function setMode(mode) { S.mode = viewOf(mode); S.moreOpen = false; if (S.mode === 'board') loadBoard(); if (S.mode === 'analytics') anEnter(); syncAddress(true); render(); }
+// typed text stays: it lives in S.drafts, not in the box. A focus still
+// waiting for its box is dropped, so the next key is not typed into it.
+function setMode(mode) { S.mode = viewOf(mode); S.focusNext = ''; S.moreOpen = false; if (S.mode === 'board') loadBoard(); if (S.mode === 'analytics') anEnter(); syncAddress(true); render(); }
 // viewSwitch is the switch beside the team's name, the chosen view marked.
 function viewSwitch() {
   return h('div', { id: 'view-switch', role: 'group', 'aria-label': 'View', style: 'display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid #232C3D; background: #0B0F17' },
-    VIEWS.map(([id, word]) => {
+    VIEWS.map(([id, word, key]) => {
       const on = S.mode === id;
-      return h('button', { class: 'hv', 'data-view': id, 'aria-pressed': String(on), onclick: () => setMode(id), style: 'height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-family: inherit; font-size: 13px; cursor: pointer; background: ' + (on ? '#1F2A3D' : 'transparent') + '; color: ' + (on ? '#E6EBF4' : '#9AA6BA') + '; font-weight: ' + (on ? '600' : '400') }, word);
+      return h('button', { class: 'hv', 'data-view': id, title: word + ' (' + key + ')', 'aria-keyshortcuts': key, 'aria-pressed': String(on), onclick: () => setMode(id), style: 'height: 30px; padding: 0 14px; border: 0; border-radius: 7px; font-family: inherit; font-size: 13px; cursor: pointer; background: ' + (on ? '#1F2A3D' : 'transparent') + '; color: ' + (on ? '#E6EBF4' : '#9AA6BA') + '; font-weight: ' + (on ? '600' : '400') }, word);
     }));
 }
 // fullButton sits at the end of a chat's own row: full screen from Tasks
@@ -1346,6 +1347,7 @@ document.addEventListener('keydown', (ev) => {
   const wasG = S.gAt && Date.now() - S.gAt < 1500; S.gAt = 0;
   const ms = members();
   const shown = shownItems();
+  const view = VIEWS.find((v) => v[2] === ev.key.toUpperCase());
   // On the Analytics page the keys pick the seat to look at, 0 the team.
   if (S.mode === 'analytics' && (k === '0' || (k >= '1' && k <= '9' && ms[Number(k) - 1]))) anGo(k === '0' ? '' : ms[Number(k) - 1].name);
   else if (k >= '1' && k <= '9' && ms[Number(k) - 1]) pickMember(ms[Number(k) - 1].name);
@@ -1356,9 +1358,8 @@ document.addEventListener('keydown', (ev) => {
     pickItem(next.id);
   }
   else if (k === '/') { render(); focusSay(); }
-  else if (k === 't') newConversation();
-  else if (k === 'f') setMode(S.mode === 'chat' ? 'tasks' : 'chat');
-  else if (k === 'a') setMode(S.mode === 'analytics' ? 'tasks' : 'analytics');
+  else if (k === 't' && S.mode === 'tasks') newConversation();
+  else if (view) setMode(view[0]);
   else if (k === ',') openSettings('agent');
   else if (k === 'g') S.gAt = Date.now();
   else if (k === 'h' && wasG) goHome();
@@ -5303,7 +5304,7 @@ function setKeys() {
     keyRows());
 }
 function keyRows() {
-  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory; on Analytics: that seat, and 0 the team)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Start a new task with the Lead'], ['/', 'Type in the live session box (on the hub: find a factory)'], ['F', 'Switch between Tasks and Chat'], ['A', 'Open Analytics, or go back to Tasks'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
+  const rows = [['1 to 9', 'Switch to that member (on the hub: open that factory; on Analytics: that seat, and 0 the team)'], ['`', 'Open the factory and member switcher'], ['J / K', 'Open the next or previous item in the list'], ['T', 'Go to Tasks; on Tasks, start a new task with the Lead'], ['C', 'Go to Chat'], ['B', 'Go to Board'], ['A', 'Go to Analytics'], ['/', 'Type in the live session box (on the hub: find a factory)'], [',', 'Settings'], ['G then H', 'Back to all factories'], ['N', 'New factory, on the hub'], ['Esc', 'Close whatever is open']];
   return h('div', { style: 'display: flex; flex-direction: column; border: 1px solid #232C3D; border-radius: 10px; overflow: hidden; background: #101622' },
     rows.map((r) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #232C3D' },
       h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 12px; border: 1px solid #334056; border-radius: 5px; padding: 2px 8px; background: #0B0F17' }, r[0])),

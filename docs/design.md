@@ -1263,7 +1263,11 @@ under an open task.
   middle pane shows only with nothing open, says "Say what you want done."
   and a message there starts a task. Its title is the first line of the
   message, cut to 60 characters. The "New task" button in the Lead's list
-  (hotkey `T`) only clears the open item so that box shows.
+  (hotkey `T` on Tasks) only clears the open item so that box shows.
+- On a team's page `T` on another view goes to Tasks, `C` to Chat, `B` to
+  Board and `A` to Analytics; the key of the view shown stays there. Each does
+  what its button in the view switch does, and the button's tooltip and
+  `aria-keyshortcuts` name it.
 - `POST /say` with `about` (no longer sent by the page's boxes) still puts
   the words in that task for the member named, with the item's id and title
   in front, and records them in the task's blocks. If the task's run was
