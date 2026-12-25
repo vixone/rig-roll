@@ -142,6 +142,9 @@ func (f *Factory) MessageMember(from, to, text, about string) (string, error) {
 	if dstRole == nil {
 		if direct = f.copyNamed(to); direct != nil {
 			dstRole = direct.role
+			if direct.aside {
+				direct = nil // a message goes to the Lead
+			}
 		}
 	}
 	stopped := f.stoppedCopy(to)

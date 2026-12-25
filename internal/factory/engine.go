@@ -297,6 +297,10 @@ func (f *Factory) nextRunnable() string {
 			if started(it) != begun || f.shared(it) && len(f.active) > 0 {
 				continue
 			}
+			if f.goalHolds(it) {
+				f.holdBack(it)
+				continue
+			}
 			if ahead := f.mergeAhead(it); ahead != "" {
 				f.holdBack(it)
 				if s := f.mergeWaitWords(it, ahead); it.Summary != s {
@@ -598,7 +602,7 @@ func (f *Factory) step(id string) (bool, error) {
 	}
 	lead := f.def.Foreman
 	// The daily spend limit: nothing new is sent to a member past it.
-	if r.Step != "merge" && f.overLimit() {
+	if r.Step != "merge" && r.Step != "goal" && f.overLimit() {
 		if f.spendCardOpen() {
 			// Another task asked already: this one holds until the answer.
 			it.Summary = "Held: today's spend limit is reached. Raise it in Settings, Spend, or answer the card."
@@ -618,6 +622,12 @@ func (f *Factory) step(id string) (bool, error) {
 		return true, nil
 	}
 	switch r.Step {
+	case "goal":
+		f.goalStep(it)
+		done := it.Run.Step == "done"
+		f.mu.Unlock()
+		return done, nil
+
 	case "start", "restart":
 		if r.Step == "start" && f.git && it.Branch == "" && f.st.Send != nil {
 			g := it.Gen
@@ -628,6 +638,11 @@ func (f *Factory) step(id string) (bool, error) {
 				f.mu.Unlock()
 				return false, nil
 			}
+		}
+		if f.isGoal(it) {
+			f.startGoal(it)
+			f.mu.Unlock()
+			return true, nil
 		}
 		first := f.def.Blueprint.Root.Start
 		r.ShotAsked, r.ShotMissing = false, false
@@ -658,6 +673,10 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if r.Step == "start" && f.def.Report {
 			f.setBrief(it, "") // the Lead's "- Always:" lines, no turn (report.go)
+		}
+		if r.Step == "start" && it.PartOf != "" && f.startPiece(it) {
+			f.mu.Unlock()
+			return true, nil
 		}
 		if r.Step == "start" && (f.sizeAsked() || f.briefAsked()) {
 			f.advance(it, "size", r.Stage)
@@ -1050,6 +1069,9 @@ func (f *Factory) step(id string) (bool, error) {
 		return f.conflictStep(it)
 
 	case "size":
+		if f.isGoal(it) {
+			return f.splitStep(it)
+		}
 		brief := !f.sizeAsked() // no size turn: a brief turn of its own
 		var prompt string
 		if brief {
@@ -1286,6 +1308,10 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		if d := lastKind(it, "merge"); d != nil && d.Answer != "" && !d.Used {
+			if f.mergeHeld(it, d) {
+				f.mu.Unlock()
+				return false, nil
+			}
 			d.Used = true
 			switch d.Answer {
 			case "yes":

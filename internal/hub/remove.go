@@ -24,7 +24,9 @@ type Removal struct {
 	Project string `json:"project"`
 	// Folder is the team's own folder, which goes only when the files are
 	// deleted too.
-	Folder  string            `json:"folder"`
+	Folder string `json:"folder"`
+	// Clone says rig-roll cloned the project folder for a crew; it stays.
+	Clone   bool              `json:"clone,omitempty"`
 	Running []factory.TaskRef `json:"running"`
 	Links   []RemovalLink     `json:"links"`
 	// Unsaved are the worktrees with changes no commit holds.
@@ -87,7 +89,7 @@ func (h *Hub) RemovalPreview(id string) (*Removal, error) {
 	}
 	e, f := h.reg[i], h.factories[id]
 	refused := h.refuseLocked(e)
-	r := &Removal{ID: id, Name: e.Name, Project: e.Project, Folder: factory.StateDir(e.Project), Running: []factory.TaskRef{}, Links: []RemovalLink{}, Unsaved: []Unsaved{}}
+	r := &Removal{ID: id, Name: e.Name, Project: e.Project, Clone: e.CrewOf != "", Folder: factory.StateDir(e.Project), Running: []factory.TaskRef{}, Links: []RemovalLink{}, Unsaved: []Unsaved{}}
 	names := map[string]string{}
 	for _, x := range h.reg {
 		names[x.ID] = x.Name

@@ -228,7 +228,8 @@ update.
 members that have none set (default: Pi's own). `new --from` takes a
 template id (`starter`, `debug`, `rig-roll`) or a spec folder. When the
 server is running, `new`, `import`, `list` and `remove` go through it, so
-the registry has one writer.
+the registry has one writer. `stop` stops at once; unlike a rebuild (8.1) it
+does not wait for running work.
 
 In a member's shell, `stop`, `key`, `new`, `import`, `remove`, `restore`, `release`
 and `save --move` refuse the server that
@@ -264,6 +265,21 @@ worktrees with uncommitted changes; Cancel has the focus.
   error names the folder that is left.
 - Every open tab drops the card through the hub's stream; a tab on the
   removed factory goes to the hub page and says it was removed.
+
+**A crew (T-267).** *Make a crew* on a team's card, or in New factory, makes a
+second team beside it from a name and a template. rig-roll clones the branch
+the team's folder is on, at its last commit, into the projects folder
+(`Slug(name)`, `-2` and on when taken), removes the clone's `origin` so that
+the crew cannot send or push into the first folder, makes the team there on
+the Lead's model maker, gives it the first team's check command and links the
+two with *What the Lead hands over* (8.3). The first folder is never changed.
+A taken team name is refused, as
+work is handed over by name; the window offers a free one. A step that fails
+leaves no clone, team or link. Refused in plain words: a team on a server,
+held or not started, a research team or template, no git, no commit, a detached HEAD, a folder inside a repository, committed `.rig-roll`
+files (they would replace the picked template). Removing a crew is as for any
+team; the window says that the clone stays. The code is
+`internal/hub/crew.go`, the routes `GET` and `POST /api/f/{id}/crew`.
 
 ### 4.3 Files
 
@@ -980,7 +996,8 @@ mission-vuhq.40.
    brief starts it from the member's prompt and the brief, nothing else. A
    message about one of its items goes back to that task's session;
    a direct message with no item goes to the session it is on. The Lead keeps
-   one session for the factory (`<factory>-lead`). What a member knows across
+   one session for the factory (`<factory>-lead`); only the size checks of a
+   busy Lead go to a second one (below, T-272). What a member knows across
    tasks comes from its notes (slice 2) and the project's own files,
    not from a transcript.
 2. **Handover at a token limit.** Each factory has a limit, default 175,000
@@ -1025,6 +1042,40 @@ mission-vuhq.40.
 
 Session cost is counted per session id, so the factory's spend stays right
 when a member moves between sessions or returns to an old one.
+
+**The Lead's second session (T-272).** The Lead takes its turns one at a time,
+so a new task, which needs its size and criteria first, stood behind a trial,
+a retro or a talk with the owner. A second, short-lived session of the Lead
+now takes those turns (`internal/factory/aside.go`).
+
+- **Which turns:** the size check (and the second try after a refused title),
+  and the brief turn of a team with no size check. All other turns stay in the
+  Lead's own session, so two sessions never act on the same task. A team with
+  a gate question before its first stage still waits for the Lead there.
+- **When:** only while the Lead's own session is busy, and once the turn has
+  waited a minute (a second try for the task just sized does not wait). Not
+  while the team is held or a rebuild waits. It takes one turn at a time; the
+  long turn is not touched.
+- **What it has:** the Lead's prompt, notes and log. It gets the turn's own
+  words only: news the Lead is told once (team changes, cards handed on, held
+  notes, turns cut by a restart) stays for the Lead's own session.
+- **What it may do:** read files, keep notes and add to the decisions log. It
+  gets no other tools, skills or web search, and the hub refuses it every
+  other call: it cannot answer a card, move a task or write to a member.
+- **Its session:** `<factory>-lead-2`. It starts empty, with no handover note,
+  when it was unused for five minutes, after a restart, or past the handover
+  limit. Its Pi stops when nothing waits.
+- **When its turn fails** or is cut off, the Lead's own session takes it. One
+  that hangs keeps the turn until a restart.
+  A restart asks its unfinished turn again; an answer for a task that was
+  stopped or moved meanwhile is dropped and logged.
+- **On the page** the Lead stays one member, also in Scaling. While the second
+  session works, a line in the Lead's chat says what each of the two is on,
+  and its words stand under "Lead · sizing". Its spend counts as the Lead's,
+  the task's and the day's. The Lead's Stop button stops its own session only.
+- **Cost (estimate):** a size check in a fresh session about $0.20 to $0.30,
+  against about $0.17 in the Lead's own session, since the fresh one reads the
+  prompt with no cache. Turns within five minutes of each other share it.
 
 ### 4.8 A clean Pi (decisions `.41` and `.42`)
 
@@ -1278,6 +1329,46 @@ Rules:
 - rig-roll's own status lines in a task ("Started T-1 ...", the
   merge result) are shown as written by `rig-roll`.
 
+Goals (step 2 of 8 of the swarm). In a team whose blueprint sets
+`x-rig-roll.goals: true` (not together with `ends: report`), every task the
+owner sends is a goal. A task handed over from a linked team (T-266) is not:
+its work goes back as one branch. A goal's piece cannot be handed over.
+
+1. In place of the size turn the Lead splits it, and files all its pieces
+   with one `goal_split` call: for each a key, a title, what it is, how to
+   tell it is done, the files or folders it owns and the pieces it needs
+   first. rig-roll refuses needs that go in a circle, and two pieces that
+   could run together (neither needs the other, also through others) and own
+   the same file, or a folder that holds it. It names both pieces and the
+   file; paths are compared written one way, without case. A refused split
+   files nothing.
+2. One plan card shows the pieces, the number of workers (6 at first, 1 to
+   10) and the spending cap ($100 at first, above $0). The owner can change
+   both on the page; a Yes on the phone takes the numbers shown. Only the
+   owner answers it, in auto mode too. No starts nothing and stops the goal
+   (Reopen plans again). Other goes to the Lead, whose new split replaces
+   the old one.
+3. On Yes each piece becomes a task of its own, and the goal waits in
+   Blocked. A piece takes "how to tell it is done" as its criterion and goes
+   straight to the implement stage, with no Lead turn; it is then reviewed
+   and merged like any task, and a piece that needs it starts after that
+   merge. At most the card's number of a goal's pieces have a member at
+   once; the team's own limits can make it fewer.
+4. When every piece is merged the goal is done, with a report of rig-roll's
+   own and no Lead turn. A goal has no branch and is never moved by hand
+   into a stage or into Merging.
+5. Stop on the goal (also moving it to Stopped or Done) stops every
+   unfinished piece: its turn ends, its branch stays, and nothing more
+   starts, also after a restart. Continue (the page's Reopen button) goes on
+   with the stopped pieces; a finished piece is not built again and a closed
+   one stays closed.
+
+Later steps add: a branch for the goal and its merge (3), shared checks (4),
+what happens when a piece fails (5; until then a stopped or closed piece
+leaves the goal waiting, and the Lead is told), holding the goal to its cap
+(6; now the cap is only saved) and the goal's own view on the page (7). No
+template asks for goals before step 8.
+
 ### 5.2 Items
 
 Every member has a list in the left pane. In slice 1:
@@ -1294,6 +1385,12 @@ Every member has a list in the left pane. In slice 1:
   member's hand-over text.
 
 `items/<id>.json`:
+
+A goal (5.1) is a task that also has `goal`: its pieces (`key`, `title`,
+`what`, `done`, `files`, `needs`, and `task` once the owner said Yes),
+`workers` and `cap`. Each piece's task has `partOf`, the goal's id, and the
+goal `needs` all of them. The plan card (`kind` `plan`) carries the two
+numbers as `plan`.
 
 ```json
 {"id":"T-3","kind":"conversation","member":"lead","title":"Add tags to notes",
@@ -1541,7 +1638,8 @@ address (`?view=`), so a reload and the browser's Back keep it.
 - **Header** (`headBar`): where you are. At the right come the signs, only
   when they have something to say, then Auto, today's spend with a bar of the
   daily limit and the plan limits (8.6), and the button of rig-roll itself
-  (*Rebuild*, *Update · 3 new*, or how to update).
+  (*Rebuild*, *Update · 3 new*, or how to update; *Restart waits for 2* while
+  a restart waits, 8.1).
 - **Signs in the header.** The tasks that waited too long (4.3). What is held:
   "1 task held." and the held task's own words, which opens that task. The
   scaling sign (T-46), worked out by the server in `Summary.scaling`: "Scaling:
@@ -1840,21 +1938,44 @@ on the mission.
   dropped untold. Every other line, and every `TellLead`, starts a turn.
   That two open tasks change the same files (`clash.go`) is said on the task
   only, never to the Lead (T-238).
+- A restart cuts no running command (T-273), for the page's *Rebuild*, a
+  Lead's `hub_rebuild` and auto mode alike. `go build` runs while the
+  members work, so a failed build disturbs nobody. Once it works, and
+  before the binary is swapped, every team holds its members
+  (`factory/restarthold.go`): the extension asks before each tool call and
+  each model call (member call `hold`) and waits there, so each member, the
+  Lead too, finishes the command or reply it is in and starts no other. No
+  new stage, check or merge starts; a handover note written in idle time is
+  not held, and Stop still works on a held member. rig-roll restarts once
+  nothing is at work, and each member goes on from its session, with the
+  finished command's result in it.
+  - It waits at most 5 minutes (`RestartLimit`): of commands running at a
+    random moment, 89% had ended within 5 minutes and 72% within 3. Past
+    that the button and `hub_rebuild` restart anyway and name what they cut
+    (a toast, the Lead's line); auto mode's update gives up, the held
+    members go on with the call they were held at, one line in the team's
+    activity says so, and it is tried again. A merge is never cut; a check
+    that is cut runs again after the restart.
+  - While it waits the page names what it waits for and offers *Restart
+    now*, which ends the wait as the limit does for the button, and
+    *Cancel*, which lets the members go on. After a Cancel auto mode leaves
+    that head alone.
+  - `rig-roll stop` and Ctrl-C do not wait. Commands a member started in
+    the background are not waited for. A member's turn in its own chat is
+    not started again after a restart, and a message steered to a held
+    member may be lost.
 - Self-update, in auto mode (T-125): while the team on rig-roll's own
   checkout has auto mode on and the checkout has commits the running
-  binary lacks, rig-roll sets a rebuild itself through the path of
-  `hub_rebuild` (the drain, then the wait for every team to be idle): at
-  once when no stage, check or merge runs or waits in any team; while
-  teams work, only once no check or merge runs or waits, and at most one
-  in 30 minutes (`SelfUpdateGap`). A self-update holds the teams for 10
-  minutes at most (`SelfUpdateWait`): if a stage still runs then, it
-  gives way, the drain ends, one line in the team's activity says so and
-  names what still runs, and the next one is set `SelfUpdateGap`
-  later, or at once when every team is quiet. A rebuild the Lead set waits
-  as long as it takes. Any waiting rebuild, the Lead's too,
-  starts only when no check and no merge runs in any team; success is one
-  line in the team's activity, and a failed build is told to the Lead
-  once and not tried again for the same head.
+  binary lacks, rig-roll builds them at once and restarts as above, so it
+  gets through while stages still run: at once when no stage, check or
+  merge runs or waits in any team; while teams work, only once no check or
+  merge runs or waits, and at most one in 30 minutes (`SelfUpdateGap`). An
+  update that gave up is tried again `SelfUpdateGap` later, or at once when
+  every team is quiet. Switching auto mode off while it waits ends it. A
+  rebuild the Lead set drains first: it waits for every team to be idle, as
+  long as it takes, and starts only when no check and no merge runs.
+  Success is one line in the team's activity, and a failed build is told to
+  the Lead once and not tried again for the same head.
 - Messages between members arrive as `prompt` or `steer` with "From
   <member>:" in front and are recorded in the task. After 20 such
   messages in one task without a word from the owner, delivery pauses
@@ -2188,6 +2309,8 @@ the card where the owner starts to the card where he ends.
     or close it. A task their team goes on with clears the trouble.
   - Removing the link cancels what has not gone yet; what is there comes back.
   - Tests: two teams and a stand-in Pi in `internal/hub/handed_test.go`.
+  - **A crew** (T-267, 4.2) makes such a link by itself: from the team to a new
+    team on a clone of its folder, with *Ask me first*.
 
 ### 8.4 Slice 5: schedules
 

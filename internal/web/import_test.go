@@ -114,10 +114,10 @@ func TestAnImportWithNeitherGoesThrough(t *testing.T) {
 func TestThePageOffersTheImportWithoutHooksOnce(t *testing.T) {
 	src := pageScript(t)
 	js := escJS + fn(t, src, "launch") + fn(t, src, "nfProvider") + fn(t, src, "seatPreview") + fn(t, src, "titleCase") + fn(t, src, "nfClear") + fn(t, src, "nfFolder") + fn(t, src, "folderLine") + fn(t, src, "anSeg") + fn(t, src, "nfGit") + fn(t, src, "gitKind") + fn(t, src, "nfForgetGit") + fn(t, src, "nfFrom") + fn(t, src, "slug") + fn(t, src, "viewNewFactory") +
-		fn(t, src, "nfPath") + fn(t, src, "nfTemplates") + fn(t, src, "nfError") + fn(t, src, "nfWhereRow") + `
+		fn(t, src, "nfPath") + fn(t, src, "nfTemplates") + fn(t, src, "templateRow") + fn(t, src, "nfError") + fn(t, src, "nfWhereRow") + `
 const S = { hub: { templates: [{ id: 'starter', name: 'Starter', roles: ['lead'] }] }, nf: { name: 'A', folder: '/p', tpl: 'starter', specDir: '', hooks: null, mode: 'form', error: '' } };
 const location = { host: 'x' }, sent = [];
-function nfCheck() {} function soon() {}
+function nfCheck() {} function soon() {} function crewTeams() { return []; }
 let answer = null;
 async function api(m, p, body) { sent.push(JSON.stringify(body)); if (answer.fail) { const e = new Error(answer.fail); e.data = answer; throw e; } return answer; }
 async function loadHub() {} function openFactory() {} let said = ''; function toast(x) { said = x; }

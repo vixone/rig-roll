@@ -67,10 +67,32 @@ export default function (pi: any) {
 		if (!LEAD && String(tool.description).startsWith("Lead only.")) return;
 		pi.registerTool(tool);
 	};
+	// A restart of rig-roll cuts no running command (restarthold.go): while
+	// one waits, a member stops here before its next tool call and its next
+	// model call. Once told to wait, only "go" releases it: the server it
+	// asks is gone while it restarts. An abort ends the wait, and Pi then
+	// runs nothing.
+	const held = async (signal?: AbortSignal) => {
+		let waiting = false;
+		while (!signal?.aborted) {
+			try {
+				if ((await call("hold", {})) !== "wait") return;
+				waiting = true;
+			} catch {
+				if (!waiting) return;
+			}
+			await new Promise((r) => setTimeout(r, 500));
+		}
+	};
+	pi.on("context", async (_event: any, ctx: any) => {
+		await held(ctx?.signal);
+	});
 	// The owner's checkout changes only by a merge: rig-roll judges every
 	// edit, write and shell command before it runs (guard.go). When it
 	// cannot be asked, the call does not run.
-	pi.on("tool_call", async (event: any) => {
+	pi.on("tool_call", async (event: any, ctx: any) => {
+		// A call another tool makes is part of the command under way.
+		if (!event.parentToolCallId) await held(ctx?.signal);
 		// A research team's searches open no browser window of their own.
 		if (process.env.RIGROLL_REPORT === "1" && event.toolName === "web_search") event.input.workflow = "none";
 		if (!["edit", "write", "bash", "powershell"].includes(event.toolName)) return;
@@ -219,6 +241,39 @@ export default function (pi: any) {
 		},
 		async execute(_id: string, p: any) {
 			return text(await call("task_create", p));
+		},
+	});
+
+	// Only a team whose blueprint asks for goals has this one.
+	if (process.env.RIGROLL_GOALS === "1") registerTool({
+		name: "goal_split",
+		label: "Split a goal",
+		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. The owner then answers one plan card; no piece starts before their Yes.",
+		parameters: {
+			type: "object",
+			properties: {
+				task: opt("The goal, e.g. T-4; left out, the goal of the split turn you are on"),
+				pieces: {
+					type: "array",
+					items: {
+						type: "object",
+						properties: {
+							key: str("A short name, e.g. p1"),
+							title: str("A short title"),
+							what: str("What the piece is"),
+							done: str("How to tell it is done"),
+							files: needs("The files or folders it owns"),
+							needs: needs("The keys of the pieces it needs first (optional)"),
+						},
+						required: ["key", "title", "what", "done", "files"],
+					},
+					description: "Every piece of the goal",
+				},
+			},
+			required: ["pieces"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("goal_split", p));
 		},
 	});
 

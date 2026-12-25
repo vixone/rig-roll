@@ -81,10 +81,9 @@ func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare f
 	defer f.dropCheck(mark, nil)
 	f.checkMu.Lock(merge)
 	defer f.checkMu.Unlock()
-	if f.isClosed() {
+	if f.isClosed() || !f.addCheck() {
 		return nil
 	}
-	f.checks.Add(1)
 	defer f.checks.Add(-1)
 	start := time.Now()
 	f.startCheck(mark)

@@ -89,6 +89,9 @@ type Factory struct {
 	// Report is x-rig-roll.ends: report: a task ends in a result kept in the
 	// project's results folder, not in a merge.
 	Report bool
+	// Goals is x-rig-roll.goals: a task is a goal that the Lead splits into
+	// pieces (switches.go).
+	Goals bool
 	// ModelFallbacks are x-rig-roll.modelFallbacks: the model a member
 	// moves to when its Anthropic model nears its own usage limit.
 	ModelFallbacks []ModelFallback

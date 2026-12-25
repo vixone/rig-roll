@@ -38,6 +38,9 @@ type Entry struct {
 	// factory was made from a git address (clone.go).
 	Git    string `json:"git,omitempty"`
 	Branch string `json:"branch,omitempty"`
+	// CrewOf is the team this one was made as a crew for (crew.go): its
+	// project folder is a clone rig-roll made.
+	CrewOf string `json:"crewOf,omitempty"`
 }
 
 // Template is a spec folder a factory can be made from.
@@ -46,7 +49,9 @@ type Template struct {
 	Name  string   `json:"name"`
 	Blurb string   `json:"blurb"`
 	Roles []string `json:"roles"`
-	dir   string
+	// Report marks a research team, which takes no handed work.
+	Report bool `json:"report,omitempty"`
+	dir    string
 }
 
 // Options are what the hub is started with.
@@ -148,6 +153,9 @@ type Hub struct {
 	// drain is set while a rebuild waits: every team, and each one opened
 	// meanwhile, starts no new stage (rebuild.go). Guarded by mu.
 	drain bool
+	// hold is set while a built restart waits for the members. Guarded by
+	// mu.
+	hold bool
 
 	// offered are the packages installed on the owner's click (offered.go).
 	offered *offered.Store
@@ -238,7 +246,7 @@ func (h *Hub) loadTemplates() error {
 		if t.Blurb == "<nil>" {
 			t.Blurb = ""
 		}
-		t.Roles = roles(def)
+		t.Roles, t.Report = roles(def), def.Report
 		h.templates = append(h.templates, t)
 	}
 	return nil
@@ -348,7 +356,9 @@ func (h *Hub) open(e Entry, provider ...string) (*factory.Factory, error) {
 	}
 	delete(h.broken, e.ID)
 	h.factories[e.ID] = f
-	if h.drain {
+	if h.hold {
+		go f.SetHold(true)
+	} else if h.drain {
 		go f.SetDrain(true)
 	}
 	return f, nil
@@ -443,7 +453,8 @@ type CreateRequest struct {
 	Provider string `json:"provider,omitempty"`
 	// FitCap raises the new team's cap to what its members' highest numbers
 	// need, as the builder's card says. The page's form cannot set it.
-	FitCap bool `json:"-"`
+	FitCap bool   `json:"-"`
+	crewOf string // the team a crew is made for (crew.go)
 }
 
 // HooksError stops an import of a folder with hooks. The same request with
@@ -572,7 +583,7 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 	for n := 2; h.taken(id); n++ {
 		id = fmt.Sprintf("%s-%d", Slug(name), n)
 	}
-	e := Entry{ID: id, Name: name, Project: project, Created: time.Now().UTC().Format(time.RFC3339)}
+	e := Entry{ID: id, Name: name, Project: project, Created: time.Now().UTC().Format(time.RFC3339), CrewOf: req.crewOf}
 	if cloned {
 		e.Git, e.Branch = req.Git, req.Branch
 	}

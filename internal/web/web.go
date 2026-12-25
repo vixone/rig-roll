@@ -88,8 +88,17 @@ type Server struct {
 	epoch   string
 	mux     *http.ServeMux
 
+	// RestartLimit is how long a restart waits for running work; zero means
+	// five minutes (restartwait.go).
+	RestartLimit time.Duration
+
 	rmu     sync.Mutex
 	pending *pendingRebuild
+	// restart is the build started last, while it can wait for the members.
+	restart *restartWait
+	// following counts the builds whose end is not yet seen to; until
+	// then auto mode starts none.
+	following int
 	// skipHead is the checkout's head whose build failed, or whose
 	// self-update was cancelled: auto mode does not try it again.
 	skipHead string
@@ -160,6 +169,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/definition/undo", s.definition("undo"))
 	m.HandleFunc("DELETE /api/f/{id}", s.remove)
 	m.HandleFunc("GET /api/f/{id}/removal", s.removal)
+	m.HandleFunc("GET /api/f/{id}/crew", s.crewPreview)
+	m.HandleFunc("POST /api/f/{id}/crew", s.makeCrew)
 	m.HandleFunc("POST /api/links", s.addLink)
 	m.HandleFunc("PATCH /api/links/{link}", s.patchLink)
 	m.HandleFunc("DELETE /api/links/{link}", s.removeLink)
@@ -171,6 +182,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/app", s.appStatus)
 	m.HandleFunc("POST /api/app/rebuild", s.appRebuild)
 	m.HandleFunc("POST /api/app/rebuild/cancel", s.appRebuildCancel)
+	m.HandleFunc("POST /api/app/rebuild/now", s.appRestartNow)
 	m.HandleFunc("POST /api/agent/{tool}", s.agent)
 	m.HandleFunc("POST /api/builder/chats", s.builderOpen)
 	m.HandleFunc("GET /api/builder/chats/{chat}", s.builderGet)
@@ -482,11 +494,14 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Answer, Text string
 		Confirm      bool
+		// A plan card's numbers; left out, the card's own.
+		Workers *int
+		Cap     *float64
 	}
 	if !read(w, r, &in) {
 		return
 	}
-	if err := f.AnswerWith(r.PathValue("d"), in.Answer, in.Text, in.Confirm); err != nil {
+	if err := f.AnswerWith(r.PathValue("d"), in.Answer, in.Text, in.Confirm, factory.PlanAnswer{Workers: in.Workers, Cap: in.Cap}); err != nil {
 		fail(w, http.StatusConflict, err)
 		return
 	}
@@ -1096,7 +1111,8 @@ type AppStatus struct {
 	// Note is the line about the last rebuild a Lead asked for.
 	Note string `json:"note,omitempty"`
 	// Pending is set while a Lead's rebuild waits for every team to be
-	// idle; PendingBy says whose, and WaitingOn who is still working.
+	// idle; PendingBy says whose, and WaitingOn who is still working, also
+	// while a built restart waits (State is waiting).
 	Pending   bool     `json:"pending,omitempty"`
 	PendingBy string   `json:"pendingBy,omitempty"`
 	WaitingOn []string `json:"waitingOn,omitempty"`
@@ -1125,6 +1141,9 @@ func (s *Server) app() AppStatus {
 		a.WaitingStages = s.Hub.DrainStages()
 		a.Waits = waitsFor(a.WaitingStages)
 	}
+	if a.State == "waiting" {
+		s.waitingStatus(&a)
+	}
 	return a
 }
 
@@ -1134,43 +1153,53 @@ func (s *Server) appStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 // appRebuild builds rig-roll from its checkout and, when that works,
-// restarts on the new build. A rebuild a Lead set for later is done by
-// this one, and that Lead is told after the restart.
+// restarts on the new build once running commands have ended. A rebuild a
+// Lead set for later is done by this one, and that Lead is told after the
+// restart.
 func (s *Server) appRebuild(w http.ResponseWriter, r *http.Request) {
 	if s.Update == nil {
 		fail(w, http.StatusNotImplemented, errors.New("This server cannot build itself."))
 		return
 	}
 	p := s.takePending()
+	wait := newRestartWait(false, "")
 	if p != nil {
 		// The page's rebuild starts now and takes the Lead's place; if it
 		// does not happen, the line goes on.
 		s.Hub.SetDrain(false)
 		s.saveNote(p)
+		wait.factory = p.factory
 	}
-	if err := s.Update.Rebuild(); err != nil {
+	if err := s.build(wait); err != nil {
 		if p != nil {
 			s.Hub.DropRebuildNote()
 		}
 		fail(w, http.StatusConflict, err)
 		return
 	}
-	if p != nil {
-		go s.follow(p)
+	if p == nil {
+		p = &pendingRebuild{} // nobody to tell
 	}
+	go s.follow(p)
 	reply(w, 200, s.app())
 }
 
-// appRebuildCancel is the page's Cancel on a rebuild a Lead set for later.
+// appRebuildCancel is the page's Cancel, on a rebuild set for later or on
+// a restart that waits.
 func (s *Server) appRebuildCancel(w http.ResponseWriter, r *http.Request) {
-	p := s.takePending()
-	if p == nil {
+	var fid string
+	if p := s.takePending(); p != nil {
+		fid = p.factory
+		s.Hub.SetDrain(false)
+	} else if wait := s.cancelBuild(); wait != nil {
+		if !wait.auto {
+			fid = wait.factory
+		}
+	} else {
 		fail(w, http.StatusConflict, errors.New("No rebuild is set for later."))
 		return
 	}
-	s.cancelled(p)
-	s.Hub.SetDrain(false)
-	if f := s.Hub.Factory(p.factory); f != nil && !p.auto {
+	if f := s.Hub.Factory(fid); f != nil {
 		f.TellLead("The owner cancelled the rebuild of rig-roll you set for later. The line goes on.")
 	}
 	reply(w, 200, s.app())

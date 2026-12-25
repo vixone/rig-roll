@@ -37,6 +37,14 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
 		return
 	}
+	if tool := r.PathValue("tool"); f.IsAside(copyName) && !factory.AsideMay(tool) {
+		if tool == "tools" { // its short list must not replace the Lead's
+			reply(w, 200, map[string]any{"result": "ok"})
+			return
+		}
+		fail(w, http.StatusConflict, errors.New("The Lead's second session only sizes tasks: it may not use "+tool+"."))
+		return
+	}
 	if tool := r.PathValue("tool"); groupTool(tool) {
 		out, err := s.leadAct(f, copyName, tool, raw)
 		if err != nil {
@@ -65,7 +73,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		Sure                    bool
 		// task_create and task_edit: the tasks it waits for; nil leaves them.
 		Needs   *[]string
-		Backlog bool // task_list: name the tasks in the Backlog too
+		Pieces  []factory.Piece // goal_split
+		Backlog bool            // task_list: name the tasks in the Backlog too
 		// task_list: the tasks in the archive that hold Words.
 		Archived bool
 		Full     bool
@@ -90,6 +99,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 	switch r.PathValue("tool") {
 	case "guard":
 		out = f.Guard(copyName, in.Tool, in.Path, in.Command)
+	case "hold":
+		out = f.Hold(copyName)
 	case "message_member":
 		out, err = f.MessageMember(copyName, in.To, in.Text, in.About)
 	case "ask_owner":
@@ -130,6 +141,8 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		out, err = f.UpdateItem(member, in.ID, in.State, in.Summary)
 	case "task_create":
 		out, err = f.CreateTaskIn(member, in.Title, in.Text, in.About, in.Lane, deref(in.Needs)...)
+	case "goal_split":
+		out, err = f.GoalSplit(member, in.Task, in.Pieces)
 	case "task_stop":
 		out, err = f.StopTask(member, in.ID, in.Reason)
 	case "task_edit":

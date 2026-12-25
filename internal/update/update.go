@@ -43,7 +43,7 @@ type Status struct {
 	// that cannot be told (the running commit is not in the checkout).
 	Newer int  `json:"newer"`
 	Dirty bool `json:"dirty,omitempty"` // the checkout has uncommitted changes
-	// State is idle, building, failed or restarting.
+	// State is idle, building, waiting, failed or restarting.
 	State string `json:"state"`
 	// Step names, in plain words, what a rebuild is doing now: Building,
 	// then the restart's steps (Stopping 3 members, Starting).
@@ -61,6 +61,9 @@ type Updater struct {
 	// Container says rig-roll runs in its Docker image: without a source
 	// there, updating means rebuilding the image.
 	Container bool
+	// Wait, when set, is asked after a build that worked, before the swap:
+	// it returns once a restart cuts nothing, and reports whether to go on.
+	Wait func() bool
 
 	mu     sync.Mutex
 	state  string
@@ -122,7 +125,7 @@ func isRigRoll(dir string) bool {
 	return strings.TrimSpace(first) == "module rigroll"
 }
 
-// State is idle, building, failed or restarting.
+// State is idle, building, waiting, failed or restarting.
 func (u *Updater) State() string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -187,7 +190,7 @@ func (u *Updater) Rebuild() error {
 		return errors.New("Go is not installed, or not on the server's PATH, so rig-roll cannot be built.")
 	}
 	u.mu.Lock()
-	if u.state == "building" || u.state == "restarting" {
+	if u.state == "building" || u.state == "waiting" || u.state == "restarting" {
 		u.mu.Unlock()
 		return ErrBusy
 	}
@@ -205,6 +208,18 @@ func (u *Updater) build(goBin string) {
 	cmd.Dir = u.Source
 	start := time.Now()
 	out, err := cmd.CombinedOutput()
+	if err == nil && u.Wait != nil {
+		u.mu.Lock()
+		u.state, u.step = "waiting", "Waiting"
+		u.mu.Unlock()
+		if !u.Wait() {
+			os.Remove(next)
+			u.mu.Lock()
+			u.state, u.step = "idle", ""
+			u.mu.Unlock()
+			return
+		}
+	}
 	if err == nil {
 		err = u.swap(next)
 	}

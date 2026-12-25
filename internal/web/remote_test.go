@@ -268,7 +268,8 @@ func TestAServersTeamAnswersThroughThisRigRollAndOnlyIt(t *testing.T) {
 	for _, r := range allRoutes(t, "team") {
 		p := r[1]
 		own := strings.HasPrefix(p, "/api/f/team") || p == "/api/models" || strings.HasPrefix(p, "/api/offered/")
-		if own && !strings.HasSuffix(p, "/events") && !strings.HasSuffix(p, "/reveal") { // reveal opens a window
+		// A crew is made only on this computer.
+		if own && !strings.HasSuffix(p, "/events") && !strings.HasSuffix(p, "/reveal") && !strings.HasSuffix(p, "/crew") { // reveal opens a window
 			routes = append(routes, r)
 		}
 	}
@@ -310,7 +311,7 @@ func TestAServersTeamAnswersThroughThisRigRollAndOnlyIt(t *testing.T) {
 	}
 
 	// Nothing else of the server is passed on.
-	for _, p := range []string{"hub", "app", "setup", "shutdown", "links/x", "servers", "s/lab/f/team", "agent/x", "f/%2e%2e/shutdown", "f/team%2F..%2F..%2Fshutdown", "f"} {
+	for _, p := range []string{"hub", "app", "setup", "shutdown", "links/x", "servers", "s/lab/f/team", "agent/x", "f/%2e%2e/shutdown", "f/team%2F..%2F..%2Fshutdown", "f", "f/team/crew"} {
 		got, _ := laptop.do("POST", "/api/s/lab/"+p, laptop.origin(), []int{}, nil)
 		if got.StatusCode == 200 || tun.got("POST /api/"+p) {
 			t.Error(p, "was passed on:", got.Status)

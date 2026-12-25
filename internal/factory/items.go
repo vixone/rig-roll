@@ -95,6 +95,10 @@ type Item struct {
 	Gen     int      `json:"gen,omitempty"`
 	Repairs int      `json:"repairs,omitempty"`
 	Needs   []string `json:"needs,omitempty"`
+	// Goal is what a goal carries, and PartOf the goal a piece belongs to
+	// (goal.go).
+	Goal   *Goal  `json:"goal,omitempty"`
+	PartOf string `json:"partOf,omitempty"`
 	// NeedTold are the needs that were lost and the Lead was told of
 	// (needs.go), so it hears of each once.
 	NeedTold []string `json:"needTold,omitempty"`
@@ -199,6 +203,8 @@ type Decision struct {
 	Resume string `json:"resume,omitempty"`
 	// Asked is when the card was raised (RFC 3339); older cards have none.
 	Asked string `json:"asked,omitempty"`
+	// Plan are the numbers a plan card shows (goal.go).
+	Plan *PlanNumbers `json:"plan,omitempty"`
 }
 
 // ItemSummary is an item as its list shows it.
@@ -342,6 +348,11 @@ func (f *Factory) Item(id string) (*Item, bool) {
 	c.Blocks = append([]Block(nil), it.Blocks...)
 	c.Edits = append([]Edit(nil), it.Edits...)
 	c.Needs = append([]string(nil), it.Needs...)
+	if it.Goal != nil {
+		g := *it.Goal
+		g.Pieces = append([]Piece(nil), g.Pieces...)
+		c.Goal = &g
+	}
 	c.NeedTold = append([]string(nil), it.NeedTold...)
 	c.Decisions = nil
 	for _, d := range it.Decisions {
@@ -501,6 +512,9 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 	}
 	f.mu.Lock()
 	m := f.member(member)
+	if m != nil && m.aside {
+		m, member = f.member(m.Name), m.Name // the owner writes to the Lead
+	}
 	var direct *Member // the owner wrote to one copy by its name
 	if m != nil && f.role(member) == nil {
 		direct = m
@@ -895,8 +909,8 @@ func (f *Factory) Answer(decision, answer, text string) error {
 
 // AnswerWith answers a decision; confirm is the owner's second Yes to a
 // merge whose check failed.
-func (f *Factory) AnswerWith(decision, answer, text string, confirm bool) error {
-	return f.answer("you", decision, answer, text, confirm)
+func (f *Factory) AnswerWith(decision, answer, text string, confirm bool, plan ...PlanAnswer) error {
+	return f.answerCard("you", false, decision, answer, text, confirm, plan...)
 }
 
 // findDecision finds a card by its id. Call with f.mu held.
@@ -1022,7 +1036,7 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 
 // answerCard is answer; any lets the Lead answer a card that waits on the
 // owner, as the owner could (team_card), within leadMayAnswer's rules.
-func (f *Factory) answerCard(by string, any bool, decision, answer, text string, confirm bool) error {
+func (f *Factory) answerCard(by string, any bool, decision, answer, text string, confirm bool, plan ...PlanAnswer) error {
 	if answer != "yes" && answer != "no" && answer != "other" {
 		return errors.New("The answer is yes, no or other.")
 	}
@@ -1061,6 +1075,12 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 	}
 	heldByLead := d.To == "lead"
+	if d.Kind == "plan" && answer == "yes" {
+		if err := takePlanNumbers(it, d, plan); err != nil {
+			f.mu.Unlock()
+			return err
+		}
+	}
 	if d.Kind == "merge" && answer == "yes" {
 		// Also a second Yes: it was asked about a result a recheck dropped.
 		if it.Checking {
@@ -1420,6 +1440,8 @@ type MemberInfo struct {
 	// RunsOn is the line on the tab while a copy runs on a fallback model
 	// because its own is near its usage limit (fallback.go).
 	RunsOn string `json:"runsOn,omitempty"`
+	// Also is what the Lead's second session is on (aside.go).
+	Also string `json:"also,omitempty"`
 	// BuiltinSkills are those of Skills that rig-roll carries, by name, each
 	// with its description.
 	BuiltinSkills map[string]string `json:"builtinSkills,omitempty"`
@@ -1557,6 +1579,7 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 	default:
 		info.StatusText = "Idle"
 	}
+	f.asideInfo(&info)
 	return info
 }
 
@@ -1667,6 +1690,8 @@ func runWord(r *Run) string {
 		return "merge"
 	case "report", "done":
 		return "report"
+	case "goal":
+		return "pieces"
 	case "work", "gates":
 		return "work"
 	}

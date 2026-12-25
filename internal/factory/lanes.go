@@ -84,7 +84,7 @@ func workLane(l string) bool { return l != "" && laneNames[l] == "" }
 // runKinds are the cards that pause a run and hold its place: the card is
 // the task's lane (owner, lead or merging). A member's question (ask), a
 // link card and the talk card are beside the run.
-var runKinds = map[string]bool{"gate": true, "limit": true, "route": true, "merge": true, "spend": true, "hand": true, "lane": true}
+var runKinds = map[string]bool{"plan": true, "gate": true, "limit": true, "route": true, "merge": true, "spend": true, "hand": true, "lane": true}
 
 // runCard is the open card that holds the run, or nil.
 func runCard(it *Item) *Decision {
@@ -162,6 +162,8 @@ func (f *Factory) stepLane(it *Item, step, stage string, lanes []teamLane) strin
 	switch step {
 	case "start":
 		return LaneWaiting
+	case "goal":
+		return LaneBlocked
 	case "restart":
 		return keep(LaneWaiting)
 	case "size", "report":
@@ -290,9 +292,36 @@ func (f *Factory) resume(it *Item) bool {
 	if it.Lane == LaneStopped && it.LanePrev == LaneBlocked && len(it.Needs) > 0 && !f.needsMet(it) {
 		to = LaneBlocked
 	}
+	if to == LaneBlocked && it.Run.Step == "goal" && f.needsMet(it) {
+		to = LaneWaiting // nothing left to wait for: rig-roll ends it
+	}
 	f.goLane(it, to)
 	f.derive(it)
+	f.resumePieces(it)
 	return to != LaneBlocked
+}
+
+// awaitPieces puts a goal in Blocked until its pieces are merged. The table
+// of hand moves has no way there from every lane, so it shifts. Call with
+// f.mu held; the caller saves.
+func (f *Factory) awaitPieces(it *Item) {
+	it.Run.Step, it.Run.Stage, it.Run.Gate, it.Run.WorkItem = "goal", "", 0, ""
+	if it.Lane != LaneBlocked {
+		f.shift(it, LaneBlocked, "rig-roll", "It waits for its pieces.")
+	}
+	f.derive(it)
+}
+
+// endGoal ends a goal whose pieces are all merged: it counts as merged, so
+// a task that needs it goes on. Call with f.mu held; the caller saves.
+func (f *Factory) endGoal(it *Item) {
+	it.Ended = ""
+	if f.git {
+		it.Ended = EndMerged
+	}
+	f.shift(it, LaneDone, "rig-roll", "Every piece is merged.")
+	it.Run.Step = "done"
+	f.derive(it)
 }
 
 // derive sets the fields older readers and the page know a task's place by,
@@ -685,6 +714,7 @@ func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
 	f.takeInBeforeMove(id, to)
 	f.mu.Lock()
 	to = f.laneNamed(to)
+	stoppedGoal := f.items[id] != nil && released(f.items[id]) && f.items[id].Lane == LaneStopped
 	out, stop, err := f.handMove(who, id, to, o)
 	if err != nil {
 		// A task in Done is final: asking to move it changes nothing, not
@@ -695,8 +725,21 @@ func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
 		f.mu.Unlock()
 		return "", err
 	}
+	// A goal stopped or closed by hand stops its pieces; one taken back in
+	// line goes on with them (goal.go).
+	it, stopPieces := f.items[id], false
+	switch {
+	case it == nil || !released(it):
+	case to == LaneStopped || to == LaneDone:
+		stopPieces = true
+	case stoppedGoal:
+		f.resumePieces(it)
+	}
 	f.saveState()
 	f.mu.Unlock()
+	if stopPieces {
+		f.stopPieces(id, whoWords(who))
+	}
 	for _, m := range stop {
 		if who == "lead" {
 			go m.stop() // the Lead's tool call answers first
@@ -769,6 +812,11 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	}
 	if to == from {
 		return "", nil, fmt.Errorf("%s is in %s already.", id, f.laneName(from))
+	}
+	if f.isGoal(it) {
+		if why := goalMove(it, to); why != "" {
+			return "", nil, errors.New(why)
+		}
 	}
 	if it.Merging {
 		return "", nil, fmt.Errorf("%s is being merged now. Wait for it to end.", id)
@@ -883,7 +931,7 @@ func (f *Factory) laneStage(lane, name string) (string, error) {
 // begin gives a task that has not started its branch and worktree, as the
 // start step does. Nothing is changed when it fails. Call with f.mu held.
 func (f *Factory) begin(it *Item) error {
-	if !f.git {
+	if !f.git || f.isGoal(it) {
 		return nil
 	}
 	r := it.Run
@@ -1015,6 +1063,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		f.dropWork(it)
 	case LaneWaiting:
 		switch {
+		case r.Step == "goal":
 		case !started(it):
 			r.Step = "start"
 		default:
@@ -1038,7 +1087,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		switch r.Step {
 		case "size", "gates", "route", "report":
 		case "start":
-			if f.sizeAsked() || f.briefAsked() {
+			if f.sizeAsked() || f.briefAsked() || f.isGoal(it) {
 				r.Step = "size"
 			} else {
 				r.Step, r.Stage = "route", ""
