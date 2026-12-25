@@ -464,6 +464,7 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 	}
 	it.LaneOwner = f.ownerOf(it, to)
 	it.Gen++
+	it.Failed = it.Failed && to == LaneStopped
 	it.Repairs, it.missed = 0, 0
 	it.MergeIdle, it.MergeRepaired, it.MergeTried = "", "", ""
 	if to == LaneStopped && from != "" && from != LaneStopped {
@@ -1232,6 +1233,7 @@ func (f *Factory) watchLoop() {
 		if !f.shut && !f.isClosed() {
 			f.watchOnce()
 			f.tidyDaily(false)
+			f.tickSchedules()
 		}
 		f.mu.Unlock()
 		f.watchMerging()
