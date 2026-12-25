@@ -2,6 +2,7 @@ package factory
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 )
 
@@ -105,7 +106,7 @@ func (f *Factory) cardPrompt(it *Item, d *Decision) string {
 	}
 	merge := d.Kind == "merge"
 	if merge {
-		b.WriteString("\n" + checkWordsOf(it, d, f.st.Config.Check) + "\n")
+		b.WriteString("\n" + checkWordsOf(it, d, f.st.Config.Check, filepath.Join(f.convDir(it.ID), "check.txt")) + "\n")
 	}
 	fmt.Fprintf(&b, "\nAuto mode is on and rig-roll could not answer this card by itself, so it is yours to settle; it does not wait on the owner. You can:\n")
 	if merge {
@@ -126,8 +127,8 @@ func (f *Factory) cardPrompt(it *Item, d *Decision) string {
 }
 
 // checkWordsOf is the check's result on a merge card, or why there is
-// none, for the Lead.
-func checkWordsOf(it *Item, d *Decision, command string) string {
+// none, for the Lead. file is where a run's output is kept.
+func checkWordsOf(it *Item, d *Decision, command, file string) string {
 	c := d.Check
 	switch {
 	case it.Checking:
@@ -144,10 +145,18 @@ func checkWordsOf(it *Item, d *Decision, command string) string {
 		return fmt.Sprintf("The check `%s` passed in %.0f s.", c.Command, c.Seconds)
 	}
 	out := strings.TrimSpace(c.Output)
+	// A leading "…" is check.go's own cut.
+	cut := strings.HasPrefix(out, "…")
 	if len(out) > 2000 {
-		out = "…" + out[len(out)-2000:]
+		out, cut = "…"+out[len(out)-2000:], true
 	}
 	s := fmt.Sprintf("The check `%s` failed (exit %d).", c.Command, c.Code)
+	if cut {
+		// check.txt is cut too past checkKeep: do not promise all of it.
+		s += " Only the end of its output is shown here, so earlier failures may be missing. More of it is in " + file
+	} else {
+		s += " Its output is also in " + file
+	}
 	if out != "" {
 		s += " The end of its output:\n```\n" + out + "\n```"
 	}
