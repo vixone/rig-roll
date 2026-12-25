@@ -6006,7 +6006,7 @@ function anTeam() {
     anLanes(p),
     retroRow(),
     h('div', { class: 'an-four' },
-      anBox('Sent back', back.map((b) => h('li', null, h('span', { style: 'min-width: 0; color: var(--soft)' }, (b.fromName || b.from) + ' → ' + (b.toName || b.to)),
+      anBox('Sent back', back.map((b) => h('li', null, h('span', { style: 'min-width: 0; color: var(--soft)' }, b.name),
         b.worst ? h('span', { style: 'flex: none; font-size: 12px; color: var(--mute)' }, '(', flowTask(b.worst), ' ×' + b.times + ')') : null, h('span', { class: 'num' }, String(b.count || 0))))
         .concat([h('li', null, h('span', { style: 'color: var(--soft)' }, 'Check failed'), h('span', { class: 'num' }, String(p.checkFailed || 0)))])),
       anBox(a.day ? 'Standing longest' : 'Standing longest now', longest.map((t) => h('li', { title: t.title || null, style: 'flex-wrap: wrap' }, flowTask(t.id),

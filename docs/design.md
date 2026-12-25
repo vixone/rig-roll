@@ -476,8 +476,21 @@ on a card in a team with no Lead. A No the owner gave before still ends it.
 A task at its report or merge needs no stage and goes on as it is.
 Format 4 (`laneupgrade.go`) carried over the three names every team had
 before, planning, building and reviewing; the moves logs keep them, and the
-Flow page and the retro count them for the first stage of that kind. Both
-count as sent back a move from a review stage or merging to an implement stage.
+Flow page and the retro count them for the first stage of that kind.
+
+**Sent back (T-246, `sentback.go`).** The Flow page, `team_read` and the retro
+count two kinds of moves back to an implement stage, read from the moves log, so
+past periods come out too. *Sent back by the review's verdict*: the task left a
+review or verify stage for it, straight, after waiting on the Lead or the owner,
+or through the merge's lane within five seconds (a clash fix the review did not
+approve). *Sent back for a clash with merged work*: the move's reason says a
+clash or a merge conflict is being fixed, whichever lane it was found in. Neither
+counts a task the Lead or the owner sent back on their own: the Lead's judgment
+of the criteria, the way he chose, an answered card or a move by hand; nor the
+way back from the merge after a failed check. A clash found while the task is
+in the implement stage already moves nothing and is not counted. Logs from
+before T-246 may hold no trace of a route card that auto mode answered while the
+task waited on the Lead; such a send-back counts as a verdict there.
 
 What else says where a task is follows from the lane:
 
@@ -1185,6 +1198,9 @@ about an existing item. The engine then walks the factory's blueprint:
    the stage takes in (`inputs`) and what its hand-over must contain
    (`outputs`); a stage that sets none gets the brief without them.
 3. Wait for `agent_settled`. The member's last message is the hand-over.
+   When another message reaches the member (not the Lead) after it has said
+   something, the hand-over is that text, a line from rig-roll saying that
+   what follows counts, and all it said after.
 4. Gates of the stage, in order: the Lead is asked to write the question for
    the owner from the gate's text and the hand-over, ending with the line
    `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a
@@ -2540,7 +2556,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   queue, whatever came after it, also when a restart cut it. It gets: the
   Flow figures since the last retro and for the period before (the first
   retro has one period, all time); the tasks sent back in the period whose
-  send-backs so far are more than one; the last retro's proposals, each with
+  send-backs so far are more than one, with how many by the review's verdict and
+  how many for a clash; the last retro's proposals, each with
   its figure and the owner's answer; what the owner refused in any earlier
   retro; each seat's size and model and the check command; and the notes to
   clean up (below).
