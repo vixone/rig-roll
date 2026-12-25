@@ -1175,6 +1175,9 @@ about an existing item. The engine then walks the factory's blueprint:
    the stage takes in (`inputs`) and what its hand-over must contain
    (`outputs`); a stage that sets none gets the brief without them.
 3. Wait for `agent_settled`. The member's last message is the hand-over.
+   When another message reaches the member (not the Lead) after it has said
+   something, the hand-over is that text, a line from rig-roll saying that
+   what follows counts, and all it said after.
 4. Gates of the stage, in order: the Lead is asked to write the question for
    the owner from the gate's text and the hand-over, ending with the line
    `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a

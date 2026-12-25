@@ -51,7 +51,9 @@ type Member struct {
 	status      string // idle | working | ended
 	busy        bool
 	idle        chan struct{} // closed while the member is not working
-	runText     string        // the last thing said in the current run, not counting replies to side messages
+	runText     string        // the current run's hand-over: the last thing said, or said before a late message
+	late        bool          // a message came in after the run had said something
+	after       []string      // what was said from that message on
 	userMsgs    int           // the messages given to the current run so far
 	side        bool          // the run is answering a message that came in during it (a steer)
 	sideText    string        // the last thing said in reply to such a message
@@ -507,6 +509,10 @@ func (m *Member) running() *pirun.Proc {
 	return m.proc
 }
 
+// lateLine stands in a hand-over between what was said before a late message
+// and what came after. It must not read as a verdict line.
+const lateLine = "rig-roll: a message reached this member after it had said the above. What it said after that follows. Where the two differ, what follows counts."
+
 // onEvent turns what Pi says into page events.
 func (m *Member) onEvent(e pirun.Event) {
 	f := m.f
@@ -545,8 +551,11 @@ func (m *Member) onEvent(e pirun.Event) {
 			// The run's first message is what it was asked to do. A message
 			// that comes in later (another member's message_member, the
 			// owner's words) is a side message: the reply to it is not the
-			// run's answer, so it never becomes a stage's hand-over.
+			// Lead's answer, which has a set form. For any other member a
+			// message after it has said something is late: what it says from
+			// then on is added behind the hand-over, never put in its place.
 			m.mu.Lock()
+			m.late = m.late || m.Name != f.def.Foreman && m.runText != ""
 			m.side = m.userMsgs > 0
 			m.userMsgs++
 			m.mu.Unlock()
@@ -571,7 +580,11 @@ func (m *Member) onEvent(e pirun.Event) {
 			m.sideLast = m.side
 			if m.side {
 				m.sideText = text
-			} else {
+			}
+			switch {
+			case m.late:
+				m.after = append(m.after, text)
+			case !m.side || m.Name != f.def.Foreman:
 				m.runText = text
 			}
 			m.mu.Unlock()
@@ -606,7 +619,7 @@ func (m *Member) onEvent(e pirun.Event) {
 		e.Decode(&t)
 		if t.Name != "message_member" {
 			// Back at its own work after answering a side message: what it
-			// says from now on is the run's again.
+			// says from now on is the run's again. What is late stays late.
 			m.mu.Lock()
 			m.side = false
 			m.mu.Unlock()
@@ -639,6 +652,11 @@ func (m *Member) onEvent(e pirun.Event) {
 		m.mu.Lock()
 		m.lastText, m.lastErr, m.aborted = m.runText, m.runErr, s.Aborted
 		replyTo, text := m.replyTo, m.runText
+		if n := len(m.after); n > 0 {
+			// rig-roll does not judge which of the two is the hand-over.
+			m.lastText = m.runText + "\n\n" + lateLine + "\n\n" + strings.Join(m.after, "\n\n")
+			text = m.after[n-1]
+		}
 		if m.sideLast || m.replySide {
 			// The owner's words came in during the run: the answer to them
 			// is what was said after them, never the run's own answer.
@@ -877,6 +895,7 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 			continue
 		}
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
+		m.late, m.after = false, nil
 		m.cut = false
 		m.midOn, m.midAsked, m.midNote = stage != "" && m.Name != m.f.def.Foreman && mids < midStageMost, false, false
 		done := m.idle
@@ -1021,6 +1040,7 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 	working := m.busy
 	if !working {
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
+		m.late, m.after = false, nil
 	}
 	m.mu.Unlock()
 	if !working {
