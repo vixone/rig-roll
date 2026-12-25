@@ -52,7 +52,7 @@ What holds for every change:
 
 Words the product uses: hub, factory, team, member, seat, copies, Lead, task, card, stage, blueprint (the stages in order), check command, merge card, retro, decisions log. A conversation is called a task.
 
-Not built yet: links between factories hand nothing over, and there are no schedules and no members sealed in a container. A member with shell access has the user's rights on the computer. The worktree is a place to work, not a sandbox.
+Not built yet: links between factories hand nothing over, and there are no members sealed in a container. A member with shell access has the user's rights on the computer. The worktree is a place to work, not a sandbox.
 
 The licence is MIT (`LICENSE`). Undecided: the date of the open-source release.
 

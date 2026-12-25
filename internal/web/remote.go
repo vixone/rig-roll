@@ -52,11 +52,12 @@ type ServerView struct {
 	Error string     `json:"error,omitempty"`
 	// Note says which side to update when the two versions differ.
 	Note string `json:"note,omitempty"`
-	// The server's own teams, waiting cards and links, as it sent them;
-	// the last ones heard while it cannot be reached.
+	// The server's own teams, waiting cards, links and templates, as it sent
+	// them; the last ones heard while it cannot be reached.
 	Factories []json.RawMessage `json:"factories"`
 	Waiting   []json.RawMessage `json:"waiting"`
 	Links     []json.RawMessage `json:"links"`
+	Templates []json.RawMessage `json:"templates"`
 }
 
 // remote is one connected server.
@@ -93,7 +94,7 @@ func newRemote(e serverEntry) *remote {
 	now := time.Now()
 	rm := &remote{entry: e, changed: make(chan struct{}),
 		view: ServerView{ID: e.ID, Name: e.Name, Address: e.URL, State: "connecting", Since: &now,
-			Factories: []json.RawMessage{}, Waiting: []json.RawMessage{}, Links: []json.RawMessage{}}}
+			Factories: []json.RawMessage{}, Waiting: []json.RawMessage{}, Links: []json.RawMessage{}, Templates: []json.RawMessage{}}}
 	rm.ctx, rm.stop = context.WithCancel(context.Background())
 	return rm
 }
@@ -294,7 +295,7 @@ func (rm *remote) refused(resp *http.Response) *farError {
 	return &farError{"unreachable", e.URL + " does not answer like a rig-roll (" + resp.Status + ")."}
 }
 
-// fetch reads the server's teams, waiting cards and links.
+// fetch reads the server's teams, waiting cards, links and templates.
 func (s *Server) fetch(ctx context.Context, rm *remote) error {
 	rm.fetching.Lock()
 	defer rm.fetching.Unlock()
@@ -308,13 +309,13 @@ func (s *Server) fetch(ctx context.Context, rm *remote) error {
 	if resp.StatusCode != http.StatusOK {
 		return rm.refused(resp)
 	}
-	var h struct{ Factories, Waiting, Links []json.RawMessage }
+	var h struct{ Factories, Waiting, Links, Templates []json.RawMessage }
 	if json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&h) != nil || h.Factories == nil {
 		return &farError{"unreachable", rm.conf().URL + " does not answer like a rig-roll."}
 	}
 	rm.mu.Lock()
-	same := equalRaw(rm.view.Factories, h.Factories) && equalRaw(rm.view.Waiting, h.Waiting) && equalRaw(rm.view.Links, h.Links)
-	rm.view.Factories, rm.view.Waiting, rm.view.Links = h.Factories, nonNil(h.Waiting), nonNil(h.Links)
+	same := equalRaw(rm.view.Factories, h.Factories) && equalRaw(rm.view.Waiting, h.Waiting) && equalRaw(rm.view.Links, h.Links) && equalRaw(rm.view.Templates, h.Templates)
+	rm.view.Factories, rm.view.Waiting, rm.view.Links, rm.view.Templates = h.Factories, nonNil(h.Waiting), nonNil(h.Links), nonNil(h.Templates)
 	rm.mu.Unlock()
 	if !same {
 		s.wakeServers()
@@ -582,9 +583,10 @@ func (s *Server) removeServer(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// relayed says whether path, under /api/, is one a server's team calls: its
-// own, and the models and packages of the computer it runs on.
-func relayed(path string) bool {
+// relayed says whether a call of path, under /api/, is one that is passed on
+// to a server: a team's own, the models and packages of the computer it runs
+// on, and the calls of the New factory window (design 6.1).
+func relayed(method, path string) bool {
 	parts := strings.Split(path, "/")
 	for _, p := range parts {
 		if p == "" || p == "." || p == ".." {
@@ -598,8 +600,33 @@ func relayed(path string) bool {
 		return len(parts) == 1
 	case "offered":
 		return len(parts) >= 2
+	case "setup":
+		return method == http.MethodGet && len(parts) == 1
+	case "folders":
+		return method == http.MethodPost && len(parts) == 1
+	case "factories":
+		return method == http.MethodPost && (len(parts) == 1 || len(parts) == 2 && parts[1] == "preview")
+	case "builder":
+		// The chat, never the builder's own tools.
+		switch {
+		case len(parts) < 2 || parts[1] != "chats":
+		case len(parts) == 2:
+			return method == http.MethodPost
+		case len(parts) == 3:
+			return method == http.MethodGet
+		case len(parts) == 4:
+			return method == http.MethodPost && (parts[3] == "say" || parts[3] == "confirm")
+		}
 	}
 	return false
+}
+
+// unsent says whether a failed call never left this computer, so that
+// nothing happened on the server.
+func unsent(err error) bool {
+	var op *net.OpError
+	var cert *tls.CertificateVerificationError
+	return errors.As(err, &cert) || errors.As(err, &op) && op.Op == "dial"
 }
 
 // passed are the content types of a server's answer that go on to the page:
@@ -615,7 +642,7 @@ func away(w http.ResponseWriter, code int, words string) {
 func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 	rm := s.findServer(r.PathValue("server"))
 	path := r.PathValue("path")
-	if rm == nil || !relayed(path) {
+	if rm == nil || !relayed(r.Method, path) {
 		fail(w, http.StatusNotFound, errors.New("rig-roll has no such server, or does not pass this call on."))
 		return
 	}
@@ -651,6 +678,14 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 		body = r.Body
 	}
 	resp, err := rm.call(ctx, r.Method, to, body, r.ContentLength, hdr)
+	// A call that makes a team may have done so though its answer is lost.
+	making := r.Method == http.MethodPost && (path == "factories" || parts[0] == "builder" && parts[len(parts)-1] == "confirm")
+	lost := func(words string) {
+		if making {
+			words = view.Name + " did not answer. The team may still be made there: before you try again, look for it under Remote server · " + view.Name + "."
+		}
+		away(w, http.StatusBadGateway, words)
+	}
 	var kind string
 	if err == nil {
 		defer resp.Body.Close()
@@ -663,7 +698,12 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		away(w, http.StatusBadGateway, view.Name+" cannot be reached. "+rm.lost(err).words)
+		words := view.Name + " cannot be reached. " + rm.lost(err).words
+		if unsent(err) {
+			away(w, http.StatusBadGateway, words)
+		} else {
+			lost(words)
+		}
 		return
 	}
 	switch {
@@ -676,6 +716,9 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 	case (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed) && kind != "application/json":
 		fail(w, http.StatusNotFound, errors.New(view.Name+" runs an older rig-roll that cannot do this. Update rig-roll on "+view.Name+"."))
 		return
+	case making && (resp.StatusCode >= 500 || resp.StatusCode < 300 && !passed[kind]):
+		lost("")
+		return
 	case !passed[kind]:
 		away(w, http.StatusBadGateway, view.Name+" answered with something rig-roll does not pass on ("+resp.Status+").")
 		return
@@ -684,11 +727,12 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) {
 	var whole []byte
 	if !stream {
 		if whole, err = io.ReadAll(io.LimitReader(resp.Body, 64<<20)); err != nil {
-			away(w, http.StatusBadGateway, view.Name+" stopped answering.")
+			lost(view.Name + " stopped answering.")
 			return
 		}
 		// What a change did shows at once, not at the server's next word.
-		if r.Method != http.MethodGet && resp.StatusCode < 300 {
+		// Asking about a folder or a team's models changes nothing.
+		if r.Method != http.MethodGet && path != "folders" && path != "factories/preview" && resp.StatusCode < 300 {
 			s.fetch(ctx, rm)
 		}
 	}

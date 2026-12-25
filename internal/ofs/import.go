@@ -315,6 +315,7 @@ func (im *importer) build(doc *yaml.Node, folder string) (map[string][]byte, err
 		}
 		files[workerFile(n)] = []byte("---\n" + string(fm) + "---\n" + w.body)
 	}
+	im.automations(files)
 	im.dropUnusedFiles()
 	return files, nil
 }
