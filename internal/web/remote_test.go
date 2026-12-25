@@ -490,7 +490,7 @@ func (*oldBuild) Status() update.Status {
 func TestAServersAnswersCannotRunAndAreNotFollowed(t *testing.T) {
 	var elsewhere atomic.Int32
 	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { elsewhere.Add(1) }))
-	defer other.Close()
+	t.Cleanup(other.Close)
 	answers := map[string][2]string{
 		"/api/f/html":     {"text/html", "<script>alert(1)</script>"},
 		"/api/f/svg":      {"image/svg+xml", "<svg onload='alert(1)'/>"},
@@ -520,7 +520,7 @@ func TestAServersAnswersCannotRunAndAreNotFollowed(t *testing.T) {
 			io.WriteString(w, a[1])
 		}
 	}))
-	defer far.Close()
+	t.Cleanup(far.Close)
 	e := start(t)
 	e.srv.KeyDir, e.srv.Update = t.TempDir(), &oldBuild{}
 	t.Cleanup(func() { hangUp(e.srv) })
