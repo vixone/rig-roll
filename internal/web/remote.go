@@ -57,6 +57,9 @@ type ServerView struct {
 	Factories []json.RawMessage `json:"factories"`
 	Waiting   []json.RawMessage `json:"waiting"`
 	Links     []json.RawMessage `json:"links"`
+	// Mocks are the mocks of its teams as this computer shows them
+	// (mockrelay.go).
+	Mocks map[string]mockAt `json:"mocks,omitempty"`
 }
 
 // remote is one connected server.
@@ -72,6 +75,7 @@ type remote struct {
 	up      context.Context // alive while the server answers; nil otherwise
 	drop    context.CancelFunc
 	changed chan struct{} // closed when State changes
+	mocks   map[string]*farMock
 }
 
 type remotes struct {
@@ -95,6 +99,7 @@ func newRemote(e serverEntry) *remote {
 		view: ServerView{ID: e.ID, Name: e.Name, Address: e.URL, State: "connecting", Since: &now,
 			Factories: []json.RawMessage{}, Waiting: []json.RawMessage{}, Links: []json.RawMessage{}}}
 	rm.ctx, rm.stop = context.WithCancel(context.Background())
+	context.AfterFunc(rm.ctx, rm.closeMocks)
 	return rm
 }
 
@@ -316,7 +321,7 @@ func (s *Server) fetch(ctx context.Context, rm *remote) error {
 	same := equalRaw(rm.view.Factories, h.Factories) && equalRaw(rm.view.Waiting, h.Waiting) && equalRaw(rm.view.Links, h.Links)
 	rm.view.Factories, rm.view.Waiting, rm.view.Links = h.Factories, nonNil(h.Waiting), nonNil(h.Links)
 	rm.mu.Unlock()
-	if !same {
+	if s.showMocks(rm, h.Factories) || !same {
 		s.wakeServers()
 	}
 	return nil
@@ -592,8 +597,8 @@ func relayed(path string) bool {
 		}
 	}
 	switch parts[0] {
-	case "f":
-		return len(parts) >= 2
+	case "f": // a mock goes through its own ports (mockrelay.go)
+		return len(parts) >= 2 && (len(parts) == 2 || parts[2] != "mock")
 	case "models":
 		return len(parts) == 1
 	case "offered":
