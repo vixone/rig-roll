@@ -30,6 +30,7 @@ type Member struct {
 	Kind  string // the worker's workerRole in the spec
 	Index int    // the role's place in the team
 	role  *Role
+	aside bool // the Lead's second session (aside.go)
 	// session is the session line the copy is on (a key of State.Sessions);
 	// empty for its role's own chat. Guarded by the factory's mu.
 	session string
@@ -99,6 +100,10 @@ type Member struct {
 	// may be asked for a note, midAsked once it was, midNote once Pi gave
 	// the request to the model.
 	midOn, midAsked, midNote bool
+	// calls are the tool calls the turn is in; held is set while a restart
+	// holds the copy before its next one (restarthold.go). Guarded by mu.
+	calls []openCall
+	held  bool
 }
 
 // ContextUsage is how full a member's context is.
@@ -140,6 +145,7 @@ func (f *Factory) memberEnv(m *Member) []string {
 	if m.Name == f.def.Foreman {
 		// The extension registers the Lead's own tools for the Lead alone.
 		env = append(env, "RIGROLL_LEAD=1")
+		env = append(env, f.goalEnv()...)
 	}
 	if f.rebuilds(m) {
 		env = append(env, "RIGROLL_CAN_REBUILD=1")
@@ -189,6 +195,7 @@ func (m *Member) setBusy(b bool) {
 		return
 	}
 	m.busy = b
+	m.held, m.calls = false, nil
 	if b {
 		m.idle = make(chan struct{})
 		m.status = "working"
@@ -308,12 +315,18 @@ func (m *Member) start() error {
 	if !contains(pkgOff, "web") {
 		webExt = f.webExtension(m)
 	}
-	if allow := extOf(f.def.Workers[m.Name]).Tools; allow != nil {
+	if m.aside {
+		skillArgs, webExt = []string{"--no-skills"}, ""
+		args = append(args, "--tools", strings.Join(f.asideTools(extOf(f.def.Workers[m.Name]).Tools), ","))
+	} else if allow := extOf(f.def.Workers[m.Name]).Tools; allow != nil {
 		// The worker's own allowlist, with rig-roll's team tools.
 		if f.opt.TeamTools {
 			allow = append(append([]string(nil), allow...), TeamToolNames...)
 			if m.Name == f.def.Foreman {
 				allow = append(allow, LeadToolNames...)
+				if f.def.Goals {
+					allow = append(allow, GoalToolNames...)
+				}
 			}
 			if f.rebuilds(m) {
 				allow = append(allow, "hub_rebuild")
@@ -625,6 +638,7 @@ func (m *Member) onEvent(e pirun.Event) {
 			m.mu.Unlock()
 		}
 		f.noteCommand(m, t.Name, t.Args)
+		m.openCall(t.ID, t.Name, t.Args)
 		raw, _ := json.MarshalIndent(t.Args, "", "  ")
 		if code, ok := t.Args["code"].(string); ok {
 			raw = []byte(code)
@@ -633,18 +647,24 @@ func (m *Member) onEvent(e pirun.Event) {
 	case "tool_execution_end":
 		var t struct {
 			ID     string `json:"toolCallId"`
+			Name   string `json:"toolName"`
 			Result struct {
-				Content []struct{ Type, Text string }
+				Content           []struct{ Type, Text string }
+				StructuredContent struct{ URLs []fetchedPage }
 			} `json:"result"`
 			IsError bool `json:"isError"`
 		}
 		e.Decode(&t)
+		if t.Name == "fetch_content" {
+			f.noteRefused(m, t.Result.StructuredContent.URLs)
+		}
 		var out []string
 		for _, c := range t.Result.Content {
 			if c.Type == "text" {
 				out = append(out, c.Text)
 			}
 		}
+		m.endCall(t.ID)
 		f.emit(Event{Kind: "tool_end", Member: m.Name, Copy: m.Copy, ID: t.ID, Bad: t.IsError, Raw: clip(strings.Join(out, "\n"), 4000)})
 	case "agent_settled":
 		var s struct{ Aborted bool }
@@ -784,9 +804,9 @@ func (m *Member) refreshStats() {
 		// The cost goes to the task the member works for: the one task
 		// running, or with several side by side, the member's own.
 		var it *Item
-		if len(f.active) == 1 {
+		if len(f.active) == 1 && !m.aside {
 			it = f.items[f.active[0]]
-		} else if len(f.active) > 1 {
+		} else if len(f.active) > 1 || m.aside {
 			it = f.currentConversation(m, "")
 		}
 		if it != nil {
@@ -1178,6 +1198,9 @@ func (f *Factory) putOnSession(m *Member, id, work string) bool {
 		}
 	}
 	m.session = id
+	if id == f.chatSession(m.Name) {
+		f.holdChat(m)
+	}
 	f.saveState()
 	m.mu.Lock()
 	m.needRestart = true
@@ -1196,6 +1219,9 @@ const HandoverPrompt = "You are about to continue in a fresh session, which will
 // session that begins with that note.
 func (m *Member) Fresh(why string) error {
 	if !m.askMu.TryLock() {
+		if m.idleNoting() {
+			return nil // it starts fresh already (idle.go): no second one
+		}
 		return errors.New("This member is busy with a stage. Stop it first, or wait until it is idle.")
 	}
 	defer m.askMu.Unlock()

@@ -38,6 +38,9 @@ type Entry struct {
 	// factory was made from a git address (clone.go).
 	Git    string `json:"git,omitempty"`
 	Branch string `json:"branch,omitempty"`
+	// CrewOf is the team this one was made as a crew for (crew.go): its
+	// project folder is a clone rig-roll made.
+	CrewOf string `json:"crewOf,omitempty"`
 }
 
 // Template is a spec folder a factory can be made from.
@@ -46,7 +49,9 @@ type Template struct {
 	Name  string   `json:"name"`
 	Blurb string   `json:"blurb"`
 	Roles []string `json:"roles"`
-	dir   string
+	// Report marks a research team, which takes no handed work.
+	Report bool `json:"report,omitempty"`
+	dir    string
 }
 
 // Options are what the hub is started with.
@@ -93,11 +98,16 @@ func (h *Hub) AgentToken(factoryID, member string) string {
 
 // Hub holds every factory.
 type Hub struct {
-	opt       Options
-	mu        sync.Mutex
-	reg       []Entry
-	links     []Link
-	far       far // links with servers' teams (farlinks.go)
+	opt   Options
+	mu    sync.Mutex
+	reg   []Entry
+	links []Link
+	far   far // links with servers' teams (farlinks.go)
+	// handed tasks (handed.go): handMu keeps one of them from being worked
+	// on twice at a time; it is taken before dmu and mu.
+	handMu    sync.Mutex
+	handKick  chan struct{}
+	handing   sync.WaitGroup
 	factories map[string]*factory.Factory
 	broken    map[string]string
 	templates []Template
@@ -143,6 +153,9 @@ type Hub struct {
 	// drain is set while a rebuild waits: every team, and each one opened
 	// meanwhile, starts no new stage (rebuild.go). Guarded by mu.
 	drain bool
+	// hold is set while a built restart waits for the members. Guarded by
+	// mu.
+	hold bool
 
 	// offered are the packages installed on the owner's click (offered.go).
 	offered *offered.Store
@@ -189,7 +202,7 @@ func Home() string {
 
 // New reads the registry and the templates. Factories are opened by Start.
 func New(opt Options) (*Hub, error) {
-	h := &Hub{opt: opt, factories: map[string]*factory.Factory{}, broken: map[string]string{}, removing: map[string]bool{}, cloning: map[string]bool{}, subs: map[chan struct{}]struct{}{}}
+	h := &Hub{opt: opt, factories: map[string]*factory.Factory{}, broken: map[string]string{}, removing: map[string]bool{}, cloning: map[string]bool{}, subs: map[chan struct{}]struct{}{}, handKick: make(chan struct{}, 1)}
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	if err := os.MkdirAll(opt.Home, 0o755); err != nil {
 		return nil, err
@@ -233,7 +246,7 @@ func (h *Hub) loadTemplates() error {
 		if t.Blurb == "<nil>" {
 			t.Blurb = ""
 		}
-		t.Roles = roles(def)
+		t.Roles, t.Report = roles(def), def.Report
 		h.templates = append(h.templates, t)
 	}
 	return nil
@@ -301,6 +314,8 @@ func (h *Hub) Start() {
 	for _, e := range reg {
 		h.open(e)
 	}
+	h.handing.Add(1)
+	go func() { defer h.handing.Done(); h.handLoop() }()
 }
 
 // open opens one factory; provider, when given, is the maker a team being
@@ -308,7 +323,7 @@ func (h *Hub) Start() {
 func (h *Hub) open(e Entry, provider ...string) (*factory.Factory, error) {
 	f, err := factory.Open(factory.Options{FlagTiers: h.opt.FlagTiers, Provider: strings.Join(provider, ""), Models: h.ModelList,
 		ID: e.ID, Name: e.Name, Project: e.Project, URL: h.opt.URL, DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, AgentDir: h.AgentDir(), HubHome: h.opt.Home, SignIn: h.signIn(),
-		OnChange:     func(*factory.Factory) { h.notify() },
+		OnChange:     func(*factory.Factory) { h.notify(); h.kickHanded() },
 		OnDone:       h.onDone,
 		OnLinkAnswer: h.onLinkAnswer,
 		OnApprove:    h.onApprove,
@@ -341,7 +356,9 @@ func (h *Hub) open(e Entry, provider ...string) (*factory.Factory, error) {
 	}
 	delete(h.broken, e.ID)
 	h.factories[e.ID] = f
-	if h.drain {
+	if h.hold {
+		go f.SetHold(true)
+	} else if h.drain {
 		go f.SetDrain(true)
 	}
 	return f, nil
@@ -436,7 +453,8 @@ type CreateRequest struct {
 	Provider string `json:"provider,omitempty"`
 	// FitCap raises the new team's cap to what its members' highest numbers
 	// need, as the builder's card says. The page's form cannot set it.
-	FitCap bool `json:"-"`
+	FitCap bool   `json:"-"`
+	crewOf string // the team a crew is made for (crew.go)
 }
 
 // HooksError stops an import of a folder with hooks. The same request with
@@ -470,7 +488,7 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 		return h.createFromGit(req)
 	}
 	if req.GitSource != (GitSource{}) {
-		return nil, errors.New("A branch, token or deploy key goes with a git address.")
+		return nil, errors.New("A branch, a token, a deploy key or sending merged work goes with a git address.")
 	}
 	h.cmu.Lock()
 	defer h.cmu.Unlock()
@@ -565,7 +583,7 @@ func (h *Hub) create(req CreateRequest, cloned bool) (_ *Created, failed error) 
 	for n := 2; h.taken(id); n++ {
 		id = fmt.Sprintf("%s-%d", Slug(name), n)
 	}
-	e := Entry{ID: id, Name: name, Project: project, Created: time.Now().UTC().Format(time.RFC3339)}
+	e := Entry{ID: id, Name: name, Project: project, Created: time.Now().UTC().Format(time.RFC3339), CrewOf: req.crewOf}
 	if cloned {
 		e.Git, e.Branch = req.Git, req.Branch
 	}
@@ -767,6 +785,7 @@ func (h *Hub) Close() {
 	h.offered.Close()
 	h.StopClones()
 	h.far.done.Wait() // StopClones ended the context passing work runs in
+	h.handing.Wait()
 	h.clones.Wait()
 	h.mu.Lock()
 	fs := make([]*factory.Factory, 0, len(h.factories))

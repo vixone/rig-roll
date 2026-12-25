@@ -81,10 +81,9 @@ func (f *Factory) runCheckOn(ids []string, command string, merge bool, prepare f
 	defer f.dropCheck(mark, nil)
 	f.checkMu.Lock(merge)
 	defer f.checkMu.Unlock()
-	if f.isClosed() {
+	if f.isClosed() || !f.addCheck() {
 		return nil
 	}
-	f.checks.Add(1)
 	defer f.checks.Add(-1)
 	start := time.Now()
 	f.startCheck(mark)
@@ -286,8 +285,14 @@ func (f *Factory) checkBranch(id string, merge bool) *CheckResult {
 
 // Recheck runs the check again on a conversation's branch and puts the
 // result on its open merge card. back is true when no check runs, since the
-// base clashes with the branch and the task went back to its Builder.
+// base clashes with the branch and the task went back to its Builder. It is
+// the owner's or the Lead's asking; rig-roll's own goes through recheck.
 func (f *Factory) Recheck(id string) (back bool, err error) {
+	return f.recheck(id, "asked")
+}
+
+// recheck is Recheck; when says who asks, as syncBase takes it.
+func (f *Factory) recheck(id, when string) (back bool, err error) {
 	f.mu.Lock()
 	it := f.items[id]
 	if it == nil || it.Run == nil || it.Branch == "" {
@@ -311,7 +316,7 @@ func (f *Factory) Recheck(id string) (back bool, err error) {
 		f.mu.Unlock()
 		return false, errors.New(words)
 	}
-	if f.syncOpenCard(it) {
+	if f.syncOpenCard(it, when) {
 		f.mu.Unlock()
 		f.changed()
 		f.wakeEngine()
@@ -338,8 +343,8 @@ func (f *Factory) Recheck(id string) (back bool, err error) {
 // holds the base's newest one. A clash is handled as before a new card
 // (syncBase, clash.go): the task goes back to its Builder with the
 // conflict, its open merge card is withdrawn, and no check runs; it reports
-// true then. Call with f.mu held.
-func (f *Factory) syncOpenCard(it *Item) bool {
+// true then. when is "recheck" or "asked" (syncBase). Call with f.mu held.
+func (f *Factory) syncOpenCard(it *Item, when string) bool {
 	d := openMergeCard(it)
 	if d == nil {
 		// No card: only a task that stands still at its merge step.
@@ -350,7 +355,7 @@ func (f *Factory) syncOpenCard(it *Item) bool {
 			return false // just answered: the run takes the answer up
 		}
 	}
-	if !f.syncBase(it, "recheck") {
+	if !f.syncBase(it, when) {
 		return false
 	}
 	if d != nil {
@@ -405,7 +410,7 @@ func (f *Factory) recheckAfterRestart() {
 			// Only now, as a card before this one may have merged meanwhile.
 			f.mu.Lock()
 			it := f.items[id]
-			back := it != nil && it.Run != nil && !f.isClosed() && f.syncOpenCard(it)
+			back := it != nil && it.Run != nil && !f.isClosed() && f.syncOpenCard(it, "recheck")
 			f.mu.Unlock()
 			if back {
 				f.changed()
@@ -442,7 +447,8 @@ func (f *Factory) finishRecheck(id string, r *CheckResult, again bool) {
 	}
 	if again && r != nil && d != nil && d.Kind == "merge" && !d.Withdrawn && d.Answer == "" &&
 		(d.Gen == 0 || d.Gen == it.Gen) {
-		if f.autoAnswer(it, d) {
+		// A card the Lead handed on is the owner's: auto mode leaves it.
+		if !d.Passed && f.autoAnswer(it, d) {
 			f.seatCard(it)
 		} else if it.Summary == againWords {
 			it.Summary = d.Question

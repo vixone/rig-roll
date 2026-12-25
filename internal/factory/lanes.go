@@ -32,6 +32,7 @@ const (
 	LaneBacklog = "backlog"
 	LaneWaiting = "waiting"
 	LaneBlocked = "blocked"
+	LaneHanded  = "handed" // a linked team has it (away.go)
 	LaneLead    = "lead"
 	LaneOwner   = "owner"
 	LaneMerging = "merging"
@@ -40,7 +41,7 @@ const (
 )
 
 var laneNames = map[string]string{
-	LaneBacklog: "Backlog", LaneWaiting: "Waiting to start", LaneBlocked: "Blocked by another task", LaneLead: "Waiting on the Lead",
+	LaneBacklog: "Backlog", LaneWaiting: "Waiting to start", LaneBlocked: "Blocked by another task", LaneHanded: "With another team", LaneLead: "Waiting on the Lead",
 	LaneOwner: "Waiting on the owner", LaneMerging: "Merging and check", LaneDone: "Done", LaneStopped: "Stopped",
 }
 
@@ -63,14 +64,15 @@ const laneWork = "W"
 // flow design §6) is only entered and left by hand: from Waiting while
 // nothing has started (handMove), and from Stopped.
 var laneMoves = map[string][]string{
-	LaneBacklog: {LaneWaiting, LaneDone},
-	LaneWaiting: {LaneBacklog, LaneBlocked, laneWork, LaneLead, LaneOwner, LaneStopped},
+	LaneBacklog: {LaneWaiting, LaneHanded, LaneDone},
+	LaneWaiting: {LaneBacklog, LaneBlocked, LaneHanded, laneWork, LaneLead, LaneOwner, LaneStopped},
 	LaneBlocked: {LaneWaiting, LaneOwner, LaneStopped},
 	laneWork:    {laneWork, LaneLead, LaneOwner, LaneMerging, LaneStopped},
 	LaneLead:    {laneWork, LaneOwner, LaneMerging, LaneDone, LaneStopped},
 	LaneOwner:   {laneWork, LaneLead, LaneMerging, LaneWaiting, LaneStopped},
 	LaneMerging: {laneWork, LaneLead, LaneOwner, LaneDone, LaneStopped},
 	LaneStopped: {LaneBacklog, LaneWaiting, LaneBlocked, laneWork, LaneLead, LaneOwner, LaneMerging, LaneDone},
+	LaneHanded:  {LaneWaiting, LaneBacklog, laneWork, LaneLead, LaneOwner, LaneMerging, LaneDone, LaneStopped},
 	LaneDone:    {},
 }
 
@@ -82,7 +84,7 @@ func workLane(l string) bool { return l != "" && laneNames[l] == "" }
 // runKinds are the cards that pause a run and hold its place: the card is
 // the task's lane (owner, lead or merging). A member's question (ask), a
 // link card and the talk card are beside the run.
-var runKinds = map[string]bool{"gate": true, "limit": true, "route": true, "merge": true, "spend": true, "hand": true, "lane": true}
+var runKinds = map[string]bool{"plan": true, "gate": true, "limit": true, "route": true, "merge": true, "spend": true, "hand": true, "lane": true}
 
 // runCard is the open card that holds the run, or nil.
 func runCard(it *Item) *Decision {
@@ -160,6 +162,8 @@ func (f *Factory) stepLane(it *Item, step, stage string, lanes []teamLane) strin
 	switch step {
 	case "start":
 		return LaneWaiting
+	case "goal":
+		return LaneBlocked
 	case "restart":
 		return keep(LaneWaiting)
 	case "size", "report":
@@ -200,7 +204,7 @@ func (f *Factory) laneMeant(it *Item) string {
 // someone, or a merge, moves it out.
 func parked(lane string) bool {
 	switch lane {
-	case LaneBacklog, LaneBlocked, LaneStopped, LaneDone:
+	case LaneBacklog, LaneBlocked, LaneHanded, LaneStopped, LaneDone:
 		return true
 	}
 	return false
@@ -288,9 +292,36 @@ func (f *Factory) resume(it *Item) bool {
 	if it.Lane == LaneStopped && it.LanePrev == LaneBlocked && len(it.Needs) > 0 && !f.needsMet(it) {
 		to = LaneBlocked
 	}
+	if to == LaneBlocked && it.Run.Step == "goal" && f.needsMet(it) {
+		to = LaneWaiting // nothing left to wait for: rig-roll ends it
+	}
 	f.goLane(it, to)
 	f.derive(it)
+	f.resumePieces(it)
 	return to != LaneBlocked
+}
+
+// awaitPieces puts a goal in Blocked until its pieces are merged. The table
+// of hand moves has no way there from every lane, so it shifts. Call with
+// f.mu held; the caller saves.
+func (f *Factory) awaitPieces(it *Item) {
+	it.Run.Step, it.Run.Stage, it.Run.Gate, it.Run.WorkItem = "goal", "", 0, ""
+	if it.Lane != LaneBlocked {
+		f.shift(it, LaneBlocked, "rig-roll", "It waits for its pieces.")
+	}
+	f.derive(it)
+}
+
+// endGoal ends a goal whose pieces are all merged: it counts as merged, so
+// a task that needs it goes on. Call with f.mu held; the caller saves.
+func (f *Factory) endGoal(it *Item) {
+	it.Ended = ""
+	if f.git {
+		it.Ended = EndMerged
+	}
+	f.shift(it, LaneDone, "rig-roll", "Every piece is merged.")
+	it.Run.Step = "done"
+	f.derive(it)
 }
 
 // derive sets the fields older readers and the page know a task's place by,
@@ -302,7 +333,7 @@ func (f *Factory) derive(it *Item) {
 	}
 	paused, state := "", "open"
 	switch it.Lane {
-	case LaneBacklog, LaneBlocked:
+	case LaneBacklog, LaneBlocked, LaneHanded:
 		paused = it.Lane
 	case LaneStopped:
 		paused = "stopped"
@@ -384,6 +415,11 @@ func (f *Factory) ownerOf(it *Item, lane string) string {
 	switch lane {
 	case LaneLead:
 		return f.def.Foreman
+	case LaneHanded:
+		if it.Away != nil {
+			return it.Away.Name
+		}
+		return ""
 	case LaneOwner, LaneStopped:
 		return "you"
 	case LaneDone, LaneBacklog:
@@ -454,8 +490,11 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 		it.Kept = nil
 	}
 	it.Lane, it.LaneWhy, it.LaneAt = to, clip(why, 300), now()
+	if from == LaneHanded && to != LaneHanded {
+		f.leaveAway(it)
+	}
 	switch to {
-	case LaneBacklog, LaneBlocked, LaneStopped, LaneDone:
+	case LaneBacklog, LaneBlocked, LaneHanded, LaneStopped, LaneDone:
 		it.Rank = 0 // out of the line
 	default: // in the owner's lane it keeps its place for the answer
 		if it.Rank == 0 {
@@ -471,6 +510,7 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 		it.LanePrev = from
 	}
 	stampCard(it)
+	it.markNews(from, to) // the owner's phone (phonetasks.go)
 	if from == "" {
 		from = "old"
 	}
@@ -671,8 +711,10 @@ func whoWords(who string) string {
 
 func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
 	id = taskID(id)
+	f.takeInBeforeMove(id, to)
 	f.mu.Lock()
 	to = f.laneNamed(to)
+	stoppedGoal := f.items[id] != nil && released(f.items[id]) && f.items[id].Lane == LaneStopped
 	out, stop, err := f.handMove(who, id, to, o)
 	if err != nil {
 		// A task in Done is final: asking to move it changes nothing, not
@@ -683,8 +725,21 @@ func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
 		f.mu.Unlock()
 		return "", err
 	}
+	// A goal stopped or closed by hand stops its pieces; one taken back in
+	// line goes on with them (goal.go).
+	it, stopPieces := f.items[id], false
+	switch {
+	case it == nil || !released(it):
+	case to == LaneStopped || to == LaneDone:
+		stopPieces = true
+	case stoppedGoal:
+		f.resumePieces(it)
+	}
 	f.saveState()
 	f.mu.Unlock()
+	if stopPieces {
+		f.stopPieces(id, whoWords(who))
+	}
 	for _, m := range stop {
 		if who == "lead" {
 			go m.stop() // the Lead's tool call answers first
@@ -758,11 +813,22 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	if to == from {
 		return "", nil, fmt.Errorf("%s is in %s already.", id, f.laneName(from))
 	}
+	if f.isGoal(it) {
+		if why := goalMove(it, to); why != "" {
+			return "", nil, errors.New(why)
+		}
+	}
 	if it.Merging {
 		return "", nil, fmt.Errorf("%s is being merged now. Wait for it to end.", id)
 	}
+	if to == LaneHanded {
+		return "", nil, fmt.Errorf("%s goes to another team only when it is handed over (team_task hand).", id)
+	}
+	if from == LaneHanded && !outOfHanded(to) {
+		return "", nil, fmt.Errorf("%s is with another team. Take it back to Waiting first.", id)
+	}
 	if !f.laneAllowed(from, to) {
-		return "", nil, fmt.Errorf("%s cannot go from %s to %s. From %s it can go to: %s.", id, f.laneName(from), f.laneName(to), f.laneName(from), strings.Join(f.movesFrom(from), ", "))
+		return "", nil, fmt.Errorf("%s cannot go from %s to %s. From %s it can go to: %s.", id, f.laneName(from), f.laneName(to), f.laneName(from), strings.Join(dropName(f.movesFrom(from), LaneHanded), ", "))
 	}
 	if who == "lead" {
 		if err := f.ownersInBacklog(it); err != nil {
@@ -865,12 +931,12 @@ func (f *Factory) laneStage(lane, name string) (string, error) {
 // begin gives a task that has not started its branch and worktree, as the
 // start step does. Nothing is changed when it fails. Call with f.mu held.
 func (f *Factory) begin(it *Item) error {
-	if !f.git {
+	if !f.git || f.isGoal(it) {
 		return nil
 	}
 	r := it.Run
 	keep := struct{ base, commit, branch, work string }{r.Base, r.BaseCommit, it.Branch, it.Work}
-	base, err := worktree.Current(f.Project)
+	base, err := f.startBase(it)
 	if err == nil {
 		r.Base = base
 		r.BaseCommit, _ = worktree.Head(f.Project, base)
@@ -997,6 +1063,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		f.dropWork(it)
 	case LaneWaiting:
 		switch {
+		case r.Step == "goal":
 		case !started(it):
 			r.Step = "start"
 		default:
@@ -1005,7 +1072,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 			r.Notes = append(r.Notes, "This task was moved back to the start by "+by+". Go on from what is on the branch.")
 		}
 		it.Summary = "Moved to the start by " + by + "."
-		if (from == LaneBacklog || from == LaneBlocked) && !started(it) {
+		if (from == LaneBacklog || from == LaneBlocked || from == LaneHanded) && !started(it) {
 			// A new task like any other: the line says when it starts.
 			if it.Summary = f.queuedText(it); it.Summary == "" {
 				it.Summary = "Starting."
@@ -1020,7 +1087,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		switch r.Step {
 		case "size", "gates", "route", "report":
 		case "start":
-			if f.sizeAsked() || f.briefAsked() {
+			if f.sizeAsked() || f.briefAsked() || f.isGoal(it) {
 				r.Step = "size"
 			} else {
 				r.Step, r.Stage = "route", ""

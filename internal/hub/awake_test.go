@@ -23,7 +23,7 @@ func TestTheComputerStaysAwakeWhileAMemberWorks(t *testing.T) {
 		t.Fatal(err)
 	}
 	var holds, held atomic.Int32
-	stop := h.StayAwake(20*time.Millisecond, func() func() {
+	stop := h.StayAwake(20*time.Millisecond, func() bool { return false }, func() func() {
 		holds.Add(1)
 		held.Add(1)
 		return func() { held.Add(-1) }

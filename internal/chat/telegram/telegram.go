@@ -13,9 +13,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -58,16 +61,25 @@ func (b *Bot) call(ctx context.Context, wait time.Duration, token, method string
 	if err != nil {
 		return err
 	}
+	return b.post(ctx, token, method, "application/json", body, out)
+}
+
+// post sends one request, which ctx ends, and reads Telegram's answer.
+func (b *Bot) post(ctx context.Context, token, method, kind string, body []byte, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.base+"/bot"+token+"/"+method, bytes.NewReader(body))
 	if err != nil {
 		return errUnreachable
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", kind)
 	resp, err := b.http.Do(req)
 	if err != nil {
 		return errUnreachable
 	}
 	defer resp.Body.Close()
+	// Before the body is read: this answer may not be JSON.
+	if resp.StatusCode == http.StatusRequestEntityTooLarge {
+		return chat.ErrTooBig
+	}
 	var r struct {
 		OK         bool            `json:"ok"`
 		Result     json.RawMessage `json:"result"`
@@ -187,6 +199,34 @@ func (b *Bot) Send(ctx context.Context, token string, to int64, text string, but
 	return sent.ID, err
 }
 
+// Largest are Telegram's limits of a file and of a photo.
+func (b *Bot) Largest() (file, photo int) { return 50 << 20, 10 << 20 }
+
+// SendFile uploads a file, as a photo or as a document, with a caption of at
+// most 1024 units. ctx ends it: how long it takes depends on its size.
+func (b *Bot) SendFile(ctx context.Context, token string, to int64, u chat.Upload) (int64, error) {
+	method, field := "sendDocument", "document"
+	if u.Photo {
+		method, field = "sendPhoto", "photo"
+	}
+	var body bytes.Buffer
+	w := multipart.NewWriter(&body)
+	// Writing into memory does not fail.
+	w.WriteField("chat_id", strconv.FormatInt(to, 10))
+	w.WriteField("caption", u.Caption)
+	part, err := w.CreateFormFile(field, u.Name)
+	if err != nil {
+		return 0, err
+	}
+	part.Write(u.Data)
+	w.Close()
+	var sent struct {
+		ID int64 `json:"message_id"`
+	}
+	err = b.post(ctx, token, method, w.FormDataContentType(), body.Bytes(), &sent)
+	return sent.ID, err
+}
+
 // Edit rewrites a message the bot sent. Without buttons it loses those it
 // had.
 func (b *Bot) Edit(ctx context.Context, token string, to, id int64, text string, buttons []chat.Button) error {
@@ -198,7 +238,16 @@ func (b *Bot) Ack(ctx context.Context, token, press, text string) error {
 	return b.call(ctx, 15*time.Second, token, "answerCallbackQuery", map[string]any{"callback_query_id": press, "text": text}, nil)
 }
 
-// words adds a message's buttons, in one row.
+// SetCommands sets the commands the bot's menu lists.
+func (b *Bot) SetCommands(ctx context.Context, token string, commands []chat.Command) error {
+	list := make([]map[string]string, len(commands))
+	for i, c := range commands {
+		list[i] = map[string]string{"command": c.Name, "description": c.About}
+	}
+	return b.call(ctx, 15*time.Second, token, "setMyCommands", map[string]any{"commands": list}, nil)
+}
+
+// words adds a message's buttons: two in one row, more one under another.
 func words(in map[string]any, buttons []chat.Button) map[string]any {
 	if len(buttons) == 0 {
 		return in
@@ -207,6 +256,10 @@ func words(in map[string]any, buttons []chat.Button) map[string]any {
 	for i, x := range buttons {
 		row[i] = map[string]string{"text": x.Text, "callback_data": x.Data}
 	}
-	in["reply_markup"] = map[string]any{"inline_keyboard": [][]map[string]string{row}}
+	rows := [][]map[string]string{row}
+	if len(row) > 2 {
+		rows = slices.Collect(slices.Chunk(row, 1))
+	}
+	in["reply_markup"] = map[string]any{"inline_keyboard": rows}
 	return in
 }

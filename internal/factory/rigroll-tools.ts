@@ -67,10 +67,32 @@ export default function (pi: any) {
 		if (!LEAD && String(tool.description).startsWith("Lead only.")) return;
 		pi.registerTool(tool);
 	};
+	// A restart of rig-roll cuts no running command (restarthold.go): while
+	// one waits, a member stops here before its next tool call and its next
+	// model call. Once told to wait, only "go" releases it: the server it
+	// asks is gone while it restarts. An abort ends the wait, and Pi then
+	// runs nothing.
+	const held = async (signal?: AbortSignal) => {
+		let waiting = false;
+		while (!signal?.aborted) {
+			try {
+				if ((await call("hold", {})) !== "wait") return;
+				waiting = true;
+			} catch {
+				if (!waiting) return;
+			}
+			await new Promise((r) => setTimeout(r, 500));
+		}
+	};
+	pi.on("context", async (_event: any, ctx: any) => {
+		await held(ctx?.signal);
+	});
 	// The owner's checkout changes only by a merge: rig-roll judges every
 	// edit, write and shell command before it runs (guard.go). When it
 	// cannot be asked, the call does not run.
-	pi.on("tool_call", async (event: any) => {
+	pi.on("tool_call", async (event: any, ctx: any) => {
+		// A call another tool makes is part of the command under way.
+		if (!event.parentToolCallId) await held(ctx?.signal);
 		// A research team's searches open no browser window of their own.
 		if (process.env.RIGROLL_REPORT === "1" && event.toolName === "web_search") event.input.workflow = "none";
 		if (!["edit", "write", "bash", "powershell"].includes(event.toolName)) return;
@@ -170,13 +192,19 @@ export default function (pi: any) {
 		name: "send_file",
 		label: "Show the owner a file",
 		description:
-			"Show the owner a file in the project: a screenshot, a report, a changed file. It appears on their page with a button to open its folder. The path must be inside the project.",
+			"Show the owner a file in the project: a screenshot, a report, a changed file. It appears on their page with a button to open its folder. The path must be inside the project. When a phone is paired, the Lead's files also go there through Telegram, which can read them: send nothing secret. The answer says whether the file goes to the phone.",
 		promptSnippet: "Show the owner a file",
 		parameters: {
 			type: "object",
-			properties: { path: str("Path of the file, absolute or relative to your working folder"), caption: opt("One line about it") },
+			properties: {
+				path: str("Path of the file, absolute or relative to your working folder"),
+				caption: opt("One line about it"),
+				about: opt("The task or item it is about, e.g. T-3 (optional)"),
+			},
 			required: ["path"],
 		},
+		// So that an ask_owner in the same reply cannot reach the owner first.
+		executionMode: "sequential",
 		async execute(_id: string, p: any) {
 			return text(await call("send_file", p));
 		},
@@ -213,6 +241,39 @@ export default function (pi: any) {
 		},
 		async execute(_id: string, p: any) {
 			return text(await call("task_create", p));
+		},
+	});
+
+	// Only a team whose blueprint asks for goals has this one.
+	if (process.env.RIGROLL_GOALS === "1") registerTool({
+		name: "goal_split",
+		label: "Split a goal",
+		description: "Lead only. File all the pieces of a goal in one call; a new call replaces the old split. Each piece: key (p1, p2 ...), title, what it is (its builder sees this and the goal's words), done (how to tell it is done), files (the files or folders it owns, from the project's root) and needs (the keys of the pieces that must be merged first). Two pieces that could run together, neither needing the other also through others, must not own the same file or a folder that holds it, and needs must not go in a circle. The owner then answers one plan card; no piece starts before their Yes.",
+		parameters: {
+			type: "object",
+			properties: {
+				task: opt("The goal, e.g. T-4; left out, the goal of the split turn you are on"),
+				pieces: {
+					type: "array",
+					items: {
+						type: "object",
+						properties: {
+							key: str("A short name, e.g. p1"),
+							title: str("A short title"),
+							what: str("What the piece is"),
+							done: str("How to tell it is done"),
+							files: needs("The files or folders it owns"),
+							needs: needs("The keys of the pieces it needs first (optional)"),
+						},
+						required: ["key", "title", "what", "done", "files"],
+					},
+					description: "Every piece of the goal",
+				},
+			},
+			required: ["pieces"],
+		},
+		async execute(_id: string, p: any) {
+			return text(await call("goal_split", p));
 		},
 	});
 
@@ -400,8 +461,8 @@ export default function (pi: any) {
 	group(
 		"team_task",
 		"Change a task",
-		"Lead only. Do to a task what the owner can on the page. create (title, text, about, needs, lane: waiting or backlog), edit a task that has not started (id, title, text or add, needs), or only the title of a started one, close any task or item (a running one stops; nothing is merged), reopen (back in line), stop, continue a stopped one, move in line (where first, last, before or after, ref), recheck (run the check again).",
-		["create", "edit", "close", "reopen", "stop", "continue", "move", "recheck"],
+		"Lead only. Do to a task what the owner can on the page. create (title, text, about, needs, lane: waiting or backlog), edit a task that has not started (id, title, text or add, needs), or only the title of a started one, close any task or item (a running one stops; nothing is merged), reopen (back in line), stop, continue a stopped one, move in line (where first, last, before or after, ref), recheck (run the check again), hand (team, then ids for tasks that have not started, or title and text for a new goal: a linked team does the work and it comes back here for review and merge; only when the owner asked you to), take_back (id: a task another team has comes back to Waiting and that team stops).",
+		["create", "edit", "close", "reopen", "stop", "continue", "move", "recheck", "hand", "take_back"],
 		{
 			id: opt("The task, e.g. T-7"),
 			title: opt("create, edit: the title"),
@@ -412,6 +473,8 @@ export default function (pi: any) {
 			lane: { type: "string", enum: ["waiting", "backlog"], description: "create: waiting (the default) puts it in line; backlog is only for an idea still to be decided" },
 			where: opt("move: first, last, before or after"),
 			ref: opt("move: the other task"),
+			team: opt("hand: the linked team, by name or id"),
+			ids: { type: "array", items: { type: "string" }, description: "hand: the tasks, e.g. [\"T-5\", \"T-8\"]" },
 		},
 	);
 
@@ -431,8 +494,8 @@ export default function (pi: any) {
 	group(
 		"team_settings",
 		"Change the team's settings",
-		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route, retroEvery, tasksAtOnce. retro: ask for a retro now, when the owner wants one; it comes to you as a turn of its own. export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. tidy_preview: what the next tidy-up removes (folders, merged branches, sessions and files that no open task needs) and what it keeps, and why; tidy does it now, which rig-roll also does by itself at start, once a day and when a task ends. Branches that were never merged go only by the owner's answer on a card. model_fallback (modelFallback: model, fallback, percent, on): when an Anthropic model with a usage limit of its own, such as Fable, reaches percent of that limit, its members run on the fallback model until it resets. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team, and lead_free (leadFree: action → true or false), which always asks.",
-		["set", "retro", "money", "auto", "lead_free", "model_fallback", "export", "definition_preview", "definition_update", "definition_undo", "tidy_preview", "tidy", "delete_team"],
+		"Lead only. set: name, teamCap, idleMinutes, handoverTokens, check, route, retroEvery, tasksAtOnce. retro: ask for a retro now, when the owner wants one; it comes to you as a turn of its own. export: the team's definition to dir. definition_preview: what updating the team's definition from its source folder (dir, by default the project's factory/) would change, file by file; definition_update does it (the owner's bounds and prompts are kept unless prompts is true; members get new tools at their next start) and asks the owner first unless they let you; definition_undo puts the files of the last update back. tidy_preview: what the next tidy-up removes (folders, merged branches, sessions and files that no open task needs) and what it keeps, and why; tidy does it now, which rig-roll also does by itself at start, once a day and when a task ends. Branches that were never merged go only by the owner's answer on a card. model_fallback (modelFallback: model, fallback, percent, on): when an Anthropic model with a usage limit of its own, such as Fable, reaches percent of that limit, its members run on the fallback model until it resets. These ask the owner first on a card, unless they let you in Settings: money (spendLimit, slowAtPercent), auto (auto true or false), delete_team. These always ask: lead_free (leadFree: action → true or false), and send_to (sendTo: the branch at the project's git address that rig-roll sends merged work to after each merge, \"\" for off; main and master only the owner picks, in Settings).",
+		["set", "retro", "money", "auto", "send_to", "lead_free", "model_fallback", "export", "definition_preview", "definition_update", "definition_undo", "tidy_preview", "tidy", "delete_team"],
 		{
 			name: opt("set: the team's name"),
 			teamCap: num("set: the most copies the team runs, the Lead included"),
@@ -448,6 +511,7 @@ export default function (pi: any) {
 			spendLimit: num("money: USD a day, 0 for none"),
 			slowAtPercent: num("money: percent of the daily limit to slow down at"),
 			auto: bool("auto: auto mode on or off"),
+			sendTo: opt('send_to: the branch at the git address, "" for off'),
 			leadFree: { type: "object", additionalProperties: { type: "boolean" }, description: "lead_free: action → true to do it without asking" },
 			modelFallback: {
 				type: "object",
@@ -467,7 +531,7 @@ export default function (pi: any) {
 	group(
 		"team_links",
 		"Change links to other teams",
-		"Lead only. Links pass a team's finished work on to another team. add (to, from, prompt, ask, into): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), into (link, into: waiting, the default, or backlog, where the other team keeps the work for later), remove (link). One end may be a team on a connected server, written server~team (both ids). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
+		"Lead only. Links pass a team's finished work on to another team. A link with when \"hand\" passes only what you hand over (team_task hand), to a team on this computer that works on a clone of this repository. add (to, from, prompt, ask, into, when): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), into (link, into: waiting, the default, or backlog, where the other team keeps the work for later), remove (link). One end may be a team on a connected server, written server~team (both ids). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
 		["add", "ask", "prompt", "into", "remove"],
 		{
 			link: opt("ask, prompt, remove: the link's id"),
@@ -476,13 +540,14 @@ export default function (pi: any) {
 			prompt: opt("add, prompt: what should happen with the work passed on, in plain words"),
 			ask: bool("add, ask: ask the owner before passing work on"),
 			into: { type: "string", enum: ["waiting", "backlog"], description: "add, into: the other team's lane the work goes into" },
+			when: { type: "string", enum: ["done", "hand"], description: "add: done (the default) passes finished work on; hand passes only what you hand over" },
 		},
 	);
 
 	group(
 		"team_schedule",
 		"Schedules",
-		"Lead only. The tasks the team opens by itself, when the owner asks (\"do this every morning\"). list; add (text, kind, and its time: at for daily and weekdays, every for every, pause for always, cron for cron); change (id and what changes); switch (id, enabled); remove (id); run (id) opens its task now. Times are in the owner's time zone; give zone only when the owner names one. \"always\" starts the next task a pause after the last ended and needs a daily spend limit. No card is raised: do it on the owner's word.",
+		"Lead only. The tasks the team opens by itself, when the owner asks (\"do this every morning\"). list; add (text, kind, and its time: at for daily and weekdays, every for every, pause for always, cron for cron); change (id and what changes); switch (id, enabled or send); send true is \"Send me the result\": each task's whole result goes to the owner's phone, when he asks for that and has one paired; remove (id); run (id) opens its task now. Times are in the owner's time zone; give zone only when the owner names one. \"always\" starts the next task a pause after the last ended and needs a daily spend limit. No card is raised: do it on the owner's word.",
 		["list", "add", "change", "switch", "remove", "run"],
 		{
 			id: opt("change, switch, remove, run: the schedule, e.g. SC-1"),
@@ -494,6 +559,7 @@ export default function (pi: any) {
 			cron: opt("cron: five fields, @daily or @every 90m"),
 			zone: opt("A time zone such as Europe/Berlin"),
 			enabled: bool("switch: on or off"),
+			send: bool("add, change, switch: send each result to the owner's phone"),
 		},
 	);
 

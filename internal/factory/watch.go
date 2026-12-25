@@ -20,7 +20,7 @@ import (
 func (f *Factory) proofOf(it *Item) (bool, string) {
 	c := runCard(it)
 	switch it.Lane {
-	case LaneBacklog, LaneStopped, LaneDone:
+	case LaneBacklog, LaneHanded, LaneStopped, LaneDone:
 		return true, ""
 	case LaneBlocked:
 		if f.needsMet(it) {

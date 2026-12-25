@@ -27,6 +27,7 @@ type Run struct {
 	Request  string         `json:"request"`
 	Images   []string       `json:"images,omitempty"` // saved paths of pictures the owner sent with the request
 	Handover string         `json:"handover,omitempty"`
+	Work     string         `json:"work,omitempty"` // the last hand-over that is not a verdict (phonetasks.go)
 	From     string         `json:"from,omitempty"`
 	Visits   map[string]int `json:"visits"`
 	Paused   string         `json:"paused,omitempty"` // decision stopped declined closed blocked backlog
@@ -36,6 +37,8 @@ type Run struct {
 	Base     string         `json:"base,omitempty"`
 	Declined bool           `json:"declined,omitempty"`
 	Fresh    bool           `json:"fresh,omitempty"` // the stage was sent and not yet answered
+	// RefusedPages are the pages that refused a web reader (report.go).
+	RefusedPages []string `json:"refusedPages,omitempty"`
 	// ReviewCommit is the commit the review stage judges, whose check runs
 	// beside it; BriefPending says its brief said that check was not done
 	// (reviewcheck.go).
@@ -294,6 +297,10 @@ func (f *Factory) nextRunnable() string {
 			if started(it) != begun || f.shared(it) && len(f.active) > 0 {
 				continue
 			}
+			if f.goalHolds(it) {
+				f.holdBack(it)
+				continue
+			}
 			if ahead := f.mergeAhead(it); ahead != "" {
 				f.holdBack(it)
 				if s := f.mergeWaitWords(it, ahead); it.Summary != s {
@@ -329,18 +336,8 @@ func (f *Factory) drive(id string) {
 			merged = it.Result.Merged
 			// Finished work goes on along the factory's links, unless the
 			// owner kept it out of their checkout.
-			if f.opt.OnDone != nil && it.Summary != notMerged && !f.isClosed() {
-				done = &Done{ID: it.ID, Title: it.Title, Report: lastFrom(it, f.def.Foreman), Branch: it.Branch, MergeCommit: it.MergeCommit}
-				if done.Report == "(none)" && strings.TrimSpace(it.Run.Handover) != "" {
-					// rig-roll wrote the report: the last hand-over says more.
-					done.Report = it.Run.Handover
-				}
-				if done.Report == "(none)" {
-					done.Report = it.Summary
-				}
-				if done.Report = forOthers(done.Report, len(it.Run.Criteria) > 0, done.MergeCommit != ""); done.Report == "" {
-					done.Report = it.Summary
-				}
+			if f.opt.OnDone != nil && it.Summary != notMerged && it.Ended != EndHandedBack && !f.isClosed() {
+				done = &Done{ID: it.ID, Title: it.Title, Report: f.reportOf(it, it.MergeCommit != ""), Branch: it.Branch, MergeCommit: it.MergeCommit}
 				done.Nothing = it.Run.Nothing
 				if it.Origin != nil {
 					o := *it.Origin
@@ -605,7 +602,7 @@ func (f *Factory) step(id string) (bool, error) {
 	}
 	lead := f.def.Foreman
 	// The daily spend limit: nothing new is sent to a member past it.
-	if r.Step != "merge" && f.overLimit() {
+	if r.Step != "merge" && r.Step != "goal" && f.overLimit() {
 		if f.spendCardOpen() {
 			// Another task asked already: this one holds until the answer.
 			it.Summary = "Held: today's spend limit is reached. Raise it in Settings, Spend, or answer the card."
@@ -625,11 +622,32 @@ func (f *Factory) step(id string) (bool, error) {
 		return true, nil
 	}
 	switch r.Step {
+	case "goal":
+		f.goalStep(it)
+		done := it.Run.Step == "done"
+		f.mu.Unlock()
+		return done, nil
+
 	case "start", "restart":
+		if r.Step == "start" && f.git && it.Branch == "" && f.st.Send != nil {
+			g := it.Gen
+			f.mu.Unlock()
+			f.takeIn(id)
+			f.mu.Lock()
+			if it.Run != r || stoppedByHand(it) || f.isClosed() || f.moved(it, g, "start of the task") {
+				f.mu.Unlock()
+				return false, nil
+			}
+		}
+		if f.isGoal(it) {
+			f.startGoal(it)
+			f.mu.Unlock()
+			return true, nil
+		}
 		first := f.def.Blueprint.Root.Start
 		r.ShotAsked, r.ShotMissing = false, false
 		if r.Step == "start" && f.git {
-			base, err := worktree.Current(f.Project)
+			base, err := f.startBase(it)
 			if err != nil {
 				f.mu.Unlock()
 				return false, err
@@ -655,6 +673,10 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		if r.Step == "start" && f.def.Report {
 			f.setBrief(it, "") // the Lead's "- Always:" lines, no turn (report.go)
+		}
+		if r.Step == "start" && it.PartOf != "" && f.startPiece(it) {
+			f.mu.Unlock()
+			return true, nil
 		}
 		if r.Step == "start" && (f.sizeAsked() || f.briefAsked()) {
 			f.advance(it, "size", r.Stage)
@@ -945,6 +967,7 @@ func (f *Factory) step(id string) (bool, error) {
 		}
 		r.Handover, r.From = reply, who
 		if r.Conflict == nil {
+			r.keepWork(m.Kind, reply)
 			r.clearMarks() // they judged the work before this hand-over
 		}
 		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: math.Round(r.Worked), Waited: r.Waited})
@@ -1046,6 +1069,9 @@ func (f *Factory) step(id string) (bool, error) {
 		return f.conflictStep(it)
 
 	case "size":
+		if f.isGoal(it) {
+			return f.splitStep(it)
+		}
 		brief := !f.sizeAsked() // no size turn: a brief turn of its own
 		var prompt string
 		if brief {
@@ -1221,6 +1247,7 @@ func (f *Factory) step(id string) (bool, error) {
 		if text != "" {
 			// Nothing to judge: rig-roll writes the report itself.
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: text, At: now()})
+			it.Report, _, _ = strings.Cut(text, "\n\n") // the rest points to the page
 			it.Summary = sum
 			f.advance(it, "merge", r.Stage)
 			f.saveItem(it)
@@ -1250,7 +1277,7 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		it.Blocks = append(it.Blocks, Block{Who: lead, To: "you", Text: reply, At: now()})
-		it.Summary = firstLine(reply)
+		it.Report, it.Summary = reply, firstLine(reply)
 		if !judge || !f.accept(it, reply) {
 			f.advance(it, "merge", r.Stage)
 		}
@@ -1263,6 +1290,10 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(it)
 			f.mu.Unlock()
 			return false, nil
+		}
+		if handedIn(it) {
+			defer f.mu.Unlock()
+			return false, f.endHanded(it)
 		}
 		if r.MergeFrom == "" {
 			r.MergeFrom = now()
@@ -1277,6 +1308,10 @@ func (f *Factory) step(id string) (bool, error) {
 			return false, nil
 		}
 		if d := lastKind(it, "merge"); d != nil && d.Answer != "" && !d.Used {
+			if f.mergeHeld(it, d) {
+				f.mu.Unlock()
+				return false, nil
+			}
 			d.Used = true
 			switch d.Answer {
 			case "yes":
@@ -1292,7 +1327,7 @@ func (f *Factory) step(id string) (bool, error) {
 				it.Merging = true // no move while the merge runs (rule e)
 				f.tellItem(it)
 				f.mu.Unlock()
-				err := worktree.Merge(f.Project, it.Branch)
+				into, err := f.mergeTask(it.ID, it.Branch)
 				f.mu.Lock()
 				it.Merging = false
 				var ce *worktree.ConflictError
@@ -1308,13 +1343,14 @@ func (f *Factory) step(id string) (bool, error) {
 					f.mu.Unlock()
 					return false, nil
 				}
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. %s", it.Branch, r.Base, f.sentWords(into)), At: now()})
 				it.Summary = "Merged into " + r.Base + "."
 				r.Skipped = nil
 				it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
 				f.finish(it, EndMerged)
 				f.dropWork(it)
 				f.saveItem(it)
+				f.kickSend()
 				f.mu.Unlock()
 				return false, nil
 			case "no":
@@ -1455,6 +1491,7 @@ const (
 	EndNothingBuilt = "nothing-built" // the run made no commits
 	EndStopped      = "stopped"       // stopped by the owner or the Lead
 	EndClosed       = "closed"        // closed by the owner or the Lead
+	EndHandedBack   = "handed-back"   // handed to this team: its branch went back (away.go)
 )
 
 // endedOf works out how an older task, saved before Item.Ended, ended. It

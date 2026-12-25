@@ -66,8 +66,9 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
                               token (https) or a deploy key (ssh), read from a file, or
                               from stdin with -. rig-roll keeps it in its home folder.
                               Every member of every team on this computer can read this
-                              key. Use a key for this one repository only; read access
-                              is enough
+                              key. Use a key for this one repository only. Read access
+                              is enough to clone; sending merged work back (Settings,
+                              on the page) needs write access
   rig-roll import DIR --project DIR [--name NAME] [--without-hooks]
                               make a factory from a spec folder. rig-roll does not run
                               hooks, so a folder with hooks stops the import; with
@@ -524,15 +525,12 @@ func serve(args []string) error {
 		stopNow()
 	}
 	srv.Update = up
+	up.Wait = srv.WaitForMembers
 	// No ssh of a saved server is left behind, however serve ends.
 	defer srv.Close()
 	// In auto mode rig-roll updates itself from merged work (T-125).
 	stopSelf := srv.StartSelfUpdate()
 	defer stopSelf()
-	// A sleeping computer stops every member, so it stays awake while any
-	// team works.
-	stopAwake := h.StayAwake(10*time.Second, platform.KeepAwake)
-	defer stopAwake()
 	// A rebuild a Lead asked for: tell that Lead, and the page, that this
 	// is the new build.
 	h.AfterRestart(up.Running.Revision)
@@ -547,7 +545,7 @@ func serve(args []string) error {
 	defer srv.Builder.Close()
 	// The owner's phone (internal/chat). It stops before the teams do, so
 	// no message of his meets a team that is stopping.
-	phone, err := chat.New(chat.Options{Home: hub.Home(), Teams: h, Service: telegram.New(os.Getenv("RIGROLL_TELEGRAM_API"))})
+	phone, err := chat.New(chat.Options{Home: hub.Home(), Teams: h, Service: telegram.New(os.Getenv("RIGROLL_TELEGRAM_API")), CanAwake: platform.CanKeepAwake()})
 	if err != nil {
 		// A damaged chat.json costs the phone, not the teams.
 		fmt.Println(time.Now().Format(time.RFC3339), "phone:", err)
@@ -556,6 +554,10 @@ func serve(args []string) error {
 		phone.Start()
 		defer phone.Close()
 	}
+	// A sleeping computer stops every member and leaves the phone without an
+	// answer, so it stays awake while any team works, or for the phone.
+	stopAwake := h.StayAwake(10*time.Second, func() bool { return srv.Chat != nil && srv.Chat.KeepsAwake() }, platform.KeepAwake)
+	defer stopAwake()
 	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	if err := store.WriteJSON(infoPath(), si); err != nil {
 		return err

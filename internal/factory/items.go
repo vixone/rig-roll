@@ -17,6 +17,8 @@ import (
 // Item is one conversation (on the Lead's list) or one piece of work (on
 // another member's list).
 type Item struct {
+	// Away says the task is handed to a linked team (away.go).
+	Away *Away `json:"away,omitempty"`
 	// Format is the number of the saved files' format (format.go).
 	Format  int    `json:"format,omitempty"`
 	ID      string `json:"id"`
@@ -57,6 +59,13 @@ type Item struct {
 	Schedule string `json:"schedule,omitempty"`
 	Due      string `json:"due,omitempty"`
 	Failed   bool   `json:"failed,omitempty"`
+	// The phone (phonetasks.go): PhoneRef names the message that made the
+	// task, News says its end has not been told, NewsCard is the card it was
+	// last told to wait on. Report is the short report of its end.
+	PhoneRef string `json:"phoneRef,omitempty"`
+	News     bool   `json:"news,omitempty"`
+	NewsCard string `json:"newsCard,omitempty"`
+	Report   string `json:"report,omitempty"`
 	// MergeCommit is the owner's branch head right after rig-roll merged.
 	MergeCommit string `json:"mergeCommit,omitempty"`
 	// Ended is how a finished task ended (EndMerged, EndRefused, ...), so
@@ -86,6 +95,10 @@ type Item struct {
 	Gen     int      `json:"gen,omitempty"`
 	Repairs int      `json:"repairs,omitempty"`
 	Needs   []string `json:"needs,omitempty"`
+	// Goal is what a goal carries, and PartOf the goal a piece belongs to
+	// (goal.go).
+	Goal   *Goal  `json:"goal,omitempty"`
+	PartOf string `json:"partOf,omitempty"`
 	// NeedTold are the needs that were lost and the Lead was told of
 	// (needs.go), so it hears of each once.
 	NeedTold []string `json:"needTold,omitempty"`
@@ -123,6 +136,9 @@ type Block struct {
 	Text  string   `json:"text"`
 	Files []string `json:"files,omitempty"` // files shown with the block
 	At    string   `json:"at"`
+	// Result marks a research team's result (report.go): the page shows it
+	// as text of its own, not as a note of rig-roll's.
+	Result bool `json:"result,omitempty"`
 }
 
 // Decision is a card waiting for the owner's Yes, No or Other.
@@ -187,6 +203,8 @@ type Decision struct {
 	Resume string `json:"resume,omitempty"`
 	// Asked is when the card was raised (RFC 3339); older cards have none.
 	Asked string `json:"asked,omitempty"`
+	// Plan are the numbers a plan card shows (goal.go).
+	Plan *PlanNumbers `json:"plan,omitempty"`
 }
 
 // ItemSummary is an item as its list shows it.
@@ -330,6 +348,11 @@ func (f *Factory) Item(id string) (*Item, bool) {
 	c.Blocks = append([]Block(nil), it.Blocks...)
 	c.Edits = append([]Edit(nil), it.Edits...)
 	c.Needs = append([]string(nil), it.Needs...)
+	if it.Goal != nil {
+		g := *it.Goal
+		g.Pieces = append([]Piece(nil), g.Pieces...)
+		c.Goal = &g
+	}
 	c.NeedTold = append([]string(nil), it.NeedTold...)
 	c.Decisions = nil
 	for _, d := range it.Decisions {
@@ -346,6 +369,10 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		o.Chain = append([]string(nil), it.Origin.Chain...)
 		c.Origin = &o
 	}
+	if it.Away != nil {
+		a := *it.Away
+		c.Away = &a
+	}
 	// The engine keeps writing to the run (its visits map above all) while
 	// the page turns this copy into JSON, so the copy gets its own.
 	if it.Run != nil {
@@ -357,6 +384,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		r.Notes = append([]string(nil), it.Run.Notes...)
 		r.Answers = append([]string(nil), it.Run.Answers...)
 		r.Told = append([]string(nil), it.Run.Told...)
+		r.RefusedPages = append([]string(nil), it.Run.RefusedPages...)
 		r.Log = append([]StageRun(nil), it.Run.Log...)
 		c.Run = &r
 	}
@@ -484,6 +512,9 @@ func (f *Factory) sayIn(lane, member, text, about string, files []string, marks 
 	}
 	f.mu.Lock()
 	m := f.member(member)
+	if m != nil && m.aside {
+		m, member = f.member(m.Name), m.Name // the owner writes to the Lead
+	}
 	var direct *Member // the owner wrote to one copy by its name
 	if m != nil && f.role(member) == nil {
 		direct = m
@@ -750,7 +781,7 @@ func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handov
 		return "", f.noItem("item", id)
 	}
 	for _, d := range it.Decisions {
-		if h.Key != "" && d.Handover != nil && d.Handover.Key == h.Key {
+		if d.Handover != nil && (h.Key != "" && d.Handover.Key == h.Key || h.Hand != "" && d.Handover.Hand == h.Hand) {
 			return d.ID, nil // passed work is asked about once
 		}
 	}
@@ -878,8 +909,8 @@ func (f *Factory) Answer(decision, answer, text string) error {
 
 // AnswerWith answers a decision; confirm is the owner's second Yes to a
 // merge whose check failed.
-func (f *Factory) AnswerWith(decision, answer, text string, confirm bool) error {
-	return f.answer("you", decision, answer, text, confirm)
+func (f *Factory) AnswerWith(decision, answer, text string, confirm bool, plan ...PlanAnswer) error {
+	return f.answerCard("you", false, decision, answer, text, confirm, plan...)
 }
 
 // findDecision finds a card by its id. Call with f.mu held.
@@ -965,6 +996,7 @@ func (f *Factory) CardAnswer(member, card, answer, text string) (string, error) 
 	it.Blocks = append(it.Blocks, Block{Who: f.def.Foreman, To: "you", Text: said, At: now()})
 	it.Summary = d.Question
 	if runKinds[d.Kind] {
+		d.Gen = 0 // the hand-on is the card's own move
 		f.seatCard(it)
 	}
 	f.saveItem(it)
@@ -1004,7 +1036,7 @@ func (f *Factory) answer(by, decision, answer, text string, confirm bool) error 
 
 // answerCard is answer; any lets the Lead answer a card that waits on the
 // owner, as the owner could (team_card), within leadMayAnswer's rules.
-func (f *Factory) answerCard(by string, any bool, decision, answer, text string, confirm bool) error {
+func (f *Factory) answerCard(by string, any bool, decision, answer, text string, confirm bool, plan ...PlanAnswer) error {
 	if answer != "yes" && answer != "no" && answer != "other" {
 		return errors.New("The answer is yes, no or other.")
 	}
@@ -1043,6 +1075,12 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 	}
 	heldByLead := d.To == "lead"
+	if d.Kind == "plan" && answer == "yes" {
+		if err := takePlanNumbers(it, d, plan); err != nil {
+			f.mu.Unlock()
+			return err
+		}
+	}
 	if d.Kind == "merge" && answer == "yes" {
 		// Also a second Yes: it was asked about a result a recheck dropped.
 		if it.Checking {
@@ -1115,6 +1153,27 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 		d.Result = out
 	}
+	if d.Kind == "diverged" || d.Kind == "refused" {
+		// As for a retro: the sending first, then the answer (send.go).
+		if d.doing {
+			f.mu.Unlock()
+			return errors.New("Your answer to this card is being carried out now.")
+		}
+		d.doing = true
+		kind := d.Kind
+		f.mu.Unlock()
+		out, err := f.sendAnswer(kind, answer, text)
+		f.mu.Lock()
+		d.doing = false
+		if err != nil {
+			why := sentence(err.Error()) + " The card stays open."
+			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This did not work: " + why, At: now()})
+			f.saveItem(it)
+			f.mu.Unlock()
+			return errors.New(why)
+		}
+		d.Result = out
+	}
 	if d.Kind == "look" {
 		if answer == "other" {
 			f.mu.Unlock()
@@ -1162,7 +1221,7 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	case "fold":
 		f.setState(it, "done")
 		deliver = foldDo
-	case "retro", "branches", "look":
+	case "retro", "branches", "look", "diverged", "refused":
 		f.setState(it, "done")
 		d.Used = true
 		it.Summary = d.Result
@@ -1381,6 +1440,8 @@ type MemberInfo struct {
 	// RunsOn is the line on the tab while a copy runs on a fallback model
 	// because its own is near its usage limit (fallback.go).
 	RunsOn string `json:"runsOn,omitempty"`
+	// Also is what the Lead's second session is on (aside.go).
+	Also string `json:"also,omitempty"`
 	// BuiltinSkills are those of Skills that rig-roll carries, by name, each
 	// with its description.
 	BuiltinSkills map[string]string `json:"builtinSkills,omitempty"`
@@ -1462,13 +1523,14 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		info.Session = s.ID
 	}
 	activity, ended := "", false
-	for i, m := range r.copies {
+	holder := f.chatMember(r.Name)
+	for _, m := range r.copies {
 		c := f.copyInfo(m)
 		info.Copies = append(info.Copies, c)
 		m.mu.Lock()
-		if i == 0 || c.Status == "working" && info.Status != "working" {
-			// The page's context meter and thinking levels: the first copy,
-			// or the one at work.
+		if info.Status != "working" && (m == holder || c.Status == "working") {
+			// The page's context meter and thinking levels: the copy on the
+			// member's chat (else the first), or the one at work.
 			info.Context = m.ctx
 			info.ThinkingLevels = append([]string{}, m.levels...)
 		}
@@ -1517,6 +1579,7 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 	default:
 		info.StatusText = "Idle"
 	}
+	f.asideInfo(&info)
 	return info
 }
 
@@ -1627,6 +1690,8 @@ func runWord(r *Run) string {
 		return "merge"
 	case "report", "done":
 		return "report"
+	case "goal":
+		return "pieces"
 	case "work", "gates":
 		return "work"
 	}

@@ -60,6 +60,8 @@ func (f *Factory) needLost(id string) string {
 		return "ended with nothing built"
 	case EndNotMerged, EndRefused:
 		return "ended without a merge"
+	case EndHandedBack:
+		return "was handed to another team"
 	}
 	return "was stopped"
 }
@@ -68,8 +70,9 @@ func (f *Factory) needLost(id string) string {
 // f.mu held.
 func (f *Factory) needsOf(it *Item) []Need {
 	var out []Need
+	stoppedGoal := released(it) && it.Lane == LaneStopped // Reopen goes on with its pieces
 	for _, id := range it.Needs {
-		out = append(out, Need{ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMet(f.find(id)), Lost: f.needLost(id) != ""})
+		out = append(out, Need{ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMet(f.find(id)), Lost: !stoppedGoal && f.needLost(id) != ""})
 	}
 	return out
 }
@@ -291,7 +294,9 @@ func (f *Factory) tellLost(it *Item) bool {
 		}
 		it.NeedTold = append(it.NeedTold, id)
 		do := "Change what it needs (task_edit with needs)"
-		if !unstarted(it) {
+		if it.Goal != nil {
+			do = "Continue that piece"
+		} else if !unstarted(it) {
 			do = "Move it to waiting (task_move) to go on without it"
 		}
 		f.st.NotesTold = append(f.st.NotesTold, fmt.Sprintf("%s %q needs %s, and %s %s, so %s stays in Blocked. %s, or stop %s.", it.ID, it.Title, id, id, w, it.ID, do, it.ID))

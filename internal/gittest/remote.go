@@ -53,7 +53,7 @@ for a; do
   last=$a
 done
 eval "set -- $last"
-exec git upload-pack '` + root + `'/"${2#/}"
+exec git "${1#git-}" '` + root + `'/"${2#/}"
 `
 	if err := os.WriteFile(filepath.Join(bin, "ssh"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)

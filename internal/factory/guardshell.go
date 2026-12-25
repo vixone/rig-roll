@@ -697,6 +697,10 @@ func (r *shRun) git(args []string, env map[string]string) {
 		if d == "" {
 			continue
 		}
+		if sub == "push" && r.ownRepository(realPath(d)) {
+			r.why = noPush
+			return
+		}
 		if gitChanges[sub] {
 			if why := r.refusal(realPath(d)); why != "" {
 				r.why = why
@@ -704,6 +708,47 @@ func (r *shRun) git(args []string, env map[string]string) {
 			}
 		}
 		r.touches(d, rest, "")
+	}
+}
+
+const noPush = "rig-roll did not allow this: Members do not push. Commit your work and hand it over; rig-roll itself sends merged work to the git address when the owner has turned that on."
+
+// ownRepository says whether folder d is in the checkout's repository: the
+// checkout itself or one of its worktrees. A repository a member made of its
+// own is not.
+func (r *shRun) ownRepository(d string) bool {
+	for _, m := range r.made {
+		if inside(m, d) {
+			return false
+		}
+	}
+	root := r.fc.root
+	return root != "" && same(commonDir(d), commonDir(root))
+}
+
+// commonDir is the git folder a repository's worktrees share, for a folder
+// of it; "" when d is in none.
+func commonDir(d string) string {
+	for ; ; d = filepath.Dir(d) {
+		g := filepath.Join(d, ".git")
+		if info, err := os.Lstat(g); err == nil {
+			if !info.IsDir() {
+				// A worktree: a file that names its git folder.
+				data, _ := os.ReadFile(g)
+				to, ok := strings.CutPrefix(strings.TrimSpace(string(data)), "gitdir:")
+				if !ok {
+					return ""
+				}
+				g = absPath(d, strings.TrimSpace(to))
+				if data, err := os.ReadFile(filepath.Join(g, "commondir")); err == nil {
+					g = absPath(g, strings.TrimSpace(string(data)))
+				}
+			}
+			return realPath(g)
+		}
+		if filepath.Dir(d) == d {
+			return ""
+		}
 	}
 }
 

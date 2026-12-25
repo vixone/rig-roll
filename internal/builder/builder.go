@@ -19,6 +19,7 @@ import (
 
 	"rigroll/internal/hub"
 	"rigroll/internal/pirun"
+	rigskills "rigroll/internal/skills"
 	"rigroll/internal/store"
 )
 
@@ -260,6 +261,10 @@ func (b *Builder) ensure(chat string) error {
 			return err
 		}
 		args = append(args, "--skill", filepath.Dir(p))
+	}
+	// The guide to the members' prompts, for a custom team.
+	if err := store.WriteFile(filepath.Join(run, "skills", "new-factory", "role-prompts.md"), rigskills.RolePrompts()); err != nil {
+		return err
 	}
 	if m := b.opt.Hub.DefaultModel(); m != "" {
 		args = append(args, "--model", m)

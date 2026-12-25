@@ -33,7 +33,8 @@ func where(r *Run) string {
 	return "the start"
 }
 
-// activeOf says whether a task is running or waits in line. The caller
+// activeOf says whether a task is running or waits in line, which is when
+// it can be stopped from the page. The caller
 // holds f.mu.
 func (f *Factory) activeOf(it *Item) string {
 	if it.Kind != "conversation" {
@@ -42,7 +43,7 @@ func (f *Factory) activeOf(it *Item) string {
 	if f.isActive(it.ID) {
 		return "running"
 	}
-	if f.inLine(it) {
+	if f.inLine(it) || released(it) && it.Lane == LaneBlocked { // a goal at work through its pieces
 		return "queued"
 	}
 	return ""
@@ -79,7 +80,12 @@ func (f *Factory) stopTask(id, who, reason string) error {
 	if it.Branch != "" {
 		kept += " The work so far stays on the branch " + it.Branch + "."
 	}
-	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept + " Reopen it, or send a message about " + id + ", to go on from " + where(r) + ".", At: now()})
+	kept += " Reopen it, or send a message about " + id + ", to go on from " + where(r) + "."
+	goal := released(it)
+	if goal {
+		kept = "Its unfinished pieces stop too; their work stays on their branches. Reopen it to go on with them."
+	}
+	it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: said + " " + kept, At: now()})
 	// The member working a stage for this task now ends its turn. The Lead
 	// is shared by every task, so its turn is not cut: the run stops once
 	// its answer is in.
@@ -122,6 +128,9 @@ func (f *Factory) stopTask(id, who, reason string) error {
 			// answer first.
 			go m.stop()
 		}
+	}
+	if goal {
+		f.stopPieces(id, who)
 	}
 	f.wakeEngine()
 	return nil

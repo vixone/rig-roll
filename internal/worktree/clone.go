@@ -1,7 +1,6 @@
 package worktree
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -95,50 +94,15 @@ const tokenHelper = `!f() { if test "$1" = get; then echo username=x-access-toke
 // Clone clones a into dir, on branch or else the default one. A failure says
 // why in plain words; what it left in dir is for the caller to remove.
 func Clone(ctx context.Context, a Address, branch, dir string, acc Access) error {
-	gitPath, err := exec.LookPath("git")
-	if err != nil {
-		return errors.New("git is not installed or not on the PATH.")
-	}
-	// A transfer that stands still for a minute is given up.
-	args := []string{"-c", "core.hooksPath=" + os.DevNull, "-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=60"}
-	var env []string
-	for _, kv := range gitEnv() {
-		// A trace would write the token or the key's use to a log.
-		if k, _, _ := strings.Cut(kv, "="); !strings.HasPrefix(k, "GIT_TRACE") && k != "GIT_CURL_VERBOSE" {
-			env = append(env, kv)
-		}
-	}
-	// No window or terminal may ask for anything: nobody is there to answer.
-	env = append(env, "GIT_ALLOW_PROTOCOL=https:ssh", "GIT_ASKPASS=", "SSH_ASKPASS=", "SSH_ASKPASS_REQUIRE=never", "LC_ALL=C")
-	if acc.TokenFile != "" {
-		// The empty helper drops the owner's own, so none of them keeps the token.
-		args = append(args, "-c", "credential.helper=", "-c", "credential.https://"+a.Host+".helper="+tokenHelper)
-		env = append(env, "RIGROLL_GIT_TOKEN_FILE="+acc.TokenFile)
-	}
-	if acc.KeyFile != "" {
-		env = append(env, "GIT_SSH_COMMAND=ssh -F none -i "+shellQuote(acc.KeyFile)+
-			" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o StrictHostKeyChecking=accept-new"+
-			" -o "+shellQuote(`UserKnownHostsFile="`+acc.KnownHosts+`"`)+
-			" -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4", "GIT_SSH_VARIANT=ssh")
-	}
-	args = append(args, "clone")
+	args := []string{"clone"}
 	if branch != "" {
 		args = append(args, "--branch="+branch)
 	}
-	cmd := exec.CommandContext(ctx, gitPath, append(args, "--", a.URL, dir)...)
-	// A session of its own: ssh finds no terminal, and the whole group stops.
-	platform.Detach(cmd)
-	cmd.Cancel = func() error { return platform.Kill(cmd) }
-	cmd.WaitDelay = 5 * time.Second
-	cmd.Dir, cmd.Env = filepath.Dir(dir), env
-	var errb bytes.Buffer
-	cmd.Stderr = &errb
-	err = cmd.Run()
+	said, err := remoteGit(ctx, filepath.Dir(dir), a, acc, append(args, "--", a.URL, dir)...)
 	if ctx.Err() != nil {
 		return errors.New("The clone was stopped because rig-roll is stopping.")
 	}
-	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
-		said := errb.String()
+	if err != nil {
 		if said == "" {
 			said = err.Error()
 		}
@@ -154,6 +118,39 @@ func Clone(ctx context.Context, a Address, branch, dir string, acc Access) error
 		return fmt.Errorf("%q is a tag, not a branch. Name a branch.", branch)
 	}
 	return nil
+}
+
+// CloneLocal clones the repository in the folder src into dir, on branch, for
+// a crew. The clone keeps no remote: nothing is sent or pushed from it into
+// src. A failure leaves what it made in dir for the caller to remove.
+func CloneLocal(ctx context.Context, src, branch, dir string) error {
+	path, err := exec.LookPath("git")
+	if err != nil {
+		return errors.New("git is not installed or not on the PATH.")
+	}
+	cmd := exec.CommandContext(ctx, path, "-c", "core.hooksPath="+os.DevNull, "clone", "--quiet", "--branch="+branch, "--", src, dir)
+	platform.Detach(cmd)
+	cmd.Cancel = func() error { return platform.Kill(cmd) }
+	cmd.WaitDelay = 5 * time.Second
+	cmd.Env = gitEnv()
+	said, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		return errors.New("The clone was stopped because rig-roll is stopping.")
+	}
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+		return &gitError{what: "git clone failed", output: string(said), err: err}
+	}
+	_, err = git(dir, "remote", "remove", "origin")
+	return err
+}
+
+// OnBranch is the branch the folder dir is on, "" on none.
+func OnBranch(dir string) string { return onBranch(dir) }
+
+// Tracks says whether the commit checked out in project holds path.
+func Tracks(project, path string) bool {
+	out, err := git(project, "ls-tree", "--name-only", "HEAD", "--", path)
+	return err == nil && trim(out) != ""
 }
 
 // cloneWords is why git could not clone, in the owner's words.

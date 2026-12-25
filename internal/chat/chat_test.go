@@ -32,6 +32,8 @@ type hubStub struct {
 	err     error
 	onSay   func()
 	cardStub
+	taskStub
+	fileStub
 }
 
 func newStub(names ...string) *hubStub {
@@ -67,6 +69,7 @@ func (s *hubStub) SayOutside(team, text, ref string) (bool, error) {
 func (s *hubStub) OutsideReplies(team string) []chat.Reply {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.before("replies")
 	return slices.Clone(s.replies[team])
 }
 
@@ -225,6 +228,8 @@ func TestThePhonePairsWithACodeOnce(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	r.tg.Say(standin.From{Text: old})
+	// How to pair, and twice that a code did not work, a minute apart.
+	r.sent(3)
 
 	// A good one, sent as the bare digits.
 	if err := r.b.NewCode(); err != nil {
@@ -232,8 +237,8 @@ func TestThePhonePairsWithACodeOnce(t *testing.T) {
 	}
 	code = r.b.Status().Code
 	r.tg.Say(standin.From{Text: code})
-	got := r.sent(1)
-	if len(got) != 1 || !strings.Contains(got[0], "paired") || !strings.Contains(got[0], "Alpha") {
+	got := r.sent(4)
+	if len(got) != 4 || !strings.Contains(got[3], "is paired") || !strings.Contains(got[3], "Alpha") {
 		t.Fatalf("sent: %q", got)
 	}
 	st := r.b.Status()
@@ -250,18 +255,21 @@ func TestThePhonePairsWithACodeOnce(t *testing.T) {
 	r.tg.Say(standin.From{Text: "/team", User: 7})
 	r.tg.Say(standin.From{Text: "hello", Group: true, Chat: -5})
 	r.read()
-	if n := len(r.tg.Sent()); n != 2 {
+	if n := len(r.tg.Sent()); n != 5 {
 		t.Fatalf("sent: %+v", r.tg.Sent())
 	}
 	if said := r.hub.got(); len(said) != 0 {
 		t.Fatalf("a Lead was told: %q", said)
 	}
-	// Unpaired, the phone gets nothing.
+	// Unpaired, the phone is told how to pair, and no Lead is told.
 	if err := r.b.Unpair(); err != nil {
 		t.Fatal(err)
 	}
 	r.tg.Say(standin.From{Text: "are you there"})
-	r.pair2(3)
+	if got := r.sent(6); !strings.Contains(got[5], "not paired") {
+		t.Fatalf("sent: %q", got)
+	}
+	r.pair2(7)
 	if said := r.hub.got(); len(said) != 0 {
 		t.Fatalf("a Lead was told: %q", said)
 	}
@@ -364,34 +372,28 @@ func TestTheOwnerSeesAndSwitchesTeams(t *testing.T) {
 	if w := r.sent(1)[0]; !strings.Contains(w, "1. Alpha") || !strings.Contains(w, "2. Beta") {
 		t.Fatalf("welcome: %q", w)
 	}
-	r.tg.Say(standin.From{Text: "which?"})
-	if got := r.sent(2)[1]; !strings.Contains(got, "choose a team first") {
+	has(t, r.say("which?"), "Which team?")
+	if got := r.say("/team 2"); got != "Pinned Beta: what you write goes to its Lead. /unpin lets it go." {
 		t.Fatalf("sent: %q", got)
 	}
-	r.tg.Say(standin.From{Text: "/team 2"})
-	if got := r.sent(3)[2]; got != "You are now talking to the Lead of Beta." {
-		t.Fatalf("sent: %q", got)
-	}
-	r.tg.Say(standin.From{Text: "/team"})
-	if got := r.sent(4)[3]; !strings.Contains(got, "2. Beta (you are talking to this one)") {
-		t.Fatalf("sent: %q", got)
-	}
+	has(t, r.say("/team"), "2. Beta (pinned)")
 	if st := r.b.Status(); st.Team != "Beta" || st.Teams != 2 {
 		t.Fatalf("status: %+v", st)
 	}
-	r.tg.Say(standin.From{Text: "hi"})
-	waitFor(t, "the message", func() bool { return len(r.hub.got()) == 1 })
-	r.hub.answer("beta", 0, chat.Reply{Text: "Hello."})
-	if got := r.sent(5)[4]; got != "Beta:\nHello." {
+	if got := r.say("hi"); got != "Sent to Beta." {
 		t.Fatalf("sent: %q", got)
 	}
-	// The chosen team goes.
+	r.hub.answer("beta", 0, chat.Reply{Text: "Hello."})
+	if got := r.sent(6)[5]; got != "Beta:\nHello." {
+		t.Fatalf("sent: %q", got)
+	}
+	// The pinned team goes.
 	r.hub.mu.Lock()
 	r.hub.teams = []chat.Team{{ID: "alpha", Name: "Alpha"}, {ID: "c", Name: "Gamma"}}
 	r.hub.mu.Unlock()
-	r.tg.Say(standin.From{Text: "still there?"})
-	if got := r.sent(6)[5]; !strings.Contains(got, "is gone") || !strings.Contains(got, "2. Gamma") {
-		t.Fatalf("sent: %q", got)
+	has(t, r.say("still there?"), "pinned was removed", "Which team?")
+	if q := r.tg.Sent()[len(r.tg.Sent())-1]; !slices.Equal(q.Labels, []string{"Alpha", "Gamma"}) {
+		t.Fatalf("buttons: %q", q.Labels)
 	}
 	if n := len(r.hub.got()); n != 1 {
 		t.Fatalf("a Lead was told: %q", r.hub.got())

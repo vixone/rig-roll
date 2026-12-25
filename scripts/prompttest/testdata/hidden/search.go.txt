@@ -1,0 +1,13 @@
+package shop
+
+import "testing"
+
+func TestHiddenSearch(t *testing.T) {
+	o := Order{ID: "A-1"}
+	o.Add("Desk Pen", 1, 1)
+	for _, q := range []string{"desk", "PEN", "dEsK pEn"} {
+		if len(Find([]Order{o}, q)) != 1 {
+			t.Errorf("%q does not find the order", q)
+		}
+	}
+}

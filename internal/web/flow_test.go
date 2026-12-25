@@ -121,10 +121,10 @@ func TestTheLeadReadsTheFlow(t *testing.T) {
 // flowJS cuts the Analytics page's functions out of the page.
 func flowJS(t *testing.T) string {
 	src := pageScript(t)
-	js := tagJS + "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];\nconst sv = h, AN_W = {};\n" + regexp.MustCompile(`(?m)^const AN_CATS = .*$\n^const AN_PROMPT = .*$`).FindString(src) + "\n"
+	js := tagJS + "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];\nconst sv = h, AN_W = {};\n" + strings.Join(regexp.MustCompile(`(?m)^const (AN_CATS|AN_MARKS|AN_PROMPT|SEAT_FILLS|SEAT_LIKE|BY_ROLE) = .*$`).FindAllString(src, -1), "\n") + "\n"
 	for _, name := range []string{"money", "dur", "shortModel", "loadFlow", "flowTime", "flowShare", "openFlowTask", "flowTask", "flowSwitch", "retroRow", "analyticsView", "anTeam",
-		"an", "anPath", "loadConvs", "loadConv", "anPrep", "anEnter", "anGo", "anReq", "anPick", "anOpen", "anFind", "anHit", "an2", "anHM", "anHMS", "anDayKey", "anDay", "anSpan", "anGap", "anTk", "anPct", "anHand", "anSeatColor", "anSeatName", "anConvName", "anKV", "anStep",
-		"anTile", "anSpend", "anMoney", "anSeats", "anTasks", "anTools", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anChart", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anHints", "anConvs", "anSeat"} {
+		"an", "anPath", "loadConvs", "loadConv", "anPrep", "anEnter", "anGo", "anReq", "anPick", "anOpen", "anFind", "anHit", "an2", "anHM", "anHMS", "anDayKey", "anDay", "anSpan", "anGap", "anTk", "anPct", "anHand", "anSeatSlot", "anSeatFill", "anSeatName", "anConvName", "anKV", "anStep",
+		"anTile", "anSpend", "anMoney", "anSeats", "anBox", "anTasks", "anTools", "anLanes", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anMarks", "anLegend", "anChart", "pg", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anOver", "anHints", "anConvs", "anSeat"} {
 		js += fn(t, src, name)
 	}
 	if !strings.Contains(src, "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];") {
@@ -136,11 +136,13 @@ let answer = new Promise(() => {});
 function api(m, p) { calls.push(p); return answer; }
 function retroNow() {}
 function render() {} function toast() {} function promptKeep() { return false; }
+const ROLES = { lead: 1, analyst: 1, builder: 1, reviewer: 1, tester: 1, investigator: 1, fixer: 1, researcher: 1 };
+function icon() { return ''; } const I = {}; function seatRing() { return '<i></i>'; } function glyph() { return ''; }
 function lead() { return 'lead'; } function openItem(m, id) { opened.push(m + ' ' + id); }
 const team = [{ name: 'lead', displayName: 'Lead', lead: true, copies: [] }, { name: 'builder', displayName: 'Builder', copies: [{}, {}] }];
 function members() { return team; } function memberLook(m) { return { color: m.lead ? '#FF8A7A' : '#3DD6C3' }; }
 function tipHide() {} function syncAddress() {} function soon(k, f) { f(); } let anGeo = null;
-const document = { getElementById() { return null; }, hidden: false };
+const document = { documentElement: {}, getElementById() { return null; }, hidden: false };
 `
 }
 
@@ -149,8 +151,8 @@ const document = { getElementById() { return null; }, hidden: false };
 // standing longest.
 func TestTheFlowPageShowsEveryPart(t *testing.T) {
 	src := pageScript(t)
-	if !strings.Contains(src, "['analytics', 'Analytics', 'A']") || !strings.Contains(src, "figures ? analyticsView() : null") {
-		t.Fatal("no Analytics view in the top bar's switch")
+	if !strings.Contains(src, "['analytics', 'Analytics', 'A']") || !strings.Contains(src, "figures ? analyticsView() : chat") {
+		t.Fatal("no Analytics view in the sidebar")
 	}
 	if strings.Contains(src, "['flow', 'Flow']") || strings.Contains(src, "case 'flow'") {
 		t.Fatal("Settings still has a Flow page")
@@ -187,10 +189,10 @@ console.log(calls.join(',') + '\n' + out);
 		`id="retro-now">Retro now<`, "after every 20 merged tasks",
 		"Merged tasks", ">41<", "38m 0s", "27 %", "$12.50", "$512.50", "1,234 requests", "93%", // tiles
 		`aria-pressed="true">Team<`, "Builder ×2", "Still reading 6 of 9 conversations", "Spend per day", "$202.50", "40%", "95%", ">T-9<", ">180k<", "$310", // the spend and the seats
-		">T-50<", "A costly one", "sent back ×2", "$42.00", "bash", "12 · 12.0%", "2,000", // tasks and tools
-		"<th>Now</th>", "<th>Oldest</th>", "<th>Median</th>", "<th>9 in 10 under</th>", "<th>Total</th>",
+		">T-50<", "A costly one", "sent back ×2", "$42.00", "bash", "12 failed · 12.0%", "2,000", // tasks and tools
+		"<th>Now</th>", "<th>Oldest</th>", "<th>Median</th>", "<th>9 in 10 under</th>", "<th>Total</th>", "<th>Cache</th>",
 		"Waiting to start", ">T-131<", "52m 0s", "39m 0s", "2h 10m", "19h 0m",
-		`<tr data-amber="true"><td>Merging and check<span>most time</span>`, "50h 0m",
+		`<tr data-amber="true"><td>Merging and check</td>`, "<span>50h 0m</span><span>most time</span>",
 		"<td>Blocked by another task</td><td>0</td><td>-</td><td>-</td><td>-</td><td>-</td>",
 		"Sent back by the review's verdict<", ">14<", ">T-99<", " ×3)", "Sent back for a clash with merged work<", "Check failed", ">11<",
 		"Standing longest now", ">T-101<", "Waiting on the owner", "3h 0m", "Board: drag a card",
@@ -304,23 +306,36 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
 			}
 		}
 	}
-	has("the seat", got[1], `aria-pressed="true"><i></i>Builder ×2<`, "2 conversations, newest first", `aria-current="true"`, ">T-7<", "Make it blue", "Builder 2", "T-6 · part 2",
+	has("the seat", got[1], `aria-pressed="true"><i></i>Builder ×2<`, `aria-current="true"`, ">T-7<", "Make it blue", "Builder 2", "T-6 · part 2",
 		"3 requests", "$1.50", "opus, thinking high", "live, run by Builder 2",
-		"Biggest jump ", "+178k", "rig-roll prompt sent again", "2 copies", "1 tool", " was never called, ", "1 tool call", "Passed 175k at ", "11:00", ", then 0 more requests", // what stands out
+		">Biggest jump<", ">+178k<", "at 11:00, rig-roll prompt sent again", ">2 copies<", ">Never called<", ">1 tool<", ">1 tool call<", ">Passed 175k<", ">at 11:00<", ">then 0 more requests<", // what stands out
 		"handover limit 175k", "1 h idle", ">you<", "10:00", ">P<", ">!<", `id="an-sel"`, // the chart
-		"request 3 of 3", "+178k in this request", "New in this request (2)", "Everything in context (8)", "rig-roll prompt sent again (2 times so far): 1 of 1 parts changed", "What it answered at 11:00:00", ">Done<")
+		"request 3 of 3", "+178k in this request", "New in this request (2)", "Everything in context (8)", "a tool failed", "rig-roll prompt sent again (2 times so far): 1 of 1 parts changed", "What it answered at 11:00:00", ">Done<")
 	has("the open item", got[2], `<pre tabindex="0"><b>stop</b> now</pre>`, "from you")
 	has("everything", got[3], "Tool definitions", "1 not called, ≈400", "called ×1", ">not called<", "2 copies", "Pi system prompt", "≈178k", "99%")
 	if strings.Contains(got[3], "bash cat x</span><span>failed") {
 		t.Errorf("a result that was dropped is still listed:\n%s", got[3])
 	}
-	has("the second request", got[4], "1 new <div", "request 2 of 3", "4 s after the one before", "90% from cache", ">failed<", "No text and no tool call.")
+	has("the second request", got[4], "1 new <section", "request 2 of 3", "4 s after the one before", "90% from cache", ">failed<", "No text and no tool call.")
 	has("the search", got[5], "bash cat x")
 	if strings.Contains(got[5], "<pre") || strings.Count(got[5], "an-it") > 0 && strings.Contains(got[5], ">Role<") {
 		t.Errorf("the search kept what does not match:\n%s", got[5])
 	}
-	if strings.Contains(got[6], "handover limit") || !strings.Contains(got[6], "#00a888") {
+	if strings.Contains(got[6], "handover limit") || !strings.Contains(got[6], "#8e8ca4") {
 		t.Errorf("added per request: %s", got[6])
+	}
+	// The list shows which conversation went past the handover limit, and only
+	// that one; the fact that says when has the same sign.
+	if n := strings.Count(got[1], `aria-label="Past the handover limit"`); n != 2 {
+		t.Errorf("the sign of the handover limit stands %d times, not at the one conversation and its fact:\n%s", n, got[1])
+	}
+	has("the conversation past the limit", got[1], `past the handover limit of 175k"><span role="img" aria-label="Past the handover limit"></span><span>180k<`, `title="The most its context held">9.0k<`)
+	// The list says each day once, and the legend only the signs it has.
+	if n := strings.Count(got[1], ">Tuesday<") + strings.Count(got[1], "22 Dec<") + strings.Count(got[1], "Dec 22<") + strings.Count(got[1], ">Today<") + strings.Count(got[1], ">Yesterday<"); n != 1 {
+		t.Errorf("the day of the two conversations is said %d times:\n%s", n, got[1])
+	}
+	if strings.Contains(got[1], "context compacted") {
+		t.Errorf("the legend names a sign this conversation does not have:\n%s", got[1])
 	}
 	if got[7] != "012022" {
 		t.Errorf("the keys chose %s", got[7])

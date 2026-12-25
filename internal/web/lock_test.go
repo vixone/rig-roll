@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http/httptest"
 	"os"
@@ -101,15 +102,16 @@ func TestTheSecondHubSaysWhereTheTeamIsOpen(t *testing.T) {
 
 	// The page also says why a team from a newer rig-roll stays closed.
 	p := filepath.Join(filepath.Dir(factory.DefDir(project)), "state.json")
-	if err := os.WriteFile(p, []byte(`{"format": 7}`), 0o644); err != nil {
+	newer := fmt.Sprintf(`{"format": %d}`, factory.FileFormat+1)
+	if err := os.WriteFile(p, []byte(newer), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	fourth, _, get := hubOn(t, home())
 	fourth.Start()
-	if got := shownError(t, get("/api/hub")); !strings.Contains(got, "from a newer rig-roll (format 7; this one reads up to 5). Update rig-roll.") {
+	if got := shownError(t, get("/api/hub")); !strings.Contains(got, fmt.Sprintf("from a newer rig-roll (format %d; this one reads up to %d). Update rig-roll.", factory.FileFormat+1, factory.FileFormat)) {
 		t.Fatalf("a newer team: %q", got)
 	}
-	if b, _ := os.ReadFile(p); string(b) != `{"format": 7}` {
+	if b, _ := os.ReadFile(p); string(b) != newer {
 		t.Fatalf("state.json was written: %s", b)
 	}
 }

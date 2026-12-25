@@ -92,6 +92,10 @@ type Origin struct {
 	Project string `json:"project,omitempty"`
 	// Key names work from another computer, so that it is taken once.
 	Key string `json:"key,omitempty"`
+	// Handed says the task was handed to this team (away.go): it starts
+	// from Base and ends without a merge, its branch going back.
+	Handed bool   `json:"handed,omitempty"`
+	Base   string `json:"base,omitempty"`
 }
 
 // Handover is what a link card keeps so the work can be sent once the owner
@@ -107,6 +111,9 @@ type Handover struct {
 	// (hub/farlinks.go); Owner, that only the owner answers its card.
 	Key   string `json:"key,omitempty"`
 	Owner bool   `json:"owner,omitempty"`
+	// Hand is set on a card that asks before a task is handed over, and
+	// names that hand-over (away.go).
+	Hand string `json:"hand,omitempty"`
 }
 
 // State is state.json.
@@ -141,6 +148,9 @@ type State struct {
 	// given, OutsideReplies its answers not sent back yet (outside.go).
 	OutsideTaken   []string       `json:"outsideTaken,omitempty"`
 	OutsideReplies []OutsideReply `json:"outsideReplies,omitempty"`
+	// PhoneFiles are the files the Lead showed that wait to go to the
+	// owner's phone (phonefiles.go).
+	PhoneFiles []PhoneFile `json:"phoneFiles,omitempty"`
 	// Sessions are the session lines of roles and tasks, by their root id
 	// (roles.go).
 	Sessions map[string]*SessionState `json:"sessions,omitempty"`
@@ -173,6 +183,8 @@ type State struct {
 	// Damaged are the files in items/damaged/ the owner was told of on a
 	// card (damaged.go).
 	Damaged []string `json:"damaged,omitempty"`
+	// Send is "Send merged work to" while it is on (send.go).
+	Send *Send `json:"send,omitempty"`
 	// SwitchesInFolder: the small route and auto mode are read from the
 	// folder. A state.json without it is from before they moved there, and
 	// its own values are written to the folder once (folderSwitches).
@@ -213,6 +225,9 @@ type MemberState struct {
 	// model in Model; Pick counts the owner's choices (latest.go).
 	Line string `json:"line,omitempty"`
 	Pick int    `json:"pick,omitempty"`
+
+	// ChatCopy is the number of the copy last on the role's own chat; 0 is 1.
+	ChatCopy int `json:"chatCopy,omitempty"`
 
 	Thinking string   `json:"thinking,omitempty"`
 	ToolsOff []string `json:"toolsOff,omitempty"`
@@ -378,6 +393,7 @@ type Factory struct {
 	log         eventLog
 	wake        chan struct{}
 	closed      chan struct{}
+	send        sender
 	// free is signalled, on mu, when a copy is let go or a task stops
 	// waiting: the tasks waiting for a copy look again.
 	free *sync.Cond
@@ -433,7 +449,11 @@ type Factory struct {
 	// holdShown are the holds the Scaling list says now; holdGone when
 	// each went missing, so a hold that flickers between two stages writes
 	// no line (scaling.go). Guarded by mu.
-	drain     bool
+	drain bool
+	// hold is set while a restart holds the members, and closed when they
+	// go on (restarthold.go). Guarded by mu.
+	hold      chan struct{}
+	aside     *Member // the Lead's second session (aside.go)
 	holdShown map[string]ScaleHold
 	holdGone  map[string]time.Time
 	// tests are the members' test hubs (testtools.go).
@@ -588,6 +608,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.tickSchedules() // times missed while rig-roll was off run once
 	f.saveState()
+	f.initSend()
 	if holdEngine || f.st.Held {
 		return f, nil
 	}
@@ -600,9 +621,11 @@ func (f *Factory) startWork() {
 	f.mu.Lock()
 	f.recheckAfterRestart()
 	f.mu.Unlock()
-	f.engine.Add(4)
+	f.engine.Add(6)
+	go f.sendLoop()
 	go f.loop()
 	go f.leadLoop()
+	go f.asideLoop()
 	go f.scaleLoop()
 	go f.watchLoop()
 	f.wakeScale()

@@ -172,7 +172,7 @@ func TestFilesOutsideTheProjectAreRefused(t *testing.T) {
 	f := open(t, dir)
 	outside := filepath.Join(t.TempDir(), "secret.txt")
 	os.WriteFile(outside, []byte("x"), 0o644)
-	if _, err := f.SendFile("builder", outside, ""); err == nil {
+	if _, err := f.SendFile("builder", outside, "", "", 0); err == nil {
 		t.Fatal("a file outside the project was shown")
 	}
 	link := filepath.Join(dir, "link.txt")
@@ -181,7 +181,7 @@ func TestFilesOutsideTheProjectAreRefused(t *testing.T) {
 			t.Fatal("a link out of the project was allowed")
 		}
 	}
-	if _, err := f.SendFile("builder", "README.md", "the readme"); err != nil {
+	if _, err := f.SendFile("builder", "README.md", "the readme", "", 0); err != nil {
 		t.Fatalf("a project file was refused: %v", err)
 	}
 	if _, err := f.SayWith("builder", "Look", "", []string{outside}, false); err == nil {
