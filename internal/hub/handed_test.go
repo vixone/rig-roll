@@ -76,8 +76,8 @@ func crewOptions(home string) Options {
 	return Options{Home: home, Order: []string{"workers"}, Templates: map[string]fs.FS{"workers": os.DirFS("../../templates/workers")}}
 }
 
-// kept makes a task of A that nothing starts.
-func kept(t *testing.T, a *factory.Factory, title string) string {
+// keptTask makes a task of A that nothing starts.
+func keptTask(t *testing.T, a *factory.Factory, title string) string {
 	t.Helper()
 	said, err := a.CreateTaskIn("lead", title, title+" in full.", "", factory.LaneBacklog)
 	if err != nil {
@@ -106,8 +106,8 @@ func mergeCardOf(it *factory.Item) string {
 
 func TestHandedTaskComesBackToOneMergeCard(t *testing.T) {
 	h, a, b := crewHub(t, false, crewRules(2000))
-	id := kept(t, a, "Build the parser")
-	need := kept(t, a, "Use the parser")
+	id := keptTask(t, a, "Build the parser")
+	need := keptTask(t, a, "Use the parser")
 	if _, err := a.EditTaskWith("lead", need, factory.TaskEdit{Needs: &[]string{id}}); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestHandLinkPassesNoFinishedWork(t *testing.T) {
 
 func TestHandSeveralAndAGoal(t *testing.T) {
 	h, a, b := crewHub(t, false, crewRules(60000))
-	one, two := kept(t, a, "First"), kept(t, a, "Second")
+	one, two := keptTask(t, a, "First"), keptTask(t, a, "Second")
 	hand(t, h, one, two)
 	if _, err := h.Hand("a", "b", nil, "The goal", "Make the whole tool fast."); err != nil {
 		t.Fatal(err)
@@ -196,10 +196,10 @@ func TestHandSeveralAndAGoal(t *testing.T) {
 
 func TestHandAsksFirst(t *testing.T) {
 	h, a, b := crewHub(t, true, crewRules(60000))
-	one, two := kept(t, a, "First"), kept(t, a, "Second")
-	said := hand(t, h, one, two)
-	if !strings.Contains(said, "A card asks the owner") {
-		t.Fatalf("said %q", said)
+	one, two := keptTask(t, a, "First"), keptTask(t, a, "Second")
+	told := hand(t, h, one, two)
+	if !strings.Contains(told, "A card asks the owner") {
+		t.Fatalf("said %q", told)
 	}
 	card := func(id string) string {
 		var c string
@@ -235,8 +235,8 @@ func TestHandAsksFirst(t *testing.T) {
 
 func TestHandRefusals(t *testing.T) {
 	h, a, b := crewHub(t, false, crewRules(60000))
-	one := kept(t, a, "First")
-	needs := kept(t, a, "Needs the first")
+	one := keptTask(t, a, "First")
+	needs := keptTask(t, a, "Needs the first")
 	if _, err := a.EditTaskWith("lead", needs, factory.TaskEdit{Needs: &[]string{one}}); err != nil {
 		t.Fatal(err)
 	}
@@ -277,8 +277,10 @@ func TestHandRefusals(t *testing.T) {
 	if _, err := h.AddLinkWhen("a", "c", "Build it.", false, "", "hand"); err == nil || !strings.Contains(err.Error(), "git") {
 		t.Fatalf("a team without git: %v", err)
 	}
-	other := defined(t, true)
-	gitIn(t, other, "commit", "-q", "--amend", "-m", "another root")
+	other := defined(t, true) // every one of these is the same commit
+	os.RemoveAll(filepath.Join(other, ".git"))
+	gitIn(t, other, "init", "-q")
+	commitFile(t, other, "other.txt", "another repository\n")
 	if _, err := h.Create(CreateRequest{Name: "D", Project: other}); err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +291,7 @@ func TestHandRefusals(t *testing.T) {
 
 func TestHandedTaskTroubleIsSaidAndCanBeTriedAgain(t *testing.T) {
 	h, a, b := crewHub(t, false, crewRules(60000))
-	id := kept(t, a, "First")
+	id := keptTask(t, a, "First")
 	hand(t, h, id)
 	trouble := func(want string) {
 		t.Helper()
@@ -327,7 +329,7 @@ func TestHandedTaskWithNothingToDo(t *testing.T) {
 		{Match: "Write a short report", Reply: "Report: it was there already."},
 	}
 	h, a, _ := crewHub(t, false, rules)
-	id := kept(t, a, "First")
+	id := keptTask(t, a, "First")
 	hand(t, h, id)
 	waitFor(t, "nothing to do", func() bool {
 		it := item(t, a, id)
@@ -340,7 +342,7 @@ func TestHandedTaskWithNothingToDo(t *testing.T) {
 
 func TestTakeBackAndStopEndTheirWork(t *testing.T) {
 	h, a, b := crewHub(t, false, crewRules(60000))
-	one, two := kept(t, a, "First"), kept(t, a, "Second")
+	one, two := keptTask(t, a, "First"), keptTask(t, a, "Second")
 	hand(t, h, one, two)
 	waitFor(t, "B at work", func() bool { return item(t, b, "T-1").Lane == "work" })
 	if _, err := a.MoveLaneByOwner(one, factory.LaneWaiting, factory.HandMove{Seen: factory.LaneHanded}); err != nil {
@@ -362,7 +364,7 @@ func TestTakeBackAndStopEndTheirWork(t *testing.T) {
 
 func TestHandedTaskClashesAsAnyBranch(t *testing.T) {
 	h, a, _ := crewHub(t, false, crewRules(2000))
-	id := kept(t, a, "Build the parser")
+	id := keptTask(t, a, "Build the parser")
 	hand(t, h, id)
 	commitFile(t, a.Project, "parser.txt", "another parser\n")
 	waitFor(t, "the clash", func() bool {
@@ -374,7 +376,7 @@ func TestHandedTaskClashesAsAnyBranch(t *testing.T) {
 func TestHandedTaskSurvivesARestart(t *testing.T) {
 	h, a, b := crewHub(t, false, crewRules(3000))
 	home := h.opt.Home
-	id := kept(t, a, "Build the parser")
+	id := keptTask(t, a, "Build the parser")
 	aDir, bDir := a.Project, b.Project
 	reopen := func() {
 		t.Helper()

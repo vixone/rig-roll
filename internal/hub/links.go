@@ -160,7 +160,7 @@ func (h *Hub) AddLinkWhen(from, to, prompt string, ask bool, into, when string) 
 		return Link{}, errors.New("A factory cannot hand work to itself.")
 	}
 	if when == "hand" {
-		if _, _, err := h.handPair(from, to); err != nil {
+		if err := h.handPair(from, to); err != nil {
 			return Link{}, err
 		}
 	}
@@ -235,7 +235,7 @@ func (h *Hub) SetLinkInto(id, into string) error {
 	if err != nil {
 		return err
 	}
-	if l, ok := h.link(id); ok && l.When == "hand" {
+	if l, ok := h.linkByID(id); ok && l.When == "hand" {
 		return errors.New("Work that is handed over has no lane to pick.")
 	}
 	return h.changeLink(id, func(l *Link) { l.Into = into })

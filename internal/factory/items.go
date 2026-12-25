@@ -348,6 +348,10 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		o.Chain = append([]string(nil), it.Origin.Chain...)
 		c.Origin = &o
 	}
+	if it.Away != nil {
+		a := *it.Away
+		c.Away = &a
+	}
 	// The engine keeps writing to the run (its visits map above all) while
 	// the page turns this copy into JSON, so the copy gets its own.
 	if it.Run != nil {

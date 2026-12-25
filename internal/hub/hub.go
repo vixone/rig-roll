@@ -93,11 +93,16 @@ func (h *Hub) AgentToken(factoryID, member string) string {
 
 // Hub holds every factory.
 type Hub struct {
-	opt       Options
-	mu        sync.Mutex
-	reg       []Entry
-	links     []Link
-	far       far // links with servers' teams (farlinks.go)
+	opt   Options
+	mu    sync.Mutex
+	reg   []Entry
+	links []Link
+	far   far // links with servers' teams (farlinks.go)
+	// handed tasks (handed.go): handMu keeps one of them from being worked
+	// on twice at a time; it is taken before dmu and mu.
+	handMu    sync.Mutex
+	handKick  chan struct{}
+	handing   sync.WaitGroup
 	factories map[string]*factory.Factory
 	broken    map[string]string
 	templates []Template
@@ -189,7 +194,7 @@ func Home() string {
 
 // New reads the registry and the templates. Factories are opened by Start.
 func New(opt Options) (*Hub, error) {
-	h := &Hub{opt: opt, factories: map[string]*factory.Factory{}, broken: map[string]string{}, removing: map[string]bool{}, cloning: map[string]bool{}, subs: map[chan struct{}]struct{}{}}
+	h := &Hub{opt: opt, factories: map[string]*factory.Factory{}, broken: map[string]string{}, removing: map[string]bool{}, cloning: map[string]bool{}, subs: map[chan struct{}]struct{}{}, handKick: make(chan struct{}, 1)}
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	if err := os.MkdirAll(opt.Home, 0o755); err != nil {
 		return nil, err
@@ -301,6 +306,8 @@ func (h *Hub) Start() {
 	for _, e := range reg {
 		h.open(e)
 	}
+	h.handing.Add(1)
+	go func() { defer h.handing.Done(); h.handLoop() }()
 }
 
 // open opens one factory; provider, when given, is the maker a team being
@@ -308,7 +315,7 @@ func (h *Hub) Start() {
 func (h *Hub) open(e Entry, provider ...string) (*factory.Factory, error) {
 	f, err := factory.Open(factory.Options{FlagTiers: h.opt.FlagTiers, Provider: strings.Join(provider, ""), Models: h.ModelList,
 		ID: e.ID, Name: e.Name, Project: e.Project, URL: h.opt.URL, DefaultModel: h.opt.DefaultModel, TierModels: h.opt.TierModels, AgentDir: h.AgentDir(), HubHome: h.opt.Home, SignIn: h.signIn(),
-		OnChange:     func(*factory.Factory) { h.notify() },
+		OnChange:     func(*factory.Factory) { h.notify(); h.kickHanded() },
 		OnDone:       h.onDone,
 		OnLinkAnswer: h.onLinkAnswer,
 		OnApprove:    h.onApprove,
@@ -767,6 +774,7 @@ func (h *Hub) Close() {
 	h.offered.Close()
 	h.StopClones()
 	h.far.done.Wait() // StopClones ended the context passing work runs in
+	h.handing.Wait()
 	h.clones.Wait()
 	h.mu.Lock()
 	fs := make([]*factory.Factory, 0, len(h.factories))

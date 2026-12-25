@@ -350,7 +350,13 @@ func (f *Factory) OpenHanded(text, title string, o Origin) (string, error) {
 	if id := f.HandedTask(o.Key); id != "" {
 		return id, nil
 	}
-	return f.OpenLinked(text, title, o, LaneWaiting)
+	id, err := f.OpenLinked(text, title, o, LaneWaiting)
+	if err == nil {
+		f.mu.Lock()
+		f.remember(o.Key, id)
+		f.mu.Unlock()
+	}
+	return id, err
 }
 
 // HandedTask is the task opened for a hand-over's key, or "".
