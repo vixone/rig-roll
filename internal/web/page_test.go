@@ -1032,7 +1032,6 @@ func TestNumberFieldsHaveNoBrowserSpinner(t *testing.T) {
 		"cfgStep({ id: 'cfg-idle', key: 'cfgIdle', saved: idle, label: 'Stop idle copies after', unit: 'minutes', min: 0, any: true,",
 		"cfgStep({ id: 'cfg-slow', key: 'cfgSlow', saved: slow, label: 'Slow down at', unit: '%', unitWidth: '72px', min: 1, max: 100,",
 		"cfgStep({ id: 'cfg-limit', key: 'cfgLimit', saved: base, label: 'Spend limit', unit: 'USD a day', unitWidth: '72px', min: 0, any: true,",
-		"cfgStep({ id: 'cfg-handover', key: 'cfgHandover', saved: f.handoverTokens === undefined ? 175000 : f.handoverTokens, label: 'Fresh start at', unit: 'tokens', wide: true, min: 0,",
 		"buttons: o.wide ? false : undefined,",
 	} {
 		if !strings.Contains(src, want) {
@@ -1416,7 +1415,7 @@ func TestSettingsFieldsHaveLabels(t *testing.T) {
 		ids  []string
 	}{
 		{"setSpend", []string{"cfg-limit", "cfg-slow"}},
-		{"setWork", []string{"cfg-check", "cfg-handover", "cfg-retro"}},
+		{"setWork", []string{"cfg-check", "cfg-retro"}},
 		{"setDefinition", []string{"cfg-name", "cfg-export"}},
 		{"setScale", []string{"cfg-cap", "cfg-idle", "cfg-atonce"}},
 	} {

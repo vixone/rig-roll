@@ -298,9 +298,6 @@ func TestABadSettingChangesNothing(t *testing.T) {
 	if err := f.PatchConfig(ConfigPatch{Name: ptr("New name"), TeamCap: ptr(0)}); err == nil {
 		t.Fatal("a team cap of 0 was taken")
 	}
-	if err := f.PatchConfig(ConfigPatch{Name: ptr("New name"), HandoverAt: ptr(-1)}); err == nil {
-		t.Fatal("a handover limit below 0 was taken")
-	}
 	if f.Name != "Test" {
 		t.Fatalf("the name changed to %q", f.Name)
 	}

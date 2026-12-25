@@ -28,6 +28,7 @@ type MemberPatch struct {
 	DisplayName *string           `json:"displayName"`
 	Model       *string           `json:"model"` // "provider/id"
 	Thinking    *string           `json:"thinking"`
+	HandoverAt  *int              `json:"handoverTokens"` // 0 for never
 	ToolsOff    *[]string         `json:"toolsOff"`
 	Sections    map[string]string `json:"sections"`
 }
@@ -60,6 +61,9 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 	}
 	if p.Thinking != nil && !contains(thinkingLevels, *p.Thinking) {
 		return fmt.Errorf("Thinking is one of %s.", strings.Join(thinkingLevels, ", "))
+	}
+	if p.HandoverAt != nil && *p.HandoverAt < 0 {
+		return errors.New("Fresh start at is a number of tokens, or 0 for never.")
 	}
 	// A prompt that would be refused changes nothing else in the same call.
 	if len(p.Sections) > 0 {
@@ -116,6 +120,10 @@ func (f *Factory) PatchMember(name string, p MemberPatch) error {
 		}
 	}
 	f.mu.Lock()
+	if p.HandoverAt != nil {
+		v := *p.HandoverAt
+		ms.HandoverAt = &v
+	}
 	if p.DisplayName != nil {
 		ms.DisplayName = strings.TrimSpace(*p.DisplayName)
 		restart = true
@@ -179,7 +187,6 @@ func (f *Factory) LiveModel(name string) (string, error) {
 // ConfigPatch changes the factory's own settings.
 type ConfigPatch struct {
 	Name       *string  `json:"name"`
-	HandoverAt *int     `json:"handoverTokens"`
 	Check      *string  `json:"check"`
 	SpendLimit *float64 `json:"spendLimit"`
 	Route      *bool    `json:"route"`
@@ -227,7 +234,7 @@ func (p ConfigPatch) TasksLimit() (n *int, given bool, err error) {
 	}
 }
 
-// PatchConfig changes the factory's name or its handover limit.
+// PatchConfig changes the factory's own settings.
 func (f *Factory) PatchConfig(p ConfigPatch) error {
 	if p.Route != nil || p.Auto != nil {
 		f.yamlMu.Lock()
@@ -246,10 +253,6 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	if p.SpendLimit != nil && *p.SpendLimit < 0 {
 		f.mu.Unlock()
 		return errors.New("The spend limit is an amount in USD, or 0 for none.")
-	}
-	if p.HandoverAt != nil && *p.HandoverAt < 0 {
-		f.mu.Unlock()
-		return errors.New("The handover limit is a number of tokens, or 0 for never.")
 	}
 	if p.TeamCap != nil && *p.TeamCap < 1 {
 		f.mu.Unlock()
@@ -393,10 +396,6 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 	}
 	if p.Scaling != nil && f.st.Config.NoScale == *p.Scaling {
 		f.switchScaling(*p.Scaling, p.ByLead) // switch.go
-	}
-	if p.HandoverAt != nil {
-		v := *p.HandoverAt
-		f.st.Config.HandoverAt = &v
 	}
 	if p.SpendLimit != nil && !f.overLimit() {
 		// Under the new limit: the cards that asked about the old one are

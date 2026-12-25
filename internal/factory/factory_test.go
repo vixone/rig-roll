@@ -577,9 +577,10 @@ func TestFreshStartAtTheLimit(t *testing.T) {
 	f := open(t, dir)
 	one := 1500  // the fake reports 1,000 more tokens per turn
 	off := false // the Lead's turns here are counted; no size question, one brief turn
-	if err := f.PatchConfig(ConfigPatch{HandoverAt: &one, Route: &off}); err != nil {
+	if err := f.PatchConfig(ConfigPatch{Route: &off}); err != nil {
 		t.Fatal(err)
 	}
+	setHandover(t, f, one)
 	for i, id := range []string{"T-1", "T-2", "T-3"} {
 		f.Say("lead", "Request "+strconv.Itoa(i), "")
 		waitFor(t, id, func() bool { s := item(t, f, id).State; return s == "waiting" || s == "done" })

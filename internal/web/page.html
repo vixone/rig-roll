@@ -338,6 +338,8 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .sctl{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .mrow{display:grid;grid-template-columns:120px minmax(0,1fr) 118px 300px;align-items:center;gap:8px 16px;padding:10px 16px}
 .mcell{min-width:0}.mcap{display:none;margin-bottom:4px;font-size:12px;color:var(--mute)}
+/* The fresh start of a member stands under its row, from the Model column on. */
+.mfresh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:0 16px 12px 152px}
 /* The box that adds a skill: its body scrolls, its parts keep their height; and the facts of a skill. */
 #sk-body>*{flex:none}
 .sk-about{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -365,6 +367,7 @@ details>summary>.chev{transition:transform .12s ease}details[open]>summary>.chev
 .srow:not(.sw)>.sctl{justify-content:flex-start;flex-wrap:wrap}
 .mrow{grid-template-columns:minmax(0,1fr)}
 .mhead{display:none}.mcap{display:block}
+.mfresh{padding-left:16px}
 .rs-opt{display:none}
 }
 /* The Analytics page (analytics design), as in docs/mockup/analytics.html:
@@ -791,7 +794,7 @@ const S = {
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
   nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', sendTo: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null, cw: null, sk: null,
-  exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
+  exportDir: '', def: null, cfgName: null, saved: '',
   lastFid: '', boxes: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
   schedules: null, sch: null,
@@ -3597,7 +3600,7 @@ function ctxActs(mem, own, cp) {
 // Tasks there, but How many copies, which opens the seat's scale control in
 // Settings, Members.
 function moreEntries(mem, own, cp) {
-  const c = mem.context || {}, at = (S.fac && S.fac.handoverTokens) || 0;
+  const c = mem.context || {}, at = mem.handoverTokens || 0;
   const [compact, freshStart] = ctxActs(mem, own, cp);
   const used = c.window ? tokensText(c.tokens) + ' of ' + tokensText(c.window) + ' used' : '';
   const fresh = at ? 'fresh start at ' + tokensText(at) : '';
@@ -4411,7 +4414,7 @@ function scaleHeadline(mem, d) {
   return 'Now: ' + now.charAt(0).toLowerCase() + now.slice(1) + '. Not saved yet: ' + draft + '.';
 }
 function ctxColor(mem) {
-  const at = (S.fac && S.fac.handoverTokens) || 0, t = (mem.context && mem.context.tokens) || 0;
+  const at = mem.handoverTokens || 0, t = (mem.context && mem.context.tokens) || 0;
   if (at > 0 && t >= at) return 'var(--bad)';
   if (at > 0 && t >= at * 0.8) return 'var(--you)';
   return 'var(--soft)';
@@ -4419,7 +4422,7 @@ function ctxColor(mem) {
 // ctxMeter is how full a member's context is: a bar with its mark where the
 // fresh start comes, then the numbers. With no figures it keeps its place.
 function ctxMeter(mem) {
-  const c = mem.context || {}, at = (S.fac && S.fac.handoverTokens) || 0, k = tokensText;
+  const c = mem.context || {}, at = mem.handoverTokens || 0, k = tokensText;
   const col = c.window ? ctxColor(mem) : 'var(--mute)';
   const figures = c.window ? k(c.tokens) + ' of ' + k(c.window) : 'No context figures yet';
   const label = c.window ? 'Context ' + k(c.tokens) + ' of ' + k(c.window) + ' tokens' + (at ? '; fresh start at ' + k(at) : '') : figures;
@@ -4988,7 +4991,7 @@ function viewSettings() {
     work: ['How work runs', f.report ? 'The stages every task goes through, what holds for each task, and what the Lead does without asking you.' : 'The stages every task goes through, what holds for each task, where merged work is sent, and what the Lead does without asking you.'],
     schedules: ['Schedules', 'Tasks that ' + (f.name || 'the team') + ' opens by itself. rig-roll must be running for this; a time it missed runs once when it is back.'],
     definition: ['Definition', 'What ' + (f.name || 'this factory') + ' is: its name, where it works, and the folder its team came from.'],
-    members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
+    members: ['Members', 'The model, the thinking level, the copies and the fresh start of each member of ' + (f.name || '') + '. A change applies at once.'],
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
     tidy: ['Tidy', 'What ended tasks left behind. rig-roll removes it by itself: when it starts, once a day, and when a task ends.'],
     keys: ['Notifications and hotkeys', 'Notifications, and keys that work when you are not typing in a box.']
@@ -5137,7 +5140,8 @@ function setMember(name) {
 // the next value, a typed one goes on Enter or when the cursor leaves the
 // field. A value outside the range is refused in words and the field goes
 // back to the saved one. o: id, key (the draft in S), saved, label, unit,
-// min, max, any (fractions allowed), range (in words), patch(n). empty
+// min, max, any (fractions allowed), range (in words), patch(n) for the
+// team's settings or save(n) for another place. empty
 // lets the field stay empty and is what it then shows (patch gets '');
 // wide is a wider field without minus and plus, for a large number.
 function cfgStep(o) {
@@ -5151,7 +5155,8 @@ function cfgStep(o) {
       const raw = String(S[o.key] == null ? saved : S[o.key]).trim(), n = Number(raw), blank = raw === '' && !!o.empty;
       if (!blank && (raw === '' || isNaN(n) || (!o.any && !Number.isInteger(n)) || n < o.min || (o.max != null && n > o.max))) { toast(o.label + ' takes ' + o.range + '. Kept ' + (saved === '' ? 'it empty' : saved) + '.'); back(); return; }
       if (same(raw, saved)) { back(); return; }
-      if (!(await patchConfig(o.patch(blank ? '' : n)))) back();
+      const v = blank ? '' : n;
+      if (!(await (o.save ? o.save(v) : patchConfig(o.patch(v))))) back();
       else soon('drop-' + o.key, () => { S[o.key] = null; render(); }, 3000);
     }, 400);
   };
@@ -5550,6 +5555,17 @@ function viewSkill() {
 // it: the list of models, or the seat's scale control (the only one: a
 // seat's chat has Change, which opens it here).
 const THINK_ALL = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+// memberFresh is the line under a member's row: how full its context may get
+// before a fresh start, for all its copies.
+function memberFresh(m) {
+  const id = 'mf-' + m.name, at = m.handoverTokens || 0, mo = (S.models || []).find((x) => x.provider + '/' + x.id === m.model);
+  const win = (mo && mo.contextWindow) || (m.context && m.context.window) || 0;
+  return h('div', { class: 'mfresh' },
+    h('label', { for: id, style: 'font-size: 13px; color: var(--soft)' }, 'Fresh start at'),
+    cfgStep({ id, key: 'mf:' + S.fid + ':' + m.name, saved: at, label: 'Fresh start of ' + m.displayName, unit: 'tokens', wide: true, min: 0, range: 'a whole number of tokens, 0 or more',
+      save: (n) => patchMember(m.name, { handoverTokens: n }, 'Saved.') }),
+    win && at >= win ? h('span', { class: 'mfresh-never', style: 'flex: 1 1 240px; min-width: 0; font-size: 13px; color: var(--you)' }, 'This model holds ' + tokensText(win) + ' tokens, so the fresh start will not come. Pi\'s own compaction applies.') : null);
+}
 function setMembers() {
   const ms = members(), models = S.models, can = !!(models && models.length);
   const prov = (m) => (m.model || '').split('/')[0];
@@ -5581,6 +5597,7 @@ function setMembers() {
             m.lead ? null : h('button', { class: 'gbtn small', type: 'button', id: 'ms-' + m.name, 'aria-expanded': String(sizeOpen), 'aria-label': (sizeOpen ? 'Close' : 'Change') + ' how many copies of ' + m.displayName + ' run',
               onclick: () => { S.sizeFor = sizeOpen ? '' : m.name; S.pickFor = ''; render(); },
               style: 'flex: none; width: 72px; justify-content: center' }, sizeOpen ? 'Close' : 'Change')))),
+      memberFresh(m),
       pickOpen ? under(last, modelPicker({ key: 'team:' + m.name, current: m.model, line: m.line, latest: m.latest, color: l.color, tint: l.tint, label: 'Search models for ' + m.displayName, onClose: () => { S.pickFor = ''; focusAfterDraw('mm-' + m.name); }, onPick: (id, mo) => { S.pickFor = ''; S.focusNext = 'mm-' + m.name; patchMember(m.name, { model: id }, m.displayName + ' is now on ' + (mo && mo.now ? mo.name : shortModel(id)) + '.'); render(); } })) : null,
       sizeOpen ? under(last,
         h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
@@ -5596,7 +5613,14 @@ function setMembers() {
       h('div', { class: 'sgrp' },
         h('div', { class: 'mrow mhead', style: 'padding-top: 8px; padding-bottom: 8px; font-size: 12px; color: var(--mute)' }, ['Member', 'Model', 'Thinking', 'Copies'].map((x) => h('span', null, x))),
         ms.map(row)),
-      h('span', { style: SET_HELP }, models === null ? 'Asking Pi which models it can reach…' : 'The models are the ones Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.')),
+      h('span', { style: SET_HELP }, models === null ? 'Asking Pi which models it can reach…' : 'The models are the ones Pi can reach with the account it is signed in to. A change applies at once and is kept across restarts.'),
+      h('span', { style: SET_HELP }, 'Fresh start at: when a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.'),
+      h('details', { id: 'members-help', style: 'padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 13px; color: var(--soft)' },
+        h('summary', { style: 'cursor: pointer; font-weight: 600' }, 'How sessions work'),
+        h('ul', { style: 'margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px' }, [
+          'Working members start a new Pi session for each task; the Lead keeps one.',
+          'The Lead, or a member in its own chat, that ends a turn past its number starts fresh by itself while idle, so its next turn starts at once.',
+          'Below that number, Pi summarises older messages on its own when the context is nearly full.'].map((x) => h('li', null, x))))),
     fallbackRows());
 }
 // fallbackUse is what rig-roll last learned of a model's own usage limit,
@@ -5854,18 +5878,11 @@ function setWork(f) {
         setRow({ sw: true, label: 'Auto mode', help: 'The team goes on without asking, except when really blocked (spend limit, ' + (f.report ? '' : 'failed check, ') + 'a member truly stuck).',
           ctl: setSwitch({ id: 'cfg-auto', on: !!f.auto, label: 'Auto mode', onSet: (on) => patchConfig({ auto: on }) }) }))),
     f.report ? null : sendPart(f),
-    setPart(f.report ? 'Sessions' : 'Sessions and retros', '',
+    // A research team has no merged tasks for a retro to count.
+    f.report ? null : setPart('Retros', '',
       h('div', { class: 'sgrp' },
-        setRow({ label: 'Fresh start at', forId: 'cfg-handover', help: 'When a session holds more tokens than this, the member writes a handover note and continues in a fresh session. 0 for never.',
-          ctl: cfgStep({ id: 'cfg-handover', key: 'cfgHandover', saved: f.handoverTokens === undefined ? 175000 : f.handoverTokens, label: 'Fresh start at', unit: 'tokens', wide: true, min: 0, range: 'a whole number of tokens, 0 or more', patch: (n) => ({ handoverTokens: n }) }) }),
-        f.report ? null : setRow({ label: 'Retro after', forId: 'cfg-retro', help: 'Counted in merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Analytics page asks for one at any time.',
-          ctl: cfgStep({ id: 'cfg-retro', key: 'cfgRetro', saved: f.retroEvery === undefined ? 20 : f.retroEvery, label: 'Retro after', unit: 'tasks', min: 0, range: 'a whole number, 0 or more', patch: (n) => ({ retroEvery: n }) }) })),
-      h('details', { id: 'work-help', style: 'padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 13px; color: var(--soft)' },
-        h('summary', { style: 'cursor: pointer; font-weight: 600' }, 'How sessions work'),
-        h('ul', { style: 'margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px' }, [
-          'Working members start a new Pi session for each task; the Lead keeps one.',
-          'The Lead, or a member in its own chat, that ends a turn past the limit starts fresh by itself while idle, so its next turn starts at once.',
-          'Below the limit, Pi summarises older messages on its own when the context is nearly full.'].map((x) => h('li', null, x))))),
+        setRow({ label: 'Retro after', forId: 'cfg-retro', help: 'Counted in merged tasks; 0 for never by itself. The Lead then looks at the Flow figures and proposes at most three changes, each on a card for you. Retro now on the Analytics page asks for one at any time.',
+          ctl: cfgStep({ id: 'cfg-retro', key: 'cfgRetro', saved: f.retroEvery === undefined ? 20 : f.retroEvery, label: 'Retro after', unit: 'tasks', min: 0, range: 'a whole number, 0 or more', patch: (n) => ({ retroEvery: n }) }) }))),
     leadFreeCard(f));
 }
 // sendPart is "Send merged work to", on How work runs: the branch at the
@@ -6173,7 +6190,8 @@ function anGap(ms) { const s = Math.round(ms / 1000); if (s < 60) return s + ' s
 // anTk says a number of tokens in short: 950, 4.2k, 175k.
 function anTk(n) { const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e4 ? Math.round(a / 1e3) + 'k' : a >= 1e3 ? (a / 1e3).toFixed(1) + 'k' : String(Math.round(a))); }
 function anPct(a, b) { return b ? Math.round(a / b * 100) + '%' : '0%'; }
-function anHand() { return (S.fac && S.fac.handoverTokens) || 0; }
+// anHand is the fresh-start number of the seat the page shows.
+function anHand() { const m = members().find((x) => x.name === an().seat); return (m && m.handoverTokens) || 0; }
 // SEAT_FILLS are the fills of the seats in the spend chart, in the order
 // they are stacked: checked to stay apart for every kind of colour vision on
 // the page's background. A role's text colour is too light for a fill.
@@ -6346,8 +6364,9 @@ function anMoney(v) { return '$' + (v >= 100 ? v.toFixed(0) : v.toFixed(2)); }
 // anSeats is one row per seat; a click opens the seat. The bar of what a
 // live copy holds has its mark where the fresh start comes.
 function anSeats(a) {
-  const seats = (a.seats || []).filter((s) => s.seat || s.spend > 0), hand = a.handoverTokens || 0;
+  const seats = (a.seats || []).filter((s) => s.seat || s.spend > 0);
   const live = (s, x) => {
+    const hand = s.handoverTokens || 0;
     const m = members().find((y) => y.name === s.seat), win = Math.max((m && m.context && m.context.window) || 0, hand / 0.875, x.context, 1), over = hand && x.context >= hand;
     return h('div', { class: 'an-ctx' }, h('span', { class: 'bul', 'aria-hidden': 'true' }, h('i', { style: 'width: ' + Math.min(100, x.context / win * 100) + '%; background: ' + (over ? 'var(--you)' : 'var(--soft)') }),
       hand ? h('span', { style: 'position: absolute; top: -3px; bottom: -3px; width: 2px; left: ' + hand / win * 100 + '%; background: var(--ink)' }) : null),
@@ -6364,7 +6383,7 @@ function anSeats(a) {
           h('td', { class: 'r' }, money(s.spend)), h('td', { class: 'r', style: 'color: var(--mute)' }, anPct(s.spend, a.spend)), h('td', { class: 'r' }, anPct(s.cached, 1)),
           h('td', null, act.length ? h('div', { style: 'display: flex; flex-direction: column; gap: 3px' }, act.map((x) => live(s, x))) : h('span', { style: 'font-size: 12px; color: var(--mute)' }, 'idle')));
       })))),
-    h('p', { class: 'an-note' }, (hand ? 'The mark on each bar is the handover limit, ' + anTk(hand) + '. ' : '') + 'Click a seat to see what fills its context, request by request.'));
+    h('p', { class: 'an-note' }, (seats.some((s) => s.handoverTokens) ? 'The mark on a bar is where that seat starts fresh. ' : '') + 'Click a seat to see what fills its context, request by request.'));
 }
 // anBox is one of the short lists at the foot of the page.
 function anBox(title, rows, none, note) {
