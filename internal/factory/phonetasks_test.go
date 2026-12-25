@@ -218,3 +218,16 @@ func TestTheReportAndTheResultOfARun(t *testing.T) {
 		t.Fatalf("report %q, work %q", it.Report, it.Run.Work)
 	}
 }
+
+// A task with a card is said with the cards, not in line as well.
+func TestACardedTaskIsNotSaidTwice(t *testing.T) {
+	f, _ := held(t, linear, "analyst:spec", "builder:implement")
+	id := newTask(f, "Ask me")
+	f.mu.Lock()
+	f.raiseCard(f.items[id], &Decision{Kind: "ask", From: "builder", Question: "Which one?"})
+	f.saveItem(f.items[id])
+	f.mu.Unlock()
+	if s := f.PhoneStanding(); len(s.Cards) != 1 || len(s.Waiting) != 0 || len(s.Running) != 0 {
+		t.Fatalf("standing: %+v", s)
+	}
+}

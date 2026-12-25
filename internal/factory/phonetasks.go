@@ -62,13 +62,20 @@ func (f *Factory) PhoneStanding() PhoneStanding {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := PhoneStanding{Spent: f.st.Spend[today()], Limit: f.limitToday(), Held: f.st.Held}
+	carded := map[string]bool{} // said under the cards, so not in line too
+	for _, c := range cards {
+		id, _, _ := strings.Cut(c.Task, " ")
+		carded[id] = true
+	}
 	for _, p := range f.places() {
 		if f.items[p.ID].Lane == LaneStopped {
 			continue
 		}
 		line := p.ID + " " + p.Title + " — "
 		if p.Phase != PhaseRunning {
-			s.Waiting = append(s.Waiting, line+p.Short)
+			if !carded[p.ID] {
+				s.Waiting = append(s.Waiting, line+p.Short)
+			}
 			continue
 		}
 		line += strings.TrimPrefix(p.Short, "Running: ")
