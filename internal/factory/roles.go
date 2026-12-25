@@ -191,6 +191,18 @@ func (f *Factory) addCopy(r *Role) *Member {
 	} else {
 		m = &Member{f: f, Name: r.Name, Copy: f.copyName(r.Name, n), N: n, role: r, Kind: r.Kind, Index: r.Index, status: "idle", idle: closedChan()}
 	}
+	// One copy at a time is on the role's chat: the one that held it last, or
+	// the only one the role may have. Any other starts on a chat of its own.
+	ms := f.st.Members[r.Name]
+	if (n == max(ms.ChatCopy, 1) || r.Highest <= 1) && !f.chatTaken(m) {
+		m.session = ""
+		f.holdChat(m)
+	} else {
+		m.session = "-"
+		m.mu.Lock()
+		m.needRestart = true // the stand-in's Pi may be on the chat
+		m.mu.Unlock()
+	}
 	m.usedAt = time.Now()
 	r.copies = append(r.copies, m)
 	sort.Slice(r.copies, func(i, j int) bool { return r.copies[i].N < r.copies[j].N })
@@ -259,15 +271,14 @@ func (f *Factory) stoppedCopy(name string) error {
 // chatSession is the session of a role's own chat with the owner.
 func (f *Factory) chatSession(role string) string { return f.ID + "-" + role }
 
-// sessKey is the session line a copy is on: the role's chat unless it was
-// put on a task's. Call with f.mu held.
+// sessKey is the session line a copy is on: the role's chat, a task's, or a
+// chat of its own. Call with f.mu held.
 func (m *Member) sessKey() string {
 	switch m.session {
 	case "":
 		return m.f.chatSession(m.Name)
 	case "-":
-		// Let go of a session another copy took: a scratch line of its own,
-		// so two Pis never share one.
+		// The copy's own chat, so two Pis never share one.
 		return m.f.ID + "-" + m.Copy
 	}
 	return m.session
@@ -573,13 +584,32 @@ func (f *Factory) busyLine(r *Role) string {
 	return fmt.Sprintf("%s (%d busy: %s)", f.memberName(r.Name), n, strings.Join(tasks, ", "))
 }
 
-// backToChat puts a copy back on its role's own chat, or on a scratch line
-// of its own while another copy is on the chat. Call with f.mu held.
+// backToChat puts a copy back on its role's own chat, or on a chat of its
+// own while another copy is on that one. Call with f.mu held.
 func (f *Factory) backToChat(m *Member) {
+	if f.chatTaken(m) {
+		m.session = "-"
+		return
+	}
 	m.session = ""
+	f.holdChat(m)
+}
+
+// chatTaken says whether another copy of the role is on its chat. Call with
+// f.mu held.
+func (f *Factory) chatTaken(m *Member) bool {
 	for _, o := range m.role.copies {
 		if o != m && o.sessKey() == f.chatSession(m.Name) {
-			m.session = "-"
+			return true
 		}
+	}
+	return false
+}
+
+// holdChat records that the copy is on its role's chat, so that it is the
+// one on it again after a restart. Call with f.mu held.
+func (f *Factory) holdChat(m *Member) {
+	if ms := f.st.Members[m.Name]; ms != nil {
+		ms.ChatCopy = m.N
 	}
 }

@@ -1158,6 +1158,9 @@ func (f *Factory) putOnSession(m *Member, id, work string) bool {
 		}
 	}
 	m.session = id
+	if id == f.chatSession(m.Name) {
+		f.holdChat(m)
+	}
 	f.saveState()
 	m.mu.Lock()
 	m.needRestart = true

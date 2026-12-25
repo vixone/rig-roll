@@ -1265,6 +1265,9 @@ under an open task.
 - The chat in the live session pane is for talking to a member directly:
   general words, compact, fresh start, model. It never makes an item and has
   no "About" chip.
+- One copy at a time holds the member's own chat. Every other copy without a
+  task has a chat of its own under its name, and keeps it after a restart. A
+  message to the member reaches the member's own chat.
 - A task is one thing the owner asks the team to do. The Lead's box in the
   middle pane shows only with nothing open, says "Say what you want done."
   and a message there starts a task. Its title is the first line of the
