@@ -33,6 +33,8 @@ import (
 	"time"
 
 	"rigroll/internal/builder"
+	"rigroll/internal/chat"
+	"rigroll/internal/chat/telegram"
 	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/platform"
@@ -473,6 +475,9 @@ func serve(args []string) error {
 		up.SetStep(words)
 		fmt.Println(time.Now().Format(time.RFC3339), "restart:", words)
 		start := time.Now()
+		if srv.Chat != nil {
+			srv.Chat.Close()
+		}
 		h.Close()
 		fmt.Println(time.Now().Format(time.RFC3339), "restart: every team stopped in", time.Since(start).Round(100*time.Millisecond))
 		up.SetStep("Starting")
@@ -498,6 +503,17 @@ func serve(args []string) error {
 		return err
 	}
 	defer srv.Builder.Close()
+	// The owner's phone (internal/chat). It stops before the teams do, so
+	// no message of his meets a team that is stopping.
+	phone, err := chat.New(chat.Options{Home: hub.Home(), Teams: h, Service: telegram.New(os.Getenv("RIGROLL_TELEGRAM_API"))})
+	if err != nil {
+		// A damaged chat.json costs the phone, not the teams.
+		fmt.Println(time.Now().Format(time.RFC3339), "phone:", err)
+	} else {
+		srv.Chat = phone
+		phone.Start()
+		defer phone.Close()
+	}
 	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	if err := store.WriteJSON(infoPath(), si); err != nil {
 		return err
@@ -516,6 +532,9 @@ func serve(args []string) error {
 	}()
 	fmt.Println(time.Now().Format(time.RFC3339), "rig-roll is running at "+si.page())
 	err = hs.Serve(ln)
+	if srv.Chat != nil {
+		srv.Chat.Close()
+	}
 	h.Close()
 	var now serverInfo
 	if ok, _ := store.ReadJSON(infoPath(), &now); ok && now.PID == os.Getpid() {

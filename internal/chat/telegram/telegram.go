@@ -1,0 +1,162 @@
+// Package telegram is chat's Service on Telegram's Bot API
+// (core.telegram.org/bots/api). rig-roll asks for messages (getUpdates, long
+// polling), so no address is opened on this computer.
+//
+// The token is part of every address Telegram is called at, so no error here
+// carries the address or anything Go or the network said about it.
+package telegram
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"rigroll/internal/chat"
+)
+
+const (
+	real = "https://api.telegram.org"
+	// poll is how long Telegram holds a getUpdates that has nothing.
+	poll = 50 * time.Second
+)
+
+// Bot calls the Bot API.
+type Bot struct {
+	base string
+	http *http.Client
+}
+
+// New calls Telegram. standIn, when it is an address on this computer, is
+// called instead: the test hub and the tests use one (standin).
+func New(standIn string) *Bot {
+	base := real
+	if u, err := url.Parse(standIn); err == nil && u.Scheme == "http" {
+		if ip := net.ParseIP(u.Hostname()); ip != nil && ip.IsLoopback() {
+			base = strings.TrimRight(standIn, "/")
+		}
+	}
+	return &Bot{base: base, http: &http.Client{
+		// The token goes nowhere else.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
+}
+
+var errUnreachable = errors.New("Telegram cannot be reached")
+
+func (b *Bot) call(ctx context.Context, wait time.Duration, token, method string, in, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	body, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.base+"/bot"+token+"/"+method, bytes.NewReader(body))
+	if err != nil {
+		return errUnreachable
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := b.http.Do(req)
+	if err != nil {
+		return errUnreachable
+	}
+	defer resp.Body.Close()
+	var r struct {
+		OK         bool            `json:"ok"`
+		Result     json.RawMessage `json:"result"`
+		Parameters struct {
+			RetryAfter int `json:"retry_after"`
+		} `json:"parameters"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&r); err != nil {
+		return errUnreachable
+	}
+	if r.OK {
+		if out == nil {
+			return nil
+		}
+		if err := json.Unmarshal(r.Result, out); err != nil {
+			return errUnreachable
+		}
+		return nil
+	}
+	switch resp.StatusCode {
+	case http.StatusUnauthorized, http.StatusNotFound:
+		return chat.ErrRefused
+	case http.StatusConflict:
+		return chat.ErrTaken
+	case http.StatusBadRequest, http.StatusForbidden:
+		return chat.ErrRejected
+	case http.StatusTooManyRequests:
+		return chat.RetryAfter(time.Duration(max(r.Parameters.RetryAfter, 1)) * time.Second)
+	}
+	return fmt.Errorf("Telegram answered with error %d", resp.StatusCode)
+}
+
+func (b *Bot) Name() string { return "Telegram" }
+
+// Longest is Telegram's limit of one message.
+func (b *Bot) Longest() int { return 4096 }
+
+func (b *Bot) Check(ctx context.Context, token string) (string, error) {
+	var me struct {
+		Username string `json:"username"`
+	}
+	err := b.call(ctx, 15*time.Second, token, "getMe", struct{}{}, &me)
+	return me.Username, err
+}
+
+type update struct {
+	ID      int64 `json:"update_id"`
+	Message *struct {
+		ID   int64  `json:"message_id"`
+		Text string `json:"text"`
+		From struct {
+			ID       int64  `json:"id"`
+			First    string `json:"first_name"`
+			Username string `json:"username"`
+		} `json:"from"`
+		Chat struct {
+			ID   int64  `json:"id"`
+			Type string `json:"type"`
+		} `json:"chat"`
+	} `json:"message"`
+}
+
+func (b *Bot) Receive(ctx context.Context, token string, after int64) ([]chat.Message, error) {
+	in := map[string]any{"timeout": int(poll / time.Second), "allowed_updates": []string{"message"}}
+	if after != 0 {
+		in["offset"] = after + 1
+	}
+	var ups []update
+	// Longer than the poll: a connection that died in the computer's sleep
+	// is given up.
+	if err := b.call(ctx, poll+15*time.Second, token, "getUpdates", in, &ups); err != nil {
+		return nil, err
+	}
+	out := make([]chat.Message, 0, len(ups))
+	for _, u := range ups {
+		m := chat.Message{Seq: u.ID}
+		if x := u.Message; x != nil {
+			m.ID, m.Text, m.Chat, m.From, m.Private = x.ID, x.Text, x.Chat.ID, x.From.ID, x.Chat.Type == "private"
+			m.Name = x.From.First
+			if x.From.Username != "" {
+				m.Name = strings.TrimSpace(m.Name + " (@" + x.From.Username + ")")
+			}
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// Send sends plain text: no parse_mode, so nothing in it is read as markup.
+func (b *Bot) Send(ctx context.Context, token string, to int64, text string) error {
+	return b.call(ctx, 15*time.Second, token, "sendMessage", map[string]any{"chat_id": to, "text": text}, nil)
+}
