@@ -657,18 +657,18 @@ function mergeServers(hub) {
     (s.links || []).forEach((l) => links.push(Object.assign({}, l, { id: id(l.id), from: id(l.from), to: id(l.to) })));
   });
 }
-// teamSwitched drops what belongs to the team left behind, and on a change
-// of computer the models and what is typed or attached: a file uploaded to
-// one computer is not there on another.
+// teamSwitched drops what belongs to the team left behind: every team counts
+// its own tasks, decisions and members. What is typed or attached is put by
+// for its team, and a change of computer also drops the models.
 function teamSwitched() {
   if (S.view !== 'factory' || S.fid === S.lastFid) return;
   const was = serverOf(S.lastFid), now = serverOf(S.fid);
-  S.lastFid = S.fid; S.diffs = {}; S.scale = null;
-  S.boardOpen = ''; S.boardAsk = null; S.boardFound = ''; S.edit = null; S.otherText = ''; S.flowFailed = false;
-  if (was === now) return;
-  S.models = null; S.scaleDraft = {};
-  S.boxes[was] = [S.drafts, S.atts];
-  [S.drafts, S.atts] = S.boxes[now] || [{}, {}];
+  S.boxes[S.lastFid] = [S.drafts, S.atts];
+  [S.drafts, S.atts] = S.boxes[S.fid] || [{}, {}];
+  S.lastFid = S.fid; S.diffs = {}; S.scale = null; S.scaleDraft = {}; S.scaleAsk = null;
+  S.boardOpen = ''; S.boardAsk = null; S.boardFound = ''; S.findNext = ''; S.edit = null; S.flowFailed = false;
+  S.otherOpen = false; S.otherText = ''; S.confirmMerge = ''; S.later = false; S.copySel = {}; S.critOpen = {}; S.openFiles = {};
+  if (was !== now) S.models = null;
 }
 function sinceWords(t) {
   const d = new Date(t || '');
@@ -1373,7 +1373,7 @@ async function send(mode) {
   try {
     const r = await api('POST', '/api/f/' + encodeURIComponent(fid) + '/say', { member: S.m, text, about, new: isNew, later, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
     drafts[key] = ''; boxes[key] = []; if (isNew) S.later = false;
-    const el = document.getElementById(reply ? 'reply' : 'say'); if (el) { el.value = ''; }
+    const el = document.getElementById(reply ? 'reply' : 'say'); if (el && S.drafts === drafts) { el.value = ''; }
     // A new task: a pressed pill stays if it holds it, else Open.
     if (r && r.item && S.fid === fid) { S.open[S.m] = S.reveal = r.item; if (S.filter !== 'all' && !(later && S.filter === 'backlog')) S.filter = ''; loadItem(r.item); syncAddress(); }
     loadFactory();
@@ -1554,9 +1554,9 @@ function uploadURL(path) { return farPath('/api/f/' + encodeURIComponent(S.fid) 
 // for a paste ({start, end}), or null for the file button and a drop.
 function addFiles(list, key, at) {
   const files = Array.prototype.slice.call(list || []);
-  const fid = S.fid;
+  const fid = S.fid, drafts = S.drafts, atts = S.atts; // as they are now, as in send
   key = key || S.m;
-  const box = S.atts[key] || (S.atts[key] = []);
+  const box = atts[key] || (atts[key] = []);
   const ns = [];
   files.forEach((file) => {
     if (file.size > 20 * 1024 * 1024) { toast(file.name + ' is larger than 20 MB.'); return; }
@@ -1565,7 +1565,14 @@ function addFiles(list, key, at) {
     box.push(a);
     fetch(farPath('/api/f/' + encodeURIComponent(fid) + '/uploads?name=' + encodeURIComponent(file.name || 'pasted.png')), { method: 'POST', body: file })
       .then((r) => r.json().then((d) => { if (!r.ok) throw new Error(d.error || 'The upload failed.'); a.path = d.path; render(); }))
-      .catch((e) => { if ((S.atts[key] || []).indexOf(a) >= 0) syncBox(key, a); toast(e.message); render(); });
+      .catch((e) => {
+        // A chip already removed is left alone: its marker's number may be another image's now.
+        if ((atts[key] || []).indexOf(a) >= 0) {
+          if (S.atts === atts) syncBox(key, a);
+          else { const r = syncMarks(drafts[key] || '', atts[key], 0, a); drafts[key] = r.text; atts[key] = r.atts; }
+        }
+        toast(e.message); render();
+      });
   });
   if (ns.length) {
     const r = putMarkers(S.drafts[key] || '', ns, at ? at.start : null, at ? at.end : null);
@@ -5836,8 +5843,10 @@ function pageNext(mine, served, typed) {
 }
 function typedSomething() {
   if (S.modal || S.settings || S.edit) return true;
-  for (const k in S.drafts) if (S.drafts[k]) return true;
-  for (const k in S.atts) if (S.atts[k] && S.atts[k].length) return true;
+  for (const [drafts, atts] of [[S.drafts, S.atts]].concat(Object.values(S.boxes))) {
+    for (const k in drafts) if (drafts[k]) return true;
+    for (const k in atts) if (atts[k] && atts[k].length) return true;
+  }
   return Array.prototype.some.call(document.querySelectorAll('textarea'), (t) => t.value.trim() !== '');
 }
 function stalePage() {
