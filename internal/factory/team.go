@@ -491,7 +491,9 @@ func (f *Factory) CreateTaskIn(member, title, text, about, lane string, needs ..
 		}
 	}
 	f.mu.Lock()
-	needs, err = f.checkNeeds("", needs)
+	if err = f.partsHold(); err == nil {
+		needs, err = f.checkNeeds("", needs)
+	}
 	f.mu.Unlock()
 	if err != nil {
 		return "", err

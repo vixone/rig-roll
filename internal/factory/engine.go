@@ -704,6 +704,9 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Visits = map[string]int{}
 		r.Answers = nil
 		r.Declined = false
+		if r.Step == "start" && it.Split != nil && !it.Split.Filed {
+			it.Split = nil // a split of an earlier plan
+		}
 		if r.Step == "start" && !f.leadLike() {
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This team has no Lead, so no criteria were set.", At: now()})
 		}
@@ -711,6 +714,10 @@ func (f *Factory) step(id string) (bool, error) {
 			f.setBrief(it, "") // the Lead's "- Always:" lines, no turn (report.go)
 		}
 		if (r.Step == "start" || f.goalOf(it) != nil) && it.PartOf != "" && f.startPiece(it) {
+			f.mu.Unlock()
+			return true, nil
+		}
+		if r.Step == "start" && it.SplitFrom != nil && f.startPart(it) {
 			f.mu.Unlock()
 			return true, nil
 		}
@@ -1094,7 +1101,19 @@ func (f *Factory) step(id string) (bool, error) {
 			return true, nil
 		}
 		stage := f.stageOf(r.Stage)
+		if parts, bad := f.partsDue(it, stage); parts != nil || bad != "" {
+			return f.partsStep(it, parts, bad) // parts.go
+		}
 		if stage == nil || r.Gate >= len(stage.Gates) {
+			if f.splitDue(it, stage) {
+				if !f.splitSettled(it) {
+					f.mu.Unlock()
+					return false, nil
+				}
+				if !it.Split.One {
+					f.fileParts(it)
+				}
+			}
 			f.advance(it, "route", r.Stage)
 			f.saveItem(it)
 			f.mu.Unlock()
@@ -1120,6 +1139,7 @@ func (f *Factory) step(id string) (bool, error) {
 				r.Gate++
 			}
 			d.Used = true
+			splitGated(it, d)
 			f.saveItem(it)
 			f.mu.Unlock()
 			return true, nil
@@ -1156,7 +1176,7 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(it)
 			return true, nil
 		}
-		f.raise(it, &Decision{Kind: "gate", Gate: g.Name, Question: q, Evidence: ev})
+		f.raise(it, &Decision{Kind: "gate", Gate: g.Name, Question: q, Evidence: append(ev, f.splitShown(it)...)})
 		return false, nil
 
 	case "conflict":
