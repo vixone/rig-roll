@@ -465,7 +465,7 @@ export default function (pi: any) {
 	group(
 		"team_links",
 		"Change links to other teams",
-		"Lead only. Links pass a team's finished work on to another team. add (to, from, prompt, ask, into): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), into (link, into: waiting, the default, or backlog, where the other team keeps the work for later), remove (link). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
+		"Lead only. Links pass a team's finished work on to another team. add (to, from, prompt, ask, into): the prompt is the owner's instruction in plain words, what the other team's Lead should do with work that comes in. ask (link, ask true or false), prompt (link, prompt), into (link, into: waiting, the default, or backlog, where the other team keeps the work for later), remove (link). One end may be a team on a connected server, written server~team (both ids). These reach past this team, so they ask the owner first on a card unless they let you in Settings.",
 		["add", "ask", "prompt", "into", "remove"],
 		{
 			link: opt("ask, prompt, remove: the link's id"),

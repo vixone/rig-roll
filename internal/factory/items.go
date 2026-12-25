@@ -749,6 +749,11 @@ func (f *Factory) RaiseLinkCard(id, question string, evidence []string, h Handov
 	if it == nil {
 		return "", f.noItem("item", id)
 	}
+	for _, d := range it.Decisions {
+		if h.Key != "" && d.Handover != nil && d.Handover.Key == h.Key {
+			return d.ID, nil // passed work is asked about once
+		}
+	}
 	h.Chain = append([]string(nil), h.Chain...)
 	d := &Decision{ID: f.nextID("D"), Kind: "link", Question: question, Evidence: evidence, Handover: &h}
 	it.Decisions = append(it.Decisions, d)
@@ -1167,6 +1172,10 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		d.Used = true
 	case "link":
 		d.Used = true
+		if it.Kind == "team" { // a card of its own, for work from a server
+			f.setState(it, "done")
+			it.Summary = "You answered: " + said
+		}
 		if cb := f.opt.OnLinkAnswer; cb != nil {
 			copyD := *d
 			about := it.ID
@@ -1598,6 +1607,10 @@ type Summary struct {
 	// Removed are the seats taken out of the team that can be put back
 	// (putback.go), for Settings > Members.
 	Removed []RemovedSeat `json:"removed,omitempty"`
+	// MockRelay says this rig-roll passes mocks on to a laptop, and Mock is
+	// the one shown now (mockrelay.go).
+	MockRelay bool      `json:"mockRelay"`
+	Mock      *MockInfo `json:"mock,omitempty"`
 }
 
 // runWord says where a running task is: its stage, or a plain word for the
@@ -1670,6 +1683,7 @@ func (f *Factory) Summary() Summary {
 	s.Scaling = f.scalingSign()
 	s.Removed = f.removedSeats()
 	s.Fallbacks = f.fallbackRulesLocked()
+	s.MockRelay, s.Mock = true, f.mockInfo()
 	if s.Fallbacks == nil {
 		s.Fallbacks = []FallbackInfo{}
 	}

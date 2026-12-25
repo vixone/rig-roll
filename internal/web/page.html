@@ -318,9 +318,25 @@ function linkAt(s, i) {
   if ('hH1lL'.indexOf(s[i]) < 0 || /\w/.test(s[i - 1] || '')) return null;
   return /^(?:https?:\/\/[^\s<>)\]]+|(?:127\.0\.0\.1|localhost):\d+(?:[/?#][^\s<>)\]]*)?)(?<![.,;:!?'"])/i.exec(s.slice(i));
 }
+// A server's mock is open on this computer at a port of its own (mockrelay.go):
+// where the Lead gives the server's address, the page shows this computer's.
+function mockLink(href) {
+  const i = S.view === 'factory' ? S.fid.indexOf('~') : -1;
+  const u = i > 0 && /^http:\/\/(?:127\.0\.0\.1|localhost):(\d+)(?=[/?#]|$)/i.exec(href);
+  if (!u) return null;
+  const s = ((S.hub && S.hub.servers) || []).find((x) => x.id === S.fid.slice(0, i));
+  const m = s && (s.mocks || {})[S.fid.slice(i + 1)];
+  if (m && m.far === +u[1]) return m.port ? { href: 'http:/' + '/127.0.0.1:' + m.port + href.slice(u[0].length) } : { note: m.error };
+  // An older server passes no mocks on.
+  const t = hubFactory(S.fid);
+  return s && t && !t.mockRelay && /\.html?([?#]|$)/i.test(href) ? { note: 'To open mock pages from ' + s.name + ' here, update rig-roll on it.' } : null;
+}
 function linkOf(text) {
-  const href = /^https?:\/\//i.test(text) ? text : 'http:/' + '/' + text; // split, so the page holds no address of its own
-  return farLocal(href) ? text : h('a', { class: 'lk', href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  let href = /^https?:\/\//i.test(text) ? text : 'http:/' + '/' + text; // split, so the page holds no address of its own
+  const mock = mockLink(href);
+  if (mock && mock.note) return text + ' (' + mock.note + ')';
+  if (mock) href = text = mock.href;
+  return !mock && farLocal(href) ? text : h('a', { class: 'lk', href, target: '_blank', rel: 'noopener noreferrer' }, text);
 }
 // linkify turns a string into text pieces and links: the one rule for
 // bare addresses, used by mdInline and by every plain-text chat line.
@@ -349,10 +365,16 @@ function mdInline(s) {
     if (c === '`' && (m = /^(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/.exec(s.slice(i)))) {
       // an address that is the whole span becomes a link in code style
       const t = m[2].trim(), k = linkAt(t, 0);
-      flush(); out.push(h('code', null, k && k[0] === t ? linkOf(t) : t)); i += m[0].length; continue;
+      const x = k && k[0] === t ? linkOf(t) : t, note = typeof x === 'string' && x.startsWith(t) ? x.slice(t.length) : ''; // what linkOf has to say goes after the box
+      flush(); out.push(h('code', null, note ? t : x)); if (note) out.push(note); i += m[0].length; continue;
     }
     if (c === '[' && (m = /^\[([^\]\n]+)\]\(\s*([^\s)]+)\s*\)/.exec(s.slice(i)))) {
-      if (farLocal(m[2])) { flush(); out.push(mdInline(m[1]), ' (' + m[2] + ')'); i += m[0].length; continue; }
+      const mock = mockLink(m[2]);
+      if (mock && mock.href) {
+        const k = linkAt(m[1], 0); // a label that is the address shows the new one
+        flush(); out.push(h('a', { href: mock.href, target: '_blank', rel: 'noopener noreferrer' }, k && k[0] === m[1] ? mock.href : mdInline(m[1]))); i += m[0].length; continue;
+      }
+      if (farLocal(m[2])) { flush(); out.push(mdInline(m[1]), ' (' + m[2] + ')' + (mock ? ' (' + mock.note + ')' : '')); i += m[0].length; continue; }
       if (/^https?:\/\//i.test(m[2])) {
         flush(); out.push(h('a', { href: m[2], target: '_blank', rel: 'noopener noreferrer' }, mdInline(m[1]))); i += m[0].length; continue;
       }
@@ -656,34 +678,34 @@ function sinceWords(t) {
 function serverState(s) {
   if (s.state === 'ok') return 'Connected';
   if (s.state === 'connecting') return 'Connecting…';
-  return (s.state === 'key' ? 'Key not accepted' : 'Cannot be reached') + sinceWords(s.since);
+  return ({ key: 'Key not accepted', signin: 'Cannot sign in', fingerprint: 'Fingerprint not accepted' }[s.state] || 'Cannot be reached') + sinceWords(s.since);
 }
-// serverSection is one server's part of the hub page: its state, Disconnect
-// and its teams' cards.
+function serverColour(s) { return s.state === 'ok' ? '#4ADE80' : s.state === 'connecting' ? '#9AA6BA' : '#FBBF24'; }
+// serverSection is one server's part of the hub page: its state, Change and
+// its teams' cards.
 function serverSection(s, shown, groups) {
-  const ask = S.dropping === s.id;
   const cards = shown.map((f, i) => f.server && f.server.id === s.id ? factoryCard(f, i, groups) : null).filter(Boolean);
-  const btn = (id, label, fn, danger) => h('button', { class: danger ? 'no' : 'hv', id, onclick: fn, style: 'flex: none; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; border: 1px solid ' + (danger ? '#F87171' : '#334056') + '; background: ' + (danger ? 'transparent' : '#161D2B') + (danger ? '; color: #FCA5A5' : '') }, label);
   const line = (words, colour) => h('p', { style: 'margin: 0; font-size: 13px; overflow-wrap: anywhere; color: ' + colour }, words);
   return h('section', { class: 'server', 'data-server': s.id, 'aria-label': 'Remote server ' + s.name, style: 'display: flex; flex-direction: column; gap: 10px; margin-top: 22px; padding-top: 16px; border-top: 1px solid #232C3D' },
     h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
       h('h2', { style: 'margin: 0; min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere' }, 'Remote server · ' + s.name),
       h('span', { class: 'mono', style: 'min-width: 0; font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, s.address),
-      h('span', { class: 'server-state', style: 'font-size: 13px; color: ' + (s.state === 'ok' ? '#4ADE80' : s.state === 'connecting' ? '#9AA6BA' : '#FBBF24') }, serverState(s)),
+      h('span', { class: 'server-state', style: 'font-size: 13px; color: ' + serverColour(s) }, serverState(s)),
       h('div', { style: 'flex: 1' }),
-      ask ? h('div', { style: 'display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-left: auto' },
-        h('span', { style: 'font-size: 13px; color: #C3CCDA' }, 'Nothing on the server changes.'),
-        h('span', { style: 'display: inline-flex; gap: 8px' }, btn('sv-yes-' + s.id, 'Yes, disconnect', () => disconnect(s), true),
-          btn('sv-keep-' + s.id, 'Cancel', () => { S.dropping = ''; focusAfterDraw('sv-drop-' + s.id); })))
-        : btn('sv-drop-' + s.id, 'Disconnect', () => { S.dropping = s.id; focusAfterDraw('sv-keep-' + s.id); })),
+      serverButton('sv-open-' + s.id, 'Change', () => openServerForm(s))),
     s.error && s.state !== 'ok' ? line(s.error, '#C3CCDA') : null,
     s.note ? line(s.note, '#FCD34D') : null,
     cards.length ? h('div', { style: CARD_GRID }, cards)
       : s.state === 'ok' && !(s.factories || []).length ? line('No factory on this server yet.', '#9AA6BA') : null);
 }
+function serverButton(id, label, fn, danger, off) {
+  return h('button', { class: danger ? 'no' : 'hv', type: 'button', id, disabled: off, onclick: fn, style: 'flex: none; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; border: 1px solid ' + (danger ? '#F87171' : '#334056') + '; background: ' + (danger ? 'transparent' : '#161D2B') + (danger ? '; color: #FCA5A5' : '') }, label);
+}
 const CARD_GRID = 'display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px';
-async function disconnect(s) {
-  try { await api('DELETE', '/api/servers/' + encodeURIComponent(s.id)); S.dropping = ''; await loadHub(); toast(s.name + ' is disconnected. Nothing on it changed.', true); } catch (e) { toast(e.message); }
+// linkedWith says whether links made here reach a server's teams; forgetting
+// it removes them.
+function linkedWith(s) {
+  return ((S.hub && S.hub.links) || []).some((l) => !serverOf(l.id) && (serverOf(l.from) === s.id || serverOf(l.to) === s.id));
 }
 // serverLine, over a server team's page, says what is wrong with its server.
 function serverLine(id) {
@@ -691,38 +713,164 @@ function serverLine(id) {
   const words = !s ? '' : s.state !== 'ok' ? s.name + ': ' + serverState(s) + '. ' + (s.error ? s.error + ' ' : '') + 'What shows here was read before.' : s.note || '';
   return words ? h('div', { id: 'server-line', role: 'status', style: 'padding: 7px 16px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.1); border-bottom: 1px solid #232C3D; overflow-wrap: anywhere' }, words) : null;
 }
-function openConnect() { S.sv = { name: '', url: '', key: '', error: '', busy: false }; S.modal = 'server'; focusAfterDraw('sv-name'); }
+// The server window (design 6.1) is the list of the saved servers, or the
+// form that connects or changes one. S.sv is what it holds.
+function hubServers() { return (S.hub && S.hub.servers) || []; }
+function openConnect() {
+  if (!hubServers().length) return openServerForm(null);
+  S.sv = { form: false, rows: {} }; S.dropping = ''; S.modal = 'server'; focusAfterDraw('sv-add'); render();
+}
+function openServerForm(s, list) {
+  const d = (s && s.ssh) || {};
+  const sv = S.sv = { form: true, list: !!list, id: s ? s.id : '', hasKey: !!(s && s.hasKey), via: s && !s.ssh ? 'address' : 'ssh',
+    name: s ? s.name : '', url: s && !s.ssh ? s.address : '', key: '', host: d.host || '', user: d.user || '', port: d.port ? String(d.port) : '',
+    keyFile: d.keyFile || '', serverPort: d.serverPort && d.serverPort !== 4600 ? String(d.serverPort) : '',
+    hosts: [], unavailable: '', accept: '', ask: null, ok: '', error: '', busy: '' };
+  S.modal = 'server'; focusAfterDraw('sv-name'); render();
+  api('GET', '/api/servers/ssh').then((got) => {
+    sv.hosts = got.hosts || []; sv.unavailable = got.unavailable || '';
+    if (sv.unavailable) sv.via = 'address';
+    render();
+  }, () => {});
+}
 function closeConnect() { S.sv = null; S.modal = null; render(); }
-async function connectServer() {
+function leaveServerForm() { if (S.sv && S.sv.list) openConnect(); else closeConnect(); }
+// serverBody is the form as rig-roll takes it. A port that is no number goes
+// as -1, which rig-roll refuses in words.
+function serverBody(sv) {
+  const port = (t) => !t.trim() ? 0 : /^\s*\d{1,5}\s*$/.test(t) ? Number(t) : -1;
+  const b = { name: sv.name, key: sv.key };
+  if (sv.id) b.id = sv.id;
+  if (sv.via === 'ssh') b.ssh = { host: sv.host, user: sv.user, port: port(sv.port), keyFile: sv.keyFile, serverPort: port(sv.serverPort) };
+  else b.url = sv.url;
+  if (sv.accept) b.accept = sv.accept;
+  return b;
+}
+// sendServer tests the form, or saves it. A server this computer has not seen
+// answers with its fingerprint, which is asked about first.
+async function sendServer(save) {
   const sv = S.sv;
-  if (!sv || sv.busy) return;
-  sv.busy = true; sv.error = ''; render();
+  if (!sv || !sv.form || sv.busy) return;
+  sv.busy = save ? 'save' : 'test'; sv.error = ''; sv.ok = ''; sv.ask = null; render();
+  let got;
   try {
-    await api('POST', '/api/servers', { name: sv.name, url: sv.url, key: sv.key });
-  } catch (e) { sv.busy = false; sv.error = e.message; render(); return; }
-  if (S.sv === sv) closeConnect();
+    got = await api(save && sv.id ? 'PATCH' : 'POST', '/api/servers' + (!save ? '/test' : sv.id ? '/' + encodeURIComponent(sv.id) : ''), serverBody(sv));
+  } catch (e) { sv.busy = ''; sv.error = e.message; render(); return; }
+  sv.busy = '';
+  if (got.fingerprint) { sv.ask = { fingerprint: got.fingerprint, save }; focusAfterDraw('sv-trust'); render(); return; }
+  if (!save) { sv.ok = 'It works: rig-roll answers there.'; render(); return; }
+  const name = sv.name.trim(), added = !sv.id;
+  if (S.sv === sv) leaveServerForm();
   await loadHub();
-  toast(sv.name.trim() + ' is connected.', true);
+  toast(name + (added ? ' is connected.' : ' is saved.'), true);
+}
+async function testSaved(s) {
+  const sv = S.sv, row = sv.rows[s.id] = { busy: true };
+  render();
+  try {
+    const got = await api('POST', '/api/servers/test', { id: s.id });
+    // Only Save keeps a fingerprint: the form asks and saves.
+    if (got.fingerprint) {
+      if (S.sv === sv) { openServerForm(s, true); S.sv.ask = { fingerprint: got.fingerprint, save: true }; focusAfterDraw('sv-trust'); }
+      return;
+    }
+    row.ok = 'It works: rig-roll answers there.';
+  } catch (e) { row.error = e.message; }
+  row.busy = false; render();
+}
+async function forgetServer(s) {
+  try {
+    await api('DELETE', '/api/servers/' + encodeURIComponent(s.id)); S.dropping = ''; await loadHub();
+    if (S.modal === 'server' && !hubServers().length) closeConnect(); else { focusAfterDraw('sv-add'); render(); }
+    toast(s.name + ' is forgotten. Nothing on it changed.', true);
+  } catch (e) { toast(e.message); }
+}
+function serverWindow(form, title, ...kids) {
+  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: auto' },
+    h(form ? 'form' : 'div', { id: 'sv-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sv-title', onsubmit: form ? (ev) => { ev.preventDefault(); sendServer(true); } : null, style: 'width: 100%; max-width: ' + (form ? 520 : 640) + 'px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
+      h('h2', { id: 'sv-title', style: 'margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere' }, title), kids));
+}
+function svPara(...k) { return h('p', { style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, k); }
+function svWords(id, words, colour, role) { return words ? h('p', { id, role, style: 'margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; color: ' + colour }, words) : null; }
+function svCode(text) { return h('code', { class: 'mono', style: 'display: inline-block; max-width: 100%; font-size: 12px; overflow-wrap: anywhere' }, text); }
+const SV_BUTTON = 'height: 40px; padding: 0 16px; border-radius: 8px; font-weight: 500; border: 1px solid #334056; background: #161D2B';
+function viewServers() {
+  const row = (s) => {
+    const r = S.sv.rows[s.id] || {};
+    return h('div', { class: 'sv-row', 'data-server': s.id, style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid #232C3D' },
+      h('div', { style: 'display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap' },
+        h('span', { style: 'min-width: 0; font-weight: 600; overflow-wrap: anywhere' }, s.name),
+        h('span', { class: 'mono', style: 'min-width: 0; font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, s.address),
+        h('span', { style: 'font-size: 13px; color: ' + serverColour(s) }, serverState(s))),
+      s.state !== 'ok' ? svWords(null, s.error, '#C3CCDA') : null,
+      svWords(null, r.ok, '#4ADE80', 'status'),
+      svWords(null, r.error, '#FCA5A5', 'alert'),
+      h('div', { style: 'display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+        S.dropping === s.id ? [
+          h('span', { style: 'font-size: 13px; color: #C3CCDA' }, 'Forget it here? ' + (linkedWith(s) ? 'Its links with teams here are removed. ' : '') + 'Nothing on the server changes.'),
+          h('span', { style: 'display: inline-flex; gap: 8px' }, serverButton('sv-yes-' + s.id, 'Yes, forget', () => forgetServer(s), true),
+            serverButton('sv-keep-' + s.id, 'Cancel', () => { S.dropping = ''; focusAfterDraw('sv-drop-' + s.id); render(); }))] : [
+          serverButton('sv-test-' + s.id, r.busy ? 'Testing…' : 'Test', () => testSaved(s), false, r.busy),
+          serverButton('sv-change-' + s.id, 'Change', () => openServerForm(s, true)),
+          serverButton('sv-drop-' + s.id, 'Forget', () => { S.dropping = s.id; focusAfterDraw('sv-keep-' + s.id); render(); })]));
+  };
+  return serverWindow(false, 'Servers',
+    h('div', { style: 'display: flex; flex-direction: column' }, hubServers().map(row)),
+    h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+      h('button', { class: 'hv', type: 'button', id: 'sv-add', onclick: () => openServerForm(null, true), style: SV_BUTTON }, 'Connect a server'),
+      h('button', { class: 'hv', type: 'button', id: 'sv-close', onclick: closeConnect, style: SV_BUTTON }, 'Close')));
 }
 function viewConnect() {
   const sv = S.sv;
-  const field = (id, key, label, type, hint) => h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+  if (!sv.form) return viewServers();
+  // What was asked or said no longer holds once a field changes, and a yes
+  // to a fingerprint holds only for the computer it was given for.
+  const set = (key, v) => {
+    sv[key] = v;
+    if (key === 'host' || key === 'port') sv.accept = '';
+    if (sv.ask || sv.ok) { sv.ask = null; sv.ok = ''; render(); }
+  };
+  const field = (id, key, label, type, hint) => h('div', { style: 'display: flex; flex-direction: column; gap: 6px; min-width: 0' },
     h('label', { for: id, style: 'font-weight: 500' }, label),
-    h('input', { id, type, value: sv[key], placeholder: hint, autocomplete: 'off', spellcheck: 'false', oninput: (ev) => { sv[key] = ev.target.value; }, style: SET_FIELD + '; width: 100%' }));
-  const para = (...k) => h('p', { style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, k);
-  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: auto' },
-    h('form', { id: 'sv-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sv-title', onsubmit: (ev) => { ev.preventDefault(); connectServer(); }, style: 'width: 100%; max-width: 520px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
-      h('h2', { id: 'sv-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'Connect a server'),
-      para('Its factories show on this page beside your own, and you work with them from here.'),
-      field('sv-name', 'name', 'Name', 'text', 'Lab'),
-      field('sv-url', 'url', 'Address', 'text', 'http:/' + '/127.0.0.1:4700'),
-      para('Over SSH: start rig-roll on the server, then open a tunnel from this computer with ', h('code', { class: 'mono', style: 'display: inline-block; max-width: 100%; font-size: 12px' }, 'ssh -L 4700:127.0.0.1:4600 you@server'), ' and give the address above. A server with its own https address: give that one.'),
-      field('sv-key', 'key', 'Key', 'password', 'only if the server asks for one'),
-      para('The key stays on this computer, in rig-roll\'s home folder.'),
-      sv.error ? h('p', { id: 'sv-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #FCA5A5; overflow-wrap: anywhere' }, sv.error) : null,
-      h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
-        h('button', { class: 'hv', type: 'button', id: 'sv-cancel', onclick: closeConnect, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
-        h('button', { class: 'pri', type: 'submit', id: 'sv-go', disabled: sv.busy, style: 'height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, sv.busy ? 'Connecting…' : 'Connect'))));
+    h('input', { id, type, value: sv[key], placeholder: hint, autocomplete: 'off', spellcheck: 'false', oninput: (ev) => set(key, ev.target.value), style: SET_FIELD + '; width: 100%' }));
+  const pair = (a, b) => h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 14px' }, a, b);
+  const way = (id, via, label) => h('button', { type: 'button', id, class: sv.via === via ? 'pri' : 'hv', 'aria-pressed': String(sv.via === via), onclick: () => { set('via', via); render(); }, style: 'height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; border: 1px solid ' + (sv.via === via ? '#E6EBF4' : '#334056') + '; background: ' + (sv.via === via ? '#E6EBF4' : '#101622') + '; color: ' + (sv.via === via ? '#0B0F17' : '#C3CCDA') }, label);
+  const ssh = sv.via === 'ssh';
+  const type = sv.ask ? sv.ask.fingerprint.split(' ')[0].toLowerCase() : '';
+  return serverWindow(true, sv.id ? 'Change the server' : 'Connect a server',
+    sv.id ? null : svPara('Its factories show on this page beside your own, and you work with them from here.'),
+    field('sv-name', 'name', 'Name', 'text', 'Lab'),
+    sv.unavailable ? svWords('sv-unavailable', sv.unavailable, '#FCD34D')
+      : h('div', { role: 'group', 'aria-label': 'How to reach it', style: 'display: flex; gap: 6px; flex-wrap: wrap' }, way('sv-via-ssh', 'ssh', 'SSH'), way('sv-via-address', 'address', 'Address')),
+    ssh ? [
+      svPara('Start rig-roll on the server first, with ', svCode('rig-roll up'), '. This computer then opens the connection itself, every time it starts.'),
+      sv.hosts.length ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px; min-width: 0' },
+        h('label', { for: 'sv-pick', style: 'font-weight: 500' }, 'From your ssh config'),
+        h('select', { id: 'sv-pick', value: sv.hosts.includes(sv.host) ? sv.host : '', onchange: (ev) => { set('host', ev.target.value); render(); }, style: SET_FIELD + '; width: 100%' },
+          h('option', { value: '' }, 'Choose a host'), sv.hosts.map((x) => h('option', { value: x }, x)))) : null,
+      field('sv-host', 'host', 'Host', 'text', 'server.example.com'),
+      pair(field('sv-user', 'user', 'User', 'text', 'as your ssh says'), field('sv-port', 'port', 'SSH port', 'text', '22')),
+      pair(field('sv-keyfile', 'keyFile', 'Key file', 'text', '~/.ssh/id_ed25519'), field('sv-serverport', 'serverPort', 'rig-roll port on the server', 'text', '4600')),
+      svPara('Empty fields are taken from your ssh config. rig-roll keeps where the key file is, never the key or a passphrase.')]
+    : [
+      field('sv-url', 'url', 'Address', 'text', 'https:/' + '/rig.example.com'),
+      svPara('A server with its own https address: give that one.', sv.unavailable ? null : [' A tunnel you open yourself works too: ', svCode('ssh -L 4700:127.0.0.1:4600 you@server'), ' and then ', svCode('http:/' + '/127.0.0.1:4700'), '.'])],
+    field('sv-key', 'key', 'rig-roll key', 'password', sv.hasKey ? 'blank keeps the saved one' : 'only if the server asks for one'),
+    svPara('The key stays on this computer, in rig-roll\'s home folder.' + (sv.hasKey ? ' Give it again if the address changes.' : '')),
+    sv.ask ? h('div', { id: 'sv-ask', role: 'alert', style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(251,191,36,.45); background: rgba(251,191,36,.06)' },
+      svPara('This computer has not connected to ' + sv.host.trim() + ' before. The server\'s fingerprint is:'),
+      svCode(sv.ask.fingerprint),
+      svPara('To compare it, run on the server: ', svCode('ssh-keygen -lf /etc/ssh/ssh_host_' + type + '_key.pub')),
+      h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+        serverButton('sv-trust', 'Trust this server', () => { sv.accept = sv.ask.fingerprint; sendServer(sv.ask.save); }),
+        serverButton('sv-distrust', 'No', () => { sv.ask = null; focusAfterDraw('sv-host'); render(); }))) : null,
+    svWords('sv-ok', sv.ok, '#4ADE80', 'status'),
+    svWords('sv-error', sv.error, '#FCA5A5', 'alert'),
+    h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+      h('button', { class: 'hv', type: 'button', id: 'sv-cancel', onclick: leaveServerForm, style: SV_BUTTON }, 'Cancel'),
+      h('button', { class: 'hv', type: 'button', id: 'sv-test', disabled: !!sv.busy, onclick: () => sendServer(false), style: SV_BUTTON }, sv.busy === 'test' ? 'Testing…' : 'Test'),
+      h('button', { class: 'pri', type: 'submit', id: 'sv-go', disabled: !!sv.busy, style: 'height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' },
+        sv.id ? (sv.busy === 'save' ? 'Saving…' : 'Save') : (sv.busy === 'save' ? 'Connecting…' : 'Connect'))));
 }
 // A server's own 127.0.0.1 is not this computer's: its team's pages get no
 // link for such an address.
@@ -1696,7 +1844,7 @@ function viewHome() {
           money(homeSpend()) + ' today', planSign())))),
       appButton(),
       phoneButton(),
-      h('button', { class: 'hv', id: 'connect-server', onclick: openConnect, style: 'height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Connect a server'),
+      h('button', { class: 'hv', id: 'connect-server', onclick: openConnect, style: 'height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, hubServers().length ? 'Servers' : 'Connect a server'),
       h('button', { class: 'pri', onclick: () => openNewFactory(), style: 'display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' },
         icon(I.plus, 16, { sw: '2.4' }), 'New factory', h('span', { class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(11,15,23,.3)' }, 'N'))),
     h('div', { class: 'panes', style: 'display: flex; flex: 1; min-height: 0' },
@@ -1746,18 +1894,29 @@ function viewHome() {
                 h('div', { style: 'display: flex; flex-wrap: wrap; gap: 5px' }, t.roles.map((r, i) => { const l = look(r, '', i); return h('span', { class: 'mono', style: 'font-size: 11px; padding: 2px 7px; border-radius: 5px; color: ' + l.color + '; background: ' + l.tint }, r); }))),
               h('button', { class: 'hv', onclick: () => openNewFactory(t.id), 'aria-label': 'Use ' + t.name, style: 'flex: 0 0 auto; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-size: 13px; font-weight: 500' }, 'Use'))))))));
 }
-// Links whose two factories are both on the page.
+// Links whose factories are on the page, and links made here with a server's
+// team that is not listed now (its server is away, or the team is gone), so
+// that they can still be seen and removed.
 function liveLinks() {
   const ids = new Set(homeAll().map((f) => f.id));
-  return ((S.hub && S.hub.links) || []).filter((l) => ids.has(l.from) && ids.has(l.to));
+  return ((S.hub && S.hub.links) || []).filter((l) => {
+    const here = (id) => ids.has(id) || (!serverOf(l.id) && serverOf(id) !== '');
+    return here(l.from) && here(l.to) && (ids.has(l.from) || ids.has(l.to));
+  });
 }
-function factoryName(id) { const f = homeAll().find((x) => x.id === id); return f ? f.name : id; }
+function factoryName(id) {
+  const f = homeAll().find((x) => x.id === id);
+  if (f) return f.name + (f.server ? ' on ' + f.server.name : '');
+  const on = serverOf(id), s = on && ((S.hub && S.hub.servers) || []).find((x) => x.id === on);
+  return s ? id.slice(on.length + 1) + ' on ' + s.name : id;
+}
 function linkMarks(f) {
   const ls = liveLinks();
-  const marks = ls.filter((l) => l.from === f.id).map((l) => ({ text: factoryName(l.to), title: 'Sends work to ' + factoryName(l.to), path: 'M4 12h15M13 6l6 6-6 6' }))
-    .concat(ls.filter((l) => l.to === f.id).map((l) => ({ text: factoryName(l.from), title: 'Receives work from ' + factoryName(l.from), path: 'M20 12H5M11 6l-6 6 6 6' })));
+  const mark = (l, other, words, path) => ({ text: factoryName(other), title: words + factoryName(other) + (l.trouble ? '. ' + l.trouble : ''), path, colour: l.trouble ? '#FCD34D' : '#7DB7FF' });
+  const marks = ls.filter((l) => l.from === f.id).map((l) => mark(l, l.to, 'Sends work to ', 'M4 12h15M13 6l6 6-6 6'))
+    .concat(ls.filter((l) => l.to === f.id).map((l) => mark(l, l.from, 'Receives work from ', 'M20 12H5M11 6l-6 6 6 6')));
   if (!marks.length) return [h('span', null, 'Works on its own')];
-  return marks.map((m) => h('span', { title: m.title, style: 'display: inline-flex; align-items: center; gap: 5px; color: #7DB7FF' }, icon(m.path, 13, { sw: '2.2' }), m.text));
+  return marks.map((m) => h('span', { title: m.title, style: 'display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; color: ' + m.colour }, icon(m.path, 13, { sw: '2.2' }), m.text));
 }
 async function changeLink(method, path, body) {
   try { await api(method, path, body); await loadHub(); } catch (e) { toast(e.message); }
@@ -1914,6 +2073,7 @@ addEventListener('pointermove', (ev) => {
 });
 // The tag after the drop: one question, one box, Link and Cancel.
 function openTag(from, to) {
+  if (serverOf(from) && serverOf(to)) { dropWire(); toast('A link needs one team on this computer: two teams on servers cannot be linked here.'); return; }
   S.linkPop = null;
   S.wire = Object.assign(S.wire || { how: 'click' }, { from, over: to });
   S.tag = { from, to, text: '', into: '', error: '', busy: false };
@@ -1948,7 +2108,7 @@ const popArea = 'width: 100%; box-sizing: border-box; min-height: 72px; resize: 
 function viewTag() {
   const tg = S.tag, end = connMid(tg.to);
   if (!end) return null;
-  const at = popAt(end.x, end.y, 340, 270, innerWidth, innerHeight);
+  const at = popAt(end.x, end.y, 340, 300, innerWidth, innerHeight);
   return h('div', { id: 'link-tag', role: 'dialog', 'aria-labelledby': 'lk-q', style: popBox + '; width: 340px; left: ' + at.left + 'px; top: ' + at.top + 'px' },
     h('label', { id: 'lk-q', for: 'lk-prompt', style: 'font-size: 14px; font-weight: 600' }, 'What should happen between these two?'),
     h('span', { style: 'display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #9AA6BA' },
@@ -1981,7 +2141,7 @@ function viewLinkPop() {
   if (!mid || !ls.length) return null;
   const at = popAt(mid.x, mid.y, 360, 120 + ls.length * 226, innerWidth, innerHeight);
   const seg = (on) => 'height: 28px; padding: 0 10px; border: none; font-size: 12px; background: ' + (on ? '#E6EBF4' : '#161D2B') + '; color: ' + (on ? '#0B0F17' : '#C3CCDA');
-  return h('div', { id: 'link-pop', role: 'dialog', 'aria-labelledby': 'lp-title', style: popBox + '; width: 360px; max-height: calc(100vh - 16px); overflow: auto; left: ' + at.left + 'px; top: ' + at.top + 'px' },
+  return h('div', { id: 'link-pop', role: 'dialog', 'aria-labelledby': 'lp-title', style: popBox + '; width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; left: ' + at.left + 'px; top: ' + at.top + 'px' },
     h('div', { style: 'display: flex; align-items: center; gap: 8px' },
       h('h2', { id: 'lp-title', style: 'margin: 0; flex: 1; font-size: 14px; font-weight: 600' }, 'Links of ' + factoryName(lp.fid)),
       h('button', { class: 'hv', onclick: () => { S.linkPop = null; render(); }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 14, { sw: '2.2' }))),
@@ -1991,6 +2151,10 @@ function viewLinkPop() {
       return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #232C3D; border-radius: 10px; background: #101622' },
         h('div', { style: 'display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-weight: 600; font-size: 13px' },
           h('span', null, factoryName(l.from)), icon('M4 12h15M13 6l6 6-6 6', 14, { stroke: CONN_ON, sw: '2.2' }), h('span', null, factoryName(l.to))),
+        l.trouble ? h('p', { class: 'link-trouble', style: 'margin: 0; font-size: 12px; color: #FCD34D; overflow-wrap: anywhere' }, l.trouble) : null,
+        // A server's own link is changed on the server's page, not here.
+        serverOf(l.id) ? [h('p', { style: 'margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere' }, l.prompt || ''),
+          h('span', { style: 'font-size: 12px; color: #9AA6BA' }, (l.ask ? 'Asks first' : 'Automatic') + (l.into === 'backlog' ? ', into the Backlog' : '') + '. The server\'s own link: change it there.')] : [
         h('label', { class: 'sr', for: 'lp-' + l.id }, 'What should happen between ' + factoryName(l.from) + ' and ' + factoryName(l.to)),
         h('textarea', { id: 'lp-' + l.id, value: text, maxlength: '1000', rows: '3', oninput: (ev) => { lp.drafts[l.id] = ev.target.value; render(); }, style: popArea }),
         intoGroup(factoryName(l.to), l.into, (v) => changeLink('PATCH', url, { into: v })),
@@ -2000,10 +2164,10 @@ function viewLinkPop() {
             h('button', { onclick: () => changeLink('PATCH', url, { ask: false }), 'aria-pressed': String(!l.ask), style: seg(!l.ask) }, 'Automatic')),
           h('span', { style: 'flex: 1' }),
           changed ? h('button', { class: 'pri', onclick: () => saveLinkPrompt(l), style: 'height: 28px; padding: 0 12px; border-radius: 7px; border: none; background: #E6EBF4; color: #0B0F17; font-size: 12px; font-weight: 600' }, 'Save') : null,
-          h('button', { class: 'hv', onclick: () => removeLink(l), style: 'display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #232C3D; background: #101622; color: #C3CCDA; font-size: 12px' }, icon(I.trash, 13), 'Remove')));
+          h('button', { class: 'hv', onclick: () => removeLink(l), style: 'display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #232C3D; background: #101622; color: #C3CCDA; font-size: 12px' }, icon(I.trash, 13), 'Remove'))]);
     }),
     lp.error ? h('p', { role: 'alert', style: 'margin: 0; font-size: 13px; color: #FCA5A5' }, lp.error) : null,
-    homeAll().filter((f) => !f.server).length > 1 ? h('button', { class: 'hv', onclick: () => { const c = connEl(lp.fid); armWire(lp.fid, 'click'); if (c) c.focus(); }, style: 'display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #334056; background: #161D2B; font-size: 13px' },
+    homeAll().some((f) => f.id !== lp.fid && !(serverOf(f.id) && serverOf(lp.fid))) ? h('button', { class: 'hv', onclick: () => { const c = connEl(lp.fid); armWire(lp.fid, 'click'); if (c) c.focus(); }, style: 'display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #334056; background: #161D2B; font-size: 13px' },
       icon(I.plus, 13, { sw: '2.4' }), 'Link to another factory') : null);
 }
 // viewWireHint says what to do while a line waits for its other end.
@@ -2047,7 +2211,7 @@ function factoryCard(f, i, groups) {
   return h('div', { class: 'hv card', role: 'button', tabindex: '0', 'data-card': f.id, 'aria-label': f.name, onclick: open,
     onkeydown: (ev) => { if (ev.target.getAttribute('data-card') === f.id && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); open(); } },
     style: 'position: relative; cursor: pointer; display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 16px; min-width: 0; border-radius: 12px; border: 1px solid ' + (f.status === 'waiting' ? 'rgba(251,191,36,.35)' : f.error ? 'rgba(248,113,113,.45)' : '#232C3D') + '; background: #101622; min-height: 172px' + (colour ? '; box-shadow: 0 0 0 2px ' + colour : '') },
-    f.server ? null : connector(f, colour), // no link from a team there to one here
+    connector(f, colour),
     h('div', { style: 'display: flex; align-items: flex-start; gap: 10px; width: 100%' },
       h('div', { style: 'display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0' },
         h('span', { class: 'ellip', style: 'font-size: 16px; font-weight: 600' }, f.name),
@@ -2869,7 +3033,9 @@ function centrePane(mem, lk) {
             (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
             it.kept && it.lane === 'backlog' && !editing ? h('p', { id: 'kept-why', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, 'Kept in the Backlog: ' + it.kept.why) : null,
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, (it.ended === 'merged' ? 'Merged from ' : 'Branch ') + it.branch) : null,
-            it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null,
+            // A team of another computer's hub, seen from there: it cannot be opened.
+            it.origin && it.origin.factory.indexOf(':') >= 0 ? h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, originText(it.origin))
+              : it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null,
             it.schedule ? h('button', { class: 'hv', title: 'Open the schedules', onclick: () => openSettings('schedules'), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, 'From schedule ' + it.schedule) : null),
           (it.blocks || []).map((b, i) => {
             const crit = i === 0 && r.criteria ? criteriaBox(it.id, r.criteria, judged) : null; // under the request
