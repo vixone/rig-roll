@@ -12,7 +12,7 @@ import (
 func sideJS(t *testing.T, src string) string {
 	t.Helper()
 	js := wrapJS + strings.Join(regexp.MustCompile(`(?m)^const (DONE_SHOWN|VIEWS|ENDED|SL) = .*$`).FindAllString(src, -1), "\n") + "\n"
-	for _, name := range []string{"taskGroups", "groupRows", "foundItems", "sideRows", "firstShown", "openHolds", "waitsOnYou", "lineOrder", "lineTag",
+	for _, name := range []string{"taskGroups", "groupRows", "jumpHit", "jumpWhole", "foundGroups", "foundItems", "jumpClear", "sideRows", "firstShown", "openHolds", "waitsOnYou", "lineOrder", "lineTag",
 		"taskRow", "rowEnd", "cardWord", "workTag", "checkMin", "seatOf", "doneToday", "sideTasks", "viewButton", "setMode"} {
 		js += fn(t, src, name)
 	}
@@ -171,15 +171,26 @@ press('done'); press('done'); console.log(n());
 	}
 }
 
-// Jump to a task finds by id or by words in any order, in every state and
-// for every member; the id itself comes first, then the owner's tasks.
+// Jump to a task finds by id or by words in any order. What it finds stands
+// in the groups of the list, none folded, so the state shows; the whole id
+// comes first. A piece of a task's work is no task: only its id finds it.
 func TestJumpFindsAnyTask(t *testing.T) {
 	js := openListJS(t) + `
 S.fac.items = [task('S-14', 'builder', 'done', 'done'), task('T-14', 'lead', 'done', 'done'), task('T-1', 'lead', 'open', 'backlog')];
 S.fac.items[0].title = 'Build for the red login page'; S.fac.items[1].title = 'Login page: a red button'; S.fac.items[2].title = 'Other';
-for (const q of ['t-1', 'red page', 'LOGIN', 'plum']) { S.jump = q; console.log(q + ': ' + rowsOf(draw()) + notes()); }
+S.fac.items.push(task('T-15', 'lead', 'open', 'running')); S.fac.items[3].title = 'Login page: a blue button';
+for (const q of ['t-1', 't-14', 'page login', 'LOGIN red', 's-14', 'plum']) { S.jump = q; console.log(q + ' = ' + shows(draw()) + notes()); }
+S.jump = 'login'; console.log(sideRows().map((x) => x.id).join(' '), !!by(draw(), 'jump-older'));
+jumpClear(); console.log('[' + S.jump + '] ' + shows(draw()));
 `
-	want := "t-1: T-1 T-14\nred page: T-14 S-14\nLOGIN: T-14 S-14\nplum: No task holds “plum”."
+	want := "t-1 = Backlog1: T-1 | In progress1: T-15 | Done1: T-14\n" +
+		"t-14 = Done1: T-14\n" +
+		"page login = In progress1: T-15 | Done1: T-14\n" +
+		"LOGIN red = Done1: T-14\n" +
+		"s-14 = Part of a task1: S-14\n" +
+		"plum = No task holds “plum”.\n" +
+		"T-15 T-14 false\n" +
+		"[] In progress1: T-15 | +Backlog1:  | +Done1:"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}

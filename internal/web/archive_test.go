@@ -100,6 +100,7 @@ func olderJS(t *testing.T, steps string) string {
 	return node(t, sideJS(t, src)+fn(t, src, "loadOlder")+fn(t, src, "openOlder")+fn(t, src, "showOlder")+fn(t, src, "olderPart")+fn(t, src, "doneForGood")+fn(t, src, "stateButton")+`
 const lists = { lead: [{ id: 'T-3', member: 'lead', state: 'waiting' }, { id: 'T-4', member: 'lead', state: 'done', phase: 'done' }] };
 const S = { fid: 'f', m: 'lead', mode: 'tasks', unfold: {}, jump: '', hub: null };
+const document = { getElementById: () => null };
 Object.defineProperty(S, 'fac', { value: { older: 2, get items() { return lists.lead; } } });
 const itemsOf = (m) => lists[m] || [], members = () => [], lead = () => 'lead', curOpenId = () => '', render = () => {}, promptKeep = () => false, openItem = () => {}, newConversation = () => {};
 const calls = [], focused = [], toast = (m) => calls.push('toast ' + m), focusAfterDraw = (id) => focused.push(id), soon = (k, f) => f();
