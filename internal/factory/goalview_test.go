@@ -25,7 +25,7 @@ func (r *goalRig) waitStates(want string) *GoalView {
 func states(v *GoalView) string {
 	var s []string
 	for _, p := range v.Pieces {
-		s = append(s, p.State)
+		s = append(s, p.Stands)
 	}
 	return strings.Join(s, " ")
 }
@@ -235,4 +235,24 @@ func TestTheGoalViewSaysWhyItIsPausedForTrouble(t *testing.T) {
 	if v := r.view(); !v.Ask || v.Why != d.Question || !strings.Contains(v.Why, "is paused") {
 		t.Fatalf("paused: %q", v.Why)
 	}
+}
+
+// A piece's task has a clipped title; the view shows the piece's whole one,
+// until the task is renamed.
+func TestTheGoalViewShowsAPiecesWholeTitle(t *testing.T) {
+	g := pitest.NewGate(t)
+	long := pc(1)
+	long.Title = "Add p1 part: translate the error messages so that a person can read them"
+	r := startGoal(t, goalsBlueprint, "", parts(2, g.File), long, pc(2))
+	v := r.waitStates("working working")
+	if v.Pieces[0].Title != long.Title {
+		t.Fatalf("the title is %q", v.Pieces[0].Title)
+	}
+	if _, err := r.f.EditTaskByOwner(v.Pieces[0].ID, "Translate the errors", ""); err != nil {
+		t.Fatal(err)
+	}
+	if v = r.view(); v.Pieces[0].Title != "Translate the errors" {
+		t.Fatalf("renamed: %q", v.Pieces[0].Title)
+	}
+	g.Open()
 }

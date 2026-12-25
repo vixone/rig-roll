@@ -21,9 +21,9 @@ type GoalView struct {
 	// Ask: a card of the goal or of a piece waits on the owner.
 	Ask     bool `json:"ask,omitempty"`
 	Stopped bool `json:"stopped,omitempty"`
-	// Lane is the goal's, for a piece's way to its card.
-	Lane   string      `json:"lane"`
-	Pieces []PieceView `json:"pieces"`
+	// GoalLane is the goal's, for a piece's way to its card.
+	GoalLane string      `json:"lane"`
+	Pieces   []PieceView `json:"pieces"`
 }
 
 // The states of a piece in the goal view.
@@ -41,7 +41,7 @@ type PieceView struct {
 	Key    string   `json:"key"`
 	ID     string   `json:"id,omitempty"`
 	Title  string   `json:"title"`
-	State  string   `json:"state"`
+	Stands string   `json:"state"`
 	Worker string   `json:"worker,omitempty"`
 	Needs  []string `json:"needs,omitempty"`
 	Cost   float64  `json:"cost,omitempty"` // over every try
@@ -54,7 +54,7 @@ func (f *Factory) goalView(it *Item) *GoalView {
 	if g == nil || len(g.Pieces) == 0 {
 		return nil
 	}
-	v := &GoalView{Spent: cents(it.GoalSpent), Cap: g.Cap, Lane: it.Lane, Stopped: it.Lane == LaneStopped, Pieces: []PieceView{}}
+	v := &GoalView{Spent: cents(it.GoalSpent), Cap: g.Cap, GoalLane: it.Lane, Stopped: it.Lane == LaneStopped, Pieces: []PieceView{}}
 	ids := map[string]string{}
 	for _, p := range g.Pieces {
 		ids[p.Key] = cmp.Or(p.Task, p.Key)
@@ -70,16 +70,21 @@ func (f *Factory) goalView(it *Item) *GoalView {
 			x = f.find(p.Task)
 		}
 		if x != nil {
-			pv.Title, pv.Cost, pv.Worker = x.Title, cents(x.PieceSpent), f.pieceWorker(x)
+			pv.Cost, pv.Worker = cents(x.PieceSpent), f.pieceWorker(x)
+			// A task's title is clipped: the piece's own is whole, unless it
+			// was renamed.
+			if x.Title != titleOf(p.Title) {
+				pv.Title = x.Title
+			}
 			if d := x.ownerPending(); d != nil && asked == "" && x.Lane != LaneDone && x.Lane != LaneStopped {
 				asked = fmt.Sprintf("%s waits on you: %s", x.ID, clip(firstLine(d.Question), 300))
 			}
 		}
-		pv.State = f.pieceState(it, p, x)
-		if pv.State != pieceDropped {
+		pv.Stands = f.pieceState(it, p, x)
+		if pv.Stands != pieceDropped {
 			v.Total++
 		}
-		if pv.State == pieceDone {
+		if pv.Stands == pieceDone {
 			v.Done++
 		}
 		v.Pieces = append(v.Pieces, pv)

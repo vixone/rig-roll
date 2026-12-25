@@ -32,12 +32,13 @@ function lead() { return 'lead'; } function itemsOf(m) { return S.fac.items.filt
 function members() { return []; } function curOpenId() { return ''; } function newConversation() {}
 console.log(shows(draw()));
 console.log(by(draw(), 'task-list') && all(draw(), (n) => n.attrs['data-item'] === 'T-1').map(words).join());
-console.log(Object.entries(lineMoves(S.fac.items, 'T-8')).join(';'));
+// Queue numbers count pieces, so a task behind only pieces can still go first.
+console.log([lineMoves(S.fac.items, 'T-7'), lineMoves(S.fac.items, 'T-8')].map((m) => Object.entries(m).join(';')).join(' '));
 S.jump = 't-3'; console.log(shows(draw()));
 `
 	want := "In progress1: T-1 | Up next2: T-7 T-8\n" +
 		"T-1All of it1 of 4 done · $4.10 of $20\n" +
-		"first,true\n" +
+		"first,true;down,T-8 first,true;up,T-7\n" +
 		"Part of a task1: T-3"
 	if got := node(t, side); got != want {
 		t.Errorf("the list:\n%s\nwant\n%s", got, want)
@@ -166,5 +167,29 @@ console.log(opensAtTop('T-1'));
 `
 	if got, want := node(t, js), "true,false,true\nfalse"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+// Through openItem and draw: a goal opens at its top, also from its own page's
+// "Part of"; a task and a goal with a card open at their latest point.
+func TestOpeningAGoalScrollsToItsTop(t *testing.T) {
+	src := pageScript(t)
+	js := fn(t, src, "opensAtTop") + fn(t, src, "openItem") + fn(t, src, "draw") + `
+const ce = { scrollTop: 0, scrollHeight: 2000, clientHeight: 500 }, app = { firstChild: {} };
+const document = { getElementById: (id) => id === 'centre-scroll' ? ce : id === 'app' ? app : null, querySelector: () => null, documentElement: { style: {} } };
+const CSS = { escape: (x) => x };
+const S = { view: 'factory', m: 'lead', open: {}, centreShown: '', fac: { items: [{ id: 'T-1', goal: {} }, { id: 'T-2' }, { id: 'T-3', goal: {} }] },
+  items: { 'T-1': {}, 'T-2': {}, 'T-3': { decisions: [{}] } } };
+function h() { return {}; } function behind() {} function viewFactory() {} function viewHome() {} function viewLinking() {}
+function keepChosen(f) { f(); } function keepFocus(f) { f(); } function morph() {} function fitBoxes() {} function planPlace() {} function anAfter() {}
+function promptKeep() { return false; } function showColumns() {} function loadItem() {} function syncAddress() {} function pref() {}
+function curOpenId() { return S.open[S.m]; } function render() { draw(); }
+let queued;
+for (const id of ['T-1', 'T-2', 'T-1', 'T-3']) { openItem('lead', id); console.log(id + ' ' + ce.scrollTop); ce.scrollTop = 700; }
+// Scrolled up, a redraw leaves it there.
+draw(); console.log(ce.scrollTop);
+`
+	if got, want := node(t, js), "T-1 0\nT-2 2000\nT-1 0\nT-3 2000\n700"; got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }
