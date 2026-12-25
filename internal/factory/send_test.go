@@ -521,6 +521,9 @@ func TestEachAnswerToARefusedPush(t *testing.T) {
 		s, _, head, id := refused(t)
 		answer(t, s, id, "other", "team")
 		s.has(t, "team", head)
+		if v := s.f.SendTo(); len(v.Waiting) != 0 {
+			t.Errorf("still waiting: %v", v.Waiting)
+		}
 		if d, _ := s.card(); d != nil || s.at(t, "work") != "" {
 			t.Errorf("card %v, work %q", d, s.at(t, "work"))
 		}
@@ -572,4 +575,26 @@ func TestASendingCardOnThePhone(t *testing.T) {
 		return
 	}
 	t.Error("the card does not go to the phone")
+}
+
+// The owner names another branch while a push runs: the tasks still wait for
+// that one.
+func TestABranchChangedDuringAPushStillGetsTheWork(t *testing.T) {
+	s := sending(t, false, live)
+	at := t.TempDir()
+	pushing, release := filepath.Join(at, "pushing"), filepath.Join(at, "release")
+	hook := filepath.Join(s.bare, "hooks", "pre-receive")
+	os.MkdirAll(filepath.Dir(hook), 0o755)
+	os.WriteFile(hook, []byte("#!/bin/sh\ntouch '"+pushing+"'\nwhile [ ! -f '"+release+"' ]; do sleep 0.1; done\n"), 0o755)
+	t.Cleanup(func() { os.WriteFile(release, nil, 0o600) })
+	s.on(t, "work")
+	head := s.merge(t)
+	waitFor(t, "the push", func() bool { _, err := os.Stat(pushing); return err == nil })
+	s.on(t, "team")
+	os.WriteFile(release, nil, 0o600)
+	waitFor(t, "the send to the new branch", func() bool { return s.at(t, "team") == head })
+	waitFor(t, "both notes", func() bool {
+		got := blocks(t, s.f, "T-1")
+		return strings.Contains(got, "Sent to work at") && strings.Contains(got, "Sent to team at")
+	})
 }

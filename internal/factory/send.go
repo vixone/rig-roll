@@ -212,8 +212,10 @@ func (f *Factory) push(ctx context.Context, s Send) error {
 	f.send.gitMu.Lock()
 	head, err := worktree.Head(f.Project, s.Local)
 	var merged []SendTask
+	var was *Send // the setting this push is for
 	if err == nil {
 		f.mu.Lock()
+		was = f.st.Send
 		if f.st.Send != nil && f.st.Send.Local == s.Local {
 			f.st.Send.Tasks = slices.DeleteFunc(f.st.Send.Tasks, func(t SendTask) bool { return !worktree.Contains(f.Project, head, t.Tip) })
 			merged = slices.Clone(f.st.Send.Tasks)
@@ -245,8 +247,11 @@ func (f *Factory) push(ctx context.Context, s Send) error {
 	if f.st.Send == nil {
 		return nil
 	}
-	f.st.Send.Why = ""
-	f.st.Send.Tasks = slices.DeleteFunc(f.st.Send.Tasks, func(t SendTask) bool { return slices.Contains(merged, t) })
+	// Set to another branch meanwhile: these still wait for that one.
+	if f.st.Send == was {
+		f.st.Send.Why = ""
+		f.st.Send.Tasks = slices.DeleteFunc(f.st.Send.Tasks, func(t SendTask) bool { return slices.Contains(merged, t) })
+	}
 	for _, t := range merged {
 		if it := f.sendNote(t.Task, fmt.Sprintf("Sent to %s at %s.", s.Branch, s.URL)); it != nil && strings.HasPrefix(it.Summary, "Merged into ") {
 			it.Summary = fmt.Sprintf("Merged into %s and sent to %s at the git address.", s.Local, s.Branch)

@@ -21,7 +21,7 @@ Success is a team that works unattended while the user only answers cards.
 ## Positioning
 
 - Its page is served on 127.0.0.1, a rig-roll on a server answers only with its key, and it loads nothing from another host.
-- Nothing reaches the user's checkout without their Yes on the merge card. Nothing is pushed.
+- No work of the team reaches the user's checkout without their Yes on the merge card. Nothing is pushed unless they turn "Send merged work to" on; then new commits on that branch also come into the checkout before a task starts.
 - A team is an Open Factory Spec folder, so it can be exported and imported.
 
 ## Operating Context
