@@ -67,13 +67,13 @@ func (s *Server) builderConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Name, Folder string
+		Name, Folder, Provider string
 		hub.GitSource
 	}
 	if !read(w, r, &in) {
 		return
 	}
-	out, err := s.Builder.ConfirmFrom(r.PathValue("chat"), in.Name, in.Folder, in.GitSource)
+	out, err := s.Builder.ConfirmFrom(r.PathValue("chat"), in.Name, in.Folder, in.GitSource, in.Provider)
 	if err != nil {
 		fail(w, http.StatusConflict, err)
 		return

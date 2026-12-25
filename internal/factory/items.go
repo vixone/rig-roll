@@ -1326,7 +1326,11 @@ type MemberInfo struct {
 	Status      string `json:"status"`
 	StatusText  string `json:"statusText"`
 	Model       string `json:"model"`
-	Thinking    string `json:"thinking"`
+	// Line is the line of models the seat follows, and Latest that choice
+	// in words (latest.go).
+	Line     string `json:"line,omitempty"`
+	Latest   string `json:"latest,omitempty"`
+	Thinking string `json:"thinking"`
 	// ThinkingLevels are the levels the member's model offers, as its Pi
 	// reported them; empty until the Pi has started.
 	ThinkingLevels []string     `json:"thinkingLevels"`
@@ -1475,6 +1479,7 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 	}
 	if ms.Model != nil {
 		info.Model = ms.Model.String()
+		info.Line, info.Latest = ms.Line, latestLabel(ms.Line, *ms.Model)
 	}
 	for _, s := range f.skillsOf(r.Name, f.work) {
 		if s.added == nil {

@@ -152,7 +152,7 @@ its first card with an **Ignored** row, only when there is something to list:
   skills, routers, MCP servers, secrets, the network policy, cloud providers,
   integrations, required repositories, code forges, repositories, scorer
   defaults, and a `model`, `harness` or `runner` on the worker defaults or a
-  worker. They are read from the folder each time it is loaded;
+  worker (a `model` Pi offers counts once, when the team is made: Model mix). They are read from the folder each time it is loaded;
 - what the last import left out, from `.rig-roll/factory-import.json`. A
   folder that was converted has lost those parts, so only this file names
   them. A definition update leaves it as it is, and a team made before T-148
@@ -1374,7 +1374,8 @@ under an open task.
 | `PUT /api/chat/token`, `DELETE /api/chat/token` | `{token}`: check it with the service and keep it (it unpairs); or forget the bot |
 | `POST /api/chat/code`, `DELETE /api/chat/pair` | A new one-time code; unpair the phone |
 | `PUT /api/chat/cards` | `{on}`: whether cards that wait on the owner are sent to the phone |
-| `GET /api/models` | From `get_available_models`, cached for the life of the server; refreshed on request |
+| `GET /api/models` | From `get_available_models`, cached until the daily fetch of Pi's list; refreshed on request. Also the lines to follow (`latest/opus`) |
+| `POST /api/factories/preview` | The body of a new factory, or a builder chat: the makers to choose from and each member's model. Writes nothing |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
 | `POST /api/f/{id}/skills/preview` | `{from, member, path, commit, hash}`: read a skill from an address or from the text of a SKILL.md (`from`). Answers `{skill, source}` with every file's text, or `{repo, choices}` when the repository has several; keeps nothing |
 | `POST /api/f/{id}/skills` | `{from, path, commit, hash, members}`: add the skill that was shown |
@@ -2064,7 +2065,7 @@ decision.
      build (a conditional edge; the five-visit limit still holds) or lets it
      end.
    - The Team models page warns when the reviewer is on the same provider
-     as the member who builds.
+     as the member who builds, unless both follow the default line (T-231).
 2. *Routing by size.*
    - The small route is on unless `x-rig-roll.smallRoute` in the team's
      `factory.yaml` is false (the Small route switch in Factory config). After
@@ -2108,8 +2109,30 @@ decision.
    - Template workers carry `x-rig-roll: {tier: strong | review}`.
      `rig-roll up` takes `--strong-model` and `--review-model`, kept in
      `~/.rig-roll/settings.json`.
-   - A new member gets its tier's model when one is set, and otherwise the
-     default `--model`.
+   - A new team (T-231, `latest.go`) runs on one maker the owner is signed in
+     to: the Lead on its strong line, every other member on its worker line.
+     Anthropic: Opus, Sonnet; ChatGPT (`openai-codex`, then `openai`): Astra,
+     Sol; Gemini (`google-ai-ultra`, then `google`): Carbon, Neon; Grok
+     (`xai`): Grok for both. The newest is read from Pi's list by version
+     number; dated copies, special editions and names without a version do
+     not count. The Reviewer is a worker, so it shares the Builder's provider
+     by default.
+   - In order: the flags of this start (`--strong-model`, `--review-model`,
+     `--model`), the folder's own `model` when Pi offers it, the maker's line,
+     then what counted before. With none of the four makers it goes as
+     before. The maker is the one chosen in the New factory window, else that
+     of the newest team's Lead, else the first of the four.
+   - A seat keeps the line, not the version ("Latest Opus (now 5.6)"). A
+     session keeps the version it took; a fresh session of a role's chat, or
+     a new task's session, takes the newest, and the activity names both. A
+     version the provider refuses (not a spent limit, an overload or a lost
+     sign-in) is left for a day and the seat goes back to the one before. When
+     that moves it from one sign-in or key to another, the activity names
+     both, since a key costs extra. A model picked by hand ends the line. The server has Pi fetch its list
+     once a day (`pi update --models`).
+   - A member of a team made before this gets its tier's model when one is
+     set, and otherwise the default `--model`. Its seats can take a line on
+     the Team models page.
    - Results shows the model of each stage, so the mix can be judged.
 5. *Each criterion judged (T-141).*
    - The Reviewer ends its hand-over with one line per criterion of the

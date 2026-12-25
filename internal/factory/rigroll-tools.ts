@@ -371,11 +371,11 @@ export default function (pi: any) {
 	group(
 		"team_seat",
 		"Change a seat",
-		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: model (provider/id), thinking, displayName, toolsOff, sections (prompt section → text). order: the tabs' order. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context (instructions). scale: fix its copies at count, or count \"auto\"; anyway true goes past its lowest and highest or over the owner's fixed number. bounds: lowest and highest. send_now: give waiting message wait to copy now. add_stage: a new stage (stage, after, worker, prompt). put_back: bring a removed seat back as it was, only when the owner asks (member is its folder, as team_read lists it under removed); it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0.",
+		"Lead only. Do to a seat (a member such as builder, or one copy such as builder-2) what the owner can on its tab and in Settings, Members. set: model (provider/id, or latest/opus, sonnet, astra, sol, carbon, neon or grok to stay on the newest), thinking, displayName, toolsOff, sections (prompt section → text). order: the tabs' order. stop: end its turn (a working copy needs anyway true). fresh: a fresh session with a handover note. compact: compact its context (instructions). scale: fix its copies at count, or count \"auto\"; anyway true goes past its lowest and highest or over the owner's fixed number. bounds: lowest and highest. send_now: give waiting message wait to copy now. add_stage: a new stage (stage, after, worker, prompt). put_back: bring a removed seat back as it was, only when the owner asks (member is its folder, as team_read lists it under removed); it gets no stage. You cannot stop, fresh-start, compact or scale yourself, nor fix a seat a stage needs at 0.",
 		["set", "order", "stop", "fresh", "compact", "scale", "bounds", "send_now", "add_stage", "put_back"],
 		{
 			member: opt("The seat, e.g. builder, or a copy, e.g. builder-2; put_back: the removed seat's folder"),
-			model: opt("set: provider/id"),
+			model: opt("set: provider/id, or latest/<line> such as latest/opus"),
 			thinking: opt("set: off, minimal, low, medium, high, xhigh or max"),
 			displayName: opt("set: the name shown"),
 			toolsOff: { type: "array", items: { type: "string" }, description: "set: everything to switch off, the whole list: tool names, skill:<name>, and extra:web or extra:design for a whole package (web search, or mock pages with impeccable)" },
