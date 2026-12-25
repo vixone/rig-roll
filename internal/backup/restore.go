@@ -285,6 +285,13 @@ func (s *Saved) Restore(project, home string, held bool) (_ *Restored, err error
 	if err := factory.Restored(project, from, held); err != nil {
 		return nil, err
 	}
+	off, err := factory.SwitchOffSchedules(project)
+	if err != nil {
+		return nil, err
+	}
+	if len(off) > 0 {
+		res.Notes = append(res.Notes, fmt.Sprintf("The team's schedules that were on (%s) are now switched off, so that two copies of the team do not both run them. Switch them on in Settings, Schedules.", strings.Join(off, ", ")))
+	}
 	return res, nil
 }
 

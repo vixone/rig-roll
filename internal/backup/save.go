@@ -89,8 +89,8 @@ func out(rel string, dir bool) bool {
 }
 
 // frozen are read while the team changes nothing: its state, tasks,
-// messages, notes, definition and decisions.
-var frozen = []string{"state.json", "items", "lead-mail", "notes", "factory", "decisions.jsonl"}
+// messages, notes, definition, decisions and schedules.
+var frozen = []string{"state.json", "items", "lead-mail", "notes", "factory", "decisions.jsonl", "schedules.json"}
 
 type file struct {
 	b    []byte

@@ -1314,6 +1314,7 @@ out.push('new box: ' + /placeholder="Say what you want done."/.test(r) + ' ' + r
 const posts = [];
 function cur() { return lead; } function syncBox() {} function render() {} function toast() {} function loadFactory() {} function loadItem() {} function syncAddress() {}
 const document = { getElementById: () => null };
+const Intl = { DateTimeFormat: () => ({ resolvedOptions: () => ({ timeZone: 'Europe/Berlin' }) }) };
 async function api(m, p, b) { posts.push(JSON.stringify(b)); return { item: 'T-63' }; }
 S.fid = 'f'; S.open = {}; S.drafts['c:lead'] = 'Build the printer';
 send('reply').then(() => { out.push('posted: ' + posts.join(',')); console.log(out.join('\n')); });
@@ -1323,7 +1324,7 @@ send('reply').then(() => { out.push('posted: ' + posts.join(',')); console.log(o
 		"lead open: false other=true yes=true",
 		"builder open: false other=true yes=true",
 		"new box: true true true true false",
-		`posted: {"member":"lead","text":"Build the printer","about":"","new":true,"files":[],"marks":[]}`,
+		`posted: {"member":"lead","text":"Build the printer","about":"","new":true,"zone":"Europe/Berlin","files":[],"marks":[]}`,
 	}, "\n")
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)

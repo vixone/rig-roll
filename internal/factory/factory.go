@@ -120,6 +120,9 @@ type State struct {
 	Config   Config             `json:"config"`
 	Counters map[string]int     `json:"counters"`
 	Spend    map[string]float64 `json:"spend"`
+	// OwnerZone is the time zone of the owner's browser, last seen
+	// (schedules.go).
+	OwnerZone string `json:"ownerZone,omitempty"`
 	// Order is the owner's own order of the members, set by drag and drop.
 	Order []string `json:"order,omitempty"`
 	// LeadQueue is the Lead's turns, waiting or running (leadq.go).
@@ -437,6 +440,7 @@ type Factory struct {
 	reviewChecks map[string]*reviewCheck
 	underCheck   map[string]*checkRun // by task (atwork.go)
 	laneRefused  []MoveLine
+	sched        scheduleFile // schedules.go, under mu
 }
 
 // holdEngine, set by a test before Open, keeps the factory's loops idle:
@@ -564,6 +568,10 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.offerFolds()
 	f.initRetro()
 	f.offerDamaged()
+	if f.sched, _, err = readSchedules(f.dir); err != nil {
+		return nil, err
+	}
+	f.tickSchedules() // times missed while rig-roll was off run once
 	f.saveState()
 	if holdEngine || f.st.Held {
 		return f, nil
