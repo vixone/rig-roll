@@ -42,7 +42,7 @@ const render = () => {}, focusAfterDraw = () => {}, syncAddress = () => {}, prom
 const connectHub = () => {}, connectFactory = () => {}, loadHub = () => {}, loadItem = () => {}, loadBoard = () => { boards++; }, anEnter = () => {};
 const firstShown = (m) => (S.fac.items || []).find((x) => x.member === m), shownItems = () => [], homeShown = () => [];
 const answer = () => { answered++; }, loadFlow = () => { flows.push(S.fid); };
-const planEscape = () => false, moreEscape = () => false, pickEscape = () => false, newConversation = () => {}, setMember = () => {};
+const boardKey = () => false, planEscape = () => false, moreEscape = () => false, pickEscape = () => false, newConversation = () => {}, setMember = () => {};
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const press = (key, more) => {
   let hit = false;

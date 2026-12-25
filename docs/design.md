@@ -1458,6 +1458,12 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
   column, folded until clicked, as Done and Stopped are at the right), member tabs, the three
   panes, chat full screen, the factory and member switcher, the "About" chip, Send, Steer
   and Stop, decision cards, all factory hotkeys.
+- On the Board (T-237) the arrows, and `J` and `K`, choose a card: up and down
+  in its lane, left and right to the card nearest in height in the lane
+  beside it. A folded lane is one stop, an empty open one none; the first
+  press takes the first card that waits on the owner. `Enter` opens the card's
+  chat or unfolds the lane, `Esc` closes the chat and returns to the card, and
+  a redraw keeps the choice. No key moves or answers a card.
 - Settings: Agent, Prompt, Tools and skills, Notes, Team models, Team size,
   Results, Factory config, Hotkeys and app.
 - The settings window has a fixed size: at most 920 px wide and 760 px or 90%

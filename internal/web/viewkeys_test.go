@@ -20,7 +20,7 @@ let keydown; const document = { addEventListener: (_, f) => { keydown = f; } };
 ` + keys + `
 let made = 0, pushed = 0, hit = false;
 const S = { view: 'factory', fid: 'team', m: 'lead', open: {}, mode: 'tasks' };
-const members = () => [], shownItems = () => [], newConversation = () => { made++; };
+const boardKey = () => false, members = () => [], shownItems = () => [], newConversation = () => { made++; };
 const render = () => {}, loadBoard = () => {}, anEnter = () => {}, syncAddress = (push) => { if (push) pushed++; };
 const press = (key, more) => {
   const was = [made, pushed, S.mode]; hit = false;
