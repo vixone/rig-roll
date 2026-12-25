@@ -333,7 +333,7 @@ That is all: from then on rig-roll opens the connection itself, when it starts a
 
 The first time it reaches a server your ssh does not know, the page shows the server's fingerprint and asks. If the server has another one later, rig-roll does not connect and says so.
 
-*Servers* on the hub page lists what you saved: *Test*, *Change* or *Forget* each one. Forgetting takes its teams off your page and changes nothing on the server.
+*Servers* on the hub page lists what you saved: *Test*, *Change* or *Forget* each one. Forgetting takes its teams off your page, removes your links with them and changes nothing on the server.
 
 **The two other ways**, under *Address*:
 
@@ -351,6 +351,8 @@ The server's teams show under *Remote server* with its name. While the server ca
 **What you cannot do from your computer:** sign in to Pi or install it on the server, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams.
 
 **If your own rig-roll runs in Docker**, your SSH config and keys are not in the container, so saved SSH does not work, and neither does a tunnel opened on your computer. Give the server's `https://` address.
+
+**Passing work between computers.** Draw a link between one of your teams and a server's team, in either direction, as between two of yours. The files a report names travel with it (at most 20, 5 MB each, 10 MB together). Your computer does all the calling: work that ends while it is off or the server is away waits, and arrives once. *Ask me first* is on by default: a report can hold text from the web, and the team that gets it can run commands on its computer. Two servers' teams cannot be linked.
 
 ### On a server that others reach
 
@@ -414,6 +416,13 @@ then type `/login` and follow it. Where Pi offers a *device code* or a code to p
 This clone is then mounted at `/rig-roll` (make the factory on `/rig-roll` with the template *rig-roll's own team*). *Rebuild* runs `go build` there, inside the container, keeps the binary on the volume `bin`, and restarts only rig-roll: the container stays, and the members go on where they were. A rebuilt rig-roll is still the one that runs after `docker compose down` and `up`; `up --build` brings the image's own build again.
 
 **Checking the image.** `go run ./scripts/dockertest` builds the image from a fresh clone of the committed HEAD and tries both ways on port 4697: the page from this computer only, a team running a task through build and check, *Rebuild* in the same container, and everything still there after `down` and `up`. It also checks that a package from `.env`, what `RIGROLL_SETUP` installs and what a member installs with cargo, `npm -g` and pip still run after `down` and `up --build`. Those runs use a fake Pi. One more task runs on the image's own Pi, from your message to the merge: a small stand-in model server inside the container plays the models, so nobody signs in and no provider is called. At the end, also after a failure or Ctrl-C, it removes its containers, volumes, clone and images. It builds under image names of its own, so `rig-roll:local` stays as it was, and it leaves the images of earlier runs and Docker's build cache. With `-keep` all it made stays, and it says how to remove it.
+
+**How many members fit.** `go run ./scripts/scaletest 5 10 20` starts a rig-roll of its own in a temporary home for each number, with that many members on the real Pi and a stand-in model, so it needs no sign-in and costs nothing. All members work at the same moment. It prints memory in all and per member, processor use and turn times, and ends with the largest number that fits this computer and what ran out first. To have every member also run a command at once, such as a project's tests, add `-run 'go test ./...' -dir ~/code/app` before the numbers: each member gets its own copy of the folder, and the command runs with your home folder and your rights. A number does not fit when work takes over twice as long as with one member (`-slower`). The script stops before memory runs out (`-keep-free`, by default 1 GB or a tenth of the memory) and leaves no process or folder behind, also after Ctrl+C; only killing it outright (`kill -9`) can. Real members need more memory than it measures, as their conversations grow. It runs on macOS and Linux. In the Docker image it measures against the container's limits; add `--memory 8g --cpus 4` to try smaller ones:
+
+    docker build -t rig-roll:scaletest .
+    docker run --rm -it --init -v "$PWD":/src:ro -w /src --entrypoint sh rig-roll:scaletest -c 'go build -buildvcs=false -o /tmp/st ./scripts/scaletest && exec /tmp/st 5 10 20'
+
+Its own test uses one and two members and is not part of `go test ./...`: `RIGROLL_TEST_CAP=0 go test -tags scaletest ./scripts/scaletest`.
 
 ## Build
 

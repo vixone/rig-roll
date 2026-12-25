@@ -378,7 +378,11 @@ func (s *Server) fetch(ctx context.Context, rm *remote) error {
 		return rm.refused(resp)
 	}
 	var h struct{ Factories, Waiting, Links, Templates []json.RawMessage }
-	if json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&h) != nil || h.Factories == nil {
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return rm.lost(err) // cut on the way
+	}
+	if json.Unmarshal(body, &h) != nil || h.Factories == nil {
 		return &farError{"unreachable", rm.where() + " does not answer like a rig-roll."}
 	}
 	rm.mu.Lock()
@@ -473,6 +477,7 @@ func (s *Server) hold(rm *remote) error {
 	rm.mu.Unlock()
 	rm.setUp()
 	s.wakeServers()
+	s.farKick()
 	go s.retryMocks(ctx, rm)
 	sc := bufio.NewScanner(resp.Body)
 	for sc.Scan() {
@@ -481,6 +486,7 @@ func (s *Server) hold(rm *remote) error {
 			if err := s.fetch(ctx, rm); err != nil {
 				return err
 			}
+			s.farKick()
 		}
 	}
 	return rm.lost(sc.Err())
@@ -559,6 +565,9 @@ func (s *Server) itself(u *url.URL) bool {
 
 // removeServer forgets a server here; nothing on the server changes.
 func (s *Server) removeServer(w http.ResponseWriter, r *http.Request) {
+	if s.Hub != nil && s.findServer(r.PathValue("server")) != nil {
+		s.Hub.LeaveServer(r.PathValue("server")) // while it can still be called
+	}
 	s.remotes.mu.Lock()
 	var gone *remote
 	var rest []*remote
@@ -577,8 +586,11 @@ func (s *Server) removeServer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.remotes.mu.Unlock()
-	if gone != nil && err == nil && gone.gone != nil {
-		<-gone.gone // its ssh has ended when the page hears of it
+	if gone != nil && err == nil {
+		if gone.gone != nil {
+			<-gone.gone // its ssh has ended when the page hears of it
+		}
+		err = s.Hub.DropServer(gone.entry.ID, gone.entry.Name)
 	}
 	switch {
 	case gone == nil:

@@ -90,6 +90,8 @@ type Origin struct {
 	Chain       []string `json:"chain,omitempty"` // every factory the work passed through, the sender last
 	// Project is the sender's project folder, read only for this team.
 	Project string `json:"project,omitempty"`
+	// Key names work from another computer, so that it is taken once.
+	Key string `json:"key,omitempty"`
 }
 
 // Handover is what a link card keeps so the work can be sent once the owner
@@ -101,6 +103,10 @@ type Handover struct {
 	Title  string   `json:"title"`
 	Text   string   `json:"text"`
 	Chain  []string `json:"chain,omitempty"`
+	// Key is set for work passed between computers, which the hub keeps
+	// (hub/farlinks.go); Owner, that only the owner answers its card.
+	Key   string `json:"key,omitempty"`
+	Owner bool   `json:"owner,omitempty"`
 }
 
 // State is state.json.
@@ -187,6 +193,9 @@ type State struct {
 	// LinkedFolders are the project folders of the teams that passed work
 	// here: this team reads them and does not change them (guard.go).
 	LinkedFolders []string `json:"linkedFolders,omitempty"`
+	// Received are the keys of work and notes taken from another computer,
+	// with the item each went to (passed.go).
+	Received map[string]string `json:"received,omitempty"`
 	// Held stops all work (hold.go); MovedFrom is the project folder a
 	// restored team was saved in.
 	Held      bool   `json:"held,omitempty"`
@@ -345,6 +354,8 @@ type Factory struct {
 	// retroMu keeps two retros from being asked for at once; it is taken
 	// before mu.
 	retroMu sync.Mutex
+	// passMu takes passed work once (passed.go); it is taken before mu.
+	passMu sync.Mutex
 	// tidyMu keeps one sweep at a time; it is taken before mu.
 	tidyMu sync.Mutex
 	// tidyFailed is what the last try to remove a thing said, by its name;
