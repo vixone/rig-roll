@@ -37,6 +37,8 @@ type Run struct {
 	Base     string         `json:"base,omitempty"`
 	Declined bool           `json:"declined,omitempty"`
 	Fresh    bool           `json:"fresh,omitempty"` // the stage was sent and not yet answered
+	// RefusedPages are the pages that refused a web reader (report.go).
+	RefusedPages []string `json:"refusedPages,omitempty"`
 	// ReviewCommit is the commit the review stage judges, whose check runs
 	// beside it; BriefPending says its brief said that check was not done
 	// (reviewcheck.go).

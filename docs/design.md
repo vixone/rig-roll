@@ -1957,7 +1957,16 @@ on the mission.
   (of the same schedule, or of no schedule). The Checker's hand-over without
   its mark lines is written to `results/<day>[-SC-n]-T-n.md` in the project
   folder and shown on the task; a run that ended before the check says "Not
-  checked". The members that read web pages get no edit, write or shell (the
+  checked". The result's block takes the place of the block of the hand-over
+  it was made from, so it shows once, as text and not as a grey note; the
+  Searcher's hand-over stays. It ends with "Pages that refused to be read:
+  N.", which rig-roll counts and the members do not: each page whose
+  `fetch_content` answered 401, 403, 429, 451 or 503, or a Cloudflare
+  challenge, once per address over both members (not a gone or slow page, and
+  not what a search tool could not read). For such a team How work runs has
+  no check, small route, sending of merged work, retro count or Yes on merge
+  cards, and New task says that it searches, checks and ends in a result.
+  The members that read web pages get no edit, write or shell (the
   guard refuses them too), and pi-web-access keeps its downloads in the
   team's folder.
 - A research team is made only when web search is installed: New factory says
