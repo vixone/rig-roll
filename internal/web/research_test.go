@@ -9,7 +9,7 @@ import (
 // offers the install; once it is there the box is gone.
 func TestThePageOffersWebSearchBeforeAResearchTeam(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "titleCase") + fn(t, src, "seatPreview") + fn(t, src, "nfWebBox") + `
+	js := tagJS + fn(t, src, "titleCase") + fn(t, src, "nfPath") + fn(t, src, "seatPreview") + fn(t, src, "nfWebBox") + `
 const S = { nf: { provider: '', seats: null, seatsKey: '' } };
 let ask = null; function soon(k, f) { ask = f; }
 function render() {}

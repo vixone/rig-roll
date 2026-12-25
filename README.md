@@ -325,26 +325,43 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 
 The rig-roll on your computer can show the teams of a rig-roll on a server beside your own, and you work with them as with yours. Your browser talks only to your own rig-roll, which passes the calls on.
 
-1. **On the server**, install rig-roll and sign in to Pi there (see above), then start it and make a team:
+1. **On the server**, install rig-roll and sign in to Pi there (see above), then start it. You can make a team there, or later from your computer (below):
 
         rig-roll up
         rig-roll new --project ~/code/demo
 
-2. **On your computer**, open a tunnel on a free port and keep it open. Your own rig-roll has 4600, so take another, such as 4700:
+2. **On your computer**, check once that `ssh you@server` works in a terminal (with a key: rig-roll does not sign in with a password).
 
-        ssh -L 4700:127.0.0.1:4600 you@server
+3. **On the hub page**, press *Connect a server*, give it a name, and under *SSH* pick a host from your `~/.ssh/config`, or give the server's address and, if your config does not say them, the user, the SSH port and the key file. *Test* says whether it works, or which part failed: the address, the sign-in, or no rig-roll running there. *Connect* saves it.
 
-3. **On the hub page**, press *Connect a server*: give it a name and the address `http://127.0.0.1:4700`, and leave the key empty.
+That is all: from then on rig-roll opens the connection itself, when it starts and again after your computer slept, changed networks or the server restarted. It runs your computer's own `ssh`, so your config, agent and keychain work as in your terminal. It keeps where the key file is, never the key or a passphrase. It never types anything into ssh: when a key needs a passphrase that your agent does not have, the page says the `ssh-add` command to run once.
 
-The server's teams show under *Remote server* with its name. *Disconnect* takes them off your page and changes nothing on the server. While the server cannot be reached, its cards stay and say since when; they come back by themselves, and your own teams are not affected. If the two computers run different versions of rig-roll, the page says which one to update.
+The first time it reaches a server your ssh does not know, the page shows the server's fingerprint and asks. If the server has another one later, rig-roll does not connect and says so.
 
-**When a key is needed.** Not through a tunnel like the one above. A server started with `--allow-host` or a wider `--listen` (below) asks for its key: give its `https://` address, or the tunnel's, and the key. Plain http to another computer is refused, because the key would be readable on the way. The key is kept in `~/.rig-roll/servers.json` on your computer, readable by you only, and never reaches the browser.
+*Servers* on the hub page lists what you saved: *Test*, *Change* or *Forget* each one. Forgetting takes its teams off your page, removes your links with them and changes nothing on the server.
 
-**What you cannot do from your computer:** make a team on the server (use its command line or its own page), see its design mock pages, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams. If your own rig-roll runs in Docker, it cannot use a tunnel opened on your computer; give it an `https://` address.
+**The two other ways**, under *Address*:
+
+- A server with its own `https://` address (below): give that address.
+- A tunnel you open yourself: run `ssh -L 4700:127.0.0.1:4600 you@server` (your own rig-roll has 4600, so take another port), keep it open, and give `http://127.0.0.1:4700`.
+
+The server's teams show under *Remote server* with its name. While the server cannot be reached, its cards stay and say since when; they come back by themselves, and your own teams are not affected. If the two computers run different versions of rig-roll, the page says which one to update.
+
+**Making a team there.** With a server connected, *New factory* asks *Where*: this computer or one of your servers. For a server, the builder, its models, the templates, the folders and the git address are that server's, and the team is made and runs there. A token or deploy key you give goes to that server only and is kept there. If Pi or a model sign-in is missing, the window says which command to run on the server. If the connection drops while the server clones or makes the team, it may still be made: look under *Remote server* before you try again. To remove the team, press the bin on its card; the window names the server, and nothing on your computer is removed.
+
+**When a key is needed.** Not through SSH or a tunnel to a server started as above. A server started with `--allow-host` or a wider `--listen` (below) asks for its rig-roll key: give it with the server. Plain http to another computer is refused, because the key would be readable on the way. The key is kept in `~/.rig-roll/servers.json` on your computer, readable by you only, and never reaches the browser.
+
+**Mock pages** of a server's team open on your computer, with the *Tell the Lead* bar, picking and impeccable's live mode. rig-roll opens a tab (in Docker it cannot; use the link), and the Lead's link in the chat shows the address on your computer. It goes through the connection you already have, so the server needs no further open port. If the connection drops, the mock page says so. Both computers need a rig-roll that has this; with an older one on the server, the chat says to update it.
+
+**What you cannot do from your computer:** sign in to Pi or install it on the server, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams.
+
+**If your own rig-roll runs in Docker**, your SSH config and keys are not in the container, so saved SSH does not work, and neither does a tunnel opened on your computer. Give the server's `https://` address.
+
+**Passing work between computers.** Draw a link between one of your teams and a server's team, in either direction, as between two of yours. The files a report names travel with it (at most 20, 5 MB each, 10 MB together). Your computer does all the calling: work that ends while it is off or the server is away waits, and arrives once. *Ask me first* is on by default: a report can hold text from the web, and the team that gets it can run commands on its computer. Two servers' teams cannot be linked.
 
 ### On a server that others reach
 
-The tunnel above needs no key. A rig-roll that other computers can reach without such a tunnel answers only with its key, and rig-roll refuses to start that way without one. Make the key, then start with the address you reach it at:
+Over SSH no key is needed. A rig-roll that other computers can reach without SSH answers only with its key, and rig-roll refuses to start that way without one. Make the key, then start with the address you reach it at:
 
     rig-roll key      # shows the key once; keep it
     rig-roll up --allow-host server.example:4600
@@ -404,6 +421,13 @@ then type `/login` and follow it. Where Pi offers a *device code* or a code to p
 This clone is then mounted at `/rig-roll` (make the factory on `/rig-roll` with the template *rig-roll's own team*). *Rebuild* runs `go build` there, inside the container, keeps the binary on the volume `bin`, and restarts only rig-roll: the container stays, and the members go on where they were. A rebuilt rig-roll is still the one that runs after `docker compose down` and `up`; `up --build` brings the image's own build again.
 
 **Checking the image.** `go run ./scripts/dockertest` builds the image from a fresh clone of the committed HEAD and tries both ways on port 4697: the page from this computer only, a team running a task through build and check, *Rebuild* in the same container, and everything still there after `down` and `up`. It also checks that a package from `.env`, what `RIGROLL_SETUP` installs and what a member installs with cargo, `npm -g` and pip still run after `down` and `up --build`. Those runs use a fake Pi. One more task runs on the image's own Pi, from your message to the merge: a small stand-in model server inside the container plays the models, so nobody signs in and no provider is called. At the end, also after a failure or Ctrl-C, it removes its containers, volumes, clone and images. It builds under image names of its own, so `rig-roll:local` stays as it was, and it leaves the images of earlier runs and Docker's build cache. With `-keep` all it made stays, and it says how to remove it.
+
+**How many members fit.** `go run ./scripts/scaletest 5 10 20` starts a rig-roll of its own in a temporary home for each number, with that many members on the real Pi and a stand-in model, so it needs no sign-in and costs nothing. All members work at the same moment. It prints memory in all and per member, processor use and turn times, and ends with the largest number that fits this computer and what ran out first. To have every member also run a command at once, such as a project's tests, add `-run 'go test ./...' -dir ~/code/app` before the numbers: each member gets its own copy of the folder, and the command runs with your home folder and your rights. A number does not fit when work takes over twice as long as with one member (`-slower`). The script stops before memory runs out (`-keep-free`, by default 1 GB or a tenth of the memory) and leaves no process or folder behind, also after Ctrl+C; only killing it outright (`kill -9`) can. Real members need more memory than it measures, as their conversations grow. It runs on macOS and Linux. In the Docker image it measures against the container's limits; add `--memory 8g --cpus 4` to try smaller ones:
+
+    docker build -t rig-roll:scaletest .
+    docker run --rm -it --init -v "$PWD":/src:ro -w /src --entrypoint sh rig-roll:scaletest -c 'go build -buildvcs=false -o /tmp/st ./scripts/scaletest && exec /tmp/st 5 10 20'
+
+Its own test uses one and two members and is not part of `go test ./...`: `RIGROLL_TEST_CAP=0 go test -tags scaletest ./scripts/scaletest`.
 
 ## Build
 
