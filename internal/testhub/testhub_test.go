@@ -100,7 +100,7 @@ func TestTheTestHubStartsOnAFreePortWithItsOwnData(t *testing.T) {
 	repo, _ := filepath.Abs("../..")
 	work := t.TempDir()
 	// A copy of the source: embedded files cannot come through links.
-	for _, e := range []string{"go.mod", "go.sum", "main.go", "internal", "templates", "factory"} {
+	for _, e := range []string{"go.mod", "go.sum", "main.go", "clone_cli.go", "internal", "templates", "factory"} {
 		if out, err := exec.Command("cp", "-R", filepath.Join(repo, e), filepath.Join(work, e)).CombinedOutput(); err != nil {
 			t.Fatalf("%v %s", err, out)
 		}

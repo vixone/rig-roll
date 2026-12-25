@@ -148,6 +148,12 @@ func (b *Builder) ProposeFactory(chat string, p Proposal) (string, error) {
 // Confirm makes the factory the dialog's card proposes. The owner may have
 // changed the name on the card, and the folder in the line counts.
 func (b *Builder) Confirm(chat, name, folder string) (*hub.Created, error) {
+	return b.ConfirmFrom(chat, name, folder, hub.GitSource{})
+}
+
+// ConfirmFrom is Confirm for a factory that may start from a git address,
+// which then counts in place of any folder.
+func (b *Builder) ConfirmFrom(chat, name, folder string, from hub.GitSource) (*hub.Created, error) {
 	b.mu.Lock()
 	c := b.chat[chat]
 	var p *Proposal
@@ -163,10 +169,10 @@ func (b *Builder) Confirm(chat, name, folder string) (*hub.Created, error) {
 		if strings.TrimSpace(name) == "" {
 			name = p.Name
 		}
-		if strings.TrimSpace(folder) == "" {
+		if strings.TrimSpace(folder) == "" && from.Git == "" {
 			folder = p.Folder
 		}
-		out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec, FitCap: true})
+		out, err := b.opt.Hub.Create(hub.CreateRequest{Name: name, Project: folder, SpecDir: p.spec, FitCap: true, GitSource: from})
 		if err != nil {
 			return nil, err
 		}
