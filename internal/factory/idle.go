@@ -18,7 +18,7 @@ const idleFailWords = "The handover note failed, so the session was kept. It is 
 var beforeIdleNote = func(m *Member) {}
 
 // afterIdleStats is a test seam: called after an idle fresh start read the
-// context size, before it decides on a note.
+// context size, before it takes a lock and decides on a note.
 var afterIdleStats = func(m *Member) {}
 
 // idleFresh reads the context size after a turn and, when the copy is on a
@@ -33,23 +33,29 @@ func (m *Member) idleFresh() {
 		m.refreshStats()
 		return
 	}
-	m.idleMu.Lock()
-	defer m.idleMu.Unlock()
-	if !m.askMu.TryLock() {
-		// Another turn holds it: that turn does its own check.
-		m.refreshStats()
-		return
-	}
-	defer m.askMu.Unlock()
+	// Reading the context size is no work: it holds no lock, so a Fresh
+	// start or a message never waits for it or is told the copy is busy.
 	m.refreshStats()
 	afterIdleStats(m)
 	if m.Busy() || !m.overThreshold() {
 		f.changed()
 		return
 	}
+	m.idleMu.Lock()
+	defer m.idleMu.Unlock()
+	if !m.askMu.TryLock() {
+		// Another turn holds it: that turn does its own check.
+		return
+	}
+	defer m.askMu.Unlock()
+	// Again, now that no turn can begin: one may have run meanwhile.
+	if m.Busy() || !m.overThreshold() {
+		f.changed()
+		return
+	}
 	// Only a note that will be written counts as working (Busy,
-	// drainStages): reading the context size is no stage, and a rebuild
-	// must not wait for it. The claim and the look at the drain happen
+	// drainStages): a rebuild must not wait for less. The claim and the
+	// look at the drain happen
 	// under f.mu, so a drain either counts the note or stops it here.
 	if !m.claimIdleNote() {
 		f.changed()

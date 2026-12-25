@@ -83,7 +83,7 @@ func (f *Factory) tellItem(it *Item) {
 // atWorkOf is who works on a task now, or nil when nobody does or the task
 // waits for an answer. Call with f.mu held.
 func (f *Factory) atWorkOf(it *Item) *AtWork {
-	if it.Kind != "conversation" || it.State == "done" || it.Lane == LaneStopped || it.Lane == LaneBacklog {
+	if it.Kind != "conversation" || it.State == "done" || it.Lane == LaneStopped || it.Lane == LaneBacklog || it.Lane == LaneHanded {
 		return nil
 	}
 	run := f.underCheck[it.ID]
