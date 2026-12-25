@@ -101,6 +101,7 @@ var scalePass = Scale
 
 // scaleOnce is one pass of the loop, carried out.
 func (f *Factory) scaleOnce() {
+	f.lookAtLimits() // goallimits.go
 	f.mu.Lock()
 	if f.shut || f.isClosed() || f.scaleQuiet {
 		f.mu.Unlock()

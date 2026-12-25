@@ -46,6 +46,9 @@ type LeadTurn struct {
 	// Cut is a piece the Lead was given and had not answered when the hub
 	// stopped: it comes again, first, saying so.
 	Cut bool `json:"cut,omitempty"`
+	// Limited is a turn the account's limit cut off: it goes again, first,
+	// saying so (goallimits.go).
+	Limited bool `json:"limited,omitempty"`
 	// Images is set when pictures go with the piece (lead-mail/<id>.json).
 	Images bool `json:"images,omitempty"`
 	// Ref names a message from outside the page (outside.go).
@@ -262,7 +265,7 @@ func (f *Factory) leadOrder() []*LeadTurn {
 			return 0
 		case lastOfAll(t.Kind):
 			return 4 // also when a restart cut it
-		case t.Follow, t.Cut:
+		case t.Follow, t.Cut, t.Limited:
 			return 1
 		case t.Owner:
 			return 2
@@ -293,6 +296,9 @@ func (f *Factory) nextLeadTurn() *LeadTurn {
 		}
 		if t.Running {
 			return nil // one at a time
+		}
+		if f.heldTurn(t) {
+			continue // its goal is at a limit (goallimits.go)
 		}
 		if driven(t.Kind) && f.leadWait[t.ID] == nil {
 			held = true
@@ -347,6 +353,11 @@ func (f *Factory) leadLoop() {
 		lead := f.member(f.def.Foreman)
 		images := f.leadImgs[t.ID]
 		turn := *t
+		again := ""
+		if turn.Limited {
+			again = cutLead
+		}
+		goals := f.limitGoal(f.items[turn.Task]) != nil
 		// A change in the team's size since the Lead's last turn is told
 		// at the start of this one, never in a turn of its own.
 		team := f.leadTeamLine()
@@ -397,7 +408,10 @@ func (f *Factory) leadLoop() {
 			if turn.Kind == "stage" {
 				stage = turn.Task
 			}
-			res.reply, res.aborted, res.err = lead.askTurn(turnHeader(&turn)+team+turn.Prompt+line, images, turn.ReplyTo, turn.Task, stage, activityOf(&turn))
+			res.reply, res.aborted, res.err = lead.askTurn(turnHeader(&turn)+again+team+turn.Prompt+line, images, turn.ReplyTo, turn.Task, stage, activityOf(&turn))
+		}
+		if goals && lead != nil {
+			lead.refreshStats() // the cap counts it before the next turn
 		}
 		if res.err == errClosed || f.isClosed() {
 			return // the turn stays in the queue and runs after the restart
@@ -406,6 +420,11 @@ func (f *Factory) leadLoop() {
 			f.notesMu.Lock() // before f.mu; until its clean-up is through
 		}
 		f.mu.Lock()
+		if f.keepCut(turn.ID, lead, res.err) {
+			f.mu.Unlock()
+			f.changed()
+			continue // sent again when the rest ends
+		}
 		f.removeTurn(turn.ID)
 		f.keepOutside(&turn, res) // saved below, with the turn gone
 		ch := f.leadWait[turn.ID]
@@ -658,7 +677,7 @@ func (f *Factory) leadQueueInfo() ([]LeadTurnInfo, string) {
 	var out []LeadTurnInfo
 	var parts []string
 	for _, t := range f.leadOrder() {
-		held := !t.Running && driven(t.Kind) && f.leadWait[t.ID] == nil
+		held := !t.Running && (driven(t.Kind) && f.leadWait[t.ID] == nil || f.heldTurn(t))
 		out = append(out, LeadTurnInfo{Turn: t.ID, Task: t.Task, Kind: t.Kind, Words: turnWords(t.Kind), Owner: t.Owner, Running: t.Running,
 			At: t.At, Held: held, Cut: t.Cut, Images: t.Images || len(f.leadImgs[t.ID]) > 0})
 		if t.Running || held {
@@ -689,9 +708,9 @@ func (f *Factory) leadQueueInfo() ([]LeadTurnInfo, string) {
 func (f *Factory) leadWaitOf(task string) string {
 	ahead := 0
 	for _, t := range f.leadOrder() {
-		if !t.Running && driven(t.Kind) && f.leadWait[t.ID] == nil {
-			// Kept from before a restart: it waits for its task, which
-			// says so itself, not for the Lead.
+		if !t.Running && (driven(t.Kind) && f.leadWait[t.ID] == nil || f.heldTurn(t)) {
+			// Kept from before a restart, or held at a limit: it waits for
+			// its task, which says so itself, not for the Lead.
 			continue
 		}
 		if t.Task != task {

@@ -99,6 +99,11 @@ type Item struct {
 	// (goal.go).
 	Goal   *Goal  `json:"goal,omitempty"`
 	PartOf string `json:"partOf,omitempty"`
+	// Of a goal: all that was spent on it, and until when it rests at the
+	// account's limit (goallimits.go).
+	GoalSpent float64 `json:"goalSpent,omitempty"`
+	RestUntil string  `json:"restUntil,omitempty"`
+	LimitSaid bool    `json:"limitSaid,omitempty"` // its line says a limit
 	// NeedTold are the needs that were lost and the Lead was told of
 	// (needs.go), so it hears of each once.
 	NeedTold []string `json:"needTold,omitempty"`
@@ -230,6 +235,9 @@ type ItemSummary struct {
 	// LeadWait says the task waits for a turn of the Lead, in plain words:
 	// "Waiting for the Lead: route choice (2 ahead)."
 	LeadWait string `json:"leadWait,omitempty"`
+	// Limit says why a goal, or a piece of it, waits at a limit
+	// (goallimits.go).
+	Limit string `json:"limit,omitempty"`
 	// Ended is how a finished task ended; Stuck that an open task is not in
 	// line and nothing will run it.
 	Ended string `json:"ended,omitempty"`
@@ -1075,6 +1083,18 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 		}
 	}
 	heldByLead := d.To == "lead"
+	if d.Kind == "cap" {
+		var err error
+		if answer == "other" {
+			err = errors.New("Answer the spending cap with Yes or No.")
+		} else if answer == "yes" {
+			err = takeCap(it, d, plan) // goallimits.go
+		}
+		if err != nil {
+			f.mu.Unlock()
+			return err
+		}
+	}
 	if d.Kind == "plan" && answer == "yes" {
 		if err := takePlanNumbers(it, d, plan); err != nil {
 			f.mu.Unlock()
@@ -1283,6 +1303,9 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 	case "pieces":
 		d.Used = true
 		deliver = f.piecesAnswer(it, answer, text)
+	case "cap":
+		d.Used = true
+		deliver = f.capAnswer(it, answer)
 	default:
 		if (d.Kind == "hand" || d.Kind == "lane") && it.Run != nil {
 			// A card of a move: Yes goes on (or starts again), No stops.
@@ -1726,6 +1749,7 @@ func (f *Factory) heldLine() (line, first string) {
 		}
 		parts = append(parts, fmt.Sprintf("%d %s held. %s", n, plural2(n, "task", "tasks"), h.Wait))
 	}
+	parts, first = f.limitLines(parts, first) // goallimits.go
 	return strings.Join(parts, " "), first
 }
 

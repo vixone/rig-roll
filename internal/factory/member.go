@@ -67,6 +67,7 @@ type Member struct {
 	replyTo     string // a conversation the member's next answer belongs to
 	replySide   bool   // replyTo came in as a steer: only the reply to it is its answer
 	current     string // the conversation or item the member last worked for
+	turnTask    string // the task the turn asked for is for, or "" (goallimits.go)
 	needRestart bool
 	unsigned    bool   // this Pi started with no sign-in (signin.go)
 	dir         string // the folder its Pi runs in
@@ -624,7 +625,7 @@ func (m *Member) onEvent(e pirun.Event) {
 				text = e.Error()
 			}
 			f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: text})
-			if isLimitError(msg.Message.ErrorMessage) {
+			if isLimitError(msg.Message.ErrorMessage) && !f.cutByAccount(m, msg.Message.ErrorMessage) {
 				f.limitHit(m)
 			}
 			f.modelRefused(m, msg.Message.ErrorMessage)
@@ -816,6 +817,7 @@ func (m *Member) refreshStats() {
 		f.wakeScale()
 		ms.Cost += d
 		f.spentOn(sid, d)
+		f.billGoal(m, sid, d) // goallimits.go
 		// The cost goes to the task the member works for: the one task
 		// running, or with several side by side, the member's own.
 		var it *Item
@@ -872,6 +874,9 @@ func (m *Member) askWith(text string, images []Image, stage string) (reply strin
 			return "", false, err
 		}
 	}
+	m.mu.Lock()
+	m.turnTask = stage // billGoal, cutByAccount (goallimits.go)
+	m.mu.Unlock()
 	return m.askLocked(text, images, stage)
 }
 
@@ -890,7 +895,7 @@ func (m *Member) askTurn(text string, images []Image, replyTo, task, stage, acti
 		}
 	}
 	m.mu.Lock()
-	m.replyTo, m.activity = replyTo, activity
+	m.replyTo, m.activity, m.turnTask = replyTo, activity, task
 	if task != "" {
 		m.current = task
 	}
@@ -990,7 +995,7 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 			model = " on " + m.liveModel.String()
 		}
 		m.mu.Unlock()
-		if failed != "" && !aborted && !limitRetried && isLimitError(failed) && m.onFallbackNext() {
+		if failed != "" && !aborted && !limitRetried && isLimitError(failed) && !m.f.cutByAccount(m, failed) && m.onFallbackNext() {
 			// The model's usage limit: the same turn goes on, on the
 			// fallback (fallback.go). Pi skips the failed answer, so the
 			// message is still the last one it has.
@@ -1083,6 +1088,7 @@ func (m *Member) sayLocked(text, replyTo string, images []Image) error {
 	if !working {
 		m.busy, m.idle, m.status, m.runText, m.runErr, m.aborted = true, make(chan struct{}), "working", "", "", false
 		m.late, m.after = false, nil
+		m.turnTask = "" // the owner's chat is no goal's (goallimits.go)
 	}
 	m.mu.Unlock()
 	if !working {

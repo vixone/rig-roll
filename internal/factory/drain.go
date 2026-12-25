@@ -69,7 +69,7 @@ func (f *Factory) drainStages() int {
 		}
 	}
 	for _, t := range f.st.LeadQueue {
-		if t.Task != "" {
+		if t.Task != "" && !f.heldTurn(t) {
 			n++
 		}
 	}
