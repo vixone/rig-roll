@@ -110,6 +110,7 @@ func TestAClashedTaskGetsTheNextMerge(t *testing.T) {
 	})
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte(text("owner", "9")), 0o644)
 	git(t, dir, "commit", "-q", "-am", "owner")
+	clashedAgo(f, "T-2", time.Minute) // before the others were ready
 	yes(t, f, "T-1")
 	words := "T-2 merges first: it clashed, and merging both would clash in a.txt."
 	waitFor(t, "T-3 waiting for T-2", func() bool { return item(t, f, "T-3").Summary == words })
@@ -200,7 +201,7 @@ func TestTheWaitForAClashedTaskEnds(t *testing.T) {
 // After 60 minutes the waiting task goes on by itself.
 func TestAClashedTaskHoldsForAnHourAtMost(t *testing.T) {
 	f, _ := heldLine(t, "blocker.txt", "same.txt", "same.txt")
-	clashedAgo(f, "T-3", 0)
+	clashedAgo(f, "T-3", time.Minute)
 	f.mu.Lock()
 	f.active = append(f.active, "T-3") // at work: it does not merge here
 	f.mu.Unlock()

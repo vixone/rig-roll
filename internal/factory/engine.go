@@ -73,6 +73,8 @@ type Run struct {
 	MergeWaited float64 `json:"mergeWaited,omitempty"`
 	// BaseCommit is the commit the branch started from.
 	BaseCommit string `json:"baseCommit,omitempty"`
+	// ReadyAt is when the run last reached its merge step (clashhold.go).
+	ReadyAt string `json:"readyAt,omitempty"`
 	// ClashedAt is when the run first went back to its Builder for a
 	// clash, and HeldAt when the watchdog last saw it wait for another's
 	// merge (clashhold.go).

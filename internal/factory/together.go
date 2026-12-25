@@ -95,14 +95,18 @@ func togetherWords(it *Item) string {
 }
 
 // mergeWaitWords is the line of a task waiting at the merge step for
-// ahead: that ahead clashed (clashhold.go), its shared check when ahead is
-// in it, or else the wait for ahead's merge.
+// ahead: that the two would clash (clashhold.go), its shared check when
+// ahead is in it, or else the wait for ahead's merge.
 func (f *Factory) mergeWaitWords(it *Item, ahead string) string {
 	if id, files, trial := f.clashOf(it); id == ahead {
-		if trial {
-			return ahead + clashWait + ", and merging both would clash in " + fileList(files) + "."
+		why := readyWait
+		if f.holdsOthers(f.items[id]) {
+			why = clashWait
 		}
-		return ahead + clashWait + " and both change " + fileList(files) + "."
+		if trial {
+			return ahead + why + ", and merging both would clash in " + fileList(files) + "."
+		}
+		return ahead + why + " and both change " + fileList(files) + "."
 	}
 	if it.Run != nil && len(it.Run.Together) > 1 && inList(it.Run.Together, ahead) {
 		return togetherWords(it)
