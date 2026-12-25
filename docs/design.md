@@ -1016,7 +1016,16 @@ mission-vuhq.40.
    then, in idle time, so the next turn starts at once on a small context
    (a copy's session for one task still starts fresh before its next
    request; none while the daily limit holds or a rebuild or close has
-   begun; a turn that comes in meanwhile waits for the new session). Pi's own auto-compaction stays
+   begun; a turn that comes in meanwhile waits for the new session).
+   A stage of a member other than the Lead starts fresh earlier: at 85
+   percent of the limit, so it is not moved in its middle a few calls
+   later. rig-roll keeps each session's last size and the time of its
+   last model call, so this holds after a restart too, while the member's
+   Pi is not running. The handover note loads the whole chat, so it is
+   asked for only when the last call was under 5 minutes ago (the model's
+   cache still holds the chat). Later than that the stage starts on a
+   fresh session with no note: its request brings the brief and the
+   earlier hand-overs, and the folder holds the work. Pi's own auto-compaction stays
    on as the safety net; for a model whose window is at or below the limit,
    compaction is what applies.
    *Not `new_session`:* the check in .40 showed that `new_session`, like the
