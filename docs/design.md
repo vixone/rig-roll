@@ -1233,6 +1233,17 @@ under an open task.
 - Text from agents is put into the page as text, never as HTML.
 - Paths that arrive from the page (project folder, export folder, reveal) are
   made absolute and checked before use.
+- **A server's teams** (T-212) show on this computer's own page. The browser
+  talks only to this rig-roll, which calls the server. The page is always its
+  own: from a server it takes data alone. Of an answer only the status, the
+  body and a content type that cannot run pass (JSON, an event stream, PNG,
+  JPEG, GIF, WebP), under `default-src 'none'; sandbox`; redirects are not
+  followed.
+- A server's address is `https`, or `http` on a loopback name (an SSH tunnel).
+  Its key is in `servers.json` in rig-roll's home, mode 0600, goes to that
+  address alone and is in no answer and no log. The call carries the server's
+  own address as `Host` and `Origin`: behind a tunnel on another port,
+  rig-roll learns it from the server's `403` "This server only answers at …".
 
 ### 6.2 Routes
 
@@ -1269,6 +1280,24 @@ under an open task.
 | `DELETE /api/f/{id}` | Remove the factory; its files stay. With `?files=delete` its `.rig-roll` goes too, and the answer is `{deleted: true}`. An error with `removed: true` means the factory is gone but not all of its files |
 | `GET /api/f/{id}/board` | The Board view (T-99): the lanes in order, each with its `id`, `name`, `kind` (park, line, work, ask, merge, end), the `role` that works it, who `acts` and whether it is folded at first (`fold`), and each task's lane, why, owner, time in the lane, the lanes a move by hand may take it to, what it needs (`needs`: each task's `id`, `place`, and `met` or `lost`) and the task whose merge it waits for (`held`: `id`, `place`, and `clash`) |
 | `POST /api/f/{id}/items/{item}/lane` | `{lane, seen, stage, need, sure}`: the owner's move by hand (lanes spec §9). One that would stop a member's stage answers 409 with `stops` and `question`; the page asks and sends it again with `sure`. One whose `seen` is not the task's lane now is refused with the lane it is in, and the page reads the list again |
+
+A server's teams are reached through these (T-212). In the page such a team's
+id is `server~id` (a slug holds no `~`):
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/servers` | `{name, url, key}`: connect a server, after one check that it answers and takes the key |
+| `DELETE /api/servers/{server}` | Forget it here; nothing on the server changes |
+| `/api/s/{server}/...` | Passed on to the server's `/api/...`: only `f/{id}...`, `models` and `offered/...`, with the body, query, `Content-Type`, `Last-Event-ID` and the key |
+
+`GET /api/hub` lists them apart from the local `factories`, as `servers`:
+`{id, name, address, state, since, error, note, factories, waiting, links}`,
+with what each server last said. rig-roll holds each server's `/api/events`
+and reads its `/api/hub` at each change; 45 s of silence means unreachable.
+It tries again every 5 s, or every 60 s when the key is refused. `note` names
+the side to update when the two builds differ. While a server is away, calls
+to it fail at once with `unreachable: true`, and a team's event stream is held
+open until the server is back, then ended so the browser reads the team anew.
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 
