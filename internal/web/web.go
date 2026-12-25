@@ -160,6 +160,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/definition/undo", s.definition("undo"))
 	m.HandleFunc("DELETE /api/f/{id}", s.remove)
 	m.HandleFunc("GET /api/f/{id}/removal", s.removal)
+	m.HandleFunc("GET /api/f/{id}/crew", s.crewPreview)
+	m.HandleFunc("POST /api/f/{id}/crew", s.makeCrew)
 	m.HandleFunc("POST /api/links", s.addLink)
 	m.HandleFunc("PATCH /api/links/{link}", s.patchLink)
 	m.HandleFunc("DELETE /api/links/{link}", s.removeLink)
