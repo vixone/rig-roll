@@ -551,8 +551,9 @@ func goalWait(g *Item) string {
 	return fmt.Sprintf("Waits: %s has its %d worker%s at work.", g.ID, g.Goal.Workers, plural(g.Goal.Workers))
 }
 
-// goalStep ends a goal whose pieces are all merged, with a report of
-// rig-roll's own; until then it waits. Call with f.mu held.
+// goalStep waits for a goal's pieces. Then a goal with a branch goes to its
+// end (goalend.go); one without (no git) ends with a report of rig-roll's own.
+// Call with f.mu held.
 func (f *Factory) goalStep(it *Item) {
 	if !f.needsMet(it) {
 		f.awaitPieces(it)
