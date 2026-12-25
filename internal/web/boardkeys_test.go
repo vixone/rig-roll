@@ -15,7 +15,7 @@ func boardKeysJS(t *testing.T) string {
 		t.Fatal("the page lacks the keys")
 	}
 	js := boardJS(t)
-	for _, name := range []string{"boardEl", "boardNext", "boardKey", "boardChoose", "keepChosen", "isMac", "keyRows", "onEvent"} {
+	for _, name := range []string{"boardEl", "boardNext", "boardKey", "boardChoose", "keepChosen", "keyRows", "onEvent"} {
 		js += fn(t, src, name)
 	}
 	return js + `
@@ -34,16 +34,17 @@ const wrap = (n, i) => {
   };
   return el;
 };
-const sections = () => all(boardView({ name: S.m }, {}), (n) => n.props.class === 'blane');
-const stops = (s) => all(s, (n) => n.props['data-stop']).map(wrap);
-const drawn = () => sections().map(stops);
+const is = (n, c) => (n.props.class || '').split(' ').includes(c);
+const columns = () => find(boardView({ name: S.m }, {}), (n) => n.props.id === 'board').kids.filter((n) => is(n, 'bcol') || is(n, 'bfold'));
+const stops = (c) => all(c, (n) => n.props['data-stop']).map(wrap);
+const drawn = () => columns().map(stops);
 document.body = {};
 document.activeElement = document.body;
 document.addEventListener = (_, f) => { keydown = f; };
-document.querySelectorAll = () => sections().map((s) => ({ getAttribute: (k) => s.props[k], querySelectorAll: () => stops(s) }));
+document.querySelectorAll = () => columns().map((c) => Object.assign(wrap(c, 0), { querySelectorAll: () => stops(c), querySelector: () => wrap(find(c, (n) => is(n, 'blane')), 0) }));
 document.querySelector = (q) => drawn().flat().find((e) => q.includes('"' + e.id + '"')) || null;
-let picked = [], swKeys = [];
-const shownItems = () => [{ id: 'T-1' }, { id: 'T-2' }], curOpenId = () => 'T-1', pickItem = (id) => picked.push(id);
+let swKeys = [];
+const sideRows = () => [{ member: 'lead', id: 'T-1' }, { member: 'lead', id: 'T-2' }], curOpenId = () => 'T-1';
 const planEscape = () => false, pickEscape = () => false, navKey = () => false, swKey = (k) => { swKeys.push(k); return true; };
 ` + keys + `
 S.view = 'factory'; S.boardSel = '';
@@ -67,7 +68,7 @@ board(card('T-9', 'backlog'), card('T-1', 'waiting'), card('T-2', 'waiting'), ca
 func TestArrowKeysChooseACardOnTheBoard(t *testing.T) {
 	js := boardKeysJS(t) + `
 const walk = (keys) => keys.split(' ').map((k) => { press(k); return S.boardSel; }).join(' ');
-console.log('first', walk('ArrowDown'), picked.length);
+console.log('first', walk('ArrowDown'), opened.length);
 console.log(walk('ArrowUp ArrowUp ArrowDown ArrowDown ArrowDown'));
 console.log(walk('ArrowLeft ArrowDown ArrowRight k K j J'));
 S.boardSel = 'T-3'; console.log('nearest', walk('ArrowRight ArrowRight ArrowRight ArrowLeft'));
@@ -103,7 +104,7 @@ S.boardSel = 'T-2';
 console.log('enter', press('Enter'), S.boardOpen, S.boardSel);
 // In the chat, on the text behind the panel: nothing acts.
 document.activeElement = document.body;
-console.log('chat', press('ArrowDown'), press('j'), press('Enter'), S.boardSel, picked.length);
+console.log('chat', press('ArrowDown'), press('j'), press('Enter'), S.boardSel, opened.length);
 console.log('esc', press('Escape'), S.boardOpen || '-', document.activeElement.id);
 // From a card beside the open chat the arrows still choose.
 S.boardOpen = 'T-2'; console.log('beside', press('ArrowDown'), S.boardSel, S.boardOpen);
@@ -117,7 +118,7 @@ console.log(took.join(', ') || 'none');
 // Enter on a focused button is the button's own.
 console.log('button', press('Enter', { target: { tagName: 'BUTTON' } }), S.boardOpen || '-');
 S.switcher = true; press('ArrowDown'); console.log('switcher', swKeys.join(), S.boardSel === was); S.switcher = false;
-S.mode = 'tasks'; press('j'); console.log('tasks', picked.join(), press('ArrowDown')); S.mode = 'board';
+S.mode = 'tasks'; press('j'); console.log('tasks', opened.join(), press('ArrowDown')); S.mode = 'board';
 
 // A folded lane opened by key has one of its cards chosen; by mouse, not.
 S.boardSel = 'lane:done'; document.activeElement = document.body;
@@ -136,7 +137,7 @@ console.log(calls.length);
 		"none\n" +
 		"button false -\n" +
 		"switcher ArrowDown true\n" +
-		"tasks T-2 false\n" +
+		"tasks lead T-2 false\n" +
 		"unfold true true T-7\n" +
 		"holds T-8\n" +
 		"again T-8\n" +
@@ -195,7 +196,7 @@ func TestOnlyAKeyMakesRoomBesideTheOpenChat(t *testing.T) {
 	js := boardKeysJS(t) + `
 const view = () => boardView({ name: S.m }, {});
 const style = () => find(view(), (n) => n.props.id === 'board').props.style;
-const room = () => style().includes('padding-right: 420px');
+const room = () => style().includes('padding-right: 440px');
 S.boardOpen = S.boardSel = 'T-2';
 byData(view(), 'card', 'T-5').props.onfocusin(); console.log('card', S.boardSel, room());
 find(view(), (n) => n.props['data-stop'] === 'lane:done').props.onfocusin(); console.log('lane', S.boardSel, room());
@@ -228,6 +229,20 @@ S.boardSel = 'lane:backlog'; press('ArrowDown'); console.log(S.boardSel);
 		"T-9"
 	if got := node(t, js); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A column that stacks two lanes is one line for up and down, and left and
+// right go to the column beside it.
+func TestArrowKeysWalkAStackedColumn(t *testing.T) {
+	js := boardKeysJS(t) + `
+S.board = { lanes: [{ id: 'waiting', name: 'Waiting' }, { id: 'blocked', name: 'Blocked' }, { id: 'building', name: 'Building' }],
+  tasks: [card('T-1', 'waiting'), card('T-2', 'blocked'), card('T-4', 'building')] };
+S.boardSel = 'T-1';
+console.log(['ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].map((k) => { press(k); return S.boardSel; }).join(' '));
+`
+	if got := node(t, js); got != "T-2 T-2 T-1 T-4 T-1" {
+		t.Errorf("got %q", got)
 	}
 }
 

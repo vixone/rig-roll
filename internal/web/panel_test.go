@@ -11,7 +11,7 @@ func panelJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	code := boardJS(t)
-	for _, name := range []string{"chatPane", "ctxRow", "copyChips", "copyChip", "scaleChoice", "isOff", "offText", "openSeatCopies"} {
+	for _, name := range []string{"chatPane", "ctxMeter", "feedRows", "stepsBox", "attachButton", "copyChips", "copyChip", "scaleChoice", "isOff", "offText", "openSeatCopies"} {
 		code += fn(t, src, name)
 	}
 	return code + `
@@ -45,35 +45,35 @@ S.feeds.builder = [{ copy: 'builder-1', text: 'mine' }, { copy: 'builder-2', tex
 boardCard(BOARD.tasks[0], NOW).props.onclick();
 const p = panelOf(BUILDER);
 console.log(p.kids.length + ' ' + p.kids.slice(0, 2).map((k) => k.props['data-row']).join(','));
-const pane = find(p.kids[2], (n) => n.tag === 'aside');
+const pane = find(p.kids[2], (n) => n.tag === 'section');
 console.log(pane.kids[0].props.id);
 const row1 = p.kids[0], row2 = p.kids[1];
 console.log(text(row1) + ' | ' + all(row1, (n) => n.tag === 'button').map((b) => b.props.id).join(','));
 console.log(text(row2));
 console.log(labelled(p, /^Copies of/).length + ' ' + all(p, (n) => /scale/.test(n.props.class || '')).length + ' ' + all(pane, (n) => n.tag === 'button' && text(n) === 'Settings').length + ' ' + text(p).includes('Show in Tasks'));
 console.log(all(find(pane, (n) => n.props.id === 'feed'), (n) => n.props.class === 'entry').map(text).join(','));
-console.log(text(find(pane, (n) => n.props.class === 'live mono')));
+console.log(text(find(pane, (n) => n.props.class === 'live')));
 BUILDER.context.tokens = 150000;
 console.log(find(panelOf(BUILDER), (n) => n.props.class === 'panel-ctx').props.style);
 BUILDER.runsOn = 'Runs on sonnet until 14:00.';
-const pane2 = find(panelOf(BUILDER).kids[2], (n) => n.tag === 'aside');
+const pane2 = find(panelOf(BUILDER).kids[2], (n) => n.tag === 'section');
 console.log(pane2.kids[0].props.class + ' ' + pane2.kids[1].props.id);
 `
 	want := "3 task,who\n" +
 		"feed\n" +
-		"T-5Make the parser <b>fast</b> | board-close\n" +
-		"Builder-1building · 2 hopus-5-5 · 12k of 1M⋯\n" +
+		"T-5Make the parser <b>fast</b>Open | panel-open,board-close\n" +
+		"Builder-1building · 2 hopus-5-5 · 12k of 1M\n" +
 		"0 0 0 false\n" +
 		"mine,shared\n" +
 		"Builder-1 is working\n" +
-		"color: #FBBF24\n" +
+		"color: var(--you)\n" +
 		"runs-on feed"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
-// The More menu holds Show in Tasks, Change model, Compact and Fresh start
+// The More menu holds Open the task, Change model, Compact and Fresh start
 // (greyed while the copy works, with the fresh-start figure) and Settings
 // for the seat. Each does what it says and closes the menu first; Escape
 // and a press outside close it; the arrow keys move in it.
@@ -116,13 +116,13 @@ console.log([key('ArrowDown'), key('ArrowDown'), key('ArrowDown'), key('ArrowUp'
 `
 	want := "menu false false\n" +
 		"true more-0 true\n" +
-		"menu | Show in Tasks | Change modelclaude-opus-5-5 | Compact12k of 1M used · fresh start at 175k (off) | Fresh start (off) | Settings for Builder\n" +
+		"menu | Open the task | Change modelclaude-opus-5-5 | Compact12k of 1M used · fresh start at 175k (off) | Fresh start (off) | Settings for Builder\n" +
 		"0 true\n" +
 		"Compact -> false compact\n" +
 		"Fresh start -> false compact,fresh\n" +
 		"Change model -> false agent model-q\n" +
 		"Settings for Builder -> false agent,agent\n" +
-		"Show in Tasks -> false lead T-5 []\n" +
+		"Open the task -> false lead T-5 []\n" +
 		"true false more-btn false\n" +
 		"true\nfalse\n" +
 		"bcacca 6"
@@ -159,10 +159,10 @@ S.sizeFor = 'builder'; console.log(editors() + ' | ' + text(find(setMembers(), (
 S.sizeFor = 'lead'; console.log(editors());
 S.sizeFor = '';
 const LEAD = MEMBERS[0];
-S.m = 'builder'; S.mode = 'tasks';
-for (const [mem, full] of [[BUILDER, false], [BUILDER, true], [LEAD, false]]) {
-  const pane = chatPane(mem, LK, full);
-  console.log(mem.name + ' ' + full + ': ' + all(pane, (n) => n.props.class === 'scale-ctl').length + ' ' + labelled(pane, /^Copies of/).length);
+S.m = 'builder'; S.mode = 'chat';
+for (const mem of [BUILDER, LEAD]) {
+  const pane = chatPane(mem, LK, true);
+  console.log(mem.name + ': ' + all(pane, (n) => n.props.class === 'scale-ctl').length + ' ' + labelled(pane, /^Copies of/).length);
 }
 const row = copyChips(BUILDER, '16px');
 console.log(text(find(row, (n) => n.props.class === 'copies-row')) + ' | ' + all(row, (n) => n.props.class === 'seat-hold').length);
@@ -172,17 +172,16 @@ BUILDER.pin = { n: 3, by: 'owner' };
 console.log(moreEntries(BUILDER, {}).find((e) => e.label === 'How many copies').small);
 BUILDER.hold = { wait: 'Held: 3 is Builder\'s highest.', kind: 'highest' };
 let hold = find(copyChips(BUILDER, '16px'), (n) => n.props.class === 'seat-hold');
-console.log(text(hold) + ' ' + hold.props.style.includes('#FCD34D'));
+console.log(text(hold) + ' ' + hold.props.style.includes('var(--you)'));
 BUILDER.hold.kind = 'failing';
 hold = find(copyChips(BUILDER, '16px'), (n) => n.props.class === 'seat-hold');
-console.log(hold.props.style.includes('#FCA5A5') + ' ' + String(copyChips(LEAD, '16px')));
+console.log(hold.props.style.includes('var(--bad)') + ' ' + String(copyChips(LEAD, '16px')));
 `
 	want := "seat-lead:0 seat-builder:0 seat-reviewer:0\n" +
 		"seat-lead:0 seat-builder:1 seat-reviewer:0 | 4 copies now · 2 stages wait\n" +
 		"seat-lead:0 seat-builder:0 seat-reviewer:0\n" +
-		"builder false: 0 1\n" +
-		"builder true: 0 1\n" +
-		"lead false: 0 0\n" +
+		"builder: 0 1\n" +
+		"lead: 0 0\n" +
 		"All copiesBuilder-1 · T-5 buildBuilder-2 · T-6 buildBuilder-3 · idleBuilder-4 · idle | 0\n" +
 		"members members builder builder\n" +
 		"Fixed at 3 by you\n" +

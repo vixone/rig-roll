@@ -121,10 +121,10 @@ func TestTheLeadReadsTheFlow(t *testing.T) {
 // flowJS cuts the Analytics page's functions out of the page.
 func flowJS(t *testing.T) string {
 	src := pageScript(t)
-	js := tagJS + "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];\nconst sv = h, AN_W = {};\n" + regexp.MustCompile(`(?m)^const AN_CATS = .*$\n^const AN_PROMPT = .*$`).FindString(src) + "\n"
+	js := tagJS + "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];\nconst sv = h, AN_W = {};\n" + strings.Join(regexp.MustCompile(`(?m)^const (AN_CATS|AN_PROMPT|SEAT_FILLS|SEAT_LIKE|BY_ROLE) = .*$`).FindAllString(src, -1), "\n") + "\n"
 	for _, name := range []string{"money", "dur", "shortModel", "loadFlow", "flowTime", "flowShare", "openFlowTask", "flowTask", "flowSwitch", "retroRow", "analyticsView", "anTeam",
-		"an", "anPath", "loadConvs", "loadConv", "anPrep", "anEnter", "anGo", "anReq", "anPick", "anOpen", "anFind", "anHit", "an2", "anHM", "anHMS", "anDayKey", "anDay", "anSpan", "anGap", "anTk", "anPct", "anHand", "anSeatColor", "anSeatName", "anConvName", "anKV", "anStep",
-		"anTile", "anSpend", "anMoney", "anSeats", "anTasks", "anTools", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anChart", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anHints", "anConvs", "anSeat"} {
+		"an", "anPath", "loadConvs", "loadConv", "anPrep", "anEnter", "anGo", "anReq", "anPick", "anOpen", "anFind", "anHit", "an2", "anHM", "anHMS", "anDayKey", "anDay", "anSpan", "anGap", "anTk", "anPct", "anHand", "anSeatSlot", "anSeatFill", "anSeatName", "anConvName", "anKV", "anStep",
+		"anTile", "anSpend", "anMoney", "anSeats", "anBox", "anTasks", "anTools", "anLanes", "anNav", "anHeld", "anSize", "anTurnName", "anTurnLong", "anCalled", "anCause", "anChart", "anKeys", "anRow", "anList", "anSort", "anSeg", "anDetail", "anHints", "anConvs", "anSeat"} {
 		js += fn(t, src, name)
 	}
 	if !strings.Contains(src, "const FLOW_PERIODS = [['today', 'Today'], ['7d', '7 days'], ['all', 'All']];") {
@@ -136,6 +136,8 @@ let answer = new Promise(() => {});
 function api(m, p) { calls.push(p); return answer; }
 function retroNow() {}
 function render() {} function toast() {} function promptKeep() { return false; }
+const ROLES = { lead: 1, analyst: 1, builder: 1, reviewer: 1, tester: 1, investigator: 1, fixer: 1, researcher: 1 };
+function icon() { return ''; } const I = {}; function seatRing() { return '<i></i>'; } function glyph() { return ''; }
 function lead() { return 'lead'; } function openItem(m, id) { opened.push(m + ' ' + id); }
 const team = [{ name: 'lead', displayName: 'Lead', lead: true, copies: [] }, { name: 'builder', displayName: 'Builder', copies: [{}, {}] }];
 function members() { return team; } function memberLook(m) { return { color: m.lead ? '#FF8A7A' : '#3DD6C3' }; }
@@ -149,8 +151,8 @@ const document = { getElementById() { return null; }, hidden: false };
 // standing longest.
 func TestTheFlowPageShowsEveryPart(t *testing.T) {
 	src := pageScript(t)
-	if !strings.Contains(src, "['analytics', 'Analytics', 'A']") || !strings.Contains(src, "figures ? analyticsView() : null") {
-		t.Fatal("no Analytics view in the top bar's switch")
+	if !strings.Contains(src, "['analytics', 'Analytics', 'A']") || !strings.Contains(src, "figures ? analyticsView() : chat") {
+		t.Fatal("no Analytics view in the sidebar")
 	}
 	if strings.Contains(src, "['flow', 'Flow']") || strings.Contains(src, "case 'flow'") {
 		t.Fatal("Settings still has a Flow page")
@@ -187,10 +189,10 @@ console.log(calls.join(',') + '\n' + out);
 		`id="retro-now">Retro now<`, "after every 20 merged tasks",
 		"Merged tasks", ">41<", "38m 0s", "27 %", "$12.50", "$512.50", "1,234 requests", "93%", // tiles
 		`aria-pressed="true">Team<`, "Builder ×2", "Still reading 6 of 9 conversations", "Spend per day", "$202.50", "40%", "95%", ">T-9<", ">180k<", "$310", // the spend and the seats
-		">T-50<", "A costly one", "sent back ×2", "$42.00", "bash", "12 · 12.0%", "2,000", // tasks and tools
-		"<th>Now</th>", "<th>Oldest</th>", "<th>Median</th>", "<th>9 in 10 under</th>", "<th>Total</th>",
+		">T-50<", "A costly one", "sent back ×2", "$42.00", "bash", "12 failed · 12.0%", "2,000", // tasks and tools
+		"<th>Now</th>", "<th>Oldest</th>", "<th>Median</th>", "<th>9 in 10 under</th>", "<th>Total</th>", "<th>Cache</th>",
 		"Waiting to start", ">T-131<", "52m 0s", "39m 0s", "2h 10m", "19h 0m",
-		`<tr data-amber="true"><td>Merging and check<span>most time</span>`, "50h 0m",
+		`<tr data-amber="true"><td>Merging and check</td>`, "<span>50h 0m</span><span>most time</span>",
 		"<td>Blocked by another task</td><td>0</td><td>-</td><td>-</td><td>-</td><td>-</td>",
 		"Sent back by the review's verdict<", ">14<", ">T-99<", " ×3)", "Sent back for a clash with merged work<", "Check failed", ">11<",
 		"Standing longest now", ">T-101<", "Waiting on the owner", "3h 0m", "Board: drag a card",
