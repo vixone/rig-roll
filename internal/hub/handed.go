@@ -66,15 +66,24 @@ func (h *Hub) Hand(fromID, team string, ids []string, title, goal string) (strin
 	}
 	team, goal = strings.TrimSpace(team), strings.TrimSpace(goal)
 	var link Link
+	var teams []string // the Lead learns their names from a refusal
 	for _, l := range h.Links() {
-		if l.From == fromID && l.When == "hand" && (l.To == team || strings.EqualFold(h.nameOf(l.To, l.To), team)) {
+		if l.From != fromID || l.When != "hand" {
+			continue
+		}
+		teams = append(teams, h.nameOf(l.To, l.To))
+		if l.To == team || strings.EqualFold(h.nameOf(l.To, l.To), team) {
 			link = l
 		}
 	}
 	name := h.nameOf(link.To, link.To)
 	switch {
+	case link.ID == "" && len(teams) == 0:
+		return "", errors.New("This team has no link that hands work over. The owner makes one with team_links or on the Factories page.")
+	case link.ID == "" && team == "":
+		return "", fmt.Errorf("Say which team. This team can hand work to: %s.", strings.Join(teams, ", "))
 	case link.ID == "":
-		return "", fmt.Errorf("There is no link that hands work from this team to %q. The owner makes one with team_links or on the Factories page.", team)
+		return "", fmt.Errorf("There is no link that hands work from this team to %q. It can hand work to: %s.", team, strings.Join(teams, ", "))
 	case len(ids) == 0 && goal == "":
 		return "", errors.New("Name the tasks to hand over, or give a goal.")
 	case len(ids) > 0 && goal != "":
@@ -85,15 +94,21 @@ func (h *Hub) Hand(fromID, team string, ids []string, title, goal string) (strin
 			return "", err
 		}
 	}
+	var once []string // a task named twice goes once
+	for _, id := range ids {
+		if id = strings.TrimSpace(id); !contains(once, id) {
+			once = append(once, id)
+		}
+	}
+	ids = once
 	// Every task is checked before the first one goes.
-	for i, id := range ids {
-		ids[i] = strings.TrimSpace(id)
-		chain, err := from.CanHand(ids[i])
+	for _, id := range ids {
+		chain, err := from.CanHand(id)
 		if err != nil {
 			return "", err
 		}
 		if contains(chain, link.To) {
-			return "", fmt.Errorf("%s came from %s, so it cannot go back there.", ids[i], name)
+			return "", fmt.Errorf("%s came from %s, so it cannot go back there.", id, name)
 		}
 	}
 	newAway := func() factory.Away {

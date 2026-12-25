@@ -493,3 +493,23 @@ func TestHandedTaskSurvivesARestart(t *testing.T) {
 		t.Fatalf("parser.txt = %q", show)
 	}
 }
+
+// The Lead is not told which teams it has a link to, so a wrong or empty name
+// answers with them. A task named twice goes once.
+func TestHandNamesTheTeamsAndTakesATaskOnce(t *testing.T) {
+	h, a, _ := crewHub(t, false, crewRules(60000))
+	one := keptTask(t, a, "First")
+	for _, c := range []struct{ from, team, want string }{
+		{"a", "the crew", `no link that hands work from this team to "the crew". It can hand work to: B.`},
+		{"a", "", "Say which team. This team can hand work to: B."},
+		{"b", "", "This team has no link that hands work over."},
+	} {
+		if _, err := h.Hand(c.from, c.team, []string{one}, "", ""); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Fatalf("to %q: %v, want %q", c.team, err, c.want)
+		}
+	}
+	told, err := h.Hand("a", "B", []string{one, " " + one}, "", "")
+	if err != nil || strings.Count(told, one+" is") != 1 {
+		t.Fatalf("handed twice: %q %v", told, err)
+	}
+}
