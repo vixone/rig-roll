@@ -577,7 +577,8 @@ func (f *Factory) SetSendTo(branch string) (string, error) {
 		if err != nil || !worktree.BranchExists(f.Project, local) {
 			return "", errors.New("The checkout is not on a branch, so there is nothing to send. Check one out first.")
 		}
-		on = &Send{URL: a.URL, Local: local, Branch: branch}
+		acc := f.gitAccess(a)
+		on = &Send{URL: a.URL, Local: local, Branch: branch, Key: acc.TokenFile != "" || acc.KeyFile != ""}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -637,5 +638,14 @@ func (f *Factory) SendTo() SendView {
 	return v
 }
 
-// SendAgain tries again at once, after a new key.
-func (f *Factory) SendAgain() { f.kickSend() }
+// KeyKept notes that the team has a new key of its own, and tries again at
+// once.
+func (f *Factory) KeyKept() {
+	f.mu.Lock()
+	if f.st.Send != nil {
+		f.st.Send.Key = true
+		f.saveState()
+	}
+	f.mu.Unlock()
+	f.kickSend()
+}

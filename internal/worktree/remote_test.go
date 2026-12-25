@@ -91,13 +91,13 @@ func TestFetchPushAndForwardNeverByForce(t *testing.T) {
 
 func TestPushOverSSHSaysWhyItWasRefused(t *testing.T) {
 	for said, kind := range map[string]RemoteKind{
-		"ERROR: The key you are authenticating with has been marked as read only.\nfatal: Could not read from remote repository.":                       Refused,
-		"git@host: Permission denied (publickey).\nfatal: Could not read from remote repository.":                                                        Refused,
+		"ERROR: The key you are authenticating with has been marked as read only.\nfatal: Could not read from remote repository.":                          Refused,
+		"git@host: Permission denied (publickey).\nfatal: Could not read from remote repository.":                                                          Refused,
 		"remote: error: GH006: Protected branch update failed.\n ! [remote rejected] main -> main (protected branch hook declined)\nerror: failed to push": Refused,
-		" ! [rejected]        abc -> main (fetch first)\nerror: failed to push some refs":                                                                 Rejected,
-		"ssh: Could not resolve hostname gone: nodename nor servname provided\nfatal: Could not read from remote repository.":                             Unreachable,
-		"ssh: connect to host x port 22: Connection refused":                                                                                             Unreachable,
-		"error: RPC failed; curl 56 Recv failure: Connection reset by peer\nfatal: the remote end hung up unexpectedly":                                  Unreachable,
+		" ! [rejected]        abc -> main (fetch first)\nerror: failed to push some refs":                                                                  Rejected,
+		"ssh: Could not resolve hostname gone: nodename nor servname provided\nfatal: Could not read from remote repository.":                              Unreachable,
+		"ssh: connect to host x port 22: Connection refused":                                                                                               Unreachable,
+		"error: RPC failed; curl 56 Recv failure: Connection reset by peer\nfatal: the remote end hung up unexpectedly":                                    Unreachable,
 	} {
 		if got := remoteKind(said); got != kind {
 			t.Errorf("%q: %v, want %v", said, got, kind)

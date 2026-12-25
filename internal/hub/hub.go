@@ -439,7 +439,7 @@ func (h *Hub) Create(req CreateRequest) (*Created, error) {
 		return h.createFromGit(req)
 	}
 	if req.GitSource != (GitSource{}) {
-		return nil, errors.New("A branch, token or deploy key goes with a git address.")
+		return nil, errors.New("A branch, a token, a deploy key or sending merged work goes with a git address.")
 	}
 	h.cmu.Lock()
 	defer h.cmu.Unlock()
