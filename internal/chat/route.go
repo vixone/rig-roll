@@ -234,6 +234,8 @@ type piece struct {
 	Text    string   `json:"text"`
 	Buttons []Button `json:"buttons,omitempty"`
 	Edit    int64    `json:"edit,omitempty"` // rewrites this message instead
+	// File is sent instead, with Text under it (files.go).
+	File *outFile `json:"file,omitempty"`
 }
 
 // UnmarshalJSON also reads the plain text a piece was before.
