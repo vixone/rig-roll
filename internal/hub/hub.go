@@ -118,6 +118,8 @@ type Hub struct {
 	// closing says the hub stops, so no new one begins (remove.go). Guarded
 	// by mu.
 	removing map[string]bool
+	// started says Start has run, so a restored team is opened too.
+	started  bool
 	removals sync.WaitGroup
 	closing  bool
 	// cloning are the folders being cloned into, clones counts them, and
@@ -274,6 +276,7 @@ func (h *Hub) Start() {
 	h.sweepKeys()
 	h.mu.Lock()
 	reg := append([]Entry(nil), h.reg...)
+	h.started = true
 	h.mu.Unlock()
 	for _, e := range reg {
 		h.open(e)
