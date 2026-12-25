@@ -15,12 +15,12 @@ S.board = { lanes: [{ id: 'later', name: 'Later', kind: 'park', fold: true }, { 
   tasks: Array.from({ length: 35 }, (_, i) => ({ id: 'T-' + (i + 10), title: 'x', lane: 'eaten', owner: 'Merged', since: '', mayGo: [] }))
     .concat([{ id: 'T-1', title: 'Soup', lane: 'cook', owner: 'Chef-1', ownerRole: 'chef', since: '', mayGo: ['taste', 'owner'] }]) };
 const v = () => boardView({ name: 'lead' }, {});
-console.log(all(v(), (n) => n.tag === 'section').map((s) => s.props['aria-label'] + (s.props.style.includes('44px') ? ' folded' : '')).join(', '));
+console.log(lanes(v()).join(', '));
 console.log(all(find(v(), (n) => n.tag === 'select'), (n) => n.tag === 'option').map(text).join(', '));
 S.boardUnfold.eaten = true;
 console.log(all(byData(v(), 'lane', 'eaten'), (n) => n.tag === 'article').length);
 `
-	want := "Later folded, Cook, Taste, Waiting on you, Eaten folded\nMove to, Taste, Waiting on you\n30"
+	want := "later(folded), cook, taste, owner, eaten(folded)\nMove to, Taste, Waiting on you\n30"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
