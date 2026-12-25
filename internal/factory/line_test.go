@@ -43,7 +43,7 @@ func askFor(f *Factory, role string, ids ...string) {
 // is parked, else its card or its step.
 func laneSays(f *Factory, it *Item) string {
 	switch it.Run.Paused {
-	case "backlog", "blocked", "stopped":
+	case "backlog", "blocked", "handed", "stopped":
 		return it.Run.Paused
 	case "closed":
 		if it.Lane == LaneStopped {

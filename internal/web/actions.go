@@ -42,11 +42,14 @@ import (
 //     it.
 //   - Giving a member a skill from the internet (skill.propose), always: it
 //     is text from strangers that the member acts on.
+//   - Where merged work is sent (settings.send_to), always: it leaves this
+//     computer (send.go).
 //   - The list of what the Lead may do without asking (settings.lead_free),
 //     always.
 //
 // Merges keep going through rig-roll's merge card, which auto mode already
-// answers; pushing to a remote and merging by hand have no action at all.
+// answers; rig-roll sends the merged work itself, and pushing and merging by
+// hand have no action at all.
 // Rebuilds stay as hub_rebuild is. The guards that protect the team from
 // a mistaken Lead refuse in plain words: the Lead cannot stop, scale or
 // fresh-start itself; nothing that breaks a running stage happens without
@@ -110,10 +113,13 @@ type actArgs struct {
 	Lowest, Highest                         *int
 	After, Stage, Worker, Prompt, Dir, What string
 	From, To, When, Link, Into, Lane        string
+	Team                                    string
+	IDs                                     []string
 	Ask                                     *bool
 	Limit                                   int
 	Period                                  string
 	Address, Path, Commit, Hash             string
+	SendTo                                  *string
 	// team_schedule (schedules.go).
 	Kind, At, Cron, Zone string
 	Every, Pause         *int
@@ -135,6 +141,15 @@ type actCtx struct {
 }
 
 func (c *actCtx) lead() string { return c.f.Lead() }
+
+// handed are the tasks a hand-over names: ids, or the one id.
+func (c *actCtx) handed() []string {
+	ids := c.a.IDs
+	if len(ids) == 0 && strings.TrimSpace(c.a.ID) != "" {
+		ids = []string{c.a.ID}
+	}
+	return slices.Clone(ids)
+}
 
 // target is the member the action names: member, role or copy.
 func (c *actCtx) target() string {
@@ -440,6 +455,19 @@ func init() {
 				return "ran the check again on " + c.a.ID
 			}},
 
+		{Name: "task.hand", Tool: "team_task", Verb: "hand", Say: "hand tasks or a goal to a linked team, when the owner asked for it",
+			run: func(c *actCtx) (string, error) {
+				return c.s.Hub.Hand(c.f.ID, c.a.Team, c.handed(), c.a.Title, c.a.Text)
+			},
+			did: func(c *actCtx) string {
+				return "handed " + firstOf(strings.Join(c.handed(), ", "), c.a.Title, c.a.Text) + " to " + c.a.Team
+			}, Undo: "Take it back on the task brings it here again"},
+		{Name: "task.take_back", Tool: "team_task", Verb: "take_back", Say: "take back a task another team has",
+			run: func(c *actCtx) (string, error) {
+				return c.f.MoveLane(c.lead(), strings.TrimSpace(c.a.ID), factory.LaneWaiting, factory.HandMove{Seen: factory.LaneHanded})
+			},
+			did: func(c *actCtx) string { return "took back " + c.a.ID }},
+
 		// --- cards ---
 		{Name: "card.answer", Tool: "team_card", Verb: "answer", Route: "POST /api/f/{id}/decisions/{d}", Say: "answer any open card, whoever raised it",
 			run: func(c *actCtx) (string, error) { return c.f.LeadAnswer(c.a.Card, c.a.Answer, c.a.Text, c.a.Confirm) },
@@ -509,6 +537,7 @@ func init() {
 				}
 				return "switch auto mode off"
 			}},
+		sendToAction,
 		{Name: "settings.lead_free", Tool: "team_settings", Verb: "lead_free", Route: "PATCH /api/f/{id}/config", Always: true,
 			Say: "change what the Lead may do without asking", Ask: "It is your choice what the Lead does without you.",
 			run: func(c *actCtx) (string, error) {
@@ -596,14 +625,19 @@ func init() {
 			run: func(c *actCtx) (string, error) {
 				from := firstOf(c.a.From, c.f.ID)
 				ask := c.a.Ask == nil || *c.a.Ask
-				l, err := c.s.Hub.AddLinkInto(from, c.a.To, firstOf(c.a.Prompt, c.a.Why), ask, c.a.Into)
+				l, err := c.s.Hub.AddLinkWhen(from, c.a.To, firstOf(c.a.Prompt, c.a.Why), ask, c.a.Into, c.a.When)
 				if err != nil {
 					return "", err
 				}
 				return "Added the link " + l.ID + ".", nil
 			},
-			did:  func(c *actCtx) string { return "linked " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To },
-			want: func(c *actCtx) string { return "link " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To }},
+			did: func(c *actCtx) string { return "linked " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To },
+			want: func(c *actCtx) string {
+				if strings.EqualFold(strings.TrimSpace(c.a.When), "hand") {
+					return "link " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To + ", to hand work over"
+				}
+				return "link " + firstOf(c.a.From, c.f.ID) + " to " + c.a.To
+			}},
 		{Name: "hub.links.ask", Key: factory.ActLinks, Tool: "team_links", Verb: "ask", Route: "PATCH /api/links/{link}",
 			Say: "say whether a link asks first", Ask: "It reaches past this team.",
 			run: func(c *actCtx) (string, error) {
@@ -714,6 +748,7 @@ func init() {
 		{Name: "page.skill_undo", Route: "POST /api/f/{id}/members/{m}/skills/{name}/undo", Why: "The owner takes back a Remove of his own; the Lead proposes a skill with skill_propose."},
 		extraInstall,
 		{Name: "page.extra_remove", Route: "DELETE /api/offered/{extra}", Why: "It takes a package away from every team on this computer, which the owner does himself; the Lead switches a member's web search or mock pages off with team_seat set, toolsOff."},
+		{Name: "page.chat_awake", Route: "PUT /api/chat/awake", Why: "Whether the owner's computer may sleep is his own choice, for every team."},
 		{Name: "page.chat_token", Route: "PUT /api/chat/token", Why: "The bot's token is the owner's secret, for every team; no member sees it."},
 		{Name: "page.chat_remove", Route: "DELETE /api/chat/token", Why: "The owner's bot and phone are his own, for every team."},
 		{Name: "page.chat_code", Route: "POST /api/chat/code", Why: "Pairing a phone gives it the owner's voice to every Lead; only the owner does it."},
@@ -721,6 +756,7 @@ func init() {
 		{Name: "page.chat_cards", Route: "PUT /api/chat/cards", Why: "Whether cards reach the owner's phone is his own choice, for every team."},
 		{Name: "page.chat_reports", Route: "PUT /api/chat/reports", Why: "Which reports reach the owner's phone is his own choice, for every team."},
 		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer or a git address with its key, which the owner gives on the hub; it is not a change to this team."},
+		{Name: "page.send_key", Route: "POST /api/f/{id}/send/key", Why: "The key to the git address is the owner's secret; no member gives or changes it."},
 		{Name: "page.new_team_preview", Route: "POST /api/factories/preview", Why: "It shows the owner which model each member of a team about to be made would get, and changes nothing."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},
@@ -1328,7 +1364,7 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 	if want("settings") {
 		settings := map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
 			"teamCap": sum.TeamCap, "idleMinutes": sum.IdleMinutes, "retroEvery": sum.RetroEvery, "tasksAtOnce": atOnce(sum), "leadMayWithoutAsking": askList(f),
-			"modelFallbacks": sum.Fallbacks}
+			"modelFallbacks": sum.Fallbacks, "sendMergedWorkTo": f.SendTo()}
 		if lines := shortIgnored(sum); len(lines) != 0 {
 			settings["ignored"] = lines
 		}

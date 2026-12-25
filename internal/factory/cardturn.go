@@ -2,6 +2,7 @@ package factory
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 )
 
@@ -26,7 +27,7 @@ func (f *Factory) holdForLead(it *Item, d *Decision) bool {
 	if !f.st.Config.Auto || f.shut || d.To != "" || d.Passed || d.Answer != "" || d.Withdrawn {
 		return false
 	}
-	if ownerKeeps(d.Kind) || f.member(f.def.Foreman) == nil || f.leadMayAnswer(d, "no", true) != nil {
+	if ownerKeeps(d.Kind) || f.member(f.def.Foreman) == nil || f.leadMayAnswer(d, settleWith(d.Kind), true) != nil {
 		return false
 	}
 	d.To = "lead"
@@ -40,14 +41,16 @@ func (f *Factory) holdForLead(it *Item, d *Decision) bool {
 // ownerKeeps says whether cards of a kind stay with the owner in auto mode
 // whatever the Lead may answer: the owner's own Yes on something the Lead
 // asked (approve), a member's question (AskOwner holds it for the Lead
-// itself), a task moved to the owner by hand or by the watchdog (hand,
+// itself), the plan of a goal (plan: it is about money), a task moved to
+// the owner by hand or by the watchdog (hand,
 // lane), a change to the team (fold), the list of damaged files (damaged),
 // a retro's proposal (retro), the branches that were never merged
-// (branches), the old tasks of a team with no Lead (look), and a schedule
-// that switched itself off (schedule).
+// (branches), the old tasks of a team with no Lead (look), a schedule that
+// switched itself off (schedule), and a git address that refused the merged
+// work (refused): that takes a key or a permission.
 func ownerKeeps(kind string) bool {
 	switch kind {
-	case "plan", "approve", "ask", "hand", "lane", "fold", "damaged", "retro", "branches", "look", "schedule":
+	case "plan", "approve", "ask", "hand", "lane", "fold", "damaged", "retro", "branches", "look", "schedule", "refused":
 		return true
 	}
 	return false
@@ -105,13 +108,15 @@ func (f *Factory) cardPrompt(it *Item, d *Decision) string {
 	}
 	merge := d.Kind == "merge"
 	if merge {
-		b.WriteString("\n" + checkWordsOf(it, d, f.st.Config.Check) + "\n")
+		b.WriteString("\n" + checkWordsOf(it, d, f.st.Config.Check, filepath.Join(f.convDir(it.ID), "check.txt")) + "\n")
 	}
 	fmt.Fprintf(&b, "\nAuto mode is on and rig-roll could not answer this card by itself, so it is yours to settle; it does not wait on the owner. You can:\n")
 	if merge {
 		fmt.Fprintf(&b, "- run the check again: team_task action recheck, id %s. Its new result comes to you in a turn of its own.\n", it.ID)
 		fmt.Fprintf(&b, "- send the task back to the team in your own words: team_card action answer, card %s, answer other, text saying what to fix.\n", d.ID)
 		fmt.Fprintf(&b, "- say No: team_card action answer, card %s, answer no. It is not merged and its branch is kept.\n", d.ID)
+	} else if d.Kind == "diverged" {
+		fmt.Fprintf(&b, "- merge their commits and send: team_card action answer, card %s, answer yes. No and another branch stay the owner's.\n", d.ID)
 	} else {
 		fmt.Fprintf(&b, "- answer it: team_card action answer, card %s, answer yes, no, or other with your own words in text.\n", d.ID)
 	}
@@ -126,8 +131,8 @@ func (f *Factory) cardPrompt(it *Item, d *Decision) string {
 }
 
 // checkWordsOf is the check's result on a merge card, or why there is
-// none, for the Lead.
-func checkWordsOf(it *Item, d *Decision, command string) string {
+// none, for the Lead. file is where a run's output is kept.
+func checkWordsOf(it *Item, d *Decision, command, file string) string {
 	c := d.Check
 	switch {
 	case it.Checking:
@@ -144,10 +149,18 @@ func checkWordsOf(it *Item, d *Decision, command string) string {
 		return fmt.Sprintf("The check `%s` passed in %.0f s.", c.Command, c.Seconds)
 	}
 	out := strings.TrimSpace(c.Output)
+	// A leading "…" is check.go's own cut.
+	cut := strings.HasPrefix(out, "…")
 	if len(out) > 2000 {
-		out = "…" + out[len(out)-2000:]
+		out, cut = "…"+out[len(out)-2000:], true
 	}
 	s := fmt.Sprintf("The check `%s` failed (exit %d).", c.Command, c.Code)
+	if cut {
+		// check.txt is cut too past checkKeep: do not promise all of it.
+		s += " Only the end of its output is shown here, so earlier failures may be missing. More of it is in " + file
+	} else {
+		s += " Its output is also in " + file
+	}
 	if out != "" {
 		s += " The end of its output:\n```\n" + out + "\n```"
 	}

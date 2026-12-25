@@ -7,6 +7,8 @@
 //	[{"match": "text in the prompt", "reply": "what to say", "tools": [{"name":"bash","args":{"command":"ls"}}],
 //	  "delayMs": 0, "until": "", "exit": false, "once": false, "write": {"path":"a.txt","text":"hi"}}]
 //
+// A tool may give its own "result", as Pi sends it on tool_execution_end.
+//
 // The first rule whose match is in the message is used. A rule with "once"
 // is used once per process, except "once" with "exit", which is used once
 // in all. Without one the reply
@@ -19,6 +21,7 @@ package fake
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -522,7 +525,7 @@ func turn(msg string) bool {
 		for i, t := range r.Tools {
 			callID := fmt.Sprintf("call-%d-%d", sess.Turns, i)
 			emit(map[string]any{"type": "tool_execution_start", "toolCallId": callID, "toolName": t["name"], "args": t["args"]})
-			emit(map[string]any{"type": "tool_execution_end", "toolCallId": callID, "toolName": t["name"], "result": map[string]any{"content": []any{map[string]any{"type": "text", "text": "ok"}}}, "isError": false})
+			emit(map[string]any{"type": "tool_execution_end", "toolCallId": callID, "toolName": t["name"], "result": cmp.Or(t["result"], any(map[string]any{"content": []any{map[string]any{"type": "text", "text": "ok"}}})), "isError": false})
 		}
 		if r.Write != nil {
 			os.MkdirAll(filepath.Dir(r.Write.Path), 0o755)

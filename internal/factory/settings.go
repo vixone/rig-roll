@@ -367,6 +367,7 @@ func (f *Factory) PatchConfig(p ConfigPatch) error {
 							it.Summary = s // a stage waits for it (asking.go)
 						}
 						if runKinds[d.Kind] {
+							d.Gen = 0 // the hand-on is the card's own move
 							f.seatCard(it)
 						}
 						f.saveItem(it)

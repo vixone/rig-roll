@@ -426,7 +426,7 @@ func TestATeamFromANewerRigRollDoesNotOpen(t *testing.T) {
 			old := tree(t, rr)
 			exclude, _ := os.ReadFile(filepath.Join(dir, ".git", "info", "exclude"))
 			_, err = Open(Options{ID: "test", Name: "Test", Project: dir})
-			if err == nil || err.Error() != "This team's files are from a newer rig-roll (format 9; this one reads up to 5). Update rig-roll." {
+			if err == nil || err.Error() != "This team's files are from a newer rig-roll (format 9; this one reads up to 6). Update rig-roll." {
 				t.Fatalf("opened: %v", err)
 			}
 			sameTree(t, "a refused team", tree(t, rr), old)

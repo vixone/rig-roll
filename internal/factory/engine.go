@@ -37,6 +37,8 @@ type Run struct {
 	Base     string         `json:"base,omitempty"`
 	Declined bool           `json:"declined,omitempty"`
 	Fresh    bool           `json:"fresh,omitempty"` // the stage was sent and not yet answered
+	// RefusedPages are the pages that refused a web reader (report.go).
+	RefusedPages []string `json:"refusedPages,omitempty"`
 	// ReviewCommit is the commit the review stage judges, whose check runs
 	// beside it; BriefPending says its brief said that check was not done
 	// (reviewcheck.go).
@@ -334,18 +336,8 @@ func (f *Factory) drive(id string) {
 			merged = it.Result.Merged
 			// Finished work goes on along the factory's links, unless the
 			// owner kept it out of their checkout.
-			if f.opt.OnDone != nil && it.Summary != notMerged && !f.isClosed() {
-				done = &Done{ID: it.ID, Title: it.Title, Report: lastFrom(it, f.def.Foreman), Branch: it.Branch, MergeCommit: it.MergeCommit}
-				if done.Report == "(none)" && strings.TrimSpace(it.Run.Handover) != "" {
-					// rig-roll wrote the report: the last hand-over says more.
-					done.Report = it.Run.Handover
-				}
-				if done.Report == "(none)" {
-					done.Report = it.Summary
-				}
-				if done.Report = forOthers(done.Report, len(it.Run.Criteria) > 0, done.MergeCommit != ""); done.Report == "" {
-					done.Report = it.Summary
-				}
+			if f.opt.OnDone != nil && it.Summary != notMerged && it.Ended != EndHandedBack && !f.isClosed() {
+				done = &Done{ID: it.ID, Title: it.Title, Report: f.reportOf(it, it.MergeCommit != ""), Branch: it.Branch, MergeCommit: it.MergeCommit}
 				done.Nothing = it.Run.Nothing
 				if it.Origin != nil {
 					o := *it.Origin
@@ -637,6 +629,16 @@ func (f *Factory) step(id string) (bool, error) {
 		return done, nil
 
 	case "start", "restart":
+		if r.Step == "start" && f.git && it.Branch == "" && f.st.Send != nil {
+			g := it.Gen
+			f.mu.Unlock()
+			f.takeIn(id)
+			f.mu.Lock()
+			if it.Run != r || stoppedByHand(it) || f.isClosed() || f.moved(it, g, "start of the task") {
+				f.mu.Unlock()
+				return false, nil
+			}
+		}
 		if f.isGoal(it) {
 			f.startGoal(it)
 			f.mu.Unlock()
@@ -645,7 +647,7 @@ func (f *Factory) step(id string) (bool, error) {
 		first := f.def.Blueprint.Root.Start
 		r.ShotAsked, r.ShotMissing = false, false
 		if r.Step == "start" && f.git {
-			base, err := worktree.Current(f.Project)
+			base, err := f.startBase(it)
 			if err != nil {
 				f.mu.Unlock()
 				return false, err
@@ -1289,6 +1291,10 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return false, nil
 		}
+		if handedIn(it) {
+			defer f.mu.Unlock()
+			return false, f.endHanded(it)
+		}
 		if r.MergeFrom == "" {
 			r.MergeFrom = now()
 		}
@@ -1317,7 +1323,7 @@ func (f *Factory) step(id string) (bool, error) {
 				it.Merging = true // no move while the merge runs (rule e)
 				f.tellItem(it)
 				f.mu.Unlock()
-				err := worktree.Merge(f.Project, it.Branch)
+				into, err := f.mergeTask(it.ID, it.Branch)
 				f.mu.Lock()
 				it.Merging = false
 				var ce *worktree.ConflictError
@@ -1333,13 +1339,14 @@ func (f *Factory) step(id string) (bool, error) {
 					f.mu.Unlock()
 					return false, nil
 				}
-				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. Nothing was pushed.", it.Branch, r.Base), At: now()})
+				it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: fmt.Sprintf("Merged %s into %s in your checkout. %s", it.Branch, r.Base, f.sentWords(into)), At: now()})
 				it.Summary = "Merged into " + r.Base + "."
 				r.Skipped = nil
 				it.MergeCommit, _ = worktree.Head(f.Project, r.Base)
 				f.finish(it, EndMerged)
 				f.dropWork(it)
 				f.saveItem(it)
+				f.kickSend()
 				f.mu.Unlock()
 				return false, nil
 			case "no":
@@ -1480,6 +1487,7 @@ const (
 	EndNothingBuilt = "nothing-built" // the run made no commits
 	EndStopped      = "stopped"       // stopped by the owner or the Lead
 	EndClosed       = "closed"        // closed by the owner or the Lead
+	EndHandedBack   = "handed-back"   // handed to this team: its branch went back (away.go)
 )
 
 // endedOf works out how an older task, saved before Item.Ended, ended. It

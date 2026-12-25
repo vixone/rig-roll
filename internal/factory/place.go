@@ -25,6 +25,7 @@ const (
 	PhaseNotStarted = "not-started" // waiting in line to begin
 	PhaseStopped    = "stopped"     // stopped, or stuck; nothing runs it by itself
 	PhaseBacklog    = "backlog"     // kept for later; not open, not in line
+	PhaseHanded     = "handed"      // a linked team has it
 )
 
 // TaskPlace is where one open task stands.
@@ -270,6 +271,11 @@ func (f *Factory) taskPlace(it *Item, line int) TaskPlace {
 		p.Phase, p.Short = PhaseStopped, "Stopped"
 	case it.Lane == LaneBlocked:
 		p.Phase, p.Short = PhaseStopped, "Blocked"
+	case it.Lane == LaneHanded && it.Away != nil:
+		p.Phase, p.Short = PhaseHanded, "With "+it.Away.Name
+		if it.Away.Trouble != "" {
+			p.Short, p.Text = "Trouble at "+it.Away.Name, it.Away.Trouble
+		}
 	case f.stuckOf(it):
 		p.Phase, p.Short, p.Text = PhaseStopped, "Stuck", "Stuck: its card is gone."
 	case runCard(it) != nil:

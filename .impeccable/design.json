@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-25T15:21:37Z",
+  "generatedAt": "2026-12-25T15:55:47Z",
   "title": "Design System: rig-roll",
   "extensions": {
     "colorMeta": {
@@ -672,6 +672,11 @@
         "section": "colors"
       },
       {
+        "name": "The page is drawn at 125%",
+        "body": "Every size in this document is a measure before that: a 13px button is 16px on the screen. The owner reads the page from a distance. The scale is one value, `--scale` in `page.html`; a part of the window (`vh`, `vw`) is divided by it, a place the pointer gives goes through `pg()`, and a breakpoint is the width of the window. `scale_test.go` checks it.",
+        "section": "typography"
+      },
+      {
         "name": "Mono means exact",
         "body": "Mono is for what the owner may copy or compare. A sentence is in Geist.",
         "section": "typography"
@@ -702,6 +707,7 @@
       "Don't make Board cards draggable. *Move to* asks first.",
       "Don't use colour or shadow as decoration, or a gradient.",
       "Don't add animations. There is the pulse of a live mark, and changes of 0.15s or less. All stop for reduced motion.",
+      "Don't put a sign, a key or a fact in a frame when a word in Mute says it.",
       "Don't add themes or settings for the look.",
       "Don't spend design on phone widths. Your phone talks to the team through Telegram.",
       "Don't load a font, an icon or an image from another host."
@@ -710,6 +716,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "c686385ab25b185a55b89efdd30bc7c7deb7a17d6b98c9c295f73423a25823f6"
+    "digest": "cdfcf51bb49e20f270593259a27005411ad1ff4d41e0a30df382276b50788166"
   }
 }

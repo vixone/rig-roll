@@ -275,7 +275,7 @@ Server-wide, in `~/.rig-roll/`:
   (`deploy-key`, `known_hosts`), folders 0700 and files 0600. A clone under
   way has them in `keys/.new-<pid>-*`, which the next start removes when that
   process is gone. Removing the factory deletes them. Members can read them
-  (4.6).
+  (4.6). A new key given in Settings takes the old one's place (4.6).
 - `server.json`: pid and address of the running server. `serve.log`.
 - `key.json`: the SHA-256 of the server's key, once one was made (6.1).
 - `links.json` (slice 4), `builder/` (slice 3).
@@ -420,7 +420,7 @@ each other's processes, so the lock does not tell them apart.
 
 **Lanes (T-89, build L1; T-138, build L2; T-153, build L6).** Every task sits
 in exactly one lane with one owner: `Item.Lane` (backlog, waiting, blocked, a
-stage's own lane, lead, owner, merging, done, stopped), with `LaneWhy`
+stage's own lane, handed, lead, owner, merging, done, stopped), with `LaneWhy`
 (plain words), `LaneOwner` (a copy, a role, the Lead, you or rig-roll),
 `LaneAt`, `LanePrev` (the lane it was stopped in) and `Gen` (raised by every
 move; an answer from before the last move is dropped). The lane is the one
@@ -435,7 +435,8 @@ build order are in the lanes spec (`2026-12-22-lanes-design.md`).
 
 **The watchdog (T-157, build L3; `internal/factory/watch.go`).** Every 30 s,
 and once when the team opens, before any task starts, each task outside
-backlog, stopped and done must have its lane's proof that somebody will act:
+backlog, handed (the hub looks after it, section 8.3), stopped and done must
+have its lane's proof that somebody will act:
 
 | Kind (lanes) | Proof | Repair |
 |---|---|---|
@@ -752,7 +753,8 @@ order).
   `<project>/.rig-roll/tasks/<item-id>` and its own branch
   `rig-roll/<item-id>-<slug>`. Both are made when the task starts, from the
   current tip of the branch the owner's checkout is on (`git worktree add -b
-  <branch> <folder> <base>`). The owner's checkout is never switched or
+  <branch> <folder> <base>`); a task handed over by another team starts from
+  the branch that team sent (section 8.3). The owner's checkout is never switched or
   changed. This replaces the one shared `.rig-roll/work` that switched
   branches from task to task.
 - The task records its folder in `items/<id>.json` (`work`). Members, the
@@ -806,11 +808,40 @@ order).
   command that would commit, reset, switch, checkout, stash, merge, rebase,
   cherry-pick, revert, restore, pull, am or clean there is refused, whether
   it gets there by `cd`, `git -C`, `--git-dir` or the shell's own folder.
+  So is `git push` from the checkout or any of its worktrees (T-215); a
+  repository a member made of its own is not fenced.
   This stops mistakes; it is not a sandbox, and a shell can get round it
-  (a script, a redirect, a folder held in an unknown variable). It refuses
+  (a script, another clone, a redirect, a folder held in an unknown
+  variable, or a member using the stored key itself). It refuses
   no reading at all, and members run as rig-roll's user, so every member of
   every team can read a stored git key (4.3). The page, `rig-roll new --help`
   and the README say so and recommend a key for one repository.
+- **Send merged work to (T-215).** A setting per team (`state.json`,
+  `send`; `GET` and `POST /api/f/{id}/send`): off, which every team starts
+  as, or a branch at the project's `origin`. The address and the checkout's
+  branch are fixed when it is turned on. Only the owner names `main` or
+  `master`; the Lead's `team_settings` `send_to` always asks on an approve
+  card and refuses those two.
+  - After a merge into that local branch rig-roll pushes it, never with
+    force, and each task says where it went. The task is noted before the
+    merge, so a stop or an address out of reach only delays it: it is sent
+    at the next start, after the next merge and every 5 minutes.
+  - Before a new task starts, the branch at the address is fetched and the
+    checkout moved forward to it. With uncommitted changes in the way,
+    commits on both sides or no connection, the checkout stays as it was,
+    the task says why and starts.
+  - A refused push or commits on both sides raise one card per team while
+    the team goes on. Both sides (`diverged`): Yes merges theirs and sends;
+    the Lead may answer that Yes. Refused (`refused`): Yes tries again, a
+    new key can be given; the owner only. On both, No turns sending off and
+    Other names another branch. A card that a retry finds settled is closed.
+  - A new key (`POST /api/f/{id}/send/key`, page only) replaces the one in
+    `keys/<id>/`. A team that had a key and lost the file sends nothing with
+    the owner's own git setup in its place.
+  - A held team (4.11) sends and takes in nothing; once it is released,
+    what waits is sent.
+  - Not noticed: a branch rewound or deleted at the address; a later send
+    can restore it.
 - So rig-roll also looks: it reads the checkout's branch, commit and
   uncommitted files before and after each try of a stage. When they differ
   and a command of a member on that task ran in the checkout or named a file
@@ -861,7 +892,8 @@ order).
   count and changed files. Yes: rig-roll merges in the owner's checkout.
   No: the branch is kept and the task ends unmerged. Other: the text goes
   back to the Lead and the blueprint runs again on the same branch.
-  rig-roll never pushes, rebases or rewrites a branch's history.
+  rig-roll never forces a push, rebases or rewrites a branch's history. It
+  pushes only when the owner has turned "Send merged work to" on (below).
 - **[default]** Merges go one at a time, in the line's order, and waiting
   merges are checked together (T-126). When a task's turn to merge comes
   and other tasks wait behind it at the merge step, rig-roll builds one
@@ -892,9 +924,14 @@ order).
   - A clash: the task goes back to its Builder with the conflicting files
     named, as before a new card. The old card is closed unanswered, and no
     check runs. Who asked for the check is told so.
-  - A clash when the task's tries to fix one are used up: rig-roll undoes
-    the merge, the check runs on the branch as it is, and the task says that
-    the result does not cover the newest base.
+  - A clash when the task's tries to fix one are used up, on a second
+    check the owner or the Lead asked for: the task goes back to its
+    Builder all the same. Their asking is the decision the limit waits for,
+    and it counts each time they ask.
+  - The same on a second check rig-roll starts itself (after a restart,
+    or the watchdog's): rig-roll undoes the merge, the check runs on the
+    branch as it is, and the task says that the result does not cover the
+    newest base.
   - A base that moves after a task's own check does not start another one:
     a Yes merges, and the merged result is not checked. A shared check that
     no longer fits the base is replaced before the merge, as above.
@@ -1465,9 +1502,10 @@ under an open task.
 | `POST /api/f/{id}/stop` | `{member}` |
 | `POST /api/f/{id}/decisions/{d}` | `{answer: "yes"|"no"|"other", text}` |
 | `POST /api/f/{id}/items/{item}/state` | `{state: "done"|"open"}` |
-| `GET /api/chat` | The phone (8.11): whether a token is saved, the bot's name, the paired phone, the one-time code or why it is spent, the chosen team, what is wrong. Never the token |
+| `GET /api/chat` | The phone (8.11): whether a token is saved, the bot's name, the paired phone, the one-time code or why it is spent, the only or pinned team, what is wrong. Never the token |
 | `PUT /api/chat/token`, `DELETE /api/chat/token` | `{token}`: check it with the service and keep it (it unpairs); or forget the bot |
 | `POST /api/chat/code`, `DELETE /api/chat/pair` | A new one-time code; unpair the phone |
+| `PUT /api/chat/awake` | `{on}`: whether this computer stays awake for the paired phone |
 | `PUT /api/chat/cards` | `{on}`: whether cards that wait on the owner are sent to the phone |
 | `PUT /api/chat/reports` | `{which}`: phone, all or none, whose ends are sent to the phone |
 | `GET /api/models` | From `get_available_models`, cached until the daily fetch of Pi's list; refreshed on request. Also the lines to follow (`latest/opus`) |
@@ -1529,13 +1567,18 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 says what is where and how it behaves. The page is made for a computer's
 screen; phone widths get no design (the phone talks through Telegram, 8.11).
 
+**The size.** The page is drawn at 125% of the measures in `DESIGN.md`, so it
+reads from a distance (`--scale`). The browser's own zoom comes on top.
+
 **The frame.** The sidebar at the left, the header over the rest, the view in
 the middle, and in Tasks and Chat the team at the right. Every view has its own
 address (`?view=`), so a reload and the browser's Back keep it.
 
 - **Sidebar** (`sideBar`): the factory with its folder, which opens the
   switcher; the number of cards that wait on the owner; *Jump to a task*, which
-  finds by number or words; Chat, Board and Analytics with their keys; then
+  finds by number or words and shows what it finds in the same groups, all
+  open, so the state shows (pieces of a task's work are left out; the whole id
+  of one finds it); Chat, Board and Analytics with their keys; then
   Tasks with the groups of 4.3 and a plus for a new one. A row ends in one word
   or sign: what a card asks for (*merge*, *question*, *reply*), the ring of the
   copy at work, or the place in line. At the foot, All factories (with how many
@@ -1600,18 +1643,32 @@ and the team go, and the sign for what waits on the owner moves into the header
 the Chat view only, so a reload or a look at the Board does not lose it. `/`
 opens the sidebar to find a task, until `Esc`.
 
-**Board.** Every task as a card in its lane (T-99). Backlog, Done and Stopped
+**Board.** Every task as a card in its lane (T-99). With words in *Jump to a
+task* only the cards that hold them stay, each lane says *2 of 11*, and the
+header says how many there are. Backlog, Done and Stopped
 are folded until clicked. *Move to* on a card asks before it moves; cards are
 not dragged. A card opens the chat on its task in a panel at the right (T-112):
 row 1 has the task's id, its title and Close; row 2 the copy on it, its state
 with the time, the short model, the context, More and Full screen, which opens the chat alone
 in the Chat view. The feed shows only that copy.
+The arrows, and `J` and `K`, choose a card (T-237): up and down in its column
+(two lanes stacked count as one), left and right to the card nearest in height
+in the column beside it. A folded lane is one stop, an empty open one none; the
+first press takes the first card that waits on the owner. `Enter` opens the
+card's chat or unfolds the lane, `Esc` closes the chat and returns to the card,
+and a redraw keeps the choice. No key moves or answers a card.
 
 **Analytics.** Figures for a period and for the team or one seat. A strip of six
 figures, the spend for each day by seat, the seats, where the time goes lane by
 lane, the retro, then what was sent back, what stands longest, what the tasks
-cost and which tools ran. One seat has its conversations at the left and,
-for the chosen one, every turn with what filled its context.
+cost and which tools ran. One seat has its conversations at the left, by day,
+each with its cost and the most its context held, with an arrow when that
+went past the handover limit. The chosen one shows the
+facts that stand out, each a button to its place, and a bar for every request
+with what filled the context. A click on a colour opens what is in it, a click
+on a band under the bars goes to that turn, and the signs above say where the
+prompt was sent again, the context was compacted or a tool failed. Under the
+bars is the chosen request: what came in with it, or everything it held.
 
 **The switcher** (key `` ` ``) lists the factories and the members of the one
 picked, each with its latest work.
@@ -1635,10 +1692,12 @@ slow-down point, the tasks started at once, and every change with its time.
 | `` ` `` | opens or closes the switcher; in it the arrows and `1` to `9` choose |
 | `[` and `]` | the previous or next team, in the same view |
 | `W` | opens what waits on you, and with each press the next |
-| `J`, `K` | the next or previous task of the list |
+| `J`, `K` | the next or previous task of the list; on the Board, the card below or above |
+| arrows | on the Board, choose a card; `Enter` opens it, or a folded lane |
 | `T`, `C`, `B`, `A` | Tasks, Chat, Board, Analytics; `T` on Tasks starts a new task, `C` on Chat goes to the box |
 | `F` | on Chat, the chat alone, and back |
-| `/` | finds a task; on All factories a factory |
+| `←`, `→` | on the bars of a member's Analytics, the request before or after; with Shift the turn |
+| `/` | finds a task; on the Board only the cards it finds stay, `Enter` goes to the first and `Esc` clears; on All factories a factory |
 | `,` | Settings |
 | `G` then `H` | All factories |
 | `N` | a new factory, on All factories |
@@ -1916,7 +1975,8 @@ on the mission.
   git never asks for input, and a transfer that stands still is given up. A
   clone that fails, or a team that cannot be made on it, leaves no folder,
   team or key. An empty repository and a tag given as the branch are
-  refused. No submodules or LFS.
+  refused. No submodules or LFS. The window's **Send merged work to** is
+  empty, which is off (4.6).
 - New factory dialog: the chat from the mockup, with "Pick a template
   myself" keeping the plain form; the template cards on the hub open the
   form directly. One **Project folder** line stands above both, empty at the
@@ -1944,7 +2004,16 @@ on the mission.
   (of the same schedule, or of no schedule). The Checker's hand-over without
   its mark lines is written to `results/<day>[-SC-n]-T-n.md` in the project
   folder and shown on the task; a run that ended before the check says "Not
-  checked". The members that read web pages get no edit, write or shell (the
+  checked". The result's block takes the place of the block of the hand-over
+  it was made from, so it shows once, as text and not as a grey note; the
+  Searcher's hand-over stays. It ends with "Pages that refused to be read:
+  N.", which rig-roll counts and the members do not: each page whose
+  `fetch_content` answered 401, 403, 429, 451 or 503, or a Cloudflare
+  challenge, once per address over both members (not a gone or slow page, and
+  not what a search tool could not read). For such a team How work runs has
+  no check, small route, sending of merged work, retro count or Yes on merge
+  cards, and New task says that it searches, checks and ends in a result.
+  The members that read web pages get no edit, write or shell (the
   guard refuses them too), and pi-web-access keeps its downloads in the
   team's folder.
 - A research team is made only when web search is installed: New factory says
@@ -1975,11 +2044,12 @@ on the mission.
 ### 8.3 Slice 4: links
 
 A link passes each finished task of one factory to the Lead of another,
-with the owner's own words. It is one-way: from the card where the owner
-starts to the card where he ends.
+with the owner's own words. A link of the second kind passes only what the
+Lead hands over (T-266, at the end of this section). Either is one-way: from
+the card where the owner starts to the card where he ends.
 
 - `~/.rig-roll/links.json`: `{id, from, to, when, prompt, ask}`. `when` is
-  always "done". A file from before T-72 with `why` and no `prompt` is read
+  "done" or "hand". A file from before T-72 with `why` and no `prompt` is read
   with the why as the prompt, and an empty `when` as "done".
 - **Making a link (T-72).** Every factory card on the home page has a
   connector, a dot on its right edge. The owner drags a line from one
@@ -1988,7 +2058,9 @@ starts to the card where he ends.
   the line, Tab or the arrow keys move to another card's connector, Enter
   picks it, Escape cancels. When the line lands, a small tag opens at its
   end with one question, "What should happen between these two?", one text
-  box and Link / Cancel. No other field: no When, no Why, no drop-downs.
+  box and Link / Cancel. No other field, except what the link passes on
+  (Finished tasks or What the Lead hands over, between two teams here) and,
+  for finished tasks, Into: no Why, no drop-downs.
   Cancel or Escape drops the line and makes no link. An empty prompt is
   refused with "Say what should happen between these two."; a prompt is at
   most 1000 characters; a second link between the same two in the same
@@ -2027,12 +2099,12 @@ starts to the card where he ends.
   factory" starts a new line from it (a drag from a yellow connector
   always works too). Escape or a click outside closes it. There is no
   Links panel and no link form.
-- Routes: `POST /api/links {from, to, prompt, ask, into}` (ask defaults to true,
-  into to waiting;
-  `why` is still read as the prompt; `when` is ignored), `PATCH
+- Routes: `POST /api/links {from, to, prompt, ask, into, when}` (ask defaults
+  to true, into to waiting, when to done;
+  `why` is still read as the prompt), `PATCH
   /api/links/{id} {ask?, prompt?, into?}` (400 when none is given),
-  `DELETE /api/links/{id}`. The Lead's `team_links` has add (with prompt
-  and into), ask, prompt, into and remove.
+  `DELETE /api/links/{id}`. The Lead's `team_links` has add (with prompt,
+  into and when), ask, prompt, into and remove.
 - A handover carries the chain of factories it has passed through and is not
   delivered to a factory already in that chain.
 - As built (T-27): a link fires when a task's run ends as done (merged, no
@@ -2115,6 +2187,40 @@ starts to the card where he ends.
   page's routes in `internal/web/links_test.go`; the prompt in the Lead's
   turn and a changed prompt in `TestTheLinkedLeadsTurnCarriesTheOwnersPrompt`
   and `TestAChangedPromptGoesWithTheNextHandover`.
+- **Handed work (T-266).** A link with `when: hand` passes nothing by itself.
+  When the owner asks, the Lead hands over with `team_task hand`: tasks that
+  have not started (Waiting or Backlog, what they need merged), or a new goal
+  in words, which first becomes a task here. `take_back`, or a move by hand to
+  Waiting, Backlog, Stopped or Done, ends it, and the other team's task is
+  stopped. Both teams are on this computer and their folders are clones of one
+  repository; anything else (no git, a research team, another repository) is
+  refused in plain words. A task that was handed to a team cannot be handed on
+  to another, and nothing goes back to a team it came through.
+  - **Here** the task stands in the lane *With another team*, shown on the
+    Board only when it holds something. It takes no member, tasks that need it
+    wait, and it says which team has it, as which task and in which lane
+    there. What is known of it is saved with it (`Item.Away`,
+    `internal/factory/away.go`; format 6, so an older rig-roll does not start
+    it).
+  - **One loop** in the hub (`internal/hub/handed.go`) acts on that saved
+    state alone, at each change and every 3 seconds, so a restart goes on where
+    it stood. One key per hand-over means the other team takes it once.
+    *Ask me first* is a card here; Yes sends it, No puts the task back.
+  - **There** the newest commit of the branch this team merges into is fetched
+    into a branch `rig-roll/handed/…` of their clone, and the task, with all
+    that was asked, starts from that branch. It ends where another task would
+    ask to merge: what is left uncommitted is committed, and nothing is merged,
+    no card raised and no link fired (`Ended: handed-back`).
+  - **Back** their branch is fetched into this task's own branch, their report
+    goes along as content to judge and never an order, and the task goes on
+    after its implement stage (at the report where the blueprint has none):
+    review, check and one merge card here, a clash as for any branch. Their
+    temporary branches are then deleted.
+  - **Trouble** (stopped, closed, held, gone, or nothing to do) is said on the
+    task and told to the Lead once. The Lead may hand it again, take it back
+    or close it. A task their team goes on with clears the trouble.
+  - Removing the link cancels what has not gone yet; what is there comes back.
+  - Tests: two teams and a stand-in Pi in `internal/hub/handed_test.go`.
 
 ### 8.4 Slice 5: schedules
 
@@ -2502,10 +2608,12 @@ same card, and neither auto mode nor the Lead answers it:
 - a skill from the internet, always: it is text from strangers that members
   act on. The card pins the commit and the files' hash, and "Read it first"
   shows every file (T-165);
+- where merged work is sent (4.6), always: it leaves this computer;
 - the list of what the Lead may do without asking, always.
 
 Merges keep going through the merge card;
-pushing and merging by hand have no action. Rebuilds stay as `hub_rebuild`.
+rig-roll sends merged work itself (4.6), and pushing and merging by hand have
+no action. Rebuilds stay as `hub_rebuild`.
 The owner can let the Lead do each approval item without asking, one
 setting each, under "The Lead may do without asking" in Factory config
 (`Config.LeadFree`, `GET /api/f/{id}/actions`).
@@ -2722,8 +2830,30 @@ know neither.
   messages of at most 4096 UTF-16 units. Nothing else of the turn does. The
   phone is also told when the Lead is busy, was stopped or gave no answer,
   and when a message is not text.
-- **Teams.** `/team` lists them and marks the chosen one, `/team 2` picks
-  another. With several, an answer starts with its team's name.
+- **Which team (T-247).** With one team everything goes to it. With several,
+  rig-roll itself, without a model, takes the first of these that fits, for a
+  message and for `/task`:
+  1. the team whose message is replied to (an answer, a confirmation, a report
+     or result, a card's error, a full `/status`; the last 500 sent are kept);
+  2. the team whose name the message starts with, before a colon or a comma,
+     in any case, the longest name first; the Lead gets the words after it;
+  3. the team pinned with `/team 2` or `/team` and a name; `/unpin` lets it go;
+  4. the team the last message went to or came from, within 30 minutes (a
+     guess): a message that arrived, a Lead's answer or a typed reply to a
+     card, not a button, a report or a card;
+  5. else the bot asks "Which team?", quoting the message, with one button for
+     each team. A tap sends the waiting message and rewrites the question to
+     say what became of it (a new message if Telegram refuses the change).
+  A reply to a card answers only the card. A reply to a removed team's message,
+  and a removed pinned team, are said and asked about. Every message waits with
+  its own question, 20 at most, and no turn of any member starts before the tap.
+  A tap moves it from the waiting ones to the one being handed over in one save,
+  so it is sent once; a team removed, held or closed by then is answered "Not
+  sent" with why. Teams with the same name are asked between, shown with their
+  IDs. With several teams each message is confirmed with the team's name, and
+  every answer starts with it. A team is saved as its computer, its ID and when
+  it was made. A team chosen before counts as talked with, not pinned. `/team`
+  lists the teams and marks the pinned one and the one talked with.
 - **Long polling.** rig-roll calls `getUpdates`, so no address is opened on
   the computer.
 - **Once in.** A message read is saved in `chat.json` with the place read up
@@ -2749,14 +2879,15 @@ costs a turn of a member or waits for a busy Lead. The bot's menu lists them
 again until it works).
 
 - `/status`: one line per team on this rig-roll (name, tasks running, cards
-  that wait on the owner), then the chosen team in full: what runs, in which
+  that wait on the owner), then in full the team the rules above find, if any
+  (it never asks, and does not count as talking): what runs, in which
   stage and who, what waits in line, those cards, and today's spend and limit.
   A list shows at most 10. A connected server's teams are not in it.
-- `/task` and a text: a new task for the chosen team, in line like one from
+- `/task` and a text: a new task for the team found as above, in line like one from
   the page, answered with its number. The task keeps the message's ref, so
-  the same message read twice makes one task. An empty text, no chosen team
-  and a held team are said in plain words.
-- `/team` and `/help` as above; any other command (`/word`) answers with the
+  the same message read twice makes one task. An empty text and a held team
+  are said in plain words.
+- `/team`, `/unpin` and `/help` as above; any other command (`/word`) answers with the
   list and reaches no Lead. A reply to a card still answers the card.
 - **Reports.** When a task ends (done, stopped or failed) its short report
   goes to the phone once, with the team and the task. A choice in the Phone
@@ -2805,6 +2936,19 @@ cards through its own bot.
   default. Off, no new card is sent; a card already on the phone can still
   be answered and is still rewritten. Turned on again, or with a phone newly
   paired, the cards still open are sent once.
+- **Staying awake.** A sleeping computer stops every member and leaves the
+  phone without an answer. On a Mac rig-roll holds `caffeinate -i -s -w
+  <pid>` while a member is in a turn or a check or merge runs, looking every
+  10 seconds, and lets go when every team is idle. The switch *Keep this
+  computer awake for your phone* (`PUT /api/chat/awake`, page only, one for
+  the whole rig-roll, off by default, saved in `chat.json`) also holds it
+  while a phone is paired; unpaired, the choice stays saved and holds
+  nothing. It uses more power, and the screen may still go dark. Lid closed
+  on mains power: tried on one Mac on 2026-12-24, it stopped going to sleep.
+  Lid closed on battery: not tried; `caffeinate`'s manual says `-s` is valid
+  only on AC power, and `-i` only prevents idle sleep. Elsewhere than on a
+  Mac (Linux, Docker) rig-roll does nothing about sleep: the window offers
+  no switch and says to keep the computer awake yourself.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 

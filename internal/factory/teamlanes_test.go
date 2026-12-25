@@ -115,7 +115,7 @@ func TestTheLanesOfEachTemplate(t *testing.T) {
 
 func TestATeamWithNoLeadHasNoLeadLane(t *testing.T) {
 	ids := laneIDs(teamLanes(defOf("", "build:builder:implement"), true))
-	if want := "backlog waiting blocked build owner merging done stopped"; strings.Join(ids, " ") != want {
+	if want := "backlog waiting blocked handed build owner merging done stopped"; strings.Join(ids, " ") != want {
 		t.Fatalf("%v", ids)
 	}
 	f, _ := held(t, reviewed, "analyst:spec", "builder:implement", "reviewer:review")
@@ -173,8 +173,8 @@ func TestAProjectWithNoGitHasNoMergingLane(t *testing.T) {
 // gave (copied here as it was before this change).
 func TestTheTableGivesTheAnswersOfTheThreeFixedLanes(t *testing.T) {
 	old := map[string][]string{
-		"backlog":   {"waiting", "done"},
-		"waiting":   {"backlog", "blocked", "planning", "building", "reviewing", "lead", "owner", "stopped"},
+		"backlog":   {"waiting", "handed", "done"},
+		"waiting":   {"backlog", "blocked", "handed", "planning", "building", "reviewing", "lead", "owner", "stopped"},
 		"blocked":   {"waiting", "owner", "stopped"},
 		"planning":  {"building", "reviewing", "lead", "owner", "merging", "stopped"},
 		"building":  {"planning", "reviewing", "lead", "owner", "merging", "stopped"},
@@ -184,6 +184,8 @@ func TestTheTableGivesTheAnswersOfTheThreeFixedLanes(t *testing.T) {
 		"merging":   {"planning", "building", "reviewing", "lead", "owner", "done", "stopped"},
 		"stopped":   {"backlog", "waiting", "blocked", "planning", "building", "reviewing", "lead", "owner", "merging", "done"},
 		"done":      nil,
+		// Added with hand-overs (T-266).
+		"handed": {"waiting", "backlog", "planning", "building", "reviewing", "lead", "owner", "merging", "done", "stopped"},
 	}
 	f := &Factory{def: defOf("lead", "planning:analyst:spec", "building:builder:implement", "reviewing:reviewer:review"), git: true}
 	if n := len(teamLanes(f.def, true)); n != len(old) {
@@ -200,11 +202,11 @@ func TestTheTableGivesTheAnswersOfTheThreeFixedLanes(t *testing.T) {
 // get lanes of their own.
 func TestAStageNamedLikeAFrameLane(t *testing.T) {
 	lanes := teamLanes(defOf("lead", "Done:a:implement", "build:b:implement", "Build:c:implement"), true)
-	if got := strings.Join(laneIDs(lanes)[3:6], " "); got != "Done-stage build Build-stage" {
+	if got := strings.Join(laneIDs(lanes)[4:7], " "); got != "Done-stage build Build-stage" {
 		t.Fatal(got)
 	}
-	if stageLane(lanes, "Done") != "Done-stage" || lanes[3].Name != "Done-stage" {
-		t.Fatalf("%+v", lanes[3])
+	if stageLane(lanes, "Done") != "Done-stage" || lanes[4].Name != "Done-stage" {
+		t.Fatalf("%+v", lanes[4])
 	}
 }
 
