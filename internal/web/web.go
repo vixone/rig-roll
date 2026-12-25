@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"rigroll/internal/builder"
+	"rigroll/internal/chat"
 	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/platform"
@@ -64,6 +65,8 @@ type Server struct {
 	// Update builds rig-roll from its checkout and restarts; nil when the
 	// server cannot do that.
 	Update Updater
+	// Chat is the owner's phone (internal/chat); nil when there is none.
+	Chat *chat.Bridge
 	// RebuildSettle is how long every team must be idle before a rebuild a
 	// Lead asked for starts; RebuildPoll is how often that is looked at.
 	// Zero means 5 seconds and 1 second.
@@ -173,6 +176,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/uploads", s.upload)
 	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.uploaded)
 	m.HandleFunc("POST /api/f/{id}/reveal", s.reveal)
+	s.chatRoutes(m)
 	s.mux = m
 	if s.Hub != nil {
 		s.Hub.SetApprover(s.runApproved)
