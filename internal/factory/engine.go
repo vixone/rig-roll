@@ -704,9 +704,7 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Visits = map[string]int{}
 		r.Answers = nil
 		r.Declined = false
-		if r.Step == "start" && it.Split != nil && !it.Split.Filed {
-			it.Split = nil // a split of an earlier plan
-		}
+		f.dropSplit(it) // parts.go
 		if r.Step == "start" && !f.leadLike() {
 			it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: "This team has no Lead, so no criteria were set.", At: now()})
 		}
@@ -717,7 +715,7 @@ func (f *Factory) step(id string) (bool, error) {
 			f.mu.Unlock()
 			return true, nil
 		}
-		if r.Step == "start" && it.SplitFrom != nil && f.startPart(it) {
+		if r.Step == "start" && it.SplitFrom != nil && it.SplitFrom.Plan != "" && f.startPart(it) {
 			f.mu.Unlock()
 			return true, nil
 		}

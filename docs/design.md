@@ -1414,7 +1414,9 @@ is a task of its own that goes straight to the build, with the whole plan as
 its first hand-over, and is told which part is its own. It waits only for the
 parts it needs, and what needed the first task needs all its parts. Filing
 looks for what is there already, so a restart loses no part and files none
-twice.
+twice. A task moved back to be planned again drops a split that filed
+nothing. A part whose request is changed before it starts loses its saved
+plan and criteria, and is planned again from the new words.
 
 With auto mode off the gate card shows the proposed split: Yes keeps it, the
 owner's own words build it as one task, No builds nothing. Where no gate card

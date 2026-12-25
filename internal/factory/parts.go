@@ -38,7 +38,8 @@ type Part struct {
 	Task     string   `json:"task,omitempty"` // set once it is filed
 }
 
-// SplitFrom is what the task of a part was filed with.
+// SplitFrom is what the task of a part was filed with. Criteria and Plan are
+// empty once the request was changed: the part is planned again.
 type SplitFrom struct {
 	Task     string   `json:"task"`
 	Key      string   `json:"key"`
@@ -548,6 +549,32 @@ func (f *Factory) startPart(it *Item) bool {
 	return true
 }
 
+// dropSplit forgets a split that filed nothing, before the task is planned
+// again. One with a part filed stays, so that it is finished; "built as one"
+// stays unless the task starts over. Call with f.mu held.
+func (f *Factory) dropSplit(it *Item) {
+	s := it.Split
+	if s == nil || s.Filed || it.Run.Step != "start" && s.One {
+		return
+	}
+	for _, x := range f.items {
+		if x.SplitFrom != nil && x.SplitFrom.Task == it.ID {
+			return
+		}
+	}
+	it.Split = nil
+}
+
+// replanPart drops what a part was filed with when its request is changed:
+// it was made from the old words.
+func replanPart(it *Item) {
+	if it.SplitFrom != nil {
+		c := *it.SplitFrom // snapshots share the old one
+		c.Criteria, c.Plan, c.Answers = nil, "", nil
+		it.SplitFrom = &c
+	}
+}
+
 // partCriteria are the criteria of the one part a task builds, or nil.
 func partCriteria(it *Item) []string {
 	if it.SplitFrom != nil {
@@ -586,6 +613,9 @@ func (f *Factory) partLine(it *Item) string {
 		if len(others) > 0 {
 			rest = strings.Join(others, ", ")
 		}
+	}
+	if it.SplitFrom != nil && it.SplitFrom.Plan == "" {
+		return fmt.Sprintf("This task is part %s of the plan of %s, and its request was changed since: follow the request. The rest of that plan is built by %s: do not do that work unless the request asks for it, and do not count it as missing here.", key, from, rest)
 	}
 	return fmt.Sprintf("Build and judge only part %s of the plan. The rest is built by %s: do not do that work, and do not count it as missing here.", key, rest)
 }

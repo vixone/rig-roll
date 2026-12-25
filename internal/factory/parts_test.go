@@ -313,7 +313,7 @@ func TestAskModeShowsTheSplitBeforeTheYes(t *testing.T) {
 			if c.name == "no" {
 				waitFor(t, "T-1 ends", func() bool { return item(t, f, "T-1").State == "done" })
 			} else {
-				mergeCard(t, f, "T-1")
+				partsBuilt(t, f, "T-1") // T-2's merge card may be asked first
 			}
 			if taskIDs(f) != c.tasks {
 				t.Fatalf("tasks %s, want %s", taskIDs(f), c.tasks)
@@ -473,4 +473,80 @@ func TestARestartKeepsEveryPartOnce(t *testing.T) {
 		}
 		check(t, f)
 	})
+}
+
+func TestAMovedBackTaskDropsItsUnfiledSplit(t *testing.T) {
+	dir := partsProject(t, linear)
+	pitest.Use(t, partsRules(twoParts, splitYes, pitest.Rule{Match: `Stage "understand"`, Reply: twoParts, Once: true}, pitest.Rule{Match: `Stage "understand"`, Reply: "PARTS: none"})...)
+	f := open(t, dir)
+	setAuto(t, f, false)
+	f.Say("lead", "Write a and b", "")
+	gateCard(t, f, partsGate)
+	if _, err := f.MoveLaneByOwner("T-1", LaneWaiting, HandMove{Seen: item(t, f, "T-1").Lane}); err != nil {
+		t.Fatal(err)
+	}
+	mergeCard(t, f, "T-1")
+	if a := item(t, f, "T-1"); taskIDs(f) != "T-1" || a.Split != nil {
+		t.Fatalf("tasks %s, split %+v", taskIDs(f), a.Split)
+	}
+}
+
+// A split with a part already filed is finished, whatever the step.
+func TestAHalfFiledSplitIsKept(t *testing.T) {
+	part := &Item{SplitFrom: &SplitFrom{Task: "T-1", Key: "B"}}
+	f := &Factory{items: map[string]*Item{}}
+	for _, step := range []string{"restart", "start"} {
+		it := &Item{ID: "T-1", Run: &Run{Step: step}, Split: &Split{}}
+		f.items["T-2"] = part
+		f.dropSplit(it)
+		if it.Split == nil {
+			t.Errorf("%s: the half-filed split was dropped", step)
+		}
+		delete(f.items, "T-2")
+		f.dropSplit(it)
+		if it.Split != nil {
+			t.Errorf("%s: the unfiled split was kept", step)
+		}
+	}
+}
+
+func TestAnEditedPartIsPlannedAgain(t *testing.T) {
+	const three = twoParts + "C | Write c | files: c.txt | needs: A\n"
+	const yes = splitYes + "\nPART C covers:\n1. c.txt holds a line."
+	dir := partsProject(t, linear)
+	log := pitest.Use(t, partsRules(three, yes)...)
+	f := open(t, dir)
+	setAuto(t, f, true)
+	f.Say("lead", "Write a and b", "")
+	partsBuilt(t, f, "T-1", "T-2")
+	waitFor(t, "T-3", func() bool { _, ok := f.Item("T-3"); return ok })
+	if _, err := f.EditTaskByOwnerWith("T-3", TaskEdit{Text: "Write d.txt instead."}); err != nil {
+		t.Fatal(err)
+	}
+	if got := item(t, f, "T-3").SplitFrom; got.Task != "T-1" || got.Key != "C" || got.Plan != "" || got.Criteria != nil {
+		t.Fatalf("split from: %+v", got)
+	}
+	// Merge A, which C needs; B's merge card may be asked first.
+	waitFor(t, "T-1 is merged", func() bool {
+		for _, id := range []string{"T-2", "T-1"} {
+			if d := pending(item(t, f, id)); d != nil && d.Kind == "merge" {
+				if err := f.Answer(d.ID, "yes", ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		return item(t, f, "T-1").State == "done"
+	})
+	partsBuilt(t, f, "T-3")
+	c := item(t, f, "T-3")
+	if strings.Contains(critLine(c), "c.txt") || critLine(c) == "" {
+		t.Errorf("criteria: %q", critLine(c))
+	}
+	if n := sentWith(t, log, `Stage \"understand\"`); n != 2 {
+		t.Errorf("planned %d times, want 2", n)
+	}
+	brief, _ := os.ReadFile(f.briefPath("T-3"))
+	if !strings.Contains(string(brief), "its request was changed since") || strings.Contains(string(brief), "Build and judge only") {
+		t.Errorf("brief:\n%s", brief)
+	}
 }
