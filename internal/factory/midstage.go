@@ -178,14 +178,21 @@ func (m *Member) moveOn(kind, note string, stops int) (goOn string, stopped bool
 		}
 		goOn = compactGoOn
 		if cerr := m.compactNow(instructions); cerr != nil {
-			m.dropWant()
+			m.dropWant("compact")
 			if w == nil {
 				w = &Want{Kind: "compact"}
 			}
 			m.failed(*w, cerr)
 		}
 	}
-	return goOn, m.stopCount() != stops, err
+	stopped = m.stopCount() != stops
+	if stopped && err != nil && w != nil && w.Kind == "fresh" {
+		// Stopped in the note a fresh start asked over a compaction: the
+		// turn was stopped, it did not fail.
+		m.noteStopped("fresh")
+		err = nil
+	}
+	return goOn, stopped, err
 }
 
 // noteStopped follows a Stop while the turn wrote its note.
@@ -194,7 +201,7 @@ func (m *Member) noteStopped(kind string) {
 	if kind == "compact" {
 		text = "Stopped before it was compacted, so the session was kept."
 	}
-	m.dropWant()
+	m.dropWant(kind)
 	m.owedNothing()
 	m.f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: text})
 }

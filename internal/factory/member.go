@@ -942,13 +942,14 @@ func (m *Member) askLocked(text string, images []Image, stage string) (reply str
 	request, pictures := requestOf(text), images
 	stops := m.stopCount()
 	m.mu.Lock()
+	outer := m.asking // a handover note asked for between two halves of a turn
 	m.asking = true
 	m.mu.Unlock()
 	defer func() {
 		// However the turn ends, no later turn is taken for a stage's.
 		m.mu.Lock()
 		m.midReset(false, false)
-		m.asking = false
+		m.asking = outer
 		m.mu.Unlock()
 	}()
 	for tries := 0; ; tries++ {

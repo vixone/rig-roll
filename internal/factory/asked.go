@@ -42,12 +42,13 @@ func (m *Member) wanted() *Want {
 	return nil
 }
 
-// dropWant forgets what was asked for.
-func (m *Member) dropWant() {
+// dropWant forgets what was asked for, if it is of the kind that was carried
+// out or given up: a newer request of the other kind stays.
+func (m *Member) dropWant(kind string) {
 	f := m.f
 	f.mu.Lock()
 	s := m.sess()
-	had := s.Want != nil
+	had := s.Want != nil && s.Want.Kind == kind
 	if had {
 		s.Want = nil
 		f.saveState()
@@ -151,7 +152,7 @@ func (m *Member) carry(w Want) error {
 		err = m.compactNow(w.Instructions)
 	}
 	if err != nil && !errors.Is(err, errClosed) && !m.f.Held() {
-		m.dropWant()
+		m.dropWant(w.Kind)
 	}
 	return err
 }
@@ -176,14 +177,17 @@ func (m *Member) runAsked() error {
 		return nil
 	}
 	err := m.carry(*w)
-	if err == nil {
-		return nil
+	if err != nil {
+		m.failed(*w, err)
+		if w.Kind != "compact" || errors.Is(err, errClosed) {
+			return err
+		}
 	}
-	m.failed(*w, err)
-	if w.Kind == "compact" && !errors.Is(err, errClosed) {
-		return nil
+	// A fresh start asked for while it compacted comes right after.
+	if next := m.wanted(); w.Kind == "compact" && next != nil && next.Kind == "fresh" {
+		return m.runAsked()
 	}
-	return err
+	return nil
 }
 
 // askedFirst is runAsked before a turn. Call with askMu held.
@@ -267,6 +271,8 @@ func (m *Member) compactNow(instructions string) error {
 	m.mu.Lock()
 	m.compacting = true
 	m.mu.Unlock()
+	// Until what was asked for is dropped: a press meanwhile is recorded.
+	defer func() { m.mu.Lock(); m.compacting = false; m.mu.Unlock() }()
 	m.setBusy(true)
 	cmd := map[string]any{"type": "compact"}
 	if strings.TrimSpace(instructions) != "" {
@@ -276,7 +282,6 @@ func (m *Member) compactNow(instructions string) error {
 	defer cancel()
 	_, err := p.Call(ctx, cmd)
 	m.mu.Lock()
-	m.compacting = false
 	if err == nil {
 		m.ctx.Tokens, m.ctx.Percent = 0, 0
 	}
@@ -286,7 +291,7 @@ func (m *Member) compactNow(instructions string) error {
 		return err
 	}
 	f.forgetBrief(m)
-	m.dropWant()
+	m.dropWant("compact")
 	go m.refreshStats()
 	return nil
 }

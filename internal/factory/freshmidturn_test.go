@@ -2,6 +2,7 @@ package factory
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -442,4 +443,110 @@ func TestTheLeadsFreshAndCompactOfAWorkingMemberAreKept(t *testing.T) {
 	waitFor(t, "the fresh start to replace it", func() bool { return f.Asked("builder") == "fresh" })
 	g.Open()
 	settled(t, f, "builder")
+}
+
+// compactGate holds the fake Pi in a compaction until the gate opens.
+func compactGate(g pitest.Gate) pitest.Rule { return pitest.Rule{Match: "/compact", Until: g.File} }
+
+// A fresh start pressed while Pi compacts is still to come when the
+// compaction ends, and then happens: on an idle member, after a turn and in
+// the middle of one.
+func TestFreshStartPressedDuringACompaction(t *testing.T) {
+	for _, when := range []string{"idle", "after the final answer", "in a stage"} {
+		t.Run(when, func(t *testing.T) {
+			dir := project(t, buildOnly, "builder:implement")
+			g, c := pitest.NewGate(t), pitest.NewGate(t)
+			step := stepRule(`Stage "build"`, g)
+			if when == "after the final answer" {
+				step = pitest.Rule{Match: `Stage "build"`, Reply: "Built it.", Until: g.File}
+			}
+			log := pitest.Use(t,
+				compactGate(c),
+				pitest.Rule{Match: noteWords, Reply: "NOTE: so far."},
+				pitest.Rule{Match: compactWords, Reply: "Built all of it."},
+				pitest.Rule{Match: midStageMark, Reply: "OK"},
+				step)
+			f := open(t, dir)
+			key := "test-builder-T-1"
+			switch when {
+			case "idle":
+				key = "test-builder"
+				saidIn(t, f, log, "builder", "hello")
+				go f.Compact("builder", "")
+			case "in a stage":
+				f.Say("lead", "Make alpha", "")
+				inTool(t, f, "builder")
+				f.Compact("builder", "")
+				g.Open()
+			default:
+				f.Say("lead", "Make alpha", "")
+				waitFor(t, "the stage", func() bool { return len(sentAs(log, "prompt", `Stage \"build\"`)) == 1 })
+				f.Compact("builder", "")
+				g.Open()
+			}
+			waitFor(t, "the compaction", func() bool { return len(sentAs(log, "compact", "")) == 1 })
+			if err := f.FreshStart("builder"); err != nil {
+				t.Fatal(err)
+			}
+			if f.Asked("builder") != "fresh" {
+				t.Fatalf("asked %q", f.Asked("builder"))
+			}
+			c.Open()
+			waitFor(t, "the fresh session", func() bool { return lineAt(f, key) == key+".1" })
+			settled(t, f, "builder")
+			noErrors(t, f)
+		})
+	}
+}
+
+// Compact, then Fresh start before the turn has stopped: the note is asked
+// for between the two halves of the turn.
+func TestFreshStartPressedOverACompactInAStage(t *testing.T) {
+	for _, stop := range []bool{false, true} {
+		t.Run(fmt.Sprintf("stop %v", stop), func(t *testing.T) {
+			dir := project(t, buildOnly, "builder:implement")
+			g, ok, note, again := pitest.NewGate(t), pitest.NewGate(t), pitest.NewGate(t), pitest.NewGate(t)
+			pitest.Use(t,
+				pitest.Rule{Match: noteWords, Reply: "NOTE: so far.", Until: note.File},
+				stepRule(freshWords, again),
+				pitest.Rule{Match: midStageMark, Reply: "OK", Until: ok.File},
+				stepRule(`Stage "build"`, g))
+			f := open(t, dir)
+			f.Say("lead", "Make alpha", "")
+			inTool(t, f, "builder")
+			f.Compact("builder", "")
+			g.Open()
+			inNote(t, f, "builder")
+			f.FreshStart("builder")
+			ok.Open()
+			m := f.Member("builder")
+			waitFor(t, "the handover note's turn", func() bool {
+				m.mu.Lock()
+				defer m.mu.Unlock()
+				return m.noting && m.busy
+			})
+			if stop {
+				f.Stop("builder")
+				settled(t, f, "builder")
+				if s := lineAt(f, "test-builder-T-1"); strings.HasSuffix(s, ".1") {
+					t.Fatalf("on %s", s)
+				}
+				if !hasNote(f, "builder", "so the session was kept") {
+					t.Fatal("the chat does not say the request was dropped")
+				}
+			} else {
+				note.Open()
+				inTool(t, f, "builder")
+				m.mu.Lock()
+				asking := m.asking
+				m.mu.Unlock()
+				if !asking {
+					t.Fatal("the turn is no longer taken for a request's")
+				}
+				again.Open()
+				settled(t, f, "builder")
+			}
+			noErrors(t, f)
+		})
+	}
 }
