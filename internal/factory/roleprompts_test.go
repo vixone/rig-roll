@@ -67,3 +67,17 @@ func TestEveryTemplatePromptHasItsSections(t *testing.T) {
 		}
 	}
 }
+
+// A reported fault that does not happen changes nothing: every job the trial
+// failed was a Debug team changing code that already did what was asked.
+func TestDebugAndFixMayChangeNothing(t *testing.T) {
+	for _, file := range []string{"factory.yaml", "workers/fixer/worker.md"} {
+		data, err := os.ReadFile("../../templates/debug/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), "change no product code and say so") {
+			t.Errorf("%s gives no way to end without a change", file)
+		}
+	}
+}

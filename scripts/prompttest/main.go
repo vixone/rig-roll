@@ -5,6 +5,9 @@
 //
 //	go run ./scripts/prompttest -base 994c41d
 //
+// A wording changed after a trial runs under a name of its own (-arms new2),
+// so the table does not mix it with what ran before.
+//
 // Run it from the repository's root. It signs in with a link to the owner's Pi
 // login, never a copy, and removes everything it made but ledger.json. A cell
 // already judged is not run again. -table only prints the table.
@@ -40,6 +43,7 @@ type trial struct {
 	oldDir, newDir   string // the folders that hold the two sets of templates
 	owner            string // the folder of the owner's Pi login
 	ledger           *ledger
+	arms             []string // "old" runs the old prompts, any other name the new ones
 }
 
 func run(ctx context.Context, args []string) error {
@@ -51,6 +55,7 @@ func run(ctx context.Context, args []string) error {
 	parallel := f.Int("parallel", 3, "runs at a time")
 	cap := f.Float64("cap", limit, "dollars for the whole trial, at most 30")
 	keep := f.String("keep", "", "keep each run's project and log below this folder")
+	arms := f.String("arms", "old,new", "the prompts to run")
 	table := f.Bool("table", false, "print the table of ledger.json and run nothing")
 	if err := f.Parse(args); err != nil {
 		return err
@@ -85,7 +90,7 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	t := &trial{ledger: l, keep: *keep, rigroll: filepath.Join(tmp, "rig-roll"), oldDir: filepath.Join(tmp, "old", "templates")}
+	t := &trial{ledger: l, keep: *keep, arms: strings.Split(*arms, ","), rigroll: filepath.Join(tmp, "rig-roll"), oldDir: filepath.Join(tmp, "old", "templates")}
 	if t.data, err = filepath.Abs(filepath.Join(here, "testdata")); err != nil {
 		return err
 	}
@@ -172,7 +177,7 @@ func (t *trial) rounds(ctx context.Context, teams []string, todo []job, rounds, 
 		var cells []cell
 		for _, j := range todo {
 			for _, team := range teams {
-				for _, arm := range []string{"old", "new"} {
+				for _, arm := range t.arms {
 					if c := (cell{team, j.Name, arm, round}); !t.ledger.done(c) {
 						cells = append(cells, c)
 					}
@@ -249,7 +254,7 @@ func report(l *ledger) string {
 		jobs             map[string][2]int
 	}
 	sums := map[[2]string]*sum{}
-	var teams []string
+	var teams, arms []string
 	for _, e := range l.Entries {
 		k := [2]string{e.Team, e.Arm}
 		s := sums[k]
@@ -259,6 +264,9 @@ func report(l *ledger) string {
 		}
 		if !slices.Contains(teams, e.Team) {
 			teams = append(teams, e.Team)
+		}
+		if !slices.Contains(arms, e.Arm) {
+			arms = append(arms, e.Arm)
 		}
 		if e.State != "done" {
 			s.lost += e.Cost
@@ -281,7 +289,7 @@ func report(l *ledger) string {
 	}
 	b.WriteString("\n|---|---|---|---|---|---|---|---|---|---|\n")
 	for _, team := range teams {
-		for _, arm := range []string{"old", "new"} {
+		for _, arm := range arms {
 			s := sums[[2]string{team, arm}]
 			if s == nil {
 				continue

@@ -48,6 +48,6 @@ The prompting guides of the model makers:
 - Anthropic: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices (also prompting-claude-opus-5-6, prompting-claude-sonnet-5-6)
 - OpenAI: https://developers.openai.com/api/docs/guides/prompt-engineering
 - Google: https://ai.google.dev/gemini-api/docs/prompting-strategies
-- xAI: https://docs.grok.com/build/agents-window/learn/customizing-agents
+- xAI (thin): https://docs.grok.com/build/agents-window/learn/customizing-agents
 
 What this team learned, in its decisions log: E-39, E-85, E-138, E-142, E-179.

@@ -149,7 +149,10 @@ func (t *trial) work(ctx context.Context, s *server, project string, c cell, j j
 	if fi, err := os.Lstat(filepath.Join(s.dir, "rig-roll", "pi-agent", "auth.json")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
 		return "", false, nil, 0, errors.New("the sign-in was not linked")
 	}
-	specs := map[string]string{"old": t.oldDir, "new": t.newDir}[c.Arm]
+	specs := t.newDir
+	if c.Arm == "old" {
+		specs = t.oldDir
+	}
 	var made struct{ ID string }
 	if err := s.call(ctx, "POST", "/api/factories", map[string]any{"name": "trial", "project": project, "specDir": filepath.Join(specs, c.Team), "provider": "anthropic"}, &made); err != nil {
 		return "", false, nil, 0, err

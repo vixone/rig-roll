@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"rigroll/internal/pirun/pitest"
@@ -88,5 +89,16 @@ func TestTheLimitIsNeverAboveThirtyDollars(t *testing.T) {
 	}
 	if l.cap != 30 {
 		t.Fatalf("limit %v", l.cap)
+	}
+}
+
+// Runs of a later wording stand in their own row, not mixed into "new".
+func TestALaterWordingHasItsOwnRow(t *testing.T) {
+	l := &ledger{cap: limit}
+	for _, arm := range []string{"old", "new", "new2"} {
+		l.Entries = append(l.Entries, &entry{cell: cell{Team: "debug", Job: "search", Arm: arm, Round: 1}, State: "done", OK: true, Cost: 0.25})
+	}
+	if got := report(l); !strings.Contains(got, "| debug | new2 | 1 of 1 |") {
+		t.Fatalf("no row of its own:\n%s", got)
 	}
 }
