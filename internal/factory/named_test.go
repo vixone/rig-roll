@@ -115,7 +115,7 @@ func TestATaskOfATeamOfOneNamesNoOneElse(t *testing.T) {
 			}
 			read := map[string]bool{}
 			look := func() {
-				for _, s := range ownerReads(t, f, "T-1") {
+				for _, s := range append(ownerReads(t, f, "T-1"), notes(f)...) { // and the chat's own notes
 					read[s] = true
 				}
 			}
