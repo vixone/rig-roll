@@ -147,6 +147,9 @@ func (f *Factory) standingCriteria() []string {
 // standing ones, and writes brief.md. The caller holds f.mu.
 func (f *Factory) setBrief(it *Item, reply string) {
 	parsed, before := parseCriteria(reply)
+	if own := partCriteria(it); own != nil {
+		parsed = own // the task builds one part of its plan (parts.go)
+	}
 	var cs []Criterion
 	for _, t := range append(f.standingCriteria(), parsed...) {
 		cs = append(cs, Criterion{Text: t})
@@ -165,7 +168,11 @@ func (f *Factory) briefPath(id string) string { return filepath.Join(f.convDir(i
 // auto mode, the Lead's assumptions. The caller holds f.mu.
 func (f *Factory) writeBrief(it *Item, assumptions string) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s: %s, the brief\n\n## What the owner asked\n\n%s\n\n## What counts as done\n\n", it.ID, it.Title, strings.TrimSpace(it.Run.Request))
+	fmt.Fprintf(&b, "# %s: %s, the brief\n\n## What the owner asked\n\n%s\n\n", it.ID, it.Title, strings.TrimSpace(it.Run.Request))
+	if line := f.partLine(it); line != "" {
+		b.WriteString(line + "\n\n")
+	}
+	b.WriteString("## What counts as done\n\n")
 	if len(it.Run.Criteria) == 0 {
 		b.WriteString("The Lead set no criteria. Work to the request above.\n")
 	}

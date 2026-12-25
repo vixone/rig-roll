@@ -322,7 +322,7 @@ func (m *Member) doBeforeSay() {
 		m.runAsked()
 		return
 	}
-	w := Want{Kind: "fresh", Why: "its context passed the factory's limit"}
+	w := Want{Kind: "fresh", Why: "its context passed its limit"}
 	if err := m.carry(w); err != nil {
 		m.failed(w, err)
 	}

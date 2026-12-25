@@ -110,7 +110,7 @@ func (f *Factory) reseatGone(it *Item) {
 func (f *Factory) goneAnswers(it *Item) string {
 	r, next := it.Run, ""
 	for _, d := range it.Decisions {
-		if d.Answer == "" || d.Used || d.Kind != "gate" && d.Kind != "limit" && d.Kind != "route" {
+		if d.Answer == "" || d.Used || d.Gate == partsGate || d.Kind != "gate" && d.Kind != "limit" && d.Kind != "route" {
 			continue
 		}
 		d.Used = true

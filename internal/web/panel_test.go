@@ -22,14 +22,15 @@ function attRow() { return null; }
 function md(x) { return x; }
 function send() {} function stopMember() {} function syncBox() {} function fitBox() {} function pasteFiles() {} function addFiles() {}
 function scaleEditor(m) { return h('div', { class: 'scale-ctl' }); }
-Object.assign(S, { feeds: {}, partial: {}, atts: {}, drafts: {}, sending: false, scaleDraft: {}, fac: { handoverTokens: 175000 } });
+Object.assign(S, { feeds: {}, partial: {}, atts: {}, drafts: {}, sending: false, scaleDraft: {}, fac: {} });
 const BUILDER = { name: 'builder', displayName: 'Builder', status: 'working', model: 'anthropic/claude-opus-5-5', lowest: 2, highest: 4, running: true,
-  context: { tokens: 12000, window: 1000000, percent: 1 },
+  context: { tokens: 12000, window: 1000000, percent: 1 }, handoverTokens: 175000,
   copies: [{ name: 'builder-1', displayName: 'Builder-1', task: 'T-5', stage: 'build', status: 'working', running: true },
     { name: 'builder-2', displayName: 'Builder-2', task: 'T-6', stage: 'build', status: 'working', running: true },
     { name: 'builder-3', displayName: 'Builder-3', task: '', status: 'idle', running: true },
     { name: 'builder-4', displayName: 'Builder-4', task: '', status: 'idle', running: true }] };
 MEMBERS[1] = BUILDER;
+MEMBERS[0].handoverTokens = 175000;
 const LK = { color: '#3DD6C3' };
 const panelOf = (mem) => find(boardView(mem, LK), (n) => n.props.id === 'board-panel');
 const labelled = (n, re) => all(n, (x) => re.test(x.props['aria-label'] || ''));
@@ -147,9 +148,9 @@ console.log([key('ArrowDown'), key('ArrowDown'), key('ArrowDown'), key('ArrowUp'
 // The Lead has no such row and no editor.
 func TestTheScaleControlLivesOnlyInMembers(t *testing.T) {
 	src := pageScript(t)
-	js := panelJS(t) + fn(t, src, "setPicker") + fn(t, src, "setMembers") + fn(t, src, "scaleHeadline") + fn(t, src, "draftChanged") + `
+	js := panelJS(t) + fn(t, src, "setPicker") + fn(t, src, "setMembers") + fn(t, src, "memberFresh") + fn(t, src, "scaleHeadline") + fn(t, src, "draftChanged") + `
 const SET_HELP = '', THINK_ALL = ['low', 'high'];
-function fallbackRows() { return null; } function removeSeat() {} function patchMember() {} function modelPicker() { return h('div', { class: 'model-pick' }); } function pickKey() {}
+function fallbackRows() { return null; } function cfgStep() { return null; } function removeSeat() {} function patchMember() {} function modelPicker() { return h('div', { class: 'model-pick' }); } function pickKey() {}
 S.scale = { roles: [{ name: 'builder', waiting: 2 }], notes: [], tasks: [], holds: [], entries: [] };
 S.models = [{ provider: 'anthropic', id: 'claude-opus-5-5' }];
 const REVIEWER = { name: 'reviewer', displayName: 'Reviewer', lowest: 1, highest: 2, copies: [], context: {} };

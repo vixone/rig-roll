@@ -229,8 +229,12 @@ type MemberState struct {
 	// ChatCopy is the number of the copy last on the role's own chat; 0 is 1.
 	ChatCopy int `json:"chatCopy,omitempty"`
 
-	Thinking string   `json:"thinking,omitempty"`
-	ToolsOff []string `json:"toolsOff,omitempty"`
+	Thinking string `json:"thinking,omitempty"`
+	// HandoverAt is how many tokens the context of the role's copies may
+	// hold before rig-roll has them write a handover note and start a fresh
+	// session. Nil means the default; 0 turns it off.
+	HandoverAt *int     `json:"handoverTokens,omitempty"`
+	ToolsOff   []string `json:"toolsOff,omitempty"`
 	// SessionID, Handover, Fresh and Work are from older state.json files,
 	// read once and moved to State.Sessions.
 	SessionID string  `json:"sessionId,omitempty"`
@@ -264,10 +268,9 @@ func (m *ModelRef) String() string {
 
 // Config is the factory's own settings.
 type Config struct {
-	// HandoverAt is how many tokens a member's context may hold before
-	// rig-roll has it write a handover note and start a fresh session.
-	// Nil means the default; 0 turns it off.
-	HandoverAt *int `json:"handoverTokens,omitempty"`
+	// OldHandoverAt is the one fresh-start number a team had for all its
+	// members; Open gives it to each of them and drops it.
+	OldHandoverAt *int `json:"handoverTokens,omitempty"`
 	// Check is a command rig-roll runs itself on a conversation's branch
 	// before review and before the merge card; empty means none.
 	Check string `json:"check,omitempty"`
@@ -326,15 +329,30 @@ func (c Config) spendLimit() float64 {
 	return *c.SpendLimit
 }
 
-// DefaultHandoverAt is the default for Config.HandoverAt: the same limit as
-// the owner's auto-handover extension.
+// DefaultHandoverAt is a member's fresh-start number unless set: the same
+// limit as the owner's auto-handover extension.
 const DefaultHandoverAt = 175000
 
-func (c Config) handoverAt() int {
-	if c.HandoverAt == nil {
+func (ms *MemberState) handoverAt() int {
+	if ms == nil || ms.HandoverAt == nil {
 		return DefaultHandoverAt
 	}
-	return *c.HandoverAt
+	return *ms.HandoverAt
+}
+
+// spreadHandoverAt gives the team's old number to the members it had.
+func (f *Factory) spreadHandoverAt() {
+	old := f.st.Config.OldHandoverAt
+	if old == nil {
+		return
+	}
+	for _, ms := range f.st.Members {
+		if ms.HandoverAt == nil {
+			v := *old
+			ms.HandoverAt = &v
+		}
+	}
+	f.st.Config.OldHandoverAt = nil
 }
 
 // Factory is one factory.
@@ -585,6 +603,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.buildRoles()
 	f.creating = false
+	f.spreadHandoverAt()
 	f.dropOldWriting()
 	if err := f.loadItems(); err != nil {
 		return nil, err

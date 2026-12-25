@@ -49,7 +49,7 @@ func TestTheContextMetersBarAndNumbers(t *testing.T) {
 	js := chatBarJS(t) + `
 for (const n of [100000, 150000, 180000]) console.log(shown(draw(with_(n))));
 for (const context of [{}, undefined]) console.log(shown(draw(seat(1, { context }))));
-S.fac.handoverTokens = 0; console.log(shown(draw(with_(180000)))); S.fac.handoverTokens = 175000;
+console.log(shown(draw(Object.assign(with_(180000), { handoverTokens: 0 }))));
 const label = (mem) => find(bar(draw(mem)), (n) => n.props.role === 'img').props['aria-label'];
 console.log(label(with_(144000)) + ' | ' + label(NONE));
 `

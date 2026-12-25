@@ -30,7 +30,6 @@ type AnalyticsPage struct {
 	Cached    float64 `json:"cached"` // the share of the tokens sent that came from the cache
 	Merged    int     `json:"merged"`
 	PerMerged float64 `json:"perMerged"`
-	Handover  int     `json:"handoverTokens"`
 
 	Hourly bool        `json:"hourly"` // the bars are hours, not days
 	Bars   []UsageBar  `json:"bars"`
@@ -49,11 +48,13 @@ type UsageBar struct {
 // UsageSeat is one seat's part. Active is its copies that run now, whatever
 // the period.
 type UsageSeat struct {
-	Seat   string       `json:"seat"` // "" for sessions of no seat of the team
-	Name   string       `json:"name"`
-	Spend  float64      `json:"spend"`
-	Cached float64      `json:"cached"`
-	Active []UsageAlive `json:"active"`
+	Seat   string  `json:"seat"` // "" for sessions of no seat of the team
+	Name   string  `json:"name"`
+	Spend  float64 `json:"spend"`
+	Cached float64 `json:"cached"`
+	// HandoverAt is the seat's fresh-start number; 0 is never.
+	HandoverAt int          `json:"handoverTokens"`
+	Active     []UsageAlive `json:"active"`
 }
 
 // UsageAlive is a copy whose Pi runs.
@@ -261,7 +262,6 @@ func (f *Factory) Analytics(period, day string) AnalyticsPage {
 		return seats[name]
 	}
 	f.mu.Lock()
-	p.Handover = f.st.Config.handoverAt()
 	titles, back := map[string]string{}, map[string]int{}
 	for _, it := range f.withArchived() {
 		titles[it.ID] = it.Title
@@ -325,6 +325,7 @@ func (f *Factory) Analytics(period, day string) AnalyticsPage {
 		if name != "" {
 			f.mu.Lock()
 			s.Name = f.memberName(name)
+			s.HandoverAt = f.st.Members[name].handoverAt()
 			f.mu.Unlock()
 		}
 		s.Cached = share(cached[name], sent[name])

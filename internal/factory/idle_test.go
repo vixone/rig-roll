@@ -51,12 +51,12 @@ func handovers(list []sent) int {
 	return n
 }
 
-// setHandover sets the team's fresh-start limit; the fake reports 1,000
+// setHandover sets every member's fresh-start limit; the fake reports 1,000
 // tokens more per turn, starting from 2,000 after the first.
 func setHandover(t *testing.T, f *Factory, at int) {
 	t.Helper()
-	if err := f.PatchConfig(ConfigPatch{HandoverAt: &at}); err != nil {
-		t.Fatal(err)
+	for _, m := range f.Members() {
+		freshAt(t, f, m.Name, at)
 	}
 }
 
@@ -137,7 +137,7 @@ func TestALeadTurnOverTheLimitStartsFreshInIdleTime(t *testing.T) {
 	if h != noteReply {
 		t.Fatalf("handover %q", h)
 	}
-	if !hasNote(f, "lead", "while idle because its context passed the team's limit") {
+	if !hasNote(f, "lead", "while idle because its context passed its limit") {
 		t.Fatal("the chat does not say why")
 	}
 	quiet(t, log, "test-lead", 1)
@@ -393,7 +393,7 @@ func TestNoHandoverAtStartUp(t *testing.T) {
 	// close: a running factory could still write its idle note.
 	f.mu.Lock()
 	at := 1500
-	f.st.Config.HandoverAt = &at
+	f.st.Members["lead"].HandoverAt = &at
 	err := store.WriteJSON(filepath.Join(f.dir, "state.json"), f.st)
 	f.mu.Unlock()
 	if err != nil {

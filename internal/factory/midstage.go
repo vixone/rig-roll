@@ -10,7 +10,7 @@ import (
 )
 
 // A stage is one turn, and a turn may be hundreds of model calls. The
-// team's limit used to be looked at between turns only (askWith, idle.go),
+// fresh-start limit used to be looked at between turns only (askWith, idle.go),
 // so a long stage ran far past it: one build went from the limit of 175,000
 // tokens to 526,000 in 69 more calls, each paying for the whole context
 // again. Now the size is read from every answer of the model, and a turn
@@ -67,7 +67,7 @@ func (m *Member) contextNow(tokens int, going bool) {
 	m.onPiSession(func(s *SessionState) { s.Tokens, s.Called = tokens, time.Now() })
 	w := m.wanted()
 	f.mu.Lock()
-	at := f.st.Config.handoverAt()
+	at := m.state().handoverAt()
 	f.mu.Unlock()
 	m.mu.Lock()
 	m.ctx.Tokens = tokens
@@ -87,7 +87,7 @@ func (m *Member) contextNow(tokens int, going bool) {
 	m.mu.Unlock()
 	f.emitMember(m)
 	if byLimit {
-		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Its context passed the team's limit in the middle of its work. Asking for a handover note; the work then goes on in a fresh session."})
+		f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: "Its context passed its limit in the middle of its work. Asking for a handover note; the work then goes on in a fresh session."})
 	}
 	steerNote(p, kind)
 }

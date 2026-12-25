@@ -99,6 +99,10 @@ type Item struct {
 	// (goal.go).
 	Goal   *Goal  `json:"goal,omitempty"`
 	PartOf string `json:"partOf,omitempty"`
+	// Split is what a task keeps of the split of its plan, SplitFrom what
+	// the task of another part was filed with (parts.go).
+	Split     *Split     `json:"split,omitempty"`
+	SplitFrom *SplitFrom `json:"splitFrom,omitempty"`
 	// Of a piece: all that was spent on it, over every try. View is a goal
 	// view on a copy of an archived goal, never saved (goalview.go).
 	PieceSpent float64   `json:"pieceSpent,omitempty"`
@@ -374,6 +378,7 @@ func (f *Factory) Item(id string) (*Item, bool) {
 		c.Goal = &g
 	}
 	c.NeedTold = append([]string(nil), it.NeedTold...)
+	c.Split = it.Split.clone()
 	c.Decisions = nil
 	for _, d := range it.Decisions {
 		dc := *d
@@ -833,6 +838,7 @@ func (f *Factory) newConversationIn(lane, text, titleText, who string, pictures 
 func (f *Factory) openTask(lane, text, titleText, who string, pictures []string, origin *Origin, mark func(*Item), needs ...string) string {
 	title := titleOf(titleText)
 	id := f.nextID("T")
+	f.nextIDSaved() // a restart before the next save must not give it out twice
 	it := &Item{ID: id, Kind: "conversation", Member: f.def.Foreman, Title: title, Created: now(),
 		Blocks: []Block{{Who: who, To: f.def.Foreman, Text: text, At: now()}},
 		Run:    &Run{Step: "start", Request: text, Images: pictures, Visits: map[string]int{}}, Origin: origin, Needs: needs}
@@ -1440,6 +1446,9 @@ type MemberInfo struct {
 	Line     string `json:"line,omitempty"`
 	Latest   string `json:"latest,omitempty"`
 	Thinking string `json:"thinking"`
+	// HandoverAt is the context size in tokens at which the member starts
+	// fresh; 0 is never.
+	HandoverAt int `json:"handoverTokens"`
 	// ThinkingLevels are the levels the member's model offers, as its Pi
 	// reported them; empty until the Pi has started.
 	ThinkingLevels []string     `json:"thinkingLevels"`
@@ -1528,7 +1537,7 @@ func (f *Factory) memberInfo(r *Role) MemberInfo {
 		ms = &MemberState{}
 	}
 	info := MemberInfo{Name: r.Name, Role: r.Kind, Key: r.Index + 1, Status: "idle", Cost: ms.Cost,
-		ToolsOff: f.toolsOff(r.Name), Skills: []string{}, AddedSkills: []SkillRow{}, Thinking: ms.Thinking, Lead: r.Name == f.def.Foreman,
+		ToolsOff: f.toolsOff(r.Name), Skills: []string{}, AddedSkills: []SkillRow{}, Thinking: ms.Thinking, HandoverAt: ms.handoverAt(), Lead: r.Name == f.def.Foreman,
 		Session: f.chatSession(r.Name), Tools: ms.Tools, Lowest: r.Lowest, Highest: r.Highest, Copies: []CopyInfo{},
 		Waits: f.waitsFor(r.Name)}
 	if f.opt.TeamTools {
@@ -1671,14 +1680,12 @@ type Summary struct {
 	Report     bool         `json:"report,omitempty"` // a research team (report.go)
 	Work       string       `json:"work"`
 	Template   string       `json:"template"`
-	// HandoverAt is the context size in tokens at which members start fresh; 0 is off.
-	HandoverAt int     `json:"handoverTokens"`
-	Error      string  `json:"error,omitempty"`
-	Check      string  `json:"check"`
-	SpendLimit float64 `json:"spendLimit"` // today's, with what the owner raised
-	BaseLimit  float64 `json:"baseLimit"`  // as set in Settings, Spend
-	Route      bool    `json:"route"`
-	Auto       bool    `json:"auto"`
+	Error      string       `json:"error,omitempty"`
+	Check      string       `json:"check"`
+	SpendLimit float64      `json:"spendLimit"` // today's, with what the owner raised
+	BaseLimit  float64      `json:"baseLimit"`  // as set in Settings, Spend
+	Route      bool         `json:"route"`
+	Auto       bool         `json:"auto"`
 	// LeadQueue is the Lead's turns in the order it takes them; LeadLine
 	// says what waits on it: "3 waiting on Lead: T-41 gate, T-42 report, …".
 	LeadQueue []LeadTurnInfo `json:"leadQueue"`
@@ -1777,7 +1784,7 @@ func (f *Factory) Summary() Summary {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := Summary{ID: f.ID, Name: f.Name, Project: f.Project, Waiting: f.waiting(), Spend: f.st.Spend[today()],
-		Git: f.git, Report: f.def.Report, Work: f.workRoot(), Template: f.def.Name, HandoverAt: f.st.Config.handoverAt(),
+		Git: f.git, Report: f.def.Report, Work: f.workRoot(), Template: f.def.Name,
 		Check: f.st.Config.Check, SpendLimit: f.limitToday(), BaseLimit: f.st.Config.spendLimit(), Route: !f.st.Config.NoRoute, Auto: f.st.Config.Auto}
 	if s.Waiting == nil {
 		s.Waiting = []Waiting{}
