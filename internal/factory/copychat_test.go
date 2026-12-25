@@ -183,9 +183,17 @@ func TestTheMembersNameStandsForTheCopyOnItsChat(t *testing.T) {
 	if err := f.FreshStart("builder"); err != nil {
 		t.Fatal(err)
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if s := f.st.Sessions["test-builder"]; s.ID != "test-builder.1" {
-		t.Fatalf("the member's chat is %s", s.ID)
+	chat := func() string {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.st.Sessions["test-builder"].ID
 	}
+	if got := chat(); got != "test-builder.1" {
+		t.Fatalf("the member's chat is %s", got)
+	}
+	// The Lead's fresh start of the member means the same copy.
+	if err := f.FreshStartBy("builder", "it is full"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the Lead's fresh start", func() bool { return chat() == "test-builder.2" })
 }
