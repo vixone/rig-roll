@@ -1,5 +1,6 @@
 // Package web is rig-roll's server: the one page, its fonts, the JSON
-// interface and the event streams, behind the Host and Origin checks.
+// interface and the event streams, behind the Host and Origin checks and, on
+// a server others can reach, the key.
 package web
 
 import (
@@ -50,8 +51,13 @@ type Server struct {
 	// Container says the server runs inside Docker (RIGROLL_DOCKER=1): the
 	// page then says what works another way there.
 	Container bool
-	Token     string // for the command line's stop
-	Stop      func() // called by POST /api/shutdown
+	// Exposed says others can reach this server: it then answers only with
+	// the key kept in KeyDir (key.go).
+	Exposed bool
+	KeyDir  string
+	guesses guesses
+	Token   string // for the command line
+	Stop    func() // called by POST /api/shutdown
 	// Builder is the hub's builder agent; its tools call back with
 	// BuilderToken.
 	Builder      *builder.Builder
@@ -178,15 +184,24 @@ func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(s.guard)
 }
 
-// guard refuses a request for another host, and a change that does not
-// come from the page itself.
+// guard refuses a request without the key on a server others can reach, a
+// request for another host, and a change that does not come from the page
+// itself.
 func (s *Server) guard(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	if s.Exposed {
+		in, done, ok := s.admit(w, r)
+		if !ok {
+			return
+		}
+		defer done()
+		r = in
+	}
 	if !s.ownHost(r.Host) {
 		reply(w, http.StatusForbidden, map[string]string{"error": "This server only answers at " + s.browserHost() + "."})
 		return
 	}
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Referrer-Policy", "no-referrer")
 	// The command line's stop and members' tools carry their own tokens
 	// instead of the page's Origin.
 	tokened := r.URL.Path == "/api/shutdown" || strings.HasPrefix(r.URL.Path, "/api/agent/") || strings.HasPrefix(r.URL.Path, "/api/builder/tool/")
