@@ -242,6 +242,8 @@ button.sb-grp:hover{color:var(--ink)}
 .cbox-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 8px 8px}
 .cbtn{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--soft);font-size:13px;cursor:pointer}.cbtn:hover{background:var(--hover);color:var(--ink)}
 .cbtn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+/* A phone: "Fresh start asked" is wide, and Full screen must not wrap alone (T-284). */
+@media (max-width: 450px){.panel-row.own{column-gap:6px !important}}
 .field{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border-radius:7px;border:1px solid var(--edge);background:var(--bg)}
 .steps{border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .steps>summary{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12.5px;color:var(--mute)}.steps>summary:hover{color:var(--ink)}
