@@ -129,6 +129,8 @@ type Options struct {
 	Now     func() time.Time // nil: time.Now
 	Retry   time.Duration    // the first wait after a failure; 0: a second
 	Log     func(string)     // nil: standard output
+	// CanAwake: rig-roll can hold off sleep on this computer (awake.go).
+	CanAwake bool
 }
 
 const (
@@ -161,6 +163,8 @@ type message struct {
 
 // state is chat.json.
 type state struct {
+	Awake bool `json:"awake,omitempty"` // stay awake for the phone
+
 	Token string   `json:"token,omitempty"`
 	Bot   string   `json:"bot,omitempty"`
 	Phone *phone   `json:"phone,omitempty"`
@@ -187,6 +191,10 @@ type state struct {
 
 // Status is what the page shows. It never holds the token.
 type Status struct {
+	// Awake is the switch (awake.go), offered only where CanAwake.
+	Awake    bool `json:"awake"`
+	CanAwake bool `json:"canAwake"`
+
 	Service string `json:"service"`
 	Set     bool   `json:"set"` // a token is saved
 	Bot     string `json:"bot,omitempty"`
@@ -309,6 +317,7 @@ func (b *Bridge) took() []string {
 func (b *Bridge) reset(to state) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	to.Awake = b.st.Awake
 	was := b.st
 	to.NoCards, to.Reports = was.NoCards, was.Reports
 	b.st = to
@@ -380,6 +389,7 @@ func (b *Bridge) Status() Status {
 	if s.Problem == "" {
 		s.Problem = b.send
 	}
+	s.Awake, s.CanAwake = b.st.Awake, b.opt.CanAwake
 	if p := b.st.Phone; p != nil {
 		s.Phone = p.Name
 		if t, ok := chosen(teams, b.st.Team); ok {

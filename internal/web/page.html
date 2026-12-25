@@ -1984,7 +1984,7 @@ document.addEventListener('keydown', (ev) => {
     else if (S.settings && promptKeep()) ev.preventDefault();
     else if (S.modal === 'new' && S.nf.browse) { ev.preventDefault(); closeBrowse(); }
     else if (S.settings || S.switcher || (S.modal && !S.nf.busy)) { ev.preventDefault(); S.settings = null; S.switcher = false; S.modal = null; render(); }
-    else if (ev.target.id === 'jump' && S.jump) { ev.preventDefault(); S.jump = ev.target.value = ''; render(); }
+    else if (S.jump && (ev.target.id === 'jump' || (S.mode === 'board' && !typing))) { ev.preventDefault(); jumpClear(); render(); }
     else if (S.sideOpen) { ev.preventDefault(); S.sideOpen = false; if (typing) ev.target.blur(); render(); }
     else if (typing) ev.target.blur();
     else if (chatAlone()) { ev.preventDefault(); setAlone(false); }
@@ -2730,6 +2730,21 @@ async function phoneDo(method, path, body) {
   try { const p = await api(method, '/api/chat/' + path, body); S.phoneToken = ''; setPhone(p); } catch (e) { S.phoneErr = e.message; }
   S.phoneBusy = false; render();
 }
+// phoneAwake is the switch that keeps this computer awake for the phone, and
+// where it does not help: only what was tried or caffeinate's manual says.
+function phoneAwake(p, busy) {
+  const text = 'font-size: 13px; line-height: 1.5; overflow-wrap: anywhere';
+  if (p.canAwake === false) return h('p', { id: 'phone-no-awake', style: 'margin: 0; ' + text }, 'rig-roll does nothing about sleep on this computer. Keep it awake yourself.');
+  if (!p.set) return null;
+  const note = (t) => h('span', { style: 'color: var(--mute)' }, t);
+  return h('label', { style: 'display: flex; gap: 10px; align-items: flex-start; cursor: pointer' },
+    h('input', { type: 'checkbox', id: 'phone-awake', checked: !!p.awake, disabled: busy, onchange: (ev) => phoneDo('PUT', 'awake', { on: ev.target.checked }), style: 'flex: 0 0 auto; margin: 3px 0 0' }),
+    h('span', { style: 'display: flex; flex-direction: column; gap: 4px; min-width: 0; ' + text },
+      h('span', { style: 'font-weight: 500' }, 'Keep this computer awake for your phone'),
+      note('While this is on and a phone is paired, this Mac does not go to sleep by itself, also when no team is working. That uses more power.'),
+      note('Lid closed on mains power: tried on one Mac, Dec 24, 2026. It stopped going to sleep.'),
+      note('Lid closed on battery: not tried. caffeinate\'s manual says its -s option works only on mains power, and -i holds off only the sleep of an idle Mac. So do not count on an answer.')));
+}
 // tmeLink is the address of a bot's chat in Telegram, a link to follow, not a
 // load. With the code in it, pressing Start there sends "/start <code>".
 function tmeLink(bot, code) { return 'https://t.me/' + encodeURIComponent(bot) + (code ? '?start=' + encodeURIComponent(code) : ''); }
@@ -2799,6 +2814,7 @@ function viewPhone() {
           h('span', { style: 'font-weight: 500' }, 'Send cards that wait on you'),
           h('span', { style: 'color: var(--mute)' }, 'Each comes with Yes and No; reply to it to answer in your own words.'))) : null,
       p.set ? phoneReports(p, busy) : null,
+      phoneAwake(p, busy),
       S.phoneErr ? h('p', { id: 'phone-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: var(--bad); overflow-wrap: anywhere' }, S.phoneErr) : null,
       h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
         p.set ? btn('phone-remove', 'Remove the bot', () => phoneDo('DELETE', 'token'), 'bad') : null,
@@ -2850,18 +2866,26 @@ function groupRows(g) {
   if (g.fold && !S.unfold[g.id]) return g.items.filter((it) => S.mode === 'tasks' && it.id === curOpenId());
   return g.id === 'done' && !S.unfold.all ? g.items.filter((it, i) => i < DONE_SHOWN || it.id === curOpenId()) : g.items;
 }
-// foundItems are the items that hold every word of the Jump box, by id or
-// title, a whole id first.
-function foundItems(q) {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const hit = ((S.fac && S.fac.items) || []).filter((it) => { const t = (it.id + ' ' + it.title).toLowerCase(); return words.every((w) => t.indexOf(w) >= 0); });
-  const whole = (it) => it.id.toLowerCase() === q.toLowerCase() ? 0 : it.kind === 'conversation' ? 1 : 2;
-  return hit.sort((a, b) => whole(a) - whole(b)).slice(0, 40);
+// jumpHit says whether a task holds every word of the Jump box, in its id or
+// its title; jumpWhole whether the box has its whole id.
+function jumpHit(it) {
+  const t = (it.id + ' ' + it.title).toLowerCase();
+  return S.jump.toLowerCase().split(/\s+/).every((w) => t.indexOf(w) >= 0);
 }
+function jumpWhole(it) { return it.id.toLowerCase() === S.jump.trim().toLowerCase(); }
+// foundGroups are the groups of the sidebar with only what the Jump box finds,
+// none of them folded, the task with that whole id on top. A piece of a task's
+// work (S-, R-, F-) is no task: only its whole id finds it.
+function foundGroups() {
+  const groups = taskGroups().map((g) => Object.assign({}, g, { fold: false, items: g.items.filter(jumpHit).sort((a, b) => jumpWhole(b) - jumpWhole(a)) }));
+  const all = [].concat(...groups.map((g) => g.items)), piece = ((S.fac && S.fac.items) || []).find((it) => jumpWhole(it) && all.indexOf(it) < 0);
+  if (piece) groups.unshift({ id: 'piece', name: 'Part of a task', glyph: piece.state === 'done' ? 'done' : 'going', items: [piece] });
+  return groups.filter((g) => g.items.length).sort((a, b) => jumpWhole(b.items[0]) - jumpWhole(a.items[0]));
+}
+function foundItems() { return [].concat(...foundGroups().map(groupRows)); }
 // sideRows are the tasks of the sidebar as they stand there, for J and K.
 function sideRows() {
-  const q = S.jump.trim();
-  return q ? foundItems(q) : [].concat(...taskGroups().map(groupRows));
+  return S.jump.trim() ? foundItems() : [].concat(...taskGroups().map(groupRows));
 }
 // lineOrder puts what waits on the owner first, then the tasks waiting in
 // line, in the order they start; the rest keep their order, newest first.
@@ -2935,18 +2959,24 @@ function sideBar(f) {
         others ? h('span', { class: 'sb-end', style: 'color: var(--you)' }, others + (others === 1 ? ' waits' : ' wait')) : null),
       h('button', { class: 'sb-row', type: 'button', id: 'open-settings', 'aria-label': 'Settings', title: 'Settings (,)', 'aria-keyshortcuts': ',', onclick: () => openSettings('agent') }, icon(I.sliders, 15, { sw: '1.8' }), h('span', null, 'Settings'), h('span', { class: 'kbd', 'aria-hidden': 'true' }, ','))));
 }
-// jumpBox finds a task by its number or its words; Enter opens the first.
+// jumpClear empties the Jump box; the box itself may be the one in use, which
+// a redraw leaves as it is.
+function jumpClear() { S.jump = ''; const el = document.getElementById('jump'); if (el) el.value = ''; }
+// jumpBox finds a task by its number or its words; Enter opens the first. On
+// the Board it leaves the cards it finds, and Enter goes to the first of them.
 function jumpBox() {
   return h('div', { class: 'sb-jump', role: 'search' }, icon(I.find, 13, { style: 'flex: none' }),
     h('label', { for: 'jump', class: 'sr' }, 'Jump to a task'),
     h('input', { id: 'jump', type: 'text', value: S.jump, autocomplete: 'off', spellcheck: 'false', placeholder: 'Jump to a task…',
       oninput: (ev) => { S.jump = ev.target.value; render(); },
       onkeydown: (ev) => {
-        const first = foundItems(S.jump.trim())[0];
+        if (ev.key === 'Enter' && S.mode === 'board' && S.jump.trim()) { ev.preventDefault(); if (boardJump()) ev.target.blur(); return; }
+        const first = foundItems()[0];
         if (ev.key === 'Enter' && S.jump.trim() && first) { ev.preventDefault(); S.jump = ev.target.value = ''; ev.target.blur(); openItem(first.member, first.id); }
         if (ev.key === 'ArrowDown') { const el = document.querySelector('#task-list [data-item]'); if (el) { ev.preventDefault(); el.focus(); } }
       } }),
-    h('span', { class: 'kbd', 'aria-hidden': 'true' }, '/'));
+    S.jump ? h('button', { class: 'sb-icon', id: 'jump-clear', type: 'button', style: 'width: 22px; height: 22px', 'aria-label': 'Clear the search', title: 'Clear (Escape)', onclick: () => { jumpClear(); render(); } }, icon(I.x, 12, { sw: '2.2' }))
+      : h('span', { class: 'kbd', 'aria-hidden': 'true' }, '/'));
 }
 // CARD_WORD is what kind of answer a waiting card asks for, in a word.
 const CARD_WORD = [[/^Merge failed/, 'merge failed'], [/^Merge/, 'merge'], [/^Question/, 'question'], [/^Spend/, 'spend'], [/^Pass work/, 'pass on'], [/^Retro/, 'retro'], [/^Schedule/, 'schedule'], [/^Team/, 'team'], [/^Damaged/, 'files'], [/branches$/, 'branches'], [/^Old tasks/, 'old tasks']];
@@ -3004,19 +3034,12 @@ function sideTasks() {
   const q = S.jump.trim(), older = (S.fac && S.fac.older) || 0;
   const head = h('div', { class: 'sb-head' }, viewButton(VIEWS[0], 'sb-title', 'Tasks', h('span', { class: 'kbd', 'aria-hidden': 'true' }, 'T')),
     h('button', { class: 'sb-icon', id: 'new-task', type: 'button', 'aria-label': 'New task', title: 'New task (T on Tasks). Or ask the Lead in Chat', onclick: newConversation }, icon(I.plus, 15, { sw: '2.2' })));
-  if (q) {
-    const found = foundItems(q);
-    return [head, h('div', { id: 'task-list', class: 'sb-list', role: 'group', 'aria-label': 'Tasks found' },
-      found.map((it) => taskRow(it, '')),
-      found.length ? null : h('p', { class: 'sb-note', role: 'status' }, 'No task holds “' + q + '”.'),
-      older ? h('button', { class: 'sb-row', type: 'button', id: 'jump-older', onclick: () => { S.jump = ''; S.unfold.done = true; openOlder(q); } }, 'Search the ' + older + ' older ones') : null)];
-  }
-  const groups = taskGroups().filter((g) => g.items.length || (g.id === 'done' && older));
+  const groups = q ? foundGroups() : taskGroups().filter((g) => g.items.length || (g.id === 'done' && older));
   const open = groups.some((g) => !g.fold);
-  return [head, h('div', { id: 'task-list', class: 'sb-list' },
-    open ? null : h('p', { class: 'sb-note' }, S.fac && itemsOf(lead()).length ? 'Nothing open.' : 'No task yet. Say in the chat what you want done, or press +.'),
+  return [head, h('div', { id: 'task-list', class: 'sb-list', role: q ? 'group' : null, 'aria-label': q ? 'Tasks found' : null },
+    open ? null : q ? h('p', { class: 'sb-note', role: 'status' }, 'No task holds “' + q + '”.') : h('p', { class: 'sb-note' }, S.fac && itemsOf(lead()).length ? 'Nothing open.' : 'No task yet. Say in the chat what you want done, or press +.'),
     groups.map((g) => {
-      const on = !g.fold || !!S.unfold[g.id], rows = groupRows(g), today = g.id === 'done' ? doneToday(g.items) : 0;
+      const on = !g.fold || !!S.unfold[g.id], rows = groupRows(g), today = g.id === 'done' && !q ? doneToday(g.items) : 0;
       const label = [glyph(g.glyph), h('span', null, g.name), h('span', { class: 'n' }, today ? today + ' today' : String(g.items.length))];
       return h('section', { 'data-group': g.id, 'aria-label': g.name, style: 'display: flex; flex-direction: column; gap: 1px; flex: none' },
         g.fold ? h('button', { class: 'sb-grp', type: 'button', 'aria-expanded': String(on), onclick: () => { S.unfold[g.id] = !on; if (on && g.id === 'done') { S.older = null; S.unfold.all = false; } render(); } }, label, icon(on ? I.down : I.chev, 12, { stroke: 'var(--mute)' }))
@@ -3024,8 +3047,9 @@ function sideTasks() {
         rows.map((it) => taskRow(it, g.id)),
         g.id === 'done' && on && rows.length < g.items.length ? h('button', { class: 'sb-row', type: 'button', id: 'done-all', onclick: () => { S.unfold.all = true; render(); } }, 'Show all ' + g.items.length) : null,
         g.id === 'done' && on && !g.items.length ? h('p', { class: 'sb-note' }, 'No task was done in the last 30 days.') : null,
-        g.id === 'done' && on && older ? olderPart((it) => taskRow(it, 'done')) : null);
-    }))];
+        g.id === 'done' && on && older && !q ? olderPart((it) => taskRow(it, 'done')) : null);
+    }),
+    q && older ? h('button', { class: 'sb-row', type: 'button', id: 'jump-older', onclick: () => { jumpClear(); S.unfold.done = true; openOlder(q); } }, 'Search the ' + older + ' older ones') : null)];
 }
 // ---------- the header ----------
 // headBar is the line over every view: where you are, then what needs the
@@ -3138,7 +3162,7 @@ function viewFactory() {
   const board = S.mode === 'board', figures = S.mode === 'analytics', chat = S.mode === 'chat', alone = chatAlone();
   const where = chat ? [['Chat'], [mem.displayName]] : board ? [['Board']] : figures ? (an().seat ? [['Analytics', () => anGo('')], [anSeatName(an().seat)]] : [['Analytics']])
     : [['Tasks'], ...(mem.lead ? [] : [[mem.displayName, () => pickMember(mem.name)]]), id ? [id, null, true] : ['New task']];
-  const counts = board && S.board ? h('span', { style: 'margin-left: 8px; font-size: 12.5px' }, f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f, true) : null;
+  const counts = board && S.board ? h('span', { id: 'board-count', role: 'status', style: 'margin-left: 8px; font-size: 12.5px' }, S.jump.trim() ? foundWords(((S.board && S.board.tasks) || []).filter(jumpHit).length) : f.open + ' open · ' + f.done + ' done') : alone ? ownerSign(f, true) : null;
   return h('div', { class: 'shell' + (alone ? ' alone' : '') },
     sideBar(f),
     h('div', { class: 'fgrid' + (board || figures || alone ? '' : ' withteam') },
@@ -3191,6 +3215,9 @@ function boardColumns(b) {
   }
   return cols;
 }
+// boardHits are the columns with only the cards the Jump box finds; of is how
+// many a column holds without it.
+function boardHits(cols) { return S.jump.trim() ? cols.map((c) => Object.assign({}, c, { of: c.cards.length, cards: c.cards.filter(jumpHit) })) : cols; }
 function laneWord(id) { const l = ((S.board && S.board.lanes) || []).find((x) => x.id === id); return l ? l.name : id; }
 // boardWaits says whether a card waits on the owner where the board shows
 // it: every lane but Done and Stopped.
@@ -3264,7 +3291,20 @@ function waitList(needs, held, go) {
 }
 // findCard marks the card of a task a checklist names and brings it into
 // view, opening its folded lane.
-function findCard(c) { S.boardFound = S.findNext = c.id; S.boardUnfold[c.lane] = true; render(); }
+function foundWords(n) { return (n || 'No') + (n > 1 ? ' tasks hold' : ' task holds') + ' “' + S.jump.trim() + '”'; }
+// jumpKeeps empties the Jump box when it would hide the card to show.
+function jumpKeeps(c) { if (!jumpHit(c)) jumpClear(); }
+// boardJump goes from the Jump box to the first card it found: the one with
+// that whole id, else the first in an open lane, else one in a folded lane,
+// which opens. It says whether there was one.
+function boardJump() {
+  const cols = boardHits(boardColumns(S.board)), cards = (l) => [].concat(...l.map((c) => c.cards));
+  const all = cards(cols), c = all.find(jumpWhole) || cards(cols.filter((l) => !l.fold || S.boardUnfold[l.id]))[0] || all[0];
+  if (!c) return false;
+  S.boardUnfold[c.lane] = true; S.findNext = S.boardSel = c.id; S.boardFound = ''; S.boardPad = c.id !== S.boardOpen; render();
+  return true;
+}
+function findCard(c) { jumpKeeps(c); S.boardFound = S.findNext = c.id; S.boardUnfold[c.lane] = true; render(); }
 function boardCard(c, now, late) {
   const needs = c.needs || [];
   // "Blocked: it needs T-9 merged first." and a merge wait say no more than
@@ -3296,7 +3336,7 @@ function boardCard(c, now, late) {
 function boardLane(col, now) {
   const rail = col.fold, open = !rail || !!S.boardUnfold[col.id];
   const yellow = col.id === 'owner', mine = yellow ? 0 : col.cards.filter(boardWaits).length;
-  const n = h('span', { class: 'n' }, String(col.cards.length));
+  const n = h('span', { class: 'n' }, col.cards.length + (col.of ? ' of ' + col.of : ''));
   const fold = (ev) => {
     const opened = S.boardUnfold[col.id] = !S.boardUnfold[col.id];
     // Opened by key (a click with no pointer): one of its cards is chosen.
@@ -3438,8 +3478,8 @@ function boardLanes(cols, now) {
   const open = cols.filter((c) => !c.fold);
   const column = (lanes) => { const [c] = lanes; return c.fold && !S.boardUnfold[c.id] ? boardLane(c, now) : h('div', { class: 'bcol' + (c.fold ? ' rail' : '') }, lanes.map((l) => boardLane(l, now))); };
   if (open.some((c) => c.cards.length)) return boardCols(cols).map(column);
-  const counts = rails.filter((c) => c.id !== 'backlog' || c.cards.length).map((c) => c.cards.length + ' ' + c.name.toLowerCase()).join(', ');
-  const line = 'No task is open.' + (rails.some((c) => c.cards.length) ? ' ' + counts + ': click a folded column to open it.' : '');
+  const counts = rails.filter((c) => (c.id !== 'backlog' && !S.jump.trim()) || c.cards.length).map((c) => c.cards.length + ' ' + c.name.toLowerCase()).join(', ');
+  const line = (S.jump.trim() ? 'No open task holds “' + S.jump.trim() + '”.' : 'No task is open.') + (rails.some((c) => c.cards.length) ? ' ' + counts + ': click a folded column to open it.' : '');
   // The Backlog keeps its place at the left, before the line.
   const left = (c) => c.id === 'backlog';
   return rails.filter(left).map((c) => column([c]))
@@ -3575,7 +3615,7 @@ function moreEscape() {
 }
 function boardView(mem, lk) {
   const now = Date.now();
-  const cols = S.board ? boardColumns(S.board) : null;
+  const cols = S.board ? boardHits(boardColumns(S.board)) : null;
   return h('div', { style: 'position: relative; flex: 1; min-width: 0; display: flex; min-height: 0' },
     // An open chat panel lies over the board: a card found or reached by key scrolls clear of it.
     h('div', { id: 'board', role: 'region', 'aria-label': 'Board', style: 'flex: 1; min-width: 0; overflow: auto; padding: 16px 18px 20px; display: flex; gap: 10px; align-items: stretch' + (S.boardOpen && (S.boardFound || S.boardPad) ? '; padding-right: 440px; scroll-padding-right: 436px' : '') },
@@ -3664,7 +3704,7 @@ function taskActs(it) {
   return { now, menu: menu[0] === '-' ? menu.slice(1) : menu };
 }
 // showOnBoard goes to the board with the task's card found.
-function showOnBoard(it) { S.boardFound = S.findNext = it.id; if (it.lane) S.boardUnfold[it.lane] = true; setMode('board'); }
+function showOnBoard(it) { jumpKeeps(it); S.boardFound = S.findNext = it.id; if (it.lane) S.boardUnfold[it.lane] = true; setMode('board'); }
 // workBox is who worked on a task and for how long, one line for each
 // member, from the run's own log. A line opens what that member wrote.
 function workBox(it) {
@@ -6839,7 +6879,7 @@ function keyRows() {
     ['B', 'Go to Board'],
     ['A', 'Go to Analytics'],
     ['← →', 'In a member\'s Analytics: the request before or after, with Shift the turn'],
-    ['/', 'Find a task (on All factories: a factory)'],
+    ['/', 'Find a task (on the Board: only the cards it finds; on All factories: a factory)'],
     [',', 'Settings'],
     ['G then H', 'Back to all factories'],
     ['N', 'New factory, on All factories'],

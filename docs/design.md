@@ -924,9 +924,14 @@ order).
   - A clash: the task goes back to its Builder with the conflicting files
     named, as before a new card. The old card is closed unanswered, and no
     check runs. Who asked for the check is told so.
-  - A clash when the task's tries to fix one are used up: rig-roll undoes
-    the merge, the check runs on the branch as it is, and the task says that
-    the result does not cover the newest base.
+  - A clash when the task's tries to fix one are used up, on a second
+    check the owner or the Lead asked for: the task goes back to its
+    Builder all the same. Their asking is the decision the limit waits for,
+    and it counts each time they ask.
+  - The same on a second check rig-roll starts itself (after a restart,
+    or the watchdog's): rig-roll undoes the merge, the check runs on the
+    branch as it is, and the task says that the result does not cover the
+    newest base.
   - A base that moves after a task's own check does not start another one:
     a Yes merges, and the merged result is not checked. A shared check that
     no longer fits the base is replaced before the merge, as above.
@@ -1455,6 +1460,7 @@ under an open task.
 | `GET /api/chat` | The phone (8.11): whether a token is saved, the bot's name, the paired phone, the one-time code or why it is spent, the chosen team, what is wrong. Never the token |
 | `PUT /api/chat/token`, `DELETE /api/chat/token` | `{token}`: check it with the service and keep it (it unpairs); or forget the bot |
 | `POST /api/chat/code`, `DELETE /api/chat/pair` | A new one-time code; unpair the phone |
+| `PUT /api/chat/awake` | `{on}`: whether this computer stays awake for the paired phone |
 | `PUT /api/chat/cards` | `{on}`: whether cards that wait on the owner are sent to the phone |
 | `PUT /api/chat/reports` | `{which}`: phone, all or none, whose ends are sent to the phone |
 | `GET /api/models` | From `get_available_models`, cached until the daily fetch of Pi's list; refreshed on request. Also the lines to follow (`latest/opus`) |
@@ -1525,7 +1531,9 @@ address (`?view=`), so a reload and the browser's Back keep it.
 
 - **Sidebar** (`sideBar`): the factory with its folder, which opens the
   switcher; the number of cards that wait on the owner; *Jump to a task*, which
-  finds by number or words; Chat, Board and Analytics with their keys; then
+  finds by number or words and shows what it finds in the same groups, all
+  open, so the state shows (pieces of a task's work are left out; the whole id
+  of one finds it); Chat, Board and Analytics with their keys; then
   Tasks with the groups of 4.3 and a plus for a new one. A row ends in one word
   or sign: what a card asks for (*merge*, *question*, *reply*), the ring of the
   copy at work, or the place in line. At the foot, All factories (with how many
@@ -1590,7 +1598,9 @@ and the team go, and the sign for what waits on the owner moves into the header
 the Chat view only, so a reload or a look at the Board does not lose it. `/`
 opens the sidebar to find a task, until `Esc`.
 
-**Board.** Every task as a card in its lane (T-99). Backlog, Done and Stopped
+**Board.** Every task as a card in its lane (T-99). With words in *Jump to a
+task* only the cards that hold them stay, each lane says *2 of 11*, and the
+header says how many there are. Backlog, Done and Stopped
 are folded until clicked. *Move to* on a card asks before it moves; cards are
 not dragged. A card opens the chat on its task in a panel at the right (T-112):
 row 1 has the task's id, its title and Close; row 2 the copy on it, its state
@@ -1642,7 +1652,7 @@ slow-down point, the tasks started at once, and every change with its time.
 | `T`, `C`, `B`, `A` | Tasks, Chat, Board, Analytics; `T` on Tasks starts a new task, `C` on Chat goes to the box |
 | `F` | on Chat, the chat alone, and back |
 | `←`, `→` | on the bars of a member's Analytics, the request before or after; with Shift the turn |
-| `/` | finds a task; on All factories a factory |
+| `/` | finds a task; on the Board only the cards it finds stay, `Enter` goes to the first and `Esc` clears; on All factories a factory |
 | `,` | Settings |
 | `G` then `H` | All factories |
 | `N` | a new factory, on All factories |
@@ -2849,6 +2859,19 @@ cards through its own bot.
   default. Off, no new card is sent; a card already on the phone can still
   be answered and is still rewritten. Turned on again, or with a phone newly
   paired, the cards still open are sent once.
+- **Staying awake.** A sleeping computer stops every member and leaves the
+  phone without an answer. On a Mac rig-roll holds `caffeinate -i -s -w
+  <pid>` while a member is in a turn or a check or merge runs, looking every
+  10 seconds, and lets go when every team is idle. The switch *Keep this
+  computer awake for your phone* (`PUT /api/chat/awake`, page only, one for
+  the whole rig-roll, off by default, saved in `chat.json`) also holds it
+  while a phone is paired; unpaired, the choice stays saved and holds
+  nothing. It uses more power, and the screen may still go dark. Lid closed
+  on mains power: tried on one Mac on 2026-12-24, it stopped going to sleep.
+  Lid closed on battery: not tried; `caffeinate`'s manual says `-s` is valid
+  only on AC power, and `-i` only prevents idle sleep. Elsewhere than on a
+  Mac (Linux, Docker) rig-roll does nothing about sleep: the window offers
+  no switch and says to keep the computer awake yourself.
 
 ## 9. The mission store (removed by T-110) and the decisions log
 
