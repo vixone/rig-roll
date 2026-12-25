@@ -526,11 +526,12 @@ const S = {
   homeFilter: 'all', homeQuery: '', filter: '', mode: 'tasks',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
-  nf: { name: '', from: 'folder', folder: '', git: '', branch: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
+  nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   lastFid: '', boxes: {}, dropping: '', sv: null,
   atts: {}, revealed: {}, copySel: {}, scaleDraft: {}, scaleAsk: null, moreOpen: false, seatNext: '', scale: null, critOpen: {}, pick: '', pickFocus: false, navOpen: false, sizeFor: '',
+  schedules: null, sch: null,
   board: null, boardOpen: '', boardAsk: null, boardUnfold: {}, boardFound: '', findNext: '', later: false, older: null, listNo: 0
 };
 const ROLES = {
@@ -903,6 +904,7 @@ async function loadFactory() { if (!S.app) loadApp();
     const o = S.open[S.m];
     if (o && !S.items[o]) loadItem(o);
     if (S.settings === 'scale' || S.settings === 'members') loadScale();
+    if (S.settings === 'schedules') loadSchedules();
     // The member's row takes its task's lane and time from the board.
     if (S.mode === 'board' || f.members.some((x) => (x.copies || []).some((c) => c.task))) loadBoard();
     render();
@@ -1050,7 +1052,7 @@ function enter() {
 }
 function goHome() { if (promptKeep()) return; S.view = 'home'; S.switcher = false; S.settings = null; S.moreOpen = false; syncAddress(true); enter(); }
 function openFactory(id, m, open) {
-  if (id !== S.fid) { S.fac = null; S.board = null; S.items = {}; S.open = {}; S.m = ''; S.an = null; S.filter = ''; if (S.modal === 'skill') { S.sk = null; S.modal = null; } }
+  if (id !== S.fid) { S.fac = null; S.board = null; S.items = {}; S.open = {}; S.m = ''; S.an = null; S.filter = ''; S.schedules = null; S.sch = null; if (S.modal === 'skill') { S.sk = null; S.modal = null; } }
   S.view = 'factory'; S.fid = id; S.moreOpen = false; S.toBottom = true; if (m) S.m = m; if (!open) S.filter = ''; S.otherOpen = false;
   // Opening one item (a waiting card on home, a notification) shows all three
   // columns, so its card can be answered; a factory alone keeps the layout.
@@ -1220,7 +1222,7 @@ async function send(mode) {
   S.sending = true; render();
   const fid = S.fid, drafts = S.drafts, boxes = S.atts; // as they are now: another team may be open when it answers
   try {
-    const r = await api('POST', '/api/f/' + encodeURIComponent(fid) + '/say', { member: S.m, text, about, new: isNew, later, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
+    const r = await api('POST', '/api/f/' + encodeURIComponent(fid) + '/say', { member: S.m, text, about, new: isNew, later, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, files: atts.map((a) => a.path), marks: atts.map((a) => (a.isImage && a.n) || 0) });
     drafts[key] = ''; boxes[key] = []; if (isNew) S.later = false;
     const el = document.getElementById(reply ? 'reply' : 'say'); if (el) { el.value = ''; }
     // A new task: a pressed pill stays if it holds it, else Open.
@@ -1296,24 +1298,25 @@ async function loadScale() {
 // launch makes the factory, from the template or from the folder to import.
 // withoutHooks is true only from the button that a stop for hooks offers.
 async function launch(withoutHooks) {
-  const nf = S.nf, specDir = nf.specDir.trim();
+  const nf = S.nf, specDir = nf.specDir.trim(), where = nf.where;
   if (!nf.name.trim()) { nf.nameError = true; render(); return; }
   const git = nfGit();
   if (git && !git.git) { nf.error = 'Give the git address at the top.'; S.focusNext = 'nf-error'; render(); return; }
+  if (git && nf.check && nf.check.old) { nf.error = nf.check.error; S.focusNext = 'nf-error'; render(); return; }
   const req = Object.assign({ name: nf.name.trim() }, git || { project: nf.folder.trim() });
   if (specDir) { req.specDir = specDir; if (withoutHooks === true) req.withoutHooks = true; } else req.template = nf.tpl;
   const provider = nfProvider();
   if (provider) req.provider = provider;
   nf.busy = true; nf.busyName = req.name; nfClear(); render();
   try {
-    const r = await api('POST', '/api/factories', req);
+    const r = await api('POST', nfPath('/api/factories', where), req);
     S.modal = null; nf.busy = false; nf.name = ''; nf.folder = ''; nf.specDir = ''; nfForgetGit();
     const left = r.dropped && r.dropped.length ? ['Left out of the definition:'].concat(r.dropped) : [];
     if (specDir && r.reused) left.push('The project folder already had a team in .rig-roll/factory. That one is used, and nothing was imported.');
     await loadHub();
-    openFactory(r.id, '', '');
-    if (left.length || r.notes) toast(left.concat(r.notes || []).join('\n'), !left.length);
-  } catch (e) { nf.busy = false; nf.error = e.message; nf.hooks = (e.data && e.data.hooks) || null; S.focusNext = 'nf-error'; render(); }
+    openFactory(where ? where + '~' + r.id : r.id, '', '');
+    if (left.length || r.notes) toast((where ? 'On ' + nf.whereName + ':\n' : '') + left.concat(r.notes || []).join('\n'), !left.length);
+  } catch (e) { nf.busy = false; nf.error = nfError(e, where); nf.hooks = (e.data && e.data.hooks) || null; S.focusNext = 'nf-error'; render(); }
 }
 // nfClear takes the last refusal back, and with it the offer to import
 // without hooks: it holds only for the folders it was made for.
@@ -1326,7 +1329,7 @@ function promptKeep() {
   if (S.settings !== 'prompt' || !S.prompt || !S.prompt.dirty || S.promptLeave) { S.promptLeave = false; return false; }
   S.promptLeave = true; render(); return true;
 }
-function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.moreOpen = false; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'scale' || page === 'members') loadScale(); render(); }
+function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return; S.settings = page || 'agent'; S.moreOpen = false; S.settingsTop = true; S.pickFor = ''; S.sizeFor = ''; S.pick = ''; S.navOpen = false; S.modelFor = ''; S.flow = null; S.flowFailed = false; S.tidy = null; S.tidyFailed = false; S.tidyOpen = {}; if (!S.models) loadModels(); if ((page || 'agent') === 'prompt') loadPrompt(); if (page === 'scale' || page === 'members') loadScale(); S.sch = null; if (page === 'schedules') loadSchedules(); render(); }
 // An image added to a message puts the marker [image-N] into its text, N
 // counting from 1 within the message. A paste puts it at the cursor; the
 // file button and a drop, which have no cursor, put it at the end. Marker
@@ -1600,9 +1603,11 @@ document.addEventListener('keydown', (ev) => {
 function openNewFactory(tpl) {
   S.modal = 'new'; S.nf.nameError = false; nfClear(); S.nf.mode = tpl ? 'form' : 'chat';
   S.nf.folder = ''; S.nf.check = null; S.nf.browse = null; nfForgetGit();
+  if (S.nf.where) S.nf.specDir = ''; // a folder of the server's
+  S.nf.where = ''; S.nf.setup = null; nfFixTpl();
   S.nf.provider = ''; S.nf.seats = null; S.nf.seatsKey = '';
   if (tpl) { S.nf.tpl = tpl; S.nf.specDir = ''; }
-  S.bd = { kind: 'factory', chat: null, draft: '', name: '', sent: '', error: '', busy: false };
+  S.bd = nfDialog('');
   render();
   focusAfterDraw(tpl ? 'nf-name' : 'bd-say');
 }
@@ -1612,20 +1617,22 @@ async function bdSend() {
   if (!text || (bd.chat && bd.chat.thinking)) return;
   bd.error = '';
   try {
-    if (!bd.chat) bd.chat = await api('POST', '/api/builder/chats', { kind: bd.kind });
+    if (!bd.chat) bd.chat = await api('POST', nfPath('/api/builder/chats', bd.where), { kind: bd.kind });
+    if (S.bd !== bd) return; // Where changed meanwhile
     bd.chat.messages.push({ who: 'you', text }); bd.chat.thinking = true;
     bd.draft = ''; const el = document.getElementById('bd-say'); if (el) el.value = '';
     bd.sent = S.nf.from === 'git' ? '' : S.nf.folder.trim();
     render();
-    await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/say', { text, folder: bd.sent });
+    await api('POST', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/say', bd.where), { text, folder: bd.sent });
     bdPoll();
-  } catch (e) { bd.error = e.message; if (bd.chat) bd.chat.thinking = false; render(); }
+  } catch (e) { bd.error = nfError(e, bd.where); if (bd.chat) bd.chat.thinking = false; render(); }
 }
 async function bdPoll() {
   const bd = S.bd; if (!bd || !bd.chat) return;
   try {
-    const c = await api('GET', '/api/builder/chats/' + encodeURIComponent(bd.chat.id));
+    const c = await api('GET', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id), bd.where));
     if (S.bd !== bd) return;
+    if (bd.away && bd.error === bd.away) bd.error = '';
     const before = bd.chat.proposal;
     bd.chat = c;
     if (c.proposal && c.proposal !== before && c.proposal.kind === 'factory') {
@@ -1641,7 +1648,12 @@ async function bdPoll() {
     render();
     const fe = document.getElementById('bd-feed'); if (fe) fe.scrollTop = fe.scrollHeight;
     if (c.thinking) setTimeout(bdPoll, 600);
-  } catch (e) { bd.error = e.message; render(); }
+  } catch (e) {
+    if (S.bd !== bd) return;
+    bd.error = nfError(e, bd.where); render();
+    // A server that cannot be reached may come back: ask again while the window is open.
+    if (bd.where && e.data && e.data.unreachable && S.modal === 'new') { bd.away = bd.error; setTimeout(bdPoll, 3000); }
+  }
 }
 async function bdConfirm() {
   const bd = S.bd; if (!bd || !bd.chat || bd.busy) return;
@@ -1649,16 +1661,17 @@ async function bdConfirm() {
   const nf = S.nf, git = nfGit(), folder = git ? '' : nf.folder.trim();
   if (git && !git.git) { bd.error = 'Give the git address at the top.'; render(); return; }
   if (!git && !folder) { bd.error = 'Name the project folder at the top, or press Browse to pick one.'; render(); return; }
+  if (git && nf.check && nf.check.old) { bd.error = nf.check.error; render(); return; }
   bd.busy = true; bd.error = '';
   // A clone takes a while: the window shows it, as at Launch in the form.
-  if (git) { nf.busy = true; nf.busyName = bd.name.trim(); }
+  if (git || bd.where) { nf.busy = true; nf.busyName = bd.name.trim(); }
   render();
   try {
-    const r = await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', Object.assign({ name: bd.name.trim(), folder, provider: nfProvider() }, git));
+    const r = await api('POST', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', bd.where), Object.assign({ name: bd.name.trim(), folder, provider: nfProvider() }, git));
     S.modal = null; S.bd = null; nf.busy = false; nfForgetGit();
-    await loadHub(); openFactory(r.result, '', '');
-    if (r.notes) toast(r.notes.join('\n'), true);
-  } catch (e) { bd.busy = false; nf.busy = false; bd.error = e.message; render(); }
+    await loadHub(); openFactory(bd.where ? bd.where + '~' + r.result : r.result, '', '');
+    if (r.notes) toast((bd.where ? 'On ' + nf.whereName + ':\n' : '') + r.notes.join('\n'), true);
+  } catch (e) { bd.busy = false; nf.busy = false; bd.error = nfError(e, bd.where); render(); }
 }
 
 // ---------- views: the hub ----------
@@ -2483,6 +2496,7 @@ function boardCard(c, now, late) {
     h('h3', { class: 'btitle' }, c.title),
     h('p', { class: 'bwho' }, h('i', { class: 'bdot', style: 'background: ' + ownerColor(c.ownerRole) + (c.ownerRole === 'you' ? '; border-radius: 50%' : '') }), c.owner + (c.check ? ' · ' + checkBeside(c.check, c.checkSince) : '')),
     why ? h('p', { class: 'bwhy' }, why) : null,
+    c.schedule ? h('p', { class: 'bwhy' }, 'From schedule ' + c.schedule) : null,
     old ? h('p', { class: 'bwhy bwritten' }, 'Written ' + old + (old === 'just now' ? '' : ' ago') + (c.merges ? ', ' + c.merges + (c.merges === 1 ? ' merge' : ' merges') + ' since' : '')) : null,
     c.held || needs.some((n) => !n.met) ? waitList(needs, c.held, find) : null,
     amber ? h('p', { class: 'blate' }, ageText(c.since, now) + ', past ' + past) : null);
@@ -2752,6 +2766,7 @@ function listPane(mem, lk) {
         h('span', { class: 'work-tag ellip', title: sl[0], style: 'margin-left: auto; min-width: 0; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0])),
       h('span', { class: 'item-title', style: 'font-weight: 500; overflow-wrap: anywhere' }, it.title),
       h('span', { style: 'font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, it.summary),
+      it.schedule ? h('span', { class: 'sched-tag', style: 'font-size: 12px; color: #C3CCDA' }, 'From schedule ' + it.schedule) : null,
       it.leadWait ? h('span', { class: 'lead-wait', style: 'font-size: 12px; color: #7DB7FF; overflow-wrap: anywhere' }, it.leadWait) : null);
   };
   return h('aside', { class: 'pane', style: 'flex: 0 0 320px; max-width: 320px; min-width: 0; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #232C3D; background: #0E131D' },
@@ -2829,10 +2844,11 @@ function centrePane(mem, lk) {
             (needs.length || held) && !editing ? waitList(needs, held, (n) => n.place === 'gone' ? null : () => openItem(lead(), n.id)) : null,
             it.kept && it.lane === 'backlog' && !editing ? h('p', { id: 'kept-why', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, 'Kept in the Backlog: ' + it.kept.why) : null,
             it.branch ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, (it.ended === 'merged' ? 'Merged from ' : 'Branch ') + it.branch) : null,
-            it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null),
+            it.origin ? h('button', { class: 'hv', title: 'Open the task this came from', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + it.origin.factory, '', it.origin.task), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, originText(it.origin)) : null,
+            it.schedule ? h('button', { class: 'hv', title: 'Open the schedules', onclick: () => openSettings('schedules'), style: 'align-self: flex-start; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid #334056; background: #161D2B; font-size: 12px; color: #C3CCDA' }, 'From schedule ' + it.schedule) : null),
           (it.blocks || []).map((b, i) => {
             const crit = i === 0 && r.criteria ? criteriaBox(it.id, r.criteria, judged) : null; // under the request
-            if (editing && !S.edit.titleOnly && i === 0 && b.who !== 'rig-roll') return null; // the form shows it
+            if (editing && !S.edit.titleOnly && i === 0 && (b.who !== 'rig-roll' || it.schedule)) return null; // the form shows it
             const c = blockColor(b.who);
             return [h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
               h('span', { style: 'display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: ' + c },
@@ -2860,7 +2876,7 @@ function centrePane(mem, lk) {
               h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
                 h('button', { class: 'yes', onclick: () => { if (dec.kind === 'merge' && dec.check && !dec.check.ok) { S.confirmMerge = dec.id; render(); } else answer(dec.id, 'yes'); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: none; background: #4ADE80; color: #06240F; font-weight: 600' }, 'Yes'),
                 h('button', { class: 'no', onclick: () => answer(dec.id, 'no', dec.kind === 'retro' ? noReason(dec.id) : ''), style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #F87171; background: transparent; color: #FCA5A5; font-weight: 600' }, 'No'),
-                dec.kind === 'look' || dec.kind === 'retro' ? null : h('button', { class: 'hv', onclick: () => { S.otherOpen = !S.otherOpen; render(); setTimeout(() => { const el = document.getElementById('other-answer'); if (el) el.focus(); }, 0); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600' }, 'Other')),
+                dec.kind === 'look' || dec.kind === 'schedule' || dec.kind === 'retro' ? null : h('button', { class: 'hv', onclick: () => { S.otherOpen = !S.otherOpen; render(); setTimeout(() => { const el = document.getElementById('other-answer'); if (el) el.focus(); }, 0); }, style: 'height: 44px; min-width: 96px; padding: 0 20px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 600' }, 'Other')),
               dec.kind === 'retro' ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
                 h('label', { for: 'no-reason', style: 'font-size: 13px; color: #9AA6BA' }, 'If No: why? Optional; it goes in the decisions log, and later retros are told.'),
                 h('input', { id: 'no-reason', value: noReason(dec.id), oninput: (ev) => { S.noText = { id: dec.id, text: ev.target.value }; }, placeholder: 'The reason for a No', style: 'width: 100%; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17' })) : null,
@@ -2908,7 +2924,7 @@ function criteriaBox(key, cs, marks) {
 function decHead(dec, pending, nameOf) {
   const onLead = pending && dec.to === 'lead';
   if (dec.kind === 'ask') return 'Question from ' + nameOf(dec.from) + (onLead ? ', waiting on the Lead' : '');
-  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : '';
+  const what = dec.kind === 'talk' ? 'Team talk paused' : dec.kind === 'link' ? 'Pass work on' : dec.kind === 'retro' ? 'Retro proposal' + (pending ? ', for you to decide' : '') : dec.kind === 'branches' ? 'Unmerged branches' + (pending ? ', for you to decide' : '') : dec.kind === 'look' ? 'Old tasks' + (pending ? ', for you to decide' : '') : dec.kind === 'schedule' ? 'Schedule switched off' : '';
   if (onLead) return (what || 'Decision') + ', waiting on the Lead';
   if (pending && dec.passed) return (what || 'Decision for you') + ', handed on by the Lead';
   return what || 'Decision for you';
@@ -3380,19 +3396,19 @@ function chatPane(mem, lk, full, board) {
 // ---------- the new factory dialog ----------
 function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 function viewNewFactory() {
-  const nf = S.nf, tpls = (S.hub && S.hub.templates) || [];
+  const nf = S.nf, tpls = nfTemplates(), on = nf.where ? ' on ' + nf.whereName : '', projects = nf.where && nf.setup && nf.setup.projects;
   return h('div', { style: 'position: absolute; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; background: rgba(4, 7, 12, 0.72); overflow: auto' },
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nf-title', style: 'width: 100%; max-width: 660px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
       h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
         h('h2', { id: 'nf-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'New factory'),
         h('button', { class: 'hv', onclick: () => { if (!nf.busy) { S.modal = null; render(); } }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
       nf.busy ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-        h('p', { style: 'margin: 0; color: #C3CCDA' }, 'Starting ', h('span', { style: 'font-weight: 600; color: #E6EBF4' }, nf.busyName)),
+        h('p', { style: 'margin: 0; color: #C3CCDA' }, 'Starting ', h('span', { style: 'font-weight: 600; color: #E6EBF4' }, nf.busyName), on),
         h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px' },
-          (nf.from === 'git' ? ['Cloning into ' + ((nf.check && nf.check.path) || 'the projects folder') + '. A large repository can take some minutes.'] : [])
+          (nf.from === 'git' ? ['Cloning into ' + ((nf.check && nf.check.path) || 'the projects folder') + on + '. A large repository can take some minutes.'] : [])
             .concat(nf.specDir.trim() ? 'Import the team into the project folder' : 'Copy the template into the project folder', 'Set up a git worktree for the team, if the folder is a git repository', 'Register the factory; members start on Pi when first needed').map((t, i) =>
             h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: #E6EBF4' }, h('span', { class: 'live', style: 'flex: none; width: 10px; height: 10px; border-radius: 50%; background: #FBBF24' }), h('span', { style: 'min-width: 0; overflow-wrap: anywhere' }, t)))))
-      : folderLine(),
+      : [nfWhereRow(), folderLine()],
       nf.busy ? null : nf.mode === 'chat' ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
         builderChat('Factory builder', 'What should this factory do? Describe the work in a sentence or two.',
           'For example: research note-taking apps and write up what we should copy', 'Working out a team'),
@@ -3402,7 +3418,7 @@ function viewNewFactory() {
           h('label', { for: 'nf-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
           h('input', { id: 'nf-name', value: nf.name, oninput: (ev) => { nf.name = ev.target.value; nf.nameError = false; render(); }, placeholder: 'Notes Factory', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (nf.nameError ? '#F87171' : '#334056') + '; background: #0B0F17' }),
           nf.nameError ? h('span', { style: 'font-size: 13px; color: #FCA5A5' }, 'Give the factory a name.') : null,
-          h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, location.host + '/f/' + (slug(nf.name) || 'your-factory'))),
+          h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, location.host + '/f/' + (nf.where ? nf.where + '~' : '') + (slug(nf.name) || 'your-factory'))),
         h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
           h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Template'),
           tpls.map((t) => { const on = !nf.specDir.trim() && nf.tpl === t.id; return h('button', { class: 'hv', onclick: () => { nf.tpl = t.id; nf.specDir = ''; nfClear(); render(); }, 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid ' + (on ? '#7DB7FF' : '#334056') + '; background: ' + (on ? 'rgba(125,183,255,.08)' : '#0B0F17') },
@@ -3411,8 +3427,8 @@ function viewNewFactory() {
             h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, t.roles.join(' · '))); })),
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
           h('label', { for: 'nf-spec', style: 'font-size: 13px; font-weight: 500' }, 'Or import a factory folder'),
-          h('input', { id: 'nf-spec', value: nf.specDir, 'aria-describedby': 'nf-spec-note', oninput: (ev) => nfFolder('specDir', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, placeholder: S.app && S.app.container ? '/projects/my-team' : '~/code/my-team', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
-          h('span', { id: 'nf-spec-note', style: 'font-size: 12px; color: #9AA6BA' }, 'An Open Factory Spec folder, the one with factory.yaml in it. It is used instead of a template.')),
+          h('input', { id: 'nf-spec', value: nf.specDir, 'aria-describedby': 'nf-spec-note', oninput: (ev) => nfFolder('specDir', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, placeholder: projects ? projects + '/my-team' : !nf.where && S.app && S.app.container ? '/projects/my-team' : '~/code/my-team', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
+          h('span', { id: 'nf-spec-note', style: 'font-size: 12px; color: #9AA6BA' }, 'An Open Factory Spec folder, the one with factory.yaml in it' + (on ? ', a folder' + on : '') + '. It is used instead of a template.')),
         seatPreview({ template: nf.tpl, specDir: nf.specDir.trim(), project: nf.folder.trim(), provider: nf.provider }),
         nf.error ? h('p', { id: 'nf-error', role: 'alert', tabindex: '-1', style: 'margin: 0; outline: none; scroll-margin-bottom: 150px; font-size: 13px; line-height: 1.5; color: #FCA5A5; white-space: pre-wrap; overflow-wrap: anywhere' }, nf.error) : null,
         h('div', { style: 'display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px' },
@@ -3430,12 +3446,12 @@ function nfProvider() { return S.nf.provider || (S.nf.seats && S.nf.seats.provid
 function seatPreview(req, of) {
   // A clone is not there yet: no folder counts, and its token or key stays out.
   if (S.nf.from === 'git') req = Object.assign({}, req, { project: '', git: 'clone' });
-  const nf = S.nf, key = JSON.stringify([req, of]);
+  const nf = S.nf, where = nf.where, key = JSON.stringify([where, req, of]);
   if (nf.seatsKey !== key) {
     nf.seatsKey = key;
     soon('seats', async () => {
       let r = null;
-      try { r = await api('POST', '/api/factories/preview', req); } catch (_) { /* Launch says what is wrong */ }
+      try { r = await api('POST', nfPath('/api/factories/preview', where), req); } catch (_) { /* Launch says what is wrong */ }
       if (S.nf.seatsKey === key) { S.nf.seats = r; render(); }
     });
   }
@@ -3459,7 +3475,9 @@ function seatPreview(req, of) {
 // a project folder or a git address, above the chat and the form; what it
 // says at Launch counts.
 function folderLine() {
-  const nf = S.nf, chk = nf.check, docker = S.app && S.app.container, git = nf.from === 'git';
+  const nf = S.nf, chk = nf.check, docker = !nf.where && S.app && S.app.container, git = nf.from === 'git';
+  const on = nf.where ? ' on ' + nf.whereName : '', projects = nf.where && nf.setup && nf.setup.projects;
+  const bad = () => note('#FCA5A5', nf.where && !chk.old ? 'On ' + nf.whereName + ': ' + chk.error : chk.error);
   const note = (color, text) => h('span', { id: 'nf-folder-note', style: 'font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; color: ' + color }, text);
   const field = 'width: 100%; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px';
   const enter = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (nf.mode === 'form') launch(); } };
@@ -3468,15 +3486,15 @@ function folderLine() {
     git ? gitLines(field, enter) : [
       h('label', { for: 'nf-folder', class: 'sr' }, 'Project folder'),
       h('div', { style: 'display: flex; gap: 8px' },
-        h('input', { id: 'nf-folder', value: nf.folder, 'aria-describedby': 'nf-folder-note', placeholder: docker ? '/projects/my-project' : '~/code/my-project', oninput: (ev) => nfFolder('folder', ev.target.value), onkeydown: enter, style: 'flex: 1; ' + field }),
-        h('button', { id: 'nf-browse', class: 'hv', 'aria-expanded': String(!!nf.browse), onclick: () => { if (S.nf.browse) closeBrowse(); else nfBrowse(S.nf.folder.trim()); }, style: 'height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Browse')),
+        h('input', { id: 'nf-folder', value: nf.folder, 'aria-describedby': 'nf-folder-note', placeholder: projects ? projects + '/my-project' : docker ? '/projects/my-project' : '~/code/my-project', oninput: (ev) => nfFolder('folder', ev.target.value), onkeydown: enter, style: 'flex: 1; ' + field }),
+        h('button', { id: 'nf-browse', class: 'hv', 'aria-expanded': String(!!nf.browse), onclick: () => { if (S.nf.browse) closeBrowse(); else nfBrowse(S.nf.folder.trim() || projects || ''); }, style: 'height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Browse')),
       nf.browse ? browsePanel(nf.browse) : null],
-    git ? (chk && chk.state === 'new' ? note('#F5D28A', 'rig-roll clones it into ' + chk.path + ' when you launch.')
-        : chk && chk.state === 'bad' ? note('#FCA5A5', chk.error)
-        : note('#9AA6BA', 'rig-roll clones the repository into ' + (docker ? '/projects' : 'its projects folder') + ' and the team works on that clone.'))
-      : chk && chk.state === 'new' ? note('#F5D28A', 'This folder does not exist yet. It is made when you launch, as a git repository of its own.')
-      : chk && chk.state === 'bad' ? note('#FCA5A5', chk.error)
-      : note('#9AA6BA', 'The team reads and changes files in this folder. In a git repository it works on its own branches in a worktree.' + (nf.mode === 'chat' ? ' Leave it empty and the builder proposes one.' : '') + (docker ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : '')));
+    git ? (chk && chk.state === 'new' ? note('#F5D28A', 'rig-roll clones it into ' + chk.path + on + ' when you launch.')
+        : chk && chk.state === 'bad' ? bad()
+        : note('#9AA6BA', 'rig-roll clones the repository into ' + (projects || (docker ? '/projects' : 'its projects folder')) + on + ' and the team works on that clone.'))
+      : chk && chk.state === 'new' ? note('#F5D28A', 'This folder does not exist yet' + on + '. It is made when you launch, as a git repository of its own.')
+      : chk && chk.state === 'bad' ? bad()
+      : note('#9AA6BA', 'The team reads and changes files in this folder' + on + '. In a git repository it works on its own branches in a worktree.' + (nf.mode === 'chat' ? ' Leave it empty and the builder proposes one.' : '') + (docker ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : '')));
 }
 // gitKind says what an address is, so the window asks for the right key.
 function gitKind(v) {
@@ -3497,7 +3515,7 @@ function gitLines(field, enter) {
       h('input', { id: 'nf-token', type: 'password', value: nf.token, 'aria-describedby': 'nf-key-warn', autocomplete: 'new-password', oninput: (ev) => { nf.token = ev.target.value; nfClear(); render(); }, onkeydown: enter, style: field })] : null,
     kind === 'ssh' ? [label('nf-key', 'Deploy key, only for a private repository'),
       h('textarea', { id: 'nf-key', rows: '4', value: nf.key, 'aria-describedby': 'nf-key-warn', placeholder: 'The private key, from its -----BEGIN line to its -----END line', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => { nf.key = ev.target.value; nfClear(); render(); }, style: field + '; height: auto; padding: 10px 12px; line-height: 1.45; resize: vertical' })] : null,
-    kind ? h('span', { id: 'nf-key-warn', style: 'font-size: 12px; line-height: 1.5; color: #F5D28A' }, 'Every member of every team on this computer can read this key. Use a key for this one repository only; read access is enough.') : null];
+    kind ? h('span', { id: 'nf-key-warn', style: 'font-size: 12px; line-height: 1.5; color: #F5D28A' }, 'Every member of every team on ' + (nf.where ? nf.whereName : 'this computer') + ' can read this key. Use a key for this one repository only; read access is enough.') : null];
 }
 function nfFrom(from) {
   const nf = S.nf;
@@ -3517,7 +3535,7 @@ function nfForgetGit() { Object.assign(S.nf, { from: 'folder', git: '', branch: 
 // browsePanel lists the folders of one folder on this computer.
 function browsePanel(br) {
   const btn = 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500';
-  return h('div', { role: 'group', 'aria-label': 'Folders on this computer', style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17' },
+  return h('div', { role: 'group', 'aria-label': 'Folders on ' + (S.nf.where ? S.nf.whereName : 'this computer'), style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17' },
     h('div', { style: 'display: flex; align-items: center; gap: 10px' },
       h('button', { id: 'nf-up', class: 'hv', onclick: () => nfBrowse(br.parent), disabled: !br.parent, style: btn }, 'Up'),
       h('span', { class: 'mono', style: 'flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; color: #C3CCDA' }, br.at)),
@@ -3530,11 +3548,12 @@ function browsePanel(br) {
       h('button', { id: 'nf-use', class: 'pri', onclick: () => { S.nf.browse = null; setFolderLine(br.at); focusAfterDraw('nf-browse'); }, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Use this folder')));
 }
 async function nfBrowse(path) {
+  const where = S.nf.where;
   try {
-    const r = await api('POST', '/api/folders', { path, browse: true });
-    if (S.modal !== 'new') return;
+    const r = await api('POST', nfPath('/api/folders', where), { path, browse: true });
+    if (S.modal !== 'new' || S.nf.where !== where) return;
     S.nf.browse = r; focusAfterDraw(r.folders ? 'nf-f0' : 'nf-use');
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(nfError(e, where)); }
 }
 function closeBrowse() { S.nf.browse = null; focusAfterDraw('nf-browse'); }
 // setFolderLine writes the line for the owner: from Browse or the builder.
@@ -3545,13 +3564,80 @@ function setFolderLine(v) {
 // nfCheck asks whether the folder in the line is there yet, so the window can
 // say before Launch that it will be made.
 function nfCheck() {
-  const from = S.nf.from, key = from === 'git' ? 'git' : 'folder', v = S.nf[key].trim();
+  const from = S.nf.from, key = from === 'git' ? 'git' : 'folder', v = S.nf[key].trim(), where = S.nf.where;
   soon('folder', async () => {
     try {
-      const r = v ? await api('POST', '/api/folders', from === 'git' ? { git: v } : { path: v }) : null;
-      if (S.nf.from === from && S.nf[key].trim() === v) { S.nf.check = r; render(); }
+      let r = v ? await api('POST', nfPath('/api/folders', where), from === 'git' ? { git: v } : { path: v }) : null;
+      // An older rig-roll takes a git address for an empty line.
+      if (where && from === 'git' && r && r.state === 'empty') r = { state: 'bad', old: true, error: S.nf.whereName + ' runs an older rig-roll that cannot start a team from a git address. Update rig-roll on ' + S.nf.whereName + ', or use a project folder there.' };
+      if (S.nf.where === where && S.nf.from === from && S.nf[key].trim() === v) { S.nf.check = r; render(); }
     } catch (_) { }
   });
+}
+
+// ---------- making a team on a server (design 6.1) ----------
+// nfPath is where a New factory call goes: to this computer, or through it to
+// the server chosen in Where. A call keeps the choice it began with.
+function nfPath(path, where = S.nf.where) { return where ? '/api/s/' + where + path.slice(4) : path; }
+function nfServer() { return ((S.hub && S.hub.servers) || []).find((s) => s.id === S.nf.where); }
+function nfTemplates() { const from = S.nf.where ? nfServer() : S.hub; return (from && from.templates) || []; }
+function nfFixTpl() { const t = nfTemplates(); if (t.length && !t.some((x) => x.id === S.nf.tpl)) S.nf.tpl = t[0].id; }
+// nfDialog is a chat with the builder of the computer chosen.
+function nfDialog(draft) { return { kind: 'factory', where: S.nf.where, chat: null, draft: draft || '', name: '', sent: '', error: '', busy: false }; }
+// nfError says which computer refused, unless the words do.
+function nfError(e, where) {
+  const name = S.nf.whereName;
+  return !where || (e.data && e.data.unreachable) || e.message.startsWith(name + ' ') ? e.message : 'On ' + name + ': ' + e.message;
+}
+// nfWhere turns the window to another computer. Nothing typed for the one
+// before goes along, above all no token or key.
+function nfWhere(where) {
+  const nf = S.nf;
+  if (where === nf.where || nf.busy || (S.bd && S.bd.busy)) return;
+  nf.where = where; nf.whereName = where ? nfServer().name : '';
+  Object.assign(nf, { folder: '', git: '', branch: '', token: '', key: '', specDir: '', check: null, browse: null, setup: null, provider: '', seats: null, seatsKey: '' });
+  nfClear(); nfFixTpl(); S.bd = nfDialog(S.bd && S.bd.draft);
+  nfLoadSetup(); render();
+}
+async function nfLoadSetup() {
+  const where = S.nf.where;
+  if (!where) return;
+  try {
+    const d = await api('GET', nfPath('/api/setup', where));
+    if (S.nf.where === where && JSON.stringify(d) !== JSON.stringify(S.nf.setup)) { S.nf.setup = d; render(); }
+  } catch (e) { /* the server's state says why */ }
+}
+// While something is missing there, look again, as for this computer.
+setInterval(() => { if (S.modal === 'new' && S.nf.where && !(S.nf.setup && S.nf.setup.ready) && !document.hidden) nfLoadSetup(); }, 5000);
+// nfWhereRow is there only with a server connected.
+function nfWhereRow() {
+  const nf = S.nf, servers = (S.hub && S.hub.servers) || [];
+  if (!servers.length && !nf.where) return null;
+  const btn = (id, where, label, off) => h('button', { id, 'aria-pressed': String(nf.where === where), disabled: off, onclick: () => nfWhere(where), style: 'height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; white-space: normal; text-align: left; overflow-wrap: anywhere' }, label);
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
+      h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Where'),
+      h('div', { class: 'an-seg', role: 'group', 'aria-label': 'Where' }, btn('nf-here', '', 'This computer'),
+        servers.map((s) => btn('nf-at-' + s.id, s.id, s.state === 'ok' ? s.name : s.name + ' · ' + serverState(s), s.state !== 'ok')))),
+    nfNotice());
+}
+// nfNotice says, before Launch, what is missing on the server chosen.
+function nfNotice() {
+  const nf = S.nf, s = nfServer(), name = nf.whereName;
+  if (!nf.where) return null;
+  const set = s && s.state === 'ok' && nf.setup;
+  const line = (...k) => h('p', { style: 'margin: 0; overflow-wrap: anywhere' }, k);
+  const cmd = (t) => h('code', { class: 'mono', style: 'display: block; width: fit-content; max-width: 100%; margin-top: 4px; font-size: 12px; padding: 4px 8px; border-radius: 5px; background: #0B0F17; border: 1px solid #2B3548; color: #E6EBF4' }, t);
+  const lines = [];
+  if (!s) lines.push(line(name + ' is not connected any more. Connect it again, or pick This computer.'));
+  else if (s.state !== 'ok') lines.push(line(name + ': ' + serverState(s) + '. ' + (s.error || '')));
+  if (set && !set.piOk) lines.push(line(set.pi ? 'Pi ' + set.pi + ' on ' + name + ' is older than ' + set.tested + ', the version rig-roll is tested with.' : 'Pi is not installed on ' + name + ', so no member can start there.',
+    set.nodeOk ? '' : ' Install Node.js 22.19 or newer there first.', ' On ' + name + ', run: ', cmd(set.install)));
+  if (set && !set.ready && (set.login === 'none' || set.login === 'available')) lines.push(line(name + ' has no model sign-in, so the builder and a team there get no answer. On ' + name + ', run: ', cmd(set.signIn)));
+  if (s && s.note) lines.push(line(s.note));
+  if (!lines.length) return null;
+  return h('div', { id: 'nf-missing', role: 'status', style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(251,191,36,.45); font-size: 13px; line-height: 1.6; color: #F5D28A' }, lines,
+    set && !set.ready ? h('button', { id: 'nf-recheck', class: 'hv', onclick: nfLoadSetup, style: 'align-self: flex-start; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; color: #E6EBF4' }, 'Check again') : null);
 }
 
 // ---------- the builder's dialogs ----------
@@ -3569,7 +3655,7 @@ function builderChat(agent, intro, placeholder, working) {
       c.partial ? h('div', { class: 'md', style: 'line-height: 1.55; overflow-wrap: anywhere; color: #D5DCE8' }, md(c.partial)) : null,
       c.thinking ? h('span', { class: 'live mono', style: 'font-size: 12px; color: #4ADE80' }, working) : null),
     p ? proposalCard(p) : null,
-    bd.error ? h('p', { style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap' }, bd.error) : null,
+    bd.error ? h('p', { style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap; overflow-wrap: anywhere' }, bd.error) : null,
     h('div', { style: 'display: flex; gap: 8px; align-items: flex-end' },
       h('label', { for: 'bd-say', class: 'sr' }, 'Describe what you want'),
       h('textarea', { id: 'bd-say', rows: '2', value: bd.draft || '', oninput: (ev) => { bd.draft = ev.target.value; fitBox(ev.target); }, onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); bdSend(); } },
@@ -3589,7 +3675,7 @@ function proposalCard(p) {
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid rgba(74,222,128,.4); border-radius: 12px; background: #101622' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 4px' },
       h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, p.custom ? 'Custom team, built for this' : 'Fits an existing template'),
-      h('span', { style: 'font-size: 17px; font-weight: 600' }, p.custom ? (p.description || p.name) : (((S.hub && S.hub.templates) || []).find((t) => t.id === p.template) || { name: p.template }).name)),
+      h('span', { style: 'font-size: 17px; font-weight: 600' }, p.custom ? (p.description || p.name) : (nfTemplates().find((t) => t.id === p.template) || { name: p.template }).name)),
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, rows),
     p.custom && (p.stages || []).length ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '')).join(' → ')) : null,
     p.cap ? note('#C3CCDA', 'Team cap: ' + p.cap + ' copies, the Lead included (usually 6).') : null,
@@ -3659,7 +3745,7 @@ const TOOLS = [
 // in each the pages as [page, label].
 const SET_NAV = [
   ['Member', [['agent', 'Agent'], ['prompt', 'Prompt'], ['tools', 'Tools and skills']]],
-  ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['spend', 'Spend'], ['work', 'How work runs']]],
+  ['Team', [['members', 'Members'], ['scale', 'Scaling'], ['spend', 'Spend'], ['work', 'How work runs'], ['schedules', 'Schedules']]],
   ['Factory', [['definition', 'Definition'], ['tidy', 'Tidy']]],
   ['App', [['keys', 'Notifications and hotkeys']]]];
 function viewSettings() {
@@ -3671,6 +3757,7 @@ function viewSettings() {
     tools: [mem.displayName + ' tools and skills', 'What this member can call in this factory. Turning one off applies from its next message.'],
     spend: ['Spend', 'What ' + (f.name || 'the team') + ' spent today, and the limits that slow it down and pause it.'],
     work: ['How work runs', 'The stages every task goes through, what holds for each task, and what the Lead does without asking you.'],
+    schedules: ['Schedules', 'Tasks that ' + (f.name || 'the team') + ' opens by itself. rig-roll must be running for this; a time it missed runs once when it is back.'],
     definition: ['Definition', 'What ' + (f.name || 'this factory') + ' is: its name, where it works, and the folder its team came from.'],
     members: ['Members', 'The model, the thinking level and the number of copies of each member of ' + (f.name || '') + '. A change applies at once.'],
     scale: ['Scaling', 'When rig-roll adds and stops copies for the whole team, and what holds work back now.'],
@@ -3716,6 +3803,7 @@ function pageBody(page, mem, f) {
     case 'members': return { body: setMembers() };
     case 'spend': return { body: setSpend(f) };
     case 'work': return { body: setWork(f) };
+    case 'schedules': return { body: setSchedules() };
     case 'definition': return { body: setDefinition(f) };
     case 'tidy': return { body: setTidy() };
     case 'scale': return { body: setScale() };
@@ -4391,6 +4479,88 @@ function cfgText(o) {
 // setPart is a heading with the groups under it.
 function setPart(title, text, ...body) {
   return h('div', { style: 'display: flex; flex-direction: column; gap: 8px; min-width: 0' }, setHead(title, text), body);
+}
+// ---- Settings → Schedules ----
+// The tasks a team opens by itself. S.schedules is what the server has,
+// S.sch the open form: a new schedule, or with an id a change of one.
+const SCHED_KINDS = [['daily', 'Every day at'], ['weekdays', 'On weekdays at'], ['every', 'Every few hours'], ['always', 'All the time'], ['cron', 'As a cron line']];
+function schedURL(id) { return '/api/f/' + encodeURIComponent(S.fid) + '/schedules' + (id ? '/' + encodeURIComponent(id) : ''); }
+function browserZone() { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
+async function loadSchedules() {
+  const fid = S.fid;
+  try { const r = await api('GET', schedURL()); if (fid === S.fid) { S.schedules = r.schedules; render(); } } catch (e) { toast(e.message); }
+}
+// schedTime is a time as the schedule's own zone reads it.
+function schedTime(at, zone) {
+  const how = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+  try { return new Date(at).toLocaleString([], Object.assign({ timeZone: zone }, how)); } catch (e) { return new Date(at).toLocaleString([], how); }
+}
+async function schedCall(method, url, body) {
+  try { await api(method, url, body); } catch (e) { toast(e.message); }
+  loadSchedules(); loadFactory();
+}
+function setSchedules() {
+  const list = S.schedules;
+  if (!list) return h('span', { style: SET_HELP }, 'Loading…');
+  const sch = S.sch;
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 16px' },
+    sch && !sch.id ? schedForm() : h('button', { class: 'hv', id: 'sch-add', onclick: () => openSchedForm({}), style: SET_BTN + '; align-self: flex-start' }, 'Add a schedule'),
+    !list.length && !sch ? h('span', { id: 'sch-none', style: SET_HELP + '; max-width: 64ch' }, 'No schedule yet. A schedule opens a task by itself: every morning, every few hours, or all the time. You can also ask the Lead for one in the chat.') : null,
+    list.map((s) => sch && sch.id === s.id ? schedForm() : schedCard(s)));
+}
+function openSchedForm(s) {
+  S.sch = { id: s.id || '', zone: s.zone || browserZone(), text: s.text || '', kind: s.kind || 'daily', at: s.at || '08:00', every: String(s.every || 2), pause: String(s.pause || 30), cron: s.cron || '0 8 * * *', error: '' };
+  focusAfterDraw('sch-text');
+}
+function schedCard(s) {
+  const r = s.run, line = (txt, color) => h('span', { style: 'overflow-wrap: anywhere; color: ' + (color || '#C3CCDA') }, txt);
+  const btn = (id, txt, onclick) => h('button', { class: 'hv', id: id + '-' + s.id, onclick, style: SET_BTN }, txt);
+  return h('div', { class: 'sgrp', id: 'sch-' + s.id },
+    setRow({ sw: true, label: h('span', { title: s.text, style: 'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line' }, s.text),
+      help: s.id + ' · ' + s.when + ' · ' + s.zone,
+      ctl: setSwitch({ id: 'sch-on-' + s.id, on: s.enabled, label: 'Schedule ' + s.id + ' on', onSet: (on) => schedCall('PATCH', schedURL(s.id), { enabled: on }) }) }),
+    h('div', { style: 'display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; font-size: 13px' },
+      s.note ? line(s.note, '#FCD34D') : null,
+      s.next ? line('Next: ' + schedTime(s.next, s.zone)) : !s.enabled && !s.note ? line('Switched off', '#9AA6BA') : null,
+      s.skipped ? line('Skipped ' + schedTime(s.skipped, s.zone) + ', because a task was still open.') : null,
+      r ? h('span', { style: 'color: #C3CCDA; overflow-wrap: anywhere' }, 'Last run: ',
+        h('button', { class: 'hv', type: 'button', onclick: () => { S.settings = null; openItem(lead(), r.task); }, style: 'padding: 0; border: 0; border-radius: 4px; background: transparent; font-size: 13px; color: #7DB7FF; text-decoration: underline; text-underline-offset: 2px' }, r.task),
+        ' ' + r.how + ' · ' + schedTime(r.at, s.zone) + ' · ' + money(r.cost)) : line('Not run yet', '#9AA6BA')),
+    h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 16px' },
+      btn('sch-remove', 'Remove', () => { if (confirm('Remove schedule ' + s.id + '? Its tasks stay.')) schedCall('DELETE', schedURL(s.id)); }),
+      btn('sch-change', 'Change', () => openSchedForm(s)),
+      btn('sch-run', 'Run now', () => schedCall('POST', schedURL(s.id) + '/run', {}))));
+}
+function schedForm() {
+  const f = S.sch, k = f.kind;
+  const close = () => { S.sch = null; S.pick = ''; focusAfterDraw('sch-add'); };
+  const whole = (v) => Number.isInteger(Number(v)) ? Number(v) : 0;
+  const save = async () => {
+    const body = { text: f.text, kind: k };
+    if (k === 'daily' || k === 'weekdays') body.at = f.at;
+    if (k === 'every') body.every = whole(f.every);
+    if (k === 'always') body.pause = whole(f.pause);
+    if (k === 'cron') body.cron = f.cron;
+    if (!f.id) body.zone = f.zone;
+    try { await api(f.id ? 'PATCH' : 'POST', schedURL(f.id), body); } catch (e) { f.error = e.message; render(); return; }
+    close(); loadSchedules(); loadFactory();
+  };
+  const text = (id, key, width) => h('input', { id, value: f[key], oninput: (ev) => { f[key] = ev.target.value; }, spellcheck: 'false', autocomplete: 'off', style: SET_FIELD + '; width: ' + width + '; max-width: 100%; font-family: \'JetBrains Mono\', monospace' });
+  const num = (id, key, label, unit) => [numField({ id, value: f[key], min: 1, label, width: '72px', onSet: (v) => { f[key] = v; render(); } }), h('span', { style: SET_HELP }, unit)];
+  return h('div', { class: 'sgrp', id: 'sch-form' },
+    h('div', { style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px 16px' },
+      h('label', { for: 'sch-text', style: 'font-weight: 500' }, f.id ? 'Task of ' + f.id : 'Task'),
+      h('textarea', { id: 'sch-text', rows: '3', value: f.text, oninput: (ev) => { f.text = ev.target.value; }, placeholder: 'Search the web and give me the top 3 offers for a used road bike.', style: 'width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 13px; line-height: 1.45' })),
+    setRow({ label: 'When', help: 'Times are in ' + f.zone + '.',
+      ctl: setPicker({ id: 'sch-kind', value: k, label: 'When', width: '220px', right: true, options: SCHED_KINDS, onPick: (v) => { f.kind = v; f.error = ''; } }) }),
+    k === 'daily' || k === 'weekdays' ? setRow({ label: 'Time', forId: 'sch-at', help: 'Hours and minutes, such as 08:00.', ctl: text('sch-at', 'at', '96px') }) : null,
+    k === 'every' ? setRow({ label: 'Hours between two tasks', forId: 'sch-every', help: 'Counted from when you save.', ctl: num('sch-every', 'every', 'Hours between two tasks', 'hours') }) : null,
+    k === 'always' ? setRow({ label: 'Pause after a task ends', forId: 'sch-pause', help: ['The next task starts this long after the last one ended. It needs a daily spend limit, set in ', setLink('Spend', 'spend'), '.'], ctl: num('sch-pause', 'pause', 'Pause after a task ends', 'minutes') }) : null,
+    k === 'cron' ? setRow({ label: 'Cron line', forId: 'sch-cron', help: 'Minute, hour, day, month, weekday. 30 7 * * 1,4 is Mondays and Thursdays at 07:30.', ctl: text('sch-cron', 'cron', '220px') }) : null,
+    f.error ? h('div', { id: 'sch-error', role: 'alert', style: 'padding: 12px 16px; font-size: 13px; color: #FCA5A5; overflow-wrap: anywhere' }, f.error) : null,
+    h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 16px' },
+      h('button', { class: 'hv', id: 'sch-cancel', onclick: close, style: SET_BTN }, 'Cancel'),
+      h('button', { class: 'pri', id: 'sch-save', onclick: save, style: 'flex: none; height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-size: 13px; font-weight: 600' }, f.id ? 'Save' : 'Add schedule')));
 }
 // setSpend is Settings → Spend: what the team spent today against today's
 // limit, then the limit and the slow-down point. The money in the top bar

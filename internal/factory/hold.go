@@ -38,6 +38,7 @@ func (f *Factory) Release() {
 	f.st.Held = false
 	f.resumeRuns()
 	f.watchOnce()
+	f.tickSchedules() // as at a restart
 	f.saveState()
 	f.mu.Unlock()
 	f.startWork()

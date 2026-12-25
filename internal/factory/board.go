@@ -52,6 +52,8 @@ type BoardCard struct {
 	Needs []Need `json:"needs,omitempty"`
 	// Held is the task whose merge goes before this one's (needs.go).
 	Held *Held `json:"held,omitempty"`
+	// Schedule is the schedule that opened the task.
+	Schedule string `json:"schedule,omitempty"`
 	// In the Backlog: when its request was written, and how many tasks were
 	// merged since (stale.go).
 	Written string `json:"written,omitempty"`
@@ -91,7 +93,7 @@ func (f *Factory) Board() Board {
 		if it.Kind != "conversation" || it.Lane == "" {
 			continue
 		}
-		c := &BoardCard{ID: it.ID, Title: it.Title, LaneID: it.Lane, Why: it.LaneWhy, Since: it.LaneAt, MayGo: []string{}}
+		c := &BoardCard{ID: it.ID, Schedule: it.Schedule, Title: it.Title, LaneID: it.Lane, Why: it.LaneWhy, Since: it.LaneAt, MayGo: []string{}}
 		if it.Kept != nil {
 			c.Why = keptPrefix + it.Kept.Why // also while a card on it is open
 		}
