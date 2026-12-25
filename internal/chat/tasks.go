@@ -204,7 +204,9 @@ func list(head string, lines []string) string {
 // does not bring everything that ever ended.
 func (b *Bridge) collectNews() {
 	teams := b.opt.Teams.ChatTeams()
-	for _, n := range b.opt.Teams.News() {
+	news := b.opt.Teams.News()
+	b.collectFiles() // as for answers (collect)
+	for _, n := range news {
 		key := "news:" + n.Team + ":" + n.Item + ":" + n.Key
 		b.mu.Lock()
 		var err error
