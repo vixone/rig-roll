@@ -1,36 +1,23 @@
 package web
 
-import (
-	"strconv"
-	"time"
-)
+import "time"
 
 // Auto mode updates rig-roll by itself (T-125). While the team that works
 // on rig-roll's own checkout has auto mode on and the checkout has commits
-// the running binary lacks, rig-roll sets a rebuild through the same path
-// as the Lead's hub_rebuild: the drain, then watch, which starts the build
-// once no member, check or merge works in any team.
+// the running binary lacks, rig-roll builds them while the members work,
+// then holds the members for the restart (restartwait.go).
 //
-// When it sets one: at once when every team is quiet (nothing runs or
-// waits to run); while teams work, only once no check or merge runs or
-// waits to run, and at most one self-update in SelfUpdateGap, so the drain
-// does not hold the Builders after every merge. A rebuild already set or
-// building is left alone, and a head whose build failed is not tried again.
-//
-// How long it holds the teams: SelfUpdateWait at most. A stage can run for
-// an hour, and while the drain is on no other stage starts in any team. A
-// self-update that still waits after SelfUpdateWait gives way: the drain
-// ends, the line goes on, and the next one is set SelfUpdateGap later, or
-// at once when every team is quiet. A rebuild the Lead set waits as long as
-// it takes; the Lead can cancel it.
+// When it builds: at once when every team is quiet (nothing runs or waits
+// to run); while teams work, only once no check or merge runs or waits to
+// run, and at most one self-update in SelfUpdateGap. A rebuild already set
+// or building is left alone, and a head whose build failed is not tried
+// again. A self-update that waits RestartLimit for running work gives up
+// and is tried again SelfUpdateGap later, or at once when every team is
+// quiet.
 
 // SelfUpdateGap is the least time between two self-updates while the
 // teams work.
 const SelfUpdateGap = 30 * time.Minute
-
-// SelfUpdateWait is how long a self-update may hold the teams while a
-// stage still runs.
-const SelfUpdateWait = 10 * time.Minute
 
 // selfBy names auto mode where the page names the Lead who set a rebuild.
 const selfBy = "auto mode"
@@ -89,13 +76,13 @@ func (s *Server) selfUpdateOnce() bool {
 		return false
 	}
 	st := s.Update.Status()
-	if st.Newer <= 0 || st.Error != "" || st.State == "building" || st.State == "restarting" {
+	if st.Newer <= 0 || st.Error != "" || st.State == "building" || st.State == "waiting" || st.State == "restarting" {
 		return false
 	}
 	s.rmu.Lock()
-	failed := s.skipHead != "" && st.Head == s.skipHead
+	skip := s.following > 0 || s.skipHead != "" && st.Head == s.skipHead
 	s.rmu.Unlock()
-	if failed {
+	if skip {
 		return false
 	}
 	now := s.now()
@@ -107,55 +94,7 @@ func (s *Server) selfUpdateOnce() bool {
 			return false
 		}
 	}
-	if s.setRebuild(f.ID, selfBy, true, st.Newer) == nil {
-		return false
-	}
 	s.Hub.SaveSelfUpdate(now)
-	s.Hub.Notify()
+	s.start(&pendingRebuild{factory: f.ID, by: selfBy, auto: true, newer: st.Newer})
 	return true
-}
-
-// cancelled keeps auto mode from setting a cancelled self-update again
-// for the same head of the checkout.
-func (s *Server) cancelled(p *pendingRebuild) {
-	if !p.auto || s.Update == nil {
-		return
-	}
-	head := s.Update.Status().Head
-	s.rmu.Lock()
-	s.skipHead = head
-	s.rmu.Unlock()
-}
-
-// giveWay ends a self-update that has held the teams for SelfUpdateWait
-// while a stage still runs. The gap to the next one counts from now. One
-// line in the team's activity says so, and the Lead gets no turn for it.
-func (s *Server) giveWay(p *pendingRebuild) {
-	if !s.dropPending(p) {
-		return
-	}
-	// The line comes before the drain ends, so whoever sees the teams go on
-	// can read why.
-	if f := s.Hub.Factory(p.factory); f != nil {
-		f.ActivityNote(gaveWayLine(s.Hub.Busy()))
-	}
-	s.Hub.SaveSelfUpdate(s.now())
-	s.Hub.SetDrain(false)
-	s.Hub.Notify()
-}
-
-// gaveWayLine is the activity's line when a self-update gives way:
-// "rig-roll put off its own update after waiting 10 minutes: Other:
-// Builder is working, and 1 more. It tries again in 30 minutes, or sooner
-// once every team is quiet."
-func gaveWayLine(busy []string) string {
-	what := "a stage was still running"
-	if len(busy) > 0 {
-		what = busy[0]
-	}
-	if len(busy) > 1 {
-		what += ", and " + strconv.Itoa(len(busy)-1) + " more"
-	}
-	return "rig-roll put off its own update after waiting " + strconv.Itoa(int(SelfUpdateWait/time.Minute)) + " minutes: " + what +
-		". It tries again in " + strconv.Itoa(int(SelfUpdateGap/time.Minute)) + " minutes, or sooner once every team is quiet."
 }

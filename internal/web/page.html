@@ -6794,7 +6794,7 @@ function appUp(st) {
   render(); rebuildNote(st.note);
   if (appBusy(st)) followApp();
 }
-function appBusy(a) { return !!a && (a.state === 'building' || a.state === 'restarting'); }
+function appBusy(a) { return !!a && (a.state === 'building' || a.state === 'waiting' || a.state === 'restarting'); }
 // followApp asks the server every second while a rebuild runs or the
 // server cannot be reached, whoever started the rebuild, so the sign is
 // right the moment the restarted server answers, not when the stream
@@ -6857,6 +6857,7 @@ function rebuildNote(note) {
   toast(note, true);
 }
 async function cancelRebuild() { try { S.app = await api('POST', '/api/app/rebuild/cancel'); render(); } catch (e) { toast(e.message); } }
+async function restartNow() { try { S.app = await api('POST', '/api/app/rebuild/now'); render(); } catch (e) { toast(e.message); } }
 function short(rev) { return rev ? rev.slice(0, 7) : 'unknown'; }
 function workingCount() {
   if (S.view === 'factory' && S.fac && S.fac.members) return S.fac.members.filter((m) => m.status === 'working').length;
@@ -6874,6 +6875,7 @@ async function rebuild() {
       if (st.state === 'failed') { S.app = st; render(); return; }
       if (st.running && st.running.revision !== from || (st.state === 'idle' && S.app && S.app.state === 'restarting')) { location.reload(); return; }
       S.app = st; render();
+      if (st.state === 'idle') return; // cancelled
     } else if (S.app) {
       // The old server has stopped every team and gone; the new one is
       // starting and answers soon.
@@ -6888,13 +6890,14 @@ async function rebuild() {
 // rebuildStep is the words for the step a rebuild is on (from the server:
 // Building, Stopping 3 members, Starting) with the seconds it has taken.
 function rebuildStep(a, secs) {
-  const step = a.step || (a.state === 'building' ? 'Building' : 'Restarting');
+  const step = a.step === 'Waiting' ? 'Letting running commands end' : a.step || (a.state === 'building' ? 'Building' : 'Restarting');
   return step + '…' + (secs >= 2 ? ' ' + secs + ' s' : '');
 }
-// rebuildPhase is where a step sits in the three: build, stop, start.
+// rebuildPhase is where a step sits in the four: build, wait, stop, start.
 function rebuildPhase(step) {
-  if (step.indexOf('Stopping') === 0) return 1;
-  return step === 'Starting' ? 2 : 0;
+  if (step === 'Waiting') return 1;
+  if (step.indexOf('Stopping') === 0) return 2;
+  return step === 'Starting' ? 3 : 0;
 }
 // stepSecs is how long the page has seen this step.
 function stepSecs(step) {
@@ -6903,15 +6906,19 @@ function stepSecs(step) {
 }
 function rebuildSteps(a) {
   const now = rebuildPhase(a.step || '');
-  const names = ['Building', 'Stopping the members', 'Starting the new build'];
+  const names = ['Building', 'Letting running commands end', 'Stopping the members', 'Starting the new build'];
   return h('div', { id: 'app-steps', role: 'status', style: 'display: flex; flex-direction: column; gap: 4px; font-size: 13px' },
     names.map((n, i) => h('div', { style: 'display: flex; gap: 8px; color: ' + (i < now ? 'var(--mute)' : i === now ? 'var(--you)' : 'var(--off)') },
       h('span', { style: 'flex: 0 0 14px' }, i < now ? '✓' : i === now ? '•' : ''),
       h('span', null, i === now ? rebuildStep(a, stepSecs(a.step || a.state)) : n))));
 }
-// rebuildWaits is the top bar's words for a rebuild a Lead set: how many
-// running stages it still waits for.
+// rebuildWaits is the top bar's words for a rebuild that waits: for a
+// built one how much still runs, for one a Lead set how many stages.
 function rebuildWaits(a) {
+  if (a.state === 'waiting') {
+    const left = (a.waitingOn || []).length;
+    return left > 0 ? 'Restart waits for ' + left : 'Restarting soon';
+  }
   const n = a.waitingStages || 0;
   return n > 0 ? 'Rebuild waits for ' + n + (n === 1 ? ' stage' : ' stages') : 'Rebuild starts soon';
 }
@@ -6948,9 +6955,9 @@ function appButton() {
   if (!a) return null;
   if (a.container && !a.source) return imageButton();
   if (a.readyMade && !a.source) return howtoButton(a);
-  const busy = a.state === 'building' || a.state === 'restarting';
+  const busy = a.state === 'building' || a.state === 'waiting' || a.state === 'restarting';
   const fresh = a.newer > 0 || a.dirty;
-  const label = busy ? rebuildStep(a, stepSecs(a.step || a.state)) : a.state === 'failed' ? 'Build failed' : a.pending ? rebuildWaits(a) : a.newer > 0 ? 'Update · ' + a.newer + ' new' : 'Rebuild';
+  const label = a.state === 'waiting' ? rebuildWaits(a) : busy ? rebuildStep(a, stepSecs(a.step || a.state)) : a.state === 'failed' ? 'Build failed' : a.pending ? rebuildWaits(a) : a.newer > 0 ? 'Update · ' + a.newer + ' new' : 'Rebuild';
   const col = a.state === 'failed' ? 'var(--bad)' : fresh || busy || a.pending ? 'var(--you)' : '';
   return h('div', { class: 'appwrap', style: 'position: relative' },
     h('button', { class: 'hbtn', id: 'app-button', type: 'button', onclick: () => { S.appOpen = !S.appOpen; if (S.appOpen) loadApp(); render(); }, 'aria-expanded': String(!!S.appOpen), title: 'Build rig-roll from its checkout and restart',
@@ -6968,9 +6975,12 @@ function appPanel(a, busy) {
     a.source ? row('Checkout', a.source) : null,
     a.head ? row('Latest', (a.branch || '') + ' at ' + short(a.head) + (a.newer > 0 ? ', ' + a.newer + ' commit' + (a.newer === 1 ? '' : 's') + ' newer' : a.newer === 0 ? ', the same' : '')) : null,
     a.dirty ? h('div', { style: 'font-size: 12px; color: var(--you)' }, 'The checkout has uncommitted changes. They are built too.') : null,
-    h('div', { style: 'font-size: 12px; color: var(--mute)' }, 'Runs go build in the checkout. Only if that works is the running binary kept as rig-roll.prev and replaced. The server then stops every member and starts again on the new build. Unfinished work goes on where it stopped.'),
+    h('div', { style: 'font-size: 12px; color: var(--mute)' }, 'Runs go build in the checkout while the members work. Only if that works, each member finishes the command it is in and waits, and a running check or merge ends. Then the running binary is kept as rig-roll.prev and replaced, the server starts again on the new build, and the work goes on where it was.'),
     busy ? rebuildSteps(a) : null,
-    !busy && working > 0 ? h('div', { style: 'font-size: 12px; color: var(--you)' }, working + (working === 1 ? ' member is' : ' members are') + ' working now. They are stopped and pick up again after the restart.') : null,
+    a.state === 'waiting' ? h('div', { id: 'app-holds', style: 'display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--you)' },
+      h('div', null, a.waits + (a.pendingBy ? ' Set by ' + a.pendingBy + '.' : '')),
+      h('ul', { style: 'margin: 0; padding: 0 0 0 18px; max-height: 160px; overflow: auto; overflow-wrap: anywhere' }, (a.waitingOn || []).map((w) => h('li', null, w)))) : null,
+    !busy && working > 0 ? h('div', { style: 'font-size: 12px; color: var(--you)' }, working + (working === 1 ? ' member is' : ' members are') + ' working now. Each finishes the command it is in, waits, and goes on after the restart.') : null,
     a.pending ? h('div', { style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--you)' },
       h('span', { id: 'app-waits', style: 'flex: 1' }, rebuildWaits(a) + ', set by ' + (a.pendingBy || 'a Lead') + '. No new stage starts until rig-roll has restarted; the line goes on by itself after that, or at once if you cancel.' + (a.waitingOn && a.waitingOn.length ? ' Waiting on: ' + a.waitingOn.join('; ') + '.' : '')),
       h('button', { class: 'gbtn tiny', id: 'app-cancel', onclick: cancelRebuild }, 'Cancel')) : null,
@@ -6979,7 +6989,10 @@ function appPanel(a, busy) {
     a.state === 'failed' ? h('pre', { class: 'mono', style: 'margin: 0; max-height: 200px; overflow: auto; padding: 8px; border-radius: 6px; background: var(--bg); font-size: 11px; color: var(--bad); white-space: pre-wrap' }, a.output || 'The build failed.') : null,
     h('div', { style: 'display: flex; gap: 8px; justify-content: flex-end' },
       h('button', { class: 'gbtn small', onclick: () => { S.appOpen = false; render(); } }, 'Close'),
-      h('button', { class: 'gbtn ink small', id: 'app-rebuild', disabled: busy || !!a.error, onclick: rebuild }, busy ? rebuildStep(a, stepSecs(a.step || a.state)) : a.state === 'failed' ? 'Try again' : 'Build and restart')));
+      a.state === 'waiting' ? [
+        h('button', { class: 'gbtn small', id: 'app-cancel', onclick: cancelRebuild }, 'Cancel'),
+        h('button', { class: 'gbtn ink small', id: 'app-now', onclick: restartNow }, 'Restart now')]
+        : h('button', { class: 'gbtn ink small', id: 'app-rebuild', disabled: busy || !!a.error, onclick: rebuild }, busy ? rebuildStep(a, stepSecs(a.step || a.state)) : a.state === 'failed' ? 'Try again' : 'Build and restart')));
 }
 
 function setKeys() {

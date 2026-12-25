@@ -1475,7 +1475,7 @@ console.log([
   rebuildPhase('Building'), rebuildPhase('Stopping 1 member and 1 check'), rebuildPhase('Stopping'), rebuildPhase('Starting'),
 ].join(' | '));`
 	got := node(t, js)
-	want := "Building… | Building… 14 s | Building… 3 s | Stopping 3 members… 5 s | Restarting… | Starting… 2 s | 0 | 1 | 1 | 2"
+	want := "Building… | Building… 14 s | Building… 3 s | Stopping 3 members… 5 s | Restarting… | Starting… 2 s | 0 | 2 | 2 | 3"
 	if got != want {
 		t.Fatalf("got  %q\nwant %q", got, want)
 	}

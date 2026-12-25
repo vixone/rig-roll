@@ -215,6 +215,7 @@ func init() {
 		{Name: "member.send_file", Tool: "send_file", Member: true, Say: "show the owner a file"},
 		{Name: "member.item_update", Tool: "item_update", Member: true, Say: "change an item's summary"},
 		{Name: "member.tools", Tool: "tools", Member: true, Say: "tell rig-roll which tools a Pi has"},
+		{Name: "member.hold", Tool: "hold", Member: true, Read: true, Say: "ask whether a restart holds the next step"},
 		{Name: "member.limit_seen", Tool: "limit_seen", Member: true, Say: "tell rig-roll how much of its model's usage limit is used"},
 		// The decisions log: every member searches it, the Lead adds.
 		{Name: "log.search", Tool: "log_search", Member: true, Read: true, Say: "search the team's decisions log"},
@@ -243,6 +244,7 @@ func init() {
 		{Name: "card.answer_old", Tool: "card_answer", Say: "answer a member's question held for the Lead"},
 		{Name: "hub.rebuild", Tool: "hub_rebuild", Route: "POST /api/app/rebuild", Say: "rebuild and restart rig-roll"},
 		{Name: "hub.rebuild_cancel", Tool: "hub_rebuild", Route: "POST /api/app/rebuild/cancel", Say: "cancel a rebuild set for later"},
+		{Name: "page.rebuild_now", Route: "POST /api/app/rebuild/now", Why: "Cutting running commands to restart at once is the owner's choice; a Lead's own call would be one of them."},
 
 		// Only in a team whose blueprint asks for goals (factory/goal.go).
 		{Name: "goal.split", Tool: "goal_split", Say: "split a goal into its pieces"},
