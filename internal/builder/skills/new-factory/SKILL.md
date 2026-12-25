@@ -14,6 +14,9 @@ description: Propose a new rig-roll factory (a standing team on one project fold
    that does not exist is fine: rig-roll makes it on Launch.
 2. Call `list_templates`. Prefer a template when it fits the work:
    - ordinary build work on code: the Starter team;
+   - a lead and some number of people who build code, and no other job
+     ("a lead and 10 workers", "a lead with two builders"): Lead and
+     workers (id `workers`), with the numbers of step 4;
    - chasing a fault: Debug and fix;
    - work on rig-roll itself: rig-roll's own team.
    A template can run with other numbers of copies than its own: give
@@ -33,13 +36,18 @@ description: Propose a new rig-roll factory (a standing team on one project fold
    - stages run in the order given; each names its worker and a prompt for
      that step. Put `ask` on the stage after which the owner should approve
      before the work goes on (usually after the plan).
-4. A number of people doing the same job ("a lead and 10 workers") is one
-   member that runs as copies, never ten members: propose a custom team of
-   `lead` and one `worker` (role `implement` when it builds, else `custom`)
-   with `copies` `[{"name": "worker", "lowest": 1, "highest": 10}]`.
-   - The owner's number is `highest` and `lowest` stays 1, so idle copies
-     stop: "two builders" is lowest 1, highest 2. Another `lowest` only when
-     he says how many must always run.
+4. A number of people doing the same job is one member that runs as copies,
+   never ten members.
+   - A lead and N who build code, nothing else: the template `workers` with
+     `copies` `[{"name": "worker", "highest": N}]`; its own `lowest`, two,
+     stays. For one of them give both:
+     `[{"name": "worker", "lowest": 1, "highest": 1}]`.
+   - A lead and N who do another job: a custom team of `lead` and one
+     `worker` (role `custom`) with `copies`
+     `[{"name": "worker", "lowest": 1, "highest": N}]`.
+   - The owner's number is `highest`. In a team that is not from `workers`,
+     `lowest` stays 1, so idle copies stop: "two researchers" is lowest 1,
+     highest 2. Another `lowest` only when he says how many must always run.
    - Different jobs ("a designer, two builders and a tester") stay members
      of their own, each with its own `copies`. The lead is always one.
    - Then tell him in one sentence: rig-roll starts copies as work waits and
