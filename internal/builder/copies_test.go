@@ -20,8 +20,8 @@ func tenWorkers(folder string, highest int) Proposal {
 	return Proposal{
 		Name: "Ten", Folder: folder,
 		Members: []MemberSpec{
-			{Name: "lead", Role: "foreman", Job: "Hands work out.", Does: "Hand each piece to a worker."},
-			{Name: "worker", Role: "custom", Job: "Does one piece of the work.", Does: "Do the piece you are given."},
+			{Name: "lead", Role: "foreman", Job: "Hands work out.", Who: "You hand work out.", Does: "Hand each piece to a worker.", Never: "Do no piece yourself.", Report: "What is done.", Done: "Each piece is in."},
+			{Name: "worker", Role: "custom", Job: "Does one piece of the work.", Who: "You do one piece.", Does: "Do the piece you are given.", Never: "Do no other piece.", Report: "What you did.", Done: "The piece can be read."},
 		},
 		Stages: []StageSpec{{Name: "work", Worker: "worker", Prompt: "Do the piece."}},
 		Copies: []CopySpec{{Name: "worker", Highest: num(highest)}},
