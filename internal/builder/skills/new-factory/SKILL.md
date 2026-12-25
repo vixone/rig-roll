@@ -14,9 +14,11 @@ description: Propose a new rig-roll factory (a standing team on one project fold
    that does not exist is fine: rig-roll makes it on Launch.
 2. Call `list_templates`. Prefer a template when it fits the work:
    - ordinary build work on code: the Starter team;
-   - a lead and some number of people who build code, and no other job
-     ("a lead and 10 workers", "a lead with two builders"): Lead and
-     workers (id `workers`), with the numbers of step 4;
+   - a lead and some number of workers or builders, and no other job
+     ("a lead and 10 workers", "a lead and one worker"): Lead and workers
+     (id `workers`), with the numbers of step 4. "Worker" with no job named
+     means they build code. Call `propose_factory` at once and ask nothing
+     first, neither what the work is nor which folder (step 1 gives one);
    - chasing a fault: Debug and fix;
    - work on rig-roll itself: rig-roll's own team.
    A template can run with other numbers of copies than its own: give
@@ -51,5 +53,6 @@ description: Propose a new rig-roll factory (a standing team on one project fold
    - Different jobs ("a designer, two builders and a tester") stay members
      of their own, each with its own `copies`. The lead is always one.
    - Then tell him in one sentence: rig-roll starts copies as work waits and
-     stops them when they are idle, each copy on a task of its own.
+     stops the ones above `lowest` when they are idle, each copy on a task of
+     its own.
 5. Give the factory a short name in sentence case.
