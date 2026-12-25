@@ -127,7 +127,7 @@ type Owned struct {
 var (
 	itemIDRE     = regexp.MustCompile(`^[A-Z]-\d+$`)
 	itemFileRE   = regexp.MustCompile(`^([A-Z]-\d+)(\.\d+)?\.json$`)
-	taskBranchRE = regexp.MustCompile(`^rig-roll/([A-Z]-\d+)-`)
+	taskBranchRE = regexp.MustCompile(`^rig-roll/(?:goal-)?([A-Z]-\d+)(?:-|$)`)
 	// A session of a task ends in its id, and in .n after fresh starts; a
 	// role's own chat and a copy's scratch line do not.
 	taskSessionRE = regexp.MustCompile(`-([A-Z]-\d+)(\.\d+)?$`)
@@ -355,7 +355,7 @@ func (f *Factory) stands(id string, a aside) standing {
 	}
 	s := standing{known: true, stopped: it.Lane == LaneStopped}
 	s.since, _ = time.Parse(time.RFC3339, at)
-	how := map[string]string{EndMerged: "was merged", EndClosed: "was closed", EndNothingBuilt: "ended with nothing built", EndHandedBack: "was handed back"}[it.Ended]
+	how := map[string]string{EndMerged: "was merged", EndClosed: "was closed", EndNothingBuilt: "ended with nothing built", EndHandedBack: "was handed back", EndOnGoal: "is on the branch of its goal"}[it.Ended]
 	if how == "" {
 		if how = "ended without a merge"; s.stopped {
 			how = "was stopped"
@@ -595,6 +595,9 @@ func (f *Factory) planBranches(p *tidyPlan, id string, o *Owned, s standing, a a
 			continue
 		case s.open != "":
 			stay(s.open)
+			continue
+		case it != nil && it.Ended == EndOnGoal && !b.Merged:
+			stay("its work is on the branch of its goal " + it.PartOf)
 			continue
 		case b.Out != "" && !(goes && worktree.Inside(filepath.Join(f.dir, "tasks", id), b.Out)):
 			stay("it is checked out in " + b.Out)

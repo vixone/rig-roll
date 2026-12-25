@@ -3,6 +3,7 @@ package factory
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -29,14 +30,32 @@ type Need struct {
 // branch. Without git nothing is merged: there it is enough that its run
 // ended by itself. Call with f.mu held.
 func (f *Factory) needMet(x *Item) bool {
+	if x != nil && x.Ended == EndOnGoal {
+		return f.needMet(f.find(x.PartOf))
+	}
 	return x != nil && (x.Ended == EndMerged || !f.git && x.Lane == LaneDone && x.Ended == "")
+}
+
+// needMetBy is needMet as task by sees it: a piece on its goal's branch
+// meets the needs of that goal and its other pieces.
+func (f *Factory) needMetBy(by, x *Item) bool {
+	return x != nil && x.Ended == EndOnGoal && (by.ID == x.PartOf || by.PartOf == x.PartOf) || f.needMet(x)
+}
+
+// waitsOn says whether a task needs id, or a piece that is on the branch of
+// the goal id. Call with f.mu held.
+func (f *Factory) waitsOn(it *Item, id string) bool {
+	return slices.ContainsFunc(it.Needs, func(n string) bool {
+		x := f.items[n]
+		return n == id || x != nil && x.Ended == EndOnGoal && x.PartOf == id
+	})
 }
 
 // needsMet says whether every task a task needs is merged. Call with f.mu
 // held.
 func (f *Factory) needsMet(it *Item) bool {
 	for _, n := range it.Needs {
-		if !f.needMet(f.find(n)) {
+		if !f.needMetBy(it, f.find(n)) {
 			return false
 		}
 	}
@@ -50,6 +69,8 @@ func (f *Factory) needLost(id string) string {
 	switch {
 	case x == nil:
 		return "is gone"
+	case x.Ended == EndOnGoal:
+		return f.needLost(x.PartOf)
 	case f.needMet(x) || x.Lane != LaneStopped && x.Lane != LaneDone:
 		return ""
 	}
@@ -72,7 +93,7 @@ func (f *Factory) needsOf(it *Item) []Need {
 	var out []Need
 	stoppedGoal := released(it) && it.Lane == LaneStopped // Reopen goes on with its pieces
 	for _, id := range it.Needs {
-		out = append(out, Need{ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMet(f.find(id)), Lost: !stoppedGoal && f.needLost(id) != ""})
+		out = append(out, Need{ID: id, Place: f.needPlace(id, f.boardName), Met: f.needMetBy(it, f.find(id)), Lost: !stoppedGoal && f.needLost(id) != ""})
 	}
 	return out
 }
@@ -311,7 +332,7 @@ func (f *Factory) tellLost(it *Item) bool {
 // needed says whether a blocked task needs this one. Call with f.mu held.
 func (f *Factory) needed(id string) bool {
 	for _, it := range f.items {
-		if isTask(it) && it.Lane == LaneBlocked && inList(it.Needs, id) {
+		if isTask(it) && it.Lane == LaneBlocked && f.waitsOn(it, id) {
 			return true
 		}
 	}
@@ -327,7 +348,7 @@ func (f *Factory) needsMoved(id string) {
 	}
 	var wait []*Item
 	for _, it := range f.items {
-		if isTask(it) && it.Lane == LaneBlocked && inList(it.Needs, id) {
+		if isTask(it) && it.Lane == LaneBlocked && f.waitsOn(it, id) {
 			wait = append(wait, it)
 		}
 	}

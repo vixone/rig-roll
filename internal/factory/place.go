@@ -144,7 +144,7 @@ func (f *Factory) owed(id string, it *Item) bool {
 // the merge, rig-roll's check of a conflict fix, or the end.
 func pastStages(step string) bool {
 	switch step {
-	case "report", "merge", "conflict", "goal", "done":
+	case "report", "merge", "conflict", "goal", "goalsync", "done":
 		return true
 	}
 	return false

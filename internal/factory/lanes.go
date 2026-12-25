@@ -84,7 +84,7 @@ func workLane(l string) bool { return l != "" && laneNames[l] == "" }
 // runKinds are the cards that pause a run and hold its place: the card is
 // the task's lane (owner, lead or merging). A member's question (ask), a
 // link card and the talk card are beside the run.
-var runKinds = map[string]bool{"plan": true, "gate": true, "limit": true, "route": true, "merge": true, "spend": true, "hand": true, "lane": true}
+var runKinds = map[string]bool{"plan": true, "gate": true, "limit": true, "route": true, "merge": true, "spend": true, "hand": true, "lane": true, "goal": true}
 
 // runCard is the open card that holds the run, or nil.
 func runCard(it *Item) *Decision {
@@ -181,7 +181,7 @@ func (f *Factory) stepLane(it *Item, step, stage string, lanes []teamLane) strin
 			return LaneLead
 		}
 		return keep(LaneLead)
-	case "conflict", "merge":
+	case "conflict", "merge", "goalsync":
 		return LaneMerging
 	case "work":
 		return stageLane(lanes, stage)
@@ -510,7 +510,9 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 		it.LanePrev = from
 	}
 	stampCard(it)
-	it.markNews(from, to) // the owner's phone (phonetasks.go)
+	if f.goalOf(it) == nil {
+		it.markNews(from, to) // the owner's phone (phonetasks.go)
+	}
 	if from == "" {
 		from = "old"
 	}
@@ -622,7 +624,7 @@ func (f *Factory) oldPlace(it *Item) (string, string) {
 		}
 	}
 	switch r.Step {
-	case "merge", "conflict":
+	case "merge", "conflict", "goalsync":
 		return LaneMerging, "it was at the merge"
 	case "size", "route", "gates", "report":
 		return LaneLead, "it was at the Lead's " + r.Step + " step"
@@ -1063,7 +1065,7 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		f.dropWork(it)
 	case LaneWaiting:
 		switch {
-		case r.Step == "goal":
+		case r.Step == "goal" || released(it):
 		case !started(it):
 			r.Step = "start"
 		default:
