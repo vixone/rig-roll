@@ -34,6 +34,7 @@ type hubStub struct {
 	cardStub
 	taskStub
 	fileStub
+	pictureStub
 }
 
 func newStub(names ...string) *hubStub {
@@ -113,6 +114,8 @@ type rig struct {
 	mu   sync.Mutex
 	now  time.Time
 	logs []string
+	// album is how long the next start waits for the rest of an album.
+	album time.Duration
 }
 
 func newRig(t *testing.T, teams ...string) *rig {
@@ -120,7 +123,7 @@ func newRig(t *testing.T, teams ...string) *rig {
 	tg := standin.New()
 	ts := httptest.NewServer(tg)
 	t.Cleanup(ts.Close)
-	r := &rig{t: t, home: t.TempDir(), tg: tg, url: ts.URL, hub: newStub(teams...), now: time.Now()}
+	r := &rig{t: t, home: t.TempDir(), tg: tg, url: ts.URL, hub: newStub(teams...), now: time.Now(), album: 100 * time.Millisecond}
 	r.start()
 	return r
 }
@@ -128,7 +131,7 @@ func newRig(t *testing.T, teams ...string) *rig {
 // start makes a bridge on the home folder, as rig-roll does when it starts.
 func (r *rig) start() {
 	r.t.Helper()
-	b, err := chat.New(chat.Options{Home: r.home, Service: telegram.New(r.url), Teams: r.hub, Retry: 5 * time.Millisecond,
+	b, err := chat.New(chat.Options{Home: r.home, Service: telegram.New(r.url), Teams: r.hub, Retry: 5 * time.Millisecond, Album: r.album,
 		Now: func() time.Time { r.mu.Lock(); defer r.mu.Unlock(); return r.now },
 		Log: func(s string) { r.mu.Lock(); defer r.mu.Unlock(); r.logs = append(r.logs, s) }})
 	if err != nil {
@@ -433,7 +436,7 @@ func TestNoticesAndTheLeadsAnswer(t *testing.T) {
 	r := newRig(t, "Alpha")
 	r.pair()
 	r.tg.Say(standin.From{Photo: true})
-	if got := r.sent(2)[1]; !strings.Contains(got, "Only text") {
+	if got := r.sent(2)[1]; !strings.Contains(got, "only text and pictures") {
 		t.Fatalf("sent: %q", got)
 	}
 	r.hub.waits = true

@@ -102,7 +102,8 @@ func (b *Bridge) SetReports(which string) error {
 
 // deliver does what a message from the phone asks. It gives what to answer,
 // "" for nothing (the Lead answers later), and whether the team took it.
-func (b *Bridge) deliver(p *message) (string, bool) {
+// pictures are those downloaded for it, left why others were not.
+func (b *Bridge) deliver(p *message, pictures [][]byte, left []string) (string, bool) {
 	teams := b.opt.Teams.ChatTeams()
 	if p.Kind == "status" {
 		return b.standing(teams, p.teamKey), false
@@ -119,14 +120,37 @@ func (b *Bridge) deliver(p *message) (string, bool) {
 	if several {
 		to = " to " + name
 	}
+	if len(p.Attached) > 0 && len(pictures) == 0 {
+		return notSent(left), false
+	}
+	more := ""
+	if len(left) > 0 {
+		more = leftOut(left)
+	}
 	if p.Kind == "task" {
-		id, err := b.opt.Teams.AddTask(t.ID, p.Text, p.Ref)
+		var id string
+		var blind bool
+		var err error
+		if len(pictures) > 0 {
+			id, blind, err = b.opt.Teams.AddPictureTask(t.ID, p.Text, p.Ref, pictures)
+		} else {
+			id, err = b.opt.Teams.AddTask(t.ID, p.Text, p.Ref)
+		}
 		if err != nil {
 			return "The task was not added" + to + ". " + err.Error(), false
 		}
-		return id + " is in line for " + name + ".", true
+		if blind {
+			more += " " + blindTask
+		}
+		return strings.TrimSpace(id + " is in line for " + name + ". " + more), true
 	}
-	waits, err := b.opt.Teams.SayOutside(t.ID, p.Text, p.Ref)
+	var waits, blind bool
+	var err error
+	if len(pictures) > 0 {
+		waits, blind, err = b.opt.Teams.SayPictures(t.ID, p.Text, p.Ref, pictures)
+	} else {
+		waits, err = b.opt.Teams.SayOutside(t.ID, p.Text, p.Ref)
+	}
 	switch {
 	case err != nil && several:
 		return "Not sent" + to + ". " + err.Error(), false
@@ -140,7 +164,10 @@ func (b *Bridge) deliver(p *message) (string, bool) {
 	if waits {
 		said = strings.TrimSpace(said + " The Lead is busy. Your message is next in line.")
 	}
-	return said, true
+	if blind {
+		more += " " + blindLead
+	}
+	return strings.TrimSpace(said + " " + strings.TrimSpace(more)), true
 }
 
 // standing is the answer to /status: a line per team, then in full the one

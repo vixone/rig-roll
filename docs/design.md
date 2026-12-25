@@ -3139,8 +3139,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
 The owner talks to a team's Lead from his phone. There is one bot and one
 paired phone for the whole rig-roll. Telegram is the only service; it sits
 behind `chat.Service` (`internal/chat`: check a token, receive after a
-place, send plain text with buttons, send a file, rewrite a sent message,
-end a press, the longest message and file), and the teams are behind
+place, send plain text with buttons, send and download a file, rewrite a
+sent message, end a press, the longest message and file), and the teams are behind
 `chat.Teams`. A second service is a second `Service`; `factory` and `hub`
 know neither.
 
@@ -3173,7 +3173,32 @@ know neither.
   The Lead's final reply of that turn goes back as plain text, cut into
   messages of at most 4096 UTF-16 units. Nothing else of the turn does. The
   phone is also told when the Lead is busy, was stopped or gave no answer,
-  and when a message is not text.
+  and when something it sent is not taken.
+- **Pictures (T-278).** A photo, or a PNG, JPEG, GIF or WebP sent as a file,
+  of at most 20 MB (the page's limit and the most Telegram lets a bot
+  download), goes with its caption, or alone, to the Lead as a page attachment
+  does: saved in the team's `.rig-roll/uploads` (I17 tidies them), marked
+  `[image-N]` in the text, shown to a model that takes images (Pi resizes a
+  large one) and otherwise named by path, which the phone is told. `/task`
+  with words makes a task that has the files; other commands, and `/task`
+  without words, say the picture did not go. In a reply to a card the words
+  answer it and the picture does not go; without words the card stays open.
+  Refused with the reason in one sentence: over 20 MB, HEIC (send it as a
+  photo), a file that is none of the four kinds by its first bytes, voice,
+  video, animation, sticker. With some pictures good, they and the words go
+  and the rest is named; with none, nothing goes, words included.
+  - `chat.json` keeps Telegram's file id with the read position. The download
+    happens at hand-over, once the team is known, so a restart repeats it and
+    the message's ref keeps the team from taking it twice; a picture waiting
+    on "Which team?" is not on this computer. An unreachable Telegram, or one
+    that asks to wait, is waited for (later messages wait too); other failures
+    are tried three times. Unpair and a new token drop it.
+  - An album comes as one message per picture with no end mark. Its parts are
+    saved until none came for 3 seconds or another message of the owner's
+    comes, then go as one. A later part joins its open "Which team?" question,
+    else it goes on its own.
+  - The download address holds the token: errors are rig-roll's own words and
+    redirects are not followed.
 - **Which team (T-247).** With one team everything goes to it. With several,
   rig-roll itself, without a model, takes the first of these that fits, for a
   message and for `/task`:

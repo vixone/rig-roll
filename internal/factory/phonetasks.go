@@ -15,37 +15,63 @@ import (
 // like one from the page, and gives its number. A ref makes one task, however
 // often it is handed in.
 func (f *Factory) NewOutsideTask(text, ref string) (string, error) {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return "", errors.New("Write what the task is.")
+	id, _, err := f.NewOutsidePictureTask(text, ref, nil)
+	return id, err
+}
+
+// NewOutsidePictureTask is NewOutsideTask with pictures (phonepictures.go),
+// kept and named in the task as the page keeps an attachment. blind says the
+// Lead's model takes no images.
+func (f *Factory) NewOutsidePictureTask(text, ref string, pictures [][]byte) (id string, blind bool, err error) {
+	words := strings.TrimSpace(text)
+	if words == "" {
+		return "", false, errors.New("Write what the task is.")
+	}
+	// lead is who the task is for, nil with the id of the task the ref made
+	// before. Call with f.mu held.
+	lead := func() (*Member, string, error) {
+		for id, it := range f.items {
+			if it.PhoneRef == ref {
+				return nil, id, nil
+			}
+		}
+		m := f.member(f.def.Foreman)
+		switch {
+		case m == nil:
+			return nil, "", errors.New("This factory has no Lead.")
+		case f.shut || f.isClosed():
+			return nil, "", errClosed
+		case f.st.Held:
+			return nil, "", f.errHeld()
+		}
+		return m, "", nil
 	}
 	f.mu.Lock()
-	for id, it := range f.items {
-		if it.PhoneRef == ref {
-			f.mu.Unlock()
-			return id, nil
+	m, id, err := lead()
+	f.mu.Unlock()
+	if m == nil {
+		return id, false, err
+	}
+	full := words
+	var files []string
+	if len(pictures) > 0 {
+		var images []Image
+		if full, files, images, err = f.phonePictures(m, words, ref, pictures); err != nil {
+			return "", false, err
 		}
+		blind = len(images) == 0
 	}
-	lead := f.member(f.def.Foreman)
-	var err error
-	switch {
-	case lead == nil:
-		err = errors.New("This factory has no Lead.")
-	case f.shut || f.isClosed():
-		err = errClosed
-	case f.st.Held:
-		err = f.errHeld()
-	}
-	if err != nil {
+	f.mu.Lock()
+	if m, id, err = lead(); m == nil {
 		f.mu.Unlock()
-		return "", err
+		return id, false, err
 	}
-	id := f.openTask(LaneWaiting, text, text, "you", nil, nil, func(it *Item) { it.PhoneRef = ref })
-	f.emit(Event{Kind: "you", Member: lead.Name, Text: text, About: id, Via: "phone"})
+	id = f.openTask(LaneWaiting, full, words, "you", files, nil, func(it *Item) { it.PhoneRef = ref })
+	f.emit(Event{Kind: "you", Member: m.Name, Text: full, About: id, Via: "phone"})
 	f.mu.Unlock()
 	f.wakeEngine()
 	f.changed()
-	return id, nil
+	return id, blind, nil
 }
 
 // PhoneStanding is how a team stands, a line per task and card.
