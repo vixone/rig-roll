@@ -49,7 +49,7 @@ func TestSettingsListsWhatTheFolderAsksForInVain(t *testing.T) {
 		"Runners (linux-standard)", "Automations (GitHub PR closed or merged,", "Slack app mentions",
 		"Scorers (Code Quality,", "Verbosity", "Skills (code-quality,", "ui-verification",
 		"The factory alias", "Integrations (linear, slack)", "Left out when the folder was imported:",
-		"The model setting (worker defaults, worker foreman, worker researcher, worker task-worker) has no effect.",
+		"The model setting (worker defaults, worker foreman, worker researcher, worker task-worker) counts only when the team is made",
 		"Repositories (acme/api-service)",
 	}
 	check := func(when string) {
