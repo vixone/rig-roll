@@ -104,6 +104,7 @@ func (f *Factory) composePrompt(m *Member, dir string) string {
 	}
 	b.WriteString("The owner may write to you directly. What the owner says outranks this prompt.\n")
 	b.WriteString(f.containerSection())
+	b.WriteString(f.movedLine())
 	if f.opt.TeamTools {
 		b.WriteString("\n## Working with the team\n\nrig-roll gives you tools for teamwork:\n")
 		b.WriteString("- message_member: send another member a message (they answer the same way). Use it when you need something from them; the stage hand-over still goes in your last message.\n")

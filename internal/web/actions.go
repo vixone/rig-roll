@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -710,11 +711,16 @@ func init() {
 		{Name: "page.chat_remove", Route: "DELETE /api/chat/token", Why: "The owner's bot and phone are his own, for every team."},
 		{Name: "page.chat_code", Route: "POST /api/chat/code", Why: "Pairing a phone gives it the owner's voice to every Lead; only the owner does it."},
 		{Name: "page.chat_unpair", Route: "DELETE /api/chat/pair", Why: "The owner's bot and phone are his own, for every team."},
-		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer, which the owner picks on the hub; it is not a change to this team."},
+		{Name: "page.chat_cards", Route: "PUT /api/chat/cards", Why: "Whether cards reach the owner's phone is his own choice, for every team."},
+		{Name: "page.new_team", Route: "POST /api/factories", Why: "Making a new team needs a project folder on this computer or a git address with its key, which the owner gives on the hub; it is not a change to this team."},
 		{Name: "page.pi_login", Route: "POST /api/setup/login", Why: "Signing Pi in is set up on this computer by the owner, for every team."},
 		{Name: "page.pi_install", Route: "POST /api/setup/install", Why: "Installing Pi is set up on this computer by the owner, for every team."},
 		{Name: "page.shutdown", Route: "POST /api/shutdown", Why: "The command line's stop, with its own token; it stops rig-roll for every team."},
+		{Name: "page.save", Route: "POST /api/save", Why: "The command line's save, with its own token: the file goes where the owner says on this computer."},
+		{Name: "page.restore", Route: "POST /api/restore", Why: "The command line's restore of a saved team, with its own token; it makes a team, which the owner does."},
+		{Name: "page.release", Route: "POST /api/release", Why: "The command line's release of a held team, with its own token; a held team has no Lead at work."},
 		{Name: "page.agent", Route: "POST /api/agent/{tool}", Why: "This is where the members' tools come in."},
+		{Name: "page.limits", Route: "POST /api/limits", Why: "Opening the top bar's panel asks for newer plan limits; the Lead reads the same figures with team_read, what money, which asks too."},
 		{Name: "page.folders", Route: "POST /api/folders", Why: "The folder line of the New factory window on the hub: it lists this computer's folders for the owner to pick from."},
 		{Name: "page.builder_open", Route: "POST /api/builder/chats", Why: "The hub's builder makes new teams in its own chat with the owner; it is not a part of this team."},
 		{Name: "page.builder_say", Route: "POST /api/builder/chats/{chat}/say", Why: "The hub's builder chat is the owner's own."},
@@ -722,6 +728,8 @@ func init() {
 		{Name: "page.builder_tool", Route: "POST /api/builder/tool/{tool}", Why: "This is where the hub builder's tools come in."},
 		{Name: "page.upload", Route: "POST /api/f/{id}/uploads", Why: "Attaches a file from the owner's computer; members reach the project's files already."},
 		{Name: "page.reveal", Route: "POST /api/f/{id}/reveal", Why: "Opens a window on the owner's screen; members show the owner a file with send_file."},
+		{Name: "page.server_add", Route: "POST /api/servers", Why: "The owner connects a server with its key, which only he holds."},
+		{Name: "page.server_remove", Route: "DELETE /api/servers/{server}", Why: "The owner takes a server off his hub; it is not a change to this team."},
 	}
 }
 
@@ -1297,6 +1305,12 @@ func (s *Server) teamRead(f *factory.Factory, what, member string, limit int, pe
 	}
 	if want("money") || want("settings") {
 		out["money"] = map[string]any{"spentToday": sum.Spend, "dailyLimit": sum.SpendLimit, "setLimit": sum.BaseLimit, "slowAtPercent": sum.SlowAtPercent}
+	}
+	if p := f.Plan(); want("money") && p != nil {
+		// What the owner's top bar shows. The Lead's turn never waits for a
+		// provider: what is old is asked for in the background.
+		out["money"].(map[string]any)["plan"] = p.View()
+		go p.Refresh(context.Background())
 	}
 	if want("settings") {
 		settings := map[string]any{"auto": sum.Auto, "route": sum.Route, "check": sum.Check, "handoverTokens": sum.HandoverAt,
