@@ -1176,7 +1176,7 @@ func (f *Factory) step(id string) (bool, error) {
 			f.saveItem(it)
 			return true, nil
 		}
-		f.raise(it, &Decision{Kind: "gate", Gate: g.Name, Question: q, Evidence: append(ev, f.splitShown(it)...)})
+		f.raise(it, &Decision{Kind: "gate", Gate: g.Name, Question: q, Evidence: f.splitShown(it, ev)})
 		return false, nil
 
 	case "conflict":

@@ -394,15 +394,19 @@ func (f *Factory) partsStep(it *Item, parts []Part, bad string) (bool, error) {
 	return true, nil
 }
 
-// splitShown are the lines a gate card adds to show a proposed split. Call
-// with f.mu held, for the card being raised.
-func (f *Factory) splitShown(it *Item) []string {
+// splitShown adds a proposed split to a gate card's lines, before the line on
+// the answer's form. Call with f.mu held, for the card being raised.
+func (f *Factory) splitShown(it *Item, ev []string) []string {
 	s := it.Split
 	if s == nil || s.One || s.Filed {
-		return nil
+		return ev
 	}
 	s.Shown = true
-	return append(s.lines(), "Yes keeps the split. Your own words build it as one task. No builds nothing.")
+	at := len(ev)
+	if at > 0 && strings.HasPrefix(ev[at-1], "The answer should be: ") {
+		at--
+	}
+	return slices.Insert(ev, at, append(s.lines(), "Yes keeps the split. Your own words build it as one task. No builds nothing.")...)
 }
 
 // lines say a proposed split in plain words.

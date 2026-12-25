@@ -1397,6 +1397,35 @@ Rules:
 - rig-roll's own status lines in a task ("Started T-1 ...", the
   merge result) are shown as written by `rig-roll`.
 
+*Parts of a plan (T-279).* A planning stage may end its hand-over in a
+`PARTS:` block, one row a part (`A | title | files: x, y | needs: -`), or in
+`PARTS: none`. When two or more parts can be built at the same time, the Lead
+gets one turn with the plan before the build starts, in auto mode too. It
+answers `SPLIT: no`, or `SPLIT: yes` with, for each part, its own criteria
+and which of the task's criteria it covers. An answer that leaves a part
+without criteria or a criterion uncovered is asked for once more; then the
+plan is built as one task.
+
+On a split rig-roll files the tasks itself, so a `task_create` by the Lead is
+refused during the turns that look at that plan (the parts turn, and the gate
+question of a split task). The first task keeps the first part that needs no
+other, and its criteria and brief then cover that part only. Each other part
+is a task of its own that goes straight to the build, with the whole plan as
+its first hand-over, and is told which part is its own. It waits only for the
+parts it needs, and what needed the first task needs all its parts. Filing
+looks for what is there already, so a restart loses no part and files none
+twice.
+
+With auto mode off the gate card shows the proposed split: Yes keeps it, the
+owner's own words build it as one task, No builds nothing. Where no gate card
+showed it, a card of its own asks, and there No too builds it as one task.
+Nothing is filed before the Yes.
+
+No turn is asked, and the run goes on as before, without git, with a builder
+that runs as one copy, for a task handed over by a linked team, a goal and its
+pieces, a research team, a stage that does not lead straight to the build, and
+a plan that comes back after a build.
+
 Goals (step 2 of 8 of the swarm). In a team whose blueprint sets
 `x-rig-roll.goals: true` (not together with `ends: report`), every task the
 owner sends is a goal, and so is a task handed over from a linked team

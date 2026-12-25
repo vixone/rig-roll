@@ -3896,6 +3896,8 @@ function centrePane(mem, lk) {
   const seats = Object.keys(r.members || {}).map((role) => seatOf(r.members[role]) || seatOf(role)).filter(Boolean);
   if (!seats.length && !isConv) { const own = seatOf(it.member); if (own) seats.push(own); }
   const fact = (name, ...kids) => h('div', null, h('dt', null, name), h('dd', null, kids));
+  // A task of a split plan (parts.go), and which part is meant.
+  const partLink = (id, key, title) => h('span', { style: 'white-space: nowrap' }, h('button', { class: 'lnk mono', type: 'button', title: title || null, style: 'font-size: 12px', onclick: () => openItem(lead(), id) }, id), h('span', { style: 'color: var(--mute)' }, ' part ' + key));
   const waited = pendingDec && dec.asked ? ageText(dec.asked, Date.now()).replace(/ here$/, '') : '';
   const entry = (b, i) => {
     if (editing && !S.edit.titleOnly && i === 0 && (b.who !== 'rig-roll' || it.schedule)) return null; // the form shows it
@@ -3922,6 +3924,8 @@ function centrePane(mem, lk) {
         it.branch ? fact(it.ended === 'merged' ? 'Merged from' : 'Branch', h('span', { class: 'mono', style: 'font-size: 12px' }, it.branch)) : null,
         it.parent ? fact('Part of', h('button', { class: 'lnk mono', type: 'button', id: 'part-of', style: 'font-size: 12px', onclick: () => openItem(lead(), it.parent) }, it.parent)) : null,
         it.partOf ? fact('Part of', h('button', { class: 'lnk mono', type: 'button', id: 'part-of', style: 'font-size: 12px', onclick: () => openItem(lead(), it.partOf) }, it.partOf)) : null,
+        it.split && it.split.filed ? fact('Split into', h('span', null, it.split.parts.filter((p) => p.task !== it.id).map((p, i) => [i ? ', ' : null, partLink(p.task, p.key, p.title)]))) : null,
+        it.splitFrom ? fact('Split from', partLink(it.splitFrom.task, it.splitFrom.key)) : null,
         // A team of another computer's hub, seen from there: it cannot be opened.
         it.origin && it.origin.factory.indexOf(':') >= 0 ? fact('From', h('span', null, originText(it.origin).replace(/^From /, '')))
           : it.origin ? fact('From', h('button', { class: 'lnk', type: 'button', title: 'Open the task this came from', onclick: () => openFactory((serverOf(S.fid) ? serverOf(S.fid) + '~' : '') + it.origin.factory, '', it.origin.task) }, originText(it.origin).replace(/^From /, ''))) : null,
