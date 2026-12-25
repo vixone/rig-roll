@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net"
@@ -18,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"rigroll/internal/hub"
+	"rigroll/internal/sshlink"
 	"rigroll/internal/store"
 )
 
@@ -35,6 +36,10 @@ type serverEntry struct {
 	// the URL's: behind a tunnel on another local port.
 	Host string `json:"host,omitempty"`
 	Key  string `json:"key,omitempty"`
+	// SSH is how rig-roll reaches the server itself, in place of URL. Pin is
+	// the known_hosts line of the fingerprint the owner accepted.
+	SSH *sshlink.Dest `json:"ssh,omitempty"`
+	Pin string        `json:"pin,omitempty"`
 }
 
 type serversFile struct {
@@ -46,7 +51,10 @@ type ServerView struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Address string `json:"address"`
-	State   string `json:"state"` // connecting | ok | unreachable | key
+	State   string `json:"state"` // connecting | ok | unreachable | key | signin | fingerprint
+	// SSH and HasKey fill the form that changes it; the key stays here.
+	SSH    *sshlink.Dest `json:"ssh,omitempty"`
+	HasKey bool          `json:"hasKey,omitempty"`
 	// Since is when the server was last lost; nil while it answers.
 	Since *time.Time `json:"since,omitempty"`
 	Error string     `json:"error,omitempty"`
@@ -58,6 +66,9 @@ type ServerView struct {
 	Waiting   []json.RawMessage `json:"waiting"`
 	Links     []json.RawMessage `json:"links"`
 	Templates []json.RawMessage `json:"templates"`
+	// Mocks are the mocks of its teams as this computer shows them
+	// (mockrelay.go).
+	Mocks map[string]mockAt `json:"mocks,omitempty"`
 }
 
 // remote is one connected server.
@@ -65,14 +76,18 @@ type remote struct {
 	ctx  context.Context // ends when the server is disconnected
 	stop context.CancelFunc
 
-	fetching sync.Mutex // one /api/hub at a time, so an old one never wins
+	fetching sync.Mutex    // one /api/hub at a time, so an old one never wins
+	gone     chan struct{} // closed when its follower has ended
+	kick     chan struct{} // try again now
 
 	mu      sync.Mutex
 	entry   serverEntry
 	view    ServerView
 	up      context.Context // alive while the server answers; nil otherwise
 	drop    context.CancelFunc
-	changed chan struct{} // closed when State changes
+	changed chan struct{}   // closed when State changes
+	tun     *sshlink.Tunnel // the open ssh of an SSH server
+	mocks   map[string]*farMock
 }
 
 type remotes struct {
@@ -80,6 +95,10 @@ type remotes struct {
 	list   []*remote
 	broken error // the file could not be read: it is not written over
 	subs   map[chan struct{}]bool
+	ctx    context.Context // ends at Close
+	end    context.CancelFunc
+	closed bool
+	wg     sync.WaitGroup // the followers and the tests
 }
 
 // farClient never follows a redirect, so the key goes to no other address.
@@ -90,31 +109,71 @@ var onlyAt = regexp.MustCompile(`^This server only answers at (\S+)\.$`)
 
 func (s *Server) serversPath() string { return filepath.Join(s.KeyDir, "servers.json") }
 
-func newRemote(e serverEntry) *remote {
+func newRemote(parent context.Context, e serverEntry) *remote {
 	now := time.Now()
-	rm := &remote{entry: e, changed: make(chan struct{}),
-		view: ServerView{ID: e.ID, Name: e.Name, Address: e.URL, State: "connecting", Since: &now,
+	rm := &remote{entry: e, changed: make(chan struct{}), kick: make(chan struct{}, 1),
+		view: ServerView{ID: e.ID, Name: e.Name, Address: e.URL, State: "connecting", Since: &now, SSH: e.SSH, HasKey: e.Key != "",
 			Factories: []json.RawMessage{}, Waiting: []json.RawMessage{}, Links: []json.RawMessage{}, Templates: []json.RawMessage{}}}
-	rm.ctx, rm.stop = context.WithCancel(context.Background())
+	if e.SSH != nil {
+		rm.view.Address = "SSH " + e.SSH.String()
+	}
+	rm.ctx, rm.stop = context.WithCancel(parent)
+	context.AfterFunc(rm.ctx, rm.closeMocks)
 	return rm
+}
+
+func (rm *remote) tunnel() *sshlink.Tunnel {
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	return rm.tun
+}
+
+func (rm *remote) setTunnel(t *sshlink.Tunnel) {
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	rm.tun = t
+}
+
+// hangUp ends a remote that no follower has.
+func (rm *remote) hangUp() {
+	rm.stop()
+	if t := rm.tunnel(); t != nil {
+		t.Close()
+	}
+}
+
+func (rm *remote) rename(name string) {
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	rm.entry.Name, rm.view.Name = name, name
+}
+
+// where is the server's address in words.
+func (rm *remote) where() string {
+	e := rm.conf()
+	if e.SSH != nil {
+		return fmt.Sprintf("Port %d of %s", e.SSH.ServerPort, e.SSH.Host)
+	}
+	return e.URL
 }
 
 // loadServers reads the servers kept and starts to watch each.
 func (s *Server) loadServers() {
-	if s.KeyDir == "" {
-		return
-	}
 	var f serversFile
 	s.remotes.mu.Lock()
 	defer s.remotes.mu.Unlock()
+	s.remotes.ctx, s.remotes.end = context.WithCancel(context.Background())
+	if s.KeyDir == "" {
+		return
+	}
 	if _, err := store.ReadJSON(s.serversPath(), &f); err != nil {
 		s.remotes.broken = err
 		return
 	}
 	for _, e := range f.Servers {
-		rm := newRemote(e)
+		rm := newRemote(s.remotes.ctx, e)
 		s.remotes.list = append(s.remotes.list, rm)
-		go s.follower(rm)
+		s.followServer(rm)
 	}
 }
 
@@ -217,7 +276,11 @@ func (rm *remote) setDown(state, why string) bool {
 // Host and Origin, so that its checks see its own page.
 func (rm *remote) call(ctx context.Context, method, path string, body io.Reader, length int64, hdr http.Header) (*http.Response, error) {
 	e := rm.conf()
-	req, err := http.NewRequestWithContext(ctx, method, e.URL+path, body)
+	base := e.URL
+	if t := rm.tunnel(); e.SSH != nil && t != nil {
+		base = "http://" + t.Local
+	}
+	req, err := http.NewRequestWithContext(ctx, method, base+path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -264,6 +327,12 @@ func (e *farError) Error() string { return e.words }
 
 func (rm *remote) lost(err error) *farError {
 	e := rm.conf()
+	if d := e.SSH; d != nil {
+		if t := rm.tunnel(); t != nil {
+			return &farError{"unreachable", t.Why(*d).Words}
+		}
+		return &farError{"unreachable", "The SSH connection to " + d.Host + " is not open."}
+	}
 	var cert *tls.CertificateVerificationError
 	if errors.As(err, &cert) {
 		return &farError{"unreachable", "This computer does not trust the certificate of " + e.URL + "."}
@@ -278,9 +347,9 @@ func (rm *remote) lost(err error) *farError {
 func (rm *remote) keyRefused() *farError {
 	e := rm.conf()
 	if e.Key == "" {
-		return &farError{"key", e.Name + " asks for its key. Disconnect it and connect it again with the key."}
+		return &farError{"key", e.Name + " asks for its key. Press Change and give the key."}
 	}
-	return &farError{"key", e.Name + " does not accept the key. It may have been replaced there: disconnect it and connect it again with the new key."}
+	return &farError{"key", e.Name + " does not accept the key. It may have been replaced there: press Change and give the new key."}
 }
 
 // refused is what an answer that is not the one a rig-roll gives means.
@@ -288,11 +357,10 @@ func (rm *remote) refused(resp *http.Response) *farError {
 	if resp.StatusCode == http.StatusUnauthorized {
 		return rm.keyRefused()
 	}
-	e := rm.conf()
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
-		return &farError{"unreachable", e.URL + " sends on to another address. Connect that one instead."}
+		return &farError{"unreachable", rm.where() + " sends on to another address. Connect that one instead."}
 	}
-	return &farError{"unreachable", e.URL + " does not answer like a rig-roll (" + resp.Status + ")."}
+	return &farError{"unreachable", rm.where() + " does not answer like a rig-roll (" + resp.Status + ")."}
 }
 
 // fetch reads the server's teams, waiting cards, links and templates.
@@ -315,13 +383,13 @@ func (s *Server) fetch(ctx context.Context, rm *remote) error {
 		return rm.lost(err) // cut on the way
 	}
 	if json.Unmarshal(body, &h) != nil || h.Factories == nil {
-		return &farError{"unreachable", rm.conf().URL + " does not answer like a rig-roll."}
+		return &farError{"unreachable", rm.where() + " does not answer like a rig-roll."}
 	}
 	rm.mu.Lock()
 	same := equalRaw(rm.view.Factories, h.Factories) && equalRaw(rm.view.Waiting, h.Waiting) && equalRaw(rm.view.Links, h.Links) && equalRaw(rm.view.Templates, h.Templates)
 	rm.view.Factories, rm.view.Waiting, rm.view.Links, rm.view.Templates = h.Factories, nonNil(h.Waiting), nonNil(h.Links), nonNil(h.Templates)
 	rm.mu.Unlock()
-	if !same {
+	if s.showMocks(rm, h.Factories) || !same {
 		s.wakeServers()
 	}
 	return nil
@@ -410,6 +478,7 @@ func (s *Server) hold(rm *remote) error {
 	rm.setUp()
 	s.wakeServers()
 	s.farKick()
+	go s.retryMocks(ctx, rm)
 	sc := bufio.NewScanner(resp.Body)
 	for sc.Scan() {
 		quiet.Reset(silence)
@@ -430,10 +499,15 @@ func orElse(d, def time.Duration) time.Duration {
 	return def
 }
 
-// follower keeps one server's state up to date until it is disconnected.
+// follower keeps one server's state up to date until it is forgotten.
 func (s *Server) follower(rm *remote) {
+	defer func() { // a tunnel its test left open, never used
+		if t := rm.tunnel(); t != nil {
+			t.Close()
+		}
+	}()
 	for {
-		err := s.hold(rm)
+		err := s.reach(rm)
 		if rm.ctx.Err() != nil {
 			return
 		}
@@ -445,11 +519,12 @@ func (s *Server) follower(rm *remote) {
 			s.wakeServers()
 		}
 		wait := orElse(s.RemoteRetry, 5*time.Second)
-		if far.state == "key" {
-			wait *= 12 // a wrong key does not come right by itself
+		if far.state != "unreachable" {
+			wait *= 12 // a wrong key or fingerprint does not come right by itself
 		}
 		select {
 		case <-time.After(wait):
+		case <-rm.kick:
 		case <-rm.ctx.Done():
 			return
 		}
@@ -488,82 +563,6 @@ func (s *Server) itself(u *url.URL) bool {
 	return false
 }
 
-// connected refuses a server whose name or address is taken. Call with
-// remotes.mu held.
-func (s *Server) connected(e serverEntry) error {
-	for _, rm := range s.remotes.list {
-		if rm.entry.ID == e.ID {
-			return errors.New("You already have a server named " + rm.entry.Name + ".")
-		}
-		if rm.entry.URL == e.URL {
-			return errors.New("That address is already connected, as " + rm.entry.Name + ".")
-		}
-	}
-	return nil
-}
-
-func (s *Server) addServer(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Name, URL, Key string }
-	if !read(w, r, &in) {
-		return
-	}
-	name := strings.TrimSpace(in.Name)
-	if name == "" {
-		fail(w, http.StatusBadRequest, errors.New("Give the server a name."))
-		return
-	}
-	u, err := serverAddress(in.URL)
-	if err == nil && s.itself(u) {
-		err = errors.New("That is this rig-roll itself.")
-	}
-	if err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	e := serverEntry{ID: hub.Slug(name), Name: name, URL: u.String(), Key: strings.TrimSpace(in.Key)}
-	s.remotes.mu.Lock()
-	err = errors.Join(s.remotes.broken, s.connected(e))
-	s.remotes.mu.Unlock()
-	if s.KeyDir == "" {
-		err = errors.New("This rig-roll has no home folder to keep a server in.")
-	}
-	if err != nil {
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	rm := newRemote(e)
-	if err := s.fetch(r.Context(), rm); err != nil {
-		rm.stop()
-		fail(w, http.StatusBadRequest, err)
-		return
-	}
-	rm.view.Note = s.versionNote(r.Context(), rm)
-	// Nothing of an earlier server of this name goes to this one.
-	if err := s.Hub.DropServer(e.ID, e.Name); err != nil {
-		rm.stop()
-		fail(w, http.StatusInternalServerError, err)
-		return
-	}
-	s.remotes.mu.Lock()
-	err = s.connected(e) // another window may have been faster
-	if err == nil {
-		list := append(s.remotes.list, rm)
-		if err = s.saveServers(list); err == nil {
-			s.remotes.list = list
-		}
-	}
-	s.remotes.mu.Unlock()
-	if err != nil {
-		rm.stop()
-		fail(w, http.StatusConflict, err)
-		return
-	}
-	rm.setUp()
-	go s.follower(rm)
-	s.wakeServers()
-	reply(w, 200, map[string]string{"id": e.ID})
-}
-
 // removeServer forgets a server here; nothing on the server changes.
 func (s *Server) removeServer(w http.ResponseWriter, r *http.Request) {
 	if s.Hub != nil && s.findServer(r.PathValue("server")) != nil {
@@ -588,6 +587,9 @@ func (s *Server) removeServer(w http.ResponseWriter, r *http.Request) {
 	}
 	s.remotes.mu.Unlock()
 	if gone != nil && err == nil {
+		if gone.gone != nil {
+			<-gone.gone // its ssh has ended when the page hears of it
+		}
 		err = s.Hub.DropServer(gone.entry.ID, gone.entry.Name)
 	}
 	switch {
@@ -612,8 +614,8 @@ func relayed(method, path string) bool {
 		}
 	}
 	switch parts[0] {
-	case "f":
-		return len(parts) >= 2
+	case "f": // a mock goes through its own ports (mockrelay.go)
+		return len(parts) >= 2 && (len(parts) == 2 || parts[2] != "mock")
 	case "models":
 		return len(parts) == 1
 	case "offered":

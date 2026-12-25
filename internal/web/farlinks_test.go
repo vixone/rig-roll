@@ -144,7 +144,7 @@ func TestACutReadOfAServerIsNoAnswer(t *testing.T) {
 		panic(http.ErrAbortHandler)
 	}))
 	defer ts.Close()
-	err := (&Server{}).fetch(context.Background(), newRemote(serverEntry{ID: "lab", Name: "Lab", URL: ts.URL}))
+	err := (&Server{}).fetch(context.Background(), newRemote(context.Background(), serverEntry{ID: "lab", Name: "Lab", URL: ts.URL}))
 	if err == nil || !strings.Contains(err.Error(), "Nothing answers at") {
 		t.Fatal(err)
 	}
