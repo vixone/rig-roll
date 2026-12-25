@@ -3584,7 +3584,7 @@ function panelWho(mem, lk, now, own) {
     seatRing(mem, cp ? cp.name : '', own ? 24 : 20),
     h('span', { class: 'panel-name ellip', title: name, style: 'flex: 0 1 auto; min-width: 0; font-weight: 600' }, name),
     state ? h('span', { class: 'panel-state ellip', title: state, style: 'flex: 0 1 auto; min-width: 0; color: ' + (busy ? 'var(--ok)' : 'var(--mute)') }, state) : null,
-    own ? [h('span', { class: 'panel-model mono ellip', title: shortModel(mem.model), style: 'flex: 1 1 150px; max-width: max-content; min-width: 0; font-size: 12px; color: var(--mute)' }, model), ctxMeter(mem), h('span', { style: 'flex: 1' }),
+    own ? [h('span', { class: 'panel-model mono ellip', title: shortModel(mem.model), style: 'flex: 1000 1 150px; max-width: max-content; min-width: 0; font-size: 12px; color: var(--mute)' }, model), ctxMeter(mem), h('span', { style: 'flex: 1' }),
       h('span', { class: 'chat-acts' }, h('span', { style: 'display: flex; gap: 2px' }, ctxActs(mem, own, cp).map((e, i) => h('button', { class: 'cbtn', id: i ? 'ctx-fresh' : 'ctx-compact', type: 'button', 'aria-disabled': e.off ? 'true' : null, title: e.title, onclick: () => morePick(e), style: e.off ? 'color: var(--off); cursor: default' : null }, e.label))), end)]
       : h('span', { class: 'panel-quiet mono', title: shortModel(mem.model) + (ctx ? ' · context ' + ctx : ''), style: 'flex: 1 1 0; display: flex; white-space: pre; font-size: 11px; color: var(--dim)' },
         // The separator is inside the model's box, so it goes away with the model.

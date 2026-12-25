@@ -64,6 +64,13 @@ func inTool(t *testing.T, f *Factory, name string) {
 	})
 }
 
+// steered waits until the member's Pi has the request to stop: it is sent in
+// the background, and the step must not end before it.
+func steered(t *testing.T, log string) {
+	t.Helper()
+	waitFor(t, "the steer", func() bool { return len(sentAs(log, "steer", midStageMark)) > 0 })
+}
+
 func inNote(t *testing.T, f *Factory, name string) {
 	t.Helper()
 	waitFor(t, "the note's turn", func() bool {
@@ -114,12 +121,15 @@ func noErrors(t *testing.T, f *Factory) {
 
 func TestALeadThatWorksAStageGoesOnInAFreshSession(t *testing.T) {
 	dir := project(t, soloStage)
+	g := pitest.NewGate(t)
 	log := pitest.Use(t,
 		pitest.Rule{Match: freshWords, Reply: "Built all of it."},
 		pitest.Rule{Match: midStageMark, Reply: "NOTE: half of it is built."},
-		pitest.Rule{Match: `Stage "build"`, Reply: "An answer from before the note.", Context: DefaultHandoverAt + 1, DelayMs: 400})
+		pitest.Rule{Match: `Stage "build"`, Reply: "An answer from before the note.", Context: DefaultHandoverAt + 1, Until: g.File})
 	f := open(t, dir)
 	f.Say("lead", "Make alpha", "")
+	steered(t, log)
+	g.Open()
 	handedOver(t, f, "Built all of it.")
 	settled(t, f, "lead")
 	if got := sentAs(log, "steer", midStageMark); !on(got, "test-lead") {
@@ -168,6 +178,7 @@ func TestFreshStartPressedInAStageGoesOnInAFreshSession(t *testing.T) {
 			if err := f.Compact(c.member, ""); err == nil {
 				t.Fatal("compacting was asked for on top of a fresh start")
 			}
+			steered(t, log)
 			g.Open()
 			handedOver(t, f, "Built all of it.")
 			settled(t, f, c.member)
@@ -204,6 +215,7 @@ func TestCompactPressedInAStageGoesOnAfterIt(t *testing.T) {
 	if got := sentAs(log, "compact", ""); len(got) != 0 {
 		t.Fatalf("compacted in the turn: %v", got)
 	}
+	steered(t, log)
 	g.Open()
 	handedOver(t, f, "Built all of it.")
 	settled(t, f, "builder")
@@ -246,6 +258,7 @@ func TestPressedInATurnThatIsNoStage(t *testing.T) {
 			if err != nil || f.Asked(c.member) != c.press {
 				t.Fatalf("%v, asked %q", err, f.Asked(c.member))
 			}
+			steered(t, log)
 			g.Open()
 			waitFor(t, "the answer", func() bool {
 				for _, e := range f.Since(0) {
@@ -337,6 +350,7 @@ func TestStopDuringTheNoteKeepsTheSession(t *testing.T) {
 			}
 			inTool(t, f, "builder")
 			f.FreshStart("builder")
+			steered(t, log)
 			g.Open()
 			inNote(t, f, "builder")
 			f.Stop("builder")
@@ -363,7 +377,7 @@ func TestARestartAfterThePressStartsFreshBeforeTheStageGoesOn(t *testing.T) {
 		t.Run(when, func(t *testing.T) {
 			dir := project(t, soloStage)
 			g, note := pitest.NewGate(t), pitest.NewGate(t)
-			pitest.Use(t,
+			log := pitest.Use(t,
 				pitest.Rule{Match: midStageMark, Reply: "NOTE: half.", Until: note.File},
 				stepRule(`Stage "build"`, g))
 			f := open(t, dir)
@@ -371,11 +385,12 @@ func TestARestartAfterThePressStartsFreshBeforeTheStageGoesOn(t *testing.T) {
 			inTool(t, f, "lead")
 			f.FreshStart("lead")
 			if when == "during the note" {
+				steered(t, log)
 				g.Open()
 				inNote(t, f, "lead")
 			}
 			f.Close()
-			log := pitest.Use(t,
+			log = pitest.Use(t,
 				pitest.Rule{Match: noteWords, Reply: "NOTE: half built."},
 				pitest.Rule{Match: `Stage "build"`, Reply: "Built the rest."})
 			f = open(t, dir)
@@ -477,6 +492,7 @@ func TestFreshStartPressedDuringACompaction(t *testing.T) {
 				f.Say("lead", "Make alpha", "")
 				inTool(t, f, "builder")
 				f.Compact("builder", "")
+				steered(t, log)
 				g.Open()
 			default:
 				f.Say("lead", "Make alpha", "")
@@ -506,7 +522,7 @@ func TestFreshStartPressedOverACompactInAStage(t *testing.T) {
 		t.Run(fmt.Sprintf("stop %v", stop), func(t *testing.T) {
 			dir := project(t, buildOnly, "builder:implement")
 			g, ok, note, again := pitest.NewGate(t), pitest.NewGate(t), pitest.NewGate(t), pitest.NewGate(t)
-			pitest.Use(t,
+			log := pitest.Use(t,
 				pitest.Rule{Match: noteWords, Reply: "NOTE: so far.", Until: note.File},
 				stepRule(freshWords, again),
 				pitest.Rule{Match: midStageMark, Reply: "OK", Until: ok.File},
@@ -515,6 +531,7 @@ func TestFreshStartPressedOverACompactInAStage(t *testing.T) {
 			f.Say("lead", "Make alpha", "")
 			inTool(t, f, "builder")
 			f.Compact("builder", "")
+			steered(t, log)
 			g.Open()
 			inNote(t, f, "builder")
 			f.FreshStart("builder")
