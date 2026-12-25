@@ -68,6 +68,13 @@ func (b *Bridge) setMenu(ctx context.Context, token string) string {
 	return token
 }
 
+// Paired says whether a phone is paired.
+func (b *Bridge) Paired() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.st.Phone != nil
+}
+
 // SetReports says whose ends are sent to the phone: phone, all or none.
 func (b *Bridge) SetReports(which string) error {
 	switch which {
