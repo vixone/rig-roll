@@ -47,6 +47,17 @@ type Away struct {
 	Told    string `json:"told,omitempty"`
 }
 
+// anyHanded says whether a task is with another team: only then has the
+// Board that lane. Call with f.mu held.
+func (f *Factory) anyHanded() bool {
+	for _, it := range f.items {
+		if it.Lane == LaneHanded {
+			return true
+		}
+	}
+	return false
+}
+
 // handedIn says whether a task was handed to this team.
 func handedIn(it *Item) bool { return it.Origin != nil && it.Origin.Handed }
 

@@ -85,6 +85,9 @@ func (f *Factory) Board() Board {
 	defer f.mu.Unlock()
 	b := Board{Tasks: []*BoardCard{}}
 	for _, l := range f.lanes() {
+		if l.ID == LaneHanded && !f.anyHanded() {
+			continue
+		}
 		bl := BoardLane{ID: l.ID, Name: f.boardName(l.ID), Kind: l.Kind, Role: l.Worker, Fold: l.Kind == KindEnd || l.ID == LaneBacklog, Acts: f.laneActs(l)}
 		bl.Late = int(laneLimit(l) / time.Minute)
 		b.Lanes = append(b.Lanes, bl)

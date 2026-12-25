@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -126,6 +127,11 @@ func TestHandedTaskComesBackToOneMergeCard(t *testing.T) {
 	}
 	if got := item(t, a, need); got.Lane != factory.LaneBlocked {
 		t.Fatalf("the task that needs it is in %s", got.Lane)
+	}
+	// The Board has the lane only while a task is in it.
+	lane := func(l factory.BoardLane) bool { return l.ID == factory.LaneHanded && l.Name == "With another team" }
+	if !slices.ContainsFunc(a.Board().Lanes, lane) || slices.ContainsFunc(b.Board().Lanes, lane) {
+		t.Fatalf("lanes of A %v, of B %v", a.Board().Lanes, b.Board().Lanes)
 	}
 	got := item(t, b, "T-1")
 	if got.Origin == nil || !got.Origin.Handed || got.Origin.Task != id {

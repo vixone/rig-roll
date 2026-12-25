@@ -2835,7 +2835,6 @@ function boardAskBox() {
 // stands in their place with the counts of the folded ones, so the board
 // never looks empty while Backlog, Done and Stopped hold tasks.
 function boardLanes(cols, now) {
-  cols = cols.filter((c) => c.id !== 'handed' || c.cards.length); // shown only when a task is there
   const rails = cols.filter((c) => c.fold);
   const open = cols.filter((c) => !c.fold);
   if (open.some((c) => c.cards.length)) return cols.map((c) => boardLane(c, now));
