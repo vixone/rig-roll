@@ -48,8 +48,14 @@ func TestSendingForATeamFromAGitAddressAndANewKey(t *testing.T) {
 	if data, _ := os.ReadFile(kept); err != nil || string(data) != "s3cret-new" || st.Mode().Perm() != 0o600 {
 		t.Errorf("kept: %q %v %v", data, st, err)
 	}
-	if found := leftIn(t, made.Project, "s3cret"); len(found) > 0 {
-		t.Errorf("the key is in %v", found)
+	out := filepath.Join(t.TempDir(), "out")
+	if err := Export(made.Project, out); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{made.Project, out} {
+		if found := leftIn(t, dir, "s3cret"); len(found) > 0 {
+			t.Errorf("the key is in %v", found)
+		}
 	}
 }
 

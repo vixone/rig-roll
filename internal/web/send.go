@@ -29,17 +29,25 @@ var sendToAction = &action{Name: "settings.send_to", Tool: "team_settings", Verb
 		return c.f.SetSendTo(*c.a.SendTo)
 	},
 	did: func(c *actCtx) string {
-		if *c.a.SendTo == "" {
+		if sendBranch(c.a) == "" {
 			return "turned sending merged work off"
 		}
 		return "set merged work to be sent to " + *c.a.SendTo + " at the git address"
 	},
 	want: func(c *actCtx) string {
-		if *c.a.SendTo == "" {
+		if sendBranch(c.a) == "" {
 			return "stop sending merged work to the git address"
 		}
-		return "send merged work to " + *c.a.SendTo + " at the git address"
+		return "send merged work to " + sendBranch(c.a) + " at the git address"
 	},
+}
+
+// sendBranch is the asked-for branch, "" when none is given.
+func sendBranch(a *actArgs) string {
+	if a.SendTo == nil {
+		return ""
+	}
+	return *a.SendTo
 }
 
 // sendFrom is the address and the checkout's branch that turning sending on
