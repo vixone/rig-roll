@@ -1197,7 +1197,7 @@ function syncAddress(push) {
 }
 window.addEventListener('popstate', () => { readAddress(); enter(); });
 function enter() {
-  teamSwitched();
+  teamSwitched(); S.jump = null;
   if (S.view === 'home') { connectHub(); loadHub(); if (facES) { facES.close(); facES = null; } }
   else { connectHub(); loadHub(); connectFactory(); loadFactory(); }
   render();
@@ -6088,6 +6088,7 @@ function keyRows() {
     ['B', 'Go to Board'],
     ['A', 'Go to Analytics'],
     ['/', 'Type in the live session box (on the hub: find a factory)'],
+    [isMac() ? '⌘ K' : 'Ctrl K', 'Jump to a task, team or page, also from a text box'],
     [',', 'Settings'],
     ['G then H', 'Back to all factories'],
     ['N', 'New factory, on the hub'],
@@ -6098,6 +6099,108 @@ function keyRows() {
     rows.map((r) => h('div', { style: 'display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #232C3D' },
       h('span', { style: 'flex: 0 0 110px' }, h('span', { class: 'mono', style: 'font-size: 12px; border: 1px solid #334056; border-radius: 5px; padding: 2px 8px; background: #0B0F17' }, r[0])),
       h('span', { style: 'flex: 1; min-width: 0' }, r[1]))));
+}
+
+// ---------- the jump box: Cmd+K, or Ctrl+K off a Mac ----------
+// S.jump is the open box: what is typed, the chosen line's key (so a live
+// update cannot move the choice) and where the cursor was.
+function isMac() { return /^(Mac|iP)/.test(navigator.platform); }
+function jumpKey(ev) {
+  return ev.key.toLowerCase() === 'k' && !ev.altKey && !ev.shiftKey && (isMac() ? ev.metaKey && !ev.ctrlKey : ev.ctrlKey && !ev.metaKey);
+}
+// jumpOpen keeps shut over another window or a question that is up.
+function jumpOpen() {
+  if (S.modal || S.switcher || S.wire || S.tag || S.linkPop || S.appOpen || (S.view === 'factory' && S.mode === 'board' && S.boardAsk)) return false;
+  // A menu that closes now gives the cursor back to its button.
+  const el = (S.pick && document.getElementById(S.pick)) || (S.moreOpen && document.getElementById('more-btn')) || document.activeElement || {};
+  S.jump = { q: '', sel: '', from: { el, id: el.id, start: el.selectionStart, end: el.selectionEnd } };
+  S.moreOpen = false; S.pick = '';
+  focusAfterDraw('jump-input');
+  return true;
+}
+// jumpKeys sees every key first: while the box is open none reaches the page
+// under it.
+function jumpKeys(ev) {
+  if (!S.jump) { if (jumpKey(ev) && jumpOpen()) { ev.preventDefault(); ev.stopPropagation(); } return; }
+  ev.stopPropagation();
+  if (ev.key === 'Escape') { ev.preventDefault(); jumpClose(); return; }
+  if (jumpKey(ev)) { ev.preventDefault(); return; }
+  if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey || ev.isComposing) return;
+  const list = jumpList(), sel = jumpSel(list);
+  if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+    ev.preventDefault();
+    const next = list[Math.max(0, Math.min(list.length - 1, list.indexOf(sel) + (ev.key === 'ArrowDown' ? 1 : -1)))];
+    if (next) { S.jump.sel = next.key; S.jump.scroll = true; render(); }
+  } else if (ev.key === 'Enter' && ev.target.tagName !== 'BUTTON') { // Close presses itself
+    ev.preventDefault();
+    if (sel) jumpGo(sel);
+  }
+}
+addEventListener('keydown', jumpKeys, true);
+function jumpClose() { S.jumpBack = S.jump.from; S.jump = null; render(); }
+// jumpReturn puts the cursor back, once the page under the box is no longer
+// inert. A field the page drew anew is found by its id.
+function jumpReturn(from) {
+  const el = from.el.isConnected && from.el.id === from.id ? from.el : from.id && document.getElementById(from.id);
+  if (!el || !el.focus) return;
+  el.focus();
+  if (typeof from.start === 'number' && el.setSelectionRange) { try { el.setSelectionRange(from.start, from.end); } catch (_) { } }
+}
+// jumpList is the lines for what is typed: an exact task id first, then the
+// ids and names that start with it, then the rest.
+function jumpList() {
+  const inTeam = S.view === 'factory', f = inTeam && S.fac && !S.fac.error ? S.fac : null, lines = [];
+  const add = (key, kind, label, go, more) => lines.push(Object.assign({ key, kind, label, go, text: label, starts: [label] }, more));
+  if (f) (f.items || []).filter((it) => it.kind === 'conversation').forEach((it) =>
+    add('task:' + it.id, 'Task', it.id + ' ' + it.title, () => openItem(it.member || lead(), it.id), { task: it, starts: [it.id, it.title] }));
+  homeAll().forEach((t) => {
+    const on = t.server ? t.server.name : '';
+    add('team:' + t.id, 'Team', on ? t.name + ' · ' + on : t.name, () => openFactory(t.id, '', ''), { team: t.id, note: t.project, text: t.name + ' ' + t.project + ' ' + on, starts: [t.name] });
+  });
+  if (f) {
+    members().forEach((m) => add('member:' + m.name, 'Member', m.displayName, () => { if (S.mode === 'analytics') setMode('tasks'); pickMember(m.name); }, { text: m.displayName + ' ' + m.name, starts: [m.displayName, m.name] }));
+    VIEWS.forEach(([id, word]) => add('view:' + id, 'Page', word, () => setMode(id), { note: 'View' }));
+    SET_NAV.forEach(([group, pages]) => pages.forEach(([id, label]) =>
+      add('set:' + id, 'Page', label, () => openSettings(id), { page: id, note: 'Settings · ' + group, text: label + ' ' + group + ' Settings' })));
+  }
+  if (inTeam) add('home', 'Page', 'All factories', goHome);
+  const q = S.jump.q.trim().toLowerCase(), words = q.split(/\s+/);
+  const rank = (l) => l.task && l.task.id.toLowerCase() === q ? 0 : l.starts.some((s) => s.toLowerCase().startsWith(q)) ? 1 : 2;
+  return lines.filter((l) => words.every((w) => l.text.toLowerCase().includes(w))).sort((a, b) => rank(a) - rank(b));
+}
+function jumpSel(list) { return list.find((l) => l.key === S.jump.sel) || list[0]; }
+// jumpGo goes where a line says. The page or team already open only closes
+// the box; an edited prompt is asked about before the page leaves it.
+function jumpGo(l) {
+  jumpClose();
+  if (l.page && l.page === S.settings) return;
+  if (promptKeep()) return;
+  S.settings = null;
+  if (l.team === S.fid && S.view === 'factory') return;
+  S.jumpBack = null;
+  l.go();
+}
+function viewJump() {
+  const list = jumpList(), sel = jumpSel(list), q = S.jump.q.trim(), inTeam = S.view === 'factory';
+  const soft = 'min-width: 0; font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere';
+  return h('section', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 48px 12px 12px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84)' },
+    h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'jump-title', style: 'width: 100%; max-width: 640px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
+      h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
+        h('h2', { id: 'jump-title', style: 'margin: 0; font-size: 18px; font-weight: 600' }, inTeam ? 'Jump to a task, team or page' : 'Jump to a team'),
+        h('button', { class: 'hv', onclick: jumpClose, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
+      h('input', { id: 'jump-input', type: 'text', role: 'combobox', 'aria-labelledby': 'jump-title', 'aria-expanded': 'true', 'aria-controls': 'jump-list', 'aria-autocomplete': 'list', 'aria-activedescendant': sel ? 'jump-' + sel.key : null, value: S.jump.q, placeholder: inTeam ? 'Type a name or a task id' : 'Type a name or a folder', autocomplete: 'off', spellcheck: 'false', oninput: (ev) => { S.jump.q = ev.target.value; S.jump.sel = ''; S.jump.scroll = true; render(); }, style: 'flex: none; width: 100%; height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-size: 15px' }),
+      h('div', { id: 'jump-list', role: 'listbox', 'aria-labelledby': 'jump-title', style: 'min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px' },
+        list.map((l) => {
+          const on = l === sel, sl = l.task && slOf(l.task), tag = l.task && lineTag(l.task);
+          return h('div', { id: 'jump-' + l.key, role: 'option', class: 'hv', 'aria-selected': String(on), onclick: () => jumpGo(l), style: 'flex: none; display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; border: 1px solid ' + (on ? '#7DB7FF' : 'transparent') + '; background: ' + (on ? '#1B2435' : '#101622') },
+            h('span', { class: 'mono', style: 'flex: 0 0 52px; font-size: 11px; color: #9AA6BA' }, l.kind),
+            h('span', { style: 'flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px' },
+              h('span', { style: 'flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere' }, l.label),
+              l.note ? h('span', { style: soft }, l.note) : null,
+              tag ? h('span', { style: soft }, tag) : null,
+              sl ? h('span', { style: 'min-width: 0; overflow-wrap: anywhere; font-size: 12px; padding: 1px 8px; border-radius: 999px; color: ' + sl[1] + '; background: ' + sl[2] }, sl[0]) : null));
+        })),
+      h('div', { role: 'status', style: soft }, list.length ? '' : q ? 'Nothing matches “' + q + '”.' : 'There is nothing to jump to yet.')));
 }
 
 // ---------- message boxes that grow as you type ----------
@@ -6156,6 +6259,7 @@ function draw() {
     S.modal === 'skill' && S.sk ? viewSkill() : null,
     S.modal === 'phone' && S.phone ? viewPhone() : null,
     S.modal === 'keys' ? viewKeys() : null,
+    S.jump ? viewJump() : null,
     S.toast ? h('div', { class: S.toastOk ? 'toast ok' : 'toast', role: S.toastOk ? 'status' : 'alert' }, S.toast) : null);
   const app = document.getElementById('app');
   keepFocus(() => { if (!app.firstChild) { app.appendChild(tree); applyValue(tree); } else morph(app.firstChild, tree); });
@@ -6195,6 +6299,9 @@ function draw() {
   // Change on a seat's chat opens Members on that seat's row, once the
   // list has loaded: the row in view, its first field focused.
   if (S.seatNext && S.settings === 'members') { const el = document.getElementById('seat-' + S.seatNext); if (el) { el.scrollIntoView({ block: 'start' }); const fld = el.querySelector('input:not([disabled])'); if (fld) fld.focus({ preventScroll: true }); S.seatNext = ''; } }
+  // The jump box keeps its chosen line in view; closed, it gives the cursor back.
+  if (S.jump && S.jump.scroll) { const el = document.querySelector('#jump-list [aria-selected="true"]'); if (el) el.scrollIntoView({ block: 'nearest' }); S.jump.scroll = false; }
+  if (S.jumpBack) { jumpReturn(S.jumpBack); S.jumpBack = null; }
   // The model the arrow keys reached is kept in view inside its list.
   if (S.modelScroll) { const r = document.querySelector('[data-mrow="sel"]'); if (r) r.scrollIntoView({ block: 'nearest' }); S.modelScroll = false; }
 }
@@ -6212,9 +6319,9 @@ function keepFocus(drawIt) {
 }
 // behind makes the page under an open dialog inert, so keys and focus
 // cannot reach it.
-function behind(view) { if (S.modal || S.switcher || (S.settings && S.view === 'factory')) view.setAttribute('inert', ''); return view; }
+function behind(view) { if (S.modal || S.switcher || S.jump || (S.settings && S.view === 'factory')) view.setAttribute('inert', ''); return view; }
 // under makes the settings window inert while another window is over it.
-function under(win) { if (S.modal === 'remove' || S.modal === 'skill') win.setAttribute('inert', ''); return win; }
+function under(win) { if (S.jump || S.modal === 'remove' || S.modal === 'skill') win.setAttribute('inert', ''); return win; }
 // focusAfterDraw focuses an element once the next draw has put it there.
 function focusAfterDraw(id) { S.focusNext = id; render(); }
 readAddress();
