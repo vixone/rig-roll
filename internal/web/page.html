@@ -318,9 +318,25 @@ function linkAt(s, i) {
   if ('hH1lL'.indexOf(s[i]) < 0 || /\w/.test(s[i - 1] || '')) return null;
   return /^(?:https?:\/\/[^\s<>)\]]+|(?:127\.0\.0\.1|localhost):\d+(?:[/?#][^\s<>)\]]*)?)(?<![.,;:!?'"])/i.exec(s.slice(i));
 }
+// A server's mock is open on this computer at a port of its own (mockrelay.go):
+// where the Lead gives the server's address, the page shows this computer's.
+function mockLink(href) {
+  const i = S.view === 'factory' ? S.fid.indexOf('~') : -1;
+  const u = i > 0 && /^http:\/\/(?:127\.0\.0\.1|localhost):(\d+)(?=[/?#]|$)/i.exec(href);
+  if (!u) return null;
+  const s = ((S.hub && S.hub.servers) || []).find((x) => x.id === S.fid.slice(0, i));
+  const m = s && (s.mocks || {})[S.fid.slice(i + 1)];
+  if (m && m.far === +u[1]) return m.port ? { href: 'http:/' + '/127.0.0.1:' + m.port + href.slice(u[0].length) } : { note: m.error };
+  // An older server passes no mocks on.
+  const t = hubFactory(S.fid);
+  return s && t && !t.mockRelay && /\.html?([?#]|$)/i.test(href) ? { note: 'To open mock pages from ' + s.name + ' here, update rig-roll on it.' } : null;
+}
 function linkOf(text) {
-  const href = /^https?:\/\//i.test(text) ? text : 'http:/' + '/' + text; // split, so the page holds no address of its own
-  return farLocal(href) ? text : h('a', { class: 'lk', href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  let href = /^https?:\/\//i.test(text) ? text : 'http:/' + '/' + text; // split, so the page holds no address of its own
+  const mock = mockLink(href);
+  if (mock && mock.note) return text + ' (' + mock.note + ')';
+  if (mock) href = text = mock.href;
+  return !mock && farLocal(href) ? text : h('a', { class: 'lk', href, target: '_blank', rel: 'noopener noreferrer' }, text);
 }
 // linkify turns a string into text pieces and links: the one rule for
 // bare addresses, used by mdInline and by every plain-text chat line.
@@ -349,10 +365,16 @@ function mdInline(s) {
     if (c === '`' && (m = /^(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/.exec(s.slice(i)))) {
       // an address that is the whole span becomes a link in code style
       const t = m[2].trim(), k = linkAt(t, 0);
-      flush(); out.push(h('code', null, k && k[0] === t ? linkOf(t) : t)); i += m[0].length; continue;
+      const x = k && k[0] === t ? linkOf(t) : t, note = typeof x === 'string' && x.startsWith(t) ? x.slice(t.length) : ''; // what linkOf has to say goes after the box
+      flush(); out.push(h('code', null, note ? t : x)); if (note) out.push(note); i += m[0].length; continue;
     }
     if (c === '[' && (m = /^\[([^\]\n]+)\]\(\s*([^\s)]+)\s*\)/.exec(s.slice(i)))) {
-      if (farLocal(m[2])) { flush(); out.push(mdInline(m[1]), ' (' + m[2] + ')'); i += m[0].length; continue; }
+      const mock = mockLink(m[2]);
+      if (mock && mock.href) {
+        const k = linkAt(m[1], 0); // a label that is the address shows the new one
+        flush(); out.push(h('a', { href: mock.href, target: '_blank', rel: 'noopener noreferrer' }, k && k[0] === m[1] ? mock.href : mdInline(m[1]))); i += m[0].length; continue;
+      }
+      if (farLocal(m[2])) { flush(); out.push(mdInline(m[1]), ' (' + m[2] + ')' + (mock ? ' (' + mock.note + ')' : '')); i += m[0].length; continue; }
       if (/^https?:\/\//i.test(m[2])) {
         flush(); out.push(h('a', { href: m[2], target: '_blank', rel: 'noopener noreferrer' }, mdInline(m[1]))); i += m[0].length; continue;
       }
@@ -526,7 +548,7 @@ const S = {
   homeFilter: 'all', homeQuery: '', filter: '', mode: 'tasks',
   modal: null, settings: null, switcher: false, swFid: '', drafts: {},
   otherOpen: false, otherText: '', edit: null, toolView: 'names', toast: '', sending: false, prompt: null, promptFor: '',
-  nf: { name: '', from: 'folder', folder: '', git: '', branch: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
+  nf: { where: '', whereName: '', setup: null, name: '', from: 'folder', folder: '', git: '', branch: '', token: '', key: '', check: null, browse: null, tpl: 'starter', specDir: '', hooks: null, nameError: false, busy: false, error: '', mode: 'chat' }, bd: null,
   wire: null, tag: null, linkPop: null, rm: null, sk: null,
   exportDir: '', def: null, cfgName: null, cfgHandover: null, saved: '',
   lastFid: '', boxes: {}, dropping: '', sv: null,
@@ -656,73 +678,194 @@ function sinceWords(t) {
 function serverState(s) {
   if (s.state === 'ok') return 'Connected';
   if (s.state === 'connecting') return 'Connecting…';
-  return (s.state === 'key' ? 'Key not accepted' : 'Cannot be reached') + sinceWords(s.since);
+  return ({ key: 'Key not accepted', signin: 'Cannot sign in', fingerprint: 'Fingerprint not accepted' }[s.state] || 'Cannot be reached') + sinceWords(s.since);
 }
-// serverSection is one server's part of the hub page: its state, Disconnect
-// and its teams' cards.
+function serverColour(s) { return s.state === 'ok' ? '#4ADE80' : s.state === 'connecting' ? '#9AA6BA' : '#FBBF24'; }
+// serverSection is one server's part of the hub page: its state, Change and
+// its teams' cards.
 function serverSection(s, shown, groups) {
-  const ask = S.dropping === s.id;
   const cards = shown.map((f, i) => f.server && f.server.id === s.id ? factoryCard(f, i, groups) : null).filter(Boolean);
-  const btn = (id, label, fn, danger) => h('button', { class: danger ? 'no' : 'hv', id, onclick: fn, style: 'flex: none; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; border: 1px solid ' + (danger ? '#F87171' : '#334056') + '; background: ' + (danger ? 'transparent' : '#161D2B') + (danger ? '; color: #FCA5A5' : '') }, label);
   const line = (words, colour) => h('p', { style: 'margin: 0; font-size: 13px; overflow-wrap: anywhere; color: ' + colour }, words);
   return h('section', { class: 'server', 'data-server': s.id, 'aria-label': 'Remote server ' + s.name, style: 'display: flex; flex-direction: column; gap: 10px; margin-top: 22px; padding-top: 16px; border-top: 1px solid #232C3D' },
     h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
       h('h2', { style: 'margin: 0; min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere' }, 'Remote server · ' + s.name),
       h('span', { class: 'mono', style: 'min-width: 0; font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, s.address),
-      h('span', { class: 'server-state', style: 'font-size: 13px; color: ' + (s.state === 'ok' ? '#4ADE80' : s.state === 'connecting' ? '#9AA6BA' : '#FBBF24') }, serverState(s)),
+      h('span', { class: 'server-state', style: 'font-size: 13px; color: ' + serverColour(s) }, serverState(s)),
       h('div', { style: 'flex: 1' }),
-      ask ? h('div', { style: 'display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-left: auto' },
-        h('span', { style: 'font-size: 13px; color: #C3CCDA' }, 'Nothing on the server changes.'),
-        h('span', { style: 'display: inline-flex; gap: 8px' }, btn('sv-yes-' + s.id, 'Yes, disconnect', () => disconnect(s), true),
-          btn('sv-keep-' + s.id, 'Cancel', () => { S.dropping = ''; focusAfterDraw('sv-drop-' + s.id); })))
-        : btn('sv-drop-' + s.id, 'Disconnect', () => { S.dropping = s.id; focusAfterDraw('sv-keep-' + s.id); })),
+      serverButton('sv-open-' + s.id, 'Change', () => openServerForm(s))),
     s.error && s.state !== 'ok' ? line(s.error, '#C3CCDA') : null,
     s.note ? line(s.note, '#FCD34D') : null,
     cards.length ? h('div', { style: CARD_GRID }, cards)
       : s.state === 'ok' && !(s.factories || []).length ? line('No factory on this server yet.', '#9AA6BA') : null);
 }
-const CARD_GRID = 'display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px';
-async function disconnect(s) {
-  try { await api('DELETE', '/api/servers/' + encodeURIComponent(s.id)); S.dropping = ''; await loadHub(); toast(s.name + ' is disconnected. Nothing on it changed.', true); } catch (e) { toast(e.message); }
+function serverButton(id, label, fn, danger, off) {
+  return h('button', { class: danger ? 'no' : 'hv', type: 'button', id, disabled: off, onclick: fn, style: 'flex: none; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; border: 1px solid ' + (danger ? '#F87171' : '#334056') + '; background: ' + (danger ? 'transparent' : '#161D2B') + (danger ? '; color: #FCA5A5' : '') }, label);
 }
+const CARD_GRID = 'display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px';
 // serverLine, over a server team's page, says what is wrong with its server.
 function serverLine(id) {
   const s = ((S.hub && S.hub.servers) || []).find((x) => x.id === id);
   const words = !s ? '' : s.state !== 'ok' ? s.name + ': ' + serverState(s) + '. ' + (s.error ? s.error + ' ' : '') + 'What shows here was read before.' : s.note || '';
   return words ? h('div', { id: 'server-line', role: 'status', style: 'padding: 7px 16px; font-size: 13px; color: #FCD34D; background: rgba(251,191,36,.1); border-bottom: 1px solid #232C3D; overflow-wrap: anywhere' }, words) : null;
 }
-function openConnect() { S.sv = { name: '', url: '', key: '', error: '', busy: false }; S.modal = 'server'; focusAfterDraw('sv-name'); }
+// The server window (design 6.1) is the list of the saved servers, or the
+// form that connects or changes one. S.sv is what it holds.
+function hubServers() { return (S.hub && S.hub.servers) || []; }
+function openConnect() {
+  if (!hubServers().length) return openServerForm(null);
+  S.sv = { form: false, rows: {} }; S.dropping = ''; S.modal = 'server'; focusAfterDraw('sv-add'); render();
+}
+function openServerForm(s, list) {
+  const d = (s && s.ssh) || {};
+  const sv = S.sv = { form: true, list: !!list, id: s ? s.id : '', hasKey: !!(s && s.hasKey), via: s && !s.ssh ? 'address' : 'ssh',
+    name: s ? s.name : '', url: s && !s.ssh ? s.address : '', key: '', host: d.host || '', user: d.user || '', port: d.port ? String(d.port) : '',
+    keyFile: d.keyFile || '', serverPort: d.serverPort && d.serverPort !== 4600 ? String(d.serverPort) : '',
+    hosts: [], unavailable: '', accept: '', ask: null, ok: '', error: '', busy: '' };
+  S.modal = 'server'; focusAfterDraw('sv-name'); render();
+  api('GET', '/api/servers/ssh').then((got) => {
+    sv.hosts = got.hosts || []; sv.unavailable = got.unavailable || '';
+    if (sv.unavailable) sv.via = 'address';
+    render();
+  }, () => {});
+}
 function closeConnect() { S.sv = null; S.modal = null; render(); }
-async function connectServer() {
+function leaveServerForm() { if (S.sv && S.sv.list) openConnect(); else closeConnect(); }
+// serverBody is the form as rig-roll takes it. A port that is no number goes
+// as -1, which rig-roll refuses in words.
+function serverBody(sv) {
+  const port = (t) => !t.trim() ? 0 : /^\s*\d{1,5}\s*$/.test(t) ? Number(t) : -1;
+  const b = { name: sv.name, key: sv.key };
+  if (sv.id) b.id = sv.id;
+  if (sv.via === 'ssh') b.ssh = { host: sv.host, user: sv.user, port: port(sv.port), keyFile: sv.keyFile, serverPort: port(sv.serverPort) };
+  else b.url = sv.url;
+  if (sv.accept) b.accept = sv.accept;
+  return b;
+}
+// sendServer tests the form, or saves it. A server this computer has not seen
+// answers with its fingerprint, which is asked about first.
+async function sendServer(save) {
   const sv = S.sv;
-  if (!sv || sv.busy) return;
-  sv.busy = true; sv.error = ''; render();
+  if (!sv || !sv.form || sv.busy) return;
+  sv.busy = save ? 'save' : 'test'; sv.error = ''; sv.ok = ''; sv.ask = null; render();
+  let got;
   try {
-    await api('POST', '/api/servers', { name: sv.name, url: sv.url, key: sv.key });
-  } catch (e) { sv.busy = false; sv.error = e.message; render(); return; }
-  if (S.sv === sv) closeConnect();
+    got = await api(save && sv.id ? 'PATCH' : 'POST', '/api/servers' + (!save ? '/test' : sv.id ? '/' + encodeURIComponent(sv.id) : ''), serverBody(sv));
+  } catch (e) { sv.busy = ''; sv.error = e.message; render(); return; }
+  sv.busy = '';
+  if (got.fingerprint) { sv.ask = { fingerprint: got.fingerprint, save }; focusAfterDraw('sv-trust'); render(); return; }
+  if (!save) { sv.ok = 'It works: rig-roll answers there.'; render(); return; }
+  const name = sv.name.trim(), added = !sv.id;
+  if (S.sv === sv) leaveServerForm();
   await loadHub();
-  toast(sv.name.trim() + ' is connected.', true);
+  toast(name + (added ? ' is connected.' : ' is saved.'), true);
+}
+async function testSaved(s) {
+  const sv = S.sv, row = sv.rows[s.id] = { busy: true };
+  render();
+  try {
+    const got = await api('POST', '/api/servers/test', { id: s.id });
+    // Only Save keeps a fingerprint: the form asks and saves.
+    if (got.fingerprint) {
+      if (S.sv === sv) { openServerForm(s, true); S.sv.ask = { fingerprint: got.fingerprint, save: true }; focusAfterDraw('sv-trust'); }
+      return;
+    }
+    row.ok = 'It works: rig-roll answers there.';
+  } catch (e) { row.error = e.message; }
+  row.busy = false; render();
+}
+async function forgetServer(s) {
+  try {
+    await api('DELETE', '/api/servers/' + encodeURIComponent(s.id)); S.dropping = ''; await loadHub();
+    if (S.modal === 'server' && !hubServers().length) closeConnect(); else { focusAfterDraw('sv-add'); render(); }
+    toast(s.name + ' is forgotten. Nothing on it changed.', true);
+  } catch (e) { toast(e.message); }
+}
+function serverWindow(form, title, ...kids) {
+  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: auto' },
+    h(form ? 'form' : 'div', { id: 'sv-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sv-title', onsubmit: form ? (ev) => { ev.preventDefault(); sendServer(true); } : null, style: 'width: 100%; max-width: ' + (form ? 520 : 640) + 'px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
+      h('h2', { id: 'sv-title', style: 'margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere' }, title), kids));
+}
+function svPara(...k) { return h('p', { style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, k); }
+function svWords(id, words, colour, role) { return words ? h('p', { id, role, style: 'margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; color: ' + colour }, words) : null; }
+function svCode(text) { return h('code', { class: 'mono', style: 'display: inline-block; max-width: 100%; font-size: 12px; overflow-wrap: anywhere' }, text); }
+const SV_BUTTON = 'height: 40px; padding: 0 16px; border-radius: 8px; font-weight: 500; border: 1px solid #334056; background: #161D2B';
+function viewServers() {
+  const row = (s) => {
+    const r = S.sv.rows[s.id] || {};
+    return h('div', { class: 'sv-row', 'data-server': s.id, style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid #232C3D' },
+      h('div', { style: 'display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap' },
+        h('span', { style: 'min-width: 0; font-weight: 600; overflow-wrap: anywhere' }, s.name),
+        h('span', { class: 'mono', style: 'min-width: 0; font-size: 12px; color: #9AA6BA; overflow-wrap: anywhere' }, s.address),
+        h('span', { style: 'font-size: 13px; color: ' + serverColour(s) }, serverState(s))),
+      s.state !== 'ok' ? svWords(null, s.error, '#C3CCDA') : null,
+      svWords(null, r.ok, '#4ADE80', 'status'),
+      svWords(null, r.error, '#FCA5A5', 'alert'),
+      h('div', { style: 'display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+        S.dropping === s.id ? [
+          h('span', { style: 'font-size: 13px; color: #C3CCDA' }, 'Forget it here? Nothing on the server changes.'),
+          h('span', { style: 'display: inline-flex; gap: 8px' }, serverButton('sv-yes-' + s.id, 'Yes, forget', () => forgetServer(s), true),
+            serverButton('sv-keep-' + s.id, 'Cancel', () => { S.dropping = ''; focusAfterDraw('sv-drop-' + s.id); render(); }))] : [
+          serverButton('sv-test-' + s.id, r.busy ? 'Testing…' : 'Test', () => testSaved(s), false, r.busy),
+          serverButton('sv-change-' + s.id, 'Change', () => openServerForm(s, true)),
+          serverButton('sv-drop-' + s.id, 'Forget', () => { S.dropping = s.id; focusAfterDraw('sv-keep-' + s.id); render(); })]));
+  };
+  return serverWindow(false, 'Servers',
+    h('div', { style: 'display: flex; flex-direction: column' }, hubServers().map(row)),
+    h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+      h('button', { class: 'hv', type: 'button', id: 'sv-add', onclick: () => openServerForm(null, true), style: SV_BUTTON }, 'Connect a server'),
+      h('button', { class: 'hv', type: 'button', id: 'sv-close', onclick: closeConnect, style: SV_BUTTON }, 'Close')));
 }
 function viewConnect() {
   const sv = S.sv;
-  const field = (id, key, label, type, hint) => h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
+  if (!sv.form) return viewServers();
+  // What was asked or said no longer holds once a field changes, and a yes
+  // to a fingerprint holds only for the computer it was given for.
+  const set = (key, v) => {
+    sv[key] = v;
+    if (key === 'host' || key === 'port') sv.accept = '';
+    if (sv.ask || sv.ok) { sv.ask = null; sv.ok = ''; render(); }
+  };
+  const field = (id, key, label, type, hint) => h('div', { style: 'display: flex; flex-direction: column; gap: 6px; min-width: 0' },
     h('label', { for: id, style: 'font-weight: 500' }, label),
-    h('input', { id, type, value: sv[key], placeholder: hint, autocomplete: 'off', spellcheck: 'false', oninput: (ev) => { sv[key] = ev.target.value; }, style: SET_FIELD + '; width: 100%' }));
-  const para = (...k) => h('p', { style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #C3CCDA; overflow-wrap: anywhere' }, k);
-  return h('div', { style: 'position: fixed; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; box-sizing: border-box; background: rgba(4, 7, 12, 0.84); overflow: auto' },
-    h('form', { id: 'sv-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sv-title', onsubmit: (ev) => { ev.preventDefault(); connectServer(); }, style: 'width: 100%; max-width: 520px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
-      h('h2', { id: 'sv-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'Connect a server'),
-      para('Its factories show on this page beside your own, and you work with them from here.'),
-      field('sv-name', 'name', 'Name', 'text', 'Lab'),
-      field('sv-url', 'url', 'Address', 'text', 'http:/' + '/127.0.0.1:4700'),
-      para('Over SSH: start rig-roll on the server, then open a tunnel from this computer with ', h('code', { class: 'mono', style: 'display: inline-block; max-width: 100%; font-size: 12px' }, 'ssh -L 4700:127.0.0.1:4600 you@server'), ' and give the address above. A server with its own https address: give that one.'),
-      field('sv-key', 'key', 'Key', 'password', 'only if the server asks for one'),
-      para('The key stays on this computer, in rig-roll\'s home folder.'),
-      sv.error ? h('p', { id: 'sv-error', role: 'alert', style: 'margin: 0; font-size: 13px; line-height: 1.5; color: #FCA5A5; overflow-wrap: anywhere' }, sv.error) : null,
-      h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
-        h('button', { class: 'hv', type: 'button', id: 'sv-cancel', onclick: closeConnect, style: 'height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Cancel'),
-        h('button', { class: 'pri', type: 'submit', id: 'sv-go', disabled: sv.busy, style: 'height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, sv.busy ? 'Connecting…' : 'Connect'))));
+    h('input', { id, type, value: sv[key], placeholder: hint, autocomplete: 'off', spellcheck: 'false', oninput: (ev) => set(key, ev.target.value), style: SET_FIELD + '; width: 100%' }));
+  const pair = (a, b) => h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 14px' }, a, b);
+  const way = (id, via, label) => h('button', { type: 'button', id, class: sv.via === via ? 'pri' : 'hv', 'aria-pressed': String(sv.via === via), onclick: () => { set('via', via); render(); }, style: 'height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; border: 1px solid ' + (sv.via === via ? '#E6EBF4' : '#334056') + '; background: ' + (sv.via === via ? '#E6EBF4' : '#101622') + '; color: ' + (sv.via === via ? '#0B0F17' : '#C3CCDA') }, label);
+  const ssh = sv.via === 'ssh';
+  const type = sv.ask ? sv.ask.fingerprint.split(' ')[0].toLowerCase() : '';
+  return serverWindow(true, sv.id ? 'Change the server' : 'Connect a server',
+    sv.id ? null : svPara('Its factories show on this page beside your own, and you work with them from here.'),
+    field('sv-name', 'name', 'Name', 'text', 'Lab'),
+    sv.unavailable ? svWords('sv-unavailable', sv.unavailable, '#FCD34D')
+      : h('div', { role: 'group', 'aria-label': 'How to reach it', style: 'display: flex; gap: 6px; flex-wrap: wrap' }, way('sv-via-ssh', 'ssh', 'SSH'), way('sv-via-address', 'address', 'Address')),
+    ssh ? [
+      svPara('Start rig-roll on the server first, with ', svCode('rig-roll up'), '. This computer then opens the connection itself, every time it starts.'),
+      sv.hosts.length ? h('div', { style: 'display: flex; flex-direction: column; gap: 6px; min-width: 0' },
+        h('label', { for: 'sv-pick', style: 'font-weight: 500' }, 'From your ssh config'),
+        h('select', { id: 'sv-pick', value: sv.hosts.includes(sv.host) ? sv.host : '', onchange: (ev) => { set('host', ev.target.value); render(); }, style: SET_FIELD + '; width: 100%' },
+          h('option', { value: '' }, 'Choose a host'), sv.hosts.map((x) => h('option', { value: x }, x)))) : null,
+      field('sv-host', 'host', 'Host', 'text', 'server.example.com'),
+      pair(field('sv-user', 'user', 'User', 'text', 'as your ssh says'), field('sv-port', 'port', 'SSH port', 'text', '22')),
+      pair(field('sv-keyfile', 'keyFile', 'Key file', 'text', '~/.ssh/id_ed25519'), field('sv-serverport', 'serverPort', 'rig-roll port on the server', 'text', '4600')),
+      svPara('Empty fields are taken from your ssh config. rig-roll keeps where the key file is, never the key or a passphrase.')]
+    : [
+      field('sv-url', 'url', 'Address', 'text', 'https:/' + '/rig.example.com'),
+      svPara('A server with its own https address: give that one.', sv.unavailable ? null : [' A tunnel you open yourself works too: ', svCode('ssh -L 4700:127.0.0.1:4600 you@server'), ' and then ', svCode('http:/' + '/127.0.0.1:4700'), '.'])],
+    field('sv-key', 'key', 'rig-roll key', 'password', sv.hasKey ? 'blank keeps the saved one' : 'only if the server asks for one'),
+    svPara('The key stays on this computer, in rig-roll\'s home folder.' + (sv.hasKey ? ' Give it again if the address changes.' : '')),
+    sv.ask ? h('div', { id: 'sv-ask', role: 'alert', style: 'display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(251,191,36,.45); background: rgba(251,191,36,.06)' },
+      svPara('This computer has not connected to ' + sv.host.trim() + ' before. The server\'s fingerprint is:'),
+      svCode(sv.ask.fingerprint),
+      svPara('To compare it, run on the server: ', svCode('ssh-keygen -lf /etc/ssh/ssh_host_' + type + '_key.pub')),
+      h('div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' },
+        serverButton('sv-trust', 'Trust this server', () => { sv.accept = sv.ask.fingerprint; sendServer(sv.ask.save); }),
+        serverButton('sv-distrust', 'No', () => { sv.ask = null; focusAfterDraw('sv-host'); render(); }))) : null,
+    svWords('sv-ok', sv.ok, '#4ADE80', 'status'),
+    svWords('sv-error', sv.error, '#FCA5A5', 'alert'),
+    h('div', { style: 'display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap' },
+      h('button', { class: 'hv', type: 'button', id: 'sv-cancel', onclick: leaveServerForm, style: SV_BUTTON }, 'Cancel'),
+      h('button', { class: 'hv', type: 'button', id: 'sv-test', disabled: !!sv.busy, onclick: () => sendServer(false), style: SV_BUTTON }, sv.busy === 'test' ? 'Testing…' : 'Test'),
+      h('button', { class: 'pri', type: 'submit', id: 'sv-go', disabled: !!sv.busy, style: 'height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' },
+        sv.id ? (sv.busy === 'save' ? 'Saving…' : 'Save') : (sv.busy === 'save' ? 'Connecting…' : 'Connect'))));
 }
 // A server's own 127.0.0.1 is not this computer's: its team's pages get no
 // link for such an address.
@@ -1298,24 +1441,25 @@ async function loadScale() {
 // launch makes the factory, from the template or from the folder to import.
 // withoutHooks is true only from the button that a stop for hooks offers.
 async function launch(withoutHooks) {
-  const nf = S.nf, specDir = nf.specDir.trim();
+  const nf = S.nf, specDir = nf.specDir.trim(), where = nf.where;
   if (!nf.name.trim()) { nf.nameError = true; render(); return; }
   const git = nfGit();
   if (git && !git.git) { nf.error = 'Give the git address at the top.'; S.focusNext = 'nf-error'; render(); return; }
+  if (git && nf.check && nf.check.old) { nf.error = nf.check.error; S.focusNext = 'nf-error'; render(); return; }
   const req = Object.assign({ name: nf.name.trim() }, git || { project: nf.folder.trim() });
   if (specDir) { req.specDir = specDir; if (withoutHooks === true) req.withoutHooks = true; } else req.template = nf.tpl;
   const provider = nfProvider();
   if (provider) req.provider = provider;
   nf.busy = true; nf.busyName = req.name; nfClear(); render();
   try {
-    const r = await api('POST', '/api/factories', req);
+    const r = await api('POST', nfPath('/api/factories', where), req);
     S.modal = null; nf.busy = false; nf.name = ''; nf.folder = ''; nf.specDir = ''; nfForgetGit();
     const left = r.dropped && r.dropped.length ? ['Left out of the definition:'].concat(r.dropped) : [];
     if (specDir && r.reused) left.push('The project folder already had a team in .rig-roll/factory. That one is used, and nothing was imported.');
     await loadHub();
-    openFactory(r.id, '', '');
-    if (left.length || r.notes) toast(left.concat(r.notes || []).join('\n'), !left.length);
-  } catch (e) { nf.busy = false; nf.error = e.message; nf.hooks = (e.data && e.data.hooks) || null; S.focusNext = 'nf-error'; render(); }
+    openFactory(where ? where + '~' + r.id : r.id, '', '');
+    if (left.length || r.notes) toast((where ? 'On ' + nf.whereName + ':\n' : '') + left.concat(r.notes || []).join('\n'), !left.length);
+  } catch (e) { nf.busy = false; nf.error = nfError(e, where); nf.hooks = (e.data && e.data.hooks) || null; S.focusNext = 'nf-error'; render(); }
 }
 // nfClear takes the last refusal back, and with it the offer to import
 // without hooks: it holds only for the folders it was made for.
@@ -1602,9 +1746,11 @@ document.addEventListener('keydown', (ev) => {
 function openNewFactory(tpl) {
   S.modal = 'new'; S.nf.nameError = false; nfClear(); S.nf.mode = tpl ? 'form' : 'chat';
   S.nf.folder = ''; S.nf.check = null; S.nf.browse = null; nfForgetGit();
+  if (S.nf.where) S.nf.specDir = ''; // a folder of the server's
+  S.nf.where = ''; S.nf.setup = null; nfFixTpl();
   S.nf.provider = ''; S.nf.seats = null; S.nf.seatsKey = '';
   if (tpl) { S.nf.tpl = tpl; S.nf.specDir = ''; }
-  S.bd = { kind: 'factory', chat: null, draft: '', name: '', sent: '', error: '', busy: false };
+  S.bd = nfDialog('');
   render();
   focusAfterDraw(tpl ? 'nf-name' : 'bd-say');
 }
@@ -1614,20 +1760,22 @@ async function bdSend() {
   if (!text || (bd.chat && bd.chat.thinking)) return;
   bd.error = '';
   try {
-    if (!bd.chat) bd.chat = await api('POST', '/api/builder/chats', { kind: bd.kind });
+    if (!bd.chat) bd.chat = await api('POST', nfPath('/api/builder/chats', bd.where), { kind: bd.kind });
+    if (S.bd !== bd) return; // Where changed meanwhile
     bd.chat.messages.push({ who: 'you', text }); bd.chat.thinking = true;
     bd.draft = ''; const el = document.getElementById('bd-say'); if (el) el.value = '';
     bd.sent = S.nf.from === 'git' ? '' : S.nf.folder.trim();
     render();
-    await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/say', { text, folder: bd.sent });
+    await api('POST', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/say', bd.where), { text, folder: bd.sent });
     bdPoll();
-  } catch (e) { bd.error = e.message; if (bd.chat) bd.chat.thinking = false; render(); }
+  } catch (e) { bd.error = nfError(e, bd.where); if (bd.chat) bd.chat.thinking = false; render(); }
 }
 async function bdPoll() {
   const bd = S.bd; if (!bd || !bd.chat) return;
   try {
-    const c = await api('GET', '/api/builder/chats/' + encodeURIComponent(bd.chat.id));
+    const c = await api('GET', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id), bd.where));
     if (S.bd !== bd) return;
+    if (bd.away && bd.error === bd.away) bd.error = '';
     const before = bd.chat.proposal;
     bd.chat = c;
     if (c.proposal && c.proposal !== before && c.proposal.kind === 'factory') {
@@ -1643,7 +1791,12 @@ async function bdPoll() {
     render();
     const fe = document.getElementById('bd-feed'); if (fe) fe.scrollTop = fe.scrollHeight;
     if (c.thinking) setTimeout(bdPoll, 600);
-  } catch (e) { bd.error = e.message; render(); }
+  } catch (e) {
+    if (S.bd !== bd) return;
+    bd.error = nfError(e, bd.where); render();
+    // A server that cannot be reached may come back: ask again while the window is open.
+    if (bd.where && e.data && e.data.unreachable && S.modal === 'new') { bd.away = bd.error; setTimeout(bdPoll, 3000); }
+  }
 }
 async function bdConfirm() {
   const bd = S.bd; if (!bd || !bd.chat || bd.busy) return;
@@ -1651,16 +1804,17 @@ async function bdConfirm() {
   const nf = S.nf, git = nfGit(), folder = git ? '' : nf.folder.trim();
   if (git && !git.git) { bd.error = 'Give the git address at the top.'; render(); return; }
   if (!git && !folder) { bd.error = 'Name the project folder at the top, or press Browse to pick one.'; render(); return; }
+  if (git && nf.check && nf.check.old) { bd.error = nf.check.error; render(); return; }
   bd.busy = true; bd.error = '';
   // A clone takes a while: the window shows it, as at Launch in the form.
-  if (git) { nf.busy = true; nf.busyName = bd.name.trim(); }
+  if (git || bd.where) { nf.busy = true; nf.busyName = bd.name.trim(); }
   render();
   try {
-    const r = await api('POST', '/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', Object.assign({ name: bd.name.trim(), folder, provider: nfProvider() }, git));
+    const r = await api('POST', nfPath('/api/builder/chats/' + encodeURIComponent(bd.chat.id) + '/confirm', bd.where), Object.assign({ name: bd.name.trim(), folder, provider: nfProvider() }, git));
     S.modal = null; S.bd = null; nf.busy = false; nfForgetGit();
-    await loadHub(); openFactory(r.result, '', '');
-    if (r.notes) toast(r.notes.join('\n'), true);
-  } catch (e) { bd.busy = false; nf.busy = false; bd.error = e.message; render(); }
+    await loadHub(); openFactory(bd.where ? bd.where + '~' + r.result : r.result, '', '');
+    if (r.notes) toast((bd.where ? 'On ' + nf.whereName + ':\n' : '') + r.notes.join('\n'), true);
+  } catch (e) { bd.busy = false; nf.busy = false; bd.error = nfError(e, bd.where); render(); }
 }
 
 // ---------- views: the hub ----------
@@ -1685,7 +1839,7 @@ function viewHome() {
           money(homeSpend()) + ' today', planSign())))),
       appButton(),
       phoneButton(),
-      h('button', { class: 'hv', id: 'connect-server', onclick: openConnect, style: 'height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Connect a server'),
+      h('button', { class: 'hv', id: 'connect-server', onclick: openConnect, style: 'height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, hubServers().length ? 'Servers' : 'Connect a server'),
       h('button', { class: 'pri', onclick: () => openNewFactory(), style: 'display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #E6EBF4; color: #0B0F17; font-weight: 600' },
         icon(I.plus, 16, { sw: '2.4' }), 'New factory', h('span', { class: 'mono', style: 'font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(11,15,23,.3)' }, 'N'))),
     h('div', { class: 'panes', style: 'display: flex; flex: 1; min-height: 0' },
@@ -3398,19 +3552,19 @@ function chatPane(mem, lk, full, board) {
 // ---------- the new factory dialog ----------
 function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 function viewNewFactory() {
-  const nf = S.nf, tpls = (S.hub && S.hub.templates) || [];
+  const nf = S.nf, tpls = nfTemplates(), on = nf.where ? ' on ' + nf.whereName : '', projects = nf.where && nf.setup && nf.setup.projects;
   return h('div', { style: 'position: absolute; inset: 0; z-index: var(--z-window); display: flex; align-items: flex-start; justify-content: center; padding: 64px 20px 20px; background: rgba(4, 7, 12, 0.72); overflow: auto' },
     h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nf-title', style: 'width: 100%; max-width: 660px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; padding: 24px; border-radius: 14px; border: 1px solid #2B3548; background: #131A27' },
       h('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 12px' },
         h('h2', { id: 'nf-title', style: 'margin: 0; font-size: 20px; font-weight: 600' }, 'New factory'),
         h('button', { class: 'hv', onclick: () => { if (!nf.busy) { S.modal = null; render(); } }, 'aria-label': 'Close', style: 'display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #232C3D; background: #131A27' }, icon(I.x, 16, { sw: '2.2' }))),
       nf.busy ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
-        h('p', { style: 'margin: 0; color: #C3CCDA' }, 'Starting ', h('span', { style: 'font-weight: 600; color: #E6EBF4' }, nf.busyName)),
+        h('p', { style: 'margin: 0; color: #C3CCDA' }, 'Starting ', h('span', { style: 'font-weight: 600; color: #E6EBF4' }, nf.busyName), on),
         h('ul', { style: 'margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px' },
-          (nf.from === 'git' ? ['Cloning into ' + ((nf.check && nf.check.path) || 'the projects folder') + '. A large repository can take some minutes.'] : [])
+          (nf.from === 'git' ? ['Cloning into ' + ((nf.check && nf.check.path) || 'the projects folder') + on + '. A large repository can take some minutes.'] : [])
             .concat(nf.specDir.trim() ? 'Import the team into the project folder' : 'Copy the template into the project folder', 'Set up a git worktree for the team, if the folder is a git repository', 'Register the factory; members start on Pi when first needed').map((t, i) =>
             h('li', { class: 'mono', style: 'display: flex; align-items: center; gap: 10px; font-size: 13px; color: #E6EBF4' }, h('span', { class: 'live', style: 'flex: none; width: 10px; height: 10px; border-radius: 50%; background: #FBBF24' }), h('span', { style: 'min-width: 0; overflow-wrap: anywhere' }, t)))))
-      : folderLine(),
+      : [nfWhereRow(), folderLine()],
       nf.busy ? null : nf.mode === 'chat' ? h('div', { style: 'display: flex; flex-direction: column; gap: 14px' },
         builderChat('Factory builder', 'What should this factory do? Describe the work in a sentence or two.',
           'For example: research note-taking apps and write up what we should copy', 'Working out a team'),
@@ -3420,7 +3574,7 @@ function viewNewFactory() {
           h('label', { for: 'nf-name', style: 'font-size: 13px; font-weight: 500' }, 'Name'),
           h('input', { id: 'nf-name', value: nf.name, oninput: (ev) => { nf.name = ev.target.value; nf.nameError = false; render(); }, placeholder: 'Notes Factory', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid ' + (nf.nameError ? '#F87171' : '#334056') + '; background: #0B0F17' }),
           nf.nameError ? h('span', { style: 'font-size: 13px; color: #FCA5A5' }, 'Give the factory a name.') : null,
-          h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, location.host + '/f/' + (slug(nf.name) || 'your-factory'))),
+          h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, location.host + '/f/' + (nf.where ? nf.where + '~' : '') + (slug(nf.name) || 'your-factory'))),
         h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
           h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Template'),
           tpls.map((t) => { const on = !nf.specDir.trim() && nf.tpl === t.id; return h('button', { class: 'hv', onclick: () => { nf.tpl = t.id; nf.specDir = ''; nfClear(); render(); }, 'aria-pressed': String(on), style: 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid ' + (on ? '#7DB7FF' : '#334056') + '; background: ' + (on ? 'rgba(125,183,255,.08)' : '#0B0F17') },
@@ -3429,8 +3583,8 @@ function viewNewFactory() {
             h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, t.roles.join(' · '))); })),
         h('div', { style: 'display: flex; flex-direction: column; gap: 6px' },
           h('label', { for: 'nf-spec', style: 'font-size: 13px; font-weight: 500' }, 'Or import a factory folder'),
-          h('input', { id: 'nf-spec', value: nf.specDir, 'aria-describedby': 'nf-spec-note', oninput: (ev) => nfFolder('specDir', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, placeholder: S.app && S.app.container ? '/projects/my-team' : '~/code/my-team', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
-          h('span', { id: 'nf-spec-note', style: 'font-size: 12px; color: #9AA6BA' }, 'An Open Factory Spec folder, the one with factory.yaml in it. It is used instead of a template.')),
+          h('input', { id: 'nf-spec', value: nf.specDir, 'aria-describedby': 'nf-spec-note', oninput: (ev) => nfFolder('specDir', ev.target.value), onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); launch(); } }, placeholder: projects ? projects + '/my-team' : !nf.where && S.app && S.app.container ? '/projects/my-team' : '~/code/my-team', style: 'height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px' }),
+          h('span', { id: 'nf-spec-note', style: 'font-size: 12px; color: #9AA6BA' }, 'An Open Factory Spec folder, the one with factory.yaml in it' + (on ? ', a folder' + on : '') + '. It is used instead of a template.')),
         seatPreview({ template: nf.tpl, specDir: nf.specDir.trim(), project: nf.folder.trim(), provider: nf.provider }),
         nf.error ? h('p', { id: 'nf-error', role: 'alert', tabindex: '-1', style: 'margin: 0; outline: none; scroll-margin-bottom: 150px; font-size: 13px; line-height: 1.5; color: #FCA5A5; white-space: pre-wrap; overflow-wrap: anywhere' }, nf.error) : null,
         h('div', { style: 'display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px' },
@@ -3448,12 +3602,12 @@ function nfProvider() { return S.nf.provider || (S.nf.seats && S.nf.seats.provid
 function seatPreview(req, of) {
   // A clone is not there yet: no folder counts, and its token or key stays out.
   if (S.nf.from === 'git') req = Object.assign({}, req, { project: '', git: 'clone' });
-  const nf = S.nf, key = JSON.stringify([req, of]);
+  const nf = S.nf, where = nf.where, key = JSON.stringify([where, req, of]);
   if (nf.seatsKey !== key) {
     nf.seatsKey = key;
     soon('seats', async () => {
       let r = null;
-      try { r = await api('POST', '/api/factories/preview', req); } catch (_) { /* Launch says what is wrong */ }
+      try { r = await api('POST', nfPath('/api/factories/preview', where), req); } catch (_) { /* Launch says what is wrong */ }
       if (S.nf.seatsKey === key) { S.nf.seats = r; render(); }
     });
   }
@@ -3477,7 +3631,9 @@ function seatPreview(req, of) {
 // a project folder or a git address, above the chat and the form; what it
 // says at Launch counts.
 function folderLine() {
-  const nf = S.nf, chk = nf.check, docker = S.app && S.app.container, git = nf.from === 'git';
+  const nf = S.nf, chk = nf.check, docker = !nf.where && S.app && S.app.container, git = nf.from === 'git';
+  const on = nf.where ? ' on ' + nf.whereName : '', projects = nf.where && nf.setup && nf.setup.projects;
+  const bad = () => note('#FCA5A5', nf.where && !chk.old ? 'On ' + nf.whereName + ': ' + chk.error : chk.error);
   const note = (color, text) => h('span', { id: 'nf-folder-note', style: 'font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; color: ' + color }, text);
   const field = 'width: 100%; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #0B0F17; font-family: \'JetBrains Mono\', monospace; font-size: 13px';
   const enter = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (nf.mode === 'form') launch(); } };
@@ -3486,15 +3642,15 @@ function folderLine() {
     git ? gitLines(field, enter) : [
       h('label', { for: 'nf-folder', class: 'sr' }, 'Project folder'),
       h('div', { style: 'display: flex; gap: 8px' },
-        h('input', { id: 'nf-folder', value: nf.folder, 'aria-describedby': 'nf-folder-note', placeholder: docker ? '/projects/my-project' : '~/code/my-project', oninput: (ev) => nfFolder('folder', ev.target.value), onkeydown: enter, style: 'flex: 1; ' + field }),
-        h('button', { id: 'nf-browse', class: 'hv', 'aria-expanded': String(!!nf.browse), onclick: () => { if (S.nf.browse) closeBrowse(); else nfBrowse(S.nf.folder.trim()); }, style: 'height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Browse')),
+        h('input', { id: 'nf-folder', value: nf.folder, 'aria-describedby': 'nf-folder-note', placeholder: projects ? projects + '/my-project' : docker ? '/projects/my-project' : '~/code/my-project', oninput: (ev) => nfFolder('folder', ev.target.value), onkeydown: enter, style: 'flex: 1; ' + field }),
+        h('button', { id: 'nf-browse', class: 'hv', 'aria-expanded': String(!!nf.browse), onclick: () => { if (S.nf.browse) closeBrowse(); else nfBrowse(S.nf.folder.trim() || projects || ''); }, style: 'height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500' }, 'Browse')),
       nf.browse ? browsePanel(nf.browse) : null],
-    git ? (chk && chk.state === 'new' ? note('#F5D28A', 'rig-roll clones it into ' + chk.path + ' when you launch.')
-        : chk && chk.state === 'bad' ? note('#FCA5A5', chk.error)
-        : note('#9AA6BA', 'rig-roll clones the repository into ' + (docker ? '/projects' : 'its projects folder') + ' and the team works on that clone.'))
-      : chk && chk.state === 'new' ? note('#F5D28A', 'This folder does not exist yet. It is made when you launch, as a git repository of its own.')
-      : chk && chk.state === 'bad' ? note('#FCA5A5', chk.error)
-      : note('#9AA6BA', 'The team reads and changes files in this folder. In a git repository it works on its own branches in a worktree.' + (nf.mode === 'chat' ? ' Leave it empty and the builder proposes one.' : '') + (docker ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : '')));
+    git ? (chk && chk.state === 'new' ? note('#F5D28A', 'rig-roll clones it into ' + chk.path + on + ' when you launch.')
+        : chk && chk.state === 'bad' ? bad()
+        : note('#9AA6BA', 'rig-roll clones the repository into ' + (projects || (docker ? '/projects' : 'its projects folder')) + on + ' and the team works on that clone.'))
+      : chk && chk.state === 'new' ? note('#F5D28A', 'This folder does not exist yet' + on + '. It is made when you launch, as a git repository of its own.')
+      : chk && chk.state === 'bad' ? bad()
+      : note('#9AA6BA', 'The team reads and changes files in this folder' + on + '. In a git repository it works on its own branches in a worktree.' + (nf.mode === 'chat' ? ' Leave it empty and the builder proposes one.' : '') + (docker ? ' Inside Docker your projects are in /projects, for example /projects/my-app.' : '')));
 }
 // gitKind says what an address is, so the window asks for the right key.
 function gitKind(v) {
@@ -3515,7 +3671,7 @@ function gitLines(field, enter) {
       h('input', { id: 'nf-token', type: 'password', value: nf.token, 'aria-describedby': 'nf-key-warn', autocomplete: 'new-password', oninput: (ev) => { nf.token = ev.target.value; nfClear(); render(); }, onkeydown: enter, style: field })] : null,
     kind === 'ssh' ? [label('nf-key', 'Deploy key, only for a private repository'),
       h('textarea', { id: 'nf-key', rows: '4', value: nf.key, 'aria-describedby': 'nf-key-warn', placeholder: 'The private key, from its -----BEGIN line to its -----END line', spellcheck: 'false', autocomplete: 'off', oninput: (ev) => { nf.key = ev.target.value; nfClear(); render(); }, style: field + '; height: auto; padding: 10px 12px; line-height: 1.45; resize: vertical' })] : null,
-    kind ? h('span', { id: 'nf-key-warn', style: 'font-size: 12px; line-height: 1.5; color: #F5D28A' }, 'Every member of every team on this computer can read this key. Use a key for this one repository only; read access is enough.') : null];
+    kind ? h('span', { id: 'nf-key-warn', style: 'font-size: 12px; line-height: 1.5; color: #F5D28A' }, 'Every member of every team on ' + (nf.where ? nf.whereName : 'this computer') + ' can read this key. Use a key for this one repository only; read access is enough.') : null];
 }
 function nfFrom(from) {
   const nf = S.nf;
@@ -3535,7 +3691,7 @@ function nfForgetGit() { Object.assign(S.nf, { from: 'folder', git: '', branch: 
 // browsePanel lists the folders of one folder on this computer.
 function browsePanel(br) {
   const btn = 'height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; font-weight: 500';
-  return h('div', { role: 'group', 'aria-label': 'Folders on this computer', style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17' },
+  return h('div', { role: 'group', 'aria-label': 'Folders on ' + (S.nf.where ? S.nf.whereName : 'this computer'), style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #334056; border-radius: 8px; background: #0B0F17' },
     h('div', { style: 'display: flex; align-items: center; gap: 10px' },
       h('button', { id: 'nf-up', class: 'hv', onclick: () => nfBrowse(br.parent), disabled: !br.parent, style: btn }, 'Up'),
       h('span', { class: 'mono', style: 'flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; color: #C3CCDA' }, br.at)),
@@ -3548,11 +3704,12 @@ function browsePanel(br) {
       h('button', { id: 'nf-use', class: 'pri', onclick: () => { S.nf.browse = null; setFolderLine(br.at); focusAfterDraw('nf-browse'); }, style: 'height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #E6EBF4; color: #0B0F17; font-weight: 600' }, 'Use this folder')));
 }
 async function nfBrowse(path) {
+  const where = S.nf.where;
   try {
-    const r = await api('POST', '/api/folders', { path, browse: true });
-    if (S.modal !== 'new') return;
+    const r = await api('POST', nfPath('/api/folders', where), { path, browse: true });
+    if (S.modal !== 'new' || S.nf.where !== where) return;
     S.nf.browse = r; focusAfterDraw(r.folders ? 'nf-f0' : 'nf-use');
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(nfError(e, where)); }
 }
 function closeBrowse() { S.nf.browse = null; focusAfterDraw('nf-browse'); }
 // setFolderLine writes the line for the owner: from Browse or the builder.
@@ -3563,13 +3720,80 @@ function setFolderLine(v) {
 // nfCheck asks whether the folder in the line is there yet, so the window can
 // say before Launch that it will be made.
 function nfCheck() {
-  const from = S.nf.from, key = from === 'git' ? 'git' : 'folder', v = S.nf[key].trim();
+  const from = S.nf.from, key = from === 'git' ? 'git' : 'folder', v = S.nf[key].trim(), where = S.nf.where;
   soon('folder', async () => {
     try {
-      const r = v ? await api('POST', '/api/folders', from === 'git' ? { git: v } : { path: v }) : null;
-      if (S.nf.from === from && S.nf[key].trim() === v) { S.nf.check = r; render(); }
+      let r = v ? await api('POST', nfPath('/api/folders', where), from === 'git' ? { git: v } : { path: v }) : null;
+      // An older rig-roll takes a git address for an empty line.
+      if (where && from === 'git' && r && r.state === 'empty') r = { state: 'bad', old: true, error: S.nf.whereName + ' runs an older rig-roll that cannot start a team from a git address. Update rig-roll on ' + S.nf.whereName + ', or use a project folder there.' };
+      if (S.nf.where === where && S.nf.from === from && S.nf[key].trim() === v) { S.nf.check = r; render(); }
     } catch (_) { }
   });
+}
+
+// ---------- making a team on a server (design 6.1) ----------
+// nfPath is where a New factory call goes: to this computer, or through it to
+// the server chosen in Where. A call keeps the choice it began with.
+function nfPath(path, where = S.nf.where) { return where ? '/api/s/' + where + path.slice(4) : path; }
+function nfServer() { return ((S.hub && S.hub.servers) || []).find((s) => s.id === S.nf.where); }
+function nfTemplates() { const from = S.nf.where ? nfServer() : S.hub; return (from && from.templates) || []; }
+function nfFixTpl() { const t = nfTemplates(); if (t.length && !t.some((x) => x.id === S.nf.tpl)) S.nf.tpl = t[0].id; }
+// nfDialog is a chat with the builder of the computer chosen.
+function nfDialog(draft) { return { kind: 'factory', where: S.nf.where, chat: null, draft: draft || '', name: '', sent: '', error: '', busy: false }; }
+// nfError says which computer refused, unless the words do.
+function nfError(e, where) {
+  const name = S.nf.whereName;
+  return !where || (e.data && e.data.unreachable) || e.message.startsWith(name + ' ') ? e.message : 'On ' + name + ': ' + e.message;
+}
+// nfWhere turns the window to another computer. Nothing typed for the one
+// before goes along, above all no token or key.
+function nfWhere(where) {
+  const nf = S.nf;
+  if (where === nf.where || nf.busy || (S.bd && S.bd.busy)) return;
+  nf.where = where; nf.whereName = where ? nfServer().name : '';
+  Object.assign(nf, { folder: '', git: '', branch: '', token: '', key: '', specDir: '', check: null, browse: null, setup: null, provider: '', seats: null, seatsKey: '' });
+  nfClear(); nfFixTpl(); S.bd = nfDialog(S.bd && S.bd.draft);
+  nfLoadSetup(); render();
+}
+async function nfLoadSetup() {
+  const where = S.nf.where;
+  if (!where) return;
+  try {
+    const d = await api('GET', nfPath('/api/setup', where));
+    if (S.nf.where === where && JSON.stringify(d) !== JSON.stringify(S.nf.setup)) { S.nf.setup = d; render(); }
+  } catch (e) { /* the server's state says why */ }
+}
+// While something is missing there, look again, as for this computer.
+setInterval(() => { if (S.modal === 'new' && S.nf.where && !(S.nf.setup && S.nf.setup.ready) && !document.hidden) nfLoadSetup(); }, 5000);
+// nfWhereRow is there only with a server connected.
+function nfWhereRow() {
+  const nf = S.nf, servers = (S.hub && S.hub.servers) || [];
+  if (!servers.length && !nf.where) return null;
+  const btn = (id, where, label, off) => h('button', { id, 'aria-pressed': String(nf.where === where), disabled: off, onclick: () => nfWhere(where), style: 'height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; white-space: normal; text-align: left; overflow-wrap: anywhere' }, label);
+  return h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
+    h('div', { style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap' },
+      h('span', { style: 'font-size: 13px; font-weight: 500' }, 'Where'),
+      h('div', { class: 'an-seg', role: 'group', 'aria-label': 'Where' }, btn('nf-here', '', 'This computer'),
+        servers.map((s) => btn('nf-at-' + s.id, s.id, s.state === 'ok' ? s.name : s.name + ' · ' + serverState(s), s.state !== 'ok')))),
+    nfNotice());
+}
+// nfNotice says, before Launch, what is missing on the server chosen.
+function nfNotice() {
+  const nf = S.nf, s = nfServer(), name = nf.whereName;
+  if (!nf.where) return null;
+  const set = s && s.state === 'ok' && nf.setup;
+  const line = (...k) => h('p', { style: 'margin: 0; overflow-wrap: anywhere' }, k);
+  const cmd = (t) => h('code', { class: 'mono', style: 'display: block; width: fit-content; max-width: 100%; margin-top: 4px; font-size: 12px; padding: 4px 8px; border-radius: 5px; background: #0B0F17; border: 1px solid #2B3548; color: #E6EBF4' }, t);
+  const lines = [];
+  if (!s) lines.push(line(name + ' is not connected any more. Connect it again, or pick This computer.'));
+  else if (s.state !== 'ok') lines.push(line(name + ': ' + serverState(s) + '. ' + (s.error || '')));
+  if (set && !set.piOk) lines.push(line(set.pi ? 'Pi ' + set.pi + ' on ' + name + ' is older than ' + set.tested + ', the version rig-roll is tested with.' : 'Pi is not installed on ' + name + ', so no member can start there.',
+    set.nodeOk ? '' : ' Install Node.js 22.19 or newer there first.', ' On ' + name + ', run: ', cmd(set.install)));
+  if (set && !set.ready && (set.login === 'none' || set.login === 'available')) lines.push(line(name + ' has no model sign-in, so the builder and a team there get no answer. On ' + name + ', run: ', cmd(set.signIn)));
+  if (s && s.note) lines.push(line(s.note));
+  if (!lines.length) return null;
+  return h('div', { id: 'nf-missing', role: 'status', style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(251,191,36,.45); font-size: 13px; line-height: 1.6; color: #F5D28A' }, lines,
+    set && !set.ready ? h('button', { id: 'nf-recheck', class: 'hv', onclick: nfLoadSetup, style: 'align-self: flex-start; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #334056; background: #161D2B; color: #E6EBF4' }, 'Check again') : null);
 }
 
 // ---------- the builder's dialogs ----------
@@ -3587,7 +3811,7 @@ function builderChat(agent, intro, placeholder, working) {
       c.partial ? h('div', { class: 'md', style: 'line-height: 1.55; overflow-wrap: anywhere; color: #D5DCE8' }, md(c.partial)) : null,
       c.thinking ? h('span', { class: 'live mono', style: 'font-size: 12px; color: #4ADE80' }, working) : null),
     p ? proposalCard(p) : null,
-    bd.error ? h('p', { style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap' }, bd.error) : null,
+    bd.error ? h('p', { style: 'margin: 0; font-size: 13px; color: #FCA5A5; white-space: pre-wrap; overflow-wrap: anywhere' }, bd.error) : null,
     h('div', { style: 'display: flex; gap: 8px; align-items: flex-end' },
       h('label', { for: 'bd-say', class: 'sr' }, 'Describe what you want'),
       h('textarea', { id: 'bd-say', rows: '2', value: bd.draft || '', oninput: (ev) => { bd.draft = ev.target.value; fitBox(ev.target); }, onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); bdSend(); } },
@@ -3607,7 +3831,7 @@ function proposalCard(p) {
   return h('div', { style: 'display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid rgba(74,222,128,.4); border-radius: 12px; background: #101622' },
     h('div', { style: 'display: flex; flex-direction: column; gap: 4px' },
       h('span', { style: 'font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6BA' }, p.custom ? 'Custom team, built for this' : 'Fits an existing template'),
-      h('span', { style: 'font-size: 17px; font-weight: 600' }, p.custom ? (p.description || p.name) : (((S.hub && S.hub.templates) || []).find((t) => t.id === p.template) || { name: p.template }).name)),
+      h('span', { style: 'font-size: 17px; font-weight: 600' }, p.custom ? (p.description || p.name) : (nfTemplates().find((t) => t.id === p.template) || { name: p.template }).name)),
     h('div', { style: 'display: flex; flex-direction: column; gap: 6px' }, rows),
     p.custom && (p.stages || []).length ? h('span', { class: 'mono', style: 'font-size: 12px; color: #9AA6BA' }, 'Order: ' + p.stages.map((s) => s.name + (s.ask ? ' (asks you)' : '')).join(' → ')) : null,
     p.cap ? note('#C3CCDA', 'Team cap: ' + p.cap + ' copies, the Lead included (usually 6).') : null,

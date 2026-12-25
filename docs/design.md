@@ -1317,11 +1317,56 @@ under an open task.
   body and a content type that cannot run pass (JSON, an event stream, PNG,
   JPEG, GIF, WebP), under `default-src 'none'; sandbox`; redirects are not
   followed.
-- A server's address is `https`, or `http` on a loopback name (an SSH tunnel).
-  Its key is in `servers.json` in rig-roll's home, mode 0600, goes to that
-  address alone and is in no answer and no log. The call carries the server's
-  own address as `Host` and `Origin`: behind a tunnel on another port,
+- A server is reached at an address, `https` or `http` on a loopback name (a
+  tunnel opened by hand), or over SSH (T-225). Its key is in `servers.json` in
+  rig-roll's home, mode 0600, goes to that address alone and is in no answer and
+  no log. The call carries the server's own address as `Host` and `Origin`: behind a tunnel on another port,
   rig-roll learns it from the server's `403` "This server only answers at …".
+- **Saved SSH** (`internal/sshlink`). `servers.json` keeps the host, user, ports,
+  the path of the key file and the accepted fingerprint's `known_hosts` line;
+  never a key or a passphrase. For each server rig-roll runs the computer's own
+  `ssh`, which forwards a free port of `127.0.0.1` to the server's rig-roll and
+  runs `cat` there, so it ends when rig-roll dies. It is opened at start and
+  anew after every drop, and ends on stop and forget. Like a tunnel opened by
+  hand, the local port is open to this computer's processes.
+- ssh is run so that it never asks (`BatchMode`, no askpass, no terminal), with
+  no other forwarding, no remote or local command, no shared connection and no
+  fork into the background. The fields go as separate arguments after their
+  flags, the host after `--`; host and user are letters, digits, `.`, `-` and
+  `_` (the host may be an IPv6 address), a key file an existing file whose path
+  has no `%` or `$`.
+- The fingerprint is checked with `StrictHostKeyChecking=yes` against the
+  owner's `known_hosts` files and the line rig-roll keeps. For a server neither
+  knows, rig-roll asks for it without signing in, shows it, and keeps the line
+  only after the owner's yes to that same fingerprint. Another one later is
+  refused; rig-roll never takes a new one by itself.
+- In Docker the container has no SSH config or keys, so saved SSH is not
+  offered; only an `https` address reaches a server.
+- **A server's mocks** (T-218) open on the laptop. While a team shows one, its
+  summary carries `mock` (the site's port, the page, a count of showings; never
+  the token) and `mockRelay`. The laptop opens two ports of its own for it, the
+  mock site and impeccable's helper, on `127.0.0.1` (in Docker: a free place of
+  the published mock ports; with none free the link says so, and the laptop
+  tries again until one is), so the mock is never at the page's address and
+  cannot act as the page. Each refuses another `Host` or `Origin`, then passes
+  the request on to the server's `/api/f/{id}/mock/...` with the key, which the
+  browser never gets. The server reaches that team's mock site and helper,
+  nothing else, and opens no further port. That route needs the header
+  `X-Rigroll-Mock`, which a browser opening an address does not send, and
+  answers under `Content-Security-Policy: sandbox`: a mock's page never runs at
+  the server rig-roll's address.
+- On the way the laptop writes its own helper port into the mock's pages and
+  `live.js`, and adds a line that says when the connection is lost or the mock
+  has closed. The ports stay open while the server is away, and close when the
+  mock stops or the server is disconnected. A new showing opens a tab, as for a
+  local team. The Lead's reply keeps the server's address; the laptop's page
+  shows and links its own in its place.
+- **What is passed on** to a server is a short named list (6.2), and no other
+  call: a team's own (but not its mock, above), the models and packages of its computer, and the New
+  factory window's (T-217). Never the server's setup changes or the builder's
+  tools. An access token or deploy key typed for a server goes on to it in the
+  body of `factories` or `confirm`; this rig-roll writes it nowhere and puts it
+  in no answer or log.
 
 ### 6.2 Routes
 
@@ -1371,16 +1416,28 @@ id is `server~id` (a slug holds no `~`):
 
 | Method and path | Purpose |
 |---|---|
-| `POST /api/servers` | `{name, url, key}`: connect a server, after one check that it answers and takes the key |
+| `GET /api/servers/ssh` | `{hosts, unavailable}`: the hosts of the owner's SSH config, or why SSH cannot be used here |
+| `POST /api/servers/test` | `{ssh: {host, user, port, keyFile, serverPort} or url, key, accept, id}`: try a connection and save nothing; `id` alone tries a saved one. Answers `{ok}`, `{fingerprint}` to ask about, or the part that failed |
+| `POST /api/servers` | `{name, ssh or url, key, accept}`: connect a server, after one check that it answers and takes the key |
+| `PATCH /api/servers/{server}` | The same fields: change it. The id and the place in the list stay; a change of the connection is saved only when it works, a rename needs no check |
 | `DELETE /api/servers/{server}` | Forget it here; nothing on the server changes |
-| `/api/s/{server}/...` | Passed on to the server's `/api/...`: only `f/{id}...`, `models` and `offered/...`, with the body, query, `Content-Type`, `Last-Event-ID` and the key |
+| `/api/s/{server}/...` | Passed on to the server's `/api/...`, with the body, query, `Content-Type`, `Last-Event-ID` and the key: only `f/{id}...` (not `f/{id}/mock`), `models`, `offered/...`, `GET setup`, `POST folders`, `POST factories`, `POST factories/preview`, `POST builder/chats`, `GET builder/chats/{id}` and `POST builder/chats/{id}/say` and `/confirm` |
+| `/api/f/{id}/mock/{site\|live}/...` | On the server, for a laptop's rig-roll only (6.1): the team's mock site, or impeccable's helper |
 
 `GET /api/hub` lists them apart from the local `factories`, as `servers`:
-`{id, name, address, state, since, error, note, factories, waiting, links}`,
-with what each server last said. rig-roll holds each server's `/api/events`
+`{id, name, address, ssh, hasKey, state, since, error, note, factories, waiting, links, templates}`,
+with what each server last said, and `mocks`: per team, the port its mock has
+here, the server's port it stands for, and why it could not be opened. rig-roll
+holds each server's `/api/events`
 and reads its `/api/hub` at each change; 45 s of silence means unreachable.
-It tries again every 5 s, or every 60 s when the key is refused. `note` names
-the side to update when the two builds differ. While a server is away, calls
+A call passed on has no time limit of its own, so a slow clone is not cut off.
+When the answer to `factories` or `confirm` is lost, cannot be read or is a
+5xx, the words say that the team may still be made on that server, and to look
+there before trying again. A call that never left says only that the server
+cannot be reached.
+It tries again every 5 s, or every 60 s when the key, the sign-in or the
+fingerprint is refused. A server saved with SSH gets a new ssh at each try.
+`note` names the side to update when the two builds differ. While a server is away, calls
 to it fail at once with `unreachable: true`, and a team's event stream is held
 open until the server is back, then ended so the browser reads the team anew.
 
@@ -1776,6 +1833,15 @@ on the mission.
   `factory.yaml`). A failed check puts the old file back.
 - The pages behind an open dialog are inert, and the dialog's text box gets
   the focus once it is drawn (finding .50).
+- With a server connected (T-217), the dialog asks **Where**: this computer,
+  chosen at first, or a server by name; one that cannot be reached cannot be
+  picked. With a server the whole dialog is about that server (6.1): its
+  builder, models, templates, folders, projects folder (`GET /api/setup`
+  gives it as `projects`) and git address, and the team is made there.
+  Choosing another place clears the chat, folder, address, token and key.
+  Above Launch it names a missing or old Pi and a missing model sign-in, with
+  the command to run on the server; signing in and installing Pi stay there.
+  With no server the dialog has no Where.
 
 ### 8.3 Slice 4: links
 

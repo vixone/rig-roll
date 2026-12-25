@@ -1605,6 +1605,10 @@ type Summary struct {
 	// Removed are the seats taken out of the team that can be put back
 	// (putback.go), for Settings > Members.
 	Removed []RemovedSeat `json:"removed,omitempty"`
+	// MockRelay says this rig-roll passes mocks on to a laptop, and Mock is
+	// the one shown now (mockrelay.go).
+	MockRelay bool      `json:"mockRelay"`
+	Mock      *MockInfo `json:"mock,omitempty"`
 }
 
 // runWord says where a running task is: its stage, or a plain word for the
@@ -1677,6 +1681,7 @@ func (f *Factory) Summary() Summary {
 	s.Scaling = f.scalingSign()
 	s.Removed = f.removedSeats()
 	s.Fallbacks = f.fallbackRulesLocked()
+	s.MockRelay, s.Mock = true, f.mockInfo()
 	if s.Fallbacks == nil {
 		s.Fallbacks = []FallbackInfo{}
 	}

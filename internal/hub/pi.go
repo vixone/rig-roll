@@ -67,6 +67,7 @@ type Setup struct {
 	Fake        bool   `json:"fake"`        // RIGROLL_PI points at another program
 	InstallBusy bool   `json:"installBusy"` // an install is running
 	InstallLog  string `json:"installLog"`  // the end of the last install's output
+	Projects    string `json:"projects"`    // the folder a git address is cloned into
 }
 
 var versionRE = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)`)
@@ -121,7 +122,7 @@ func ownerAuth() string {
 
 // CheckSetup looks at Pi, Node.js and the login.
 func (h *Hub) CheckSetup() Setup {
-	s := Setup{Tested: TestedPi, AgentDir: h.AgentDir(), OwnerAuth: ownerAuth()}
+	s := Setup{Tested: TestedPi, AgentDir: h.AgentDir(), OwnerAuth: ownerAuth(), Projects: h.opt.Projects}
 	cmd := pirun.Command()
 	s.Fake = len(cmd) > 0 && cmd[0] != "pi"
 	if len(cmd) > 0 {
