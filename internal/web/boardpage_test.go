@@ -11,13 +11,13 @@ import (
 func boardJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
-	consts := regexp.MustCompile(`(?m)^const (BOARD_SHOWN|VIEWS) = .*$`).FindAllString(src, -1)
-	if len(consts) != 2 {
+	consts := regexp.MustCompile(`(?m)^const (BOARD_SHOWN|VIEWS|LANE_UNDER) = .*$`).FindAllString(src, -1)
+	if len(consts) != 3 {
 		t.Fatalf("the board's constants: %v", consts)
 	}
-	code := strings.Join(consts, "\n") + "\n"
-	for _, name := range []string{"ageText", "pastLate", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "waitList", "findCard", "boardCard", "boardLane", "boardLanes", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton",
-		"boardTask", "panelTask", "taskState", "chatState", "chatCopy", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "moreMenu", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor", "ctxActs"} {
+	code := strings.Join(consts, "\n") + "\nconst setPref = () => {};\n"
+	for _, name := range []string{"ageText", "pastLate", "boardColumns", "laneWord", "boardWaits", "ownerColor", "loadBoard", "boardMove", "moveMenu", "waitList", "findCard", "boardStop", "boardCard", "boardLane", "boardCols", "boardLanes", "seatOf", "cardWord", "openBoardChat", "closeBoardChat", "boardAskBox", "boardView", "viewOf", "setMode", "fullButton", "chatAlone", "setAlone",
+		"boardTask", "panelTask", "taskState", "chatState", "chatCopy", "panelCopy", "panelModel", "panelWho", "moreEntries", "morePick", "moreKey", "menuBox", "moreMenu", "moreButton", "moreOutside", "moreEscape", "shortModel", "tokensText", "ctxColor", "ctxActs"} {
 		code += fn(t, src, name)
 	}
 	return treeJS + code + `
@@ -59,18 +59,21 @@ const NOW = Date.parse('2026-12-22T12:00:00Z');
 const S = { fid: 'team', m: 'lead', mode: 'board', open: {}, items: {}, copySel: {}, board: BOARD, boardOpen: '', boardAsk: null, boardUnfold: {} };
 const find = (n, ok) => all(n, ok)[0];
 const byData = (n, k, v) => find(n, (x) => x.props['data-' + k] === v);
+// lanes lists the board's lanes in their order: a folded one is a button.
+const lanes = (v) => all(v, (n) => n.props['data-lane']).map((n) => n.props['data-lane'] + (n.tag === 'button' ? '(folded)' : ''));
 `
 }
 
 // The board draws one column per lane the server lists, in its order and
-// with its names, and a column for a lane id the page has never seen.
+// with its names, and a column for a lane id the page has never seen. A
+// lane that folds is a button until it is opened.
 func TestTheBoardHasAColumnForEveryLaneEvenAnUnknownOne(t *testing.T) {
 	js := boardJS(t) + `
 const v = boardView({ name: 'lead' }, {});
-console.log(all(v, (n) => n.tag === 'section').map((s) => s.props['data-lane'] + '=' + s.props['aria-label']).join(' '));
+console.log(lanes(v).join(' ') + ' | ' + all(v, (n) => n.tag === 'section').map((s) => s.props['aria-label']).join(', '));
 console.log(all(byData(v, 'lane', 'backlog'), (n) => n.tag === 'article').length + ' ' + text(byData(v, 'lane', 'triage')).includes('T-8'));
 `
-	want := "backlog=Backlog waiting=Waiting to start building=Building owner=Waiting on you done=Done stopped=Stopped triage=triage\n0 true"
+	want := "backlog(folded) waiting building owner done(folded) stopped(folded) triage | Waiting to start, Building, Waiting on you, triage\n0 true"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -85,14 +88,14 @@ const parts = (cls) => text(find(c, (n) => n.props.class === cls));
 console.log([c.tag, c.props['data-card'], parts('brow'), parts('btitle'), parts('bwho'), parts('bwhy')].join(' | '));
 console.log(ageText('2026-12-22T11:59:40Z', NOW) + ', ' + ageText('2026-12-22T11:00:00Z', NOW) + ', ' + ageText('2026-12-19T12:00:00Z', NOW) + ', ' + ageText('', NOW));
 let done = boardLane(boardColumns(BOARD).find((x) => x.id === 'done'), NOW);
-console.log(done.props.style + ' ' + text(done) + ' ' + all(done, (n) => n.tag === 'article').length);
-find(done, (n) => n.tag === 'button').props.onclick();
+console.log(done.props.class + ' ' + done.props['aria-expanded'] + ' ' + text(done) + ' ' + all(done, (n) => n.tag === 'article').length);
+done.props.onclick();
 done = boardLane(boardColumns(BOARD).find((x) => x.id === 'done'), NOW);
 console.log(all(done, (n) => n.tag === 'article').length);
 `
 	want := "article | T-5 | T-52 h here | Make the parser <b>fast</b> | Builder-1 | Moved by you from Waiting to start to Building.\n" +
 		"just now, 1 h here, 3 days here, \n" +
-		"flex: 0 0 44px Done1 0\n1"
+		"bfold false Done1 0\n1"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -174,14 +177,14 @@ const panel = find(v, (n) => n.props.id === 'board-panel');
 const full = find(panel, (n) => n.props.id === 'chat-full');
 console.log(!!find(v, (n) => n.props.id === 'board') + ' ' + panel.props.style.includes('right: 0') + ' ' + text(panel).includes('Make the parser') + ' ' + !!find(panel, (n) => n.props.id === 'chat-of-builder') + ' ' + full.props.title);
 full.props.onclick();
-console.log(S.mode);
+console.log(S.mode + ' ' + chatAlone());
 S.mode = 'board';
 boardCard(BOARD.tasks[1], NOW).props.onclick();
 console.log(S.boardOpen + ' ' + S.m);
 closeBoardChat();
 console.log('[' + S.boardOpen + '] ' + !find(boardView({ name: S.m }, {}), (n) => n.props.id === 'board-panel'));
 `
-	want := "T-5 builder undefined T-5\ntrue true true true Full screen\nchat\nT-6 lead\n[] true"
+	want := "T-5 builder undefined T-5\ntrue true true true Full screen\nchat true\nT-6 lead\n[] true"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -250,15 +253,15 @@ S.board = closed;
 let v = boardView({ name: 'lead' }, {});
 const line = find(v, (n) => n.props.id === 'board-empty');
 console.log(text(line));
-console.log(all(v, (n) => n.tag === 'section').map((s) => s.props['data-lane']).join(' '));
+console.log(lanes(v).join(' '));
 S.board = { lanes: BOARD.lanes, tasks: closed.tasks.concat([{ id: 'T-4', title: 'd', lane: 'backlog', owner: 'You', since: '', mayGo: [] }]) };
 v = boardView({ name: 'lead' }, {});
 console.log(text(find(v, (n) => n.props.id === 'board-empty')));
 S.board = { lanes: BOARD.lanes, tasks: closed.tasks.concat([{ id: 'T-4', title: 'd', lane: 'building', owner: 'Builder', since: '', mayGo: [] }]) };
 v = boardView({ name: 'lead' }, {});
-console.log(String(find(v, (n) => n.props.id === 'board-empty')) + ' ' + all(v, (n) => n.tag === 'section').length);
+console.log(String(find(v, (n) => n.props.id === 'board-empty')) + ' ' + lanes(v).length);
 `
-	want := "No task is open. 2 done, 1 stopped: click a folded column to open it.\nbacklog done stopped\nNo task is open. 1 backlog, 2 done, 1 stopped: click a folded column to open it.\nundefined 6"
+	want := "No task is open. 2 done, 1 stopped: click a folded column to open it.\nbacklog(folded) done(folded) stopped(folded)\nNo task is open. 1 backlog, 2 done, 1 stopped: click a folded column to open it.\nundefined 6"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -272,9 +275,9 @@ func TestTheBacklogIsTheFirstColumnFoldedAndShowsEveryCard(t *testing.T) {
 const many = [];
 for (let i = 1; i <= 40; i++) many.push({ id: 'T-' + i, title: 'Later ' + i, lane: 'backlog', owner: 'You or the Lead', since: '', mayGo: ['waiting', 'done'], forYou: i === 1 });
 S.board = { lanes: BOARD.lanes, tasks: many };
-const col = () => all(boardView({ name: 'lead' }, {}), (n) => n.tag === 'section')[0];
+const col = () => all(boardView({ name: 'lead' }, {}), (n) => n.props['data-lane'])[0];
 console.log(col().props['data-lane'] + ' ' + text(col()) + ' ' + all(col(), (n) => n.tag === 'article').length);
-find(col(), (n) => n.tag === 'button').props.onclick();
+col().props.onclick();
 console.log(all(col(), (n) => n.tag === 'article').length + ' ' + byData(col(), 'card', 'T-1').props.class);
 console.log(all(byData(col(), 'card', 'T-2'), (n) => n.tag === 'option').map(text).join(', '));
 `

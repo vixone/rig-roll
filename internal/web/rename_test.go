@@ -24,7 +24,7 @@ console.log(editForm());
 	if !strings.Contains(out, `value="Tasks: <b>x</b>"`) || strings.Contains(out, "edit-text") || !strings.Contains(out, "only its title changes") {
 		t.Fatalf("form: %s", out)
 	}
-	for _, s := range []string{"'Rename')", "e.titleOnly ? { title: e.title }"} {
+	for _, s := range []string{"canRenameTask(it)) menu.push({ label: 'Rename',", "e.titleOnly ? { title: e.title }"} {
 		if !strings.Contains(src, s) {
 			t.Errorf("the page has no %s", s)
 		}

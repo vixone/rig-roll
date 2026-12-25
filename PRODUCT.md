@@ -21,7 +21,7 @@ Success is a team that works unattended while the user only answers cards.
 ## Positioning
 
 - Its page is served on 127.0.0.1, a rig-roll on a server answers only with its key, and it loads nothing from another host.
-- Nothing reaches the user's checkout without their Yes on the merge card. Nothing is pushed.
+- No work of the team reaches the user's checkout without their Yes on the merge card. Nothing is pushed unless they turn "Send merged work to" on; then new commits on that branch also come into the checkout before a task starts.
 - A team is an Open Factory Spec folder, so it can be exported and imported.
 
 ## Operating Context
@@ -29,7 +29,8 @@ Success is a team that works unattended while the user only answers cards.
 - rig-roll is one Go binary. It runs on macOS and Linux, and in Docker on Windows, macOS and Linux. `rig-roll up` starts the server and the hub opens at http://127.0.0.1:4600. Each factory has its own address, `/f/<id>`.
 - Agents run on Pi (`pi --mode rpc`) with the user's Pi sign-in.
 - In a git project each task gets its own branch in a worktree. rig-roll runs the factory's check command itself and shows the result on the merge card.
-- The hub page lists the factories. A factory's page has a top bar, the member tabs and three panes: the list of tasks, the conversation between the members and the user, and the selected member's live session. Settings open in a window over the page.
+- All factories lists what waits on the user in every team and has a card for each factory. A factory's page has a sidebar with its tasks in groups, a header, one centred column for the open task or a chat, and the team at the right with the last steps of who works. Its views are Tasks, Chat, Board and Analytics. Settings open in a window over the page.
+- The page is made for a computer's screen. From a phone the user talks to the team through Telegram.
 - The tab title counts the cards that wait on the user, and the browser can notify of each new one.
 - The first factory is the team that develops rig-roll itself, so the owner uses rig-roll to build rig-roll.
 
@@ -59,15 +60,15 @@ The licence is MIT (`LICENSE`). Undecided: the date of the open-source release.
 ## Brand Commitments
 
 - The name is rig-roll, in lower case, also at the start of a sentence.
-- The look and layout are fixed by decision E-2 in the decisions log and by the clickable mockup `docs/mockup/hub-and-factory.dc.html`. Read both before design work.
-- E-2 rules out animations, themes, preferences, nav bars and native select dropdowns.
-- The hotkeys of E-2 must work.
+- The look is Graphite. `DESIGN.md` describes it and `docs/mockup/` has the mockups the owner approved in December 2026. Read both before design work. They take the place of the look of decision E-2.
+- Still ruled out: animations, themes, preferences for the look, and native select dropdowns.
+- The keys on the page's own list (`?`) must work. No key answers a card.
 
 ## Evidence on Hand
 
 - `README.md`: what a factory does, in the words shown to users.
-- `docs/mockup/`: the agreed mockups (`hub-and-factory.dc.html`, `board.html`, `analytics.html`).
-- `docs/design.md`: the design of the whole build.
+- `docs/mockup/`: the approved mockups (`task.html`, `chat.html`, `board.html`, `analytics.html`).
+- `DESIGN.md`: the look. `docs/design.md`: the design of the whole build.
 - `.rig-roll/decisions.jsonl` in the owner's checkout, not in git: the decisions and findings. `rig-roll log WORDS` searches it.
 
 There are no users besides the owner, no testimonials, no published release, no prices and no usage figures beyond the owner's own teams. Do not invent any.

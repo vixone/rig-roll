@@ -2,15 +2,15 @@ package web
 
 import "testing"
 
-// The member's row is one row (T-202): the same parts in the same order at
-// the same distance from the edges on the Board and in Tasks, with the More
-// menu under the same place. Only the task's id differs: the Board's title
-// row above already names it.
-func TestTheMembersRowIsTheSameOnTheBoardAndInTasks(t *testing.T) {
+// The member's row says the same in Chat and in the Board's panel (T-202):
+// who, its state, its model and its context, then More. The task's id
+// differs: the panel's title row above already names it. The panel is
+// narrow, so Compact and Fresh start are only in its More menu.
+func TestTheMembersRowSaysTheSameOnTheBoardAndInChat(t *testing.T) {
 	js := chatRowJS(t) + `
 const see = (row) => {
-  console.log(row.kids.filter((k) => k && k.props.id !== 'more-menu').map(text).join('') + ' | ' + all(row, (n) => n.tag === 'button' && n.props.role !== 'menuitem').map((b) => b.props.id).join(',')
-    + ' | ' + row.props.style.match(/padding: [^;]+/)[0] + ' | ' + find(row, (n) => n.props.id === 'more-menu').props.style.match(/right: [^;]+/)[0]);
+  console.log(row.kids.filter((k) => k && k.props.id !== 'more-menu').map(text).filter(Boolean).join('|') + ' > ' + all(row, (n) => n.tag === 'button' && n.props.role !== 'menuitem').map((b) => b.props.id).join(',')
+    + ' ' + find(row, (n) => n.props.id === 'more-menu').props.style.match(/right: [^;]+/)[0]);
 };
 const both = (mem, task) => {
   S.moreOpen = true;
@@ -21,7 +21,7 @@ const both = (mem, task) => {
 };
 both(seat(1), 'T-5');
 both(LEAD, 'T-5');
-// A seat's only copy is named on any task's panel, as in Tasks.
+// A seat's only copy is named on any task's panel, as in Chat.
 both(seat(1), 'T-6');
 // The Lead at work on another task than the panel's names it.
 both(Object.assign({}, LEAD, { copies: [{ name: 'lead', displayName: 'Lead', task: 'T-6', status: 'working' }] }), 'T-5');
@@ -30,20 +30,21 @@ S.board = null;
 both(seat(1), 'T-5');
 S.board = BOARD; S.boardOpen = 'T-5';
 const title = byData(panelOf(BUILDER), 'row', 'task');
-console.log(all(title, (n) => n.tag === 'button').map((b) => b.props.id).join(',') + ' ' + title.props.style.match(/padding: [^;]+/)[0]);
+console.log(all(title, (n) => n.tag === 'button').map((b) => b.props.id).join(','));
 `
-	tail := " | more-btn,chat-full | padding: 6px 16px | right: 16px\n"
-	want := "Builder-1building · 2 hopus-5-5 · 12k of 1M⋯" + tail +
-		"Builder-1T-5 building · 2 hopus-5-5 · 12k of 1M⋯" + tail +
-		"Leadidleopus-5-5 · 12k of 1M⋯" + tail +
-		"Leadidleopus-5-5 · 12k of 1M⋯" + tail +
-		"Builder-1T-5 building · 2 hopus-5-5 · 12k of 1M⋯" + tail +
-		"Builder-1T-5 building · 2 hopus-5-5 · 12k of 1M⋯" + tail +
-		"LeadT-6 waiting on you · 5 minopus-5-5 · 12k of 1M⋯" + tail +
-		"LeadT-6 waiting on you · 5 minopus-5-5 · 12k of 1M⋯" + tail +
-		"Builder-1buildopus-5-5 · 12k of 1M⋯" + tail +
-		"Builder-1T-5 buildopus-5-5 · 12k of 1M⋯" + tail +
-		"board-close padding: 10px 16px"
+	panel := "|opus-5-5 · 12k of 1M > more-btn,chat-full right: 16px\n"
+	chat := "|opus-5-5|12k of 1M|CompactFresh start > ctx-compact,ctx-fresh,more-btn,chat-full right: 16px\n"
+	want := "Builder-1|building · 2 h" + panel +
+		"Builder-1|T-5 building · 2 h" + chat +
+		"Lead|idle" + panel +
+		"Lead|idle" + chat +
+		"Builder-1|T-5 building · 2 h" + panel +
+		"Builder-1|T-5 building · 2 h" + chat +
+		"Lead|T-6 waiting on you · 5 min" + panel +
+		"Lead|T-6 waiting on you · 5 min" + chat +
+		"Builder-1|build" + panel +
+		"Builder-1|T-5 build" + chat +
+		"panel-open,board-close"
 	if got := node(t, js); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -82,12 +83,12 @@ const reads = async (copies) => {
 }
 
 // A model cut to nothing takes no room, so the name, state and context
-// show: the separator stands inside the model's clipped box, not beside the
-// context.
+// show in the Board's panel: the separator stands inside the model's
+// clipped box, not beside the context.
 func TestTheSeparatorGoesAwayWithTheModel(t *testing.T) {
 	js := chatRowJS(t) + `
 for (const mem of [seat(1), seat(1, { context: {} })]) {
-  const [model, ctx] = cls(draw(mem), 'panel-quiet').kids;
+  const [model, ctx] = cls(panelWho(mem, LK, NOW), 'panel-quiet').kids;
   console.log(JSON.stringify(text(model)) + ' ' + JSON.stringify(ctx ? text(ctx) : null) + ' ' + model.props.style + ' | ' + model.kids[0].props.style);
 }
 `

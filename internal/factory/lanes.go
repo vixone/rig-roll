@@ -471,6 +471,7 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 		it.LanePrev = from
 	}
 	stampCard(it)
+	it.markNews(from, to) // the owner's phone (phonetasks.go)
 	if from == "" {
 		from = "old"
 	}
@@ -671,6 +672,7 @@ func whoWords(who string) string {
 
 func (f *Factory) moveByHand(who, id, to string, o HandMove) (string, error) {
 	id = taskID(id)
+	f.takeInBeforeMove(id, to)
 	f.mu.Lock()
 	to = f.laneNamed(to)
 	out, stop, err := f.handMove(who, id, to, o)

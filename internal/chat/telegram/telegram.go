@@ -198,6 +198,15 @@ func (b *Bot) Ack(ctx context.Context, token, press, text string) error {
 	return b.call(ctx, 15*time.Second, token, "answerCallbackQuery", map[string]any{"callback_query_id": press, "text": text}, nil)
 }
 
+// SetCommands sets the commands the bot's menu lists.
+func (b *Bot) SetCommands(ctx context.Context, token string, commands []chat.Command) error {
+	list := make([]map[string]string, len(commands))
+	for i, c := range commands {
+		list[i] = map[string]string{"command": c.Name, "description": c.About}
+	}
+	return b.call(ctx, 15*time.Second, token, "setMyCommands", map[string]any{"commands": list}, nil)
+}
+
 // words adds a message's buttons, in one row.
 func words(in map[string]any, buttons []chat.Button) map[string]any {
 	if len(buttons) == 0 {

@@ -14,8 +14,9 @@ hand-over under "For the decisions log:".
 
 ## Where things are
 
-- `docs/mockup/hub-and-factory.dc.html`: the agreed look and behaviour
-  (clickable mockup source).
+- `DESIGN.md`: the look of the page (Graphite): colours, type, layout, parts,
+  do's and don'ts. `docs/mockup/`: the mockups the owner approved for it.
+  `docs/design.md` 6.3 says how the page behaves.
 - `docs/design.md`: the design of the whole build. The design of a new slice
   goes in its task's plan. A slice is built only after the owner has approved
   its design.

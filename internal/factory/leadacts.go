@@ -56,6 +56,10 @@ func (f *Factory) leadMayAnswer(d *Decision, answer string, any bool) error {
 		return errors.New("This card is a proposal of your own retro. Only the owner answers it, in auto mode too.")
 	case d.Kind == "branches":
 		return errors.New("This card deletes work that was never merged. Only the owner answers it, in auto mode too.")
+	case d.Kind == "refused":
+		return errors.New("This card is about the git address refusing the merged work. Only the owner answers it, in auto mode too.")
+	case d.Kind == "diverged" && answer != "yes":
+		return errors.New("On this card you may only say Yes, which merges and sends. Turning sending off or naming another branch is the owner's: pass the card on.")
 	case !any:
 		if d.Kind != "ask" && !(d.Kind == "merge" && d.Failed) || d.To != "lead" {
 			return errors.New("This card is not waiting on the Lead. To answer it for the owner anyway, use team_card (action answer, with a reason).")
@@ -263,7 +267,7 @@ func (f *Factory) StopBy(name, who string) error {
 // handover note takes a turn of the member's own, so it runs on its own and
 // the Lead is told if it fails.
 func (f *Factory) FreshStartBy(name, why string) error {
-	m := f.Member(name)
+	m := f.ChatMember(name)
 	if m == nil {
 		return fmt.Errorf("This factory has no member called %q.", name)
 	}
