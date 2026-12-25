@@ -98,6 +98,23 @@ func (h *Hub) preselect(makers []factory.Maker) string {
 	return makers[0].Key
 }
 
+// ChatModel is the model the New factory chat runs on: the newest strong
+// model of the provider a new team would run on. With no such model in Pi's
+// list both are empty; with every one refused, only model is.
+func (h *Hub) ChatModel(refused func(factory.ModelRef) bool) (model, maker string) {
+	list := h.ModelList()
+	makers := factory.Makers(list)
+	on := h.preselect(makers)
+	if _, ok := factory.StrongModel(list, on, nil); !ok {
+		return "", ""
+	}
+	if m, ok := factory.StrongModel(list, on, refused); ok {
+		model = m.String()
+	}
+	i := slices.IndexFunc(makers, func(m factory.Maker) bool { return m.Key == on })
+	return model, makers[i].Name
+}
+
 // hadTeam says whether project has a team's state, which keeps its models.
 func hadTeam(project string) bool {
 	_, err := os.Stat(filepath.Join(factory.StateDir(project), "state.json"))

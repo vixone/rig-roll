@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"rigroll/internal/factory"
 	"rigroll/internal/hub"
 	"rigroll/internal/pirun"
 	rigskills "rigroll/internal/skills"
@@ -75,6 +76,12 @@ type Builder struct {
 	proc *pirun.Proc
 	on   string // the chat the running Pi is for
 	idle chan struct{}
+	// model is what the running Pi was started on, "" for Pi's own default;
+	// refused are the versions a provider refused, and again says the turn is
+	// to be asked once more on another (model.go).
+	model   string
+	refused map[string]time.Time
+	again   bool
 }
 
 // New makes the builder. Its Pi starts when a dialog first needs it.
@@ -129,7 +136,7 @@ func (b *Builder) Say(id, text string) error {
 		b.mu.Unlock()
 		return errors.New("The builder is still answering.")
 	}
-	if b.on != "" && b.on != id && b.busyLocked() {
+	if other := b.chat[b.on]; b.on != id && (b.busyLocked() && b.on != "" || other != nil && other.Thinking) {
 		b.mu.Unlock()
 		return errors.New("The builder is answering in another dialog. Try again in a moment.")
 	}
@@ -176,13 +183,24 @@ func (b *Builder) context(c *Chat) string {
 	return s
 }
 
-// ask runs one turn of the builder for a dialog and waits for it to end.
+// ask runs one turn of the builder for a dialog and waits for it to end. A
+// model the provider refuses is given up for the one before it (model.go).
 func (b *Builder) ask(c *Chat, text string) error {
+	for {
+		if err := b.turn(c, text); err != nil || !b.moveOn() {
+			return err
+		}
+		text = factory.RefusedGoOn
+	}
+}
+
+func (b *Builder) turn(c *Chat, text string) error {
 	if err := b.ensure(c.ID); err != nil {
 		return err
 	}
 	b.mu.Lock()
 	p := b.proc
+	b.again = false
 	b.idle = make(chan struct{})
 	idle := b.idle
 	b.mu.Unlock()
@@ -217,7 +235,7 @@ func (b *Builder) settle() {
 			c.Messages = append(c.Messages, Message{Who: "builder", Text: c.Partial})
 			c.Partial = ""
 		}
-		c.Thinking = false
+		c.Thinking = b.again // it is asked again, so it still thinks
 	}
 }
 
@@ -266,8 +284,12 @@ func (b *Builder) ensure(chat string) error {
 	if err := store.WriteFile(filepath.Join(run, "skills", "new-factory", "role-prompts.md"), rigskills.RolePrompts()); err != nil {
 		return err
 	}
-	if m := b.opt.Hub.DefaultModel(); m != "" {
-		args = append(args, "--model", m)
+	model, err := b.pickModel()
+	if err != nil {
+		return err
+	}
+	if model != "" {
+		args = append(args, "--model", model)
 	}
 	home, _ := os.UserHomeDir()
 	if home == "" {
@@ -281,7 +303,7 @@ func (b *Builder) ensure(chat string) error {
 		return fmt.Errorf("The builder's Pi could not start: %v", err)
 	}
 	b.mu.Lock()
-	b.proc = p
+	b.proc, b.model = p, model
 	b.mu.Unlock()
 	return nil
 }
@@ -331,7 +353,7 @@ func (b *Builder) onEvent(chat string, e pirun.Event) {
 			c.Messages = append(c.Messages, Message{Who: "builder", Text: t})
 		}
 		if msg.Message.StopReason == "error" {
-			c.Messages = append(c.Messages, Message{Who: "error", Text: "The model call failed: " + msg.Message.ErrorMessage})
+			b.failedLocked(c, msg.Message.ErrorMessage)
 		}
 		b.mu.Unlock()
 	case "agent_settled":

@@ -2109,6 +2109,17 @@ on the mission.
   member's copies ("1 to 10 copies"), a raised team cap, and, when the folder
   in the line is there without git, that more copies won't help until it is a
   git repository.
+- What the builder can propose (T-233). A custom member has `who`, `does`,
+  `never`, `report` and `done`, and takes `tools` and `extras` from its role
+  when it names none (`internal/builder/checks.go`). A stage's `back` sends
+  work back from a review to an earlier stage, and `result` ends each task in
+  a result file instead of a merge. `facts`, what `inspect_project` found on
+  how the project is built and tested, goes into every member's Project facts,
+  for templates too. rig-roll refuses what it can check of the guide to a role
+  prompt, in words that say how to mend it. Each member's row on the card opens
+  to its whole prompt, tools, extras and stage prompts. The builder runs on the
+  strong model of the preselected provider; `--model` wins, and a refused
+  version is left for a day and the one before asked (`model.go`).
 - The Research template (T-228, `templates/research`) has a Lead (tier
   strong), a Searcher and a Checker with the extra `web`, all with read-only
   file tools, in auto mode, with `x-rig-roll.ends: report`. Such a team works

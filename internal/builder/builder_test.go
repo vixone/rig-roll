@@ -39,9 +39,9 @@ func newBuilder(t *testing.T) (*Builder, *hub.Hub) {
 var research = Proposal{
 	Name: "Notes research", Description: "Compare note apps and write up what to copy.",
 	Members: []MemberSpec{
-		{Name: "lead", Role: "foreman", Job: "Plans the research and reports to the owner.", Does: "Hand the research to the researcher, then the write-up to the writer."},
-		{Name: "researcher", Role: "spec", Job: "Gathers facts with links.", Does: "Find five note apps and list what each does well.", Report: "A list with links."},
-		{Name: "writer", Role: "custom", Job: "Writes the report.", Does: "Turn the findings into a one-page report."},
+		member("lead", "foreman"),
+		{Name: "researcher", Role: "spec", Job: "Gathers facts with links.", Who: "Gathers facts with links.", Does: "Find five note apps and list what each does well.", Never: "Do not write the report.", Report: "A list with links.", Done: "Five apps, each with a link."},
+		member("writer", "custom"),
 	},
 	Stages: []StageSpec{
 		{Name: "research", Worker: "researcher", Prompt: "Gather the facts.", Ask: "Is this the right set of apps?"},

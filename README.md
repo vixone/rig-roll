@@ -132,6 +132,8 @@ Press *New factory* and describe the work. A builder agent proposes a team, or y
 - *Research*: finds something out on the web and reports it, such as the three best offers for a thing you want to buy. It needs no code and no git; an empty folder is enough. It needs web search, which the window offers to install.
 - *rig-roll's own team*: the team that develops rig-roll.
 
+A template is the builder's first choice. For other work it builds a team of its own: as few members as do the job, each with its own prompt, tools and extras, and a check that can send the work back. Press a member on the card to read its whole prompt and tools before you launch, and ask in the chat for a change.
+
 **From a git address.** Instead of a project folder you can give an `https://…`, `ssh://…` or `git@host:owner/repository` address and, if you want, a branch: switch *New factory* to *Git address*, or run `rig-roll new --git ADDR --branch NAME`. rig-roll clones the repository into its projects folder (`~/rig-roll-projects`, in Docker `/projects`), into a folder named after the repository, and makes the team on that clone. It never clones over a folder that is there already, and a clone that fails leaves nothing behind. The team's work stays in the clone unless you turn on *Send merged work to*, below; the window has a field for it.
 
 A private repository needs an access token (https) or a deploy key without a passphrase (ssh). Give it in the window, or with `--token-file FILE` or `--key-file FILE` (`-` reads it from stdin). rig-roll keeps it in `~/.rig-roll/keys/`, readable by your user only, and deletes it when you remove the factory. **Every member of every team on this computer can read this key**, because members run as your user. Use a key for this one repository only. Read access is enough to clone; sending merged work back needs write access.
@@ -367,6 +369,8 @@ A new team runs on the latest models of a provider you are signed in to: the Lea
 | Grok | latest Grok | latest Grok |
 
 The New factory window shows each member's model before you launch, and with several sign-ins you choose the provider there. A member stays on the latest: when Pi offers a newer version, it moves to it at its next fresh session, never in the middle of a task, and the team's activity says so. If the provider refuses the new one, it goes back to the one before. A model you pick by hand stays; pick *Latest Opus* and its like to go back. Teams you already have keep their models.
+
+The builder of *New factory* runs on the Lead's model of your provider, or on `--model` when given.
 
 Flags given when rig-roll starts win over this: `--model` for members with no model of their own, `--strong-model` (for Leads) and `--review-model` (for Reviewers). A folder that names a model Pi offers keeps it. Signed in to none of the four, members get `--model`, the remembered strong or review model, or Pi's own default. Every member's model can be changed on the page. rig-roll runs members with its own Pi folder (`~/.rig-roll/pi-agent`) that shares your Pi sign-in.
 
