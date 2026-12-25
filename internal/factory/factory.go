@@ -168,6 +168,10 @@ type State struct {
 	// LinkedFolders are the project folders of the teams that passed work
 	// here: this team reads them and does not change them (guard.go).
 	LinkedFolders []string `json:"linkedFolders,omitempty"`
+	// Held stops all work (hold.go); MovedFrom is the project folder a
+	// restored team was saved in.
+	Held      bool   `json:"held,omitempty"`
+	MovedFrom string `json:"movedFrom,omitempty"`
 }
 
 // MemberState is what is kept about one role across restarts, for all its
@@ -523,19 +527,31 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.notesMu.Lock()
 	f.cleanUp() // a restart cut it
 	f.notesMu.Unlock()
-	f.resumeRuns()
+	if !f.st.Held {
+		f.resumeRuns()
+	}
 	f.freshenWaits()
 	f.dropOrphanTurns()
-	f.watchOnce()
+	if !f.st.Held {
+		f.watchOnce()
+	}
 	f.offerFolds()
 	f.initRetro()
 	f.offerDamaged()
 	f.saveState()
 	f.initSend()
-	if holdEngine {
+	if holdEngine || f.st.Held {
 		return f, nil
 	}
+	f.startWork()
+	return f, nil
+}
+
+// startWork starts the team's loops.
+func (f *Factory) startWork() {
+	f.mu.Lock()
 	f.recheckAfterRestart()
+	f.mu.Unlock()
 	f.engine.Add(5)
 	go f.sendLoop()
 	go f.loop()
@@ -547,7 +563,6 @@ func Open(opt Options) (_ *Factory, err error) {
 	f.tidyDaily(true)
 	f.mu.Unlock()
 	f.retroDue() // the merge that made it due may have been the last thing before the stop
-	return f, nil
 }
 
 // folderSwitches takes the small route and auto mode from the folder. A

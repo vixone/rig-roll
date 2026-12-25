@@ -101,6 +101,10 @@ func (f *Factory) stillSet(s Send) bool {
 // talk is the one way to the git address: every fetch and push starts here.
 // It says why there can be none. Call without f.mu held.
 func (f *Factory) talk(s Send) (a worktree.Address, acc worktree.Access, err error) {
+	if f.Held() {
+		err = f.errHeld()
+		return
+	}
 	if a, err = worktree.ParseAddress(s.URL); err != nil {
 		return
 	}

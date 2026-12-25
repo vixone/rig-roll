@@ -79,7 +79,7 @@ On a Mac, rig-roll keeps the computer awake while a member works or a check or m
     rig-roll list    # factories and what they are doing
     rig-roll log merge check    # search the team's decisions log, from its project folder
 
-In a team member's shell, `stop`, `new`, `import` and `remove` refuse the rig-roll that runs that member, so a member cannot stop or change it by mistake. They still work on a test server started with its own `RIGROLL_HOME`.
+In a team member's shell, `stop`, `new`, `import`, `remove`, `restore`, `release` and `save --move` refuse the rig-roll that runs that member, so a member cannot stop or change it by mistake. They still work on a test server started with its own `RIGROLL_HOME`.
 
 ## A factory
 
@@ -230,6 +230,19 @@ The team is an [Open Factory Spec](https://github.com/warpdotdev/open-factory-sp
 - **Changes.** Edit members' prompts, tools and models on the page, or export the folder with `rig-roll export`.
 - **A new role.** It gets into a team only through a template, or by adding a folder `.rig-roll/factory/workers/<name>/` with its `worker.md` to the team's spec. Restart the hub (`rig-roll stop`, then `rig-roll up`) and the team picks it up. Name it in a stage in *Settings > How work runs* to give it work.
 
+### Moving a team to another computer
+
+`export` takes only the team's definition. To take the whole team, with its tasks, chats, notes, decisions and git branches:
+
+    rig-roll save ID team.rig-roll --move                  # on the old computer
+    rig-roll restore team.rig-roll --project ~/code/shop   # on the new one
+    rig-roll release ID                                    # let it work there
+
+- Saving works while the team works and does not stop it. Without `--move` it is a backup and the team goes on; with it the old team is held and does no work.
+- Restore into an empty folder or a clone of the project that has no team. The restored team is held until `release`; `restore --go` lets it work at once, for a server with no person there.
+- Release only one copy. Nothing stops two computers from working on the same tasks.
+- Sign-ins and API keys are not in the file: the restore names what to sign in to again. The project's git remotes, hooks and settings, links to other teams and uncommitted work in your own checkout are not in it either. What the team wrote is, a secret too, so keep the file private.
+
 ### Importing a team
 
 To make a team from a folder you already have, choose *New factory* > *Pick a template or import a folder* and fill in *Or import a factory folder*, or run `rig-roll import DIR --project DIR`. rig-roll reads the versions `"0.2.0"`, `"0.1"` and `v1alpha1`, and lists what it left out. Two things stop an import before anything is made, and the message names each one:
@@ -294,16 +307,37 @@ rig-roll runs on macOS and Linux, and in Docker on Windows, macOS and Linux (see
 
     pi --agent-dir ~/.rig-roll/pi-agent     # then type /login
 
+### A server's teams on your own page
+
+The rig-roll on your computer can show the teams of a rig-roll on a server beside your own, and you work with them as with yours. Your browser talks only to your own rig-roll, which passes the calls on.
+
+1. **On the server**, install rig-roll and sign in to Pi there (see above), then start it and make a team:
+
+        rig-roll up
+        rig-roll new --project ~/code/demo
+
+2. **On your computer**, open a tunnel on a free port and keep it open. Your own rig-roll has 4600, so take another, such as 4700:
+
+        ssh -L 4700:127.0.0.1:4600 you@server
+
+3. **On the hub page**, press *Connect a server*: give it a name and the address `http://127.0.0.1:4700`, and leave the key empty.
+
+The server's teams show under *Remote server* with its name. *Disconnect* takes them off your page and changes nothing on the server. While the server cannot be reached, its cards stay and say since when; they come back by themselves, and your own teams are not affected. If the two computers run different versions of rig-roll, the page says which one to update.
+
+**When a key is needed.** Not through a tunnel like the one above. A server started with `--allow-host` or a wider `--listen` (below) asks for its key: give its `https://` address, or the tunnel's, and the key. Plain http to another computer is refused, because the key would be readable on the way. The key is kept in `~/.rig-roll/servers.json` on your computer, readable by you only, and never reaches the browser.
+
+**What you cannot do from your computer:** make a team on the server (use its command line or its own page), see its design mock pages, link one of your teams to one of its teams, or reach its teams with the phone you paired here. *Show in folder* and *Build and restart* are not offered for its teams. If your own rig-roll runs in Docker, it cannot use a tunnel opened on your computer; give it an `https://` address.
+
 ### On a server that others reach
 
-The tunnel above needs no key, and it is the way to use the page in a browser. A rig-roll that other computers can reach without such a tunnel answers only with its key, and rig-roll refuses to start that way without one. Make the key, then start with the address you reach it at:
+The tunnel above needs no key. A rig-roll that other computers can reach without such a tunnel answers only with its key, and rig-roll refuses to start that way without one. Make the key, then start with the address you reach it at:
 
     rig-roll key      # shows the key once; keep it
     rig-roll up --allow-host server.example:4600
 
 rig-roll still listens only on 127.0.0.1 of the server. An https proxy or a tunnel on the server passes requests on to 127.0.0.1:4600, with `Host: server.example:4600`. Only on a network that already encrypts, such as a VPN, let rig-roll listen there itself: add `--listen <the server's address on it>:4600`.
 
-Every request then carries the key in the header `X-Rigroll-Key`; without it the answer is 401. rig-roll's page in a browser does not send it yet. `rig-roll key` again replaces the key: the old one stops working at once. Members and the command line on the server need nothing new.
+Every request then carries the key in the header `X-Rigroll-Key`; without it the answer is 401. A browser cannot send it, so connect to such a server from the rig-roll on your computer ([above](#a-servers-teams-on-your-own-page)). `rig-roll key` again replaces the key: the old one stops working at once. Members and the command line on the server need nothing new.
 
 **Never send the key over plain http across a network.** rig-roll does not encrypt: put it behind https or an SSH tunnel. Always give `--allow-host` behind a proxy or a tunnel that passes others on: without it, one that rewrites the address to 127.0.0.1 cannot be detected, and rig-roll asks for no key.
 
