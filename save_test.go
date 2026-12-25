@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"rigroll/internal/hub"
 	"rigroll/internal/store"
 	"rigroll/internal/web"
 )
@@ -43,16 +44,16 @@ func TestSaveAndRestoreOnTheCommandLine(t *testing.T) {
 	ok(t, releaseCmd([]string{"team"}))
 }
 
-// The same through the running server, which is the one that has the teams
-// open: the calls carry the command line's token.
-func TestSaveAndRestoreThroughTheRunningServer(t *testing.T) {
-	project := removeEnv(t)
+// served runs srv with this computer's teams, as serve does, and writes the
+// server.json the command line reads.
+func served(t *testing.T, srv *web.Server) (*hub.Hub, *serverInfo) {
+	t.Helper()
 	t.Setenv("RIGROLL_URL", "")
 	h, err := newHub("")
 	ok(t, err)
 	t.Cleanup(h.Close)
 	h.Start()
-	srv := &web.Server{Hub: h, Token: "secret"}
+	srv.Hub, srv.Token = h, "secret"
 	ts := httptest.NewUnstartedServer(nil)
 	srv.Host = ts.Listener.Addr().String()
 	ts.Config.Handler = srv.Handler()
@@ -60,6 +61,14 @@ func TestSaveAndRestoreThroughTheRunningServer(t *testing.T) {
 	t.Cleanup(ts.Close)
 	si := &serverInfo{PID: os.Getpid(), Addr: srv.Host, Token: "secret"}
 	ok(t, store.WriteJSON(infoPath(), si))
+	return h, si
+}
+
+// The same through the running server, which is the one that has the teams
+// open: the calls carry the command line's token.
+func TestSaveAndRestoreThroughTheRunningServer(t *testing.T) {
+	project := removeEnv(t)
+	h, si := served(t, &web.Server{})
 
 	file := filepath.Join(t.TempDir(), "team")
 	ok(t, saveCmd([]string{"team", file}))
@@ -97,4 +106,16 @@ func TestSaveAndRestoreThroughTheRunningServer(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(project, ".rig-roll")); err != nil {
 		t.Error("the old team's files are gone:", err)
 	}
+}
+
+// On a server that answers only with its key, the command line's token is
+// enough to save, move and release, and a caller without it gets nothing.
+func TestSaveAndReleaseOnAKeyedServer(t *testing.T) {
+	removeEnv(t)
+	_, si := served(t, &web.Server{Exposed: true, KeyDir: t.TempDir()})
+	file := filepath.Join(t.TempDir(), "team")
+	ok(t, saveCmd([]string{"team", file, "--move"}))
+	ok(t, releaseCmd([]string{"team"}))
+	bad := &serverInfo{Addr: si.Addr}
+	refusedWith(t, "no token and no key", call(bad, "POST", "/api/save", map[string]string{"id": "team"}, nil), "only with its key")
 }

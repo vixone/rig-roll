@@ -31,5 +31,6 @@ hand-over under "For the decisions log:".
 - Work on a branch. Do not commit to `main`, merge or push without the
   owner's Yes.
 - Keep the page safe: Host and Origin checks, the strict content policy,
-  localhost only, nothing loaded from another host.
+  nothing loaded from another host. The page is served on 127.0.0.1, and a
+  rig-roll on a server answers only with its key.
 - The owner uses each slice in person before the next one is built.
