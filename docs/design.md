@@ -2790,7 +2790,7 @@ know neither.
   rig-roll itself, without a model, takes the first of these that fits, for a
   message and for `/task`:
   1. the team whose message is replied to (an answer, a confirmation, a report
-     or result, a card's error, a full `/status`; the last 500 sent are kept);
+     or result, a card's error, a full `/status` or `/stats`; the last 500 sent are kept);
   2. the team whose name the message starts with, before a colon or a comma,
      in any case, the longest name first; the Lead gets the words after it;
   3. the team pinned with `/team 2` or `/team` and a name; `/unpin` lets it go;
@@ -2839,6 +2839,15 @@ again until it works).
   (it never asks, and does not count as talking): what runs, in which
   stage and who, what waits in line, those cards, and today's spend and limit.
   A list shows at most 10. A connected server's teams are not in it.
+- `/stats`: the figures of each team's Analytics page (`Factory.Analytics`)
+  for the last 7 days, or today with `today` at the end. Without a team, a few
+  lines per team on this rig-roll: tasks merged, spend, and how often work was
+  sent back by the review's verdict and for a clash. With a team's name or
+  its number in `/team`, or when there is only one team, that team in full:
+  also the median time from request to merge and the spend by member. A team
+  with no work, or one that cannot be opened, gets one line; figures with
+  conversation files still unread say they are not complete. It never asks
+  "Which team?" and leaves the pinned and the talked-with team as they were.
 - `/task` and a text: a new task for the team found as above, in line like one from
   the page, answered with its number. The task keeps the message's ref, so
   the same message read twice makes one task. An empty text and a held team

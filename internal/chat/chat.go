@@ -125,6 +125,9 @@ type Teams interface {
 	AddTask(team, text, ref string) (string, error)
 	// Standing is how a team stands; false when it cannot be opened.
 	Standing(team string) (Standing, bool)
+	// Stats are a team's figures of a period, "7d" or "today"; false when it
+	// cannot be opened (stats.go).
+	Stats(team, period string) (Stats, bool)
 	// News are the ends of tasks, and the waits of scheduled ones, not yet
 	// taken over with NewsSent, in every team.
 	News() []News
@@ -169,7 +172,7 @@ type message struct {
 	teamKey
 	Text string `json:"text"`
 	Ref  string `json:"ref"`
-	Kind string `json:"kind,omitempty"` // "": words for the Lead; task, status
+	Kind string `json:"kind,omitempty"` // "": words for the Lead; task, status, stats
 	// Question is the "Which team?" message the team was tapped on.
 	Question int64 `json:"question,omitempty"`
 }
@@ -718,7 +721,7 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 		b.st.Pin = teamKey{}
 		say("Unpinned. A message goes to the team you are talking with again, and when there is none rig-roll asks which team.")
 		return true
-	case "status":
+	case "status", "stats":
 		kind = command
 	case "task":
 		kind = command
@@ -736,6 +739,16 @@ func (b *Bridge) fromPhone(m Message) (shown bool) {
 	}
 	bot, _, _ := strings.Cut(b.st.Token, ":")
 	p := message{Ref: fmt.Sprintf("%s:%d:%d", bot, m.Chat, m.ID), Kind: kind}
+	if kind == "stats" { // it never asks which team, nor moves the pin
+		period, team, bad := statsAsked(teams, words)
+		if bad != "" {
+			say(bad)
+			return false
+		}
+		p.Text, p.teamKey = period, team
+		b.st.Pending = &p
+		return false
+	}
 	if kind != "status" && len(teams) < 2 {
 		if _, ok := find(teams, b.st.Pin); !ok && b.st.Pin.Team != "" {
 			// Told once: the next goes to the only team left.
