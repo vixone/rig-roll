@@ -1049,7 +1049,8 @@ now takes those turns (`internal/factory/aside.go`).
 - **Its session:** `<factory>-lead-2`. It starts empty, with no handover note,
   when it was unused for five minutes, after a restart, or past the handover
   limit. Its Pi stops when nothing waits.
-- **When it fails** or gives no answer, the Lead's own session takes the turn.
+- **When its turn fails** or is cut off, the Lead's own session takes it. One
+  that hangs keeps the turn until a restart.
   A restart asks its unfinished turn again; an answer for a task that was
   stopped or moved meanwhile is dropped and logged.
 - **On the page** the Lead stays one member, also in Scaling. While the second

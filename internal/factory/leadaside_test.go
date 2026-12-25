@@ -51,12 +51,14 @@ func runStage(f *Factory, id string) string {
 
 func TestASizeTurnPassesALongTurnOfTheLead(t *testing.T) {
 	asideNow(t)
-	long, size, plan := pitest.NewGate(t), pitest.NewGate(t), pitest.NewGate(t)
+	long, size, plan, news := pitest.NewGate(t), pitest.NewGate(t), pitest.NewGate(t), pitest.NewGate(t)
 	dir := project(t, linear, "analyst:spec", "builder:implement")
 	log := pitest.Use(t,
 		pitest.Rule{Match: "LONGTALK", Reply: "The long answer.", Until: long.File},
 		pitest.Rule{Match: "Is this small?", Reply: asideSize, Until: size.File},
 		pitest.Rule{Match: `Stage "understand"`, Reply: "Planned.", Until: plan.File},
+		// Held, so its cost does not come in before the sum below.
+		pitest.Rule{Match: "NEWS-FOR-LATER", Reply: "Noted.", Until: news.File},
 	)
 	f := open(t, dir)
 	longTurn(t, f, log)
@@ -118,11 +120,17 @@ func TestASizeTurnPassesALongTurnOfTheLead(t *testing.T) {
 	if blocksSaying(t, f, "T-2", "The long answer.") != 0 {
 		t.Fatal("the long answer went to the new task")
 	}
+	// Both sessions' spend adds up, under the Lead and the day.
+	waitFor(t, "the spend of both", func() bool { return roleInfo(t, f, "lead").Cost > 0.001 })
+	if c, s := roleInfo(t, f, "lead").Cost, f.Summary().Spend; c != 0.002 || s != 0.002 {
+		t.Fatalf("both sessions: lead %v, day %v", c, s)
+	}
 	for _, s := range []string{"NEWS-FOR-LATER", "L-90"} {
 		if got := sentTo(t, log, s); !slices.Equal(got, []string{"test-lead"}) {
 			t.Fatalf("%s went to %v", s, got)
 		}
 	}
+	news.Open()
 	plan.Open()
 }
 
