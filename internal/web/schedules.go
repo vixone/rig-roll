@@ -4,6 +4,7 @@ package web
 // opens by itself (factory/schedules.go).
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -22,7 +23,7 @@ func (s *Server) scheduleRoutes(m *http.ServeMux) {
 
 func (s *Server) schedules(w http.ResponseWriter, r *http.Request) {
 	if f := s.fac(w, r); f != nil {
-		reply(w, 200, map[string]any{"schedules": f.Schedules()})
+		reply(w, 200, map[string]any{"schedules": f.Schedules(), "paired": s.paired()})
 	}
 }
 
@@ -30,6 +31,10 @@ func (s *Server) addSchedule(w http.ResponseWriter, r *http.Request) {
 	f := s.fac(w, r)
 	var in factory.ScheduleChange
 	if f == nil || !read(w, r, &in) {
+		return
+	}
+	if err := s.maySend(in.Send); err != nil {
+		fail(w, http.StatusBadRequest, err)
 		return
 	}
 	v, err := f.AddSchedule(in)
@@ -44,6 +49,10 @@ func (s *Server) changeSchedule(w http.ResponseWriter, r *http.Request) {
 	f := s.fac(w, r)
 	var in factory.ScheduleChange
 	if f == nil || !read(w, r, &in) {
+		return
+	}
+	if err := s.maySend(in.Send); err != nil {
+		fail(w, http.StatusBadRequest, err)
 		return
 	}
 	v, err := f.ChangeSchedule(r.PathValue("sid"), in)
@@ -79,6 +88,17 @@ func (s *Server) runSchedule(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]string{"item": id})
 }
 
+// paired says whether this rig-roll has a phone to send a result to.
+func (s *Server) paired() bool { return s.Chat != nil && s.Chat.Paired() }
+
+// maySend refuses "Send me the result" without a phone.
+func (s *Server) maySend(send *bool) error {
+	if send != nil && *send && !s.paired() {
+		return errors.New("Pair your phone first: All factories, Phone.")
+	}
+	return nil
+}
+
 // scheduleLine is one schedule as the Lead reads it.
 func scheduleLine(v factory.ScheduleView) string {
 	on := "on"
@@ -96,6 +116,9 @@ func scheduleLine(v factory.ScheduleView) string {
 	if r := v.Run; r != nil {
 		line += fmt.Sprintf("; last %s %s, %.2f USD", r.Task, r.How, r.Cost)
 	}
+	if v.Send {
+		line += "; its result goes to the owner's phone"
+	}
 	if v.Note != "" {
 		line += ". " + strings.TrimSuffix(v.Note, ".")
 	}
@@ -111,7 +134,7 @@ func scheduleChange(a *actArgs) factory.ScheduleChange {
 		return &v
 	}
 	return factory.ScheduleChange{Text: given(a.Text), Kind: given(a.Kind), At: given(a.At), Every: a.Every, Pause: a.Pause,
-		Cron: given(a.Cron), Zone: given(a.Zone), Enabled: a.Enabled}
+		Cron: given(a.Cron), Zone: given(a.Zone), Enabled: a.Enabled, Send: a.Send}
 }
 
 func scheduleDone(v factory.ScheduleView, err error) (string, error) {
@@ -134,19 +157,38 @@ var scheduleActions = []*action{
 			return strings.Join(out, "\n"), nil
 		}},
 	{Name: "schedule.add", Tool: "team_schedule", Verb: "add", Route: "POST /api/f/{id}/schedules", Say: "add a schedule: a task that opens by itself",
-		run: func(c *actCtx) (string, error) { return scheduleDone(c.f.AddSchedule(scheduleChange(c.a))) },
+		run: func(c *actCtx) (string, error) {
+			if err := c.s.maySend(c.a.Send); err != nil {
+				return "", err
+			}
+			return scheduleDone(c.f.AddSchedule(scheduleChange(c.a)))
+		},
 		did: func(c *actCtx) string { return "added a schedule" }},
 	{Name: "schedule.change", Tool: "team_schedule", Verb: "change", Route: "PATCH /api/f/{id}/schedules/{sid}", Say: "change a schedule's task or time",
-		run: func(c *actCtx) (string, error) { return scheduleDone(c.f.ChangeSchedule(c.a.ID, scheduleChange(c.a))) },
-		did: func(c *actCtx) string { return "changed the schedule " + c.a.ID }},
-	{Name: "schedule.switch", Tool: "team_schedule", Verb: "switch", Route: "PATCH /api/f/{id}/schedules/{sid}", Say: "switch a schedule on or off",
 		run: func(c *actCtx) (string, error) {
-			if c.a.Enabled == nil {
-				return "", fmt.Errorf("Say enabled true or false.")
+			if err := c.s.maySend(c.a.Send); err != nil {
+				return "", err
 			}
-			return scheduleDone(c.f.ChangeSchedule(c.a.ID, factory.ScheduleChange{Enabled: c.a.Enabled}))
+			return scheduleDone(c.f.ChangeSchedule(c.a.ID, scheduleChange(c.a)))
+		},
+		did: func(c *actCtx) string { return "changed the schedule " + c.a.ID }},
+	{Name: "schedule.switch", Tool: "team_schedule", Verb: "switch", Route: "PATCH /api/f/{id}/schedules/{sid}", Say: "switch a schedule, or its \"Send me the result\", on or off",
+		run: func(c *actCtx) (string, error) {
+			if c.a.Enabled == nil && c.a.Send == nil {
+				return "", fmt.Errorf("Say enabled or send, true or false.")
+			}
+			if err := c.s.maySend(c.a.Send); err != nil {
+				return "", err
+			}
+			return scheduleDone(c.f.ChangeSchedule(c.a.ID, factory.ScheduleChange{Enabled: c.a.Enabled, Send: c.a.Send}))
 		},
 		did: func(c *actCtx) string {
+			if c.a.Enabled == nil {
+				if *c.a.Send {
+					return "switched on sending the result of " + c.a.ID
+				}
+				return "switched off sending the result of " + c.a.ID
+			}
 			if *c.a.Enabled {
 				return "switched on the schedule " + c.a.ID
 			}

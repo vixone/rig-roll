@@ -57,6 +57,13 @@ type Item struct {
 	Schedule string `json:"schedule,omitempty"`
 	Due      string `json:"due,omitempty"`
 	Failed   bool   `json:"failed,omitempty"`
+	// The phone (phonetasks.go): PhoneRef names the message that made the
+	// task, News says its end has not been told, NewsCard is the card it was
+	// last told to wait on. Report is the short report of its end.
+	PhoneRef string `json:"phoneRef,omitempty"`
+	News     bool   `json:"news,omitempty"`
+	NewsCard string `json:"newsCard,omitempty"`
+	Report   string `json:"report,omitempty"`
 	// MergeCommit is the owner's branch head right after rig-roll merged.
 	MergeCommit string `json:"mergeCommit,omitempty"`
 	// Ended is how a finished task ended (EndMerged, EndRefused, ...), so
