@@ -288,7 +288,7 @@ func (h *Hub) handSend(from *factory.Factory, id string, a factory.Away, trouble
 	}
 	base := "rig-roll/handed/" + from.ID + "-" + id + "-" + a.Key
 	from.SetAway(id, a.Key, func(x *factory.Away) { x.Base = base })
-	if err := worktree.Fetch(to.Project, from.Project, cur, base); err != nil {
+	if err := worktree.FetchFrom(to.Project, from.Project, cur, base); err != nil {
 		fail(err)
 		return
 	}
@@ -388,7 +388,7 @@ func (h *Hub) handReturn(from *factory.Factory, id string, a factory.Away, troub
 	// git does not fetch into a branch that is checked out, which it is when
 	// rig-roll stopped half way through taking it.
 	if have, err := worktree.Head(from.Project, "refs/heads/"+branch); err != nil || have != tip {
-		if err := worktree.Fetch(from.Project, to.Project, t.Branch, branch); err != nil {
+		if err := worktree.FetchFrom(from.Project, to.Project, t.Branch, branch); err != nil {
 			fail(err)
 			return
 		}

@@ -275,7 +275,7 @@ Server-wide, in `~/.rig-roll/`:
   (`deploy-key`, `known_hosts`), folders 0700 and files 0600. A clone under
   way has them in `keys/.new-<pid>-*`, which the next start removes when that
   process is gone. Removing the factory deletes them. Members can read them
-  (4.6).
+  (4.6). A new key given in Settings takes the old one's place (4.6).
 - `server.json`: pid and address of the running server. `serve.log`.
 - `key.json`: the SHA-256 of the server's key, once one was made (6.1).
 - `links.json` (slice 4), `builder/` (slice 3).
@@ -808,11 +808,40 @@ order).
   command that would commit, reset, switch, checkout, stash, merge, rebase,
   cherry-pick, revert, restore, pull, am or clean there is refused, whether
   it gets there by `cd`, `git -C`, `--git-dir` or the shell's own folder.
+  So is `git push` from the checkout or any of its worktrees (T-215); a
+  repository a member made of its own is not fenced.
   This stops mistakes; it is not a sandbox, and a shell can get round it
-  (a script, a redirect, a folder held in an unknown variable). It refuses
+  (a script, another clone, a redirect, a folder held in an unknown
+  variable, or a member using the stored key itself). It refuses
   no reading at all, and members run as rig-roll's user, so every member of
   every team can read a stored git key (4.3). The page, `rig-roll new --help`
   and the README say so and recommend a key for one repository.
+- **Send merged work to (T-215).** A setting per team (`state.json`,
+  `send`; `GET` and `POST /api/f/{id}/send`): off, which every team starts
+  as, or a branch at the project's `origin`. The address and the checkout's
+  branch are fixed when it is turned on. Only the owner names `main` or
+  `master`; the Lead's `team_settings` `send_to` always asks on an approve
+  card and refuses those two.
+  - After a merge into that local branch rig-roll pushes it, never with
+    force, and each task says where it went. The task is noted before the
+    merge, so a stop or an address out of reach only delays it: it is sent
+    at the next start, after the next merge and every 5 minutes.
+  - Before a new task starts, the branch at the address is fetched and the
+    checkout moved forward to it. With uncommitted changes in the way,
+    commits on both sides or no connection, the checkout stays as it was,
+    the task says why and starts.
+  - A refused push or commits on both sides raise one card per team while
+    the team goes on. Both sides (`diverged`): Yes merges theirs and sends;
+    the Lead may answer that Yes. Refused (`refused`): Yes tries again, a
+    new key can be given; the owner only. On both, No turns sending off and
+    Other names another branch. A card that a retry finds settled is closed.
+  - A new key (`POST /api/f/{id}/send/key`, page only) replaces the one in
+    `keys/<id>/`. A team that had a key and lost the file sends nothing with
+    the owner's own git setup in its place.
+  - A held team (4.11) sends and takes in nothing; once it is released,
+    what waits is sent.
+  - Not noticed: a branch rewound or deleted at the address; a later send
+    can restore it.
 - So rig-roll also looks: it reads the checkout's branch, commit and
   uncommitted files before and after each try of a stage. When they differ
   and a command of a member on that task ran in the checkout or named a file
@@ -863,7 +892,8 @@ order).
   count and changed files. Yes: rig-roll merges in the owner's checkout.
   No: the branch is kept and the task ends unmerged. Other: the text goes
   back to the Lead and the blueprint runs again on the same branch.
-  rig-roll never pushes, rebases or rewrites a branch's history.
+  rig-roll never forces a push, rebases or rewrites a branch's history. It
+  pushes only when the owner has turned "Send merged work to" on (below).
 - **[default]** Merges go one at a time, in the line's order, and waiting
   merges are checked together (T-126). When a task's turn to merge comes
   and other tasks wait behind it at the merge step, rig-roll builds one
@@ -1486,6 +1516,9 @@ Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 says what is where and how it behaves. The page is made for a computer's
 screen; phone widths get no design (the phone talks through Telegram, 8.11).
 
+**The size.** The page is drawn at 125% of the measures in `DESIGN.md`, so it
+reads from a distance (`--scale`). The browser's own zoom comes on top.
+
 **The frame.** The sidebar at the left, the header over the rest, the view in
 the middle, and in Tasks and Chat the team at the right. Every view has its own
 address (`?view=`), so a reload and the browser's Back keep it.
@@ -1563,12 +1596,24 @@ not dragged. A card opens the chat on its task in a panel at the right (T-112):
 row 1 has the task's id, its title and Close; row 2 the copy on it, its state
 with the time, the short model, the context, More and Full screen, which opens the chat alone
 in the Chat view. The feed shows only that copy.
+The arrows, and `J` and `K`, choose a card (T-237): up and down in its column
+(two lanes stacked count as one), left and right to the card nearest in height
+in the column beside it. A folded lane is one stop, an empty open one none; the
+first press takes the first card that waits on the owner. `Enter` opens the
+card's chat or unfolds the lane, `Esc` closes the chat and returns to the card,
+and a redraw keeps the choice. No key moves or answers a card.
 
 **Analytics.** Figures for a period and for the team or one seat. A strip of six
 figures, the spend for each day by seat, the seats, where the time goes lane by
 lane, the retro, then what was sent back, what stands longest, what the tasks
-cost and which tools ran. One seat has its conversations at the left and,
-for the chosen one, every turn with what filled its context.
+cost and which tools ran. One seat has its conversations at the left, by day,
+each with its cost and the most its context held, with an arrow when that
+went past the handover limit. The chosen one shows the
+facts that stand out, each a button to its place, and a bar for every request
+with what filled the context. A click on a colour opens what is in it, a click
+on a band under the bars goes to that turn, and the signs above say where the
+prompt was sent again, the context was compacted or a tool failed. Under the
+bars is the chosen request: what came in with it, or everything it held.
 
 **The switcher** (key `` ` ``) lists the factories and the members of the one
 picked, each with its latest work.
@@ -1592,9 +1637,11 @@ slow-down point, the tasks started at once, and every change with its time.
 | `` ` `` | opens or closes the switcher; in it the arrows and `1` to `9` choose |
 | `[` and `]` | the previous or next team, in the same view |
 | `W` | opens what waits on you, and with each press the next |
-| `J`, `K` | the next or previous task of the list |
+| `J`, `K` | the next or previous task of the list; on the Board, the card below or above |
+| arrows | on the Board, choose a card; `Enter` opens it, or a folded lane |
 | `T`, `C`, `B`, `A` | Tasks, Chat, Board, Analytics; `T` on Tasks starts a new task, `C` on Chat goes to the box |
 | `F` | on Chat, the chat alone, and back |
+| `←`, `→` | on the bars of a member's Analytics, the request before or after; with Shift the turn |
 | `/` | finds a task; on All factories a factory |
 | `,` | Settings |
 | `G` then `H` | All factories |
@@ -1873,7 +1920,8 @@ on the mission.
   git never asks for input, and a transfer that stands still is given up. A
   clone that fails, or a team that cannot be made on it, leaves no folder,
   team or key. An empty repository and a tag given as the branch are
-  refused. No submodules or LFS.
+  refused. No submodules or LFS. The window's **Send merged work to** is
+  empty, which is off (4.6).
 - New factory dialog: the chat from the mockup, with "Pick a template
   myself" keeping the plain form; the template cards on the hub open the
   form directly. One **Project folder** line stands above both, empty at the
@@ -2496,10 +2544,12 @@ same card, and neither auto mode nor the Lead answers it:
 - a skill from the internet, always: it is text from strangers that members
   act on. The card pins the commit and the files' hash, and "Read it first"
   shows every file (T-165);
+- where merged work is sent (4.6), always: it leaves this computer;
 - the list of what the Lead may do without asking, always.
 
 Merges keep going through the merge card;
-pushing and merging by hand have no action. Rebuilds stay as `hub_rebuild`.
+rig-roll sends merged work itself (4.6), and pushing and merging by hand have
+no action. Rebuilds stay as `hub_rebuild`.
 The owner can let the Lead do each approval item without asking, one
 setting each, under "The Lead may do without asking" in Factory config
 (`Config.LeadFree`, `GET /api/f/{id}/actions`).

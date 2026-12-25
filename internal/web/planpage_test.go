@@ -10,7 +10,7 @@ func planJS(t *testing.T) string {
 	t.Helper()
 	src := pageScript(t)
 	code := treeJS
-	for _, name := range []string{"money", "scaleTime", "planKnown", "planAge", "planRow", "planPanel", "planWarn", "planPlace", "planBox", "planAsk", "planEscape"} {
+	for _, name := range []string{"money", "scaleTime", "planKnown", "planAge", "planRow", "planPanel", "planWarn", "pg", "planPlace", "planBox", "planAsk", "planEscape"} {
 		code += fn(t, src, name)
 	}
 	return code + `

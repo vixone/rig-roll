@@ -22,9 +22,9 @@ func SameRepo(project, other string) bool {
 	return false
 }
 
-// Fetch copies the branch theirs of the repository in from into project as
+// FetchFrom copies the branch theirs of the repository in from into project as
 // the branch ours. ours is rig-roll's own, so an earlier half is replaced.
-func Fetch(project, from, theirs, ours string) error {
+func FetchFrom(project, from, theirs, ours string) error {
 	if _, err := git(project, "fetch", "--quiet", "--no-tags", "--", from, "+"+headsPrefix+theirs+":"+headsPrefix+ours); err != nil {
 		return fmt.Errorf("could not fetch the branch %s from %s: %w", theirs, from, err)
 	}
