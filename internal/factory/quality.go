@@ -111,7 +111,7 @@ func (f *Factory) qualityBrief(it *Item, s *ofs.Stage, who string) string {
 		} else {
 			b.WriteString("\nRead the first one, the plan, in full before you start, and any other you need. The one above is the last of them.")
 		}
-		if f.opt.TeamTools && it.Run.From != "" && it.Run.From != who {
+		if f.opt.TeamTools && it.Run.From != "" && it.Run.From != who && !f.alone() {
 			fmt.Fprintf(&b, " If something in it is unclear, ask %s (worker %s) with message_member instead of guessing.", f.memberName(it.Run.From), it.Run.From)
 		}
 		b.WriteString("\n\n")
