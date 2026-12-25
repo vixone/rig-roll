@@ -75,7 +75,7 @@ v = boardView({ name: 'lead' }, {});
 console.log([S.boardFound || '-', byData(v, 'card', 'T-9').props.class].join(' | '));
 // An open panel leaves room beside it for the card found.
 numbers(c)[0].props.onclick();
-console.log(find(boardView({ name: 'lead' }, {}), (n) => n.props.id === 'board').props.style.includes('padding-right: 420px'));
+console.log(find(boardView({ name: 'lead' }, {}), (n) => n.props.id === 'board').props.style.includes('padding-right: 440px'));
 // A card older than the ones Done draws is drawn when it is the one found.
 const old = [...Array(40).keys()].map((i) => ({ id: 'T-' + (100 + i), title: 'x', lane: 'done', mayGo: [] }));
 S.boardFound = 'T-139'; S.boardUnfold.done = true;
@@ -92,7 +92,7 @@ console.log(all(lane, (n) => n.tag === 'article').length + ' ' + !!byData(lane, 
 // that task.
 func TestTheOpenTaskListsEveryNeed(t *testing.T) {
 	src := pageScript(t)
-	js := treeJS + fn(t, src, "centrePane") + fn(t, src, "waitList") + `
+	js := treeJS + paneJS(t, src) + fn(t, src, "waitList") + `
 const lead_ = { name: 'lead', lead: true, displayName: 'Lead', copies: [] };
 const S = { m: 'lead', critOpen: {}, items: {}, otherText: '', fac: { items: [] } };
 let opened = [];
@@ -129,5 +129,19 @@ func TestTheChecklistStylesMergedNumbersAndTheFoundCard(t *testing.T) {
 		if !strings.Contains(string(page), rule) {
 			t.Errorf("the page lacks %q", rule)
 		}
+	}
+}
+
+// A clash wait names the files that would clash, or, where no trial merge
+// could be made, those both tasks change.
+func TestAHeldCardNamesTheClashingFiles(t *testing.T) {
+	js := waitsJS(t) + `
+console.log(list(card({ held: { id: 'T-5', place: 'Building', clash: true, files: 'a.txt, b.txt' } })));
+console.log(list(card({ held: { id: 'T-5', place: 'Building', clash: true, files: 'a.txt', shared: true } })));
+`
+	want := "Waits for T-5, which would clash in a.txt, b.txt | T-5 in Building\n" +
+		"Waits for T-5, as both change a.txt | T-5 in Building"
+	if got := node(t, js); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }

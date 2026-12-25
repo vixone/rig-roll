@@ -274,7 +274,7 @@ func flowText(p FlowPage, live bool) string {
 		fmt.Fprintf(&b, "- Share of the lane time that was work (the stages' own lanes): %.0f %%.\n", p.WorkShare*100)
 	}
 	for _, s := range p.SentBack {
-		fmt.Fprintf(&b, "- Sent back from %s to %s: %d times", s.FromName, s.ToName, s.Count)
+		fmt.Fprintf(&b, "- %s: %d times", s.Name, s.Count)
 		if s.Worst != "" {
 			fmt.Fprintf(&b, " (%s most, %d)", s.Worst, s.Times)
 		}
@@ -315,24 +315,21 @@ func flowDur(s float64) string {
 }
 
 // sentBackOften names the tasks sent back in the period whose send-backs,
-// over all their time up to the period's end, are more than one.
+// over all their time up to the period's end, are more than one, with how many
+// of each kind.
 func sentBackOften(lanes []teamLane, moves []MoveLine, tasks []flowTask, since, end time.Time) []string {
-	count, inside := map[string]int{}, map[string]bool{}
-	back := map[[2]string]bool{}
-	for _, b := range sendBacks(lanes) {
-		back[[2]string{b.From, b.To}] = true
-	}
-	for _, l := range moves {
-		if !back[[2]string{l.From, l.To}] {
-			continue
-		}
-		t := logTime(l.At)
+	count, clashes, inside := map[string]int{}, map[string]int{}, map[string]bool{}
+	for _, b := range sendBacks(lanes, moves) {
+		t := logTime(b.at)
 		if t.IsZero() || t.After(end) {
 			continue
 		}
-		count[l.Task]++
+		count[b.task]++
+		if b.clash {
+			clashes[b.task]++
+		}
 		if !t.Before(since) {
-			inside[l.Task] = true
+			inside[b.task] = true
 		}
 	}
 	title := map[string]string{}
@@ -353,7 +350,7 @@ func sentBackOften(lanes []teamLane, moves []MoveLine, tasks []flowTask, since, 
 	})
 	var out []string
 	for _, id := range ids {
-		out = append(out, fmt.Sprintf("%s %q: %d times", id, title[id], count[id]))
+		out = append(out, fmt.Sprintf("%s %q: %d times (%d by the review's verdict, %d for a clash)", id, title[id], count[id], count[id]-clashes[id], clashes[id]))
 	}
 	return out
 }

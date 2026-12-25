@@ -174,13 +174,16 @@ func TestPageHasTheContentPolicy(t *testing.T) {
 		}
 	}
 	// Nothing in the page is loaded from another host.
-	clean := bytes.ReplaceAll(page, []byte("'http://www.w3.org/2000/svg'"), nil) // a namespace name, not a load
+	clean := bytes.ReplaceAll(page, []byte("'http://www.w3.org/2000/svg'"), nil)                 // a namespace name, not a load
+	for _, link := range []string{"'https://t.me/'", "'https://web.telegram.org/k/#?tgaddr='"} { // links the owner follows, not loads
+		clean = bytes.ReplaceAll(clean, []byte(link), nil)
+	}
 	for _, bad := range []string{"http://", "https://", "//fonts.", "innerHTML"} {
 		if bytes.Contains(clean, []byte(bad)) {
 			t.Errorf("the page contains %q", bad)
 		}
 	}
-	resp, _ := e.do("GET", "/fonts/ibm-plex-sans-latin-400-normal.woff2", "", nil, nil)
+	resp, _ := e.do("GET", "/fonts/geist-latin-400-normal.woff2", "", nil, nil)
 	if resp.StatusCode != 200 {
 		t.Errorf("font: %d", resp.StatusCode)
 	}

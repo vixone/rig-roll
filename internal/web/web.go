@@ -192,6 +192,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/f/{id}/uploads", s.upload)
 	m.HandleFunc("GET /api/f/{id}/uploads/{name}", s.uploaded)
 	m.HandleFunc("POST /api/f/{id}/reveal", s.reveal)
+	m.HandleFunc("GET /api/f/{id}/send", s.sendView)
+	m.HandleFunc("POST /api/f/{id}/send", s.sendSet)
+	m.HandleFunc("POST /api/f/{id}/send/key", s.sendKey)
 	m.HandleFunc("POST /api/servers", s.addServer)
 	m.HandleFunc("GET /api/servers/ssh", s.sshHosts)
 	m.HandleFunc("POST /api/servers/test", s.testServer)
@@ -265,11 +268,15 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	w.Write(page)
 }
 
-const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg>`
+// icon is the mark of the page (logo in page.html): a ring and, off its
+// centre, the one who steers. It has a ground of its own, so that it shows on
+// a light tab bar too. A browser keeps a tab's icon for days, so the page asks
+// for it by the sum of the drawing: a new drawing has a new address.
+const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#111014"/><circle cx="12" cy="12" r="9.2" fill="none" stroke="#ECEAF0" stroke-width="1.8"/><circle cx="14.8" cy="12" r="4.3" fill="#B69CFF"/></svg>`
 
 func favicon(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/svg+xml")
-	w.Header().Set("Cache-Control", "max-age=86400")
+	w.Header().Set("Cache-Control", "no-cache")
 	w.Write([]byte(icon))
 }
 

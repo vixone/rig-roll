@@ -18,8 +18,9 @@ import (
 //
 // A question belongs to a stage when the copy that works the stage asks it
 // on the stage's task (Decision.Stage). Its answer is never steered into a
-// running turn: the reply to a side message is no hand-over (member.go). An
-// answer that comes while the asking turn still runs waits for its end.
+// running turn: what is said to a message there is only added behind the
+// hand-over (member.go). An answer that comes while the asking turn still
+// runs waits for its end.
 
 // askStage is the stage a question from m on the task belongs to: the one m
 // works for it now, or "". Call with f.mu held.

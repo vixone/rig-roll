@@ -25,10 +25,11 @@ longer in the tree. They are in git at the tag `v0.1.0`, under
   from templates, exported and imported.
 - The first factory is the one that develops rig-roll itself.
 
-The look and behaviour are fixed by the clickable mockup,
-`docs/mockup/hub-and-factory.dc.html` (source; it renders only inside the
-Claude design canvas, so read it as a specification: markup for layout and
-copy, `renderVals()` for behaviour).
+The look is Graphite: `DESIGN.md` describes it, and `docs/mockup/` has the
+mockups the owner approved for it (`task.html`, `chat.html`, `board.html` and
+`analytics.html`; open them in a browser). How the page behaves is in 6.3. The
+first look (decision E-2) and its clickable mockup are in git before
+2026-12-25.
 
 The owner's decisions are children `.1` to `.10`, `.25` and `.27` of the
 mission. Where this document and a later decision in the mission disagree, the
@@ -274,7 +275,7 @@ Server-wide, in `~/.rig-roll/`:
   (`deploy-key`, `known_hosts`), folders 0700 and files 0600. A clone under
   way has them in `keys/.new-<pid>-*`, which the next start removes when that
   process is gone. Removing the factory deletes them. Members can read them
-  (4.6).
+  (4.6). A new key given in Settings takes the old one's place (4.6).
 - `server.json`: pid and address of the running server. `serve.log`.
 - `key.json`: the SHA-256 of the server's key, once one was made (6.1).
 - `links.json` (slice 4), `builder/` (slice 3).
@@ -475,8 +476,21 @@ on a card in a team with no Lead. A No the owner gave before still ends it.
 A task at its report or merge needs no stage and goes on as it is.
 Format 4 (`laneupgrade.go`) carried over the three names every team had
 before, planning, building and reviewing; the moves logs keep them, and the
-Flow page and the retro count them for the first stage of that kind. Both
-count as sent back a move from a review stage or merging to an implement stage.
+Flow page and the retro count them for the first stage of that kind.
+
+**Sent back (T-246, `sentback.go`).** The Flow page, `team_read` and the retro
+count two kinds of moves back to an implement stage, read from the moves log, so
+past periods come out too. *Sent back by the review's verdict*: the task left a
+review or verify stage for it, straight, after waiting on the Lead or the owner,
+or through the merge's lane within five seconds (a clash fix the review did not
+approve). *Sent back for a clash with merged work*: the move's reason says a
+clash or a merge conflict is being fixed, whichever lane it was found in. Neither
+counts a task the Lead or the owner sent back on their own: the Lead's judgment
+of the criteria, the way he chose, an answered card or a move by hand; nor the
+way back from the merge after a failed check. A clash found while the task is
+in the implement stage already moves nothing and is not counted. Logs from
+before T-246 may hold no trace of a route card that auto mode answered while the
+task waited on the Lead; such a send-back counts as a verdict there.
 
 What else says where a task is follows from the lane:
 
@@ -498,16 +512,27 @@ What else says where a task is follows from the lane:
   go in the order they got there.
 - **A clashed task merges next** (T-175, `clashhold.go`). From the moment a
   task goes back to its Builder for a clash until it is merged, other tasks
-  that change at least one of the same files wait at their merge; tasks that
-  share none merge as usual and pass the waiting ones. Of several clashed
-  tasks the one that clashed first goes first. The wait ends when the clashed
-  task is merged, stopped, closed, Blocked, in the Backlog or waiting on the
-  owner, and 60 minutes after it first went back at the latest; a later clash
-  does not start the time again. The order is the saved `Run.ClashedAt`. A
-  waiting task says "T-n merges first: it clashed and changes the same
-  files", gets no check and no card, and an unused Yes of auto mode or the
-  Lead is taken back, on a failed merge card too. The owner's own answer on
-  its merge card is acted on at once.
+  wait at their merge only if they would clash with it (T-245,
+  `worktree/trial.go`); the rest merge as usual and pass the waiting ones. A
+  trial merge says so: `git merge-tree`, which touches no folder, merges the
+  waiting task's own changes, those since it left the branch it merges into,
+  into the clashed task's work. What that branch has and the clashed task
+  has not taken in yet is no clash between the two. Work a task has not
+  committed counts too, but for a clash still being fixed the last commit on
+  its branch counts. The trial is made
+  again when either task branch or the branch they merge into has a new
+  commit; until then a look at the line or the Board starts no git for it.
+  Where git cannot make it (before 2.38, or it fails), tasks that change at
+  least one of the same files wait. Of several clashed tasks the one that
+  clashed first goes first. The wait ends when the clashed task is merged,
+  stopped, closed, Blocked, in the Backlog or waiting on the owner, and 60
+  minutes after it first went back at the latest; a later clash does not
+  start the time again. The order is the saved `Run.ClashedAt`. A waiting
+  task says "T-n merges first: it clashed, and merging both would clash in
+  <files>", or without a trial "it clashed and both change <files>", gets no
+  check and no card, and an unused Yes of auto mode or the Lead is taken
+  back, on a failed merge card too. The owner's own answer on its merge card
+  is acted on at once.
 - **A role's line** is the tasks whose stage waits for a free copy, by when
   each came into its lane.
 - Which tasks are driven now is kept in memory only.
@@ -526,18 +551,15 @@ while nothing has started, stopped to backlog (the branch is kept and the
 task goes on from it later; refused while a member's turn is still ending)
 and backlog to done (closed, nothing merged). Every other move, Continue,
 Reopen and a move in line are refused in plain words. Its title and text
-can be edited at any time. The pills above the Lead's task list are Open,
-All, Waiting, Backlog and Done (T-163, T-172): Backlog shows only the tasks
-kept here, All shows them among the rest, and Open leaves them out. The other
-members' lists hold no Backlog tasks and have no Backlog pill. Open is
-pressed at the first load, on opening a team and on choosing a member, and
-shows every unfinished task outside the Backlog, those waiting on the owner
-first. Opening a task never changes the pill (T-173): only a press on a pill
-and "Show older" on the board (to Done) leave Open, and a pressed pill stays
-until he chooses another member or team. After a new task is sent, a pressed
-pill stays if it holds that task, else the list goes to Open. A member's tab opens
-the first task in Open, or with none the newest one; if Open is then empty,
-the list says "Nothing open" and names All.
+can be edited at any time. The Lead's tasks stand in the page's sidebar in
+groups: Waiting on you, In progress, Up next, Stopped, Backlog and Done.
+Backlog and Done are folded until the owner opens them and stay as they are
+left until another team is opened; opening a task changes no group, and a
+folded group still shows the task that is open. Done shows its newest 30, then
+the rest on a click, and older ones from the archive (4.10). A question a
+member puts to the owner itself stands in Waiting on you too. A page opens
+with the first unfinished task, those waiting on the owner first, or with none
+the newest one.
 
 **A task's tag (T-174; `internal/factory/atwork.go`).** The tag of an open
 task, in the list and at the top of the open task, says who works on it now:
@@ -600,7 +622,7 @@ for weeks with nobody told.
 - **Ages (S4).** Each lane has a limit (`laneLimit`), fixed, with no setting:
   Waiting 3 days, Blocked 14 days, a work lane 24 hours, the Lead's 1 hour,
   the owner's 7 days, Merging as in §8.6, Stopped 30 days; Backlog and Done
-  have none. Past it the card's age turns amber. The top bar counts the tasks
+  have none. Past it the card's age takes the warm colour. The header counts the tasks
   that waited on the owner over 7 days, in his lane or in Merging with a card
   for him: "3 tasks waited on you over 7 days"; a click opens the board.
 - **The weekly look (S5).** A Lead turn of kind `look`, last in the queue,
@@ -640,7 +662,7 @@ id or a circle of needs is refused and nothing changes. `task_list` names each
 needed task with the lane it is in now. The page shows one checklist in the
 board card and the task's view (T-198): "Waits for 1 of 2", the open tasks
 first, each with its lane, then the merged ones ("done" without git); a lost
-one is amber, with what to do. A wait for another task's merge stands in the
+one has the warm colour, with what to do. A wait for another task's merge stands in the
 same list as open, the heading saying why, in place of the card's sentence. A
 card with nothing left to wait for shows no list; the task's view lists every
 need. A click on a number finds that card on the board, or opens that task from
@@ -674,8 +696,8 @@ items at every step, and the factory starts and resumes runs, so two packages
 would import each other.
 
 Embedded in the binary: `internal/web/page.html` (one page, plain JavaScript, inline
-script and style, no build step), `web/fonts/` (IBM Plex Sans 400/500/600 and
-JetBrains Mono 400/500 as woff2, with their OFL licence texts; Figtree goes),
+script and style, no build step), `web/fonts/` (Geist 400/500/600 and
+Geist Mono 400/500 as woff2, with their OFL licence texts),
 `templates/starter`, `templates/workers`, `templates/debug`, `templates/solo`, `templates/research`, and the repository's own `factory/`
 (embedded by `main`, which sits next to them).
 
@@ -784,11 +806,40 @@ order).
   command that would commit, reset, switch, checkout, stash, merge, rebase,
   cherry-pick, revert, restore, pull, am or clean there is refused, whether
   it gets there by `cd`, `git -C`, `--git-dir` or the shell's own folder.
+  So is `git push` from the checkout or any of its worktrees (T-215); a
+  repository a member made of its own is not fenced.
   This stops mistakes; it is not a sandbox, and a shell can get round it
-  (a script, a redirect, a folder held in an unknown variable). It refuses
+  (a script, another clone, a redirect, a folder held in an unknown
+  variable, or a member using the stored key itself). It refuses
   no reading at all, and members run as rig-roll's user, so every member of
   every team can read a stored git key (4.3). The page, `rig-roll new --help`
   and the README say so and recommend a key for one repository.
+- **Send merged work to (T-215).** A setting per team (`state.json`,
+  `send`; `GET` and `POST /api/f/{id}/send`): off, which every team starts
+  as, or a branch at the project's `origin`. The address and the checkout's
+  branch are fixed when it is turned on. Only the owner names `main` or
+  `master`; the Lead's `team_settings` `send_to` always asks on an approve
+  card and refuses those two.
+  - After a merge into that local branch rig-roll pushes it, never with
+    force, and each task says where it went. The task is noted before the
+    merge, so a stop or an address out of reach only delays it: it is sent
+    at the next start, after the next merge and every 5 minutes.
+  - Before a new task starts, the branch at the address is fetched and the
+    checkout moved forward to it. With uncommitted changes in the way,
+    commits on both sides or no connection, the checkout stays as it was,
+    the task says why and starts.
+  - A refused push or commits on both sides raise one card per team while
+    the team goes on. Both sides (`diverged`): Yes merges theirs and sends;
+    the Lead may answer that Yes. Refused (`refused`): Yes tries again, a
+    new key can be given; the owner only. On both, No turns sending off and
+    Other names another branch. A card that a retry finds settled is closed.
+  - A new key (`POST /api/f/{id}/send/key`, page only) replaces the one in
+    `keys/<id>/`. A team that had a key and lost the file sends nothing with
+    the owner's own git setup in its place.
+  - A held team (4.11) sends and takes in nothing; once it is released,
+    what waits is sent.
+  - Not noticed: a branch rewound or deleted at the address; a later send
+    can restore it.
 - So rig-roll also looks: it reads the checkout's branch, commit and
   uncommitted files before and after each try of a stage. When they differ
   and a command of a member on that task ran in the checkout or named a file
@@ -839,7 +890,8 @@ order).
   count and changed files. Yes: rig-roll merges in the owner's checkout.
   No: the branch is kept and the task ends unmerged. Other: the text goes
   back to the Lead and the blueprint runs again on the same branch.
-  rig-roll never pushes, rebases or rewrites a branch's history.
+  rig-roll never forces a push, rebases or rewrites a branch's history. It
+  pushes only when the owner has turned "Send merged work to" on (below).
 - **[default]** Merges go one at a time, in the line's order, and waiting
   merges are checked together (T-126). When a task's turn to merge comes
   and other tasks wait behind it at the merge step, rig-roll builds one
@@ -870,9 +922,14 @@ order).
   - A clash: the task goes back to its Builder with the conflicting files
     named, as before a new card. The old card is closed unanswered, and no
     check runs. Who asked for the check is told so.
-  - A clash when the task's tries to fix one are used up: rig-roll undoes
-    the merge, the check runs on the branch as it is, and the task says that
-    the result does not cover the newest base.
+  - A clash when the task's tries to fix one are used up, on a second
+    check the owner or the Lead asked for: the task goes back to its
+    Builder all the same. Their asking is the decision the limit waits for,
+    and it counts each time they ask.
+  - The same on a second check rig-roll starts itself (after a restart,
+    or the watchdog's): rig-roll undoes the merge, the check runs on the
+    branch as it is, and the task says that the result does not cover the
+    newest base.
   - A base that moves after a task's own check does not start another one:
     a Yes merges, and the merged result is not checked. A shared check that
     no longer fits the base is replaced before the merge, as above.
@@ -951,10 +1008,9 @@ mission-vuhq.40.
    the check in .40 showed auto-handover runs in RPC mode and replaces the
    session with a random id.
 4. **On the page.** The row above a member's chat shows the context in
-   figures ("12k of 1M"), amber from 80% of the limit and red at the limit.
-   The full-screen chat shows them in a context row under it instead
-   (section 6). Its More menu (⋯) has two entries for an idle member:
-   **Compact** (RPC
+   figures ("12k of 1M") beside a bar with a mark where the fresh start
+   comes, in the warm colour from 80% of the limit and red at the limit (6.3).
+   Two buttons stand in that row for an idle member: **Compact** (RPC
    `compact`) and **Fresh start** (handover note, then a new session as in
    point 2). Agent settings keep the larger meter.
 5. **Short hand-overs.** Stage briefs end by asking for a hand-over under
@@ -1177,6 +1233,9 @@ about an existing item. The engine then walks the factory's blueprint:
    the stage takes in (`inputs`) and what its hand-over must contain
    (`outputs`); a stage that sets none gets the brief without them.
 3. Wait for `agent_settled`. The member's last message is the hand-over.
+   When another message reaches the member (not the Lead) after it has said
+   something, the hand-over is that text, a line from rig-roll saying that
+   what follows counts, and all it said after.
 4. Gates of the stage, in order: the Lead is asked to write the question for
    the owner from the gate's text and the hand-over, ending with the line
    `ASK: yes` or `ASK: no` (no means the gate does not apply here). On yes a
@@ -1265,6 +1324,11 @@ under an open task.
 - The chat in the live session pane is for talking to a member directly:
   general words, compact, fresh start, model. It never makes an item and has
   no "About" chip.
+- One copy at a time holds the member's own chat. Every other copy without a
+  task has a chat of its own under its name, and keeps it after a restart. A
+  message to the member reaches the member's own chat. Fresh start, Compact
+  and the context meter by the member's name mean the copy on that chat. A
+  copy's own chat starts fresh in idle time too (4.7).
 - A task is one thing the owner asks the team to do. The Lead's box in the
   middle pane shows only with nothing open, says "Say what you want done."
   and a message there starts a task. Its title is the first line of the
@@ -1395,6 +1459,7 @@ under an open task.
 | `PUT /api/chat/token`, `DELETE /api/chat/token` | `{token}`: check it with the service and keep it (it unpairs); or forget the bot |
 | `POST /api/chat/code`, `DELETE /api/chat/pair` | A new one-time code; unpair the phone |
 | `PUT /api/chat/cards` | `{on}`: whether cards that wait on the owner are sent to the phone |
+| `PUT /api/chat/reports` | `{which}`: phone, all or none, whose ends are sent to the phone |
 | `GET /api/models` | From `get_available_models`, cached until the daily fetch of Pi's list; refreshed on request. Also the lines to follow (`latest/opus`) |
 | `POST /api/factories/preview` | The body of a new factory, or a builder chat: the makers to choose from and each member's model. Writes nothing |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
@@ -1448,98 +1513,147 @@ open until the server is back, then ended so the browser reads the team anew.
 
 Errors are JSON `{error: "<plain sentence>"}` with a fitting status code.
 
-### 6.3 What ships from the mockup in slice 1
+### 6.3 The page
 
-- Hub: top bar with counts, the "waiting for you" strip, factory cards with
-  filters and the find box, the Templates column, New factory as the plain
-  form (name, folder, template), home hotkeys `1`-`9`, `N`, `/`.
-- Factory page: top bar with the view switch Tasks | Chat | Board (the
-  Board is every task as a card in its lane, T-99; Backlog is its first
-  column, folded until clicked, as Done and Stopped are at the right), member tabs, the three
-  panes, chat full screen, the factory and member switcher, the "About" chip, Send, Steer
-  and Stop, decision cards, all factory hotkeys.
-- Settings: Agent, Prompt, Tools and skills, Notes, Team models, Team size,
-  Results, Factory config, Hotkeys and app.
-- The settings window has a fixed size: at most 920 px wide and 760 px or 90%
-  of the screen high (94% and stacked, the page list on top, under 700 px
-  wide). The page list on the left and the title with the close button stay
-  put; only the content area scrolls, and the page behind does not. Picking
-  another page starts it at the top. A page with one Save for the whole page
-  (Prompt) keeps it in a footer that is always in view; pages with a Save per
-  field keep it next to the field. Escape and the close button close the
-  window. New pages (the Team size list and role bounds of the scaling design,
-  section 12) only add an entry to the list and a case in `pageBody`.
-- Roles that scale (T-44, scaling spec section 12): one tab per role,
-  "Builder ×2 · pinned" over "1 working"; a role at 0 copies stays, quiet,
-  "starts when needed"; a role whose Pi will not start says "cannot start"
-  in red. The model stays off the tabs (decision `.4`). Opening a role in
-  the Tasks view or the full-screen chat shows one row above the messages
-  (T-169), the same as the Board panel's second row: the colour dot, the
-  name (the copy when one runs or one is chosen, else the member), its
-  task, stage and time in it ("T-31 build · 1 h"; the panel leaves out the
-  id its title row names), else working, idle or ended, the short model and
-  the context as one quiet line, More (⋯) and full screen, at the same
-  distance from the edges. In a narrow row the model is cut first; the
-  context never is.
-  Full screen leaves the context out of that row and has a slim context row
-  directly under it, within the same 1000px column (T-170): the thin bar
-  with its mark where the fresh start comes, then "144k / 1M · fresh start
-  at 175k", Compact and Fresh start, which are More's own. With no figures
-  yet it keeps its height: an empty bar and "No context figures yet".
-  More holds Change model, Compact and Fresh start (for the copy the row
-  names, greyed while it works), How many copies ("rig-roll decides, 2 to
-  4"; not on the Lead) and Settings for the member, and works as on the
-  Board. How many copies opens
-  Settings → Members with that seat's card in view and its first field
-  focused: the scale control (who decides, the range or the fixed number)
-  and Remove this seat live there only (T-112). A second row shows only
-  when it has something to say: the copies as chips when two or more run
-  ("All copies", "Builder-1 · T-31 build", "Builder-2 · idle"); that none
-  runs and one starts when work comes; one short amber line while work is
-  held for the seat (red when failing), in the task's own words; and the
-  line for a member running on another model. The Lead has no chips.
-- The Board's task panel (T-112, variant A of the owner's panel mock) has
-  two rows, then the chat. Row 1: the task's id, its title (wraps) and
-  Close. Row 2: the colour dot, the copy on the task ("Builder-1", else the
-  seat's only copy, the Lead for one), its state in the task's words with
-  the time ("building · 4 min"; on no task "idle" or "working", on another
-  task its id in front), the short model and the
-  context as one quiet line ("opus-5-5 · 12k of 1M", the context amber or
-  red as the fresh start nears), More (⋯) and Full screen (typed text
-  kept). More holds Show in Tasks, Change model (Settings →
-  Agent), Compact and Fresh start (greyed while the copy works, with the
-  fresh-start figure) and Settings for the seat; it closes on Escape, a
-  click outside and a choice, and the arrow keys move in it. The feed shows
-  only the copy on the task. The fallback line shows under row 2 while the
-  member runs on another model. No chips, scale control or Settings button
-  in the panel. An owner's message waiting for a free copy shows "Send to Builder-1
-  now" until it is given. (The top bar's working pill, "3 working: T-31
-  build, …", was removed at the owner's word in T-60; the member tabs show
-  who works.) When work is held, a note in the top bar says "1 task held." and then the held task's own words,
-  and opens that task. Factory config has Team cap, Stop idle copies after
-  (minutes) and Slow down at (% of the daily limit); Team size lists the
-  roles, the holds and every change with its local time.
-- The top bar always shows the scaling sign (T-46), worked out by the
-  server in `Summary.scaling` and opening Team size on click: "Scaling: on ·
-  3 of 6 copies" (green), "Scaling: on, held by the team cap of 6 · 6 of 6
-  copies" (yellow), or grey for the three off states: switched off in
-  Factory config, every role fixed by hand, or every role with the same
-  lowest and highest. Its tooltip, and the top of Team size, say what to
-  change. Factory config has a Scaling switch; off keeps every role at its
-  lowest. The scale control's buttons read "rig-roll decides" and a role's
-  row says "Fixed at 2 by you" or "rig-roll decides, 1 to 3", so the row
-  and the sign never disagree. Details: section 18a of
-  the autoscaling design.
-- The top bar has no mission sign (removed in T-104; the owner dropped mx
-  on Dec 21, section 9), and Factory config has no mission row (removed by
-  T-110).
-- Long pages stay short: Notes shows one line per note, newest first, and
-  opens a note on click. Tools and skills keeps its group names at the top
-  while scrolling.
+`DESIGN.md` has the look: colours, type, sizes and components. This section
+says what is where and how it behaves. The page is made for a computer's
+screen; phone widths get no design (the phone talks through Telegram, 8.11).
 
-Left out of slice 1 and added by later slices, with no placeholder buttons:
-the connectors that link factories on the home page (4), Attach, paste and drop, file references
-(2), the Notes page (2), the builder chat (3).
+**The size.** The page is drawn at 125% of the measures in `DESIGN.md`, so it
+reads from a distance (`--scale`). The browser's own zoom comes on top.
+
+**The frame.** The sidebar at the left, the header over the rest, the view in
+the middle, and in Tasks and Chat the team at the right. Every view has its own
+address (`?view=`), so a reload and the browser's Back keep it.
+
+- **Sidebar** (`sideBar`): the factory with its folder, which opens the
+  switcher; the number of cards that wait on the owner; *Jump to a task*, which
+  finds by number or words and shows what it finds in the same groups, all
+  open, so the state shows (pieces of a task's work are left out; the whole id
+  of one finds it); Chat, Board and Analytics with their keys; then
+  Tasks with the groups of 4.3 and a plus for a new one. A row ends in one word
+  or sign: what a card asks for (*merge*, *question*, *reply*), the ring of the
+  copy at work, or the place in line. At the foot, All factories (with how many
+  cards wait in other teams) and Settings.
+- **Header** (`headBar`): where you are. At the right come the signs, only
+  when they have something to say, then Auto, today's spend with a bar of the
+  daily limit and the plan limits (8.6), and the button of rig-roll itself
+  (*Rebuild*, *Update · 3 new*, or how to update).
+- **Signs in the header.** The tasks that waited too long (4.3). What is held:
+  "1 task held." and the held task's own words, which opens that task. The
+  scaling sign (T-46), worked out by the server in `Summary.scaling`: "Scaling:
+  on · 3 of 6 copies", "Scaling: on, held by the team cap of 6 · 6 of 6
+  copies", or why it is off; a click opens Settings, Scaling. It shows while it
+  is held or off, so a team that scales as it should has no sign.
+- **Team** (`teamPane`): one row for each member, or for each copy when a seat
+  runs several, with its ring, its name and its task, else what it does
+  ("working", "idle", "when needed", "off", "cannot start"). A click opens its
+  chat. Under it, in a member's chat, what that member did (its findings,
+  builds or reviews, the newest six first). Then *Live*: the last steps of the
+  copy on the open task, or of one that works. Then what was merged today.
+
+**All factories.** What waits on the owner in every team, as a list: a click
+opens that task. Then the wall: one card for each factory with its state, what
+it does now, its members, and its links. Drag from the dot of one card to
+another's, or click both, to link two teams (8.3). A server's teams stand
+under the server's name. The sidebar finds a factory, chooses what the wall
+shows (all, waiting, working, idle), starts a team from a template, and has
+Phone and Servers.
+
+**Tasks.** One task is one column in the middle: the title, a line of facts
+(status, who, branch, where it came from), what it waits for, then its story
+from top to bottom: the request, the criteria with their marks, what the Lead
+and rig-roll wrote, who worked on it and for how long (*Open S-4* shows what
+that member wrote), and the card. The story has no box to write in (T-134):
+anything else goes to the Lead in Chat. The buttons at the top are what the
+task needs now (Move to Waiting, Run it, Continue, Reopen), *Show on the Board*, and
+More for the rest (Edit or Rename, Run next, Move up and down, Close or Stop).
+With no task open, the page is the box that starts one: Attach, *Later
+(Backlog)* and *Start it*. Most tasks start in the Lead's chat.
+
+**Decision card.** The question, how many criteria are met, what speaks for it,
+the check (with *Run the check again* where there is one), the changed files
+with their diffs, then the answers. The buttons say what they do ("Merge into
+main", "Send back", "Do not merge"); they are Yes, Other and No of the engine
+(5.2). No key answers a card.
+
+**Chat.** One member's session in the same column. The line over it names the
+member or copy with its task, stage and time, the short model, and how full its
+context is, with a mark where the fresh start comes. On its right are *Compact*
+and *Fresh start* and More: Change model, How many copies (Settings, Members,
+with that seat in view; T-112), and Settings for the member. The copies stand
+as chips when two or more run. Under it, only when there is something to say:
+that no copy runs and one starts when work comes, what holds the seat, or that
+the member runs on another model. Finished steps in a row fold into one line; a
+step that runs or failed stays in sight. The box holds Send, Steer and Stop,
+Attach, and `@` to reach a member. A message that waits for a free copy shows
+"Send to Builder-1 now".
+
+`F`, or the button at the end of the line, shows the chat alone: the sidebar
+and the team go, and the sign for what waits on the owner moves into the header
+(`chatAlone`). `F` or `Esc` brings them back. The browser keeps the choice, for
+the Chat view only, so a reload or a look at the Board does not lose it. `/`
+opens the sidebar to find a task, until `Esc`.
+
+**Board.** Every task as a card in its lane (T-99). With words in *Jump to a
+task* only the cards that hold them stay, each lane says *2 of 11*, and the
+header says how many there are. Backlog, Done and Stopped
+are folded until clicked. *Move to* on a card asks before it moves; cards are
+not dragged. A card opens the chat on its task in a panel at the right (T-112):
+row 1 has the task's id, its title and Close; row 2 the copy on it, its state
+with the time, the short model, the context, More and Full screen, which opens the chat alone
+in the Chat view. The feed shows only that copy.
+The arrows, and `J` and `K`, choose a card (T-237): up and down in its column
+(two lanes stacked count as one), left and right to the card nearest in height
+in the column beside it. A folded lane is one stop, an empty open one none; the
+first press takes the first card that waits on the owner. `Enter` opens the
+card's chat or unfolds the lane, `Esc` closes the chat and returns to the card,
+and a redraw keeps the choice. No key moves or answers a card.
+
+**Analytics.** Figures for a period and for the team or one seat. A strip of six
+figures, the spend for each day by seat, the seats, where the time goes lane by
+lane, the retro, then what was sent back, what stands longest, what the tasks
+cost and which tools ran. One seat has its conversations at the left, by day,
+each with its cost and the most its context held, with an arrow when that
+went past the handover limit. The chosen one shows the
+facts that stand out, each a button to its place, and a bar for every request
+with what filled the context. A click on a colour opens what is in it, a click
+on a band under the bars goes to that turn, and the signs above say where the
+prompt was sent again, the context was compacted or a tool failed. Under the
+bars is the chosen request: what came in with it, or everything it held.
+
+**The switcher** (key `` ` ``) lists the factories and the members of the one
+picked, each with its latest work.
+
+**Settings** is a window with a fixed size, at most 1120 by 820px. The list at
+the left has the member's pages (Agent, Prompt, Tools and skills), the team's
+(Members, Scaling, Spend, How work runs, Schedules), the factory's (Definition,
+Tidy) and the app's (Notifications and hotkeys). The list and the title stay
+put; the page scrolls, and starts at the top. A field saves on its own. A page
+with one Save for all of it (Prompt) keeps that in a footer that is always in
+view. Members holds each seat's model, thinking and copies: "rig-roll decides"
+with a lowest and a highest, or "Fixed number"; a role at 0 copies stays.
+Scaling has the switch, the team cap, how long an idle copy stays, the
+slow-down point, the tasks started at once, and every change with its time.
+
+**Keys.** `?` shows them on the page (`keyRows`).
+
+| Key | Does |
+|---|---|
+| `1` to `9` | opens that member's chat; on All factories that factory; on Analytics that seat, and `0` the team |
+| `` ` `` | opens or closes the switcher; in it the arrows and `1` to `9` choose |
+| `[` and `]` | the previous or next team, in the same view |
+| `W` | opens what waits on you, and with each press the next |
+| `J`, `K` | the next or previous task of the list; on the Board, the card below or above |
+| arrows | on the Board, choose a card; `Enter` opens it, or a folded lane |
+| `T`, `C`, `B`, `A` | Tasks, Chat, Board, Analytics; `T` on Tasks starts a new task, `C` on Chat goes to the box |
+| `F` | on Chat, the chat alone, and back |
+| `←`, `→` | on the bars of a member's Analytics, the request before or after; with Shift the turn |
+| `/` | finds a task; on the Board only the cards it finds stay, `Enter` goes to the first and `Esc` clears; on All factories a factory |
+| `,` | Settings |
+| `G` then `H` | All factories |
+| `N` | a new factory, on All factories |
+| `Esc` | closes whatever is open |
 
 ### 6.4 The prompt editor and `worker.md`
 
@@ -1557,7 +1671,7 @@ The six sections are stored as second-level headings in the body of
 
 Reading a `worker.md` without these headings puts the whole body in "What it
 does". Empty sections are not written. The greyed examples in the editor come
-from the mockup's text.
+from the first mockup's text.
 
 ### 6.5 Tools and skills page
 
@@ -1674,9 +1788,9 @@ on the mission.
   a hand or the watchdog moved to the owner, Continue is the Yes of its card.
 - A finished task records how it ended (`Item.ended`: merged,
   not-merged, nothing-built, stopped, closed; `refused` only on tasks
-  from before T-130, when a merge git refused ended the task). The page's pill reads
-  Merged in grey, and Not merged, Nothing built, Stopped or Closed in
-  amber.
+  from before T-130, when a merge git refused ended the task). The page says
+  Merged in grey, and Not merged, Nothing built, Stopped or Closed in the warm
+  colour.
 - Auto mode is `x-rig-roll.auto` in the team's `factory.yaml` (4.3), so an
   exported team keeps it.
 - In auto mode, a member's `ask_owner` (any member but the Lead) goes to
@@ -1712,15 +1826,16 @@ on the mission.
   waiting."). "Waiting on you" on the page only ever means the owner; a
   task whose only open cards wait on the Lead reads "Waiting on the
   Lead".
-- Two lines for the Lead ask nothing of it and start no turn (T-177): that
-  two open tasks change the same files (`clash.go`), and that the owner
-  answered a card the Lead held. The page shows the clash line as it arises,
-  and the answer as the task's "Decision" and the Lead feed's "You
-  answered". Both lines wait in `state.json` (`heldNotes`: text, tasks named, time) and go in
+- One line for the Lead asks nothing of it and starts no turn (T-177): that
+  the owner answered a card the Lead held. The page shows the answer as the
+  task's "Decision" and the Lead feed's "You answered". The line waits in
+  `state.json` (`heldNotes`: text, tasks named, time) and goes in
   front of the Lead's next turn of any kind, after the team, cards and notes
   lines, under "For your information, nothing here needs an answer or a tool
-  call:", and are then forgotten. A line whose tasks have all ended is
+  call:", and is then forgotten. A line whose tasks have all ended is
   dropped untold. Every other line, and every `TellLead`, starts a turn.
+  That two open tasks change the same files (`clash.go`) is said on the task
+  only, never to the Lead (T-238).
 - Self-update, in auto mode (T-125): while the team on rig-roll's own
   checkout has auto mode on and the checkout has commits the running
   binary lacks, rig-roll sets a rebuild itself through the path of
@@ -1812,7 +1927,8 @@ on the mission.
   git never asks for input, and a transfer that stands still is given up. A
   clone that fails, or a team that cannot be made on it, leaves no folder,
   team or key. An empty repository and a tag given as the branch are
-  refused. No submodules or LFS.
+  refused. No submodules or LFS. The window's **Send merged work to** is
+  empty, which is off (4.6).
 - New factory dialog: the chat from the mockup, with "Pick a template
   myself" keeping the plain form; the template cards on the hub open the
   form directly. One **Project folder** line stands above both, empty at the
@@ -2038,6 +2154,11 @@ starts to the card where he ends.
 - A Schedules page in settings lists them: add, change, switch, remove, run
   now, with the next time, how the last run ended and what it cost. The Lead
   does the same with `team_schedule`, without a card.
+- Each schedule has a switch "Send me the result" (`send`, off at first): the
+  whole result of each task it opens goes to the owner's phone (8.11). With no
+  phone paired it cannot be switched on, on the page or by the Lead, and both
+  say to pair one first. `GET …/schedules` answers `paired` too, so a server's
+  team answers for its own bot. Spec folders do not hold the switch.
 - A restore from a save (4.11) switches every schedule off, so that two copies
   of one team do not both run them. The restore names them, and the page says
   why on each until it is switched on.
@@ -2124,7 +2245,7 @@ decision.
   clashed one with no card open is left alone, and its 45 minutes count from
   when the watchdog last saw it wait (`Run.HeldAt`). With auto mode off no
   turn is made; the card waits on the owner as before. A card past 45
-  minutes shows its age in amber on the board, as in every lane with a limit
+  minutes shows its age in the warm colour on the board, as in every lane with a limit
   (§4.3, Old tasks).
 
 **Daily spend limit (`.53` point 2).**
@@ -2276,8 +2397,10 @@ template with highest N (N = 1: lowest 1 too).
      version the provider refuses (not a spent limit, an overload or a lost
      sign-in) is left for a day and the seat goes back to the one before. When
      that moves it from one sign-in or key to another, the activity names
-     both, since a key costs extra. A model picked by hand ends the line. The server has Pi fetch its list
-     once a day (`pi update --models`).
+     both, since a key costs extra. A model picked by hand ends the line. A
+     line picked by hand that starts on a paid key, while the owner is signed
+     in to the maker's subscription, is said there too (T-241). The server has
+     Pi fetch its list once a day (`pi update --models`).
    - A member of a team made before this gets its tier's model when one is
      set, and otherwise the default `--model`. Its seats can take a line on
      the Team models page.
@@ -2391,10 +2514,12 @@ same card, and neither auto mode nor the Lead answers it:
 - a skill from the internet, always: it is text from strangers that members
   act on. The card pins the commit and the files' hash, and "Read it first"
   shows every file (T-165);
+- where merged work is sent (4.6), always: it leaves this computer;
 - the list of what the Lead may do without asking, always.
 
 Merges keep going through the merge card;
-pushing and merging by hand have no action. Rebuilds stay as `hub_rebuild`.
+rig-roll sends merged work itself (4.6), and pushing and merging by hand have
+no action. Rebuilds stay as `hub_rebuild`.
 The owner can let the Lead do each approval item without asking, one
 setting each, under "The Lead may do without asking" in Factory config
 (`Config.LeadFree`, `GET /api/f/{id}/actions`).
@@ -2508,7 +2633,8 @@ changes; the owner answers each. The code is `internal/factory/retro.go`.
   queue, whatever came after it, also when a restart cut it. It gets: the
   Flow figures since the last retro and for the period before (the first
   retro has one period, all time); the tasks sent back in the period whose
-  send-backs so far are more than one; the last retro's proposals, each with
+  send-backs so far are more than one, with how many by the review's verdict and
+  how many for a clash; the last retro's proposals, each with
   its figure and the owner's answer; what the owner refused in any earlier
   retro; each seat's size and model and the check command; and the notes to
   clean up (below).
@@ -2582,10 +2708,28 @@ know neither.
 
 - **Setting up.** The *Phone* button on All factories opens one window: the
   steps at @BotFather, the token, the one-time code, unpair, remove the bot,
-  and what is wrong. The code has six digits, works once, for 10 minutes and
-  until 5 wrong tries. The owner sends it to the bot.
-- **Who is answered.** Only the paired user in his private chat. A stranger,
-  a group and an unpaired phone get nothing and reach no Lead.
+  and what is wrong. The *Phone* row of the sidebar says "not set up" in grey
+  with no bot, "not paired yet" in the warm colour while a saved bot is not
+  paired, "paired" in green, and "problem" in red. The steps follow BotFather (Start, `/newbot`, a name, a
+  username ending in "bot", a token like
+  `123456789:AAExampleLetters`). Each chat has two plain links that
+  open in a new tab: Telegram (`https://t.me/BotFather`,
+  `https://t.me/<bot>`) and, for a computer without the app, Telegram Web
+  (`https://web.telegram.org/k/#?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3DBotFather`),
+  with how to sign in there and where to find an already made token. The code
+  has six digits, works once, for 10 minutes and until 5 wrong tries. While it
+  is shown the bot's links carry it (`?start=<code>`, in Telegram Web
+  `%26start%3D<code>`), so pressing Start sends `/start <code>`; the owner may
+  also send the six digits alone as an ordinary message, which the window
+  says, since Telegram has no pair button. Pairing saves the Telegram account, not a device,
+  so it may be done on the computer.
+- **Who is answered.** Once paired, only the paired user in his private chat:
+  a stranger gets nothing. While no phone is paired, a private message gets one
+  of two fixed answers, how to pair the bot or that a code did not work, each
+  at most once a minute per chat; they name no team, project, person or
+  computer. rig-roll counts 100 answers a minute at most and keeps none on
+  disk, and each is sent once. A group gets nothing, paired or not. Only the
+  paired phone reaches a Lead.
 - **To the Lead.** A message is a turn of the Lead's queue as `say` to the
   Lead makes it: no item of its own, marked "From your phone" on the page.
   The Lead's final reply of that turn goes back as plain text, cut into
@@ -2612,6 +2756,36 @@ know neither.
 - **Testing.** `RIGROLL_TELEGRAM_API` names a stand-in on this computer
   (`internal/chat/telegram/standin`), which the test hub runs. Nothing but a
   loopback address is taken.
+
+**Commands and reports (T-216).** rig-roll answers these itself, so none
+costs a turn of a member or waits for a busy Lead. The bot's menu lists them
+(`setMyCommands`, set when rig-roll starts or takes a new token, and tried
+again until it works).
+
+- `/status`: one line per team on this rig-roll (name, tasks running, cards
+  that wait on the owner), then the chosen team in full: what runs, in which
+  stage and who, what waits in line, those cards, and today's spend and limit.
+  A list shows at most 10. A connected server's teams are not in it.
+- `/task` and a text: a new task for the chosen team, in line like one from
+  the page, answered with its number. The task keeps the message's ref, so
+  the same message read twice makes one task. An empty text, no chosen team
+  and a held team are said in plain words.
+- `/team` and `/help` as above; any other command (`/word`) answers with the
+  list and reaches no Lead. A reply to a card still answers the card.
+- **Reports.** When a task ends (done, stopped or failed) its short report
+  goes to the phone once, with the team and the task. A choice in the Phone
+  window (`PUT /api/chat/reports`): tasks made with `/task` (at first), all
+  tasks of every team, or none.
+- **Results of schedules.** With "Send me the result" on (8.4), the task's
+  whole result goes instead, in as many messages as it takes, with the team
+  and the schedule, whatever team is chosen and whatever the choice above.
+  The result is the last hand-over of the run by a member who does not
+  review. A run that failed, was stopped or closed says so, and one that
+  waits on the owner says what it asks, once per card.
+- **Once.** A task's end is marked on the item, and `chat.json` keeps what was
+  taken over, so a restart sends nothing twice. With no phone paired an end is
+  dropped, so pairing one does not bring everything that ever ended.
+- Telegram can read what is sent: tasks, reports and results too.
 
 **Cards on the phone (T-211).** Every card that waits on the owner, in any
 team on this rig-roll, is sent to the paired phone, without the page open.

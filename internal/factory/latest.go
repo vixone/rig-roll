@@ -433,7 +433,7 @@ func (m *Member) shownNameLocked() string {
 // freshPinLocked drops the version of a role's own chat that starts fresh.
 // A task's session keeps it, also through fresh starts. Call with f.mu held.
 func (m *Member) freshPinLocked(key string) {
-	if key == m.f.chatSession(m.Name) || key == m.f.ID+"-"+m.Copy {
+	if m.ownChat(key) {
 		if s := m.f.st.Sessions[key]; s != nil {
 			s.Model = nil
 		}
@@ -537,6 +537,26 @@ func (m *Member) goOnAfterRefusal(replyTo string) {
 			m.f.emit(Event{Kind: "error", Member: m.Name, Copy: m.Copy, Text: "The message could not be given again: " + err.Error()})
 		}
 	}()
+}
+
+// sayPaidPick says in the activity that a line picked by hand starts on a
+// paid key although the owner is signed in to the maker's subscription.
+func (f *Factory) sayPaidPick(m *Member, key string, on ModelRef) {
+	mk := makerOfLine(key)
+	sub := mk.providers[0]
+	theirs := slices.DeleteFunc(slices.Clone(f.models()), func(o ModelRef) bool { return o.Provider != sub })
+	paid := f.paidWith(on.Provider)
+	if on.Provider == sub || len(theirs) == 0 || !strings.HasSuffix(paid, "costs extra") {
+		return
+	}
+	why := "Pi offers no " + lineOf(key).name + " model there."
+	if was, ok := newest(theirs, key, nil); ok { // passed over, so refused
+		why = mk.name + " refused " + seatWords(was) + " there within the last day."
+	}
+	f.mu.Lock()
+	name := m.displayName()
+	f.mu.Unlock()
+	f.emit(Event{Kind: "note", Member: m.Name, Copy: m.Copy, Text: name + " now runs on " + seatWords(on) + " (" + paid + "), not on " + f.paidWith(sub) + ": " + why})
 }
 
 // pickLatest is the model a choice of a line stands for now.

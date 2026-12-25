@@ -1,10 +1,10 @@
 package factory
 
-// A session that lives across tasks (the Lead's, and a member's own chat)
-// starts fresh in idle time: right after the turn that took its context
-// past the team's limit, while the model's prompt cache is still warm, so
-// the next turn starts at once on a small context. A copy's session for
-// one task keeps starting fresh before its next request (askWith), since
+// A session that lives across tasks (the Lead's, a member's own chat and a
+// copy's) starts fresh in idle time: right after the turn that took its
+// context past the team's limit, while the model's prompt cache is still
+// warm, so the next turn starts at once on a small context. A copy's session
+// for one task keeps starting fresh before its next request (askWith), since
 // most of those never get another turn.
 
 // idleFreshWords is the chat's note when a fresh start happens in idle time.
@@ -21,12 +21,12 @@ var beforeIdleNote = func(m *Member) {}
 // context size, before it decides on a note.
 var afterIdleStats = func(m *Member) {}
 
-// idleFresh reads the context size after a turn and, when the copy is on
-// its role's own chat session and at or past the limit, starts it fresh
-// now. It does nothing while the team is held by the daily limit, once a
-// rebuild or close has begun, or while another turn holds the copy; the
-// fresh start then happens before the next turn, as before. A failed note
-// is not tried again here.
+// idleFresh reads the context size after a turn and, when the copy is on a
+// chat (ownChat) and at or past the limit, starts it fresh now. It does
+// nothing while the team is held by the daily limit, once a rebuild or close
+// has begun, or while another turn holds the copy; the fresh start then
+// happens before the next turn, as before. A failed note is not tried again
+// here.
 func (m *Member) idleFresh() {
 	f := m.f
 	if !m.idleScope() {
@@ -82,7 +82,7 @@ func (m *Member) idleScope() bool {
 func (m *Member) idleScopeLocked() bool {
 	f := m.f
 	return !f.shut && !f.drain && !f.overLimit() && f.st.Config.handoverAt() > 0 &&
-		m.sessKey() == f.chatSession(m.Name)
+		m.ownChat(m.sessKey())
 }
 
 // claimIdleNote marks the copy as writing its idle handover note, when

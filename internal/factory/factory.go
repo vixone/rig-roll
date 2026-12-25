@@ -173,6 +173,8 @@ type State struct {
 	// Damaged are the files in items/damaged/ the owner was told of on a
 	// card (damaged.go).
 	Damaged []string `json:"damaged,omitempty"`
+	// Send is "Send merged work to" while it is on (send.go).
+	Send *Send `json:"send,omitempty"`
 	// SwitchesInFolder: the small route and auto mode are read from the
 	// folder. A state.json without it is from before they moved there, and
 	// its own values are written to the folder once (folderSwitches).
@@ -213,6 +215,9 @@ type MemberState struct {
 	// model in Model; Pick counts the owner's choices (latest.go).
 	Line string `json:"line,omitempty"`
 	Pick int    `json:"pick,omitempty"`
+
+	// ChatCopy is the number of the copy last on the role's own chat; 0 is 1.
+	ChatCopy int `json:"chatCopy,omitempty"`
 
 	Thinking string   `json:"thinking,omitempty"`
 	ToolsOff []string `json:"toolsOff,omitempty"`
@@ -378,6 +383,7 @@ type Factory struct {
 	log         eventLog
 	wake        chan struct{}
 	closed      chan struct{}
+	send        sender
 	// free is signalled, on mu, when a copy is let go or a task stops
 	// waiting: the tasks waiting for a copy look again.
 	free *sync.Cond
@@ -412,7 +418,7 @@ type Factory struct {
 	fails      map[string]*startFail
 	lastDemand map[string]time.Time
 	lineAt     map[string]time.Time
-	clashFiles map[string][]string // the files each task changes (clashhold.go)
+	clashFiles map[string]taskFiles // the files each task changes (clashhold.go)
 	msgWait    map[string]int
 	// waits are the messages waiting for a free copy, by id (W-n), so the
 	// owner can send one to a busy copy at once (SendNow). Guarded by mu.
@@ -588,6 +594,7 @@ func Open(opt Options) (_ *Factory, err error) {
 	}
 	f.tickSchedules() // times missed while rig-roll was off run once
 	f.saveState()
+	f.initSend()
 	if holdEngine || f.st.Held {
 		return f, nil
 	}
@@ -600,7 +607,8 @@ func (f *Factory) startWork() {
 	f.mu.Lock()
 	f.recheckAfterRestart()
 	f.mu.Unlock()
-	f.engine.Add(4)
+	f.engine.Add(5)
+	go f.sendLoop()
 	go f.loop()
 	go f.leadLoop()
 	go f.scaleLoop()

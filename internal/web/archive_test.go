@@ -93,54 +93,58 @@ func TestTheLeadReadsMovesAsMoves(t *testing.T) {
 	}
 }
 
-// olderJS is listJS with "Show older" and a server that has two older tasks.
+// olderJS is the sidebar's list with "Show older" and a server that has two
+// older tasks.
 func olderJS(t *testing.T, steps string) string {
 	src := pageScript(t)
-	return node(t, listJS(t, src)+fn(t, src, "loadOlder")+fn(t, src, "openOlder")+fn(t, src, "showOlder")+fn(t, src, "olderPart")+fn(t, src, "doneForGood")+fn(t, src, "stateButton")+`
-S.fid = 'f'; S.fac = { older: 2 };
+	return node(t, sideJS(t, src)+fn(t, src, "loadOlder")+fn(t, src, "openOlder")+fn(t, src, "showOlder")+fn(t, src, "olderPart")+fn(t, src, "doneForGood")+fn(t, src, "stateButton")+`
+const lists = { lead: [{ id: 'T-3', member: 'lead', state: 'waiting' }, { id: 'T-4', member: 'lead', state: 'done', phase: 'done' }] };
+const S = { fid: 'f', m: 'lead', mode: 'tasks', unfold: {}, jump: '', hub: null };
+const document = { getElementById: () => null };
+Object.defineProperty(S, 'fac', { value: { older: 2, get items() { return lists.lead; } } });
+const itemsOf = (m) => lists[m] || [], members = () => [], lead = () => 'lead', curOpenId = () => '', render = () => {}, promptKeep = () => false, openItem = () => {}, newConversation = () => {};
 const calls = [], focused = [], toast = (m) => calls.push('toast ' + m), focusAfterDraw = (id) => focused.push(id), soon = (k, f) => f();
-const pickMember = (m) => { S.m = m; S.filter = 'all'; };
 let fails = false;
 const old = [{ id: 'T-91', state: 'done', archived: true }, { id: 'C-9', state: 'done', archived: true }];
 async function api(m, p) { calls.push(m + ' ' + p); if (fails) throw new Error('no'); const q = decodeURIComponent(p.split('words=')[1]); const items = old.filter((x) => x.id.includes(q)); return { items: items.slice(0, 1), total: items.length }; }
-const by = (p, id) => find(p, (n) => n.attrs && n.attrs.id === id);
 const tick = () => new Promise((r) => setTimeout(r, 0));
-const words = (n) => typeof n === 'object' ? n.kids.map(words).join('') : String(n);
+const older = () => rowsOf(by(draw(), 'older'));
 (async () => {
 `+steps+`
 })();
 `)
 }
 
-// "Show older" is at the end of the Lead's Done list alone, and only when
-// the archive holds something; its search asks the server.
+// "Show older" is at the end of the Done group alone, once it is open, and
+// only when the archive holds something; its search asks the server.
 func TestShowOlderUnderDone(t *testing.T) {
 	got := olderJS(t, `
-console.log(['All', 'Open', 'Waiting', 'Backlog', 'Done'].map((l) => !!by(press(l), 'older-btn')).join(' '), words(by(draw(), 'older-btn')));
-S.m = 'builder'; console.log(!!by(draw(), 'older-btn')); S.m = 'lead';
+console.log(!!by(draw(), 'older-btn'), words(by(press('done'), 'older-btn')));
 S.fac.older = 0; console.log(!!by(draw(), 'older-btn')); S.fac.older = 2;
 by(draw(), 'older-btn').attrs.onclick(); console.log(words(by(draw(), 'older')), focused.join());
-await tick(); console.log(rows(draw()) + ' = ' + count(draw()), '/', words(by(draw(), 'older-btn')), '/', words(by(draw(), 'older')).includes('and 1 more: search to find one.'));
-by(draw(), 'older-q').attrs.oninput({ target: { value: 'C-9' } }); await tick(); console.log(rows(draw()));
+await tick(); console.log(older(), '/', words(by(draw(), 'older-btn')), '/', words(by(draw(), 'older')).includes('and 1 more: search to find one.'));
+by(draw(), 'older-q').attrs.oninput({ target: { value: 'C-9' } }); await tick(); console.log(older());
 by(draw(), 'older-q').attrs.oninput({ target: { value: '<b>' } }); await tick(); console.log(words(by(draw(), 'older')));
 S.fac.older = 3; draw(); draw(); await tick(); // a sweep moved one more: read once again
 fails = true; by(draw(), 'older-q').attrs.oninput({ target: { value: 'x' } }); await tick(); console.log(words(by(draw(), 'older')));
 by(draw(), 'older-btn').attrs.onclick(); console.log(!!by(draw(), 'older-q'));
-fails = false; lists.lead = []; S.m = 'builder'; showOlder(); console.log(S.m, S.filter, !!by(draw(), 'older-q'), words(draw()).includes('No task was done in the last 30 days.'));
+fails = false; lists.lead = []; S.unfold = {}; showOlder(); console.log(S.unfold.done, !!by(draw(), 'older-q'), words(draw()).includes('No task was done in the last 30 days.'));
+// The jump box, when it finds nothing in the list, offers the older ones.
+S.jump = 'plum'; by(draw(), 'jump-older').attrs.onclick(); console.log(S.jump === '', S.unfold.done, S.older.q);
 console.log(calls.join(' | '));
 console.log(stateButton({ state: 'done', archived: true }) === '', stateButton({ state: 'done' }));
 `)
-	want := `false false false false true Show older · 2
-false
+	want := `false Show older · 2
 false
 Hide older · 2Loading… older-q
-T-4 T-91 = 1 / Hide older · 2 / true
-T-4 C-9
+T-91 / Hide older · 2 / true
+C-9
 Hide older · 2No older task holds “<b>”.
 Hide older · 3Could not load them. Try again
 false
-lead done true true
-GET /api/f/f/archive?words= | GET /api/f/f/archive?words=C-9 | GET /api/f/f/archive?words=%3Cb%3E | GET /api/f/f/archive?words=%3Cb%3E | GET /api/f/f/archive?words=x | toast no | GET /api/f/f/archive?words=
+true true true
+true true plum
+GET /api/f/f/archive?words= | GET /api/f/f/archive?words=C-9 | GET /api/f/f/archive?words=%3Cb%3E | GET /api/f/f/archive?words=%3Cb%3E | GET /api/f/f/archive?words=x | toast no | GET /api/f/f/archive?words= | GET /api/f/f/archive?words=plum
 true Reopen`
 	if got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)

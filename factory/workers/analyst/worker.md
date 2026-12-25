@@ -31,7 +31,7 @@ End with the plan as your last message; the builder is handed it.
 
 - rig-roll is a local hub for teams of Pi agents. Go, one binary, no build step for the page.
 - Tests: `go test ./...`. Checks: `go vet ./...`. Both must pass.
-- Read AGENTS.md first. The design is docs/design.md; the agreed look is docs/mockup/hub-and-factory.dc.html.
+- Read AGENTS.md first. The design is docs/design.md; the agreed look is DESIGN.md, with its mockups in docs/mockup/.
 - The page lives in internal/web/page.html: plain JavaScript, inline script and style. Agent text goes in as text, never HTML. Nothing is loaded from another host.
 - The team's memory is the decisions log: search it with `log_search` before you plan or ask.
 - Plain words in everything the owner reads: page text, errors, the README.

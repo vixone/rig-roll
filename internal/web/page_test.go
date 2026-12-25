@@ -211,7 +211,7 @@ const [img, up, file] = row.kids;
 const pic = all(img, (n) => n.tag === 'img')[0];
 const cap = all(img, (n) => /att-mark/.test(n.attrs.class || ''))[0];
 const btn = all(img, (n) => n.tag === 'button')[0];
-console.log(pic.attrs.src, /object-fit: cover/.test(pic.attrs.style), /height: 56px/.test(img.attrs.style), /max-width: 96px/.test(img.attrs.style), /border-radius: 8px/.test(img.attrs.style), /#334056/.test(img.attrs.style));
+console.log(pic.attrs.src, /object-fit: cover/.test(pic.attrs.style), /height: 56px/.test(img.attrs.style), /max-width: 96px/.test(img.attrs.style), /border-radius: 7px/.test(img.attrs.style), /var\(--edge\)/.test(img.attrs.style));
 console.log(text(cap), /font-size: 11px/.test(cap.attrs.style), /mono/.test(cap.attrs.class), /bottom: 0/.test(cap.attrs.style));
 console.log(btn.attrs['aria-label'], /width: 20px; height: 20px/.test(btn.attrs.style), /border-radius: 50%/.test(btn.attrs.style), /top: 3px; right: 3px/.test(btn.attrs.style));
 console.log(all(up, (n) => n.tag === 'img').length, text(up));
@@ -374,18 +374,19 @@ console.log(sel.value);
 	}
 }
 
-// openItem (the held line, a card) opens the member's item in the three columns.
+// openItem (the held line, a card) opens the member's item in Tasks.
 func TestOpenItemShowsTheColumns(t *testing.T) {
 	src := pageScript(t)
 	js := `
-let picked = '';
-function pickMember(name) { picked = name; }
-const S = { open: {}, mode: 'chat' };
+let loaded = '', keep = false;
+function promptKeep() { return keep; } function loadItem(id) { loaded += id; } function syncAddress(push) { loaded += push ? ' push' : ''; } function render() {}
+const S = { m: 'lead', open: {}, mode: 'chat' };
 ` + fn(t, src, "showColumns") + fn(t, src, "openItem") + `
 openItem('reviewer', 'R-17');
-console.log(S.mode + ' | ' + picked + ' ' + S.open.reviewer + ' ' + S.reveal);
+console.log(S.mode + ' | ' + S.m + ' ' + S.open.reviewer + ' ' + S.reveal + ' ' + loaded);
+keep = true; openItem('builder', 'B-1'); console.log(S.m); // unsent prompt text the owner keeps
 `
-	if got := node(t, js); got != "tasks | reviewer R-17 R-17" {
+	if got := node(t, js); got != "tasks | reviewer R-17 R-17 R-17 push\nreviewer" {
 		t.Fatalf("after openItem: %s", got)
 	}
 }
@@ -405,7 +406,7 @@ console.log(JSON.stringify([originText({ factory: 'notes', factoryName: 'notes-r
 
 func TestTasksInLineComeFirstWithTheirMoves(t *testing.T) {
 	src := pageScript(t)
-	js := "const SL = { open: ['Open'] };\nconst ENDED = {};\n" + fn(t, src, "slOf") + fn(t, src, "lineOrder") + fn(t, src, "lineMoves") + fn(t, src, "lineTag") + `
+	js := "const SL = { open: ['Open'] };\nconst ENDED = {};\n" + fn(t, src, "slOf") + fn(t, src, "waitsOnYou") + fn(t, src, "lineOrder") + fn(t, src, "lineMoves") + fn(t, src, "lineTag") + `
 const items = [{ id: 'T-6' }, { id: 'T-5', queue: 2 }, { id: 'T-4' }, { id: 'T-3', queue: 1 }, { id: 'T-2', queue: 3 }, { id: 'T-1' }];
 const order = lineOrder(items).map((it) => it.id).join(' ');
 const m = (id) => JSON.stringify(lineMoves(items, id));
@@ -456,7 +457,7 @@ const cases = [
   { state: 'open', stuck: true }, { state: 'open' }, { state: 'open', phase: 'backlog' }, { state: 'open', lane: 'backlog' },
   { state: 'waiting', decisions: [{ to: 'lead' }] }, { state: 'waiting', decisions: [{ to: 'lead' }, {}] }, { state: 'waiting', wait: 'lead' },
 ];
-console.log(cases.map((c) => slOf(c)[0] + (slOf(c)[1] === '#FBBF24' ? '!' : '')).join(', '));
+console.log(cases.map((c) => slOf(c)[0] + (slOf(c)[1] === 'var(--you)' ? '!' : '')).join(', '));
 `
 	if !strings.Contains(src, "const ENDED = ") {
 		t.Fatal("the page has no ENDED words")
@@ -492,7 +493,7 @@ console.log(editForm());
 	if !strings.Contains(out, `value="<b>x</b>"`) || !strings.Contains(out, ">Save<") || !strings.Contains(out, ">Cancel<") {
 		t.Fatalf("form: %s", out)
 	}
-	for _, s := range []string{"'Edit')", "/edit'", "editing ? editForm()"} {
+	for _, s := range []string{"label: 'Edit'", "/edit'", "editing ? editForm()"} {
 		if !strings.Contains(src, s) {
 			t.Errorf("the page has no %s", s)
 		}
@@ -642,11 +643,11 @@ console.log([levels(a), levels(b), levels(c), /Pi tells which/.test(a), /nearest
 }
 
 // The Lead's queue shows on the page as text: the line of what waits on
-// the Lead on the hub card, and each task's own wait in its line in the
-// list. The top bar no longer shows it (T-69).
+// the Lead on the hub card, and each task's own wait beside its status on
+// its page. The header no longer shows it (T-69).
 func TestPageShowsWhatWaitsOnTheLead(t *testing.T) {
 	src := pageScript(t)
-	for _, want := range []string{"}, f.leadLine) : null", "class: 'lead-wait'", "}, it.leadWait) : null"} {
+	for _, want := range []string{"}, f.leadLine) : null", "class: 'lead-wait'", "}, line.leadWait) : null"} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("the page script has no %q", want)
 		}
@@ -672,7 +673,7 @@ console.log([roleTab(one), roleStatus(one), roleTab(two), roleStatus(two), copyC
 	if got := node(t, js); got != want {
 		t.Fatalf("got %s\nwant %s", got, want)
 	}
-	if !strings.Contains(src, "copyChips(mem, pad),") {
+	if !strings.Contains(src, "copyChips(mem, '24px'),") {
 		t.Fatal("the chips are not above the live pane")
 	}
 }
@@ -816,7 +817,7 @@ func TestTheScaleControlsMarkupAndWords(t *testing.T) {
 		"btn('No', 'No, keep it as it is', () => undoScale(mem))", "'Last change: ' + mem.scaleWhy",
 		"if (e.data && e.data.confirm) S.scaleAsk", "btn('Yes', 'Yes, fix it past Highest', () => saveScale(mem, true))",
 		"'The Lead always runs as one.'", "if (mem.lead) return h('span', { class: 'scale-status'",
-		"board ? null : copyChips(mem, pad),", "openSeatCopies(mem.name)", "scaleEditor(m, 'size')",
+		"board ? null : copyChips(mem, '24px'),", "openSeatCopies(mem.name)", "scaleEditor(m, 'size')",
 		"setSwitch({ id: 'scale-switch', on: !!sg.enabled, label: 'Scaling', onSet: (on) => patchConfig({ scaling: on }) })",
 		"'How this works'", "h('details', { id: 'scale-help'",
 		"cfgStep({ id: 'cfg-cap'", "cfgStep({ id: 'cfg-idle'", "cfgStep({ id: 'cfg-slow'", "cfgStep({ id: 'cfg-limit'",
@@ -889,7 +890,7 @@ func TestThePageShowsTheScalingSign(t *testing.T) {
 func TestThePageShowsScaling(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
-		"board ? null : copyChips(mem, pad),", "id: 'held-line'", "openItem(heldWho, f.heldItem)",
+		"board ? null : copyChips(mem, '24px'),", "id: 'held-line'", "showItem(f.heldItem)",
 		"['scale', 'Scaling']", "['members', 'Members']", "case 'scale': return { body: setScale() };", "case 'members': return { body: setMembers() };", "if (S.settings === 'scale' || S.settings === 'members') loadScale();",
 		"'/waiting/' + encodeURIComponent(wait) + '/now'",
 		"patch: (n) => ({ teamCap: n })", "patch: (n) => ({ idleMinutes: n })", "patch: (n) => ({ slowAtPercent: n })",
@@ -940,7 +941,7 @@ console.log([roleStatus(off), roleStatus(other), removeSeatText(off), removeSeat
 	}
 	for _, want := range []string{
 		"isOff(mem) ? offText(mem) + '. No work goes to this seat.'",
-		"m.removable ? h('button', { class: 'hv', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team'",
+		"m.removable ? h('button', { class: 'gbtn bad tiny', onclick: () => removeSeat(m), 'aria-label': 'Remove ' + m.displayName + ' from the team'",
 		"api('DELETE', '/api/f/' + encodeURIComponent(S.fid) + '/roles/' + encodeURIComponent(mem.name))",
 	} {
 		if !strings.Contains(src, want) {
@@ -998,9 +999,9 @@ console.log(r.join(' '));
 			t.Errorf("the %s box is not fitted after a draw", id)
 		}
 	}
-	// Full-screen chat is a 1000px column, wider than the 760px it was.
-	if !strings.Contains(src, "max(16px, calc(50% - 500px))") {
-		t.Error("full-screen chat is not 1000px wide")
+	// The Chat view is a 720px column in the middle, as the open task is.
+	if !strings.Contains(src, "max(16px, calc(50% - 360px))") {
+		t.Error("the Chat view is not a 720px column in the middle")
 	}
 }
 
@@ -1133,25 +1134,16 @@ func TestTheLeadsTabHasNoMailbox(t *testing.T) {
 			t.Errorf("the page still has %q", gone)
 		}
 	}
-	js := wrapJS + fn(t, src, "listPane") + fn(t, src, "lineTag") + `
-const item = { id: 'T-9', title: 'A task', summary: 'short', state: 'open' };
-const shownItems = () => [item], listFilter = () => 'all', curOpenId = () => '', slOf = () => ['Open', '#fff', '#000'];
-const newConversation = () => {}, pickItem = () => {};
-const S = { filter: 'all', fac: { leadQueue: [] } };
-const queues = [[], [
+	js := openListJS(t) + `
+const queue = [
   { turn: 'L-1', task: 'T-1', kind: 'size', words: 'size check', running: true, at: '2026-12-21T17:59:40Z' },
   { turn: 'L-2', kind: 'owner', words: 'your message', owner: true, at: '2026-12-21T17:56:00Z' },
   { turn: 'L-3', task: 'T-2', kind: 'report', words: 'report', at: '2026-12-21T15:55:00Z' },
-]];
-for (const q of queues) {
-  S.fac.leadQueue = q;
-  const pane = listPane({ lead: true, displayName: 'Lead' }, { color: '#fff', list: 'Tasks' });
-  const mail = find(pane, (n) => n.attrs && n.attrs.id === 'lead-mail');
-  const last = pane.kids[pane.kids.length - 1];
-  console.log(q.length, mail === null, last.attrs.id);
-}
+];
+S.fac.leadQueue = []; const before = words(draw());
+S.fac.leadQueue = queue; console.log(words(draw()) === before, words(draw()).includes('size check'));
 `
-	if got := node(t, js); got != "0 true task-list\n3 true task-list" {
+	if got := node(t, js); got != "true false" {
 		t.Errorf("got %q", got)
 	}
 }
@@ -1166,7 +1158,7 @@ func TestTheTopBarHasNoWorkingOrLeadSign(t *testing.T) {
 			t.Errorf("the page still has %q", gone)
 		}
 	}
-	for _, want := range []string{"id: 'scale-sign'", "id: 'auto-toggle'", "id: 'held-line'", "money(f.spend) + ' today'", "appButton(),", "ownerSign(f),"} {
+	for _, want := range []string{"id: 'scale-sign'", "id: 'auto-toggle'", "id: 'held-line'", "money(f.spend)), spendBar(f.spend, f.spendLimit)", "appButton()", "ownerSign(f),"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the top bar lacks %q", want)
 		}
@@ -1216,8 +1208,8 @@ console.log([one.tag, one.id, one.text, two.text, String(none), String(leadHeld)
 	if got := node(t, js); got != want {
 		t.Fatalf("ownerSign:\n got %s\nwant %s", got, want)
 	}
-	if !strings.Contains(src, "color: #FBBF24; background: rgba(251,191,36,.12)") {
-		t.Error("the sign is not yellow")
+	if !strings.Contains(fn(t, src, "ownerSign"), "color: var(--you)") {
+		t.Error("the sign is not in the colour of what waits on the owner")
 	}
 }
 
@@ -1258,12 +1250,12 @@ console.log([pageNext('', 'a', false), pageNext('a', 'a', false), pageNext('a', 
 func TestEachMessageBoxFitsItsText(t *testing.T) {
 	src := pageScript(t)
 	for _, id := range []string{"say", "reply", "bd-say"} {
-		js := fn(t, src, "growTo") + "const GROW_BOXES = " + regexp.MustCompile(`const GROW_BOXES = (\{[^}]*\});`).FindStringSubmatch(src)[1] + ";\n" + fn(t, src, "fitBox") + `
+		js := fn(t, src, "growTo") + "const GROW_BOXES = " + regexp.MustCompile(`const GROW_BOXES = (\{[^}]*\});`).FindStringSubmatch(src)[1] + ";\n" + fn(t, src, "pg") + fn(t, src, "fitBox") + `
 const window = { innerHeight: 1000 };
 const thread = { scrollHeight: 2000, scrollTop: 1600, clientHeight: 400 };
 const box = { id: '` + id + `', value: '', clientWidth: 600, style: {},
   get scrollHeight() { return this.style.height === 'auto' ? 20 + 20 * Math.max(1, this.value.split('\n').length) : parseFloat(this.style.height); } };
-const document = { getElementById: (x) => x === GROW_BOXES[box.id] ? thread : null };
+const document = { documentElement: {}, getElementById: (x) => x === GROW_BOXES[box.id] ? thread : null };
 function getComputedStyle() { return { lineHeight: '20px', paddingTop: '10px', paddingBottom: '10px', borderTopWidth: '1px', borderBottomWidth: '1px' }; }
 const lines = (n) => Array.from({ length: n }, (_, i) => 'line ' + i).join('\n');
 const r = [];
@@ -1285,34 +1277,35 @@ console.log(r.join(' '));
 // new-task box, and send() posts no toLead.
 func TestAnOpenTaskHasNoReplyBox(t *testing.T) {
 	src := pageScript(t)
-	js := tagJS + fn(t, src, "centrePane") + fn(t, src, "decHead") + fn(t, src, "noReason") + fn(t, src, "replyBox") + fn(t, src, "send") + `
+	js := tagJS + paneJS(t, src) + fn(t, src, "decHead") + fn(t, src, "noReason") + fn(t, src, "replyBox") + fn(t, src, "attachButton") + fn(t, src, "send") + `
 const I = {};
-const lead = { name: 'lead', lead: true, displayName: 'Lead', copies: [] };
+function glyph() { return ''; } function seatRing() { return ''; } function lead() { return 'lead'; }
+const LEAD = { name: 'lead', lead: true, displayName: 'Lead', copies: [] };
 const builder = { name: 'builder', displayName: 'Builder', highest: 2, copies: [{ name: 'builder-1', displayName: 'Builder-1', status: 'working', task: 'T-62' }] };
 const S = { m: 'lead', atts: {}, drafts: {}, items: {}, sending: false, otherOpen: true, otherText: '', fac: { items: [] } };
 let openId = '';
-function curOpenId() { return openId; } function members() { return [lead, builder]; }
+function curOpenId() { return openId; } function members() { return [LEAD, builder]; }
 function slOf() { return ['Building', '', '']; } function memberLook() { return { color: '', tint: '' }; }
 function blockColor() { return ''; } function blockTo() { return ''; } function nameOf(x) { return x; } function originText() { return ''; }
 function canEditTask() { return false; } function canRenameTask() { return false; } function lineMoves() { return {}; } function stateButton() { return ''; }
 function doneForGood() { return false; } function editForm() { return ''; } function checkBox() { return null; } function filesBox() { return '<files>'; }
 function linkify(x) { return x; } function md(x) { return x; } function icon() { return ''; } function attRow() { return ""; } function fileRow() { return ""; }
-const box = (x) => /<textarea|Attach|type="checkbox"|>Send</.test(x);
+const box = (x) => /<textarea|Attach|type="checkbox"|>Start it</.test(x);
 const out = [];
-out.push('nothing open: ' + box(centrePane(lead, { color: '' })));
+out.push('nothing open: ' + box(centrePane(LEAD, { color: '' })));
 S.items['T-62'] = { id: 'T-62', kind: 'conversation', member: 'lead', title: 'Fix it', state: 'open',
   blocks: [{ who: 'you', text: 'Fix the page' }, { who: 'builder-1', text: 'On it' }],
   decisions: [{ id: 'D-1', kind: 'approve', question: 'Merge?', files: [{ path: 'a.go', added: 1, removed: 0 }] }] };
 openId = 'T-62';
-for (const m of [lead, builder]) {
+for (const m of [LEAD, builder]) {
   const v = centrePane(m, { color: '' });
   out.push(m.name + ' open: ' + box(v) + ' other=' + v.includes('id="other-answer"') + ' yes=' + />Yes</.test(v));
 }
 openId = '';
 const r = replyBox();
-out.push('new box: ' + /placeholder="Say what you want done."/.test(r) + ' ' + r.includes('<textarea') + ' ' + r.includes('Attach') + ' ' + />Send</.test(r) + ' ' + r.includes('To the Lead ' + 'instead'));
+out.push('new box: ' + /placeholder="Say what you want done."/.test(r) + ' ' + r.includes('<textarea') + ' ' + r.includes('Attach') + ' ' + />Start it</.test(r) + ' ' + r.includes('To the Lead ' + 'instead'));
 const posts = [];
-function cur() { return lead; } function syncBox() {} function render() {} function toast() {} function loadFactory() {} function loadItem() {} function syncAddress() {}
+function cur() { return LEAD; } function syncBox() {} function render() {} function toast() {} function loadFactory() {} function loadItem() {} function syncAddress() {}
 const document = { getElementById: () => null };
 const Intl = { DateTimeFormat: () => ({ resolvedOptions: () => ({ timeZone: 'Europe/Berlin' }) }) };
 async function api(m, p, b) { posts.push(JSON.stringify(b)); return { item: 'T-63' }; }
@@ -1334,7 +1327,7 @@ send('reply').then(() => { out.push('posted: ' + posts.join(',')); console.log(o
 			t.Errorf("the page still has %s", gone)
 		}
 	}
-	if n := strings.Count(src, "replyBox("); n != 2 || !strings.Contains(src, "!openId && lead ? replyBox() : null") {
+	if n := strings.Count(src, "replyBox("); n != 2 || !strings.Contains(src, "!openId && mem.lead ? replyBox() : null") {
 		t.Errorf("replyBox( shows %d times; want its definition and the Lead's call with nothing open", n)
 	}
 }
@@ -1389,7 +1382,7 @@ console.log(out.join(' '));
 		"else if (S.settings && promptKeep()) ev.preventDefault();",
 		"onclick: () => { if (promptKeep()) return; S.settings = null; render(); }, 'aria-label': 'Close'",
 		"function openSettings(page) { if (S.settings && page !== S.settings && promptKeep()) return;",
-		"function pickMember(name) { if (name !== S.m && promptKeep()) return;",
+		"function pickMember(name, copy) {\n  if (name !== S.m && promptKeep()) return;",
 		"S.promptLeave && S.prompt.dirty ? h('span', { id: 'prompt-leave', role: 'alert'",
 	} {
 		if !strings.Contains(src, want) {
@@ -1613,7 +1606,7 @@ console.log(JSON.stringify(markedParts('plain words')));
 func TestItemsWaitingOnYouComeFirst(t *testing.T) {
 	src := pageScript(t)
 	js := "const SL = { open: ['Open'], waiting: ['Waiting on you'], done: ['Done'] };\nconst ENDED = {};\n" +
-		fn(t, src, "slOf") + fn(t, src, "lineOrder") + `
+		fn(t, src, "slOf") + fn(t, src, "waitsOnYou") + fn(t, src, "lineOrder") + `
 const items = [
   { id: 'T-9', state: 'open' },
   { id: 'T-8', state: 'done' },
@@ -1693,16 +1686,16 @@ func TestChatTextLinksItsAddresses(t *testing.T) {
 	src := pageScript(t)
 	for _, want := range []string{
 		"typeof p === 'string' ? linkify(p) :",
-		"color: #9AA6BA' }, linkify(e.text))",
+		"color: var(--mute)' }, linkify(e.text))",
 		"border-radius: 8px' }, linkify(e.text)));",
-		"font-weight: 600' }, linkify(dec.question)",
+		"}, linkify(cardQuestion(dec))",
 		"'overflow-wrap: anywhere' }, linkify(t))",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the page lacks %q", want)
 		}
 	}
-	if !strings.Contains(string(page), ".md a,a.lk{color:#93C5FD;overflow-wrap:anywhere}") {
+	if !strings.Contains(string(page), ".md a,a.lk{color:var(--accent);overflow-wrap:anywhere}") {
 		t.Error("a link outside Markdown must wrap and keep the link colour")
 	}
 	if strings.Contains(src, "linkify(e.raw") || strings.Contains(src, "linkify(e.out") {
