@@ -37,9 +37,10 @@ func (f *Factory) slots() int {
 
 // shared says whether a task works in the shared worktree: one started
 // before tasks had their own, whose branch is checked out there. Such a
-// task runs alone. The caller holds f.mu.
+// task runs alone. A goal has no worktree either, but writes no files. The
+// caller holds f.mu.
 func (f *Factory) shared(it *Item) bool {
-	return f.git && it != nil && it.Work == "" && it.Run != nil && it.Run.Step != "start"
+	return f.git && it != nil && it.Work == "" && it.Run != nil && it.Run.Step != "start" && !f.isGoal(it)
 }
 
 // sharedActive says whether a running task works in the shared worktree.

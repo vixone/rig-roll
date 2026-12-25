@@ -498,3 +498,38 @@ func TestOnlyTheLeadOfAGoalsTeamGetsTheSplitTool(t *testing.T) {
 		t.Errorf("a member: %s", got)
 	}
 }
+
+// A goal writes no files, so it never waits for the other tasks to end, as a
+// task in the shared folder would: its pieces are released while others work.
+func TestAGoalGoesOnWhileOtherTasksWork(t *testing.T) {
+	dir := goalProject(t)
+	sg, split := splitGate(t)
+	_, rules := builtPieces(t, 2)
+	pitest.Use(t, append([]pitest.Rule{split}, rules...)...)
+	f := open(t, dir)
+	d := planned(t, f, sg, pc(1))
+	if err := f.Answer(d.ID, "yes", ""); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "a piece at work", func() bool { return atWork(f) == 1 })
+
+	f.Say("lead", "Build another thing", "")
+	waitFor(t, "the second split turn", func() bool { return splitRunning(f) })
+	second := ""
+	f.mu.Lock()
+	for _, t := range f.st.LeadQueue {
+		if t.Kind == "split" && t.Running {
+			second = t.Task
+		}
+	}
+	f.mu.Unlock()
+	if _, err := f.GoalSplit("lead", second, []Piece{pc(2)}); err != nil {
+		t.Fatal(err)
+	}
+	sg.Next()
+	d = planShown(t, f, second)
+	if err := f.Answer(d.ID, "yes", ""); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "both pieces at work", func() bool { return atWork(f) == 2 })
+}
