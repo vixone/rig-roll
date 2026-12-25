@@ -111,8 +111,20 @@ func TestACrewIsMadeAndTakesATask(t *testing.T) {
 		t.Fatalf("parser.txt = %q", show)
 	}
 
-	// A second crew of the same name has a folder of its own.
-	two, err := h.MakeCrew("a", crewAsked)
+	// Work is handed over by the team's name, so a taken one is refused
+	// before anything is cloned.
+	taken := crewAsked
+	taken.Name = "a CREW"
+	if _, err := h.MakeCrew("a", taken); err == nil || !strings.Contains(err.Error(), "already a team called") {
+		t.Fatalf("a taken name: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(projects, "a-crew-2")); !os.IsNotExist(err) {
+		t.Fatal("a refused crew left a folder")
+	}
+
+	second := crewAsked
+	second.Name = "A crew 2"
+	two, err := h.MakeCrew("a", second)
 	if err != nil {
 		t.Fatal(err)
 	}

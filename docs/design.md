@@ -272,9 +272,10 @@ the team's folder is on, at its last commit, into the projects folder
 the crew cannot send or push into the first folder, makes the team there on
 the Lead's model maker, gives it the first team's check command and links the
 two with *What the Lead hands over* (8.3). The first folder is never changed.
-A step that fails leaves no clone, team or link. Refused in plain words: a
-team on a server, held or not started, a research team or template, no git, no
-commit, a detached HEAD, a folder inside a repository, committed `.rig-roll`
+A taken team name is refused, as
+work is handed over by name; the window offers a free one. A step that fails
+leaves no clone, team or link. Refused in plain words: a team on a server,
+held or not started, a research team or template, no git, no commit, a detached HEAD, a folder inside a repository, committed `.rig-roll`
 files (they would replace the picked template). Removing a crew is as for any
 team; the window says that the clone stays. The code is
 `internal/hub/crew.go`, the routes `GET` and `POST /api/f/{id}/crew`.

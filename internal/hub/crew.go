@@ -63,11 +63,12 @@ func (h *Hub) crewSource(id string) (*factory.Factory, string, error) {
 	if isFar(id) {
 		return nil, "", errors.New("A crew can be made only for a team on this computer.")
 	}
-	i := slices.IndexFunc(h.Entries(), func(e Entry) bool { return e.ID == id })
+	entries := h.Entries()
+	i := slices.IndexFunc(entries, func(e Entry) bool { return e.ID == id })
 	if i < 0 {
 		return nil, "", &NoFactoryError{id}
 	}
-	e := h.Entries()[i]
+	e := entries[i]
 	no := func(why string, a ...any) (*factory.Factory, string, error) {
 		return nil, "", fmt.Errorf("%s cannot have a crew: %s", e.Name, fmt.Sprintf(why, a...))
 	}
@@ -152,6 +153,10 @@ func (h *Hub) MakeCrew(id string, req CrewRequest) (_ *Created, failed error) {
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		return nil, errors.New("Give the crew a name.")
+	}
+	// Work is handed over by the team's name (Hand), so no two may share one.
+	if slices.ContainsFunc(h.Entries(), func(e Entry) bool { return strings.EqualFold(e.Name, name) }) {
+		return nil, fmt.Errorf("There is already a team called %s. Give the crew another name.", name)
 	}
 	prompt, err := cleanPrompt(req.Prompt)
 	if err != nil {

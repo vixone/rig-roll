@@ -4444,7 +4444,16 @@ function openCrew(fid, from) {
   focusAfterDraw(fid ? 'cw-name' : 'cw-team');
   crewLoad();
 }
-function crewName() { const cw = S.cw; return cw.name === null ? ((crewTeams().find((f) => f.id === cw.fid) || {}).name || '') + ' crew' : cw.name; }
+// crewName is the name typed, else "<team> crew" with a number while taken:
+// work is handed over by the team's name.
+function crewName() {
+  const cw = S.cw;
+  if (cw.name !== null) return cw.name;
+  const teams = crewTeams(), base = ((teams.find((f) => f.id === cw.fid) || {}).name || '') + ' crew';
+  let name = base;
+  for (let n = 2; teams.some((f) => f.name.toLowerCase() === name.toLowerCase()); n++) name = base + ' ' + n;
+  return name;
+}
 async function crewLoad() {
   const cw = S.cw;
   if (!cw) return;
@@ -4466,7 +4475,7 @@ async function makeCrew() {
   const cw = S.cw;
   if (!cw || cw.busy || !cw.plan || cw.plan.refused) return;
   const name = crewName().trim(), team = cw.plan.team;
-  cw.busy = true; cw.error = ''; render();
+  cw.name = name; cw.busy = true; cw.error = ''; render();
   try {
     await api('POST', '/api/f/' + encodeURIComponent(cw.fid) + '/crew', { name, template: cw.tpl, prompt: cw.prompt === null ? cw.plan.prompt : cw.prompt });
     S.cw = null; S.modal = null;

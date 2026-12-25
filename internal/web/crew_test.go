@@ -58,3 +58,15 @@ func TestMakingACrewOverHTTP(t *testing.T) {
 		t.Fatal("a server's team gets a crew through this computer")
 	}
 }
+
+// Work is handed over by name, so the window never offers a taken one.
+func TestACrewIsOfferedAFreeName(t *testing.T) {
+	got := node(t, fn(t, pageScript(t), "crewName")+`
+const S = { cw: { fid: 'a', name: null } };
+const crewTeams = () => [{ id: 'a', name: 'App' }, { id: 'b', name: 'app Crew' }, { id: 'c', name: 'App crew 2' }];
+console.log(crewName()); S.cw.name = 'Mine'; console.log(crewName());
+`)
+	if strings.TrimSpace(got) != "App crew 3\nMine" {
+		t.Errorf("names: %q", got)
+	}
+}
