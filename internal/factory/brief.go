@@ -39,7 +39,7 @@ func (f *Factory) leadLike() bool {
 // briefAsked says whether a new task gets a brief turn of its own: a team
 // with a Lead whose tasks get no size turn. The caller holds f.mu.
 func (f *Factory) briefAsked() bool {
-	return f.leadLike() && !f.sizeAsked()
+	return !f.def.Report && f.leadLike() && !f.sizeAsked()
 }
 
 // criteriaAsk is the part of the size and brief prompts that asks for the
