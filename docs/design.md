@@ -1424,6 +1424,7 @@ under an open task.
 | `PUT /api/chat/token`, `DELETE /api/chat/token` | `{token}`: check it with the service and keep it (it unpairs); or forget the bot |
 | `POST /api/chat/code`, `DELETE /api/chat/pair` | A new one-time code; unpair the phone |
 | `PUT /api/chat/cards` | `{on}`: whether cards that wait on the owner are sent to the phone |
+| `PUT /api/chat/reports` | `{which}`: phone, all or none, whose ends are sent to the phone |
 | `GET /api/models` | From `get_available_models`, cached until the daily fetch of Pi's list; refreshed on request. Also the lines to follow (`latest/opus`) |
 | `POST /api/factories/preview` | The body of a new factory, or a builder chat: the makers to choose from and each member's model. Writes nothing |
 | `PATCH /api/f/{id}/members/{m}` | `{displayName, model, thinking, sections, toolsOff}` |
@@ -2103,6 +2104,11 @@ starts to the card where he ends.
 - A Schedules page in settings lists them: add, change, switch, remove, run
   now, with the next time, how the last run ended and what it cost. The Lead
   does the same with `team_schedule`, without a card.
+- Each schedule has a switch "Send me the result" (`send`, off at first): the
+  whole result of each task it opens goes to the owner's phone (8.11). With no
+  phone paired it cannot be switched on, on the page or by the Lead, and both
+  say to pair one first. `GET …/schedules` answers `paired` too, so a server's
+  team answers for its own bot. Spec folders do not hold the switch.
 - A restore from a save (4.11) switches every schedule off, so that two copies
   of one team do not both run them. The restore names them, and the page says
   why on each until it is switched on.
@@ -2698,6 +2704,36 @@ know neither.
 - **Testing.** `RIGROLL_TELEGRAM_API` names a stand-in on this computer
   (`internal/chat/telegram/standin`), which the test hub runs. Nothing but a
   loopback address is taken.
+
+**Commands and reports (T-216).** rig-roll answers these itself, so none
+costs a turn of a member or waits for a busy Lead. The bot's menu lists them
+(`setMyCommands`, set when rig-roll starts or takes a new token, and tried
+again until it works).
+
+- `/status`: one line per team on this rig-roll (name, tasks running, cards
+  that wait on the owner), then the chosen team in full: what runs, in which
+  stage and who, what waits in line, those cards, and today's spend and limit.
+  A list shows at most 10. A connected server's teams are not in it.
+- `/task` and a text: a new task for the chosen team, in line like one from
+  the page, answered with its number. The task keeps the message's ref, so
+  the same message read twice makes one task. An empty text, no chosen team
+  and a held team are said in plain words.
+- `/team` and `/help` as above; any other command (`/word`) answers with the
+  list and reaches no Lead. A reply to a card still answers the card.
+- **Reports.** When a task ends (done, stopped or failed) its short report
+  goes to the phone once, with the team and the task. A choice in the Phone
+  window (`PUT /api/chat/reports`): tasks made with `/task` (at first), all
+  tasks of every team, or none.
+- **Results of schedules.** With "Send me the result" on (8.4), the task's
+  whole result goes instead, in as many messages as it takes, with the team
+  and the schedule, whatever team is chosen and whatever the choice above.
+  The result is the last hand-over of the run by a member who does not
+  review. A run that failed, was stopped or closed says so, and one that
+  waits on the owner says what it asks, once per card.
+- **Once.** A task's end is marked on the item, and `chat.json` keeps what was
+  taken over, so a restart sends nothing twice. With no phone paired an end is
+  dropped, so pairing one does not bring everything that ever ended.
+- Telegram can read what is sent: tasks, reports and results too.
 
 **Cards on the phone (T-211).** Every card that waits on the owner, in any
 team on this rig-roll, is sent to the paired phone, without the page open.

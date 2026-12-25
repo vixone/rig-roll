@@ -471,6 +471,7 @@ func (f *Factory) shift(it *Item, to, who, why string) {
 		it.LanePrev = from
 	}
 	stampCard(it)
+	it.markNews(from, to) // the owner's phone (phonetasks.go)
 	if from == "" {
 		from = "old"
 	}
