@@ -92,10 +92,10 @@ const usage = `rig-roll: teams of Pi agents on your projects, watched from one p
                               project, is deleted too: tasks, chats, notes, worktrees.
                               The project's files and git branches stay
   rig-roll server setup [user@]host [--port N] [--key-file FILE] [--name NAME]
+                              put rig-roll on an Ubuntu or Debian server over SSH and
+                              save it on your page. It shows what it installs and asks once.
                               Beta: rig-roll server was tried on a simulated server in
                               Docker, not yet on a rented one.
-                              put rig-roll on an Ubuntu or Debian server over SSH and
-                              save it on your page. It shows what it installs and asks once
   rig-roll server update NAME put this computer's build of rig-roll on that server
   rig-roll server remove NAME take rig-roll off that server; it offers to save its teams
   rig-roll version            what this program was built from

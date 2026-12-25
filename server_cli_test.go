@@ -6,7 +6,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"rigroll/internal/serversetup"
 	"rigroll/internal/sshlink"
@@ -143,5 +145,51 @@ func TestServerCommandsAreRefusedInAMembersShell(t *testing.T) {
 	}
 	if ran() != "" || len(*asked) != 0 {
 		t.Error(ran(), *asked)
+	}
+}
+
+// A real Ctrl-C while the command waits for its answer.
+func TestCtrlCAtAQuestionEndsTheCommandAndIsNoAnswer(t *testing.T) {
+	removeEnv(t)
+	t.Setenv("RIGROLL_URL", "")
+	smallSource(t)
+	ran := fakeSSH(t)
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stdin
+	os.Stdin = r
+	t.Cleanup(func() { os.Stdin = old; w.Close() })
+
+	done := make(chan error, 1)
+	go func() { done <- serverCmd([]string{"setup", "root@box.example"}) }()
+	// Once ssh has run, the command has taken over Ctrl-C.
+	for deadline := time.Now().Add(30 * time.Second); !strings.Contains(ran(), "os-release"); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the server was not looked at")
+		}
+	}
+	syscall.Kill(os.Getpid(), syscall.SIGINT)
+	select {
+	case err = <-done:
+	case <-time.After(10 * time.Second):
+		w.Close()
+		t.Fatal("Ctrl-C did not end the command: it waits for Enter")
+	}
+	if !errors.Is(err, serversetup.ErrNo) || strings.Contains(ran(), "apt-get") {
+		t.Fatal(err, ran())
+	}
+}
+
+func TestAKeyPathWithASpaceStaysOneWordInTheSignInCommand(t *testing.T) {
+	for path, want := range map[string]string{
+		"~/.ssh/id_ed25519":  "~/.ssh/id_ed25519",
+		"/Users/a b/key":     "'/Users/a b/key'",
+		"~/My Keys/it's one": `~/'My Keys/it'\''s one'`,
+	} {
+		if got := shellWord(path); got != want {
+			t.Errorf("%q: %s", path, got)
+		}
 	}
 }

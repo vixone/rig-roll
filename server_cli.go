@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -55,25 +56,40 @@ func serverCmd(args []string) error {
 }
 
 // serverOptions are setup's for the server d, whose fingerprint is pin.
-func serverOptions(d sshlink.Dest, pin string) serversetup.Options {
+func serverOptions(ctx context.Context, d sshlink.Dest, pin string) serversetup.Options {
 	in := bufio.NewReader(os.Stdin)
 	return serversetup.Options{
 		Out: os.Stdout,
 		Run: func(ctx context.Context, command string, stdin io.Reader, stdout io.Writer) error {
 			return serverSSH.Run(ctx, d, pin, command, stdin, stdout)
 		},
-		Ask: func(question string, otherwise bool) bool {
+		Ask: func(question string, otherwise bool) (bool, error) {
 			hint := "[y/N]"
 			if otherwise {
 				hint = "[Y/n]"
 			}
 			fmt.Printf("%s %s ", question, hint)
-			line, _ := in.ReadString('\n')
+			// Ctrl-C does not end a read, so the read is waited for beside it.
+			got := make(chan string, 1)
+			go func() {
+				line, _ := in.ReadString('\n')
+				got <- line
+			}()
+			var line string
+			select {
+			case line = <-got:
+			case <-ctx.Done():
+			}
+			// A Ctrl-C is no answer, also when an Enter came with it.
+			if ctx.Err() != nil {
+				fmt.Println()
+				return false, serversetup.ErrNo
+			}
 			a := strings.ToLower(strings.TrimSpace(line))
 			if otherwise {
-				return a != "n" && a != "no"
+				return a != "n" && a != "no", nil
 			}
-			return a == "y" || a == "yes"
+			return a == "y" || a == "yes", nil
 		},
 	}
 }
@@ -194,7 +210,7 @@ func serverSetup(ctx context.Context, args []string) error {
 		return err
 	}
 
-	o := serverOptions(d, pin)
+	o := serverOptions(ctx, d, pin)
 	o.Source, o.Build, o.Note = source, build, note
 	o.GitName, o.GitEmail = gitSetting("user.name", "rig-roll"), gitSetting("user.email", "rig-roll@localhost")
 	if err := serversetup.Setup(ctx, o); err != nil {
@@ -220,7 +236,7 @@ func serverSetup(ctx context.Context, args []string) error {
 		ssh += " -p " + strconv.Itoa(d.Port)
 	}
 	if d.KeyFile != "" {
-		ssh += " -i " + d.KeyFile
+		ssh += " -i " + shellWord(d.KeyFile)
 	}
 	if d.User != "" {
 		ssh += " " + d.User + "@" + d.Host
@@ -230,6 +246,20 @@ func serverSetup(ctx context.Context, args []string) error {
 	fmt.Printf("\n%s is on your page: %s\n\nSign in to a model there, once:\n  %s pi --agent-dir /home/rigroll/.rig-roll/pi-agent\nthen type /login. After that, press New factory on the page and pick %s under Where.\n",
 		*name, si.page(), ssh, *name)
 	return nil
+}
+
+var plainWord = regexp.MustCompile(`^[\w./~-]+$`)
+
+// shellWord is a path as it is typed in a shell, where ~/ still means home.
+func shellWord(path string) string {
+	if plainWord.MatchString(path) {
+		return path
+	}
+	home := ""
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		home, path = "~/", rest
+	}
+	return home + "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }
 
 // serverChange updates or removes a server of the list.
@@ -257,7 +287,7 @@ func serverChange(ctx context.Context, verb string, args []string) error {
 	case s.SSH == nil:
 		return fmt.Errorf("%s was connected by its address, not over SSH, which rig-roll server %s needs.", s.Name, verb)
 	}
-	o := serverOptions(*s.SSH, s.Pin)
+	o := serverOptions(ctx, *s.SSH, s.Pin)
 	if verb == "update" {
 		if o.Source, o.Build, err = serverBuild(); err != nil {
 			return err

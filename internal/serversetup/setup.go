@@ -26,7 +26,8 @@ type Options struct {
 	Run Run
 	Out io.Writer
 	// Ask puts a yes or no question; otherwise is the answer of Enter alone.
-	Ask func(question string, otherwise bool) bool
+	// An error is no answer at all: the command ends.
+	Ask func(question string, otherwise bool) (bool, error)
 	// Build makes the rig-roll that goes to the server, for arch.
 	Build func(ctx context.Context, arch string) (file string, done func(), err error)
 	// Source is where Build builds from, and Note what the owner reads before
@@ -140,7 +141,9 @@ rig-roll listens on 127.0.0.1:4600 there only. No port is opened, and SSH and th
 It takes about 3 GB of disk.
 %s
 `, packages, NodeVersion, GoVersion, PiVersion, PlaywrightVersion, o.Source, o.Note)
-	if !o.Ask("Install?", false) {
+	if yes, err := o.Ask("Install?", false); err != nil {
+		return err
+	} else if !yes {
 		return ErrNo
 	}
 	return o.install(ctx, f)
@@ -224,10 +227,17 @@ func Remove(ctx context.Context, o Options, name, dir string) (gone bool, err er
 Removing takes away the service, /opt/rig-roll, the commands rig-roll and pi, and the user rigroll with everything in
 /home/rigroll: the teams, the model sign-in and the project folders there. Merged work that is only on the server is
 lost with them. The Debian packages stay.`)
-	if !o.Ask("Remove rig-roll from the server?", false) {
+	if yes, err := o.Ask("Remove rig-roll from the server?", false); err != nil {
+		return false, err
+	} else if !yes {
 		return false, ErrNo
 	}
-	save := len(teams) > 0 && o.Ask("Save the teams to this computer first?", true)
+	save := false
+	if len(teams) > 0 {
+		if save, err = o.Ask("Save the teams to this computer first?", true); err != nil {
+			return false, err
+		}
+	}
 	if save {
 		// Stopped first, so that nothing is done after a team is saved.
 		if _, err := o.read(ctx, f, "systemctl stop rig-roll"); err != nil {

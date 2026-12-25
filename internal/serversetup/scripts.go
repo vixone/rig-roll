@@ -57,7 +57,13 @@ if command -v cloud-init >/dev/null; then cloud-init status --wait >/dev/null 2>
 mkdir -p /opt/rig-roll/bin
 echo 'DPkg::Lock::Timeout "600";' >/opt/rig-roll/apt.conf
 export APT_CONFIG=/opt/rig-roll/apt.conf
-dpkg --configure -a
+# dpkg does not wait for the lock as apt-get does, so it is tried again.
+n=0
+until dpkg --configure -a; do
+	n=$((n+1))
+	[ $n -lt 60 ]
+	sleep 10
+done
 apt-get update
 apt-get install -y --no-install-recommends ` + packages + `
 ln -sfn /usr/bin/fdfind /opt/rig-roll/bin/fd`

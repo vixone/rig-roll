@@ -74,14 +74,14 @@ func options(t *testing.T, f *fake, answers ...bool) (Options, *strings.Builder,
 			}
 			return bin, func() {}, nil
 		},
-		Ask: func(q string, otherwise bool) bool {
+		Ask: func(q string, otherwise bool) (bool, error) {
 			asked = append(asked, q)
 			if len(answers) == 0 {
-				return otherwise
+				return otherwise, nil
 			}
 			a := answers[0]
 			answers = answers[1:]
-			return a
+			return a, nil
 		},
 	}, &out, &asked
 }
@@ -210,6 +210,21 @@ func TestRemoveNamesTheTeamsAndRemovesNothingWithoutAYes(t *testing.T) {
 	}
 	if len(*asked) != 1 || f.count("systemctl stop") != 0 || f.count("userdel") != 0 || f.count("rig-roll save") != 0 {
 		t.Fatal(*asked, f.ran)
+	}
+}
+
+func TestNoAnswerToTheSaveQuestionRemovesNothing(t *testing.T) {
+	f := &fake{check: installed, teams: two}
+	o, _, _ := options(t, f)
+	o.Ask = func(q string, _ bool) (bool, error) {
+		if strings.HasPrefix(q, "Save") {
+			return false, ErrNo
+		}
+		return true, nil
+	}
+	gone, err := Remove(context.Background(), o, "box", t.TempDir())
+	if gone || !errors.Is(err, ErrNo) || f.count("systemctl stop") != 0 || f.count("userdel") != 0 {
+		t.Fatal(gone, err, f.ran)
 	}
 }
 
