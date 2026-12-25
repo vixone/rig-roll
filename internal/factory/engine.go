@@ -1052,7 +1052,8 @@ func (f *Factory) step(id string) (bool, error) {
 		r.Handover, r.From = reply, who
 		if r.Conflict == nil {
 			r.keepWork(m.Kind, reply)
-			r.clearMarks() // they judged the work before this hand-over
+			r.clearMarks()  // they judged the work before this hand-over
+			f.dropSplit(it) // parts.go: made from the plan before this one
 		}
 		r.Log = append(r.Log, StageRun{Stage: stage.Name, Member: who, Copy: m.Copy, Model: m.modelName(), Seconds: math.Round(r.Worked), Waited: r.Waited})
 		f.keepHandover(it, stage.Name, who, reply)

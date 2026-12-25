@@ -549,9 +549,9 @@ func (f *Factory) startPart(it *Item) bool {
 	return true
 }
 
-// dropSplit forgets a split that filed nothing, before the task is planned
-// again. One with a part filed stays, so that it is finished; "built as one"
-// stays unless the task starts over. Call with f.mu held.
+// dropSplit forgets a split that filed nothing, when the task starts again or
+// gets a new hand-over. One with a part filed stays, so that it is finished;
+// "built as one" stays unless the task starts over. Call with f.mu held.
 func (f *Factory) dropSplit(it *Item) {
 	s := it.Split
 	if s == nil || s.Filed || it.Run.Step != "start" && s.One {

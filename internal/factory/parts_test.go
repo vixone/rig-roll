@@ -476,18 +476,27 @@ func TestARestartKeepsEveryPartOnce(t *testing.T) {
 }
 
 func TestAMovedBackTaskDropsItsUnfiledSplit(t *testing.T) {
-	dir := partsProject(t, linear)
-	pitest.Use(t, partsRules(twoParts, splitYes, pitest.Rule{Match: `Stage "understand"`, Reply: twoParts, Once: true}, pitest.Rule{Match: `Stage "understand"`, Reply: "PARTS: none"})...)
-	f := open(t, dir)
-	setAuto(t, f, false)
-	f.Say("lead", "Write a and b", "")
-	gateCard(t, f, partsGate)
-	if _, err := f.MoveLaneByOwner("T-1", LaneWaiting, HandMove{Seen: item(t, f, "T-1").Lane}); err != nil {
-		t.Fatal(err)
-	}
-	mergeCard(t, f, "T-1")
-	if a := item(t, f, "T-1"); taskIDs(f) != "T-1" || a.Split != nil {
-		t.Fatalf("tasks %s, split %+v", taskIDs(f), a.Split)
+	// To the start of the line, and to the planning stage's own lane.
+	for _, lane := range []string{LaneWaiting, "understand"} {
+		t.Run(lane, func(t *testing.T) {
+			dir := partsProject(t, linear)
+			pitest.Use(t, partsRules(twoParts, splitYes, pitest.Rule{Match: `Stage "understand"`, Reply: twoParts, Once: true}, pitest.Rule{Match: `Stage "understand"`, Reply: "PARTS: none"})...)
+			f := open(t, dir)
+			setAuto(t, f, false)
+			f.Say("lead", "Write a and b", "")
+			gateCard(t, f, partsGate)
+			if _, err := f.MoveLaneByOwner("T-1", lane, HandMove{Seen: item(t, f, "T-1").Lane}); err != nil {
+				t.Fatal(err)
+			}
+			// Another card for the parts would be the old split.
+			waitFor(t, "a card after the new plan", func() bool {
+				d := pending(item(t, f, "T-1"))
+				return d != nil && d.Kind == "merge" || d != nil && len(item(t, f, "T-1").Run.Log) > 1
+			})
+			if d, a := pending(item(t, f, "T-1")), item(t, f, "T-1"); d.Kind != "merge" || taskIDs(f) != "T-1" || a.Split != nil {
+				t.Fatalf("card %q, tasks %s, split %+v", d.Question, taskIDs(f), a.Split)
+			}
+		})
 	}
 }
 
