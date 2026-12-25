@@ -251,3 +251,63 @@ func TestQuestionMarkOpensTheListOfKeys(t *testing.T) {
 		t.Error("the page does not draw the window")
 	}
 }
+
+// Every team counts its own tasks, decisions and members: what is typed or
+// attached stays with its team, and an open question about a task or a member
+// does not show on the next team's.
+func TestChangingTeamLeavesNothingForTheNextOne(t *testing.T) {
+	src := pageScript(t)
+	js := navKeysJS(t) + fn(t, src, "typedSomething") + `
+document.querySelectorAll = () => [];
+(async () => {
+  await start();
+  const boxes = () => (S.drafts.lead || '-') + '/' + (S.atts.lead || []).length;
+  const seen = [typedSomething()];
+  S.drafts.lead = 'for A'; S.atts.lead = [{ path: 'p' }];
+  for (const k of [']', '[', ']']) {
+    press(k); await tick(); seen.push(S.fid + ' ' + boxes());
+    if (S.fid === 'b' && !S.drafts.lead) { seen.push(typedSomething()); S.drafts.lead = 'for B'; }
+  }
+  console.log(seen.join(', '));
+
+  S.confirmMerge = 'D-5'; S.otherOpen = true; S.later = true; S.copySel = { builder: 'builder-2' }; S.critOpen = { 'crit-T-1-1': true };
+  S.openFiles = { 'T-1:a.go': true }; S.findNext = 'T-1'; S.scaleDraft = { builder: 2 }; S.scaleAsk = { role: 'builder' };
+  // As the browser's Back does it: no click clears anything on the way.
+  S.fid = 's~c'; enter();
+  console.log(JSON.stringify([S.confirmMerge, S.otherOpen, S.later, S.copySel, S.critOpen, S.openFiles, S.findNext, S.scaleDraft, S.scaleAsk]));
+})();
+`
+	want := `false, b -/0, true, a for A/1, b for B/0` + "\n" +
+		`["",false,false,{},{},{},"",{},null]`
+	if got := node(t, js); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// An upload that fails after the team was changed takes its chip and marker
+// out of the box it was added to.
+func TestAFailedUploadLeavesItsOwnTeamsBox(t *testing.T) {
+	src := pageScript(t)
+	js := navKeysJS(t)
+	for _, name := range []string{"markerOf", "putMarkers", "syncMarks", "boxOf", "syncBox", "farPath", "addFiles"} {
+		js += fn(t, src, name)
+	}
+	js += `
+let fail; const fetch = () => new Promise((_, no) => { fail = no; });
+const fitBox = () => {};
+document.getElementById = () => null;
+(async () => {
+  await start();
+  S.drafts.lead = 'look';
+  addFiles([{ name: 'a.png', type: 'image/png', size: 1 }], 'lead');
+  const was = S.drafts.lead;
+  press(']'); await tick(); S.drafts.lead = 'for B';
+  fail(new Error('no')); await tick(); const there = S.drafts.lead + '/' + (S.atts.lead || []).length;
+  press('['); await tick();
+  console.log([was, there, S.drafts.lead + '/' + S.atts.lead.length].join(', '));
+})();
+`
+	if got, want := node(t, js), "look [image-1], for B/0, look/0"; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
