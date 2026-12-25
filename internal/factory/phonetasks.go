@@ -1,0 +1,208 @@
+package factory
+
+// The tasks and the owner's phone (docs/design.md 8.11): a task he makes by
+// command, how the team stands, and the ends of tasks that go to the phone.
+// All of it is answered by rig-roll itself, without a turn of any member.
+
+import (
+	"cmp"
+	"errors"
+	"slices"
+	"strings"
+)
+
+// NewOutsideTask opens a task with the owner's words from the phone, in line
+// like one from the page, and gives its number. A ref makes one task, however
+// often it is handed in.
+func (f *Factory) NewOutsideTask(text, ref string) (string, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "", errors.New("Write what the task is.")
+	}
+	f.mu.Lock()
+	for id, it := range f.items {
+		if it.PhoneRef == ref {
+			f.mu.Unlock()
+			return id, nil
+		}
+	}
+	lead := f.member(f.def.Foreman)
+	var err error
+	switch {
+	case lead == nil:
+		err = errors.New("This factory has no Lead.")
+	case f.shut || f.isClosed():
+		err = errClosed
+	case f.st.Held:
+		err = f.errHeld()
+	}
+	if err != nil {
+		f.mu.Unlock()
+		return "", err
+	}
+	id := f.openTask(LaneWaiting, text, text, "you", nil, nil, func(it *Item) { it.PhoneRef = ref })
+	f.emit(Event{Kind: "you", Member: lead.Name, Text: text, About: id, Via: "phone"})
+	f.mu.Unlock()
+	f.wakeEngine()
+	f.changed()
+	return id, nil
+}
+
+// PhoneStanding is how a team stands, a line per task and card.
+type PhoneStanding struct {
+	Running, Waiting, Cards []string
+	Spent, Limit            float64 // today's, in USD; no limit is 0
+	Held                    bool
+}
+
+// PhoneStanding says what runs and in which stage, what waits in line, the
+// cards that wait on the owner and today's spend.
+func (f *Factory) PhoneStanding() PhoneStanding {
+	cards := f.PhoneCards()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s := PhoneStanding{Spent: f.st.Spend[today()], Limit: f.limitToday(), Held: f.st.Held}
+	for _, p := range f.places() {
+		if f.items[p.ID].Lane == LaneStopped {
+			continue
+		}
+		line := p.ID + " " + p.Title + " — "
+		if p.Phase != PhaseRunning {
+			s.Waiting = append(s.Waiting, line+p.Short)
+			continue
+		}
+		line += strings.TrimPrefix(p.Short, "Running: ")
+		if m := f.holder(p.ID); m != nil {
+			line += ", " + f.workerLabel(m)
+		}
+		s.Running = append(s.Running, line)
+	}
+	for _, c := range cards {
+		line := c.Kind + ": " + clip(firstLine(c.Question), 160)
+		if c.Task != "" {
+			line = c.Task + " — " + line
+		}
+		s.Cards = append(s.Cards, line)
+	}
+	return s
+}
+
+// PhoneNews is a task that ended, or a scheduled one that waits on the owner,
+// and has not been taken over for the phone.
+type PhoneNews struct {
+	Item string
+	Key  string // tells two pieces of news of one task apart
+	Card string // the card it waits on, "" for an end
+	Task string // the number and the title
+	// Schedule is the schedule that opened the task, Send its switch "Send
+	// me the result". Phone says the owner made the task from the phone.
+	Schedule    string
+	Send, Phone bool
+	How         string // done, done (not merged), closed, failed, stopped or waiting
+	// Report is the short report, or why the run failed or what it asks.
+	// Result is the whole result of a run that is done.
+	Report, Result string
+}
+
+// markNews notes a task's end for the phone as it moves from one lane to
+// another. Closing a task that was stopped is no news of its own. Call with
+// f.mu held.
+func (it *Item) markNews(from, to string) {
+	switch {
+	case from == "" || from == to:
+	case to == LaneStopped || to == LaneDone && from != LaneStopped:
+		it.News = true
+	case to != LaneDone:
+		it.News = false // it goes on
+	}
+}
+
+// keepWork keeps the hand-over that is the result of the run: a Reviewer's
+// verdict on it is not.
+func (r *Run) keepWork(kind, reply string) {
+	if kind != "review" && kind != "verify" {
+		r.Work = reply
+	}
+}
+
+// sends says whether a schedule's switch "Send me the result" is on. Call
+// with f.mu held.
+func (f *Factory) sends(schedule string) bool {
+	_, s, err := f.schedule(schedule)
+	return err == nil && s.Send
+}
+
+// PhoneNews are the ends and waits not yet told, by task number.
+func (f *Factory) PhoneNews() []PhoneNews {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []PhoneNews
+	news := func(it *Item) PhoneNews {
+		return PhoneNews{Item: it.ID, Task: strings.TrimSpace(it.ID + " " + it.Title), Schedule: it.Schedule,
+			Send: it.Schedule != "" && f.sends(it.Schedule), Phone: it.PhoneRef != ""}
+	}
+	for _, it := range f.items {
+		if !it.News || !isTask(it) || it.Lane != LaneDone && it.Lane != LaneStopped {
+			continue
+		}
+		n := news(it)
+		n.Key, n.How = it.LaneAt, "done"
+		switch {
+		case it.Lane == LaneStopped && it.Failed:
+			n.How = "failed"
+		case it.Lane == LaneStopped:
+			n.How = "stopped"
+		case it.Ended == EndClosed:
+			n.How = "closed"
+		case it.Ended == EndRefused || it.Ended == EndNotMerged:
+			n.How = "done (not merged)"
+		}
+		n.Report = it.Summary
+		if it.Lane == LaneDone && n.How != "closed" {
+			var criteria []Criterion
+			work := it.Summary
+			if r := it.Run; r != nil {
+				criteria, work = r.Criteria, cmp.Or(r.Work, r.Handover, it.Summary)
+			}
+			n.Report = cmp.Or(forOthers(it.Report, len(criteria) > 0, it.MergeCommit != ""), it.Summary)
+			n.Result = work
+		}
+		out = append(out, n)
+	}
+	seen := map[string]bool{}
+	for _, c := range f.openCards() {
+		if c.d.To != "" || c.d.Kind == "merge" && c.item.Checking {
+			continue
+		}
+		it := f.conversationOf(c.item.ID)
+		if it == nil || seen[it.ID] {
+			continue
+		}
+		seen[it.ID] = true // the first that waits; the next one once it is answered
+		if it.NewsCard == c.d.ID || it.Lane == LaneDone || it.Lane == LaneStopped || it.Schedule == "" || !f.sends(it.Schedule) {
+			continue
+		}
+		n := news(it)
+		n.Key, n.Card, n.How = c.d.ID+" "+it.Created, c.d.ID, "waiting"
+		n.Report = f.cardKind(c.d) + ": " + c.d.Question
+		out = append(out, n)
+	}
+	slices.SortFunc(out, func(a, b PhoneNews) int { return cmp.Compare(idNum(a.Item), idNum(b.Item)) })
+	return out
+}
+
+// PhoneNewsSent forgets news that was taken over for the phone.
+func (f *Factory) PhoneNewsSent(item, card string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	it := f.items[item]
+	if it == nil {
+		return
+	}
+	if card == "" {
+		it.News = false
+	} else {
+		it.NewsCard = card
+	}
+	f.saveItem(it)
+}
