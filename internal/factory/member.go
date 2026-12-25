@@ -815,6 +815,7 @@ func (m *Member) refreshStats() {
 		f.st.Spend[today()] += d
 		f.wakeScale()
 		ms.Cost += d
+		f.spentOn(sid, d)
 		// The cost goes to the task the member works for: the one task
 		// running, or with several side by side, the member's own.
 		var it *Item

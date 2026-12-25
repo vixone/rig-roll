@@ -60,6 +60,9 @@ type LeadTurn struct {
 	// it for the Lead in auto mode (cardturn.go): the turn goes once the
 	// card is answered or handed on.
 	Card string `json:"card,omitempty"`
+	// Piece is the task of the piece a turn of kind trouble is about
+	// (trouble.go).
+	Piece string `json:"piece,omitempty"`
 	// NotesListed are the notes a retro's turn lists, by member and id, with
 	// each note's sum (cleanup.go).
 	NotesListed map[string]map[string]string `json:"notesListed,omitempty"`
@@ -106,13 +109,13 @@ var turnStep = map[string]string{"size": "size", "split": "size", "brief": "size
 var kindWords = map[string]string{
 	"size": "size check", "split": "split of a goal", "brief": "brief", "gate": "gate question", "route": "route choice", "report": "report",
 	"stage": "stage", "card": "question card", "member": "message from a member", "note": "note from rig-roll",
-	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks",
+	"owner": "your message", "stuck": "stuck task", "retro": "retro", "backlog": "look at the Backlog", "look": "weekly look at old tasks", "trouble": "a piece in trouble",
 }
 
 // kindShort is the shorter word for the line "3 waiting on Lead: ...".
 var kindShort = map[string]string{
 	"size": "size", "split": "split", "brief": "brief", "gate": "gate", "route": "route", "report": "report", "stage": "stage",
-	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look",
+	"card": "question", "member": "message", "note": "note", "owner": "your message", "stuck": "stuck", "retro": "retro", "backlog": "Backlog", "look": "weekly look", "trouble": "trouble",
 }
 
 func turnWords(kind string) string {
@@ -330,7 +333,7 @@ func (f *Factory) leadLoop() {
 			}
 			continue
 		}
-		if t.Kind == "backlog" && !f.backlogTake(t) || t.Kind == "look" && !f.lookTake(t) {
+		if t.Kind == "backlog" && !f.backlogTake(t) || t.Kind == "look" && !f.lookTake(t) || t.Kind == "trouble" && !f.troubleTake(t) {
 			f.removeTurn(t.ID) // not due any more; it is asked again
 			f.saveState()
 			f.mu.Unlock()
@@ -417,6 +420,8 @@ func (f *Factory) leadLoop() {
 			after = f.backlogEnded(&turn, res)
 		} else if turn.Kind == "look" {
 			after = f.lookEnded(&turn, res)
+		} else if turn.Kind == "trouble" {
+			f.troubleEnded(&turn)
 		}
 		f.saveState()
 		f.leadChanged(turn.Task)

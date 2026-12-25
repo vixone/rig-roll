@@ -273,7 +273,7 @@ func (f *Factory) conflictPrompt(it *Item, s *ofs.Stage, wi *Item) string {
 	fmt.Fprintf(&b, "# %s: %s\n\nStage %q of the blueprint, recorded as %s. Work on the branch %s in %s.\n\n", it.ID, it.Title, s.Name, wi.ID, it.Branch, f.workOf(it))
 	b.WriteString("## Fix the merge conflict\n\n")
 	switch {
-	case c.When == "goal" && len(c.Earlier) == 0:
+	case (c.When == "goal" || c.When == "stage" && f.goalOf(it) != nil) && len(c.Earlier) == 0:
 		fmt.Fprintf(&b, "Other pieces of the same goal were put onto %s meanwhile, and merging it into this piece's branch conflicts in %s.\n\n", c.Target, strings.Join(c.Files, ", "))
 	case c.When == "goalfix" && len(c.Earlier) == 0:
 		fmt.Fprintf(&b, "%s changed the same lines as the goal's pieces, and merging it into this piece's branch conflicts in %s. Nothing was changed in the owner's checkout.\n\n", c.Target, strings.Join(c.Files, ", "))

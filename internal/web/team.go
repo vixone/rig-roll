@@ -54,6 +54,20 @@ func (s *Server) agent(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, map[string]any{"result": out})
 		return
 	}
+	if r.PathValue("tool") == "goal_change" { // its add is a list, unlike task_edit's
+		var c factory.GoalChange
+		if err := json.Unmarshal(raw, &c); err != nil {
+			fail(w, http.StatusBadRequest, errors.New("The request could not be read."))
+			return
+		}
+		out, err := f.GoalChange(member, c)
+		if err != nil {
+			fail(w, http.StatusConflict, err)
+			return
+		}
+		reply(w, 200, map[string]any{"result": out})
+		return
+	}
 	var in struct {
 		To, Text, About, Question, ID, Path, Caption, State, Summary, Title, Card, Answer, Where, Ref, Reason, Add string
 		Evidence                                                                                                   []string

@@ -1280,6 +1280,9 @@ func (f *Factory) answerCard(by string, any bool, decision, answer, text string,
 				deliver = func() { f.queueLeadNote(about, "owner", "["+about+"] The owner says: "+msg, about, true, nil) }
 			}
 		}
+	case "pieces":
+		d.Used = true
+		deliver = f.piecesAnswer(it, answer, text)
 	default:
 		if (d.Kind == "hand" || d.Kind == "lane") && it.Run != nil {
 			// A card of a move: Yes goes on (or starts again), No stops.

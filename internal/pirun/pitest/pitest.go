@@ -97,6 +97,8 @@ type Rule struct {
 	// Context makes the turn report a model call that used this many
 	// tokens and called tools, before the turn's delay.
 	Context int `json:"context,omitempty"`
+	// Cost is dollars the session has spent when the turn's delay starts.
+	Cost float64 `json:"cost,omitempty"`
 	// SignIn is the file that stands for Pi's sign-in: a fake started
 	// without it refuses prompts that hold Match, and only those.
 	SignIn string `json:"signIn,omitempty"`

@@ -1442,9 +1442,50 @@ its work goes back as one branch. A goal's piece cannot be handed over.
    one stays closed. Stop, Continue and a restart during the goal's end go
    on at the step that was cut off.
 
-Later steps add: what happens when a piece's worker
-fails or runs too long (5; until then a stopped or closed piece leaves the
-goal waiting, and the Lead is told), holding the goal to its cap (6; now
+**A piece in trouble (T-265, step 5).** The code is `trouble.go`; its
+figures stand together in `pieceLimits` and are proposals nobody has
+measured. A goal's piece goes to the Lead when its worker's turn failed all
+3 tries (a failed sign-in stays the owner's), its run stopped on an error,
+it has been worked on for 90 minutes or has cost $10, its check failed
+twice, it keeps clashing with the goal's branch, or the last line of its
+worker's hand-over is `SPLIT WRONG: why` (its brief says so). The time
+counts turns under way over all the piece's rounds, without waiting for a
+member, the check or an answer; time and cost are saved, so they count on
+after a restart, and a turn under way is cut. Only that piece stops
+(Stopped, not ended): its cards are withdrawn, its branch and work are kept,
+and the other pieces go on. A piece the owner stops by hand does not go to
+the Lead, and Stop or a move by hand ends a piece's trouble. A move starts
+its time, cost and tries anew; a stop keeps them until Continue, which
+starts a piece in trouble anew. Stopping the goal keeps its trouble for when
+it goes on.
+
+The Lead gets one turn for each piece in trouble, which says what happened
+and lists the pieces, and settles it with one `goal_change` call: `retry`
+(try again, with time and cost counted anew), `drop`, `change` (title, what,
+done, files, needs) and `add` (new pieces, each may say which piece it
+`replaces`; pieces that needed the old one then need its replacements). One
+call splits again. The call is all or nothing and refused in plain words
+when it touches a finished piece, reuses a key, leaves no piece, makes the
+needs go in a circle or lets two unfinished pieces, old or new, that could
+run together own the same file. A changed piece at work is cut and starts
+again on its branch with the goal's branch taken in, and waits in Blocked if
+it gained a need. A dropped piece is closed and keeps its branch. Pieces
+that need it wait, and it stays in trouble until the Lead replaces it or
+takes it out of their needs. The goal can finish without it: its "done
+when" is no criterion of the goal, and rig-roll names every dropped piece in
+the goal's report and on its merge card.
+
+A card of kind `pieces` pauses the goal when more than a quarter of its
+pieces, and at least two, have reached the Lead, or a piece is in trouble
+after two turns of the Lead about it (a turn that failed or settled nothing
+counts). While it is open nothing new of the goal starts; turns under way
+finish. Only the owner answers it, in auto mode too. Yes goes on and asks
+again only for new trouble, No stops the goal and keeps all work, and Other
+goes on with the owner's words in the Lead's next trouble turn. rig-roll
+looks again after every change and on start, so a goal in trouble always has
+a piece going on, a Lead turn or a card.
+
+Later steps add: holding the goal to its cap (6; now
 the cap is only saved) and the goal's own view on the page (7). No template
 asks for goals before step 8.
 
@@ -2747,8 +2788,8 @@ the worktree is gone after the merge and the branch remains.
   as it is by then. A piece left out of the candidate by a clash is tried after the
   others, and goes back to its worker to take in the goal's branch only if it
   clashes with that. A failed check of a piece alone sends it back once with
-  the output; the second time it stops and the Lead is told (Continue allows
-  one more round). A piece with no commits ends as nothing built. A fix piece
+  the output; the second time it goes to the Lead as a piece in trouble
+  (5.1; Continue allows one more round). A piece with no commits ends as nothing built. A fix piece
   and a team without a check command run no check.
 - The goal's end: the step `goalsync` merges the owner's branch into the
   goal's and runs the full check. Then the review stage reads the goal's

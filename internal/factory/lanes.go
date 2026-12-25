@@ -287,6 +287,7 @@ func (f *Factory) park(it *Item, lane, ended string) {
 // not merged; resume says so with false. Call with f.mu held; the caller
 // saves.
 func (f *Factory) resume(it *Item) bool {
+	f.troubleOver(it) // a piece in trouble starts anew (trouble.go)
 	it.Ended = ""
 	f.st.Config.StoppedOn = "" // at the spend limit that asks again
 	to := f.laneMeant(it)
@@ -905,6 +906,7 @@ func (f *Factory) handMove(who, id, to string, o HandMove) (string, []*Member, e
 	}
 	f.shift(it, to, who, why)
 	f.seatRun(it, from, who, stage, need)
+	f.troubleMoved(it) // trouble.go
 	said := why
 	if from == LaneBacklog && to == LaneWaiting && !f.needsMet(it) {
 		f.block(it, "rig-roll")
@@ -1074,6 +1076,11 @@ func (f *Factory) seatRun(it *Item, from, who, stage, need string) {
 		}
 		f.dropWork(it)
 	case LaneWaiting:
+		if r.TakeGoal { // a changed piece that waited for a need
+			f.goLane(it, f.laneMeant(it))
+			it.Summary = "Starting again."
+			break
+		}
 		switch {
 		case r.Step == "goal" || released(it):
 		case !started(it):

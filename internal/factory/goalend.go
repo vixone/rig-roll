@@ -97,7 +97,7 @@ func (f *Factory) goalSync(it *Item) (bool, error) {
 	r.Criteria = nil
 	lines := f.standingCriteria()
 	for _, piece := range g.Pieces {
-		if !piece.Fix {
+		if !piece.Fix && !piece.Dropped {
 			lines = append(lines, strings.Join(strings.Fields(piece.Done), " "))
 		}
 	}
@@ -198,6 +198,9 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 	if f.judged(it) {
 		b.WriteString("\n\n## Then judge each criterion\n\n" + criteriaList(r.Criteria) + "\nAfter the report, one line for each criterion, by its number:\n\n1: met – <why>\n2: not met – <why>\n3: could not verify – <why>")
 	}
+	if d := droppedLine(it); d != "" {
+		fmt.Fprintf(&b, "\n\n%s rig-roll adds that line to your report.", d)
+	}
 	reply, ok, err := f.goalLeadTurn(it, b.String())
 	if !ok {
 		return false, err
@@ -213,6 +216,10 @@ func (f *Factory) goalReport(it *Item) (bool, error) {
 		r.Criteria, _ = parseMarks(reply, r.Criteria)
 	}
 	it.Report, it.Summary = reply, firstLine(reply)
+	if d := droppedLine(it); d != "" {
+		it.Report += "\n\n" + d
+		it.Blocks = append(it.Blocks, Block{Who: "rig-roll", To: "you", Text: d, At: now()})
+	}
 	if len(found) > 0 {
 		f.goalCard(it, fmt.Sprintf("%s: after two rounds of fixes there is more to fix. Go on to the merge card as it is?", it.ID), "Still to fix: "+strings.Join(found, "; ")+".")
 		return false, nil
@@ -234,11 +241,17 @@ func (f *Factory) goalCard(it *Item, question, why string) {
 }
 
 // goalEvidence is what a goal's merge card says of an end that did not pass.
-func goalEvidence(it *Item) []string {
-	if it.Goal == nil || it.Report != "" {
+func goalEvidence(it *Item) (out []string) {
+	if it.Goal == nil {
 		return nil
 	}
-	return []string{"Not reviewed and no report: the goal's end did not pass, so both were skipped."}
+	if it.Report == "" {
+		out = []string{"Not reviewed and no report: the goal's end did not pass, so both were skipped."}
+	}
+	if d := droppedLine(it); d != "" {
+		out = append(out, d)
+	}
+	return out
 }
 
 // goalAnswer acts on an answered card of a goal's end. done says there was
