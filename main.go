@@ -109,7 +109,7 @@ Options for up and serve:
   --no-open       up only: do not open the browser
 
 Templates: starter (Starter team), workers (Lead and workers), debug (Debug and fix), solo (Solo),
-rig-roll (rig-roll's own team).
+research (Research), rig-roll (rig-roll's own team).
 `
 
 func main() {
@@ -425,13 +425,13 @@ func logTail(n int) string {
 
 func templates() (map[string]fs.FS, []string) {
 	m := map[string]fs.FS{}
-	for _, id := range []string{"starter", "workers", "debug", "solo"} {
+	for _, id := range []string{"starter", "workers", "debug", "solo", "research"} {
 		sub, _ := fs.Sub(templatesFS, "templates/"+id)
 		m[id] = sub
 	}
 	own, _ := fs.Sub(ownFS, "factory")
 	m["rig-roll"] = own
-	return m, []string{"starter", "workers", "debug", "solo", "rig-roll"}
+	return m, []string{"starter", "workers", "debug", "solo", "research", "rig-roll"}
 }
 
 func newHub(model string) (*hub.Hub, error) {

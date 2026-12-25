@@ -20,11 +20,13 @@ description: Propose a new rig-roll factory (a standing team on one project fold
      means they build code. Call `propose_factory` at once and ask nothing
      first, neither what the work is nor which folder (step 1 gives one);
    - chasing a fault: Debug and fix;
+   - finding something out on the web and reporting it (the best offers for
+     a thing, prices, news), once or again and again: Research;
    - work on rig-roll itself: rig-roll's own team.
    A template can run with other numbers of copies than its own: give
    `copies`, for example `[{"name": "builder", "highest": 10}]`.
-3. When no template fits (research, writing, design, data work, anything
-   that is not building code), propose a custom team with
+3. When no template fits (writing, design, data work, anything that is not
+   building code or looking things up), propose a custom team with
    `propose_factory` and `members` plus `stages`:
    - exactly one member with role `foreman`, named `lead`; it plans, hands
      work on and reports to the owner, and never does the work itself;
@@ -56,3 +58,12 @@ description: Propose a new rig-roll factory (a standing team on one project fold
      stops the ones above `lowest` when they are idle, each copy on a task of
      its own.
 5. Give the factory a short name in sentence case.
+6. When the owner wants the work again and again ("every morning"), give
+   `schedule` with the proposal: Launch then makes the team and the schedule.
+   - For Research, first ask only for what he has not said and a run cannot
+     guess, one question at a time: the country, the budget, what matters to
+     him, and the time of day. Do not ask what he already said.
+   - `text` is all a run gets to know: what to find, country, budget, what
+     matters, how many results ("top 3").
+   - Without a repeat, give no `schedule`, and say that he writes the request
+     to the team's Lead after Launch.
