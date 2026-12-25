@@ -61,7 +61,7 @@ func TestTheScalingSignInEachState(t *testing.T) {
 			"Scaling: on · no role has room to grow: each has the same lowest and highest",
 			"Raise Highest for a role in Settings, Members, and choose “rig-roll decides” for Builder (fixed at 2 by you)."},
 		{"switched off", false, []signRole{b(1, 3)}, []ScaleHold{capHold}, 3, 6, "off",
-			"Scaling: off · switched off in Settings · 3 of 6 copies",
+			"Scaling: off · 3 of 6 copies",
 			"Every role stays at its lowest; a copy that ends is still replaced. Switch Scaling on in Settings, Scaling to let rig-roll add copies when work waits."},
 	}
 	for _, tc := range tests {
@@ -141,7 +141,7 @@ func TestSwitchingScalingOffAndOn(t *testing.T) {
 	f.Say("lead", "Make alpha", "")
 	waitFor(t, "the builder on T-1", func() bool { return f.BusyWith()["builder-1"] == "T-1" })
 	f.Say("lead", "Make beta", "")
-	waitFor(t, "T-2 waits in line", func() bool { return f.Scale().Roles[1].Waiting > 0 })
+	waitFor(t, "T-2 waits in line", func() bool { return strings.HasPrefix(item(t, f, "T-2").Summary, "Queued:") })
 	time.Sleep(300 * time.Millisecond)
 	if c := copiesOf(f, "builder"); c != "builder-1" {
 		t.Fatalf("a copy started while scaling was off: %q", c)

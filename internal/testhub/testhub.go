@@ -216,7 +216,10 @@ func Start(work, ownerHome string) (*Hub, error) {
 			if resp.StatusCode == 200 {
 				h.URL = url
 				if fresh {
-					err := seedTasksAt(url)
+					err := seedScalingAt(url)
+					if err == nil {
+						err = seedTasksAt(url)
+					}
 					if err == nil {
 						err = seedLanesAt(url)
 					}

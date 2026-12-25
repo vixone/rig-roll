@@ -90,7 +90,7 @@ func TestFourTasksRunThreeAtOnceAndTheCopiesStopAfter(t *testing.T) {
 		t.Fatalf("the Scaling list: %v", sizeLog(f))
 	}
 	waitLine(t, f, "Held Builder-4: 3 is Builder's highest, so new tasks wait in line.")
-	if line := f.QueueList(); !strings.HasSuffix(line, "Team: Builder ×3 (1 to 3). Held: Builder (at its highest).") {
+	if line := f.QueueList(); !strings.HasSuffix(line, "Team: Builder ×3 (1 to 3). Scaling is on. Held: Builder (at its highest).") {
 		t.Fatalf("task_list %q", line)
 	}
 	build.Open()

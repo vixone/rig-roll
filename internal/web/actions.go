@@ -481,7 +481,7 @@ func init() {
 
 		// --- the team's settings ---
 		{Name: "settings.set", Tool: "team_settings", Verb: "set", Route: "PATCH /api/f/{id}/config",
-			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route, how often a retro comes, how many tasks are started at once, Scaling (only when the owner asks)",
+			Say: "change the team's settings: name, team cap, idle wait, handover tokens, check, small route, how often a retro comes, tasks started at once, Scaling if asked",
 			run: func(c *actCtx) (string, error) {
 				p := c.a.ConfigPatch
 				if p.SpendLimit != nil || p.SlowAtPercent != nil {

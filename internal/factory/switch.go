@@ -1,5 +1,9 @@
 package factory
 
+// scaleNewTeams starts every new team with Scaling on. Only the package's
+// tests set it: most of them are about teams that scale.
+var scaleNewTeams bool
+
 // switchScaling turns the team's Scaling on or off. The Lead's Pi starts
 // again before its next turn, on the same session, so its prompt says what
 // now holds, and the tasks not started say why they wait. Call with f.mu

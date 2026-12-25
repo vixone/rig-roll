@@ -17,6 +17,14 @@ func setScaling(t *testing.T, f *Factory, on bool) {
 	}
 }
 
+// realDefault gives a test the default a new team has outside this package's
+// tests.
+func realDefault(t *testing.T) {
+	t.Helper()
+	scaleNewTeams = false
+	t.Cleanup(func() { scaleNewTeams = true })
+}
+
 func slotsOf(f *Factory) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -26,6 +34,7 @@ func slotsOf(f *Factory) int {
 // A new team starts with Scaling off and one copy of each member, but for
 // the Swarm crew and Lead and workers, which start with it on.
 func TestANewTeamStartsWithScalingOff(t *testing.T) {
+	realDefault(t)
 	on := map[string]int{"swarm": 10, "workers": 2} // the most Workers
 	for _, name := range []string{"starter", "debug", "research", "solo", "factory", "swarm", "workers"} {
 		t.Run(name, func(t *testing.T) {
@@ -50,6 +59,7 @@ func TestANewTeamStartsWithScalingOff(t *testing.T) {
 // A team that exists keeps its switch, on or off, whatever its factory.yaml
 // says: after a restart, a definition that changed, and a move.
 func TestATeamThatExistsKeepsItsScaling(t *testing.T) {
+	realDefault(t)
 	for _, on := range []bool{true, false} {
 		dir := project(t, buildReview, "builder:implement:1:6", "reviewer:review:1:2")
 		pitest.Use(t)
@@ -80,6 +90,7 @@ func TestATeamThatExistsKeepsItsScaling(t *testing.T) {
 // With Scaling off only the lowest or fixed numbers make places; on, the
 // highest do, with nothing else to set.
 func TestScalingOffCountsTheLowestAndFixedNumbers(t *testing.T) {
+	realDefault(t)
 	dir := project(t, buildReview, "builder:implement:1:3", "reviewer:review:0:2")
 	f := heldOpen(t, dir)
 	want := func(what string, n int) {
@@ -124,6 +135,7 @@ func TestScalingOffStillRunsOneCopy(t *testing.T) {
 // Switched off while two copies work, both finish. A new task then waits
 // for Scaling, the sign says so, and switching it on starts the task.
 func TestScalingSwitchedOffAndOnWhileCopiesWork(t *testing.T) {
+	realDefault(t)
 	scalePass = Scale
 	dir := project(t, buildOnly, "builder:implement:1:3")
 	build := heldBuild(t)
@@ -157,6 +169,7 @@ func TestScalingSwitchedOffAndOnWhileCopiesWork(t *testing.T) {
 // The Lead switches Scaling for the owner: the log says so, and its Pi
 // starts again with a prompt that says what now holds.
 func TestTheLeadLearnsOfTheScalingSwitch(t *testing.T) {
+	realDefault(t)
 	dir := project(t, buildOnly, "builder:implement:1:3")
 	pitest.Use(t)
 	f, err := Open(Options{ID: "test", Name: "Test", Project: dir, TeamTools: true})
